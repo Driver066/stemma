@@ -13,8 +13,19 @@ const api: StemmaApi = {
     list: (dir) => ipcRenderer.invoke(IPC.fsList, dir),
     read: (file) => ipcRenderer.invoke(IPC.fsRead, file),
     write: (file, content, expectedMtimeMs) =>
-      ipcRenderer.invoke(IPC.fsWrite, file, content, expectedMtimeMs)
+      ipcRenderer.invoke(IPC.fsWrite, file, content, expectedMtimeMs),
+    mtime: (file) => ipcRenderer.invoke(IPC.fsMtime, file),
+    create: (file, kind) => ipcRenderer.invoke(IPC.fsCreate, file, kind),
+    move: (from, to) => ipcRenderer.invoke(IPC.fsMove, from, to),
+    trash: (file) => ipcRenderer.invoke(IPC.fsTrash, file),
+    reveal: (file) => ipcRenderer.invoke(IPC.fsReveal, file)
   },
+  onFilesChanged(listener) {
+    const handler = (_event: Electron.IpcRendererEvent, paths: string[]): void => listener(paths)
+    ipcRenderer.on(IPC.fsChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.fsChanged, handler)
+  },
+  showContextMenu: (items) => ipcRenderer.invoke(IPC.contextMenu, items),
   onMenuCommand(listener) {
     const handler = (_event: Electron.IpcRendererEvent, command: MenuCommand): void =>
       listener(command)

@@ -30,7 +30,14 @@ export type WriteResult =
   /** The file changed on disk since it was last read, so nothing was written. */
   | { ok: false; reason: 'conflict'; mtimeMs: number }
 
-export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar'
+export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar' | 'new-file'
+
+export type EntryKind = 'file' | 'dir'
+
+/** One line of a context menu. The chosen item's `id` is returned. */
+export type ContextMenuItem =
+  | { id: string; label: string; enabled?: boolean }
+  | { type: 'separator' }
 
 export interface StemmaApi {
   platform: string
@@ -50,7 +57,27 @@ export interface StemmaApi {
      * newer, the write is refused with a conflict instead of overwriting.
      */
     write(path: string, content: string, expectedMtimeMs?: number): Promise<WriteResult>
+    /** The modification time of a file, or null if it does not exist. */
+    mtime(path: string): Promise<number | null>
+    /** Creates an empty file or a folder. Fails if something with that name exists. */
+    create(path: string, kind: EntryKind): Promise<void>
+    /** Renames or moves a file or folder. Never replaces an existing one. */
+    move(from: string, to: string): Promise<void>
+    /**
+     * Asks for confirmation and moves a file or folder to the system trash.
+     * Resolves to false if the user cancels.
+     */
+    trash(path: string): Promise<boolean>
+    /** Shows a file or folder in the system file manager. */
+    reveal(path: string): Promise<void>
   }
+  /**
+   * Subscribes to changes on disk inside the workspace, whoever made them.
+   * The listener gets the changed paths; '' means anything may have changed.
+   */
+  onFilesChanged(listener: (paths: string[]) => void): () => void
+  /** Shows a native context menu at the pointer. Resolves to the chosen id, or null. */
+  showContextMenu(items: ContextMenuItem[]): Promise<string | null>
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   /**
@@ -67,6 +94,13 @@ export const IPC = {
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',
+  fsMtime: 'fs:mtime',
+  fsCreate: 'fs:create',
+  fsMove: 'fs:move',
+  fsTrash: 'fs:trash',
+  fsReveal: 'fs:reveal',
+  fsChanged: 'fs:changed',
+  contextMenu: 'ui:context-menu',
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',

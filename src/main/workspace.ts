@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
-import type { DirEntry, FileContent, WriteResult } from '../shared/api'
+import type { DirEntry, EntryKind, FileContent, WriteResult } from '../shared/api'
+import { isValidName } from '../shared/paths'
 
 /** Files larger than this are not opened in the editor. */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -10,9 +11,21 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024
 /** Folders that are never shown in the file tree. */
 const HIDDEN_DIRS = new Set(['node_modules', '__pycache__'])
 
+/** Suffix of the temporary files that saving creates next to the real file. */
+const TEMP_SUFFIX = '.stemma-tmp'
+
+export type WorkspaceErrorCode =
+  | 'outside-workspace'
+  | 'too-large'
+  | 'binary'
+  | 'not-found'
+  | 'exists'
+  | 'invalid-name'
+  | 'into-itself'
+
 export class WorkspaceError extends Error {
   constructor(
-    public readonly code: 'outside-workspace' | 'too-large' | 'binary' | 'not-found',
+    public readonly code: WorkspaceErrorCode,
     message: string
   ) {
     super(message)
@@ -38,7 +51,9 @@ export async function resolveInside(root: string, relPath: string): Promise<stri
       assertInside(realRoot, real)
       return path.join(real, path.relative(existing, target))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      // ENOTDIR: a file sits where the path expects a folder.
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error
       const parent = path.dirname(existing)
       if (parent === existing) throw error
       existing = parent
@@ -57,6 +72,98 @@ function toPosix(relPath: string): string {
   return relPath.split(path.sep).join('/')
 }
 
+/**
+ * True for paths the file tree never shows: hidden files and folders, a few
+ * tool folders, and the temporary files that saving creates.
+ */
+export function isHiddenPath(relPath: string): boolean {
+  if (relPath.endsWith(TEMP_SUFFIX)) return true
+  return relPath
+    .split(/[\\/]/)
+    .some((segment) => segment.startsWith('.') || HIDDEN_DIRS.has(segment))
+}
+
+/**
+ * Resolves the path of a file or folder that is about to be created, renamed,
+ * moved or deleted. Only the containing folder is followed through symlinks,
+ * so the operation acts on the entry itself and never on what a link points to.
+ */
+async function resolveEntry(root: string, relPath: string): Promise<string> {
+  const name = path.posix.basename(relPath)
+  if (!isValidName(name)) {
+    throw new WorkspaceError('invalid-name', 'This name cannot be used')
+  }
+  const parent = await resolveInside(root, path.posix.dirname(relPath))
+  return path.join(parent, name)
+}
+
+async function lstatOrNull(target: string) {
+  try {
+    return await fs.lstat(target)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+/** Creates an empty file or a folder. Never replaces something that exists. */
+export async function createEntry(root: string, relPath: string, kind: EntryKind): Promise<void> {
+  const target = await resolveEntry(root, relPath)
+  try {
+    if (kind === 'dir') {
+      await fs.mkdir(target)
+    } else {
+      // 'wx' fails if anything is already there, including a dangling link.
+      await (await fs.open(target, 'wx')).close()
+    }
+  } catch (error) {
+    throw translateFsError(error)
+  }
+}
+
+/** Renames or moves a file or folder. Never replaces something that exists. */
+export async function moveEntry(root: string, relFrom: string, relTo: string): Promise<void> {
+  const from = await resolveEntry(root, relFrom)
+  const to = await resolveEntry(root, relTo)
+  if (from === to) return
+
+  const source = await lstatOrNull(from)
+  if (!source) throw new WorkspaceError('not-found', 'File not found')
+  if (!path.relative(from, to).startsWith('..')) {
+    throw new WorkspaceError('into-itself', 'A folder cannot be moved into itself')
+  }
+  const existing = await lstatOrNull(to)
+  // On a file system that ignores case, "Notes.md" and "notes.md" are the
+  // same file, and changing only the case is a rename, not a collision.
+  const sameFile = existing && existing.ino === source.ino && existing.dev === source.dev
+  if (existing && !sameFile) {
+    throw new WorkspaceError('exists', 'Something with that name already exists')
+  }
+  try {
+    await fs.rename(from, to)
+  } catch (error) {
+    throw translateFsError(error)
+  }
+}
+
+/** The absolute path of an existing entry, for handing to the system (trash, reveal). */
+export async function resolveExistingEntry(root: string, relPath: string): Promise<string> {
+  const target = await resolveEntry(root, relPath)
+  if (!(await lstatOrNull(target))) throw new WorkspaceError('not-found', 'File not found')
+  return target
+}
+
+function translateFsError(error: unknown): unknown {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code === 'EEXIST' || code === 'ENOTEMPTY') {
+    return new WorkspaceError('exists', 'Something with that name already exists')
+  }
+  if (code === 'ENOENT' || code === 'ENOTDIR') {
+    return new WorkspaceError('not-found', 'File not found')
+  }
+  return error
+}
+
 /** Lists a folder: folders first, then files, each group sorted by name. */
 export async function listDir(root: string, relDir: string): Promise<DirEntry[]> {
   const realRoot = await fs.realpath(root)
@@ -65,7 +172,7 @@ export async function listDir(root: string, relDir: string): Promise<DirEntry[]>
 
   const entries: DirEntry[] = []
   for (const dirent of dirents) {
-    if (dirent.name.startsWith('.')) continue
+    if (dirent.name.startsWith('.') || dirent.name.endsWith(TEMP_SUFFIX)) continue
     const absolute = path.join(dir, dirent.name)
     let isDir = dirent.isDirectory()
     if (dirent.isSymbolicLink()) {
@@ -98,10 +205,7 @@ export async function readTextFile(root: string, relPath: string): Promise<FileC
   try {
     stat = await fs.stat(file)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new WorkspaceError('not-found', 'File not found')
-    }
-    throw error
+    throw translateFsError(error)
   }
   if (stat.size > MAX_FILE_BYTES) {
     throw new WorkspaceError('too-large', 'File is too large to open')
@@ -111,6 +215,18 @@ export async function readTextFile(root: string, relPath: string): Promise<FileC
     throw new WorkspaceError('binary', 'File is not a text file')
   }
   return { content: buffer.toString('utf8'), mtimeMs: stat.mtimeMs }
+}
+
+/** The modification time of a file, or null if it does not exist. */
+export async function fileMtime(root: string, relPath: string): Promise<number | null> {
+  const file = await resolveInside(root, relPath)
+  try {
+    return (await fs.stat(file)).mtimeMs
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null
+    throw error
+  }
 }
 
 /**
@@ -136,13 +252,16 @@ export async function writeTextFile(
     mode = current.mode & 0o777
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    // The file was open in the editor and has since been deleted or moved
+    // away. Writing would quietly bring it back, so report it instead.
+    if (expectedMtimeMs !== undefined) return { ok: false, reason: 'conflict', mtimeMs: 0 }
   }
 
   // Write to a temporary file first so that a crash cannot leave a
   // half-written file. The name is unpredictable and the file is created
   // exclusively: if anything already exists at that path, including a link
   // that points elsewhere, the write fails instead of following it.
-  const temp = `${file}.${randomBytes(6).toString('hex')}.stemma-tmp`
+  const temp = `${file}.${randomBytes(6).toString('hex')}${TEMP_SUFFIX}`
   let handle: FileHandle | undefined
   let created = false
   try {

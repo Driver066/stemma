@@ -29,6 +29,14 @@
   --syntax-function: #2f5fc4;
   --syntax-type: #1d7a85;
 
+  --icon-blue: #2f6fd0;
+  --icon-teal: #17808c;
+  --icon-yellow: #a97a00;
+  --icon-orange: #c2601c;
+  --icon-purple: #8a4fc7;
+  --icon-green: #2e8b57;
+  --icon-red: #c8442f;
+
   --font-ui: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-prose: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -62,6 +70,14 @@
     --syntax-number: #e0a070;
     --syntax-function: #8ab4f8;
     --syntax-type: #6fc3cc;
+
+    --icon-blue: #7fb0f5;
+    --icon-teal: #63c2cc;
+    --icon-yellow: #e2c05c;
+    --icon-orange: #eba06a;
+    --icon-purple: #c39bf0;
+    --icon-green: #7fcf9a;
+    --icon-red: #f08c7b;
   }
 }
 
@@ -227,13 +243,9 @@ button {
   display: flex;
   align-items: center;
   gap: 4px;
-  width: 100%;
   height: 26px;
   padding-right: 8px;
-  border: none;
   border-radius: 5px;
-  background: transparent;
-  text-align: left;
   cursor: pointer;
 }
 
@@ -400,11 +412,229 @@ button {
   border-bottom: 1px solid var(--border);
 }
 
-.workspace .dv-tab {
-  padding: 0 12px;
-}
 
 /* The active tab of the focused group is marked with an accent underline. */
 .workspace .dv-active-group .dv-tab.dv-active-tab {
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.workspace .dv-tab {
+  padding: 0 6px 0 10px;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+
+.editor-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-tab-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.editor-tab-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* The control is a dot while there are unsaved changes, and a cross on hover. */
+.editor-tab-dot,
+.editor-tab[data-unsaved='true'] .editor-tab-cross,
+.dv-tab:not(.dv-active-tab):not(:hover) .editor-tab[data-unsaved='false'] .editor-tab-cross {
+  display: none;
+}
+
+.editor-tab[data-unsaved='true'] .editor-tab-dot {
+  display: block;
+  color: var(--accent);
+}
+
+.editor-tab[data-unsaved='true'] .editor-tab-close:hover .editor-tab-dot {
+  display: none;
+}
+
+.editor-tab[data-unsaved='true'] .editor-tab-close:hover .editor-tab-cross {
+  display: block;
+}
+
+/* ---- File icons --------------------------------------------------------- */
+
+.file-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 16px;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text-faint);
+}
+
+.file-icon[data-length='3'] {
+  font-size: 8.5px;
+  letter-spacing: -0.04em;
+}
+
+.file-icon[data-color='blue'] {
+  color: var(--icon-blue);
+}
+.file-icon[data-color='teal'] {
+  color: var(--icon-teal);
+}
+.file-icon[data-color='yellow'] {
+  color: var(--icon-yellow);
+}
+.file-icon[data-color='orange'] {
+  color: var(--icon-orange);
+}
+.file-icon[data-color='purple'] {
+  color: var(--icon-purple);
+}
+.file-icon[data-color='green'] {
+  color: var(--icon-green);
+}
+.file-icon[data-color='red'] {
+  color: var(--icon-red);
+}
+
+/* ---- Typing a name in the file tree ------------------------------------ */
+
+.file-tree {
+  min-height: 100%;
+}
+
+.file-tree[data-drop-target='true'] {
+  background: var(--hover);
+}
+
+.file-tree-actions {
+  display: flex;
+  gap: 1px;
+}
+
+.tree-row[data-drop-target='true'] {
+  background: var(--selection);
+}
+
+.tree-chevron {
+  width: 18px;
+}
+
+.tree-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.tree-input {
+  width: 100%;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.tree-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.tree-input-error {
+  position: absolute;
+  z-index: 5;
+  top: 25px;
+  left: 0;
+  right: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 12px;
+  white-space: normal;
+  box-shadow: var(--shadow);
+}
+
+/* ---- Title above a note ------------------------------------------------- */
+
+.cm-inline-title-block {
+  /* The same side padding as a line of text. */
+  padding: 0 24px 0.45em;
+}
+
+.cm-inline-title {
+  outline: none;
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Status bar --------------------------------------------------------- */
+
+.status-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 24px;
+  padding: 0 12px;
+  background: var(--chrome);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-spacer {
+  flex: 1;
+}
+
+.status-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-save[data-state='saved'] svg {
+  color: var(--icon-green);
+}
+
+.status-save[data-state='dirty'],
+.status-save[data-state='saving'] {
+  color: var(--accent);
+}
+
+.status-save[data-state='conflict'],
+.status-save[data-state='error'] {
+  color: var(--danger);
 }

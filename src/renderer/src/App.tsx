@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceInfo } from '../../shared/api'
+import { baseName } from '../../shared/paths'
 import { FileTree } from './components/FileTree'
+import type { FileTreeHandle } from './components/FileTree'
+import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
-import { baseName } from './errors'
+import { bindTabs, notices } from './fileOps'
 import { t } from './i18n'
 
 export function App() {
@@ -15,6 +18,20 @@ export function App() {
   const [activePath, setActivePath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
+  const treeRef = useRef<FileTreeHandle>(null)
+  // Set when "New File" is chosen while the sidebar is hidden.
+  const [pendingNewFile, setPendingNewFile] = useState(false)
+
+  useEffect(() => {
+    bindTabs(() => workspaceRef.current)
+    return notices.subscribe(setNotice)
+  }, [])
+
+  useEffect(() => {
+    if (!pendingNewFile || !sidebarVisible) return
+    setPendingNewFile(false)
+    treeRef.current?.newFile()
+  }, [pendingNewFile, sidebarVisible])
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
@@ -54,6 +71,11 @@ export function App() {
           case 'toggle-sidebar':
             setSidebarVisible((visible) => !visible)
             break
+          case 'new-file':
+            // The name is typed in the sidebar, so make sure it is showing.
+            setSidebarVisible(true)
+            setPendingNewFile(true)
+            break
         }
       }),
     [openFolder]
@@ -90,6 +112,7 @@ export function App() {
           {sidebarVisible && (
             <aside className="sidebar">
               <FileTree
+                ref={treeRef}
                 root={workspace.root}
                 activePath={activePath}
                 onOpenFile={(path) => workspaceRef.current?.openFile(path)}
@@ -106,6 +129,7 @@ export function App() {
           </main>
         </div>
       )}
+      {workspace && <StatusBar activePath={activePath} />}
     </div>
   )
 }

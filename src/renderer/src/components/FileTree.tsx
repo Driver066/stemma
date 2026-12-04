@@ -1,7 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { DirEntry } from '../../../shared/api'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
+import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
+import {
+  baseName,
+  isSameOrInside,
+  isValidName,
+  joinPath,
+  parentDir,
+  pathAfterMove,
+  splitExtension
+} from '../../../shared/paths'
 import { describeError } from '../errors'
+import { createPath, diskChanges, movePath, moves, notices, trashPath } from '../fileOps'
 import { t } from '../i18n'
+import { FileIcon } from './FileIcon'
+
+export interface FileTreeHandle {
+  /** Starts creating a file next to the selected entry. */
+  newFile(): void
+}
 
 interface FileTreeProps {
   /** Changes whenever a different folder is opened. */
@@ -12,35 +29,111 @@ interface FileTreeProps {
 
 type Listing = { entries: DirEntry[] } | { error: string }
 
-export function FileTree({ root, activePath, onOpenFile }: FileTreeProps) {
+/** The name that is being typed in the tree, for a new entry or a rename. */
+type Editing =
+  | { mode: 'create'; dir: string; kind: EntryKind }
+  | { mode: 'rename'; path: string; kind: EntryKind }
+
+/** New files without an extension become notes. */
+const DEFAULT_EXTENSION = '.md'
+
+export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileTree(
+  { root, activePath, onOpenFile },
+  ref
+) {
   // Folder listings by folder path. '' is the workspace root.
   const [listings, setListings] = useState<Record<string, Listing>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<{ path: string; kind: EntryKind } | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [dropDir, setDropDir] = useState<string | null>(null)
+
+  const expandedRef = useRef(expanded)
+  expandedRef.current = expanded
+  const dragged = useRef<string | null>(null)
+  // The newest request per folder, so that a slow answer cannot replace a newer one.
+  const requests = useRef(new Map<string, number>())
 
   const load = useCallback(async (dir: string): Promise<void> => {
+    const request = (requests.current.get(dir) ?? 0) + 1
+    requests.current.set(dir, request)
     let listing: Listing
     try {
       listing = { entries: await window.stemma.fs.list(dir) }
     } catch (error) {
       listing = { error: describeError(error) }
     }
+    if (requests.current.get(dir) !== request) return
     setListings((current) => ({ ...current, [dir]: listing }))
   }, [])
+
+  const isLoaded = (dir: string): boolean => dir === '' || expandedRef.current.has(dir)
 
   useEffect(() => {
     setListings({})
     setExpanded(new Set())
+    setSelected(null)
+    setEditing(null)
     void load('')
   }, [root, load])
 
+  // The tab that is in front is also the selected entry.
+  useEffect(() => {
+    if (activePath !== null) setSelected({ path: activePath, kind: 'file' })
+  }, [activePath])
+
+  // Keep the tree in step with the disk, whoever changes it.
+  useEffect(
+    () =>
+      diskChanges.subscribe((paths) => {
+        const dirs = new Set<string>()
+        if (paths.includes('')) {
+          dirs.add('')
+          for (const dir of expandedRef.current) dirs.add(dir)
+        } else {
+          for (const path of paths) {
+            dirs.add(parentDir(path))
+            dirs.add(path)
+          }
+        }
+        for (const dir of dirs) {
+          if (isLoaded(dir)) void load(dir)
+        }
+      }),
+    [load]
+  )
+
+  // A folder that was renamed or moved stays open, and what was moved is selected.
+  useEffect(
+    () =>
+      moves.subscribe(({ from, to }) => {
+        const next = new Set<string>()
+        for (const dir of expandedRef.current) next.add(pathAfterMove(dir, from, to) ?? dir)
+        const destination = parentDir(to)
+        if (destination !== '') next.add(destination)
+        expandedRef.current = next
+        setExpanded(next)
+        setSelected((current) => (current ? { ...current, path: pathAfterMove(current.path, from, to) ?? current.path } : current))
+        for (const dir of next) void load(dir)
+      }),
+    [load]
+  )
+
+  const expand = (dir: string): void => {
+    if (dir === '' || expandedRef.current.has(dir)) return
+    const next = new Set(expandedRef.current).add(dir)
+    expandedRef.current = next
+    setExpanded(next)
+    void load(dir)
+  }
+
   const toggle = (dir: string): void => {
-    const next = new Set(expanded)
-    if (next.has(dir)) {
-      next.delete(dir)
-    } else {
-      next.add(dir)
-      void load(dir)
+    if (!expanded.has(dir)) {
+      expand(dir)
+      return
     }
+    const next = new Set(expanded)
+    next.delete(dir)
     setExpanded(next)
   }
 
@@ -49,74 +142,315 @@ export function FileTree({ root, activePath, onOpenFile }: FileTreeProps) {
     for (const dir of expanded) void load(dir)
   }
 
-  const renderDir = (dir: string, depth: number) => {
-    // An own-property check, so that a folder named like a built-in object
-    // property (for example "constructor") is not mistaken for a listing.
-    if (!Object.hasOwn(listings, dir)) return null
-    const listing = listings[dir]
-    if ('error' in listing) {
-      return (
-        <li className="tree-note" style={{ paddingLeft: indent(depth) }}>
-          {listing.error}
-        </li>
+  /** The folder a new entry goes into: the selected folder, or the selected file's folder. */
+  const targetDir = (): string => {
+    if (!selected) return ''
+    return selected.kind === 'dir' ? selected.path : parentDir(selected.path)
+  }
+
+  const startCreate = (dir: string, kind: EntryKind): void => {
+    expand(dir)
+    setEditing({ mode: 'create', dir, kind })
+  }
+
+  useImperativeHandle(ref, () => ({ newFile: () => startCreate(targetDir(), 'file') }))
+
+  /** Finishes typing a name. Resolves to an error message, or null when done. */
+  const commitName = async (value: string): Promise<string | null> => {
+    if (!editing) return null
+    let name = value.trim()
+    if (name === '') {
+      setEditing(null)
+      return null
+    }
+    if (editing.mode === 'create') {
+      if (editing.kind === 'file' && splitExtension(name).extension === '') {
+        name += DEFAULT_EXTENSION
+      }
+      if (!isValidName(name)) return t('error.invalid-name')
+      const path = joinPath(editing.dir, name)
+      const error = await createPath(path, editing.kind)
+      if (error !== null) return error
+      setEditing(null)
+      setSelected({ path, kind: editing.kind })
+      if (editing.kind === 'file') onOpenFile(path)
+      return null
+    }
+    if (name === baseName(editing.path)) {
+      setEditing(null)
+      return null
+    }
+    if (!isValidName(name)) return t('error.invalid-name')
+    const error = await movePath(editing.path, joinPath(parentDir(editing.path), name))
+    if (error !== null) return error
+    setEditing(null)
+    return null
+  }
+
+  const showMenu = async (entry: DirEntry | null): Promise<void> => {
+    const dir = entry === null ? '' : entry.kind === 'dir' ? entry.path : parentDir(entry.path)
+    const items: ContextMenuItem[] = [
+      { id: 'new-file', label: t('tree.newFile') },
+      { id: 'new-folder', label: t('tree.newFolder') }
+    ]
+    if (entry) {
+      items.push(
+        { type: 'separator' },
+        { id: 'rename', label: t('tree.rename') },
+        { id: 'trash', label: t('tree.trash') },
+        { type: 'separator' },
+        {
+          id: 'reveal',
+          label: t(window.stemma.platform === 'darwin' ? 'tree.revealMac' : 'tree.reveal')
+        }
       )
     }
-    if (listing.entries.length === 0 && depth === 0) {
-      return <li className="tree-note">{t('tree.empty')}</li>
+    const choice = await window.stemma.showContextMenu(items)
+    if (choice === 'new-file') startCreate(dir, 'file')
+    else if (choice === 'new-folder') startCreate(dir, 'dir')
+    else if (!entry) return
+    else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
+    else if (choice === 'trash') void trashPath(entry.path)
+    else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)
+  }
+
+  const activate = (entry: DirEntry): void => {
+    setSelected({ path: entry.path, kind: entry.kind })
+    if (entry.kind === 'dir') toggle(entry.path)
+    else onOpenFile(entry.path)
+  }
+
+  const onRowKeyDown = (event: KeyboardEvent<HTMLElement>, entry: DirEntry): void => {
+    if (event.target !== event.currentTarget) return // typing in the name field
+    const row = event.currentTarget
+    const moveFocus = (step: number): void => {
+      const rows = [...(row.closest('.file-tree')?.querySelectorAll<HTMLElement>('.tree-row') ?? [])]
+      rows[rows.indexOf(row) + step]?.focus()
     }
-    return listing.entries.map((entry) => {
-      const open = entry.kind === 'dir' && expanded.has(entry.path)
-      return (
-        <li key={entry.path} role="none">
-          <button
-            type="button"
-            role="treeitem"
-            className="tree-row"
-            aria-expanded={entry.kind === 'dir' ? open : undefined}
-            aria-selected={entry.path === activePath}
-            data-kind={entry.kind}
-            style={{ paddingLeft: indent(depth) }}
-            title={entry.name}
-            onClick={() => (entry.kind === 'dir' ? toggle(entry.path) : onOpenFile(entry.path))}
-          >
-            <Chevron visible={entry.kind === 'dir'} open={open} />
-            <span className="tree-name">{entry.name}</span>
-          </button>
-          {open && <ul role="group">{renderDir(entry.path, depth + 1)}</ul>}
-        </li>
-      )
+    switch (event.key) {
+      case 'Enter':
+      case ' ':
+        activate(entry)
+        break
+      case 'ArrowDown':
+        moveFocus(1)
+        break
+      case 'ArrowUp':
+        moveFocus(-1)
+        break
+      case 'ArrowRight':
+        if (entry.kind === 'dir') expand(entry.path)
+        break
+      case 'ArrowLeft':
+        if (entry.kind === 'dir' && expanded.has(entry.path)) toggle(entry.path)
+        break
+      case 'F2':
+        setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
+        break
+      case 'Delete':
+        void trashPath(entry.path)
+        break
+      case 'Backspace':
+        if (!event.metaKey) return
+        void trashPath(entry.path)
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
+
+  // ---- Dragging entries into folders ----
+
+  const canDropInto = (dir: string): boolean => {
+    const from = dragged.current
+    return from !== null && parentDir(from) !== dir && !isSameOrInside(dir, from)
+  }
+
+  const onDragOver = (event: DragEvent, dir: string): void => {
+    if (dragged.current === null) return
+    event.stopPropagation()
+    if (!canDropInto(dir)) {
+      setDropDir(null)
+      return
+    }
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setDropDir(dir)
+  }
+
+  const onDrop = (event: DragEvent, dir: string): void => {
+    const from = dragged.current
+    if (from === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    setDropDir(null)
+    if (!canDropInto(dir)) return
+    void movePath(from, joinPath(dir, baseName(from))).then((error) => {
+      if (error !== null) notices.publish(error)
     })
   }
 
+  const renderDir = (dir: string, depth: number) => {
+    // An own-property check, so that a folder named like a built-in object
+    // property (for example "constructor") is not mistaken for a listing.
+    const listing = Object.hasOwn(listings, dir) ? listings[dir] : null
+    const creating = editing?.mode === 'create' && editing.dir === dir ? editing : null
+    const rows = []
+    if (creating) {
+      rows.push(
+        <li key=":new" role="none">
+          <div className="tree-row" data-kind={creating.kind} style={{ paddingLeft: indent(depth) }}>
+            <RowIcon kind={creating.kind} name="" open={false} />
+            <NameInput initial="" onCommit={commitName} onCancel={() => setEditing(null)} />
+          </div>
+        </li>
+      )
+    }
+    if (listing === null) return rows
+    if ('error' in listing) {
+      rows.push(
+        <li key=":error" className="tree-note" style={{ paddingLeft: indent(depth) }}>
+          {listing.error}
+        </li>
+      )
+      return rows
+    }
+    if (listing.entries.length === 0 && depth === 0 && !creating) {
+      rows.push(
+        <li key=":empty" className="tree-note">
+          {t('tree.empty')}
+        </li>
+      )
+    }
+    for (const entry of listing.entries) {
+      const open = entry.kind === 'dir' && expanded.has(entry.path)
+      const renaming = editing?.mode === 'rename' && editing.path === entry.path
+      const intoDir = entry.kind === 'dir' ? entry.path : dir
+      rows.push(
+        <li key={entry.path} role="none">
+          <div
+            role="treeitem"
+            tabIndex={0}
+            className="tree-row"
+            aria-expanded={entry.kind === 'dir' ? open : undefined}
+            aria-selected={entry.path === selected?.path}
+            aria-label={entry.name}
+            data-kind={entry.kind}
+            data-path={entry.path}
+            data-drop-target={entry.kind === 'dir' && dropDir === entry.path}
+            style={{ paddingLeft: indent(depth) }}
+            title={entry.name}
+            draggable={!renaming}
+            onClick={() => !renaming && activate(entry)}
+            onKeyDown={(event) => onRowKeyDown(event, entry)}
+            onContextMenu={(event: MouseEvent) => {
+              event.preventDefault()
+              event.stopPropagation()
+              setSelected({ path: entry.path, kind: entry.kind })
+              void showMenu(entry)
+            }}
+            onDragStart={(event) => {
+              dragged.current = entry.path
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', entry.name)
+            }}
+            onDragEnd={() => {
+              dragged.current = null
+              setDropDir(null)
+            }}
+            onDragOver={(event) => onDragOver(event, intoDir)}
+            onDrop={(event) => onDrop(event, intoDir)}
+          >
+            <RowIcon kind={entry.kind} name={entry.name} open={open} />
+            {renaming ? (
+              <NameInput
+                initial={entry.name}
+                onCommit={commitName}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <span className="tree-name">{entry.name}</span>
+            )}
+          </div>
+          {open && <ul role="group">{renderDir(entry.path, depth + 1)}</ul>}
+        </li>
+      )
+    }
+    return rows
+  }
+
   return (
-    <nav className="file-tree" aria-label={t('tree.title')}>
+    <nav
+      className="file-tree"
+      aria-label={t('tree.title')}
+      data-drop-target={dropDir === ''}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        void showMenu(null)
+      }}
+      onDragOver={(event) => onDragOver(event, '')}
+      onDrop={(event) => onDrop(event, '')}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropDir(null)
+      }}
+    >
       <div className="file-tree-header">
         <span>{t('tree.title')}</span>
-        <button type="button" className="icon-button" title={t('tree.refresh')} aria-label={t('tree.refresh')} onClick={refresh}>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M13 8a5 5 0 1 1-1.5-3.6M13 3v2.5h-2.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        <span className="file-tree-actions">
+          <HeaderButton label={t('tree.newFile')} onClick={() => startCreate(targetDir(), 'file')}>
+            <path d="M4 1.8h5l3 3v9.4H4z M9 1.8v3h3" />
+            <path d="M8 7.5v4M6 9.5h4" />
+          </HeaderButton>
+          <HeaderButton label={t('tree.newFolder')} onClick={() => startCreate(targetDir(), 'dir')}>
+            <path d="M1.8 4.2c0-.6.4-1 1-1h3l1.4 1.5h6c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z" />
+            <path d="M8 7.2v3.6M6.2 9h3.6" />
+          </HeaderButton>
+          <HeaderButton label={t('tree.refresh')} onClick={refresh}>
+            <path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v2.5h-2.5" />
+          </HeaderButton>
+        </span>
       </div>
       <ul role="tree" className="tree-root">
         {renderDir('', 0)}
       </ul>
     </nav>
   )
-}
+})
 
 function indent(depth: number): number {
-  return 10 + depth * 14
+  return 8 + depth * 14
 }
 
-function Chevron({ visible, open }: { visible: boolean; open: boolean }) {
+function HeaderButton(props: { label: string; onClick(): void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      title={props.label}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      <svg
+        viewBox="0 0 16 16"
+        width="14"
+        height="14"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {props.children}
+      </svg>
+    </button>
+  )
+}
+
+/** Folders show a chevron, files an icon for their type. */
+function RowIcon({ kind, name, open }: { kind: EntryKind; name: string; open: boolean }) {
+  if (kind === 'file') return <FileIcon name={name} />
   return (
     <svg
       className="tree-chevron"
@@ -124,9 +458,79 @@ function Chevron({ visible, open }: { visible: boolean; open: boolean }) {
       width="12"
       height="12"
       aria-hidden="true"
-      style={{ visibility: visible ? 'visible' : 'hidden', transform: open ? 'rotate(90deg)' : undefined }}
+      style={{ transform: open ? 'rotate(90deg)' : undefined }}
     >
       <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+interface NameInputProps {
+  initial: string
+  /** Resolves to an error message to show, or null when the name was accepted. */
+  onCommit(value: string): Promise<string | null>
+  onCancel(): void
+}
+
+/** The text field for typing a name in place, for a new entry or a rename. */
+function NameInput({ initial, onCommit, onCancel }: NameInputProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const busy = useRef(false)
+  const done = useRef(false)
+
+  useEffect(() => {
+    const element = input.current
+    if (!element) return
+    element.focus()
+    // Select the name without its extension, which is the part usually changed.
+    element.setSelectionRange(0, splitExtension(initial).stem.length)
+  }, [initial])
+
+  const commit = async (): Promise<void> => {
+    if (busy.current || done.current) return
+    busy.current = true
+    const message = await onCommit(input.current?.value ?? '')
+    busy.current = false
+    if (message === null) done.current = true
+    else setError(message)
+  }
+
+  return (
+    <span className="tree-input-wrap">
+      <input
+        ref={input}
+        className="tree-input"
+        defaultValue={initial}
+        spellCheck={false}
+        aria-label={t('tree.nameLabel')}
+        aria-invalid={error !== null}
+        onClick={(event) => event.stopPropagation()}
+        onChange={() => setError(null)}
+        onKeyDown={(event) => {
+          // Enter that picks an input method candidate is not the end of the name.
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void commit()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            done.current = true
+            onCancel()
+          }
+        }}
+        onBlur={() => {
+          if (done.current) return
+          // Leaving the field keeps a valid name and drops an invalid one.
+          if (error !== null) onCancel()
+          else void commit().then(() => !done.current && onCancel())
+        }}
+      />
+      {error !== null && (
+        <span className="tree-input-error" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
   )
 }

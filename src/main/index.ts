@@ -3,10 +3,21 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
-import type { MenuCommand, WorkspaceInfo } from '../shared/api'
+import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
 import { createTranslator, pickLocale } from '../shared/i18n'
 import type { Locale, Translate } from '../shared/i18n'
-import { listDir, readTextFile, WorkspaceError, writeTextFile } from './workspace'
+import { baseName } from '../shared/paths'
+import { watchWorkspace } from './watcher'
+import {
+  createEntry,
+  fileMtime,
+  listDir,
+  moveEntry,
+  readTextFile,
+  resolveExistingEntry,
+  WorkspaceError,
+  writeTextFile
+} from './workspace'
 
 const isMac = process.platform === 'darwin'
 
@@ -16,6 +27,7 @@ if (process.env.STEMMA_USER_DATA) {
 }
 
 let workspaceRoot: string | null = null
+let stopWatching: (() => void) | null = null
 let mainWindow: BrowserWindow | null = null
 let quitting = false
 
@@ -60,6 +72,15 @@ function workspaceInfo(root: string): WorkspaceInfo {
   return { root, name: path.basename(root) }
 }
 
+/** Makes `root` the open workspace and reports changes on disk inside it to the page. */
+function setWorkspace(root: string): void {
+  stopWatching?.()
+  workspaceRoot = root
+  stopWatching = watchWorkspace(root, (paths) => {
+    mainWindow?.webContents.send(IPC.fsChanged, paths)
+  })
+}
+
 function requireWorkspace(): string {
   if (!workspaceRoot) throw new Error(t('error.noFolder'))
   return workspaceRoot
@@ -80,7 +101,7 @@ function registerIpc(): void {
     })
     const picked = result.filePaths[0]
     if (result.canceled || !picked) return null
-    workspaceRoot = picked
+    setWorkspace(picked)
     await saveState({ lastWorkspace: picked })
     return workspaceInfo(picked)
   })
@@ -107,6 +128,88 @@ function registerIpc(): void {
       )
     )
   )
+
+  ipcMain.handle(IPC.fsMtime, (_event, file: unknown) =>
+    localized(() => fileMtime(requireWorkspace(), asString(file)))
+  )
+
+  ipcMain.handle(IPC.fsCreate, (_event, target: unknown, kind: unknown) =>
+    localized(() =>
+      createEntry(requireWorkspace(), asString(target), kind === 'dir' ? 'dir' : 'file')
+    )
+  )
+
+  ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>
+    localized(() => moveEntry(requireWorkspace(), asString(from), asString(to)))
+  )
+
+  ipcMain.handle(IPC.fsTrash, (_event, target: unknown) =>
+    localized(async () => {
+      const relPath = asString(target)
+      const absolute = await resolveExistingEntry(requireWorkspace(), relPath)
+      if (!mainWindow) return false
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        buttons: [t('dialog.cancel'), t('dialog.trash.confirm')],
+        defaultId: 1,
+        cancelId: 0,
+        message: t('dialog.trash.message', { name: baseName(relPath) }),
+        detail: t('dialog.trash.detail')
+      })
+      if (response !== 1) return false
+      await shell.trashItem(absolute)
+      return true
+    })
+  )
+
+  ipcMain.handle(IPC.fsReveal, (_event, target: unknown) =>
+    localized(async () => {
+      shell.showItemInFolder(await resolveExistingEntry(requireWorkspace(), asString(target)))
+    })
+  )
+
+  ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || !Array.isArray(items)) return null
+    return showContextMenu(window, items as ContextMenuItem[])
+  })
+}
+
+/** Shows a native menu at the pointer and resolves to the id of the chosen item. */
+function showContextMenu(window: BrowserWindow, items: ContextMenuItem[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    const template = items.map((item): MenuItemConstructorOptions => {
+      if ('type' in item) return { type: 'separator' }
+      return {
+        label: String(item.label),
+        enabled: item.enabled !== false,
+        click: () => resolve(String(item.id))
+      }
+    })
+    Menu.buildFromTemplate(template).popup({
+      window,
+      // Closing the menu can be reported just before the click on an item,
+      // so give the click a moment to win.
+      callback: () => setTimeout(() => resolve(null), 100)
+    })
+  })
+}
+
+/** The Cut, Copy and Paste menu for a right-click on text. */
+function showEditMenu(window: BrowserWindow, params: Electron.ContextMenuParams): void {
+  const { editFlags } = params
+  const template: MenuItemConstructorOptions[] = params.isEditable
+    ? [
+        { role: 'cut', label: t('menu.cut'), enabled: editFlags.canCut },
+        { role: 'copy', label: t('menu.copy'), enabled: editFlags.canCopy },
+        { role: 'paste', label: t('menu.paste'), enabled: editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', label: t('menu.selectAll'), enabled: editFlags.canSelectAll }
+      ]
+    : params.selectionText.trim()
+      ? [{ role: 'copy', label: t('menu.copy') }]
+      : []
+  if (template.length > 0) Menu.buildFromTemplate(template).popup({ window })
 }
 
 /** Runs a file operation and puts its known errors into the interface language. */
@@ -138,6 +241,11 @@ function buildMenu(): Menu {
     {
       label: t('menu.file'),
       submenu: [
+        {
+          label: t('menu.newFile'),
+          accelerator: 'CmdOrCtrl+N',
+          click: () => sendMenuCommand('new-file')
+        },
         {
           label: t('menu.openFolder'),
           accelerator: 'CmdOrCtrl+O',
@@ -253,6 +361,7 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
+  window.webContents.on('context-menu', (_event, params) => showEditMenu(window, params))
 
   // Give the renderer a chance to save unsaved documents before closing, and
   // ask before throwing away anything that could not be saved.
@@ -314,7 +423,7 @@ async function restoreWorkspace(): Promise<void> {
   const fromEnv = process.env.STEMMA_WORKSPACE
   const candidate = fromEnv ?? (await loadState()).lastWorkspace
   if (candidate && (await isDirectory(candidate))) {
-    workspaceRoot = candidate
+    setWorkspace(candidate)
   }
 }
 
@@ -337,6 +446,8 @@ void app.whenReady().then(async () => {
 app.on('before-quit', () => {
   quitting = true
 })
+
+app.on('will-quit', () => stopWatching?.())
 
 app.on('window-all-closed', () => {
   if (!isMac) app.quit()

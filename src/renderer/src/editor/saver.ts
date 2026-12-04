@@ -43,6 +43,11 @@ export class DocumentSaver {
     return this.state
   }
 
+  /** The modification time of the version on disk that the editor is based on. */
+  get diskMtimeMs(): number {
+    return this.mtimeMs
+  }
+
   /** Call after every edit. */
   markChanged(): void {
     this.version++
@@ -67,6 +72,14 @@ export class DocumentSaver {
     this.mtimeMs = mtimeMs
     this.conflict = false
     this.savedVersion = this.version
+    this.setState('saved')
+  }
+
+  /** Gives up unsaved changes, for a document whose file is being deleted. */
+  discard(): void {
+    clearTimeout(this.timer)
+    this.savedVersion = this.version
+    this.conflict = false
     this.setState('saved')
   }
 

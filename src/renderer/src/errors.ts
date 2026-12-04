@@ -4,7 +4,3 @@ export function describeError(error: unknown): string {
   // Electron prefixes errors thrown in IPC handlers with the channel name.
   return message.replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, '')
 }
-
-export function baseName(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1)
-}

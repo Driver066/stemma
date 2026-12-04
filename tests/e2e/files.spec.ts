@@ -1,0 +1,274 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import {
+  app,
+  chooseFromNextMenu,
+  editor,
+  modifier,
+  page,
+  readFile,
+  treeItem,
+  useWorkspace,
+  workspace
+} from './harness'
+
+useWorkspace()
+
+const nameField = () => page.getByRole('textbox', { name: 'Name' })
+const title = () => page.locator('.cm-inline-title')
+
+test('creates a note from the sidebar and opens it ready for typing', async () => {
+  await page.getByRole('button', { name: 'New File', exact: true }).click()
+  await nameField().fill('Lecture 5')
+  await nameField().press('Enter')
+
+  // A name without an extension becomes a Markdown note.
+  const panel = editor('Lecture 5.md')
+  await expect(panel).toBeVisible()
+  await expect(treeItem('Lecture 5.md')).toHaveAttribute('aria-selected', 'true')
+  await expect(title()).toHaveText('Lecture 5')
+
+  await page.keyboard.type('first line')
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('Lecture 5.md')).toBe('first line')
+})
+
+test('creates a folder inside the selected folder', async () => {
+  await treeItem('notes').click()
+  await page.getByRole('button', { name: 'New Folder' }).click()
+  await nameField().fill('drafts')
+  await nameField().press('Enter')
+
+  await expect(treeItem('drafts')).toBeVisible()
+  expect((await fs.stat(path.join(workspace, 'notes', 'drafts'))).isDirectory()).toBe(true)
+})
+
+test('starts a new file from the File menu command', async () => {
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-file')
+  )
+  await nameField().fill('scratch.py')
+  await nameField().press('Enter')
+  await expect(editor('scratch.py')).toBeVisible()
+})
+
+test('does not replace an existing file when creating or renaming', async () => {
+  await page.getByRole('button', { name: 'New File', exact: true }).click()
+  await nameField().fill('README.md')
+  await nameField().press('Enter')
+  await expect(page.locator('.tree-input-error')).toContainText('already exists')
+  await nameField().press('Escape')
+  await expect(nameField()).toHaveCount(0)
+
+  await treeItem('notes').click()
+  await treeItem('hw1.md').focus()
+  await page.keyboard.press('F2')
+  await nameField().fill('.hidden')
+  await nameField().press('Enter')
+  await expect(page.locator('.tree-input-error')).toContainText('cannot be used')
+  await nameField().press('Escape')
+
+  expect(await readFile('README.md')).toBe('Coursework\n')
+  expect(await readFile('notes/hw1.md')).toContain('Homework 1')
+})
+
+test('shows files that another program creates or deletes', async () => {
+  await treeItem('notes').click()
+  await fs.writeFile(path.join(workspace, 'from-outside.md'), 'hello\n')
+  await fs.writeFile(path.join(workspace, 'notes', 'hw2.md'), 'more\n')
+  await expect(treeItem('from-outside.md')).toBeVisible()
+  await expect(treeItem('hw2.md')).toBeVisible()
+
+  await fs.rm(path.join(workspace, 'notes', 'hw1.md'))
+  await expect(treeItem('hw1.md')).toHaveCount(0)
+})
+
+test('updates an open document that another program changed', async () => {
+  await treeItem('README.md').click()
+  const panel = editor('README.md')
+  await expect(panel.locator('.cm-line').first()).toHaveText('Coursework')
+
+  await fs.writeFile(path.join(workspace, 'README.md'), 'Coursework\nadded elsewhere\n')
+  await expect(panel.locator('.cm-line').nth(1)).toHaveText('added elsewhere')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+
+  // The document is still in step with the disk: a later edit saves normally.
+  await panel.locator('.cm-line').first().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('mine')
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('README.md')).toBe('Coursework\nadded elsewhere\nmine')
+})
+
+test('closes the tab of a file that another program deleted', async () => {
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await fs.rm(path.join(workspace, 'README.md'))
+  await expect(page.locator('.dv-tab')).toHaveCount(0)
+  // Closing the tab must not write the file back.
+  await page.waitForTimeout(300)
+  expect(await readFile('README.md')).toBeNull()
+})
+
+test('renames an open file from the context menu and keeps editing it', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const before = editor('notes/hw1.md')
+  await before.locator('.cm-line').first().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('unsaved edit')
+
+  await chooseFromNextMenu('Rename')
+  await treeItem('hw1.md').click({ button: 'right' })
+  await expect(nameField()).toHaveValue('hw1.md')
+  await nameField().fill('homework-1.md')
+  await nameField().press('Enter')
+
+  const after = editor('notes/homework-1.md')
+  await expect(after).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await expect(page.locator('.dv-tab')).toContainText('homework-1.md')
+  await expect(treeItem('homework-1.md')).toHaveAttribute('aria-selected', 'true')
+  // The edit made before the rename moved with the file.
+  expect(await readFile('notes/homework-1.md')).toContain('unsaved edit')
+
+  await after.locator('.cm-line').first().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type(' and more')
+  await expect(after).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('notes/homework-1.md')).toContain('unsaved edit and more')
+  expect(await readFile('notes/hw1.md')).toBeNull()
+})
+
+test('renames a note by editing the title above its text', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await expect(title()).toHaveText('hw1')
+
+  await title().click()
+  await page.keyboard.press(`${modifier}+A`)
+  await page.keyboard.type('Week 1 problems')
+  await page.keyboard.press('Enter')
+
+  await expect(editor('notes/Week 1 problems.md')).toBeVisible()
+  await expect(treeItem('Week 1 problems.md')).toBeVisible()
+  expect(await readFile('notes/Week 1 problems.md')).toContain('Homework 1')
+  expect(await readFile('notes/hw1.md')).toBeNull()
+
+  // Enter moved on to the text, so typing continues in the document.
+  await page.keyboard.type('X')
+  await expect(editor('notes/Week 1 problems.md').locator('.cm-line').first()).toHaveText(
+    'X# Homework 1'
+  )
+  // The title is not part of the file.
+  await expect(editor('notes/Week 1 problems.md')).toHaveAttribute('data-save-state', 'saved', {
+    timeout: 5000
+  })
+  expect(await readFile('notes/Week 1 problems.md')).toBe('X# Homework 1\n\nNewton: $F = ma$\n')
+})
+
+test('puts the old title back when the new one is taken', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'taken.md'), 'other\n')
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await title().click()
+  await page.keyboard.press(`${modifier}+A`)
+  await page.keyboard.type('taken')
+  await page.keyboard.press('Enter')
+
+  await expect(page.locator('.app-notice')).toContainText('already exists')
+  await expect(title()).toHaveText('hw1')
+  expect(await readFile('notes/taken.md')).toBe('other\n')
+  expect(await readFile('notes/hw1.md')).toContain('Homework 1')
+})
+
+test('moves a file into a folder by dragging, taking its tab along', async () => {
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+
+  await treeItem('README.md').dragTo(treeItem('notes'))
+
+  await expect(editor('notes/README.md')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  expect(await readFile('notes/README.md')).toBe('Coursework\n')
+  expect(await readFile('README.md')).toBeNull()
+  // The folder it went into opens to show it.
+  await expect(treeItem('hw1.md')).toBeVisible()
+})
+
+test('moves a folder with an open file inside it', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await treeItem('notes').dragTo(treeItem('code'))
+
+  await expect(editor('code/notes/hw1.md')).toBeVisible()
+  expect(await readFile('code/notes/hw1.md')).toContain('Homework 1')
+  await expect(treeItem('hw1.md')).toBeVisible()
+})
+
+test('moves a file to the trash after asking, and closes its tab', async () => {
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+
+  // Answer the confirmation and stand in for the system trash.
+  const answer = async (response: number): Promise<void> => {
+    await app.evaluate(({ dialog, shell }, chosen) => {
+      const state = globalThis as { trashed?: string[] }
+      state.trashed ??= []
+      dialog.showMessageBox = (async () => ({ response: chosen, checkboxChecked: false })) as never
+      shell.trashItem = async (target: string) => {
+        state.trashed?.push(target)
+      }
+    }, response)
+  }
+  const trashed = (): Promise<string[]> =>
+    app.evaluate(() => (globalThis as { trashed?: string[] }).trashed ?? [])
+
+  await answer(0) // Cancel
+  await chooseFromNextMenu('Move to Trash')
+  await treeItem('README.md').click({ button: 'right' })
+  await page.waitForTimeout(300)
+  expect(await trashed()).toEqual([])
+  await expect(editor('README.md')).toBeVisible()
+
+  await answer(1) // Move to Trash
+  await chooseFromNextMenu('Move to Trash')
+  await treeItem('README.md').click({ button: 'right' })
+  await expect(page.locator('.dv-tab')).toHaveCount(0)
+  expect(await trashed()).toEqual([path.join(await fs.realpath(workspace), 'README.md')])
+})
+
+test('shows in the status bar and on the tab whether the document is saved', async () => {
+  await treeItem('code').click()
+  await treeItem('util.py').click()
+  const status = page.locator('.status-bar')
+  const tab = page.locator('.editor-tab')
+  await expect(status).toContainText('Saved')
+  await expect(status).toContainText('Python')
+  await expect(tab).toHaveAttribute('data-unsaved', 'false')
+
+  await editor('code/util.py').locator('.cm-line').nth(1).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' # edit')
+  await expect(status).toContainText('Unsaved changes')
+  await expect(status).toContainText('Ln 2, Col 31')
+  await expect(tab).toHaveAttribute('data-unsaved', 'true')
+
+  await expect(status).toContainText('Saved', { timeout: 5000 })
+  await expect(tab).toHaveAttribute('data-unsaved', 'false')
+})
+
+test('moves between the title and the text with the arrow keys', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await editor('notes/hw1.md').locator('.cm-line').first().click()
+
+  await page.keyboard.press('ArrowUp')
+  await expect(title()).toBeFocused()
+  await page.keyboard.type(' v2')
+  await page.keyboard.press('ArrowDown')
+
+  await expect(editor('notes/hw1 v2.md').locator('.cm-content')).toBeFocused()
+  expect(await readFile('notes/hw1 v2.md')).toContain('Homework 1')
+})

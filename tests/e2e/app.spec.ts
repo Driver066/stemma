@@ -1,56 +1,9 @@
-import { _electron as electron, expect, test } from '@playwright/test'
-import type { ElectronApplication, Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { app, editor, launch, modifier, page, useWorkspace, workspace } from './harness'
 
-let base: string
-let workspace: string
-let app: ElectronApplication
-let page: Page
-
-const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
-
-async function launch(locale = 'en'): Promise<void> {
-  app = await electron.launch({
-    // Chromium's sandbox cannot start as root, which is how CI containers run.
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: {
-      ...process.env,
-      STEMMA_WORKSPACE: workspace,
-      STEMMA_USER_DATA: path.join(base, 'user-data'),
-      // The tests check interface text, so they must not follow the system language.
-      STEMMA_LOCALE: locale
-    }
-  })
-  page = await app.firstWindow()
-  await page.waitForSelector('.file-tree')
-}
-
-function editor(file: string) {
-  return page.locator(`.editor-panel[data-path="${file}"]`)
-}
-
-test.beforeEach(async () => {
-  base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-e2e-'))
-  workspace = path.join(base, 'coursework')
-  await fs.mkdir(path.join(workspace, 'notes'), { recursive: true })
-  await fs.mkdir(path.join(workspace, 'code'))
-  await fs.writeFile(
-    path.join(workspace, 'notes', 'hw1.md'),
-    '# Homework 1\n\nNewton: $F = ma$\n'
-  )
-  await fs.writeFile(path.join(workspace, 'code', 'util.py'), 'def area(r):\n    return 3.14 * r * r\n')
-  await fs.writeFile(path.join(workspace, 'README.md'), 'Coursework\n')
-  await fs.writeFile(path.join(base, 'outside.txt'), 'private')
-  await launch()
-})
-
-test.afterEach(async () => {
-  // A test may already have closed the app.
-  await app.close().catch(() => undefined)
-  await fs.rm(base, { recursive: true, force: true })
-})
+useWorkspace()
 
 test('shows the workspace with folders before files', async () => {
   await expect(page.locator('.title-bar-title')).toHaveText('coursework')
@@ -116,19 +69,20 @@ test('does not overwrite a file that changed on disk', async () => {
   const panel = editor('README.md')
   await expect(panel.locator('.cm-content')).toContainText('Coursework')
 
-  // Another program edits the file while it is open.
+  await panel.locator('.cm-line').first().click()
+  await page.keyboard.type('my edit ')
+
+  // Another program edits the file before the edit above has been saved.
   const file = path.join(workspace, 'README.md')
   await fs.writeFile(file, 'Edited in another app\n')
   const later = new Date(Date.now() + 10_000)
   await fs.utimes(file, later, later)
 
-  await panel.locator('.cm-content').click()
-  await page.keyboard.type('my edit ')
   await expect(panel.getByRole('alert')).toContainText('changed outside Stemma', { timeout: 5000 })
   expect(await fs.readFile(file, 'utf8')).toBe('Edited in another app\n')
 
   await panel.getByRole('button', { name: 'Reload from disk' }).click()
-  await expect(panel.locator('.cm-content')).toHaveText('Edited in another app')
+  await expect(panel.locator('.cm-line').first()).toHaveText('Edited in another app')
   await expect(panel.getByRole('alert')).toHaveCount(0)
 })
 
