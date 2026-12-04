@@ -129,18 +129,62 @@ export async function moveEntry(root: string, relFrom: string, relTo: string): P
 
   const source = await lstatOrNull(from)
   if (!source) throw new WorkspaceError('not-found', 'File not found')
-  if (!path.relative(from, to).startsWith('..')) {
-    throw new WorkspaceError('into-itself', 'A folder cannot be moved into itself')
-  }
   const existing = await lstatOrNull(to)
   // On a file system that ignores case, "Notes.md" and "notes.md" are the
   // same file, and changing only the case is a rename, not a collision.
-  const sameFile = existing && existing.ino === source.ino && existing.dev === source.dev
-  if (existing && !sameFile) {
-    throw new WorkspaceError('exists', 'Something with that name already exists')
+  const sameEntry =
+    existing !== null && existing.ino === source.ino && existing.dev === source.dev
+  if (sameEntry) {
+    await fs.rename(from, to).catch((error: unknown) => {
+      throw translateFsError(error)
+    })
+    return
   }
+  if (!path.relative(from, to).startsWith('..')) {
+    throw new WorkspaceError('into-itself', 'A folder cannot be moved into itself')
+  }
+
+  // rename() replaces whatever is at the destination, and a check beforehand
+  // would leave a gap in which another move or another program could put
+  // something there. So the destination is first claimed with an empty
+  // placeholder, which fails if anything exists, and the rename then replaces
+  // only that placeholder.
+  const placeholder = await claimDestination(to, source.isDirectory())
   try {
     await fs.rename(from, to)
+  } catch (error) {
+    await placeholder.release()
+    throw translateFsError(error)
+  }
+}
+
+/**
+ * Creates an empty placeholder at `target`, failing if anything is there.
+ * `release` removes the placeholder again if it is still empty.
+ */
+async function claimDestination(
+  target: string,
+  isDirectory: boolean
+): Promise<{ release(): Promise<void> }> {
+  try {
+    if (!isDirectory) {
+      await (await fs.open(target, 'wx')).close()
+      return {
+        async release() {
+          const stat = await lstatOrNull(target)
+          if (stat?.isFile() && stat.size === 0) await fs.rm(target, { force: true })
+        }
+      }
+    }
+    // Windows refuses to rename a folder onto an existing one, so there the
+    // rename itself is the guard and a placeholder would only get in the way.
+    if (process.platform === 'win32') {
+      if (await lstatOrNull(target)) throw Object.assign(new Error('exists'), { code: 'EEXIST' })
+      return { release: async () => undefined }
+    }
+    await fs.mkdir(target)
+    // rmdir only removes an empty folder, which is exactly the placeholder.
+    return { release: () => fs.rmdir(target).catch(() => undefined) }
   } catch (error) {
     throw translateFsError(error)
   }

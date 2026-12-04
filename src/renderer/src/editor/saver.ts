@@ -27,6 +27,7 @@ export class DocumentSaver {
   private mtimeMs: number
   private conflict = false
   private disposed = false
+  private paused = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private queue: Promise<void> = Promise.resolve()
   private state: SaveState = 'saved'
@@ -75,6 +76,24 @@ export class DocumentSaver {
     this.setState('saved')
   }
 
+  /**
+   * Stops saving until `resume` is called, and resolves once a save that was
+   * already under way has finished. Used while the file may be deleted, so
+   * that a save cannot bring it back.
+   */
+  pause(): Promise<void> {
+    this.paused = true
+    clearTimeout(this.timer)
+    return this.queue
+  }
+
+  /** Saves again after `pause`, including edits made in the meantime. */
+  resume(): void {
+    if (!this.paused) return
+    this.paused = false
+    if (this.isDirty && !this.conflict) this.schedule()
+  }
+
   /** Gives up unsaved changes, for a document whose file is being deleted. */
   discard(): void {
     clearTimeout(this.timer)
@@ -90,7 +109,7 @@ export class DocumentSaver {
 
   private schedule(): void {
     clearTimeout(this.timer)
-    if (this.disposed) return
+    if (this.disposed || this.paused) return
     this.timer = setTimeout(() => void this.flush(), this.options.delayMs)
   }
 
@@ -101,7 +120,7 @@ export class DocumentSaver {
   }
 
   private async save(force: boolean): Promise<void> {
-    if (!force && (this.conflict || !this.isDirty)) return
+    if (this.paused || (!force && (this.conflict || !this.isDirty))) return
 
     const version = this.version
     this.setState('saving')

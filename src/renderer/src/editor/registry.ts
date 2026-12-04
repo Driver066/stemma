@@ -94,6 +94,18 @@ export function flushDocumentsUnder(path: string): Promise<string[]> {
   return flush(under(path))
 }
 
+/**
+ * Stops the documents at or inside `path` from saving, and waits for saves
+ * that are already under way. Call the returned function to let them save again.
+ */
+export async function pauseDocumentsUnder(path: string): Promise<() => void> {
+  const targets = under(path)
+  await Promise.all(targets.map((document) => document.saver.pause()))
+  return () => {
+    for (const document of targets) document.saver.resume()
+  }
+}
+
 /** Gives up unsaved changes of the documents at or inside `path`. */
 export function discardDocumentsUnder(path: string): void {
   for (const document of under(path)) document.saver.discard()

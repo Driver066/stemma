@@ -4,6 +4,7 @@ import {
   discardDocumentsUnder,
   flushDocumentsUnder,
   moveDocuments,
+  pauseDocumentsUnder,
   syncDocuments
 } from './editor/registry'
 import { describeError } from './errors'
@@ -77,10 +78,18 @@ export async function movePath(from: string, to: string): Promise<string | null>
 
 /** Moves a file or folder to the trash after asking, and closes its tabs. */
 export async function trashPath(path: string): Promise<void> {
+  // A save that is under way, or that starts while the confirmation is
+  // showing, could write the file back after it was deleted. So saving stops
+  // first and only continues if the file stays.
+  const resume = await pauseDocumentsUnder(path)
+  let trashed = false
   try {
-    if (!(await window.stemma.fs.trash(path))) return
+    trashed = await window.stemma.fs.trash(path)
   } catch (error) {
     notices.publish(describeError(error))
+  }
+  if (!trashed) {
+    resume()
     return
   }
   // Unsaved edits belong to a file that is now in the trash.

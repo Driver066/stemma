@@ -168,6 +168,21 @@ test('renames a note by editing the title above its text', async () => {
   expect(await readFile('notes/Week 1 problems.md')).toBe('X# Homework 1\n\nNewton: $F = ma$\n')
 })
 
+test('shows the title when a rename turns a file into a note', async () => {
+  await fs.writeFile(path.join(workspace, 'plan.txt'), 'steps\n')
+  await treeItem('plan.txt').click()
+  await expect(editor('plan.txt')).toBeVisible()
+  await expect(title()).toHaveCount(0)
+
+  await treeItem('plan.txt').focus()
+  await page.keyboard.press('F2')
+  await nameField().fill('plan.md')
+  await nameField().press('Enter')
+
+  await expect(editor('plan.md')).toBeVisible()
+  await expect(title()).toHaveText('plan')
+})
+
 test('puts the old title back when the new one is taken', async () => {
   await fs.writeFile(path.join(workspace, 'notes', 'taken.md'), 'other\n')
   await treeItem('notes').click()
@@ -231,6 +246,13 @@ test('moves a file to the trash after asking, and closes its tab', async () => {
   await page.waitForTimeout(300)
   expect(await trashed()).toEqual([])
   await expect(editor('README.md')).toBeVisible()
+
+  // Saving was held back while the question was showing, and continues now.
+  await editor('README.md').locator('.cm-line').first().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('kept')
+  await expect(editor('README.md')).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('README.md')).toBe('Coursework\nkept')
 
   await answer(1) // Move to Trash
   await chooseFromNextMenu('Move to Trash')

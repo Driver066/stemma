@@ -149,4 +149,49 @@ describe('DocumentSaver', () => {
     await saver.flush()
     expect(saver.currentState).toBe('saved')
   })
+
+  it('does not save while paused, and catches up when resumed', async () => {
+    const { saver, writeSpy, edit } = setup(async () => ({ ok: true, mtimeMs: 200 }))
+
+    edit('a')
+    await saver.pause()
+    await vi.advanceTimersByTimeAsync(5000)
+    await saver.flush()
+    edit('ab')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(saver.isDirty).toBe(true)
+
+    saver.resume()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(writeSpy).toHaveBeenCalledTimes(1)
+    expect(writeSpy).toHaveBeenCalledWith('ab', 100)
+  })
+
+  it('waits for a save that is under way before reporting that it is paused', async () => {
+    let finish: (result: WriteResult) => void = () => undefined
+    const { saver, edit } = setup(() => new Promise((resolve) => (finish = resolve)))
+
+    edit('a')
+    const flushing = saver.flush()
+    await vi.advanceTimersByTimeAsync(0) // let the save start
+    let paused = false
+    const pausing = saver.pause().then(() => (paused = true))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(paused).toBe(false)
+
+    finish({ ok: true, mtimeMs: 200 })
+    await Promise.all([flushing, pausing])
+    expect(paused).toBe(true)
+  })
+
+  it('gives up unsaved changes when discarded', async () => {
+    const { saver, writeSpy, edit } = setup(async () => ({ ok: true, mtimeMs: 200 }))
+    edit('a')
+    saver.discard()
+    await vi.advanceTimersByTimeAsync(5000)
+    await saver.flush()
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(saver.currentState).toBe('saved')
+  })
 })

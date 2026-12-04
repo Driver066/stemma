@@ -20,6 +20,7 @@ import {
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
+import type { FileContent } from '../../../shared/api'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
@@ -147,6 +148,38 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     })
   ).current
 
+  /**
+   * The file's path right now. A rename reaches the panel's own record at
+   * once but `params` only with the next render, and that record is empty
+   * until the first rename.
+   */
+  const pathRef = useRef(path)
+  pathRef.current = path
+  const currentPath = (): string =>
+    (api.getParameters<{ path?: string }>() as { path?: string } | undefined)?.path ??
+    pathRef.current
+
+  /**
+   * Brings the editor in line with the file's current name: the title above
+   * the text, and the editing mode if the extension changed, for example
+   * from notes.txt to notes.md.
+   */
+  const followPath = (view: EditorView): void => {
+    const latest = currentPath()
+    view.dispatch({ effects: setInlineTitle.of(titleOf(latest)) })
+    const kind = fileKind(latest)
+    if (kind === kindRef.current) return
+    kindRef.current = kind
+    void languageSupport(kind).then((language) => {
+      if (viewRef.current !== view || kindRef.current !== kind) return
+      view.dispatch({
+        effects: kindCompartment.reconfigure(kindExtensions(kind, language, titleExtension))
+      })
+      // The title field may only exist since the line above, so set it again.
+      view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+    })
+  }
+
   // A panel shows the same document for its whole life. Renaming the file
   // changes `path` but keeps the editor, its undo history and its cursor.
   useEffect(() => {
@@ -156,10 +189,19 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     void (async () => {
       try {
         const kind = fileKind(path)
-        const [file, language] = await Promise.all([
-          window.stemma.fs.read(path),
-          languageSupport(kind)
-        ])
+        const readFile = async (): Promise<FileContent> => {
+          // The file can be renamed while it is being read. Then read it
+          // again from where it is now.
+          for (;;) {
+            const from = currentPath()
+            try {
+              return await window.stemma.fs.read(from)
+            } catch (error) {
+              if (disposed || currentPath() === from) throw error
+            }
+          }
+        }
+        const [file, language] = await Promise.all([readFile(), languageSupport(kind)])
         if (disposed || !host.current) return
         lineBreakRef.current = detectLineBreak(file.content)
         kindRef.current = kind
@@ -182,8 +224,19 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         // unsaved edits here. With unsaved edits the next save reports a conflict.
         const syncWithDisk = async (secondLook: boolean): Promise<void> => {
           if (disposed || saver.currentState !== 'saved') return
+          // What the editor holds when the look at the disk starts. If the
+          // user edits or saves while the answer is on its way, the answer
+          // is out of date and must not replace the newer text.
+          const text = view.state.doc
+          const basis = saver.diskMtimeMs
+          const unchanged = (): boolean =>
+            !disposed &&
+            saver.currentState === 'saved' &&
+            saver.diskMtimeMs === basis &&
+            view.state.doc === text
+
           const mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
-          if (disposed || mtimeMs === undefined || saver.currentState !== 'saved') return
+          if (mtimeMs === undefined || !unchanged()) return
           if (mtimeMs === null) {
             // Some programs replace a file by deleting and recreating it, so
             // look again before deciding that the file is really gone.
@@ -191,15 +244,15 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             else setTimeout(() => void syncWithDisk(true), 500)
             return
           }
-          if (mtimeMs === saver.diskMtimeMs) return
+          if (mtimeMs === basis) return
           const latest = await window.stemma.fs.read(openDocument.path).catch(() => undefined)
-          if (disposed || !latest || saver.currentState !== 'saved') return
+          if (!latest || !unchanged()) return
           lineBreakRef.current = detectLineBreak(latest.content)
           replaceText(view, latest.content)
           saver.reloaded(latest.mtimeMs)
         }
         const openDocument: OpenDocument = {
-          path,
+          path: currentPath(),
           saver,
           syncWithDisk: () => void syncWithDisk(false)
         }
@@ -222,10 +275,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             ]
           })
         })
-        view.dispatch({ effects: setInlineTitle.of(titleOf(path)) })
         const unregister = registerDocument(openDocument)
         viewRef.current = view
         documentRef.current = openDocument
+        followPath(view)
         setLoad({ kind: 'ready' })
         if (api.isActive) view.focus()
 
@@ -252,22 +305,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     // Runs once on purpose: see the comment above this effect.
   }, [])
 
-  // Follow a rename: show the new title, and switch the editing mode if the
-  // extension changed, for example from notes.txt to notes.md.
+  // Follow a rename.
   useEffect(() => {
-    const view = viewRef.current
-    if (!view) return
-    view.dispatch({ effects: setInlineTitle.of(titleOf(path)) })
-    const kind = fileKind(path)
-    if (kind === kindRef.current) return
-    kindRef.current = kind
-    void languageSupport(kind).then((language) => {
-      if (viewRef.current !== view || kindRef.current !== kind) return
-      view.dispatch({
-        effects: kindCompartment.reconfigure(kindExtensions(kind, language, titleExtension))
-      })
-    })
-  }, [path, kindCompartment, titleExtension])
+    if (viewRef.current) followPath(viewRef.current)
+    // `followPath` reads the current path itself; `path` is what triggers it.
+  }, [path])
 
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {

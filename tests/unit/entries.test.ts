@@ -92,6 +92,50 @@ describe('moveEntry', () => {
     expect(await read('notes', 'README.md')).toBe('other\n')
   })
 
+  it('lets only one of two moves to the same new name succeed', async () => {
+    for (let round = 0; round < 20; round++) {
+      await fs.writeFile(path.join(root, 'a.md'), 'from a')
+      await fs.writeFile(path.join(root, 'b.md'), 'from b')
+
+      const results = await Promise.allSettled([
+        moveEntry(root, 'a.md', 'target.md'),
+        moveEntry(root, 'b.md', 'target.md')
+      ])
+
+      const failed = results.filter((result) => result.status === 'rejected')
+      expect(failed).toHaveLength(1)
+      expect(failed[0]).toMatchObject({ reason: { code: 'exists' } })
+      // The file that lost is still where it was, with its content.
+      const winner = results[0].status === 'fulfilled' ? 'a' : 'b'
+      const loser = winner === 'a' ? 'b' : 'a'
+      expect(await read('target.md')).toBe(`from ${winner}`)
+      expect(await read(`${loser}.md`)).toBe(`from ${loser}`)
+      await fs.rm(path.join(root, 'target.md'))
+      await fs.rm(path.join(root, `${loser}.md`))
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'lets only one of two folder moves to the same new name succeed',
+    async () => {
+      await fs.mkdir(path.join(root, 'one'))
+      await fs.writeFile(path.join(root, 'one', 'x.md'), '1')
+      await fs.mkdir(path.join(root, 'two'))
+      await fs.writeFile(path.join(root, 'two', 'y.md'), '2')
+
+      const results = await Promise.allSettled([
+        moveEntry(root, 'one', 'merged'),
+        moveEntry(root, 'two', 'merged')
+      ])
+
+      expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+      const kept = await fs.readdir(path.join(root, 'merged'))
+      expect(kept).toHaveLength(1)
+      // Nothing was lost: the other folder is still in place.
+      expect(await exists(kept[0] === 'x.md' ? 'two' : 'one')).toBe(true)
+    }
+  )
+
   it('refuses to move a folder into itself', async () => {
     await expect(moveEntry(root, 'notes', 'notes/inner/notes')).rejects.toMatchObject({
       code: 'into-itself'
