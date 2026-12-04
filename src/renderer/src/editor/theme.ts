@@ -1,0 +1,114 @@
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import type { Extension } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { tags as t } from '@lezer/highlight'
+
+/**
+ * The editor takes all of its colors from CSS variables defined in
+ * styles.css, so it follows the light and dark themes without being rebuilt.
+ */
+const baseTheme = EditorView.theme({
+  '&': {
+    height: '100%',
+    color: 'var(--text)',
+    backgroundColor: 'var(--surface)',
+    fontSize: '15px'
+  },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono)',
+    lineHeight: '1.6',
+    overflow: 'auto'
+  },
+  '.cm-content': {
+    padding: '20px 0 40vh',
+    caretColor: 'var(--accent)'
+  },
+  '.cm-line': { padding: '0 24px' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
+    { backgroundColor: 'var(--selection)' },
+  '.cm-activeLine': { backgroundColor: 'transparent' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--surface)',
+    color: 'var(--text-faint)',
+    border: 'none',
+    paddingLeft: '8px'
+  },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--text-muted)' },
+  '.cm-foldPlaceholder': {
+    backgroundColor: 'var(--hover)',
+    border: 'none',
+    color: 'var(--text-muted)'
+  },
+  '.cm-panels': {
+    backgroundColor: 'var(--chrome)',
+    color: 'var(--text)',
+    borderColor: 'var(--border)'
+  },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
+  '.cm-textfield': {
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)',
+    borderRadius: '4px'
+  },
+  '.cm-button': {
+    backgroundImage: 'none',
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)',
+    borderRadius: '4px'
+  },
+  '.cm-searchMatch': { backgroundColor: 'var(--search-match)' },
+  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--search-match-active)' },
+  '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': {
+    backgroundColor: 'var(--hover)',
+    outline: '1px solid var(--border-strong)'
+  },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)',
+    borderRadius: '6px',
+    boxShadow: 'var(--shadow)'
+  },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--accent)',
+    color: '#fff'
+  }
+})
+
+/** Prose files read like a page: a proportional font and a comfortable measure. */
+const proseTheme = EditorView.theme({
+  '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7' },
+  '.cm-content': { maxWidth: '46rem', margin: '0 auto', fontSize: '16px' }
+})
+
+const highlightStyle = HighlightStyle.define([
+  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
+  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3' },
+  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700' },
+  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '700' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: 'var(--accent)' },
+  { tag: t.url, color: 'var(--accent)' },
+  { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
+  { tag: t.quote, color: 'var(--text-muted)' },
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syntax-comment)', fontStyle: 'italic' },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], color: 'var(--syntax-keyword)' },
+  { tag: [t.string, t.special(t.string), t.character], color: 'var(--syntax-string)' },
+  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syntax-number)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: 'var(--syntax-function)' },
+  { tag: [t.typeName, t.className, t.namespace], color: 'var(--syntax-type)' },
+  { tag: [t.tagName, t.attributeName], color: 'var(--syntax-keyword)' },
+  { tag: t.definition(t.variableName), color: 'var(--text)' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-muted)' },
+  { tag: t.invalid, color: 'var(--danger)' }
+])
+
+export function editorTheme(prose: boolean): Extension {
+  // Earlier themes win, so the prose overrides come first.
+  return [prose ? proseTheme : [], baseTheme, syntaxHighlighting(highlightStyle)]
+}

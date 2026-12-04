@@ -1,0 +1,148 @@
+import { _electron as electron, expect, test } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+let base: string
+let workspace: string
+let app: ElectronApplication
+let page: Page
+
+const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+async function launch(): Promise<void> {
+  app = await electron.launch({
+    // Chromium's sandbox cannot start as root, which is how CI containers run.
+    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    env: {
+      ...process.env,
+      STEMMA_WORKSPACE: workspace,
+      STEMMA_USER_DATA: path.join(base, 'user-data')
+    }
+  })
+  page = await app.firstWindow()
+  await page.waitForSelector('.file-tree')
+}
+
+function editor(file: string) {
+  return page.locator(`.editor-panel[data-path="${file}"]`)
+}
+
+test.beforeEach(async () => {
+  base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-e2e-'))
+  workspace = path.join(base, 'coursework')
+  await fs.mkdir(path.join(workspace, 'notes'), { recursive: true })
+  await fs.mkdir(path.join(workspace, 'code'))
+  await fs.writeFile(
+    path.join(workspace, 'notes', 'hw1.md'),
+    '# Homework 1\n\nNewton: $F = ma$\n'
+  )
+  await fs.writeFile(path.join(workspace, 'code', 'util.py'), 'def area(r):\n    return 3.14 * r * r\n')
+  await fs.writeFile(path.join(workspace, 'README.md'), 'Coursework\n')
+  await fs.writeFile(path.join(base, 'outside.txt'), 'private')
+  await launch()
+})
+
+test.afterEach(async () => {
+  await app.close()
+  await fs.rm(base, { recursive: true, force: true })
+})
+
+test('shows the workspace with folders before files', async () => {
+  await expect(page.locator('.title-bar-title')).toHaveText('coursework')
+  await expect(page.locator('.tree-root > li > .tree-row .tree-name')).toHaveText([
+    'code',
+    'notes',
+    'README.md'
+  ])
+})
+
+test('opens a file from the tree and saves edits to disk', async () => {
+  await page.getByRole('treeitem', { name: 'notes' }).click()
+  await page.getByRole('treeitem', { name: 'hw1.md' }).click()
+
+  const panel = editor('notes/hw1.md')
+  await expect(panel.locator('.cm-content')).toContainText('Newton: $F = ma$')
+
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('Energy: $E = mc^2$')
+  await expect(panel).toHaveAttribute('data-save-state', 'dirty')
+
+  // Autosave writes the file without any further action.
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  const saved = await fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')
+  expect(saved).toBe('# Homework 1\n\nNewton: $F = ma$\nEnergy: $E = mc^2$')
+})
+
+test('opens each file in one tab and reuses it', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  await page.getByRole('treeitem', { name: 'code' }).click()
+  await page.getByRole('treeitem', { name: 'util.py' }).click()
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+
+  await expect(page.locator('.dv-tab')).toHaveCount(2)
+  await expect(editor('README.md')).toBeVisible()
+  await expect(page.getByRole('treeitem', { name: 'README.md' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+})
+
+test('does not overwrite a file that changed on disk', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  const panel = editor('README.md')
+  await expect(panel.locator('.cm-content')).toContainText('Coursework')
+
+  // Another program edits the file while it is open.
+  const file = path.join(workspace, 'README.md')
+  await fs.writeFile(file, 'Edited in another app\n')
+  const later = new Date(Date.now() + 10_000)
+  await fs.utimes(file, later, later)
+
+  await panel.locator('.cm-content').click()
+  await page.keyboard.type('my edit ')
+  await expect(panel.getByRole('alert')).toContainText('changed outside Stemma', { timeout: 5000 })
+  expect(await fs.readFile(file, 'utf8')).toBe('Edited in another app\n')
+
+  await panel.getByRole('button', { name: 'Reload from disk' }).click()
+  await expect(panel.locator('.cm-content')).toHaveText('Edited in another app')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+})
+
+test('saves unsaved edits when the window closes', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  const panel = editor('README.md')
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('last words')
+
+  // Close right away, before autosave has had time to run.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+  await expect
+    .poll(() => fs.readFile(path.join(workspace, 'README.md'), 'utf8'))
+    .toBe('Coursework\nlast words')
+})
+
+test('restores open tabs after a restart', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  await expect(editor('README.md')).toBeVisible()
+  // The layout is stored a moment after it changes.
+  await page.waitForTimeout(600)
+
+  await app.close()
+  await launch()
+
+  await expect(editor('README.md').locator('.cm-content')).toContainText('Coursework')
+})
+
+test('cannot reach files outside the workspace', async () => {
+  const error = await page.evaluate(() =>
+    window.stemma.fs.read('../outside.txt').then(
+      () => null,
+      (reason: Error) => reason.message
+    )
+  )
+  expect(error).toContain('outside the workspace')
+})

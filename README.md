@@ -4,7 +4,7 @@
 
 Stemma is a local-first editor for math, physics, and programming coursework. Its goal is to make everything you have already written, such as formulas, derivations, and functions, quick to find and reuse.
 
-> **Status:** early development. There is nothing to install yet. This README describes what is planned.
+> **Status:** early development. The app shell works when run from source: open a folder, browse files, and edit them in tabs that you can split and arrange. Everything under "Planned features" is still to come.
 
 ## Why
 
@@ -43,6 +43,27 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 
 - **Local first.** Everything runs on your machine.
 - **Plain files.** Your work stays in `.md`, `.tex`, `.ipynb`, `.py`, and `.cpp` files that any other tool can open. The formula library and the function index are layers on top of those files.
+
+## Development
+
+You need [Node.js](https://nodejs.org) 22 or later.
+
+```sh
+npm install
+npm run dev        # start the app with live reload
+```
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Build the app into `out/` |
+| `npm start` | Run the built app |
+| `npm run typecheck` | Check types |
+| `npm test` | Run unit tests |
+| `npm run test:e2e` | Build, then run end-to-end tests against the real app |
+
+The code is split by Electron process: `src/main` (window, menu, file access), `src/preload` (the narrow API exposed to the page), and `src/renderer` (the interface). `src/shared` holds the types both sides agree on. The page never touches the file system directly, and the main process only reads and writes inside the folder you opened.
 
 ## License
 
