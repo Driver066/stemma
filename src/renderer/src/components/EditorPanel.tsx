@@ -21,6 +21,8 @@ import {
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
+import { detectLineBreak } from '../editor/lineBreaks'
+import type { LineBreak } from '../editor/lineBreaks'
 import { registerSaver } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
@@ -65,6 +67,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const saverRef = useRef<DocumentSaver | null>(null)
+  // The line ending of the file on disk. The editor works with plain "\n".
+  const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -81,10 +85,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           languageSupport(kind)
         ])
         if (disposed || !host.current) return
+        lineBreakRef.current = detectLineBreak(file.content)
 
         let view: EditorView
         const saver = new DocumentSaver({
-          getContent: () => view.state.doc.toString(),
+          getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
           write: (content, expectedMtimeMs) => window.stemma.fs.write(path, content, expectedMtimeMs),
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
@@ -151,6 +156,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     if (!view || !saver) return
     try {
       const file = await window.stemma.fs.read(path)
+      lineBreakRef.current = detectLineBreak(file.content)
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: file.content } })
       saver.reloaded(file.mtimeMs)
     } catch (error) {

@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
+import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { DirEntry, FileContent, WriteResult } from '../shared/api'
 
@@ -123,24 +125,38 @@ export async function writeTextFile(
 ): Promise<WriteResult> {
   const file = await resolveInside(root, relPath)
 
-  if (expectedMtimeMs !== undefined) {
-    try {
-      const current = await fs.stat(file)
-      if (current.mtimeMs !== expectedMtimeMs) {
-        return { ok: false, reason: 'conflict', mtimeMs: current.mtimeMs }
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  // Permissions of the file being replaced, so that for example a script
+  // stays executable and a private file stays private.
+  let mode: number | undefined
+  try {
+    const current = await fs.stat(file)
+    if (expectedMtimeMs !== undefined && current.mtimeMs !== expectedMtimeMs) {
+      return { ok: false, reason: 'conflict', mtimeMs: current.mtimeMs }
     }
+    mode = current.mode & 0o777
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
 
-  // Write to a temporary file first so that a crash cannot leave a half-written file.
-  const temp = `${file}.${process.pid}.stemma-tmp`
+  // Write to a temporary file first so that a crash cannot leave a
+  // half-written file. The name is unpredictable and the file is created
+  // exclusively: if anything already exists at that path, including a link
+  // that points elsewhere, the write fails instead of following it.
+  const temp = `${file}.${randomBytes(6).toString('hex')}.stemma-tmp`
+  let handle: FileHandle | undefined
+  let created = false
   try {
-    await fs.writeFile(temp, content, 'utf8')
+    handle = await fs.open(temp, 'wx', mode ?? 0o666)
+    created = true
+    await handle.writeFile(content, 'utf8')
+    // The mode given to open() is reduced by the umask, so set it again.
+    if (mode !== undefined) await handle.chmod(mode)
+    await handle.close()
+    handle = undefined
     await fs.rename(temp, file)
   } catch (error) {
-    await fs.rm(temp, { force: true })
+    await handle?.close().catch(() => undefined)
+    if (created) await fs.rm(temp, { force: true })
     throw error
   }
   const stat = await fs.stat(file)

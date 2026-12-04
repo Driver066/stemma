@@ -45,7 +45,8 @@ test.beforeEach(async () => {
 })
 
 test.afterEach(async () => {
-  await app.close()
+  // A test may already have closed the app.
+  await app.close().catch(() => undefined)
   await fs.rm(base, { recursive: true, force: true })
 })
 
@@ -141,6 +142,74 @@ test('saves unsaved edits when the window closes', async () => {
   await expect
     .poll(() => fs.readFile(path.join(workspace, 'README.md'), 'utf8'))
     .toBe('Coursework\nlast words')
+})
+
+test('asks before closing when changes could not be saved', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  const panel = editor('README.md')
+  await expect(panel.locator('.cm-content')).toContainText('Coursework')
+
+  const file = path.join(workspace, 'README.md')
+  await fs.writeFile(file, 'Edited in another app\n')
+  const later = new Date(Date.now() + 10_000)
+  await fs.utimes(file, later, later)
+  await panel.locator('.cm-content').click()
+  await page.keyboard.type('my edit ')
+  await expect(panel.getByRole('alert')).toBeVisible({ timeout: 5000 })
+
+  // Answer the confirmation with "Cancel": the window stays open.
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBoxSync = () => 0
+  })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+  await page.waitForTimeout(500)
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  await expect(panel.locator('.cm-content')).toContainText('my edit')
+
+  // Opening another folder is held back for the same reason.
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'open-folder')
+  )
+  await expect(page.locator('.app-notice')).toContainText('Could not save README.md')
+  await expect(panel).toBeVisible()
+
+  // Answer with "Close Anyway": the window closes and the disk version is kept.
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBoxSync = () => 1
+  })
+  const windowClosed = page.waitForEvent('close')
+  await app
+    .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+    // Closing the last window can end the app before the call returns.
+    .catch(() => undefined)
+  await windowClosed
+  expect(await fs.readFile(file, 'utf8')).toBe('Edited in another app\n')
+})
+
+test('keeps Windows line endings when saving', async () => {
+  await fs.writeFile(path.join(workspace, 'windows.md'), 'first\r\nsecond\r\n')
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await page.getByRole('treeitem', { name: 'windows.md' }).click()
+
+  const panel = editor('windows.md')
+  await expect(panel.locator('.cm-line')).toHaveText(['first', 'second', ''])
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('third')
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+
+  expect(await fs.readFile(path.join(workspace, 'windows.md'), 'utf8')).toBe(
+    'first\r\nsecond\r\nthird'
+  )
+})
+
+test('expands folders named like built-in object properties', async () => {
+  await fs.mkdir(path.join(workspace, 'constructor'))
+  await fs.writeFile(path.join(workspace, 'constructor', 'inner.md'), 'x')
+  await page.getByRole('button', { name: 'Refresh' }).click()
+
+  await page.getByRole('treeitem', { name: 'constructor' }).click()
+  await expect(page.getByRole('treeitem', { name: 'inner.md' })).toBeVisible()
 })
 
 test('restores open tabs after a restart', async () => {

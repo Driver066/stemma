@@ -49,8 +49,10 @@ export function FileTree({ root, activePath, onOpenFile }: FileTreeProps) {
   }
 
   const renderDir = (dir: string, depth: number) => {
+    // An own-property check, so that a folder named like a built-in object
+    // property (for example "constructor") is not mistaken for a listing.
+    if (!Object.hasOwn(listings, dir)) return null
     const listing = listings[dir]
-    if (!listing) return null
     if ('error' in listing) {
       return (
         <li className="tree-note" style={{ paddingLeft: indent(depth) }}>

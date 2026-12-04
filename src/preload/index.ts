@@ -23,8 +23,8 @@ const api: StemmaApi = {
   onBeforeClose(handler) {
     const listener = (): void => {
       void handler()
-        .catch(() => undefined)
-        .finally(() => ipcRenderer.send(IPC.readyToClose))
+        .catch(() => [] as string[])
+        .then((unsaved) => ipcRenderer.send(IPC.readyToClose, unsaved))
     }
     ipcRenderer.on(IPC.beforeClose, listener)
     return () => ipcRenderer.removeListener(IPC.beforeClose, listener)

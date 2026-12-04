@@ -162,6 +162,19 @@ function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#1c1b1a' : '#f6f5f2'
 }
 
+/** Asks whether to close although some documents could not be saved. */
+function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
+  const choice = dialog.showMessageBoxSync(window, {
+    type: 'warning',
+    buttons: ['Cancel', 'Close Anyway'],
+    defaultId: 0,
+    cancelId: 0,
+    message: 'Some changes could not be saved',
+    detail: `${files.join('\n')}\n\nIf you close now, these changes will be lost.`
+  })
+  return choice === 1
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1280,
@@ -192,24 +205,41 @@ function createWindow(): void {
   })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
 
-  // Give the renderer a chance to save unsaved documents before closing.
+  // Give the renderer a chance to save unsaved documents before closing, and
+  // ask before throwing away anything that could not be saved.
   let readyToClose = false
+  let closing = false
   window.on('close', (event) => {
     if (readyToClose || window.webContents.isDestroyed()) return
     event.preventDefault()
-    const finish = (): void => {
-      if (readyToClose) return
-      readyToClose = true
+    if (closing) return
+    closing = true
+
+    const settle = (): void => {
+      closing = false
       ipcMain.removeListener(IPC.readyToClose, onReady)
       clearTimeout(timer)
+    }
+    const finish = (): void => {
+      settle()
+      readyToClose = true
       window.close()
-      // Closing was held back to save documents, which also cancelled a
-      // pending quit. Finish quitting now.
+      // Holding the window open also cancelled a pending quit. Finish it now.
       if (quitting) app.quit()
     }
-    const onReady = (ipcEvent: Electron.IpcMainEvent): void => {
-      if (ipcEvent.sender === window.webContents) finish()
+    const onReady = (ipcEvent: Electron.IpcMainEvent, unsaved: unknown): void => {
+      if (ipcEvent.sender !== window.webContents) return
+      const files = Array.isArray(unsaved)
+        ? unsaved.filter((item): item is string => typeof item === 'string')
+        : []
+      if (files.length === 0 || confirmDiscard(window, files)) {
+        finish()
+      } else {
+        settle()
+        quitting = false
+      }
     }
+    // If the page does not answer, do not keep the window open forever.
     const timer = setTimeout(finish, 3000)
     ipcMain.on(IPC.readyToClose, onReady)
     window.webContents.send(IPC.beforeClose)

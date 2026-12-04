@@ -53,9 +53,10 @@ export interface StemmaApi {
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   /**
    * Registers the handler that saves all unsaved documents before the window
-   * closes. The window closes once the returned promise settles.
+   * closes. It resolves to the paths that could not be saved; if there are
+   * any, the user is asked before the window closes.
    */
-  onBeforeClose(handler: () => Promise<void>): () => void
+  onBeforeClose(handler: () => Promise<string[]>): () => void
 }
 
 export const IPC = {

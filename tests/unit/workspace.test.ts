@@ -144,6 +144,27 @@ describe('writeTextFile', () => {
     expect(await fs.readdir(path.join(root, 'notes'))).toEqual(['hw1.md'])
   })
 
+  it.skipIf(process.platform === 'win32')('keeps the permissions of the file it replaces', async () => {
+    const script = path.join(root, 'run.sh')
+    await fs.writeFile(script, '#!/bin/sh\n')
+    await fs.chmod(script, 0o755)
+    const secret = path.join(root, 'private.md')
+    await fs.writeFile(secret, 'x')
+    await fs.chmod(secret, 0o600)
+
+    await writeTextFile(root, 'run.sh', '#!/bin/sh\necho hi\n')
+    await writeTextFile(root, 'private.md', 'y')
+
+    expect((await fs.stat(script)).mode & 0o777).toBe(0o755)
+    expect((await fs.stat(secret)).mode & 0o777).toBe(0o600)
+  })
+
+  it('creates new files', async () => {
+    const result = await writeTextFile(root, 'notes/new.md', 'fresh')
+    expect(result.ok).toBe(true)
+    expect(await fs.readFile(path.join(root, 'notes', 'new.md'), 'utf8')).toBe('fresh')
+  })
+
   it('refuses to write outside the workspace', async () => {
     await expect(writeTextFile(root, '../secret.txt', 'x')).rejects.toMatchObject({
       code: 'outside-workspace'

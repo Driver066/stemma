@@ -160,7 +160,8 @@ button {
 .icon-button:focus-visible,
 .tree-row:focus-visible,
 .primary-button:focus-visible,
-.editor-banner button:focus-visible {
+.editor-banner button:focus-visible,
+.app-notice button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -333,7 +334,8 @@ button {
   min-height: 0;
 }
 
-.editor-banner {
+.editor-banner,
+.app-notice {
   flex: none;
   display: flex;
   align-items: center;
@@ -344,11 +346,17 @@ button {
   user-select: none;
 }
 
-.editor-banner span {
+.app-notice {
+  border-top: 1px solid var(--border);
+}
+
+.editor-banner span,
+.app-notice span {
   flex: 1;
 }
 
-.editor-banner button {
+.editor-banner button,
+.app-notice button {
   padding: 3px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
@@ -356,7 +364,8 @@ button {
   cursor: pointer;
 }
 
-.editor-banner button:hover {
+.editor-banner button:hover,
+.app-notice button:hover {
   background: var(--chrome);
 }
 
