@@ -11,14 +11,16 @@ let page: Page
 
 const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
 
-async function launch(): Promise<void> {
+async function launch(locale = 'en'): Promise<void> {
   app = await electron.launch({
     // Chromium's sandbox cannot start as root, which is how CI containers run.
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env: {
       ...process.env,
       STEMMA_WORKSPACE: workspace,
-      STEMMA_USER_DATA: path.join(base, 'user-data')
+      STEMMA_USER_DATA: path.join(base, 'user-data'),
+      // The tests check interface text, so they must not follow the system language.
+      STEMMA_LOCALE: locale
     }
   })
   page = await app.firstWindow()
@@ -232,4 +234,26 @@ test('cannot reach files outside the workspace', async () => {
     )
   )
   expect(error).toContain('outside the workspace')
+})
+
+test('shows the interface in Simplified Chinese for a Chinese system language', async () => {
+  await app.close()
+  await launch('zh-Hans-CN')
+
+  await expect(page.locator('.file-tree-header')).toContainText('文件')
+  await expect(page.locator('.watermark')).toContainText('没有打开的文件')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+
+  const fileMenu = await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.items.map((item) => item.label)
+  )
+  expect(fileMenu).toContain('文件')
+
+  const error = await page.evaluate(() =>
+    window.stemma.fs.read('../outside.txt').then(
+      () => null,
+      (reason: Error) => reason.message
+    )
+  )
+  expect(error).toContain('路径不在当前文件夹内')
 })

@@ -28,6 +28,7 @@ import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
 import { editorTheme } from '../editor/theme'
 import { baseName, describeError } from '../errors'
+import { t } from '../i18n'
 
 /** Edits are saved this long after the last keystroke. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -168,26 +169,26 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     <div className="editor-panel" data-path={path} data-save-state={saveState}>
       {saveState === 'conflict' && (
         <div className="editor-banner" role="alert">
-          <span>This file was changed outside Stemma.</span>
+          <span>{t('editor.conflict')}</span>
           <button type="button" onClick={() => void reloadFromDisk()}>
-            Reload from disk
+            {t('editor.reload')}
           </button>
           <button type="button" onClick={() => void saverRef.current?.overwrite()}>
-            Keep my version
+            {t('editor.keepMine')}
           </button>
         </div>
       )}
       {saveState === 'error' && (
         <div className="editor-banner" role="alert">
-          <span>Could not save: {saveError}</span>
+          <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
           <button type="button" onClick={() => void saverRef.current?.flush()}>
-            Try again
+            {t('editor.retry')}
           </button>
         </div>
       )}
       {load.kind === 'failed' && (
         <div className="editor-message">
-          <p>Cannot open {baseName(path)}</p>
+          <p>{t('editor.cannotOpen', { name: baseName(path) })}</p>
           <p className="muted">{load.message}</p>
         </div>
       )}

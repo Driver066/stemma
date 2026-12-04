@@ -3,6 +3,7 @@ import type { DockviewApi, DockviewReadyEvent } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName } from '../errors'
 import { usePrefersDark } from '../hooks'
+import { t } from '../i18n'
 import { EditorPanel } from './EditorPanel'
 
 export interface WorkspaceHandle {
@@ -31,8 +32,8 @@ function layoutKey(root: string): string {
 function Watermark() {
   return (
     <div className="watermark">
-      <p>No file is open</p>
-      <p className="muted">Choose a file in the sidebar to start writing.</p>
+      <p>{t('workspace.emptyTitle')}</p>
+      <p className="muted">{t('workspace.emptyHint')}</p>
     </div>
   )
 }

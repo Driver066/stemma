@@ -34,6 +34,8 @@ export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar'
 
 export interface StemmaApi {
   platform: string
+  /** The interface language tag chosen by the main process, such as "zh-CN". */
+  locale: string
   workspace: {
     /** The workspace restored from the last session, if it still exists. */
     current(): Promise<WorkspaceInfo | null>
@@ -67,5 +69,6 @@ export const IPC = {
   fsWrite: 'fs:write',
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
-  readyToClose: 'app:ready-to-close'
+  readyToClose: 'app:ready-to-close',
+  locale: 'app:locale'
 } as const

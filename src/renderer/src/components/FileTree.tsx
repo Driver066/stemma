@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DirEntry } from '../../../shared/api'
 import { describeError } from '../errors'
+import { t } from '../i18n'
 
 interface FileTreeProps {
   /** Changes whenever a different folder is opened. */
@@ -61,7 +62,7 @@ export function FileTree({ root, activePath, onOpenFile }: FileTreeProps) {
       )
     }
     if (listing.entries.length === 0 && depth === 0) {
-      return <li className="tree-note">This folder is empty.</li>
+      return <li className="tree-note">{t('tree.empty')}</li>
     }
     return listing.entries.map((entry) => {
       const open = entry.kind === 'dir' && expanded.has(entry.path)
@@ -88,10 +89,10 @@ export function FileTree({ root, activePath, onOpenFile }: FileTreeProps) {
   }
 
   return (
-    <nav className="file-tree" aria-label="Files">
+    <nav className="file-tree" aria-label={t('tree.title')}>
       <div className="file-tree-header">
-        <span>Files</span>
-        <button type="button" className="icon-button" title="Refresh" aria-label="Refresh" onClick={refresh}>
+        <span>{t('tree.title')}</span>
+        <button type="button" className="icon-button" title={t('tree.refresh')} aria-label={t('tree.refresh')} onClick={refresh}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
             <path
               d="M13 8a5 5 0 1 1-1.5-3.6M13 3v2.5h-2.5"

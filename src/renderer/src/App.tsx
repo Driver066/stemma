@@ -6,6 +6,7 @@ import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
 import { baseName } from './errors'
+import { t } from './i18n'
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
@@ -27,10 +28,7 @@ export function App() {
     // If something cannot be saved, stay here so that nothing is lost.
     const unsaved = await flushAllDocuments()
     if (unsaved.length > 0) {
-      setNotice(
-        `Could not save ${unsaved.map(baseName).join(', ')}. ` +
-          'Resolve this in the open tab before opening another folder.'
-      )
+      setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
       return
     }
     const info = await window.stemma.workspace.pick()
@@ -74,16 +72,16 @@ export function App() {
         <div className="app-notice" role="alert">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)}>
-            Dismiss
+            {t('app.dismiss')}
           </button>
         </div>
       )}
       {ready && !workspace && (
         <main className="welcome">
           <h1>Stemma</h1>
-          <p className="muted">Open a folder to browse and edit your notes and code.</p>
+          <p className="muted">{t('welcome.tagline')}</p>
           <button type="button" className="primary-button" onClick={() => void openFolder()}>
-            Open Folder…
+            {t('welcome.openFolder')}
           </button>
         </main>
       )}

@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 interface TitleBarProps {
   title: string | null
   sidebarVisible: boolean
@@ -10,13 +12,14 @@ interface TitleBarProps {
  * left corner; on other platforms the window controls are overlaid on the right.
  */
 export function TitleBar({ title, sidebarVisible, onToggleSidebar }: TitleBarProps) {
+  const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   return (
     <header className="title-bar" data-platform={window.stemma.platform}>
       <button
         type="button"
         className="icon-button"
-        title={sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
-        aria-label={sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
+        title={toggleLabel}
+        aria-label={toggleLabel}
         aria-pressed={sidebarVisible}
         onClick={onToggleSidebar}
       >

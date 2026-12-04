@@ -4,6 +4,7 @@ import type { MenuCommand, StemmaApi } from '../shared/api'
 
 const api: StemmaApi = {
   platform: process.platform,
+  locale: ipcRenderer.sendSync(IPC.locale) as string,
   workspace: {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
     pick: () => ipcRenderer.invoke(IPC.workspacePick)

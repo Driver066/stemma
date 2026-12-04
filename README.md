@@ -4,7 +4,7 @@
 
 Stemma is a local-first editor for math, physics, and programming coursework. Its goal is to make everything you have already written, such as formulas, derivations, and functions, quick to find and reuse.
 
-> **Status:** early development. The app shell works when run from source: open a folder, browse files, and edit them in tabs that you can split and arrange. Everything under "Planned features" is still to come.
+> **Status:** early development. The app shell works when run from source: open a folder, browse files, and edit them in tabs that you can split and arrange. The interface is available in English and Simplified Chinese and follows your system language. Everything under "Planned features" is still to come.
 
 ## Why
 

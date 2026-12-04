@@ -4,7 +4,9 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
 import type { MenuCommand, WorkspaceInfo } from '../shared/api'
-import { listDir, readTextFile, writeTextFile } from './workspace'
+import { createTranslator, pickLocale } from '../shared/i18n'
+import type { Locale, Translate } from '../shared/i18n'
+import { listDir, readTextFile, WorkspaceError, writeTextFile } from './workspace'
 
 const isMac = process.platform === 'darwin'
 
@@ -16,6 +18,10 @@ if (process.env.STEMMA_USER_DATA) {
 let workspaceRoot: string | null = null
 let mainWindow: BrowserWindow | null = null
 let quitting = false
+
+// Set once the app is ready, when the system language is known.
+let locale: Locale = 'en'
+let t: Translate = createTranslator(locale)
 
 // ---------------------------------------------------------------------------
 // Persisted state
@@ -55,7 +61,7 @@ function workspaceInfo(root: string): WorkspaceInfo {
 }
 
 function requireWorkspace(): string {
-  if (!workspaceRoot) throw new Error('No folder is open')
+  if (!workspaceRoot) throw new Error(t('error.noFolder'))
   return workspaceRoot
 }
 
@@ -69,7 +75,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.workspacePick, async () => {
     if (!mainWindow) return null
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Open Folder',
+      title: t('dialog.openFolder'),
       properties: ['openDirectory', 'createDirectory']
     })
     const picked = result.filePaths[0]
@@ -79,20 +85,38 @@ function registerIpc(): void {
     return workspaceInfo(picked)
   })
 
-  ipcMain.handle(IPC.fsList, (_event, dir: unknown) => listDir(requireWorkspace(), asString(dir)))
+  ipcMain.on(IPC.locale, (event) => {
+    event.returnValue = locale
+  })
+
+  ipcMain.handle(IPC.fsList, (_event, dir: unknown) =>
+    localized(() => listDir(requireWorkspace(), asString(dir)))
+  )
 
   ipcMain.handle(IPC.fsRead, (_event, file: unknown) =>
-    readTextFile(requireWorkspace(), asString(file))
+    localized(() => readTextFile(requireWorkspace(), asString(file)))
   )
 
   ipcMain.handle(IPC.fsWrite, (_event, file: unknown, content: unknown, expected: unknown) =>
-    writeTextFile(
-      requireWorkspace(),
-      asString(file),
-      asString(content),
-      typeof expected === 'number' ? expected : undefined
+    localized(() =>
+      writeTextFile(
+        requireWorkspace(),
+        asString(file),
+        asString(content),
+        typeof expected === 'number' ? expected : undefined
+      )
     )
   )
+}
+
+/** Runs a file operation and puts its known errors into the interface language. */
+async function localized<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation()
+  } catch (error) {
+    if (error instanceof WorkspaceError) throw new Error(t(`error.${error.code}`))
+    throw error
+  }
 }
 
 function asString(value: unknown): string {
@@ -112,44 +136,69 @@ function buildMenu(): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
     {
-      label: 'File',
+      label: t('menu.file'),
       submenu: [
         {
-          label: 'Open Folder…',
+          label: t('menu.openFolder'),
           accelerator: 'CmdOrCtrl+O',
           click: () => sendMenuCommand('open-folder')
         },
         { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => sendMenuCommand('save') },
+        {
+          label: t('menu.save'),
+          accelerator: 'CmdOrCtrl+S',
+          click: () => sendMenuCommand('save')
+        },
         { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit' }
+        isMac
+          ? { role: 'close', label: t('menu.closeWindow') }
+          : { role: 'quit', label: t('menu.quit') }
       ]
     },
-    { role: 'editMenu' },
     {
-      label: 'View',
+      label: t('menu.edit'),
+      submenu: [
+        { role: 'undo', label: t('menu.undo') },
+        { role: 'redo', label: t('menu.redo') },
+        { type: 'separator' },
+        { role: 'cut', label: t('menu.cut') },
+        { role: 'copy', label: t('menu.copy') },
+        { role: 'paste', label: t('menu.paste') },
+        { role: 'selectAll', label: t('menu.selectAll') }
+      ]
+    },
+    {
+      label: t('menu.view'),
       submenu: [
         {
-          label: 'Toggle Sidebar',
+          label: t('menu.toggleSidebar'),
           accelerator: 'CmdOrCtrl+B',
           click: () => sendMenuCommand('toggle-sidebar')
         },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        { role: 'resetZoom', label: t('menu.actualSize') },
+        { role: 'zoomIn', label: t('menu.zoomIn') },
+        { role: 'zoomOut', label: t('menu.zoomOut') },
         { type: 'separator' },
-        { role: 'togglefullscreen' },
+        { role: 'togglefullscreen', label: t('menu.fullScreen') },
         ...(app.isPackaged
           ? []
           : ([
               { type: 'separator' },
-              { role: 'reload' },
-              { role: 'toggleDevTools' }
+              { role: 'reload', label: t('menu.reload') },
+              { role: 'toggleDevTools', label: t('menu.devTools') }
             ] as MenuItemConstructorOptions[]))
       ]
     },
-    { role: 'windowMenu' }
+    {
+      // The window role lets macOS add its own window list to this menu.
+      role: 'window',
+      label: t('menu.window'),
+      submenu: [
+        { role: 'minimize', label: t('menu.minimize') },
+        { role: 'zoom', label: t('menu.zoomWindow') }
+      ]
+    }
   ]
   return Menu.buildFromTemplate(template)
 }
@@ -166,11 +215,11 @@ function windowBackground(): string {
 function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
   const choice = dialog.showMessageBoxSync(window, {
     type: 'warning',
-    buttons: ['Cancel', 'Close Anyway'],
+    buttons: [t('dialog.cancel'), t('dialog.closeAnyway')],
     defaultId: 0,
     cancelId: 0,
-    message: 'Some changes could not be saved',
-    detail: `${files.join('\n')}\n\nIf you close now, these changes will be lost.`
+    message: t('dialog.unsaved.message'),
+    detail: `${files.join('\n')}\n\n${t('dialog.unsaved.detail')}`
   })
   return choice === 1
 }
@@ -270,6 +319,11 @@ async function restoreWorkspace(): Promise<void> {
 }
 
 void app.whenReady().then(async () => {
+  // The first preferred system language decides; STEMMA_LOCALE overrides it for tests.
+  locale = pickLocale(
+    process.env.STEMMA_LOCALE ?? app.getPreferredSystemLanguages()[0] ?? app.getLocale()
+  )
+  t = createTranslator(locale)
   await restoreWorkspace()
   registerIpc()
   Menu.setApplicationMenu(buildMenu())
