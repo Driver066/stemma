@@ -76,6 +76,24 @@ test('opens a file from the tree and saves edits to disk', async () => {
   expect(saved).toBe('# Homework 1\n\nNewton: $F = ma$\nEnergy: $E = mc^2$')
 })
 
+test('saves at once on the Save menu command', async () => {
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  const panel = editor('README.md')
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('saved now')
+
+  // What File > Save (Cmd/Ctrl+S) sends to the page.
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'save')
+  )
+  // Well inside the autosave delay, so this can only be the explicit save.
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 600 })
+  expect(await fs.readFile(path.join(workspace, 'README.md'), 'utf8')).toBe(
+    'Coursework\nsaved now'
+  )
+})
+
 test('opens each file in one tab and reuses it', async () => {
   await page.getByRole('treeitem', { name: 'README.md' }).click()
   await page.getByRole('treeitem', { name: 'code' }).click()
