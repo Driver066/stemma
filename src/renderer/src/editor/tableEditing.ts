@@ -4,6 +4,8 @@ import type { EditorState, Extension, Line } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { cellBars } from '../../../shared/tableRows'
+import { getSettings } from '../settings'
+import { tableEdit } from './tableCommands'
 
 /**
  * Light help for writing tables in a note, in a quote or callout too:
@@ -12,6 +14,10 @@ import { cellBars } from '../../../shared/tableRows'
  *   after a header row adds the `| --- |` line first. Enter on an empty
  *   row ends the table.
  * - Tab and Shift+Tab move between cells; Tab in the last cell starts a row.
+ * - Before each, the table's columns are lined up, as Advanced Tables
+ *   does, unless that is turned off in the settings.
+ * - The arrow keys go into a table shown as a grid in Live Preview,
+ *   instead of over it.
  */
 
 /** A line written as a table row: what comes before it (quote marks, indent) and its cells' bars. */
@@ -163,11 +169,55 @@ function moveCell(view: EditorView, forward: boolean): boolean {
   return true
 }
 
+/**
+ * Up and Down into a table that Live Preview shows as a grid, which the
+ * cursor would otherwise pass over as one block: to the row next to the
+ * line the cursor leaves, where the table shows its source.
+ */
+function enterTable(view: EditorView, forward: boolean): boolean {
+  const { state } = view
+  const { main } = state.selection
+  if (state.selection.ranges.length !== 1 || !main.empty) return false
+  const line = state.doc.lineAt(main.head)
+  const number = line.number + (forward ? 1 : -1)
+  if (number < 1 || number > state.doc.lines || rowAt(line)) return false
+  const next = state.doc.line(number)
+  const row = rowAt(next)
+  if (!row) return false
+  // Only where the cursor would pass the row by.
+  const moved = state.doc.lineAt(view.moveVertically(main, forward).head).number
+  if (forward ? moved <= number : moved >= number) return false
+  view.dispatch({ selection: { anchor: Math.min(row.bars[0] + 2, next.to) }, scrollIntoView: true, userEvent: 'select' })
+  return true
+}
+
+/** Lines up the table the cursor is in, if the settings ask for it, before a key moves on. */
+function lineUp(view: EditorView, onlyCursor: boolean): void {
+  const { state } = view
+  const { main } = state.selection
+  // Enter only acts at a cursor; Tab also from a cell it selected.
+  if (!getSettings().tableFormat || state.selection.ranges.length !== 1 || (onlyCursor && !main.empty)) return
+  const line = state.doc.lineAt(main.head)
+  const row = rowAt(line)
+  if (!row || !inTable(state, line.from + row.prefix.length) || inMath(state, main.head)) return
+  const edit = tableEdit(state, 'format')
+  if (edit) view.dispatch(edit)
+}
+
+const formatted =
+  (command: (view: EditorView) => boolean, onlyCursor = false) =>
+  (view: EditorView): boolean => {
+    lineUp(view, onlyCursor)
+    return command(view)
+  }
+
 /** Enter and Tab in tables, ahead of lists, quotes and indentation. */
 export const tableEditing: Extension = Prec.high(
   keymap.of([
-    { key: 'Enter', run: enter },
-    { key: 'Tab', run: (view) => moveCell(view, true) },
-    { key: 'Shift-Tab', run: (view) => moveCell(view, false) }
+    { key: 'Enter', run: formatted(enter, true) },
+    { key: 'Tab', run: formatted((view) => moveCell(view, true)) },
+    { key: 'Shift-Tab', run: formatted((view) => moveCell(view, false)) },
+    { key: 'ArrowDown', run: (view) => enterTable(view, true) },
+    { key: 'ArrowUp', run: (view) => enterTable(view, false) }
   ])
 )

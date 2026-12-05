@@ -251,6 +251,14 @@ const api: StemmaApi = {
       }
     }
   },
+  links: {
+    backlinks: (file) => ipcRenderer.invoke(IPC.linksBacklinks, file)
+  },
+  history: {
+    list: (file) => ipcRenderer.invoke(IPC.historyList, file),
+    read: (file, time) => ipcRenderer.invoke(IPC.historyRead, file, time),
+    files: () => ipcRenderer.invoke(IPC.historyFiles)
+  },
   pdf: {
     exportNote: (file, options) => ipcRenderer.invoke(IPC.pdfExport, file, options),
     preview: (file, options) => ipcRenderer.invoke(IPC.pdfPreview, file, options),

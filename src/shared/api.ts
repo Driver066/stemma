@@ -15,11 +15,29 @@ import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelStart } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
+import type { BacklinkResult } from './backlinks'
 import type { PdfExportOptions } from './pdfExport'
 import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
 import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
+
+/** A snapshot of a file in its history. */
+export interface Snapshot {
+  /** Names the snapshot: when its stretch of editing began, in milliseconds since 1970. */
+  time: number
+  /** When its text was last saved. */
+  savedAt: number
+  /** Its size in characters. */
+  size: number
+}
+
+/** A file that has snapshots in its history. */
+export interface HistoryFile {
+  path: string
+  /** The time of its newest snapshot. */
+  latest: number
+}
 
 /** A PDF written by File > Export to PDF. */
 export interface PdfExportResult {
@@ -102,6 +120,10 @@ export type MenuCommand =
   /** Opens the documentation of the language of the file in front. */
   | 'docs-open'
   | 'new-browser-tab'
+  | 'insert-template'
+  | 'file-history'
+  | 'show-outline'
+  | 'show-links'
   /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
   | `lang:${string}`
 
@@ -321,6 +343,18 @@ export interface StemmaApi {
   onBeforeClose(handler: () => Promise<string[]>): () => void
   /** The built-in browser. */
   browser: BrowserApi
+  links: {
+    /** The notes that link to the file at `path`, and those that write its name without a link. */
+    backlinks(path: string): Promise<BacklinkResult>
+  }
+  history: {
+    /** The snapshots kept of the file at `path`, newest first. */
+    list(path: string): Promise<Snapshot[]>
+    /** The text of one snapshot, by its time. */
+    read(path: string, time: number): Promise<string>
+    /** The files of the workspace that have snapshots, deleted ones too, newest first. */
+    files(): Promise<HistoryFile[]>
+  }
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
@@ -352,6 +386,10 @@ export function workspaceFileUrl(relPath: string, version = 0): string {
 }
 
 export const IPC = {
+  linksBacklinks: 'links:backlinks',
+  historyList: 'history:list',
+  historyRead: 'history:read',
+  historyFiles: 'history:files',
   workspaceCurrent: 'workspace:current',
   workspacePick: 'workspace:pick',
   fsList: 'fs:list',

@@ -58,7 +58,13 @@ function callouts(context: RenderContext) {
       const look = context.calloutLook(kind)
       const title = match[2].trim() || context.calloutTitle(kind)
       open.tag = 'div'
-      open.attrSet('class', `callout callout-${look.color}`)
+      if (/^#[0-9a-f]{6}$/i.test(look.color)) {
+        // A color of the user's own.
+        open.attrSet('class', 'callout')
+        open.attrSet('style', `--callout-color: ${look.color}`)
+      } else {
+        open.attrSet('class', `callout callout-${look.color}`)
+      }
       open.attrSet('data-callout', kind)
       // The quote's closing tag, at the same depth.
       let depth = 0

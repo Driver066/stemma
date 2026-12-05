@@ -51,7 +51,13 @@ describe('normalizeSettings', () => {
       browserSearchEngine: 'bing',
       browserHomePage: 'https://example.org/',
       browserAdBlock: false,
-      browserOpenLinks: false
+      browserOpenLinks: false,
+      calloutTypes: [{ id: 'proof-sketch', color: '#3366cc', icon: 'pencil' }],
+      calloutManager: false,
+      templatesFolder: 'Course/Templates',
+      fileHistory: false,
+      wordCount: false,
+      tableFormat: false
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

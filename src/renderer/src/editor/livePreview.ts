@@ -309,9 +309,15 @@ class PropertiesWidget extends WidgetType {
         box.append(row)
       }
     }
+    // The space around the box is the holder's padding: the editor measures
+    // a block's height without its margins, and clicks below it would land
+    // on the wrong line.
+    const holder = document.createElement('div')
+    holder.className = 'cm-properties-block'
+    holder.append(box)
     // The first line of the YAML, after the opening `---`.
-    editOnPress(view, box, () => this.from + 4)
-    return box
+    editOnPress(view, holder, () => this.from + 4)
+    return holder
   }
 
   ignoreEvent(): boolean {
@@ -399,9 +405,10 @@ const theme = EditorView.baseTheme({
     borderTop: '1px solid var(--border-strong)'
   },
   // As far in as the text of the lines around it.
-  '.cm-table-preview': { padding: '4px 24px', overflowX: 'auto', cursor: 'text' },
+  // Padding rather than margins, which the editor would not measure.
+  '.cm-table-preview': { padding: '6px 24px', overflowX: 'auto', cursor: 'text' },
   '.cm-callout-frame > .cm-table-preview, .cm-quote-frame > .cm-table-preview': { padding: '2px 0 0' },
-  '.cm-table-preview table': { borderCollapse: 'collapse', margin: '2px 0' },
+  '.cm-table-preview table': { borderCollapse: 'collapse', margin: '0' },
   '.cm-table-preview th, .cm-table-preview td': {
     border: '1px solid var(--border-strong)',
     padding: '4px 10px',
@@ -411,8 +418,8 @@ const theme = EditorView.baseTheme({
   '.cm-table-preview p': { margin: '0' },
   '.cm-table-preview a': { color: 'var(--accent)', textDecoration: 'none' },
   '.cm-table-preview .internal-link': { color: 'var(--accent)' },
+  '.cm-properties-block': { padding: '4px 24px 12px' },
   '.cm-properties': {
-    margin: '4px 24px 12px',
     padding: '6px 0',
     borderBottom: '1px solid var(--border)',
     fontSize: '0.9em',

@@ -110,9 +110,10 @@ test('adds table rows and moves between cells, and continues quotes', async () =
   await page.keyboard.type('> quoted')
   await page.keyboard.press('Enter')
   await page.keyboard.type('more')
+  // Tab and Enter lined the columns up, as Advanced Tables does.
   await expect
     .poll(() => readFile('note.md'), { timeout: 5000 })
-    .toBe('last line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 |  |\n> quoted\n> more')
+    .toBe('last line\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n| 3   |     |\n> quoted\n> more')
 })
 
 test('keeps formulas with bars, as in $|x|$, in their cell', async () => {

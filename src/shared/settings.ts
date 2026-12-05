@@ -8,6 +8,8 @@ import type { VectorNotation } from './formulas/model'
 
 import { TEX_ENGINES, TEX_TOOLS } from './latex'
 import type { TexEngine, TexTool } from './latex'
+import { normalizeCustomCallouts } from './calloutTypes'
+import type { CustomCallout } from './calloutTypes'
 import { DEFAULT_PDF_EXPORT, normalizePdfExport } from './pdfExport'
 import type { PdfExportOptions } from './pdfExport'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
@@ -151,6 +153,21 @@ export interface Settings {
   vectorNotation: VectorNotation
   /** The choices last used to export a note to PDF. */
   pdfExport: PdfExportOptions
+  /** Kinds of callout of the user's own, or changes to those that come with the app. */
+  calloutTypes: CustomCallout[]
+  /** Whether the kinds that Obsidian's Callout Manager plugin adds in the vault are used too. */
+  calloutManager: boolean
+  /**
+   * The folder of templates, from the workspace's root. Empty follows the
+   * vault's Templates plugin, or `Templates` if it has none.
+   */
+  templatesFolder: string
+  /** Whether a snapshot of each file is kept as it is saved, to find lost text again. */
+  fileHistory: boolean
+  /** Whether the status bar counts the words of a note. */
+  wordCount: boolean
+  /** Whether Tab and Enter in a table line up its columns, as Advanced Tables does. */
+  tableFormat: boolean
   /** What the browser's address bar searches with. */
   browserSearchEngine: SearchEngine
   /** The page a new browser tab opens. Empty opens the search engine. */
@@ -194,6 +211,12 @@ export const DEFAULT_SETTINGS: Settings = {
   texExportProfile: DEFAULT_TEX_PROFILES[0].id,
   vectorNotation: 'arrow',
   pdfExport: { ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } },
+  calloutTypes: [],
+  calloutManager: true,
+  templatesFolder: '',
+  fileHistory: true,
+  wordCount: true,
+  tableFormat: true,
   browserSearchEngine: 'google',
   browserHomePage: '',
   browserAdBlock: true,
@@ -284,6 +307,12 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       : profiles[0].id,
     vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation),
     pdfExport: input.pdfExport === undefined ? base.pdfExport : normalizePdfExport(input.pdfExport, base.pdfExport),
+    calloutTypes: input.calloutTypes === undefined ? base.calloutTypes : normalizeCustomCallouts(input.calloutTypes),
+    calloutManager: flag(input.calloutManager, base.calloutManager),
+    templatesFolder: text(input.templatesFolder, base.templatesFolder).trim().replace(/^\/+|\/+$/g, ''),
+    fileHistory: flag(input.fileHistory, base.fileHistory),
+    wordCount: flag(input.wordCount, base.wordCount),
+    tableFormat: flag(input.tableFormat, base.tableFormat),
     browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),
     browserHomePage: text(input.browserHomePage, base.browserHomePage),
     browserAdBlock: flag(input.browserAdBlock, base.browserAdBlock),

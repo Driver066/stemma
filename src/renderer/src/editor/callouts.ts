@@ -5,6 +5,8 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import type { MessageKey } from '../../../shared/i18n'
+import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, calloutCssColor, calloutKinds } from '../../../shared/calloutTypes'
+import type { CalloutColor, CalloutIcon, CalloutKind, CustomCallout } from '../../../shared/calloutTypes'
 import { t, translate } from '../i18n'
 
 /**
@@ -18,76 +20,43 @@ import { t, translate } from '../i18n'
  * and physics notes are made of: theorem, definition, proof and so on.
  */
 
-export type Color = 'blue' | 'teal' | 'green' | 'orange' | 'red' | 'purple' | 'gray'
+export type Color = CalloutColor
 
-const ICONS = {
-  pencil: 'M11 2.5l2.5 2.5L6 12.5l-3 .5.5-3z',
-  info: 'M8 14A6 6 0 108 2a6 6 0 000 12zM8 7.2v3.6M8 5.1v.1',
-  clipboard: 'M5.5 3.5h-2v10h9v-10h-2M5.5 2.5h5v2h-5zM5.5 8h5M5.5 10.5h3.5',
-  checkCircle: 'M8 14A6 6 0 108 2a6 6 0 000 12zM5.5 8.2l1.8 1.8 3.2-3.6',
-  flame:
-    'M8 14c2.4 0 4.2-1.8 4.2-4.2 0-2-1.2-3.3-2.3-4.6C9.2 4.3 8.6 3.3 8.5 2c-2 1.3-3 3-3 4.6 0 .7.2 1.4.5 2-.9-.3-1.5-1-1.7-1.8-.4.8-.6 1.7-.6 2.6C3.7 12.2 5.6 14 8 14z',
-  check: 'M3.5 8.5l3 3 6-7',
-  question:
-    'M8 14A6 6 0 108 2a6 6 0 000 12zM6.3 6.3a1.8 1.8 0 113 1.4c-.7.5-1.3.9-1.3 1.7M8 11.3v.1',
-  warning: 'M8 2.5l6 10.5H2zM8 6.5v3M8 11.3v.1',
-  cross: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
-  bolt: 'M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z',
-  bug: 'M5.5 6.5a2.5 2.5 0 015 0v3a2.5 2.5 0 01-5 0zM3 8h2.5M10.5 8H13M3.5 12l2-1.3M12.5 12l-2-1.3M4 4.5l1.8 1.2M12 4.5l-1.8 1.2',
-  list: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1',
-  quote:
-    'M3 9.5c0-3 1.2-4.8 3.2-5.5M3 9.5h3v3H3zM9.5 9.5c0-3 1.2-4.8 3.2-5.5M9.5 9.5h3v3h-3z',
-  book: 'M2.5 3.5c2-.6 3.8-.4 5.5.6 1.7-1 3.5-1.2 5.5-.6v9c-2-.6-3.8-.4-5.5.6-1.7-1-3.5-1.2-5.5-.6zM8 4.1v9',
-  bookmark: 'M4.5 2.5h7v11L8 11l-3.5 2.5z',
-  square: 'M4.5 4.5h7v7h-7z',
-  bubble: 'M2.5 3.5h11V11H8l-3 2.5V11H2.5z'
+/** The kinds of callout there are now: those that come with the app, from Callout Manager and from the settings. */
+let kinds: Map<string, CalloutKind> = calloutKinds()
+/** Editors to draw again when the kinds change. */
+const views = new Set<EditorView>()
+
+/**
+ * Sets the user's own kinds: those read from the vault's Callout Manager
+ * plugin and those made in the settings, which win for the same name.
+ */
+export function setCustomCallouts(fromVault: CustomCallout[], fromSettings: CustomCallout[]): void {
+  const next = calloutKinds(fromVault, fromSettings)
+  const same =
+    next.size === kinds.size &&
+    [...next].every(([id, kind]) => kinds.get(id)?.color === kind.color && kinds.get(id)?.icon === kind.icon)
+  if (same) return
+  kinds = next
+  for (const view of views) view.dispatch({ effects: kindsChanged.of(null) })
 }
 
-interface Kind {
-  color: Color
-  icon: keyof typeof ICONS
+/** The names of every kind there is, for completing `> [!`. */
+export function calloutNames(): string[] {
+  return [...kinds.keys()]
 }
 
-const KINDS: Record<string, Kind> = {
-  note: { color: 'blue', icon: 'pencil' },
-  abstract: { color: 'teal', icon: 'clipboard' },
-  summary: { color: 'teal', icon: 'clipboard' },
-  tldr: { color: 'teal', icon: 'clipboard' },
-  info: { color: 'blue', icon: 'info' },
-  todo: { color: 'blue', icon: 'checkCircle' },
-  tip: { color: 'teal', icon: 'flame' },
-  hint: { color: 'teal', icon: 'flame' },
-  important: { color: 'teal', icon: 'flame' },
-  success: { color: 'green', icon: 'check' },
-  check: { color: 'green', icon: 'check' },
-  done: { color: 'green', icon: 'check' },
-  question: { color: 'orange', icon: 'question' },
-  help: { color: 'orange', icon: 'question' },
-  faq: { color: 'orange', icon: 'question' },
-  warning: { color: 'orange', icon: 'warning' },
-  caution: { color: 'orange', icon: 'warning' },
-  attention: { color: 'orange', icon: 'warning' },
-  failure: { color: 'red', icon: 'cross' },
-  fail: { color: 'red', icon: 'cross' },
-  missing: { color: 'red', icon: 'cross' },
-  danger: { color: 'red', icon: 'bolt' },
-  error: { color: 'red', icon: 'bolt' },
-  bug: { color: 'red', icon: 'bug' },
-  example: { color: 'purple', icon: 'list' },
-  quote: { color: 'gray', icon: 'quote' },
-  cite: { color: 'gray', icon: 'quote' },
-  // For coursework.
-  theorem: { color: 'purple', icon: 'book' },
-  lemma: { color: 'purple', icon: 'book' },
-  proposition: { color: 'purple', icon: 'book' },
-  corollary: { color: 'purple', icon: 'book' },
-  definition: { color: 'blue', icon: 'bookmark' },
-  proof: { color: 'gray', icon: 'square' },
-  remark: { color: 'gray', icon: 'bubble' },
-  exercise: { color: 'orange', icon: 'pencil' },
-  problem: { color: 'orange', icon: 'pencil' },
-  solution: { color: 'green', icon: 'check' }
+/** A kind's look by its name: the kind of a note for names that are not known. */
+export function calloutKind(name: string): CalloutKind {
+  return kinds.get(name) ?? kinds.get('note') ?? BUILT_IN_CALLOUTS.note
 }
+
+const kindsChanged = StateEffect.define<null>()
+
+const trackViews = ViewPlugin.define((view) => {
+  views.add(view)
+  return { destroy: () => views.delete(view) }
+})
 
 export interface Callout {
   /** The kind as written, in lower case. */
@@ -119,25 +88,23 @@ export function parseCallout(line: string): Callout | null {
 
 /** The title of a callout that does not give one: the name of its kind. */
 export function defaultTitle(kind: string): string {
-  if (Object.hasOwn(KINDS, kind)) return t(`callout.${kind}` as MessageKey)
+  if (Object.hasOwn(BUILT_IN_CALLOUTS, kind)) return t(`callout.${kind}` as MessageKey)
   // A kind of the writer's own making is shown as written, capitalized.
   return kind.charAt(0).toUpperCase() + kind.slice(1)
 }
 
-function kindOf(name: string): Kind {
-  return Object.hasOwn(KINDS, name) ? KINDS[name] : KINDS.note
-}
+const kindOf = calloutKind
 
 /** The color and the icon's SVG path of a kind of callout, for showing it outside the editor. */
 export function calloutLook(kind: string): { color: Color; icon: string } {
   const { color, icon } = kindOf(kind)
-  return { color, icon: ICONS[icon] }
+  return { color, icon: CALLOUT_ICONS[icon] }
 }
 
 /** The icon of a callout and, if it has no title of its own, its kind's name. */
 class TitleWidget extends WidgetType {
   constructor(
-    private readonly icon: keyof typeof ICONS,
+    private readonly icon: CalloutIcon,
     private readonly kind: string,
     private readonly title: string
   ) {
@@ -155,11 +122,11 @@ class TitleWidget extends WidgetType {
     svg.setAttribute('viewBox', '0 0 16 16')
     svg.setAttribute('aria-hidden', 'true')
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-    path.setAttribute('d', ICONS[this.icon])
+    path.setAttribute('d', CALLOUT_ICONS[this.icon])
     svg.append(path)
     node.append(svg)
     // The name of a known kind follows the interface language.
-    if (this.title !== '' && Object.hasOwn(KINDS, this.kind)) {
+    if (this.title !== '' && Object.hasOwn(BUILT_IN_CALLOUTS, this.kind)) {
       node.append(translate(document.createElement('span'), { text: `callout.${this.kind}` as MessageKey }))
     } else {
       node.append(this.title)
@@ -330,8 +297,15 @@ class FoldWidget extends WidgetType {
 }
 
 /** The color of a kind as CSS. */
-function cssColor(color: Color): string {
-  return color === 'gray' ? 'var(--text-muted)' : `var(--icon-${color})`
+const cssColor = calloutCssColor
+
+/** The class of a color that comes with the app; the user's own colors go in a style. */
+function colorClass(color: Color): string {
+  return color.startsWith('#') ? 'cm-callout-own' : `cm-callout-${color}`
+}
+
+function ownColor(color: Color): string {
+  return color.startsWith('#') ? `--callout-color: ${color}` : ''
 }
 
 /** How far each callout inside another is indented, and the room on its right. */
@@ -380,7 +354,7 @@ export function nestedStyle(colors: Color[], opens: boolean[] = [], closes: bool
 interface Box {
   from: number
   callout: Callout
-  kind: Kind
+  kind: CalloutKind
   /** How many callouts it sits in. */
   depth: number
   /** Its first and last line, and the last line still shown. */
@@ -490,15 +464,16 @@ export function frameAt(
   }
   const [outer, ...inner] = boxes
   const line = state.doc.lineAt(pos).number
-  const classes = ['cm-callout-frame', `cm-callout-${outer.kind.color}`]
+  const classes = ['cm-callout-frame', colorClass(outer.kind.color)]
   if (line === outer.end) classes.push('cm-callout-last')
+  const nested = nestedStyle(
+    inner.map((box) => box.kind.color),
+    [],
+    inner.map((box) => line === box.end)
+  )
   return {
     className: classes.join(' '),
-    style: nestedStyle(
-      inner.map((box) => box.kind.color),
-      [],
-      inner.map((box) => line === box.end)
-    )
+    style: [ownColor(outer.kind.color), nested].filter(Boolean).join('; ')
   }
 }
 
@@ -549,10 +524,11 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
     // a plain quote is drawn as if the quote were not there.
     const [outer, ...inner] = holding
     const ends = (box: Box): boolean => !box.openEnd && (number === box.end || number === box.lastShown)
-    const classes = ['cm-callout', `cm-callout-${outer.kind.color}`]
+    const classes = ['cm-callout', colorClass(outer.kind.color)]
     if (number === outer.start) classes.push('cm-callout-title')
     if (ends(outer)) classes.push('cm-callout-last')
     const attributes: Record<string, string> = {}
+    const own = ownColor(outer.kind.color)
     if (inner.length > 0) {
       classes.push('cm-callout-nested')
       const innermost = inner[inner.length - 1]
@@ -567,7 +543,9 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
       }
       if (inner.some((box) => number === box.start)) classes.push('cm-callout-inner-open')
       if (inner.some(ends)) classes.push('cm-callout-inner-close')
-      attributes.style = style
+      attributes.style = own ? `${own}; ${style}` : style
+    } else if (own) {
+      attributes.style = own
     }
     decorations.push(
       Decoration.line({ class: classes.join(' '), attributes }).range(doc.line(number).from)
@@ -720,6 +698,7 @@ export function callouts(hideMarks: boolean): Extension {
   return [
     theme,
     foldField,
+    trackViews,
     ViewPlugin.fromClass(
       class {
         decorations: DecorationSet
@@ -730,6 +709,7 @@ export function callouts(hideMarks: boolean): Extension {
 
         update(update: ViewUpdate): void {
           if (
+            update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(kindsChanged))) ||
             update.docChanged ||
             update.viewportChanged ||
             update.selectionSet ||

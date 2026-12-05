@@ -1,5 +1,5 @@
 import { CALLOUT_TYPES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
-import type { Translate } from './i18n'
+import type { MessageKey, Translate } from './i18n'
 import { EDITING_MODES } from './settings'
 import type { EditingMode, Settings } from './settings'
 
@@ -231,12 +231,37 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     },
     {
       kind: 'submenu',
+      label: t('langMenu.md.table'),
+      items: [
+        'format',
+        null,
+        'insert-row-above',
+        'insert-row-below',
+        'delete-row',
+        'move-row-up',
+        'move-row-down',
+        null,
+        'insert-column-left',
+        'insert-column-right',
+        'delete-column',
+        'move-column-left',
+        'move-column-right',
+        null,
+        'align-left',
+        'align-center',
+        'align-right',
+        'align-none'
+      ].map((change) => (change === null ? SEPARATOR : item(`lang:table:${change}`, t(`langMenu.md.table.${change}` as MessageKey))))
+    },
+    {
+      kind: 'submenu',
       label: t('langMenu.math'),
       items: inserts(
         ['md.inlineMath', 'md.blockMath', null, 'math.frac', 'math.sqrt', 'math.sum', 'math.int', 'math.lim', 'math.deriv', 'math.partial', null, 'math.pmatrix', 'math.cases', 'math.aligned'],
         locale
       )
     },
+    item('insert-template', t('menu.insertTemplate')),
     SEPARATOR,
     {
       kind: 'submenu',
