@@ -1,0 +1,41 @@
+import type { NotebookOutput } from './notebook'
+
+/** What a running kernel is, once it has started. */
+export interface KernelInfo {
+  /** The name of its kernel spec, such as "python3". */
+  name: string
+  /** The name to show, such as "Python 3 (ipykernel)". */
+  display: string
+  language: string
+  /** The Python that started it. */
+  python: string
+}
+
+export type KernelState = 'starting' | 'idle' | 'busy' | 'restarting' | 'dead'
+
+/** What a notebook's kernel says. */
+export type KernelMessage =
+  | { type: 'started'; kernel: KernelInfo }
+  | { type: 'status'; state: KernelState }
+  | { type: 'count'; id: string; count: number }
+  | { type: 'output'; id: string; output: NotebookOutput }
+  | { type: 'update'; id: string; output: NotebookOutput }
+  | { type: 'clear'; id: string; wait: boolean }
+  | { type: 'input'; id: string | null; prompt: string; password: boolean }
+  | { type: 'done'; id: string; status: 'ok' | 'error' | 'aborted' }
+  /** The kernel could not start or a request failed; `message` says why, in the interface language. */
+  | { type: 'fail'; message: string }
+  /** The kernel and its bridge are gone. */
+  | { type: 'exit' }
+
+/** A kernel's message, sent to the page for the notebook with that `session`. */
+export type KernelEvent = { session: string } & KernelMessage
+
+export interface KernelStart {
+  /** Chosen by the page; names the kernel in later calls and in its events. */
+  session: string
+  /** The notebook's path in the workspace. Its kernel starts in the notebook's folder. */
+  path: string
+  /** The kernel spec the notebook names, if any. */
+  kernelName: string
+}

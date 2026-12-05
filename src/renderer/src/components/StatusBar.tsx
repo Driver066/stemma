@@ -24,10 +24,17 @@ export function StatusBar({ activePath }: { activePath: string | null }) {
             {t(`status.${status.saveState}`)}
           </span>
           <span className="status-spacer" />
-          <span>
-            {t('status.position', { line: String(status.line), column: String(status.column) })}
-          </span>
-          <span>{t(`kind.${fileKind(activePath)}`)}</span>
+          {/\.ipynb$/i.test(activePath) ? (
+            // A notebook has cells, not one text with a cursor in it.
+            <span>{t('kind.notebook')}</span>
+          ) : (
+            <>
+              <span>
+                {t('status.position', { line: String(status.line), column: String(status.column) })}
+              </span>
+              <span>{t(`kind.${fileKind(activePath)}`)}</span>
+            </>
+          )}
         </>
       )}
     </footer>

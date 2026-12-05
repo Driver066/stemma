@@ -1,0 +1,753 @@
+import type { EditorView } from '@codemirror/view'
+import type { IDockviewPanelProps } from 'dockview-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
+import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
+import {
+  appendOutput,
+  kernelNameOf,
+  newCell,
+  NotebookFormatError,
+  parseNotebook,
+  serializeNotebook
+} from '../../../shared/notebook'
+import type { CellType, Notebook, NotebookCell, NotebookOutput } from '../../../shared/notebook'
+import { baseName } from '../../../shared/paths'
+import { registerDocument, updateStatus } from '../editor/registry'
+import type { OpenDocument } from '../editor/registry'
+import { DocumentSaver } from '../editor/saver'
+import type { SaveState } from '../editor/saver'
+import { describeError } from '../errors'
+import { notices } from '../fileOps'
+import { t, useLocale } from '../i18n'
+import type { MessageKey } from '../../../shared/i18n'
+import { CellEditor } from './CellEditor'
+import type { CellKeys } from './CellEditor'
+import { renderMarkdown } from './markdown'
+import { Outputs } from './outputs'
+
+/** Edits are saved this long after the last change, as in other files. */
+const AUTOSAVE_DELAY_MS = 1200
+
+type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; message: string }
+type RunState = 'queued' | 'running'
+interface InputRequest {
+  cell: string
+  prompt: string
+  password: boolean
+}
+
+const STATE_LABEL: Record<KernelState | 'off', MessageKey> = {
+  off: 'notebook.kernel.off',
+  starting: 'notebook.kernel.starting',
+  idle: 'notebook.kernel.idle',
+  busy: 'notebook.kernel.busy',
+  restarting: 'notebook.kernel.restarting',
+  dead: 'notebook.kernel.dead'
+}
+
+function loadError(error: unknown): string {
+  if (error instanceof NotebookFormatError) {
+    return t(
+      error.message === 'not-json'
+        ? 'notebook.notJson'
+        : error.message === 'old-format'
+          ? 'notebook.oldFormat'
+          : 'notebook.notNotebook'
+    )
+  }
+  return describeError(error)
+}
+
+/** A fresh name for a notebook's kernel, so that its events reach only this tab. */
+const newSession = (): string => `nb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+/**
+ * A Jupyter notebook: cells of code and Markdown, run in a Jupyter kernel
+ * of the Python in the settings, with their outputs below them. Keys work
+ * as in Jupyter: Shift+Enter runs a cell and goes on, Escape leaves the
+ * editor, and then A, B, M, Y, D D and Z act on cells.
+ */
+export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
+  useLocale()
+  const { path } = params
+  const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [cells, setCells] = useState<NotebookCell[]>([])
+  // Remounts every cell when the notebook is read again from disk.
+  const [generation, setGeneration] = useState(0)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  // Markdown cells being edited instead of shown.
+  const [unrendered, setUnrendered] = useState<ReadonlySet<string>>(new Set())
+  const [running, setRunning] = useState<Readonly<Record<string, RunState>>>({})
+  const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
+  const [kernelInfo, setKernelInfo] = useState<KernelInfo | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [inputRequest, setInputRequest] = useState<InputRequest | null>(null)
+
+  const container = useRef<HTMLDivElement>(null)
+  const notebookRef = useRef<Notebook | null>(null)
+  const cellsRef = useRef<NotebookCell[]>([])
+  const views = useRef(new Map<string, EditorView>()).current
+  const saverRef = useRef<DocumentSaver | null>(null)
+  const documentRef = useRef<OpenDocument | null>(null)
+  const session = useRef(newSession()).current
+  const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
+  // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
+  const execs = useRef(new Map<string, string>()).current
+  const latestExec = useRef(new Map<string, string>()).current
+  const clearOnNext = useRef(new Set<string>()).current
+  const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
+  const lastKey = useRef<{ key: string; at: number } | null>(null)
+
+  const pathRef = useRef(path)
+  pathRef.current = path
+  const currentPath = (): string =>
+    documentRef.current?.path ??
+    (api.getParameters<{ path?: string }>() as { path?: string } | undefined)?.path ??
+    pathRef.current
+
+  /** The notebook as it stands, for saving. */
+  const current = (): Notebook => ({ ...notebookRef.current!, cells: cellsRef.current })
+
+  /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
+  const changeCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[], show = true): void => {
+    cellsRef.current = change(cellsRef.current)
+    if (show) setCells(cellsRef.current)
+    saverRef.current?.markChanged()
+  }, [])
+
+  const changeCell = useCallback(
+    (id: string, change: (cell: NotebookCell) => NotebookCell, show = true): void =>
+      changeCells((list) => list.map((cell) => (cell.id === id ? change(cell) : cell)), show),
+    [changeCells]
+  )
+
+  /** Shows a notebook read from disk. */
+  const show = (notebook: Notebook): void => {
+    notebookRef.current = notebook
+    cellsRef.current = notebook.cells
+    setCells(notebook.cells)
+    setGeneration((value) => value + 1)
+    setUnrendered(new Set(notebook.cells.filter((cell) => cell.cell_type === 'markdown' && !cell.source.trim()).map((cell) => cell.id)))
+    setSelected((id) => (id && notebook.cells.some((cell) => cell.id === id) ? id : (notebook.cells[0]?.id ?? null)))
+    setEditing(null)
+  }
+
+  // ------------------------------------------------------------ Loading
+
+  useEffect(() => {
+    let disposed = false
+    let cleanup = (): void => undefined
+    void (async () => {
+      try {
+        const file = await window.stemma.fs.read(path)
+        if (disposed) return
+        show(parseNotebook(file.content))
+        const saver = new DocumentSaver({
+          getContent: () => serializeNotebook(current()),
+          write: (content, expectedMtimeMs) => window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
+          mtimeMs: file.mtimeMs,
+          delayMs: AUTOSAVE_DELAY_MS,
+          onStateChange: (state, message) => {
+            setSaveState(state)
+            setSaveError(message ?? null)
+            updateStatus(openDocument, { saveState: state })
+          }
+        })
+        saverRef.current = saver
+
+        // Takes in a change made by another program, unless there are changes here to save.
+        const syncWithDisk = async (): Promise<void> => {
+          if (disposed || saver.currentState !== 'saved') return
+          const basis = saver.diskMtimeMs
+          const mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
+          if (disposed || mtimeMs === undefined || saver.currentState !== 'saved' || saver.diskMtimeMs !== basis) return
+          if (mtimeMs === null) {
+            api.close()
+            return
+          }
+          if (mtimeMs === basis) return
+          const latest = await window.stemma.fs.read(openDocument.path).catch(() => undefined)
+          if (!latest || disposed || saver.currentState !== 'saved' || saver.diskMtimeMs !== basis) return
+          try {
+            show(parseNotebook(latest.content))
+            saver.reloaded(latest.mtimeMs)
+          } catch {
+            // Half written by the other program: its next change brings the rest.
+          }
+        }
+        const openDocument: OpenDocument = {
+          path: currentPath(),
+          saver,
+          syncWithDisk: () => void syncWithDisk(),
+          reveal: () => container.current?.focus(),
+          runRequest: () => null,
+          edit: () => undefined,
+          text: () => serializeNotebook(current()),
+          setText: (text) => {
+            try {
+              show(parseNotebook(text))
+              saver.markChanged()
+            } catch (error) {
+              notices.publish(loadError(error))
+            }
+          }
+        }
+        documentRef.current = openDocument
+        const unregister = registerDocument(openDocument)
+        setLoad({ kind: 'ready' })
+        cleanup = () => {
+          documentRef.current = null
+          void saver.flush().finally(() => {
+            saver.dispose()
+            unregister()
+          })
+        }
+      } catch (error) {
+        if (!disposed) setLoad({ kind: 'failed', message: loadError(error) })
+      }
+    })()
+    return () => {
+      disposed = true
+      cleanup()
+    }
+    // Read once: a rename keeps the notebook, its cells and its kernel.
+  }, [])
+
+  useEffect(() => {
+    api.setTitle(baseName(path))
+  }, [api, path])
+
+  // ------------------------------------------------------------- Kernel
+
+  const finishRun = useCallback((cell: string) => {
+    setRunning((state) => {
+      const { [cell]: _done, ...rest } = state
+      return rest
+    })
+    setInputRequest((request) => (request?.cell === cell ? null : request))
+  }, [])
+
+  useEffect(() => {
+    const onEvent = (event: KernelEvent): void => {
+      if (event.session !== session) return
+      switch (event.type) {
+        case 'started':
+          kernel.ready = true
+          setKernelInfo(event.kernel)
+          setFailure(null)
+          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(session, exec, code)
+          break
+        case 'status':
+          setKernelState(event.state)
+          break
+        case 'count': {
+          const cell = execs.get(event.id)
+          if (!cell || latestExec.get(cell) !== event.id) break
+          changeCell(cell, (value) => ({ ...value, execution_count: event.count }))
+          setRunning((state) => ({ ...state, [cell]: 'running' }))
+          break
+        }
+        case 'output':
+        case 'update':
+        case 'clear': {
+          const cell = execs.get(event.id)
+          if (event.type === 'update') {
+            const displayId = event.output.display_id
+            changeCells((list) =>
+              list.map((value) =>
+                value.outputs.some((output) => output.display_id === displayId)
+                  ? {
+                      ...value,
+                      outputs: value.outputs.map((output) =>
+                        output.display_id === displayId ? { ...output, data: event.output.data, metadata: event.output.metadata } : output
+                      )
+                    }
+                  : value
+              )
+            )
+            break
+          }
+          if (!cell || latestExec.get(cell) !== event.id) break
+          if (event.type === 'clear') {
+            if (event.wait) clearOnNext.add(event.id)
+            else changeCell(cell, (value) => ({ ...value, outputs: [] }))
+            break
+          }
+          const fresh = clearOnNext.delete(event.id)
+          changeCell(cell, (value) => ({
+            ...value,
+            outputs: appendOutput(fresh ? [] : value.outputs, event.output as NotebookOutput)
+          }))
+          break
+        }
+        case 'input': {
+          const cell = (event.id && execs.get(event.id)) || Object.keys(runningRef.current)[0]
+          if (cell) setInputRequest({ cell, prompt: event.prompt, password: event.password })
+          break
+        }
+        case 'done': {
+          const cell = execs.get(event.id)
+          clearOnNext.delete(event.id)
+          // A thread the cell started can still print after it is done, so
+          // the cell's latest run keeps its output until the cell runs again.
+          if (cell && latestExec.get(cell) === event.id) finishRun(cell)
+          else execs.delete(event.id)
+          break
+        }
+        case 'fail':
+          setFailure(event.message)
+          break
+        case 'exit':
+          kernel.started = false
+          kernel.ready = false
+          kernel.pending.length = 0
+          execs.clear()
+          clearOnNext.clear()
+          setRunning({})
+          setInputRequest(null)
+          setKernelState((state) => (state === 'starting' ? 'off' : 'dead'))
+          break
+      }
+    }
+    const unsubscribe = window.stemma.kernel.onEvent(onEvent)
+    return () => {
+      unsubscribe()
+      void window.stemma.kernel.stop(session)
+    }
+  }, [])
+
+  const runningRef = useRef(running)
+  runningRef.current = running
+
+  const startKernel = (): void => {
+    if (kernel.started) return
+    kernel.started = true
+    kernel.ready = false
+    setFailure(null)
+    setKernelState('starting')
+    void window.stemma.kernel
+      .start({ session, path: currentPath(), kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '' })
+      .catch((error) => {
+        kernel.started = false
+        setKernelState('off')
+        setFailure(describeError(error))
+      })
+  }
+
+  const execCounter = useRef(0)
+  const runCells = (ids: string[]): void => {
+    const toRun: { exec: string; code: string; cell: string }[] = []
+    for (const id of ids) {
+      const cell = cellsRef.current.find((value) => value.id === id)
+      if (!cell) continue
+      if (cell.cell_type === 'markdown') {
+        setUnrendered((set) => {
+          if (!set.has(id) || !cell.source.trim()) return set
+          const next = new Set(set)
+          next.delete(id)
+          return next
+        })
+        continue
+      }
+      if (cell.cell_type !== 'code') continue
+      changeCell(id, (value) => ({ ...value, outputs: [], execution_count: null }))
+      if (!cell.source.trim()) continue
+      execCounter.current += 1
+      const exec = `${id}:${execCounter.current}`
+      // An earlier run of the cell gives up the output it might still print.
+      const previous = latestExec.get(id)
+      if (previous) execs.delete(previous)
+      execs.set(exec, id)
+      latestExec.set(id, exec)
+      toRun.push({ exec, code: cell.source, cell: id })
+    }
+    if (toRun.length === 0) return
+    setRunning((state) => ({ ...state, ...Object.fromEntries(toRun.map(({ cell }) => [cell, 'queued' as const])) }))
+    startKernel()
+    for (const { exec, code } of toRun) {
+      if (kernel.ready) void window.stemma.kernel.execute(session, exec, code)
+      else kernel.pending.push({ exec, code })
+    }
+  }
+
+  const interrupt = (): void => void window.stemma.kernel.interrupt(session)
+  const restart = (): void => {
+    if (!kernel.started) {
+      startKernel()
+      return
+    }
+    // The old kernel ends with its runs unfinished and says nothing more about them.
+    execs.clear()
+    clearOnNext.clear()
+    kernel.pending.length = 0
+    setRunning({})
+    setInputRequest(null)
+    void window.stemma.kernel.restart(session)
+  }
+  const sendInput = (value: string): void => {
+    void window.stemma.kernel.input(session, value)
+    setInputRequest(null)
+  }
+
+  // -------------------------------------------------------------- Cells
+
+  const focusCell = (id: string, edit: boolean, at: 'start' | 'end' | 'keep' = 'keep'): void => {
+    setSelected(id)
+    const cell = cellsRef.current.find((value) => value.id === id)
+    if (!edit) {
+      setEditing(null)
+      // At once when the cell is there, so that the next key reaches it; a new cell after the next render.
+      const element = (): HTMLElement | null | undefined => container.current?.querySelector<HTMLElement>(`[data-cell="${id}"]`)
+      const now = element()
+      if (now) {
+        now.focus({ preventScroll: true })
+        now.scrollIntoView({ block: 'nearest' })
+      } else requestAnimationFrame(() => element()?.focus())
+      return
+    }
+    if (cell?.cell_type === 'markdown') setUnrendered((set) => (set.has(id) ? set : new Set(set).add(id)))
+    setEditing(id)
+    // The editor of a Markdown cell may only appear with the next render.
+    const focus = (tries: number): void => {
+      const view = views.get(id)
+      if (!view) {
+        if (tries > 0) requestAnimationFrame(() => focus(tries - 1))
+        return
+      }
+      // A new editor that took the keyboard itself may have keys typed into it already.
+      if (view.hasFocus) return
+      if (at !== 'keep') {
+        const position = at === 'start' ? 0 : view.state.doc.length
+        view.dispatch({ selection: { anchor: position } })
+      }
+      view.focus()
+      view.dom.scrollIntoView({ block: 'nearest' })
+    }
+    focus(3)
+  }
+
+  const insertCell = (type: CellType, where: 'above' | 'below', edit = true): void => {
+    const taken = new Set(cellsRef.current.map((cell) => cell.id))
+    const cell = newCell(type, '', taken)
+    const index = cellsRef.current.findIndex((value) => value.id === selected)
+    const at = index === -1 ? cellsRef.current.length : where === 'above' ? index : index + 1
+    changeCells((list) => [...list.slice(0, at), cell, ...list.slice(at)])
+    if (type === 'markdown') setUnrendered((set) => new Set(set).add(cell.id))
+    focusCell(cell.id, edit, 'start')
+  }
+
+  const deleteCell = (id: string): void => {
+    const index = cellsRef.current.findIndex((cell) => cell.id === id)
+    if (index === -1) return
+    deleted.current.push({ cell: cellsRef.current[index], index })
+    changeCells((list) => list.filter((cell) => cell.id !== id))
+    const next = cellsRef.current[Math.min(index, cellsRef.current.length - 1)]
+    if (next) focusCell(next.id, false)
+    else setSelected(null)
+  }
+
+  const undoDelete = (): void => {
+    const last = deleted.current.pop()
+    if (!last) return
+    changeCells((list) => [...list.slice(0, last.index), last.cell, ...list.slice(last.index)])
+    focusCell(last.cell.id, false)
+  }
+
+  const moveCell = (id: string, direction: -1 | 1): void => {
+    const index = cellsRef.current.findIndex((cell) => cell.id === id)
+    const target = index + direction
+    if (index === -1 || target < 0 || target >= cellsRef.current.length) return
+    changeCells((list) => {
+      const next = [...list]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+  }
+
+  const changeType = (id: string, type: CellType): void => {
+    const cell = cellsRef.current.find((value) => value.id === id)
+    if (!cell || cell.cell_type === type) return
+    changeCell(id, (value) => ({
+      ...value,
+      cell_type: type,
+      outputs: [],
+      execution_count: null
+    }))
+    if (type === 'markdown') setUnrendered((set) => new Set(set).add(id))
+  }
+
+  const clearOutputs = (): void =>
+    changeCells((list) =>
+      list.map((cell) => (cell.cell_type === 'code' ? { ...cell, outputs: [], execution_count: null } : cell))
+    )
+
+  /** The keys of each cell's editor. */
+  const keysFor = (id: string): CellKeys => ({
+    run(then) {
+      runCells([id])
+      const index = cellsRef.current.findIndex((cell) => cell.id === id)
+      if (then === 'stay') {
+        if (cellsRef.current[index]?.cell_type === 'markdown') focusCell(id, false)
+        return
+      }
+      if (then === 'insert' || index === cellsRef.current.length - 1) {
+        setSelected(id)
+        const taken = new Set(cellsRef.current.map((cell) => cell.id))
+        const cell = newCell('code', '', taken)
+        changeCells((list) => [...list.slice(0, index + 1), cell, ...list.slice(index + 1)])
+        focusCell(cell.id, true, 'start')
+        return
+      }
+      focusCell(cellsRef.current[index + 1].id, false)
+    },
+    leave() {
+      const cell = cellsRef.current.find((value) => value.id === id)
+      if (cell?.cell_type === 'markdown' && cell.source.trim()) runCells([id])
+      focusCell(id, false)
+    },
+    move(direction) {
+      const index = cellsRef.current.findIndex((cell) => cell.id === id)
+      const next = cellsRef.current[index + direction]
+      if (!next) return false
+      focusCell(next.id, true, direction === 1 ? 'start' : 'end')
+      return true
+    }
+  })
+
+  /** Keys when no cell is being edited, as in Jupyter's command mode. */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    // Only keys pressed on a cell itself, not in its editor or in an input of its outputs.
+    const target = event.target as HTMLElement
+    if (!selected || !(target === event.currentTarget || target.dataset.cell)) return
+    const index = cellsRef.current.findIndex((cell) => cell.id === selected)
+    const mod = event.metaKey || event.ctrlKey
+    const key = event.key
+    const twice = (wanted: string): boolean => {
+      const previous = lastKey.current
+      lastKey.current = { key: wanted, at: Date.now() }
+      return previous?.key === wanted && Date.now() - previous.at < 800
+    }
+    let handled = true
+    if (key === 'Enter' && event.shiftKey) keysFor(selected).run('next')
+    else if (key === 'Enter' && mod) keysFor(selected).run('stay')
+    else if (key === 'Enter' && event.altKey) keysFor(selected).run('insert')
+    else if (key === 'Enter') focusCell(selected, true, 'end')
+    else if ((key === 'ArrowUp' || key === 'k') && !mod) {
+      if (index > 0) focusCell(cellsRef.current[index - 1].id, false)
+    } else if ((key === 'ArrowDown' || key === 'j') && !mod) {
+      if (index < cellsRef.current.length - 1) focusCell(cellsRef.current[index + 1].id, false)
+    } else if (key === 'a' && !mod) insertCell('code', 'above')
+    else if (key === 'b' && !mod) insertCell('code', 'below')
+    else if (key === 'm' && !mod) changeType(selected, 'markdown')
+    else if (key === 'y' && !mod) changeType(selected, 'code')
+    else if (key === 'r' && !mod) changeType(selected, 'raw')
+    else if (key === 'd' && !mod) {
+      if (twice('d')) deleteCell(selected)
+    } else if (key === 'z' && !mod) undoDelete()
+    else if (key === 'i' && !mod) {
+      if (twice('i')) interrupt()
+    } else if (key === '0' && !mod) {
+      if (twice('0')) restart()
+    } else handled = false
+    if (handled) event.preventDefault()
+  }
+
+  /** Links in cells and outputs open in the browser, not in the window. */
+  const onClick = (event: MouseEvent<HTMLDivElement>): void => {
+    const link = (event.target as HTMLElement).closest('a[href]')
+    if (!link) return
+    event.preventDefault()
+    const href = link.getAttribute('href') ?? ''
+    if (/^https?:\/\//i.test(href)) window.open(href)
+  }
+
+  const markdownHtml = useMemo(() => {
+    const html = new Map<string, string>()
+    // From the cells as they are now: typing in a cell does not draw the notebook again.
+    for (const cell of cellsRef.current) {
+      if (cell.cell_type === 'markdown' && !unrendered.has(cell.id)) html.set(cell.id, renderMarkdown(cell.source, currentPath(), cell.rest.attachments ?? {}))
+    }
+    return html
+    // The path only matters for pictures, which follow the next change of a cell.
+  }, [cells, unrendered])
+
+  const kernelLabel = kernelInfo?.display ?? (notebookRef.current?.metadata.kernelspec as { display_name?: string } | undefined)?.display_name ?? 'Python'
+
+  return (
+    <div className="notebook-panel editor-panel" data-path={path} data-save-state={saveState} data-kernel={kernelState}>
+      <div className="nb-toolbar" role="toolbar" aria-label={t('notebook.toolbar')}>
+        <button type="button" onClick={() => runCells(cellsRef.current.map((cell) => cell.id))} title={t('notebook.runAll')}>
+          ▶▶ <span>{t('notebook.runAll')}</span>
+        </button>
+        <button type="button" onClick={interrupt} disabled={kernelState !== 'busy'} title={t('notebook.interrupt')}>
+          ■ <span>{t('notebook.interrupt')}</span>
+        </button>
+        <button type="button" onClick={restart} title={t('notebook.restart')}>
+          ↻ <span>{t('notebook.restart')}</span>
+        </button>
+        <button type="button" onClick={clearOutputs} title={t('notebook.clearOutputs')}>
+          <span>{t('notebook.clearOutputs')}</span>
+        </button>
+        <span className="nb-toolbar-gap" />
+        <button type="button" onClick={() => insertCell('code', 'below')}>
+          + <span>{t('notebook.addCode')}</span>
+        </button>
+        <button type="button" onClick={() => insertCell('markdown', 'below')}>
+          + <span>{t('notebook.addMarkdown')}</span>
+        </button>
+        <span className="nb-toolbar-fill" />
+        <span className="nb-kernel" title={kernelInfo?.python ?? ''}>
+          <span className="nb-kernel-dot" data-state={kernelState} />
+          <span className="nb-kernel-name">{kernelLabel}</span>
+          <span className="nb-kernel-state">{t(STATE_LABEL[kernelState])}</span>
+        </span>
+      </div>
+      {failure && (
+        <div className="editor-banner nb-failure" role="alert">
+          <span>{failure}</span>
+        </div>
+      )}
+      {saveState === 'conflict' && (
+        <div className="editor-banner" role="alert">
+          <span>{t('editor.conflict')}</span>
+          <button
+            type="button"
+            onClick={() =>
+              void window.stemma.fs.read(currentPath()).then(
+                (file) => {
+                  show(parseNotebook(file.content))
+                  saverRef.current?.reloaded(file.mtimeMs)
+                },
+                (error) => notices.publish(loadError(error))
+              )
+            }
+          >
+            {t('editor.reload')}
+          </button>
+          <button type="button" onClick={() => void saverRef.current?.overwrite()}>
+            {t('editor.keepMine')}
+          </button>
+        </div>
+      )}
+      {saveState === 'error' && (
+        <div className="editor-banner" role="alert">
+          <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
+          <button type="button" onClick={() => void saverRef.current?.flush()}>
+            {t('editor.retry')}
+          </button>
+        </div>
+      )}
+      {load.kind === 'failed' && (
+        <div className="editor-message">
+          <p>{t('editor.cannotOpen', { name: baseName(path) })}</p>
+          <p className="muted">{load.message}</p>
+        </div>
+      )}
+      {load.kind === 'ready' && (
+        <div className="nb-cells" ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick}>
+          {cells.map((cell) => {
+            const state = running[cell.id]
+            const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
+            return (
+              <div
+                key={`${generation}:${cell.id}`}
+                className="nb-cell"
+                data-cell={cell.id}
+                data-type={cell.cell_type}
+                data-selected={selected === cell.id || undefined}
+                data-editing={editing === cell.id || undefined}
+                data-run={state}
+                tabIndex={-1}
+                onMouseDown={() => setSelected(cell.id)}
+                onFocus={(event) => {
+                  if (event.target === event.currentTarget) setEditing(null)
+                }}
+              >
+                <div className="nb-gutter">
+                  {cell.cell_type === 'code' && (
+                    <>
+                      <button
+                        type="button"
+                        className="nb-run"
+                        aria-label={t('notebook.runCell')}
+                        title={t('notebook.runCell')}
+                        onClick={() => runCells([cell.id])}
+                      >
+                        ▶
+                      </button>
+                      <span className="nb-count">
+                        [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="nb-body">
+                  {rendered ? (
+                    <div
+                      className="nb-markdown"
+                      onDoubleClick={() => focusCell(cell.id, true, 'end')}
+                      dangerouslySetInnerHTML={{ __html: markdownHtml.get(cell.id) ?? '' }}
+                    />
+                  ) : (
+                    <CellEditor
+                      type={cell.cell_type}
+                      initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
+                      placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
+                      onChange={(text) => changeCell(cell.id, (value) => ({ ...value, source: text }), false)}
+                      onFocus={() => {
+                        setSelected(cell.id)
+                        setEditing(cell.id)
+                      }}
+                      keys={keysFor(cell.id)}
+                      autoFocus={editing === cell.id}
+                      onView={(view) => {
+                        if (view) views.set(cell.id, view)
+                        else views.delete(cell.id)
+                      }}
+                    />
+                  )}
+                  <Outputs outputs={cell.outputs} />
+                  {inputRequest?.cell === cell.id && (
+                    <form
+                      className="nb-input"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        const field = event.currentTarget.elements.namedItem('value') as HTMLInputElement
+                        sendInput(field.value)
+                      }}
+                    >
+                      <label>
+                        <span>{inputRequest.prompt}</span>
+                        <input
+                          name="value"
+                          type={inputRequest.password ? 'password' : 'text'}
+                          autoFocus
+                          aria-label={t('notebook.input')}
+                        />
+                      </label>
+                    </form>
+                  )}
+                </div>
+                <div className="nb-cell-tools">
+                  <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
+                    ↑
+                  </button>
+                  <button type="button" title={t('notebook.moveDown')} aria-label={t('notebook.moveDown')} onClick={() => moveCell(cell.id, 1)}>
+                    ↓
+                  </button>
+                  <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

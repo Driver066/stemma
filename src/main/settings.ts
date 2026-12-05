@@ -23,7 +23,26 @@ async function writeSettings(file: string, settings: Settings): Promise<void> {
   // Written to a temporary file first so that a crash cannot leave half a file.
   const temp = `${file}.tmp`
   await fs.writeFile(temp, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
-  await fs.rename(temp, file)
+  await renameWithRetry(temp, file)
+}
+
+/**
+ * Windows refuses to replace a file that another program has open, such as a
+ * virus scanner or an editor reading it, for as long as it stays open. Such a
+ * refusal passes, so the rename is tried again for a short while.
+ */
+export async function renameWithRetry(from: string, to: string, attempts = 20): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(from, to)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      const passing = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
+      if (!passing || attempt >= attempts) throw error
+      await new Promise((resolve) => setTimeout(resolve, 10 * attempt))
+    }
+  }
 }
 
 /**
