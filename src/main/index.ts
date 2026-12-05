@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { IPC } from '../shared/api'
+import { pathToFileURL } from 'node:url'
+import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
@@ -27,12 +28,14 @@ import { findServer, sendToServer, startServer, stopServer, stopServers } from '
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import {
+  createBinaryFile,
   createEntry,
   fileMtime,
   listDir,
   moveEntry,
   readTextFile,
   resolveExistingEntry,
+  resolveInside,
   WorkspaceError,
   writeTextFile
 } from './workspace'
@@ -220,6 +223,13 @@ function registerIpc(): void {
     localized(() =>
       createEntry(requireWorkspace(), asString(target), kind === 'dir' ? 'dir' : 'file')
     )
+  )
+
+  ipcMain.handle(IPC.fsCreateBinary, (_event, target: unknown, data: unknown) =>
+    localized(() => {
+      if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
+      return createBinaryFile(requireWorkspace(), asString(target), data)
+    })
   )
 
   ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>
@@ -751,6 +761,27 @@ async function restoreWorkspace(): Promise<void> {
   }
 }
 
+// The page loads the workspace's files, such as pictures in notes, from
+// stemma-file://workspace/<path>. Streaming lets a large PDF load in parts.
+protocol.registerSchemesAsPrivileged([
+  { scheme: FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+])
+
+/** Serves a workspace file to the page, never one outside the workspace. */
+function serveWorkspaceFiles(): void {
+  protocol.handle(FILE_SCHEME, async (request) => {
+    try {
+      const url = new URL(request.url)
+      if (url.host !== 'workspace' || !workspaceRoot) return new Response(null, { status: 404 })
+      const relPath = url.pathname.split('/').filter(Boolean).map(decodeURIComponent).join('/')
+      const file = await resolveInside(workspaceRoot, relPath)
+      return await net.fetch(pathToFileURL(file).toString(), { headers: request.headers })
+    } catch {
+      return new Response(null, { status: 404 })
+    }
+  })
+}
+
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
   settings = await loadSettings(settingsFile())
@@ -758,6 +789,7 @@ void app.whenReady().then(async () => {
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))
   await restoreWorkspace()
+  serveWorkspaceFiles()
   registerIpc()
   Menu.setApplicationMenu(buildMenu())
   createWindow()

@@ -231,7 +231,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathPreview,
         callouts(true),
         hideMarkers,
-        wikiLinks(true)
+        wikiLinks({ hideMarks: true, images: true })
       ]
     case 'live-marks':
       return [
@@ -242,11 +242,11 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         callouts(false),
-        wikiLinks(false)
+        wikiLinks({ hideMarks: false, images: true })
       ]
     case 'source-highlight':
-      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight, wikiLinks(false)]
+      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight, wikiLinks({ hideMarks: false, images: false })]
     case 'source':
-      return [sourceTheme, baseTheme, wikiLinks(false)]
+      return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false })]
   }
 }

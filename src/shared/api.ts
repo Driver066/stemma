@@ -100,6 +100,11 @@ export interface StemmaApi {
     mtime(path: string): Promise<number | null>
     /** Creates an empty file or a folder. Fails if something with that name exists. */
     create(path: string, kind: EntryKind): Promise<void>
+    /**
+     * Creates a file with these bytes, such as a pasted picture, and the
+     * folders it needs. Fails if something with that name exists.
+     */
+    createBinary(path: string, data: Uint8Array): Promise<void>
     /** Renames or moves a file or folder. Never replaces an existing one. */
     move(from: string, to: string): Promise<void>
     /**
@@ -192,6 +197,19 @@ export interface StemmaApi {
   onBeforeClose(handler: () => Promise<string[]>): () => void
 }
 
+/**
+ * The scheme under which the page loads the workspace's files, such as the
+ * pictures shown in notes: `stemma-file://workspace/<path>`, each part of
+ * the path URI-encoded.
+ */
+export const FILE_SCHEME = 'stemma-file'
+
+/** The address of a workspace file for the page, such as for an `<img>`. */
+export function workspaceFileUrl(relPath: string, version = 0): string {
+  const encoded = relPath.split('/').map(encodeURIComponent).join('/')
+  return `${FILE_SCHEME}://workspace/${encoded}${version ? `?v=${version}` : ''}`
+}
+
 export const IPC = {
   workspaceCurrent: 'workspace:current',
   workspacePick: 'workspace:pick',
@@ -200,6 +218,7 @@ export const IPC = {
   fsWrite: 'fs:write',
   fsMtime: 'fs:mtime',
   fsCreate: 'fs:create',
+  fsCreateBinary: 'fs:create-binary',
   fsMove: 'fs:move',
   fsTrash: 'fs:trash',
   fsReveal: 'fs:reveal',

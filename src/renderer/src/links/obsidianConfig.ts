@@ -11,9 +11,11 @@ export interface VaultConfig {
    * the root, `./` for the note's folder, or `./name` for a folder beside it.
    */
   attachmentFolderPath: string
+  /** Whether new links are written as Markdown links rather than wiki links. */
+  useMarkdownLinks: boolean
 }
 
-const DEFAULTS: VaultConfig = { newFileLocation: 'root', newFileFolderPath: '', attachmentFolderPath: '/' }
+const DEFAULTS: VaultConfig = { newFileLocation: 'root', newFileFolderPath: '', attachmentFolderPath: '/', useMarkdownLinks: false }
 
 /** The vault's settings, or the defaults if it has none or they cannot be read. */
 export async function vaultConfig(): Promise<VaultConfig> {
@@ -30,6 +32,7 @@ export async function vaultConfig(): Promise<VaultConfig> {
   return {
     newFileLocation: location === 'current' || location === 'folder' ? location : 'root',
     newFileFolderPath: text(input.newFileFolderPath, '').replace(/^\/+|\/+$/g, ''),
-    attachmentFolderPath: text(input.attachmentFolderPath, '/')
+    attachmentFolderPath: text(input.attachmentFolderPath, '/'),
+    useMarkdownLinks: input.useMarkdownLinks === true
   }
 }

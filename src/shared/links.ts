@@ -86,6 +86,20 @@ export function findMarkdownLinks(text: string): MarkdownLink[] {
 
 const lower = (text: string): string => text.toLowerCase()
 
+/** True for a picture that a note can show. */
+export function isImage(path: string): boolean {
+  return /\.(png|jpe?g|gif|svg|webp|bmp|avif|ico)$/i.test(path)
+}
+
+/**
+ * The size written with an embedded picture, as Obsidian writes it:
+ * `![[a.png|300]]`, `![[a.png|300x200]]` or `![alt|300](a.png)`.
+ */
+export function imageSize(text: string | null): { width: number; height: number | null } | null {
+  const match = /(?:^|\|)\s*(\d{1,5})(?:\s*x\s*(\d{1,5}))?\s*$/.exec(text ?? '')
+  return match ? { width: Number(match[1]), height: match[2] ? Number(match[2]) : null } : null
+}
+
 /** True for a note: a Markdown file. */
 export function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
@@ -300,4 +314,45 @@ export function suggestLinkTargets(query: string, files: readonly string[], limi
     )
     .slice(0, limit)
     .map(({ file }) => file)
+}
+
+/**
+ * The folder where a picture pasted into the note at `notePath` goes, from
+ * Obsidian's attachment setting: `/` or nothing for the root, `./` for the
+ * note's folder, `./name` for a folder beside the note, anything else for
+ * that folder from the root.
+ */
+export function attachmentFolder(setting: string, notePath: string): string {
+  const value = setting.trim().replace(/\\/g, '/')
+  const join = (a: string, b: string): string => [a, b].filter(Boolean).join('/')
+  if (value === '' || value === '/') return ''
+  if (value === '.' || value.startsWith('./')) {
+    return normalize(join(parentDir(notePath), value.slice(2))) ?? parentDir(notePath)
+  }
+  return normalize(value) ?? ''
+}
+
+/** `name` in `folder`, with a number added if a file of that name is there, as in `a 1.png`. */
+export function freePath(folder: string, name: string, files: readonly string[]): string {
+  const taken = new Set(files.map(lower))
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  const extension = dot > 0 ? name.slice(dot) : ''
+  for (let count = 0; ; count++) {
+    const candidate = [folder, count === 0 ? name : `${stem} ${count}${extension}`].filter(Boolean).join('/')
+    if (!taken.has(lower(candidate))) return candidate
+  }
+}
+
+/** The name Obsidian gives a pasted picture, such as `Pasted image 20261205143000.png`. */
+export function pastedImageName(date: Date, extension: string): string {
+  const two = (value: number): string => String(value).padStart(2, '0')
+  const stamp =
+    String(date.getFullYear()) +
+    two(date.getMonth() + 1) +
+    two(date.getDate()) +
+    two(date.getHours()) +
+    two(date.getMinutes()) +
+    two(date.getSeconds())
+  return `Pasted image ${stamp}.${extension}`
 }

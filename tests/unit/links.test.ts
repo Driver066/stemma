@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  attachmentFolder,
+  freePath,
+  imageSize,
+  pastedImageName,
   findMarkdownLinks,
   findWikiLinks,
   headingsOf,
@@ -153,5 +157,29 @@ describe('suggesting link targets', () => {
     expect(suggestLinkTargets('', FILES).slice(0, 2)).toEqual(['Index.md', 'Math/Energy.md'])
     expect(suggestLinkTargets('gr', FILES)).toEqual(['attachments/graph.png'])
     expect(suggestLinkTargets('g', FILES)[0]).toBe('attachments/graph.png')
+  })
+})
+
+describe('attachments', () => {
+  it('finds the attachment folder from the vault setting', () => {
+    expect(attachmentFolder('/', 'Math/Energy.md')).toBe('')
+    expect(attachmentFolder('', 'Math/Energy.md')).toBe('')
+    expect(attachmentFolder('./', 'Math/Energy.md')).toBe('Math')
+    expect(attachmentFolder('./assets', 'Math/Energy.md')).toBe('Math/assets')
+    expect(attachmentFolder('./assets', 'Index.md')).toBe('assets')
+    expect(attachmentFolder('attachments', 'Math/Energy.md')).toBe('attachments')
+  })
+
+  it('picks a free name and names pasted pictures as Obsidian does', () => {
+    expect(freePath('attachments', 'graph.png', FILES)).toBe('attachments/graph 1.png')
+    expect(freePath('', 'graph.png', FILES)).toBe('graph.png')
+    expect(pastedImageName(new Date(2026, 11, 5, 9, 4, 7), 'png')).toBe('Pasted image 20261205090407.png')
+  })
+
+  it('reads the size written with a picture', () => {
+    expect(imageSize('300')).toEqual({ width: 300, height: null })
+    expect(imageSize('graph|300x200')).toEqual({ width: 300, height: 200 })
+    expect(imageSize('a graph')).toBeNull()
+    expect(imageSize(null)).toBeNull()
   })
 })
