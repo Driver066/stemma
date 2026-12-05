@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
   app,
+  base,
   chooseFromNextMenu,
   editor,
   launch,
@@ -298,4 +299,45 @@ test('hides the address of a link that is written across several lines', async (
   await panel().getByText('book', { exact: true }).click()
   await expect(panel().locator('.cm-content')).toContainText('https://example.org/book')
   expect(errors).toEqual([])
+})
+
+test('switches between the light and the dark look whatever the system uses', async () => {
+  const look = () => page.evaluate(() => document.documentElement.dataset.theme)
+  const systemLook = await page.evaluate(() =>
+    window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  )
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  // Electron passes the choice on to the window's controls, menus and web pages.
+  const nativeTheme = () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)
+  expect(await look()).toBe(systemLook)
+  expect(await nativeTheme()).toBe('system')
+
+  await openSettings()
+  await settingsPage('Appearance')
+  const choice = page.getByRole('combobox', { name: 'Light or dark' })
+  await expect(choice).toHaveValue('system')
+
+  await choice.selectOption('dark')
+  await expect.poll(look).toBe('dark')
+  expect(await background()).toBe('rgb(28, 27, 26)')
+  await expect.poll(async () => (await storedSettings()).theme).toBe('dark')
+  await expect.poll(nativeTheme).toBe('dark')
+
+  await choice.selectOption('light')
+  await expect.poll(look).toBe('light')
+  expect(await background()).toBe('rgb(246, 245, 242)')
+  await expect.poll(nativeTheme).toBe('light')
+
+  await choice.selectOption('system')
+  await expect.poll(look).toBe(systemLook)
+  await expect.poll(nativeTheme).toBe('system')
+  await expect.poll(async () => (await storedSettings()).theme).toBe('system')
+})
+
+test('starts in the look that was chosen', async () => {
+  await fs.writeFile(path.join(base, 'user-data', 'settings.json'), JSON.stringify({ theme: 'dark' }))
+  await app.close()
+  await launch()
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
+  expect(await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
 })
