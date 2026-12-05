@@ -18,7 +18,7 @@ import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
 import { linePrefix } from './snippets/mathKeys'
-import { insertExpansion } from './snippets/tabstops'
+import { insertExpansion, moveStop, tabstopField, tabstopTheme } from './snippets/tabstops'
 import { parseTemplate } from './snippets/template'
 
 /**
@@ -188,8 +188,9 @@ export const pythonCompletion: CompletionSource = ifNotIn(pythonDontComplete, (c
   if (module) return { from: context.pos - module[1].length, options: PYTHON_MODULES, validFor: /^\w*$/ }
   const member = /\b([A-Za-z_]\w*)\.(\w*)$/.exec(before)
   if (member) {
+    // Only the module names listed, not what every object has, such as `constructor`.
+    if (!Object.hasOwn(PYTHON_MEMBERS, member[1])) return null
     const names = PYTHON_MEMBERS[member[1]]
-    if (!names) return null
     return {
       from: context.pos - member[2].length,
       options: words(names).map((label) => ({ label, type: PYTHON_CONSTANTS.has(label) ? 'constant' : 'function' })),
@@ -340,6 +341,28 @@ function inDirective(context: CompletionContext): boolean {
 
 const sources = (source: CompletionSource): Extension => EditorState.languageData.of(() => [{ autocomplete: source }])
 
+/**
+ * In a LaTeX file, which has no math snippets, the places in a command
+ * such as `\frac{}{}` that Tab moves through.
+ */
+const templateStops: Extension = [
+  tabstopField,
+  tabstopTheme,
+  Prec.high(
+    keymap.of([
+      { key: 'Tab', run: (view) => step(view, 1) },
+      { key: 'Shift-Tab', run: (view) => step(view, -1) }
+    ])
+  )
+]
+
+function step(view: EditorView, direction: 1 | -1): boolean {
+  const spec = moveStop(view.state, direction)
+  if (!spec) return false
+  view.dispatch(spec)
+  return true
+}
+
 /** Tab takes the suggestion, as Enter does, in code files. */
 const tabAccepts = Prec.highest(
   keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
@@ -358,7 +381,7 @@ export function completion(kind: FileKind): Extension {
     case 'markdown':
       return [autocompletion(UI), sources(noteMathCompletion), sources(noteCodeCompletion)]
     case 'latex':
-      return [autocompletion(UI), sources(latexFileCompletion)]
+      return [autocompletion(UI), sources(latexFileCompletion), templateStops]
     case 'python':
       return [autocompletion({ ...UI, override: [preferServer(pythonLocal)] }), tabAccepts]
     case 'cpp':

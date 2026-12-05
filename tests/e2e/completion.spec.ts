@@ -110,6 +110,23 @@ test('completes LaTeX commands in the math of a note, and code in its code block
   expect(await saved('work.md')).toBe('Work\n\na $x = \\frac{a}{b} + \\alpha$\n\n```python\nprint')
 })
 
+test('moves through the braces of a command in a LaTeX file, and completes the names of a C++ block in a note', async () => {
+  await open('paper.tex', '\\section{Energy}\n')
+  await page.keyboard.type('E = \\fr')
+  await expect(suggestions('paper.tex').getByRole('option').first()).toHaveText(/^\\frac/)
+  await accept()
+  await page.keyboard.type('1')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('2')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(' mv^2')
+  expect(await saved('paper.tex')).toBe('\\section{Energy}\nE = \\frac{1}{2} mv^2')
+
+  await open('notes.md', 'Sum\n\n```cpp\nint total = 0;\n')
+  await page.keyboard.type('tot')
+  await expect(suggestions('notes.md').getByRole('option').first()).toHaveText(/^total/)
+})
+
 test('can be turned off in the settings', async () => {
   await open('off.py', '')
   await page.keyboard.type('pri')
