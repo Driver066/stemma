@@ -159,8 +159,14 @@ export const fullWidthClose = EditorState.transactionFilter.of((tr) => {
   const line = state.doc.lineAt(start.head)
   const after = state.sliceDoc(start.head, start.head + typed.length)
   if (after !== ']'.repeat(typed.length) || inCodeOrMath(state, start.head)) return tr
+  // Brackets opened before the cursor and not closed before it, so that a
+  // stray `]` earlier on the line, as in `$(0,1]$`, does not count.
   const before = state.sliceDoc(line.from, start.head)
-  const open = (before.match(/\[/g)?.length ?? 0) - (before.match(/\]/g)?.length ?? 0)
+  let open = 0
+  for (let i = before.length - 1, depth = 0; i >= 0; i--) {
+    if (before[i] === ']') depth++
+    else if (before[i] === '[') depth > 0 ? depth-- : open++
+  }
   if (open < typed.length) return tr
   return { selection: { anchor: start.head + typed.length }, scrollIntoView: true, userEvent: 'input.type' }
 })

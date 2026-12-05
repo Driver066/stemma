@@ -106,11 +106,11 @@ test('steps out of a link with 】】', async () => {
   const index = editor('Index.md')
   await index.locator('.cm-content').click()
 
-  await page.keyboard.type('见【【Newton')
+  await page.keyboard.type('1] 见【【Newton')
   await page.keyboard.press('Escape')
   await page.keyboard.type('】】，再看【x】')
   await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('见[[Newton]]，再看【x】')
+  expect(await readFile('Index.md')).toBe('1] 见[[Newton]]，再看【x】')
   // A 】 with no open bracket before it, or in code, is written as typed.
   await page.keyboard.type(' `[a]` 】')
   await page.keyboard.press('ArrowLeft')
@@ -119,7 +119,7 @@ test('steps out of a link with 】】', async () => {
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.type('】')
   await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('见[[Newton]]，再看【x】 `[a】]` 】')
+  expect(await readFile('Index.md')).toBe('1] 见[[Newton]]，再看【x】 `[a】]` 】')
 })
 
 test('previews a linked note while the key is held, or on hover', async () => {
