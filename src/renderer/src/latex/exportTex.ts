@@ -48,7 +48,9 @@ export async function exportTex(path: string | null): Promise<void> {
     let profile = chosen
     let switched = false
     // Only what is exported counts: not front matter or comments, but the title made from the name.
-    const shown = withoutHidden(note.content) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
+    // The names of pictures are file paths, which any profile can take.
+    const text = withoutHidden(note.content).replace(/!\[\[[^\]\n]*\]\]/g, '').replace(/(!\[[^\]\n]*\])\([^)\n]*\)/g, '$1')
+    const shown = text + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
     if (hasCjk(shown) && !handlesCjk(chosen)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
