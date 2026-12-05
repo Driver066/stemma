@@ -71,6 +71,7 @@ export type MenuCommand =
   | 'toggle-terminal'
   | 'formulas'
   | 'export-pdf'
+  | 'evaluate-math'
 
 export type EntryKind = 'file' | 'dir'
 

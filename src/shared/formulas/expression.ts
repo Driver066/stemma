@@ -1,0 +1,568 @@
+import { canonicalize, tokenize } from './latex'
+import type { Token } from './latex'
+
+/**
+ * Reads LaTeX math as arithmetic, so that a formula can be worked out with
+ * numbers and its units checked. It understands what formulas in a course
+ * are made of: numbers, symbols, + − · × /, fractions, roots, powers,
+ * brackets, absolute values, the usual functions, π, and derivatives
+ * written as fractions. Anything else, such as an integral or a sum, makes
+ * it give up with a ParseError.
+ */
+
+export type Expr =
+  | { kind: 'number'; value: number }
+  /** `name` is the symbol's canonical text, as `canonicalText` gives it. */
+  | { kind: 'symbol'; name: string }
+  | { kind: 'constant'; name: 'pi' | 'e' }
+  | { kind: 'add' | 'subtract' | 'multiply' | 'divide'; left: Expr; right: Expr }
+  | { kind: 'power'; base: Expr; exponent: Expr }
+  | { kind: 'negate'; operand: Expr }
+  | { kind: 'call'; fn: FunctionName; argument: Expr }
+  | { kind: 'root'; index: Expr; radicand: Expr }
+  | { kind: 'factorial'; operand: Expr }
+  /** `d^n y / dx^n`: only its unit can be worked out, not its value. */
+  | { kind: 'derivative'; of: Expr; by: Expr; order: number }
+  /** `\int f\, dx`, with the variables integrated over: only its unit can be worked out. */
+  | { kind: 'integral'; integrand: Expr; over: Expr[] }
+  /** `\sum a`: only its unit, that of a term, can be worked out. */
+  | { kind: 'sum'; term: Expr }
+  /** `\nabla f`, `\nabla \cdot \vec{F}`, `\nabla \times \vec{F}`: only its unit can be worked out. */
+  | { kind: 'nabla'; operand: Expr }
+
+export const FUNCTIONS = [
+  'sin',
+  'cos',
+  'tan',
+  'sec',
+  'csc',
+  'cot',
+  'arcsin',
+  'arccos',
+  'arctan',
+  'sinh',
+  'cosh',
+  'tanh',
+  'ln',
+  'log',
+  'exp',
+  'abs'
+] as const
+export type FunctionName = (typeof FUNCTIONS)[number]
+
+export class ParseError extends Error {}
+
+const GREEK = new Set([
+  'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta',
+  'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'rho', 'varrho', 'sigma', 'tau', 'upsilon',
+  'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Sigma',
+  'Upsilon', 'Phi', 'Psi', 'Omega', 'ell', 'hbar'
+])
+
+/** Commands that put an accent or a typeface on the symbol after them. */
+const ACCENTS = new Set([
+  '\\vec', '\\hat', '\\bar', '\\dot', '\\ddot', '\\tilde', '\\mathbf', '\\boldsymbol', '\\bm',
+  '\\mathcal', '\\overline', '\\widehat', '\\mathit', '\\mathsf'
+])
+
+/** Commands that only change spacing or sizes. */
+const IGNORED = new Set([
+  '\\left', '\\right', '\\big', '\\Big', '\\bigg', '\\Bigg', '\\bigl', '\\bigr', '\\Bigl', '\\Bigr',
+  '\\,', '\\;', '\\:', '\\!', '\\ ', '\\quad', '\\qquad', '\\displaystyle', '\\limits'
+])
+
+const OPEN = new Map([
+  ['(', ')'],
+  ['[', ']'],
+  ['\\lbrack', '\\rbrack'],
+  ['\\{', '\\}'],
+  ['\\lparen', '\\rparen']
+])
+
+const ABS = new Map([
+  ['|', '|'],
+  ['\\lvert', '\\rvert'],
+  ['\\vert', '\\vert'],
+  ['\\lVert', '\\rVert'],
+  ['\\|', '\\|']
+])
+
+const RELATIONS = new Set(['=', '\\approx', '\\equiv', '<', '>', '\\le', '\\leq', '\\ge', '\\geq', '\\neq', '\\ne'])
+
+const INTEGRALS = new Set(['\\int', '\\iint', '\\iiint', '\\oint', '\\oiint'])
+const ELLIPSES = new Set(['\\cdots', '\\dots', '\\ldots'])
+
+class Parser {
+  private index = 0
+  private readonly tokens: Token[]
+  /** The bars that close the absolute values the parser is inside, innermost last. */
+  private readonly bars: string[] = []
+
+  constructor(
+    latex: string,
+    /** The symbols the formula declares, as token texts, longest first. */
+    private readonly symbols: readonly string[][]
+  ) {
+    // Arguments without braces get braces, so that `x^2` and `x^{2}` read alike.
+    this.tokens = canonicalize(tokenize(latex)).filter((token) => !IGNORED.has(token.text))
+  }
+
+  private peek(offset = 0): string | undefined {
+    return this.tokens[this.index + offset]?.text
+  }
+
+  private next(): string {
+    const token = this.tokens[this.index++]
+    if (!token) throw new ParseError('unexpected end')
+    return token.text
+  }
+
+  private expect(text: string): void {
+    const token = this.next()
+    if (token !== text) throw new ParseError(`expected ${text}, found ${token}`)
+  }
+
+  atEnd(): boolean {
+    return this.index >= this.tokens.length
+  }
+
+  /** The relations between the sides, such as `=` or `\\le`. */
+  readonly relations: string[] = []
+
+  /** Sides of an equation, split at `=` and the other relations. */
+  sides(): Expr[] {
+    const sides = [this.expression()]
+    while (this.peek() !== undefined && RELATIONS.has(this.peek() as string)) {
+      this.relations.push(this.next())
+      sides.push(this.expression())
+    }
+    if (!this.atEnd()) throw new ParseError(`unexpected ${this.peek()}`)
+    return sides
+  }
+
+  /** How many integrals the parser is inside, whose `d x` ends the integrand. */
+  private integrals = 0
+
+  /** Whether a differential such as `dx`, `d\\vec{A}` or `\\mathrm{d}V` starts here, inside an integral. */
+  private atDifferential(offset = 0): boolean {
+    if (this.integrals === 0 || !this.isD(offset)) return false
+    const after = this.peek(offset + (this.peek(offset) === '\\mathrm' ? 4 : 1))
+    return after !== undefined && (/^\p{L}$/u.test(after) || ACCENTS.has(after) || (after.startsWith('\\') && GREEK.has(after.slice(1))))
+  }
+
+  private integral(): Expr {
+    // Limits, if any, say nothing about the unit.
+    while (this.peek() === '_' || this.peek() === '^') {
+      this.next()
+      this.skipGroup()
+    }
+    this.integrals++
+    let integrand: Expr = { kind: 'number', value: 1 }
+    if (!this.atDifferential()) integrand = this.expression()
+    if (this.peek() === '\\cdot' && this.atDifferential(1)) this.next()
+    const over: Expr[] = []
+    while (this.atDifferential()) {
+      this.skipD()
+      this.integrals--
+      over.push(this.postfix())
+      this.integrals++
+    }
+    this.integrals--
+    if (over.length === 0) throw new ParseError('an integral without dx')
+    return { kind: 'integral', integrand, over }
+  }
+
+  /** What is inside a brace group. */
+  private group(): Expr {
+    this.expect('{')
+    const inside = this.expression()
+    this.expect('}')
+    return inside
+  }
+
+  expression(): Expr {
+    let left = this.term()
+    for (;;) {
+      const token = this.peek()
+      if (token === '+' && ELLIPSES.has(this.peek(1) ?? '')) {
+        // `a + b + \\cdots`: the terms left out are like the others.
+        this.index += 2
+      } else if (token === '+') {
+        this.next()
+        left = { kind: 'add', left, right: this.term() }
+      } else if (token === '-') {
+        this.next()
+        left = { kind: 'subtract', left, right: this.term() }
+      } else if (token === '\\pm' || token === '\\mp') {
+        throw new ParseError('± has two values')
+      } else {
+        return left
+      }
+    }
+  }
+
+  private startsFactor(token: string | undefined): boolean {
+    if (token === undefined || token === this.bars[this.bars.length - 1]) return false
+    if (/^[0-9.]$/.test(token) || /^\p{L}$/u.test(token)) return true
+    if (OPEN.has(token) || ABS.has(token) || token === '{') return true
+    if (!token.startsWith('\\')) return false
+    const name = token.slice(1)
+    return (
+      GREEK.has(name) ||
+      ACCENTS.has(token) ||
+      (FUNCTIONS as readonly string[]).includes(name) ||
+      ['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'partial', 'mathrm', 'text', 'sum', 'nabla'].includes(name) ||
+      INTEGRALS.has(token)
+    )
+  }
+
+  private term(): Expr {
+    let left = this.unary()
+    for (;;) {
+      const token = this.peek()
+      if (this.atDifferential() || (token === '\\cdot' && this.atDifferential(1))) return left
+      if (token === '\\cdot' || token === '\\times' || token === '*') {
+        this.next()
+        left = { kind: 'multiply', left, right: this.unary() }
+      } else if (token === '/' || token === '\\div') {
+        this.next()
+        left = { kind: 'divide', left, right: this.unary() }
+      } else if (this.startsFactor(token)) {
+        left = { kind: 'multiply', left, right: this.power() }
+      } else {
+        return left
+      }
+    }
+  }
+
+  private unary(): Expr {
+    if (this.peek() === '-') {
+      this.next()
+      return { kind: 'negate', operand: this.unary() }
+    }
+    if (this.peek() === '+') {
+      this.next()
+      return this.unary()
+    }
+    return this.power()
+  }
+
+  private power(): Expr {
+    let base = this.postfix()
+    while (this.peek() === '^') {
+      this.next()
+      base = { kind: 'power', base, exponent: this.group() }
+    }
+    return base
+  }
+
+  private postfix(): Expr {
+    let operand = this.primary()
+    while (this.peek() === '!') {
+      this.next()
+      operand = { kind: 'factorial', operand }
+    }
+    return operand
+  }
+
+  private number(): Expr {
+    let text = ''
+    while (this.peek() !== undefined && /^[0-9.]$/.test(this.peek() as string)) text += this.next()
+    const value = Number(text)
+    if (!Number.isFinite(value) || text === '.') throw new ParseError(`bad number ${text}`)
+    return { kind: 'number', value }
+  }
+
+  /** A declared symbol starting here, longest first. */
+  private declared(): string | null {
+    for (const texts of this.symbols) {
+      const after = this.peek(texts.length)
+      // `\\omega_{1}` or `V''` is another symbol than `\\omega` or `V`.
+      if (after === '_' || after === "'") continue
+      if (texts.every((text, offset) => this.peek(offset) === text)) {
+        this.index += texts.length
+        return texts.join(' ')
+      }
+    }
+    return null
+  }
+
+  /**
+   * Skips what says which variables a symbol depends on, as `(t)` in
+   * `x(t)` or `(1/u)` in `F(1/u)`: brackets right after a symbol that hold
+   * only symbols, numbers, commas and slashes. `m(a + b)` is a product.
+   */
+  private skipArguments(): void {
+    if (this.peek() !== '(') return
+    let end = this.index + 1
+    while (this.peek(end - this.index) !== undefined && this.peek(end - this.index) !== ')') {
+      const token = this.peek(end - this.index) as string
+      const plain =
+        /^[\p{L}0-9,/_{}'.]$/u.test(token) || (token.startsWith('\\') && GREEK.has(token.slice(1)))
+      if (!plain) return
+      end++
+    }
+    if (this.peek(end - this.index) === ')' && end > this.index + 1) this.index = end + 1
+  }
+
+  private primary(): Expr {
+    const declared = this.declared()
+    if (declared !== null) {
+      this.skipArguments()
+      return { kind: 'symbol', name: declared }
+    }
+    const token = this.peek()
+    if (token === undefined) throw new ParseError('unexpected end')
+    if (/^[0-9.]$/.test(token)) return this.number()
+    if (token === '{') return this.group()
+    if (OPEN.has(token)) {
+      this.next()
+      const inside = this.expression()
+      this.expect(OPEN.get(token) as string)
+      return inside
+    }
+    if (ABS.has(token)) {
+      this.next()
+      this.bars.push(ABS.get(token) as string)
+      const inside = this.expression()
+      this.bars.pop()
+      this.expect(ABS.get(token) as string)
+      return { kind: 'call', fn: 'abs', argument: inside }
+    }
+    if (token === '\\frac' || token === '\\dfrac' || token === '\\tfrac') {
+      this.next()
+      return this.fraction()
+    }
+    if (token === '\\sqrt') {
+      this.next()
+      let index: Expr = { kind: 'number', value: 2 }
+      if (this.peek() === '[') {
+        this.next()
+        index = this.expression()
+        this.expect(']')
+      }
+      return { kind: 'root', index, radicand: this.group() }
+    }
+    if (INTEGRALS.has(token)) {
+      this.next()
+      return this.integral()
+    }
+    if (token === '\\sum') {
+      this.next()
+      while (this.peek() === '_' || this.peek() === '^') {
+        this.next()
+        this.skipGroup()
+      }
+      return { kind: 'sum', term: this.term() }
+    }
+    if (token === '\\nabla') {
+      this.next()
+      if (this.peek() === '\\cdot' || this.peek() === '\\times') this.next()
+      return { kind: 'nabla', operand: this.power() }
+    }
+    if (token === '\\pi') {
+      this.next()
+      return { kind: 'constant', name: 'pi' }
+    }
+    if (token === 'e' && this.peek(1) !== '_') {
+      this.next()
+      return { kind: 'constant', name: 'e' }
+    }
+    const fn = token.startsWith('\\') ? token.slice(1) : ''
+    if ((FUNCTIONS as readonly string[]).includes(fn)) {
+      this.next()
+      return this.call(fn as FunctionName)
+    }
+    if (token === '\\operatorname' && this.peek(1) === '{') {
+      throw new ParseError(`unknown function`)
+    }
+    return this.symbol()
+  }
+
+  /** A function and its argument: in brackets, or the factors that follow. */
+  private call(fn: FunctionName): Expr {
+    // \sin^{2} x is (\sin x)^2.
+    let exponent: Expr | null = null
+    if (this.peek() === '^') {
+      this.next()
+      exponent = this.group()
+    }
+    // Without brackets the argument is the next factor, and the letters
+    // right after a number: \sin 2x is sin(2x), but \cos\theta\, t is cos(θ)·t.
+    let argument = this.power()
+    if (argument.kind === 'number') {
+      while (this.peek() !== undefined && /^\p{L}$/u.test(this.peek() as string)) {
+        argument = { kind: 'multiply', left: argument, right: this.power() }
+      }
+    }
+    const call: Expr = { kind: 'call', fn, argument }
+    return exponent ? { kind: 'power', base: call, exponent } : call
+  }
+
+  /** `\frac{a}{b}`, which may be a derivative such as `\frac{dv}{dt}` or `\frac{d}{dx} f`. */
+  private fraction(): Expr {
+    const start = this.index
+    try {
+      const derivative = this.tryDerivative()
+      if (derivative) return derivative
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error
+    }
+    this.index = start
+    const numerator = this.group()
+    const denominator = this.group()
+    return { kind: 'divide', left: numerator, right: denominator }
+  }
+
+  private isD(offset = 0): boolean {
+    const token = this.peek(offset)
+    if (token === 'd' || token === '\\partial') return true
+    return token === '\\mathrm' && this.peek(offset + 1) === '{' && this.peek(offset + 2) === 'd' && this.peek(offset + 3) === '}'
+  }
+
+  private skipD(): void {
+    if (this.next() === '\\mathrm') this.index += 3
+  }
+
+  /** An exponent such as `^{2}` after a `d`, as the order of a derivative. */
+  private order(): number {
+    if (this.peek() !== '^') return 1
+    this.next()
+    const exponent = this.group()
+    if (exponent.kind !== 'number') throw new ParseError('order of a derivative')
+    return exponent.value
+  }
+
+  private tryDerivative(): Expr | null {
+    if (this.peek() !== '{' || !this.isD(1)) return null
+    this.next()
+    this.skipD()
+    const order = this.order()
+    // `\frac{d}{dx} f` or `\frac{dy}{dx}`.
+    let of: Expr | null = null
+    if (this.peek() !== '}') {
+      of = this.expression()
+    }
+    this.expect('}')
+    this.expect('{')
+    if (!this.isD()) return null
+    this.skipD()
+    const by = this.postfix()
+    this.order()
+    this.expect('}')
+    if (of === null) of = this.power()
+    return { kind: 'derivative', of, by, order }
+  }
+
+  /** A symbol: a letter or a Greek letter, maybe accented, with a subscript and primes. */
+  private symbol(): Expr {
+    const start = this.index
+    const token = this.next()
+    if (ACCENTS.has(token)) {
+      this.skipGroup()
+    } else if (!(/^\p{L}$/u.test(token) || (token.startsWith('\\') && GREEK.has(token.slice(1))))) {
+      throw new ParseError(`unexpected ${token}`)
+    }
+    if (this.peek() === '_') {
+      this.next()
+      this.skipGroup()
+    }
+    while (this.peek() === "'") this.next()
+    const name = this.tokens
+      .slice(start, this.index)
+      .map((t) => t.text)
+      .join(' ')
+    this.skipArguments()
+    return { kind: 'symbol', name }
+  }
+
+  private skipGroup(): void {
+    if (this.peek() !== '{') {
+      this.next()
+      return
+    }
+    let depth = 0
+    do {
+      const token = this.next()
+      if (token === '{') depth++
+      else if (token === '}') depth--
+    } while (depth > 0)
+  }
+}
+
+/** The symbol's name as the parser gives it, for looking up its value. */
+export function symbolName(latex: string): string {
+  return canonicalize(tokenize(latex))
+    .map((token) => token.text)
+    .join(' ')
+}
+
+/**
+ * Reads a formula into its sides: one for an expression, two or more for
+ * an equation. `symbols` are the formula's declared symbols, which win over
+ * reading letters one by one, so that `\Delta x` or `v_{\text{esc}}` is one
+ * symbol. Throws a ParseError for what it does not understand.
+ */
+export function parseFormula(latex: string, symbols: readonly string[] = []): Expr[] {
+  return parseRelation(latex, symbols).sides
+}
+
+/** Like `parseFormula`, with the relations between the sides: `=`, `\\le` and so on. */
+export function parseRelation(
+  latex: string,
+  symbols: readonly string[] = []
+): { sides: Expr[]; relations: string[] } {
+  const declared = symbols
+    .map((symbol) => canonicalize(tokenize(symbol)).map((token) => token.text))
+    .filter((texts) => texts.length > 0)
+    .sort((a, b) => b.length - a.length)
+  const parser = new Parser(latex, declared)
+  const sides = parser.sides()
+  return { sides, relations: parser.relations }
+}
+
+/** The names of the symbols an expression uses, in the order they first appear. */
+export function symbolsIn(expr: Expr, found: string[] = []): string[] {
+  switch (expr.kind) {
+    case 'symbol':
+      if (!found.includes(expr.name)) found.push(expr.name)
+      break
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide':
+      symbolsIn(expr.left, found)
+      symbolsIn(expr.right, found)
+      break
+    case 'power':
+      symbolsIn(expr.base, found)
+      symbolsIn(expr.exponent, found)
+      break
+    case 'negate':
+    case 'factorial':
+      symbolsIn(expr.operand, found)
+      break
+    case 'call':
+      symbolsIn(expr.argument, found)
+      break
+    case 'root':
+      symbolsIn(expr.index, found)
+      symbolsIn(expr.radicand, found)
+      break
+    case 'derivative':
+      symbolsIn(expr.of, found)
+      symbolsIn(expr.by, found)
+      break
+    case 'integral':
+      symbolsIn(expr.integrand, found)
+      for (const variable of expr.over) symbolsIn(variable, found)
+      break
+    case 'sum':
+      symbolsIn(expr.term, found)
+      break
+    case 'nabla':
+      symbolsIn(expr.operand, found)
+      break
+  }
+  return found
+}

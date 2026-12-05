@@ -34,7 +34,7 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - Click to insert, then replace any symbol with another expression or with a value: each symbol is a stop that Tab visits (done)
 - Vectors written with arrows or in bold, as you choose (done)
 - Mark a formula in your own notes with a `> [!formula] Name` callout to add it to your personal library (done)
-- Numeric and dimensional checks
+- Numeric and dimensional checks: fill in values to work out the remaining symbol, see whether the units of both sides agree, and work out the math at the cursor with Cmd/Ctrl+Shift+E (done)
 
 **Programming**
 

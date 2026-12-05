@@ -1,0 +1,238 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { evaluate, EvalError, solveFor } from '../../src/shared/formulas/evaluate'
+import { parseFormula, ParseError, symbolName } from '../../src/shared/formulas/expression'
+import {
+  assignmentsIn,
+  equationsOf,
+  evaluateMath,
+  formatNumber,
+  readValue,
+  solveEquation,
+  substitute
+} from '../../src/shared/formulas/calculate'
+import { parsePack } from '../../src/shared/formulas/pack'
+import { checkDimensions, formatDimension, parseUnit, sameDimension } from '../../src/shared/formulas/units'
+
+function value(latex: string, values: Record<string, number> = {}, symbols: string[] = []): number {
+  const [side] = parseFormula(latex, symbols)
+  return evaluate(side, new Map(Object.entries(values).map(([k, v]) => [symbolName(k), v])))
+}
+
+describe('evaluate', () => {
+  it('does arithmetic as written in LaTeX', () => {
+    expect(value('2 + 3 \\cdot 4')).toBe(14)
+    expect(value('\\frac{1}{2} \\cdot 2 \\cdot 3^{2}')).toBe(9)
+    expect(value('2(3 + 4)')).toBe(14)
+    expect(value('\\left( 1 + 1 \\right)^{10}')).toBe(1024)
+    expect(value('-2^2')).toBe(-4)
+    expect(value('\\sqrt{16} + \\sqrt[3]{-8}')).toBe(2)
+    expect(value('1.5 \\times 10^{3}')).toBe(1500)
+    expect(value('|3 - 5| + \\lvert -1\\rvert')).toBe(3)
+    expect(value('5!')).toBe(120)
+    expect(value('\\sin\\frac{\\pi}{2} + \\cos 0 + \\ln e')).toBeCloseTo(3)
+    expect(value('\\sin^{2} x + \\cos^{2} x', { x: 0.7 })).toBeCloseTo(1)
+    expect(value('2\\sin(x) \\cos x', { x: 0.3 })).toBeCloseTo(Math.sin(0.6))
+  })
+
+  it('uses the values of symbols, declared ones read whole', () => {
+    expect(value('\\frac{1}{2} m v^{2}', { m: 2, v: 3 })).toBe(9)
+    expect(value('v_0 + a t', { 'v_{0}': 1, a: 2, t: 3 })).toBe(7)
+    expect(value('\\Delta x / \\Delta t', { '\\Delta x': 6, '\\Delta t': 2 }, ['\\Delta x', '\\Delta t'])).toBe(3)
+    expect(value('\\vec F \\cdot \\vec d', { '\\vec{F}': 2, '\\vec{d}': 5 })).toBe(10)
+  })
+
+  it('names the symbols without a value', () => {
+    expect(() => value('m g h', { m: 1 })).toThrow(EvalError)
+    try {
+      value('m g h', { m: 1 })
+    } catch (error) {
+      expect((error as EvalError).missing).toEqual(['g', 'h'])
+    }
+  })
+
+  it('reads integrals, sums and derivatives but does not work them out', () => {
+    for (const latex of ['\\int_0^1 x\\, dx', '\\sum_{n=1}^{\\infty} a_n', '\\frac{dy}{dx}', '\\nabla V']) {
+      expect(() => value(latex, { x: 1, a_n: 1, y: 1, V: 1 }), latex).toThrow(EvalError)
+    }
+  })
+
+  it('gives up on what it does not understand', () => {
+    expect(() => parseFormula('v \\pm u')).toThrow(ParseError)
+    expect(() => parseFormula('(a, b)')).toThrow(ParseError)
+    expect(() => parseFormula('\\det A')).toThrow(ParseError)
+  })
+})
+
+describe('solveFor', () => {
+  const solve = (latex: string, unknown: string, values: Record<string, number>, symbols: string[] = []): number =>
+    solveFor(
+      parseFormula(latex, symbols),
+      symbolName(unknown),
+      new Map(Object.entries(values).map(([k, v]) => [symbolName(k), v]))
+    )
+
+  it('works out a side that is the unknown alone', () => {
+    expect(solve('K = \\frac{1}{2} m v^{2}', 'K', { m: 2, v: 3 })).toBe(9)
+    expect(solve('\\frac{1}{2} m v^{2} = K', 'K', { m: 2, v: 3 })).toBe(9)
+  })
+
+  it('finds an unknown inside the formula, positive first', () => {
+    expect(solve('K = \\frac{1}{2} m v^{2}', 'v', { K: 9, m: 2 })).toBeCloseTo(3, 9)
+    expect(solve('T = 2\\pi \\sqrt{\\frac{L}{g}}', 'L', { T: 2, g: 9.81 })).toBeCloseTo(9.81 / Math.PI ** 2, 9)
+    expect(solve('F = \\frac{G m_1 m_2}{r^2}', 'r', { F: 1e-9, G: 6.674e-11, m_1: 10, m_2: 20 })).toBeCloseTo(
+      Math.sqrt((6.674e-11 * 200) / 1e-9),
+      9
+    )
+    expect(solve('y = e^{x}', 'x', { y: 1e-5 })).toBeCloseTo(Math.log(1e-5), 6)
+  })
+
+  it('says when there is nothing to find', () => {
+    expect(() => solve('x^2 = -1', 'x', {})).toThrow(EvalError)
+    expect(() => solve('a = b', 'c', { a: 1, b: 1 })).toThrow(EvalError)
+  })
+})
+
+describe('units', () => {
+  it('reads units', () => {
+    expect(sameDimension(parseUnit('N'), parseUnit('kg*m/s^2'))).toBe(true)
+    expect(sameDimension(parseUnit('J/s'), parseUnit('W'))).toBe(true)
+    expect(sameDimension(parseUnit('C^2/(N*m^2)'), parseUnit('A^2*s^4/(kg*m^3)'))).toBe(true)
+    expect(sameDimension(parseUnit('Ohm*F'), parseUnit('s'))).toBe(true)
+    expect(sameDimension(parseUnit('rad/s'), parseUnit('Hz'))).toBe(true)
+    expect(formatDimension(parseUnit('J'))).toBe('kg·m²/s²')
+    expect(formatDimension(parseUnit('1'))).toBe('1')
+    expect(() => parseUnit('furlong')).toThrow()
+  })
+
+  it('checks that the sides of a formula agree', () => {
+    const units = new Map([
+      [symbolName('F'), parseUnit('N')],
+      [symbolName('m'), parseUnit('kg')],
+      [symbolName('a'), parseUnit('m/s^2')],
+      [symbolName('v'), parseUnit('m/s')],
+      [symbolName('t'), parseUnit('s')]
+    ])
+    expect(checkDimensions(parseFormula('F = m a'), units).kind).toBe('agree')
+    expect(checkDimensions(parseFormula('F = m \\frac{dv}{dt}'), units).kind).toBe('agree')
+    expect(checkDimensions(parseFormula('F = m v'), units)).toMatchObject({ kind: 'disagree' })
+    expect(checkDimensions(parseFormula('v = a t + m'), units)).toMatchObject({ kind: 'disagree' })
+    expect(checkDimensions(parseFormula('F = m x'), units).kind).toBe('unknown')
+    expect(checkDimensions(parseFormula('v = a t e^{-t}'), units)).toMatchObject({ kind: 'disagree' })
+    expect(checkDimensions(parseFormula('v = \\int a\\, dt'), units).kind).toBe('agree')
+    expect(checkDimensions(parseFormula('\\sum F = m a'), units).kind).toBe('agree')
+    expect(checkDimensions(parseFormula('m \\ddot{x} = F', ['\\ddot{x}']), new Map([...units, [symbolName('x'), parseUnit('m')]])).kind).toBe('agree')
+  })
+})
+
+/**
+ * Every formula of the packs that can be read, whose symbols all have
+ * units, must have sides with the same unit: this finds mistakes in the
+ * packs as much as in the checking.
+ */
+describe('formula packs', () => {
+  const folder = path.join(__dirname, '../../formulas')
+  const packs = readdirSync(folder)
+    .filter((name) => name.endsWith('.yaml'))
+    .map((name) => parsePack(readFileSync(path.join(folder, name), 'utf8'), name))
+
+  it('have formulas whose units agree', () => {
+    const problems: string[] = []
+    let checked = 0
+    for (const formula of packs.flatMap((pack) => pack.formulas)) {
+      const units = new Map(
+        formula.symbols.flatMap((symbol) => (symbol.unit ? [[symbolName(symbol.latex), parseUnit(symbol.unit)] as const] : []))
+      )
+      if (units.size === 0) continue
+      for (const form of formula.forms) {
+        for (const part of form.latex.split(/,\s*\\quad|\\quad/)) {
+          let sides
+          try {
+            sides = parseFormula(part, formula.symbols.map((symbol) => symbol.latex))
+          } catch {
+            continue
+          }
+          if (sides.length < 2) continue
+          const result = checkDimensions(sides, units)
+          if (result.kind === 'disagree') {
+            problems.push(`${formula.id}: ${part}: ${result.message} (${formatDimension(result.left)} vs ${formatDimension(result.right)})`)
+          }
+          if (result.kind === 'agree') checked++
+        }
+      }
+    }
+    expect(problems).toEqual([])
+    expect(checked).toBeGreaterThan(100)
+  })
+})
+
+describe('calculate', () => {
+  it('reads values as typed', () => {
+    expect(readValue('9.81')).toBe(9.81)
+    expect(readValue('3e8')).toBe(3e8)
+    expect(readValue('6.67 \\times 10^{-11}')).toBeCloseTo(6.67e-11, 20)
+    expect(readValue('\\frac{1}{2}')).toBe(0.5)
+    expect(readValue('2\\pi')).toBeCloseTo(2 * Math.PI)
+    expect(readValue('1.5e-3')).toBe(0.0015)
+    expect(readValue('x')).toBeNull()
+    expect(readValue('')).toBeNull()
+  })
+
+  it('writes numbers as LaTeX', () => {
+    expect(formatNumber(7.66811)).toBe('7.668')
+    expect(formatNumber(-0.5)).toBe('-0.5')
+    expect(formatNumber(299792458)).toBe('2.998 \\times 10^{8}')
+    expect(formatNumber(6.6743e-11)).toBe('6.674 \\times 10^{-11}')
+    expect(formatNumber(9.99999e7)).toBe('1 \\times 10^{8}')
+    expect(formatNumber(0)).toBe('0')
+  })
+
+  it('substitutes values for symbols', () => {
+    const values = new Map([
+      ['m', 2],
+      ['v', 3]
+    ])
+    expect(substitute('K = \\frac{1}{2} m v^{2}', ['K', 'm', 'v'], values)).toBe('K = \\frac{1}{2} \\cdot 2 \\cdot 3^{2}')
+    expect(substitute('F = m a', ['F', 'm', 'a'], new Map([['m', -2]]))).toBe('F = \\left(-2\\right) a')
+    expect(substitute('E = m c^{2}', ['E', 'm', 'c'], new Map([['c', 3e8], ['m', 1]]))).toBe(
+      'E = 1 \\cdot \\left(3 \\times 10^{8}\\right)^{2}'
+    )
+  })
+
+  it('finds values given in the note', () => {
+    const values = assignmentsIn(['m = 2', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 2 m', 'F = m a', 'v_0 = 3'])
+    expect([...values]).toEqual([
+      ['m', 2],
+      ['g', 9.81],
+      ['h', 4],
+      [symbolName('v_0'), 3]
+    ])
+  })
+
+  it('works out the math at the cursor', () => {
+    const values = new Map([
+      ['m', 2],
+      ['g', 9.81],
+      ['h', 3]
+    ])
+    expect(evaluateMath('m g h', values)).toEqual({ ok: true, value: 58.86, text: ' = 58.86' })
+    expect(evaluateMath('U = m g h =', values)).toMatchObject({ ok: true, text: ' 58.86' })
+    expect(evaluateMath('\\sqrt{2 g h} = ', values)).toMatchObject({ ok: true, text: '7.672' })
+    expect(evaluateMath('m v^2', values)).toEqual({ ok: false, reason: 'missing', missing: ['v'] })
+    expect(evaluateMath('\\int x', values)).toEqual({ ok: false, reason: 'unreadable' })
+  })
+
+  it('solves an equation of a form for the symbol left out', () => {
+    const [equation] = equationsOf('K = \\frac{1}{2} m v^{2}', ['K', 'm', 'v'])
+    expect(equation.symbols).toEqual(['K', 'm', 'v'])
+    expect(solveEquation(equation, new Map([['m', 2], ['v', 3]]))).toEqual({ ok: true, unknown: 'K', value: 9 })
+    const v = solveEquation(equation, new Map([['m', 2], ['K', 9]]))
+    expect(v.ok && v.value).toBeCloseTo(3, 9)
+    expect(solveEquation(equation, new Map([['m', 2]]))).toEqual({ ok: false, reason: 'one-unknown' })
+    expect(equationsOf('x = r \\cos\\theta, \\quad y = r \\sin\\theta', ['x', 'y', 'r', '\\theta']).map((e) => e.latex)).toEqual([
+      'x = r \\cos\\theta',
+      'y = r \\sin\\theta'
+    ])
+  })
+})

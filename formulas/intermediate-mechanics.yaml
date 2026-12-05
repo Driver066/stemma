@@ -263,7 +263,7 @@ formulas:
     name: { en: Orbit equation, zh: 轨道方程 }
     aliases: [Binet, 比内公式]
     forms:
-      - latex: \frac{d^{2} u}{d\theta^{2}} + u = -\frac{m}{L^{2} u^{2}} F\left( \frac{1}{u} \right), \quad u = \frac{1}{r}
+      - latex: \frac{d^{2} u}{d\theta^{2}} + u = -\frac{m}{L^{2} u^{2}} F(1/u), \quad u = \frac{1}{r}
       - latex: \frac{1}{r} = \frac{m k}{L^{2}} (1 + \epsilon \cos\theta)
         label: { en: Kepler problem, zh: 开普勒问题 }
     symbols:

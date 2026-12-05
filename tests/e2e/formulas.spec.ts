@@ -151,3 +151,38 @@ test('opens the library from the menu with its search focused', async () => {
   await page.keyboard.press('ArrowDown')
   await expect(result('calculus-1/chain-rule')).toHaveAttribute('aria-selected', 'true')
 })
+
+test('works out the symbol left empty and inserts the working', async () => {
+  await openNote('Work\n\n')
+  await showLibrary()
+  await search().fill('kinetic energy')
+  const item = result('physics-1/kinetic-energy')
+  await item.click()
+  await item.getByRole('button', { name: 'Calculate' }).click()
+  await expect(item).toContainText('Units agree: kg·m²/s²')
+  await item.getByRole('textbox', { name: 'Value of K' }).fill('9')
+  await item.getByRole('textbox', { name: 'Value of m' }).fill('2')
+  await expect(item.getByRole('status')).toContainText('v=3')
+  await item.getByRole('button', { name: 'Insert the working' }).click()
+  expect(await saved()).toBe(
+    'Work\n\n$$\n9 = \\frac{1}{2} \\cdot 2 v^{2} \\quad\\Rightarrow\\quad v = 3\\,\\mathrm{m/s}\n$$'
+  )
+})
+
+test('works out the math at the cursor with values given earlier in the note', async () => {
+  await openNote('Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n$U = m g h =$')
+  // The cursor is after the closing dollar; go back inside the formula.
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  expect(await saved()).toBe('Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n$U = m g h = 58.86$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$v^2 + 1$')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect(page.locator('.app-notice')).toContainText('v has no value')
+})
