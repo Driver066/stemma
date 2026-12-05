@@ -472,3 +472,31 @@ describe('Tab and Enter in math', () => {
     )
   })
 })
+
+describe('LaTeX Suite snippet fields', () => {
+  const own = compileSnippets([
+    { trigger: '([A-Za-z])(\\d)', replacement: '[[0]]_{[[1]]}', options: 'rmA', excludedMacros: ['pu'] },
+    { trigger: 'C', replacement: '\\cancel{ ${VISUAL} }', options: 'mA' }
+  ])
+
+  function typeOwn(state: EditorState, text: string): EditorState {
+    for (const char of text) {
+      const steps = onType(state, char, own)
+      state = steps
+        ? apply(state, steps)
+        : state.update({ ...state.replaceSelection(char), userEvent: 'input.type' }).state
+    }
+    return state
+  }
+
+  it('leave math inside an excluded command as typed', () => {
+    expect(typeOwn(editor('$\\pu{3 |}$'), 'x2').doc.toString()).toBe('$\\pu{3 x2}$')
+    expect(typeOwn(editor('$|$'), 'x2').doc.toString()).toBe('$x_{2}$')
+  })
+
+  it('wrap the selection with a snippet whose replacement has ${VISUAL}, and leave the letter alone otherwise', () => {
+    expect(typeOwn(editor('$A=|$'), 'C').doc.toString()).toBe('$A=C$')
+    const selected = editor('$a+b$').update({ selection: EditorSelection.range(1, 4) }).state
+    expect(typeOwn(selected, 'C').doc.toString()).toBe('$\\cancel{ a+b }$')
+  })
+})

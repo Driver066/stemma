@@ -39,6 +39,14 @@ function isMath(context: EditContext): boolean {
   return context.mode === 'inline' || context.mode === 'block'
 }
 
+/** How far back from the cursor a formula is read for the commands the cursor is inside. */
+const SCOPE_LIMIT = 4000
+
+/** The formula from its start up to `pos`, or '' outside math. */
+function scopeOf(state: EditorState, pos: number, context: EditContext): string {
+  return context.math ? state.sliceDoc(Math.max(context.math.from, pos - SCOPE_LIMIT), pos) : ''
+}
+
 /** The cursor, if the selection is a single cursor. */
 function cursorOf(state: EditorState): number | null {
   const { ranges, main } = state.selection
@@ -88,7 +96,13 @@ export function onType(
     // A snippet that wraps the selection. The text of a stop is selected
     // for replacing, not for wrapping.
     if (atPlaceholder(state)) return null
-    const template = findVisualSnippet(snippets, text, context.mode, { state, pos: main.from })
+    const template = findVisualSnippet(
+      snippets,
+      text,
+      context.mode,
+      { state, pos: main.from },
+      scopeOf(state, main.from, context)
+    )
     if (template === null) return null
     const visual = state.sliceDoc(main.from, main.to)
     return [expand(main.from, main.to, templateAt(state, main.from, template, visual))]
@@ -113,7 +127,8 @@ export function onType(
     after: state.sliceDoc(pos, Math.min(pos + 1, state.doc.lineAt(pos).to)),
     mode: context.mode,
     auto: true,
-    context: { state, pos }
+    context: { state, pos },
+    scope: scopeOf(state, pos, context)
   })
   if (found) {
     const from = pos - (found.length - 1)
@@ -155,7 +170,8 @@ export function onTab(state: EditorState, snippets: readonly Snippet[]): Step[] 
       after: state.sliceDoc(pos, Math.min(pos + 1, state.doc.lineAt(pos).to)),
       mode: context.mode,
       auto: false,
-      context: { state, pos }
+      context: { state, pos },
+      scope: scopeOf(state, pos, context)
     })
     if (found) {
       const from = pos - found.length

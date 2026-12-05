@@ -1,4 +1,4 @@
-import type { SnippetCall, SnippetData } from '../../../../shared/userSnippets'
+import type { CallTrigger, SnippetCall, SnippetData } from '../../../../shared/userSnippets'
 import { compileSnippets, SNIPPET_VARIABLES } from './snippet'
 import type { ReplacementContext, SnippetDefinition } from './snippet'
 
@@ -75,23 +75,33 @@ export function toDefinitions(
       options: item.options,
       priority: item.priority,
       description: item.description,
+      excludedMacros: item.excludedMacros,
+      excludedEnvironments: item.excludedEnvironments,
+      includedMacros: item.includedMacros,
       replacement: typeof replacement === 'string' ? replacement : () => false
     }
     if (typeof replacement !== 'string') {
       const others = byTrigger.get(triggerKey(definition)) ?? []
+      const seen = callTrigger(definition, variables)
       definition.replacement = (match, context) => {
         let result: string | false | null
         if (visual) {
           const { from, to } = context.state.selection.main
-          result = call(replacement.fn, { kind: 'visual', selection: context.state.sliceDoc(from, to) })
+          result = call(replacement.fn, {
+            kind: 'visual',
+            selection: context.state.sliceDoc(from, to),
+            trigger: seen
+          })
         } else {
           // The match as the pattern found it, in the text before the cursor.
-          const { index, input } = match as Partial<RegExpExecArray>
+          const { index, input, groups } = match as Partial<RegExpExecArray>
           result = call(replacement.fn, {
             kind: 'match',
             groups: [...match],
+            named: groups ? { ...groups } : undefined,
             index: typeof index === 'number' ? index : 0,
-            input: typeof input === 'string' ? input : (match[0] ?? '')
+            input: typeof input === 'string' ? input : (match[0] ?? ''),
+            trigger: seen
           })
         }
         return result ?? fallbackFill(others, match, context)
@@ -104,6 +114,21 @@ export function toDefinitions(
     definitions.push(definition)
   })
   return { definitions, broken }
+}
+
+/**
+ * The trigger as LaTeX Suite gives it to a function in `this.trigger`: a
+ * pattern with the snippet variables filled in, but not tied to the end of
+ * the text as the pattern that matches is, or the text itself.
+ */
+function callTrigger(definition: SnippetDefinition, variables: Record<string, string>): CallTrigger {
+  const { trigger, options } = definition
+  if (typeof trigger === 'string' && !options.includes('r')) return trigger
+  const source = (trigger instanceof RegExp ? trigger.source : trigger).replace(
+    /\$\{(\w+)\}/g,
+    (whole, name: string) => variables[name] ?? whole
+  )
+  return { source, flags: trigger instanceof RegExp ? trigger.flags : '' }
 }
 
 /** What a trigger is matched as, to tell when two snippets have the same one. */

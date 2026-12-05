@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadSnippets, parseVariables } from '../../src/main/snippetRuntime'
 import { openSnippetStore, readImport } from '../../src/main/userSnippets'
 import { builtInsBeside, toDefinitions } from '../../src/renderer/src/editor/snippets/userDefinitions'
-import { compileSnippets, findSnippet } from '../../src/renderer/src/editor/snippets/snippet'
+import { compileSnippets, findSnippet, findVisualSnippet } from '../../src/renderer/src/editor/snippets/snippet'
 import { EditorState } from '@codemirror/state'
 
 const LATEX_SUITE = String.raw`[
@@ -223,6 +223,79 @@ describe('user snippets in the editor', () => {
       findSnippet(snippets, { before: 'prefix xx', after: '', mode: 'inline', auto: true, context: { state, pos: 0 } })
         ?.template
     ).toBe('7:prefix xx')
+  })
+
+  it('give a function the snippet as `this`, its trigger with the variables filled in', () => {
+    const runtime = loadSnippets(String.raw`[{
+      trigger: "\\\\(${'${GREEK}'})([A-Za-z])",
+      replacement: function (match) { return this.trigger.source + "|" + this.trigger.flags + "|" + match[1] },
+      options: "rmA"
+    }]`)
+    const snippets = compileSnippets(
+      toDefinitions(runtime.snippets, runtime.call, [], { GREEK: '(?:alpha|beta)' }).definitions,
+      { GREEK: '(?:alpha|beta)' }
+    )
+    const state = EditorState.create({ doc: '' })
+    expect(
+      findSnippet(snippets, { before: '\\betax', after: '', mode: 'inline', auto: true, context: { state, pos: 0 } })
+        ?.template
+    ).toBe('\\\\((?:alpha|beta))([A-Za-z])||beta')
+  })
+
+  it('give a function the named groups of the match', () => {
+    const runtime = loadSnippets(
+      '[{trigger: /(?<marker>[-*+]) (?<text>.*)dm/, replacement: (m) => m.groups.marker + "/" + m.groups.text, options: "rtA"}]'
+    )
+    const snippets = compileSnippets(toDefinitions(runtime.snippets, runtime.call).definitions)
+    const state = EditorState.create({ doc: '' })
+    expect(
+      findSnippet(snippets, { before: '- item dm', after: '', mode: 'text', auto: true, context: { state, pos: 0 } })
+        ?.template
+    ).toBe('-/item ')
+  })
+
+  it('treat a replacement with ${VISUAL} as one that only runs on a selection, as LaTeX Suite does', () => {
+    const runtime = loadSnippets(String.raw`[
+      {trigger: "C", replacement: "\\cancel{ ${'${VISUAL}'} }", options: "mA"},
+      {trigger: "(", replacement: "(${'${VISUAL}'})", options: "mA"},
+      {trigger: "(", replacement: "($0)", options: "mA"},
+    ]`)
+    const snippets = compileSnippets(toDefinitions(runtime.snippets, runtime.call).definitions)
+    const state = EditorState.create({ doc: '' })
+    const find = (before: string) =>
+      findSnippet(snippets, { before, after: '', mode: 'inline', auto: true, context: { state, pos: 0 } })?.template
+    expect(find('A=C')).toBeUndefined()
+    expect(find('f(')).toBe('($0)')
+    expect(findVisualSnippet(snippets, 'C', 'inline', { state, pos: 0 })).toBe('\\cancel{ ${VISUAL} }')
+    expect(findVisualSnippet(snippets, '(', 'inline', { state, pos: 0 })).toBe('(${VISUAL})')
+  })
+
+  it('keep a snippet out of the commands and environments it excludes', () => {
+    const runtime = loadSnippets(String.raw`[
+      {trigger: "([A-Za-z])(\\d)", replacement: "[[0]]_{[[1]]}", options: "rmA", excludedMacros: ["pu", "ce"]},
+      {trigger: "->", replacement: "\\to", options: "mA", excludedEnvironments: ["CD"]},
+      {trigger: "red", replacement: "#ff0000", options: "mA", includedMacros: ["color"]},
+    ]`)
+    expect(runtime.snippets[0].excludedMacros).toEqual(['pu', 'ce'])
+    const snippets = compileSnippets(toDefinitions(runtime.snippets, runtime.call).definitions)
+    const state = EditorState.create({ doc: '' })
+    const find = (scope: string, typed: string) =>
+      findSnippet(snippets, {
+        before: scope + typed,
+        after: '',
+        mode: 'inline',
+        auto: true,
+        context: { state, pos: 0 },
+        scope
+      })?.template
+    expect(find('a + x', '2')).toBe('x_{2}')
+    expect(find('\\pu{3 x', '2')).toBeUndefined()
+    expect(find('\\ce{H', '2')).toBeUndefined()
+    expect(find('\\pu{3} x', '2')).toBe('x_{2}')
+    expect(find('a -', '>')).toBe('\\to')
+    expect(find('\\begin{CD} a -', '>')).toBeUndefined()
+    expect(find('re', 'd')).toBeUndefined()
+    expect(find('\\color{re', 'd')).toBe('#ff0000')
   })
 
   it('replace a built-in snippet with the same trigger', () => {

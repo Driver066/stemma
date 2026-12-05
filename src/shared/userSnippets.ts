@@ -17,6 +17,12 @@ export interface SnippetData {
   description?: string
   /** Flags for a trigger written as text with the `r` option, such as `i`. */
   flags?: string
+  /** Commands, such as `ce` for `\ce{}`, inside whose braces the snippet does not expand. */
+  excludedMacros?: string[]
+  /** Environments, such as `pmatrix`, inside which the snippet does not expand. */
+  excludedEnvironments?: string[]
+  /** Commands inside whose braces alone the snippet expands. */
+  includedMacros?: string[]
 }
 
 /** Something wrong with the snippets, put into words by the page. */
@@ -43,10 +49,24 @@ export interface UserSnippets {
   problems: SnippetProblem[]
 }
 
+/**
+ * The trigger as a replacement function sees it in `this.trigger`, as in
+ * LaTeX Suite: a pattern, with the snippet variables filled in, or text.
+ */
+export type CallTrigger = string | { source: string; flags: string }
+
 /** Arguments for a replacement function: a match, or the selection for a visual snippet. */
 export type SnippetCall =
-  | { kind: 'match'; groups: string[]; index: number; input: string }
-  | { kind: 'visual'; selection: string }
+  | {
+      kind: 'match'
+      groups: string[]
+      /** The named groups of the match, as in `match.groups`. */
+      named?: Record<string, string | undefined>
+      index: number
+      input: string
+      trigger?: CallTrigger
+    }
+  | { kind: 'visual'; selection: string; trigger?: CallTrigger }
 
 /** What `import` found in a file. */
 export interface ImportedSnippets {
