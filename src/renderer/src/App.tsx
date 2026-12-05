@@ -9,13 +9,14 @@ import { TitleBar } from './components/TitleBar'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
-import { bindTabs, notices } from './fileOps'
+import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
 import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
+import { resetFiles } from './links/fileIndex'
 import { useSettings } from './settings'
 
 export function App() {
@@ -23,10 +24,12 @@ export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
+  useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [activePath, setActivePath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
   const { fontSize, noteWidth, matchColor } = useSettings()
@@ -55,6 +58,19 @@ export function App() {
   useEffect(() => {
     bindTabs(() => workspaceRef.current)
     return notices.subscribe(setNotice)
+  }, [])
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = toasts.subscribe((message) => {
+      setToast(message)
+      clearTimeout(timer)
+      timer = setTimeout(() => setToast(null), 4000)
+    })
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
   }, [])
 
   useEffect(() => {
@@ -164,6 +180,11 @@ export function App() {
           <button type="button" onClick={() => setNotice(null)}>
             {t('app.dismiss')}
           </button>
+        </div>
+      )}
+      {toast && (
+        <div className="app-toast" role="status">
+          {toast}
         </div>
       )}
       {ready && !workspace && (

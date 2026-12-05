@@ -52,6 +52,8 @@ export interface Settings {
   inlineTitle: boolean
   /** Whether notes show line numbers. Code always does. */
   noteLineNumbers: boolean
+  /** Whether links to a renamed or moved file are changed to follow it. */
+  updateLinks: boolean
   /**
    * The color that marks other occurrences of the selected text, as
    * `#rrggbb`. Null uses the color that comes with the light or dark look.
@@ -104,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noteWidth: 'readable',
   inlineTitle: true,
   noteLineNumbers: false,
+  updateLinks: true,
   matchColor: null,
   mathSnippets: true,
   codeCompletion: true,
@@ -162,6 +165,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     inlineTitle: typeof input.inlineTitle === 'boolean' ? input.inlineTitle : base.inlineTitle,
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
+    updateLinks: typeof input.updateLinks === 'boolean' ? input.updateLinks : base.updateLinks,
     matchColor:
       input.matchColor === null
         ? null

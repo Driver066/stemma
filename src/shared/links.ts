@@ -1,0 +1,346 @@
+/**
+ * Links between notes, as Obsidian writes them: `[[note]]`, `[[note#heading]]`,
+ * `[[note|shown text]]`, embeds such as `![[picture.png]]`, and Markdown links
+ * to files such as `[text](folder/note.md)`. Paths are workspace-relative
+ * with forward slashes, as everywhere else.
+ */
+
+import { baseName, parentDir } from './paths'
+
+export interface WikiLink {
+  /** Where `[[` or `![[` starts and where `]]` ends. */
+  from: number
+  to: number
+  embed: boolean
+  /** The note or file named, as written: no heading and no shown text. */
+  target: string
+  /** Where the target is written. */
+  targetFrom: number
+  targetTo: number
+  /** What follows `#`, such as a heading or `^block`, or null. */
+  heading: string | null
+  /** What follows `|`, or null. */
+  alias: string | null
+}
+
+/** `[[target#heading|alias]]`, with `!` in front for an embed. */
+const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*)(?:#([^[\]\n|]*))?(?:\|([^[\]\n]*))?\]\]/g
+
+/**
+ * Replaces code (fenced blocks, indented blocks and inline spans) with
+ * spaces of the same length, so that links written as code are not taken
+ * for links.
+ */
+export function maskCode(text: string): string {
+  const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
+  const fenced = text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?\2[ \t]*$|(?![\s\S]))/gm, blank)
+  // An inline span may go over several lines of a paragraph, not over a blank line.
+  return maskIndentedCode(fenced).replace(/(`+)((?:(?!\n[ \t]*\n)[^`]|(?!\1)`+)*?[^`])\1(?!`)/g, blank)
+}
+
+/**
+ * Masks blocks indented by four spaces or a tab that follow a blank line,
+ * unless they continue a list item, where such lines are part of the item.
+ */
+function maskIndentedCode(text: string): string {
+  const lines = text.split('\n')
+  const indented = (line: string): boolean => /^(?: {4}|\t)/.test(line)
+  const listItem = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/
+  let inCode = false
+  let inList = false
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    const empty = line.trim() === ''
+    if (inCode && (indented(line) || empty)) {
+      lines[index] = line.replace(/[^\n]/g, ' ')
+      continue
+    }
+    inCode = false
+    const previous = index > 0 ? lines[index - 1] : ''
+    if (indented(line) && !empty && previous.trim() === '' && !inList) {
+      inCode = true
+      lines[index] = line.replace(/[^\n]/g, ' ')
+      continue
+    }
+    if (!empty) inList = listItem.test(line) || (inList && /^[ \t]/.test(line))
+    else if (inList && index + 1 < lines.length && !/^[ \t]/.test(lines[index + 1]) && !listItem.test(lines[index + 1])) inList = false
+  }
+  return lines.join('\n')
+}
+
+/** The wiki links and embeds in a note, outside code. */
+export function findWikiLinks(text: string): WikiLink[] {
+  const links: WikiLink[] = []
+  for (const match of maskCode(text).matchAll(WIKI_LINK)) {
+    const from = match.index
+    const embed = match[1] === '!'
+    const targetFrom = from + match[1].length + 2
+    const target = match[2]
+    links.push({
+      from,
+      to: from + match[0].length,
+      embed,
+      target,
+      targetFrom,
+      targetTo: targetFrom + target.length,
+      heading: match[3] ?? null,
+      alias: match[4] ?? null
+    })
+  }
+  return links
+}
+
+export interface MarkdownLink {
+  /** Where the address is written, without its angle brackets. */
+  from: number
+  to: number
+  /** The address as written. */
+  address: string
+}
+
+/** `[text](address)` and `![text](address)`, with the address in angle brackets or not. */
+const MARKDOWN_LINK = /!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\s]*)(?:\s+"[^"\n]*")?\)/dg
+
+/** Markdown links to files of the workspace: not to web pages, mail or places in the same note. */
+export function findMarkdownLinks(text: string): MarkdownLink[] {
+  const links: MarkdownLink[] = []
+  for (const match of maskCode(text).matchAll(MARKDOWN_LINK)) {
+    const written = match[1]
+    const bracketed = written.startsWith('<')
+    const address = bracketed ? written.slice(1, -1) : written
+    if (address === '' || address.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(address)) continue
+    const from = (match.indices as [number, number][])[1][0] + (bracketed ? 1 : 0)
+    links.push({ from, to: from + address.length, address })
+  }
+  return links
+}
+
+const lower = (text: string): string => text.toLowerCase()
+
+/** True for a note: a Markdown file. */
+export function isNote(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path)
+}
+
+/** Resolves `../` and `./` in a path. Null if it leaves the workspace. */
+function normalize(path: string): string | null {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (parts.length === 0) return null
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.join('/')
+}
+
+/**
+ * The file a wiki link names, as Obsidian finds it: a path from the
+ * workspace root, or else a file of that name anywhere, the one closest to
+ * the note first. Without an extension, a note is meant. An empty target
+ * is the note itself, as in `[[#heading]]`. Letter case does not matter.
+ */
+export function resolveWikiTarget(target: string, from: string, files: readonly string[]): string | null {
+  const wanted = target.trim().replace(/\\/g, '/')
+  if (wanted === '') return from
+  const names = [lower(wanted), lower(wanted) + '.md']
+  let relative: string | null = null
+  if (wanted.startsWith('./') || wanted.startsWith('../')) {
+    relative = normalize(`${parentDir(from)}/${wanted}`)
+    if (relative === null) return null
+  }
+  // A path from the root that names a file exactly wins over the same path deeper down.
+  if (relative === null && wanted.includes('/')) {
+    const exact = files.find((file) => names.includes(lower(file)))
+    if (exact) return exact
+  }
+  const matches = files.filter((file) => {
+    const path = lower(file)
+    if (relative !== null) return path === lower(relative) || path === lower(relative) + '.md'
+    if (wanted.includes('/')) return names.some((name) => path === name || path.endsWith('/' + name))
+    return names.includes(lower(baseName(file)))
+  })
+  if (matches.length <= 1) return matches[0] ?? null
+  const folder = parentDir(from)
+  return [...matches].sort(
+    (a, b) =>
+      Number(parentDir(b) === folder) - Number(parentDir(a) === folder) ||
+      a.split('/').length - b.split('/').length ||
+      a.length - b.length ||
+      a.localeCompare(b)
+  )[0]
+}
+
+/**
+ * How a wiki link names `path`: by its name alone when no other file has
+ * that name, else by its path from the workspace root. Notes go without
+ * their extension, other files with it.
+ */
+export function wikiTargetFor(path: string, files: readonly string[]): string {
+  const name = baseName(path)
+  const shown = (text: string): string => (/\.md$/i.test(text) ? text.slice(0, -3) : text)
+  const sameName = files.filter((file) => lower(baseName(file)) === lower(name))
+  return shown(sameName.length <= 1 ? name : path)
+}
+
+/** The file a Markdown link in `from` points to, or null if it is not a file of the workspace. */
+export function resolveMarkdownAddress(address: string, from: string, files: readonly string[]): string | null {
+  let decoded: string
+  try {
+    // Each part on its own, so that `%23` and `%2F` in a name stay in that name.
+    decoded = address
+      .split('#')[0]
+      .split('/')
+      .map((part) => decodeURIComponent(part).replace(/\//g, '\u0000'))
+      .join('/')
+  } catch {
+    return null
+  }
+  if (decoded.includes('\u0000')) return null
+  if (decoded === '') return null
+  const path = decoded.startsWith('/') ? normalize(decoded) : normalize(`${parentDir(from)}/${decoded}`)
+  if (path === null) return null
+  return files.find((file) => lower(file) === lower(path)) ?? null
+}
+
+/** A relative address from the note at `from` to `path`, written as Obsidian writes them. */
+export function markdownAddressFor(path: string, from: string): string {
+  const fromParts = parentDir(from) === '' ? [] : parentDir(from).split('/')
+  const toParts = path.split('/')
+  let common = 0
+  while (common < fromParts.length && common < toParts.length - 1 && fromParts[common] === toParts[common]) common++
+  const relative = [...fromParts.slice(common).map(() => '..'), ...toParts.slice(common)].join('/')
+  return relative.split('/').map((part) => encodeURIComponent(part).replace(/%2B/g, '+')).join('/')
+}
+
+export interface LinkMove {
+  /** Every file before and after the move. */
+  before: readonly string[]
+  after: readonly string[]
+  /** Where a file of `before` is after the move. */
+  moved(path: string): string
+}
+
+/**
+ * The text of the note now at `notePath`, formerly at `notePathBefore`,
+ * with its links changed to still lead where they led before the move.
+ * Null when nothing changes.
+ */
+export function rewriteLinks(
+  text: string,
+  notePathBefore: string,
+  notePath: string,
+  move: LinkMove
+): string | null {
+  const edits: { from: number; to: number; insert: string }[] = []
+  for (const link of findWikiLinks(text)) {
+    if (link.target.trim() === '') continue
+    const before = resolveWikiTarget(link.target, notePathBefore, move.before)
+    if (before === null) continue
+    const expected = move.moved(before)
+    if (resolveWikiTarget(link.target, notePath, move.after) === expected) continue
+    // Only `.md` may be left out: the resolver adds no other extension.
+    const pathForm = expected.replace(/\.md$/i, '')
+    // A link that named a file by its path keeps doing so.
+    let target = link.target.includes('/') ? pathForm : wikiTargetFor(expected, move.after)
+    if (resolveWikiTarget(target, notePath, move.after) !== expected) target = pathForm
+    edits.push({ from: link.targetFrom, to: link.targetTo, insert: target })
+  }
+  for (const link of findMarkdownLinks(text)) {
+    const before = resolveMarkdownAddress(link.address, notePathBefore, move.before)
+    if (before === null) continue
+    const expected = move.moved(before)
+    if (resolveMarkdownAddress(link.address, notePath, move.after) === expected) continue
+    const anchor = link.address.includes('#') ? link.address.slice(link.address.indexOf('#')) : ''
+    edits.push({ from: link.from, to: link.to, insert: markdownAddressFor(expected, notePath) + anchor })
+  }
+  if (edits.length === 0) return null
+  edits.sort((a, b) => b.from - a.from)
+  let result = text
+  for (const edit of edits) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to)
+  return result
+}
+
+export interface Heading {
+  /** 1 for `#`, up to 6. */
+  level: number
+  /** The heading as shown: without the `#` marks around it. */
+  text: string
+  /** Line number, counted from 1. */
+  line: number
+}
+
+/** The headings of a note, outside code, in order. */
+export function headingsOf(text: string): Heading[] {
+  const headings: Heading[] = []
+  maskCode(text)
+    .split('\n')
+    .forEach((line, index) => {
+      const match = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line.replace(/\r$/, ''))
+      if (match && match[2] !== '') headings.push({ level: match[1].length, text: match[2], line: index + 1 })
+    })
+  return headings
+}
+
+/**
+ * The line a link's `#` part leads to: a heading, or with `^id` the block
+ * that carries that id. As in Obsidian, `a#b` means heading b under a, and
+ * only the last part has to match. Null if the note has no such place.
+ */
+export function lineOfSubpath(text: string, subpath: string): number | null {
+  const wanted = subpath.split('#').filter((part) => part.trim() !== '').pop()?.trim()
+  if (!wanted) return null
+  if (wanted.startsWith('^')) {
+    const id = wanted.slice(1).toLowerCase()
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trimEnd().toLowerCase()
+      if (!line.endsWith('^' + id)) continue
+      const before = line.slice(0, -(id.length + 1))
+      if (before !== '' && !/\s$/.test(before)) continue
+      // An id on a line of its own belongs to the block above it.
+      if (before.trim() !== '') return index + 1
+      let above = index - 1
+      while (above >= 0 && lines[above].trim() === '') above--
+      return above >= 0 ? above + 1 : index + 1
+    }
+    return null
+  }
+  const simple = (heading: string): string => heading.replace(/\s+/g, ' ').trim().toLowerCase()
+  return headingsOf(text).find((heading) => simple(heading.text) === simple(wanted))?.line ?? null
+}
+
+/**
+ * The files to offer for a link as `query` is typed: those whose name or
+ * path contains it, ignoring case. Names that start with it come first,
+ * then other names that contain it, then paths; notes before other files,
+ * and shorter paths first.
+ */
+export function suggestLinkTargets(query: string, files: readonly string[], limit = 200): string[] {
+  const wanted = lower(query.trim().replace(/\\/g, '/'))
+  const ranked: { file: string; rank: number }[] = []
+  for (const file of files) {
+    const path = lower(file)
+    const name = lower(baseName(file))
+    const rank =
+      wanted === '' || name.startsWith(wanted)
+        ? 0
+        : name.includes(wanted)
+          ? 1
+          : path.includes(wanted)
+            ? 2
+            : -1
+    if (rank >= 0) ranked.push({ file, rank: rank * 2 + (isNote(file) ? 0 : 1) })
+  }
+  return ranked
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.file.split('/').length - b.file.split('/').length ||
+        a.file.length - b.file.length ||
+        a.file.localeCompare(b.file)
+    )
+    .slice(0, limit)
+    .map(({ file }) => file)
+}

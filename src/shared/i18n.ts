@@ -300,6 +300,9 @@ const en = {
   'settings.fontSize.hint': 'Size of the text in notes, in pixels.',
   'settings.inlineTitle': 'Show the title above a note',
   'settings.inlineTitle.hint': 'The file name appears above the text, and editing it renames the file.',
+  'settings.updateLinks': 'Update links when a file moves',
+  'settings.updateLinks.hint':
+    'Renaming or moving a file changes the links to it in your notes, so that they keep working.',
   'settings.language': 'Language',
   'settings.language.system': 'Follow the system',
   'settings.language.hint': 'The language of the menus and the rest of the interface.',
@@ -326,7 +329,10 @@ const en = {
     'Could not save {files}. Resolve this in the open tab before opening another folder.',
   'app.unsavedBeforeMove':
     'Could not save {files}. Resolve this in the open tab before renaming or moving.',
-  'app.dismiss': 'Dismiss'
+  'app.dismiss': 'Dismiss',
+  'links.updated': 'Links updated in notes: {count}.',
+  'links.notUpdated': 'Could not update the links in {files}, because they changed on disk meanwhile.',
+  'links.cannotCreate': 'Could not create {file}: {reason}'
 }
 
 export type MessageKey = keyof typeof en
@@ -628,6 +634,8 @@ const zhCN: Record<MessageKey, string> = {
   'settings.fontSize.hint': '笔记正文的字号，单位是像素。',
   'settings.inlineTitle': '在笔记上方显示标题',
   'settings.inlineTitle.hint': '文件名显示在正文上方，修改它就是重命名文件。',
+  'settings.updateLinks': '移动文件时更新链接',
+  'settings.updateLinks.hint': '重命名或移动文件时，笔记里指向它的链接会跟着改，保持有效。',
   'settings.language': '语言',
   'settings.language.system': '跟随系统',
   'settings.language.hint': '菜单和整个界面的语言。',
@@ -652,7 +660,10 @@ const zhCN: Record<MessageKey, string> = {
   'settings.noteWidth.amount': '占可用宽度的比例',
   'app.unsavedNotice': '无法保存 {files}。请先在对应的标签页里处理，再打开其他文件夹。',
   'app.unsavedBeforeMove': '无法保存 {files}。请先在对应的标签页里处理，再重命名或移动。',
-  'app.dismiss': '知道了'
+  'app.dismiss': '知道了',
+  'links.updated': '已更新 {count} 篇笔记里的链接。',
+  'links.notUpdated': '{files} 在磁盘上刚被改过，里面的链接没有更新。',
+  'links.cannotCreate': '无法创建 {file}：{reason}'
 }
 
 const messages = { en, 'zh-CN': zhCN }
