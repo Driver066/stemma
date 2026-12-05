@@ -116,6 +116,11 @@ export function runRequestOf(
   return find(path)?.runRequest(action, codeLine) ?? null
 }
 
+/** Whether the document at `path` has changes that are not on disk. */
+export function hasUnsavedChanges(path: string): boolean {
+  return find(path)?.saver.isDirty ?? false
+}
+
 export function flushDocument(path: string): Promise<void> {
   return find(path)?.saver.flush() ?? Promise.resolve()
 }

@@ -63,6 +63,17 @@ describe('commands', () => {
       cppFlags: ''
     })
     expect(check).toEqual([{ command: 'g++', args: ['-fsyntax-only', 'a.cpp'] }])
+    const block = runSteps({
+      language: 'cpp',
+      action: 'check',
+      tool: 'g++',
+      file: '/tmp/x/block.cpp',
+      shownName: 'block.cpp',
+      binary: '',
+      cppFlags: '-O2',
+      includeDir: '/notes'
+    })
+    expect(block[0].args).toEqual(['-O2', '-iquote', '/notes', '-fsyntax-only', '/tmp/x/block.cpp'])
   })
 
   it('runs Python unbuffered, and checks it without running it', () => {
@@ -104,6 +115,16 @@ describe('output paths', () => {
     expect(rewrite('File "/home/me/work/hw/a.py", line 1')).toBe('File "hw/a.py", line 1')
     expect(rewrite('/tmp/stemma-run-1/block.cpp:2:1: \u001b[31merror\u001b[0m')).toBe('block.cpp:2:1: error')
   })
+
+  it('also knows the folders by their real path, where a link leads to them', () => {
+    const rewrite = pathRewriter(
+      ['/var/folders/x/work', '/private/var/folders/x/work'],
+      ['/var/folders/x/T/stemma-run-1', '/private/var/folders/x/T/stemma-run-1']
+    )
+    expect(rewrite('File "/private/var/folders/x/work/code/a.py", line 3')).toBe('File "code/a.py", line 3')
+    expect(rewrite('File "/var/folders/x/work/a.py"')).toBe('File "a.py"')
+    expect(rewrite('/private/var/folders/x/T/stemma-run-1/block.py')).toBe('block.py')
+  })
 })
 
 describe('code blocks of a note', () => {
@@ -124,6 +145,11 @@ describe('code blocks of a note', () => {
     expect(codeBlocksIn(quoted)[0].code).toBe('int a;\n\n  int b;\n')
     const listed = state('- item\n\n  ```py\n  if x:\n      y()\n  ```\n')
     expect(codeBlocksIn(listed)[0].code).toBe('if x:\n    y()\n')
+    // A block that starts on the line of its list marker.
+    const marked = state('- ```py\n  if x:\n      y()\n  ```\n')
+    expect(codeBlocksIn(marked)[0].code).toBe('if x:\n    y()\n')
+    const quotedList = state('> 1. ```py\n>    print(1)\n>    ```\n')
+    expect(codeBlocksIn(quotedList)[0].code).toBe('print(1)\n')
   })
 
   it('finds the block at the cursor or by its first line of code', () => {

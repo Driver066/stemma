@@ -78,6 +78,50 @@ test('runs the code blocks of a note from their buttons and with the keyboard', 
   await expect(outputText()).toContainText('from c++')
 })
 
+test('lets the code of a block use files beside its note', async () => {
+  await write('notes/helper.py', 'def triple(x):\n    return 3 * x\n')
+  await write('notes/helper.h', 'inline int twice(int x) { return 2 * x; }\n')
+  await write(
+    'notes/uses.md',
+    [
+      '```python',
+      'from helper import triple',
+      'print("py", triple(5))',
+      '```',
+      '',
+      '```cpp',
+      '#include <cstdio>',
+      '#include "helper.h"',
+      'int main() { std::printf("cpp %d\\n", twice(21)); }',
+      '```',
+      ''
+    ].join('\n')
+  )
+  await treeItem('notes').click()
+  await treeItem('uses.md').click()
+  const panel = editor('notes/uses.md')
+  await panel.locator('.cm-code-action-run').first().click()
+  await expect(outputText()).toContainText('py 15', { timeout: 15000 })
+  await panel.locator('.cm-code-action-run').nth(1).click()
+  await expect(outputText()).toContainText('cpp 42', { timeout: 30000 })
+})
+
+test('stops a program whose own programs outlive it', async () => {
+  await write(
+    'code/spawn.py',
+    'import subprocess, sys\nsubprocess.Popen([sys.executable, "-c", "import time\\nprint(\'child\', flush=True)\\ntime.sleep(60)"])\n'
+  )
+  await treeItem('code').click()
+  await treeItem('spawn.py').click()
+  await expect(editor('code/spawn.py').locator('.cm-content')).toContainText('Popen')
+  await page.locator('.run-button').click()
+  await expect(outputText()).toContainText('child', { timeout: 15000 })
+  // The program itself has ended; the one it started holds the output open.
+  await expect(status()).toHaveText('Running…')
+  await output().getByRole('button', { name: 'Stop' }).click()
+  await expect(status()).toHaveText(/Stopped/, { timeout: 5000 })
+})
+
 test('copies the code of a block without its quote marks', async () => {
   await write('notes/sums.md', NOTE)
   await treeItem('notes').click()

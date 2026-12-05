@@ -12,7 +12,7 @@ import { bindTabs, notices } from './fileOps'
 import { t } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
-import { runActive, stopRun, toggleOutput } from './run/runs'
+import { resetOutput, runActive, stopRun, toggleOutput } from './run/runs'
 import { useSettings } from './settings'
 
 export function App() {
@@ -70,6 +70,7 @@ export function App() {
     }
     const info = await window.stemma.workspace.pick()
     if (info) {
+      resetOutput()
       setNotice(null)
       setActivePath(null)
       setWorkspace(info)

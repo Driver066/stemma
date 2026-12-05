@@ -139,6 +139,8 @@ export function runSteps(options: {
   shownName: string
   binary: string
   cppFlags: string
+  /** A folder where the compiler also looks for `#include "..."` files. */
+  includeDir?: string
 }): Step[] {
   const { language, action, tool, file, binary } = options
   if (language === 'python') {
@@ -146,7 +148,10 @@ export function runSteps(options: {
       ? [{ command: tool, args: ['-u', file] }]
       : [{ command: tool, args: ['-c', PYTHON_CHECK, file, options.shownName] }]
   }
-  const flags = splitArguments(options.cppFlags)
+  const flags = [
+    ...splitArguments(options.cppFlags),
+    ...(options.includeDir ? ['-iquote', options.includeDir] : [])
+  ]
   return action === 'run'
     ? [
         { command: tool, args: [...flags, file, '-o', binary] },

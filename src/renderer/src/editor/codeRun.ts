@@ -30,7 +30,9 @@ export interface CodeBlock {
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
 function stripper(prefix: string): (line: string) => string {
   const quotes = (prefix.match(/>/g) ?? []).length
-  const indent = /[ \t]*$/.exec(prefix.replace(/^.*>[ \t]?/, ''))?.[0].length ?? 0
+  // The lines of a block in a list item are indented to the item's text,
+  // which starts after the marker: as wide as all of the prefix after the quotes.
+  const indent = prefix.replace(/^(?:[ \t]*>[ \t]?)*/, '').length
   return (line) => {
     let text = line
     for (let count = 0; count < quotes; count++) {

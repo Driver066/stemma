@@ -53,6 +53,7 @@ const en = {
   'run.copied': 'Copied',
   'run.nothing': 'Put the cursor in a Python or C++ code block to run it.',
   'run.runFile': 'Run {name}',
+  'run.unsaved': 'The file could not be saved, so it was not run. Save it first.',
 
   'output.title': 'Output',
   'output.running': 'Running…',
@@ -309,6 +310,7 @@ const zhCN: Record<MessageKey, string> = {
   'run.copied': '已复制',
   'run.nothing': '把光标放在 Python 或 C++ 代码块里才能运行。',
   'run.runFile': '运行 {name}',
+  'run.unsaved': '文件没能保存，所以没有运行。请先保存。',
 
   'output.title': '输出',
   'output.running': '运行中…',

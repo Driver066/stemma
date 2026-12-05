@@ -182,19 +182,38 @@ let nextId = 1
 let active: ActiveRun | null = null
 
 /** Ends a process and everything it started. */
+/**
+ * Ends a process and everything it started. Called until the step's output
+ * closes, which can be after the process itself has exited: a program it
+ * started may still hold the output open.
+ */
 function kill(child: ChildProcess): void {
-  if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return
+  if (child.pid === undefined) return
   try {
     if (isWindows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'])
     // The child leads its own process group, so this reaches its children too.
     else process.kill(-child.pid, 'SIGKILL')
   } catch {
-    child.kill('SIGKILL')
+    // The group is gone already.
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
 }
 
-/** Starts a run, after stopping the one before it. Resolves to the new run's id. */
-export async function startRun(request: RunRequest, context: RunContext): Promise<number> {
+/** Starts that are under way, one after the other. */
+let starting: Promise<unknown> = Promise.resolve()
+
+/**
+ * Starts a run, after stopping the one before it. Resolves to the new run's
+ * id. Starts take turns, so that two quick presses of Run cannot both
+ * replace the same run and leave one program out of reach.
+ */
+export function startRun(request: RunRequest, context: RunContext): Promise<number> {
+  const next = starting.then(() => begin(request, context))
+  starting = next.catch(() => undefined)
+  return next
+}
+
+async function begin(request: RunRequest, context: RunContext): Promise<number> {
   await active?.stop()
   const id = nextId++
   let over: () => void = () => undefined
@@ -273,11 +292,21 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       file,
       shownName,
       binary: path.join(temp, isWindows ? 'program.exe' : 'program'),
-      cppFlags: settings.cppFlags
+      cppFlags: settings.cppFlags,
+      // The code of a block is saved elsewhere, so headers beside the note
+      // are found through the note's folder.
+      includeDir: source.kind === 'block' ? cwd : undefined
     })
 
     const env = await environment()
-    const rewrite = pathRewriter(context.root, temp)
+    if (source.kind === 'block' && language === 'python') {
+      // Likewise, modules beside the note can be imported.
+      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
+    }
+    // Programs may name files by their real path, which differs from the
+    // one Stemma knows where a folder on the way is a link, as /var is on macOS.
+    const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
+    const rewrite = pathRewriter([context.root, await real(context.root)], [temp, await real(temp)])
     for (const [index, step] of steps.entries()) {
       if (run.stopped) break
       const last = index === steps.length - 1
@@ -316,10 +345,17 @@ function errorMessage(error: unknown): string {
  * workspace from its root, and drops the temporary folder of a code block,
  * so that `/tmp/stemma-run-x/block.py` reads `block.py`.
  */
-export function pathRewriter(root: string, temp: string | null): (text: string) => string {
-  const prefixes = [temp, root]
-    .filter((prefix): prefix is string => Boolean(prefix))
+export function pathRewriter(
+  root: string | string[],
+  temp: string | string[] | null
+): (text: string) => string {
+  const list = (value: string | string[] | null): string[] =>
+    value === null ? [] : Array.isArray(value) ? value : [value]
+  const prefixes = [...new Set([...list(temp), ...list(root)])]
+    .filter(Boolean)
     .map((prefix) => prefix.replace(/[/\\]+$/, '') + path.sep)
+    // The longest first, so that a real path is not cut by a shorter link to it.
+    .sort((a, b) => b.length - a.length)
   return (text) => {
     text = text.replace(ESCAPES, '')
     for (const prefix of prefixes) text = text.replaceAll(prefix, '')

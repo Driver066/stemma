@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
-import { flushDocument, runRequestOf } from '../editor/registry'
+import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
@@ -117,8 +117,17 @@ window.stemma.run.onEvent((event) => set(reduce(state, event)))
 
 /** Runs or checks code. Files are saved first, since the run reads them from disk. */
 export async function startRun(request: RunRequest): Promise<void> {
-  if (request.source.kind === 'file') await flushDocument(request.source.path)
-  else await flushDocument(request.source.note)
+  if (request.source.kind === 'file') {
+    const { path } = request.source
+    await flushDocument(path)
+    // A conflict or a failed save leaves other code on disk than in the editor.
+    if (hasUnsavedChanges(path)) {
+      notices.publish(t('run.unsaved'))
+      return
+    }
+  } else {
+    await flushDocument(request.source.note)
+  }
   try {
     await window.stemma.run.start(request)
   } catch (error) {
@@ -169,6 +178,15 @@ export function clearOutput(): void {
 
 export function setOutputOpen(open: boolean): void {
   if (state.open !== open) set({ ...state, open })
+}
+
+/**
+ * Forgets the run, for a newly opened folder: its paths belong to the
+ * folder that was open, so running it again there would run something else.
+ */
+export function resetOutput(): void {
+  stopRun()
+  set({ open: false, run: null })
 }
 
 export function toggleOutput(): void {
