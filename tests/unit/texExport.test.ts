@@ -146,4 +146,20 @@ describe('handlesCjk', () => {
     expect(hasCjk('F = ma，')).toBe(true)
     expect(hasCjk('F = ma, café')).toBe(false)
   })
+
+  it('counts only the Chinese that the LaTeX puts on the page', async () => {
+    const { typesetsCjk } = await import('../../src/shared/texExport')
+    const article = DEFAULT_TEX_PROFILES[0]
+    const tex = (note: string, files: string[] = [], notePath = '图/hw.md'): string =>
+      noteToTex(note, article, { notePath, files, calloutTitle: (kind) => kind })
+    // A picture's name and the note's folder in the opening comment are not on the page.
+    expect(typesetsCjk(tex('A picture: ![[图 1.png]]\n', ['图 1.png']))).toBe(false)
+    // The title made from the note's name is.
+    expect(typesetsCjk(tex('Plain words.\n', [], 'notes/作业.md'))).toBe(true)
+    // Words are, also in code and in embeds that are not pictures.
+    expect(typesetsCjk(tex('See `![图](plot.png)`.\n'))).toBe(true)
+    expect(typesetsCjk(tex('See ![[中文笔记]].\n'))).toBe(true)
+    expect(typesetsCjk(tex('See [笔记](notes.md).\n'))).toBe(true)
+    expect(typesetsCjk(tex('Plain words.\n'))).toBe(false)
+  })
 })
