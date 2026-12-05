@@ -87,6 +87,19 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           params: { path }
         })
       },
+      openBeside(path, beside) {
+        const api = apiRef.current
+        if (!api || api.panels.some((panel) => pathOf(panel) === path)) return
+        const reference = api.panels.find((panel) => pathOf(panel) === beside)
+        api.addPanel({
+          id: crypto.randomUUID(),
+          component: viewerFor(path) ?? 'editor',
+          title: baseName(path),
+          params: { path },
+          position: reference ? { referenceGroup: reference.group, direction: 'right' } : undefined,
+          inactive: true
+        })
+      },
       activeFile,
       openSettings() {
         const api = apiRef.current

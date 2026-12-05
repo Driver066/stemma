@@ -4,6 +4,8 @@ import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/regist
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
+import { isTexFile } from '../../../shared/latex'
+import { buildTex } from '../latex/builds'
 
 /**
  * The run shown in the output panel, and whether the panel is open. Only
@@ -29,7 +31,7 @@ export interface RunView {
 }
 
 /** What the panel below the editors shows. */
-export type PanelView = 'output' | 'terminal'
+export type PanelView = 'output' | 'terminal' | 'latex'
 
 export interface OutputState {
   open: boolean
@@ -145,6 +147,11 @@ export async function startRun(request: RunRequest): Promise<void> {
  * the code block that holds the cursor.
  */
 export function runActive(path: string | null, action: RunAction): void {
+  // A LaTeX document runs by being built.
+  if (path !== null && isTexFile(path) && action === 'run') {
+    void buildTex(path)
+    return
+  }
   const request = path === null ? null : runRequestOf(path, action)
   if (request) void startRun(request)
   else notices.publish(t('run.nothing'))

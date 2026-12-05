@@ -3,6 +3,9 @@
  * edited on the settings screen.
  */
 
+import { TEX_ENGINES, TEX_TOOLS } from './latex'
+import type { TexEngine, TexTool } from './latex'
+
 /**
  * How a Markdown note is shown while editing.
  *
@@ -97,6 +100,14 @@ export interface Settings {
   cppCompiler: string
   /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
   cppFlags: string
+  /** What builds LaTeX documents. */
+  texTool: TexTool
+  /** The engine latexmk runs, unless a document asks for another with `% !TeX program`. */
+  texEngine: TexEngine
+  /** The command or full path of the build tool. Empty finds it by its name. */
+  texCommand: string
+  /** Whether a LaTeX document that was built builds again each time it is saved. */
+  texBuildOnSave: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -118,7 +129,11 @@ export const DEFAULT_SETTINGS: Settings = {
   removeSnippetWhitespace: true,
   pythonPath: '',
   cppCompiler: '',
-  cppFlags: DEFAULT_CPP_FLAGS
+  cppFlags: DEFAULT_CPP_FLAGS,
+  texTool: 'latexmk',
+  texEngine: 'pdflatex',
+  texCommand: '',
+  texBuildOnSave: true
 }
 
 function text(value: unknown, fallback: string): string {
@@ -184,6 +199,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     pythonPath: text(input.pythonPath, base.pythonPath),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
-    cppFlags: text(input.cppFlags, base.cppFlags)
+    cppFlags: text(input.cppFlags, base.cppFlags),
+    texTool: oneOf(TEX_TOOLS, input.texTool, base.texTool),
+    texEngine: oneOf(TEX_ENGINES, input.texEngine, base.texEngine),
+    texCommand: text(input.texCommand, base.texCommand),
+    texBuildOnSave: flag(input.texBuildOnSave, base.texBuildOnSave)
   }
 }

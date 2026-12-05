@@ -1498,6 +1498,114 @@ button {
   text-decoration-color: currentColor;
 }
 
+/* ---- LaTeX builds ------------------------------------------------------- */
+
+.latex-view {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 14px 12px;
+  overflow: auto;
+  font-size: 12.5px;
+  user-select: text;
+}
+
+.latex-view > .output-note {
+  margin: 0 0 8px;
+}
+
+.latex-problems {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.latex-problem > button,
+.latex-problem > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.latex-problem > button {
+  cursor: pointer;
+}
+
+.latex-problem > button:hover {
+  background: var(--hover);
+}
+
+.latex-severity {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  transform: translateY(-1px);
+}
+
+.latex-severity[data-severity='warning'] {
+  background: #d9a400;
+}
+
+.latex-place {
+  flex: none;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.latex-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.latex-log summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.latex-log pre {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-muted);
+}
+
+.tex-status {
+  height: 22px;
+  margin-right: 4px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.build-button[data-running='true'] {
+  color: var(--accent);
+  animation: build-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes build-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 .output-input-row {
   flex: none;
   display: flex;
@@ -1532,7 +1640,8 @@ button {
   font-size: 12px;
 }
 
-.run-button {
+.run-button,
+.build-button {
   color: var(--accent);
 }
 

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { RunEvent } from '../shared/run'
+import type { TexEvent } from '../shared/latex'
 import type { Settings } from '../shared/settings'
 import type { ServerLanguage } from '../shared/languageServer'
 import type { TerminalEvent } from '../shared/terminal'
@@ -100,6 +101,16 @@ const api: StemmaApi = {
         listener(runEvent)
       ipcRenderer.on(IPC.runEvent, handler)
       return () => ipcRenderer.removeListener(IPC.runEvent, handler)
+    }
+  },
+  tex: {
+    build: (path) => ipcRenderer.invoke(IPC.texBuild, path),
+    stop: (root) => ipcRenderer.invoke(IPC.texStop, root),
+    tool: () => ipcRenderer.invoke(IPC.texTool),
+    onEvent(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, texEvent: TexEvent): void => listener(texEvent)
+      ipcRenderer.on(IPC.texEvent, handler)
+      return () => ipcRenderer.removeListener(IPC.texEvent, handler)
     }
   },
   onMenuCommand(listener) {

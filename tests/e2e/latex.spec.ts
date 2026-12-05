@@ -1,0 +1,126 @@
+import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+/** Whether a program can be started, as the build would start it. */
+function installed(command: string): boolean {
+  try {
+    execFileSync(command, ['--version'], { stdio: 'ignore', timeout: 20000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const hasLatexmk = installed('latexmk')
+const hasTectonic = installed('tectonic')
+
+async function write(relPath: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
+  await fs.writeFile(path.join(workspace, relPath), text)
+}
+
+const MAIN = [
+  '\\documentclass{article}',
+  '\\begin{document}',
+  'Kinetic energy $E = \\frac{1}{2} m v^2$.',
+  '',
+  '\\input{parts/second}',
+  '\\foo',
+  '\\end{document}',
+  ''
+].join('\n')
+
+const panel = () => page.locator('.output-panel')
+const pdf = (file: string) => page.locator(`.pdf-panel[data-path="${file}"]`)
+
+/** Opens a file from the tree, opening the folders on its way. */
+async function openTex(relPath: string): Promise<void> {
+  const parts = relPath.split('/')
+  for (const name of parts) await treeItem(name).click()
+  await expect(editor(relPath).locator('.cm-content')).not.toBeEmpty()
+}
+
+async function useTool(tool: 'latexmk' | 'tectonic'): Promise<void> {
+  await page.evaluate((texTool) => window.stemma.settings.update({ texTool }), tool)
+  await expect.poll(async () => (await storedSettings()).texTool).toBe(tool)
+}
+
+for (const tool of ['latexmk', 'tectonic'] as const) {
+  test(`builds a document with ${tool}, shows the PDF beside it, and leads to its mistakes`, async () => {
+    test.skip(tool === 'latexmk' ? !hasLatexmk : !hasTectonic, `${tool} is not installed`)
+    test.setTimeout(240_000)
+    await useTool(tool)
+    await write('paper/main.tex', MAIN)
+    await write('paper/parts/second.tex', 'Momentum $p = m v$.\n')
+    await openTex('paper/main.tex')
+
+    await page.keyboard.press(`${modifier}+Enter`)
+    // The PDF opens in a split beside the document, and the document keeps the keyboard.
+    await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Kinetic energy', {
+      timeout: 180_000
+    })
+    await expect(page.locator('.dv-groupview')).toHaveCount(2)
+    await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum')
+
+    // The unknown command is an error that leads to its line.
+    await expect(panel().locator('.output-status')).toHaveText('Errors: 1')
+    const problem = panel().locator('.latex-problem[data-severity="error"]').first()
+    await expect(problem).toContainText('main.tex:6')
+    await expect(problem).toContainText('\\foo')
+    await expect(page.locator('.tex-status')).toHaveText('Errors: 1')
+    const source = editor('paper/main.tex')
+    await expect(source.locator('.cm-lintRange-error')).toHaveCount(1)
+    await problem.locator('button').click()
+    await expect(page.locator('.status-bar')).toContainText('Ln 6')
+
+    // Fixing it and saving builds again by itself, and the PDF follows.
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Home')
+    await page.keyboard.type('Work done $W = F d$.')
+    await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Work done', { timeout: 120_000 })
+    await expect(panel().locator('.output-status')).toHaveText(/Built in/)
+    await expect(page.locator('.tex-status')).toHaveCount(0)
+    await expect(source.locator('.cm-lintRange-error')).toHaveCount(0)
+    expect((await fs.stat(path.join(workspace, 'paper', 'main.pdf'))).size).toBeGreaterThan(1000)
+    // The files a build makes along the way stay out of the folder.
+    expect((await fs.readdir(path.join(workspace, 'paper'))).sort()).toEqual(['main.pdf', 'main.tex', 'parts'])
+  })
+}
+
+test('builds the document a part names as its root', async () => {
+  test.skip(!hasLatexmk, 'latexmk is not installed')
+  test.setTimeout(120_000)
+  await write('paper/main.tex', MAIN.replace('\\foo\n', ''))
+  await write('paper/parts/second.tex', '% !TeX root = ../main.tex\nMomentum $p = m v$.\n')
+  await openTex('paper/parts/second.tex')
+  await page.locator('.build-button').click()
+  await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum', { timeout: 90_000 })
+})
+
+test('says when the build tool cannot be found', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ texCommand: '/no/such/latexmk' }))
+  await expect.poll(async () => (await storedSettings()).texCommand).toBe('/no/such/latexmk')
+  await write('a.tex', '\\documentclass{article}\\begin{document}x\\end{document}\n')
+  await openTex('a.tex')
+  await page.locator('.build-button').click()
+  await expect(panel().locator('.latex-view')).toContainText('Could not find /no/such/latexmk to build LaTeX', {
+    timeout: 10000
+  })
+  await expect(page.locator('.tex-status')).toHaveText('The build failed')
+})
+
+test('shows the LaTeX settings and the tool it finds', async () => {
+  await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'LaTeX', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Build with' })).toHaveValue('latexmk')
+  await expect(page.getByRole('combobox', { name: 'TeX engine' })).toHaveValue('pdflatex')
+  await expect(page.locator('.settings-tool')).toHaveAttribute('data-found', String(hasLatexmk), { timeout: 10000 })
+  await page.getByRole('combobox', { name: 'Build with' }).selectOption('tectonic')
+  await expect(page.getByRole('combobox', { name: 'TeX engine' })).toHaveCount(0)
+  await expect.poll(async () => (await storedSettings()).texTool).toBe('tectonic')
+})

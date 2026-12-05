@@ -32,7 +32,11 @@ describe('normalizeSettings', () => {
       removeSnippetWhitespace: false,
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
-      cppFlags: '-std=c++20 -O0 -g'
+      cppFlags: '-std=c++20 -O0 -g',
+      texTool: 'tectonic',
+      texEngine: 'xelatex',
+      texCommand: '/opt/bin/tectonic',
+      texBuildOnSave: false
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

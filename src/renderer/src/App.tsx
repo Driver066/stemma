@@ -19,6 +19,7 @@ import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput
 import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
+import { resetBuilds } from './latex/builds'
 import { useSettings } from './settings'
 
 /** Exports the note at `path` to PDF, after saving it, and says how it went. */
@@ -119,6 +120,7 @@ export function App() {
     const info = await window.stemma.workspace.pick()
     if (info) {
       resetOutput()
+      resetBuilds()
       setNotice(null)
       setActivePath(null)
       setWorkspace(info)
