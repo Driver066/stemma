@@ -337,7 +337,9 @@ function preferServer(
   const ranked = (result: CompletionResult): CompletionResult =>
     common ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) } : result
 
-  return async (context) => {
+  return async (context) => settled(context, await choose(context))
+
+  async function choose(context: CompletionContext): Promise<CompletionResult | null> {
     if (localOnly?.(context)) return local(context)
     const place = placeOf(context)
     if (late && late.view === context.view && late.from === place.from && late.before === place.before) {
@@ -371,6 +373,17 @@ function preferServer(
     }
     return server ? ranked(server) : local(context)
   }
+}
+
+/**
+ * Nothing to suggest, said in a way that asks again if the text changed
+ * while the server was being asked: the editor drops a source that answers
+ * null after more was typed, until the next key, so `std::cou` typed while
+ * the server answered for `std::` would show nothing.
+ */
+function settled(context: CompletionContext, result: CompletionResult | null): CompletionResult | null {
+  if (result || !context.view || context.view.state.doc === context.state.doc) return result
+  return { from: context.pos, options: [] }
 }
 
 /**
