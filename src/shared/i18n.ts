@@ -344,6 +344,7 @@ const en = {
   'export.done': 'Exported {file}.',
   'export.onlyNotes': 'Only notes can be exported to PDF. Open a Markdown note first.',
   'export.failed': 'Could not export {file}: {reason}',
+  'export.unsaved': 'Could not save {file}, so it was not exported. Save it and try again.',
   'export.dialogTitle': 'Export to PDF'
 }
 
@@ -687,6 +688,7 @@ const zhCN: Record<MessageKey, string> = {
   'export.done': '已导出 {file}。',
   'export.onlyNotes': '只有笔记能导出为 PDF，请先打开一篇 Markdown 笔记。',
   'export.failed': '无法导出 {file}：{reason}',
+  'export.unsaved': '{file} 没能保存，所以没有导出。请先保存再试。',
   'export.dialogTitle': '导出为 PDF'
 }
 

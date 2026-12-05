@@ -47,3 +47,18 @@ describe('rendering a note for print', () => {
     expect(html).toContain('print(&quot;$x$ [[y]]&quot;)')
   })
 })
+
+describe('review cases', () => {
+  it('keeps comment marks inside code', () => {
+    expect(render('`%%value%%` and %%gone%% here\n')).toBe('<p><code>%%value%%</code> and  here</p>\n')
+    expect(render('Text\n\n    %%kept%%\n')).toContain('<pre><code>%%kept%%')
+  })
+
+  it('reads two formulas with text between them on one line', () => {
+    const html = render('$$a$$ and $$b$$\n')
+    expect(html.match(/katex-display/g)).toHaveLength(2)
+    expect(html).toContain(' and ')
+    expect(html).not.toContain('katex-error')
+  })
+})
+

@@ -35,10 +35,12 @@ export function PrintView({ path }: { path: string }) {
         const pictures = [...(body.current?.querySelectorAll('img') ?? [])]
         await Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined)))
         await document.fonts.ready
+        window.stemma.pdf.ready()
       } catch (cause) {
-        setError(describeError(cause))
+        const reason = describeError(cause)
+        setError(reason)
+        window.stemma.pdf.ready(reason)
       }
-      window.stemma.pdf.ready()
     })()
   }, [path])
 

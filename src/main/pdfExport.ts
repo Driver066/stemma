@@ -48,11 +48,12 @@ export async function exportNoteToPdf(options: ExportOptions): Promise<string | 
         ipcMain.removeListener(IPC.pdfReady, onReady)
         reject(new Error('The note took too long to lay out'))
       }, LAYOUT_TIMEOUT_MS)
-      function onReady(event: Electron.IpcMainEvent): void {
+      function onReady(event: Electron.IpcMainEvent, error?: unknown): void {
         if (event.sender !== page.webContents) return
         clearTimeout(timer)
         ipcMain.removeListener(IPC.pdfReady, onReady)
-        resolve()
+        if (typeof error === 'string') reject(new Error(error))
+        else resolve()
       }
       ipcMain.on(IPC.pdfReady, onReady)
     })

@@ -9,7 +9,7 @@ import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
-import { flushAllDocuments, flushDocument } from './editor/registry'
+import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
 import { describeError } from './errors'
 import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
@@ -28,6 +28,11 @@ async function exportPdf(path: string | null): Promise<void> {
     return
   }
   await flushDocument(path)
+  // The PDF is made from the file on disk: a save that failed would leave out the latest edits.
+  if (hasUnsavedChanges(path)) {
+    notices.publish(t('export.unsaved', { file: baseName(path) }))
+    return
+  }
   try {
     const written = await window.stemma.pdf.exportNote(path)
     if (written) toasts.publish(t('export.done', { file: baseName(written.replace(/\\/g, '/')) }))

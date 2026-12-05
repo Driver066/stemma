@@ -203,8 +203,11 @@ export interface StemmaApi {
      * user cancelled.
      */
     exportNote(path: string): Promise<string | null>
-    /** In the hidden page that lays out a note for export: the note is ready to print. */
-    ready(): void
+    /**
+     * In the hidden page that lays out a note for export: the note is ready to
+     * print, or, with `error`, could not be laid out and must not be printed.
+     */
+    ready(error?: string): void
   }
 }
 

@@ -6,6 +6,7 @@ import {
   findWikiLinks,
   imageSize,
   isImage,
+  maskCode,
   resolveMarkdownAddress,
   resolveWikiTarget
 } from '../../../shared/links'
@@ -77,11 +78,11 @@ function blockMath(state: StateBlock, startLine: number, endLine: number, silent
   const rest = first.slice(2).trimEnd()
   let content: string
   let line = startLine
-  if (rest.endsWith('$$') && rest.length >= 2) {
-    if (rest.slice(0, -2).trim() === '') return false
-    content = rest.slice(0, -2)
-  } else if (rest.includes('$$')) {
-    return false
+  // As in the editor: one line of math only if its first closing `$$` ends the line.
+  const close = rest.indexOf('$$')
+  if (close !== -1) {
+    if (close !== rest.length - 2 || rest.slice(0, close).trim() === '') return false
+    content = rest.slice(0, close)
   } else {
     const lines = [rest]
     let closed = false
@@ -200,11 +201,15 @@ function taskLists(state: StateCore): void {
 /** Front matter at the very start, and `%%comments%%` outside code. */
 function withoutHidden(text: string): string {
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
-  // A fenced block is kept as written; comments elsewhere are dropped.
-  return body
-    .split(/(^[ \t]*(?:`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?:`{3,}|~{3,})[ \t]*$)/m)
-    .map((part, index) => (index % 2 === 1 ? part : part.replace(/%%[\s\S]*?%%/g, '')))
-    .join('')
+  // Comments are found where code is blanked out, then cut from the text itself.
+  const comments = [...maskCode(body).matchAll(/%%[\s\S]*?%%/g)]
+  let result = ''
+  let at = 0
+  for (const comment of comments) {
+    result += body.slice(at, comment.index)
+    at = comment.index + comment[0].length
+  }
+  return result + body.slice(at)
 }
 
 export function renderNote(text: string, context: RenderContext): string {
