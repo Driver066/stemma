@@ -1,28 +1,41 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
 /** A red picture, 40 by 20 pixels. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
 
+/** A link on a page of a test PDF: to another page, counted from 0, or to a web address. */
+type PdfLink = { rect: [number, number, number, number]; page: number } | { rect: [number, number, number, number]; uri: string }
+
 /** A PDF with one line of text on each page, in a standard font that is not embedded. */
-function pdf(pages: string[]): Buffer {
+function pdf(pages: string[], links: PdfLink[][] = []): Buffer {
   const objects: string[] = []
   const add = (body: string): number => objects.push(body)
   add('<< /Type /Catalog /Pages 2 0 R >>')
   add('') // the page list, filled in below
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
   const kids: number[] = []
-  for (const text of pages) {
+  // Pages come after their contents, so each page's number is known ahead.
+  const pageNumbers = pages.map((_, index) => 4 + index * 2 + 1)
+  pages.forEach((text, index) => {
     const stream = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET`
     const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
+    const annots = (links[index] ?? [])
+      .map((link) => {
+        const target = 'uri' in link ? `/A << /S /URI /URI (${link.uri}) >>` : `/Dest [${pageNumbers[link.page]} 0 R /XYZ 0 792 null]`
+        return `<< /Type /Annot /Subtype /Link /Rect [${link.rect.join(' ')}] /Border [0 0 1] ${target} >>`
+      })
+      .join(' ')
     kids.push(
-      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R >>`)
+      add(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots ? ` /Annots [${annots}]` : ''} >>`
+      )
     )
-  }
+  })
   objects[1] = `<< /Type /Pages /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] /Count ${kids.length} >>`
   let out = '%PDF-1.4\n'
   const offsets: number[] = []
@@ -51,7 +64,8 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await treeItem('mechanics.pdf').click()
   const viewer = page.locator('.pdf-panel[data-path="notes/mechanics.pdf"]')
   await expect(viewer.locator('.page')).toHaveCount(3)
-  await expect(viewer.locator('.pdf-page')).toHaveText('Page 1 of 3')
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('1')
+  await expect(viewer.locator('.pdf-page')).toContainText('of 3')
   await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
 
   // Opened from the tree, the PDF has the keyboard: no click needed.
@@ -98,4 +112,114 @@ test('follows a rename of an open PDF', async () => {
   await expect(page.locator('.pdf-panel[data-path="new.pdf"]')).toBeVisible()
   await page.waitForTimeout(800)
   await expect(page.locator('.dv-tab')).toHaveCount(1)
+})
+
+test('follows links in a PDF, opens web links in the browser, and goes to a typed page', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'linked.pdf'),
+    pdf(['Contents', 'Middle', 'Chapter SLE'], [[{ rect: [72, 690, 300, 730], page: 2 }, { rect: [72, 600, 300, 640], uri: 'https://example.com/book' }]])
+  )
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    ;(globalThis as { opened?: string[] }).opened = opened
+    shell.openExternal = async (url: string) => void opened.push(url)
+  })
+  await treeItem('linked.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="linked.pdf"]')
+  await expect(viewer.locator('.page')).toHaveCount(3)
+  const links = viewer.locator('.page[data-page-number="1"] .annotationLayer a')
+  await expect(links).toHaveCount(2)
+
+  // A link inside the PDF goes to its page.
+  await links.first().click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
+
+  // A web link opens in the browser and leaves the app where it was.
+  await expect(viewer.locator('.page[data-page-number="3"]')).toBeInViewport()
+  await viewer.locator('.pdf-page-input').click()
+  await viewer.locator('.pdf-page-input').fill('1')
+  await viewer.locator('.pdf-page-input').press('Enter')
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('1')
+  await links.nth(1).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual(['https://example.com/book'])
+  await expect(page.locator('.file-tree')).toBeVisible()
+
+  // A page number typed in the toolbar.
+  await viewer.locator('.pdf-page-input').fill('2')
+  await viewer.locator('.pdf-page-input').press('Enter')
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('2')
+  await expect(viewer.locator('.page[data-page-number="2"]')).toBeInViewport()
+})
+
+test('draws with the pen and highlights text, and saves the marks in the PDF', async () => {
+  const file = path.join(workspace, 'marked.pdf')
+  await fs.writeFile(file, pdf(['Newton first law', 'Energy']))
+  const before = (await fs.readFile(file)).length
+  await treeItem('marked.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="marked.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
+
+  // The pen draws a stroke on the first page.
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await expect(viewer.locator('.pdf-tool[data-tool="ink"]')).toHaveAttribute('aria-pressed', 'true')
+  await viewer.locator('.pdf-color').nth(1).click()
+  const box = (await viewer.locator('.page[data-page-number="1"]').boundingBox())!
+  await page.mouse.move(box.x + 100, box.y + 300)
+  await page.mouse.down()
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
+  await page.mouse.up()
+  // Strokes join into one mark once drawing pauses.
+  await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(1)
+
+  // The highlighter marks selected text.
+  await viewer.locator('.pdf-tool[data-tool="highlight"]').click()
+  const text = viewer.locator('.page[data-page-number="1"] .textLayer span').first()
+  const textBox = (await text.boundingBox())!
+  await page.mouse.move(textBox.x + 2, textBox.y + textBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(textBox.x + textBox.width - 2, textBox.y + textBox.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await expect(viewer.locator('.page[data-page-number="1"] .highlightEditor')).toHaveCount(1)
+
+  // Both are saved into the file, which stays open where it was.
+  await expect
+    .poll(async () => {
+      const saved = (await fs.readFile(file)).toString('latin1')
+      return saved.length > before && /\/Subtype\s*\/Ink/.test(saved) && /\/Subtype\s*\/Highlight/.test(saved)
+    }, { timeout: 10000 })
+    .toBe(true)
+  await page.waitForTimeout(800)
+  await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(viewer.locator('.pdf-tool[data-tool="ink"]')).toHaveAttribute('aria-pressed', 'false')
+
+  // Opened again, the PDF has the marks.
+  await page.locator('.dv-tab', { hasText: 'marked.pdf' }).hover()
+  await page.locator('.dv-tab', { hasText: 'marked.pdf' }).locator('.editor-tab-close').click()
+  await expect(viewer).toHaveCount(0)
+  await treeItem('marked.pdf').click()
+  await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .inkAnnotation')).toHaveCount(1)
+  await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .highlightAnnotation')).toHaveCount(1)
+})
+
+test('saves a pen stroke still being drawn when the window closes', async () => {
+  const file = path.join(workspace, 'closing.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  await treeItem('closing.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="closing.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  const box = (await viewer.locator('.page[data-page-number="1"]').boundingBox())!
+  await page.mouse.move(box.x + 100, box.y + 300)
+  await page.mouse.down()
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
+  await page.mouse.up()
+
+  // Closed at once, before the pause that ends the stroke and the save after it.
+  const windowClosed = page.waitForEvent('close')
+  await app
+    .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+    .catch(() => undefined)
+  await windowClosed
+  expect(/\/Subtype\s*\/Ink/.test((await fs.readFile(file)).toString('latin1'))).toBe(true)
 })

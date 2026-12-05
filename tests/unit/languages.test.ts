@@ -50,3 +50,24 @@ describe('codeLanguage', () => {
     expect(codeLanguage('   ')).toBeNull()
   })
 })
+
+describe('notObsidian', () => {
+  it('leaves times and tildes in a note as plain text', async () => {
+    const { parser, GFM, Subscript, Superscript, Emoji } = await import('@lezer/markdown')
+    const { notObsidian } = await import('../../src/renderer/src/editor/languages')
+    const names = (doc: string): string[] => {
+      const found: string[] = []
+      // As in the app: on top of a parser that has them.
+      parser.configure([GFM, Subscript, Superscript, Emoji]).configure(notObsidian).parse(doc).iterate({
+        enter: (node) => void found.push(node.name)
+      })
+      return found
+    }
+    const doc = '10:56:06 的照片；新的出现在 11:02:39。约 1~2~3 次，x^2^ :smile:'
+    expect(names(doc)).not.toContain('Emoji')
+    expect(names(doc)).not.toContain('Subscript')
+    expect(names(doc)).not.toContain('Superscript')
+    // Strikethrough, a GFM extension that Obsidian has, stays.
+    expect(names('~~gone~~')).toContain('Strikethrough')
+  })
+})

@@ -164,11 +164,30 @@ async function flush(targets: OpenDocument[]): Promise<string[]> {
 }
 
 /**
- * Saves every open document. Resolves to the paths that still have unsaved
- * changes afterwards, because of a conflict or a failed write.
+ * Other things that keep changes to save, such as the marks on an open PDF.
+ * Each saves what it has and resolves to the paths still not saved.
  */
-export function flushAllDocuments(): Promise<string[]> {
-  return flush([...documents.keys()])
+const otherSavers = new Set<() => Promise<string[]>>()
+
+/** Has `flushAllDocuments` save with `saver` too, until the returned function is called. */
+export function addSaver(saver: () => Promise<string[]>): () => void {
+  otherSavers.add(saver)
+  return () => {
+    otherSavers.delete(saver)
+  }
+}
+
+/**
+ * Saves every open document, and the marks on open PDFs. Resolves to the
+ * paths that still have unsaved changes afterwards, because of a conflict or
+ * a failed write.
+ */
+export async function flushAllDocuments(): Promise<string[]> {
+  const [own, others] = await Promise.all([
+    flush([...documents.keys()]),
+    Promise.all([...otherSavers].map((saver) => saver().catch(() => [] as string[])))
+  ])
+  return [...own, ...others.flat()]
 }
 
 /** Like `flushAllDocuments`, for the documents at or inside `path`. */

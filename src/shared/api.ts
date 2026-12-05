@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { SearchKind } from './fileSearch'
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelStart } from './kernel'
@@ -104,6 +105,8 @@ export interface StemmaApi {
      * newer, the write is refused with a conflict instead of overwriting.
      */
     write(path: string, content: string, expectedMtimeMs?: number): Promise<WriteResult>
+    /** Writes a file of bytes, such as a PDF with new marks, as `write` writes text. */
+    writeBinary(path: string, data: Uint8Array, expectedMtimeMs?: number): Promise<WriteResult>
     /** The modification time of a file, or null if it does not exist. */
     mtime(path: string): Promise<number | null>
     /** Creates an empty file or a folder. Fails if something with that name exists. */
@@ -128,7 +131,7 @@ export interface StemmaApi {
      * Searches the text of the workspace's files, ignoring case. A newer
      * search cancels one that is still running, which then resolves empty.
      */
-    search(query: string): Promise<TextSearchResult>
+    search(query: string, scope?: { exclude?: string[]; kind?: SearchKind }): Promise<TextSearchResult>
   }
   /**
    * Subscribes to changes on disk inside the workspace, whoever made them.
@@ -279,6 +282,7 @@ export const IPC = {
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',
+  fsWriteBinary: 'fs:writeBinary',
   fsMtime: 'fs:mtime',
   fsCreate: 'fs:create',
   fsCreateBinary: 'fs:create-binary',
