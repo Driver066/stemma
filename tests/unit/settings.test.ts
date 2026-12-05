@@ -24,6 +24,11 @@ describe('normalizeSettings', () => {
       mathSnippets: false,
       codeCompletion: false,
       builtInSnippets: false,
+      autoFraction: false,
+      autoEnlargeBrackets: false,
+      tabout: false,
+      matrixShortcuts: false,
+      removeSnippetWhitespace: false,
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
       cppFlags: '-std=c++20 -O0 -g'

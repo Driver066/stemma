@@ -8,13 +8,16 @@ import { DEFAULT_SNIPPETS } from './defaults'
 import { LATEX_COMMANDS } from './latexCommands'
 import {
   autoFraction,
+  bracketsToEnlarge,
   closesPair,
+  ENLARGE_TRIGGERS,
   inMatrix,
   leaveEnvironment,
   linePrefix,
   nextCell,
   nextRow,
-  tabOut
+  tabOut,
+  trimSnippetEnd
 } from './mathKeys'
 import { compileSnippets, findSnippet, findVisualSnippet } from './snippet'
 import type { Snippet } from './snippet'
@@ -29,6 +32,23 @@ import type { Expansion } from './template'
  * builds on the state that the earlier ones leave.
  */
 export type Step = (state: EditorState) => TransactionSpec
+
+/** Which of the typing aids besides snippets are on, as the settings say. */
+export interface MathAids {
+  autoFraction: boolean
+  autoEnlargeBrackets: boolean
+  tabout: boolean
+  matrixShortcuts: boolean
+  removeSnippetWhitespace: boolean
+}
+
+export const ALL_AIDS: MathAids = {
+  autoFraction: true,
+  autoEnlargeBrackets: true,
+  tabout: true,
+  matrixShortcuts: true,
+  removeSnippetWhitespace: true
+}
 
 /** How much text before the cursor a trigger may span. */
 const LOOK_BEHIND = 250
@@ -67,6 +87,33 @@ function templateAt(state: EditorState, pos: number, template: string, visual = 
   return parseTemplate(prefix ? template.replaceAll('\n', '\n' + prefix) : template, visual)
 }
 
+/** A snippet's text as it goes in where the cursor is: without its last space in math inside a line, if asked. */
+function shaped(template: string, context: EditContext, aids: MathAids): string {
+  return aids.removeSnippetWhitespace && context.mode === 'inline' ? trimSnippetEnd(template) : template
+}
+
+/**
+ * After an expansion that wrote a sum, an integral or a fraction: the
+ * brackets of the formula around such a thing grow to fit. A step of its
+ * own, so that Undo takes it back first.
+ */
+function enlargeAfter(written: string, context: EditContext, aids: MathAids): Step[] {
+  if (!aids.autoEnlargeBrackets || !isMath(context)) return []
+  if (!ENLARGE_TRIGGERS.some((name) => written.includes(name))) return []
+  return [
+    (state) => {
+      const { math } = contextAt(state, state.selection.main.head)
+      if (!math) return {}
+      const changes = bracketsToEnlarge(state.sliceDoc(math.from, math.to)).map((change) => ({
+        ...change,
+        from: change.from + math.from,
+        to: change.to + math.from
+      }))
+      return changes.length > 0 ? { changes, annotations: isolateHistory.of('full') } : {}
+    }
+  ]
+}
+
 /** The plain insertion of a typed character. */
 function insert(pos: number, text: string): Step {
   return () => ({
@@ -85,7 +132,8 @@ function insert(pos: number, text: string): Step {
 export function onType(
   state: EditorState,
   text: string,
-  snippets: readonly Snippet[]
+  snippets: readonly Snippet[],
+  aids: MathAids = ALL_AIDS
 ): Step[] | null {
   if (text.length !== 1 || state.readOnly) return null
   const { ranges, main } = state.selection
@@ -105,7 +153,11 @@ export function onType(
     )
     if (template === null) return null
     const visual = state.sliceDoc(main.from, main.to)
-    return [expand(main.from, main.to, templateAt(state, main.from, template, visual))]
+    const fitted = shaped(template, context, aids)
+    return [
+      expand(main.from, main.to, templateAt(state, main.from, fitted, visual)),
+      ...enlargeAfter(fitted, context, aids)
+    ]
   }
 
   const pos = main.head
@@ -132,14 +184,23 @@ export function onType(
   })
   if (found) {
     const from = pos - (found.length - 1)
-    return [insert(pos, text), expand(from, pos + 1, templateAt(state, from, found.template))]
+    const fitted = shaped(found.template, context, aids)
+    return [
+      insert(pos, text),
+      expand(from, pos + 1, templateAt(state, from, fitted)),
+      ...enlargeAfter(fitted, context, aids)
+    ]
   }
 
   const { math } = context
-  if (math && isMath(context) && text === '/') {
+  if (math && isMath(context) && text === '/' && aids.autoFraction) {
     const fraction = autoFraction(state.sliceDoc(math.from, pos))
     if (fraction) {
-      return [insert(pos, text), expand(pos - fraction.length, pos + 1, fraction.expansion)]
+      return [
+        insert(pos, text),
+        expand(pos - fraction.length, pos + 1, fraction.expansion),
+        ...enlargeAfter(fraction.expansion.text, context, aids)
+      ]
     }
   }
   if (math?.closed) {
@@ -161,7 +222,11 @@ export function onType(
 }
 
 /** What Tab does, or null to let the editor indent as usual. */
-export function onTab(state: EditorState, snippets: readonly Snippet[]): Step[] | null {
+export function onTab(
+  state: EditorState,
+  snippets: readonly Snippet[],
+  aids: MathAids = ALL_AIDS
+): Step[] | null {
   const pos = cursorOf(state)
   const context = pos === null ? null : contextAt(state, pos)
   if (pos !== null && context) {
@@ -175,7 +240,8 @@ export function onTab(state: EditorState, snippets: readonly Snippet[]): Step[] 
     })
     if (found) {
       const from = pos - found.length
-      return [expand(from, pos, templateAt(state, from, found.template))]
+      const fitted = shaped(found.template, context, aids)
+      return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]
     }
   }
 
@@ -187,8 +253,8 @@ export function onTab(state: EditorState, snippets: readonly Snippet[]): Step[] 
 
   if (pos !== null && context?.math && context.mode !== 'code') {
     const { math } = context
-    if (inMatrix(state, pos, math)) return [...steps, () => nextCell(state, pos)]
-    const out = tabOut(state, pos, math)
+    if (aids.matrixShortcuts && inMatrix(state, pos, math)) return [...steps, () => nextCell(state, pos)]
+    const out = aids.tabout ? tabOut(state, pos, math) : null
     if (out) return [...steps, () => out]
   }
   return null
@@ -201,9 +267,9 @@ export function onShiftTab(state: EditorState): Step[] | null {
 }
 
 /** What Enter does, with or without Shift, or null for a plain new line. */
-export function onEnter(state: EditorState, shift: boolean): Step[] | null {
+export function onEnter(state: EditorState, shift: boolean, aids: MathAids = ALL_AIDS): Step[] | null {
   const pos = cursorOf(state)
-  if (pos === null) return null
+  if (pos === null || !aids.matrixShortcuts) return null
   const { math } = contextAt(state, pos)
   if (!math || !inMatrix(state, pos, math)) return null
   if (!shift) return [() => nextRow(state, pos, math)]
@@ -222,7 +288,10 @@ function run(view: EditorView, steps: Step[] | null): boolean {
  * every key so that a change of snippets applies at once; by default they
  * are the ones that come with the app.
  */
-export function mathSnippets(current?: () => readonly Snippet[]): Extension {
+export function mathSnippets(
+  current?: () => readonly Snippet[],
+  currentAids: () => MathAids = () => ALL_AIDS
+): Extension {
   const builtIn = current ? null : compileSnippets(DEFAULT_SNIPPETS)
   const snippets = (): readonly Snippet[] => builtIn ?? current!()
   return [
@@ -235,13 +304,13 @@ export function mathSnippets(current?: () => readonly Snippet[]): Extension {
         if (view.composing || view.compositionStarted) return false
         const { main } = view.state.selection
         if (from !== main.from || to !== main.to) return false
-        return run(view, onType(view.state, text, snippets()))
+        return run(view, onType(view.state, text, snippets(), currentAids()))
       }),
       keymap.of([
-        { key: 'Tab', run: (view) => run(view, onTab(view.state, snippets())) },
+        { key: 'Tab', run: (view) => run(view, onTab(view.state, snippets(), currentAids())) },
         { key: 'Shift-Tab', run: (view) => run(view, onShiftTab(view.state)) },
-        { key: 'Enter', run: (view) => run(view, onEnter(view.state, false)) },
-        { key: 'Shift-Enter', run: (view) => run(view, onEnter(view.state, true)) }
+        { key: 'Enter', run: (view) => run(view, onEnter(view.state, false, currentAids())) },
+        { key: 'Shift-Enter', run: (view) => run(view, onEnter(view.state, true, currentAids())) }
       ])
     ])
   ]

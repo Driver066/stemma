@@ -68,11 +68,25 @@ export type SnippetCall =
     }
   | { kind: 'visual'; selection: string; trigger?: CallTrigger }
 
+/** Stemma's settings that LaTeX Suite has switches for, with the name of each in its data.json. */
+export const SUITE_SWITCHES = {
+  mathSnippets: 'snippetsEnabled',
+  autoFraction: 'autofractionEnabled',
+  autoEnlargeBrackets: 'autoEnlargeBrackets',
+  tabout: 'taboutEnabled',
+  matrixShortcuts: 'matrixShortcutsEnabled',
+  removeSnippetWhitespace: 'removeSnippetWhitespace'
+} as const
+
+export type SuiteSwitches = Partial<Record<keyof typeof SUITE_SWITCHES, boolean>>
+
 /** What `import` found in a file. */
 export interface ImportedSnippets {
   source: string
   /** Null when the file had no variables, so that the current ones stay. */
   variables: string | null
+  /** LaTeX Suite's switches, from its data.json; null for a snippets file. */
+  switches: SuiteSwitches | null
   /** The file read, for the user's information. */
   file: string
 }

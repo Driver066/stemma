@@ -179,9 +179,10 @@ export function SnippetEditor() {
     try {
       const saved = await saveUserSnippets(source, variables)
       setChecked(saved)
-      // An import from LaTeX Suite brings its whole set, the defaults included.
-      if (imported && imported.file.toLowerCase().endsWith('.json')) {
-        await updateSettings({ builtInSnippets: false })
+      // An import from LaTeX Suite brings its whole set, the defaults
+      // included, and its switches for the other typing aids.
+      if (imported && imported.switches) {
+        await updateSettings({ ...imported.switches, builtInSnippets: false })
       }
       setImported(null)
     } catch (failure) {
@@ -238,7 +239,7 @@ export function SnippetEditor() {
       </div>
       {imported && (
         <p className="snippet-note" role="status">
-          {t(imported.file.toLowerCase().endsWith('.json') ? 'snippets.imported.suite' : 'snippets.imported', {
+          {t(imported.switches ? 'snippets.imported.suite' : 'snippets.imported', {
             name
           })}
         </p>

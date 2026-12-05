@@ -49,7 +49,8 @@ test('walks through the stops of a snippet and shows where Tab goes next', async
   await openNote()
 
   await page.keyboard.type(' mkdint')
-  await expect(content()).toContainText('$\\int_{0}^{1}  \\, dx $')
+  // Inside $…$ the space at the end of the snippet is left out, as in LaTeX Suite.
+  await expect(content()).toContainText('$\\int_{0}^{1}  \\, dx$')
   // The stops still ahead are marked.
   await expect(panel().locator('.cm-snippet-placeholder')).toHaveText(['1', 'x'])
   await page.keyboard.type('a')
@@ -153,7 +154,9 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
         ']'
       ].join('\n'),
       // LaTeX Suite keeps the variables as a module.
-      snippetVariables: 'export default {\n\t"${MINE}": "(?:nabla|hbar)",\n}'
+      snippetVariables: 'export default {\n\t"${MINE}": "(?:nabla|hbar)",\n}',
+      autofractionEnabled: false,
+      autoEnlargeBrackets: true
     })
   )
   await app.evaluate(({ dialog }, file) => {
@@ -171,6 +174,10 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
   await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 4.')
   await expect.poll(async () => (await storedSettings()).builtInSnippets).toBe(false)
   await expect(page.getByRole('switch', { name: 'Use the snippets that come with Stemma' })).not.toBeChecked()
+  // LaTeX Suite's switches come along.
+  await expect.poll(async () => (await storedSettings()).autoFraction).toBe(false)
+  await expect(page.getByRole('switch', { name: 'Make fractions with /' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Grow brackets around sums, integrals and fractions' })).toBeChecked()
   // The list shows only these now, marked as the user's.
   await expect(page.locator('.cheat-table tbody tr')).toHaveCount(2)
   await expect(page.locator('.cheat-badge-mine')).toHaveCount(2)
@@ -178,9 +185,9 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
   await page.locator('.dv-tab', { hasText: 'work.md' }).click()
   await content().click()
   await page.keyboard.press(`${modifier}+End`)
-  await page.keyboard.type(' mkqqiden3 hbar xsr')
-  // sr comes with the app, which is now off.
-  expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr$')
+  await page.keyboard.type(' mkqqiden3 hbar xsr a/b')
+  // sr comes with the app, which is now off, and so is / for fractions.
+  expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr a/b$')
 })
 
 test('checks snippets as they are typed and applies them when saved', async () => {

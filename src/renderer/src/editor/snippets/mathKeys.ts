@@ -233,3 +233,87 @@ export function tabOut(state: EditorState, pos: number, math: MathRange): Transa
     userEvent: 'select'
   }
 }
+
+/** Commands inside brackets that make them grow, as in LaTeX Suite. */
+export const ENLARGE_TRIGGERS = ['\\sum', '\\int', '\\frac', '\\prod', '\\bigcup', '\\bigcap']
+
+/** Opening brackets that can grow, and what closes each. */
+const GROWING: Record<string, string> = {
+  '(': ')',
+  '[': ']',
+  '\\{': '\\}',
+  '\\lbrace': '\\rbrace',
+  '\\lbrack': '\\rbrack',
+  '\\langle': '\\rangle',
+  '\\lvert': '\\rvert',
+  '\\lVert': '\\rVert',
+  '\\lfloor': '\\rfloor',
+  '\\lceil': '\\rceil'
+}
+const CLOSING = new Map([...Object.entries(GROWING), ['{', '}']].map(([open, close]) => [close, open]))
+
+/** Commands that give the bracket after them a size of its own. */
+const SIZED = /^\\(?:left|right|middle|big|Big|bigg|Bigg)[lrm]?$/
+
+/** A change to a formula's text, at positions in that text. */
+export interface TextChange {
+  from: number
+  to: number
+  insert: string
+}
+
+/**
+ * The changes that make brackets in `source`, a whole formula, grow to fit
+ * a sum, an integral or a fraction inside them: `(\frac{a}{b})` becomes
+ * `\left( \frac{a}{b} \right)`. Brackets that already have a size, such as
+ * `\left(` or `\big[`, and braces stay as they are.
+ */
+export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): TextChange[] {
+  const open: { token: string; from: number; to: number; sized: boolean }[] = []
+  const changes: TextChange[] = []
+  let sized = false
+  for (let index = 0; index < source.length; ) {
+    let token = source[index]
+    if (token === '\\') {
+      const name = /^[A-Za-z]+/.exec(source.slice(index + 1, index + 40))
+      token = name ? '\\' + name[0] : source.slice(index, index + 2)
+    }
+    const from = index
+    index += token.length
+    if (SIZED.test(token)) {
+      sized = true
+      continue
+    }
+    if (token === '{' || token in GROWING) {
+      open.push({ token, from, to: index, sized })
+    } else if (CLOSING.has(token)) {
+      const opener = CLOSING.get(token)
+      let at = open.length - 1
+      while (at >= 0 && open[at].token !== opener) at--
+      if (at >= 0) {
+        const pair = open[at]
+        open.length = at
+        const inside = source.slice(pair.to, from)
+        if (pair.token !== '{' && !pair.sized && !sized && triggers.some((name) => inside.includes(name))) {
+          changes.push({ from: pair.from, to: pair.to, insert: `\\left${pair.token} ` })
+          changes.push({ from, to: index, insert: ` \\right${token}` })
+        }
+      }
+    } else if (token.trim() === '') {
+      continue
+    }
+    sized = false
+  }
+  return changes.sort((a, b) => a.from - b.from)
+}
+
+/**
+ * A snippet's text without the space at its end, for math inside a line,
+ * as LaTeX Suite's "remove snippet whitespace" does: `\frac{d}{dx} ` and
+ * `\lim_{ $0 } $1` lose the space before the end or before the last stop.
+ */
+export function trimSnippetEnd(template: string): string {
+  if (template.endsWith(' ')) return template.trimEnd()
+  const last = / (\$\d)$/.exec(template)
+  return last ? template.slice(0, last.index) + last[1] : template
+}

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { ImportedSnippets, SnippetCall, UserSnippets } from '../shared/userSnippets'
+import { SUITE_SWITCHES } from '../shared/userSnippets'
+import type { ImportedSnippets, SnippetCall, SuiteSwitches, UserSnippets } from '../shared/userSnippets'
 import { loadSnippets, parseVariables, snippetExpression } from './snippetRuntime'
 import type { SnippetRuntime } from './snippetRuntime'
 
@@ -111,7 +112,7 @@ export class ImportError extends Error {
  */
 export async function readImport(file: string): Promise<ImportedSnippets> {
   const text = await fs.readFile(file, 'utf8')
-  if (path.extname(file).toLowerCase() !== '.json') return { source: text, variables: null, file }
+  if (path.extname(file).toLowerCase() !== '.json') return { source: text, variables: null, switches: null, file }
 
   let data: Record<string, unknown>
   try {
@@ -136,5 +137,10 @@ export async function readImport(file: string): Promise<ImportedSnippets> {
     variables = await (fromVault(data.snippetVariablesFileLocation) ?? Promise.resolve(null))
   }
   if (variables === null && typeof data.snippetVariables === 'string') variables = data.snippetVariables
-  return { source, variables, file }
+
+  const switches: SuiteSwitches = {}
+  for (const [setting, name] of Object.entries(SUITE_SWITCHES) as [keyof SuiteSwitches, string][]) {
+    if (typeof data[name] === 'boolean') switches[setting] = data[name]
+  }
+  return { source, variables, switches, file }
 }

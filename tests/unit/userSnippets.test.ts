@@ -340,12 +340,25 @@ describe('storing and importing', () => {
     expect(store.call(0, { kind: 'match', groups: ['a'], index: 0, input: 'a' })).toBe('first')
   })
 
-  it('imports the snippets and variables kept in LaTeX Suite data.json', async () => {
+  it('imports the snippets, variables and switches kept in LaTeX Suite data.json', async () => {
     const file = path.join(dir, 'data.json')
-    await fs.writeFile(file, JSON.stringify({ snippets: '[{trigger: "a", replacement: "b", options: "mA"}]', snippetVariables: '{"${GREEK}": "alpha"}', basicSettings: true }))
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        snippets: '[{trigger: "a", replacement: "b", options: "mA"}]',
+        snippetVariables: '{"${GREEK}": "alpha"}',
+        basicSettings: true,
+        snippetsEnabled: true,
+        autofractionEnabled: false,
+        autoEnlargeBrackets: true,
+        taboutEnabled: 'yes',
+        removeSnippetWhitespace: false
+      })
+    )
     expect(await readImport(file)).toEqual({
       source: '[{trigger: "a", replacement: "b", options: "mA"}]',
       variables: '{"${GREEK}": "alpha"}',
+      switches: { mathSnippets: true, autoFraction: false, autoEnlargeBrackets: true, removeSnippetWhitespace: false },
       file
     })
   })
@@ -366,7 +379,7 @@ describe('storing and importing', () => {
   it('imports a snippets file as it is, and refuses a data.json without snippets', async () => {
     const js = path.join(dir, 'mine.js')
     await fs.writeFile(js, '[]')
-    expect(await readImport(js)).toEqual({ source: '[]', variables: null, file: js })
+    expect(await readImport(js)).toEqual({ source: '[]', variables: null, switches: null, file: js })
     const json = path.join(dir, 'other.json')
     await fs.writeFile(json, '{"theme": "dark"}')
     await expect(readImport(json)).rejects.toThrow('noSnippets')

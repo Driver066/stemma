@@ -10,7 +10,7 @@ import {
   LANGUAGE_CHOICES,
   NOTE_WIDTH
 } from '../../../shared/settings'
-import type { LanguageChoice, NoteWidth } from '../../../shared/settings'
+import type { LanguageChoice, NoteWidth, Settings } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
@@ -289,6 +289,15 @@ function NoteWidthControl({ width }: { width: NoteWidth }) {
   )
 }
 
+/** The switches for LaTeX Suite's typing aids besides snippets, in the order shown. */
+const MATH_AIDS = [
+  'autoFraction',
+  'autoEnlargeBrackets',
+  'tabout',
+  'matrixShortcuts',
+  'removeSnippetWhitespace'
+] as const satisfies readonly (keyof Settings)[]
+
 function MathSettings() {
   const settings = useSettings()
   return (
@@ -308,6 +317,15 @@ function MathSettings() {
             onChange={(builtInSnippets) => void updateSettings({ builtInSnippets })}
           />
         </Setting>
+        {MATH_AIDS.map((key) => (
+          <Setting key={key} label={t(`settings.${key}`)} hint={t(`settings.${key}.hint`)}>
+            <Switch
+              label={t(`settings.${key}`)}
+              checked={settings[key]}
+              onChange={(on) => void updateSettings({ [key]: on })}
+            />
+          </Setting>
+        ))}
       </Group>
       <Group title={t('settings.userSnippets')} hint={t('settings.userSnippets.hint')} plain>
         <SnippetEditor />
