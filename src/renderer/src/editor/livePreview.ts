@@ -4,6 +4,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { cellBars } from '../../../shared/tableRows'
 import { workspaceFiles } from '../links/fileIndex'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
@@ -222,8 +223,8 @@ class TableWidget extends WidgetType {
       const cell = (event.target as HTMLElement).closest('td, th')
       const column = cell?.parentElement ? [...cell.parentElement.children].indexOf(cell) : 0
       // Just after the bar that starts the cell.
-      let at = line.text.indexOf('|')
-      for (let count = 0; count < column && at !== -1; count++) at = line.text.indexOf('|', at + 1)
+      const bars = cellBars(line.text)
+      const at = bars[Math.min(column, bars.length - 1)] ?? -1
       return line.from + (at === -1 ? 0 : Math.min(at + 2, line.text.length))
     })
     return frameDom(this.frame, holder)

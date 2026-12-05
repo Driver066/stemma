@@ -17,7 +17,7 @@ const BANG = 33
 const OPEN = 91
 
 /** The same pattern as in shared/links.ts, anchored where the parser stands. */
-const AT_LINK = /!?\[\[([^[\]\n|]*)(?:\|([^[\]\n]*))?\]\]/y
+const AT_LINK = /!?\[\[([^[\]\n|]*?)(?:(\\?\|)([^[\]\n]*))?\]\]/y
 
 function parseWikiLink(cx: InlineContext, next: number, pos: number): number {
   const embed = next === BANG
@@ -33,8 +33,10 @@ function parseWikiLink(cx: InlineContext, next: number, pos: number): number {
   const children: Element[] = [cx.elt('WikiLinkMark', pos, targetFrom)]
   if (targetTo > targetFrom) children.push(cx.elt('WikiLinkTarget', targetFrom, targetTo))
   if (match[2] !== undefined) {
-    children.push(cx.elt('WikiLinkMark', targetTo, targetTo + 1))
-    if (match[2].length > 0) children.push(cx.elt('WikiLinkAlias', targetTo + 1, end - 2))
+    // `|`, or `\|` in a table.
+    const aliasFrom = targetTo + match[2].length
+    children.push(cx.elt('WikiLinkMark', targetTo, aliasFrom))
+    if (match[3].length > 0) children.push(cx.elt('WikiLinkAlias', aliasFrom, end - 2))
   }
   children.push(cx.elt('WikiLinkMark', end - 2, end))
   return cx.addElement(cx.elt(embed ? 'Embed' : 'WikiLink', pos, end, children))

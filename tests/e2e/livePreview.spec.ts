@@ -114,3 +114,35 @@ test('adds table rows and moves between cells, and continues quotes', async () =
     .poll(() => readFile('note.md'), { timeout: 5000 })
     .toBe('last line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 |  |\n> quoted\n> more')
 })
+
+test('keeps formulas with bars, as in $|x|$, in their cell', async () => {
+  await openNote(
+    [
+      '| 名称 | 公式 |',
+      '| --- | --- |',
+      '| 绝对值 | $|x|$ |',
+      '| 范数 | $\\|v\\|$ |',
+      '',
+      '> [!note] 集合',
+      '> | 名称 | 公式 |',
+      '> | --- | --- |',
+      '> | 单位圆盘 | $\\{z \\mid |z| < 1\\}$ |',
+      '',
+      'last line',
+      ''
+    ].join('\n')
+  )
+  const tables = panel().locator('.cm-table-preview table')
+  await expect(tables).toHaveCount(2)
+  await expect(tables.first().locator('tr')).toHaveCount(3)
+  for (const row of await tables.locator('tr').all()) await expect(row.locator('th, td')).toHaveCount(2)
+  await expect(tables.locator('.katex')).toHaveCount(3)
+  await expect(tables.locator('.katex-error')).toHaveCount(0)
+
+  // Tab goes from a name to its formula, the whole of it.
+  await tables.first().locator('td').first().click()
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('$|x|$')
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('范数')
+})

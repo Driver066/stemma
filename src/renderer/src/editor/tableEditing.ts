@@ -3,6 +3,7 @@ import { EditorSelection, Prec } from '@codemirror/state'
 import type { EditorState, Extension, Line } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
+import { cellBars } from '../../../shared/tableRows'
 
 /**
  * Light help for writing tables in a note, in a quote or callout too:
@@ -25,16 +26,9 @@ function rowAt(line: Line): Row | null {
   const match = /^([ \t]*(?:>[ \t]?)*)(\|.*\|)[ \t]*$/.exec(line.text)
   if (!match) return null
   const prefix = match[1]
-  const bars: number[] = []
-  const body = match[2]
-  for (let index = 0; index < body.length; index++) {
-    if (body[index] === '\\') {
-      index++
-      continue
-    }
-    if (body[index] === '|') bars.push(line.from + prefix.length + index)
-  }
-  return bars.length >= 2 ? { line, prefix, bars } : null
+  // Not the bars inside math, as in `$|x|$`, or inside a wiki link.
+  const bars = cellBars(line.text, prefix.length).map((at) => line.from + at)
+  return bars.length >= 2 && bars[0] === line.from + prefix.length ? { line, prefix, bars } : null
 }
 
 function inTable(state: EditorState, pos: number): boolean {
@@ -45,10 +39,14 @@ function inTable(state: EditorState, pos: number): boolean {
   return false
 }
 
-/** Tab inside a formula belongs to the formula's snippets. */
+/**
+ * Tab inside a formula belongs to the formula's snippets. A cursor just
+ * after the closing dollar, as when Tab has selected a cell that holds a
+ * formula, is not inside.
+ */
 function inMath(state: EditorState, pos: number): boolean {
   for (let node: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (node.name === 'InlineMath' || node.name === 'BlockMath') return true
+    if (node.name === 'InlineMath' || node.name === 'BlockMath') return pos > node.from && pos < node.to
   }
   return false
 }

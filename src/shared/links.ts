@@ -23,8 +23,11 @@ export interface WikiLink {
   alias: string | null
 }
 
-/** `[[target#heading|alias]]`, with `!` in front for an embed. */
-const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*)(?:#([^[\]\n|]*))?(?:\|([^[\]\n]*))?\]\]/g
+/**
+ * `[[target#heading|alias]]`, with `!` in front for an embed. In a table the
+ * bar may be escaped, `[[target\|alias]]`, as Obsidian asks.
+ */
+const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*?)(?:#([^[\]\n|]*?))?(?:\\?\|([^[\]\n]*))?\]\]/g
 
 /**
  * Replaces code (fenced blocks, indented blocks and inline spans) with

@@ -140,6 +140,7 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       const { wikiLinkSyntax } = await import('./wikiLinkSyntax')
       const { cjkEmphasis } = await import('./cjkEmphasis')
       const { frontMatter } = await import('./frontMatter')
+      const { mathTables } = await import('./mathTables')
       return [
         // Ahead of Markdown's own Enter, which leaves the quote in a code block.
         quotedCode,
@@ -148,7 +149,7 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
           codeLanguages: codeLanguage,
           // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
           completeHTMLTags: false,
-          extensions: [frontMatter, mathSyntax, wikiLinkSyntax, notObsidian, cjkEmphasis]
+          extensions: [frontMatter, mathSyntax, wikiLinkSyntax, notObsidian, cjkEmphasis, mathTables]
         })
       ]
     }
