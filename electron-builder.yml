@@ -28,6 +28,10 @@ mac:
   hardenedRuntime: false
 linux:
   icon: build/icon.png
+  # The window shows this; Linux does not take it from the executable.
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
   category: Education
   target: dir
 win:
