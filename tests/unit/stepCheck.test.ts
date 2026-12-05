@@ -284,6 +284,10 @@ describe('homework written by hand, typed in as it was written', () => {
     ['words after an implication', ['va > 0 \\Rightarrow \\text{faster}, \\qquad va < 0 \\Rightarrow \\text{slower}']],
     ['a number from an example long before', ['\\alpha_1 = 2', ...Array.from({ length: 12 }, (_, i) => `c_{${i}} = ${i}`), 'f = \\alpha_1\\beta_1 = 1\\cdot 3']],
     ['an equation set to zero', ['r = 2', 'r(r-1) + 3r + 5 = r^2 + 2r + 5 = 0']],
+    ['a matrix acting on a vector', ['A\\vec v = \\lambda\\vec v', '0 = (A^2 + A - (k-1)I)\\vec v = (\\lambda^2 + \\lambda - (k-1))\\vec v']],
+    ['polynomials of a matrix', ['A = p(C)', 'B = q(C)', 'AB = (pq)(C) = BA']],
+    ['the golden ratio once it is defined', ['\\varphi := \\frac{1 + \\sqrt5}{2}', '\\lambda_+ = \\varphi - 1 = 1/\\varphi']],
+    ['a unit vector once it is said to be one', ['u_1^2 + u_2^2 = 1', 'f = \\frac{t^2u_1^2\\cdot tu_2}{t^2u_1^2 + t^2u_2^2} = t u_1^2 u_2']],
     ['a derivative of what was given', ['A = x', 'B = \\frac{3}{x}', 'D = B + \\frac{A\'}{A} = \\frac{4}{x}']]
   ]
   for (const [name, latex] of notSteps) {

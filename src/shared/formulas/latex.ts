@@ -126,7 +126,9 @@ export function canonicalize(tokens: readonly Token[]): Token[] {
       continue
     }
     const next = tokens[index + 1]
-    const takesArgument = token.text === '_' || token.text === '^' || ONE_ARGUMENT.has(token.text)
+    // `\sqrt5` is `\sqrt{5}`; `\sqrt[3]{x}` is left as it is.
+    const takesArgument =
+      token.text === '_' || token.text === '^' || ONE_ARGUMENT.has(token.text) || (token.text === '\\sqrt' && next?.text !== '[')
     if (!takesArgument || !next || next.text === '{' || next.text === '}') continue
     const end = argumentEnd(tokens, index + 1)
     out.push(...braced(tokens, index + 1, end))

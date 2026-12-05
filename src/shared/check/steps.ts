@@ -139,6 +139,12 @@ const NUMBER_LIFE = 10
 /** A capital letter raised to a power before brackets, as `D^n\\bigl(e^{-x} f\\bigr)`, or before sized ones: an operator. */
 const OPERATOR = /(?<!\\[a-zA-Z]*)[A-Z]\s*(?:\^(?:\{[^}]*\}|\w)\s*(?:\\(?:big|Big|bigg|Bigg)l?|\\left)?|\\(?:big|Big|bigg|Bigg)l?)\s*\(/
 
+/** A capital letter, or the identity `I` closing brackets, right before a vector: a matrix acting on it. */
+const MATRIX = /(?<!\\[a-zA-Z]*)(?:[A-Z](?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?|I\s*\))\s*\\(?:vec|mathbf|boldsymbol)\b/
+
+/** A polynomial of a matrix, as `p(C)`: not a product. */
+const MATRIX_POLYNOMIAL = /(?<![\\a-zA-Z])[a-z]\s*\(\s*[A-Z]\s*\)/
+
 /** `\\log` with no base: e or 10, which the note does not say. */
 const LOG = /\\log\b(?!\s*_)/
 
@@ -478,7 +484,7 @@ function sideTexts(...sides: Side[]): string[] {
 
 /** Whether a side holds what cannot be checked with numbers. */
 function outOfReach(text: string): boolean {
-  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text) || OPERATOR.test(text)) return true
+  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text) || OPERATOR.test(text) || MATRIX.test(text)) return true
   if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
   return !text.includes('\\int') && DIFFERENTIAL.test(text)
 }
@@ -874,7 +880,7 @@ function factOf(statement: Statement): { name: string; fact: Fact; definition: b
     return null
   }
   for (let i = statement.sides.length - 1; i >= 1; i--) {
-    if (outOfReach(statement.sides[i].text)) continue
+    if (outOfReach(statement.sides[i].text) || MATRIX_POLYNOMIAL.test(statement.sides[i].text)) continue
     const expr = readSide(statement.sides[i].text, new Set(param !== undefined ? [name] : []))
     if (!expr) continue
     if (param === undefined && symbolsIn(expr).includes(name)) continue
