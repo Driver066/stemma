@@ -1,3 +1,4 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { assignmentsIn, evaluateMath } from '../../../shared/formulas/calculate'
@@ -61,11 +62,24 @@ export function insertLatex(
   return insertExpansion(state, from, to, withLinePrefix(expansion, prefix))
 }
 
-/** The math of a note before `pos`, each formula without its dollars. */
+/** The math of a note before `pos`, each formula without its dollars; dollars in code do not count. */
 function mathBefore(state: EditorState, pos: number): string[] {
-  // Quote marks at the start of lines are not part of the math.
-  const text = state.sliceDoc(0, pos).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n')
-  return [...text.matchAll(/\$\$([\s\S]+?)\$\$|(?<![\\$])\$([^$\n]+?)\$/g)].map((match) => match[1] ?? match[2])
+  const math: string[] = []
+  const tree = ensureSyntaxTree(state, pos, 200) ?? syntaxTree(state)
+  tree.iterate({
+    to: pos,
+    enter: (node) => {
+      if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'InlineCode') return false
+      if (node.name !== 'InlineMath' && node.name !== 'BlockMath') return undefined
+      const [open, close] = node.node.getChildren('MathMark')
+      if (open && close && close.to <= pos) {
+        // Quote marks at the start of lines are not part of the math.
+        math.push(state.sliceDoc(open.to, close.from).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n'))
+      }
+      return false
+    }
+  })
+  return math
 }
 
 /**

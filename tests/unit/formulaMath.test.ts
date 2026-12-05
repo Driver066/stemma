@@ -34,6 +34,14 @@ describe('evaluate', () => {
     expect(value('\\sin\\frac{\\pi}{2} + \\cos 0 + \\ln e')).toBeCloseTo(3)
     expect(value('\\sin^{2} x + \\cos^{2} x', { x: 0.7 })).toBeCloseTo(1)
     expect(value('2\\sin(x) \\cos x', { x: 0.3 })).toBeCloseTo(Math.sin(0.6))
+    expect(value('\\sin 2\\theta', { '\\theta': 0.3 })).toBeCloseTo(Math.sin(0.6))
+    expect(value('\\cos 2\\pi t', { t: 0.1 })).toBeCloseTo(Math.cos(0.2 * Math.PI))
+    expect(value('\\frac{v_0^2 \\sin 2\\theta}{g}', { 'v_{0}': 10, '\\theta': Math.PI / 4, g: 9.81 })).toBeCloseTo(100 / 9.81)
+  })
+
+  it('does not hang on a huge factorial', () => {
+    expect(value('171!')).toBe(Infinity)
+    expect(value('(10^{20})!')).toBe(Infinity)
   })
 
   it('uses the values of symbols, declared ones read whole', () => {
@@ -86,6 +94,8 @@ describe('solveFor', () => {
       9
     )
     expect(solve('y = e^{x}', 'x', { y: 1e-5 })).toBeCloseTo(Math.log(1e-5), 6)
+    // Small quantities: r = 1 leaves a difference of only 7e-11, which is not zero here.
+    expect(solve('F = \\frac{G m_1 m_2}{r^2}', 'r', { F: 6.6743e-13, G: 6.6743e-11, m_1: 1, m_2: 1 })).toBeCloseTo(10, 9)
   })
 
   it('says when there is nothing to find', () => {
@@ -198,6 +208,12 @@ describe('calculate', () => {
     expect(substitute('E = m c^{2}', ['E', 'm', 'c'], new Map([['c', 3e8], ['m', 1]]))).toBe(
       'E = 1 \\cdot \\left(3 \\times 10^{8}\\right)^{2}'
     )
+    // An exponent or argument without braces takes one character only.
+    expect(substitute('y = x^n', ['y', 'x', 'n'], new Map([['x', 2], ['n', 12]]))).toBe('y = 2^{12}')
+    expect(substitute('y = x_n + \\sqrt a', ['y', 'x', 'n', 'a'], new Map([['n', 2.5], ['a', -4]]))).toBe(
+      'y = x_{2.5} + \\sqrt {\\left(-4\\right)}'
+    )
+    expect(substitute('y = x^n', ['y', 'x', 'n'], new Map([['n', 3]]))).toBe('y = x^3')
   })
 
   it('finds values given in the note', () => {

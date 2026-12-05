@@ -170,13 +170,16 @@ test('works out the symbol left empty and inserts the working', async () => {
 })
 
 test('works out the math at the cursor with values given earlier in the note', async () => {
-  await openNote('Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n$U = m g h =$')
+  // Dollars in code are examples, not values.
+  await openNote('Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n```\n$m = 100$\n```\n\nNot `$h = 7$`.\n\n$U = m g h =$')
   // The cursor is after the closing dollar; go back inside the formula.
   await page.keyboard.press('ArrowLeft')
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
   })
-  expect(await saved()).toBe('Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n$U = m g h = 58.86$')
+  expect(await saved()).toBe(
+    'Given $m = 2$, $g = 9.81\\,\\mathrm{m/s^2}$ and $h = 3$.\n\n```\n$m = 100$\n```\n\nNot `$h = 7$`.\n\n$U = m g h = 58.86$'
+  )
 
   await page.keyboard.press(`${modifier}+End`)
   await page.keyboard.type('\n\n$v^2 + 1$')

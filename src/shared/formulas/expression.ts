@@ -59,6 +59,11 @@ const GREEK = new Set([
   'Upsilon', 'Phi', 'Psi', 'Omega', 'ell', 'hbar'
 ])
 
+/** A letter, a Greek letter or π: what may follow a number in `\sin 2\theta` or `\cos 2\pi f t`. */
+function isLetter(token: string): boolean {
+  return /^\p{L}$/u.test(token) || (token.startsWith('\\') && (GREEK.has(token.slice(1)) || token === '\\pi'))
+}
+
 /** Commands that put an accent or a typeface on the symbol after them. */
 const ACCENTS = new Set([
   '\\vec', '\\hat', '\\bar', '\\dot', '\\ddot', '\\tilde', '\\mathbf', '\\boldsymbol', '\\bm',
@@ -388,10 +393,11 @@ class Parser {
       exponent = this.group()
     }
     // Without brackets the argument is the next factor, and the letters
-    // right after a number: \sin 2x is sin(2x), but \cos\theta\, t is cos(θ)·t.
+    // right after a number: \sin 2x and \sin 2\theta are sin(2x) and sin(2θ),
+    // but \cos\theta\, t is cos(θ)·t.
     let argument = this.power()
     if (argument.kind === 'number') {
-      while (this.peek() !== undefined && /^\p{L}$/u.test(this.peek() as string)) {
+      while (this.peek() !== undefined && isLetter(this.peek() as string)) {
         argument = { kind: 'multiply', left: argument, right: this.power() }
       }
     }

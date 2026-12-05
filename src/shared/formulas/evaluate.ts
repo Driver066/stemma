@@ -19,6 +19,8 @@ export class EvalError extends Error {
 
 function factorial(n: number): number {
   if (!Number.isInteger(n) || n < 0) throw new EvalError('factorial of a number that is not a whole number')
+  // 171! is already more than a double can hold.
+  if (n > 170) return Infinity
   let result = 1
   for (let i = 2; i <= n; i++) result *= i
   return result
@@ -129,17 +131,25 @@ export function solveFor(
     throw new EvalError(`the equation does not contain the unknown`)
   }
 
-  const f = (x: number): number => {
+  const f = (x: number): Residual => {
     const with_ = new Map(values).set(unknown, x)
-    return valueOf(left, with_) - valueOf(right, with_)
+    const l = valueOf(left, with_)
+    const r = valueOf(right, with_)
+    return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
   }
   return findRoot(f, guess)
 }
 
-function bisect(f: (x: number) => number, a: number, b: number, fa: number): number {
+/** How far apart the two sides of an equation are at a point, and how large they are. */
+interface Residual {
+  y: number
+  scale: number
+}
+
+function bisect(f: (x: number) => Residual, a: number, b: number, fa: number): number {
   for (let i = 0; i < 200; i++) {
     const middle = (a + b) / 2
-    const fm = f(middle)
+    const fm = f(middle).y
     if (fm === 0 || Math.abs(b - a) <= Math.abs(middle) * 1e-15) return middle
     if (Math.sign(fm) === Math.sign(fa)) {
       a = middle
@@ -152,7 +162,7 @@ function bisect(f: (x: number) => number, a: number, b: number, fa: number): num
 }
 
 /** A zero of `f` near `guess`, found by stepping outwards on both sides until the sign changes. */
-function findRoot(f: (x: number) => number, guess: number): number {
+function findRoot(f: (x: number) => Residual, guess: number): number {
   const start = guess === 0 ? 1 : guess
   /** How far from the guess a point is, on a log scale; the other sign counts as far. */
   const distanceOf = (x: number): number =>
@@ -164,23 +174,24 @@ function findRoot(f: (x: number) => number, guess: number): number {
   }
   candidates.push(0)
   const sorted = [...new Set(candidates)].sort((a, b) => a - b)
-  const scaleOf = (x: number): number => Math.max(1, Math.abs(x))
   let best: { x: number; distance: number } | null = null
   let previous: { x: number; y: number } | null = null
   for (const x of sorted) {
-    const y = f(x)
+    const { y, scale } = f(x)
     if (!Number.isFinite(y)) {
       previous = null
       continue
     }
-    if (Math.abs(y) <= TOLERANCE * scaleOf(y)) {
+    // Close enough for the size of the sides, so that small quantities such
+    // as forces of 1e-13 N are not all taken for zero.
+    if (Math.abs(y) <= TOLERANCE * scale) {
       const distance = distanceOf(x)
       if (!best || distance < best.distance) best = { x, distance }
     } else if (previous && Math.sign(previous.y) !== Math.sign(y)) {
       const root = bisect(f, previous.x, x, previous.y)
-      const value = f(root)
+      const value = f(root).y
       // A sign change across a pole is not a solution.
-      if (Number.isFinite(value) && Math.abs(value) < 1e-6 * Math.max(Math.abs(previous.y), Math.abs(y), 1)) {
+      if (Number.isFinite(value) && Math.abs(value) < 1e-6 * Math.max(Math.abs(previous.y), Math.abs(y))) {
         const distance = distanceOf(root)
         if (!best || distance < best.distance) best = { x: root, distance }
       }

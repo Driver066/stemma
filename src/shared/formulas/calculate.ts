@@ -67,8 +67,12 @@ export function substitute(latex: string, symbols: readonly string[], values: Re
     if (value === undefined) continue
     let text = asFactor(value)
     const before = (out + latex.slice(copied, occurrence.from)).trimEnd()
-    // Two numbers next to each other would read as one, so put a dot between them.
-    if (/[0-9}\\)]$/.test(before) && !/[=+\-(^_{]$/.test(before) && !before.endsWith('\\left(')) {
+    if (/(?:[\^_]|\\[A-Za-z]+)$/.test(before)) {
+      // An exponent, subscript or command argument without braces takes
+      // only one character: x^n with n = 12 must become x^{12}.
+      if (text.length > 1) text = `{${text}}`
+    } else if (/[0-9}\\)]$/.test(before) && !/[=+\-(^_{]$/.test(before) && !before.endsWith('\\left(')) {
+      // Two numbers next to each other would read as one, so put a dot between them.
       text = `\\cdot ${text}`
     }
     out += latex.slice(copied, occurrence.from) + text
