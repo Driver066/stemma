@@ -53,31 +53,14 @@ describe('pdfPlaceOf', () => {
     expect(pdfPlaceOf(synctex, '/work/paper/main.tex', 1)?.page).toBe(1)
     expect(pdfPlaceOf(synctex, '/work/paper/other.tex', 1)).toBeNull()
   })
-  it('marks the whole line of text for positions that no box of the line holds', () => {
-    // As an engine may write it: words and glue of line 3 straight in the column.
-    const bare = parseSynctex(
-      [
-        'SyncTeX Version:1',
-        'Input:1:/work/main.tex',
-        'Output:pdf',
-        'Magnification:1000',
-        'Unit:1',
-        'X Offset:0',
-        'Y Offset:0',
-        'Content:',
-        '{1',
-        '[1,6:6578176,32894976:26312704,26312704,0',
-        'g1,3:9867264,9867264',
-        '$1,3:11184128,9867264',
-        ']',
-        '}1',
-        'Postamble:'
-      ].join('\n')
-    )
-    const place = pdfPlaceOf(bare, '/work/main.tex', 3)!
+
+  it('marks one line for a line with a fraction, whose boxes share the edges of the line', () => {
+    // What XeLaTeX (and so Tectonic) wrote for `Kinetic energy $E = \\frac{1}{2} m v^2$.` on line 3.
+    const xelatex = parseSynctex(readFileSync(path.join(__dirname, 'fixtures', 'xelatex.synctex'), 'utf8'))
+    const place = pdfPlaceOf(xelatex, '/work/paper/main.tex', 3)!
     expect(place.rects).toHaveLength(1)
-    close(place.rects[0].left, 100)
-    close(place.rects[0].width, 400)
+    close(place.rects[0].left, 133.768373)
+    close(place.rects[0].width, 343.711083)
   })
 })
 

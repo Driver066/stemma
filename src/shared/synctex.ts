@@ -214,7 +214,10 @@ export function pdfPlaceOf(synctex: Synctex, file: string, line: number): PdfPla
       }
       const points = page.points.filter((point) => from(point, wanted))
       if (points.length > 0) {
-        return { page: page.number, rects: merge(points.map((point) => lineAround(page, point))) }
+        return {
+          page: page.number,
+          rects: merge(points.map((point) => ({ left: point.x, top: point.y - 10, width: 4, height: 12 })))
+        }
       }
     }
   }
@@ -266,31 +269,19 @@ export function sourceAt(synctex: Synctex, pageNumber: number, x: number, y: num
   return file && line > 0 ? { file, line } : null
 }
 
-/**
- * The line of text a position is on, for a position that no box of the line
- * holds as its own (as some engines write them): the outermost horizontal
- * box around it, else the width of the innermost vertical box around it,
- * else a short mark at the position itself.
- */
-function lineAround(page: Page, point: Point): PageRect {
-  const around = (box: Box): boolean =>
-    box.right > box.left && box.left - 0.5 <= point.x && point.x <= box.right + 0.5 && box.top <= point.y && point.y <= box.bottom
-  const lines = page.boxes.filter((box) => box.kind === 'h' && box.bottom > box.top && around(box))
-  if (lines.length > 0) return rectOf(lines.reduce((best, box) => (area(box) > area(best) ? box : best)))
-  const columns = page.boxes.filter((box) => box.kind === 'v' && around(box))
-  if (columns.length > 0) {
-    const column = columns.reduce((best, box) => (area(box) < area(best) ? box : best))
-    return { left: column.left, top: point.y - 10, width: column.right - column.left, height: 12 }
-  }
-  return { left: point.x, top: point.y - 10, width: 4, height: 12 }
-}
-
 function rectOf(box: Box): PageRect {
   return { left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }
 }
 
+/** Whether a box lies within another, allowing for rounding: edges TeX put at the same place can differ in the last digits here. */
 function inside(inner: Box, outer: Box): boolean {
-  return inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom
+  const slack = 0.01
+  return (
+    inner.left >= outer.left - slack &&
+    inner.right <= outer.right + slack &&
+    inner.top >= outer.top - slack &&
+    inner.bottom <= outer.bottom + slack
+  )
 }
 
 function area(box: Box): number {
