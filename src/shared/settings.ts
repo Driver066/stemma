@@ -66,6 +66,8 @@ export interface Settings {
   noteLineNumbers: boolean
   /** Whether links to a renamed or moved file are changed to follow it. */
   updateLinks: boolean
+  /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
+  formatBar: boolean
   /**
    * Folders and files the search box leaves out, one per line: a path, a
    * pattern with `*`, or a regular expression between slashes. The vault's
@@ -144,6 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noteLineNumbers: false,
   updateLinks: true,
   searchExclude: '',
+  formatBar: true,
   matchColor: null,
   mathSnippets: true,
   codeCompletion: true,
@@ -218,6 +221,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       typeof input.searchExclude === 'string' && input.searchExclude.length <= 20_000
         ? input.searchExclude
         : base.searchExclude,
+    formatBar: flag(input.formatBar, base.formatBar),
     matchColor:
       input.matchColor === null
         ? null

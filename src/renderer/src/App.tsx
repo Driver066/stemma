@@ -30,6 +30,9 @@ import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
 import { useSettings } from './settings'
+import { useMode } from './editor/modes'
+import { languageCommand, menuLanguageOf } from './languageCommands'
+import { CommandPromptDialog } from './components/CommandPromptDialog'
 
 /** Why the math at the cursor could not be worked out, for the notice. */
 function describeFailure(result: Exclude<MathResult, { ok: true }>): string {
@@ -106,6 +109,15 @@ async function exportPdf(path: string | null): Promise<void> {
   }
 }
 
+/** Tells the menu bar what is in front, so that it shows the menu for its language. */
+function useLanguageMenu(path: string | null, tabId: string | null): void {
+  const mode = useMode(tabId ?? '')
+  const language = menuLanguageOf(path)
+  useEffect(() => {
+    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null })
+  }, [language, mode])
+}
+
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
@@ -116,10 +128,17 @@ export function App() {
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [activePath, setActivePath] = useState<string | null>(null)
-  const onActiveFileChange = useCallback((path: string | null): void => {
+  const [activeTabId, setActiveTabId] = useState<string | null>(null)
+  const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
     setActivePath(path)
+    setActiveTabId(tabId)
     noteOpened(path)
   }, [])
+  useLanguageMenu(workspace ? activePath : null, activeTabId)
+  const activeTabRef = useRef<string | null>(null)
+  activeTabRef.current = activeTabId
+  const workspaceRootRef = useRef<string | null>(null)
+  workspaceRootRef.current = workspace?.root ?? null
   const [notice, setNotice] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
@@ -285,6 +304,15 @@ export function App() {
             showSidebarView('formulas')
             setPendingFormulaFocus(true)
             break
+          default:
+            // The menu for the language of the file in front, and its documentation.
+            if (command.startsWith('lang:') || command === 'docs-lookup' || command === 'docs-open') {
+              languageCommand(command, {
+                path: workspaceRef.current?.activeFile() ?? null,
+                tabId: activeTabRef.current,
+                root: workspaceRootRef.current
+              })
+            }
         }
       }),
     [openFolder, showSidebarView]
@@ -362,13 +390,14 @@ export function App() {
               key={workspace.root}
               ref={workspaceRef}
               root={workspace.root}
-              onActiveFileChange={onActiveFileChange}
+              onActiveFileChange={followActiveTab}
             />
             <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
           </main>
         </div>
       )}
       {workspace && <StatusBar activePath={activePath} />}
+      <CommandPromptDialog />
     </div>
   )
 }

@@ -6,6 +6,7 @@
  */
 
 import type { SearchKind } from './fileSearch'
+import type { MenuContext } from './languageMenu'
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelStart } from './kernel'
@@ -77,6 +78,17 @@ export type MenuCommand =
   | 'export-pdf'
   | 'export-tex'
   | 'evaluate-math'
+  /** Shows the documentation of the name at the cursor. */
+  | 'docs-lookup'
+  /** Opens the documentation of the language of the file in front. */
+  | 'docs-open'
+  /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
+  | `lang:${string}`
+
+/** What formatting code gave: the new text, or why there is none. `tool` is null if no formatter was found. */
+export type FormatResult =
+  | { ok: true; text: string; tool: string }
+  | { ok: false; tool: string | null; message: string }
 
 export type EntryKind = 'file' | 'dir'
 
@@ -176,8 +188,11 @@ export interface StemmaApi {
     onExit(listener: (language: ServerLanguage, crashed: boolean) => void): () => void
   }
   terminal: {
-    /** Starts the user's shell in the open folder. Resolves to its id and the shell's name. */
-    create(cols: number, rows: number): Promise<{ id: number; title: string }>
+    /**
+     * Starts the user's shell in the open folder, or in its folder `cwd`.
+     * Resolves to its id and the shell's name.
+     */
+    create(cols: number, rows: number, cwd?: string): Promise<{ id: number; title: string }>
     write(id: number, data: string): void
     resize(id: number, cols: number, rows: number): void
     kill(id: number): void
@@ -242,6 +257,18 @@ export interface StemmaApi {
   }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
+  menu: {
+    /** Tells the menu bar what is in front, so that it shows the menu for its language. */
+    setContext(context: MenuContext): void
+    /** Shows the menu for the language in front under the pointer. */
+    popupLanguage(): void
+  }
+  code: {
+    /** Formats code of the file at `path` with the formatter that is installed. */
+    format(language: 'python' | 'cpp', text: string, path: string): Promise<FormatResult>
+    /** Opens the documentation of a TeX package with texdoc. False if it could not. */
+    texdoc(name: string): Promise<boolean>
+  }
   /**
    * Registers the handler that saves all unsaved documents before the window
    * closes. It resolves to the paths that could not be saved; if there are
@@ -297,6 +324,10 @@ export const IPC = {
   settingsUpdate: 'settings:update',
   settingsChanged: 'settings:changed',
   menuCommand: 'menu:command',
+  menuContext: 'menu:context',
+  menuPopupLanguage: 'menu:popup-language',
+  codeFormat: 'code:format',
+  codeTexdoc: 'code:texdoc',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
   pdfExport: 'pdf:export',

@@ -1,0 +1,350 @@
+import { CALLOUT_TYPES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
+import type { Translate } from './i18n'
+import { EDITING_MODES } from './settings'
+import type { EditingMode, Settings } from './settings'
+
+/**
+ * The menu that the menu bar shows for the language of the file in front:
+ * Python, C++, Markdown or LaTeX. The main process builds it from this
+ * description; a chosen item sends its command to the page, as the other
+ * menus do. Commands that start with `lang:` are the menu's own.
+ */
+
+export const MENU_LANGUAGES = ['python', 'cpp', 'markdown', 'latex'] as const
+export type MenuLanguage = (typeof MENU_LANGUAGES)[number]
+
+/** What the page tells the main process about the file in front. */
+export interface MenuContext {
+  language: MenuLanguage | null
+  /** The editing mode of a note in front. */
+  mode: EditingMode | null
+}
+
+/** A Python found on this computer. */
+export interface PythonChoice {
+  path: string
+  /** Such as "Python 3.12.4 · conda: physics". */
+  label: string
+}
+
+export type MenuSpec =
+  | {
+      kind: 'item'
+      command: string
+      label: string
+      accelerator?: string
+      /**
+       * The accelerator is only shown: the editor or another menu already
+       * answers the keys, so the menu must not take them.
+       */
+      shownOnly?: boolean
+      type?: 'radio' | 'checkbox'
+      checked?: boolean
+      enabled?: boolean
+    }
+  | { kind: 'separator' }
+  | { kind: 'submenu'; label: string; items: MenuSpec[] }
+
+export interface LanguageMenu {
+  label: string
+  items: MenuSpec[]
+}
+
+export interface MenuInput {
+  context: MenuContext
+  settings: Settings
+  t: Translate
+  locale: string
+  platform: string
+  /** The Pythons found so far, or null while they are being looked for. */
+  pythons: PythonChoice[] | null
+}
+
+export const MENU_TITLES: Record<MenuLanguage, string> = {
+  python: 'Python',
+  cpp: 'C++',
+  markdown: 'Markdown',
+  latex: 'LaTeX'
+}
+
+const SEPARATOR: MenuSpec = { kind: 'separator' }
+
+function item(command: string, label: string, extra: Partial<Extract<MenuSpec, { kind: 'item' }>> = {}): MenuSpec {
+  return { kind: 'item', command, label, ...extra }
+}
+
+const MAC_KEYS: Record<string, string> = { 'CmdOrCtrl+/': '⌘/', 'CmdOrCtrl+Enter': '⌘↩', 'CmdOrCtrl+Alt+J': '⌥⌘J' }
+
+/**
+ * An item whose keys the editor answers itself, while it has the focus. On
+ * macOS a menu always takes its keys, also from other fields, so there the
+ * keys are only named in the label.
+ */
+function editorItem(command: string, label: string, accelerator: string, platform: string): MenuSpec {
+  if (platform === 'darwin') return item(command, `${label}  (${MAC_KEYS[accelerator] ?? accelerator})`)
+  return item(command, label, { accelerator, shownOnly: true })
+}
+
+/** The aids with these ids, as items that insert them. */
+function inserts(ids: readonly (string | null)[], locale: string): MenuSpec[] {
+  return ids.map((id) => {
+    if (id === null) return SEPARATOR
+    const entry = formatEntry(id)
+    return item(`lang:insert:${id}`, entry ? describeEntry(entry, locale) : id)
+  })
+}
+
+/** The C++ standard that the compiler options ask for, such as "c++17". */
+export function cppStandard(flags: string): string | null {
+  return /(?:^|\s)-std=((?:c|gnu)\+\+\w+)/.exec(flags)?.[1] ?? null
+}
+
+/** The compiler options with another standard. */
+export function withCppStandard(flags: string, standard: string): string {
+  const option = `-std=${standard}`
+  if (/(?:^|\s)-std=\S+/.test(flags)) return flags.replace(/(^|\s)-std=\S+/, `$1${option}`)
+  return `${option} ${flags}`.trim()
+}
+
+export const CPP_STANDARDS = ['c++11', 'c++14', 'c++17', 'c++20', 'c++23'] as const
+
+function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): MenuSpec[] {
+  const chosen = settings.pythonPath.trim()
+  const interpreters: MenuSpec[] = [
+    item('lang:python:', t('langMenu.python.auto'), { type: 'radio', checked: chosen === '' }),
+    ...(pythons === null
+      ? [item('lang:none', t('langMenu.python.searching'), { enabled: false })]
+      : pythons.map((python) =>
+          item(`lang:python:${python.path}`, python.label, { type: 'radio', checked: python.path === chosen })
+        )),
+    // A Python set by hand that was not found among them still shows as chosen.
+    ...(chosen && pythons !== null && !pythons.some((python) => python.path === chosen)
+      ? [item(`lang:python:${chosen}`, chosen, { type: 'radio', checked: true })]
+      : []),
+    SEPARATOR,
+    item('lang:python-refresh', t('langMenu.python.refresh')),
+    item('settings', t('langMenu.python.choose'))
+  ]
+  return [
+    item('run', t('langMenu.run'), { accelerator: 'F5', shownOnly: true }),
+    item('lang:run-terminal', t('langMenu.runInTerminal')),
+    item('lang:run-command', t('langMenu.runWithCommand')),
+    item('lang:python-interactive', t('langMenu.python.interactive')),
+    item('lang:run-selection', t('langMenu.python.runSelection')),
+    item('lang:pytest', t('langMenu.python.pytest')),
+    item('check', t('langMenu.python.check'), { accelerator: 'F6', shownOnly: true }),
+    item('stop-run', t('langMenu.stop'), { accelerator: 'Shift+F5', shownOnly: true }),
+    SEPARATOR,
+    { kind: 'submenu', label: t('langMenu.python.interpreter'), items: interpreters },
+    item('lang:python-repl', t('langMenu.python.repl')),
+    item('lang:pip-install', t('langMenu.python.pip')),
+    SEPARATOR,
+    item('lang:format', t('langMenu.format.python')),
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(PYTHON_TEMPLATES, locale) },
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.docs'),
+      items: [
+        item('docs-lookup', t('langMenu.python.docsLookup')),
+        item('docs-open', t('langMenu.python.docsOpen')),
+        item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
+        item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
+      ]
+    }
+  ]
+}
+
+function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
+  const standard = cppStandard(settings.cppFlags)
+  return [
+    item('run', t('langMenu.cpp.run'), { accelerator: 'F5', shownOnly: true }),
+    item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
+    item('lang:run-command', t('langMenu.runWithCommand')),
+    item('lang:run-sanitize', t('langMenu.cpp.sanitize')),
+    item('check', t('langMenu.cpp.check'), { accelerator: 'F6', shownOnly: true }),
+    item('stop-run', t('langMenu.stop'), { accelerator: 'Shift+F5', shownOnly: true }),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.cpp.standard'),
+      items: CPP_STANDARDS.map((option) =>
+        item(`lang:std:${option}`, option.replace('c++', 'C++'), { type: 'radio', checked: standard === option })
+      )
+    },
+    item('settings', t('langMenu.cpp.compiler')),
+    SEPARATOR,
+    item('lang:format', t('langMenu.format.cpp')),
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    item('lang:switch-header', t('langMenu.cpp.switchHeader')),
+    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(CPP_TEMPLATES, locale) },
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.docs'),
+      items: [
+        item('docs-lookup', t('langMenu.cpp.docsLookup')),
+        item('docs-open', t('langMenu.cpp.docsOpen')),
+        item('lang:open-url:https://en.cppreference.com/w/cpp/header', t('langMenu.cpp.docsHeaders')),
+        item('lang:open-url:https://en.cppreference.com/w/cpp/algorithm', t('langMenu.cpp.docsAlgorithms'))
+      ]
+    }
+  ]
+}
+
+function markdownMenu({ t, locale, settings, context, platform }: MenuInput): MenuSpec[] {
+  const mod = platform === 'darwin' ? 'Cmd' : 'Ctrl'
+  return [
+    {
+      kind: 'submenu',
+      label: t('langMenu.md.format'),
+      items: inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.md.heading'),
+      items: [
+        ...inserts(['md.paragraph', null], locale),
+        ...[1, 2, 3, 4, 5, 6].map((level) => {
+          const entry = formatEntry(`md.h${level}`)
+          return item(`lang:insert:md.h${level}`, entry ? describeEntry(entry, locale) : `H${level}`, {
+            accelerator: `${mod}+Alt+${level}`
+          })
+        })
+      ]
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.md.lists'),
+      items: inserts(['md.bullet', 'md.ordered', 'md.task', 'md.quote'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: 'Callout',
+      items: inserts(CALLOUT_TYPES.map(({ type }) => `md.callout.${type}`), locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.md.blocks'),
+      items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null, 'md.table', 'md.hr'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.math'),
+      items: inserts(
+        ['md.inlineMath', 'md.blockMath', null, 'math.frac', 'math.sqrt', 'math.sum', 'math.int', 'math.lim', 'math.deriv', 'math.partial', null, 'math.pmatrix', 'math.cases', 'math.aligned'],
+        locale
+      )
+    },
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.md.mode'),
+      items: EDITING_MODES.map((mode) =>
+        item(`lang:mode:${mode}`, t(`mode.${mode}`), { type: 'radio', checked: context.mode === mode })
+      )
+    },
+    item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar }),
+    SEPARATOR,
+    item('export-pdf', t('menu.exportPdf')),
+    item('export-tex', t('menu.exportTex')),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.docs'),
+      items: [
+        item('docs-open', t('langMenu.md.docsOpen')),
+        item('lang:open-url:https://help.obsidian.md/Editing+and+formatting/Callouts', t('langMenu.md.docsCallouts')),
+        item('lang:open-url:https://katex.org/docs/supported', t('langMenu.md.docsKatex'))
+      ]
+    }
+  ]
+}
+
+function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
+  const engine = settings.texTool === 'tectonic' ? 'tectonic' : settings.texEngine
+  const engines: [string, string][] = [
+    ['pdflatex', 'pdfLaTeX'],
+    ['xelatex', 'XeLaTeX'],
+    ['lualatex', 'LuaLaTeX'],
+    ['tectonic', 'Tectonic']
+  ]
+  return [
+    editorItem('run', t('langMenu.tex.build'), 'CmdOrCtrl+Enter', platform),
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.engine'),
+      items: engines.map(([id, name]) => item(`lang:tex-engine:${id}`, name, { type: 'radio', checked: engine === id }))
+    },
+    item('lang:tex-build-on-save', t('langMenu.tex.buildOnSave'), { type: 'checkbox', checked: settings.texBuildOnSave }),
+    item('lang:tex-stop', t('langMenu.tex.stop')),
+    editorItem('lang:tex-sync', t('langMenu.tex.sync'), 'CmdOrCtrl+Alt+J', platform),
+    item('lang:tex-log', t('langMenu.tex.log')),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.text'),
+      items: inserts(['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono', 'tex.smallcaps', null, 'tex.footnote', 'tex.href', 'tex.newline', 'tex.newpage'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.sections'),
+      items: inserts(['tex.part', 'tex.chapter', 'tex.section', 'tex.subsection', 'tex.subsubsection', 'tex.paragraph'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.environments'),
+      items: inserts(
+        ['tex.environment', null, 'tex.itemize', 'tex.enumerate', 'tex.description', 'tex.item', null, 'tex.figure', 'tex.table', 'tex.tabular', 'tex.includegraphics', null, 'tex.center', 'tex.minipage', 'tex.theorem', 'tex.proof', 'tex.verbatim', 'tex.frame'],
+        locale
+      )
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.math'),
+      items: inserts(
+        ['tex.inlineMath', 'tex.displayMath', 'tex.equation', 'tex.equationStar', 'tex.align', 'tex.alignStar', 'tex.gather', null, 'math.frac', 'math.sqrt', 'math.sum', 'math.int', 'math.lim', 'math.deriv', 'math.partial', null, 'math.pmatrix', 'math.cases'],
+        locale
+      )
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.references'),
+      items: inserts(['tex.label', 'tex.ref', 'tex.eqref', 'tex.cite'], locale)
+    },
+    {
+      kind: 'submenu',
+      label: t('langMenu.tex.templates'),
+      items: inserts(['tex.template.article', 'tex.template.ctex', 'tex.template.homework', 'tex.template.beamer'], locale)
+    },
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar }),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.docs'),
+      items: [
+        item('docs-lookup', t('langMenu.tex.docsLookup')),
+        item('lang:texdoc:symbols-a4', t('langMenu.tex.docsSymbols')),
+        item(`lang:texdoc:${locale.startsWith('zh') ? 'lshort-zh-cn' : 'lshort'}`, t('langMenu.tex.docsLshort')),
+        item('docs-open', t('langMenu.tex.docsOpen'))
+      ]
+    }
+  ]
+}
+
+/** The menu for the language of the file in front, or null if it has none. */
+export function languageMenu(input: MenuInput): LanguageMenu | null {
+  const { language } = input.context
+  if (language === null) return null
+  const items =
+    language === 'python'
+      ? pythonMenu(input)
+      : language === 'cpp'
+        ? cppMenu(input)
+        : language === 'markdown'
+          ? markdownMenu(input)
+          : latexMenu(input)
+  return { label: MENU_TITLES[language], items }
+}

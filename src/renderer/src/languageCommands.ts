@@ -1,0 +1,560 @@
+import { toggleComment } from '@codemirror/commands'
+import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
+import { useSyncExternalStore } from 'react'
+import { cppStandard, withCppStandard } from '../../shared/languageMenu'
+import type { MenuLanguage } from '../../shared/languageMenu'
+import { baseName, parentDir, splitExtension } from '../../shared/paths'
+import { EDITING_MODES } from '../../shared/settings'
+import type { EditingMode } from '../../shared/settings'
+import { applyFormatById } from './editor/formatting'
+import { fileKind } from './editor/languages'
+import { setMode } from './editor/modes'
+import {
+  documentText,
+  editDocument,
+  flushDocument,
+  hasUnsavedChanges,
+  statusOf
+} from './editor/registry'
+import { describeError } from './errors'
+import { notices, openPath, toasts } from './fileOps'
+import { t } from './i18n'
+import { buildOf, stopBuild } from './latex/builds'
+import { showInPdf } from './latex/sync'
+import { showPanel, startRun } from './run/runs'
+import { getSettings, updateSettings } from './settings'
+import {
+  cursorLine,
+  newTerminal,
+  selectTerminal,
+  terminalAlive,
+  typeInto
+} from './terminal/terminals'
+
+/**
+ * What the items of the language menus do in the page: see
+ * `shared/languageMenu.ts` for the menus themselves.
+ */
+
+/** Where a command is to act: the file in front, its tab and the open folder. */
+export interface CommandTarget {
+  path: string | null
+  tabId: string | null
+  /** The absolute path of the open folder. */
+  root: string | null
+}
+
+/** The language menu that belongs to a file, if it has one. */
+export function menuLanguageOf(path: string | null): MenuLanguage | null {
+  if (path === null) return null
+  const kind = fileKind(path)
+  return kind === 'text' ? null : kind
+}
+
+const isWindows = window.stemma.platform === 'win32'
+const isMac = window.stemma.platform === 'darwin'
+
+/** A word for the shell, in quotes where it needs them. Single quotes work in sh, zsh and PowerShell. */
+export function quote(word: string): string {
+  if (/^[\w@%+=:,./\\-]+$/.test(word)) return word
+  return isWindows ? `'${word.replace(/'/g, "''")}'` : `'${word.replace(/'/g, "'\\''")}'`
+}
+
+/** A program to start, at the start of a command. PowerShell runs a quoted path only after `&`. */
+export function program(word: string): string {
+  const quoted = quote(word)
+  return isWindows && quoted !== word ? `& ${quoted}` : quoted
+}
+
+function python(): string {
+  return program(getSettings().pythonPath.trim() || (isWindows ? 'python' : 'python3'))
+}
+
+function compiler(): string {
+  return program(getSettings().cppCompiler.trim() || (isMac ? 'clang++' : 'g++'))
+}
+
+/** Where a compiled program goes: a temporary folder, so that it does not clutter the notes. */
+function binaryFor(path: string): string {
+  const stem = splitExtension(baseName(path)).stem.replace(/[^\w-]/g, '_') || 'program'
+  return isWindows ? `"$env:TEMP\\stemma-${stem}.exe"` : `"\${TMPDIR:-/tmp}/stemma-${stem}"`
+}
+
+/** Runs `run` only if `first` worked, in the user's shell. */
+function andThen(first: string, run: string): string {
+  return isWindows ? `${first}; if ($?) { ${run} }` : `${first} && ${run}`
+}
+
+function compileAndRun(path: string, extraFlags: string): string {
+  const binary = binaryFor(path)
+  const flags = [getSettings().cppFlags.trim(), extraFlags].filter(Boolean).join(' ')
+  const compile = `${compiler()} ${flags} ${quote(baseName(path))} -o ${binary}`
+  return andThen(compile, isWindows ? `& ${binary}` : binary)
+}
+
+/** The command that runs a file in a terminal, from the file's folder. */
+export function defaultCommand(path: string): string | null {
+  const name = quote(baseName(path))
+  switch (fileKind(path)) {
+    case 'python':
+      return `${python()} ${name}`
+    case 'cpp':
+      return compileAndRun(path, '')
+    default:
+      return null
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Asking for a command
+// ---------------------------------------------------------------------------
+
+export interface CommandPrompt {
+  title: string
+  hint: string
+  value: string
+  submit(command: string): void
+}
+
+let prompt: CommandPrompt | null = null
+const promptListeners = new Set<() => void>()
+
+function setPrompt(next: CommandPrompt | null): void {
+  prompt = next
+  for (const listener of [...promptListeners]) listener()
+}
+
+export function closePrompt(): void {
+  setPrompt(null)
+}
+
+/** The command being asked for, if any. */
+export function usePrompt(): CommandPrompt | null {
+  return useSyncExternalStore(
+    (listener) => {
+      promptListeners.add(listener)
+      return () => promptListeners.delete(listener)
+    },
+    () => prompt
+  )
+}
+
+const COMMAND_KEY = 'stemma.runCommand:'
+
+// ---------------------------------------------------------------------------
+// Terminals
+// ---------------------------------------------------------------------------
+
+/** The terminal that runs files, kept for the next run. */
+let runTerminal: number | null = null
+/** The terminal with the Python prompt that selections are sent to. */
+let replTerminal: number | null = null
+
+function absoluteDir(root: string, path: string): string {
+  const dir = parentDir(path)
+  return dir ? `${root}/${dir}` : root
+}
+
+/** Types a command into the run terminal, from the folder of `path`. */
+async function runInTerminal(target: CommandTarget, path: string, command: string): Promise<void> {
+  if (!target.root) return
+  await flushDocument(path)
+  if (hasUnsavedChanges(path)) {
+    notices.publish(t('run.unsaved'))
+    return
+  }
+  const dir = absoluteDir(target.root, path)
+  const cd = isWindows ? `Set-Location -LiteralPath ${quote(dir)}` : `cd ${quote(dir)}`
+  if (terminalAlive(runTerminal)) {
+    selectTerminal(runTerminal)
+    showPanel('terminal')
+    // Ends a program that may still be running, so that the command is not typed into it.
+    typeInto(runTerminal, '\x03')
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    typeInto(runTerminal, `${isWindows ? `${cd}; ${command}` : andThen(cd, command)}\r`)
+    return
+  }
+  runTerminal = await newTerminal(parentDir(path))
+  if (runTerminal !== null) typeInto(runTerminal, `${command}\r`)
+}
+
+async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (check()) return true
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  return check()
+}
+
+const atPythonPrompt = (id: number): boolean => /^(>>>|\.\.\.)/.test(cursorLine(id).trim())
+
+/**
+ * Shows the terminal with a Python prompt, starting Python if needed.
+ * Resolves to its id, or null if no Python prompt came up.
+ */
+async function pythonPrompt(path: string): Promise<number | null> {
+  let id: number | null
+  if (terminalAlive(replTerminal)) {
+    id = replTerminal
+    selectTerminal(id)
+    showPanel('terminal')
+    // Python may have been left with exit(), which leaves the shell.
+    if (atPythonPrompt(id)) return id
+  } else {
+    id = replTerminal = await newTerminal(parentDir(path))
+    if (id === null) return null
+  }
+  const terminal = id
+  typeInto(terminal, `${python()}\r`)
+  // Code sent anywhere else than to Python would go to the shell.
+  if (await waitFor(() => atPythonPrompt(terminal), 8000)) return terminal
+  notices.publish(t('langMenu.python.noPrompt'))
+  return null
+}
+
+/** Sends the selected code, or the line at the cursor, to the Python prompt. */
+async function runSelection(path: string): Promise<void> {
+  let code = ''
+  editDocument(path, (state) => {
+    const { from, to } = state.selection.main
+    code = from === to ? state.doc.lineAt(from).text : state.sliceDoc(from, to)
+    return null
+  })
+  // Common indentation is taken away, as Python wants a statement at the start of the line.
+  const lines = code.split('\n')
+  const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
+  code = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
+  if (!code.trim()) return
+  // Code goes to Python in the order it was sent, also while Python is
+  // still starting for the code sent before.
+  const send = pythonQueue.then(async () => {
+    const id = await pythonPrompt(path)
+    if (id !== null) sendToPython(id, code)
+  })
+  pythonQueue = send.catch(() => undefined)
+  await send
+}
+
+let pythonQueue: Promise<void> = Promise.resolve()
+
+/**
+ * Sends code to the Python prompt. Code of several lines goes as one line
+ * that runs it, since how a prompt takes pasted lines differs between
+ * Python versions: 3.13 and later indent by themselves and need the block
+ * ended in their own way.
+ */
+function sendToPython(id: number, code: string): void {
+  // A plain line is typed as it is, so that the prompt shows the value of an expression.
+  if (!code.includes('\n') && !/^(for|while|if|with|def|class|try|async)\b/.test(code)) {
+    typeInto(id, `${code}\r`)
+    return
+  }
+  // A JSON string is also a Python string.
+  typeInto(id, `exec(compile(${JSON.stringify(code + '\n')}, "<selection>", "exec"))\r`)
+}
+
+// ---------------------------------------------------------------------------
+// Editing
+// ---------------------------------------------------------------------------
+
+/** What a command of CodeMirror's would do, as a change for `editDocument`. */
+function commandChange(state: EditorState, command: typeof toggleComment): TransactionSpec | null {
+  let transaction: Transaction | null = null
+  command({ state, dispatch: (tr) => (transaction = tr) })
+  const tr = transaction as Transaction | null
+  return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
+}
+
+async function formatFile(path: string, language: 'python' | 'cpp'): Promise<void> {
+  const text = documentText(path)
+  if (text === null) return
+  try {
+    const result = await window.stemma.code.format(language, text, path)
+    if (!result.ok) {
+      notices.publish(
+        result.tool === null
+          ? t('langMenu.format.missing', { tools: result.message })
+          : t('langMenu.format.failed', { tool: result.tool, message: result.message.split('\n').slice(0, 6).join('\n') })
+      )
+      return
+    }
+    // Typing while the formatter ran would be lost.
+    if (documentText(path) !== text) return
+    // As an edit of the user's, so that Undo takes it back.
+    if (result.text !== text) editDocument(path, (state) => replaceChange(state, result.text))
+    toasts.publish(t('langMenu.format.done', { tool: result.tool }))
+  } catch (error) {
+    notices.publish(describeError(error))
+  }
+}
+
+/** The change that turns the editor's text into `next`, touching only the part that differs. */
+function replaceChange(state: EditorState, next: string): TransactionSpec | null {
+  const current = state.doc.toString()
+  if (current === next) return null
+  let start = 0
+  const shorter = Math.min(current.length, next.length)
+  while (start < shorter && current.charCodeAt(start) === next.charCodeAt(start)) start++
+  let currentEnd = current.length
+  let nextEnd = next.length
+  while (currentEnd > start && nextEnd > start && current.charCodeAt(currentEnd - 1) === next.charCodeAt(nextEnd - 1)) {
+    currentEnd--
+    nextEnd--
+  }
+  return {
+    changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
+    userEvent: 'input.format'
+  }
+}
+
+const HEADER_EXTENSIONS = ['.h', '.hpp', '.hh', '.hxx']
+const SOURCE_EXTENSIONS = ['.cpp', '.cc', '.cxx', '.c']
+
+async function switchHeader(path: string): Promise<void> {
+  const { stem, extension } = splitExtension(baseName(path))
+  const isHeader = HEADER_EXTENSIONS.includes(extension.toLowerCase())
+  const wanted = isHeader ? SOURCE_EXTENSIONS : HEADER_EXTENSIONS
+  const dir = parentDir(path)
+  const entries = await window.stemma.fs.list(dir).catch(() => [])
+  for (const candidate of wanted) {
+    const match = entries.find((entry) => entry.kind === 'file' && entry.name.toLowerCase() === (stem + candidate).toLowerCase())
+    if (match) {
+      openPath(match.path)
+      return
+    }
+  }
+  notices.publish(t('langMenu.cpp.noCounterpart', { name: `${stem}${isHeader ? '.cpp' : '.h'}` }))
+}
+
+// ---------------------------------------------------------------------------
+// Documentation
+// ---------------------------------------------------------------------------
+
+function openUrl(url: string): void {
+  window.open(url, '_blank', 'noopener')
+}
+
+/** The dotted name at the cursor, such as `np.linspace`, or the selection. */
+function nameAtCursor(path: string, pattern: RegExp): string {
+  let name = ''
+  editDocument(path, (state) => {
+    const { from, to } = state.selection.main
+    if (from !== to) {
+      name = state.sliceDoc(from, to).trim()
+      return null
+    }
+    const line = state.doc.lineAt(from)
+    const at = from - line.from
+    for (const match of line.text.matchAll(pattern)) {
+      if (match.index <= at && at <= match.index + match[0].length) name = match[0]
+    }
+    return null
+  })
+  return name
+}
+
+/** A name with the alias of its module spelled out, as `np.linspace` gives `numpy.linspace`. */
+export function resolvePythonName(name: string, code: string): string {
+  const [head, ...rest] = name.split('.')
+  for (const match of code.matchAll(/^[ \t]*import[ \t]+([\w.]+)[ \t]+as[ \t]+(\w+)/gm)) {
+    if (match[2] === head) return [match[1], ...rest].join('.')
+  }
+  for (const match of code.matchAll(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+([^\n#]+)/gm)) {
+    for (const part of match[2].replace(/[()]/g, '').split(',')) {
+      const [original, alias] = part.trim().split(/[ \t]+as[ \t]+/)
+      if ((alias ?? original) === head && original) return [`${match[1]}.${original}`, ...rest].join('.')
+    }
+  }
+  return name
+}
+
+async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
+  switch (language) {
+    case 'python': {
+      const name = nameAtCursor(path, /[A-Za-z_][\w.]*/g).replace(/\.$/, '')
+      if (!name) {
+        notices.publish(t('langMenu.docs.noName'))
+        return
+      }
+      const full = resolvePythonName(name, documentText(path) ?? '')
+      const code = [
+        'import pydoc',
+        'try:',
+        `    print(pydoc.render_doc(${JSON.stringify(full)}, renderer=pydoc.plaintext))`,
+        'except ImportError as error:',
+        '    print(error)'
+      ].join('\n')
+      await startRun({ language: 'python', action: 'run', source: { kind: 'block', note: path, line: 1, code } })
+      return
+    }
+    case 'cpp': {
+      const name = nameAtCursor(path, /[A-Za-z_][\w:]*/g)
+      openUrl(
+        name
+          ? `https://en.cppreference.com/mwiki/index.php?search=${encodeURIComponent(name)}`
+          : 'https://en.cppreference.com/w/cpp'
+      )
+      return
+    }
+    case 'latex': {
+      const name = nameAtCursor(path, /[A-Za-z][\w-]*/g)
+      if (!name) {
+        notices.publish(t('langMenu.docs.noName'))
+        return
+      }
+      await texdoc(name)
+      return
+    }
+    case 'markdown':
+      openDocs('markdown')
+  }
+}
+
+async function texdoc(name: string): Promise<void> {
+  const opened = await window.stemma.code.texdoc(name).catch(() => false)
+  // Without TeX Live's texdoc, the same documentation is online.
+  if (!opened) openUrl(`https://texdoc.org/serve/${encodeURIComponent(name)}/0`)
+}
+
+function openDocs(language: MenuLanguage): void {
+  openUrl(
+    {
+      python: 'https://docs.python.org/3/',
+      cpp: 'https://en.cppreference.com/w/cpp',
+      markdown: 'https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax',
+      latex: 'https://www.overleaf.com/learn'
+    }[language]
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The commands
+// ---------------------------------------------------------------------------
+
+/** Carries out a command of a language menu, or 'docs-lookup' and 'docs-open'. */
+export function languageCommand(command: string, target: CommandTarget): void {
+  void run(command, target).catch((error: unknown) => notices.publish(describeError(error)))
+}
+
+async function run(command: string, target: CommandTarget): Promise<void> {
+  const { path } = target
+  const [, action = command, ...rest] = command.startsWith('lang:') ? command.split(':') : ['', command]
+  const argument = rest.join(':')
+  const language = menuLanguageOf(path)
+
+  // Commands that need no file.
+  switch (action) {
+    case 'open-url':
+      if (/^https:\/\//.test(argument)) openUrl(argument)
+      return
+    case 'python':
+      await updateSettings({ pythonPath: argument })
+      toasts.publish(argument ? t('langMenu.python.chosen', { python: argument }) : t('langMenu.python.autoChosen'))
+      return
+    case 'std': {
+      const flags = getSettings().cppFlags
+      if (cppStandard(flags) !== argument) await updateSettings({ cppFlags: withCppStandard(flags, argument) })
+      return
+    }
+    case 'toggle-format-bar':
+      await updateSettings({ formatBar: !getSettings().formatBar })
+      return
+    case 'tex-engine':
+      if (argument === 'tectonic') await updateSettings({ texTool: 'tectonic' })
+      else if (argument === 'pdflatex' || argument === 'xelatex' || argument === 'lualatex') {
+        await updateSettings({ texTool: 'latexmk', texEngine: argument })
+      }
+      return
+    case 'tex-build-on-save':
+      await updateSettings({ texBuildOnSave: !getSettings().texBuildOnSave })
+      return
+    case 'texdoc':
+      await texdoc(argument)
+      return
+    case 'tex-log':
+      showPanel('latex')
+      return
+  }
+
+  if (path === null || language === null) return
+  switch (action) {
+    case 'insert': {
+      const kind = fileKind(path)
+      editDocument(path, (state) => applyFormatById(state, argument, kind))
+      return
+    }
+    case 'mode':
+      if (target.tabId && (EDITING_MODES as readonly string[]).includes(argument)) setMode(target.tabId, argument as EditingMode)
+      return
+    case 'toggle-comment':
+      editDocument(path, (state) => commandChange(state, toggleComment))
+      return
+    case 'format':
+      if (language === 'python' || language === 'cpp') await formatFile(path, language)
+      return
+    case 'run-terminal': {
+      const commandLine = defaultCommand(path)
+      if (commandLine) await runInTerminal(target, path, commandLine)
+      return
+    }
+    case 'run-command': {
+      const fallback = defaultCommand(path)
+      if (!fallback) return
+      setPrompt({
+        title: t('langMenu.prompt.runTitle', { name: baseName(path) }),
+        hint: t('langMenu.prompt.runHint'),
+        value: localStorage.getItem(COMMAND_KEY + path) ?? fallback,
+        submit: (line) => {
+          localStorage.setItem(COMMAND_KEY + path, line)
+          void runInTerminal(target, path, line)
+        }
+      })
+      return
+    }
+    case 'python-interactive':
+      await runInTerminal(target, path, `${python()} -i ${quote(baseName(path))}`)
+      return
+    case 'pytest':
+      await runInTerminal(target, path, `${python()} -m pytest ${quote(baseName(path))}`)
+      return
+    case 'run-selection':
+      await runSelection(path)
+      return
+    case 'python-repl':
+      await pythonPrompt(path)
+      return
+    case 'pip-install':
+      setPrompt({
+        title: t('langMenu.prompt.pipTitle'),
+        hint: t('langMenu.prompt.pipHint'),
+        value: `${python()} -m pip install `,
+        submit: (line) => void runInTerminal(target, path, line)
+      })
+      return
+    case 'run-sanitize':
+      await runInTerminal(
+        target,
+        path,
+        compileAndRun(path, isWindows ? '-g -O0' : '-g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer')
+      )
+      return
+    case 'switch-header':
+      await switchHeader(path)
+      return
+    case 'tex-stop': {
+      const build = buildOf(path)
+      if (build?.running) stopBuild(build.root)
+      return
+    }
+    case 'tex-sync':
+      await showInPdf(path, statusOf(path)?.line ?? 1)
+      return
+    case 'docs-lookup':
+      await lookUpDocs(path, language)
+      return
+    case 'docs-open':
+      openDocs(language)
+      return
+  }
+}

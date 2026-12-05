@@ -1,4 +1,5 @@
 import { fileKind } from '../editor/languages'
+import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 
@@ -32,7 +33,19 @@ export function StatusBar({ activePath }: { activePath: string | null }) {
               <span>
                 {t('status.position', { line: String(status.line), column: String(status.column) })}
               </span>
-              <span>{t(`kind.${fileKind(activePath)}`)}</span>
+              {menuLanguageOf(activePath) ? (
+                // Offers the same menu as the one the menu bar shows for this language.
+                <button
+                  type="button"
+                  className="status-language"
+                  title={t('langMenu.statusHint')}
+                  onClick={() => window.stemma.menu.popupLanguage()}
+                >
+                  {t(`kind.${fileKind(activePath)}`)}
+                </button>
+              ) : (
+                <span>{t(`kind.${fileKind(activePath)}`)}</span>
+              )}
             </>
           )}
         </>

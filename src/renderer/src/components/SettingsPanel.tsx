@@ -218,6 +218,13 @@ function EditorSettings() {
             onChange={(event) => void updateSettings({ searchExclude: event.target.value })}
           />
         </Setting>
+        <Setting label={t('settings.formatBar')} hint={t('settings.formatBar.hint')}>
+          <Switch
+            label={t('settings.formatBar')}
+            checked={settings.formatBar}
+            onChange={(formatBar) => void updateSettings({ formatBar })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.typing')}>
