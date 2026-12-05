@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  'Newton says $F = ma$ and $a_i * b_j$ here.',
+  '',
+  '$$',
+  '\\int_0^1 x\\,dx = \\frac{1}{2}',
+  '$$',
+  '',
+  'A mistake $\\frac{a}{$ here.',
+  '',
+  'A price of $5 and $10.',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('math.md')
+const content = () => panel().locator('.cm-content')
+const inline = () => panel().locator('.cm-math-inline')
+const block = () => panel().locator('.cm-math-display:not(.cm-math-preview)')
+const preview = () => panel().locator('.cm-math-preview')
+
+async function openNote(): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'math.md'), NOTE)
+  await treeItem('math.md').click()
+  await panel().getByText('last line').click()
+}
+
+test('typesets math in place while the cursor is elsewhere', async () => {
+  await openNote()
+
+  await expect(inline()).toHaveCount(3)
+  await expect(block()).toHaveCount(1)
+  // KaTeX keeps the source in an annotation next to the typeset formula.
+  await expect(inline().first().locator('annotation')).toHaveText('F = ma')
+  await expect(inline().nth(1).locator('annotation')).toHaveText('a_i * b_j')
+  await expect(block().locator('annotation')).toContainText('\\int_0^1')
+  await expect(block().locator('.katex-display')).toBeVisible()
+
+  // The dollars are gone from view, except where they are prices.
+  await expect(panel().locator('.cm-line').first()).not.toContainText('$')
+  await expect(content()).toContainText('A price of $5 and $10')
+  // A formula with a mistake says so instead of disappearing.
+  await expect(inline().nth(2).locator('.katex-error')).toBeVisible()
+
+  // The fonts for math come with the app.
+  const fontLoaded = await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].some(
+      (font) => font.family.includes('KaTeX') && font.status === 'loaded'
+    )
+  })
+  expect(fontLoaded).toBe(true)
+  expect(await readFile('math.md')).toBe(NOTE)
+})
+
+test('shows the source of a formula under the cursor and typesets it again afterwards', async () => {
+  await openNote()
+
+  await inline().first().locator('.katex-html').click()
+  await expect(panel().locator('.cm-line').first()).toContainText('$F = ma$')
+  await expect(inline()).toHaveCount(2)
+
+  // The cursor is inside the formula, right after the opening dollar.
+  await page.keyboard.type('2')
+  await panel().getByText('last line').click()
+  await expect(inline()).toHaveCount(3)
+  await expect(inline().first().locator('annotation')).toHaveText('2F = ma')
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('math.md')).toBe(NOTE.replace('$F = ma$', '$2F = ma$'))
+})
+
+test('previews a block formula below its source while it is edited', async () => {
+  await openNote()
+  await expect(preview()).toHaveCount(0)
+
+  await block().locator('.katex-html').first().click()
+  await expect(block()).toHaveCount(0)
+  await expect(content()).toContainText('\\int_0^1 x\\,dx')
+  await expect(preview().locator('annotation')).toContainText('\\int_0^1')
+
+  // The preview follows what is typed.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await page.keyboard.type(' + c')
+  await expect(preview().locator('annotation')).toContainText('\\frac{1}{2} + c')
+
+  await panel().getByText('last line').click()
+  await expect(preview()).toHaveCount(0)
+  await expect(block().locator('annotation')).toContainText('\\frac{1}{2} + c')
+})
+
+test('typesets math in both live modes and leaves the source modes alone', async () => {
+  await openNote()
+  const switchMode = async (label: string): Promise<void> => {
+    await chooseFromNextMenu(label)
+    await page.locator('.mode-button').click()
+  }
+
+  await switchMode('Live Preview with Markers')
+  await expect(panel()).toHaveAttribute('data-mode', 'live-marks')
+  await expect(inline()).toHaveCount(3)
+
+  for (const [label, mode] of [
+    ['Source with Highlighting', 'source-highlight'],
+    ['Plain Source', 'source']
+  ]) {
+    await switchMode(label)
+    await expect(panel()).toHaveAttribute('data-mode', mode)
+    await expect(panel().locator('.cm-math')).toHaveCount(0)
+    await expect(panel().locator('.cm-line').first()).toContainText('$F = ma$ and $a_i * b_j$')
+    // The stars in the formula are not emphasis.
+    await expect(panel().locator('.cm-line').first()).toHaveCSS('font-style', 'normal')
+  }
+})

@@ -5,6 +5,8 @@ import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { codeBlocks } from './codeBlocks'
 import { hideMarkers } from './hideMarkers'
+import { mathPreview } from './mathPreview'
+import { mathMarkTag, mathTag } from './mathSyntax'
 
 /**
  * The editor takes all of its colors from CSS variables defined in
@@ -138,7 +140,10 @@ const codeColors = [
   { tag: [t.tagName, t.attributeName], color: 'var(--syntax-keyword)' },
   { tag: t.definition(t.variableName), color: 'var(--text)' },
   { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-muted)' },
-  { tag: t.invalid, color: 'var(--danger)' }
+  { tag: t.invalid, color: 'var(--danger)' },
+  // Math in a note, where it is shown as source.
+  { tag: mathTag, color: 'var(--syntax-type)' },
+  { tag: mathMarkTag, color: 'var(--text-faint)' }
 ]
 
 /** Colors for Markdown shown as source: structure stands out, sizes stay the same. */
@@ -179,9 +184,16 @@ export function editorTheme(prose: boolean): Extension {
 export function markdownTheme(mode: EditingMode): Extension {
   switch (mode) {
     case 'live':
-      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks, hideMarkers]
+      return [
+        proseTheme,
+        baseTheme,
+        syntaxHighlighting(highlightStyle),
+        codeBlocks,
+        mathPreview,
+        hideMarkers
+      ]
     case 'live-marks':
-      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks]
+      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks, mathPreview]
     case 'source-highlight':
       return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle)]
     case 'source':
