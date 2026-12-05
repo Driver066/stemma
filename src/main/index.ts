@@ -168,7 +168,7 @@ function docsHost(): DocsHost {
   return {
     root: path.join(app.getPath('userData'), 'docs'),
     python: async () => (await findTools(settings)).python.path,
-    fetch: (url) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` } }),
+    fetch: (url, signal) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` }, signal }),
     send: (event) => mainWindow?.webContents.send(IPC.docsEvent, event)
   }
 }

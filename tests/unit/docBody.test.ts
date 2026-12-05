@@ -10,4 +10,11 @@ describe('unwrap', () => {
       'If skipkeys is true then keys are skipped.\n\nNext para\n- a\n- b\n    code\nExample:\n>>> f()\nend'
     )
   })
+
+  it('keeps fenced code, headings, tables and math blocks as they are', () => {
+    const text = ['Sums two', 'numbers.', '```python', 'x = 1', 'y = 2', '```', '## Notes', 'Fast', 'enough.', '| a | b |', '| - | - |', '$$', 'x + y', '$$'].join('\n')
+    expect(unwrap(text)).toBe(
+      ['Sums two numbers.', '```python', 'x = 1', 'y = 2', '```', '## Notes', 'Fast enough.', '| a | b |', '| - | - |', '$$', 'x + y', '$$'].join('\n')
+    )
+  })
 })

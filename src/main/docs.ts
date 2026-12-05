@@ -2,7 +2,9 @@ import { execFile } from 'node:child_process'
 import { createWriteStream, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { inflateSync } from 'node:zlib'
 import yauzl from 'yauzl'
 import { cppreferenceKind, cppreferenceNames, DOCS_IDS, parseInventory, searchDocs } from '../shared/docs'
@@ -20,7 +22,7 @@ export interface DocsHost {
   /** The Python of the settings, whose version decides which Python documentation is fetched. */
   python(): Promise<string | null>
   /** Fetches a URL, through the system's proxy settings. */
-  fetch(url: string): Promise<Response>
+  fetch(url: string, signal?: AbortSignal): Promise<Response>
   send(event: DocsEvent): void
 }
 
@@ -115,7 +117,7 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string):
     let archive = zipFile
     let version = 'local'
     if (!archive) {
-      const found = await locate(host, id)
+      const found = await locate(host, id, controller.signal)
       version = found.version
       archive = path.join(work, 'docs.zip')
       await download(host, id, found.urls, archive, controller.signal)
@@ -155,7 +157,7 @@ export function stopDocs(id: DocsId): void {
 }
 
 /** Where to download a set from, the most fitting address first, and its version. */
-async function locate(host: DocsHost, id: DocsId): Promise<{ urls: string[]; version: string }> {
+async function locate(host: DocsHost, id: DocsId, signal: AbortSignal): Promise<{ urls: string[]; version: string }> {
   if (id === 'python') {
     const full = (await pythonVersion(host)) ?? '3.13'
     const short = full.split('.').slice(0, 2).join('.')
@@ -165,7 +167,7 @@ async function locate(host: DocsHost, id: DocsId): Promise<{ urls: string[]; ver
     ]
     return { urls, version: full }
   }
-  const response = await host.fetch(CPPREFERENCE_RELEASES)
+  const response = await host.fetch(CPPREFERENCE_RELEASES, signal)
   if (!response.ok) throw new Error(`Could not find the latest cppreference book (${response.status}).`)
   const release = (await response.json()) as { tag_name?: string; assets?: { name?: string; browser_download_url?: string }[] }
   const asset = release.assets?.find((candidate) => /html.*book.*\.zip$/i.test(candidate.name ?? ''))
@@ -188,7 +190,8 @@ async function pythonVersion(host: DocsHost): Promise<string | null> {
 async function download(host: DocsHost, id: DocsId, urls: string[], file: string, signal: AbortSignal): Promise<void> {
   let failure = ''
   for (const url of urls) {
-    const response = await host.fetch(url)
+    // The signal reaches the request and the stream, so Stop ends a download that has stalled too.
+    const response = await host.fetch(url, signal)
     if (!response.ok || !response.body) {
       failure = `${url} answered ${response.status}.`
       continue
@@ -196,26 +199,20 @@ async function download(host: DocsHost, id: DocsId, urls: string[], file: string
     const total = Number(response.headers.get('content-length')) || null
     let received = 0
     let lastSent = 0
-    const reader = response.body.getReader()
-    const out = createWriteStream(file)
-    try {
-      for (;;) {
-        if (signal.aborted) throw new Error('Stopped.')
-        const { done, value } = await reader.read()
-        if (done) break
-        received += value.byteLength
-        if (!out.write(value)) await new Promise((resolve) => out.once('drain', resolve))
+    const counter = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        received += chunk.byteLength
         const now = Date.now()
         if (now - lastSent > 150) {
           lastSent = now
           progress.set(id, { received, total })
           host.send({ id, kind: 'progress', received, total })
         }
+        done(null, chunk)
       }
-    } finally {
-      await new Promise<void>((resolve) => out.end(resolve))
-      if (signal.aborted) await reader.cancel().catch(() => undefined)
-    }
+    })
+    // An error on either side, such as a full disk, ends both and fails the install.
+    await pipeline(Readable.fromWeb(response.body as WebReadableStream<Uint8Array>), counter, createWriteStream(file), { signal })
     return
   }
   throw new Error(`Could not download the documentation: ${failure}`)

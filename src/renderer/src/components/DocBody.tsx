@@ -11,14 +11,29 @@ import { renderMarkdown } from '../notebook/markdown'
 
 /**
  * A docstring's lines joined into paragraphs: it is wrapped by hand for a
- * narrow terminal, and the card wraps it again. Lists, examples and
- * indented lines keep their own lines.
+ * narrow terminal, and the card wraps it again. Lists, quotes, headings,
+ * tables, math blocks, examples, indented lines and everything inside a
+ * fenced code block keep their own lines.
  */
 export function unwrap(text: string): string {
-  const keeps = (line: string): boolean => line.trim() === '' || /^(\s|>|[*+-]\s|\d+[.)]\s)/.test(line)
-  const lines = text.split('\n')
+  const fence = /^\s*(`{3,}|~{3,})/
+  const keeps = (line: string): boolean =>
+    line.trim() === '' || /^(\s|>|[*+-]\s|\d+[.)]\s|#{1,6}(\s|$)|\||\$\$|<)/.test(line) || fence.test(line)
   const out: string[] = []
-  for (const line of lines) {
+  let open: string | null = null
+  for (const line of text.split('\n')) {
+    const marker = fence.exec(line)?.[1]
+    if (open !== null) {
+      // A fence closes with at least as many of the same mark.
+      if (marker && marker[0] === open[0] && marker.length >= open.length) open = null
+      out.push(line)
+      continue
+    }
+    if (marker) {
+      open = marker
+      out.push(line)
+      continue
+    }
     const previous = out.length > 0 ? out[out.length - 1] : null
     if (previous !== null && !keeps(previous) && !keeps(line) && !previous.endsWith(':')) out[out.length - 1] = `${previous} ${line}`
     else out.push(line)

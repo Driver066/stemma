@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cppreferenceNames, parseInventory, searchDocs } from '../../src/shared/docs'
 import type { DocsEvent } from '../../src/shared/docs'
-import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, unzip } from '../../src/main/docs'
+import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs, unzip } from '../../src/main/docs'
 import type { DocsHost } from '../../src/main/docs'
 import { cppreferenceZip, pythonDocsZip, zipFiles } from '../zipFiles'
 
@@ -104,6 +104,34 @@ describe('installing documentation', () => {
     await removeDocs(host, 'cpp')
     expect((await listDocs(host))[1].installed).toBeNull()
     expect(await searchAllDocs(host, 'vector')).toEqual([])
+  })
+
+  it('stops a download that has stalled, and fails one whose stream breaks', async () => {
+    let stalled: AbortSignal | undefined
+    host.fetch = async (_url, signal) => {
+      stalled = signal
+      // One chunk, then nothing more, as from a server that stopped sending.
+      return new Response(new ReadableStream({ start: (controller) => controller.enqueue(new Uint8Array([1, 2, 3])) }))
+    }
+    const install = installDocs(host, 'python')
+    await expect.poll(() => stalled).toBeDefined()
+    stopDocs('python')
+    await install
+    expect(stalled?.aborted).toBe(true)
+    expect(events.at(-1)).toEqual({ id: 'python', kind: 'failed', message: 'Stopped.' })
+
+    host.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.enqueue(new Uint8Array([1, 2, 3]))
+            controller.error(new Error('connection reset'))
+          }
+        })
+      )
+    await installDocs(host, 'python')
+    expect(events.at(-1)).toMatchObject({ id: 'python', kind: 'failed', message: expect.stringContaining('connection reset') })
+    expect((await listDocs(host))[0].installed).toBeNull()
   })
 
   it('says why a download failed, and keeps no half-made set', async () => {
