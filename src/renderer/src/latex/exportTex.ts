@@ -1,4 +1,4 @@
-import { isNote } from '../../../shared/links'
+import { isImage, isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
 import { withoutHidden } from '../../../shared/noteMarkdown'
 import { isExported, noteToTex } from '../../../shared/texExport'
@@ -48,7 +48,8 @@ export async function exportTex(path: string | null): Promise<void> {
     let profile = chosen
     let switched = false
     // Only what is exported counts: not front matter or comments, but the title made from the name.
-    const shown = withoutHidden(note.content) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
+    const shown =
+      withoutPictureNames(withoutHidden(note.content)) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
     if (hasCjk(shown) && !handlesCjk(chosen)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
@@ -73,4 +74,16 @@ export async function exportTex(path: string | null): Promise<void> {
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
   }
+}
+
+/**
+ * The text without the names of embedded pictures. They are only read as
+ * file names, which every profile can do (texFileName), and are not shown,
+ * so a picture named in Chinese does not make the note need a profile for
+ * Chinese. Embedded notes are shown by name and stay.
+ */
+function withoutPictureNames(text: string): string {
+  return text
+    .replace(/!\[\[([^\]|#^]*)[^\]]*\]\]/g, (embed, target: string) => (isImage(target.trim()) ? '' : embed))
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
 }
