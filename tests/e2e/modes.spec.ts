@@ -3,11 +3,11 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
   app,
-  base,
   chooseFromNextMenu,
   editor,
   launch,
   page,
+  storedSettings,
   treeItem,
   useWorkspace,
   workspace
@@ -38,11 +38,6 @@ async function openSettings(): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 }
 
-async function storedSettings(): Promise<Record<string, unknown>> {
-  return JSON.parse(
-    await fs.readFile(path.join(base, 'user-data', 'settings.json'), 'utf8')
-  ) as Record<string, unknown>
-}
 
 /** Puts the cursor at the end of the note, away from all formatting. */
 async function cursorToLastLine(): Promise<void> {

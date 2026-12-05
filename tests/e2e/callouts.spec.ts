@@ -1,0 +1,123 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, chooseFromNextMenu, editor, launch, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  '> [!theorem] Work and energy',
+  '> The work done equals the change in kinetic energy, $W = \\Delta K$.',
+  '',
+  '> [!tip]',
+  '> Draw the forces first.',
+  '',
+  '> [!lab-note]',
+  '> A kind of my own.',
+  '',
+  '> An ordinary quote.',
+  '',
+  '> [!proof]',
+  '> $$',
+  '> a = b',
+  '> $$',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('callouts.md')
+const lines = (selector: string) => panel().locator(`.cm-line${selector}`)
+
+async function openNote(): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'callouts.md'), NOTE)
+  await treeItem('callouts.md').click()
+  await panel().getByText('last line').click()
+}
+
+test('shows callouts as boxes with an icon and a title', async () => {
+  await openNote()
+
+  await expect(lines('.cm-callout-title')).toHaveCount(4)
+  // The marks give way to an icon; a callout without a title is named after its kind.
+  await expect(lines('.cm-callout-title')).toHaveText([
+    'Work and energy',
+    'Tip',
+    'Lab-note',
+    'Proof'
+  ])
+  await expect(panel().locator('.cm-callout-mark svg')).toHaveCount(4)
+  await expect(panel().locator('.cm-content')).not.toContainText('[!')
+
+  // Each kind has its color, and the text inside is not muted like a quote's.
+  const bar = (line: ReturnType<typeof lines>) =>
+    line.evaluate((node) => {
+      const style = getComputedStyle(node, '::before')
+      return style.content === 'none' ? null : style.backgroundColor
+    })
+  const color = (text: string) =>
+    panel()
+      .getByText(text)
+      .evaluate((node) => getComputedStyle(node).color)
+  const theorem = await bar(lines('.cm-callout-purple').nth(1))
+  expect(theorem).not.toBeNull()
+  expect(await bar(lines('.cm-callout-teal').nth(1))).not.toBe(theorem)
+  expect(await bar(panel().locator('.cm-line', { hasText: 'An ordinary quote' }))).toBeNull()
+  expect(await color('The work done equals')).not.toBe(await color('An ordinary quote'))
+  expect(await color('The work done equals')).toBe(await color('last line'))
+
+  // Math inside a callout is typeset, and a block formula at the end closes the box.
+  await expect(lines('.cm-callout-purple').nth(1).locator('.cm-math-inline')).toHaveCount(1)
+  await expect(lines('.cm-callout-gray.cm-callout-last').locator('.cm-math-display')).toHaveCount(1)
+  await expect(panel().locator('.cm-line', { hasText: 'An ordinary quote' })).not.toHaveClass(
+    /cm-callout/
+  )
+  expect(await readFile('callouts.md')).toBe(NOTE)
+})
+
+test('shows the source of a callout title under the cursor', async () => {
+  await openNote()
+
+  await panel().getByText('Work and energy').click()
+  await expect(lines('.cm-callout-title').first()).toHaveText('> [!theorem] Work and energy')
+  await expect(panel().locator('.cm-callout-mark')).toHaveCount(3)
+
+  // Changing the kind changes the box.
+  await page.keyboard.press('Home')
+  for (let count = 0; count < 4; count++) await page.keyboard.press('ArrowRight')
+  for (let count = 0; count < 7; count++) await page.keyboard.press('Delete')
+  await page.keyboard.type('warning')
+  await panel().getByText('last line').click()
+  await expect(lines('.cm-callout-title').first()).toHaveText('Work and energy')
+  await expect(lines('.cm-callout-title').first()).toHaveClass(/cm-callout-orange/)
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('callouts.md')).toBe(NOTE.replace('[!theorem]', '[!warning]'))
+})
+
+test('keeps the marks in the mode that shows them, and shows plain quotes in the source modes', async () => {
+  await openNote()
+  const switchMode = async (label: string): Promise<void> => {
+    await chooseFromNextMenu(label)
+    await page.locator('.mode-button').click()
+  }
+
+  await switchMode('Live Preview with Markers')
+  await expect(panel()).toHaveAttribute('data-mode', 'live-marks')
+  await expect(lines('.cm-callout-title')).toHaveCount(4)
+  await expect(lines('.cm-callout-title').first()).toHaveText('> [!theorem] Work and energy')
+  await expect(panel().locator('.cm-callout-mark')).toHaveCount(0)
+
+  await switchMode('Source with Highlighting')
+  await expect(panel()).toHaveAttribute('data-mode', 'source-highlight')
+  await expect(panel().locator('.cm-callout')).toHaveCount(0)
+  await expect(panel().locator('.cm-line').first()).toHaveText('> [!theorem] Work and energy')
+})
+
+test('names callouts in the interface language', async () => {
+  await fs.writeFile(path.join(workspace, 'callouts.md'), NOTE)
+  await app.close()
+  await launch('zh-CN')
+  await treeItem('callouts.md').click()
+  await panel().getByText('last line').click()
+  await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', '提示', 'Lab-note', '证明'])
+})

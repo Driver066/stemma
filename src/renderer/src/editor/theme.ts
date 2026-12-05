@@ -3,6 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
+import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
@@ -154,7 +155,7 @@ const sourceHighlightStyle = HighlightStyle.define([
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: [t.link, t.url], color: 'var(--accent)' },
   { tag: t.monospace, color: 'var(--syntax-string)' },
-  { tag: t.quote, color: 'var(--text-muted)' },
+  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
 ])
@@ -170,7 +171,7 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.link, color: 'var(--accent)' },
   { tag: t.url, color: 'var(--accent)' },
   { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
-  { tag: t.quote, color: 'var(--text-muted)' },
+  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
 ])
@@ -190,10 +191,18 @@ export function markdownTheme(mode: EditingMode): Extension {
         syntaxHighlighting(highlightStyle),
         codeBlocks,
         mathPreview,
+        callouts(true),
         hideMarkers
       ]
     case 'live-marks':
-      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks, mathPreview]
+      return [
+        proseTheme,
+        baseTheme,
+        syntaxHighlighting(highlightStyle),
+        codeBlocks,
+        mathPreview,
+        callouts(false)
+      ]
     case 'source-highlight':
       return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle)]
     case 'source':
