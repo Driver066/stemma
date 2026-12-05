@@ -187,6 +187,29 @@ test('answers input() and interrupts a cell that runs too long', async () => {
   await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
 })
 
+test('shows what a thread prints after its cell is done, and restarts while a cell waits for input', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('import threading\nthreading.Timer(1, lambda: print("later")).start()\nprint("now")')
+  await page.keyboard.press(`${modifier}+Enter`)
+  await expect(cell('calc').locator('.nb-count')).not.toHaveText('[*]', { timeout: 60_000 })
+  await expect(cell('calc').locator('.nb-stream')).toHaveText(/^now\s+later\s*$/, { timeout: 10_000 })
+
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('input("Name? ")')
+  await page.keyboard.press(`${modifier}+Enter`)
+  const field = cell('calc').getByRole('textbox', { name: 'Input for the running cell' })
+  await expect(field).toBeVisible()
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Restart' }).click()
+  await expect(field).toHaveCount(0)
+  await expect(cell('calc').locator('.nb-count')).not.toHaveText('[*]')
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Idle', { timeout: 60_000 })
+})
+
 test('stops running the rest of the notebook at an error', async () => {
   test.skip(!python, 'no Python with Jupyter is installed')
   test.setTimeout(120_000)

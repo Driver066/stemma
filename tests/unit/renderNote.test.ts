@@ -60,5 +60,15 @@ describe('review cases', () => {
     expect(html).toContain(' and ')
     expect(html).not.toContain('katex-error')
   })
-})
 
+  it("shows a notebook cell's attached pictures, and only where a cell has them", () => {
+    const withPictures = renderNote('![a plot](attachment:plot%20one.png) ![gone](attachment:gone.png)', {
+      ...context,
+      attachment: (name) => (name === 'plot one.png' ? 'data:image/png;base64,AAAA' : null)
+    })
+    expect(withPictures).toContain('<img src="data:image/png;base64,AAAA" alt="a plot">')
+    expect(withPictures).toContain('gone')
+    expect(withPictures).not.toContain('attachment:gone.png')
+    expect(render('![a plot](attachment:plot.png)')).not.toContain('<img')
+  })
+})

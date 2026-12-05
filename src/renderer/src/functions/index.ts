@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
-import { functionSourceOf } from '../../../shared/functions'
+import { changesFunctions } from '../../../shared/functions'
 
 /**
  * The functions of the open folder, for the function list. They are read
@@ -40,8 +40,7 @@ function subscribe(listener: () => void): () => void {
   if (!watching) {
     rescanFunctions(0)
     watching = window.stemma.onFilesChanged((paths) => {
-      // '' and paths without an extension may be folders, which can hold code.
-      if (paths.some((path) => path === '' || functionSourceOf(path) !== null || !/\.[^/]+$/.test(path))) rescanFunctions()
+      if (changesFunctions(paths, files)) rescanFunctions()
     })
   }
   return () => {

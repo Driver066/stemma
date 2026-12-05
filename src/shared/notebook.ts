@@ -259,3 +259,24 @@ export function appendOutput(outputs: readonly NotebookOutput[], output: Noteboo
   }
   return [...outputs, output]
 }
+
+const ATTACHMENT_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+
+/**
+ * The picture a Markdown cell embeds as `attachment:name`, as a data URL, or
+ * null when the cell has no such picture. `attachments` is the cell's
+ * `attachments` key: names to bundles of MIME type and data.
+ */
+export function attachmentUrl(attachments: unknown, name: string): string | null {
+  if (typeof attachments !== 'object' || attachments === null) return null
+  const bundle = (attachments as Record<string, unknown>)[name]
+  if (typeof bundle !== 'object' || bundle === null) return null
+  const text = (value: unknown): string | null =>
+    typeof value === 'string' ? value : Array.isArray(value) && value.every((part) => typeof part === 'string') ? value.join('') : null
+  for (const type of ATTACHMENT_IMAGES) {
+    const data = text((bundle as Record<string, unknown>)[type])?.replace(/\s+/g, '')
+    if (data && /^[A-Za-z0-9+/]+={0,2}$/.test(data)) return `data:${type};base64,${data}`
+  }
+  const svg = text((bundle as Record<string, unknown>)['image/svg+xml'])
+  return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null
+}
