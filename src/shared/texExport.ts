@@ -94,6 +94,8 @@ const OWN_ENVIRONMENT = /^\s*\\begin\{(align|alignat|flalign|gather|multline|equ
 
 class Writer {
   private readonly callouts: Map<string, string>
+  /** How many numbered lists the list being written is inside. */
+  private enumerations = 0
 
   constructor(
     private readonly profile: TexProfile,
@@ -170,6 +172,7 @@ class Writer {
     const ordered = tokens[index].type === 'ordered_list_open'
     const environment = ordered ? 'enumerate' : 'itemize'
     const items: string[] = []
+    if (ordered) this.enumerations++
     let at = index + 1
     while (at < close) {
       const end = closeOf(tokens, at)
@@ -188,8 +191,11 @@ class Writer {
       }
       at = end + 1
     }
+    if (ordered) this.enumerations--
     const start = ordered ? Number(tokens[index].attrGet('start') ?? 1) : 1
-    const setStart = ordered && start !== 1 ? `\n\\setcounter{enumi}{${start - 1}}` : ''
+    // The counter of this depth of numbered list: enumi, enumii, and so on.
+    const counter = `enum${'i'.repeat(Math.min(this.enumerations + 1, 4))}`
+    const setStart = ordered && start !== 1 ? `\n\\setcounter{${counter}}{${start - 1}}` : ''
     return `\\begin{${environment}}${setStart}\n${items.join('\n')}\n\\end{${environment}}`
   }
 
@@ -212,7 +218,8 @@ class Writer {
     const title = given ? this.inline(this.md.parseInline(given, {})[0]?.children ?? []) : ''
     const environment = this.callouts.get(kind)
     if (environment) {
-      return `\\begin{${environment}}${title ? `[${title}]` : ''}\n${body}\n\\end{${environment}}`
+      // In braces, so that a `]` in the title, as in $[0,1]$, does not end it.
+      return `\\begin{${environment}}${title ? `[{${title}}]` : ''}\n${body}\n\\end{${environment}}`
     }
     const heading = title || escapeTex(this.context.calloutTitle(kind))
     return `\\begin{quote}\n\\textbf{${heading}}\\par\n${body}\n\\end{quote}`
@@ -350,7 +357,10 @@ class Writer {
     // Obsidian's pixels are CSS pixels, 0.75 of a point.
     const width = size ? `${Math.round(size.width * 0.75)}pt` : this.profile.imageWidth.trim()
     const options = width ? `[width=${width}]` : ''
-    return `\\includegraphics${options}{${relativePath(parentDir(this.context.notePath), path)}}`
+    const file = relativePath(parentDir(this.context.notePath), path)
+    // LaTeX cannot read such a name as a file name: a framed note says which picture is missing.
+    if (/[%#{}\\~^&$]/.test(file)) return `\\fbox{\\texttt{${escapeTex(file)}}}`
+    return `\\includegraphics${options}{${file}}`
   }
 }
 

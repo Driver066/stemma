@@ -7,7 +7,7 @@ const article = DEFAULT_TEX_PROFILES[0]
 const body: TexProfile = { ...article, standalone: false }
 const context = {
   notePath: 'notes/kinematics.md',
-  files: ['notes/kinematics.md', 'attachments/cart.png', 'notes/Other.md'],
+  files: ['notes/kinematics.md', 'attachments/cart.png', 'notes/Other.md', 'notes/plot%1.png'],
   calloutTitle: (kind: string) => kind[0].toUpperCase() + kind.slice(1)
 }
 
@@ -62,7 +62,8 @@ describe('noteToTex', () => {
   })
 
   it('turns callouts into the environments of the profile, and others into quotes', () => {
-    expect(convert('> [!theorem] Newton\n> $F = ma$.')).toBe('\\begin{theorem}[Newton]\n$F = ma$.\n\\end{theorem}')
+    expect(convert('> [!theorem] Newton\n> $F = ma$.')).toBe('\\begin{theorem}[{Newton}]\n$F = ma$.\n\\end{theorem}')
+    expect(convert('> [!theorem] On $[0,1]$\n> x')).toBe('\\begin{theorem}[{On $[0,1]$}]\nx\n\\end{theorem}')
     expect(convert('> [!proof]\n> Clear.')).toBe('\\begin{proof}\nClear.\n\\end{proof}')
     expect(convert('> [!tip]- Units\n> Check them.')).toBe('\\begin{quote}\n\\textbf{Units}\\par\nCheck them.\n\\end{quote}')
     expect(convert('> [!warning]\n> Hot.')).toBe('\\begin{quote}\n\\textbf{Warning}\\par\nHot.\n\\end{quote}')
@@ -74,6 +75,10 @@ describe('noteToTex', () => {
       '\\begin{itemize}\n\\item a\n\\item[$\\square$] b\n\\item[$\\boxtimes$] c\n\\item \\href{https://x.org}{link}\n\\end{itemize}'
     )
     expect(convert('3. a\n4. b')).toBe('\\begin{enumerate}\n\\setcounter{enumi}{2}\n\\item a\n\\item b\n\\end{enumerate}')
+    // A nested numbered list that starts elsewhere sets its own counter, not the outer one's.
+    const nested = convert('1. a\n\n   3. b\n   4. c\n\n2. d')
+    expect(nested).toContain('\\setcounter{enumii}{2}')
+    expect(nested).not.toContain('{enumi}')
     expect(convert('```python\nprint(1)\n```')).toBe('\\begin{lstlisting}[language=Python]\nprint(1)\n\\end{lstlisting}')
     expect(convert('```js\nx\n```', { code: 'minted' })).toBe('\\begin{minted}{js}\nx\n\\end{minted}')
     expect(convert('```\nx\n```', { code: 'verbatim' })).toBe('\\begin{verbatim}\nx\n\\end{verbatim}')
@@ -83,6 +88,7 @@ describe('noteToTex', () => {
     expect(convert('![[cart.png]]')).toBe(
       '\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{../attachments/cart.png}\n\\end{center}'
     )
+    expect(convert('![[plot%1.png]]', {})).not.toContain('includegraphics')
     expect(convert('See ![[cart.png|200]] here.')).toBe('See \\includegraphics[width=150pt]{../attachments/cart.png} here.')
   })
 

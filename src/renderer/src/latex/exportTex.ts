@@ -31,10 +31,12 @@ export async function exportTex(path: string | null): Promise<void> {
     settings.texExportProfiles[0]
   const target = joinPath(parentDir(path), `${splitExtension(baseName(path)).stem}.tex`)
   try {
+    // A file there that cannot be read, such as a very large one, is not taken for none.
+    const there = (await window.stemma.fs.mtime(target)) !== null
     const [note, files, existing] = await Promise.all([
       window.stemma.fs.read(path),
       window.stemma.fs.files(),
-      window.stemma.fs.read(target).catch(() => null)
+      there ? window.stemma.fs.read(target) : null
     ])
     if (existing && !isExported(existing.content)) {
       notices.publish(t('exportTex.exists', { file: baseName(target) }))
