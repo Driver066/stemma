@@ -103,6 +103,11 @@ describe('what the export prints besides the note', () => {
     expect(html).toContain('<p>three</p>')
   })
 
+  it('starts a new page at a marker line inside a paragraph', () => {
+    const html = renderNote('first\n\\newpage\nsecond\n', context)
+    expect(html).toBe('<p>first</p>\n<div class="page-break"></div>\n<p>second</p>\n')
+  })
+
   it('leaves \\newpage inside a line alone', () => {
     expect(renderNote('see \\newpage here\n', context)).not.toContain('page-break')
   })

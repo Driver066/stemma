@@ -223,6 +223,8 @@ export function App() {
       resetOwnFormulas()
       setNotice(null)
       setActivePath(null)
+      // The export dialog's note belongs to the folder that was open.
+      setExporting(null)
       setWorkspace(info)
     }
   }, [])
