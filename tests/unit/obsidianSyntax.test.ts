@@ -1,0 +1,113 @@
+import { parser as baseParser, GFM } from '@lezer/markdown'
+import { describe, expect, it } from 'vitest'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
+import { findFootnotes } from '../../src/shared/footnotes'
+
+const parser = baseParser.configure([GFM, mathSyntax, wikiLinkSyntax, obsidianSyntax])
+
+const NAMES = new Set([
+  'Highlight',
+  'PercentComment',
+  'PercentCommentBlock',
+  'FootnoteRef',
+  'InlineFootnote',
+  'FootnoteDefinition',
+  'FootnoteDefLabel',
+  'HashTag',
+  'BlockId',
+  'LinkReference',
+  'Link',
+  'InlineMath'
+])
+
+/** The nodes this test is about, as `Name:text`. */
+function nodes(doc: string): string[] {
+  const found: string[] = []
+  parser.parse(doc).iterate({
+    enter(node) {
+      if (NAMES.has(node.name)) found.push(`${node.name}:${doc.slice(node.from, node.to)}`)
+    }
+  })
+  return found
+}
+
+describe('Obsidian syntax', () => {
+  it('reads highlights, also next to Chinese punctuation', () => {
+    expect(nodes('a ==marked== b')).toEqual(['Highlight:==marked=='])
+    expect(nodes('这是，==重点==。')).toEqual(['Highlight:==重点=='])
+    expect(nodes('a == b == c')).toEqual([])
+  })
+
+  it('reads comments inside a line and over several lines', () => {
+    expect(nodes('text %%hidden%% more')).toEqual(['PercentComment:%%hidden%%'])
+    expect(nodes('%%\nline one\n\nline two\n%%\nafter')).toEqual(['PercentCommentBlock:%%\nline one\n\nline two\n%%'])
+    expect(nodes('%% one line %%\nafter')).toEqual(['PercentCommentBlock:%% one line %%'])
+  })
+
+  it('reads footnote references, inline footnotes and definitions', () => {
+    expect(nodes('Claim[^ex] and more^[said *here*].')).toEqual(['FootnoteRef:[^ex]', 'InlineFootnote:^[said *here*]'])
+    // A definition with one word after it is no link reference.
+    expect(nodes('[^1]: Morin')).toEqual(['FootnoteDefinition:[^1]: Morin', 'FootnoteDefLabel:[^1]:'])
+    expect(nodes('[^ex]: David Morin, p.298\nsecond line [link](a.md)')).toEqual([
+      'FootnoteDefinition:[^ex]: David Morin, p.298\nsecond line [link](a.md)',
+      'FootnoteDefLabel:[^ex]:',
+      'Link:[link](a.md)'
+    ])
+    // Definitions on consecutive lines are blocks of their own.
+    expect(nodes('[^a]: Alpha\n[^b]: Beta')).toEqual([
+      'FootnoteDefinition:[^a]: Alpha',
+      'FootnoteDefLabel:[^a]:',
+      'FootnoteDefinition:[^b]: Beta',
+      'FootnoteDefLabel:[^b]:'
+    ])
+    // Real link references still work.
+    expect(nodes('[a]: https://example.com')).toEqual(['LinkReference:[a]: https://example.com'])
+  })
+
+  it('leaves math alone', () => {
+    expect(nodes('$x^[a]$ and $a==b$')).toEqual(['InlineMath:$x^[a]$', 'InlineMath:$a==b$'])
+  })
+
+  it('reads tags but not headings, numbers or anchors', () => {
+    expect(nodes('#physics and #数学/分析 here')).toEqual(['HashTag:#physics', 'HashTag:#数学/分析'])
+    expect(nodes('# Heading')).toEqual([])
+    expect(nodes('issue #12 and a#b')).toEqual([])
+  })
+
+  it('reads block ids at the end of a line', () => {
+    expect(nodes('Some text ^abc-123')).toEqual(['BlockId:^abc-123'])
+    expect(nodes('x ^abc more')).toEqual([])
+  })
+})
+
+describe('footnote index', () => {
+  it('numbers footnotes in the order they are referred to', () => {
+    const text = 'B[^b] then A[^a], inline^[note] and B again[^b].\n\n[^a]: Alpha\n[^b]: Beta\n  continued\n\n[^c]: unused'
+    const notes = findFootnotes(text)
+    expect([...notes.numbers]).toEqual([
+      ['b', 1],
+      ['a', 2],
+      ['c', 4]
+    ])
+    expect([...notes.inlineNumbers.values()]).toEqual([3])
+    expect(notes.definitions.get('b')?.text).toBe('Beta\ncontinued')
+    expect(notes.references.map((ref) => ref.label)).toEqual(['b', 'a', 'b'])
+  })
+
+  it('leaves out footnotes in comments, as the export does', () => {
+    const notes = findFootnotes('%% hidden^[draft] [^x] %% Visible^[real]\n\n%%\n[^x]: gone\n%%')
+    expect([...notes.inlineNumbers.values()]).toEqual([1])
+    expect(notes.references).toEqual([])
+    expect(notes.definitions.size).toBe(0)
+  })
+
+  it('skips code and math, and finds definitions inside callouts', () => {
+    const text = '`[^x]` $a^[b]$ real[^y]\n\n> [!note]\n> [^y]: In a callout'
+    const notes = findFootnotes(text)
+    expect(notes.references.map((ref) => ref.label)).toEqual(['y'])
+    expect(notes.inline).toEqual([])
+    expect(notes.definitions.get('y')?.text).toBe('In a callout')
+  })
+})

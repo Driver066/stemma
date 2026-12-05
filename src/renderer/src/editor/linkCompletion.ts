@@ -104,8 +104,44 @@ export async function wikiLinkCompletion(context: CompletionContext): Promise<Co
   return { from: context.pos - query.length, options, filter: false }
 }
 
+/**
+ * Typing `【【` with a Chinese input method writes `[[`, as in Obsidian, so
+ * that a link can be started without switching to English input. Like
+ * typing `[[`, it is closed with `]]` and completion opens. `！【【` gives
+ * `![[`. Not in code or math.
+ */
+export const fullWidthBrackets = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent('input') || tr.newSelection.ranges.length > 1) return tr
+  const { head, empty } = tr.newSelection.main
+  if (!empty) return tr
+  let typedAt = -1
+  tr.changes.iterChanges((fromA, _toA, _fromB, toB, inserted) => {
+    if (toB === head && inserted.toString().endsWith('【')) typedAt = fromA
+  })
+  if (typedAt === -1) return tr
+  const doc = tr.newDoc
+  const before = doc.sliceString(Math.max(0, head - 3), head)
+  if (!before.endsWith('【【') || inCodeOrMath(tr.startState, typedAt)) return tr
+  const embed = before.endsWith('！【【')
+  const from = head - (embed ? 3 : 2)
+  // An input method that pairs brackets has written `】】` after the cursor.
+  const paired = doc.sliceString(head, head + 2) === '】】'
+  const after = doc.sliceString(head + (paired ? 2 : 0), head + (paired ? 3 : 1))
+  const close = paired || after === '' || /[\s)\]}>:;，。；：、！？]/.test(after)
+  const open = embed ? '![[' : '[['
+  return [
+    tr,
+    {
+      changes: { from, to: head + (paired ? 2 : 0), insert: open + (close ? ']]' : '') },
+      selection: { anchor: from + open.length },
+      sequential: true
+    }
+  ]
+})
+
 /** Link completion for notes, with or without the rest of completion. */
 export const linkCompletion: Extension = [
   autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true }),
-  EditorState.languageData.of(() => [{ autocomplete: wikiLinkCompletion }])
+  EditorState.languageData.of(() => [{ autocomplete: wikiLinkCompletion }]),
+  fullWidthBrackets
 ]
