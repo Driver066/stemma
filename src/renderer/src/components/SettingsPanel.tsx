@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
-import { EDITING_MODES, FONT_SIZE, LANGUAGE_CHOICES } from '../../../shared/settings'
+import {
+  DEFAULT_MATCH_COLOR,
+  EDITING_MODES,
+  FONT_SIZE,
+  LANGUAGE_CHOICES
+} from '../../../shared/settings'
 import type { LanguageChoice } from '../../../shared/settings'
 import { t } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
@@ -59,6 +64,36 @@ export function SettingsPanel() {
               aria-label={t('settings.inlineTitle')}
               checked={settings.inlineTitle}
               onChange={(event) => void updateSettings({ inlineTitle: event.target.checked })}
+            />
+          </Setting>
+
+          <Setting label={t('settings.noteLineNumbers')} hint={t('settings.noteLineNumbers.hint')}>
+            <input
+              type="checkbox"
+              className="settings-switch"
+              role="switch"
+              aria-label={t('settings.noteLineNumbers')}
+              checked={settings.noteLineNumbers}
+              onChange={(event) => void updateSettings({ noteLineNumbers: event.target.checked })}
+            />
+          </Setting>
+
+          <Setting label={t('settings.matchColor')} hint={t('settings.matchColor.hint')}>
+            {settings.matchColor !== null && (
+              <button
+                type="button"
+                className="settings-button"
+                onClick={() => void updateSettings({ matchColor: null })}
+              >
+                {t('settings.matchColor.reset')}
+              </button>
+            )}
+            <input
+              type="color"
+              className="settings-color"
+              aria-label={t('settings.matchColor')}
+              value={settings.matchColor ?? DEFAULT_MATCH_COLOR}
+              onChange={(event) => void updateSettings({ matchColor: event.target.value })}
             />
           </Setting>
         </Section>

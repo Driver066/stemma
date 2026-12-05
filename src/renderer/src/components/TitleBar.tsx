@@ -2,11 +2,14 @@ import { t } from '../i18n'
 import { GearIcon } from './EditorTab'
 
 interface TitleBarProps {
+  /** The name of the open folder, or null while none is open. */
   title: string | null
   sidebarVisible: boolean
   onToggleSidebar(): void
   /** Absent while no folder is open, since the settings open in a tab. */
   onOpenSettings?: () => void
+  /** Opens the search box. Absent while no folder is open. */
+  onSearch?: () => void
 }
 
 /**
@@ -18,7 +21,8 @@ export function TitleBar({
   title,
   sidebarVisible,
   onToggleSidebar,
-  onOpenSettings
+  onOpenSettings,
+  onSearch
 }: TitleBarProps) {
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   return (
@@ -36,7 +40,27 @@ export function TitleBar({
           <path d="M6 3v10" stroke="currentColor" strokeWidth="1.3" />
         </svg>
       </button>
-      <div className="title-bar-title">{title ?? 'Stemma'}</div>
+      <div className="title-bar-center">
+        {title !== null && onSearch ? (
+          // Looks like a search field and shows which folder is open; the
+          // real field drops down from it.
+          <button
+            type="button"
+            className="search-button"
+            aria-label={t('quickOpen.button', { name: title })}
+            title={t('quickOpen.placeholder')}
+            onClick={onSearch}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M10.2 10.2l3.3 3.3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+            <span className="search-button-name">{title}</span>
+          </button>
+        ) : (
+          <div className="title-bar-title">{title ?? 'Stemma'}</div>
+        )}
+      </div>
       <button
         type="button"
         className="icon-button"

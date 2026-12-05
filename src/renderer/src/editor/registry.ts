@@ -8,6 +8,17 @@ export interface OpenDocument {
   saver: DocumentSaver
   /** Brings the editor up to date after the file may have changed on disk. */
   syncWithDisk(): void
+  /** Selects a place in the text, scrolls to it and focuses the editor. */
+  reveal(target: RevealTarget): void
+}
+
+/** A place in a document: a line, and optionally a stretch of text on it. */
+export interface RevealTarget {
+  /** Line number, counted from 1. */
+  line: number
+  /** Where the selection starts in the line, counted from 0, and its length. */
+  column?: number
+  length?: number
 }
 
 /** What the tab and the status bar show about a document. */
@@ -20,6 +31,8 @@ export interface DocumentStatus {
 
 const documents = new Map<OpenDocument, DocumentStatus>()
 const listeners = new Set<() => void>()
+/** Places to show in documents that are still being opened, by path. */
+const pendingReveals = new Map<string, RevealTarget>()
 
 function emit(): void {
   for (const listener of listeners) listener()
@@ -39,6 +52,11 @@ function under(path: string): OpenDocument[] {
 export function registerDocument(document: OpenDocument): () => void {
   documents.set(document, { saveState: document.saver.currentState, line: 1, column: 1 })
   emit()
+  const target = pendingReveals.get(document.path)
+  if (target) {
+    pendingReveals.delete(document.path)
+    document.reveal(target)
+  }
   return () => {
     documents.delete(document)
     emit()
@@ -70,6 +88,16 @@ export function subscribeStatus(listener: () => void): () => void {
 export function statusOf(path: string | null): DocumentStatus | undefined {
   const document = path === null ? undefined : find(path)
   return document && documents.get(document)
+}
+
+/**
+ * Shows a place in the document at `path`. If the document is still being
+ * opened, the place is shown as soon as it is there.
+ */
+export function revealInDocument(path: string, target: RevealTarget): void {
+  const document = find(path)
+  if (document) document.reveal(target)
+  else pendingReveals.set(path, target)
 }
 
 export function flushDocument(path: string): Promise<void> {

@@ -9,6 +9,7 @@ import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
+import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { watchWorkspace } from './watcher'
 import {
@@ -195,6 +196,17 @@ function registerIpc(): void {
     })
   )
 
+  ipcMain.handle(IPC.fsFiles, () => localized(() => listFiles(requireWorkspace())))
+
+  // Each search replaces the one before it, which stops at its next file.
+  let searchRun = 0
+  ipcMain.handle(IPC.fsSearch, (_event, query: unknown) =>
+    localized(() => {
+      const run = ++searchRun
+      return searchText(requireWorkspace(), asString(query), () => run !== searchRun)
+    })
+  )
+
   ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || !Array.isArray(items)) return null
@@ -303,6 +315,11 @@ function buildMenu(): Menu {
           label: t('menu.openFolder'),
           accelerator: 'CmdOrCtrl+O',
           click: () => sendMenuCommand('open-folder')
+        },
+        {
+          label: t('menu.goToFile'),
+          accelerator: 'CmdOrCtrl+P',
+          click: () => sendMenuCommand('quick-open')
         },
         { type: 'separator' },
         {

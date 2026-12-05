@@ -3,6 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
+import { codeBlocks } from './codeBlocks'
 import { hideMarkers } from './hideMarkers'
 
 /**
@@ -48,7 +49,18 @@ const baseTheme = EditorView.theme({
     color: 'var(--text)',
     borderColor: 'var(--border)'
   },
-  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  // The find bar floats over the top right corner instead of pushing the text down.
+  '.cm-panels.cm-panels-top': {
+    position: 'absolute',
+    top: '0',
+    right: '18px',
+    left: 'auto',
+    border: '1px solid var(--border-strong)',
+    borderTop: 'none',
+    borderRadius: '0 0 8px 8px',
+    backgroundColor: 'var(--chrome)',
+    boxShadow: 'var(--shadow)'
+  },
   '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
   '.cm-textfield': {
     backgroundColor: 'var(--surface)',
@@ -61,6 +73,7 @@ const baseTheme = EditorView.theme({
     border: '1px solid var(--border)',
     borderRadius: '4px'
   },
+  '.cm-selectionMatch': { backgroundColor: 'var(--selection-match)' },
   '.cm-searchMatch': { backgroundColor: 'var(--search-match)' },
   '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--search-match-active)' },
   '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': {
@@ -81,20 +94,52 @@ const baseTheme = EditorView.theme({
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */
 const proseTheme = EditorView.theme({
-  '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7' },
-  '.cm-content': { maxWidth: '46rem', margin: '0 auto', fontSize: 'var(--editor-font-size)' },
-  '.cm-quote-line': { boxShadow: 'inset 3px 0 0 var(--border-strong)' }
+  // The text column sits in the middle, with the line numbers, if they are
+  // shown, right beside it instead of at the far edge.
+  '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7', justifyContent: 'center' },
+  '.cm-content': {
+    flex: '0 1 46rem',
+    maxWidth: '46rem',
+    fontSize: 'var(--editor-font-size)'
+  },
+  '.cm-gutters': { backgroundColor: 'transparent' },
+  '.cm-quote-line': { boxShadow: 'inset 3px 0 0 var(--border-strong)' },
+  '.cm-code-line': {
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.92em',
+    backgroundColor: 'var(--hover)'
+  },
+  '.cm-code-line-first': { borderRadius: '6px 6px 0 0', paddingTop: '4px' },
+  '.cm-code-line-last': { borderRadius: '0 0 6px 6px', paddingBottom: '4px' },
+  '.cm-code-line-first.cm-code-line-last': { borderRadius: '6px' },
+  // The size is set on the line, so the code inside is not shrunk a second time.
+  '.cm-code-line span': { fontSize: 'inherit' }
 })
 
 /** A note shown as its source: the same page layout, in a fixed-width font. */
 const sourceTheme = EditorView.theme({
-  '.cm-scroller': { lineHeight: '1.7' },
+  '.cm-scroller': { lineHeight: '1.7', justifyContent: 'center' },
   '.cm-content': {
+    flex: '0 1 46rem',
     maxWidth: '46rem',
-    margin: '0 auto',
     fontSize: 'calc(var(--editor-font-size) * 0.9)'
-  }
+  },
+  '.cm-gutters': { backgroundColor: 'transparent' }
 })
+
+/** Colors for program text, in code files and in the code blocks of notes. */
+const codeColors = [
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syntax-comment)', fontStyle: 'italic' },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], color: 'var(--syntax-keyword)' },
+  { tag: [t.string, t.special(t.string), t.character], color: 'var(--syntax-string)' },
+  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syntax-number)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: 'var(--syntax-function)' },
+  { tag: [t.typeName, t.className, t.namespace], color: 'var(--syntax-type)' },
+  { tag: [t.tagName, t.attributeName], color: 'var(--syntax-keyword)' },
+  { tag: t.definition(t.variableName), color: 'var(--text)' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-muted)' },
+  { tag: t.invalid, color: 'var(--danger)' }
+]
 
 /** Colors for Markdown shown as source: structure stands out, sizes stay the same. */
 const sourceHighlightStyle = HighlightStyle.define([
@@ -105,7 +150,8 @@ const sourceHighlightStyle = HighlightStyle.define([
   { tag: [t.link, t.url], color: 'var(--accent)' },
   { tag: t.monospace, color: 'var(--syntax-string)' },
   { tag: t.quote, color: 'var(--text-muted)' },
-  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' }
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
+  ...codeColors
 ])
 
 const highlightStyle = HighlightStyle.define([
@@ -121,16 +167,7 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
   { tag: t.quote, color: 'var(--text-muted)' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syntax-comment)', fontStyle: 'italic' },
-  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], color: 'var(--syntax-keyword)' },
-  { tag: [t.string, t.special(t.string), t.character], color: 'var(--syntax-string)' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syntax-number)' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: 'var(--syntax-function)' },
-  { tag: [t.typeName, t.className, t.namespace], color: 'var(--syntax-type)' },
-  { tag: [t.tagName, t.attributeName], color: 'var(--syntax-keyword)' },
-  { tag: t.definition(t.variableName), color: 'var(--text)' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-muted)' },
-  { tag: t.invalid, color: 'var(--danger)' }
+  ...codeColors
 ])
 
 export function editorTheme(prose: boolean): Extension {
@@ -142,9 +179,9 @@ export function editorTheme(prose: boolean): Extension {
 export function markdownTheme(mode: EditingMode): Extension {
   switch (mode) {
     case 'live':
-      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), hideMarkers]
+      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks, hideMarkers]
     case 'live-marks':
-      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle)]
+      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), codeBlocks]
     case 'source-highlight':
       return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle)]
     case 'source':

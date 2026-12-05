@@ -5,6 +5,7 @@ import {
   flushDocumentsUnder,
   moveDocuments,
   registerDocument,
+  revealInDocument,
   statusOf,
   subscribeStatus,
   syncDocuments,
@@ -27,7 +28,8 @@ function open(path: string, write?: () => Promise<WriteResult>) {
       delayMs: 1000,
       onStateChange: (saveState) => updateStatus(document, { saveState })
     }),
-    syncWithDisk: vi.fn()
+    syncWithDisk: vi.fn(),
+    reveal: vi.fn()
   }
   cleanups.push(registerDocument(document))
   return { document, writeSpy }
@@ -112,5 +114,19 @@ describe('document registry', () => {
     syncDocuments([''])
     expect(hw.document.syncWithDisk).toHaveBeenCalledTimes(2)
     expect(util.document.syncWithDisk).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes to a place in an open document, or as soon as the document opens', () => {
+    const hw = open('notes/hw1.md')
+    revealInDocument('notes/hw1.md', { line: 3, column: 2, length: 4 })
+    expect(hw.document.reveal).toHaveBeenCalledWith({ line: 3, column: 2, length: 4 })
+
+    // Asked for before the file has finished opening.
+    revealInDocument('notes/hw2.md', { line: 7 })
+    const later = open('notes/hw2.md')
+    expect(later.document.reveal).toHaveBeenCalledWith({ line: 7 })
+    // Only once: opening the same file again later starts at the top.
+    for (const cleanup of cleanups.splice(0)) cleanup()
+    expect(open('notes/hw2.md').document.reveal).not.toHaveBeenCalled()
   })
 })

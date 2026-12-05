@@ -19,6 +19,12 @@ export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
+/**
+ * The color shown on the settings screen while `matchColor` is not set. The
+ * real default differs a little between the light and the dark look.
+ */
+export const DEFAULT_MATCH_COLOR = '#5fbf6a'
+
 export interface Settings {
   /** The mode a note opens in. Switching mode in a tab is not remembered. */
   editingMode: EditingMode
@@ -28,13 +34,22 @@ export interface Settings {
   fontSize: number
   /** Whether a note shows its file name as a title above the text. */
   inlineTitle: boolean
+  /** Whether notes show line numbers. Code always does. */
+  noteLineNumbers: boolean
+  /**
+   * The color that marks other occurrences of the selected text, as
+   * `#rrggbb`. Null uses the color that comes with the light or dark look.
+   */
+  matchColor: string | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
   language: 'system',
   fontSize: FONT_SIZE.default,
-  inlineTitle: true
+  inlineTitle: true,
+  noteLineNumbers: false,
+  matchColor: null
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -56,6 +71,14 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))
         : base.fontSize,
-    inlineTitle: typeof input.inlineTitle === 'boolean' ? input.inlineTitle : base.inlineTitle
+    inlineTitle: typeof input.inlineTitle === 'boolean' ? input.inlineTitle : base.inlineTitle,
+    noteLineNumbers:
+      typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
+    matchColor:
+      input.matchColor === null
+        ? null
+        : typeof input.matchColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.matchColor)
+          ? input.matchColor.toLowerCase()
+          : base.matchColor
   }
 }
