@@ -119,3 +119,15 @@ test('typesets math in both live modes and leaves the source modes alone', async
     await expect(panel().locator('.cm-line').first()).toHaveCSS('font-style', 'normal')
   }
 })
+
+test('reads a quote mark in a formula as the quote it is in, and a greater-than sign as math', async () => {
+  const note = ['$$', 'x', '> y', '$$', '', '> $$', '> a', '> > b', '> $$', '', 'last line', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'math.md'), note)
+  await treeItem('math.md').click()
+  await panel().getByText('last line').click()
+
+  await expect(block()).toHaveCount(2)
+  await expect(block().first().locator('annotation')).toHaveText('\nx\n> y\n')
+  await expect(block().nth(1).locator('annotation')).toHaveText('\na\n> b\n')
+})
+

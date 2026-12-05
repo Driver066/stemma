@@ -101,9 +101,17 @@ function build(state: EditorState): DecorationSet {
       const marks = ref.node.getChildren('MathMark')
       if (marks.length !== 2) return // not closed yet
       const { from, to } = ref
-      const source = doc.sliceString(marks[0].to, marks[1].from)
-      // Inside a quote, the lines of a block start with the quote's own marks.
-      const tex = ref.name === 'BlockMath' ? source.replace(/^[ \t]*(>[ \t]?)+/gm, '') : source
+      // Inside a quote, the lines of a block start with the quote's own
+      // marks, which the parser points out. A line of the formula itself
+      // may also start with ">", and that one is math.
+      let tex = ''
+      let at = marks[0].to
+      for (const quote of ref.node.getChildren('QuoteMark')) {
+        if (quote.from < at || quote.to > marks[1].from) continue
+        tex += doc.sliceString(at, quote.from)
+        at = /[ \t]/.test(doc.sliceString(quote.to, quote.to + 1)) ? quote.to + 1 : quote.to
+      }
+      tex += doc.sliceString(at, marks[1].from)
       if (tex.trim() === '') return
       const display = marks[0].to - marks[0].from === 2
 
