@@ -7,7 +7,7 @@
 
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
-import type { RunEvent, RunRequest, RunTools } from './run'
+import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
 import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
@@ -190,8 +190,10 @@ export interface StemmaApi {
     stop(id: number): Promise<void>
     /** Sends text to the input of a running program. Null ends its input. */
     input(id: number, text: string | null): Promise<void>
-    /** The Python and C++ compiler that runs use with the current settings. */
+    /** The Python and the C and C++ compilers that runs use with the current settings. */
     tools(): Promise<RunTools>
+    /** Every installation of the language found on the computer, for the settings to offer. */
+    choices(language: RunLanguage): Promise<ToolChoice[]>
     onEvent(listener: (event: RunEvent) => void): () => void
   }
   tex: {
@@ -307,6 +309,7 @@ export const IPC = {
   runStop: 'run:stop',
   runInput: 'run:input',
   runTools: 'run:tools',
+  runChoices: 'run:choices',
   runEvent: 'run:event',
   texBuild: 'tex:build',
   texStop: 'tex:stop',

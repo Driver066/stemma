@@ -5,7 +5,7 @@ import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
 import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
 import type { CodeStyle, DisplayMathStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
 import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
-import type { RunTools, ToolInfo } from '../../../shared/run'
+import type { RunLanguage, RunTools, ToolChoice, ToolInfo } from '../../../shared/run'
 import {
   DEFAULT_CPP_FLAGS,
   DEFAULT_C_FLAGS,
@@ -442,36 +442,142 @@ function ServerStatus() {
   )
 }
 
+type ToolKey = 'pythonPath' | 'cppCompiler' | 'cCompiler'
+
+const CUSTOM = '\u0000custom'
+
+/** The installations of a language found on the computer, looked for again when `generation` changes. */
+function useToolChoices(language: RunLanguage, generation: number): ToolChoice[] | null {
+  const [choices, setChoices] = useState<ToolChoice[] | null>(null)
+  useEffect(() => {
+    let current = true
+    setChoices(null)
+    void window.stemma.run
+      .choices(language)
+      .then((found) => {
+        if (current) setChoices(found)
+      })
+      .catch(() => {
+        if (current) setChoices([])
+      })
+    return () => {
+      current = false
+    }
+  }, [language, generation])
+  return choices
+}
+
+/**
+ * Picks the Python or compiler that runs use: found automatically, one of
+ * the installations found on the computer, or a command or path typed in.
+ */
+function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: string; placeholder: string; tool: ToolInfo | undefined }) {
+  useLocale()
+  const settings = useSettings()
+  const value = settings[props.settingKey]
+  const [generation, setGeneration] = useState(0)
+  const choices = useToolChoices(props.language, generation)
+  // Chosen to type a path, before anything is typed.
+  const [typing, setTyping] = useState(false)
+  const isChoice = (choice: ToolChoice, file: string | null): boolean =>
+    file !== null && (choice.path === file || choice.aliases.includes(file))
+  const chosen = choices?.find((choice) => isChoice(choice, value.trim()))
+  const selected = typing || (value.trim() !== '' && !chosen) ? CUSTOM : value.trim() === '' ? '' : (chosen?.path ?? CUSTOM)
+  const inUse = props.tool?.path ?? null
+  const describe = (choice: ToolChoice): string => {
+    const name = `${choice.label ? `${choice.label} · ` : ''}${choice.version} — ${choice.path}`
+    return isChoice(choice, inUse) ? t('settings.tool.inUse', { name }) : name
+  }
+  // While the list is still being looked for, a path in the settings shows as it is.
+  const pending = choices === null && value.trim() !== '' && !typing
+  return (
+    <>
+      <div className="settings-tool-row">
+        <select
+          className="settings-select settings-tool-select"
+          aria-label={props.label}
+          value={pending ? value : selected}
+          onChange={(event) => {
+            const next = event.target.value
+            if (next === CUSTOM) {
+              setTyping(true)
+              return
+            }
+            setTyping(false)
+            void updateSettings({ [props.settingKey]: next })
+          }}
+        >
+          <option value="">
+            {value.trim() === '' && inUse ? t('settings.tool.automaticUsing', { path: inUse }) : t('settings.tool.automatic')}
+          </option>
+          {pending && <option value={value}>{value}</option>}
+          {choices === null && !pending && (
+            <option value={CUSTOM + 'looking'} disabled>
+              {t('settings.tool.looking')}
+            </option>
+          )}
+          {choices?.map((choice) => (
+            <option key={choice.path} value={choice.path}>
+              {describe(choice)}
+            </option>
+          ))}
+          <option value={CUSTOM}>{t('settings.tool.custom')}</option>
+        </select>
+        <button
+          type="button"
+          className="settings-button"
+          title={t('settings.tool.rescan')}
+          onClick={() => setGeneration((next) => next + 1)}
+        >
+          {t('settings.tool.rescanShort')}
+        </button>
+      </div>
+      {selected === CUSTOM && !pending && (
+        <input
+          type="text"
+          className="settings-text"
+          aria-label={props.label}
+          value={value}
+          placeholder={props.placeholder}
+          spellCheck={false}
+          autoFocus={typing && value === ''}
+          onChange={(event) => void updateSettings({ [props.settingKey]: event.target.value })}
+        />
+      )}
+      <ToolStatus tool={props.tool} />
+    </>
+  )
+}
+
 function RunSettings() {
   useLocale()
   const settings = useSettings()
   const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler)
-  const field = (key: 'pythonPath' | 'cppCompiler' | 'cppFlags' | 'cCompiler' | 'cFlags', placeholder: string): ReactNode => (
+  const flags = (key: 'cppFlags' | 'cFlags', placeholder: string): ReactNode => (
     <input
       type="text"
       className="settings-text"
-      aria-label={t(`settings.${key === 'pythonPath' ? 'python' : key}`)}
+      aria-label={t(`settings.${key}`)}
       value={settings[key]}
       placeholder={placeholder}
       spellCheck={false}
       onChange={(event) => void updateSettings({ [key]: event.target.value })}
     />
   )
+  const darwin = window.stemma.platform === 'darwin'
   return (
     <>
       <Group title="Python">
         <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
-          {field('pythonPath', 'python3')}
-          <ToolStatus tool={tools?.python} />
+          <ToolPicker language="python" settingKey="pythonPath" label={t('settings.python')} placeholder="python3" tool={tools?.python} />
         </Setting>
       </Group>
       <Group title="C++">
         <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
-          {field('cppCompiler', window.stemma.platform === 'darwin' ? 'clang++' : 'g++')}
-          <ToolStatus tool={tools?.cpp} />
+          <ToolPicker language="cpp" settingKey="cppCompiler" label={t('settings.cppCompiler')} placeholder={darwin ? 'clang++' : 'g++'} tool={tools?.cpp} />
         </Setting>
         <Setting label={t('settings.cppFlags')} hint={t('settings.cppFlags.hint')} stacked>
-          {field('cppFlags', DEFAULT_CPP_FLAGS)}
+          {flags('cppFlags', DEFAULT_CPP_FLAGS)}
           {settings.cppFlags !== DEFAULT_CPP_FLAGS && (
             <button
               type="button"
@@ -485,11 +591,10 @@ function RunSettings() {
       </Group>
       <Group title="C">
         <Setting label={t('settings.cCompiler')} hint={t('settings.cCompiler.hint')} stacked>
-          {field('cCompiler', window.stemma.platform === 'darwin' ? 'clang' : 'gcc')}
-          <ToolStatus tool={tools?.c} />
+          <ToolPicker language="c" settingKey="cCompiler" label={t('settings.cCompiler')} placeholder={darwin ? 'clang' : 'gcc'} tool={tools?.c} />
         </Setting>
         <Setting label={t('settings.cFlags')} hint={t('settings.cFlags.hint')} stacked>
-          {field('cFlags', DEFAULT_C_FLAGS)}
+          {flags('cFlags', DEFAULT_C_FLAGS)}
           {settings.cFlags !== DEFAULT_C_FLAGS && (
             <button
               type="button"

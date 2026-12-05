@@ -96,6 +96,7 @@ const api: StemmaApi = {
     stop: (id) => ipcRenderer.invoke(IPC.runStop, id),
     input: (id, text) => ipcRenderer.invoke(IPC.runInput, id, text),
     tools: () => ipcRenderer.invoke(IPC.runTools),
+    choices: (language) => ipcRenderer.invoke(IPC.runChoices, language),
     onEvent(listener) {
       const handler = (_event: Electron.IpcRendererEvent, runEvent: RunEvent): void =>
         listener(runEvent)

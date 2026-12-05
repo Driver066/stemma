@@ -37,6 +37,17 @@ export interface ToolInfo {
   version: string | null
 }
 
+/** An installation that the settings offer for a language. */
+export interface ToolChoice {
+  path: string
+  /** The first line of what it says about its version. */
+  version: string
+  /** Where it comes from, such as `conda: base`, when that is not plain from its path. */
+  label?: string
+  /** Other paths of the same program, such as `python3` beside `python3.12`. */
+  aliases: string[]
+}
+
 export interface RunTools {
   python: ToolInfo
   cpp: ToolInfo

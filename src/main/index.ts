@@ -17,6 +17,7 @@ import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToS
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
+import { toolChoices } from './toolChoices'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -330,6 +331,9 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+  ipcMain.handle(IPC.runChoices, (_event, language: unknown) =>
+    language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, workspaceRoot) : []
+  )
 
   /** What LaTeX builds need to know, sending their events to `sender`. */
   const texContext = (sender: Electron.WebContents): TexContext => {
