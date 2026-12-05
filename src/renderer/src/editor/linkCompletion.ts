@@ -145,7 +145,7 @@ export const fullWidthBrackets = EditorState.transactionFilter.of((tr) => {
  * link that `【【` opened. Not in code or math.
  */
 export const fullWidthClose = EditorState.transactionFilter.of((tr) => {
-  if (!tr.docChanged || !tr.isUserEvent('input') || tr.startState.selection.ranges.length > 1) return tr
+  if (!tr.docChanged || !tr.isUserEvent('input.type') || tr.startState.selection.ranges.length > 1) return tr
   const start = tr.startState.selection.main
   if (!start.empty) return tr
   let typed = ''
