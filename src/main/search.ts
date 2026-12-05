@@ -74,10 +74,17 @@ function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'pre
   }
 }
 
-/** Finds the lines of one file's text that contain `needle`, ignoring case. */
-export function matchLines(relPath: string, text: string, needle: string): TextMatch[] {
+/**
+ * Finds the lines of one file's text that contain `needle`, ignoring case.
+ * `more` is true if the file has more matching lines than are returned.
+ */
+export function matchLines(
+  relPath: string,
+  text: string,
+  needle: string
+): { matches: TextMatch[]; more: boolean } {
   const lowerNeedle = needle.toLowerCase()
-  if (!text.toLowerCase().includes(lowerNeedle)) return []
+  if (!text.toLowerCase().includes(lowerNeedle)) return { matches: [], more: false }
   const matches: TextMatch[] = []
   const lines = text.split(/\r\n|\r|\n/)
   for (let index = 0; index < lines.length; index++) {
@@ -89,6 +96,7 @@ export function matchLines(relPath: string, text: string, needle: string): TextM
       lower.length === line.length ? lowerNeedle : needle
     )
     if (column === -1) continue
+    if (matches.length === SEARCH_LIMITS.matchesPerFile) return { matches, more: true }
     matches.push({
       path: relPath,
       line: index + 1,
@@ -96,9 +104,8 @@ export function matchLines(relPath: string, text: string, needle: string): TextM
       length: needle.length,
       ...preview(line, column)
     })
-    if (matches.length === SEARCH_LIMITS.matchesPerFile) break
   }
-  return matches
+  return { matches, more: false }
 }
 
 /**
@@ -114,6 +121,7 @@ export async function searchText(
   const needle = query.slice(0, SEARCH_LIMITS.query)
   if (needle.trim() === '') return { matches: [], truncated: false }
   const matches: TextMatch[] = []
+  let truncated = false
   for (const relPath of await listFiles(root, isCancelled)) {
     if (isCancelled()) return { matches: [], truncated: false }
     let text: string
@@ -127,10 +135,12 @@ export async function searchText(
     } catch {
       continue
     }
-    for (const match of matchLines(relPath, text, needle)) {
+    const found = matchLines(relPath, text, needle)
+    if (found.more) truncated = true
+    for (const match of found.matches) {
       if (matches.length === SEARCH_LIMITS.matches) return { matches, truncated: true }
       matches.push(match)
     }
   }
-  return { matches, truncated: false }
+  return { matches, truncated }
 }

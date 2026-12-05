@@ -118,6 +118,8 @@ export function App() {
       />
       {workspace && searching && (
         <QuickOpen
+          // Results belong to one folder; a new folder starts a new search.
+          key={workspace.root}
           onClose={() => setSearching(false)}
           onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
         />

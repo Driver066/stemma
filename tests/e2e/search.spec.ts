@@ -139,6 +139,41 @@ test('finds and replaces in a note with the find bar', async () => {
   await expect(panel.locator('.cm-content')).toBeFocused()
 })
 
+test('decorates only the visible lines of a long code block', async () => {
+  const code = Array.from({ length: 3000 }, (_, index) => `x${index} = ${index}`).join('\n')
+  await fs.writeFile(path.join(workspace, 'long.md'), `Top\n\n\`\`\`python\n${code}\n\`\`\`\n\nEnd\n`)
+  await treeItem('long.md').click()
+  const panel = editor('long.md')
+  const lines = panel.locator('.cm-code-line')
+  await expect(lines.first()).toHaveClass(/cm-code-line-first/)
+  expect(await lines.count()).toBeLessThan(300)
+
+  // The end of the block is styled as its end once it scrolls into view.
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await expect(panel.locator('.cm-code-line-last')).toBeVisible()
+  expect(await lines.count()).toBeLessThan(300)
+})
+
+test('starts the search over when another folder is opened', async () => {
+  const other = path.join(base, 'other')
+  await fs.mkdir(other)
+  await fs.writeFile(path.join(other, 'elsewhere.md'), 'Elsewhere\n')
+  await searchButton().click()
+  await searchBox().fill('hw1')
+  await expect(option(/hw1\.md/)).toBeVisible()
+
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, other)
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'open-folder')
+  )
+  await expect(page.locator('.search-button')).toHaveText('other')
+  // Nothing from the folder that was left can be chosen any more.
+  await expect(option(/hw1\.md/)).toHaveCount(0)
+})
+
 test('shows the find bar in the interface language', async () => {
   await app.close()
   await launch('zh-CN')
