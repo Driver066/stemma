@@ -524,6 +524,44 @@ button {
   border-top-left-radius: 8px;
 }
 
+/* The edge between the sidebar and the notes, wider than it looks so that it is easy to catch. */
+.sidebar-resizer {
+  flex: none;
+  position: relative;
+  z-index: 5;
+  width: 8px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background-color 120ms ease 80ms;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+.sidebar-resizer[data-dragging]::after {
+  background: var(--accent);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+body.resizing-sidebar,
+body.resizing-sidebar * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
 /* ---- Sidebar views ------------------------------------------------------- */
 
 .sidebar {
