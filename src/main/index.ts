@@ -306,8 +306,8 @@ function registerIpc(): void {
       send: (which, message) => {
         if (!page.isDestroyed()) page.send(IPC.lspMessage, which, message)
       },
-      exited: (which) => {
-        if (!page.isDestroyed()) page.send(IPC.lspExit, which)
+      exited: (which, crashed) => {
+        if (!page.isDestroyed()) page.send(IPC.lspExit, which, crashed)
       }
     })
   })

@@ -156,8 +156,8 @@ export interface StemmaApi {
     find(language: ServerLanguage): Promise<string | null>
     send(language: ServerLanguage, message: string): void
     onMessage(listener: (language: ServerLanguage, message: string) => void): () => void
-    /** A server ended; it starts again the next time it is asked for. */
-    onExit(listener: (language: ServerLanguage) => void): () => void
+    /** A server ended: `crashed` unless it was stopped on purpose, as when its settings changed. */
+    onExit(listener: (language: ServerLanguage, crashed: boolean) => void): () => void
   }
   terminal: {
     /** Starts the user's shell in the open folder. Resolves to its id and the shell's name. */

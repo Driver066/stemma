@@ -22,6 +22,12 @@ const states = new Map<ServerLanguage, ServerState>()
 const handlers = new Map<ServerLanguage, Set<(message: string) => void>>()
 const listeners = new Set<() => void>()
 let root: string | null = null
+/** When each server last ended on its own, so that one that keeps failing is given up on. */
+const crashes = new Map<ServerLanguage, number[]>()
+
+/** A server that ends on its own this often in this long is not started again until the folder changes. */
+const CRASH_LIMIT = 3
+const CRASH_WINDOW_MS = 60_000
 
 function notify(): void {
   for (const listener of [...listeners]) listener()
@@ -37,10 +43,25 @@ window.stemma.languageServer.onMessage((language, message) => {
   for (const handler of [...(handlers.get(language) ?? [])]) handler(message)
 })
 
-window.stemma.languageServer.onExit((language) => {
+window.stemma.languageServer.onExit((language, crashed) => {
   const state = states.get(language)
-  states.delete(language)
   if (state?.kind === 'ready') state.client.disconnect()
+  if (!crashed) {
+    // Stopped on purpose, as when its settings changed: it starts afresh the next time.
+    crashes.delete(language)
+    states.delete(language)
+  } else {
+    const now = Date.now()
+    const recent = [...(crashes.get(language) ?? []), now].filter((time) => now - time < CRASH_WINDOW_MS)
+    crashes.set(language, recent)
+    // A server that fails before it is ready, or keeps failing, would only fail again.
+    if (state?.kind === 'starting' || recent.length >= CRASH_LIMIT) {
+      console.error(`The ${language} language server stopped and will not be started again for this folder.`)
+      states.set(language, { kind: 'unavailable', missing: '' })
+    } else {
+      states.delete(language)
+    }
+  }
   notify()
 })
 
@@ -50,6 +71,7 @@ export function setServerRoot(next: string | null): void {
   root = next
   for (const state of states.values()) if (state.kind === 'ready') state.client.disconnect()
   states.clear()
+  crashes.clear()
   notify()
 }
 

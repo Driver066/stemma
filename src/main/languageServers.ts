@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { ServerLanguage, ServerStatus } from '../shared/languageServer'
+import { splitArguments } from '../shared/run'
 import type { Settings } from '../shared/settings'
 import { environment, findTools, locate } from './runner'
 
@@ -23,12 +24,14 @@ export interface ServerHost {
   settings: Settings
   /** Passes a message from a server to the page. */
   send(language: ServerLanguage, message: string): void
-  /** Tells the page that a server ended. */
-  exited(language: ServerLanguage): void
+  /** Tells the page that a server ended: `crashed` unless it was stopped on purpose. */
+  exited(language: ServerLanguage, crashed: boolean): void
 }
 
 const servers = new Map<ServerLanguage, Server>()
 let host: ServerHost | null = null
+/** Counts stops, so that a start that was still looking for its program when servers stopped does not go on. */
+let generation = 0
 
 /** How a server is started, or why it cannot be. */
 async function command(
@@ -73,7 +76,9 @@ export async function startServer(language: ServerLanguage, next: ServerHost): P
   if (host && host.root !== next.root) stopServers()
   host = next
   if (servers.has(language)) return { available: true }
+  const started = generation
   const how = await command(language)
+  if (started !== generation) throw new Error('The language servers were stopped while this one started.')
   if ('missing' in how) return { available: false, missing: how.missing }
   if (servers.has(language)) return { available: true }
 
@@ -85,10 +90,13 @@ export async function startServer(language: ServerLanguage, next: ServerHost): P
   const ended = (): void => {
     if (servers.get(language) !== server) return
     servers.delete(language)
-    host?.exited(language)
+    child.kill()
+    host?.exited(language, true)
   }
   child.on('exit', ended)
   child.on('error', ended)
+  // A server that ends while a message is being written breaks the pipe.
+  child.stdin.on('error', ended)
   return { available: true }
 }
 
@@ -208,13 +216,29 @@ export function sendToServer(language: ServerLanguage, body: string): void {
   write(server, body)
 }
 
-/** The compiler options of the settings that matter for reading code: the standard and the include folders. */
+/** Options that take what follows as their value when it is not joined to them. */
+const SEPARATE_VALUE = new Set(['-I', '-D', '-U', '-isystem', '-iquote', '-include'])
+
+/**
+ * The compiler options of the settings that matter for reading code: the
+ * standard, the include folders and the macros, each with its value.
+ */
 export function fallbackFlags(flags: string): string[] {
-  const wanted = flags.split(/\s+/).filter((flag) => /^-(std=|I|D|isystem)/.test(flag))
+  const args = splitArguments(flags)
+  const wanted: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (SEPARATE_VALUE.has(arg)) {
+      if (i + 1 < args.length) wanted.push(arg, args[++i])
+    } else if (/^-(std=|I|D|U|isystem|iquote|include)./.test(arg)) {
+      wanted.push(arg)
+    }
+  }
   return wanted.some((flag) => flag.startsWith('-std=')) ? wanted : ['-std=c++17', ...wanted]
 }
 
 export function stopServers(): void {
+  generation++
   for (const language of [...servers.keys()]) stopServer(language)
 }
 
@@ -224,5 +248,5 @@ export function stopServer(language: ServerLanguage): void {
   if (!server) return
   servers.delete(language)
   server.child.kill()
-  host?.exited(language)
+  host?.exited(language, false)
 }

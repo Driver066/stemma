@@ -71,7 +71,8 @@ const api: StemmaApi = {
       return () => ipcRenderer.removeListener(IPC.lspMessage, handler)
     },
     onExit: (listener) => {
-      const handler = (_event: Electron.IpcRendererEvent, language: ServerLanguage): void => listener(language)
+      const handler = (_event: Electron.IpcRendererEvent, language: ServerLanguage, crashed: boolean): void =>
+        listener(language, crashed === true)
       ipcRenderer.on(IPC.lspExit, handler)
       return () => ipcRenderer.removeListener(IPC.lspExit, handler)
     }
