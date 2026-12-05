@@ -295,6 +295,27 @@ describe('calculate', () => {
     expect(evaluateMath('x^2 = -1', new Map())).toEqual({ kind: 'failure', reason: 'no-solution' })
   })
 
+  it('finds the unit of a solved symbol from sums, and says when no unit would do', () => {
+    const none = new Map<string, number>()
+    expect(evaluateMath('x + 1\\,\\mathrm{s} = 3\\,\\mathrm{s}', quantitiesIn([]))).toMatchObject({
+      kind: 'solved',
+      text: ' \\quad\\Rightarrow\\quad x = 2\\,\\mathrm{s}'
+    })
+    const known = quantitiesIn(['v = 2\\,\\mathrm{m/s}', 't = 3\\,\\mathrm{s}'])
+    expect(evaluateMath('5\\,\\mathrm{m} = x + v t', known)).toMatchObject({ kind: 'solved', text: expect.stringContaining('x = -1\\,\\mathrm{m}') })
+    expect(evaluateMath('x = 2\\,\\mathrm{s} + 3\\,\\mathrm{m}', none)).toMatchObject({ kind: 'failure', reason: 'units' })
+    expect(evaluateMath('x = \\sin(2\\,\\mathrm{s})', none)).toMatchObject({ kind: 'failure', reason: 'units' })
+    // A unit fixed one way and contradicted another.
+    expect(evaluateMath('x + 1\\,\\mathrm{s} = 3\\,\\mathrm{m}', none)).toMatchObject({ kind: 'failure', reason: 'units' })
+  })
+
+  it('keeps the unit of a symbol given again from itself', () => {
+    const known = quantitiesIn(['t = 2\\,\\mathrm{s}', 't = 2t'])
+    expect(known.values.get('t')).toBe(4)
+    expect(evaluateMath('\\frac{1}{t} =', known)).toMatchObject({ kind: 'value', text: ' 0.25\\,\\mathrm{1/s}' })
+    expect(quantitiesIn(['t = 2\\,\\mathrm{s}', 't = 5']).units.has('t')).toBe(false)
+  })
+
   it('solves an equation of a form for the symbol left out', () => {
     const [equation] = equationsOf('K = \\frac{1}{2} m v^{2}', ['K', 'm', 'v'])
     expect(equation.symbols).toEqual(['K', 'm', 'v'])

@@ -205,3 +205,109 @@ export function checkDimensions(sides: readonly Expr[], units: UnitTable): Dimen
   }
   return unknown || known === null ? { kind: 'unknown' } : { kind: 'agree', dimension: known }
 }
+
+/**
+ * The unit of an expression as a function of the unit D of one symbol in
+ * it: `a + k D`, with D's powers counted k times, as m/s · D for `x / t`.
+ */
+interface Affine {
+  a: Dimension
+  k: number
+}
+
+/** That `k D = c` must hold for the expression to make sense. */
+interface Constraint {
+  k: number
+  c: Dimension
+  left: Affine
+  right: Affine
+}
+
+const NONE: Affine = { a: DIMENSIONLESS, k: 0 }
+
+function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Constraint[]): Affine | null {
+  const of = (part: Expr): Affine | null => affineOf(part, units, unknown, constraints)
+  const same = (left: Affine | null, right: Affine | null): void => {
+    if (left && right) constraints.push({ k: left.k - right.k, c: times(right.a, left.a, -1), left, right })
+  }
+  const combine = (left: Affine | null, right: Affine | null, sign: number): Affine | null =>
+    left && right ? { a: times(left.a, right.a, sign), k: left.k + sign * right.k } : null
+  const raise = (base: Affine | null, power: number | null): Affine | null => {
+    if (base && base.k === 0 && sameDimension(base.a, DIMENSIONLESS)) return NONE
+    return base && power !== null ? { a: scale(base.a, power), k: base.k * power } : null
+  }
+  switch (expr.kind) {
+    case 'number':
+      return expr.value === 0 ? null : NONE
+    case 'constant':
+      return NONE
+    case 'symbol': {
+      if (expr.name === unknown) return { a: DIMENSIONLESS, k: 1 }
+      const dimension = units.get(expr.name) ?? dotted(expr.name, units)
+      return dimension ? { a: dimension, k: 0 } : null
+    }
+    case 'add':
+    case 'subtract': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      same(left, right)
+      return left ?? right
+    }
+    case 'multiply':
+    case 'divide':
+      return combine(of(expr.left), of(expr.right), expr.kind === 'multiply' ? 1 : -1)
+    case 'negate':
+      return of(expr.operand)
+    case 'factorial':
+      same(of(expr.operand), NONE)
+      return NONE
+    case 'power': {
+      const base = of(expr.base)
+      same(of(expr.exponent), NONE)
+      return raise(base, exponentValue(expr.exponent))
+    }
+    case 'root': {
+      const index = exponentValue(expr.index)
+      return raise(of(expr.radicand), index === null ? null : 1 / index)
+    }
+    case 'call': {
+      const argument = of(expr.argument)
+      if (expr.fn === 'abs') return argument
+      same(argument, NONE)
+      return NONE
+    }
+    case 'derivative':
+      return combine(of(expr.of), raise(of(expr.by), expr.order), -1)
+    case 'integral':
+      return expr.over.reduce<Affine | null>((result, variable) => combine(result, of(variable), 1), of(expr.integrand))
+    case 'sum':
+      return of(expr.term)
+    case 'nabla':
+      return combine(of(expr.operand), { a: METRE, k: 0 }, -1)
+    case 'unit':
+      return { a: expr.dimension, k: 0 }
+  }
+}
+
+/**
+ * The unit a symbol must have for the sides of an equation, and every sum
+ * and function in it, to agree: from `x + 1\,\mathrm{s} = 3\,\mathrm{s}`,
+ * seconds. Null when nothing in the equation fixes it. Throws a
+ * DimensionError when no unit would do, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`.
+ */
+export function unitOfSymbol(sides: readonly Expr[], unknown: string, units: UnitTable): Dimension | null {
+  const constraints: Constraint[] = []
+  const affine = sides.map((side) => affineOf(side, units, unknown, constraints))
+  for (let i = 1; i < affine.length; i++) {
+    const [left, right] = [affine[0], affine[i]]
+    if (left && right) constraints.push({ k: left.k - right.k, c: times(right.a, left.a, -1), left, right })
+  }
+  const close = (a: Dimension, b: Dimension): boolean => a.every((value, i) => Math.abs(value - b[i]) < 1e-9)
+  const fixing = constraints.find((constraint) => Math.abs(constraint.k) > 1e-9)
+  const dimension = fixing ? fixing.c.map((value) => Number((value / fixing.k).toFixed(9)) || 0) : null
+  for (const constraint of constraints) {
+    if (close(dimension ? scale(dimension, constraint.k) : DIMENSIONLESS, constraint.c)) continue
+    const at = (side: Affine): Dimension => (dimension ? times(side.a, dimension, side.k) : side.a)
+    throw new DimensionError('the terms have different units', at(constraint.left), at(constraint.right))
+  }
+  return dimension
+}

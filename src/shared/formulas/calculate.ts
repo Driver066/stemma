@@ -2,7 +2,7 @@ import { evaluate, EvalError, isVector, solveFor } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
-import { checkDimensions, DIMENSIONLESS, DimensionError, dimensionOf, dimensionUnitLatex, sameDimension } from './units'
+import { checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, sameDimension, unitOfSymbol } from './units'
 import type { Dimension } from './units'
 import { findSymbols } from './latex'
 
@@ -196,15 +196,18 @@ export function quantitiesIn(math: readonly string[]): Known {
       // Not a number yet: it uses a symbol without a value.
       continue
     }
-    units.delete(name)
+    // The unit comes from the units before this one, as the value does: `t = 2t` keeps t's unit.
     // A plain number, as in `m = 2`, says nothing about the unit.
-    if (!hasUnit(sides[1], units)) continue
-    try {
-      const dimension = dimensionOf(sides[1], units)
-      if (dimension) units.set(name, dimension)
-    } catch (error) {
-      if (!(error instanceof DimensionError)) throw error
+    let dimension: Dimension | null = null
+    if (hasUnit(sides[1], units)) {
+      try {
+        dimension = dimensionOf(sides[1], units)
+      } catch (error) {
+        if (!(error instanceof DimensionError)) throw error
+      }
     }
+    if (dimension) units.set(name, dimension)
+    else units.delete(name)
   }
   return { values, units }
 }
@@ -265,33 +268,17 @@ function quantityLatex(value: number, dimension: Dimension | null): string {
 }
 
 /**
- * The unit the unknown of an equation must have for its sides to agree, or
- * null if that cannot be told. The unit of a side is a linear function of
- * the unknown's, found by trying the unknown with no unit and with kg.
+ * The unit the unknown of an equation must have for its sides, and every
+ * sum and function in it, to agree, or null if that cannot be told. Throws
+ * a DimensionError when no unit would do.
  */
 export function unitOfUnknown(sides: readonly Expr[], unknown: string, units: ReadonlyMap<string, Dimension>): Dimension | null {
   if (sides.length !== 2) return null
-  const at = (dimension: Dimension): [Dimension, Dimension] | null => {
-    const table = new Map(units).set(unknown, dimension)
-    try {
-      const [left, right] = sides.map((side) => dimensionOf(side, table))
-      return left && right ? [left, right] : null
-    } catch (error) {
-      if (error instanceof DimensionError) return null
-      throw error
-    }
-  }
-  const none = DIMENSIONLESS
-  const kg = none.map((_, i) => (i === 0 ? 1 : 0))
-  const [zero, one] = [at(none), at(kg)]
-  if (!zero || !one) return null
-  // left(d) - right(d) = c + k d, with c and k found from d = 0 and d = kg.
-  const c = zero[0].map((value, i) => value - zero[1][i])
-  const k = one[0][0] - one[1][0] - c[0]
-  if (Math.abs(k) < 1e-9) return null
-  const dimension = c.map((value) => (value === 0 ? 0 : -value / k))
-  const check = at(dimension)
-  return check && sameDimension(check[0], check[1]) ? dimension : null
+  const dimension = unitOfSymbol(sides, unknown, units)
+  if (!dimension) return null
+  const table = new Map(units).set(unknown, dimension)
+  const [left, right] = sides.map((side) => dimensionOf(side, table))
+  return left && right && sameDimension(left, right) ? dimension : null
 }
 
 function failureOf(error: unknown): MathResult {
@@ -351,9 +338,11 @@ export function evaluateMath(source: string, known: Known | ReadonlyMap<string, 
     }
     if (missing.length === 1) {
       const unknown = missing[0]
+      // Units that cannot agree, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`, are said before solving.
+      const unit = unitOfUnknown(sides, unknown, units)
       const value = solveFor(sides, unknown, values)
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
-      const result = quantityLatex(value, unitOfUnknown(sides, unknown, units))
+      const result = quantityLatex(value, unit)
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
       const text =
