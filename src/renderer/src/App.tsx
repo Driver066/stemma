@@ -116,9 +116,11 @@ export function App() {
             toggleOutput()
             break
           case 'new-terminal':
-            void newTerminal()
+            // A terminal opens in the open folder, in the panel that only a folder has.
+            if (workspaceRef.current) void newTerminal()
             break
           case 'toggle-terminal': {
+            if (!workspaceRef.current) break
             const { open, view } = getOutput()
             if (open && view === 'terminal') setOutputOpen(false)
             else showTerminal()

@@ -10,8 +10,24 @@ import type { TerminalEvent } from '../shared/terminal'
  * work as they would there.
  */
 
-const terminals = new Map<number, IPty>()
+interface Running {
+  pty: IPty
+  /** Output sent to the page that it has not yet drawn, in characters. */
+  unacknowledged: number
+  paused: boolean
+}
+
+const terminals = new Map<number, Running>()
 let nextId = 1
+
+/**
+ * A program that prints without end, such as `yes`, is paused while the
+ * page is this far behind in drawing its output, and goes on once the page
+ * has caught up to the lower mark. Without this its output would pile up
+ * faster than it is drawn.
+ */
+const PAUSE_AT = 1_000_000
+const RESUME_AT = 100_000
 
 /** The user's shell, and the arguments that make it read their login settings. */
 function shell(): { file: string; args: string[] } {
@@ -41,10 +57,15 @@ function environment(): Record<string, string> {
  * package ships without the permission to run, so that no shell starts.
  * The permission is given once here.
  */
-let helperChecked = false
-async function allowSpawnHelper(): Promise<void> {
-  if (helperChecked || process.platform !== 'darwin') return
-  helperChecked = true
+let helperReady: Promise<void> | null = null
+function allowSpawnHelper(): Promise<void> {
+  // Shared, so that a second terminal started meanwhile waits for it too.
+  helperReady ??= prepareSpawnHelper()
+  return helperReady
+}
+
+async function prepareSpawnHelper(): Promise<void> {
+  if (process.platform !== 'darwin') return
   try {
     const root = path.join(path.dirname(require.resolve('node-pty')), '..')
     for (const dir of [`prebuilds/darwin-${process.arch}`, 'build/Release']) {
@@ -78,7 +99,8 @@ export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions)
     cwd: cwd ?? os.homedir(),
     env: environment()
   })
-  terminals.set(id, process_)
+  const running: Running = { pty: process_, unacknowledged: 0, paused: false }
+  terminals.set(id, running)
 
   // Output is passed on in batches, so that a flood of it does not flood the page.
   let pending = ''
@@ -92,6 +114,11 @@ export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions)
   process_.onData((data) => {
     pending += data
     timer ??= setTimeout(flush, 8)
+    running.unacknowledged += data.length
+    if (!running.paused && running.unacknowledged > PAUSE_AT) {
+      running.paused = true
+      process_.pause()
+    }
   })
   process_.onExit(({ exitCode }) => {
     if (timer) clearTimeout(timer)
@@ -104,14 +131,25 @@ export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions)
 }
 
 export function writeTerminal(id: number, data: string): void {
-  terminals.get(id)?.write(data)
+  terminals.get(id)?.pty.write(data)
+}
+
+/** The page has drawn `length` more characters of a terminal's output. */
+export function acknowledgeTerminal(id: number, length: number): void {
+  const running = terminals.get(id)
+  if (!running || !Number.isFinite(length)) return
+  running.unacknowledged = Math.max(0, running.unacknowledged - length)
+  if (running.paused && running.unacknowledged < RESUME_AT) {
+    running.paused = false
+    running.pty.resume()
+  }
 }
 
 export function resizeTerminal(id: number, cols: number, rows: number): void {
   const terminal = terminals.get(id)
   if (!terminal || !Number.isFinite(cols) || !Number.isFinite(rows)) return
   try {
-    terminal.resize(Math.max(2, Math.floor(cols)), Math.max(1, Math.floor(rows)))
+    terminal.pty.resize(Math.max(2, Math.floor(cols)), Math.max(1, Math.floor(rows)))
   } catch {
     // The shell may have just exited.
   }
@@ -122,7 +160,7 @@ export function killTerminal(id: number): void {
   if (!terminal) return
   terminals.delete(id)
   try {
-    terminal.kill()
+    terminal.pty.kill()
   } catch {
     // Already gone.
   }
