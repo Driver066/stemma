@@ -2,7 +2,14 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. Only 0.1.0 and 0.5.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0 and 0.6.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.6.0: Sandbox and themes
+
+- **Sandbox:** File > Open Sandbox (also on the welcome screen) opens a temporary folder of samples, one numbered folder per feature, each with a guide and files to try it on, in English or Chinese to match the interface. A Sandbox badge in the title bar has a Leave button. The sandbox is deleted when you leave it, open another folder or quit.
+- **Theme:** Settings > Appearance > Theme chooses light, dark or the system's look. It applies at once, also to menus and the built-in browser.
+- **Dropping files into the file tree:** files and folders dragged from Finder or another file manager are copied in, onto a folder or into the top of the open folder. A name already taken gets a number, so nothing is replaced.
+- **Fix:** line numbers stay beside their lines after the font size or note width changes.
 
 ## 0.5.0: Programming
 
