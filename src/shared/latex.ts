@@ -108,7 +108,9 @@ export function texBuildStep(options: {
   if (tool === 'tectonic') {
     return {
       command,
-      args: ['--synctex', '--keep-logs', '--keep-intermediates', '--outdir', outDir, file]
+      // Tectonic stops at the first error and writes no PDF unless asked to
+      // go on, as latexmk does in nonstopmode.
+      args: ['-Z', 'continue-on-errors', '--synctex', '--keep-logs', '--keep-intermediates', '--outdir', outDir, file]
     }
   }
   return {

@@ -118,7 +118,7 @@ describe('texBuildStep', () => {
       texBuildStep({ tool: 'tectonic', engine: 'pdflatex', command: '/bin/tectonic', file: 'a.tex', outDir: '/b/2' })
     ).toEqual({
       command: '/bin/tectonic',
-      args: ['--synctex', '--keep-logs', '--keep-intermediates', '--outdir', '/b/2', 'a.tex']
+      args: ['-Z', 'continue-on-errors', '--synctex', '--keep-logs', '--keep-intermediates', '--outdir', '/b/2', 'a.tex']
     })
   })
 })
