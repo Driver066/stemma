@@ -13,6 +13,7 @@ import {
 import type { LanguageChoice, NoteWidth } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
+import { SnippetEditor } from './SnippetEditor'
 import { updateSettings, useSettings } from '../settings'
 
 const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
@@ -287,6 +288,16 @@ function MathSettings() {
             onChange={(mathSnippets) => void updateSettings({ mathSnippets })}
           />
         </Setting>
+        <Setting label={t('settings.builtInSnippets')} hint={t('settings.builtInSnippets.hint')}>
+          <Switch
+            label={t('settings.builtInSnippets')}
+            checked={settings.builtInSnippets}
+            onChange={(builtInSnippets) => void updateSettings({ builtInSnippets })}
+          />
+        </Setting>
+      </Group>
+      <Group title={t('settings.userSnippets')} hint={t('settings.userSnippets.hint')} plain>
+        <SnippetEditor />
       </Group>
       <Group title={t('settings.snippets')} hint={t('settings.snippets.hint')} plain>
         <SnippetList />

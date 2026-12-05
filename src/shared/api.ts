@@ -7,6 +7,7 @@
 
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { Settings } from './settings'
+import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
 
 export interface WorkspaceInfo {
   /** Absolute path of the workspace folder, for display only. */
@@ -127,6 +128,23 @@ export interface StemmaApi {
     /** Subscribes to settings changes. Returns an unsubscribe function. */
     onChange(listener: (settings: Settings) => void): () => void
   }
+  snippets: {
+    /** The user's own snippets as they were when the window loaded. */
+    initial: UserSnippets
+    /** Stores new snippets and variables and resolves to them as read. */
+    save(source: string, variables: string): Promise<UserSnippets>
+    /** Reads snippets and variables without storing them, to show what is wrong. */
+    check(source: string, variables: string): Promise<UserSnippets>
+    /** Asks for a LaTeX Suite data.json or snippets file and reads it. Null if none is chosen. */
+    pickImport(): Promise<ImportedSnippets | null>
+    /**
+     * Runs replacement function `index` of the stored snippets: its text,
+     * false when it declines, null when it fails. Synchronous, because a
+     * snippet expands while a key is being handled.
+     */
+    call(index: number, args: SnippetCall): string | false | null
+    onChange(listener: (snippets: UserSnippets) => void): () => void
+  }
   run: {
     /**
      * Runs or checks code, after stopping a run that is still going.
@@ -173,6 +191,12 @@ export const IPC = {
   readyToClose: 'app:ready-to-close',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
+  snippetsGet: 'snippets:get',
+  snippetsSave: 'snippets:save',
+  snippetsCheck: 'snippets:check',
+  snippetsImport: 'snippets:import',
+  snippetsCall: 'snippets:call',
+  snippetsChanged: 'snippets:changed',
   runStart: 'run:start',
   runStop: 'run:stop',
   runInput: 'run:input',

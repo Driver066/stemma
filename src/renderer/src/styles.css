@@ -1672,3 +1672,109 @@ button {
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* ---- The user's snippets ------------------------------------------------ */
+
+.snippet-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snippet-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snippet-spacer {
+  flex: 1;
+}
+
+.settings-button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.settings-button-primary:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.settings-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+
+.snippet-code {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.snippet-code .cm-editor {
+  height: 320px;
+  font-size: 13px;
+}
+
+.snippet-variables .snippet-code .cm-editor {
+  height: 120px;
+}
+
+.snippet-code .cm-editor.cm-focused {
+  outline: none;
+}
+
+.snippet-code:focus-within {
+  border-color: var(--accent);
+}
+
+.snippet-code .cm-placeholder {
+  color: var(--text-faint);
+}
+
+.snippet-status {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.snippet-status[data-ok='true'] {
+  color: var(--text-muted);
+}
+
+.snippet-problems {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.snippet-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--banner);
+  font-size: 13px;
+}
+
+.snippet-variables summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.snippet-variables[open] summary {
+  margin-bottom: 4px;
+}
+
+.snippet-variables .settings-hint {
+  margin: 0 0 8px;
+}
+
+.cheat-badge-mine {
+  background: var(--selection);
+  color: var(--accent);
+}
