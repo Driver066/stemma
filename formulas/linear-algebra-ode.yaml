@@ -1,6 +1,11 @@
-# Linear algebra and differential equations: matrices, vector spaces,
-# eigenvalues, inner products, first- and second-order equations, systems
-# and the Laplace transform.
+# Linear algebra and differential equations, following MATH 5520H (Axler's
+# "Linear Algebra Done Right" and an introduction to ODEs): matrices, vector
+# spaces and linear maps, quotients and duality, inner products and
+# adjoints, eigenvalues and Jordan form, determinants, spectral theorems and
+# decompositions, spectral graph theory, tensors; first- and second-order
+# equations, systems, Green functions, existence and uniqueness, series
+# solutions, Sturm-Liouville problems, distributions and the Laplace
+# transform.
 id: linear-algebra-ode
 name: { en: Linear Algebra and Differential Equations, zh: 线性代数与常微分方程 }
 formulas:
@@ -345,3 +350,558 @@ formulas:
         label: { en: impulse, zh: 冲激函数 }
       - latex: \mathcal{L}\{(f * g)(t)\} = F(s) G(s)
         label: { en: convolution, zh: 卷积 }
+
+  - id: dimension-formula
+    name: { en: Dimension of a sum of subspaces, zh: 子空间和的维数公式 }
+    aliases: [direct sum, 直和, Grassmann formula]
+    forms:
+      - latex: \dim(U + W) = \dim U + \dim W - \dim(U \cap W)
+      - latex: V = U \oplus W \iff V = U + W,\ U \cap W = \{0\}
+        label: { en: direct sum, zh: 直和 }
+    symbols:
+      U: subspace | 子空间
+      W: subspace | 子空间
+      V: vector space | 向量空间
+
+  - id: rank-inequalities
+    name: { en: Rank of a product, zh: 乘积的秩 }
+    aliases: [Sylvester inequality, 西尔维斯特不等式, rank]
+    forms:
+      - latex: \operatorname{rank}(A B) \le \min(\operatorname{rank} A, \operatorname{rank} B)
+      - latex: \operatorname{rank} A + \operatorname{rank} B - n \le \operatorname{rank}(A B)
+        label: { en: Sylvester's inequality, zh: 西尔维斯特不等式 }
+      - latex: \operatorname{rank} A = \operatorname{rank} A^{T} = \operatorname{rank}(A^{*} A)
+        label: { en: row rank is column rank, zh: 行秩等于列秩 }
+    symbols:
+      A: m by n matrix | m×n 矩阵
+      B: n by p matrix | n×p 矩阵
+      n: number of columns of A | A 的列数
+
+  - id: quotient-space
+    name: { en: Quotient space and first isomorphism theorem, zh: 商空间和第一同构定理 }
+    aliases: [quotient, 商空间, isomorphism theorem, 同构定理]
+    forms:
+      - latex: 'V / U = \{ v + U : v \in V \}, \quad \dim V / U = \dim V - \dim U'
+      - latex: V / \ker T \cong \operatorname{im} T
+        label: { en: first isomorphism theorem, zh: 第一同构定理 }
+    symbols:
+      V: vector space | 向量空间
+      U: subspace | 子空间
+      v: vector | 向量
+      T: linear map on V | V 上的线性映射
+
+  - id: dual-space
+    name: { en: Dual space and dual basis, zh: 对偶空间和对偶基 }
+    aliases: [dual, 对偶, double dual, 二次对偶, annihilator, 零化子, dual map, transpose]
+    forms:
+      - latex: V^{*} = \mathcal{L}(V, k), \quad \varphi_{i}(v_{j}) = \delta_{i j}
+      - latex: (T^{*} \psi)(v) = \psi(T v)
+        label: { en: dual map, zh: 对偶映射 }
+      - latex: \dim U^{0} = \dim V - \dim U
+        label: { en: annihilator, zh: 零化子 }
+    symbols:
+      V: finite-dimensional vector space | 有限维向量空间
+      k: field | 域
+      \varphi_{i}: dual basis | 对偶基
+      v_{j}: basis of V | V 的基
+      \delta_{i j}: Kronecker delta | 克罗内克符号
+      T: linear map | 线性映射
+      \psi: functional | 线性泛函
+      v: vector | 向量
+      U: subspace | 子空间
+
+  - id: polarization
+    name: { en: Parallelogram law and polarization, zh: 平行四边形恒等式和极化恒等式 }
+    aliases: [parallelogram, 平行四边形, polarization, 极化]
+    forms:
+      - latex: \lVert u + v \rVert^{2} + \lVert u - v \rVert^{2} = 2 \lVert u \rVert^{2} + 2 \lVert v \rVert^{2}
+      - latex: \langle u, v \rangle = \frac{1}{4} \left( \lVert u + v \rVert^{2} - \lVert u - v \rVert^{2} \right)
+        label: { en: real polarization, zh: 实空间的极化恒等式 }
+      - latex: \langle u, v \rangle = \frac{1}{4} \sum_{k=0}^{3} i^{k} \lVert u + i^{k} v \rVert^{2}
+        label: { en: complex, linear in the first slot, zh: 复空间（对第一个变量线性） }
+    symbols:
+      u: vector | 向量
+      v: vector | 向量
+      k: index | 下标
+
+  - id: adjoint
+    name: { en: Adjoint and Riesz representation, zh: 伴随算子和里斯表示 }
+    aliases: [adjoint, 伴随, Riesz, 里斯表示定理, self-adjoint, 自伴, Hermitian, 埃尔米特]
+    forms:
+      - latex: \langle T v, w \rangle = \langle v, T^{*} w \rangle
+      - latex: \varphi(v) = \langle v, u \rangle \text{ for one } u \in V
+        label: { en: Riesz representation, zh: 里斯表示定理 }
+      - latex: (\operatorname{im} T)^{\perp} = \ker T^{*}
+        label: { en: image and kernel, zh: 像与核 }
+    symbols:
+      T: operator | 算子
+      T^{*}: adjoint | 伴随
+      v: vector | 向量
+      w: vector | 向量
+      \varphi: linear functional | 线性泛函
+      u: representing vector | 表示向量
+      V: inner product space | 内积空间
+
+  - id: operator-kinds
+    name: { en: Self-adjoint, normal, unitary and positive operators, zh: 自伴、正规、酉和正算子 }
+    aliases: [normal, 正规, unitary, 酉, orthogonal, 正交, positive, 正定, isometry, 等距]
+    forms:
+      - latex: T = T^{*}
+        label: { en: self-adjoint, zh: 自伴 }
+      - latex: T T^{*} = T^{*} T
+        label: { en: normal, zh: 正规 }
+      - latex: T^{*} T = I
+        label: { en: unitary, an isometry, zh: 酉（等距） }
+      - latex: T = T^{*},\ \langle T v, v \rangle \ge 0
+        label: { en: positive, zh: 正算子 }
+    symbols:
+      T: operator | 算子
+      T^{*}: adjoint | 伴随
+      I: identity | 恒等算子
+      v: vector | 向量
+
+  - id: spectral-theorem
+    name: { en: Spectral theorem, zh: 谱定理 }
+    aliases: [spectral, 谱, unitary diagonalization, 酉对角化, orthogonal diagonalization]
+    forms:
+      - latex: A = U D U^{*}, \quad U^{*} U = I
+        label: { en: complex, A normal, zh: 复数域，A 正规 }
+      - latex: A = Q D Q^{T}, \quad Q^{T} Q = I
+        label: { en: real, A symmetric, zh: 实数域，A 对称 }
+    symbols:
+      A: normal or symmetric matrix | 正规或对称矩阵
+      U: unitary matrix of eigenvectors | 由特征向量组成的酉矩阵
+      D: diagonal matrix of eigenvalues | 特征值组成的对角阵
+      Q: orthogonal matrix of eigenvectors | 由特征向量组成的正交阵
+      I: identity | 单位阵
+
+  - id: matrix-decompositions
+    name: { en: Schur, QR, singular value and polar decompositions, zh: 舒尔、QR、奇异值和极分解 }
+    aliases: [Schur, 舒尔分解, QR, SVD, 奇异值分解, singular values, 奇异值, polar, 极分解]
+    forms:
+      - latex: A = U T U^{*}
+        label: { en: Schur, T upper triangular, zh: 舒尔分解，T 上三角 }
+      - latex: A = Q R
+        label: { en: QR, R upper triangular, zh: QR 分解，R 上三角 }
+      - latex: A = U \Sigma V^{*}, \quad \sigma_{i} = \sqrt{\lambda_{i}(A^{*} A)}
+        label: { en: singular value decomposition, zh: 奇异值分解 }
+      - latex: A = W \sqrt{A^{*} A}
+        label: { en: polar decomposition, W unitary, zh: 极分解，W 为酉阵 }
+    symbols:
+      A: matrix | 矩阵
+      U: unitary matrix | 酉矩阵
+      T: upper triangular matrix | 上三角矩阵
+      Q: matrix with orthonormal columns | 列正交规范的矩阵
+      R: upper triangular matrix | 上三角矩阵
+      \Sigma: diagonal matrix of singular values | 奇异值对角阵
+      V: unitary matrix | 酉矩阵
+      \sigma_{i}: singular value | 奇异值
+      \lambda_{i}: eigenvalue | 特征值
+      W: unitary matrix | 酉矩阵
+
+  - id: rayleigh-quotient
+    name: { en: Rayleigh quotient, zh: 瑞利商 }
+    aliases: [Rayleigh, 瑞利, min-max, Courant-Fischer, 极值刻画]
+    forms:
+      - latex: R(v) = \frac{\langle A v, v \rangle}{\langle v, v \rangle}
+      - latex: \lambda_{\min} = \min_{v \neq 0} R(v), \quad \lambda_{\max} = \max_{v \neq 0} R(v)
+        label: { en: A self-adjoint, zh: A 自伴 }
+    symbols:
+      R: Rayleigh quotient | 瑞利商
+      A: self-adjoint operator | 自伴算子
+      v: nonzero vector | 非零向量
+      \lambda_{\min}: smallest eigenvalue | 最小特征值
+      \lambda_{\max}: largest eigenvalue | 最大特征值
+
+  - id: cayley-hamilton
+    name: { en: Cayley-Hamilton and the minimal polynomial, zh: 凯莱-哈密顿定理和极小多项式 }
+    aliases: [Cayley-Hamilton, 凯莱-哈密顿, minimal polynomial, 极小多项式]
+    forms:
+      - latex: p_{A}(A) = 0, \quad p_{A}(\lambda) = \det(\lambda I - A)
+      - latex: m_{A} \mid p_{A}
+        label: { en: the minimal polynomial divides it, zh: 极小多项式整除特征多项式 }
+      - latex: A \text{ diagonalizable} \iff m_{A} \text{ has distinct roots}
+        label: { en: diagonalizable, zh: 可对角化 }
+    symbols:
+      A: square matrix | 方阵
+      p_{A}: characteristic polynomial | 特征多项式
+      m_{A}: minimal polynomial | 极小多项式
+      \lambda: variable | 变量
+      I: identity | 单位阵
+    note:
+      en: The roots of the minimal polynomial are the eigenvalues; the power of each is the size of its largest Jordan block.
+      zh: 极小多项式的根就是特征值，每个根的重数是对应最大若尔当块的阶数。
+
+  - id: multiplicities
+    name: { en: Algebraic and geometric multiplicity, zh: 代数重数和几何重数 }
+    aliases: [multiplicity, 重数, eigenspace, 特征空间, generalized eigenspace, 广义特征空间]
+    forms:
+      - latex: 1 \le \dim E(\lambda) \le \dim G(\lambda)
+      - latex: E(\lambda) = \ker(A - \lambda I), \quad G(\lambda) = \ker(A - \lambda I)^{n}
+      - latex: V = G(\lambda_{1}) \oplus \cdots \oplus G(\lambda_{m})
+        label: { en: generalized eigenspace decomposition, zh: 广义特征空间分解 }
+    symbols:
+      \lambda: eigenvalue | 特征值
+      E(\lambda): eigenspace | 特征空间
+      G(\lambda): generalized eigenspace | 广义特征空间
+      A: operator on V | V 上的算子
+      I: identity | 恒等算子
+      n: dimension of V | V 的维数
+      V: complex vector space | 复向量空间
+      \lambda_{1}: first distinct eigenvalue | 第一个不同特征值
+      \lambda_{m}: last distinct eigenvalue | 最后一个不同特征值
+
+  - id: jordan-form
+    name: { en: Jordan canonical form, zh: 若尔当标准形 }
+    aliases: [Jordan, 若尔当, Jordan block, 若尔当块, nilpotent, 幂零]
+    forms:
+      - latex: A = P J P^{-1}, \quad J = J_{k_{1}}(\lambda_{1}) \oplus \cdots \oplus J_{k_{r}}(\lambda_{r})
+      - latex: J_{k}(\lambda) = \lambda I + N, \quad N^{k} = 0
+        label: { en: a block, zh: 若尔当块 }
+      - latex: e^{J_{k}(\lambda) t} = e^{\lambda t} \sum_{j=0}^{k-1} \frac{t^{j}}{j!} N^{j}
+        label: { en: exponential of a block, zh: 若尔当块的指数 }
+    symbols:
+      A: complex square matrix | 复方阵
+      P: matrix of generalized eigenvectors | 广义特征向量组成的矩阵
+      J: Jordan matrix | 若尔当矩阵
+      \lambda: eigenvalue | 特征值
+      N: nilpotent part, ones above the diagonal | 幂零部分（对角线上方为 1）
+      I: identity | 单位阵
+      k: size of the block | 块的阶数
+      t: time | 时间
+      j: index | 下标
+
+  - id: gershgorin
+    name: { en: Gershgorin circle theorem, zh: 格什戈林圆盘定理 }
+    aliases: [Gershgorin, 圆盘定理]
+    latex: '\lambda \in \bigcup_{i} \Bigl\{ z : \lvert z - a_{ii} \rvert \le \sum_{j \neq i} \lvert a_{ij} \rvert \Bigr\}'
+    symbols:
+      \lambda: eigenvalue of A | A 的特征值
+      z: complex number | 复数
+      a_{ii}: diagonal entry | 对角元
+      a_{ij}: entry | 元素
+
+  - id: special-determinants
+    name: { en: Vandermonde and other determinants, zh: 范德蒙德等行列式 }
+    aliases: [Vandermonde, 范德蒙德, circulant, 循环矩阵, Hadamard inequality, 阿达马不等式, block determinant, 分块]
+    forms:
+      - latex: \det \bigl( x_{i}^{\,j-1} \bigr) = \prod_{i < j} (x_{j} - x_{i})
+        label: { en: Vandermonde, zh: 范德蒙德行列式 }
+      - latex: \lvert \det A \rvert \le \prod_{j} \lVert a_{j} \rVert
+        label: { en: Hadamard's inequality, a_j the columns, zh: 阿达马不等式（a_j 为列向量） }
+      - latex: \det \begin{pmatrix} A & B \\ 0 & D \end{pmatrix} = \det A \det D
+        label: { en: block triangular, zh: 分块三角 }
+      - latex: \lambda_{k} = \sum_{j=0}^{n-1} c_{j} \omega^{j k}, \quad \omega = e^{2\pi i / n}
+        label: { en: eigenvalues of a circulant matrix, zh: 循环矩阵的特征值 }
+    symbols:
+      x_{i}: node | 节点
+      x_{j}: node | 节点
+      A: square matrix | 方阵
+      a_{j}: column of A | A 的列
+      B: block | 分块
+      D: square block | 方块
+      \lambda_{k}: eigenvalue | 特征值
+      c_{j}: entry of the first row | 第一行元素
+      \omega: root of unity | 单位根
+      n: size | 阶数
+      k: index | 下标
+
+  - id: jacobi-formula
+    name: { en: Jacobi's formula, zh: 雅可比公式 }
+    aliases: [derivative of determinant, 行列式求导, Liouville, det exp = exp tr]
+    forms:
+      - latex: \frac{d}{dt} \det A(t) = \operatorname{tr}\bigl( \operatorname{adj} A(t)\, A'(t) \bigr)
+      - latex: \det(I + \varepsilon B) = 1 + \varepsilon \operatorname{tr} B + O(\varepsilon^{2})
+        label: { en: small change, zh: 小扰动 }
+      - latex: \det e^{A} = e^{\operatorname{tr} A}
+    symbols:
+      A: square matrix | 方阵
+      t: parameter | 参数
+      I: identity | 单位阵
+      B: square matrix | 方阵
+      \varepsilon: small number | 小量
+
+  - id: graph-laplacian
+    name: { en: Graph Laplacian, zh: 图拉普拉斯矩阵 }
+    aliases: [spectral graph theory, 谱图论, Laplacian, 拉普拉斯矩阵, connected components, 连通分支]
+    forms:
+      - latex: L = D - A
+      - latex: x^{T} L x = \sum_{\{i, j\} \in E} (x_{i} - x_{j})^{2} \ge 0
+        label: { en: positive semidefinite, zh: 半正定 }
+      - latex: \dim \ker L = \text{number of connected components}
+        label: { en: zero eigenvalue, zh: 零特征值 }
+    symbols:
+      L: Laplacian | 拉普拉斯矩阵
+      D: diagonal matrix of degrees | 度对角阵
+      A: adjacency matrix | 邻接矩阵
+      x: vector of values on the vertices | 顶点上的值
+      E: edges | 边集
+      x_{i}: value at vertex i | 顶点 i 上的值
+      x_{j}: value at vertex j | 顶点 j 上的值
+
+  - id: tensor-exterior
+    name: { en: Tensor products and exterior powers, zh: 张量积和外幂 }
+    aliases: [tensor, 张量, Kronecker product, 克罗内克积, wedge, 外积, Pfaffian, 普法夫]
+    forms:
+      - latex: \dim(V \otimes W) = \dim V \cdot \dim W, \quad \operatorname{tr}(S \otimes T) = \operatorname{tr} S \operatorname{tr} T
+      - latex: \dim \Lambda^{k} V = \binom{n}{k}, \quad \Lambda^{n} T = (\det T) \cdot
+        label: { en: exterior powers, zh: 外幂 }
+      - latex: \operatorname{Pf}(A)^{2} = \det A
+        label: { en: Pfaffian of a skew-symmetric matrix, zh: 反对称矩阵的普法夫值 }
+    symbols:
+      V: vector space of dimension n | n 维向量空间
+      W: vector space | 向量空间
+      S: operator on V | V 上的算子
+      T: operator | 算子
+      k: degree | 次数
+      n: dimension of V | V 的维数
+      A: skew-symmetric matrix | 反对称矩阵
+
+  - id: abel-liouville
+    name: { en: Abel-Liouville formula, zh: 阿贝尔-刘维尔公式 }
+    aliases: [Abel, 阿贝尔, Liouville, Wronskian, 朗斯基]
+    forms:
+      - latex: W(t) = W(t_{0}) \exp\left( -\int_{t_{0}}^{t} p(s)\, ds \right)
+        label: { en: for y'' + p y' + q y = 0, zh: 对 y'' + p y' + q y = 0 }
+      - latex: \det \Phi(t) = \det \Phi(t_{0}) \exp\left( \int_{t_{0}}^{t} \operatorname{tr} A(s)\, ds \right)
+        label: { en: for a system x' = A x, zh: 对方程组 x' = A x }
+    symbols:
+      W: Wronskian | 朗斯基行列式
+      t: time | 时间
+      t_{0}: starting time | 初始时刻
+      p: coefficient of y' | y' 的系数
+      s: variable of integration | 积分变量
+      \Phi: fundamental matrix | 基本解矩阵
+      A: coefficient matrix | 系数矩阵
+
+  - id: variation-of-parameters-system
+    name: { en: Variation of parameters for systems, zh: 方程组的常数变易法 }
+    aliases: [Duhamel, 杜阿梅尔, nonhomogeneous system, 非齐次方程组]
+    forms:
+      - latex: \vec{x}(t) = \Phi(t) \Phi(t_{0})^{-1} \vec{x}_{0} + \Phi(t) \int_{t_{0}}^{t} \Phi(s)^{-1} \vec{f}(s)\, ds
+      - latex: \vec{x}(t) = e^{A (t - t_{0})} \vec{x}_{0} + \int_{t_{0}}^{t} e^{A (t - s)} \vec{f}(s)\, ds
+        label: { en: constant coefficients, zh: 常系数 }
+    symbols:
+      \vec{x}: solution of x' = A x + f | x' = A x + f 的解
+      \Phi: fundamental matrix | 基本解矩阵
+      t: time | 时间
+      t_{0}: starting time | 初始时刻
+      \vec{x}_{0}: starting value | 初值
+      s: variable of integration | 积分变量
+      \vec{f}: forcing | 外力项
+      A: constant matrix | 常数矩阵
+
+  - id: green-function
+    name: { en: Green's function, zh: 格林函数 }
+    aliases: [Green, 格林函数, boundary value problem, 边值问题, impulse response, 脉冲响应]
+    forms:
+      - latex: y(t) = \int_{a}^{b} G(t, s)\, f(s)\, ds
+      - latex: G(t, s) = \frac{y_{1}(\min(t, s))\, y_{2}(\max(t, s))}{p(s) W(s)}
+        label: { en: from solutions meeting each end condition, zh: 由分别满足两端条件的解构造 }
+      - latex: \left. \partial_{t} G \right|_{t = s^{-}}^{t = s^{+}} = \frac{1}{p(s)}
+        label: { en: jump of the derivative, zh: 导数的跃变 }
+    symbols:
+      y: solution of L y = f | L y = f 的解
+      t: variable | 变量
+      s: source point | 源点
+      a: left end | 左端点
+      b: right end | 右端点
+      G: Green's function | 格林函数
+      f: right side | 右端项
+      y_{1}: solution meeting the left condition | 满足左端条件的解
+      y_{2}: solution meeting the right condition | 满足右端条件的解
+      p: leading coefficient in (p y')' + q y | (p y')' + q y 的首项系数
+      W: Wronskian of y_1, y_2 | y_1、y_2 的朗斯基行列式
+
+  - id: riccati-equation
+    name: { en: Riccati equation, zh: 里卡蒂方程 }
+    aliases: [Riccati, 里卡蒂]
+    forms:
+      - latex: y' = q_{0}(t) + q_{1}(t) y + q_{2}(t) y^{2}
+      - latex: y = y_{p} + \frac{1}{v}
+        label: { en: from one solution, a linear equation for v, zh: 已知一个特解，v 满足线性方程 }
+    symbols:
+      y: unknown | 未知函数
+      t: variable | 自变量
+      q_{0}: coefficient | 系数
+      q_{1}: coefficient | 系数
+      q_{2}: coefficient | 系数
+      y_{p}: one known solution | 一个已知特解
+      v: new unknown | 新未知函数
+
+  - id: picard-lindelof
+    name: { en: Picard-Lindelöf theorem, zh: 皮卡-林德勒夫定理 }
+    aliases: [existence and uniqueness, 存在唯一性, Picard iteration, 皮卡迭代, Lipschitz, 利普希茨, contraction, 压缩映射]
+    forms:
+      - latex: \lvert f(t, y) - f(t, z) \rvert \le K \lvert y - z \rvert \implies y' = f(t, y),\ y(t_{0}) = y_{0} \text{ has one solution near } t_{0}
+      - latex: y_{n+1}(t) = y_{0} + \int_{t_{0}}^{t} f(s, y_{n}(s))\, ds
+        label: { en: Picard iteration, zh: 皮卡迭代 }
+    symbols:
+      f: continuous right side, Lipschitz in y | 连续且对 y 利普希茨的右端
+      t: time | 时间
+      y: solution | 解
+      z: another value | 另一个值
+      K: Lipschitz constant | 利普希茨常数
+      t_{0}: starting time | 初始时刻
+      y_{0}: starting value | 初值
+      y_{n}: n-th approximation | 第 n 次近似
+      y_{n+1}: next approximation | 下一次近似
+      s: variable of integration | 积分变量
+
+  - id: frobenius-method
+    name: { en: Frobenius method, zh: 弗罗贝尼乌斯方法 }
+    aliases: [Frobenius, 弗罗贝尼乌斯, series solution, 级数解, regular singular point, 正则奇点, indicial equation, 指标方程]
+    forms:
+      - latex: x^{2} y'' + x p(x) y' + q(x) y = 0, \quad y = x^{r} \sum_{n=0}^{\infty} a_{n} x^{n}
+      - latex: r (r - 1) + p_{0} r + q_{0} = 0
+        label: { en: indicial equation, zh: 指标方程 }
+    symbols:
+      x: variable | 自变量
+      y: solution | 解
+      p: analytic at 0 | 在 0 解析
+      q: analytic at 0 | 在 0 解析
+      r: root of the indicial equation | 指标方程的根
+      a_{n}: coefficient | 系数
+      n: index | 下标
+      p_{0}: p(0) | p(0)
+      q_{0}: q(0) | q(0)
+    note:
+      en: When the two roots differ by a whole number, the second solution may carry a log x term.
+      zh: 两根相差整数时，第二个解可能带 log x 项。
+
+  - id: special-equations
+    name: { en: Airy, Bessel, Legendre and Laguerre equations, zh: 艾里、贝塞尔、勒让德和拉盖尔方程 }
+    aliases: [Bessel function, 贝塞尔函数, Legendre polynomial, 勒让德多项式, Rodrigues, 罗德里格斯公式, Airy, Laguerre]
+    forms:
+      - latex: y'' - x y = 0
+        label: { en: Airy, zh: 艾里方程 }
+      - latex: x^{2} y'' + x y' + (x^{2} - \nu^{2}) y = 0, \quad J_{\nu}(x) = \sum_{m=0}^{\infty} \frac{(-1)^{m}}{m!\, \Gamma(m + \nu + 1)} \left( \frac{x}{2} \right)^{2 m + \nu}
+        label: { en: Bessel, zh: 贝塞尔方程 }
+      - latex: (1 - x^{2}) y'' - 2 x y' + n (n + 1) y = 0, \quad P_{n}(x) = \frac{1}{2^{n} n!} \frac{d^{n}}{dx^{n}} (x^{2} - 1)^{n}
+        label: { en: Legendre, Rodrigues formula, zh: 勒让德方程与罗德里格斯公式 }
+      - latex: x y'' + (1 - x) y' + n y = 0, \quad L_{n}(x) = \frac{e^{x}}{n!} \frac{d^{n}}{dx^{n}} \left( x^{n} e^{-x} \right)
+        label: { en: Laguerre, zh: 拉盖尔方程 }
+    symbols:
+      x: variable | 自变量
+      y: solution | 解
+      \nu: order | 阶
+      J_{\nu}: Bessel function | 贝塞尔函数
+      m: index | 下标
+      n: degree | 次数
+      P_{n}: Legendre polynomial | 勒让德多项式
+      L_{n}: Laguerre polynomial | 拉盖尔多项式
+
+  - id: sturm-liouville
+    name: { en: Sturm-Liouville problems, zh: 施图姆-刘维尔问题 }
+    aliases: [Sturm-Liouville, 施图姆-刘维尔, eigenfunction, 本征函数, weighted inner product, 带权内积, Sturm separation, 施图姆分离定理]
+    forms:
+      - latex: -(p y')' + q y = \lambda w y
+      - latex: \langle f, g \rangle_{w} = \int_{a}^{b} f(x) g(x) w(x)\, dx
+        label: { en: eigenfunctions are orthogonal in this, zh: 本征函数在此内积下正交 }
+      - latex: \lambda = \frac{\int_{a}^{b} \left( p\, (y')^{2} + q y^{2} \right) dx - \left[ p y y' \right]_{a}^{b}}{\int_{a}^{b} w y^{2}\, dx}
+        label: { en: Rayleigh quotient, zh: 瑞利商 }
+    symbols:
+      p: positive coefficient | 正系数
+      q: coefficient | 系数
+      w: positive weight | 正权函数
+      y: eigenfunction | 本征函数
+      \lambda: eigenvalue | 特征值
+      f: function | 函数
+      g: function | 函数
+      a: left end | 左端点
+      b: right end | 右端点
+      x: variable | 自变量
+    note:
+      en: For a regular problem the eigenvalues are real, simple and tend to infinity, and the n-th eigenfunction has n − 1 zeros inside.
+      zh: 正则问题的特征值是实的、单重的且趋于无穷，第 n 个本征函数在内部有 n − 1 个零点。
+
+  - id: distributions
+    name: { en: Distributions and the Dirac delta, zh: 广义函数和狄拉克 δ }
+    aliases: [distribution, 分布, Dirac delta, 狄拉克函数, Heaviside, 阶跃函数, test function, 试验函数]
+    forms:
+      - latex: \langle \delta_{a}, \varphi \rangle = \varphi(a)
+      - latex: \langle T', \varphi \rangle = -\langle T, \varphi' \rangle
+        label: { en: distributional derivative, zh: 广义导数 }
+      - latex: H' = \delta
+        label: { en: Heaviside step, zh: 阶跃函数 }
+    symbols:
+      \delta_{a}: delta at a | 在 a 处的 δ
+      \varphi: test function | 试验函数
+      a: point | 点
+      T: distribution | 广义函数
+      H: Heaviside function | 阶跃函数
+      \delta: delta at 0 | 0 处的 δ
+
+  - id: norms-metric-spaces
+    name: { en: Norms and metric spaces, zh: 范数和度量空间 }
+    aliases: [norm, 范数, metric, 度量, equivalent norms, 范数等价, p-norm]
+    forms:
+      - latex: d(x, z) \le d(x, y) + d(y, z), \quad d(x, y) = 0 \iff x = y
+        label: { en: metric, zh: 度量 }
+      - latex: \lVert x \rVert_{p} = \Bigl( \sum_{i} \lvert x_{i} \rvert^{p} \Bigr)^{1/p}, \quad \lVert x \rVert_{\infty} = \max_{i} \lvert x_{i} \rvert
+        label: { en: p-norms, zh: p 范数 }
+      - latex: c \lVert x \rVert_{a} \le \lVert x \rVert_{b} \le C \lVert x \rVert_{a}
+        label: { en: all norms on a finite-dimensional space are equivalent, zh: 有限维空间上所有范数等价 }
+    symbols:
+      d: metric | 度量
+      x: point or vector | 点或向量
+      y: point | 点
+      z: point | 点
+      x_{i}: coordinate | 坐标
+      p: exponent, at least 1 | 指数（≥ 1）
+      c: positive constant | 正常数
+      C: positive constant | 正常数
+
+  - id: linear-recurrences
+    name: { en: Linear recurrences and the Casoratian, zh: 线性递推和卡索拉蒂行列式 }
+    aliases: [recurrence, 递推, difference equation, 差分方程, Casoratian, 卡索拉蒂, shift operator, 移位算子, generating function, 生成函数]
+    forms:
+      - latex: a_{n+2} + p\, a_{n+1} + q\, a_{n} = 0, \quad r^{2} + p r + q = 0, \quad a_{n} = c_{1} r_{1}^{n} + c_{2} r_{2}^{n}
+      - latex: C(n) = \begin{vmatrix} u_{n} & v_{n} \\ u_{n+1} & v_{n+1} \end{vmatrix}
+        label: { en: Casoratian, zh: 卡索拉蒂行列式 }
+      - latex: A(x) = \sum_{n=0}^{\infty} a_{n} x^{n}
+        label: { en: generating function, zh: 生成函数 }
+    symbols:
+      a_{n}: term | 第 n 项
+      p: coefficient | 系数
+      q: coefficient | 系数
+      r: root of the characteristic equation | 特征方程的根
+      r_{1}: first root | 第一个根
+      r_{2}: second root | 第二个根
+      c_{1}: constant | 常数
+      c_{2}: constant | 常数
+      C: Casoratian | 卡索拉蒂行列式
+      u_{n}: first solution | 第一个解
+      v_{n}: second solution | 第二个解
+      A: generating function | 生成函数
+      x: variable | 变量
+      n: index | 下标
+    note:
+      en: A repeated root r gives a_n = (c₁ + c₂ n) rⁿ. The Casoratian of two solutions is zero for one n exactly when it is zero for all.
+      zh: 重根时 a_n = (c₁ + c₂ n) rⁿ。两个解的卡索拉蒂行列式在某个 n 为零当且仅当处处为零。
+
+  - id: zorns-lemma
+    name: { en: Zorn's lemma, zh: 佐恩引理 }
+    aliases: [Zorn, 佐恩, axiom of choice, 选择公理, Hamel basis, 哈默尔基]
+    latex: \text{every chain in } P \text{ has an upper bound} \implies P \text{ has a maximal element}
+    symbols:
+      P: nonempty partially ordered set | 非空偏序集
+    note:
+      en: It gives every vector space a basis, by taking a maximal linearly independent set.
+      zh: 取极大线性无关集，可知任何向量空间都有基。
+
+  - id: integral-operators
+    name: { en: Integral operators, zh: 积分算子 }
+    aliases: [kernel, 积分核, operator norm, 算子范数, Arzela-Ascoli, 阿尔泽拉-阿斯科利]
+    forms:
+      - latex: (K f)(x) = \int_{a}^{b} k(x, y) f(y)\, dy
+      - latex: \lVert K \rVert = \sup_{f \neq 0} \frac{\lVert K f \rVert}{\lVert f \rVert}
+        label: { en: operator norm, zh: 算子范数 }
+    symbols:
+      K: integral operator | 积分算子
+      f: function | 函数
+      x: variable | 变量
+      y: variable of integration | 积分变量
+      a: left end | 左端点
+      b: right end | 右端点
+      k: kernel | 积分核

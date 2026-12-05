@@ -10,7 +10,9 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `physics-1.yaml` | University Physics I: conservation laws, Newtonian mechanics, rotation, gravity, oscillations, special relativity, fluids |
 | `physics-2.yaml` | University Physics II: heat, ideal gases, statistical mechanics, waves, interference, quantum physics, electricity, magnetism, circuits, optics |
 | `intermediate-mechanics.yaml` | Intermediate mechanics: Lagrangian and Hamiltonian mechanics, central forces, rigid bodies, rotating frames, relativistic Doppler effect and force |
-| `linear-algebra-ode.yaml` | Linear algebra and ordinary differential equations |
+| `analysis-1.yaml` | Analysis I: completeness, limits, continuity, derivatives, the Riemann integral, series, uniform convergence |
+| `analysis-2.yaml` | Analysis II: several-variable derivatives, inverse and implicit function theorems, multiple integrals, change of variables, differential forms, Green, Stokes and divergence theorems |
+| `linear-algebra-ode.yaml` | Linear algebra and differential equations: vector spaces, duality, inner products, spectral theorem, Jordan form, linear systems, Green's functions, power series solutions |
 
 ## Writing a pack
 
