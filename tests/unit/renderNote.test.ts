@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { renderNote } from '../../src/renderer/src/print/renderNote'
+import type { RenderContext } from '../../src/renderer/src/print/renderNote'
+
+const context: RenderContext = {
+  notePath: 'notes/hw1.md',
+  files: ['notes/hw1.md', 'notes/Newton.md', 'attachments/graph.png'],
+  calloutLook: (kind) => ({ color: kind === 'theorem' ? 'purple' : 'blue', icon: 'M0 0' }),
+  calloutTitle: (kind) => kind.charAt(0).toUpperCase() + kind.slice(1)
+}
+
+const render = (text: string): string => renderNote(text, context)
+
+describe('rendering a note for print', () => {
+  it('sets math with KaTeX, inline and in blocks, and leaves prices alone', () => {
+    const html = render('Newton: $F = ma$, costs $5 and $10.\n\n$$\n\\int_0^1 x\\,dx\n$$\n')
+    expect(html).toContain('<span class="katex">')
+    expect(html).toContain('costs $5 and $10.')
+    expect(html).toMatch(/<div class="math-block"><span class="katex-display">/)
+  })
+
+  it('keeps single line breaks and drops front matter and comments', () => {
+    const html = render('---\ntags: [hw]\n---\nfirst\nsecond %%hidden%%\n')
+    expect(html).toBe('<p>first<br>\nsecond</p>\n')
+  })
+
+  it('shows wiki links as text and embedded pictures as pictures', () => {
+    const html = render('See [[Newton#Laws|the laws]] and [[Newton#Laws]].\n\n![[graph.png|120]] ![graph|60](../attachments/graph.png)')
+    expect(html).toContain('<span class="internal-link">the laws</span>')
+    expect(html).toContain('<span class="internal-link">Newton › Laws</span>')
+    expect(html).toContain('<img src="stemma-file://workspace/attachments/graph.png" alt="graph.png" style="width:120px">')
+    expect(html).toContain('<img src="stemma-file://workspace/attachments/graph.png" alt="graph" style="width:60px">')
+  })
+
+  it('makes callouts into boxes with a title, keeping their content', () => {
+    const html = render('> [!theorem]- Pythagoras\n> $a^2 + b^2 = c^2$\n\n> [!note]\n> Plain\n')
+    expect(html).toMatch(/^<div class="callout callout-purple" data-callout="theorem">\n<div class="callout-title"><svg[^]*<span>Pythagoras<\/span><\/div>\n<p><span class="katex">/)
+    expect(html).toContain('<span>Note</span>')
+    expect(html).not.toContain('[!')
+    expect(html).not.toContain('<blockquote>')
+  })
+
+  it('shows task lists as boxes and code as written', () => {
+    const html = render('- [ ] todo\n- [x] done\n\n```py\nprint("$x$ [[y]]")\n```\n')
+    expect(html).toContain('<li class="task"><input type="checkbox" disabled> todo</li>')
+    expect(html).toContain('<input type="checkbox" disabled checked> done')
+    expect(html).toContain('print(&quot;$x$ [[y]]&quot;)')
+  })
+})
+
+describe('review cases', () => {
+  it('keeps comment marks inside code', () => {
+    expect(render('`%%value%%` and %%gone%% here\n')).toBe('<p><code>%%value%%</code> and  here</p>\n')
+    expect(render('Text\n\n    %%kept%%\n')).toContain('<pre><code>%%kept%%')
+  })
+
+  it('reads two formulas with text between them on one line', () => {
+    const html = render('$$a$$ and $$b$$\n')
+    expect(html.match(/katex-display/g)).toHaveLength(2)
+    expect(html).toContain(' and ')
+    expect(html).not.toContain('katex-error')
+  })
+})
+

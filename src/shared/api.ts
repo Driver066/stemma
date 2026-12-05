@@ -68,6 +68,7 @@ export type MenuCommand =
   | 'toggle-output'
   | 'new-terminal'
   | 'toggle-terminal'
+  | 'export-pdf'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -195,6 +196,19 @@ export interface StemmaApi {
    * any, the user is asked before the window closes.
    */
   onBeforeClose(handler: () => Promise<string[]>): () => void
+  pdf: {
+    /**
+     * Asks where to save and exports the note at `path` as a PDF, laid out
+     * as it reads. Resolves to the absolute path written, or null if the
+     * user cancelled.
+     */
+    exportNote(path: string): Promise<string | null>
+    /**
+     * In the hidden page that lays out a note for export: the note is ready to
+     * print, or, with `error`, could not be laid out and must not be printed.
+     */
+    ready(error?: string): void
+  }
 }
 
 /**
@@ -232,6 +246,8 @@ export const IPC = {
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
+  pdfExport: 'pdf:export',
+  pdfReady: 'pdf:ready',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
   snippetsGet: 'snippets:get',

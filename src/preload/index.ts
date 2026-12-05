@@ -116,6 +116,10 @@ const api: StemmaApi = {
     }
     ipcRenderer.on(IPC.beforeClose, listener)
     return () => ipcRenderer.removeListener(IPC.beforeClose, listener)
+  },
+  pdf: {
+    exportNote: (file) => ipcRenderer.invoke(IPC.pdfExport, file),
+    ready: (error) => ipcRenderer.send(IPC.pdfReady, typeof error === 'string' ? error : null)
   }
 }
 
