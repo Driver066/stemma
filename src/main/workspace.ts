@@ -157,7 +157,7 @@ export async function moveEntry(root: string, relFrom: string, relTo: string): P
   const sameEntry =
     existing !== null && existing.ino === source.ino && existing.dev === source.dev
   if (sameEntry) {
-    await fs.rename(from, to).catch((error: unknown) => {
+    await renameRetrying(from, to).catch((error: unknown) => {
       throw translateFsError(error)
     })
     return
@@ -173,10 +173,29 @@ export async function moveEntry(root: string, relFrom: string, relTo: string): P
   // only that placeholder.
   const placeholder = await claimDestination(to, source.isDirectory())
   try {
-    await fs.rename(from, to)
+    await renameRetrying(from, to)
   } catch (error) {
     await placeholder.release()
     throw translateFsError(error)
+  }
+}
+
+/**
+ * fs.rename, tried again for a moment on Windows when the file is busy:
+ * there a program that has either file open for a moment, such as a virus
+ * scanner, an indexer or the app reading a note, makes the rename fail.
+ */
+async function renameRetrying(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(from, to)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      const busy = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
+      if (process.platform !== 'win32' || !busy || attempt === 5) throw error
+      await new Promise((resolve) => setTimeout(resolve, 40 * attempt))
+    }
   }
 }
 
@@ -338,7 +357,7 @@ export async function writeTextFile(
     if (mode !== undefined) await handle.chmod(mode)
     await handle.close()
     handle = undefined
-    await fs.rename(temp, file)
+    await renameRetrying(temp, file)
   } catch (error) {
     await handle?.close().catch(() => undefined)
     if (created) await fs.rm(temp, { force: true })

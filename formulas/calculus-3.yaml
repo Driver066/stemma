@@ -1,0 +1,297 @@
+# Calculus III: vectors, curves, functions of several variables, multiple
+# integrals and vector calculus.
+id: calculus-3
+name: { en: Calculus III, zh: 微积分三 }
+formulas:
+  - id: dot-product
+    name: { en: Dot product, zh: 点积 }
+    aliases: [scalar product, 数量积, 内积]
+    forms:
+      - latex: \vec{a} \cdot \vec{b} = a_{1} b_{1} + a_{2} b_{2} + a_{3} b_{3}
+      - latex: \vec{a} \cdot \vec{b} = \lvert\vec{a}\rvert \lvert\vec{b}\rvert \cos\theta
+        label: { en: with the angle, zh: 用夹角 }
+    symbols:
+      \vec{a}: first vector | 第一个向量
+      \vec{b}: second vector | 第二个向量
+      \theta: angle between them | 两者夹角
+
+  - id: cross-product
+    name: { en: Cross product, zh: 叉积 }
+    aliases: [vector product, 向量积, 外积]
+    forms:
+      - latex: \vec{a} \times \vec{b} = \begin{vmatrix} \hat{\imath} & \hat{\jmath} & \hat{k} \\ a_{1} & a_{2} & a_{3} \\ b_{1} & b_{2} & b_{3} \end{vmatrix}
+      - latex: \lvert\vec{a} \times \vec{b}\rvert = \lvert\vec{a}\rvert \lvert\vec{b}\rvert \sin\theta
+        label: { en: size, zh: 大小 }
+    symbols:
+      \vec{a}: first vector | 第一个向量
+      \vec{b}: second vector | 第二个向量
+      \theta: angle between them | 两者夹角
+
+  - id: vector-projection
+    name: { en: Projection onto a vector, zh: 向量投影 }
+    aliases: [scalar projection, 标量投影, comp]
+    forms:
+      - latex: \operatorname{proj}_{\vec{a}} \vec{b} = \frac{\vec{a} \cdot \vec{b}}{\lvert\vec{a}\rvert^{2}} \vec{a}
+      - latex: \operatorname{comp}_{\vec{a}} \vec{b} = \frac{\vec{a} \cdot \vec{b}}{\lvert\vec{a}\rvert}
+        label: { en: scalar projection, zh: 标量投影 }
+    symbols:
+      \vec{a}: vector projected onto | 被投影到的向量
+      \vec{b}: vector projected | 被投影的向量
+
+  - id: triple-product
+    name: { en: Scalar triple product, zh: 混合积 }
+    aliases: [parallelepiped volume, 平行六面体体积]
+    latex: V = \left\lvert \vec{a} \cdot (\vec{b} \times \vec{c}) \right\rvert
+    symbols:
+      V: volume of the parallelepiped | 平行六面体体积
+      \vec{a}: first edge | 第一条棱
+      \vec{b}: second edge | 第二条棱
+      \vec{c}: third edge | 第三条棱
+
+  - id: line-equation
+    name: { en: Equation of a line in space, zh: 空间直线方程 }
+    aliases: [parametric line, 参数方程]
+    forms:
+      - latex: \vec{r}(t) = \vec{r}_{0} + t \vec{v}
+      - latex: \frac{x - x_{0}}{a} = \frac{y - y_{0}}{b} = \frac{z - z_{0}}{c}
+        label: { en: symmetric equations, zh: 对称式 }
+    symbols:
+      \vec{r}_{0}: a point on the line | 直线上一点
+      \vec{v}: direction | 方向向量
+      t: parameter | 参数
+
+  - id: plane-equation
+    name: { en: Equation of a plane, zh: 平面方程 }
+    aliases: [点法式]
+    forms:
+      - latex: a(x - x_{0}) + b(y - y_{0}) + c(z - z_{0}) = 0
+      - latex: \vec{n} \cdot (\vec{r} - \vec{r}_{0}) = 0
+        label: { en: vector form, zh: 向量形式 }
+    symbols:
+      \vec{n}: normal vector ⟨a, b, c⟩ | 法向量 ⟨a, b, c⟩
+      \vec{r}_{0}: a point on the plane | 平面上一点
+
+  - id: point-plane-distance
+    name: { en: Distance from a point to a plane, zh: 点到平面的距离 }
+    latex: D = \frac{\lvert a x_{1} + b y_{1} + c z_{1} + d\rvert}{\sqrt{a^{2} + b^{2} + c^{2}}}
+    symbols:
+      D: distance | 距离
+    note:
+      en: The plane is ax + by + cz + d = 0 and the point is (x₁, y₁, z₁).
+      zh: 平面为 ax + by + cz + d = 0，点为 (x₁, y₁, z₁)。
+
+  - id: unit-tangent
+    name: { en: Unit tangent vector, zh: 单位切向量 }
+    forms:
+      - latex: \vec{T}(t) = \frac{\vec{r}\,'(t)}{\lvert\vec{r}\,'(t)\rvert}
+      - latex: \vec{N}(t) = \frac{\vec{T}\,'(t)}{\lvert\vec{T}\,'(t)\rvert}
+        label: { en: unit normal, zh: 单位法向量 }
+    symbols:
+      \vec{r}: position on the curve | 曲线上的位置
+
+  - id: curvature
+    name: { en: Curvature, zh: 曲率 }
+    forms:
+      - latex: \kappa = \left\lvert \frac{d\vec{T}}{ds} \right\rvert = \frac{\lvert\vec{r}\,' \times \vec{r}\,''\rvert}{\lvert\vec{r}\,'\rvert^{3}}
+      - latex: \kappa = \frac{\lvert f''(x)\rvert}{\left( 1 + \left[ f'(x) \right]^{2} \right)^{3/2}}
+        label: { en: graph y = f(x), zh: 函数图像 y = f(x) }
+    symbols:
+      \kappa: curvature | 曲率
+      s: arc length | 弧长
+
+  - id: tangential-normal-acceleration
+    name: { en: Tangential and normal acceleration, zh: 切向和法向加速度 }
+    latex: \vec{a} = v' \vec{T} + \kappa v^{2} \vec{N}
+    symbols:
+      \vec{a}: acceleration | 加速度
+      v: speed | 速率
+      \kappa: curvature | 曲率
+
+  - id: partial-derivative
+    name: { en: Partial derivative, zh: 偏导数 }
+    latex: \frac{\partial f}{\partial x} = \lim_{h \to 0} \frac{f(x + h, y) - f(x, y)}{h}
+    symbols:
+      f: function of x and y | x 和 y 的函数
+      h: increment | 增量
+
+  - id: clairaut
+    name: { en: Clairaut's theorem, zh: 克莱罗定理 }
+    aliases: [mixed partials, 混合偏导相等]
+    latex: f_{xy} = f_{yx}
+    note:
+      en: When both mixed partials are continuous.
+      zh: 两个混合偏导数都连续时成立。
+
+  - id: tangent-plane
+    name: { en: Tangent plane, zh: 切平面 }
+    aliases: [linear approximation, 全微分, total differential]
+    forms:
+      - latex: z - z_{0} = f_{x}(x_{0}, y_{0})(x - x_{0}) + f_{y}(x_{0}, y_{0})(y - y_{0})
+      - latex: dz = f_{x}\, dx + f_{y}\, dy
+        label: { en: total differential, zh: 全微分 }
+
+  - id: multivariable-chain-rule
+    name: { en: Chain rule for several variables, zh: 多元链式法则 }
+    forms:
+      - latex: \frac{dz}{dt} = \frac{\partial z}{\partial x} \frac{dx}{dt} + \frac{\partial z}{\partial y} \frac{dy}{dt}
+      - latex: \frac{\partial z}{\partial s} = \frac{\partial z}{\partial x} \frac{\partial x}{\partial s} + \frac{\partial z}{\partial y} \frac{\partial y}{\partial s}
+        label: { en: two parameters, zh: 两个参数 }
+
+  - id: implicit-differentiation
+    name: { en: Implicit differentiation, zh: 隐函数求导 }
+    forms:
+      - latex: \frac{dy}{dx} = -\frac{F_{x}}{F_{y}}
+      - latex: \frac{\partial z}{\partial x} = -\frac{F_{x}}{F_{z}}, \quad \frac{\partial z}{\partial y} = -\frac{F_{y}}{F_{z}}
+        label: { en: "F(x, y, z) = 0", zh: "F(x, y, z) = 0" }
+    symbols:
+      F: function set equal to 0 | 等于 0 的函数
+
+  - id: directional-derivative
+    name: { en: Directional derivative, zh: 方向导数 }
+    aliases: [gradient, 梯度]
+    forms:
+      - latex: D_{\vec{u}} f = \nabla f \cdot \vec{u}
+      - latex: \nabla f = \left\langle \frac{\partial f}{\partial x}, \frac{\partial f}{\partial y}, \frac{\partial f}{\partial z} \right\rangle
+        label: { en: gradient, zh: 梯度 }
+    symbols:
+      f: function | 函数
+      \vec{u}: unit vector of the direction | 方向的单位向量
+
+  - id: second-derivative-test
+    name: { en: Second derivative test, zh: 二阶导数判别法 }
+    aliases: [Hessian, 海森, 极值判别]
+    latex: D = f_{xx} f_{yy} - f_{xy}^{2}
+    symbols:
+      D: discriminant at a critical point | 临界点处的判别式
+    note:
+      en: D > 0 and f_xx > 0 gives a minimum, D > 0 and f_xx < 0 a maximum, D < 0 a saddle point; D = 0 says nothing.
+      zh: D > 0 且 f_xx > 0 为极小值，D > 0 且 f_xx < 0 为极大值，D < 0 为鞍点；D = 0 无法判断。
+
+  - id: lagrange-multipliers
+    name: { en: Lagrange multipliers, zh: 拉格朗日乘数法 }
+    aliases: [constrained extrema, 条件极值]
+    latex: \nabla f = \lambda \nabla g, \quad g(x, y, z) = k
+    symbols:
+      f: function to make largest or smallest | 求极值的函数
+      g: constraint function | 约束函数
+      \lambda: multiplier | 乘数
+      k: constraint value | 约束值
+
+  - id: double-integral-polar
+    name: { en: Double integral in polar coordinates, zh: 极坐标二重积分 }
+    latex: \iint_{D} f(x, y)\, dA = \int_{\alpha}^{\beta} \int_{a}^{b} f(r \cos\theta, r \sin\theta)\, r\, dr\, d\theta
+    symbols:
+      f: integrand | 被积函数
+      r: distance from the origin | 到原点距离
+      \theta: angle | 极角
+
+  - id: cylindrical-coordinates
+    name: { en: Cylindrical coordinates, zh: 柱坐标 }
+    forms:
+      - latex: x = r \cos\theta, \quad y = r \sin\theta, \quad z = z
+      - latex: dV = r\, dz\, dr\, d\theta
+        label: { en: volume element, zh: 体积元 }
+    symbols:
+      r: distance from the z-axis | 到 z 轴距离
+      \theta: angle | 方位角
+
+  - id: spherical-coordinates
+    name: { en: Spherical coordinates, zh: 球坐标 }
+    forms:
+      - latex: x = \rho \sin\phi \cos\theta, \quad y = \rho \sin\phi \sin\theta, \quad z = \rho \cos\phi
+      - latex: dV = \rho^{2} \sin\phi\, d\rho\, d\phi\, d\theta
+        label: { en: volume element, zh: 体积元 }
+    symbols:
+      \rho: distance from the origin | 到原点距离
+      \phi: angle from the positive z-axis | 与 z 轴正方向夹角
+      \theta: angle around the z-axis | 绕 z 轴的方位角
+
+  - id: jacobian
+    name: { en: Change of variables, zh: 二重积分换元 }
+    aliases: [Jacobian, 雅可比行列式]
+    forms:
+      - latex: \iint_{R} f(x, y)\, dA = \iint_{S} f(x(u, v), y(u, v)) \left\lvert \frac{\partial(x, y)}{\partial(u, v)} \right\rvert du\, dv
+      - latex: \frac{\partial(x, y)}{\partial(u, v)} = \begin{vmatrix} x_{u} & x_{v} \\ y_{u} & y_{v} \end{vmatrix}
+        label: { en: Jacobian, zh: 雅可比行列式 }
+
+  - id: center-of-mass-region
+    name: { en: Center of mass of a lamina, zh: 薄片的质心 }
+    forms:
+      - latex: m = \iint_{D} \rho(x, y)\, dA
+      - latex: \bar{x} = \frac{1}{m} \iint_{D} x\, \rho(x, y)\, dA, \quad \bar{y} = \frac{1}{m} \iint_{D} y\, \rho(x, y)\, dA
+    symbols:
+      m: mass | 质量
+      \rho: density per area | 面密度
+
+  - id: surface-area-graph
+    name: { en: Surface area of a graph, zh: 曲面面积 }
+    latex: A = \iint_{D} \sqrt{1 + f_{x}^{2} + f_{y}^{2}}\, dA
+    symbols:
+      A: surface area | 曲面面积
+
+  - id: line-integral
+    name: { en: Line integral, zh: 曲线积分 }
+    forms:
+      - latex: \int_{C} f\, ds = \int_{a}^{b} f(\vec{r}(t))\, \lvert\vec{r}\,'(t)\rvert\, dt
+        label: { en: of a function, zh: 第一类 }
+      - latex: \int_{C} \vec{F} \cdot d\vec{r} = \int_{a}^{b} \vec{F}(\vec{r}(t)) \cdot \vec{r}\,'(t)\, dt
+        label: { en: of a vector field, zh: 第二类 }
+    symbols:
+      C: curve | 曲线
+      \vec{F}: vector field | 向量场
+      \vec{r}: parametrization of C | C 的参数化
+
+  - id: fundamental-theorem-line-integrals
+    name: { en: Fundamental theorem for line integrals, zh: 曲线积分基本定理 }
+    aliases: [conservative field, 保守场, 势函数, potential]
+    latex: \int_{C} \nabla f \cdot d\vec{r} = f(\vec{r}(b)) - f(\vec{r}(a))
+    symbols:
+      f: potential function | 势函数
+
+  - id: curl-divergence
+    name: { en: Curl and divergence, zh: 旋度和散度 }
+    forms:
+      - latex: \operatorname{curl} \vec{F} = \nabla \times \vec{F}
+      - latex: \operatorname{div} \vec{F} = \nabla \cdot \vec{F} = \frac{\partial P}{\partial x} + \frac{\partial Q}{\partial y} + \frac{\partial R}{\partial z}
+    symbols:
+      \vec{F}: "vector field ⟨P, Q, R⟩ | 向量场 ⟨P, Q, R⟩"
+
+  - id: greens-theorem
+    name: { en: Green's theorem, zh: 格林公式 }
+    aliases: [格林定理]
+    latex: \oint_{C} P\, dx + Q\, dy = \iint_{D} \left( \frac{\partial Q}{\partial x} - \frac{\partial P}{\partial y} \right) dA
+    symbols:
+      C: boundary of D, counterclockwise | D 的边界，逆时针
+      D: region in the plane | 平面区域
+      P: x-part of the field | 场的 x 分量
+      Q: y-part of the field | 场的 y 分量
+
+  - id: surface-integral
+    name: { en: Surface integral, zh: 曲面积分 }
+    aliases: [flux, 通量]
+    forms:
+      - latex: \iint_{S} f\, dS = \iint_{D} f(\vec{r}(u, v))\, \lvert\vec{r}_{u} \times \vec{r}_{v}\rvert\, dA
+        label: { en: of a function, zh: 第一类 }
+      - latex: \iint_{S} \vec{F} \cdot d\vec{S} = \iint_{D} \vec{F} \cdot (\vec{r}_{u} \times \vec{r}_{v})\, dA
+        label: { en: flux, zh: 通量 }
+    symbols:
+      S: surface | 曲面
+      \vec{F}: vector field | 向量场
+
+  - id: stokes-theorem
+    name: { en: Stokes' theorem, zh: 斯托克斯公式 }
+    aliases: [斯托克斯定理]
+    latex: \oint_{C} \vec{F} \cdot d\vec{r} = \iint_{S} (\nabla \times \vec{F}) \cdot d\vec{S}
+    symbols:
+      C: boundary curve of S | S 的边界曲线
+      S: oriented surface | 有向曲面
+      \vec{F}: vector field | 向量场
+
+  - id: divergence-theorem
+    name: { en: Divergence theorem, zh: 高斯公式 }
+    aliases: [Gauss's theorem, 散度定理, 奥高公式]
+    latex: \oiint_{S} \vec{F} \cdot d\vec{S} = \iiint_{E} \nabla \cdot \vec{F}\, dV
+    symbols:
+      S: closed surface, facing out | 闭曲面，外侧
+      E: solid inside S | S 围成的立体
+      \vec{F}: vector field | 向量场

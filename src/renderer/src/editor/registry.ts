@@ -1,3 +1,4 @@
+import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { DocumentSaver, SaveState } from './saver'
@@ -17,6 +18,11 @@ export interface OpenDocument {
    * code starts on that line. Null if there is nothing to run.
    */
   runRequest(action: RunAction, codeLine?: number): RunRequest | null
+  /**
+   * Makes the change worked out from the editor's state and focuses the
+   * editor. Nothing happens if the change is null.
+   */
+  edit(change: (state: EditorState) => TransactionSpec | null): void
   /** The text in the editor, with `\n` line breaks. */
   text(): string
   /** Changes the text in the editor, keeping the cursor; it is saved as edits are. */
@@ -118,6 +124,17 @@ export function runRequestOf(
   codeLine?: number
 ): RunRequest | null {
   return find(path)?.runRequest(action, codeLine) ?? null
+}
+
+/** Edits the document at `path`; see `OpenDocument.edit`. False if it is not open. */
+export function editDocument(
+  path: string,
+  change: (state: EditorState) => TransactionSpec | null
+): boolean {
+  const document = find(path)
+  if (!document) return false
+  document.edit(change)
+  return true
 }
 
 /** The text of the document at `path` as it is in its editor, or null if it is not open. */

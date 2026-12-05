@@ -14,6 +14,7 @@ import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
 import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild } from './latex'
 import type { TexEvent } from '../shared/latex'
+import { scanFormulas } from './formulas'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -285,6 +286,14 @@ function registerIpc(): void {
     localized(() => {
       const run = ++searchRun
       return searchText(requireWorkspace(), asString(query), () => run !== searchRun)
+    })
+  )
+
+  let formulaScan = 0
+  ipcMain.handle(IPC.formulasScan, () =>
+    localized(() => {
+      const run = ++formulaScan
+      return scanFormulas(requireWorkspace(), () => run !== formulaScan)
     })
   )
 
@@ -613,6 +622,11 @@ function buildMenu(): Menu {
           label: t('menu.toggleSidebar'),
           accelerator: 'CmdOrCtrl+B',
           click: () => sendMenuCommand('toggle-sidebar')
+        },
+        {
+          label: t('menu.formulas'),
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => sendMenuCommand('formulas')
         },
         { type: 'separator' },
         { role: 'resetZoom', label: t('menu.actualSize') },

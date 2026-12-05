@@ -10,7 +10,8 @@ import {
   EDITING_MODES,
   FONT_SIZE,
   LANGUAGE_CHOICES,
-  NOTE_WIDTH
+  NOTE_WIDTH,
+  VECTOR_NOTATIONS
 } from '../../../shared/settings'
 import type { LanguageChoice, NoteWidth, Settings } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
@@ -339,6 +340,23 @@ function MathSettings() {
             />
           </Setting>
         ))}
+      </Group>
+      <Group title={t('settings.group.formulas')}>
+        <Setting label={t('settings.vectorNotation')} hint={t('settings.vectorNotation.hint')}>
+          <div className="settings-segmented" role="radiogroup" aria-label={t('settings.vectorNotation')}>
+            {VECTOR_NOTATIONS.map((notation) => (
+              <label key={notation} data-checked={settings.vectorNotation === notation}>
+                <input
+                  type="radio"
+                  name="vector-notation"
+                  checked={settings.vectorNotation === notation}
+                  onChange={() => void updateSettings({ vectorNotation: notation })}
+                />
+                {t(`settings.vectorNotation.${notation}`)}
+              </label>
+            ))}
+          </div>
+        </Setting>
       </Group>
       <Group title={t('settings.userSnippets')} hint={t('settings.userSnippets.hint')} plain>
         <SnippetEditor />

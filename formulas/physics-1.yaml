@@ -1,0 +1,621 @@
+# University Physics I, following PHYSICS 1250H: conservation of momentum,
+# angular momentum and energy; Newtonian mechanics with rotation, gravity and
+# oscillations; and special relativity. Fluids are added as in most courses.
+id: physics-1
+name: { en: University Physics I, zh: 大学物理一 }
+formulas:
+  - id: constant-acceleration
+    name: { en: Motion with constant acceleration, zh: 匀加速运动 }
+    aliases: [kinematics, 运动学, suvat, 匀变速]
+    forms:
+      - latex: v = v_{0} + a t
+      - latex: x = x_{0} + v_{0} t + \frac{1}{2} a t^{2}
+      - latex: v^{2} = v_{0}^{2} + 2 a (x - x_{0})
+      - latex: x - x_{0} = \frac{1}{2} (v_{0} + v) t
+    symbols:
+      v: velocity | 速度 [m/s]
+      v_{0}: initial velocity | 初速度 [m/s]
+      a: acceleration | 加速度 [m/s^2]
+      t: time | 时间 [s]
+      x: position | 位置 [m]
+      x_{0}: initial position | 初始位置 [m]
+
+  - id: projectile-motion
+    name: { en: Projectile motion, zh: 抛体运动 }
+    aliases: [斜抛, range, 射程]
+    forms:
+      - latex: x = v_{0} \cos\theta\, t, \quad y = v_{0} \sin\theta\, t - \frac{1}{2} g t^{2}
+      - latex: R = \frac{v_{0}^{2} \sin 2\theta}{g}
+        label: { en: range on level ground, zh: 水平地面上的射程 }
+      - latex: H = \frac{v_{0}^{2} \sin^{2}\theta}{2 g}
+        label: { en: greatest height, zh: 最大高度 }
+    symbols:
+      v_{0}: launch speed | 初速率 [m/s]
+      \theta: launch angle | 抛射角 [rad]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      t: time | 时间 [s]
+      R: range | 射程 [m]
+      H: greatest height | 最大高度 [m]
+
+  - id: uniform-circular-motion
+    name: { en: Uniform circular motion, zh: 匀速圆周运动 }
+    aliases: [centripetal acceleration, 向心加速度]
+    forms:
+      - latex: a_{c} = \frac{v^{2}}{r} = \omega^{2} r
+      - latex: v = \omega r, \quad T = \frac{2\pi r}{v}
+    symbols:
+      a_{c}: centripetal acceleration | 向心加速度 [m/s^2]
+      v: speed | 速率 [m/s]
+      r: radius | 半径 [m]
+      \omega: angular speed | 角速度 [rad/s]
+      T: period | 周期 [s]
+
+  - id: relative-velocity
+    name: { en: Relative velocity, zh: 相对速度 }
+    latex: \vec{v}_{A/C} = \vec{v}_{A/B} + \vec{v}_{B/C}
+    symbols:
+      \vec{v}_{A/C}: velocity of A relative to C | A 相对 C 的速度 [m/s]
+      \vec{v}_{A/B}: velocity of A relative to B | A 相对 B 的速度 [m/s]
+      \vec{v}_{B/C}: velocity of B relative to C | B 相对 C 的速度 [m/s]
+
+  - id: galilean-transformation
+    name: { en: Galilean transformation, zh: 伽利略变换 }
+    aliases: [relative motion, 相对运动, frames, 参考系]
+    forms:
+      - latex: x' = x - V t, \quad t' = t
+      - latex: v' = v - V
+        label: { en: velocities, zh: 速度 }
+    symbols:
+      x: position in S | S 系中位置 [m]
+      x': position in S' | S' 系中位置 [m]
+      t: time in S | S 系中时间 [s]
+      t': time in S' | S' 系中时间 [s]
+      V: velocity of S' relative to S | S' 相对 S 的速度 [m/s]
+      v: velocity in S | S 系中的速度 [m/s]
+      v': velocity in S' | S' 系中的速度 [m/s]
+
+  - id: newton-second-law
+    name: { en: Newton's second law, zh: 牛顿第二定律 }
+    aliases: [F=ma, 牛二]
+    forms:
+      - latex: \sum \vec{F} = m \vec{a}
+      - latex: \vec{F} = \frac{d\vec{p}}{dt}
+        label: { en: with momentum, zh: 用动量 }
+    symbols:
+      \vec{F}: force | 力 [N]
+      m: mass | 质量 [kg]
+      \vec{a}: acceleration | 加速度 [m/s^2]
+      \vec{p}: momentum | 动量 [kg*m/s]
+
+  - id: weight
+    name: { en: Weight, zh: 重力 }
+    latex: W = m g
+    symbols:
+      W: weight | 重力 [N]
+      m: mass | 质量 [kg]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+
+  - id: friction
+    name: { en: Friction, zh: 摩擦力 }
+    aliases: [静摩擦, 动摩擦, kinetic friction, static friction]
+    forms:
+      - latex: f_{k} = \mu_{k} N
+        label: { en: kinetic, zh: 滑动摩擦 }
+      - latex: f_{s} \le \mu_{s} N
+        label: { en: static, zh: 静摩擦 }
+    symbols:
+      f_{k}: kinetic friction | 滑动摩擦力 [N]
+      f_{s}: static friction | 静摩擦力 [N]
+      \mu_{k}: coefficient of kinetic friction | 动摩擦因数 [1]
+      \mu_{s}: coefficient of static friction | 静摩擦因数 [1]
+      N: normal force | 支持力 [N]
+
+  - id: static-equilibrium
+    name: { en: Static equilibrium, zh: 静力平衡 }
+    aliases: [statics, 静力学, 平衡]
+    latex: \sum \vec{F} = 0, \quad \sum \vec{\tau} = 0
+    symbols:
+      \vec{F}: force | 力 [N]
+      \vec{\tau}: torque about any point | 对任一点的力矩 [N*m]
+
+  - id: hookes-law
+    name: { en: Hooke's law, zh: 胡克定律 }
+    aliases: [spring force, 弹簧弹力]
+    latex: F = -k x
+    symbols:
+      F: spring force | 弹力 [N]
+      k: spring constant | 劲度系数 [N/m]
+      x: stretch from rest length | 形变量 [m]
+
+  - id: drag
+    name: { en: Drag force, zh: 空气阻力 }
+    aliases: [terminal speed, 终端速度, 收尾速度]
+    forms:
+      - latex: D = \frac{1}{2} C \rho A v^{2}
+      - latex: v_{t} = \sqrt{\frac{2 m g}{C \rho A}}
+        label: { en: terminal speed, zh: 终端速度 }
+    symbols:
+      D: drag | 阻力 [N]
+      C: drag coefficient | 阻力系数 [1]
+      \rho: density of the air | 空气密度 [kg/m^3]
+      A: cross-section area | 横截面积 [m^2]
+      v: speed | 速率 [m/s]
+      v_{t}: terminal speed | 终端速度 [m/s]
+      m: mass | 质量 [kg]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+
+  - id: work
+    name: { en: Work, zh: 功 }
+    forms:
+      - latex: W = \vec{F} \cdot \vec{d} = F d \cos\theta
+      - latex: W = \int \vec{F} \cdot d\vec{r}
+        label: { en: varying force, zh: 变力 }
+    symbols:
+      W: work | 功 [J]
+      \vec{F}: force | 力 [N]
+      \vec{d}: displacement | 位移 [m]
+      F: size of the force | 力的大小 [N]
+      d: distance moved | 移动距离 [m]
+      \theta: angle between force and displacement | 力与位移夹角 [rad]
+
+  - id: kinetic-energy
+    name: { en: Kinetic energy, zh: 动能 }
+    latex: K = \frac{1}{2} m v^{2}
+    symbols:
+      K: kinetic energy | 动能 [J]
+      m: mass | 质量 [kg]
+      v: speed | 速率 [m/s]
+
+  - id: work-energy-theorem
+    name: { en: Work-energy theorem, zh: 动能定理 }
+    latex: W_{\text{net}} = \Delta K = K_{f} - K_{i}
+    symbols:
+      W_{\text{net}}: work done by all forces | 合力做的功 [J]
+      K_{f}: final kinetic energy | 末动能 [J]
+      K_{i}: initial kinetic energy | 初动能 [J]
+
+  - id: potential-energy
+    name: { en: Potential energy, zh: 势能 }
+    aliases: [重力势能, 弹性势能, gravitational potential energy, elastic potential energy]
+    forms:
+      - latex: U = m g h
+        label: { en: gravity near the ground, zh: 地面附近的重力势能 }
+      - latex: U = \frac{1}{2} k x^{2}
+        label: { en: spring, zh: 弹簧弹性势能 }
+      - latex: F_{x} = -\frac{dU}{dx}
+        label: { en: force from potential energy, zh: 由势能求力 }
+    symbols:
+      U: potential energy | 势能 [J]
+      m: mass | 质量 [kg]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      h: height | 高度 [m]
+      k: spring constant | 劲度系数 [N/m]
+      x: stretch | 形变量 [m]
+
+  - id: conservation-of-energy
+    name: { en: Conservation of energy, zh: 能量守恒 }
+    aliases: [机械能守恒, mechanical energy, energy conservation]
+    forms:
+      - latex: K_{i} + U_{i} = K_{f} + U_{f}
+      - latex: K_{i} + U_{i} + W_{\text{other}} = K_{f} + U_{f}
+        label: { en: with nonconservative forces, zh: 有非保守力做功 }
+      - latex: \Delta K + \Delta U + \Delta E_{\text{th}} = W + Q
+        label: { en: with work and heat from outside, zh: 有外界做功和传热 }
+    symbols:
+      K_{i}: initial kinetic energy | 初动能 [J]
+      U_{i}: initial potential energy | 初势能 [J]
+      K_{f}: final kinetic energy | 末动能 [J]
+      U_{f}: final potential energy | 末势能 [J]
+      W_{\text{other}}: work of the other forces | 其他力做的功 [J]
+      \Delta K: change in kinetic energy | 动能变化 [J]
+      \Delta U: change in potential energy | 势能变化 [J]
+      \Delta E_{\text{th}}: change in thermal energy | 热能变化 [J]
+      W: work done from outside the system | 外界对系统做的功 [J]
+      Q: heat put into the system | 传给系统的热量 [J]
+
+  - id: power
+    name: { en: Power, zh: 功率 }
+    forms:
+      - latex: P = \frac{dW}{dt}
+      - latex: P = \vec{F} \cdot \vec{v}
+    symbols:
+      P: power | 功率 [W]
+      W: work | 功 [J]
+      t: time | 时间 [s]
+      \vec{F}: force | 力 [N]
+      \vec{v}: velocity | 速度 [m/s]
+
+  - id: momentum
+    name: { en: Momentum and impulse, zh: 动量和冲量 }
+    aliases: [动量定理, impulse-momentum theorem]
+    forms:
+      - latex: \vec{p} = m \vec{v}
+      - latex: \vec{J} = \int \vec{F}\, dt = \Delta \vec{p}
+        label: { en: impulse, zh: 冲量 }
+    symbols:
+      \vec{p}: momentum | 动量 [kg*m/s]
+      m: mass | 质量 [kg]
+      \vec{v}: velocity | 速度 [m/s]
+      \vec{J}: impulse | 冲量 [N*s]
+      \vec{F}: force | 力 [N]
+
+  - id: conservation-of-momentum
+    name: { en: Conservation of momentum, zh: 动量守恒 }
+    aliases: [碰撞, collision]
+    forms:
+      - latex: m_{1} \vec{v}_{1i} + m_{2} \vec{v}_{2i} = m_{1} \vec{v}_{1f} + m_{2} \vec{v}_{2f}
+      - latex: v_{1f} = \frac{m_{1} - m_{2}}{m_{1} + m_{2}} v_{1i}, \quad v_{2f} = \frac{2 m_{1}}{m_{1} + m_{2}} v_{1i}
+        label: { en: elastic, target at rest, zh: 弹性碰撞，靶静止 }
+    symbols:
+      m_{1}: first mass | 第一个质量 [kg]
+      m_{2}: second mass | 第二个质量 [kg]
+      \vec{v}_{1i}: first velocity before | 碰前速度 1 [m/s]
+      \vec{v}_{2i}: second velocity before | 碰前速度 2 [m/s]
+      \vec{v}_{1f}: first velocity after | 碰后速度 1 [m/s]
+      \vec{v}_{2f}: second velocity after | 碰后速度 2 [m/s]
+      v_{1i}: first velocity before | 碰前速度 1 [m/s]
+      v_{1f}: first velocity after | 碰后速度 1 [m/s]
+      v_{2f}: second velocity after | 碰后速度 2 [m/s]
+
+  - id: center-of-mass
+    name: { en: Center of mass, zh: 质心 }
+    forms:
+      - latex: \vec{r}_{\text{cm}} = \frac{\sum m_{i} \vec{r}_{i}}{\sum m_{i}}
+      - latex: \vec{r}_{\text{cm}} = \frac{1}{M} \int \vec{r}\, dm
+        label: { en: continuous body, zh: 连续体 }
+    symbols:
+      \vec{r}_{\text{cm}}: position of the center of mass | 质心位置 [m]
+      m_{i}: mass of a particle | 质点质量 [kg]
+      \vec{r}_{i}: position of a particle | 质点位置 [m]
+      M: total mass | 总质量 [kg]
+
+  - id: rotational-kinematics
+    name: { en: Rotation with constant angular acceleration, zh: 匀角加速转动 }
+    forms:
+      - latex: \omega = \omega_{0} + \alpha t
+      - latex: \theta = \theta_{0} + \omega_{0} t + \frac{1}{2} \alpha t^{2}
+      - latex: \omega^{2} = \omega_{0}^{2} + 2 \alpha (\theta - \theta_{0})
+      - latex: v = r \omega, \quad a_{t} = r \alpha
+        label: { en: linking to the rim, zh: 线量与角量 }
+    symbols:
+      \omega: angular velocity | 角速度 [rad/s]
+      \omega_{0}: initial angular velocity | 初角速度 [rad/s]
+      \alpha: angular acceleration | 角加速度 [rad/s^2]
+      t: time | 时间 [s]
+      \theta: angle | 角位置 [rad]
+      \theta_{0}: initial angle | 初角位置 [rad]
+      r: radius | 半径 [m]
+      v: speed | 线速度 [m/s]
+      a_{t}: tangential acceleration | 切向加速度 [m/s^2]
+
+  - id: moment-of-inertia
+    name: { en: Moment of inertia, zh: 转动惯量 }
+    aliases: [rotational inertia]
+    forms:
+      - latex: I = \sum m_{i} r_{i}^{2} = \int r^{2}\, dm
+      - latex: I = I_{\text{cm}} + M d^{2}
+        label: { en: parallel-axis theorem, zh: 平行轴定理 }
+    symbols:
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      m_{i}: mass of a particle | 质点质量 [kg]
+      r_{i}: distance from the axis | 到转轴距离 [m]
+      I_{\text{cm}}: about a parallel axis through the center of mass | 对过质心平行轴的转动惯量 [kg*m^2]
+      M: total mass | 总质量 [kg]
+      d: distance between the axes | 两轴距离 [m]
+
+  - id: common-moments-of-inertia
+    name: { en: Common moments of inertia, zh: 常见转动惯量 }
+    forms:
+      - latex: I = \frac{1}{12} M L^{2}
+        label: { en: rod about its center, zh: 细棒绕中心 }
+      - latex: I = \frac{1}{3} M L^{2}
+        label: { en: rod about one end, zh: 细棒绕一端 }
+      - latex: I = \frac{1}{2} M R^{2}
+        label: { en: solid cylinder or disk, zh: 实心圆柱或圆盘 }
+      - latex: I = M R^{2}
+        label: { en: thin hoop, zh: 细圆环 }
+      - latex: I = \frac{2}{5} M R^{2}
+        label: { en: solid sphere, zh: 实心球 }
+      - latex: I = \frac{2}{3} M R^{2}
+        label: { en: thin spherical shell, zh: 薄球壳 }
+    symbols:
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      M: mass | 质量 [kg]
+      L: length | 长度 [m]
+      R: radius | 半径 [m]
+
+  - id: torque
+    name: { en: Torque, zh: 力矩 }
+    forms:
+      - latex: \vec{\tau} = \vec{r} \times \vec{F}
+      - latex: \tau = r F \sin\phi
+        label: { en: size, zh: 大小 }
+      - latex: \sum \tau = I \alpha
+        label: { en: rotational second law, zh: 转动定律 }
+    symbols:
+      \vec{\tau}: torque | 力矩 [N*m]
+      \tau: torque | 力矩 [N*m]
+      \vec{r}: from the axis to where the force acts | 从转轴到作用点 [m]
+      \vec{F}: force | 力 [N]
+      r: lever distance | 距离 [m]
+      F: size of the force | 力的大小 [N]
+      \phi: angle between r and F | r 与 F 的夹角 [rad]
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      \alpha: angular acceleration | 角加速度 [rad/s^2]
+
+  - id: rotational-energy
+    name: { en: Rotational kinetic energy, zh: 转动动能 }
+    aliases: [rolling, 滚动]
+    forms:
+      - latex: K = \frac{1}{2} I \omega^{2}
+      - latex: K = \frac{1}{2} M v_{\text{cm}}^{2} + \frac{1}{2} I_{\text{cm}} \omega^{2}
+        label: { en: rolling, zh: 滚动 }
+    symbols:
+      K: kinetic energy | 动能 [J]
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      \omega: angular speed | 角速度 [rad/s]
+      M: mass | 质量 [kg]
+      v_{\text{cm}}: speed of the center of mass | 质心速率 [m/s]
+      I_{\text{cm}}: moment of inertia about the center of mass | 绕质心的转动惯量 [kg*m^2]
+
+  - id: rolling-without-slipping
+    name: { en: Rolling without slipping, zh: 纯滚动 }
+    aliases: [rolling, 滚动, 无滑滚动]
+    forms:
+      - latex: v_{\text{cm}} = R \omega, \quad a_{\text{cm}} = R \alpha
+      - latex: K = \frac{1}{2} M v_{\text{cm}}^{2} + \frac{1}{2} I_{\text{cm}} \omega^{2}
+        label: { en: kinetic energy, zh: 动能 }
+    symbols:
+      v_{\text{cm}}: speed of the center of mass | 质心速率 [m/s]
+      R: radius | 半径 [m]
+      \omega: angular speed | 角速度 [rad/s]
+      a_{\text{cm}}: acceleration of the center of mass | 质心加速度 [m/s^2]
+      \alpha: angular acceleration | 角加速度 [rad/s^2]
+      K: kinetic energy | 动能 [J]
+      M: mass | 质量 [kg]
+      I_{\text{cm}}: moment of inertia about the center of mass | 绕质心的转动惯量 [kg*m^2]
+
+  - id: angular-momentum
+    name: { en: Angular momentum, zh: 角动量 }
+    aliases: [角动量守恒, conservation of angular momentum]
+    forms:
+      - latex: \vec{L} = \vec{r} \times \vec{p}
+      - latex: L = I \omega
+        label: { en: rigid body about a fixed axis, zh: 刚体定轴转动 }
+      - latex: \vec{L} = M \vec{r}_{\text{cm}} \times \vec{v}_{\text{cm}} + I_{\text{cm}} \vec{\omega}
+        label: { en: body that turns while it moves, zh: 边平动边转动的物体 }
+      - latex: \sum \vec{\tau} = \frac{d\vec{L}}{dt}
+        label: { en: torque changes it, zh: 角动量定理 }
+    symbols:
+      \vec{L}: angular momentum | 角动量 [kg*m^2/s]
+      \vec{r}: position | 位置 [m]
+      \vec{p}: momentum | 动量 [kg*m/s]
+      L: angular momentum | 角动量 [kg*m^2/s]
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      \omega: angular speed | 角速度 [rad/s]
+      \vec{\tau}: torque | 力矩 [N*m]
+      M: mass | 质量 [kg]
+      \vec{r}_{\text{cm}}: position of the center of mass | 质心位置 [m]
+      \vec{v}_{\text{cm}}: velocity of the center of mass | 质心速度 [m/s]
+      I_{\text{cm}}: moment of inertia about the center of mass | 绕质心的转动惯量 [kg*m^2]
+      \vec{\omega}: angular velocity | 角速度 [rad/s]
+
+  - id: universal-gravitation
+    name: { en: Newton's law of gravitation, zh: 万有引力定律 }
+    aliases: [gravity, 引力]
+    forms:
+      - latex: F = \frac{G m_{1} m_{2}}{r^{2}}
+      - latex: U = -\frac{G m_{1} m_{2}}{r}
+        label: { en: potential energy, zh: 引力势能 }
+    symbols:
+      F: force of gravity | 引力 [N]
+      G: gravitational constant | 引力常量 = 6.6743e-11 [N*m^2/kg^2]
+      m_{1}: first mass | 第一个质量 [kg]
+      m_{2}: second mass | 第二个质量 [kg]
+      r: distance between the centers | 中心距离 [m]
+      U: potential energy | 势能 [J]
+
+  - id: orbits
+    name: { en: Circular orbits and escape speed, zh: 圆轨道和逃逸速度 }
+    aliases: [Kepler's third law, 开普勒第三定律, 第一宇宙速度, 第二宇宙速度]
+    forms:
+      - latex: v = \sqrt{\frac{G M}{r}}
+        label: { en: circular orbit, zh: 圆轨道速率 }
+      - latex: T^{2} = \frac{4\pi^{2}}{G M} a^{3}
+        label: { en: Kepler's third law, zh: 开普勒第三定律 }
+      - latex: v_{\text{esc}} = \sqrt{\frac{2 G M}{R}}
+        label: { en: escape speed, zh: 逃逸速度 }
+    symbols:
+      v: orbital speed | 轨道速率 [m/s]
+      G: gravitational constant | 引力常量 = 6.6743e-11 [N*m^2/kg^2]
+      M: mass of the central body | 中心天体质量 [kg]
+      r: orbit radius | 轨道半径 [m]
+      T: period | 周期 [s]
+      a: semi-major axis | 半长轴 [m]
+      v_{\text{esc}}: escape speed | 逃逸速度 [m/s]
+      R: radius of the body | 天体半径 [m]
+
+  - id: simple-harmonic-motion
+    name: { en: Simple harmonic motion, zh: 简谐振动 }
+    aliases: [SHM, 简谐运动]
+    forms:
+      - latex: x(t) = A \cos(\omega t + \phi)
+      - latex: \omega = \sqrt{\frac{k}{m}}, \quad T = \frac{2\pi}{\omega}
+        label: { en: mass on a spring, zh: 弹簧振子 }
+      - latex: \omega = \sqrt{\frac{g}{L}}
+        label: { en: simple pendulum, small swings, zh: 单摆小角度 }
+      - latex: E = \frac{1}{2} k A^{2}
+        label: { en: energy, zh: 能量 }
+      - latex: A = \sqrt{x_{0}^{2} + \left( \frac{v_{0}}{\omega} \right)^{2}}
+        label: { en: amplitude from the start, zh: 由初始条件求振幅 }
+      - latex: x_{\text{eq}} = \frac{m g}{k}
+        label: { en: stretch of a hanging spring at rest, zh: 竖直弹簧的平衡伸长 }
+    symbols:
+      x: displacement | 位移 [m]
+      A: amplitude | 振幅 [m]
+      \omega: angular frequency | 角频率 [rad/s]
+      t: time | 时间 [s]
+      \phi: phase constant | 初相位 [rad]
+      k: spring constant | 劲度系数 [N/m]
+      m: mass | 质量 [kg]
+      T: period | 周期 [s]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      L: pendulum length | 摆长 [m]
+      E: total energy | 总能量 [J]
+      x_{0}: starting displacement | 初位移 [m]
+      v_{0}: starting velocity | 初速度 [m/s]
+      x_{\text{eq}}: stretch at equilibrium | 平衡位置的伸长量 [m]
+
+  - id: physical-pendulum
+    name: { en: Physical pendulum, zh: 复摆 }
+    latex: T = 2\pi \sqrt{\frac{I}{m g d}}
+    symbols:
+      T: period | 周期 [s]
+      I: moment of inertia about the pivot | 对悬点的转动惯量 [kg*m^2]
+      m: mass | 质量 [kg]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      d: distance from pivot to center of mass | 悬点到质心距离 [m]
+
+  - id: pressure-in-fluid
+    name: { en: Pressure in a fluid at rest, zh: 静止流体中的压强 }
+    aliases: [hydrostatic pressure, 液体压强]
+    latex: p = p_{0} + \rho g h
+    symbols:
+      p: pressure at depth h | 深度 h 处的压强 [Pa]
+      p_{0}: pressure at the surface | 表面压强 [Pa]
+      \rho: density | 密度 [kg/m^3]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      h: depth | 深度 [m]
+
+  - id: buoyancy
+    name: { en: Archimedes' principle, zh: 阿基米德原理 }
+    aliases: [buoyant force, 浮力]
+    latex: F_{B} = \rho_{\text{fluid}} V_{\text{sub}} g
+    symbols:
+      F_{B}: buoyant force | 浮力 [N]
+      \rho_{\text{fluid}}: density of the fluid | 流体密度 [kg/m^3]
+      V_{\text{sub}}: volume under the surface | 排开体积 [m^3]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+
+  - id: bernoulli
+    name: { en: Bernoulli's equation, zh: 伯努利方程 }
+    aliases: [continuity equation, 连续性方程]
+    forms:
+      - latex: p_{1} + \frac{1}{2} \rho v_{1}^{2} + \rho g y_{1} = p_{2} + \frac{1}{2} \rho v_{2}^{2} + \rho g y_{2}
+      - latex: A_{1} v_{1} = A_{2} v_{2}
+        label: { en: continuity, zh: 连续性方程 }
+    symbols:
+      p_{1}: pressure at point 1 | 点 1 的压强 [Pa]
+      p_{2}: pressure at point 2 | 点 2 的压强 [Pa]
+      \rho: density | 密度 [kg/m^3]
+      v_{1}: speed at point 1 | 点 1 的流速 [m/s]
+      v_{2}: speed at point 2 | 点 2 的流速 [m/s]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      y_{1}: height of point 1 | 点 1 的高度 [m]
+      y_{2}: height of point 2 | 点 2 的高度 [m]
+      A_{1}: cross-section at point 1 | 点 1 的截面积 [m^2]
+      A_{2}: cross-section at point 2 | 点 2 的截面积 [m^2]
+
+  - id: lorentz-factor
+    name: { en: Lorentz factor, zh: 洛伦兹因子 }
+    aliases: [gamma, beta, 相对论因子]
+    latex: \gamma = \frac{1}{\sqrt{1 - v^{2}/c^{2}}}, \quad \beta = \frac{v}{c}
+    symbols:
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      \beta: speed as a fraction of c | 速度与光速之比 [1]
+      v: relative speed of the frames | 参考系相对速率 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: time-dilation
+    name: { en: Time dilation and length contraction, zh: 时间膨胀和长度收缩 }
+    aliases: [时间延缓, 尺缩, proper time, 固有时]
+    forms:
+      - latex: \Delta t = \gamma\, \Delta t_{0}
+        label: { en: time dilation, zh: 时间膨胀 }
+      - latex: L = \frac{L_{0}}{\gamma}
+        label: { en: length contraction, zh: 长度收缩 }
+      - latex: \Delta t = \frac{L v}{c^{2}}
+        label: { en: rear clock ahead, zh: 后钟超前 }
+    symbols:
+      \Delta t: time between events in the frame where the clock moves | 时钟运动的参考系中的时间间隔 [s]
+      \Delta t_{0}: proper time | 固有时 [s]
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      L: length while moving | 运动时的长度 [m]
+      L_{0}: proper length | 固有长度 [m]
+      v: speed | 速率 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: lorentz-transformation
+    name: { en: Lorentz transformation, zh: 洛伦兹变换 }
+    aliases: [spacetime interval, 时空间隔, 不变间隔, events, 事件]
+    forms:
+      - latex: x' = \gamma (x - v t), \quad t' = \gamma \left( t - \frac{v x}{c^{2}} \right)
+      - latex: \Delta s^{2} = c^{2} \Delta t^{2} - \Delta x^{2}
+        label: { en: invariant interval, zh: 不变间隔 }
+    symbols:
+      x: position in S | S 系中位置 [m]
+      t: time in S | S 系中时间 [s]
+      x': position in S' | S' 系中位置 [m]
+      t': time in S' | S' 系中时间 [s]
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      v: velocity of S' relative to S | S' 相对 S 的速度 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: velocity-addition
+    name: { en: Relativistic velocity addition, zh: 相对论速度叠加 }
+    aliases: [速度变换]
+    latex: u = \frac{u' + v}{1 + u' v / c^{2}}
+    symbols:
+      u: velocity in S | S 系中的速度 [m/s]
+      u': velocity in S' | S' 系中的速度 [m/s]
+      v: velocity of S' relative to S | S' 相对 S 的速度 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: relativistic-energy-momentum
+    name: { en: Relativistic energy and momentum, zh: 相对论能量和动量 }
+    aliases: [E=mc^2, 质能方程, 能量动量关系, rest energy, 静能]
+    forms:
+      - latex: E = \gamma m c^{2}, \quad \vec{p} = \gamma m \vec{v}
+      - latex: E^{2} = p^{2} c^{2} + m^{2} c^{4}
+        label: { en: energy-momentum relation, zh: 能量动量关系 }
+      - latex: K = (\gamma - 1) m c^{2}
+        label: { en: kinetic energy, zh: 动能 }
+      - latex: \frac{\vec{p} c^{2}}{E} = \vec{v}
+        label: { en: velocity, zh: 速度 }
+      - latex: E = p c
+        label: { en: light, which has no mass, zh: 光（没有质量） }
+      - latex: M c^{2} = \sqrt{E_{\text{tot}}^{2} - p_{\text{tot}}^{2} c^{2}}
+        label: { en: mass of a system, zh: 系统的质量 }
+    symbols:
+      E: energy | 能量 [J]
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      m: mass | 质量 [kg]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \vec{p}: momentum | 动量 [kg*m/s]
+      p: size of the momentum | 动量大小 [kg*m/s]
+      \vec{v}: velocity | 速度 [m/s]
+      K: kinetic energy | 动能 [J]
+      M: mass of the system | 系统的质量 [kg]
+      E_{\text{tot}}: total energy of the system | 系统总能量 [J]
+      p_{\text{tot}}: size of the total momentum | 系统总动量大小 [kg*m/s]
+
+  - id: four-vectors
+    name: { en: Four-vectors, zh: 四维矢量 }
+    aliases: [4-vector, four-momentum, 四维动量, inner product, 内积]
+    forms:
+      - latex: P = (E/c, \vec{p}), \quad P \cdot P = \frac{E^{2}}{c^{2}} - \lvert\vec{p}\rvert^{2} = m^{2} c^{2}
+      - latex: U = \gamma (c, \vec{v})
+        label: { en: four-velocity, zh: 四维速度 }
+      - latex: \sum P_{i} = \sum P_{f}
+        label: { en: conserved in collisions and decays, zh: 碰撞和衰变中守恒 }
+    symbols:
+      P: four-momentum | 四维动量
+      E: energy | 能量 [J]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \vec{p}: momentum | 动量 [kg*m/s]
+      m: mass | 质量 [kg]
+      U: four-velocity | 四维速度
+      P_{i}: four-momentum of a particle before | 之前各粒子的四维动量
+      P_{f}: four-momentum of a particle after | 之后各粒子的四维动量
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      \vec{v}: velocity | 速度 [m/s]

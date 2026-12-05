@@ -113,6 +113,9 @@ const api: StemmaApi = {
       return () => ipcRenderer.removeListener(IPC.texEvent, handler)
     }
   },
+  formulas: {
+    scan: () => ipcRenderer.invoke(IPC.formulasScan)
+  },
   onMenuCommand(listener) {
     const handler = (_event: Electron.IpcRendererEvent, command: MenuCommand): void =>
       listener(command)
