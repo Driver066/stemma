@@ -1,0 +1,32 @@
+Stemma checks your working as you write it: steps whose two sides are not equal and formulas whose units do not agree are marked. It only marks what it can read and skips everything else, so a step that is not marked is not proven right.
+
+## Step by step
+
+In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What the same section (under the same heading) wrote earlier as `x = …` is put in, so later working can use earlier results.
+
+1. Open [[Homework sample]]. Problem 1 has three marks: a bar on the left of a block of math, a wavy line under inline math.
+2. In the source, put the cursor on a marked step and hover over the wavy line: it says why, with values where the two sides differ.
+3. Click **Ignore**: `%%nocheck%%` is written after the math, and it is not checked again.
+4. The step $\sqrt{x^2} = x$ is orange: it only holds for positive x. Click **Assume positive** and $x > 0$ goes into the problem's Given callout.
+
+## Given and definitions
+
+- A `> [!given]` callout at the start of a problem holds what it is given: the math in it is taken as known, not checked.
+- `:=` marks a definition and shows as ≔, in PDF too. An `x = …` that looks like a definition gets a faint hint; **Make definition** turns it into `:=`.
+- A range written earlier, as $x > 0$ or $0 < \theta < \pi/2$, keeps the values tried inside it.
+
+## Units
+
+Once symbols have units, Stemma checks units too:
+
+- `$[m] = \mathrm{kg}$`, `$[v] = [u] = \mathrm{m/s}$`, or with letters for dimensions, `$[F] = MLT^{-2}$`.
+- A value with a unit counts: `$g = 9.8\,\mathrm{m/s^2}$`.
+- A symbol defined from those takes its unit: after `$p = mv$`, p is in kg·m/s.
+
+It marks two sides with different units, things of different units added together, a unit inside sin, ln or an exponent, and a symbol whose unit changes (most likely one letter used for two things).
+
+5. Look at Problem 2 of [[Homework sample]]: $E = \frac12 mv^2 + mg$ is marked, since J and N cannot be added.
+
+## Turning it off
+
+Settings > Formulas > **Check the working step by step** turns off both the step and the unit checks.

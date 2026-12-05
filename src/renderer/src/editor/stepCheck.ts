@@ -6,6 +6,10 @@ import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { checkMath } from '../../../shared/check/steps'
 import type { Finding, MathItem, Sample, StepCache } from '../../../shared/check/steps'
+import { checkUnits, unitLabel } from '../../../shared/check/units'
+import type { UnitFinding } from '../../../shared/check/units'
+import type { Dimension } from '../../../shared/formulas/units'
+import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
 import { t } from '../i18n'
 import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
@@ -183,6 +187,34 @@ export function diagnosticOf(finding: Finding): Diagnostic {
   }
 }
 
+function unitText(dimension: Dimension): string {
+  return sameDimension(dimension, DIMENSIONLESS) ? t('units.none') : unitLabel(dimension)
+}
+
+/** A unit finding as a mark on the note. */
+export function unitDiagnosticOf(finding: UnitFinding): Diagnostic {
+  const base = { from: finding.from, to: finding.to, source: t('units.source'), markClass: STEP_MARK }
+  switch (finding.kind) {
+    case 'units-sides':
+    case 'units-terms':
+      return {
+        ...base,
+        severity: 'error',
+        message: t(finding.kind === 'units-sides' ? 'units.sides' : 'units.terms', { left: unitText(finding.left), right: unitText(finding.right) }),
+        actions: [ignoreAction()]
+      }
+    case 'units-inside':
+      return { ...base, severity: 'error', message: t('units.inside', { unit: unitText(finding.unit) }), actions: [ignoreAction()] }
+    case 'units-changed':
+      return {
+        ...base,
+        severity: 'warning',
+        message: t('units.changed', { symbol: finding.symbol, before: unitText(finding.before), after: unitText(finding.after) }),
+        actions: [ignoreAction()]
+      }
+  }
+}
+
 /** The last note checked, so that typing outside its math does not check it again. */
 interface Checked {
   key: string
@@ -223,7 +255,8 @@ export function stepCheck(enabled: () => boolean): Extension {
         findings = checkMath(items, cache)
       }
       last = { key, items, findings }
-      return findings.map(diagnosticOf)
+      // Units are quick to check: they are checked every time.
+      return [...findings.map(diagnosticOf), ...checkUnits(items).map(unitDiagnosticOf)]
     },
     { delay: 600 }
   )
