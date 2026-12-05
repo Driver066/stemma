@@ -66,7 +66,9 @@ export function tableEdit(state: EditorState, change: TableChange): TransactionS
   if (!changed) return null
   const lines = formatTable(changed.table)
   const insert = lines.join('\n')
-  const lineIndex = changed.row === 0 || !changed.table.hasDelimiter ? changed.row : changed.row + 1
+  // Lining up keeps every line where it was, the delimiter row too.
+  const lineIndex =
+    change === 'format' ? found.index : changed.row === 0 || !changed.table.hasDelimiter ? changed.row : changed.row + 1
   const lineStart = found.from + lines.slice(0, lineIndex).reduce((sum, text) => sum + text.length + 1, 0)
   const cellStart = cellOffset(lines[lineIndex], changed.column) ?? 0
   let anchor = lineStart + cellStart

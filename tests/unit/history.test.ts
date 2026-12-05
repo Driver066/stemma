@@ -28,10 +28,21 @@ describe('file history', () => {
     await history.record(root, 'hw.md', 'v2', start + MINUTE)
     await history.record(root, 'hw.md', 'v3', start + 7 * MINUTE)
     const snapshots = await history.list(root, 'hw.md')
-    expect(snapshots.map((snapshot) => snapshot.time)).toEqual([start + 7 * MINUTE, start, start - 30 * MINUTE])
+    // The text from before is named as taken just before the first save, and shows when it was written.
+    expect(snapshots.map((snapshot) => snapshot.time)).toEqual([start + 7 * MINUTE, start, start - 5 * MINUTE])
     expect(await history.read(root, 'hw.md', start)).toBe('v2')
-    expect(await history.read(root, 'hw.md', start - 30 * MINUTE)).toBe('v0')
+    expect(await history.read(root, 'hw.md', start - 5 * MINUTE)).toBe('v0')
     expect(snapshots[2].savedAt).toBe(start - 30 * MINUTE)
+  })
+
+  it('keeps the text from before the first save of a file older than the snapshots are kept', async () => {
+    const start = 1_000 * MINUTE
+    await history.beforeWrite(root, 'old.md', async () => ({ text: 'original', time: start - 500 * MINUTE }), start)
+    await history.record(root, 'old.md', 'edited', start)
+    const snapshots = await history.list(root, 'old.md')
+    expect(snapshots).toHaveLength(2)
+    expect(await history.read(root, 'old.md', snapshots[1].time)).toBe('original')
+    expect(snapshots[1].savedAt).toBe(start - 500 * MINUTE)
   })
 
   it('takes no snapshot of unchanged text and keeps files apart', async () => {

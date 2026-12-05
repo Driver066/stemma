@@ -91,7 +91,8 @@ export function updateStatus(document: OpenDocument, change: Partial<DocumentSta
   if (
     next.saveState === current.saveState &&
     next.line === current.line &&
-    next.column === current.column
+    next.column === current.column &&
+    next.selection === current.selection
   ) {
     return
   }

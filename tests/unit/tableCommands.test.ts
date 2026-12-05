@@ -43,3 +43,12 @@ describe('table commands', () => {
     expect(inTableRow(EditorState.create({ doc: table, selection: EditorSelection.cursor(2) }))).toBe(false)
   })
 })
+
+describe('lining up from the delimiter row', () => {
+  it('keeps the cursor on the delimiter row', () => {
+    const doc = '|a|bb|\n|-|-|\n|1|2|'
+    const result = apply(doc, doc.indexOf('|-|') + 1, 'format')!
+    expect(result.doc.split('\n')[1]).toBe('| --- | --- |')
+    expect(result.doc.slice(0, result.cursor).split('\n').length).toBe(2)
+  })
+})

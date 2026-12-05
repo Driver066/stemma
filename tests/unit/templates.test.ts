@@ -4,6 +4,7 @@ import {
   fillTemplate,
   formatDate,
   insertTemplate,
+  splitFrontMatter,
   templateSettings
 } from '../../src/shared/templates'
 
@@ -44,5 +45,15 @@ describe('templates', () => {
       text: '---\ncourse: Old\ndate: 2026-12-05\ntags:\n  - hw\n---\n'
     })
     expect(insertTemplate('x', 'no front matter')).toEqual({ frontMatter: null, body: 'no front matter' })
+  })
+})
+
+describe('front matter with a block scalar', () => {
+  it('ends only at a --- line of its own', () => {
+    const note = '---\ndescription: |\n  before\n  ---\n  after\ncourse: Physics\n---\nBody\n'
+    const split = splitFrontMatter(note)
+    expect(split.data).toEqual({ description: 'before\n---\nafter\n', course: 'Physics' })
+    expect(split.body).toBe('Body\n')
+    expect(splitFrontMatter('---\n---\ntext').body).toBe('text')
   })
 })

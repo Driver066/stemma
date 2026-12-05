@@ -175,8 +175,11 @@ test('lines up a table on Tab and changes it from the Markdown menu', async () =
   await page.keyboard.press('Tab')
   await page.keyboard.type('J')
   await menuCommand('lang:table:insert-column-right')
+  // The menu command arrives through the main process; type once it has made the column.
+  await expect(view.locator('.cm-line', { hasText: '能量' })).toHaveText(/能量\s*\|\s*J\s*\|\s*\|/)
   await page.keyboard.type('SI')
   await menuCommand('lang:table:align-center')
+  await expect(view.locator('.cm-line', { hasText: ':-:' })).toHaveCount(1)
   await page.keyboard.press(`${modifier}+S`)
   await expect
     .poll(() => readFile('notes/table.md'))

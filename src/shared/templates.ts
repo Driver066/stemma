@@ -105,7 +105,8 @@ export function fillTemplate(text: string, context: TemplateContext): string {
   })
 }
 
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n?---[ \t]*(?:\r?\n|$)/
+/** Front matter: `---` lines around YAML, the closing one on a line of its own. */
+const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/
 
 /** Splits front matter from the rest of a note. */
 export function splitFrontMatter(text: string): { data: Record<string, unknown> | null; raw: string; body: string } {
@@ -113,7 +114,7 @@ export function splitFrontMatter(text: string): { data: Record<string, unknown> 
   if (!match) return { data: null, raw: '', body: text }
   let data: unknown = null
   try {
-    data = parse(match[1]) ?? {}
+    data = parse(match[1] ?? '') ?? {}
   } catch {
     data = null
   }

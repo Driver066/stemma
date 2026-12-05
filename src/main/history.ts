@@ -71,13 +71,16 @@ export class FileHistory {
     if ((await this.times(folder)).length > 0) return
     const before = await current().catch(() => null)
     if (before === null || before.text.length > MAX_SNAPSHOT_BYTES || !Number.isFinite(before.time)) return
-    // Never in the same stretch as the save that follows, whatever the clock says.
-    const time = Math.min(Math.round(before.time), now - this.options.intervalMs)
+    // Named as taken just before the save that follows, in a stretch of its own, so
+    // that it is kept as long as any snapshot taken now; its modification time
+    // says when the text was last changed.
+    const time = now - this.options.intervalMs
+    const changed = Math.min(Math.round(before.time), time)
     await fs.mkdir(folder, { recursive: true })
     await fs.writeFile(path.join(folder, 'path.txt'), relPath)
     const file = path.join(folder, `${time}.txt`)
     await fs.writeFile(file, before.text)
-    await fs.utimes(file, time / 1000, time / 1000)
+    await fs.utimes(file, changed / 1000, changed / 1000)
   }
 
   /**
@@ -117,7 +120,7 @@ export class FileHistory {
       try {
         const file = path.join(folder, `${time}.txt`)
         const [text, stat] = await Promise.all([fs.readFile(file, 'utf8'), fs.stat(file)])
-        snapshots.push({ time, savedAt: Math.max(time, Math.round(stat.mtimeMs)), size: text.length })
+        snapshots.push({ time, savedAt: Math.round(stat.mtimeMs), size: text.length })
       } catch {
         // Pruned meanwhile.
       }

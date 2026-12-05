@@ -30,6 +30,8 @@ interface Entry {
 export class BacklinkIndex {
   private entries = new Map<string, Entry>()
   private root: string | null = null
+  /** The file list last asked with, kept so that an equal list is the same array and links stay resolved. */
+  private files: readonly string[] = []
 
   private async entry(root: string, note: string, files: readonly string[]): Promise<Entry | null> {
     const file = path.join(root, ...note.split('/'))
@@ -71,6 +73,9 @@ export class BacklinkIndex {
       this.entries.clear()
       this.root = root
     }
+    // Each request lists the files afresh; an unchanged list keeps the links resolved against it.
+    if (files.length === this.files.length && files.every((file, index) => file === this.files[index])) files = this.files
+    else this.files = files
     const notes = files.filter(isNote)
     const listed = new Set(notes)
     for (const known of this.entries.keys()) if (!listed.has(known)) this.entries.delete(known)
