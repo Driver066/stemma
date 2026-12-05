@@ -114,6 +114,25 @@ export function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string 
   })
 }
 
+const targets = new Map<string, Promise<string>>()
+
+/**
+ * Whether a C compiler links the math library on its own request (`-lm`).
+ * Compilers for Windows that use Microsoft's runtime have none to ask for:
+ * its math is in the C runtime, and `-lm` makes linking fail.
+ */
+export async function needsMathLibrary(compiler: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  if (process.platform !== 'win32') return true
+  let target = targets.get(compiler)
+  if (!target) {
+    target = new Promise((resolve) => {
+      execFile(compiler, ['-dumpmachine'], { timeout: 5000, env, encoding: 'utf8' }, (_error, stdout) => resolve((stdout ?? '').trim()))
+    })
+    targets.set(compiler, target)
+  }
+  return !/msvc/i.test(await target)
+}
+
 /** The environment programs are started in: the app's own, with the login shell's PATH. */
 export async function environment(): Promise<NodeJS.ProcessEnv> {
   const env: NodeJS.ProcessEnv = {
@@ -311,6 +330,11 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       shownName = BLOCK_FILE[language]
       await fs.writeFile(file, source.code, 'utf8')
     }
+    const env = await environment()
+    if (source.kind === 'block' && language === 'python') {
+      // Modules beside the note can be imported.
+      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
+    }
     const steps = runSteps({
       language,
       action,
@@ -320,16 +344,12 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       binary: path.join(temp, isWindows ? 'program.exe' : 'program'),
       cppFlags: settings.cppFlags,
       cFlags: settings.cFlags,
+      mathLibrary: language === 'c' ? await needsMathLibrary(tool.path, env) : undefined,
       // The code of a block is saved elsewhere, so headers beside the note
       // are found through the note's folder.
       includeDir: source.kind === 'block' ? cwd : undefined
     })
 
-    const env = await environment()
-    if (source.kind === 'block' && language === 'python') {
-      // Likewise, modules beside the note can be imported.
-      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
-    }
     // Programs may name files by their real path, which differs from the
     // one Stemma knows where a folder on the way is a link, as /var is on macOS.
     const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
