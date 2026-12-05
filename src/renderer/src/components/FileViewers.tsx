@@ -518,12 +518,14 @@ export function PdfPanel(props: ViewerProps) {
     if (!element) return
     const observer = new ResizeObserver(() => {
       const viewer = viewerRef.current
+      // A hidden tab has no width; fitting the pages to it gives a negative scale.
+      if (element.clientWidth === 0) return
       if (viewer && ['page-width', 'page-fit', 'auto'].includes(viewer.currentScaleValue)) {
         viewer.currentScaleValue = viewer.currentScaleValue
       }
       // A place asked for while the tab was hidden, now that its pages are laid out again.
       const place = pendingReveal.current
-      if (viewer && place && element.clientWidth > 0) {
+      if (viewer && place) {
         pendingReveal.current = null
         reveal(viewer, place)
       }

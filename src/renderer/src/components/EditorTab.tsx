@@ -9,7 +9,7 @@ import { FileIcon } from './FileIcon'
  * A tab: file icon, name, and one control that is a dot while the document
  * has unsaved changes and a close button otherwise and on hover.
  */
-export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: string }>) {
+export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: string; url?: string }>) {
   useLocale()
   // The path changes when the file is renamed. A tab without one is not a
   // file, for example the settings.
@@ -22,22 +22,30 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
     return () => subscription.dispose()
   }, [api, params.path])
 
+  // A browser tab is named after its page, which changes as it browses.
+  const [title, setTitle] = useState(api.title ?? '')
+  useEffect(() => {
+    setTitle(api.title ?? '')
+    const subscription = api.onDidTitleChange((event) => setTitle(event.title))
+    return () => subscription.dispose()
+  }, [api])
+
   const status = useDocumentStatus(path)
   const unsaved = status !== undefined && status.saveState !== 'saved'
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
-  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : (api.title ?? '')
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : title
 
   return (
     <div
       className="editor-tab"
       data-unsaved={unsaved}
-      title={path ?? name}
+      title={path ?? (params.url || name)}
       onAuxClick={(event) => {
         if (event.button === 1) api.close()
       }}
     >
-      {path !== null ? <FileIcon name={name} /> : api.id === 'docs' ? <BookIcon /> : <GearIcon />}
+      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : <GearIcon />}
       <span className="editor-tab-name">{name}</span>
       <button
         type="button"
@@ -86,6 +94,24 @@ export function GearIcon() {
       {/* A cog with eight teeth around a hub. */}
       <path d="M6.79 3.15L6.92 1.49L9.08 1.49L9.21 3.15L10.58 3.72L11.84 2.63L13.37 4.16L12.28 5.42L12.85 6.79L14.51 6.92L14.51 9.08L12.85 9.21L12.28 10.58L13.37 11.84L11.84 13.37L10.58 12.28L9.21 12.85L9.08 14.51L6.92 14.51L6.79 12.85L5.42 12.28L4.16 13.37L2.63 11.84L3.72 10.58L3.15 9.21L1.49 9.08L1.49 6.92L3.15 6.79L3.72 5.42L2.63 4.16L4.16 2.63L5.42 3.72Z" />
       <circle cx="8" cy="8" r="2.1" />
+    </svg>
+  )
+}
+
+export function GlobeIcon() {
+  return (
+    <svg
+      className="globe-icon"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    >
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M1.8 8h12.4M8 1.8c-3.6 3.6-3.6 8.8 0 12.4M8 1.8c3.6 3.6 3.6 8.8 0 12.4" />
     </svg>
   )
 }

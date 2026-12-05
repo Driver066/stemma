@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/api'
+import { BROWSER_IPC, BROWSER_PARTITION, EXTENSION_ACTION_IPC } from '../shared/browser'
+import type { AdBlockStatus, BrowserAction, BrowserExtension, BrowserKey } from '../shared/browser'
 import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { KernelEvent } from '../shared/kernel'
 import type { DocsEvent } from '../shared/docs'
@@ -9,6 +11,16 @@ import type { Settings } from '../shared/settings'
 import type { ServerLanguage } from '../shared/languageServer'
 import type { TerminalEvent } from '../shared/terminal'
 import type { UserSnippets } from '../shared/userSnippets'
+
+/** Subscribes to a message from the main process. Returns an unsubscribe function. */
+function listen<Args extends unknown[]>(channel: string, listener: (...args: Args) => void): () => void {
+  const handler = (_event: Electron.IpcRendererEvent, ...args: unknown[]): void => listener(...(args as Args))
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+/** How many tabs listen for changes of the extensions' toolbar buttons. */
+let actionObservers = 0
 
 const api: StemmaApi = {
   platform: process.platform,
@@ -175,6 +187,69 @@ const api: StemmaApi = {
     }
     ipcRenderer.on(IPC.beforeClose, listener)
     return () => ipcRenderer.removeListener(IPC.beforeClose, listener)
+  },
+  browser: {
+    prepare: () => ipcRenderer.invoke(BROWSER_IPC.prepare),
+    attach: (id, request) => ipcRenderer.invoke(BROWSER_IPC.attach, id, request),
+    select: (id) => ipcRenderer.send(BROWSER_IPC.select, id),
+    onOpen: (listener) => listen(BROWSER_IPC.open, (url: string, request: string | null) => listener(url, request)),
+    onClose: (listener) => listen(BROWSER_IPC.close, (id: number) => listener(id)),
+    onFocus: (listener) => listen(BROWSER_IPC.focus, (id: number) => listener(id)),
+    onHistory: (listener) =>
+      listen(BROWSER_IPC.history, (id: number, back: boolean, forward: boolean) => listener(id, back, forward)),
+    navigate: (id, direction) => ipcRenderer.send(BROWSER_IPC.navigate, id, direction),
+    onKey: (listener) => listen(BROWSER_IPC.key, (id: number, key: BrowserKey) => listener(id, key)),
+    openExternal: (url) => ipcRenderer.invoke(BROWSER_IPC.openExternal, url),
+    onBlocked: (listener) => listen(BROWSER_IPC.blocked, (id: number, count: number) => listener(id, count)),
+    adBlock: () => ipcRenderer.invoke(BROWSER_IPC.adBlock),
+    onAdBlockChange: (listener) => listen(BROWSER_IPC.adBlockChanged, (status: AdBlockStatus) => listener(status)),
+    clearData: () => ipcRenderer.invoke(BROWSER_IPC.clearData),
+    extensions: {
+      list: () => ipcRenderer.invoke(BROWSER_IPC.extensionsList),
+      installFromStore: (input) => ipcRenderer.invoke(BROWSER_IPC.extensionsInstallStore, input),
+      installFromDisk: (kind) => ipcRenderer.invoke(BROWSER_IPC.extensionsInstallDisk, kind),
+      remove: (id) => ipcRenderer.invoke(BROWSER_IPC.extensionsRemove, id),
+      onChange: (listener) =>
+        listen(BROWSER_IPC.extensionsChanged, (extensions: BrowserExtension[]) => listener(extensions)),
+      // electron-chrome-extensions answers these for the page itself.
+      async actions(id) {
+        const state = (await ipcRenderer.invoke(
+          EXTENSION_ACTION_IPC.channel,
+          BROWSER_PARTITION,
+          EXTENSION_ACTION_IPC.getState
+        )) as { actions?: Array<Record<string, unknown> & { tabs?: Record<string, Record<string, unknown>> }> } | undefined
+        return (state?.actions ?? []).map((action): BrowserAction => {
+          const forTab = { ...action, ...(action.tabs?.[String(id)] ?? {}) }
+          return {
+            id: String(action.id),
+            title: typeof forTab.title === 'string' ? forTab.title : '',
+            text: typeof forTab.text === 'string' ? forTab.text : '',
+            color: typeof forTab.color === 'string' ? forTab.color : '#666',
+            iconModified: typeof forTab.iconModified === 'number' ? forTab.iconModified : null
+          }
+        })
+      },
+      press: (press) =>
+        ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.activate, press),
+      onActionsChange(listener) {
+        const handler = (): void => listener()
+        ipcRenderer.on(EXTENSION_ACTION_IPC.update, handler)
+        // The main process keeps one registration for the whole page, so it
+        // is made by the first subscriber and taken back by the last.
+        if (actionObservers++ === 0) {
+          void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.addObserver)
+        }
+        let subscribed = true
+        return () => {
+          if (!subscribed) return
+          subscribed = false
+          ipcRenderer.removeListener(EXTENSION_ACTION_IPC.update, handler)
+          if (--actionObservers === 0) {
+            void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.removeObserver)
+          }
+        }
+      }
+    }
   },
   pdf: {
     exportNote: (file, options) => ipcRenderer.invoke(IPC.pdfExport, file, options),

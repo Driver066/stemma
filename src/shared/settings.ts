@@ -12,6 +12,8 @@ import { DEFAULT_PDF_EXPORT, normalizePdfExport } from './pdfExport'
 import type { PdfExportOptions } from './pdfExport'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
+import { SEARCH_ENGINES } from './browser'
+import type { SearchEngine } from './browser'
 
 /**
  * How a Markdown note is shown while editing.
@@ -149,6 +151,14 @@ export interface Settings {
   vectorNotation: VectorNotation
   /** The choices last used to export a note to PDF. */
   pdfExport: PdfExportOptions
+  /** What the browser's address bar searches with. */
+  browserSearchEngine: SearchEngine
+  /** The page a new browser tab opens. Empty opens the search engine. */
+  browserHomePage: string
+  /** Whether the browser blocks ads and trackers by itself. */
+  browserAdBlock: boolean
+  /** Whether web links in notes and PDFs open in the browser in a tab, rather than the system's browser. */
+  browserOpenLinks: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -183,7 +193,11 @@ export const DEFAULT_SETTINGS: Settings = {
   texExportProfiles: DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile })),
   texExportProfile: DEFAULT_TEX_PROFILES[0].id,
   vectorNotation: 'arrow',
-  pdfExport: { ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } }
+  pdfExport: { ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } },
+  browserSearchEngine: 'google',
+  browserHomePage: '',
+  browserAdBlock: true,
+  browserOpenLinks: true
 }
 
 function text(value: unknown, fallback: string): string {
@@ -269,6 +283,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       ? (input.texExportProfile as string)
       : profiles[0].id,
     vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation),
-    pdfExport: input.pdfExport === undefined ? base.pdfExport : normalizePdfExport(input.pdfExport, base.pdfExport)
+    pdfExport: input.pdfExport === undefined ? base.pdfExport : normalizePdfExport(input.pdfExport, base.pdfExport),
+    browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),
+    browserHomePage: text(input.browserHomePage, base.browserHomePage),
+    browserAdBlock: flag(input.browserAdBlock, base.browserAdBlock),
+    browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks)
   }
 }

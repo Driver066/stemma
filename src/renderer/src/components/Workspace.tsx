@@ -14,6 +14,7 @@ import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
 import { NotebookPanel } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { DocsPanel } from './DocsPanel'
+import { BrowserPanel } from './BrowserPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
@@ -22,6 +23,8 @@ export interface WorkspaceHandle extends TabsHandle {
   openSettings(): void
   /** Opens the documentation in a tab, or brings that tab to the front. */
   openDocs(): void
+  /** Opens an address, or the home page, in a new browser tab. */
+  openBrowser(url?: string, request?: string | null): void
 }
 
 interface WorkspaceProps {
@@ -37,7 +40,8 @@ const components = {
   docs: DocsPanel,
   image: ImagePanel,
   pdf: PdfPanel,
-  notebook: NotebookPanel
+  notebook: NotebookPanel,
+  browser: BrowserPanel
 }
 
 /** Also known to EditorTab, which names the tab. */
@@ -143,6 +147,21 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         const existing = api.getPanel(DOCS_TAB_ID)
         if (existing) existing.api.setActive()
         else api.addPanel({ id: DOCS_TAB_ID, component: 'docs', title: t('docs.title') })
+      },
+      openBrowser(url, request) {
+        const api = apiRef.current
+        if (!api) return
+        const active = api.activePanel
+        api.addPanel({
+          id: crypto.randomUUID(),
+          component: 'browser',
+          title: t('browser.newTab'),
+          params: { url: url ?? '', ...(request ? { request } : {}) },
+          // A page that is taken out of the document loads again, so the
+          // page stays in the document while another tab is in front.
+          renderer: 'always',
+          position: active ? { referenceGroup: active.group } : undefined
+        })
       },
       movePath(from, to) {
         for (const panel of apiRef.current?.panels ?? []) {

@@ -140,6 +140,12 @@ test('follows links in a PDF, opens web links in the browser, and goes to a type
   await viewer.locator('.pdf-page-input').fill('1')
   await viewer.locator('.pdf-page-input').press('Enter')
   await expect(viewer.locator('.pdf-page-input')).toHaveValue('1')
+  // In a tab of the built-in browser, as the settings say by default…
+  await links.nth(1).click()
+  await expect(page.getByRole('textbox', { name: 'Address' })).toHaveValue(/example\.com\/book/)
+  await page.locator('.dv-tab', { hasText: 'linked.pdf' }).click()
+  // …or in the system's browser.
+  await page.evaluate(() => window.stemma.settings.update({ browserOpenLinks: false }))
   await links.nth(1).click()
   await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual(['https://example.com/book'])
   await expect(page.locator('.file-tree')).toBeVisible()
