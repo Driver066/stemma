@@ -64,6 +64,15 @@ npm run dev        # 启动应用，修改代码后自动刷新
 | `npm run typecheck` | 类型检查 |
 | `npm test` | 运行单元测试 |
 | `npm run test:e2e` | 先构建，再对真实应用运行端到端测试 |
+| `npm run package` | 先构建，再把应用打包成适合本机系统的版本，放在 `release/` |
+
+### 打包
+
+`npm run package` 会在 `release/` 里生成可以直接运行的应用，比如 `release/mac-arm64/Stemma.app`。它只做了临时（ad hoc）签名，在打包的那台电脑上能运行，但不适合发给别人。
+
+在 Mac 上，图标用的是 `build/icons/AppIcon.icon` 这个 Icon Composer 文件，macOS 26 及以后会以 Liquid Glass 样式显示。编译它需要完整的 Xcode 26 或更新版本，只有命令行工具不够。更早的 macOS 用 `build/icon.icns`。从源码运行时，程序坞显示的是 `build/icon.png` 里的普通图标。详见 [build/icons/README.md](build/icons/README.md)。
+
+要对打包好的应用运行端到端测试，把 `STEMMA_APP` 设为它的可执行文件，例如 `STEMMA_APP=release/mac-arm64/Stemma.app/Contents/MacOS/Stemma npx playwright test`。
 
 代码按 Electron 的进程划分：`src/main`（窗口、菜单、文件读写）、`src/preload`（暴露给页面的一小组接口）、`src/renderer`（界面）。`src/shared` 存放两边共用的类型。页面不会直接接触文件系统，主进程也只读写你打开的那个文件夹里的内容。
 

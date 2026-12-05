@@ -18,9 +18,12 @@ export let page: Page
 export const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
 
 export async function launch(locale = 'en'): Promise<void> {
+  // STEMMA_APP names a packaged app to test instead of the sources.
+  const packaged = process.env.STEMMA_APP
   app = await electron.launch({
+    ...(packaged ? { executablePath: packaged } : {}),
     // Chromium's sandbox cannot start as root, which is how CI containers run.
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    args: [...(packaged ? [] : ['.']), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env: {
       ...process.env,
       STEMMA_WORKSPACE: workspace,
