@@ -51,6 +51,13 @@ describe('Obsidian syntax in LaTeX', () => {
     expect(tex('A^[inline].')).toBe('A\\footnote{inline\\label{stemma-fn-1}}.')
   })
 
+  it('keeps footnotes in callouts, in the title and the first paragraph', () => {
+    expect(tex('> [!note] About[^a]\n> Claim[^a] and^[aside].\n\n[^a]: Alpha')).toBe(
+      '\\begin{remark}[{About\\footnote{Alpha\\label{stemma-fn-1}}}]\n' +
+        'Claim\\textsuperscript{\\ref{stemma-fn-1}} and\\footnote{aside\\label{stemma-fn-2}}.\n\\end{remark}'
+    )
+  })
+
   it('turns highlights, tags and formatting HTML into commands', () => {
     expect(tex('==key== #tag <u>u</u> <sup>2</sup>a<br>b ^id')).toBe(
       '\\providecommand{\\hl}[1]{#1}\n\\hl{key} \\#tag \\underline{u} \\textsuperscript{2}a\\\\\nb'

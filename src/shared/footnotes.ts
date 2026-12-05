@@ -70,9 +70,14 @@ function closingBracket(text: string, start: number): number {
   return -1
 }
 
-/** The footnotes of a note, outside code and math. */
+/** Replaces `%%comments%%` with spaces: what is in them is not shown, nor exported. */
+function maskComments(text: string): string {
+  return text.replace(/%%[\s\S]*?%%/g, (match) => match.replace(/[^\n]/g, ' '))
+}
+
+/** The footnotes of a note, outside code, math and comments. */
 export function findFootnotes(source: string): Footnotes {
-  const text = maskMath(maskCode(source))
+  const text = maskMath(maskComments(maskCode(source)))
   const definitions = new Map<string, FootnoteDefinition>()
   /** Where each definition's label is written, so that it is not taken for a reference. */
   const labelsAt = new Set<number>()

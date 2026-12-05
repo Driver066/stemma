@@ -160,7 +160,8 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
             return false
           }
           case 'InlineFootnote': {
-            if (hideMarks && !touched(from, to)) {
+            // A view plugin may not replace a line break: a footnote over two lines stays as written.
+            if (hideMarks && !touched(from, to) && !state.sliceDoc(from, to).includes('\n')) {
               const number = notes.inlineNumbers.get(from)
               const widget = new FootnoteWidget(String(number ?? '*'), 'inline', false)
               decorations.push(Decoration.replace({ widget }).range(from, to))
@@ -225,6 +226,8 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
       open.splice(index)
       const style = inlineHtmlStyle(start.name, start.attributes)
       if (style === null || touched(start.from, tag.to)) continue
+      // A view plugin may not replace a line break, which a tag may hold, as in `<span` and `style=…>` on two lines.
+      if (state.sliceDoc(start.from, start.to).includes('\n') || state.sliceDoc(tag.from, tag.to).includes('\n')) continue
       decorations.push(hide.range(start.from, start.to), hide.range(tag.from, tag.to))
       if (style !== '' && start.to < tag.from) {
         decorations.push(Decoration.mark({ attributes: { style } }).range(start.to, tag.from))

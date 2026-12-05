@@ -96,6 +96,8 @@ class Writer {
   private readonly callouts: Map<string, string>
   /** How many numbered lists the list being written is inside. */
   private enumerations = 0
+  /** What markdown-it kept while parsing the note, such as its footnotes; parts parsed again share it. */
+  env: Record<string, unknown> = {}
   /** The text of each footnote, by its number less one: the inline tokens of its paragraphs. */
   private readonly footnotes = new Map<number, Token[][]>()
 
@@ -212,12 +214,19 @@ class Writer {
 
     const kind = callout[1].trim().toLowerCase()
     const given = callout[2].trim()
-    // What follows the title line stays as the first paragraph.
-    const newline = inline.content.indexOf('\n')
-    const first = newline === -1 ? '' : this.inline(this.md.parseInline(inline.content.slice(newline + 1), {})[0]?.children ?? [])
+    // What follows the title line stays as the first paragraph. The tokens
+    // of the note's own parse are used, so that footnotes keep their numbers.
+    const children = inline.children ?? []
+    const breakAt = children.findIndex((child) => child.type === 'softbreak' || child.type === 'hardbreak')
+    const first = breakAt === -1 ? '' : this.inline(children.slice(breakAt + 1))
     const rest = this.blocks(tokens, closeOf(tokens, index + 1) + 1, close)
     const body = [first, rest].filter((part) => part !== '').join('\n\n')
-    const title = given ? this.inline(this.md.parseInline(given, {})[0]?.children ?? []) : ''
+    const titleTokens = withoutPrefix(breakAt === -1 ? children : children.slice(0, breakAt), callout[0].length - given.length)
+    const title = !given
+      ? ''
+      : titleTokens
+        ? this.inline(titleTokens).trim()
+        : this.inline(this.md.parseInline(given, this.env)[0]?.children ?? [])
     const environment = this.callouts.get(kind)
     if (environment) {
       // In braces, so that a `]` in the title, as in $[0,1]$, does not end it.
@@ -422,6 +431,32 @@ class Writer {
   }
 }
 
+/**
+ * The tokens of a line without its first `length` characters of text, as
+ * a callout's title line without its `[!kind]`. Null if those characters
+ * are not all plain text.
+ */
+function withoutPrefix(children: Token[], length: number): Token[] | null {
+  let left = length
+  const result: Token[] = []
+  for (const token of children) {
+    if (left === 0) {
+      result.push(token)
+      continue
+    }
+    if (token.type !== 'text') return null
+    if (token.content.length <= left) {
+      left -= token.content.length
+      continue
+    }
+    const rest = Object.assign(Object.create(Object.getPrototypeOf(token)) as Token, token)
+    rest.content = token.content.slice(left)
+    left = 0
+    result.push(rest)
+  }
+  return result
+}
+
 /** The LaTeX that opens what a formatting tag does to its text. */
 const HTML_COMMANDS: Record<string, string> = {
   u: '\\underline{',
@@ -457,8 +492,10 @@ function indent(text: string): string {
 /** The note `text` as a LaTeX file, by `profile`. */
 export function noteToTex(text: string, profile: TexProfile, context: TexExportContext): string {
   const md = noteParser()
-  const tokens = md.parse(withoutHidden(text), {})
+  const env = {}
+  const tokens = md.parse(withoutHidden(text), env)
   const writer = new Writer(profile, context, md)
+  writer.env = env
   writer.collectFootnotes(tokens)
   let body = writer.blocks(tokens, 0, tokens.length)
   // `\hl` comes from the soul package, where the profile loads it; otherwise the text stays plain.

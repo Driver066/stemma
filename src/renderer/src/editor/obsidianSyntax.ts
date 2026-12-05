@@ -205,6 +205,8 @@ export const obsidianSyntax: MarkdownConfig = {
     {
       name: 'FootnoteDefinition',
       leaf: (_cx, leaf) => (/^\[\^[^\]\s]+\]:/.test(leaf.content) ? new FootnoteDefinitionParser() : null),
+      // A definition on the next line starts a block of its own, as in `[^a]: A` then `[^b]: B`.
+      endLeaf: (_cx, line) => /^\[\^[^\]\s]+\]:/.test(line.text.slice(line.pos)),
       before: 'LinkReference'
     }
   ]

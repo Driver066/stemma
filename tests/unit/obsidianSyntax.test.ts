@@ -55,6 +55,13 @@ describe('Obsidian syntax', () => {
       'FootnoteDefLabel:[^ex]:',
       'Link:[link](a.md)'
     ])
+    // Definitions on consecutive lines are blocks of their own.
+    expect(nodes('[^a]: Alpha\n[^b]: Beta')).toEqual([
+      'FootnoteDefinition:[^a]: Alpha',
+      'FootnoteDefLabel:[^a]:',
+      'FootnoteDefinition:[^b]: Beta',
+      'FootnoteDefLabel:[^b]:'
+    ])
     // Real link references still work.
     expect(nodes('[a]: https://example.com')).toEqual(['LinkReference:[a]: https://example.com'])
   })
@@ -87,6 +94,13 @@ describe('footnote index', () => {
     expect([...notes.inlineNumbers.values()]).toEqual([3])
     expect(notes.definitions.get('b')?.text).toBe('Beta\ncontinued')
     expect(notes.references.map((ref) => ref.label)).toEqual(['b', 'a', 'b'])
+  })
+
+  it('leaves out footnotes in comments, as the export does', () => {
+    const notes = findFootnotes('%% hidden^[draft] [^x] %% Visible^[real]\n\n%%\n[^x]: gone\n%%')
+    expect([...notes.inlineNumbers.values()]).toEqual([1])
+    expect(notes.references).toEqual([])
+    expect(notes.definitions.size).toBe(0)
   })
 
   it('skips code and math, and finds definitions inside callouts', () => {

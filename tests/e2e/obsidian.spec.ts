@@ -39,6 +39,18 @@ test('shows footnotes as numbers and goes to their definitions and back', async 
   await expect(page.locator('.status-bar')).toContainText('Ln 1')
 })
 
+test('leaves an inline footnote over two lines as written', async () => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await write('Note.md', 'Text^[first\nsecond] and <span\nstyle="color: red">red</span>\n\nOther\n')
+  await open('Note.md')
+  const note = editor('Note.md')
+  await note.locator('.cm-line').last().click()
+  await expect(note.locator('.cm-inline-footnote').first()).toBeVisible()
+  await expect(note.locator('.cm-content')).toContainText('second] and')
+  expect(errors).toEqual([])
+})
+
 test('shows highlights, tags, block ids, comments and formatting HTML', async () => {
   await write('Note.md', 'A ==key== idea #physics with <u>under</u> and <span style="color: red">red</span> ^abc\n%% hidden %%\n\nEnd\n')
   await open('Note.md')
