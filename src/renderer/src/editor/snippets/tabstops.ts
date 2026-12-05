@@ -77,6 +77,9 @@ function decorate(value: Tabstops | null): DecorationSet {
 export const tabstopField = StateField.define<Tabstops | null>({
   create: () => null,
   update(value, transaction) {
+    // Undo and redo move text around under the stops; what the stops then
+    // point at is no longer the snippet they came from.
+    if (transaction.isUserEvent('undo') || transaction.isUserEvent('redo')) return null
     if (value && transaction.docChanged) {
       value = { ...value, groups: mapGroups(value.groups, transaction.changes) }
     }
