@@ -4,7 +4,7 @@ import { DIMENSIONLESS, DimensionError, dimensionOf, formatDimension, parseUnit,
 import type { Dimension } from '../formulas/units'
 import { AMBIGUOUS_SLASH } from './steps'
 import type { MathItem } from './steps'
-import { splitMath } from './structure'
+import { plainMath, splitMath } from './structure'
 import type { Side } from './structure'
 
 /**
@@ -47,9 +47,13 @@ const LETTERS: [RegExp, string][] = [
   [/(?<!\\[a-zA-Z]*)T/g, ' \\mathrm{s} ']
 ]
 
-function read(text: string): Expr | null {
+/**
+ * Reads one expression. Brackets after a symbol are a factor, as in `m(g + a)`;
+ * with `dependencies`, brackets that hold only symbols say what it depends on, as in `x(t)`.
+ */
+function read(text: string, dependencies = false): Expr | null {
   try {
-    const { sides, relations } = parseRelation(text, [], { functions: new Set() })
+    const { sides, relations } = parseRelation(text, [], dependencies ? {} : { functions: new Set() })
     return relations.length === 0 && sides.length === 1 ? sides[0] : null
   } catch (error) {
     if (error instanceof ParseError) return null
@@ -86,7 +90,8 @@ export function declarationIn(latex: string): { names: string[]; dimension: Dime
   const names: string[] = []
   for (const [, inner] of match[1].matchAll(/\[([^[\]]+)\]/g)) {
     for (const part of inner.split(',')) {
-      const expr = read(part)
+      // Bold and the like are taken off as they are in the working: `[\mathbf{v}]` is v's.
+      const expr = read(plainMath(part))
       if (!expr || expr.kind !== 'symbol') return null
       names.push(expr.name)
     }
@@ -103,7 +108,8 @@ function withoutBareNumbers(expr: Expr): Expr {
     (part.kind === 'number' && part.value !== 0) || (part.kind === 'negate' && bare(part.operand)) || (symbolsIn(part).length === 0 && !hasUnit(part) && part.kind !== 'constant')
   const zero: Expr = { kind: 'number', value: 0 }
   const walk = (part: Expr): Expr => {
-    if (part.kind === 'add' || part.kind === 'subtract') {
+    // Only beside something with a unit: `1 + 1` is a number, as in `x^{1+1}`.
+    if ((part.kind === 'add' || part.kind === 'subtract') && !(bare(part.left) && bare(part.right))) {
       return { ...part, left: bare(part.left) ? zero : walk(part.left), right: bare(part.right) ? zero : walk(part.right) }
     }
     const copy: Record<string, unknown> = { ...part }
@@ -130,14 +136,20 @@ type Reading =
 function unitOf(side: Side, units: Units): Reading {
   // `p^2/2m` is meant as `p^2/(2m)`, which is not how it reads.
   if (AMBIGUOUS_SLASH.test(side.text) || DIVIDED_UNIT.test(side.text)) return { kind: 'unknown' }
-  const expr = read(side.text)
-  if (!expr) return { kind: 'unknown' }
-  // A side that is only a number, as `2` in `x = 2`, may have had its unit left out.
-  if (symbolsIn(expr).length === 0 && !hasUnit(expr)) return { kind: 'unknown' }
   const table = new Map([...units].map(([name, unit]) => [name, unit.dimension]))
   // Dots are taken as derivatives in time only when t is a time: in math they are often in another variable.
   const time = table.get('t')
   if (DOTS.test(side.text) && !(time && sameDimension(time, SECOND))) return { kind: 'unknown' }
+  // `x(t)` is x of t or x times t: only what both readings agree on is told.
+  const reading = readingOf(read(side.text), table)
+  const other = readingOf(read(side.text, true), table)
+  return sameReading(reading, other) ? reading : { kind: 'unknown' }
+}
+
+function readingOf(expr: Expr | null, table: Map<string, Dimension>): Reading {
+  if (!expr) return { kind: 'unknown' }
+  // A side that is only a number, as `2` in `x = 2`, may have had its unit left out.
+  if (symbolsIn(expr).length === 0 && !hasUnit(expr)) return { kind: 'unknown' }
   try {
     const dimension = dimensionOf(withoutBareNumbers(expr), table)
     return dimension ? { kind: 'known', dimension } : { kind: 'unknown' }
@@ -145,6 +157,11 @@ function unitOf(side: Side, units: Units): Reading {
     if (error instanceof DimensionError) return { kind: 'error', error }
     throw error
   }
+}
+
+function sameReading(one: Reading, other: Reading): boolean {
+  if (one.kind === 'known' && other.kind === 'known') return sameDimension(one.dimension, other.dimension)
+  return one.kind === other.kind
 }
 
 /** The symbol a side is, alone; null when it is more than one. */

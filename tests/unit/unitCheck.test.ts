@@ -119,6 +119,20 @@ describe('checking units', () => {
     expect(marked(items('[x] = \\mathrm{m}', '[t] = \\mathrm{s}', 'E = \\ddot x + \\dot x'))).toEqual(['units-terms: \\ddot x + \\dot x (m/s² | m/s)'])
   })
 
+  it('keeps sums of numbers, as in exponents and denominators', () => {
+    expect(marked(items(...UNITS, '[A] = \\mathrm{m^2}', 'A = x^{1+1}'))).toEqual([])
+    expect(marked(items(...UNITS, 'E = x/(1+1) + t'))).toEqual(['units-terms: x/(1+1) + t (m | s)'])
+  })
+
+  it('does not tell x(t) from x times t', () => {
+    expect(marked(items(...UNITS, 'x(t) = v t', 'h = m(g + v)'))).toEqual(['units-terms: m(g + v) (m/s² | m/s)'])
+  })
+
+  it('reads units given to bold symbols as the working does', () => {
+    // The mark spans the letters inside the bold, as step marks do.
+    expect(marked(items('[\\mathbf{v}] = LT^{-1}', '[\\mathbf{a}] = LT^{-2}', 'E = \\mathbf{v} + \\mathbf{a}'))).toEqual(['units-terms: v} + \\mathbf{a (m/s | m/s²)'])
+  })
+
   it('keeps the units of a problem to it, and those of the headings above', () => {
     const list = items(
       { latex: '[m] = \\mathrm{kg}', section: 1 },
