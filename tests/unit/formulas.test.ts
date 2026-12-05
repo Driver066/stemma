@@ -154,6 +154,14 @@ describe('searchFormulas', () => {
   it('lists everything for an empty query', () => {
     expect(ids('  ')).toEqual(['a', 'b', 'c', 'd'])
   })
+
+  it('puts a name that is the whole query first', () => {
+    const chain = indexFormulas([
+      formula('several', 'Chain rule in several variables', '多元链式法则', 'x = y'),
+      formula('one', 'Chain rule', '链式法则', 'x = y')
+    ])
+    expect(searchFormulas(chain, 'chain rule').map((f) => f.id)).toEqual(['one', 'several'])
+  })
 })
 
 describe('parsePack', () => {

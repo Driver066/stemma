@@ -1,0 +1,378 @@
+# Analysis I, following MATH 4181H, which reads Spivak's "Calculus": the
+# real numbers, limits, continuity, least upper bounds, derivatives,
+# integrals, the logarithm and exponential, Taylor polynomials, sequences,
+# series and uniform convergence. Entries are definitions and theorems as
+# formulas, with the hypotheses that make them true.
+id: analysis-1
+name: { en: Analysis I, zh: 数学分析一 }
+formulas:
+  - id: triangle-inequality
+    name: { en: Triangle inequality, zh: 三角不等式 }
+    aliases: [absolute value, 绝对值]
+    forms:
+      - latex: \lvert a + b\rvert \le \lvert a\rvert + \lvert b\rvert
+      - latex: \bigl\lvert \lvert a\rvert - \lvert b\rvert \bigr\rvert \le \lvert a - b\rvert
+        label: { en: reverse triangle inequality, zh: 反向三角不等式 }
+    symbols:
+      a: real number | 实数
+      b: real number | 实数
+
+  - id: induction
+    name: { en: Mathematical induction, zh: 数学归纳法 }
+    aliases: [PoMI, strong induction, 强归纳法, well-ordering, 良序原理]
+    forms:
+      - latex: P(1) \land \bigl( \forall k,\ P(k) \Rightarrow P(k+1) \bigr) \implies \forall n,\ P(n)
+      - latex: \bigl( \forall k,\ (\forall j < k,\ P(j)) \Rightarrow P(k) \bigr) \implies \forall n,\ P(n)
+        label: { en: strong induction, zh: 强归纳法 }
+    symbols:
+      P: statement about a natural number | 关于自然数的命题
+      n: natural number | 自然数
+      k: natural number | 自然数
+      j: natural number | 自然数
+
+  - id: binomial-theorem
+    name: { en: Binomial theorem, zh: 二项式定理 }
+    aliases: [binomial coefficient, 二项式系数, 组合数]
+    forms:
+      - latex: (a + b)^{n} = \sum_{j=0}^{n} \binom{n}{j} a^{n-j} b^{j}
+      - latex: \binom{n}{j} = \frac{n!}{j!\, (n-j)!}, \quad \binom{n+1}{j} = \binom{n}{j-1} + \binom{n}{j}
+        label: { en: coefficients and Pascal's rule, zh: 系数和帕斯卡法则 }
+    symbols:
+      a: number | 数
+      b: number | 数
+      n: power | 幂次
+      j: index | 下标
+
+  - id: limit-definition
+    name: { en: Limit of a function, zh: 函数极限的定义 }
+    aliases: [epsilon-delta, ε-δ, 极限, limit]
+    forms:
+      - latex: \lim_{x \to a} f(x) = L \iff \forall \varepsilon > 0\ \exists \delta > 0:\ 0 < \lvert x - a\rvert < \delta \implies \lvert f(x) - L\rvert < \varepsilon
+      - latex: \lim_{x \to \infty} f(x) = L \iff \forall \varepsilon > 0\ \exists N:\ x > N \implies \lvert f(x) - L\rvert < \varepsilon
+        label: { en: at infinity, zh: 趋于无穷 }
+    symbols:
+      f: function | 函数
+      x: variable | 自变量
+      a: point approached | 趋近的点
+      L: limit | 极限
+      \varepsilon: allowed error | 允许误差
+      \delta: closeness of x to a | x 与 a 的接近程度
+      N: threshold | 阈值
+
+  - id: limit-laws
+    name: { en: Limit laws, zh: 极限运算法则 }
+    aliases: [squeeze theorem, 夹逼定理, sandwich]
+    forms:
+      - latex: \lim (f + g) = \lim f + \lim g, \quad \lim (f g) = \lim f \cdot \lim g
+      - latex: \lim \frac{f}{g} = \frac{\lim f}{\lim g} \quad (\lim g \neq 0)
+      - latex: g \le f \le h,\ \lim g = \lim h = L \implies \lim f = L
+        label: { en: squeeze theorem, zh: 夹逼定理 }
+    symbols:
+      f: function | 函数
+      g: function | 函数
+      h: function | 函数
+      L: common limit | 共同极限
+
+  - id: continuity
+    name: { en: Continuity, zh: 连续性 }
+    aliases: [continuous, 连续, sequential continuity]
+    forms:
+      - latex: f \text{ continuous at } a \iff \lim_{x \to a} f(x) = f(a)
+      - latex: \forall \varepsilon > 0\ \exists \delta > 0:\ \lvert x - a\rvert < \delta \implies \lvert f(x) - f(a)\rvert < \varepsilon
+        label: { en: with epsilon and delta, zh: ε-δ 形式 }
+    symbols:
+      f: function | 函数
+      a: point | 点
+      x: variable | 自变量
+      \varepsilon: allowed error | 允许误差
+      \delta: closeness | 接近程度
+
+  - id: intermediate-value-theorem
+    name: { en: Intermediate value theorem, zh: 介值定理 }
+    aliases: [IVT, three hard theorems, 三大定理, 零点定理]
+    latex: f \in C[a, b],\ f(a) < c < f(b) \implies \exists x \in (a, b):\ f(x) = c
+    symbols:
+      f: continuous function | 连续函数
+      a: left end | 左端点
+      b: right end | 右端点
+      c: value between | 中间值
+      x: point where it is reached | 取到该值的点
+
+  - id: extreme-value-theorem
+    name: { en: Boundedness and extreme value theorems, zh: 有界性定理和最值定理 }
+    aliases: [EVT, 最大值最小值定理, three hard theorems, 三大定理]
+    forms:
+      - latex: f \in C[a, b] \implies \exists M:\ \lvert f(x)\rvert \le M \text{ on } [a, b]
+        label: { en: bounded, zh: 有界 }
+      - latex: f \in C[a, b] \implies \exists y \in [a, b]:\ f(y) \ge f(x) \text{ for all } x \in [a, b]
+        label: { en: a largest value is reached, zh: 取到最大值 }
+    symbols:
+      f: continuous function | 连续函数
+      a: left end | 左端点
+      b: right end | 右端点
+      M: bound | 界
+      x: any point | 任一点
+      y: point of the largest value | 最大值点
+
+  - id: least-upper-bound
+    name: { en: Least upper bound, zh: 上确界 }
+    aliases: [supremum, sup, infimum, inf, 下确界, completeness, 完备性公理, P13]
+    forms:
+      - latex: s = \sup A \iff (\forall a \in A,\ a \le s) \land (\forall \varepsilon > 0\ \exists a \in A:\ a > s - \varepsilon)
+      - latex: A \neq \emptyset \text{ bounded above} \implies \sup A \text{ exists}
+        label: { en: completeness of the reals, zh: 实数完备性 }
+      - latex: \inf A = -\sup(-A)
+        label: { en: greatest lower bound, zh: 下确界 }
+    symbols:
+      s: least upper bound | 上确界
+      A: set of reals | 实数集
+      a: element | 元素
+      \varepsilon: any positive number | 任意正数
+
+  - id: uniform-continuity
+    name: { en: Uniform continuity, zh: 一致连续 }
+    aliases: [uniformly continuous, Heine-Cantor, 康托尔定理]
+    forms:
+      - latex: \forall \varepsilon > 0\ \exists \delta > 0\ \forall x, y:\ \lvert x - y\rvert < \delta \implies \lvert f(x) - f(y)\rvert < \varepsilon
+      - latex: f \in C[a, b] \implies f \text{ uniformly continuous on } [a, b]
+        label: { en: on a closed interval, zh: 闭区间上 }
+    symbols:
+      f: function | 函数
+      x: point | 点
+      y: point | 点
+      a: left end | 左端点
+      b: right end | 右端点
+      \varepsilon: allowed error | 允许误差
+      \delta: closeness, the same for all points | 对所有点通用的接近程度
+
+  - id: derivative-definition
+    name: { en: Derivative, zh: 导数的定义 }
+    aliases: [differentiable, 可导, difference quotient, 差商]
+    latex: f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}
+    symbols:
+      f: function | 函数
+      a: point | 点
+      h: increment | 增量
+    note:
+      en: A function differentiable at a is continuous at a; the converse fails, as for |x| at 0.
+      zh: 在 a 可导则在 a 连续；反之不成立，例如 |x| 在 0 处。
+
+  - id: differentiation-rules
+    name: { en: Rules of differentiation, zh: 求导法则 }
+    aliases: [product rule, quotient rule, chain rule, 乘积法则, 商法则, 链式法则]
+    forms:
+      - latex: (f g)' = f' g + f g'
+      - latex: \left( \frac{f}{g} \right)' = \frac{f' g - f g'}{g^{2}}
+      - latex: (f \circ g)'(a) = f'(g(a))\, g'(a)
+        label: { en: chain rule, zh: 链式法则 }
+    symbols:
+      f: function | 函数
+      g: function | 函数
+      a: point | 点
+
+  - id: mean-value-theorem
+    name: { en: Mean value theorems, zh: 中值定理 }
+    aliases: [MVT, Rolle, 罗尔定理, Cauchy mean value theorem, 柯西中值定理, 拉格朗日中值定理]
+    forms:
+      - latex: f(a) = f(b) \implies \exists x \in (a, b):\ f'(x) = 0
+        label: { en: Rolle's theorem, zh: 罗尔定理 }
+      - latex: f'(x) = \frac{f(b) - f(a)}{b - a}
+        label: { en: mean value theorem, zh: 拉格朗日中值定理 }
+      - latex: \bigl( f(b) - f(a) \bigr) g'(x) = \bigl( g(b) - g(a) \bigr) f'(x)
+        label: { en: Cauchy mean value theorem, zh: 柯西中值定理 }
+    symbols:
+      f: continuous on [a, b], differentiable on (a, b) | 在 [a, b] 连续、(a, b) 可导
+      g: continuous on [a, b], differentiable on (a, b) | 在 [a, b] 连续、(a, b) 可导
+      a: left end | 左端点
+      b: right end | 右端点
+      x: some point in (a, b) | (a, b) 中某点
+
+  - id: lhopital
+    name: { en: L'Hôpital's rule, zh: 洛必达法则 }
+    aliases: [lhopital, 洛必达, 0/0]
+    latex: \lim_{x \to a} \frac{f(x)}{g(x)} = \lim_{x \to a} \frac{f'(x)}{g'(x)}
+    symbols:
+      f: function | 函数
+      g: function | 函数
+      x: variable | 自变量
+      a: point | 点
+    note:
+      en: When both f and g tend to 0, or both to ∞, and the limit on the right exists.
+      zh: f、g 同趋于 0 或同趋于 ∞，且右边极限存在时成立。
+
+  - id: convexity
+    name: { en: Convex functions, zh: 凸函数 }
+    aliases: [convex, concave, 凹函数, Jensen, 詹森不等式]
+    forms:
+      - latex: f(t x + (1 - t) y) \le t f(x) + (1 - t) f(y), \quad 0 \le t \le 1
+      - latex: f'' \ge 0 \implies f \text{ convex}
+        label: { en: by the second derivative, zh: 二阶导判别 }
+    symbols:
+      f: function | 函数
+      x: point | 点
+      y: point | 点
+      t: weight | 权重
+
+  - id: inverse-function-derivative
+    name: { en: Derivative of an inverse function, zh: 反函数的导数 }
+    aliases: [inverse function, 反函数]
+    latex: (f^{-1})'(b) = \frac{1}{f'(f^{-1}(b))}
+    symbols:
+      f: continuous, one-one function | 连续单射函数
+      b: point where f'(f^{-1}(b)) \ne 0 | 满足 f'(f^{-1}(b)) ≠ 0 的点
+
+  - id: darboux-sums
+    name: { en: Upper and lower sums, zh: 达布上和与下和 }
+    aliases: [Darboux, Riemann integral, 黎曼积分, integrable, 可积, partition, 分割]
+    forms:
+      - latex: L(f, P) = \sum_{i=1}^{n} m_{i} (t_{i} - t_{i-1}), \quad U(f, P) = \sum_{i=1}^{n} M_{i} (t_{i} - t_{i-1})
+      - latex: f \text{ integrable} \iff \forall \varepsilon > 0\ \exists P:\ U(f, P) - L(f, P) < \varepsilon
+        label: { en: integrability criterion, zh: 可积准则 }
+    symbols:
+      f: bounded function on [a, b] | [a, b] 上的有界函数
+      P: partition a = t_0 < ⋯ < t_n = b | 分割 a = t_0 < ⋯ < t_n = b
+      m_{i}: infimum of f on the i-th piece | 第 i 段上 f 的下确界
+      M_{i}: supremum of f on the i-th piece | 第 i 段上 f 的上确界
+      t_{i}: point of the partition | 分点
+      n: number of pieces | 段数
+      \varepsilon: any positive number | 任意正数
+
+  - id: fundamental-theorem
+    name: { en: Fundamental theorem of calculus, zh: 微积分基本定理 }
+    aliases: [FTC, Newton-Leibniz, 牛顿-莱布尼茨公式]
+    forms:
+      - latex: F(x) = \int_{a}^{x} f(t)\, dt \implies F'(c) = f(c)
+        label: { en: first, where f is continuous at c, zh: 第一基本定理（f 在 c 连续） }
+      - latex: \int_{a}^{b} f(t)\, dt = g(b) - g(a)
+        label: { en: second, when g' = f is integrable, zh: 第二基本定理（g' = f 可积） }
+    symbols:
+      F: integral as a function of its upper end | 变上限积分
+      f: integrable function | 可积函数
+      g: antiderivative | 原函数
+      a: lower end | 下限
+      b: upper end | 上限
+      c: point of continuity | 连续点
+      x: upper end | 上限
+      t: variable of integration | 积分变量
+
+  - id: logarithm-exponential
+    name: { en: Logarithm and exponential, zh: 对数和指数函数 }
+    aliases: [log, exp, e, 自然对数]
+    forms:
+      - latex: \log x = \int_{1}^{x} \frac{1}{t}\, dt
+      - latex: \exp = \log^{-1}, \quad \exp'(x) = \exp(x), \quad e = \exp(1)
+      - latex: a^{x} = e^{x \log a}
+        label: { en: other bases, zh: 其他底数 }
+    symbols:
+      x: positive number, or any real for exp | 正数（exp 时为任意实数）
+      t: variable of integration | 积分变量
+      a: positive base | 正底数
+
+  - id: taylor-remainder
+    name: { en: Taylor's theorem with remainder, zh: 带余项的泰勒定理 }
+    aliases: [Taylor polynomial, 泰勒多项式, Lagrange remainder, 拉格朗日余项, Cauchy remainder, 积分余项]
+    forms:
+      - latex: f(x) = \sum_{k=0}^{n} \frac{f^{(k)}(a)}{k!} (x - a)^{k} + R_{n}(x)
+      - latex: R_{n}(x) = \frac{f^{(n+1)}(t)}{(n+1)!} (x - a)^{n+1}
+        label: { en: Lagrange form, t between a and x, zh: 拉格朗日型，t 在 a 与 x 之间 }
+      - latex: R_{n}(x) = \int_{a}^{x} \frac{f^{(n+1)}(t)}{n!} (x - t)^{n}\, dt
+        label: { en: integral form, zh: 积分型 }
+    symbols:
+      f: function with n + 1 derivatives | 有 n + 1 阶导数的函数
+      x: point | 点
+      a: center | 展开点
+      n: degree | 次数
+      k: index | 下标
+      t: point between a and x | a 与 x 之间的点
+      R_{n}: remainder | 余项
+
+  - id: sequence-limit
+    name: { en: Limit of a sequence, zh: 数列极限 }
+    aliases: [convergent sequence, 收敛数列, Cauchy sequence, 柯西列, Bolzano-Weierstrass, 致密性定理]
+    forms:
+      - latex: \lim_{n \to \infty} a_{n} = L \iff \forall \varepsilon > 0\ \exists N\ \forall n > N:\ \lvert a_{n} - L\rvert < \varepsilon
+      - latex: \forall \varepsilon > 0\ \exists N\ \forall m, n > N:\ \lvert a_{m} - a_{n}\rvert < \varepsilon
+        label: { en: Cauchy sequence, which converges, zh: 柯西列（必收敛） }
+      - latex: (a_{n}) \text{ bounded} \implies \exists \text{ a convergent subsequence}
+        label: { en: Bolzano-Weierstrass, zh: 波尔查诺-魏尔斯特拉斯定理 }
+    symbols:
+      a_{n}: term of the sequence | 数列的项
+      a_{m}: term of the sequence | 数列的项
+      L: limit | 极限
+      N: threshold | 阈值
+      n: index | 下标
+      m: index | 下标
+      \varepsilon: any positive number | 任意正数
+
+  - id: series-tests
+    name: { en: Convergence tests for series, zh: 级数收敛判别法 }
+    aliases: [ratio test, root test, comparison test, integral test, 比值判别法, 根值判别法, 比较判别法, 积分判别法, Leibniz, 交错级数]
+    forms:
+      - latex: \sum a_{n} \text{ converges} \implies a_{n} \to 0
+        label: { en: terms tend to zero, zh: 通项趋于零 }
+      - latex: \lim_{n \to \infty} \left\lvert \frac{a_{n+1}}{a_{n}} \right\rvert = r < 1 \implies \sum a_{n} \text{ converges absolutely}
+        label: { en: ratio test, zh: 比值判别法 }
+      - latex: 0 \le a_{n} \le b_{n},\ \sum b_{n} < \infty \implies \sum a_{n} < \infty
+        label: { en: comparison test, zh: 比较判别法 }
+      - latex: \sum_{n=1}^{\infty} \frac{1}{n^{p}} < \infty \iff p > 1
+        label: { en: p-series, zh: p 级数 }
+    symbols:
+      a_{n}: term | 通项
+      b_{n}: larger term | 较大的项
+      r: limit of the ratio | 比值的极限
+      p: power | 幂次
+      n: index | 下标
+
+  - id: uniform-convergence
+    name: { en: Uniform convergence, zh: 一致收敛 }
+    aliases: [Weierstrass M-test, M 判别法, uniformly convergent]
+    forms:
+      - latex: f_{n} \rightrightarrows f \iff \forall \varepsilon > 0\ \exists N\ \forall n > N\ \forall x:\ \lvert f_{n}(x) - f(x)\rvert < \varepsilon
+      - latex: \lvert f_{n}(x)\rvert \le M_{n},\ \sum M_{n} < \infty \implies \sum f_{n} \text{ converges uniformly}
+        label: { en: Weierstrass M-test, zh: 魏尔斯特拉斯 M 判别法 }
+      - latex: \int_{a}^{b} f = \lim_{n \to \infty} \int_{a}^{b} f_{n}
+        label: { en: uniform limits can be integrated term by term, zh: 一致收敛可逐项积分 }
+    symbols:
+      f_{n}: functions of the sequence | 函数列的项
+      f: limit function | 极限函数
+      M_{n}: bound | 上界
+      N: threshold, the same for all x | 对所有 x 通用的阈值
+      n: index | 下标
+      x: point | 点
+      a: lower end | 下限
+      b: upper end | 上限
+      \varepsilon: any positive number | 任意正数
+    note:
+      en: A uniform limit of continuous functions is continuous. Differentiating term by term needs the derivatives to converge uniformly.
+      zh: 连续函数的一致极限连续。逐项求导需要导函数列一致收敛。
+
+  - id: power-series
+    name: { en: Power series, zh: 幂级数 }
+    aliases: [radius of convergence, 收敛半径, Cauchy-Hadamard, 柯西-阿达马]
+    forms:
+      - latex: f(x) = \sum_{n=0}^{\infty} a_{n} (x - c)^{n}
+      - latex: \frac{1}{R} = \limsup_{n \to \infty} \lvert a_{n}\rvert^{1/n}
+        label: { en: radius of convergence, zh: 收敛半径 }
+      - latex: f'(x) = \sum_{n=1}^{\infty} n a_{n} (x - c)^{n-1}, \quad \lvert x - c\rvert < R
+        label: { en: term-by-term derivative, zh: 逐项求导 }
+    symbols:
+      f: sum of the series | 和函数
+      a_{n}: coefficient | 系数
+      x: variable | 变量
+      c: center | 中心
+      R: radius of convergence | 收敛半径
+      n: index | 下标
+
+  - id: complex-exponential
+    name: { en: Complex exponential, zh: 复指数 }
+    aliases: [Euler formula, 欧拉公式, De Moivre, 棣莫弗]
+    forms:
+      - latex: e^{i\theta} = \cos\theta + i \sin\theta
+      - latex: e^{z} = \sum_{n=0}^{\infty} \frac{z^{n}}{n!}
+      - latex: (\cos\theta + i \sin\theta)^{n} = \cos n\theta + i \sin n\theta
+        label: { en: De Moivre, zh: 棣莫弗公式 }
+    symbols:
+      \theta: angle | 角
+      z: complex number | 复数
+      n: whole number | 整数
+

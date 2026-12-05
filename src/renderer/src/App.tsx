@@ -6,7 +6,10 @@ import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
 import { FormulaPanel } from './components/FormulaPanel'
 import type { FormulaPanelHandle } from './components/FormulaPanel'
+import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
+import { evaluateAtCursor } from './formulas/insert'
+import { editDocument } from './editor/registry'
 import type { FileTreeHandle } from './components/FileTree'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
@@ -24,6 +27,23 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { useSettings } from './settings'
+
+/** Why the math at the cursor could not be worked out, for the notice. */
+function describeFailure(result: Exclude<MathResult, { ok: true }>): string {
+  switch (result.reason) {
+    case 'missing':
+      return t('evaluate.missing', { symbols: (result.missing ?? []).map(displayName).join(', ') })
+    case 'unreadable':
+      return t('evaluate.unreadable')
+    case 'not-a-number':
+      return t('evaluate.notANumber')
+  }
+}
+
+/** A symbol's name as written, from the spaced-out form the parser keeps. */
+function displayName(name: string): string {
+  return name.replace(/ (?=[^a-zA-Z])|(?<=[^a-zA-Z]) /g, '')
+}
 
 type SidebarView = 'files' | 'formulas'
 
@@ -236,6 +256,17 @@ export function App() {
             showSidebarView('files')
             setPendingNewFile(true)
             break
+          case 'evaluate-math': {
+            const path = workspaceRef.current?.activeFile()
+            if (!path) break
+            editDocument(path, (state) => {
+              const evaluated = evaluateAtCursor(state)
+              if (!evaluated) setNotice(t('evaluate.notInMath'))
+              else if (!evaluated.result.ok) setNotice(describeFailure(evaluated.result))
+              return evaluated?.change ?? null
+            })
+            break
+          }
           case 'formulas':
             setSidebarVisible(true)
             showSidebarView('formulas')

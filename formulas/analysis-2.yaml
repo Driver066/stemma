@@ -1,0 +1,372 @@
+# Analysis II, following MATH 4182H, which reads Folland's "Advanced
+# Calculus": derivatives of maps between spaces of several variables,
+# Taylor's theorem and extrema, the inverse and implicit function theorems,
+# Lagrange multipliers, the Riemann integral in several variables and Jordan
+# measure, change of variables, line integrals, differential forms, and the
+# theorems of Green, Gauss and Stokes.
+id: analysis-2
+name: { en: Analysis II, zh: 数学分析二 }
+formulas:
+  - id: total-derivative
+    name: { en: Total derivative, zh: 全导数 }
+    aliases: [differentiable, 可微, Frechet derivative, 弗雷歇导数, affine approximation, 线性近似]
+    forms:
+      - latex: \lim_{\vec{h} \to \vec{0}} \frac{\lVert \vec{f}(\vec{a} + \vec{h}) - \vec{f}(\vec{a}) - D\vec{f}(\vec{a})\, \vec{h} \rVert}{\lVert \vec{h} \rVert} = 0
+      - latex: D\vec{f}(\vec{a}) = \left( \frac{\partial f_{i}}{\partial x_{j}}(\vec{a}) \right)_{i j}
+        label: { en: the Jacobian matrix, zh: 雅可比矩阵 }
+    symbols:
+      \vec{f}: map from R^n to R^m | 从 Rⁿ 到 Rᵐ 的映射
+      \vec{a}: point | 点
+      \vec{h}: small step | 小增量
+      D\vec{f}(\vec{a}): derivative, a linear map | 导数（线性映射）
+      f_{i}: i-th component | 第 i 个分量
+      x_{j}: j-th variable | 第 j 个变量
+    note:
+      en: Partial derivatives that exist and are continuous near a make f differentiable at a. Partial or directional derivatives alone do not.
+      zh: 偏导数在 a 附近存在且连续则在 a 可微；仅偏导数或方向导数存在不够。
+
+  - id: directional-derivative
+    name: { en: Directional derivative and gradient, zh: 方向导数和梯度 }
+    aliases: [gradient, 梯度, steepest ascent, 最速上升]
+    forms:
+      - latex: \partial_{\vec{u}} f(\vec{a}) = \lim_{t \to 0} \frac{f(\vec{a} + t \vec{u}) - f(\vec{a})}{t} = \nabla f(\vec{a}) \cdot \vec{u}
+      - latex: \max_{\lVert \vec{u} \rVert = 1} \partial_{\vec{u}} f(\vec{a}) = \lVert \nabla f(\vec{a}) \rVert
+        label: { en: steepest ascent, zh: 最速上升 }
+    symbols:
+      f: function of several variables | 多元函数
+      \vec{a}: point | 点
+      \vec{u}: direction | 方向
+      t: step | 步长
+
+  - id: chain-rule-several
+    name: { en: Chain rule in several variables, zh: 多元链式法则 }
+    aliases: [chain rule, 链式法则]
+    forms:
+      - latex: D(\vec{g} \circ \vec{f})(\vec{a}) = D\vec{g}(\vec{f}(\vec{a}))\, D\vec{f}(\vec{a})
+      - latex: \frac{\partial w}{\partial t} = \sum_{j} \frac{\partial w}{\partial x_{j}} \frac{\partial x_{j}}{\partial t}
+        label: { en: in coordinates, zh: 坐标形式 }
+    symbols:
+      \vec{f}: inner map | 内层映射
+      \vec{g}: outer map | 外层映射
+      \vec{a}: point | 点
+      w: function of the x_j | x_j 的函数
+      x_{j}: j-th variable | 第 j 个变量
+      t: parameter | 参数
+
+  - id: taylor-several
+    name: { en: Taylor expansion in several variables, zh: 多元泰勒展开 }
+    aliases: [Hessian, 黑塞矩阵, second-order Taylor, 二阶泰勒]
+    forms:
+      - latex: f(\vec{a} + \vec{h}) = f(\vec{a}) + \nabla f(\vec{a}) \cdot \vec{h} + \frac{1}{2} \vec{h}^{T} H(\vec{a})\, \vec{h} + o(\lVert \vec{h} \rVert^{2})
+      - latex: H_{i j} = \frac{\partial^{2} f}{\partial x_{i}\, \partial x_{j}}
+        label: { en: Hessian matrix, zh: 黑塞矩阵 }
+    symbols:
+      f: C² function | C² 函数
+      \vec{a}: center | 展开点
+      \vec{h}: step | 增量
+      H: Hessian matrix | 黑塞矩阵
+      H_{i j}: entry of the Hessian | 黑塞矩阵的元素
+      x_{i}: i-th variable | 第 i 个变量
+      x_{j}: j-th variable | 第 j 个变量
+
+  - id: second-derivative-test
+    name: { en: Second derivative test, zh: 二阶导数判别法 }
+    aliases: [critical point, 临界点, saddle, 鞍点, extrema, 极值]
+    forms:
+      - latex: \nabla f(\vec{a}) = \vec{0},\ H(\vec{a}) \text{ positive definite} \implies \text{local minimum}
+      - latex: f_{xx} f_{yy} - f_{xy}^{2} > 0,\ f_{xx} > 0 \implies \text{local minimum}
+        label: { en: two variables, zh: 二元情形 }
+    symbols:
+      f: C² function | C² 函数
+      \vec{a}: critical point | 临界点
+      H: Hessian matrix | 黑塞矩阵
+      f_{xx}: second partial in x | 对 x 的二阶偏导
+      f_{yy}: second partial in y | 对 y 的二阶偏导
+      f_{xy}: mixed partial | 混合偏导
+    note:
+      en: Negative definite gives a local maximum, indefinite a saddle; a semidefinite Hessian decides nothing.
+      zh: 负定为极大，不定为鞍点；半定时无法判断。
+
+  - id: mixed-partials
+    name: { en: Equality of mixed partials, zh: 混合偏导相等 }
+    aliases: [Clairaut, Schwarz, 克莱罗定理, 施瓦茨定理]
+    latex: \frac{\partial^{2} f}{\partial x\, \partial y} = \frac{\partial^{2} f}{\partial y\, \partial x}
+    symbols:
+      f: function whose mixed partials are continuous | 混合偏导连续的函数
+      x: variable | 变量
+      y: variable | 变量
+
+  - id: mean-value-several
+    name: { en: Mean value theorem in several variables, zh: 多元中值定理 }
+    latex: f(\vec{b}) - f(\vec{a}) = \nabla f(\vec{c}) \cdot (\vec{b} - \vec{a})
+    symbols:
+      f: function differentiable along the segment | 沿线段可微的函数
+      \vec{a}: start | 起点
+      \vec{b}: end | 终点
+      \vec{c}: some point on the segment | 线段上某点
+    note:
+      en: For maps into R^m there is no such point in general; the bound ‖f(b) − f(a)‖ ≤ sup ‖Df‖ ‖b − a‖ holds instead.
+      zh: 值域为 Rᵐ 时一般没有这样的点，但有 ‖f(b) − f(a)‖ ≤ sup ‖Df‖ ‖b − a‖。
+
+  - id: inverse-function-theorem
+    name: { en: Inverse function theorem, zh: 反函数定理 }
+    aliases: [local diffeomorphism, 局部微分同胚, 逆映射定理]
+    forms:
+      - latex: \det D\vec{f}(\vec{a}) \neq 0 \implies \vec{f} \text{ is invertible near } \vec{a}
+      - latex: D(\vec{f}^{-1})(\vec{f}(\vec{a})) = \bigl( D\vec{f}(\vec{a}) \bigr)^{-1}
+        label: { en: derivative of the inverse, zh: 逆映射的导数 }
+    symbols:
+      \vec{f}: C¹ map from R^n to R^n | 从 Rⁿ 到 Rⁿ 的 C¹ 映射
+      \vec{a}: point | 点
+    note:
+      en: The inverse is local; a map invertible near every point need not be one-one, as (e^x cos y, e^x sin y).
+      zh: 只是局部可逆；处处局部可逆的映射未必整体单射，例如 (eˣ cos y, eˣ sin y)。
+
+  - id: implicit-function-theorem
+    name: { en: Implicit function theorem, zh: 隐函数定理 }
+    aliases: [implicit differentiation, 隐函数求导, regular value, 正则值, level set, 水平集]
+    forms:
+      - latex: F(\vec{a}, b) = 0,\ \frac{\partial F}{\partial y}(\vec{a}, b) \neq 0 \implies y = g(\vec{x}) \text{ near } \vec{a}
+      - latex: \frac{\partial g}{\partial x_{j}} = -\frac{\partial F / \partial x_{j}}{\partial F / \partial y}
+        label: { en: its derivatives, zh: 隐函数的导数 }
+    symbols:
+      F: C¹ function of (x, y) | (x, y) 的 C¹ 函数
+      \vec{a}: point | 点
+      b: value of y there | 该点的 y 值
+      g: function solving F = 0 for y | 由 F = 0 解出 y 的函数
+      \vec{x}: variables | 自变量
+      x_{j}: j-th variable | 第 j 个变量
+      y: the variable solved for | 被解出的变量
+
+  - id: level-set-tangent
+    name: { en: Level sets and their tangent spaces, zh: 水平集和切空间 }
+    aliases: [regular value, 正则值, manifold, 流形, tangent space, 切空间, normal, 法向量]
+    forms:
+      - latex: \vec{c} \text{ regular} \iff D\vec{F}(\vec{x}) \text{ has rank } k \text{ on } \vec{F}^{-1}(\vec{c})
+      - latex: T_{\vec{x}} M = \ker D\vec{F}(\vec{x})
+        label: { en: tangent space, zh: 切空间 }
+    symbols:
+      \vec{F}: C¹ map from R^n to R^k | 从 Rⁿ 到 Rᵏ 的 C¹ 映射
+      \vec{c}: value | 取值
+      \vec{x}: point of the level set | 水平集上的点
+      k: number of equations | 方程个数
+      M: level set F = c, of dimension n − k | 水平集 F = c（n − k 维）
+    note:
+      en: The rows of DF(x), the gradients of the components, are normal to the level set.
+      zh: DF(x) 的各行，即各分量的梯度，垂直于水平集。
+
+  - id: lagrange-multipliers
+    name: { en: Lagrange multipliers, zh: 拉格朗日乘数法 }
+    aliases: [constrained extrema, 条件极值, Lagrange]
+    forms:
+      - latex: \nabla f(\vec{a}) = \lambda \nabla g(\vec{a}), \quad g(\vec{a}) = c
+      - latex: \nabla f = \lambda_{1} \nabla g_{1} + \lambda_{2} \nabla g_{2}
+        label: { en: two constraints, zh: 两个约束 }
+    symbols:
+      f: function to make largest or smallest | 目标函数
+      g: constraint function, with ∇g ≠ 0 | 约束函数（∇g ≠ 0）
+      \vec{a}: extremum on the constraint | 约束上的极值点
+      \lambda: multiplier | 乘数
+      c: constraint value | 约束值
+      g_{1}: first constraint | 第一个约束
+      g_{2}: second constraint | 第二个约束
+      \lambda_{1}: first multiplier | 第一个乘数
+      \lambda_{2}: second multiplier | 第二个乘数
+
+  - id: riemann-integral-several
+    name: { en: Riemann integral and Jordan measure, zh: 重积分与若尔当测度 }
+    aliases: [Darboux, zero content, 零容度, Jordan measurable, 若尔当可测, upper integral, 上积分]
+    forms:
+      - latex: \underline{I}(f) = \sup_{P} s_{P}(f), \quad \overline{I}(f) = \inf_{P} S_{P}(f), \quad f \text{ integrable} \iff \underline{I}(f) = \overline{I}(f)
+      - latex: S \text{ Jordan measurable} \iff \partial S \text{ has zero content} \iff \chi_{S} \text{ integrable}
+        label: { en: Jordan measurable sets, zh: 若尔当可测集 }
+      - latex: \operatorname{area}(S) = \iint_{S} 1\, dA
+        label: { en: area, zh: 面积 }
+    symbols:
+      f: bounded function on a rectangle | 矩形上的有界函数
+      P: partition into rectangles | 矩形分割
+      s_{P}(f): lower sum | 下和
+      S_{P}(f): upper sum | 上和
+      S: bounded set | 有界集
+      \chi_{S}: indicator function of S | S 的示性函数
+
+  - id: fubini
+    name: { en: Fubini's theorem, zh: 富比尼定理 }
+    aliases: [iterated integral, 累次积分, type I region, type II region]
+    latex: \iint_{[a, b] \times [c, d]} f\, dA = \int_{a}^{b} \int_{c}^{d} f(x, y)\, dy\, dx = \int_{c}^{d} \int_{a}^{b} f(x, y)\, dx\, dy
+    symbols:
+      f: function, continuous or with each slice integrable | 连续或各截面可积的函数
+      a: left end in x | x 左端
+      b: right end in x | x 右端
+      c: lower end in y | y 下端
+      d: upper end in y | y 上端
+      x: first variable | 第一个变量
+      y: second variable | 第二个变量
+
+  - id: change-of-variables-several
+    name: { en: Change of variables in several variables, zh: 重积分换元 }
+    aliases: [Jacobian, 雅可比行列式, 换元公式, polar, 极坐标]
+    forms:
+      - latex: \iint_{\Phi(T)} f\, dA = \iint_{T} f(\Phi(u, v))\, \lvert \det D\Phi(u, v) \rvert\, du\, dv
+      - latex: \Phi(r, \theta) = (r \cos\theta, r \sin\theta), \quad \lvert \det D\Phi \rvert = r
+        label: { en: polar coordinates, zh: 极坐标 }
+      - latex: dV = r\, dr\, d\theta\, dz, \quad dV = \rho^{2} \sin\varphi\, d\rho\, d\varphi\, d\theta
+        label: { en: cylindrical and spherical, zh: 柱坐标和球坐标 }
+    symbols:
+      f: integrable function | 可积函数
+      \Phi: C¹ map, one-one on T but for a set of zero content | 在 T 上除零容度集外单射的 C¹ 映射
+      T: region of (u, v) | (u, v) 的区域
+      u: new variable | 新变量
+      v: new variable | 新变量
+      r: radius | 半径
+      \theta: angle | 角
+      z: height | 高度
+      \rho: distance from the origin | 到原点的距离
+      \varphi: angle from the z-axis | 与 z 轴的夹角
+
+  - id: gamma-gaussian
+    name: { en: Gamma function and Gaussian integral, zh: Γ 函数和高斯积分 }
+    aliases: [gamma, Gaussian, 高斯积分, volume of a ball, 球体积, n-ball]
+    forms:
+      - latex: \Gamma(s) = \int_{0}^{\infty} t^{s-1} e^{-t}\, dt, \quad \Gamma(s + 1) = s\, \Gamma(s), \quad \Gamma\left( \tfrac{1}{2} \right) = \sqrt{\pi}
+      - latex: \int_{-\infty}^{\infty} e^{-x^{2}}\, dx = \sqrt{\pi}
+        label: { en: Gaussian integral, zh: 高斯积分 }
+      - latex: V_{n} = \frac{\pi^{n/2}}{\Gamma\left( \frac{n}{2} + 1 \right)}, \quad A_{n-1} = \frac{2 \pi^{n/2}}{\Gamma\left( \frac{n}{2} \right)}
+        label: { en: volume of the unit ball and area of its sphere, zh: 单位球体积和球面面积 }
+    symbols:
+      s: positive argument | 正自变量
+      t: variable of integration | 积分变量
+      x: variable of integration | 积分变量
+      V_{n}: volume of the unit ball in R^n | Rⁿ 中单位球的体积
+      A_{n-1}: area of the unit sphere in R^n | Rⁿ 中单位球面的面积
+      n: dimension | 维数
+
+  - id: arc-length-line-integral
+    name: { en: Arc length and line integrals, zh: 弧长和曲线积分 }
+    aliases: [line integral, 第二型曲线积分, arc length, 弧长, work, 功]
+    forms:
+      - latex: L = \int_{a}^{b} \lVert \vec{g}'(t) \rVert\, dt
+        label: { en: arc length, zh: 弧长 }
+      - latex: \int_{C} f\, ds = \int_{a}^{b} f(\vec{g}(t))\, \lVert \vec{g}'(t) \rVert\, dt
+        label: { en: scalar line integral, zh: 第一型曲线积分 }
+      - latex: \int_{C} \vec{F} \cdot d\vec{x} = \int_{a}^{b} \vec{F}(\vec{g}(t)) \cdot \vec{g}'(t)\, dt
+      - latex: \int_{C} P\, dx + Q\, dy = \int_{a}^{b} \bigl( P\, x'(t) + Q\, y'(t) \bigr)\, dt
+        label: { en: as a 1-form, zh: 一形式写法 }
+    symbols:
+      L: length | 长度
+      \vec{g}: parametrization of C | C 的参数化
+      t: parameter | 参数
+      a: start | 起点参数
+      b: end | 终点参数
+      C: curve | 曲线
+      \vec{F}: vector field | 向量场
+      P: first component | 第一个分量
+      Q: second component | 第二个分量
+      f: function on the curve | 曲线上的函数
+
+  - id: conservative-fields
+    name: { en: Conservative fields and the Poincaré lemma, zh: 保守场和庞加莱引理 }
+    aliases: [potential, 势函数, exact, 恰当, closed, 闭形式, Poincare]
+    forms:
+      - latex: \int_{C} \nabla f \cdot d\vec{x} = f(\vec{b}) - f(\vec{a})
+        label: { en: fundamental theorem for line integrals, zh: 曲线积分基本定理 }
+      - latex: \vec{F} = \nabla f \implies \frac{\partial F_{i}}{\partial x_{j}} = \frac{\partial F_{j}}{\partial x_{i}}
+        label: { en: exact forms are closed, zh: 恰当必闭 }
+      - latex: d\omega = 0 \text{ on a star-shaped region} \implies \omega = d f
+        label: { en: Poincaré lemma, zh: 庞加莱引理 }
+    symbols:
+      f: potential | 势函数
+      C: curve from a to b | 从 a 到 b 的曲线
+      \vec{a}: start | 起点
+      \vec{b}: end | 终点
+      \vec{F}: vector field | 向量场
+      F_{i}: i-th component | 第 i 个分量
+      F_{j}: j-th component | 第 j 个分量
+      x_{i}: i-th variable | 第 i 个变量
+      x_{j}: j-th variable | 第 j 个变量
+      \omega: 1-form | 一形式
+    note:
+      en: Closed is not enough on a region with a hole, as for (−y dx + x dy)/(x² + y²) around the origin.
+      zh: 有洞的区域上闭不一定恰当，例如绕原点的 (−y dx + x dy)/(x² + y²)。
+
+  - id: differential-forms
+    name: { en: Differential forms, zh: 微分形式 }
+    aliases: [wedge product, 外积, exterior derivative, 外微分, pullback, 拉回]
+    forms:
+      - latex: d x \wedge d y = -d y \wedge d x, \quad d x \wedge d x = 0
+      - latex: d(f\, dx_{I}) = \sum_{j} \frac{\partial f}{\partial x_{j}}\, dx_{j} \wedge dx_{I}, \quad d(d\omega) = 0
+        label: { en: exterior derivative, zh: 外微分 }
+      - latex: \Phi^{*}(dx \wedge dy) = \det D\Phi\; du \wedge dv
+        label: { en: pullback of an area form, zh: 面积形式的拉回 }
+    symbols:
+      f: function | 函数
+      x_{j}: j-th coordinate | 第 j 个坐标
+      \omega: form | 微分形式
+      \Phi: map (u, v) ↦ (x, y) | 映射 (u, v) ↦ (x, y)
+
+  - id: green-theorem
+    name: { en: Green's theorem, zh: 格林公式 }
+    aliases: [Green, 格林定理, planar divergence theorem]
+    forms:
+      - latex: \oint_{\partial S} P\, dx + Q\, dy = \iint_{S} \left( \frac{\partial Q}{\partial x} - \frac{\partial P}{\partial y} \right) dA
+      - latex: \operatorname{area}(S) = \frac{1}{2} \oint_{\partial S} x\, dy - y\, dx
+        label: { en: area from the boundary, zh: 由边界求面积 }
+    symbols:
+      S: regular region, boundary oriented with S on the left | 正则区域，边界正向使 S 在左侧
+      P: first component | 第一个分量
+      Q: second component | 第二个分量
+      x: first coordinate | 第一个坐标
+      y: second coordinate | 第二个坐标
+
+  - id: surface-integrals
+    name: { en: Surface area and flux, zh: 曲面面积和通量 }
+    aliases: [first fundamental form, 第一基本形式, flux, 通量, 曲面积分]
+    forms:
+      - latex: A = \iint_{T} \lVert \vec{G}_{u} \times \vec{G}_{v} \rVert\, du\, dv
+      - latex: \iint_{S} \vec{F} \cdot \vec{n}\, dA = \iint_{T} \vec{F}(\vec{G}(u, v)) \cdot (\vec{G}_{u} \times \vec{G}_{v})\, du\, dv
+        label: { en: flux, zh: 通量 }
+    symbols:
+      A: area | 面积
+      \vec{G}: parametrization of S | S 的参数化
+      \vec{G}_{u}: partial derivative in u | 对 u 的偏导
+      \vec{G}_{v}: partial derivative in v | 对 v 的偏导
+      T: parameter region | 参数区域
+      u: parameter | 参数
+      v: parameter | 参数
+      S: surface | 曲面
+      \vec{F}: vector field | 向量场
+      \vec{n}: unit normal | 单位法向量
+
+  - id: divergence-stokes
+    name: { en: Divergence theorem and Stokes's theorem, zh: 散度定理和斯托克斯定理 }
+    aliases: [Gauss, 高斯公式, Stokes, 斯托克斯公式, generalized Stokes]
+    forms:
+      - latex: \iint_{\partial R} \vec{F} \cdot \vec{n}\, dA = \iiint_{R} \nabla \cdot \vec{F}\, dV
+      - latex: \oint_{\partial S} \vec{F} \cdot d\vec{x} = \iint_{S} (\nabla \times \vec{F}) \cdot \vec{n}\, dA
+        label: { en: Stokes's theorem, zh: 斯托克斯定理 }
+      - latex: \int_{\partial M} \omega = \int_{M} d\omega
+        label: { en: in the language of forms, zh: 微分形式的写法 }
+    symbols:
+      R: regular region in space | 空间中的正则区域
+      \vec{F}: C¹ vector field | C¹ 向量场
+      \vec{n}: outward unit normal | 外法向单位向量
+      S: oriented surface | 定向曲面
+      M: oriented region or surface | 定向区域或曲面
+      \omega: form | 微分形式
+
+  - id: green-identities
+    name: { en: Green's identities, zh: 格林恒等式 }
+    aliases: [harmonic, 调和函数, Laplacian, 拉普拉斯算子]
+    forms:
+      - latex: \iint_{\partial R} f\, \nabla g \cdot \vec{n}\, dA = \iiint_{R} \left( f\, \nabla^{2} g + \nabla f \cdot \nabla g \right) dV
+      - latex: \iint_{\partial R} (f\, \nabla g - g\, \nabla f) \cdot \vec{n}\, dA = \iiint_{R} (f\, \nabla^{2} g - g\, \nabla^{2} f)\, dV
+        label: { en: second identity, zh: 第二恒等式 }
+    symbols:
+      f: C² function | C² 函数
+      g: C² function | C² 函数
+      R: regular region | 正则区域
+      \vec{n}: outward unit normal | 外法向单位向量
+    note:
+      en: A harmonic function (∇²u = 0) has its largest and smallest values on the boundary.
+      zh: 调和函数（∇²u = 0）的最大值和最小值在边界上取到。
+
