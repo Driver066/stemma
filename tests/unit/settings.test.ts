@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
 import { DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
+import { DEFAULT_PDF_EXPORT } from '../../src/shared/pdfExport'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 
 describe('normalizeSettings', () => {
@@ -40,7 +41,8 @@ describe('normalizeSettings', () => {
       texBuildOnSave: false,
       texExportProfiles: [{ ...DEFAULT_TEX_PROFILES[1], name: 'Mine', displayMath: 'equation*', headings: ['chapter'] }],
       texExportProfile: 'ctex',
-      vectorNotation: 'bold'
+      vectorNotation: 'bold',
+      pdfExport: { ...DEFAULT_PDF_EXPORT, pageSize: 'Letter', footer: '{page}', customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } }
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

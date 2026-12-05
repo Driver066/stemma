@@ -9,10 +9,19 @@ import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
+import type { PdfExportOptions } from './pdfExport'
 import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
 import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
+
+/** A PDF written by File > Export to PDF. */
+export interface PdfExportResult {
+  /** The absolute path of the file, for display only. */
+  path: string
+  /** Its workspace-relative path, or null if it was saved outside the workspace. */
+  inWorkspace: string | null
+}
 
 export interface WorkspaceInfo {
   /** Absolute path of the workspace folder, for display only. */
@@ -235,10 +244,12 @@ export interface StemmaApi {
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
-     * as it reads. Resolves to the absolute path written, or null if the
-     * user cancelled.
+     * as it reads with the export dialog's `options`. Resolves to the file
+     * written, or null if the user cancelled.
      */
-    exportNote(path: string): Promise<string | null>
+    exportNote(path: string, options: PdfExportOptions): Promise<PdfExportResult | null>
+    /** The note at `path` as a PDF with `options`, for the export dialog's preview. */
+    preview(path: string, options: PdfExportOptions): Promise<Uint8Array>
     /**
      * In the hidden page that lays out a note for export: the note is ready to
      * print, or, with `error`, could not be laid out and must not be printed.
@@ -284,6 +295,7 @@ export const IPC = {
   readyToClose: 'app:ready-to-close',
   pdfExport: 'pdf:export',
   pdfReady: 'pdf:ready',
+  pdfPreview: 'pdf:preview',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
   snippetsGet: 'snippets:get',

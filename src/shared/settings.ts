@@ -8,6 +8,8 @@ import type { VectorNotation } from './formulas/model'
 
 import { TEX_ENGINES, TEX_TOOLS } from './latex'
 import type { TexEngine, TexTool } from './latex'
+import { DEFAULT_PDF_EXPORT, normalizePdfExport } from './pdfExport'
+import type { PdfExportOptions } from './pdfExport'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
 
@@ -122,6 +124,8 @@ export interface Settings {
   texExportProfile: string
   /** How formulas from the library write vectors: `\vec{a}` or `\mathbf{a}`. */
   vectorNotation: VectorNotation
+  /** The choices last used to export a note to PDF. */
+  pdfExport: PdfExportOptions
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -150,7 +154,8 @@ export const DEFAULT_SETTINGS: Settings = {
   texBuildOnSave: true,
   texExportProfiles: DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile })),
   texExportProfile: DEFAULT_TEX_PROFILES[0].id,
-  vectorNotation: 'arrow'
+  vectorNotation: 'arrow',
+  pdfExport: { ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } }
 }
 
 function text(value: unknown, fallback: string): string {
@@ -227,6 +232,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     texExportProfile: profiles.some((profile) => profile.id === input.texExportProfile)
       ? (input.texExportProfile as string)
       : profiles[0].id,
-    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation)
+    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation),
+    pdfExport: input.pdfExport === undefined ? base.pdfExport : normalizePdfExport(input.pdfExport, base.pdfExport)
   }
 }

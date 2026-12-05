@@ -1,18 +1,24 @@
 import 'katex/dist/katex.min.css'
 import { useEffect, useRef, useState } from 'react'
+import { normalizePdfExport } from '../../../shared/pdfExport'
 import { splitExtension, baseName } from '../../../shared/paths'
 import { calloutLook, defaultTitle } from '../editor/callouts'
 import { describeError } from '../errors'
-import { getSettings } from '../settings'
 import './print.css'
-import { renderNote } from './renderNote'
+import { propertiesTable, renderNote } from './renderNote'
+
+/** The fonts of the text, by the choice in the export dialog. KaTeX keeps its own. */
+const FONTS = {
+  sans: "system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
+  serif: "'Times New Roman', Times, 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', serif"
+} as const
 
 /**
- * The hidden page that lays out a note for export to PDF. When the note,
- * its pictures and its fonts are in place, it tells the main process,
- * which prints the page.
+ * The hidden page that lays out a note for export to PDF, with the choices
+ * of the export dialog (`options`, as JSON). When the note, its pictures and
+ * its fonts are in place, it tells the main process, which prints the page.
  */
-export function PrintView({ path }: { path: string }) {
+export function PrintView({ path, options }: { path: string; options: string | null }) {
   const body = useRef<HTMLElement>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -20,6 +26,7 @@ export function PrintView({ path }: { path: string }) {
     document.documentElement.classList.add('print-page')
     void (async () => {
       try {
+        const choices = normalizePdfExport(options ? JSON.parse(options) : {})
         const [file, files] = await Promise.all([window.stemma.fs.read(path), window.stemma.fs.files()])
         const html = renderNote(file.content, {
           notePath: path,
@@ -27,12 +34,27 @@ export function PrintView({ path }: { path: string }) {
           calloutLook,
           calloutTitle: defaultTitle
         })
-        const title = getSettings().inlineTitle
-          ? `<h1 class="print-title">${escapeHtml(splitExtension(baseName(path)).stem)}</h1>`
-          : ''
-        if (body.current) body.current.innerHTML = title + html
+        const stem = splitExtension(baseName(path)).stem
+        // The PDF's title in its document properties.
+        document.title = stem
+        const title = choices.title ? `<h1 class="print-title">${escapeHtml(stem)}</h1>` : ''
+        const properties = choices.properties ? propertiesTable(file.content) : ''
+        const note = body.current
+        if (note) {
+          note.innerHTML = title + properties + html
+          note.style.setProperty('--print-font', FONTS[choices.font])
+          note.style.setProperty('--print-size', `${choices.fontSize}pt`)
+          note.style.setProperty('--print-line', String(choices.lineHeight))
+          note.dataset.pageBreak = choices.pageBreak
+          note.toggleAttribute('data-rule-breaks', choices.ruleBreaks)
+        }
+        if (choices.css.trim()) {
+          const style = document.createElement('style')
+          style.textContent = choices.css
+          document.head.append(style)
+        }
         // Wait for the pictures and the math fonts, so that the PDF has them.
-        const pictures = [...(body.current?.querySelectorAll('img') ?? [])]
+        const pictures = [...(note?.querySelectorAll('img') ?? [])]
         await Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined)))
         await document.fonts.ready
         window.stemma.pdf.ready()
@@ -42,7 +64,7 @@ export function PrintView({ path }: { path: string }) {
         window.stemma.pdf.ready(reason)
       }
     })()
-  }, [path])
+  }, [path, options])
 
   return (
     <article className="print-note" ref={body}>
