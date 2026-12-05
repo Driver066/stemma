@@ -41,6 +41,15 @@ const CONDA_ROOTS = [
 /** At most this many are asked their version, so that a crowded PATH cannot hold up the settings. */
 const MAX_CHOICES = 40
 
+/**
+ * Versions are asked this many at a time, each given this long to answer.
+ * Started all at once on a busy computer, the first start of a Python can
+ * take longer than a single question would be given, and the Python in use
+ * then went missing from the list.
+ */
+const VERSION_ASKS = 4
+const VERSION_TIMEOUT_MS = 15_000
+
 function home(file: string): string {
   return file.startsWith('~/') ? path.join(os.homedir(), file.slice(2)) : file
 }
@@ -174,11 +183,16 @@ export async function toolChoices(language: RunLanguage, root: string | null): P
     if (byReal.size >= MAX_CHOICES) continue
     byReal.set(real, { ...candidate, aliases: [] })
   }
-  const answered = await Promise.all(
-    [...byReal.values()].map(async (candidate) => ({
-      ...candidate,
-      version: candidate.version ?? (await versionOf(candidate.path, env))
-    }))
-  )
+  const asking = [...byReal.values()]
+  const answered: (Omit<Candidate, 'version'> & { aliases: string[]; version: string | null })[] = []
+  let next = 0
+  const ask = async (): Promise<void> => {
+    while (next < asking.length) {
+      const index = next++
+      const candidate = asking[index]
+      answered[index] = { ...candidate, version: candidate.version ?? (await versionOf(candidate.path, env, VERSION_TIMEOUT_MS)) }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(VERSION_ASKS, asking.length) }, ask))
   return answered.filter((choice): choice is ToolChoice => choice.version !== null)
 }
