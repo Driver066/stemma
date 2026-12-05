@@ -68,6 +68,10 @@ describe('noteToTex', () => {
     expect(convert('> [!tip]- Units\n> Check them.')).toBe('\\begin{quote}\n\\textbf{Units}\\par\nCheck them.\n\\end{quote}')
     expect(convert('> [!warning]\n> Hot.')).toBe('\\begin{quote}\n\\textbf{Warning}\\par\nHot.\n\\end{quote}')
     expect(convert('> Plain.')).toBe('\\begin{quote}\nPlain.\n\\end{quote}')
+    // `---` under the title is a rule, not the underline of a heading.
+    expect(convert('> [!proof]\n> ---\n> Clear.')).toBe(
+      '\\begin{proof}\n\\par\\noindent\\rule{\\linewidth}{0.4pt}\\par\n\nClear.\n\\end{proof}'
+    )
   })
 
   it('writes lists, tasks and code', () => {

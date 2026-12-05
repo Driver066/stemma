@@ -19,7 +19,9 @@ const NAMES = new Set([
   'BlockId',
   'LinkReference',
   'Link',
-  'InlineMath'
+  'InlineMath',
+  'HorizontalRule',
+  'SetextHeading2'
 ])
 
 /** The nodes this test is about, as `Name:text`. */
@@ -74,6 +76,19 @@ describe('Obsidian syntax', () => {
     expect(nodes('#physics and #数学/分析 here')).toEqual(['HashTag:#physics', 'HashTag:#数学/分析'])
     expect(nodes('# Heading')).toEqual([])
     expect(nodes('issue #12 and a#b')).toEqual([])
+  })
+
+  it('reads `---` under the title of a callout as a rule, as Obsidian does', () => {
+    const blocks = (doc: string): string[] => nodes(doc).filter((node) => !node.startsWith('Link:'))
+    expect(blocks('> [!note] 笔记\n> ---\n> body')).toEqual(['HorizontalRule:---'])
+    expect(blocks('> [!tip]\n> ---')).toEqual(['HorizontalRule:---'])
+    // Under other lines, `---` still underlines a heading.
+    expect(blocks('> [!tip]\n> body\n> ---')).toEqual(['SetextHeading2:body\n> ---'])
+    expect(blocks('> plain\n> ---')).toEqual(['SetextHeading2:plain\n> ---'])
+    // Only the first line of a quote is the title of a callout.
+    expect(blocks('> ordinary\n>\n> [!note] x\n> ---')).toEqual(['SetextHeading2:[!note] x\n> ---'])
+    expect(blocks('> [!note]\n> > [!tip] t\n> > ---')).toEqual(['HorizontalRule:---'])
+    expect(blocks('[!note] not in a quote\n---')).toEqual(['SetextHeading2:[!note] not in a quote\n---'])
   })
 
   it('reads block ids at the end of a line', () => {

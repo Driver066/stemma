@@ -31,6 +31,7 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.core.ruler.after('normalize', 'keep_bars', keepBars)
+  md.core.ruler.after('block', 'callout_titles', calloutTitles)
   md.core.ruler.push('restore_bars', restoreBars)
   md.use(footnotes)
   md.use(highlights)
@@ -39,6 +40,54 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   md.inline.ruler.before('html_inline', 'html_format', formatHtml)
   md.core.ruler.push('html_format_pairs', pairFormatHtml)
   return md
+}
+
+// ------------------------------------------------------- Callout titles
+
+/** The `[!kind]` that makes the first line of a quote the title of a callout. */
+const CALLOUT_TITLE = /^\[![^\]|]+(?:\|[^\]]*)?\]/
+
+/**
+ * The title line of a callout is a block of its own in Obsidian, so `---`
+ * under it is a rule, not the underline of a heading as CommonMark reads it.
+ * The title becomes a paragraph again, followed by a rule, or by the heading
+ * the lines after it make.
+ */
+function calloutTitles(state: StateCore): void {
+  const tokens = state.tokens
+  for (let index = 0; index + 3 < tokens.length; index++) {
+    const [quote, open, inline, close] = tokens.slice(index, index + 4)
+    if (quote.type !== 'blockquote_open' || open.type !== 'heading_open' || open.markup !== '-') continue
+    if (inline.type !== 'inline' || !CALLOUT_TITLE.test(inline.content)) continue
+    const newline = inline.content.indexOf('\n')
+    const line = open.map?.[0] ?? 0
+    const paragraph = (type: 'paragraph_open' | 'paragraph_close', nesting: 1 | -1): Token => {
+      const token = new state.Token(type, 'p', nesting)
+      token.block = true
+      token.level = open.level
+      token.map = [line, line + 1]
+      return token
+    }
+    const title = new state.Token('inline', '', 0)
+    title.content = newline === -1 ? inline.content : inline.content.slice(0, newline)
+    title.level = inline.level
+    title.map = [line, line + 1]
+    title.children = []
+    const after: Token[] = []
+    if (newline === -1) {
+      const rule = new state.Token('hr', 'hr', 0)
+      rule.block = true
+      rule.markup = '---'
+      rule.level = open.level
+      rule.map = [line + 1, line + 2]
+      after.push(rule)
+    } else {
+      inline.content = inline.content.slice(newline + 1)
+      if (open.map) open.map = [line + 1, open.map[1]]
+      after.push(open, inline, close)
+    }
+    tokens.splice(index + 1, 3, paragraph('paragraph_open', 1), title, paragraph('paragraph_close', -1), ...after)
+  }
 }
 
 // --------------------------------------------- Tags, block ids and HTML

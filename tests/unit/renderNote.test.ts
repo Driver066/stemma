@@ -32,6 +32,12 @@ describe('rendering a note for print', () => {
     expect(html).toContain('<img src="stemma-file://workspace/attachments/graph.png" alt="graph" style="width:60px">')
   })
 
+  it('draws `---` under the title of a callout as a rule', () => {
+    expect(render('> [!tip] 笔记\n> ---\n> body')).toMatch(/<span>笔记<\/span><\/div>\n<hr>\n<p>body<\/p>\n<\/div>/)
+    expect(render('> [!tip]\n> body\n> ---')).toMatch(/<span>Tip<\/span><\/div>\n<h2>body<\/h2>\n<\/div>/)
+    expect(render('> plain\n> ---')).toBe('<blockquote>\n<h2>plain</h2>\n</blockquote>\n')
+  })
+
   it('makes callouts into boxes with a title, keeping their content', () => {
     const html = render('> [!theorem]- Pythagoras\n> $a^2 + b^2 = c^2$\n\n> [!note]\n> Plain\n')
     expect(html).toMatch(/^<div class="callout callout-purple" data-callout="theorem">\n<div class="callout-title"><svg[^]*<span>Pythagoras<\/span><\/div>\n<p><span class="katex">/)

@@ -34,6 +34,20 @@ const NEWLINE = 10
 
 const isSpace = (text: string): boolean => /^\s?$/.test(text)
 
+/** The `[!kind]` that makes the first line of a quote the title of a callout. */
+const CALLOUT_TITLE = /^\[![^\]|]+(?:\|[^\]]*)?\]/
+
+/**
+ * True if nothing but quote marks comes before the block being read in its
+ * quote: only the first line of a quote can be the title of a callout. The
+ * parser keeps what the quote holds so far in `block`, which its types leave
+ * out.
+ */
+function startsQuote(cx: BlockContext): boolean {
+  const block = (cx as unknown as { block?: { children: { type: { name: string } }[] } }).block
+  return block !== undefined && block.children.every((child) => child.type.name === 'QuoteMark')
+}
+
 // ------------------------------------------------------------- Highlight
 
 const HighlightDelim = { resolve: 'Highlight', mark: 'HighlightMark' }
@@ -208,6 +222,16 @@ export const obsidianSyntax: MarkdownConfig = {
       // A definition on the next line starts a block of its own, as in `[^a]: A` then `[^b]: B`.
       endLeaf: (_cx, line) => /^\[\^[^\]\s]+\]:/.test(line.text.slice(line.pos)),
       before: 'LinkReference'
+    },
+    {
+      // The title line of a callout is a block of its own, as in Obsidian,
+      // so that `---` under it is a rule and not the underline of a heading.
+      name: 'CalloutTitle',
+      endLeaf: (cx, _line, leaf) =>
+        cx.parentType().name === 'Blockquote' &&
+        !leaf.content.includes('\n') &&
+        CALLOUT_TITLE.test(leaf.content) &&
+        startsQuote(cx)
     }
   ]
 }
