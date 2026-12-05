@@ -139,3 +139,14 @@ test('exports a note in Chinese with a profile that can show it', async () => {
   // The choice in the settings stays as it was.
   expect((await storedSettings()).texExportProfile ?? 'article').toBe('article')
 })
+
+test('keeps the chosen profile when Chinese is only in front matter or comments', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'hw2.md'), '---\ntags: [作业]\n---\n\n$F = ma$ %%记得检查%%\n')
+  await treeItem('notes').click()
+  await treeItem('hw2.md').click()
+  await expect(editor('notes/hw2.md')).toBeVisible()
+  await menuCommand('export-tex')
+  await expect(page.locator('.app-toast')).toHaveText('Exported hw2.tex.')
+  const tex = await fs.readFile(path.join(workspace, 'notes', 'hw2.tex'), 'utf8')
+  expect(tex).toContain('with the export profile "Article".')
+})
