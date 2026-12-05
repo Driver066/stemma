@@ -63,6 +63,11 @@ export interface Settings {
    */
   mathSnippets: boolean
   /**
+   * Whether suggestions show while typing: names in Python and C++ code and
+   * LaTeX commands in math.
+   */
+  codeCompletion: boolean
+  /**
    * Whether the snippets that come with the app are used besides the
    * user's own. A snippet of the user's wins over one that comes with the
    * app for the same trigger.
@@ -88,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noteLineNumbers: false,
   matchColor: null,
   mathSnippets: true,
+  codeCompletion: true,
   builtInSnippets: true,
   pythonPath: '',
   cppCompiler: '',
@@ -141,6 +147,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           ? input.matchColor.toLowerCase()
           : base.matchColor,
     mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
+    codeCompletion:
+      typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     builtInSnippets:
       typeof input.builtInSnippets === 'boolean' ? input.builtInSnippets : base.builtInSnippets,
     pythonPath: text(input.pythonPath, base.pythonPath),

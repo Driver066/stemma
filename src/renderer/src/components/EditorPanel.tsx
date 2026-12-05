@@ -26,6 +26,7 @@ import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../.
 import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
+import { completion } from '../editor/completion'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
@@ -101,6 +102,7 @@ function kindExtensions(
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle ? title : [],
     language,
+    settings.codeCompletion ? completion(kind) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -147,7 +149,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const kindRef = useRef<FileKind>(fileKind(path))
   const languageRef = useRef<Extension>([])
   const mode = useMode(api.id)
-  const { inlineTitle: showTitle, noteLineNumbers, mathSnippets: snippetsOn } = useSettings()
+  const { inlineTitle: showTitle, noteLineNumbers, mathSnippets: snippetsOn, codeCompletion } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
@@ -423,7 +425,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers, snippetsOn])
+  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

@@ -186,6 +186,16 @@ function EditorSettings() {
           />
         </Setting>
       </Group>
+
+      <Group title={t('settings.group.typing')}>
+        <Setting label={t('settings.codeCompletion')} hint={t('settings.codeCompletion.hint')}>
+          <Switch
+            label={t('settings.codeCompletion')}
+            checked={settings.codeCompletion}
+            onChange={(codeCompletion) => void updateSettings({ codeCompletion })}
+          />
+        </Setting>
+      </Group>
     </>
   )
 }

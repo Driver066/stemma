@@ -1,0 +1,365 @@
+import {
+  acceptCompletion,
+  autocompletion,
+  completeAnyWord,
+  completeFromList,
+  completionStatus,
+  ifNotIn,
+  pickedCompletion
+} from '@codemirror/autocomplete'
+import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
+import { EditorState, Prec } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
+import { keymap } from '@codemirror/view'
+import type { EditorView } from '@codemirror/view'
+import { codeBlockAt } from './codeRun'
+import type { FileKind } from './languages'
+import { contextAt } from './snippets/context'
+import { LATEX_COMMANDS } from './snippets/latexCommands'
+import { linePrefix } from './snippets/mathKeys'
+import { insertExpansion, moveStop, tabstopField, tabstopTheme } from './snippets/tabstops'
+import { parseTemplate } from './snippets/template'
+
+/**
+ * Completion as you type: names in Python and C++ code, in files and in a
+ * note's code blocks, and LaTeX commands after a backslash in math and in
+ * LaTeX files. Enter takes the highlighted suggestion; in code files Tab
+ * does too, as in VS Code.
+ */
+
+const words = (text: string): string[] => text.trim().split(/\s+/)
+
+// ---------------------------------------------------------------- LaTeX
+
+/** Commands that take arguments, with where the cursor goes, as in a snippet. */
+const LATEX_TEMPLATES: Record<string, string> = {
+  frac: '\\frac{$0}{$1}$2',
+  dfrac: '\\dfrac{$0}{$1}$2',
+  tfrac: '\\tfrac{$0}{$1}$2',
+  cfrac: '\\cfrac{$0}{$1}$2',
+  binom: '\\binom{$0}{$1}$2',
+  dbinom: '\\dbinom{$0}{$1}$2',
+  sqrt: '\\sqrt{$0}$1',
+  begin: '\\begin{$0}\n$1\n\\end{$0}$2',
+  overset: '\\overset{$0}{$1}$2',
+  underset: '\\underset{$0}{$1}$2',
+  stackrel: '\\stackrel{$0}{$1}$2',
+  xrightarrow: '\\xrightarrow{$0}$1',
+  xleftarrow: '\\xleftarrow{$0}$1'
+}
+
+/** Commands with one argument in braces. */
+const ONE_ARGUMENT = words(`
+  text textbf textit textrm textsf texttt textnormal mathrm mathbf mathit mathsf mathtt mathbb
+  mathcal mathfrak mathscr boldsymbol bm operatorname hat widehat bar overline underline vec
+  overrightarrow overleftarrow tilde widetilde dot ddot dddot check breve acute grave mathring
+  overbrace underbrace boxed cancel bcancel xcancel sout phantom hphantom vphantom label tag
+  color pmod textcolor
+`)
+
+/** The commands of a LaTeX document, outside its math, that KaTeX does not know. */
+const DOCUMENT_COMMANDS = words(`
+  documentclass usepackage title author date maketitle tableofcontents part chapter section
+  subsection subsubsection paragraph item emph ref eqref cite caption includegraphics footnote
+  url href input include newcommand renewcommand centering hline newpage clearpage noindent
+  bibliography bibliographystyle appendix
+`)
+
+/** Of those, the ones with one argument in braces. */
+const DOCUMENT_ONE_ARGUMENT = words(`
+  documentclass usepackage title author date part chapter section subsection subsubsection
+  paragraph emph ref eqref cite caption includegraphics footnote url input include
+  bibliography bibliographystyle
+`)
+
+/** The commands a student writes most, put first among equal matches. */
+const COMMON = new Set(
+  words(`
+  frac dfrac sqrt sum prod int iint iiint oint lim limits infty partial nabla cdot cdots ldots
+  times div pm mp leq geq neq approx equiv sim propto to mapsto rightarrow Rightarrow
+  leftrightarrow Leftrightarrow implies iff in notin subset subseteq cup cap emptyset forall
+  exists alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu
+  nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma
+  Phi Psi Omega sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh log ln exp det max
+  min sup inf hat bar vec dot ddot tilde overline underline mathbb mathbf mathrm mathcal text
+  left right big Big langle rangle lfloor rfloor lceil rceil quad qquad begin end binom
+  operatorname boldsymbol ell hbar Re Im circ angle perp parallel deg prime dagger otimes oplus
+  `)
+)
+
+/** KaTeX's own color names, such as `blueA`, which are rarely wanted. */
+const KATEX_COLOR = /^(?:blue|gold|gray|green|grey|kaBlue|kaGreen|maroon|mint|orange|pink|purple|red|teal|yellow)[A-Z]$/
+
+function latexOption(name: string): Completion {
+  const takesOne = ONE_ARGUMENT.includes(name) || DOCUMENT_ONE_ARGUMENT.includes(name)
+  const template = LATEX_TEMPLATES[name] ?? (takesOne ? `\\${name}{$0}$1` : null)
+  return {
+    label: '\\' + name,
+    type: template ? 'function' : 'keyword',
+    boost: COMMON.has(name) ? 2 : KATEX_COLOR.test(name) ? -10 : 0,
+    apply: template ? (view, completion, from, to) => applyTemplate(view, completion, from, to, template) : undefined
+  }
+}
+
+function applyTemplate(view: EditorView, completion: Completion, from: number, to: number, template: string): void {
+  const prefix = template.includes('\n') ? linePrefix(view.state, from) : ''
+  const text = prefix ? template.replaceAll('\n', '\n' + prefix) : template
+  view.dispatch({
+    ...insertExpansion(view.state, from, to, parseTemplate(text)),
+    annotations: pickedCompletion.of(completion)
+  })
+}
+
+let mathOptions: Completion[] | null = null
+let documentOptions: Completion[] | null = null
+
+/** The commands of math, built the first time they are needed. */
+function allMathOptions(): Completion[] {
+  mathOptions ??= LATEX_COMMANDS.map(latexOption)
+  return mathOptions
+}
+
+/** The commands of math and those of a document. */
+function allDocumentOptions(): Completion[] {
+  const known = new Set(LATEX_COMMANDS)
+  documentOptions ??= [...allMathOptions(), ...DOCUMENT_COMMANDS.filter((name) => !known.has(name)).map(latexOption)]
+  return documentOptions
+}
+
+/** The command being typed before the cursor, from its backslash. */
+function latexCommandBefore(context: CompletionContext, options: () => Completion[]): CompletionResult | null {
+  const typed = context.matchBefore(/\\[A-Za-z]*$/)
+  if (!typed) return null
+  // `\\` is a line break, not the start of a command.
+  if (typed.from > 0 && context.state.sliceDoc(typed.from - 1, typed.from) === '\\') return null
+  // A bare backslash shows the list only when asked for, as with Ctrl-Space.
+  if (typed.to - typed.from < 2 && !context.explicit) return null
+  return { from: typed.from, options: options(), validFor: /^\\[A-Za-z]*$/ }
+}
+
+/** LaTeX commands inside the math of a note. */
+export function noteMathCompletion(context: CompletionContext): CompletionResult | null {
+  if (!context.state.sliceDoc(Math.max(0, context.pos - 40), context.pos).includes('\\')) return null
+  if (contextAt(context.state, context.pos).math === null) return null
+  return latexCommandBefore(context, allMathOptions)
+}
+
+/** LaTeX commands anywhere in a LaTeX file but its comments. */
+export function latexFileCompletion(context: CompletionContext): CompletionResult | null {
+  const line = context.state.doc.lineAt(context.pos)
+  const before = line.text.slice(0, context.pos - line.from)
+  if (/(^|[^\\])%/.test(before)) return null
+  return latexCommandBefore(context, allDocumentOptions)
+}
+
+// ---------------------------------------------------------------- Python
+
+const PYTHON_KEYWORDS = words(`
+  and as assert async await break continue del elif else except finally global in is lambda
+  nonlocal not or pass raise return with yield
+`).map((label) => ({ label, type: 'keyword' }))
+
+const PYTHON_MODULES = words(`
+  math cmath random statistics fractions decimal itertools functools collections os sys re
+  json csv time datetime pathlib typing dataclasses copy heapq bisect string numpy scipy sympy
+  matplotlib pandas
+`).map((label) => ({ label, type: 'namespace' }))
+
+/** The parts of a few modules that most scripts in science and maths use. */
+const PYTHON_MEMBERS: Record<string, string> = {
+  math: `pi e tau inf nan sqrt isqrt exp log log2 log10 log1p pow sin cos tan asin acos atan atan2
+    sinh cosh tanh asinh acosh atanh degrees radians hypot dist floor ceil trunc fabs factorial
+    comb perm gcd lcm isclose isfinite isinf isnan fsum prod copysign fmod modf`,
+  cmath: `pi e tau inf nan sqrt exp log log10 phase polar rect sin cos tan isclose`,
+  random: `random randint randrange uniform choice choices sample shuffle seed gauss normalvariate`,
+  statistics: `mean median mode stdev pstdev variance pvariance quantiles fmean geometric_mean harmonic_mean`
+}
+
+const PYTHON_CONSTANTS = new Set(words('pi e tau inf nan'))
+
+const pythonDontComplete = ['String', 'FormatString', 'Comment']
+
+/** Keywords, module names after `import`, and the parts of a few modules after a dot. */
+export const pythonCompletion: CompletionSource = ifNotIn(pythonDontComplete, (context) => {
+  const line = context.state.doc.lineAt(context.pos)
+  const before = line.text.slice(0, context.pos - line.from)
+  const module = /^\s*(?:import|from)\s+([\w.]*)$/.exec(before) ?? /^\s*import\s+(?:[\w.]+\s*,\s*)+([\w.]*)$/.exec(before)
+  if (module) return { from: context.pos - module[1].length, options: PYTHON_MODULES, validFor: /^\w*$/ }
+  const member = /\b([A-Za-z_]\w*)\.(\w*)$/.exec(before)
+  if (member) {
+    // Only the module names listed, not what every object has, such as `constructor`.
+    if (!Object.hasOwn(PYTHON_MEMBERS, member[1])) return null
+    const names = PYTHON_MEMBERS[member[1]]
+    return {
+      from: context.pos - member[2].length,
+      options: words(names).map((label) => ({ label, type: PYTHON_CONSTANTS.has(label) ? 'constant' : 'function' })),
+      validFor: /^\w*$/
+    }
+  }
+  const word = context.matchBefore(/\w+$/)
+  if (!word && !context.explicit) return null
+  return { from: word?.from ?? context.pos, options: PYTHON_KEYWORDS, validFor: /^\w*$/ }
+})
+
+// ---------------------------------------------------------------- C++
+
+const CPP_WORDS: [string, string][] = [
+  [
+    'keyword',
+    `alignas alignof auto bool break case catch char char16_t char32_t class const constexpr
+     const_cast continue decltype default delete do double dynamic_cast else enum explicit
+     extern false float for friend goto if inline int long mutable namespace new noexcept
+     nullptr operator private protected public register reinterpret_cast return short signed
+     sizeof static static_assert static_cast struct switch template this throw true try typedef
+     typeid typename union unsigned using virtual void volatile while`
+  ],
+  [
+    'type',
+    `size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t string vector array
+     deque list map set multimap multiset unordered_map unordered_set pair tuple queue
+     priority_queue stack bitset complex function optional variant string_view ostream istream
+     stringstream ifstream ofstream`
+  ],
+  [
+    'function',
+    `printf scanf puts getchar putchar malloc free memset memcpy strlen strcmp strcpy abs fabs
+     sqrt pow exp log log2 log10 sin cos tan asin acos atan atan2 floor ceil round fmod hypot
+     sort stable_sort reverse max min swap max_element min_element accumulate fill find count
+     lower_bound upper_bound binary_search unique next_permutation make_pair make_tuple getline
+     to_string stoi stol stoll stod push_back emplace_back begin end size empty clear insert erase`
+  ],
+  ['variable', 'std cout cin cerr endl INT_MAX INT_MIN LLONG_MAX LLONG_MIN M_PI']
+]
+
+/** The names a beginner writes most, put first among equal matches. */
+const CPP_COMMON = new Set(words('cout cin endl std int double return include vector string printf scanf for while if else'))
+
+const CPP_OPTIONS: Completion[] = CPP_WORDS.flatMap(([type, list]) =>
+  words(list).map((label) => ({ label, type, boost: CPP_COMMON.has(label) ? 1 : 0 }))
+)
+
+const CPP_DIRECTIVES = words('include define undef ifdef ifndef if elif else endif pragma').map((label) => ({
+  label,
+  type: 'keyword'
+}))
+
+const CPP_HEADERS = words(`
+  iostream cstdio cstdlib cstring cmath string vector array map set unordered_map unordered_set
+  algorithm numeric queue stack deque list utility functional iomanip sstream fstream climits
+  cfloat complex random chrono bitset tuple optional cassert bits/stdc++.h
+`).map((label) => ({ label, type: 'namespace' }))
+
+const cppDontComplete = ['String', 'RawString', 'CharLiteral', 'Comment', 'LineComment', 'BlockComment']
+
+const cppNames = ifNotIn(cppDontComplete, completeFromList(CPP_OPTIONS))
+const cppWords = ifNotIn(cppDontComplete, completeAnyWord)
+
+/** Directives after `#`, headers after `#include <`, then keywords and the names in the file. */
+export function cppCompletion(context: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> {
+  const line = context.state.doc.lineAt(context.pos)
+  const before = line.text.slice(0, context.pos - line.from)
+  const header = /^\s*#\s*include\s*[<"]([\w./+]*)$/.exec(before)
+  if (header) return { from: context.pos - header[1].length, options: CPP_HEADERS, validFor: /^[\w./+]*$/ }
+  const directive = /^\s*#\s*(\w*)$/.exec(before)
+  if (directive) return { from: context.pos - directive[1].length, options: CPP_DIRECTIVES, validFor: /^\w*$/ }
+  if (/^\s*#/.test(before)) return null
+  return cppNames(context)
+}
+
+// ---------------------------------------------------------------- Notes
+
+let python: typeof import('@codemirror/lang-python') | null = null
+void import('@codemirror/lang-python').then((module) => (python = module))
+
+/**
+ * The completion for the code block the cursor is in. The languages inside
+ * a note only lend it their syntax, so their completion is called from here.
+ */
+function noteCodeCompletion(context: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> {
+  const block = codeBlockAt(context.state, context.pos)
+  if (!block || block.codeLine > context.state.doc.lines) return null
+  if (context.pos < context.state.doc.line(block.codeLine).from) return null
+  if (block.language === 'cpp') return cppInNote(context)
+  if (block.language === 'python') return pythonInNote(context)
+  return null
+}
+
+/** C++ in a note: keywords and standard names, and the words of the note. */
+async function cppInNote(context: CompletionContext): Promise<CompletionResult | null> {
+  const results = await Promise.all([cppCompletion(context), cppWords(context)])
+  const found = results.filter((result): result is CompletionResult => result !== null)
+  if (found.length === 0) return null
+  const from = Math.min(...found.map((result) => result.from))
+  const seen = new Set<string>()
+  const options = found
+    .filter((result) => result.from === from)
+    .flatMap((result) => result.options)
+    .filter((option) => !seen.has(option.label) && Boolean(seen.add(option.label)))
+  return { from, options, validFor: /^\w*$/ }
+}
+
+async function pythonInNote(context: CompletionContext): Promise<CompletionResult | null> {
+  python ??= await import('@codemirror/lang-python')
+  const sources = [python.localCompletionSource, python.globalCompletion, pythonCompletion]
+  const results = await Promise.all(sources.map((source) => source(context)))
+  const found = results.filter((result): result is CompletionResult => result !== null)
+  if (found.length === 0) return null
+  // One result from the start of the word, with every option in it.
+  const from = Math.min(...found.map((result) => result.from))
+  const seen = new Set<string>()
+  const options = found
+    .filter((result) => result.from === from)
+    .flatMap((result) => result.options)
+    .filter((option) => !seen.has(option.label) && Boolean(seen.add(option.label)))
+  return { from, options, validFor: /^\w*$/ }
+}
+
+// ---------------------------------------------------------------- Setup
+
+const sources = (source: CompletionSource): Extension => EditorState.languageData.of(() => [{ autocomplete: source }])
+
+/**
+ * In a LaTeX file, which has no math snippets, the places in a command
+ * such as `\frac{}{}` that Tab moves through.
+ */
+const templateStops: Extension = [
+  tabstopField,
+  tabstopTheme,
+  Prec.high(
+    keymap.of([
+      { key: 'Tab', run: (view) => step(view, 1) },
+      { key: 'Shift-Tab', run: (view) => step(view, -1) }
+    ])
+  )
+]
+
+function step(view: EditorView, direction: 1 | -1): boolean {
+  const spec = moveStop(view.state, direction)
+  if (!spec) return false
+  view.dispatch(spec)
+  return true
+}
+
+/** Tab takes the suggestion, as Enter does, in code files. */
+const tabAccepts = Prec.highest(
+  keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
+)
+
+/** The completion for a kind of file; nothing for plain text. */
+export function completion(kind: FileKind): Extension {
+  // Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
+  const ui = autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true })
+  switch (kind) {
+    case 'markdown':
+      return [ui, sources(noteMathCompletion), sources(noteCodeCompletion)]
+    case 'latex':
+      return [ui, sources(latexFileCompletion), templateStops]
+    case 'python':
+      return [ui, tabAccepts, sources(pythonCompletion)]
+    case 'cpp':
+      return [ui, tabAccepts, sources(cppCompletion), sources(cppWords)]
+    case 'text':
+      return []
+  }
+}
+

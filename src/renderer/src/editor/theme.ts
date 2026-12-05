@@ -90,10 +90,20 @@ const baseTheme = EditorView.theme({
     borderRadius: '6px',
     boxShadow: 'var(--shadow)'
   },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    fontFamily: 'var(--font-mono)',
+    fontSize: '12.5px',
+    maxHeight: '15em',
+    padding: '3px'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '2px 8px', borderRadius: '4px' },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
     backgroundColor: 'var(--accent)',
     color: '#fff'
-  }
+  },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '600' },
+  '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal', marginLeft: '1em' },
+  'li[aria-selected] .cm-completionDetail': { color: 'inherit', opacity: '0.8' }
 })
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */
