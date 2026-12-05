@@ -19,7 +19,8 @@ describe('normalizeSettings', () => {
       fontSize: 18,
       inlineTitle: false,
       noteLineNumbers: true,
-      matchColor: '#ffcc00'
+      matchColor: '#ffcc00',
+      mathSnippets: false
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

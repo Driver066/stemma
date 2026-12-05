@@ -41,6 +41,11 @@ export interface Settings {
    * `#rrggbb`. Null uses the color that comes with the light or dark look.
    */
   matchColor: string | null
+  /**
+   * Whether typing in the math of a note expands snippets, such as `sr`
+   * into `^{2}`, and Tab moves on through a formula.
+   */
+  mathSnippets: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,7 +54,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: FONT_SIZE.default,
   inlineTitle: true,
   noteLineNumbers: false,
-  matchColor: null
+  matchColor: null,
+  mathSnippets: true
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -79,6 +85,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         ? null
         : typeof input.matchColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.matchColor)
           ? input.matchColor.toLowerCase()
-          : base.matchColor
+          : base.matchColor,
+    mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets
   }
 }
