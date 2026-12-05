@@ -1,0 +1,69 @@
+# Formula packs
+
+The formula library in Stemma's sidebar is filled from the packs in this folder, one YAML file per subject, and from the `[!formula]` callouts in your own notes. Every entry here was written for Stemma; textbooks were used only to decide which formulas belong in a course.
+
+| File | Subject |
+| --- | --- |
+| `calculus-1.yaml` | Calculus I: limits, derivatives, first integrals |
+| `calculus-2.yaml` | Calculus II: integration techniques, series, parametric and polar curves |
+| `calculus-3.yaml` | Calculus III: vectors, several variables, multiple integrals, vector calculus |
+| `physics-1.yaml` | University Physics I: conservation laws, Newtonian mechanics, rotation, gravity, oscillations, special relativity, fluids |
+| `physics-2.yaml` | University Physics II: heat, ideal gases, statistical mechanics, waves, interference, quantum physics, electricity, magnetism, circuits, optics |
+| `intermediate-mechanics.yaml` | Intermediate mechanics: Lagrangian and Hamiltonian mechanics, central forces, rigid bodies, rotating frames, relativistic Doppler effect and force |
+| `linear-algebra-ode.yaml` | Linear algebra and ordinary differential equations |
+
+## Writing a pack
+
+```yaml
+id: mechanics                          # the file is mechanics.yaml
+name: { en: Mechanics, zh: 力学 }
+formulas:
+  - id: newton-second-law              # lower-case words joined by hyphens
+    name: { en: Newton's second law, zh: 牛顿第二定律 }
+    aliases: [F=ma, 牛二]               # more names to find it by, any language
+    latex: \sum \vec{F} = m \vec{a}    # one way of writing it ...
+    symbols:
+      \vec{F}: force | 力 [N]
+      m: mass | 质量 [kg]
+      \vec{a}: acceleration | 加速度 [m/s^2]
+    note:
+      en: In an inertial frame.
+      zh: 在惯性系中。
+
+  - id: weight
+    name: { en: Weight, zh: 重力 }
+    forms:                             # ... or several, each with an optional label
+      - latex: W = m g
+      - latex: W = \frac{G M m}{R^{2}}
+        label: { en: from gravitation, zh: 由万有引力 }
+    symbols:
+      W: weight | 重力 [N]
+      m: mass | 质量 [kg]
+      g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
+      G: gravitational constant | 引力常量 = 6.6743e-11 [N*m^2/kg^2]
+      M: mass of the planet | 行星质量 [kg]
+      R: radius of the planet | 行星半径 [m]
+```
+
+- **Text** in both languages is `{ en: ..., zh: ... }`; a plain string serves both.
+- **Formulas** are LaTeX math without dollars, written with `\vec` for vectors. Stemma switches to `\mathbf` and `\boldsymbol` when the vector notation setting asks for bold.
+- **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the SI unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`; `[1]` marks a quantity without a unit. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
+- **Quoting**: a formula that starts with `[`, `{`, `|` or `'` must be put in single quotes, as `'[T]_{\mathcal{B}} = P^{-1} A P'`. Inside single quotes, write `'` as `''`.
+
+`npm test` checks every pack: that it reads, that each formula typesets with KaTeX in both vector notations, that each symbol appears in a formula, and that units are written as above.
+
+## Formulas in your notes
+
+Mark a formula in any note of the open folder with a `formula` callout. Obsidian shows it like any other callout, and Stemma lists it in the library under "My notes":
+
+```markdown
+> [!formula] Newton's second law
+> aliases: F=ma, 牛二
+> $$\sum \vec{F} = m \vec{a}$$
+> - $\vec{F}$: net force [N]
+> - $m$: mass [kg]
+> - $\vec{a}$: acceleration [m/s^2]
+> In an inertial frame.
+```
+
+The title is the name. Each `$$...$$` is a way of writing it (when there is none, the math in the other lines is used). A list item that starts with math names a symbol, with an optional unit in brackets. Any other line is a note.

@@ -1,0 +1,347 @@
+# Linear algebra and differential equations: matrices, vector spaces,
+# eigenvalues, inner products, first- and second-order equations, systems
+# and the Laplace transform.
+id: linear-algebra-ode
+name: { en: Linear Algebra and Differential Equations, zh: 线性代数与常微分方程 }
+formulas:
+  - id: inverse-2x2
+    name: { en: Inverse of a 2 by 2 matrix, zh: 二阶矩阵的逆 }
+    latex: \begin{pmatrix} a & b \\ c & d \end{pmatrix}^{-1} = \frac{1}{a d - b c} \begin{pmatrix} d & -b \\ -c & a \end{pmatrix}
+    symbols:
+      a: top-left entry | 左上元素
+      b: top-right entry | 右上元素
+      c: bottom-left entry | 左下元素
+      d: bottom-right entry | 右下元素
+
+  - id: determinant-properties
+    name: { en: Properties of the determinant, zh: 行列式的性质 }
+    aliases: [行列式, det]
+    forms:
+      - latex: \det(A B) = \det(A) \det(B)
+      - latex: \det(A^{T}) = \det(A), \quad \det(A^{-1}) = \frac{1}{\det(A)}
+      - latex: \det(c A) = c^{n} \det(A)
+    symbols:
+      A: n by n matrix | n 阶方阵
+      B: n by n matrix | n 阶方阵
+      c: scalar | 数
+      n: size of the matrix | 矩阵阶数
+
+  - id: cofactor-expansion
+    name: { en: Cofactor expansion, zh: 行列式按行展开 }
+    aliases: [Laplace expansion, 拉普拉斯展开, 余子式, minor]
+    latex: \det(A) = \sum_{j=1}^{n} (-1)^{i+j} a_{ij} M_{ij}
+    symbols:
+      A: n by n matrix | n 阶方阵
+      a_{ij}: entry in row i, column j | 第 i 行第 j 列元素
+      M_{ij}: minor, the determinant without row i and column j | 余子式
+      n: size of the matrix | 矩阵阶数
+
+  - id: cramers-rule
+    name: { en: Cramer's rule, zh: 克拉默法则 }
+    latex: x_{i} = \frac{\det(A_{i})}{\det(A)}
+    symbols:
+      x_{i}: ith unknown | 第 i 个未知数
+      A: coefficient matrix | 系数矩阵
+      A_{i}: A with column i replaced by b | 把第 i 列换成 b 的矩阵
+
+  - id: inverse-adjugate
+    name: { en: Inverse by the adjugate, zh: 伴随矩阵求逆 }
+    aliases: [adjoint, 伴随矩阵]
+    latex: A^{-1} = \frac{1}{\det(A)} \operatorname{adj}(A)
+    symbols:
+      A: invertible matrix | 可逆矩阵
+
+  - id: rank-nullity
+    name: { en: Rank-nullity theorem, zh: 秩-零化度定理 }
+    aliases: [dimension theorem, 维数定理, 秩定理]
+    latex: \operatorname{rank}(A) + \operatorname{nullity}(A) = n
+    symbols:
+      A: m by n matrix | m×n 矩阵
+      n: number of columns | 列数
+
+  - id: change-of-basis
+    name: { en: Change of basis, zh: 基变换 }
+    aliases: [similar matrices, 相似矩阵, 坐标变换]
+    forms:
+      - latex: \vec{x} = P [\vec{x}]_{\mathcal{B}}
+      - latex: '[T]_{\mathcal{B}} = P^{-1} A P'
+        label: { en: matrix in the new basis, zh: 新基下的矩阵 }
+    symbols:
+      P: matrix whose columns are the basis vectors | 以基向量为列的矩阵
+      \vec{x}: vector | 向量
+      A: matrix in the standard basis | 标准基下的矩阵
+
+  - id: characteristic-polynomial
+    name: { en: Characteristic polynomial, zh: 特征多项式 }
+    aliases: [eigenvalue, 特征值, eigenvector, 特征向量]
+    forms:
+      - latex: A \vec{v} = \lambda \vec{v}
+      - latex: \det(A - \lambda I) = 0
+        label: { en: finding eigenvalues, zh: 求特征值 }
+    symbols:
+      A: square matrix | 方阵
+      \vec{v}: eigenvector | 特征向量
+      \lambda: eigenvalue | 特征值
+      I: identity matrix | 单位矩阵
+
+  - id: trace-determinant-eigenvalues
+    name: { en: Trace and determinant from eigenvalues, zh: 迹和行列式与特征值 }
+    forms:
+      - latex: \operatorname{tr}(A) = \sum_{i} \lambda_{i}
+      - latex: \det(A) = \prod_{i} \lambda_{i}
+    symbols:
+      A: square matrix | 方阵
+      \lambda_{i}: eigenvalues, with multiplicity | 特征值（计重数）
+
+  - id: diagonalization
+    name: { en: Diagonalization, zh: 对角化 }
+    aliases: [spectral theorem, 谱定理, 相似对角化]
+    forms:
+      - latex: A = P D P^{-1}
+      - latex: A^{k} = P D^{k} P^{-1}
+        label: { en: powers, zh: 幂 }
+      - latex: A = Q D Q^{T}
+        label: { en: symmetric matrix, zh: 对称矩阵 }
+    symbols:
+      A: square matrix | 方阵
+      P: eigenvectors as columns | 以特征向量为列
+      D: eigenvalues on the diagonal | 对角线为特征值
+      Q: orthonormal eigenvectors as columns | 以单位正交特征向量为列
+      k: power | 幂次
+
+  - id: inner-product
+    name: { en: Inner product, norm and angle, zh: 内积、范数和夹角 }
+    aliases: [Cauchy-Schwarz, 柯西-施瓦茨不等式, triangle inequality, 三角不等式]
+    forms:
+      - latex: \lVert \vec{u} \rVert = \sqrt{\langle \vec{u}, \vec{u} \rangle}
+      - latex: \lvert \langle \vec{u}, \vec{v} \rangle \rvert \le \lVert \vec{u} \rVert \lVert \vec{v} \rVert
+        label: { en: Cauchy-Schwarz, zh: 柯西-施瓦茨 }
+      - latex: \lVert \vec{u} + \vec{v} \rVert \le \lVert \vec{u} \rVert + \lVert \vec{v} \rVert
+        label: { en: triangle inequality, zh: 三角不等式 }
+    symbols:
+      \vec{u}: vector | 向量
+      \vec{v}: vector | 向量
+
+  - id: orthogonal-projection
+    name: { en: Orthogonal projection, zh: 正交投影 }
+    forms:
+      - latex: \operatorname{proj}_{W} \vec{y} = \sum_{i=1}^{p} \frac{\langle \vec{y}, \vec{u}_{i} \rangle}{\langle \vec{u}_{i}, \vec{u}_{i} \rangle} \vec{u}_{i}
+      - latex: P = A (A^{T} A)^{-1} A^{T}
+        label: { en: projection matrix onto the columns of A, zh: 到 A 列空间的投影矩阵 }
+    symbols:
+      W: subspace | 子空间
+      \vec{y}: vector projected | 被投影的向量
+      \vec{u}_{i}: orthogonal basis of W | W 的正交基
+      A: matrix with independent columns | 列线性无关的矩阵
+
+  - id: gram-schmidt
+    name: { en: Gram-Schmidt process, zh: 格拉姆-施密特正交化 }
+    aliases: [施密特正交化, orthogonalization]
+    latex: \vec{v}_{k} = \vec{x}_{k} - \sum_{j=1}^{k-1} \frac{\langle \vec{x}_{k}, \vec{v}_{j} \rangle}{\langle \vec{v}_{j}, \vec{v}_{j} \rangle} \vec{v}_{j}
+    symbols:
+      \vec{v}_{k}: kth orthogonal vector | 第 k 个正交向量
+      \vec{x}_{k}: kth original vector | 第 k 个原向量
+      \vec{v}_{j}: orthogonal vectors found so far | 已求出的正交向量
+
+  - id: least-squares
+    name: { en: Least squares, zh: 最小二乘 }
+    aliases: [normal equations, 正规方程]
+    latex: A^{T} A \hat{x} = A^{T} \vec{b}
+    symbols:
+      A: matrix | 矩阵
+      \hat{x}: least-squares solution | 最小二乘解
+      \vec{b}: right side | 右端向量
+
+  - id: separable-ode
+    name: { en: Separable equation, zh: 可分离变量方程 }
+    latex: \frac{dy}{dx} = g(x) h(y) \implies \int \frac{dy}{h(y)} = \int g(x)\, dx
+    symbols:
+      y: unknown function | 未知函数
+      x: variable | 自变量
+      g: factor in x | 关于 x 的因子
+      h: factor in y | 关于 y 的因子
+
+  - id: first-order-linear
+    name: { en: First-order linear equation, zh: 一阶线性方程 }
+    aliases: [integrating factor, 积分因子, 常数变易]
+    forms:
+      - latex: y' + p(t) y = g(t)
+      - latex: \mu(t) = e^{\int p(t)\, dt}, \quad y = \frac{1}{\mu(t)} \left( \int \mu(t) g(t)\, dt + C \right)
+        label: { en: solution, zh: 解 }
+    symbols:
+      y: unknown function | 未知函数
+      p: coefficient | 系数函数
+      g: right side | 右端函数
+      t: variable | 自变量
+      \mu: integrating factor | 积分因子
+      C: constant | 常数
+
+  - id: exact-equation
+    name: { en: Exact equation, zh: 全微分方程 }
+    aliases: [恰当方程]
+    forms:
+      - latex: M(x, y)\, dx + N(x, y)\, dy = 0, \quad \frac{\partial M}{\partial y} = \frac{\partial N}{\partial x}
+      - latex: \psi(x, y) = C, \quad \psi_{x} = M, \quad \psi_{y} = N
+        label: { en: solution, zh: 解 }
+    symbols:
+      M: coefficient of dx | dx 的系数
+      N: coefficient of dy | dy 的系数
+      \psi: potential function | 势函数
+      C: constant | 常数
+
+  - id: bernoulli-equation
+    name: { en: Bernoulli equation, zh: 伯努利方程（微分方程） }
+    latex: y' + p(t) y = q(t) y^{n}, \quad v = y^{1-n}
+    symbols:
+      y: unknown function | 未知函数
+      p: coefficient | 系数函数
+      q: coefficient | 系数函数
+      n: power | 幂次
+      v: new unknown, which makes the equation linear | 化为线性方程的新未知函数
+
+  - id: second-order-constant
+    name: { en: Second-order linear with constant coefficients, zh: 二阶常系数线性齐次方程 }
+    aliases: [characteristic equation, 特征方程]
+    forms:
+      - latex: a y'' + b y' + c y = 0, \quad a r^{2} + b r + c = 0
+      - latex: y = c_{1} e^{r_{1} t} + c_{2} e^{r_{2} t}
+        label: { en: two real roots, zh: 两个不等实根 }
+      - latex: y = (c_{1} + c_{2} t) e^{r t}
+        label: { en: repeated root, zh: 重根 }
+      - latex: y = e^{\alpha t} \left( c_{1} \cos\beta t + c_{2} \sin\beta t \right)
+        label: { en: "complex roots α ± iβ", zh: "共轭复根 α ± iβ" }
+    symbols:
+      a: coefficient of y'' | y'' 的系数
+      b: coefficient of y' | y' 的系数
+      c: coefficient of y | y 的系数
+      r: root of the characteristic equation | 特征根
+      c_{1}: constant | 常数
+      c_{2}: constant | 常数
+
+  - id: wronskian
+    name: { en: Wronskian, zh: 朗斯基行列式 }
+    aliases: [Abel's theorem, 阿贝尔定理]
+    forms:
+      - latex: W(y_{1}, y_{2}) = \begin{vmatrix} y_{1} & y_{2} \\ y_{1}' & y_{2}' \end{vmatrix} = y_{1} y_{2}' - y_{1}' y_{2}
+      - latex: W(t) = C e^{-\int p(t)\, dt}
+        label: { en: Abel's theorem, zh: 阿贝尔定理 }
+    symbols:
+      W: Wronskian | 朗斯基行列式
+      y_{1}: first solution | 第一个解
+      y_{2}: second solution | 第二个解
+      p: coefficient of y' in y'' + p y' + q y = 0 | y'' + p y' + q y = 0 中 y' 的系数
+      C: constant | 常数
+
+  - id: reduction-of-order
+    name: { en: Reduction of order, zh: 降阶法 }
+    latex: y_{2} = y_{1} \int \frac{e^{-\int p\, dt}}{y_{1}^{2}}\, dt
+    symbols:
+      y_{1}: known solution | 已知解
+      y_{2}: second solution | 第二个解
+      p: coefficient of y' | y' 的系数
+
+  - id: undetermined-coefficients
+    name: { en: Undetermined coefficients, zh: 待定系数法 }
+    forms:
+      - latex: g(t) = P_{n}(t) e^{\alpha t} \implies Y(t) = t^{s} Q_{n}(t) e^{\alpha t}
+      - latex: g(t) = e^{\alpha t} \left( P(t) \cos\beta t + Q(t) \sin\beta t \right) \implies Y(t) = t^{s} e^{\alpha t} \left( A(t) \cos\beta t + B(t) \sin\beta t \right)
+        label: { en: with sine and cosine, zh: 含正弦余弦 }
+    symbols:
+      g: right side | 右端函数
+      Y: particular solution to guess | 设的特解
+      s: how many times the exponent is a root of the characteristic equation | 指数是特征根的重数
+    note:
+      en: P and Q are polynomials of degree n; the guess uses general polynomials of that degree.
+      zh: P、Q 为 n 次多项式；所设特解用同次数的一般多项式。
+
+  - id: variation-of-parameters
+    name: { en: Variation of parameters, zh: 常数变易法 }
+    latex: Y(t) = -y_{1} \int \frac{y_{2} g}{W}\, dt + y_{2} \int \frac{y_{1} g}{W}\, dt
+    symbols:
+      Y: particular solution | 特解
+      y_{1}: first solution of the homogeneous equation | 齐次方程第一个解
+      y_{2}: second solution of the homogeneous equation | 齐次方程第二个解
+      g: right side, with leading coefficient 1 | 右端函数（首项系数化为 1）
+      W: Wronskian of y1 and y2 | y1 与 y2 的朗斯基行列式
+
+  - id: euler-cauchy
+    name: { en: Euler equation, zh: 欧拉方程 }
+    aliases: [Cauchy-Euler, 柯西-欧拉方程]
+    forms:
+      - latex: x^{2} y'' + \alpha x y' + \beta y = 0, \quad r(r - 1) + \alpha r + \beta = 0
+      - latex: y = c_{1} x^{r_{1}} + c_{2} x^{r_{2}}
+        label: { en: two real roots, zh: 两个实根 }
+    symbols:
+      \alpha: coefficient | 系数
+      \beta: coefficient | 系数
+      r: root | 根
+      c_{1}: constant | 常数
+      c_{2}: constant | 常数
+
+  - id: linear-system
+    name: { en: Linear system of differential equations, zh: 线性微分方程组 }
+    aliases: [x'=Ax, 常系数方程组, fundamental matrix, 基解矩阵]
+    forms:
+      - latex: \vec{x}\,' = A \vec{x}
+      - latex: \vec{x}(t) = c_{1} e^{\lambda_{1} t} \vec{v}_{1} + c_{2} e^{\lambda_{2} t} \vec{v}_{2}
+        label: { en: two distinct eigenvalues, zh: 两个不同特征值 }
+      - latex: \vec{x}(t) = c_{1} e^{\lambda t} \vec{v} + c_{2} e^{\lambda t} (t \vec{v} + \vec{w}), \quad (A - \lambda I) \vec{w} = \vec{v}
+        label: { en: repeated eigenvalue, one eigenvector, zh: 重特征值只有一个特征向量 }
+    symbols:
+      \vec{x}: unknown vector | 未知向量函数
+      A: constant matrix | 常数矩阵
+      \lambda_{1}: first eigenvalue | 第一个特征值
+      \lambda_{2}: second eigenvalue | 第二个特征值
+      \vec{v}_{1}: eigenvector of the first | 第一个特征向量
+      \vec{v}_{2}: eigenvector of the second | 第二个特征向量
+      c_{1}: constant | 常数
+      c_{2}: constant | 常数
+      \lambda: repeated eigenvalue | 重特征值
+      \vec{v}: eigenvector | 特征向量
+      \vec{w}: generalized eigenvector | 广义特征向量
+
+  - id: matrix-exponential
+    name: { en: Matrix exponential, zh: 矩阵指数 }
+    forms:
+      - latex: e^{A t} = \sum_{k=0}^{\infty} \frac{(A t)^{k}}{k!}
+      - latex: \vec{x}(t) = e^{A t} \vec{x}_{0}
+        label: { en: solves x' = Ax, zh: 解 x' = Ax }
+      - latex: e^{A t} = P e^{D t} P^{-1}
+        label: { en: diagonalizable A, zh: 可对角化时 }
+    symbols:
+      A: constant matrix | 常数矩阵
+      t: time | 时间
+      \vec{x}_{0}: starting value | 初值
+      P: eigenvectors as columns | 以特征向量为列
+      D: eigenvalues on the diagonal | 对角线为特征值
+
+  - id: laplace-transform
+    name: { en: Laplace transform, zh: 拉普拉斯变换 }
+    forms:
+      - latex: \mathcal{L}\{f(t)\} = F(s) = \int_{0}^{\infty} e^{-s t} f(t)\, dt
+      - latex: \mathcal{L}\{f'(t)\} = s F(s) - f(0)
+        label: { en: derivative, zh: 导数 }
+      - latex: \mathcal{L}\{f''(t)\} = s^{2} F(s) - s f(0) - f'(0)
+        label: { en: second derivative, zh: 二阶导数 }
+      - latex: \mathcal{L}\{e^{a t} f(t)\} = F(s - a)
+        label: { en: shift in s, zh: s 平移 }
+      - latex: \mathcal{L}\{u_{c}(t) f(t - c)\} = e^{-c s} F(s)
+        label: { en: shift in t, step function, zh: t 平移（阶跃函数） }
+    symbols:
+      f: function of t | 关于 t 的函数
+      F: its transform | 像函数
+      s: transform variable | 变换变量
+      a: shift | 平移量
+      c: time of the step | 阶跃时刻
+
+  - id: laplace-table
+    name: { en: Common Laplace transforms, zh: 常用拉普拉斯变换 }
+    aliases: [拉氏变换表]
+    forms:
+      - latex: \mathcal{L}\{1\} = \frac{1}{s}, \quad \mathcal{L}\{t^{n}\} = \frac{n!}{s^{n+1}}
+      - latex: \mathcal{L}\{e^{a t}\} = \frac{1}{s - a}
+      - latex: \mathcal{L}\{\sin b t\} = \frac{b}{s^{2} + b^{2}}, \quad \mathcal{L}\{\cos b t\} = \frac{s}{s^{2} + b^{2}}
+      - latex: \mathcal{L}\{\delta(t - c)\} = e^{-c s}
+        label: { en: impulse, zh: 冲激函数 }
+      - latex: \mathcal{L}\{(f * g)(t)\} = F(s) G(s)
+        label: { en: convolution, zh: 卷积 }

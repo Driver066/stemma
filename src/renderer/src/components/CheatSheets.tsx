@@ -53,7 +53,8 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
       { label: 'menu.goToFile', keys: [['Mod', 'P']] },
       { label: 'menu.save', keys: [['Mod', 'S']] },
       { label: 'menu.settings', keys: [['Mod', ',']] },
-      { label: 'menu.toggleSidebar', keys: [['Mod', 'B']] }
+      { label: 'menu.toggleSidebar', keys: [['Mod', 'B']] },
+      { label: 'menu.formulas', keys: [['Shift', 'Mod', 'M']] }
     ]
   },
   {
