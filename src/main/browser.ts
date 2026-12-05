@@ -51,6 +51,22 @@ function send(channel: string, ...args: unknown[]): void {
 /** Tabs that an extension asked for, waiting for their page to attach. */
 const waitingTabs = new Map<string, (contents: WebContents) => void>()
 
+/**
+ * True while the extensions are told which tab the page shows. The tab they
+ * then call active is already in front, or was in front and has been left
+ * since, so it is not brought forward again.
+ */
+let followingPage = false
+
+function followPage(run: () => void): void {
+  followingPage = true
+  try {
+    run()
+  } finally {
+    followingPage = false
+  }
+}
+
 /** Asks the page for a new tab and waits until its page exists. */
 function openTab(url: string): Promise<WebContents> {
   return new Promise((resolve, reject) => {
@@ -484,7 +500,8 @@ export function setUpBrowser(browserHost: BrowserHost): void {
       send(BROWSER_IPC.close, contents.id)
     },
     selectTab(contents) {
-      send(BROWSER_IPC.focus, contents.id)
+      // An extension asked for this tab.
+      if (!followingPage) send(BROWSER_IPC.focus, contents.id)
     },
     async createWindow(details) {
       const urls = typeof details.url === 'string' ? [details.url] : (details.url ?? [])
@@ -538,12 +555,13 @@ function registerBrowserIpc(): void {
     const contents = tabContents(id)
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!contents || !window || contents.hostWebContents !== event.sender) return
-    extensions.addTab(contents, window)
+    // The first tab is made the active one, which may have been left by now.
+    followPage(() => extensions.addTab(contents, window))
     if (typeof request === 'string') waitingTabs.get(request)?.(contents)
   })
   ipcMain.on(BROWSER_IPC.select, (_event, id: unknown) => {
     const contents = tabContents(id)
-    if (contents) extensions.selectTab(contents)
+    if (contents) followPage(() => extensions.selectTab(contents))
   })
   ipcMain.on(BROWSER_IPC.navigate, (_event, id: unknown, direction: unknown) => {
     const history = tabContents(id)?.navigationHistory
