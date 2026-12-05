@@ -4,9 +4,10 @@
 
 All of these versions were made in December 2026. 0.1.0, 0.5.0 and 0.6.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
 
-## 0.6.0: Sandbox and themes
+## 0.6.0: Sandbox, step checking and themes
 
 - **Sandbox:** File > Open Sandbox (also on the welcome screen) opens a temporary folder of samples, one numbered folder per feature, each with a guide and files to try it on, in English or Chinese to match the interface. A Sandbox badge in the title bar has a Leave button. The sandbox is deleted when you leave it, open another folder or quit.
+- **Checking the working:** each step of a chain of `=` in a note is checked by putting numbers in for the symbols, using what the section says earlier and what a `> [!given]` callout gives. A wrong step gets a red mark, and one that only holds for positive values an orange one, with actions to ignore it or to add the assumption. `:=` marks a definition. Settings > Formulas can turn it off.
 - **Theme:** Settings > Appearance > Theme chooses light, dark or the system's look. It applies at once, also to menus and the built-in browser.
 - **Dropping files into the file tree:** files and folders dragged from Finder or another file manager are copied in, onto a folder or into the top of the open folder. A name already taken gets a number, so nothing is replaced.
 - **Fix:** line numbers stay beside their lines after the font size or note width changes.
