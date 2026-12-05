@@ -1,3 +1,4 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { environmentAt } from './context'
@@ -73,8 +74,9 @@ export function autoFraction(source: string): { length: number; expansion: Expan
       if (index === -1) return null
       continue
     }
-    // The numerator ends at a space, an opening bracket or a sign.
-    if (' $([{\n+-=\t'.includes(char)) {
+    // The numerator ends at a space, an opening bracket, a sign, a
+    // comparison, or the "&" between the cells of a matrix.
+    if (' $([{\n+-=<>&\t'.includes(char)) {
       start = index + 1
       break
     }
@@ -133,9 +135,23 @@ export function nextCell(state: EditorState, pos: number): TransactionSpec {
   }
 }
 
-/** What a quote or an indented block puts at the start of each of its lines. */
+/**
+ * What a quote or an indented block puts at the start of each of its lines:
+ * the line's indentation and its quote marks. Which ">" is a quote mark is
+ * for the parser to say, since a line of a formula can start with one too.
+ */
 export function linePrefix(state: EditorState, pos: number): string {
-  return /^[ \t]*(?:>[ \t]?)*/.exec(state.doc.lineAt(pos).text)?.[0] ?? ''
+  const line = state.doc.lineAt(pos)
+  const tree = ensureSyntaxTree(state, line.to, 50) ?? syntaxTree(state)
+  let end = /^[ \t]*/.exec(line.text)?.[0].length ?? 0
+  while (
+    line.text[end] === '>' &&
+    tree.resolveInner(line.from + end, 1).name === 'QuoteMark'
+  ) {
+    end++
+    if (line.text[end] === ' ' || line.text[end] === '\t') end++
+  }
+  return line.text.slice(0, end)
 }
 
 /** Enter in a matrix: the next row. */

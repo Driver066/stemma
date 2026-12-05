@@ -348,6 +348,19 @@ describe('typing math', () => {
     expect(show(type(state, 'U'))).toBe('a + U|')
   })
 
+  it('forgets the stops of an expansion that is undone', () => {
+    let state = type(editor('$|$'), '//')
+    expect(show(state)).toBe('$\\frac{|}{}$')
+    expect(state.field(tabstopField)).not.toBeNull()
+    let undone: TransactionSpec | null = null
+    undo({ state, dispatch: (transaction) => (undone = transaction) })
+    state = state.update(undone!).state
+    expect(show(state)).toBe('$//|$')
+    expect(state.field(tabstopField)).toBeNull()
+    // Tab leaves the formula instead of looking for the stops.
+    expect(show(tab(state))).toBe('$//$|')
+  })
+
   it('brings the trigger back with one Undo', () => {
     let state = type(editor('$a|$'), 'xsr')
     expect(show(state)).toBe('$ax^{2}|$')
@@ -366,6 +379,14 @@ describe('fractions', () => {
     expect(inline('f(x)/')).toBe('$\\frac{f(x)}{|}$')
     expect(inline('2pi r/')).toBe('$\\frac{2\\pi r}{|}$')
     expect(inline('xsr/')).toBe('$\\frac{x^{2}}{|}$')
+  })
+
+  it('stops the numerator at a comparison and at the next cell of a matrix', () => {
+    expect(inline('a<b/')).toBe('$a<\\frac{b}{|}$')
+    expect(inline('a>b/')).toBe('$a>\\frac{b}{|}$')
+    expect(show(type(editor('$\\begin{pmatrix}a&b|\\end{pmatrix}$'), '/'))).toBe(
+      '$\\begin{pmatrix}a&\\frac{b}{|}\\end{pmatrix}$'
+    )
   })
 
   it('needs something to make a fraction of', () => {
@@ -427,6 +448,15 @@ describe('Tab and Enter in math', () => {
     expect(show(state)).toBe('$$\n\\begin{pmatrix}\n1 & 0 \\\\\n0|\n\\end{pmatrix}\n$$')
     state = enter(state, true)
     expect(show(state)).toBe('$$\n\\begin{pmatrix}\n1 & 0 \\\\\n0\n\\end{pmatrix}|\n$$')
+  })
+
+  it('copies the marks of a quote to new lines, but not a greater-than sign of the formula', () => {
+    expect(show(type(editor('> $$\n> |\n> $$'), 'pmat'))).toBe(
+      '> $$\n> \\begin{pmatrix}\n> |\n> \\end{pmatrix}\n> $$'
+    )
+    expect(show(type(editor('$$\nx\n> |\n$$'), 'pmat'))).toBe(
+      '$$\nx\n> \\begin{pmatrix}\n|\n\\end{pmatrix}\n$$'
+    )
   })
 
   it('keeps a matrix inside a line on its line', () => {
