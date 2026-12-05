@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { promises as fs, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { HistoryFile, Snapshot } from '../shared/api'
 
@@ -35,6 +35,11 @@ const hash = (text: string): string => createHash('sha256').update(text).digest(
 
 export class FileHistory {
   constructor(private readonly options: HistoryOptions) {}
+
+  /** Deletes every snapshot of the workspace at `root`, such as a sandbox that is gone. Synchronous, for quitting. */
+  forget(root: string): void {
+    rmSync(path.join(this.options.folder, hash(path.resolve(root))), { recursive: true, force: true })
+  }
 
   private fileFolder(root: string, relPath: string): string {
     return path.join(this.options.folder, hash(path.resolve(root)), hash(relPath))

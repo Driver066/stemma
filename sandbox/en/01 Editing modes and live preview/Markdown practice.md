@@ -1,0 +1,45 @@
+---
+tags: [sandbox, practice]
+course: Sample course
+date: 2026-01-01
+---
+
+This note is for trying the editing modes. The block between the `---` lines above holds the properties (YAML), which live preview shows as a small table.
+
+## Text
+
+**Bold**, *italic*, ***bold italic***, ~~struck through~~, `inline code`.
+
+## Lists
+
+- First item
+- Second item
+  - An indented item
+- Third item
+
+1. A numbered list
+2. Enter continues the numbers
+3. Press Enter at the end of this line
+
+- [ ] Something still to do
+- [x] Something done (click the box to tick it)
+
+## Quotes and rules
+
+> A quote. Press Enter in a quote and the next line starts with `>`.
+
+---
+
+## Links and code
+
+[Stemma's repository](https://github.com/Driver066/stemma)
+
+```python
+def square(x):
+    return x * x
+```
+
+## Your turn
+
+Write anything below, and compare it in each mode:
+

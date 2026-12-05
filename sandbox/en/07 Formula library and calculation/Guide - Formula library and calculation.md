@@ -1,0 +1,26 @@
+## The formula library
+
+Cmd/Ctrl+Shift+M (View > Formula Library) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate mechanics, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
+
+> [!example] Try it
+> 1. Search for `kinetic`, `F=ma` or `Gauss`. You can also search by the formula itself.
+> 2. Click a formula to insert it into [[Calculation practice]]. Each of its symbols is a Tab stop: type to replace it, and every copy of the symbol changes together.
+> 3. Switch vectors to bold under Settings > Math and insert it again to see the difference.
+
+## Your own formulas
+
+Mark a formula in any note with `> [!formula] Name`, and it shows in the library under "My notes". [[My formulas]] has two: search the library for `pendulum`.
+
+## The calculator
+
+Open a formula in the library to fill in its symbols with values, units allowed, and work out the one left; you are told when the units do not fit. The working can then go into the note.
+
+## Working out math in a note: Cmd/Ctrl+Shift+E
+
+Edit > Evaluate Math works out the math before the cursor, with the values the note gave symbols earlier:
+
+1. Open [[Calculation practice]] and put the cursor after the `=` of `$U = m g h =$` (before the closing `$`).
+2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
+3. At the end of an equation, it checks whether both sides are equal and their units agree.
+
+It understands numbers, symbols, quantities with units such as `9.8\,\mathrm{m/s^2}`, + − × ÷, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers.

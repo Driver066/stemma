@@ -6,6 +6,7 @@ import type { KernelEvent, KernelMessage, KernelSpecInfo, KernelStart, KernelSta
 import type { Settings } from '../shared/settings'
 import { KERNEL_BRIDGE } from './kernelBridge'
 import { environment, findTools, killTree } from './runner'
+import { isInsideFolder } from './workspace'
 
 /**
  * The Jupyter kernels of open notebooks. Each runs behind a small Python
@@ -27,6 +28,8 @@ export interface KernelContext {
 
 interface Session {
   child: ChildProcess
+  /** The notebook it runs. */
+  file: string
   send: (event: KernelEvent) => void
   state: KernelState | null
 }
@@ -85,7 +88,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe']
   })
-  const session: Session = { child, send: context.send, state: 'starting' }
+  const session: Session = { child, file, send: context.send, state: 'starting' }
   sessions.set(id, session)
   emit({ type: 'status', state: 'starting' })
 
@@ -176,6 +179,16 @@ export function stopKernel(session: string): void {
   running.child.once('close', () => clearTimeout(timer))
   running.send({ session, type: 'status', state: 'dead' })
   running.send({ session, type: 'exit' })
+}
+
+/** Stops the kernels of notebooks in `folder` or a folder inside it. */
+export function stopKernelsIn(folder: string): void {
+  for (const [session, running] of [...sessions]) {
+    if (!isInsideFolder(folder, running.file)) continue
+    sessions.delete(session)
+    write(running, { op: 'shutdown' })
+    killTree(running.child)
+  }
 }
 
 export function stopAllKernels(): void {

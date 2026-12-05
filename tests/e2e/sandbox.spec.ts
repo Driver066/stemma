@@ -1,0 +1,134 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, editor, launch, page, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const currentRoot = async (): Promise<string | undefined> =>
+  (await page.evaluate(() => window.stemma.workspace.current()))?.root
+
+async function openSandbox(): Promise<string> {
+  const before = await currentRoot()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'open-sandbox')
+  })
+  await expect.poll(currentRoot).not.toBe(before)
+  await expect(page.locator('.sandbox-badge')).toBeVisible()
+  return (await currentRoot())!
+}
+
+const exists = (folder: string): Promise<boolean> =>
+  fs.stat(folder).then(
+    () => true,
+    () => false
+  )
+
+test('opens the sandbox on its guide, and deletes it when it is left', async () => {
+  // A small screen, as on CI's Macs, shows only the top of the guide.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 640))
+  const root = await openSandbox()
+  expect(path.basename(root)).toBe('Stemma Sandbox')
+  await expect(page.locator('.title-bar')).toContainText('Stemma Sandbox')
+  await expect(editor('Start here.md')).toContainText('This is a temporary folder')
+  await expect(treeItem('01 Editing modes and live preview')).toBeVisible()
+  await expect(treeItem('14 Browser')).toBeVisible()
+  // The samples are files of a folder, like any other.
+  expect(await fs.readFile(path.join(root, '08 Running code', 'greet.py'), 'utf8')).toContain('input(')
+
+  // A link in the guide leads to a folder's guide. The editor draws only
+  // the lines in view, so the list of guides is scrolled into view first.
+  const link = editor('Start here.md').getByText('03 Callouts', { exact: true })
+  await expect(async () => {
+    await editor('Start here.md').locator('.cm-scroller').evaluate((scroller) => scroller.scrollBy(0, 200))
+    await expect(link).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await link.click()
+  await expect(editor('03 Callouts/Guide - Callouts.md')).toContainText('Callouts are written as in Obsidian')
+
+  await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
+  await expect(page.locator('.sandbox-badge')).toHaveCount(0)
+  await expect(treeItem('notes')).toBeVisible()
+  expect(await currentRoot()).toBe(workspace)
+  expect(await exists(path.dirname(root))).toBe(false)
+})
+
+test('deletes the sandbox when another folder is opened or the app quits', async () => {
+  const first = await openSandbox()
+  // A second sandbox replaces the first, which is deleted.
+  const second = await openSandbox()
+  expect(second).not.toBe(first)
+  expect(await exists(path.dirname(first))).toBe(false)
+  await expect(treeItem('02 Math and snippets')).toBeVisible()
+
+  await app.close()
+  expect(await exists(path.dirname(second))).toBe(false)
+
+  // The next start opens the folder that was open before the sandbox.
+  await launch()
+  expect(await currentRoot()).toBe(workspace)
+})
+
+test('opens the sandbox in Chinese for a Chinese interface', async () => {
+  await app.close()
+  await launch('zh-CN')
+  const root = await openSandbox()
+  expect(path.basename(root)).toBe('Stemma 测试沙盒')
+  await expect(page.locator('.sandbox-badge')).toContainText('沙盒')
+  await expect(editor('从这里开始.md')).toContainText('这是一个临时文件夹')
+  await expect(treeItem('07 公式库与计算')).toBeVisible()
+})
+
+const isRunning = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('ends the terminals of the sandbox when it is left, and keeps those of the folder before', async () => {
+  const windows = process.platform === 'win32'
+  const savePid = (file: string) => (windows ? `Set-Content -Path "${file}" -Value $PID -Encoding ascii` : `echo $$ > "${file}"`)
+  const pidOf = async (file: string): Promise<number> => {
+    await expect.poll(() => fs.readFile(file, 'utf8').catch(() => '')).toMatch(/\d/)
+    return Number((await fs.readFile(file, 'utf8')).trim())
+  }
+  const menu = (name: string) =>
+    app.evaluate(({ BrowserWindow }, command) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', command), name)
+  const type = async (text: string) => {
+    await page.locator('.output-panel .xterm').last().click()
+    await page.keyboard.type(text)
+    await page.keyboard.press('Enter')
+  }
+
+  await menu('toggle-terminal')
+  await expect(page.locator('.output-panel .xterm')).toBeVisible()
+  const ownPid = path.join(path.dirname(workspace), 'own.pid')
+  await type(savePid(ownPid))
+  const own = await pidOf(ownPid)
+
+  await openSandbox()
+  await menu('new-terminal')
+  await expect(page.locator('.output-panel .terminal-tab')).toHaveCount(2)
+  const sandboxPid = path.join(path.dirname(workspace), 'sandbox.pid')
+  await type(savePid(sandboxPid))
+  const inSandbox = await pidOf(sandboxPid)
+
+  await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
+  await expect.poll(() => isRunning(inSandbox)).toBe(false)
+  expect(isRunning(own)).toBe(true)
+})
+
+test('refuses to open a folder inside the sandbox, which leaving it would delete', async () => {
+  const root = await openSandbox()
+  const inside = path.join(root, '08 Running code')
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+  }, inside)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'open-folder'))
+  await expect(page.locator('.app-notice')).toContainText('cannot be opened on its own')
+  expect(await currentRoot()).toBe(root)
+  expect(await exists(inside)).toBe(true)
+})

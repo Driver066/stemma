@@ -1,0 +1,32 @@
+## One key to run
+
+Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctrl+Enter (or F5). The output panel below shows what the program prints.
+
+| Key | What it does |
+| --- | --- |
+| Cmd/Ctrl+Enter or F5 | Run |
+| F6 | Check for mistakes without running |
+| Shift+F5 | Stop |
+| Cmd/Ctrl+J | Show or hide the output panel |
+
+> [!example] Try it
+> 1. Run `greet.py`: it asks for your name. Type it in the output panel and press Enter.
+> 2. Run `error_demo.py`: the file and line in the error can be clicked, and lead to the line that failed.
+> 3. Run `primes.c` (C, linked to the math library) and `stats.cpp` (C++, reading numbers you type).
+> 4. Open [[Code blocks in notes]]: each code block has a run button.
+
+Which Python and which C and C++ compilers are used is chosen under Settings > Run, which lists conda and pyenv environments and a virtual environment in the folder too. The Python and C++ menus in the menu bar also switch the interpreter or the C++ standard, format code and insert common code.
+
+## Terminals
+
+Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 greet.py`.
+
+## Completion
+
+Python and C++ files are completed as you type:
+
+- Open `greet.py`, add `import math` at the end, press Enter, then type `math.sq`: `sqrt` is suggested, and typing `(` shows its parameters.
+- Resting the mouse on a name shows its documentation.
+- With numpy installed, `np.lins` suggests `linspace`.
+
+Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools). Without a language server, the editor suggests built-ins, keywords and the names in the file.

@@ -1,0 +1,19 @@
+## The function index
+
+The Functions page of the sidebar lists the functions of the file in front or of the whole folder: Python, Jupyter notebooks, C and C++.
+
+> [!example] Try it
+> 1. Open `geometry.py` and switch the sidebar to Functions: its functions are listed.
+> 2. Set Where to look to All files and search for `area`: names, signatures and documentation are all searched.
+> 3. Click a function to go to its definition; in a notebook, to its cell (try the notebook in folder 09).
+> 4. Open a function to see its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
+
+Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
+
+## Offline documentation
+
+Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:
+
+- The first time, it downloads the Python documentation for the version of the Python in Settings > Run, and cppreference for C and C++; after that, they are searched and read without a connection.
+- Names from installed Python packages, such as `numpy.linspace`, are looked up from their own docstrings, with nothing to download.
+- With the cursor on a name in code, Documentation in the Python or C++ menu of the menu bar looks it up.

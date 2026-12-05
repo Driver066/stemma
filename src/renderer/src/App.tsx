@@ -293,30 +293,54 @@ export function App() {
     })
   }, [])
 
-  const openFolder = useCallback(async (): Promise<void> => {
-    // Save first: the open documents belong to the folder that is being left.
-    // If something cannot be saved, stay here so that nothing is lost.
-    const unsaved = await flushAllDocuments()
-    if (unsaved.length > 0) {
-      setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
-      return
-    }
-    const info = await window.stemma.workspace.pick()
-    if (info) {
+  /**
+   * Moves to another folder, or to none: `open` picks it, and resolves to
+   * undefined if nothing changes. The documents of the folder being left
+   * are saved first, and if one cannot be saved, nothing changes, so that
+   * nothing is lost.
+   */
+  const switchFolder = useCallback(
+    async (open: () => Promise<WorkspaceInfo | null | undefined>): Promise<void> => {
+      const unsaved = await flushAllDocuments()
+      if (unsaved.length > 0) {
+        setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+        return
+      }
+      let info: WorkspaceInfo | null | undefined
+      try {
+        info = await open()
+      } catch (error) {
+        setNotice(t('sandbox.failed', { error: describeError(error) }))
+        return
+      }
+      if (info === undefined) return
       resetOutput()
       resetBuilds()
       resetOwnFormulas()
       resetFunctions()
       setNotice(null)
       setActivePath(null)
-      openRecentList(info.root)
+      openRecentList(info?.root ?? null)
       // The dialogs' notes belong to the folder that was open.
       setExporting(null)
       setTemplating(null)
       setHistoryOf(undefined)
       setWorkspace(info)
-    }
-  }, [])
+    },
+    []
+  )
+
+  // The sandbox opens on its guide to itself, once the folder's tabs are there.
+  useEffect(() => {
+    if (workspace?.startFile) workspaceRef.current?.openFile(workspace.startFile)
+  }, [workspace])
+
+  const openFolder = useCallback(
+    () => switchFolder(async () => (await window.stemma.workspace.pick()) ?? undefined),
+    [switchFolder]
+  )
+  const openSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.openSandbox()), [switchFolder])
+  const leaveSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.leaveSandbox()), [switchFolder])
 
   useEffect(
     () =>
@@ -324,6 +348,9 @@ export function App() {
         switch (command) {
           case 'open-folder':
             void openFolder()
+            break
+          case 'open-sandbox':
+            void openSandbox()
             break
           case 'export-pdf': {
             const path = workspaceRef.current?.activeFile() ?? null
@@ -457,6 +484,7 @@ export function App() {
     <div className="app">
       <TitleBar
         title={workspace?.name ?? null}
+        onLeaveSandbox={workspace?.sandbox ? () => void leaveSandbox() : undefined}
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
@@ -513,6 +541,14 @@ export function App() {
           <p className="muted">{t('welcome.tagline')}</p>
           <button type="button" className="primary-button" onClick={() => void openFolder()}>
             {t('welcome.openFolder')}
+          </button>
+          <button
+            type="button"
+            className="welcome-sandbox"
+            title={t('welcome.sandboxHint')}
+            onClick={() => void openSandbox()}
+          >
+            {t('welcome.openSandbox')}
           </button>
         </main>
       )}
