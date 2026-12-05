@@ -3436,3 +3436,238 @@ body.resizing-sidebar * {
 .settings-tool-row + .settings-text {
   flex-basis: 100%;
 }
+
+/* ---- PDF export dialog -------------------------------------------------- */
+
+.pdf-export-layer {
+  -webkit-app-region: no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.pdf-export-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, calc(100vw - 40px));
+  height: min(680px, calc(100vh - 60px));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.pdf-export-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pdf-export-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pdf-export-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pdf-export-form {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 18px 14px;
+  overflow-y: auto;
+}
+
+.pdf-export-group {
+  margin: 0;
+  padding: 10px 0 6px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.pdf-export-group:last-of-type {
+  border-bottom: none;
+}
+
+.pdf-export-group legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pdf-export-row {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.pdf-export-label {
+  flex: none;
+  width: 64px;
+  color: var(--text-muted);
+}
+
+.pdf-export-row .pdf-export-label:empty {
+  display: none;
+}
+
+.pdf-export-control {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pdf-export-form select,
+.pdf-export-number input,
+.pdf-export-text,
+.pdf-export-css {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.pdf-export-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pdf-export-number input {
+  width: 72px;
+}
+
+.pdf-export-margins {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 6px 18px;
+}
+
+.pdf-export-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.pdf-export-css {
+  clear: both;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  resize: vertical;
+}
+
+.pdf-export-check {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.pdf-export-hint {
+  clear: both;
+  margin: 4px 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pdf-export-preview {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  border-left: 1px solid var(--border);
+  background: var(--chrome);
+}
+
+.pdf-export-preview-status {
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.pdf-export-pages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 18px;
+  overflow-y: auto;
+  transition: opacity 0.15s;
+}
+
+.pdf-export-preview[data-state='rendering'] .pdf-export-pages {
+  opacity: 0.55;
+}
+
+.pdf-export-pages canvas {
+  flex: none;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.pdf-export-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.pdf-export-spacer {
+  flex: 1;
+}
+
+.pdf-export-button {
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pdf-export-button:hover {
+  background: var(--hover);
+}
+
+.pdf-export-button[data-primary='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+.pdf-export-button[data-primary='true']:hover {
+  filter: brightness(1.08);
+}

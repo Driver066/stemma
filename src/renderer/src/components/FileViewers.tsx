@@ -101,7 +101,7 @@ type PdfLib = typeof import('pdfjs-dist')
 let pdfModules: Promise<{ lib: PdfLib; viewer: PdfViewerModule }> | null = null
 
 /** Loads pdf.js the first time a PDF is opened. Its viewer needs the library loaded first. */
-function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
+export function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
   pdfModules ??= (async () => {
     const lib = await import('pdfjs-dist')
     const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
@@ -126,7 +126,7 @@ function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
   return pdfModules
 }
 
-const PDFJS_DATA = 'stemma-file://pdfjs/'
+export const PDFJS_DATA = 'stemma-file://pdfjs/'
 
 /** The parts of pdf.js's view of a page that are used here. */
 interface PageView {

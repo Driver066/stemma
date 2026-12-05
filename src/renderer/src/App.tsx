@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceInfo } from '../../shared/api'
 import { baseName } from '../../shared/paths'
 import { isNote } from '../../shared/links'
+import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
 import { FormulaPanel } from './components/FormulaPanel'
@@ -23,6 +24,7 @@ import { describeError } from './errors'
 import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
+import { PdfExportDialog } from './components/PdfExportDialog'
 import { QuickOpen } from './components/QuickOpen'
 import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
@@ -31,7 +33,7 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
-import { useSettings } from './settings'
+import { updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
@@ -93,23 +95,41 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
   )
 }
 
-/** Exports the note at `path` to PDF, after saving it, and says how it went. */
-async function exportPdf(path: string | null): Promise<void> {
+/**
+ * Saves the note at `path` so that it can be exported to PDF. Says why not
+ * and returns false if it cannot be.
+ */
+async function prepareExport(path: string | null): Promise<boolean> {
   if (path === null || !isNote(path)) {
     notices.publish(t('export.onlyNotes'))
-    return
+    return false
   }
   await flushDocument(path)
   // The PDF is made from the file on disk: a save that failed would leave out the latest edits.
   if (hasUnsavedChanges(path)) {
     notices.publish(t('export.unsaved', { file: baseName(path) }))
-    return
+    return false
   }
+  return true
+}
+
+/**
+ * Exports the note at `path` to PDF with `options`, which are remembered
+ * for next time, and says how it went. Resolves to the PDF's path in the
+ * workspace, if it was written there.
+ */
+async function exportPdf(path: string, options: PdfExportOptions): Promise<string | null> {
+  void updateSettings({ pdfExport: options })
+  // Edits made while the dialog was open are in the PDF too.
+  if (!(await prepareExport(path))) return null
   try {
-    const written = await window.stemma.pdf.exportNote(path)
-    if (written) toasts.publish(t('export.done', { file: baseName(written.replace(/\\/g, '/')) }))
+    const written = await window.stemma.pdf.exportNote(path, options)
+    if (!written) return null
+    toasts.publish(t('export.done', { file: baseName(written.path.replace(/\\/g, '/')) }))
+    return written.inWorkspace
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
+    return null
   }
 }
 
@@ -157,6 +177,9 @@ export function App() {
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
   const [searching, setSearching] = useState(false)
+  // The note the PDF export dialog is open for.
+  const [exporting, setExporting] = useState<string | null>(null)
+  const closeExport = useCallback(() => setExporting(null), [])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
@@ -233,6 +256,8 @@ export function App() {
       setNotice(null)
       setActivePath(null)
       openRecentList(info.root)
+      // The export dialog's note belongs to the folder that was open.
+      setExporting(null)
       setWorkspace(info)
     }
   }, [])
@@ -246,7 +271,9 @@ export function App() {
             break
           case 'export-pdf': {
             const path = workspaceRef.current?.activeFile() ?? null
-            void exportPdf(path)
+            void prepareExport(path).then((ready) => {
+              if (ready && path) setExporting(path)
+            })
             break
           }
           case 'export-tex':
@@ -341,6 +368,18 @@ export function App() {
           onClose={() => setSearching(false)}
           onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
           onOpenSettings={() => workspaceRef.current?.openSettings()}
+        />
+      )}
+      {workspace && exporting && (
+        <PdfExportDialog
+          path={exporting}
+          onCancel={closeExport}
+          onExport={(options) => {
+            setExporting(null)
+            void exportPdf(exporting, options).then((written) => {
+              if (written && options.openAfter) workspaceRef.current?.openFile(written)
+            })
+          }}
         />
       )}
       {notice && (

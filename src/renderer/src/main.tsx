@@ -8,9 +8,11 @@ import { PrintView } from './print/PrintView'
 
 document.documentElement.lang = getLocale()
 
-// The hidden page that lays out a note for export to PDF.
-const printing = /^#print=(.*)$/.exec(location.hash)
+// The hidden page that lays out a note for export to PDF: `#print=<note>&options=<json>`.
+const printing = location.hash.startsWith('#print=') ? new URLSearchParams(location.hash.slice(1)) : null
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{printing ? <PrintView path={decodeURIComponent(printing[1])} /> : <App />}</StrictMode>
+  <StrictMode>
+    {printing ? <PrintView path={printing.get('print') ?? ''} options={printing.get('options')} /> : <App />}
+  </StrictMode>
 )

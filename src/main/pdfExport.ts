@@ -2,43 +2,43 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
+import type { PdfExportResult } from '../shared/api'
+import { marginsOf, marginTemplate, normalizePdfExport, printLayout } from '../shared/pdfExport'
+import type { PdfExportOptions } from '../shared/pdfExport'
 
 /** How long the hidden page may take to lay out a note before the export gives up. */
 const LAYOUT_TIMEOUT_MS = 30_000
 
-/** The page numbers at the foot of each page. */
-const FOOTER =
-  '<div style="width:100%;font-size:8px;color:#888;text-align:center;font-family:sans-serif">' +
-  '<span class="pageNumber"></span> / <span class="totalPages"></span></div>'
-
-export interface ExportOptions {
-  /** The window the save dialog belongs to. */
-  owner: BrowserWindow | null
+export interface RenderOptions {
   /** The workspace folder and the note in it. */
   root: string
   note: string
-  dialogTitle: string
+  /** The choices of the export dialog; anything invalid falls back to the defaults. */
+  choices: unknown
+  /** The print date, as `{date}` in the header and footer shows it. */
+  date: string
   /** Loads the app's page into a window, with `hash` after its address. */
   loadPage(window: BrowserWindow, hash: string): Promise<void>
   webPreferences: Electron.WebPreferences
 }
 
-/**
- * Asks where to save, lays the note out in a hidden page as it reads in
- * the editor, and prints that page to a PDF. Resolves to the file written,
- * or null if the user cancelled.
- */
-export async function exportNoteToPdf(options: ExportOptions): Promise<string | null> {
-  const { owner, root, note } = options
-  const stem = path.posix.basename(note).replace(/\.(md|markdown)$/i, '')
-  const dialogOptions: Electron.SaveDialogOptions = {
-    title: options.dialogTitle,
-    defaultPath: path.join(root, path.posix.dirname(note), `${stem}.pdf`),
-    filters: [{ name: 'PDF', extensions: ['pdf'] }]
-  }
-  const choice = owner ? await dialog.showSaveDialog(owner, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-  if (choice.canceled || !choice.filePath) return null
+export interface ExportOptions extends RenderOptions {
+  /** The window the save dialog belongs to. */
+  owner: BrowserWindow | null
+  dialogTitle: string
+}
 
+function noteStem(note: string): string {
+  return path.posix.basename(note).replace(/\.(md|markdown)$/i, '')
+}
+
+/**
+ * Lays the note out in a hidden page as it reads in the editor, with the
+ * choices of the export dialog, and prints that page to PDF.
+ */
+export async function renderNotePdf(options: RenderOptions): Promise<Buffer> {
+  const { note } = options
+  const choices: PdfExportOptions = normalizePdfExport(options.choices)
   const page = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: options.webPreferences })
   page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   page.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -57,18 +57,45 @@ export async function exportNoteToPdf(options: ExportOptions): Promise<string | 
       }
       ipcMain.on(IPC.pdfReady, onReady)
     })
-    await options.loadPage(page, `print=${encodeURIComponent(note)}`)
+    const hash = new URLSearchParams({ print: note, options: JSON.stringify(choices) }).toString()
+    await options.loadPage(page, hash)
     await ready
-    const data = await page.webContents.printToPDF({
+    const fill = { title: noteStem(note), date: options.date }
+    const margins = marginsOf(choices)
+    const header = marginTemplate(choices.header, fill, margins)
+    const footer = marginTemplate(choices.footer, fill, margins)
+    return await page.webContents.printToPDF({
+      ...printLayout(choices),
       printBackground: true,
-      preferCSSPageSize: true,
-      displayHeaderFooter: true,
-      headerTemplate: '<span></span>',
-      footerTemplate: FOOTER
+      preferCSSPageSize: false,
+      displayHeaderFooter: header !== null || footer !== null,
+      headerTemplate: header ?? '<span></span>',
+      footerTemplate: footer ?? '<span></span>',
+      // Chromium builds the outline from the tags of the page, so it needs them.
+      generateDocumentOutline: choices.outline,
+      generateTaggedPDF: choices.outline
     })
-    await fs.writeFile(choice.filePath, data)
-    return choice.filePath
   } finally {
     page.destroy()
   }
+}
+
+/**
+ * Asks where to save and writes the note as a PDF. Resolves to the file
+ * written, or null if the user cancelled.
+ */
+export async function exportNoteToPdf(options: ExportOptions): Promise<PdfExportResult | null> {
+  const { owner, root, note } = options
+  const dialogOptions: Electron.SaveDialogOptions = {
+    title: options.dialogTitle,
+    defaultPath: path.join(root, path.posix.dirname(note), `${noteStem(note)}.pdf`),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  }
+  const choice = owner ? await dialog.showSaveDialog(owner, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+  if (choice.canceled || !choice.filePath) return null
+  const data = await renderNotePdf(options)
+  await fs.writeFile(choice.filePath, data)
+  const relative = path.relative(root, choice.filePath)
+  const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+  return { path: choice.filePath, inWorkspace: inside ? relative.split(path.sep).join('/') : null }
 }

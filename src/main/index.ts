@@ -49,7 +49,7 @@ import {
 import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
-import { exportNoteToPdf } from './pdfExport'
+import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import {
   createBinaryFile,
   createEntry,
@@ -270,17 +270,27 @@ function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(IPC.pdfExport, (event, note: unknown) =>
+  const exportContext = (note: unknown, choices: unknown) => ({
+    root: requireWorkspace(),
+    note: asString(note),
+    choices,
+    date: new Date().toLocaleDateString(locale),
+    loadPage,
+    webPreferences: WEB_PREFERENCES
+  })
+
+  ipcMain.handle(IPC.pdfExport, (event, note: unknown, choices: unknown) =>
     localized(() =>
       exportNoteToPdf({
+        ...exportContext(note, choices),
         owner: BrowserWindow.fromWebContents(event.sender),
-        root: requireWorkspace(),
-        note: asString(note),
-        dialogTitle: t('export.dialogTitle'),
-        loadPage,
-        webPreferences: WEB_PREFERENCES
+        dialogTitle: t('export.dialogTitle')
       })
     )
+  )
+
+  ipcMain.handle(IPC.pdfPreview, (_event, note: unknown, choices: unknown) =>
+    localized(async () => new Uint8Array(await renderNotePdf(exportContext(note, choices))))
   )
 
   ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>

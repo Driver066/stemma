@@ -1,0 +1,483 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {
+  DEFAULT_PDF_EXPORT,
+  MARGIN_PRESETS,
+  PAGE_BREAKS,
+  PAGE_SIZES,
+  PDF_FONTS,
+  PDF_LIMITS,
+  normalizePdfExport,
+  paperSize
+} from '../../../shared/pdfExport'
+import type { Margins, PdfExportOptions } from '../../../shared/pdfExport'
+import { baseName } from '../../../shared/paths'
+import { describeError } from '../errors'
+import { t, useLocale } from '../i18n'
+import { getSettings } from '../settings'
+import { loadPdfJs, PDFJS_DATA } from './FileViewers'
+
+/** The preview is laid out again this long after the last change. */
+const PREVIEW_DELAY_MS = 450
+/** Pages beyond this are left out of the preview. */
+const PREVIEW_PAGES = 24
+/** How wide a page shows in the preview, in CSS pixels. */
+const PREVIEW_WIDTH = 330
+
+interface PdfExportDialogProps {
+  /** The note to export. */
+  path: string
+  onCancel(): void
+  /** Called with the choices once the user asks to export. */
+  onExport(options: PdfExportOptions): void
+}
+
+/**
+ * The choices for exporting a note to PDF, beside a preview of the pages
+ * that updates as they change. It opens with the choices used last.
+ */
+export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogProps) {
+  useLocale()
+  const [choices, setChoices] = useState<PdfExportOptions>(() => normalizePdfExport(getSettings().pdfExport))
+  const change = (patch: Partial<PdfExportOptions>): void =>
+    setChoices((current) => normalizePdfExport({ ...current, ...patch }))
+  const dialog = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    dialog.current?.querySelector<HTMLElement>('select, input')?.focus()
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCancel()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+
+  const paper = paperSize(choices)
+  const sides: (keyof Margins)[] = ['top', 'bottom', 'left', 'right']
+
+  return (
+    <div className="pdf-export-layer" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}>
+      <div
+        className="pdf-export-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('pdfDialog.title')}
+        ref={dialog}
+      >
+        <header className="pdf-export-header">
+          <h2>{t('pdfDialog.title')}</h2>
+          <span className="muted">{baseName(path)}</span>
+        </header>
+        <div className="pdf-export-body">
+          <form
+            className="pdf-export-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onExport(choices)
+            }}
+          >
+            <Group title={t('pdfDialog.paper')}>
+              <Row label={t('pdfDialog.pageSize')}>
+                <select
+                  name="pageSize"
+                  value={choices.pageSize}
+                  onChange={(event) => change({ pageSize: event.target.value as PdfExportOptions['pageSize'] })}
+                >
+                  {PAGE_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {size === 'custom' ? t('pdfDialog.pageSize.custom') : size}
+                    </option>
+                  ))}
+                </select>
+                <span className="muted pdf-export-paper">
+                  {round(paper.width)} × {round(paper.height)} mm
+                </span>
+              </Row>
+              {choices.pageSize === 'custom' && (
+                <Row label="">
+                  <NumberField
+                    name="customWidth"
+                    label={t('pdfDialog.width')}
+                    unit="mm"
+                    value={choices.customWidth}
+                    limits={PDF_LIMITS.paper}
+                    onChange={(value) => change({ customWidth: value })}
+                  />
+                  <NumberField
+                    name="customHeight"
+                    label={t('pdfDialog.height')}
+                    unit="mm"
+                    value={choices.customHeight}
+                    limits={PDF_LIMITS.paper}
+                    onChange={(value) => change({ customHeight: value })}
+                  />
+                </Row>
+              )}
+              <Row label={t('pdfDialog.orientation')}>
+                <Segmented
+                  name="orientation"
+                  value={choices.landscape ? 'landscape' : 'portrait'}
+                  options={[
+                    ['portrait', t('pdfDialog.portrait')],
+                    ['landscape', t('pdfDialog.landscape')]
+                  ]}
+                  onChange={(value) => change({ landscape: value === 'landscape' })}
+                />
+              </Row>
+              <Row label={t('pdfDialog.scale')}>
+                <NumberField
+                  name="scale"
+                  unit="%"
+                  value={choices.scale}
+                  limits={PDF_LIMITS.scale}
+                  step={5}
+                  onChange={(value) => change({ scale: value })}
+                />
+              </Row>
+            </Group>
+
+            <Group title={t('pdfDialog.margins')}>
+              <Row label="">
+                <Segmented
+                  name="margin"
+                  value={choices.margin}
+                  options={MARGIN_PRESETS.map((preset) => [preset, t(`pdfDialog.margin.${preset}`)])}
+                  onChange={(value) => change({ margin: value as PdfExportOptions['margin'] })}
+                />
+              </Row>
+              {choices.margin === 'custom' && (
+                <Row label="">
+                  <div className="pdf-export-margins">
+                    {sides.map((side) => (
+                      <NumberField
+                        key={side}
+                        name={`margin-${side}`}
+                        label={t(`pdfDialog.${side}`)}
+                        unit="mm"
+                        value={choices.customMargins[side]}
+                        limits={PDF_LIMITS.margin}
+                        onChange={(value) => change({ customMargins: { ...choices.customMargins, [side]: value } })}
+                      />
+                    ))}
+                  </div>
+                </Row>
+              )}
+            </Group>
+
+            <Group title={t('pdfDialog.text')}>
+              <Row label={t('pdfDialog.font')}>
+                <Segmented
+                  name="font"
+                  value={choices.font}
+                  options={PDF_FONTS.map((font) => [font, t(`pdfDialog.font.${font}`)])}
+                  onChange={(value) => change({ font: value as PdfExportOptions['font'] })}
+                />
+              </Row>
+              <Row label={t('pdfDialog.fontSize')}>
+                <NumberField
+                  name="fontSize"
+                  unit="pt"
+                  value={choices.fontSize}
+                  limits={PDF_LIMITS.fontSize}
+                  step={0.5}
+                  onChange={(value) => change({ fontSize: value })}
+                />
+              </Row>
+              <Row label={t('pdfDialog.lineHeight')}>
+                <NumberField
+                  name="lineHeight"
+                  value={choices.lineHeight}
+                  limits={PDF_LIMITS.lineHeight}
+                  step={0.1}
+                  onChange={(value) => change({ lineHeight: value })}
+                />
+              </Row>
+            </Group>
+
+            <Group title={t('pdfDialog.content')}>
+              <Check name="title" checked={choices.title} onChange={(title) => change({ title })}>
+                {t('pdfDialog.showTitle')}
+              </Check>
+              <Check name="properties" checked={choices.properties} onChange={(properties) => change({ properties })}>
+                {t('pdfDialog.showProperties')}
+              </Check>
+              <Check name="outline" checked={choices.outline} onChange={(outline) => change({ outline })}>
+                {t('pdfDialog.outline')}
+              </Check>
+            </Group>
+
+            <Group title={t('pdfDialog.headerFooter')}>
+              <Row label={t('pdfDialog.header')}>
+                <TextField name="header" value={choices.header} onChange={(header) => change({ header })} />
+              </Row>
+              <Row label={t('pdfDialog.footer')}>
+                <TextField name="footer" value={choices.footer} onChange={(footer) => change({ footer })} />
+              </Row>
+              <p className="pdf-export-hint muted">{t('pdfDialog.headerHint')}</p>
+            </Group>
+
+            <Group title={t('pdfDialog.pageBreaks')}>
+              <Row label="">
+                <select
+                  name="pageBreak"
+                  value={choices.pageBreak}
+                  onChange={(event) => change({ pageBreak: event.target.value as PdfExportOptions['pageBreak'] })}
+                >
+                  {PAGE_BREAKS.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {t(`pdfDialog.pageBreak.${choice}`)}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <Check name="ruleBreaks" checked={choices.ruleBreaks} onChange={(ruleBreaks) => change({ ruleBreaks })}>
+                {t('pdfDialog.ruleBreaks')}
+              </Check>
+              <p className="pdf-export-hint muted">{t('pdfDialog.breakHint')}</p>
+            </Group>
+
+            <Group title={t('pdfDialog.css')}>
+              <CssField value={choices.css} onChange={(css) => change({ css })} />
+              <p className="pdf-export-hint muted">{t('pdfDialog.cssHint')}</p>
+            </Group>
+            {/* Enter in a field exports. */}
+            <button type="submit" hidden />
+          </form>
+          <Preview path={path} choices={choices} />
+        </div>
+        <footer className="pdf-export-footer">
+          <Check name="openAfter" checked={choices.openAfter} onChange={(openAfter) => change({ openAfter })}>
+            {t('pdfDialog.openAfter')}
+          </Check>
+          <span className="pdf-export-spacer" />
+          <button
+            type="button"
+            className="pdf-export-button"
+            onClick={() => setChoices({ ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } })}
+          >
+            {t('pdfDialog.reset')}
+          </button>
+          <button type="button" className="pdf-export-button" onClick={onCancel}>
+            {t('pdfDialog.cancel')}
+          </button>
+          <button type="button" className="pdf-export-button" data-primary="true" onClick={() => onExport(choices)}>
+            {t('pdfDialog.export')}
+          </button>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function round(value: number): string {
+  return String(Math.round(value * 10) / 10)
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="pdf-export-group">
+      <legend>{title}</legend>
+      {children}
+    </fieldset>
+  )
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="pdf-export-row">
+      <span className="pdf-export-label">{label}</span>
+      <div className="pdf-export-control">{children}</div>
+    </div>
+  )
+}
+
+function Check(props: { name: string; checked: boolean; onChange(checked: boolean): void; children: ReactNode }) {
+  return (
+    <label className="pdf-export-check">
+      <input
+        type="checkbox"
+        name={props.name}
+        checked={props.checked}
+        onChange={(event) => props.onChange(event.target.checked)}
+      />
+      {props.children}
+    </label>
+  )
+}
+
+function Segmented(props: {
+  name: string
+  value: string
+  options: [string, string][]
+  onChange(value: string): void
+}) {
+  return (
+    <div className="settings-segmented" role="radiogroup">
+      {props.options.map(([value, label]) => (
+        <label key={value} data-checked={props.value === value}>
+          <input
+            type="radio"
+            name={props.name}
+            value={value}
+            checked={props.value === value}
+            onChange={() => props.onChange(value)}
+          />
+          {label}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * A number that is taken once it is valid; what is typed in between stays
+ * as typed, and leaving the field shows the number taken.
+ */
+function NumberField(props: {
+  name: string
+  label?: string
+  unit?: string
+  value: number
+  limits: { min: number; max: number }
+  step?: number
+  onChange(value: number): void
+}) {
+  const [text, setText] = useState(String(props.value))
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing) setText(String(props.value))
+  }, [props.value, editing])
+  return (
+    <label className="pdf-export-number">
+      {props.label && <span>{props.label}</span>}
+      <input
+        type="number"
+        name={props.name}
+        value={text}
+        min={props.limits.min}
+        max={props.limits.max}
+        step={props.step ?? 1}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+        onChange={(event) => {
+          setText(event.target.value)
+          const value = Number(event.target.value)
+          if (event.target.value.trim() !== '' && Number.isFinite(value)) {
+            if (value >= props.limits.min && value <= props.limits.max) props.onChange(value)
+          }
+        }}
+      />
+      {props.unit && <span className="muted">{props.unit}</span>}
+    </label>
+  )
+}
+
+function TextField(props: { name: string; value: string; onChange(value: string): void }) {
+  return (
+    <input
+      type="text"
+      className="pdf-export-text"
+      name={props.name}
+      value={props.value}
+      maxLength={PDF_LIMITS.template}
+      spellCheck={false}
+      onChange={(event) => props.onChange(event.target.value)}
+    />
+  )
+}
+
+function CssField(props: { value: string; onChange(value: string): void }) {
+  return (
+    <textarea
+      className="pdf-export-css"
+      name="css"
+      value={props.value}
+      maxLength={PDF_LIMITS.css}
+      spellCheck={false}
+      rows={4}
+      placeholder=".print-note h2 { color: #2f6fd0; }"
+      onChange={(event) => props.onChange(event.target.value)}
+    />
+  )
+}
+
+type PreviewState =
+  | { kind: 'rendering' }
+  | { kind: 'done'; pages: number }
+  | { kind: 'failed'; reason: string }
+
+/** The pages as they will print, laid out again a moment after each change. */
+function Preview({ path, choices }: { path: string; choices: PdfExportOptions }) {
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<PreviewState>({ kind: 'rendering' })
+  const key = JSON.stringify(choices)
+
+  useEffect(() => {
+    let cancelled = false
+    setState({ kind: 'rendering' })
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const [data, { lib }] = await Promise.all([window.stemma.pdf.preview(path, JSON.parse(key)), loadPdfJs()])
+          if (cancelled) return
+          const task = lib.getDocument({
+            data,
+            cMapUrl: PDFJS_DATA + 'cmaps/',
+            cMapPacked: true,
+            standardFontDataUrl: PDFJS_DATA + 'standard_fonts/',
+            wasmUrl: PDFJS_DATA + 'wasm/',
+            iccUrl: PDFJS_DATA + 'iccs/'
+          })
+          try {
+            const document = await task.promise
+            const canvases: HTMLCanvasElement[] = []
+            const ratio = window.devicePixelRatio || 1
+            for (let number = 1; number <= Math.min(document.numPages, PREVIEW_PAGES); number++) {
+              const page = await document.getPage(number)
+              const base = page.getViewport({ scale: 1 })
+              const viewport = page.getViewport({ scale: (PREVIEW_WIDTH / base.width) * ratio })
+              const canvas = window.document.createElement('canvas')
+              canvas.width = Math.ceil(viewport.width)
+              canvas.height = Math.ceil(viewport.height)
+              canvas.style.width = `${PREVIEW_WIDTH}px`
+              canvas.style.aspectRatio = `${base.width} / ${base.height}`
+              canvas.dataset.page = String(number)
+              await page.render({ canvas, viewport }).promise
+              if (cancelled) return
+              canvases.push(canvas)
+            }
+            if (cancelled) return
+            pagesRef.current?.replaceChildren(...canvases)
+            setState({ kind: 'done', pages: document.numPages })
+          } finally {
+            void task.destroy()
+          }
+        } catch (error) {
+          if (!cancelled) setState({ kind: 'failed', reason: describeError(error) })
+        }
+      })()
+    }, PREVIEW_DELAY_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [path, key])
+
+  return (
+    <section className="pdf-export-preview" aria-label={t('pdfDialog.preview')} data-state={state.kind}>
+      <div className="pdf-export-preview-status muted">
+        {state.kind === 'rendering'
+          ? t('pdfDialog.rendering')
+          : state.kind === 'failed'
+            ? t('pdfDialog.previewFailed', { reason: state.reason })
+            : state.pages === 1
+              ? t('pdfDialog.onePage')
+              : t('pdfDialog.pages', { count: String(state.pages) })}
+      </div>
+      <div className="pdf-export-pages" ref={pagesRef} />
+    </section>
+  )
+}

@@ -1,10 +1,9 @@
 /* A note laid out for export to PDF: always light, like paper. */
 
-/* Without a background of its own, the page's margins take the app's gray. */
+/* Without a background of its own, the page's margins take the app's gray.
+   Paper and margins come from the export dialog, through printToPDF. */
 @page {
-  size: A4;
   background: #fff;
-  margin: 18mm 17mm 20mm;
 }
 
 html.print-page,
@@ -19,9 +18,9 @@ html.print-page #root {
 }
 
 .print-note {
-  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  font-size: 11pt;
-  line-height: 1.6;
+  font-family: var(--print-font, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-size: var(--print-size, 11pt);
+  line-height: var(--print-line, 1.6);
   overflow-wrap: break-word;
 }
 
@@ -153,4 +152,41 @@ html.print-page #root {
 
 .print-note .callout > :last-child {
   margin-bottom: 0.2em;
+}
+
+/* The front matter, when the export prints it. */
+.print-note .print-properties {
+  margin: 0 0 1.2em;
+  font-size: 0.9em;
+  color: #55534c;
+}
+
+.print-note .print-properties th,
+.print-note .print-properties td {
+  border: none;
+  border-bottom: 1px solid #e6e3dc;
+  padding: 0.2em 1.2em 0.2em 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-note .print-properties th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Page breaks: `\newpage` on a line of its own, headings, and `---` lines if chosen. */
+.print-note .page-break {
+  break-after: page;
+}
+
+.print-note[data-page-break='h1'] h1:not(:first-child, .print-title + h1, .print-properties + h1),
+.print-note[data-page-break='h2'] :is(h1, h2):not(:first-child, .print-title + *, .print-properties + *) {
+  break-before: page;
+}
+
+.print-note[data-rule-breaks] hr {
+  break-after: page;
+  border: none;
+  margin: 0;
 }
