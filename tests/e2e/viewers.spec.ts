@@ -201,3 +201,25 @@ test('draws with the pen and highlights text, and saves the marks in the PDF', a
   await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .inkAnnotation')).toHaveCount(1)
   await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .highlightAnnotation')).toHaveCount(1)
 })
+
+test('saves a pen stroke still being drawn when the window closes', async () => {
+  const file = path.join(workspace, 'closing.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  await treeItem('closing.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="closing.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  const box = (await viewer.locator('.page[data-page-number="1"]').boundingBox())!
+  await page.mouse.move(box.x + 100, box.y + 300)
+  await page.mouse.down()
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
+  await page.mouse.up()
+
+  // Closed at once, before the pause that ends the stroke and the save after it.
+  const windowClosed = page.waitForEvent('close')
+  await app
+    .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+    .catch(() => undefined)
+  await windowClosed
+  expect(/\/Subtype\s*\/Ink/.test((await fs.readFile(file)).toString('latin1'))).toBe(true)
+})

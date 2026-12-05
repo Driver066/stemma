@@ -5,6 +5,7 @@ import { workspaceFileUrl } from '../../../shared/api'
 import { isImage } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
+import { addSaver } from '../editor/registry'
 import { diskChanges, notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
@@ -404,7 +405,8 @@ export function PdfPanel(props: ViewerProps) {
 
   /**
    * Saves the marks made on `document` into the file, a moment after each
-   * change. Returns what stops it, which saves what is left at once.
+   * change, and when the window closes. Returns what stops it, which saves
+   * what is left at once.
    */
   function keepSaved(document: import('pdfjs-dist').PDFDocumentProxy, loadedMtime: number | null): () => Promise<void> {
     const storage = document.annotationStorage as unknown as {
@@ -413,16 +415,20 @@ export function PdfPanel(props: ViewerProps) {
       setValue(key: string, value: unknown): void
       remove(key: string): void
     }
+    /** The marks that are in the file: they stay unsaved until a write succeeds. */
     let savedHash = storage.serializable.hash
+    /** The marks being written now. */
+    let writingHash: string | null = null
     let mtime = loadedMtime
     let timer: ReturnType<typeof setTimeout> | null = null
     let stopped = false
+    const dirty = (): boolean => storage.serializable.hash !== savedHash
     const save = (): Promise<void> => {
       if (timer !== null) clearTimeout(timer)
       timer = null
       const { hash } = storage.serializable
-      if (hash === savedHash) return saving.current
-      savedHash = hash
+      if (hash === savedHash || hash === writingHash) return saving.current
+      writingHash = hash
       // The marks are read now; the bytes come later.
       const bytes = storage.size > 0 ? document.saveDocument() : document.getData()
       const target = pathNow()
@@ -431,6 +437,7 @@ export function PdfPanel(props: ViewerProps) {
           const result = await window.stemma.fs.writeBinary(target, await bytes, mtime ?? undefined)
           if (result.ok) {
             mtime = result.mtimeMs
+            savedHash = hash
             ownWrites.current.add(result.mtimeMs)
           } else {
             notices.publish(t('viewer.marksNotSaved', { file: baseName(target) }))
@@ -439,6 +446,9 @@ export function PdfPanel(props: ViewerProps) {
         .catch((cause: unknown) =>
           notices.publish(t('viewer.cannotSaveMarks', { file: baseName(target), reason: describeError(cause) }))
         )
+        .finally(() => {
+          if (writingHash === hash) writingHash = null
+        })
       return saving.current
     }
     const changed = (): void => {
@@ -458,10 +468,23 @@ export function PdfPanel(props: ViewerProps) {
       remove(key)
       changed()
     }
+    // Before the window closes or another folder opens: the pen strokes
+    // being made too, and the file named if its marks could not be saved.
+    const removeSaver = addSaver(async () => {
+      if (stopped) return []
+      if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
+      try {
+        editors.current?.endCurrentEditing()
+      } catch {
+        // Nothing being drawn.
+      }
+      await save()
+      return dirty() ? [pathNow()] : []
+    })
     return () => {
-      const pending = timer !== null
       stopped = true
-      return pending ? save() : saving.current
+      removeSaver()
+      return dirty() ? save() : saving.current
     }
   }
 
