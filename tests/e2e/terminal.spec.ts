@@ -107,3 +107,28 @@ test('ends its shells when the app quits', async () => {
     .toBe('gone')
   await launch()
 })
+
+test('keeps up with a program that prints without end, and ends its shells on a reload', async () => {
+  await menu('toggle-terminal')
+  // About 4 MB of output: the shell is paused while the screen catches up, and goes on.
+  await command('yes 0123456789abcdef | head -n 250000; echo flood-done')
+  await expect(screen()).toContainText('flood-done', { timeout: 30000 })
+  await command('echo still-here')
+  await expect(screen()).toContainText('still-here', { timeout: 10000 })
+
+  const marker = path.join(workspace, 'pid.txt')
+  await command(`echo $$ > "${marker}"`)
+  await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => ''), { timeout: 10000 }).toMatch(/\d+/)
+  const pid = Number((await fs.readFile(marker, 'utf8')).trim())
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.reload())
+  await expect
+    .poll(() => {
+      try {
+        process.kill(pid, 0)
+        return 'alive'
+      } catch {
+        return 'gone'
+      }
+    })
+    .toBe('gone')
+})

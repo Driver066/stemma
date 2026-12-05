@@ -87,11 +87,14 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 
 window.stemma.terminal.onEvent((event) => {
   const tab = tabOf(event.id)
-  if (!tab) return
   if (event.kind === 'data') {
-    tab.terminal.write(event.data)
+    // Told once drawn, so that a program that prints without end waits for the screen.
+    const drawn = (): void => window.stemma.terminal.ack(event.id, event.data.length)
+    if (tab) tab.terminal.write(event.data, drawn)
+    else drawn()
     return
   }
+  if (!tab) return
   tab.terminal.write(`\r\n\x1b[2m${t('terminal.exited', { code: String(event.code) })}\x1b[0m\r\n`)
   set({ ...state, tabs: state.tabs.map((other) => (other.id === tab.id ? { ...other, exitCode: event.code } : other)) })
 })

@@ -154,6 +154,8 @@ export interface StemmaApi {
     write(id: number, data: string): void
     resize(id: number, cols: number, rows: number): void
     kill(id: number): void
+    /** Says that `length` more characters of a terminal's output were drawn. */
+    ack(id: number, length: number): void
     onEvent(listener: (event: TerminalEvent) => void): () => void
   }
   run: {
@@ -212,6 +214,7 @@ export const IPC = {
   terminalWrite: 'terminal:write',
   terminalResize: 'terminal:resize',
   terminalKill: 'terminal:kill',
+  terminalAck: 'terminal:ack',
   terminalEvent: 'terminal:event',
   runStart: 'run:start',
   runStop: 'run:stop',

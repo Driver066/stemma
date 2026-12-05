@@ -64,6 +64,7 @@ const api: StemmaApi = {
     write: (id, data) => ipcRenderer.send(IPC.terminalWrite, id, data),
     resize: (id, cols, rows) => ipcRenderer.send(IPC.terminalResize, id, cols, rows),
     kill: (id) => ipcRenderer.send(IPC.terminalKill, id),
+    ack: (id, length) => ipcRenderer.send(IPC.terminalAck, id, length),
     onEvent(listener) {
       const handler = (_event: Electron.IpcRendererEvent, terminalEvent: TerminalEvent): void => listener(terminalEvent)
       ipcRenderer.on(IPC.terminalEvent, handler)
