@@ -795,6 +795,22 @@ button {
   color: var(--text-muted);
 }
 
+.formula-calc-vectors {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.formula-calc-vectors .formula-scope {
+  align-self: flex-start;
+}
+
+.formula-calc-kind {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
 .formula-calc-units[data-agree='true']::before {
   content: '✓ ';
   color: var(--icon-green);
