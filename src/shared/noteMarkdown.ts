@@ -1,18 +1,26 @@
 import MarkdownIt from 'markdown-it'
 import cjkFriendly from 'markdown-it-cjk-friendly'
 import type { StateBlock, StateCore, StateInline, Token } from 'markdown-it'
+import footnotes from 'markdown-it-footnote'
+import highlights from 'markdown-it-mark'
+import { inlineHtmlStyle, readInlineTag } from './inlineHtml'
 import { findWikiLinks, maskCode } from './links'
 import { keptBars } from './tableRows'
 
 /**
  * Markdown as Obsidian reads it, for what is made from a note: printing
  * (renderNote.ts) and LaTeX (texExport.ts). The parser knows `$math$`,
- * `$$math$$` and wiki links besides CommonMark; it keeps single line
- * breaks, as Obsidian shows them.
+ * `$$math$$`, wiki links, footnotes (`[^1]` and `^[inline]`), `==highlights==`,
+ * `#tags`, block ids and formatting HTML such as `<u>` besides CommonMark;
+ * it keeps single line breaks, as Obsidian shows them.
  *
  * Tokens it adds: `math_inline` and `math_display` inside a line,
  * `math_block` for `$$` on lines of their own (each with the TeX as
- * `content`), and `wiki_link` and `wiki_embed` with the link as `meta.link`.
+ * `content`), `wiki_link` and `wiki_embed` with the link as `meta.link`,
+ * `hashtag` with the tag as `content`, and `html_format` with
+ * `meta: { name, closing, style }` for formatting HTML (`<br>` has the name
+ * `br`). Footnotes and highlights come with the tokens of
+ * markdown-it-footnote and markdown-it-mark. Block ids are left out.
  */
 
 export function noteParser(): ReturnType<typeof MarkdownIt> {
@@ -24,7 +32,100 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.core.ruler.after('normalize', 'keep_bars', keepBars)
   md.core.ruler.push('restore_bars', restoreBars)
+  md.use(footnotes)
+  md.use(highlights)
+  md.inline.ruler.after('text', 'block_id', blockId)
+  md.inline.ruler.after('text', 'hashtag', hashTag)
+  md.inline.ruler.before('html_inline', 'html_format', formatHtml)
+  md.core.ruler.push('html_format_pairs', pairFormatHtml)
   return md
+}
+
+// --------------------------------------------- Tags, block ids and HTML
+
+/** What a tag is made of, as Obsidian allows it (the same as in the editor). */
+const TAG_BODY = /^[\p{L}\p{N}\p{M}_/-]+/u
+
+function hashTag(state: StateInline, silent: boolean): boolean {
+  const { src, pos } = state
+  if (src.charCodeAt(pos) !== 0x23 || (pos > 0 && !/\s/.test(src[pos - 1]))) return false
+  const match = TAG_BODY.exec(src.slice(pos + 1, state.posMax))
+  if (!match || /^[\d/]+$/.test(match[0])) return false
+  if (!silent) state.push('hashtag', '', 0).content = '#' + match[0]
+  state.pos += 1 + match[0].length
+  return true
+}
+
+/** ` ^abc123` at the end of a line marks a block for links; it is not shown. */
+function blockId(state: StateInline, silent: boolean): boolean {
+  const { src, pos } = state
+  if (src.charCodeAt(pos) !== 0x5e || (pos > 0 && !/\s/.test(src[pos - 1]))) return false
+  const match = /^\^[A-Za-z0-9-]+(?=[ \t]*(?:\n|$))/.exec(src.slice(pos, state.posMax))
+  if (!match) return false
+  // Nothing to show, but the space before it should not remain at the end of the line.
+  if (!silent && state.pending.endsWith(' ')) state.pending = state.pending.trimEnd()
+  state.pos += match[0].length
+  return true
+}
+
+/** Formatting HTML such as `<u>` and `<br>`; other HTML stays text. */
+function formatHtml(state: StateInline, silent: boolean): boolean {
+  const { src, pos } = state
+  if (src.charCodeAt(pos) !== 0x3c) return false
+  const match = /^<\/?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*?)?\/?>/.exec(src.slice(pos, Math.min(state.posMax, pos + 300)))
+  const tag = match && readInlineTag(match[0])
+  if (!match || !tag) return false
+  const style = tag.name === 'br' ? '' : tag.closing ? '' : inlineHtmlStyle(tag.name, tag.attributes)
+  if (tag.name !== 'br' && (tag.closing ? inlineHtmlStyle(tag.name, '') : style) === null) return false
+  if (!silent) state.push('html_format', '', 0).meta = { name: tag.name, closing: tag.closing, style, written: match[0] }
+  state.pos += match[0].length
+  return true
+}
+
+/**
+ * Keeps only the formatting tags that open and close inside the same
+ * paragraph, so that what is made from the tokens stays balanced. A tag
+ * left without its partner becomes the text it was written as.
+ */
+function pairFormatHtml(state: { tokens: Token[] }): void {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue
+    const open: Token[] = []
+    const unpaired = new Set<Token>()
+    for (const token of block.children) {
+      const tag = formatOf(token)
+      if (!tag || tag.name === 'br') continue
+      if (!tag.closing) {
+        open.push(token)
+        continue
+      }
+      const index = open.map((item) => formatOf(item)?.name).lastIndexOf(tag.name)
+      if (index === -1) {
+        unpaired.add(token)
+        continue
+      }
+      for (const left of open.splice(index).slice(1)) unpaired.add(left)
+    }
+    for (const left of open) unpaired.add(left)
+    for (const token of unpaired) {
+      token.content = formatOf(token)?.written ?? ''
+      token.type = 'text'
+    }
+  }
+}
+
+export interface FormatTag {
+  name: string
+  closing: boolean
+  /** The CSS for the text of an opening tag; '' for a closing tag and `<br>`. */
+  style: string
+  /** The tag as written. */
+  written: string
+}
+
+/** The formatting tag of an `html_format` token. */
+export function formatOf(token: Token): FormatTag | null {
+  return token.type === 'html_format' ? (token.meta as unknown as FormatTag) : null
 }
 
 // ------------------------------------------------------------------ Tables

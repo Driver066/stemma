@@ -24,6 +24,14 @@ import type { TexProfile } from './texProfiles'
 export const EDITING_MODES = ['live', 'live-marks', 'source-highlight', 'source'] as const
 export type EditingMode = (typeof EDITING_MODES)[number]
 
+/**
+ * When a link shows a preview of what it leads to: while the mouse is over
+ * it and Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; on hover
+ * alone; or never.
+ */
+export const LINK_PREVIEW_CHOICES = ['modifier', 'hover', 'off'] as const
+export type LinkPreview = (typeof LINK_PREVIEW_CHOICES)[number]
+
 export const LANGUAGE_CHOICES = ['system', 'en', 'zh-CN'] as const
 export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
@@ -76,6 +84,8 @@ export interface Settings {
    * own "Excluded files" from Obsidian are left out too.
    */
   searchExclude: string
+  /** When a link shows a preview of the note or picture it leads to. */
+  linkPreview: LinkPreview
   /**
    * The color that marks other occurrences of the selected text, as
    * `#rrggbb`. Null uses the color that comes with the light or dark look.
@@ -151,6 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateLinks: true,
   searchExclude: '',
   formatBar: true,
+  linkPreview: 'modifier',
   matchColor: null,
   mathSnippets: true,
   codeCompletion: true,
@@ -227,6 +238,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         ? input.searchExclude
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
+    linkPreview: oneOf(LINK_PREVIEW_CHOICES, input.linkPreview, base.linkPreview),
     matchColor:
       input.matchColor === null
         ? null

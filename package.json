@@ -43,6 +43,8 @@
     "katex": "^0.19.1",
     "markdown-it": "^15.0.3",
     "markdown-it-cjk-friendly": "^3.0.0",
+    "markdown-it-footnote": "^4.0.0",
+    "markdown-it-mark": "^4.0.0",
     "node-pty": "^1.1.0",
     "pdfjs-dist": "^6.5.438",
     "pyright": "^1.1.414",
@@ -53,6 +55,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
+    "@types/markdown-it-footnote": "^3.0.4",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

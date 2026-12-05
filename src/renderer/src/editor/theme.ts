@@ -10,6 +10,7 @@ import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
+import { obsidianMarkup } from './obsidianMarkup'
 import { wikiLinks } from './wikiLinks'
 
 /**
@@ -233,7 +234,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         callouts(true),
         livePreview(true),
         hideMarkers,
-        wikiLinks({ hideMarks: true, images: true })
+        wikiLinks({ hideMarks: true, images: true }),
+        obsidianMarkup({ hideMarks: true, colored: true })
       ]
     case 'live-marks':
       return [
@@ -245,11 +247,19 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathPreview,
         callouts(false),
         livePreview(false),
-        wikiLinks({ hideMarks: false, images: true })
+        wikiLinks({ hideMarks: false, images: true }),
+        obsidianMarkup({ hideMarks: false, colored: true })
       ]
     case 'source-highlight':
-      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight, wikiLinks({ hideMarks: false, images: false })]
+      return [
+        sourceTheme,
+        baseTheme,
+        syntaxHighlighting(sourceHighlightStyle),
+        mathHighlight,
+        wikiLinks({ hideMarks: false, images: false }),
+        obsidianMarkup({ hideMarks: false, colored: true })
+      ]
     case 'source':
-      return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false })]
+      return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false }), obsidianMarkup({ hideMarks: false, colored: false })]
   }
 }

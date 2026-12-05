@@ -25,6 +25,7 @@ describe('normalizeSettings', () => {
       updateLinks: false,
       searchExclude: 'Attachments\n*.png',
       formatBar: false,
+      linkPreview: 'hover',
       matchColor: '#ffcc00',
       mathSnippets: false,
       codeCompletion: false,

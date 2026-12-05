@@ -1,7 +1,7 @@
 import type { Token } from 'markdown-it'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
 import type { WikiLink } from './links'
-import { noteParser, withoutHidden } from './noteMarkdown'
+import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK } from './texProfiles'
 import type { TexProfile } from './texProfiles'
@@ -96,6 +96,10 @@ class Writer {
   private readonly callouts: Map<string, string>
   /** How many numbered lists the list being written is inside. */
   private enumerations = 0
+  /** What markdown-it kept while parsing the note, such as its footnotes; parts parsed again share it. */
+  env: Record<string, unknown> = {}
+  /** The text of each footnote, by its number less one: the inline tokens of its paragraphs. */
+  private readonly footnotes = new Map<number, Token[][]>()
 
   constructor(
     private readonly profile: TexProfile,
@@ -210,12 +214,19 @@ class Writer {
 
     const kind = callout[1].trim().toLowerCase()
     const given = callout[2].trim()
-    // What follows the title line stays as the first paragraph.
-    const newline = inline.content.indexOf('\n')
-    const first = newline === -1 ? '' : this.inline(this.md.parseInline(inline.content.slice(newline + 1), {})[0]?.children ?? [])
+    // What follows the title line stays as the first paragraph. The tokens
+    // of the note's own parse are used, so that footnotes keep their numbers.
+    const children = inline.children ?? []
+    const breakAt = children.findIndex((child) => child.type === 'softbreak' || child.type === 'hardbreak')
+    const first = breakAt === -1 ? '' : this.inline(children.slice(breakAt + 1))
     const rest = this.blocks(tokens, closeOf(tokens, index + 1) + 1, close)
     const body = [first, rest].filter((part) => part !== '').join('\n\n')
-    const title = given ? this.inline(this.md.parseInline(given, {})[0]?.children ?? []) : ''
+    const titleTokens = withoutPrefix(breakAt === -1 ? children : children.slice(0, breakAt), callout[0].length - given.length)
+    const title = !given
+      ? ''
+      : titleTokens
+        ? this.inline(titleTokens).trim()
+        : this.inline(this.md.parseInline(given, this.env)[0]?.children ?? [])
     const environment = this.callouts.get(kind)
     if (environment) {
       // In braces, so that a `]` in the title, as in $[0,1]$, does not end it.
@@ -342,12 +353,68 @@ class Writer {
         case 'html_inline':
           out += escapeTex(token.content)
           break
+        case 'html_format':
+          out += this.htmlFormat(token)
+          break
+        case 'mark_open':
+          out += '\\hl{'
+          break
+        case 'mark_close':
+          out += '}'
+          break
+        case 'hashtag':
+          out += escapeTex(token.content)
+          break
+        case 'footnote_ref':
+          out += this.footnote(token)
+          break
+        case 'footnote_anchor':
+          break
         default:
           if (token.children) out += this.inline(token.children)
           else out += escapeTex(token.content)
       }
     }
     return out
+  }
+
+  /** Formatting HTML, such as `<u>`, as the LaTeX command that looks the same. */
+  private htmlFormat(token: Token): string {
+    const tag = formatOf(token)
+    if (!tag) return ''
+    if (tag.name === 'br') return '\\\\\n'
+    if (tag.closing) return '}'
+    return HTML_COMMANDS[tag.name] ?? '{'
+  }
+
+  /**
+   * Notes the text of each footnote, from the list that markdown-it-footnote
+   * puts at the end of the tokens.
+   */
+  collectFootnotes(tokens: Token[]): void {
+    let id: number | null = null
+    for (const token of tokens) {
+      if (token.type === 'footnote_open') {
+        id = (token.meta as { id: number }).id
+        this.footnotes.set(id, [])
+      } else if (token.type === 'footnote_close') {
+        id = null
+      } else if (id !== null && token.type === 'inline') {
+        this.footnotes.get(id)?.push(token.children ?? [])
+      }
+    }
+  }
+
+  /**
+   * A footnote where it is referred to. The first reference carries the
+   * text; later ones repeat its number.
+   */
+  private footnote(token: Token): string {
+    const { id, subId } = token.meta as { id: number; subId?: number }
+    const label = `stemma-fn-${id + 1}`
+    if (subId) return `\\textsuperscript{\\ref{${label}}}`
+    const text = (this.footnotes.get(id) ?? []).map((children) => this.inline(children).trim()).join('\\par ')
+    return `\\footnote{${text}\\label{${label}}}`
   }
 
   /** `\includegraphics` for a workspace picture; its size in pixels as Obsidian gives it, in points. */
@@ -362,6 +429,50 @@ class Writer {
     if (/[%#{}\\~^&$]/.test(file)) return `\\fbox{\\texttt{${escapeTex(file)}}}`
     return `\\includegraphics${options}{${file}}`
   }
+}
+
+/**
+ * The tokens of a line without its first `length` characters of text, as
+ * a callout's title line without its `[!kind]`. Null if those characters
+ * are not all plain text.
+ */
+function withoutPrefix(children: Token[], length: number): Token[] | null {
+  let left = length
+  const result: Token[] = []
+  for (const token of children) {
+    if (left === 0) {
+      result.push(token)
+      continue
+    }
+    if (token.type !== 'text') return null
+    if (token.content.length <= left) {
+      left -= token.content.length
+      continue
+    }
+    const rest = Object.assign(Object.create(Object.getPrototypeOf(token)) as Token, token)
+    rest.content = token.content.slice(left)
+    left = 0
+    result.push(rest)
+  }
+  return result
+}
+
+/** The LaTeX that opens what a formatting tag does to its text. */
+const HTML_COMMANDS: Record<string, string> = {
+  u: '\\underline{',
+  ins: '\\underline{',
+  s: '\\sout{',
+  del: '\\sout{',
+  strike: '\\sout{',
+  b: '\\textbf{',
+  strong: '\\textbf{',
+  i: '\\emph{',
+  em: '\\emph{',
+  mark: '\\hl{',
+  sub: '\\textsubscript{',
+  sup: '\\textsuperscript{',
+  small: '{\\small ',
+  kbd: '\\texttt{'
 }
 
 /** The index of the token that closes the one at `index`. */
@@ -381,8 +492,14 @@ function indent(text: string): string {
 /** The note `text` as a LaTeX file, by `profile`. */
 export function noteToTex(text: string, profile: TexProfile, context: TexExportContext): string {
   const md = noteParser()
-  const tokens = md.parse(withoutHidden(text), {})
-  const body = new Writer(profile, context, md).blocks(tokens, 0, tokens.length)
+  const env = {}
+  const tokens = md.parse(withoutHidden(text), env)
+  const writer = new Writer(profile, context, md)
+  writer.env = env
+  writer.collectFootnotes(tokens)
+  let body = writer.blocks(tokens, 0, tokens.length)
+  // `\hl` comes from the soul package, where the profile loads it; otherwise the text stays plain.
+  if (body.includes('\\hl{')) body = `\\providecommand{\\hl}[1]{#1}\n${body}`
   const name = baseName(context.notePath).replace(/\.md$/i, '')
   const head: string[] = []
   if (profile.program) head.push(`% !TeX program = ${profile.program}`)
