@@ -160,7 +160,17 @@ export const mathPreview: Extension = [
   mathField,
   EditorView.baseTheme({
     '.cm-math-inline': { cursor: 'text' },
-    '.cm-math-display': { display: 'block', padding: '0.4em 0', overflowX: 'auto', cursor: 'text' },
+    // A wide formula scrolls sideways. Scrolling one way makes the box clip
+    // the other way too, and KaTeX draws some marks, such as the parts of a
+    // fraction, a little outside the box it reports, so the box gets room
+    // above and below and never scrolls up and down.
+    '.cm-math-display': {
+      display: 'block',
+      padding: '0.5em 0',
+      overflowX: 'auto',
+      overflowY: 'hidden',
+      cursor: 'text'
+    },
     'span.cm-math-display': { display: 'inline-block', width: '100%' },
     // Line spacing meant for prose pulls a formula's rows apart.
     '.cm-math .katex-display': { margin: '0' },
