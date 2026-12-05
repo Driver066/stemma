@@ -59,7 +59,9 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 
 ## Installing
 
-Each pull request builds an installer for Windows (`Stemma Setup <version>.exe`) and a disk image for Apple silicon Macs (`Stemma-<version>-arm64.dmg`), kept with the run of the CI workflow under **Artifacts**. Neither is signed by a registered developer, so the system asks once before the first start:
+Download the latest version from [Releases](https://github.com/Driver066/stemma/releases): an installer for Windows and a disk image for Apple silicon Macs. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
+Each pull request also builds an installer for Windows (`Stemma Setup <version>.exe`) and a disk image for Apple silicon Macs (`Stemma-<version>-arm64.dmg`), kept with the run of the CI workflow under **Artifacts**. None of them is signed by a registered developer, so the system asks once before the first start:
 
 - **macOS:** drag Stemma to Applications and open it. When macOS says it cannot check the app, open **System Settings > Privacy & Security**, scroll to the message about Stemma, and click **Open Anyway**. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Stemma.app`.
 - **Windows:** when SmartScreen says it protected your PC, click **More info**, then **Run anyway**.

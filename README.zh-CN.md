@@ -59,7 +59,9 @@ Stemma 把公式和函数当成可以搜索、插入和复用的对象，并且�
 
 ## 安装
 
-每个 PR 都会打出 Windows 安装程序（`Stemma Setup <版本>.exe`）和 Apple 芯片 Mac 用的磁盘映像（`Stemma-<版本>-arm64.dmg`），在 CI 工作流那次运行的 **Artifacts** 里下载。两者都没有经过注册开发者签名，所以第一次打开时系统会先问一下：
+最新版本在 [Releases](https://github.com/Driver066/stemma/releases) 下载：Windows 安装程序和 Apple 芯片 Mac 用的磁盘映像。各版本的改动见 [更新日志](CHANGELOG.zh-CN.md)。
+
+每个 PR 也会打出 Windows 安装程序（`Stemma Setup <版本>.exe`）和 Apple 芯片 Mac 用的磁盘映像（`Stemma-<版本>-arm64.dmg`），在 CI 工作流那次运行的 **Artifacts** 里下载。这些安装包都没有经过注册开发者签名，所以第一次打开时系统会先问一下：
 
 - **macOS：** 把 Stemma 拖进“应用程序”再打开。系统提示无法验证这个应用时，打开 **系统设置 > 隐私与安全性**，往下找到关于 Stemma 的提示，点 **仍要打开**。也可以在终端里运行：`xattr -dr com.apple.quarantine /Applications/Stemma.app`。
 - **Windows：** SmartScreen 提示“已保护你的电脑”时，点 **更多信息**，再点 **仍要运行**。
