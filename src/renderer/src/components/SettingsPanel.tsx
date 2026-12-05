@@ -1,0 +1,115 @@
+import type { ReactNode } from 'react'
+import { EDITING_MODES, FONT_SIZE, LANGUAGE_CHOICES } from '../../../shared/settings'
+import type { LanguageChoice } from '../../../shared/settings'
+import { t } from '../i18n'
+import { updateSettings, useSettings } from '../settings'
+
+const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
+  en: 'English',
+  'zh-CN': '简体中文'
+}
+
+/** The settings screen. Every change is stored and applied at once. */
+export function SettingsPanel() {
+  const settings = useSettings()
+
+  return (
+    <div className="settings">
+      <div className="settings-page">
+        <h1>{t('settings.title')}</h1>
+
+        <Section title={t('settings.editor')}>
+          <Setting label={t('settings.editingMode')} hint={t('settings.editingMode.hint')} stacked>
+            <div className="settings-options" role="radiogroup" aria-label={t('settings.editingMode')}>
+              {EDITING_MODES.map((mode) => (
+                <label key={mode} className="settings-option">
+                  <input
+                    type="radio"
+                    name="editing-mode"
+                    checked={settings.editingMode === mode}
+                    onChange={() => void updateSettings({ editingMode: mode })}
+                  />
+                  <span>
+                    <span className="settings-option-name">{t(`mode.${mode}`)}</span>
+                    <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </Setting>
+
+          <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>
+            <input
+              type="range"
+              aria-label={t('settings.fontSize')}
+              min={FONT_SIZE.min}
+              max={FONT_SIZE.max}
+              step={1}
+              value={settings.fontSize}
+              onChange={(event) => void updateSettings({ fontSize: Number(event.target.value) })}
+            />
+            <output className="settings-value">{settings.fontSize}</output>
+          </Setting>
+
+          <Setting label={t('settings.inlineTitle')} hint={t('settings.inlineTitle.hint')}>
+            <input
+              type="checkbox"
+              className="settings-switch"
+              role="switch"
+              aria-label={t('settings.inlineTitle')}
+              checked={settings.inlineTitle}
+              onChange={(event) => void updateSettings({ inlineTitle: event.target.checked })}
+            />
+          </Setting>
+        </Section>
+
+        <Section title={t('settings.interface')}>
+          <Setting label={t('settings.language')} hint={t('settings.language.restart')}>
+            <select
+              aria-label={t('settings.language')}
+              value={settings.language}
+              onChange={(event) =>
+                void updateSettings({ language: event.target.value as LanguageChoice })
+              }
+            >
+              {LANGUAGE_CHOICES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
+                </option>
+              ))}
+            </select>
+          </Setting>
+        </Section>
+      </div>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="settings-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+interface SettingProps {
+  label: string
+  hint: string
+  /** Puts the control below the label, for controls that need the full width. */
+  stacked?: boolean
+  children: ReactNode
+}
+
+function Setting({ label, hint, stacked, children }: SettingProps) {
+  return (
+    <div className="settings-row" data-stacked={stacked === true}>
+      <div className="settings-label">
+        <span>{label}</span>
+        <span className="settings-hint">{hint}</span>
+      </div>
+      <div className="settings-control">{children}</div>
+    </div>
+  )
+}

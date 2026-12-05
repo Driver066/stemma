@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
+import type { Settings } from '../shared/settings'
 
 const api: StemmaApi = {
   platform: process.platform,
@@ -26,6 +27,16 @@ const api: StemmaApi = {
     return () => ipcRenderer.removeListener(IPC.fsChanged, handler)
   },
   showContextMenu: (items) => ipcRenderer.invoke(IPC.contextMenu, items),
+  settings: {
+    initial: ipcRenderer.sendSync(IPC.settingsGet) as Settings,
+    update: (change) => ipcRenderer.invoke(IPC.settingsUpdate, change),
+    onChange(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, settings: Settings): void =>
+        listener(settings)
+      ipcRenderer.on(IPC.settingsChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.settingsChanged, handler)
+    }
+  },
   onMenuCommand(listener) {
     const handler = (_event: Electron.IpcRendererEvent, command: MenuCommand): void =>
       listener(command)

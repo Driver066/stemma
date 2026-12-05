@@ -211,3 +211,7 @@ test('shows the interface in Simplified Chinese for a Chinese system language', 
   )
   expect(error).toContain('路径不在当前文件夹内')
 })
+
+test('calls itself Stemma, which is the name the macOS app menu shows', async () => {
+  expect(await app.evaluate(({ app: electronApp }) => electronApp.name)).toBe('Stemma')
+})

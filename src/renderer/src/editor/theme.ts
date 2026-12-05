@@ -2,6 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
+import type { EditingMode } from '../../../shared/settings'
+import { hideMarkers } from './hideMarkers'
 
 /**
  * The editor takes all of its colors from CSS variables defined in
@@ -80,8 +82,31 @@ const baseTheme = EditorView.theme({
 /** Prose files read like a page: a proportional font and a comfortable measure. */
 const proseTheme = EditorView.theme({
   '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7' },
-  '.cm-content': { maxWidth: '46rem', margin: '0 auto', fontSize: '16px' }
+  '.cm-content': { maxWidth: '46rem', margin: '0 auto', fontSize: 'var(--editor-font-size)' },
+  '.cm-quote-line': { boxShadow: 'inset 3px 0 0 var(--border-strong)' }
 })
+
+/** A note shown as its source: the same page layout, in a fixed-width font. */
+const sourceTheme = EditorView.theme({
+  '.cm-scroller': { lineHeight: '1.7' },
+  '.cm-content': {
+    maxWidth: '46rem',
+    margin: '0 auto',
+    fontSize: 'calc(var(--editor-font-size) * 0.9)'
+  }
+})
+
+/** Colors for Markdown shown as source: structure stands out, sizes stay the same. */
+const sourceHighlightStyle = HighlightStyle.define([
+  { tag: t.heading, color: 'var(--accent)', fontWeight: '700' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: [t.link, t.url], color: 'var(--accent)' },
+  { tag: t.monospace, color: 'var(--syntax-string)' },
+  { tag: t.quote, color: 'var(--text-muted)' },
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' }
+])
 
 const highlightStyle = HighlightStyle.define([
   { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
@@ -111,4 +136,18 @@ const highlightStyle = HighlightStyle.define([
 export function editorTheme(prose: boolean): Extension {
   // Earlier themes win, so the prose overrides come first.
   return [prose ? proseTheme : [], baseTheme, syntaxHighlighting(highlightStyle)]
+}
+
+/** The look of a Markdown note in each editing mode. */
+export function markdownTheme(mode: EditingMode): Extension {
+  switch (mode) {
+    case 'live':
+      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle), hideMarkers]
+    case 'live-marks':
+      return [proseTheme, baseTheme, syntaxHighlighting(highlightStyle)]
+    case 'source-highlight':
+      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle)]
+    case 'source':
+      return [sourceTheme, baseTheme]
+  }
 }

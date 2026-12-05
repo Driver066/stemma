@@ -4,7 +4,7 @@
 
 Stemma is a local-first editor for math, physics, and programming coursework. Its goal is to make everything you have already written, such as formulas, derivations, and functions, quick to find and reuse.
 
-> **Status:** early development. The app works as a plain editor when run from source: open a folder; create, rename, move, and delete files in the sidebar; and edit them in tabs that you can split and arrange. Notes show their name as a title you can edit in place, and changes made by other programs show up on their own. The interface is available in English and Simplified Chinese and follows your system language. Everything under "Planned features" is still to come.
+> **Status:** early development. The app works as a plain editor when run from source: open a folder; create, rename, move, and delete files in the sidebar; and edit them in tabs that you can split and arrange. Notes show their name as a title you can edit in place, and changes made by other programs show up on their own. A note can be edited in four modes, from a live preview that hides Markdown markers such as `**` until the cursor reaches them to plain source; a button on the tab bar switches mode, and a settings screen sets the default along with the text size and the language. The interface is available in English and Simplified Chinese and follows your system language unless you choose otherwise. Everything under "Planned features" is still to come.
 
 ## Why
 
@@ -19,7 +19,7 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 
 **Writing**
 
-- Markdown as the main format, with math rendered in place as you type and a plain source mode when you want it
+- Markdown as the main format, with math rendered in place as you type (the editing modes are already there; math rendering is not)
 - Snippets in the style of Obsidian LaTeX Suite
 - Configurable Markdown to LaTeX conversion, with export profiles you edit in a settings screen
 - Side-by-side panes that you can split and arrange freely, for example Markdown on the left and the generated LaTeX or the compiled PDF on the right

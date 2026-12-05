@@ -1,5 +1,6 @@
 {
   "name": "stemma",
+  "productName": "Stemma",
   "version": "0.0.1",
   "private": true,
   "description": "A local-first editor for math, physics, and programming coursework",
@@ -24,6 +25,7 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "codemirror": "^6.0.2",
     "dockview-react": "^8.11.1",

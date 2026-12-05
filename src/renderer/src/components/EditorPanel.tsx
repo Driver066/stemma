@@ -21,6 +21,7 @@ import {
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
+import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
@@ -31,10 +32,12 @@ import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
-import { editorTheme } from '../editor/theme'
+import { modeOf, useMode } from '../editor/modes'
+import { editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { t } from '../i18n'
+import { getSettings, useSettings } from '../settings'
 
 /** Edits are saved this long after the last keystroke. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -65,8 +68,17 @@ function baseExtensions(): Extension[] {
   ]
 }
 
-/** The extensions for one kind of file. They are swapped when a rename changes the kind. */
-function kindExtensions(kind: FileKind, language: Extension, title: Extension): Extension[] {
+/**
+ * The extensions that depend on the kind of file and, for notes, on the
+ * editing mode. They are swapped when a rename changes the kind, when the
+ * mode is switched, and when a setting that affects them changes.
+ */
+function kindExtensions(
+  kind: FileKind,
+  language: Extension,
+  mode: EditingMode,
+  title: Extension
+): Extension[] {
   const prose = isProse(kind)
   return [
     prose
@@ -75,7 +87,7 @@ function kindExtensions(kind: FileKind, language: Extension, title: Extension): 
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' ? title : [],
     language,
-    editorTheme(prose)
+    kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
 
@@ -118,6 +130,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const viewRef = useRef<EditorView | null>(null)
   const documentRef = useRef<OpenDocument | null>(null)
   const kindRef = useRef<FileKind>(fileKind(path))
+  const languageRef = useRef<Extension>([])
+  const mode = useMode(api.id)
+  const { inlineTitle: showTitle } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
@@ -159,9 +174,25 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     (api.getParameters<{ path?: string }>() as { path?: string } | undefined)?.path ??
     pathRef.current
 
+  /** Applies the extensions for the file's kind, the tab's mode and the settings. */
+  const configure = (view: EditorView): void => {
+    view.dispatch({
+      effects: kindCompartment.reconfigure(
+        kindExtensions(
+          kindRef.current,
+          languageRef.current,
+          modeOf(api.id),
+          getSettings().inlineTitle ? titleExtension : []
+        )
+      )
+    })
+    // The title field may only exist since the line above, so it is set after it.
+    view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+  }
+
   /**
    * Brings the editor in line with the file's current name: the title above
-   * the text, and the editing mode if the extension changed, for example
+   * the text, and the kind of editing if the extension changed, for example
    * from notes.txt to notes.md.
    */
   const followPath = (view: EditorView): void => {
@@ -172,11 +203,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     kindRef.current = kind
     void languageSupport(kind).then((language) => {
       if (viewRef.current !== view || kindRef.current !== kind) return
-      view.dispatch({
-        effects: kindCompartment.reconfigure(kindExtensions(kind, language, titleExtension))
-      })
-      // The title field may only exist since the line above, so set it again.
-      view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+      languageRef.current = language
+      configure(view)
     })
   }
 
@@ -205,6 +233,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         if (disposed || !host.current) return
         lineBreakRef.current = detectLineBreak(file.content)
         kindRef.current = kind
+        languageRef.current = language
 
         let view: EditorView
         const saver = new DocumentSaver({
@@ -263,7 +292,14 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             doc: file.content,
             extensions: [
               baseExtensions(),
-              kindCompartment.of(kindExtensions(kind, language, titleExtension)),
+              kindCompartment.of(
+                kindExtensions(
+                  kind,
+                  language,
+                  modeOf(api.id),
+                  getSettings().inlineTitle ? titleExtension : []
+                )
+              ),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
                 if (update.docChanged || update.selectionSet) {
@@ -311,6 +347,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     // `followPath` reads the current path itself; `path` is what triggers it.
   }, [path])
 
+  // Follow a switch of editing mode and the settings that change the editor.
+  useEffect(() => {
+    if (viewRef.current) configure(viewRef.current)
+  }, [mode, showTitle])
+
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {
     const subscription = api.onDidActiveChange((event) => {
@@ -338,7 +379,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   }
 
   return (
-    <div className="editor-panel" data-path={path} data-save-state={saveState}>
+    <div
+      className="editor-panel"
+      data-path={path}
+      data-save-state={saveState}
+      // Only notes have editing modes.
+      data-mode={fileKind(path) === 'markdown' ? mode : undefined}
+    >
       {saveState === 'conflict' && (
         <div className="editor-banner" role="alert">
           <span>{t('editor.conflict')}</span>

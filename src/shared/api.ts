@@ -5,6 +5,8 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { Settings } from './settings'
+
 export interface WorkspaceInfo {
   /** Absolute path of the workspace folder, for display only. */
   root: string
@@ -30,13 +32,13 @@ export type WriteResult =
   /** The file changed on disk since it was last read, so nothing was written. */
   | { ok: false; reason: 'conflict'; mtimeMs: number }
 
-export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar' | 'new-file'
+export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar' | 'new-file' | 'settings'
 
 export type EntryKind = 'file' | 'dir'
 
 /** One line of a context menu. The chosen item's `id` is returned. */
 export type ContextMenuItem =
-  | { id: string; label: string; enabled?: boolean }
+  | { id: string; label: string; enabled?: boolean; checked?: boolean }
   | { type: 'separator' }
 
 export interface StemmaApi {
@@ -78,6 +80,14 @@ export interface StemmaApi {
   onFilesChanged(listener: (paths: string[]) => void): () => void
   /** Shows a native context menu at the pointer. Resolves to the chosen id, or null. */
   showContextMenu(items: ContextMenuItem[]): Promise<string | null>
+  settings: {
+    /** The settings as they were when the window loaded. */
+    initial: Settings
+    /** Changes some settings and resolves to all settings as stored. */
+    update(change: Partial<Settings>): Promise<Settings>
+    /** Subscribes to settings changes. Returns an unsubscribe function. */
+    onChange(listener: (settings: Settings) => void): () => void
+  }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   /**
@@ -101,6 +111,9 @@ export const IPC = {
   fsReveal: 'fs:reveal',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',
+  settingsGet: 'settings:get',
+  settingsUpdate: 'settings:update',
+  settingsChanged: 'settings:changed',
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',

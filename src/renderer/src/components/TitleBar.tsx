@@ -1,9 +1,12 @@
 import { t } from '../i18n'
+import { GearIcon } from './EditorTab'
 
 interface TitleBarProps {
   title: string | null
   sidebarVisible: boolean
   onToggleSidebar(): void
+  /** Absent while no folder is open, since the settings open in a tab. */
+  onOpenSettings?: () => void
 }
 
 /**
@@ -11,7 +14,12 @@ interface TitleBarProps {
  * handle for dragging the window. On macOS the traffic lights sit in its
  * left corner; on other platforms the window controls are overlaid on the right.
  */
-export function TitleBar({ title, sidebarVisible, onToggleSidebar }: TitleBarProps) {
+export function TitleBar({
+  title,
+  sidebarVisible,
+  onToggleSidebar,
+  onOpenSettings
+}: TitleBarProps) {
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   return (
     <header className="title-bar" data-platform={window.stemma.platform}>
@@ -29,6 +37,17 @@ export function TitleBar({ title, sidebarVisible, onToggleSidebar }: TitleBarPro
         </svg>
       </button>
       <div className="title-bar-title">{title ?? 'Stemma'}</div>
+      <button
+        type="button"
+        className="icon-button"
+        title={t('titleBar.settings')}
+        aria-label={t('titleBar.settings')}
+        // Kept in the layout while hidden so that the title stays centered.
+        style={{ visibility: onOpenSettings ? 'visible' : 'hidden' }}
+        onClick={onOpenSettings}
+      >
+        <GearIcon />
+      </button>
     </header>
   )
 }
