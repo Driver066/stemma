@@ -3,7 +3,8 @@ import type { StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import type { WikiLink } from '../../../shared/links'
-import { noteParser, withoutHidden } from '../../../shared/noteMarkdown'
+import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
+import type { FormatTag } from '../../../shared/noteMarkdown'
 
 /**
  * A note as HTML, for printing and export to PDF: Markdown as Obsidian
@@ -100,6 +101,22 @@ function taskLists(state: StateCore): void {
   }
 }
 
+// ------------------------------------------------- Tags, HTML, footnotes
+
+function obsidianRules(md: ReturnType<typeof noteParser>): void {
+  md.renderer.rules.hashtag = (tokens, index) => `<span class="tag">${escape(tokens[index].content)}</span>`
+  md.renderer.rules.html_format = (tokens, index) => {
+    const { name, closing, style } = formatOf(tokens[index]) as FormatTag
+    if (name === 'br') return '<br>'
+    // Every tag is written as a span: only its look is kept.
+    if (closing) return '</span>'
+    return style ? `<span style="${escape(style)}">` : '<span>'
+  }
+  // Footnotes are numbered as Obsidian numbers them, without brackets or a way back.
+  md.renderer.rules.footnote_caption = (tokens, index) => String(Number((tokens[index].meta as { id: number }).id) + 1)
+  md.renderer.rules.footnote_anchor = () => ''
+}
+
 // ------------------------------------------------------------------ Setup
 
 export function renderNote(text: string, context: RenderContext): string {
@@ -136,6 +153,7 @@ export function renderNote(text: string, context: RenderContext): string {
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.
   md.validateLink = (url) => /^(https?:|mailto:)/i.test(url.trim()) || !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
+  obsidianRules(md)
 
   return md.render(withoutHidden(text))
 }

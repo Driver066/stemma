@@ -1,0 +1,321 @@
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { StateField } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import type { SyntaxNode } from '@lezer/common'
+import { findFootnotes } from '../../../shared/footnotes'
+import type { Footnotes } from '../../../shared/footnotes'
+import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/inlineHtml'
+import type { InlineHtmlTag } from '../../../shared/inlineHtml'
+import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
+
+/**
+ * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
+ * highlights, comments, tags, block ids, footnotes, and the HTML that
+ * notes use most, such as `<u>`, `<br>` and colored `<span>`s.
+ *
+ * In live preview the markers hide while the cursor is elsewhere, as for
+ * bold text: a footnote reads as a small raised number, and a definition
+ * starts with its number. A click on a footnote's number goes to its
+ * definition, and a click on a definition's number goes back to where it
+ * is first referred to. In the other modes, Cmd-click (Ctrl-click on
+ * Windows and Linux) does the same.
+ */
+
+export interface MarkupOptions {
+  /** Hide markers while the cursor is elsewhere, as live preview does. */
+  hideMarks: boolean
+}
+
+// --------------------------------------------------------------- Numbers
+
+/** The footnotes of the note being edited, kept up to date. */
+export const footnoteField = StateField.define<Footnotes>({
+  create: (state) => findFootnotes(state.doc.toString()),
+  update: (value, tr) => (tr.docChanged ? findFootnotes(tr.state.doc.toString()) : value)
+})
+
+/** The label of the `[^label]` written at `from`–`to`. */
+const labelOf = (state: EditorState, from: number, to: number): string => state.sliceDoc(from + 2, to - 1)
+
+/** Moves the cursor to the definition of `label`. False if there is none. */
+export function goToDefinition(view: EditorView, label: string): boolean {
+  const definition = view.state.field(footnoteField, false)?.definitions.get(label)
+  if (!definition) return false
+  view.dispatch({
+    selection: { anchor: definition.textFrom },
+    effects: EditorView.scrollIntoView(definition.from, { y: 'center' })
+  })
+  view.focus()
+  return true
+}
+
+/** Moves the cursor to where `label` is first referred to. False if it is nowhere. */
+export function goToReference(view: EditorView, label: string): boolean {
+  const reference = view.state.field(footnoteField, false)?.references.find((ref) => ref.label === label)
+  if (!reference) return false
+  view.dispatch({
+    selection: { anchor: reference.to },
+    effects: EditorView.scrollIntoView(reference.from, { y: 'center' })
+  })
+  view.focus()
+  return true
+}
+
+// --------------------------------------------------------------- Widgets
+
+class FootnoteWidget extends WidgetType {
+  constructor(
+    readonly text: string,
+    readonly kind: 'ref' | 'inline' | 'def',
+    readonly missing: boolean
+  ) {
+    super()
+  }
+
+  eq(other: FootnoteWidget): boolean {
+    return other.text === this.text && other.kind === this.kind && other.missing === this.missing
+  }
+
+  toDOM(): HTMLElement {
+    const element = document.createElement(this.kind === 'def' ? 'span' : 'sup')
+    element.className = `cm-footnote-widget cm-footnote-widget-${this.kind}${this.missing ? ' cm-footnote-missing' : ''}`
+    element.textContent = this.kind === 'def' ? `${this.text}.` : this.text
+    return element
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
+class LineBreakWidget extends WidgetType {
+  eq(): boolean {
+    return true
+  }
+
+  toDOM(): HTMLElement {
+    return document.createElement('br')
+  }
+}
+
+const hide = Decoration.replace({})
+const lineBreak = Decoration.replace({ widget: new LineBreakWidget() })
+const refMark = Decoration.mark({ class: 'cm-footnote-ref' })
+const inlineMark = Decoration.mark({ class: 'cm-inline-footnote' })
+const defLabelMark = Decoration.mark({ class: 'cm-footnote-def' })
+const tagMark = Decoration.mark({ class: 'cm-hashtag' })
+
+// ------------------------------------------------------------------ HTML
+
+interface HtmlTag extends InlineHtmlTag {
+  from: number
+  to: number
+}
+
+function readTag(state: EditorState, node: SyntaxNode): HtmlTag | null {
+  const tag = readInlineTag(state.sliceDoc(node.from, node.to))
+  return tag && { ...tag, from: node.from, to: node.to }
+}
+
+// ----------------------------------------------------------------- Build
+
+function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
+  const { state } = view
+  const notes = state.field(footnoteField)
+  const decorations: Range<Decoration>[] = []
+  const touched = (from: number, to: number): boolean =>
+    state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+  const lineTouched = (pos: number): boolean => {
+    const line = state.doc.lineAt(pos)
+    return touched(line.from, line.to)
+  }
+  /** The HTML tags of each block, to be paired once the block is done. */
+  const htmlByBlock = new Map<number, HtmlTag[]>()
+
+  for (const visible of view.visibleRanges) {
+    syntaxTree(state).iterate({
+      from: visible.from,
+      to: visible.to,
+      enter(ref) {
+        const { name, from, to } = ref
+        switch (name) {
+          case 'Highlight':
+            if (hideMarks && !touched(from, to)) {
+              for (let child = ref.node.firstChild; child; child = child.nextSibling) {
+                if (child.name === 'HighlightMark') decorations.push(hide.range(child.from, child.to))
+              }
+            }
+            return
+          case 'FootnoteRef': {
+            const label = labelOf(state, from, to)
+            const number = notes.numbers.get(label)
+            if (hideMarks && !touched(from, to)) {
+              const widget = new FootnoteWidget(number === undefined ? label : String(number), 'ref', number === undefined)
+              decorations.push(Decoration.replace({ widget }).range(from, to))
+            } else {
+              decorations.push(refMark.range(from, to))
+            }
+            return false
+          }
+          case 'InlineFootnote': {
+            if (hideMarks && !touched(from, to)) {
+              const number = notes.inlineNumbers.get(from)
+              const widget = new FootnoteWidget(String(number ?? '*'), 'inline', false)
+              decorations.push(Decoration.replace({ widget }).range(from, to))
+              return false
+            }
+            decorations.push(inlineMark.range(from, to))
+            return
+          }
+          case 'FootnoteDefLabel': {
+            const label = state.sliceDoc(from + 2, to - 2)
+            const number = notes.numbers.get(label)
+            if (hideMarks && !lineTouched(from) && number !== undefined) {
+              const end = state.sliceDoc(to, to + 1) === ' ' ? to + 1 : to
+              decorations.push(Decoration.replace({ widget: new FootnoteWidget(String(number), 'def', false) }).range(from, end))
+            } else {
+              decorations.push(defLabelMark.range(from, to))
+            }
+            return false
+          }
+          case 'HashTag':
+            decorations.push(tagMark.range(from, to))
+            return
+          case 'BlockId':
+            if (hideMarks && !lineTouched(from)) {
+              // With the space before it.
+              const start = from > 0 && state.sliceDoc(from - 1, from) === ' ' ? from - 1 : from
+              decorations.push(hide.range(start, to))
+            }
+            return
+          case 'HTMLTag': {
+            if (!hideMarks) return
+            const tag = readTag(state, ref.node)
+            if (!tag) return
+            if (isLineBreakTag(tag)) {
+              if (!touched(from, to)) decorations.push(lineBreak.range(from, to))
+              return
+            }
+            const block = ref.node.parent?.from ?? 0
+            const list = htmlByBlock.get(block) ?? []
+            list.push(tag)
+            htmlByBlock.set(block, list)
+            return
+          }
+        }
+        return undefined
+      }
+    })
+  }
+
+  // Formatting tags in pairs: their text takes the tag's look, and the tags
+  // hide while the cursor is elsewhere.
+  for (const tags of htmlByBlock.values()) {
+    const open: HtmlTag[] = []
+    for (const tag of tags) {
+      if (!tag.closing) {
+        open.push(tag)
+        continue
+      }
+      const index = open.map((item) => item.name).lastIndexOf(tag.name)
+      if (index === -1) continue
+      const start = open[index]
+      open.splice(index)
+      const style = inlineHtmlStyle(start.name, start.attributes)
+      if (style === null || touched(start.from, tag.to)) continue
+      decorations.push(hide.range(start.from, start.to), hide.range(tag.from, tag.to))
+      if (style !== '' && start.to < tag.from) {
+        decorations.push(Decoration.mark({ attributes: { style } }).range(start.to, tag.from))
+      }
+    }
+  }
+  return Decoration.set(decorations, true)
+}
+
+// ---------------------------------------------------------------- Clicks
+
+const isMac = /Mac/.test(navigator.platform)
+
+/** The footnote node at `pos`, if there is one. */
+function footnoteNodeAt(view: EditorView, pos: number): SyntaxNode | null {
+  for (const side of [1, -1] as const) {
+    for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
+      if (node.name === 'FootnoteRef' || node.name === 'FootnoteDefLabel') return node
+    }
+  }
+  return null
+}
+
+function clickHandler(hideMarks: boolean): Extension {
+  return EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (event.button !== 0 || event.shiftKey || event.altKey) return false
+      const target = event.target as HTMLElement | null
+      const widget = target?.closest('.cm-footnote-widget-ref, .cm-footnote-widget-def')
+      const marked = target?.closest('.cm-footnote-ref, .cm-footnote-def')
+      const withKey = isMac ? event.metaKey : event.ctrlKey
+      const element = widget && hideMarks ? widget : marked && withKey ? marked : null
+      if (!element) return false
+      const node = footnoteNodeAt(view, view.posAtDOM(element))
+      if (!node) return false
+      const done =
+        node.name === 'FootnoteRef'
+          ? goToDefinition(view, labelOf(view.state, node.from, node.to))
+          : goToReference(view, view.state.sliceDoc(node.from + 2, node.to - 2))
+      if (!done) return false
+      event.preventDefault()
+      return true
+    }
+  })
+}
+
+// ---------------------------------------------------------------- Styles
+
+const colors = HighlightStyle.define([
+  { tag: highlightTag, backgroundColor: 'var(--highlight)', borderRadius: '2px' },
+  { tag: commentTag, color: 'var(--text-faint)' },
+  { tag: footnoteTag, color: 'var(--accent)' },
+  { tag: hashTagTag, color: 'var(--accent)' },
+  { tag: blockIdTag, color: 'var(--text-faint)' }
+])
+
+const theme = EditorView.baseTheme({
+  '.cm-footnote-widget': { color: 'var(--accent)', cursor: 'pointer', fontSize: '0.75em', padding: '0 1px' },
+  '.cm-footnote-widget-ref, .cm-footnote-widget-inline': { lineHeight: '0' },
+  '.cm-footnote-widget-def': { fontSize: '0.85em', marginRight: '6px', fontVariantNumeric: 'tabular-nums' },
+  '.cm-footnote-widget:hover': { textDecoration: 'underline' },
+  '.cm-footnote-missing': { opacity: '0.6' },
+  '.cm-hashtag': {
+    backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+    borderRadius: '10px',
+    padding: '0 6px'
+  }
+})
+
+/** Obsidian's highlights, comments, tags, block ids, footnotes and HTML in a note. */
+export function obsidianMarkup(options: MarkupOptions & { colored: boolean }): Extension {
+  const plugin = ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+
+      constructor(view: EditorView) {
+        this.decorations = build(view, options)
+      }
+
+      update(update: ViewUpdate): void {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.selectionSet ||
+          syntaxTree(update.startState) !== syntaxTree(update.state)
+        ) {
+          this.decorations = build(update.view, options)
+        }
+      }
+    },
+    { decorations: (plugin) => plugin.decorations }
+  )
+  return [footnoteField, plugin, clickHandler(options.hideMarks), options.colored ? [syntaxHighlighting(colors), theme] : []]
+}

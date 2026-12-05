@@ -21,6 +21,8 @@
   --search-match: rgba(240, 190, 60, 0.4);
   --search-match-active: rgba(240, 150, 40, 0.6);
   --banner: #fdf3d3;
+  /* ==Highlighted== text in notes. */
+  --highlight: rgba(255, 208, 0, 0.4);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 
   --syntax-comment: #8a877e;
@@ -67,6 +69,7 @@
     --search-match: rgba(240, 190, 60, 0.3);
     --search-match-active: rgba(240, 150, 40, 0.55);
     --banner: #3b3420;
+    --highlight: rgba(255, 208, 0, 0.28);
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 
     --syntax-comment: #7f7b72;
@@ -1025,6 +1028,107 @@ button {
 .app-notice button:hover {
   background: var(--chrome);
 }
+
+/* ---- Link previews ------------------------------------------------------ */
+
+.link-preview {
+  position: fixed;
+  z-index: 60;
+  width: min(460px, calc(100vw - 16px));
+  max-height: min(380px, calc(100vh - 16px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-family: var(--font-prose);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+.link-preview-title {
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 7px 14px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.link-preview-title { cursor: pointer; }
+button.link-preview-title:hover { color: var(--accent); }
+
+.link-preview-body {
+  overflow: auto;
+  padding: 8px 14px 12px;
+  overflow-wrap: break-word;
+  user-select: text;
+}
+
+.link-preview-body > :first-child { margin-top: 0; }
+.link-preview-body > :last-child { margin-bottom: 0; }
+.link-preview-body h1 { font-size: 1.35em; }
+.link-preview-body h2 { font-size: 1.2em; }
+.link-preview-body h3,
+.link-preview-body h4 { font-size: 1.05em; }
+.link-preview-body h1,
+.link-preview-body h2,
+.link-preview-body h3,
+.link-preview-body h4 { margin: 0.9em 0 0.4em; line-height: 1.3; }
+.link-preview-body p,
+.link-preview-body ul,
+.link-preview-body ol,
+.link-preview-body pre,
+.link-preview-body table { margin: 0.5em 0; }
+.link-preview-body ul,
+.link-preview-body ol { padding-left: 1.4em; }
+.link-preview-body a,
+.link-preview-body .internal-link { color: var(--accent); text-decoration: none; }
+.link-preview-body code { font-family: var(--font-mono); font-size: 0.9em; background: var(--hover); border-radius: 3px; padding: 0.1em 0.3em; }
+.link-preview-body pre { background: var(--hover); border-radius: 6px; padding: 0.6em 0.8em; white-space: pre-wrap; }
+.link-preview-body pre code { background: none; padding: 0; }
+.link-preview-body blockquote { margin: 0.5em 0; padding-left: 0.9em; border-left: 3px solid var(--border-strong); color: var(--text-muted); }
+.link-preview-body img { max-width: 100%; border-radius: 4px; }
+.link-preview-body table { border-collapse: collapse; }
+.link-preview-body th,
+.link-preview-body td { border: 1px solid var(--border); padding: 0.2em 0.5em; }
+.link-preview-body hr { border: none; border-top: 1px solid var(--border); }
+.link-preview-body li.task { list-style: none; margin-left: -1.3em; }
+.link-preview-body .math-block { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; }
+.link-preview-body .katex-display { margin: 0; }
+.link-preview-body mark { background: var(--highlight); color: inherit; border-radius: 2px; }
+.link-preview-body .tag { color: var(--accent); }
+.link-preview-body .footnotes { font-size: 0.9em; color: var(--text-muted); }
+.link-preview-note { color: var(--text-faint); font-style: italic; }
+
+.link-preview-body .callout {
+  --callout-color: var(--icon-blue);
+  margin: 0.6em 0;
+  padding: 0.4em 0.8em;
+  border-left: 3px solid var(--callout-color);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--callout-color) 9%, transparent);
+}
+.link-preview-body .callout-teal { --callout-color: var(--icon-teal); }
+.link-preview-body .callout-green { --callout-color: var(--icon-green); }
+.link-preview-body .callout-orange { --callout-color: var(--icon-orange); }
+.link-preview-body .callout-red { --callout-color: var(--icon-red); }
+.link-preview-body .callout-purple { --callout-color: var(--icon-purple); }
+.link-preview-body .callout-gray { --callout-color: var(--text-muted); }
+.link-preview-body .callout-title { display: flex; align-items: center; gap: 0.4em; color: var(--callout-color); font-weight: 600; }
+.link-preview-body .callout-title svg { width: 1em; height: 1em; flex: none; }
 
 /* ---- Dock layout -------------------------------------------------------- */
 

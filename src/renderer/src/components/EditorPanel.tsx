@@ -33,6 +33,7 @@ import { buildAfterSave, buildTex } from '../latex/builds'
 import { texDiagnostics } from '../latex/diagnostics'
 import { showInPdf } from '../latex/sync'
 import { linkCompletion } from '../editor/linkCompletion'
+import { linkPreview } from '../editor/linkPreview'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
 import type { CodeBlock } from '../editor/codeRun'
@@ -118,7 +119,7 @@ function kindExtensions(
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, attachments] : [],
+    kind === 'markdown' ? [linkCompletion, linkPreview, attachments] : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }

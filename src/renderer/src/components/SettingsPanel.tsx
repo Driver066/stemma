@@ -12,14 +12,18 @@ import {
   EDITING_MODES,
   FONT_SIZE,
   LANGUAGE_CHOICES,
+  LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { LanguageChoice, NoteWidth, Settings } from '../../../shared/settings'
+import type { LanguageChoice, LinkPreview, NoteWidth, Settings } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { updateSettings, useSettings } from '../settings'
+
+/** The key that, held, shows the preview of a link. */
+const MODIFIER_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
   en: 'English',
@@ -205,6 +209,19 @@ function EditorSettings() {
             checked={settings.updateLinks}
             onChange={(updateLinks) => void updateSettings({ updateLinks })}
           />
+        </Setting>
+        <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint')}>
+          <select
+            aria-label={t('settings.linkPreview')}
+            value={settings.linkPreview}
+            onChange={(event) => void updateSettings({ linkPreview: event.target.value as LinkPreview })}
+          >
+            {LINK_PREVIEW_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.linkPreview.${choice}`, { key: MODIFIER_KEY })}
+              </option>
+            ))}
+          </select>
         </Setting>
       </Group>
 
