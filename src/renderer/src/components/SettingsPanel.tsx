@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { RunTools, ToolInfo } from '../../../shared/run'
 import {
+  DEFAULT_CPP_FLAGS,
   DEFAULT_MATCH_COLOR,
   EDITING_MODES,
   FONT_SIZE,
@@ -7,6 +10,7 @@ import {
 } from '../../../shared/settings'
 import type { LanguageChoice } from '../../../shared/settings'
 import { t } from '../i18n'
+import { ShortcutList, SnippetList } from './CheatSheets'
 import { updateSettings, useSettings } from '../settings'
 
 const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
@@ -109,6 +113,10 @@ export function SettingsPanel() {
           </Setting>
         </Section>
 
+        <Section title={t('settings.run')}>
+          <RunSettings />
+        </Section>
+
         <Section title={t('settings.interface')}>
           <Setting label={t('settings.language')} hint={t('settings.language.restart')}>
             <select
@@ -126,8 +134,96 @@ export function SettingsPanel() {
             </select>
           </Setting>
         </Section>
+
+        <Section title={t('settings.shortcuts')}>
+          <ShortcutList />
+        </Section>
+
+        <Section title={t('settings.snippets')}>
+          <p className="settings-hint settings-section-hint">{t('settings.snippets.hint')}</p>
+          <SnippetList />
+        </Section>
       </div>
     </div>
+  )
+}
+
+/** The tools that runs use, as found with the current settings. */
+function useRunTools(pythonPath: string, cppCompiler: string): RunTools | null {
+  const [tools, setTools] = useState<RunTools | null>(null)
+  useEffect(() => {
+    let current = true
+    setTools(null)
+    // Typing a path asks once it pauses, not at every letter.
+    const timer = setTimeout(() => {
+      void window.stemma.run.tools().then((found) => {
+        if (current) setTools(found)
+      })
+    }, 400)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [pythonPath, cppCompiler])
+  return tools
+}
+
+function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
+  if (!tool) return <span className="settings-tool">{t('settings.tool.looking')}</span>
+  if (!tool.path) {
+    return (
+      <span className="settings-tool" data-found="false">
+        {t('settings.tool.missing')}
+      </span>
+    )
+  }
+  return (
+    <span className="settings-tool" data-found="true" title={tool.path}>
+      {t('settings.tool.found', { path: tool.path, version: tool.version ?? '' })}
+    </span>
+  )
+}
+
+function RunSettings() {
+  const settings = useSettings()
+  const tools = useRunTools(settings.pythonPath, settings.cppCompiler)
+  const field = (
+    key: 'pythonPath' | 'cppCompiler' | 'cppFlags',
+    placeholder: string
+  ): ReactNode => (
+    <input
+      type="text"
+      className="settings-text"
+      aria-label={t(`settings.${key === 'pythonPath' ? 'python' : key}`)}
+      value={settings[key]}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(event) => void updateSettings({ [key]: event.target.value })}
+    />
+  )
+  return (
+    <>
+      <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
+        {field('pythonPath', 'python3')}
+        <ToolStatus tool={tools?.python} />
+      </Setting>
+      <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
+        {field('cppCompiler', window.stemma.platform === 'darwin' ? 'clang++' : 'g++')}
+        <ToolStatus tool={tools?.cpp} />
+      </Setting>
+      <Setting label={t('settings.cppFlags')} hint={t('settings.cppFlags.hint')} stacked>
+        {field('cppFlags', DEFAULT_CPP_FLAGS)}
+        {settings.cppFlags !== DEFAULT_CPP_FLAGS && (
+          <button
+            type="button"
+            className="settings-button"
+            onClick={() => void updateSettings({ cppFlags: DEFAULT_CPP_FLAGS })}
+          >
+            {t('settings.reset')}
+          </button>
+        )}
+      </Setting>
+    </>
   )
 }
 

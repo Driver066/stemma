@@ -20,9 +20,19 @@ describe('normalizeSettings', () => {
       inlineTitle: false,
       noteLineNumbers: true,
       matchColor: '#ffcc00',
-      mathSnippets: false
+      mathSnippets: false,
+      pythonPath: '/opt/miniconda3/bin/python',
+      cppCompiler: 'g++-14',
+      cppFlags: '-std=c++20 -O0 -g'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('refuses commands that are not one line of text', () => {
+    const settings = normalizeSettings({ pythonPath: 'python3\nrm', cppCompiler: 3, cppFlags: '' })
+    expect(settings.pythonPath).toBe('')
+    expect(settings.cppCompiler).toBe('')
+    expect(settings.cppFlags).toBe('')
   })
 
   it('replaces invalid values one by one and drops unknown keys', () => {

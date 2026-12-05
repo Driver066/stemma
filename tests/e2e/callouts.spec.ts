@@ -121,3 +121,50 @@ test('names callouts in the interface language', async () => {
   await panel().getByText('last line').click()
   await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', '提示', 'Lab-note', '证明'])
 })
+
+test('folds callouts marked with a minus and opens them with the arrow', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'folds.md'),
+    [
+      '> [!proof]- Long proof',
+      '> First step.',
+      '> Second step.',
+      '',
+      '> [!example]+ Open example',
+      '> Shown at first.',
+      '',
+      '> [!note] Plain',
+      '> Cannot fold.',
+      '',
+      'last line',
+      ''
+    ].join('\n')
+  )
+  await treeItem('folds.md').click()
+  const note = editor('folds.md')
+  await note.getByText('last line').click()
+
+  // "-" starts folded, "+" starts open, and without a sign there is no arrow.
+  await expect(note.locator('.cm-callout-fold')).toHaveCount(2)
+  await expect(note.locator('.cm-callout-fold').first()).toHaveAttribute('aria-expanded', 'false')
+  await expect(note.locator('.cm-content')).not.toContainText('First step.')
+  await expect(note.locator('.cm-content')).toContainText('Shown at first.')
+  // A folded callout is a single rounded line.
+  await expect(note.locator('.cm-line.cm-callout-title').first()).toHaveClass(/cm-callout-last/)
+
+  await note.locator('.cm-callout-fold').first().click()
+  await expect(note.locator('.cm-content')).toContainText('First step.')
+  await expect(note.locator('.cm-callout-fold').first()).toHaveAttribute('aria-expanded', 'true')
+
+  await note.locator('.cm-callout-fold').nth(1).click()
+  await expect(note.locator('.cm-content')).not.toContainText('Shown at first.')
+
+  // Folding only hides: the file keeps every line.
+  expect(await readFile('folds.md')).toContain('> Shown at first.')
+
+  // Searching into a folded callout opens it.
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
+  await page.keyboard.type('Shown at')
+  await page.keyboard.press('Enter')
+  await expect(note.locator('.cm-content')).toContainText('Shown at first.')
+})

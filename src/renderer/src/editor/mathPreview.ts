@@ -1,16 +1,17 @@
 import { syntaxTree } from '@codemirror/language'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
-import { Decoration, EditorView, WidgetType } from '@codemirror/view'
-import type { DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, showTooltip, WidgetType } from '@codemirror/view'
+import type { DecorationSet, Tooltip } from '@codemirror/view'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
 /**
  * Shows the math in a note typeset, in place. A formula is replaced by its
  * rendering while the cursor is elsewhere. With the cursor in it, the source
- * shows for editing, and a block formula also shows its rendering below, so
- * that the result is visible while typing.
+ * shows for editing, and the rendering shows too, so that the result is
+ * visible while typing: below a block formula, and above a formula inside
+ * a line.
  *
  * This is a state field and not a view plugin because a formula can span
  * several lines, and only a state field may replace line breaks.
@@ -144,6 +145,76 @@ function build(state: EditorState): DecorationSet {
   return Decoration.set(decorations, true)
 }
 
+/** The source of the formula inside a line that holds the cursor, and where it starts. */
+interface InlineEdit {
+  tex: string
+  display: boolean
+  from: number
+}
+
+function inlineEditAt(state: EditorState): InlineEdit | null {
+  const { main } = state.selection
+  if (state.selection.ranges.length !== 1) return null
+  let node = syntaxTree(state).resolveInner(main.head, -1)
+  for (let at: typeof node | null = node; at; at = at.parent) {
+    if (at.name === 'InlineMath') {
+      node = at
+      break
+    }
+    if (at.name === 'BlockMath' || at.parent === null) return null
+  }
+  if (node.name !== 'InlineMath' || main.from < node.from || main.to > node.to) return null
+  const marks = node.getChildren('MathMark')
+  if (marks.length !== 2) return null
+  const tex = state.doc.sliceString(marks[0].to, marks[1].from)
+  if (tex.trim() === '') return null
+  return { tex, display: marks[0].to - marks[0].from === 2, from: node.from }
+}
+
+class InlinePreview {
+  constructor(
+    readonly edit: InlineEdit,
+    readonly tooltip: Tooltip
+  ) {}
+}
+
+function inlinePreview(state: EditorState, previous: InlinePreview | null): InlinePreview | null {
+  const edit = inlineEditAt(state)
+  if (!edit) return null
+  if (
+    previous &&
+    previous.edit.tex === edit.tex &&
+    previous.edit.display === edit.display &&
+    previous.edit.from === edit.from
+  ) {
+    return previous
+  }
+  return new InlinePreview(edit, {
+    pos: edit.from,
+    above: true,
+    arrow: false,
+    create: () => {
+      const dom = document.createElement('div')
+      dom.className = 'cm-math cm-math-tooltip'
+      dom.innerHTML = render(edit.tex, edit.display)
+      return { dom }
+    }
+  })
+}
+
+/** The rendering of the formula being typed inside a line, shown above it. */
+const inlinePreviewField = StateField.define<InlinePreview | null>({
+  create: (state) => inlinePreview(state, null),
+  update(value, transaction) {
+    return transaction.docChanged ||
+      transaction.selection ||
+      syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+      ? inlinePreview(transaction.state, value)
+      : value
+  },
+  provide: (field) => showTooltip.from(field, (value) => value?.tooltip ?? null)
+})
+
 const mathField = StateField.define<DecorationSet>({
   create: build,
   update(value, transaction) {
@@ -158,9 +229,33 @@ const mathField = StateField.define<DecorationSet>({
 
 export const mathPreview: Extension = [
   mathField,
+  inlinePreviewField,
   EditorView.baseTheme({
+    '.cm-tooltip.cm-math-tooltip': {
+      padding: '6px 10px',
+      border: '1px solid var(--border)',
+      borderRadius: '7px',
+      backgroundColor: 'var(--surface)',
+      boxShadow: 'var(--shadow)',
+      color: 'var(--text)',
+      fontSize: 'var(--editor-font-size, 16px)',
+      maxWidth: 'min(640px, 90vw)',
+      overflowX: 'auto',
+      pointerEvents: 'none'
+    },
+    '.cm-math-tooltip .katex-display': { margin: '0' },
     '.cm-math-inline': { cursor: 'text' },
-    '.cm-math-display': { display: 'block', padding: '0.4em 0', overflowX: 'auto', cursor: 'text' },
+    // A wide formula scrolls sideways. Scrolling one way makes the box clip
+    // the other way too, and KaTeX draws some marks, such as the parts of a
+    // fraction, a little outside the box it reports, so the box gets room
+    // above and below and never scrolls up and down.
+    '.cm-math-display': {
+      display: 'block',
+      padding: '0.5em 0',
+      overflowX: 'auto',
+      overflowY: 'hidden',
+      cursor: 'text'
+    },
     'span.cm-math-display': { display: 'inline-block', width: '100%' },
     // Line spacing meant for prose pulls a formula's rows apart.
     '.cm-math .katex-display': { margin: '0' },

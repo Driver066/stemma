@@ -29,7 +29,8 @@ function open(path: string, write?: () => Promise<WriteResult>) {
       onStateChange: (saveState) => updateStatus(document, { saveState })
     }),
     syncWithDisk: vi.fn(),
-    reveal: vi.fn()
+    reveal: vi.fn(),
+    runRequest: () => null
   }
   cleanups.push(registerDocument(document))
   return { document, writeSpy }

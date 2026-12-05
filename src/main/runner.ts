@@ -1,0 +1,441 @@
+import { execFile, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { constants, promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
+import { BLOCK_FILE, runSteps, showCommand } from '../shared/run'
+import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
+import type { Settings } from '../shared/settings'
+
+/**
+ * Starts the programs that run code, one run at a time, and reports what
+ * they print. A new run stops the one before it.
+ */
+
+const isWindows = process.platform === 'win32'
+
+/** At most this much output of a run is passed on; the program keeps running. */
+const OUTPUT_LIMIT = 2_000_000
+/** Output is passed on in batches, at most this often, so that a busy program cannot flood the window. */
+const FLUSH_MS = 30
+
+// ---------------------------------------------------------------------------
+// Finding programs
+// ---------------------------------------------------------------------------
+
+let shellPath: Promise<string> | null = null
+
+/**
+ * The PATH of the user's login shell. An app opened from the Finder gets a
+ * short PATH that leaves out Homebrew, conda and the like, which the
+ * shell's own startup files add.
+ */
+function loginShellPath(): Promise<string> {
+  shellPath ??= new Promise((resolve) => {
+    const inherited = process.env.PATH ?? ''
+    if (isWindows) {
+      resolve(inherited)
+      return
+    }
+    const marker = '__STEMMA_PATH__'
+    execFile(
+      process.env.SHELL || '/bin/zsh',
+      ['-ilc', `printf '%s' "${marker}$PATH${marker}"`],
+      { timeout: 5000, encoding: 'utf8' },
+      (_error, stdout) => {
+        const found = typeof stdout === 'string' ? stdout.split(marker)[1] : undefined
+        // The shell's own folders first, then whatever the app was given.
+        const parts = [...(found ?? '').split(':'), ...inherited.split(':')].filter(Boolean)
+        resolve([...new Set(parts)].join(':'))
+      }
+    )
+  })
+  return shellPath
+}
+
+async function isExecutable(file: string): Promise<boolean> {
+  try {
+    const stat = await fs.stat(file)
+    if (!stat.isFile()) return false
+    await fs.access(file, isWindows ? constants.F_OK : constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function expandHome(command: string): string {
+  return command === '~' || command.startsWith('~/')
+    ? path.join(os.homedir(), command.slice(1))
+    : command
+}
+
+/** Where a command is: itself if it is a path, or else the first match on the PATH. */
+async function locate(command: string, searchPath: string): Promise<string | null> {
+  const expanded = expandHome(command)
+  if (expanded.includes('/') || expanded.includes('\\')) {
+    return (await isExecutable(expanded)) ? path.resolve(expanded) : null
+  }
+  const extensions = isWindows ? ['.exe', '.cmd', '.bat', ''] : ['']
+  for (const dir of searchPath.split(path.delimiter)) {
+    if (!dir) continue
+    for (const extension of extensions) {
+      const candidate = path.join(dir, expanded + extension)
+      if (await isExecutable(candidate)) return candidate
+    }
+  }
+  return null
+}
+
+const CANDIDATES: Record<RunLanguage, string[]> = {
+  python: isWindows ? ['python', 'py'] : ['python3', 'python'],
+  cpp:
+    process.platform === 'darwin'
+      ? ['clang++', 'g++', 'c++']
+      : isWindows
+        ? ['g++', 'clang++']
+        : ['g++', 'clang++', 'c++']
+}
+
+function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(file, ['--version'], { timeout: 5000, env, encoding: 'utf8' }, (error, stdout, stderr) => {
+      // Older Pythons print their version on stderr.
+      const text = `${stdout ?? ''}\n${stderr ?? ''}`.trim()
+      resolve(error && !text ? null : (text.split('\n')[0]?.trim() ?? null))
+    })
+  })
+}
+
+async function environment(): Promise<NodeJS.ProcessEnv> {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: await loginShellPath(),
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONUNBUFFERED: '1',
+    // The output panel shows plain text, so programs are asked not to color it.
+    NO_COLOR: '1',
+    PYTHON_COLORS: '0'
+  }
+  delete env.FORCE_COLOR
+  delete env.CLICOLOR_FORCE
+  return env
+}
+
+/** Terminal escape sequences, such as colors, which the output panel does not show. */
+const ESCAPES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g
+
+async function findTool(language: RunLanguage, configured: string): Promise<ToolInfo> {
+  const env = await environment()
+  const searchPath = env.PATH ?? ''
+  const wanted = configured.trim()
+  const candidates = wanted ? [wanted] : CANDIDATES[language]
+  for (const command of candidates) {
+    const found = await locate(command, searchPath)
+    // macOS has a /usr/bin/python3 that only offers to install the
+    // developer tools. It answers --version only once they are there.
+    if (found) return { command, path: found, version: await versionOf(found, env) }
+  }
+  return { command: candidates[0], path: null, version: null }
+}
+
+/** The Python and the C++ compiler that runs would use with these settings. */
+export async function findTools(settings: Settings): Promise<RunTools> {
+  const [python, cpp] = await Promise.all([
+    findTool('python', settings.pythonPath),
+    findTool('cpp', settings.cppCompiler)
+  ])
+  return { python, cpp }
+}
+
+// ---------------------------------------------------------------------------
+// Running
+// ---------------------------------------------------------------------------
+
+export interface RunContext {
+  /** The absolute path of the workspace. */
+  root: string
+  /** The absolute path of a file of the workspace that exists. */
+  resolve(relPath: string): Promise<string>
+  settings: Settings
+  /** The interface language's words for Stemma's own messages. */
+  messages: {
+    notFound(language: RunLanguage, command: string): string
+    compiling: string
+    checkPassed: string
+    tooMuchOutput: string
+    failedToStart(message: string): string
+  }
+  send(event: RunEvent): void
+}
+
+interface ActiveRun {
+  id: number
+  child: ChildProcess | null
+  stopped: boolean
+  /** Stops the run and resolves when it is over. */
+  stop(): Promise<void>
+}
+
+let nextId = 1
+let active: ActiveRun | null = null
+
+/** Ends a process and everything it started. */
+/**
+ * Ends a process and everything it started. Called until the step's output
+ * closes, which can be after the process itself has exited: a program it
+ * started may still hold the output open.
+ */
+function kill(child: ChildProcess): void {
+  if (child.pid === undefined) return
+  try {
+    if (isWindows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'])
+    // The child leads its own process group, so this reaches its children too.
+    else process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    // The group is gone already.
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  }
+}
+
+/** Starts that are under way, one after the other. */
+let starting: Promise<unknown> = Promise.resolve()
+
+/**
+ * Starts a run, after stopping the one before it. Resolves to the new run's
+ * id. Starts take turns, so that two quick presses of Run cannot both
+ * replace the same run and leave one program out of reach.
+ */
+export function startRun(request: RunRequest, context: RunContext): Promise<number> {
+  const next = starting.then(() => begin(request, context))
+  starting = next.catch(() => undefined)
+  return next
+}
+
+async function begin(request: RunRequest, context: RunContext): Promise<number> {
+  await active?.stop()
+  const id = nextId++
+  let over: () => void = () => undefined
+  const done = new Promise<void>((resolve) => (over = resolve))
+  const run: ActiveRun = {
+    id,
+    child: null,
+    stopped: false,
+    stop: () => {
+      run.stopped = true
+      if (run.child) kill(run.child)
+      return done
+    }
+  }
+  active = run
+  void execute(run, request, context).finally(() => {
+    if (active === run) active = null
+    over()
+  })
+  return id
+}
+
+export function stopRun(id: number): void {
+  if (active?.id === id) void active.stop()
+}
+
+export function stopAllRuns(): void {
+  void active?.stop()
+}
+
+/** Sends text to what the running program reads. Null ends its input. */
+export function sendInput(id: number, text: string | null): void {
+  const stdin = active?.id === id ? active.child?.stdin : null
+  if (!stdin || stdin.destroyed) return
+  if (text === null) stdin.end()
+  else stdin.write(text)
+}
+
+async function execute(run: ActiveRun, request: RunRequest, context: RunContext): Promise<void> {
+  const { id } = run
+  const { send, messages, settings } = context
+  const started = Date.now()
+  const { language, action, source } = request
+  let temp: string | null = null
+  let code: number | null = null
+
+  const title = source.kind === 'file' ? path.basename(source.path) : path.basename(source.note)
+  send({ kind: 'start', id, request, title })
+  try {
+    const tool = await findTool(language, language === 'python' ? settings.pythonPath : settings.cppCompiler)
+    if (!tool.path) {
+      send({ kind: 'note', id, text: messages.notFound(language, tool.command), tone: 'error' })
+      return
+    }
+
+    temp = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-run-'))
+    // Where the program runs: the folder of the file, or of the note.
+    let cwd: string
+    let file: string
+    let shownName: string
+    if (source.kind === 'file') {
+      const absolute = await context.resolve(source.path)
+      cwd = path.dirname(absolute)
+      file = path.basename(absolute)
+      shownName = source.path
+    } else {
+      cwd = path.dirname(await context.resolve(source.note))
+      file = path.join(temp, BLOCK_FILE[language])
+      shownName = BLOCK_FILE[language]
+      await fs.writeFile(file, source.code, 'utf8')
+    }
+    const steps = runSteps({
+      language,
+      action,
+      tool: tool.path,
+      file,
+      shownName,
+      binary: path.join(temp, isWindows ? 'program.exe' : 'program'),
+      cppFlags: settings.cppFlags,
+      // The code of a block is saved elsewhere, so headers beside the note
+      // are found through the note's folder.
+      includeDir: source.kind === 'block' ? cwd : undefined
+    })
+
+    const env = await environment()
+    if (source.kind === 'block' && language === 'python') {
+      // Likewise, modules beside the note can be imported.
+      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
+    }
+    // Programs may name files by their real path, which differs from the
+    // one Stemma knows where a folder on the way is a link, as /var is on macOS.
+    const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
+    const rewrite = pathRewriter([context.root, await real(context.root)], [temp, await real(temp)])
+    for (const [index, step] of steps.entries()) {
+      if (run.stopped) break
+      const last = index === steps.length - 1
+      if (language === 'cpp' && action === 'run' && !last) {
+        send({ kind: 'note', id, text: messages.compiling, tone: 'info' })
+      }
+      send({ kind: 'step', id, command: rewrite(showCommand(displayStep(step, tool))) })
+      code = await spawnStep(run, step, { cwd, env, rewrite, interactive: last && action === 'run' }, context)
+      if (code !== 0) break
+    }
+    if (action === 'check' && code === 0 && !run.stopped) {
+      send({ kind: 'note', id, text: messages.checkPassed, tone: 'success' })
+    }
+  } catch (error) {
+    code = null
+    send({ kind: 'note', id, text: messages.failedToStart(errorMessage(error)), tone: 'error' })
+  } finally {
+    if (temp) await fs.rm(temp, { recursive: true, force: true }).catch(() => undefined)
+    send({ kind: 'end', id, code: run.stopped ? null : code, stopped: run.stopped, ms: Date.now() - started })
+  }
+}
+
+/** A step as it is shown: the tool by the name it was asked for, not its full path. */
+function displayStep(step: Step, tool: ToolInfo): Step {
+  return step.command === tool.path && !tool.command.includes('/')
+    ? { ...step, command: tool.command }
+    : step
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Cleans up output: drops terminal colors, names the files of the
+ * workspace from its root, and drops the temporary folder of a code block,
+ * so that `/tmp/stemma-run-x/block.py` reads `block.py`.
+ */
+export function pathRewriter(
+  root: string | string[],
+  temp: string | string[] | null
+): (text: string) => string {
+  const list = (value: string | string[] | null): string[] =>
+    value === null ? [] : Array.isArray(value) ? value : [value]
+  const prefixes = [...new Set([...list(temp), ...list(root)])]
+    .filter(Boolean)
+    .map((prefix) => prefix.replace(/[/\\]+$/, '') + path.sep)
+    // The longest first, so that a real path is not cut by a shorter link to it.
+    .sort((a, b) => b.length - a.length)
+  return (text) => {
+    text = text.replace(ESCAPES, '')
+    for (const prefix of prefixes) text = text.replaceAll(prefix, '')
+    return text
+  }
+}
+
+function spawnStep(
+  run: ActiveRun,
+  step: Step,
+  options: {
+    cwd: string
+    env: NodeJS.ProcessEnv
+    rewrite: (text: string) => string
+    interactive: boolean
+  },
+  context: RunContext
+): Promise<number | null> {
+  const { id } = run
+  const { send, messages } = context
+  return new Promise((resolve) => {
+    const child = spawn(step.command, step.args, {
+      cwd: options.cwd,
+      env: options.env,
+      // Its own process group, so that stopping it also stops what it started.
+      detached: !isWindows,
+      windowsHide: true,
+      stdio: [options.interactive ? 'pipe' : 'ignore', 'pipe', 'pipe']
+    })
+    run.child = child
+
+    let sent = 0
+    let warned = false
+    const pending: { stream: 'stdout' | 'stderr'; text: string }[] = []
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const flush = (): void => {
+      timer = null
+      for (const item of pending.splice(0)) {
+        send({ kind: 'output', id, stream: item.stream, text: options.rewrite(item.text) })
+      }
+    }
+    const take = (stream: 'stdout' | 'stderr', text: string): void => {
+      if (!text) return
+      if (sent >= OUTPUT_LIMIT) {
+        if (!warned) {
+          warned = true
+          send({ kind: 'note', id, text: messages.tooMuchOutput, tone: 'error' })
+        }
+        return
+      }
+      const room = OUTPUT_LIMIT - sent
+      const part = text.length > room ? text.slice(0, room) : text
+      sent += part.length
+      const last = pending[pending.length - 1]
+      if (last && last.stream === stream) last.text += part
+      else pending.push({ stream, text: part })
+      timer ??= setTimeout(flush, FLUSH_MS)
+    }
+    const out = new StringDecoder('utf8')
+    const err = new StringDecoder('utf8')
+    child.stdout?.on('data', (chunk: Buffer) => take('stdout', out.write(chunk)))
+    child.stderr?.on('data', (chunk: Buffer) => take('stderr', err.write(chunk)))
+    // A program that stops reading its input must not bring Stemma down.
+    child.stdin?.on('error', () => undefined)
+
+    let settled = false
+    const finish = (code: number | null): void => {
+      if (settled) return
+      settled = true
+      take('stdout', out.end())
+      take('stderr', err.end())
+      if (timer) clearTimeout(timer)
+      flush()
+      if (run.child === child) run.child = null
+      resolve(code)
+    }
+    child.on('error', (error) => {
+      send({ kind: 'note', id, text: messages.failedToStart(errorMessage(error)), tone: 'error' })
+      finish(null)
+    })
+    child.on('close', (code) => finish(code))
+  })
+}

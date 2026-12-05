@@ -1,0 +1,194 @@
+import { useSyncExternalStore } from 'react'
+import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
+import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
+import { describeError } from '../errors'
+import { notices } from '../fileOps'
+import { t } from '../i18n'
+
+/**
+ * The run shown in the output panel, and whether the panel is open. Only
+ * the latest run is kept: starting one replaces the output of the last.
+ */
+
+export type OutputItem =
+  | { kind: 'output'; stream: 'stdout' | 'stderr'; text: string }
+  | { kind: 'step'; text: string }
+  | { kind: 'note'; text: string; tone: 'info' | 'success' | 'error' }
+  /** What was typed for the program, shown where it was sent. */
+  | { kind: 'input'; text: string }
+
+export interface RunView {
+  id: number
+  request: RunRequest
+  title: string
+  items: OutputItem[]
+  running: boolean
+  code: number | null
+  stopped: boolean
+  ms: number
+}
+
+export interface OutputState {
+  open: boolean
+  run: RunView | null
+}
+
+let state: OutputState = { open: false, run: null }
+const listeners = new Set<() => void>()
+
+function set(next: OutputState): void {
+  state = next
+  for (const listener of [...listeners]) listener()
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export function getOutput(): OutputState {
+  return state
+}
+
+export function useOutput(): OutputState {
+  return useSyncExternalStore(subscribe, getOutput)
+}
+
+/** Keeps at most this many characters of output, dropping the oldest. */
+const KEEP = 1_000_000
+
+function append(items: OutputItem[], item: OutputItem): OutputItem[] {
+  const last = items[items.length - 1]
+  let next: OutputItem[]
+  if (item.kind === 'output' && last?.kind === 'output' && last.stream === item.stream) {
+    next = [...items.slice(0, -1), { ...last, text: last.text + item.text }]
+  } else {
+    next = [...items, item]
+  }
+  let size = next.reduce((total, entry) => total + entry.text.length, 0)
+  while (size > KEEP && next.length > 1) {
+    size -= next[0].text.length
+    next = next.slice(1)
+  }
+  return next
+}
+
+/** Applies an event from the main process to the state. Exported for tests. */
+export function reduce(current: OutputState, event: RunEvent): OutputState {
+  if (event.kind === 'start') {
+    return {
+      open: true,
+      run: {
+        id: event.id,
+        request: event.request,
+        title: event.title,
+        items: [],
+        running: true,
+        code: null,
+        stopped: false,
+        ms: 0
+      }
+    }
+  }
+  const run = current.run
+  if (!run || run.id !== event.id) return current
+  switch (event.kind) {
+    case 'step':
+      return { ...current, run: { ...run, items: append(run.items, { kind: 'step', text: event.command }) } }
+    case 'output':
+      return {
+        ...current,
+        run: { ...run, items: append(run.items, { kind: 'output', stream: event.stream, text: event.text }) }
+      }
+    case 'note':
+      return {
+        ...current,
+        run: { ...run, items: append(run.items, { kind: 'note', text: event.text, tone: event.tone }) }
+      }
+    case 'end':
+      return {
+        ...current,
+        run: { ...run, running: false, code: event.code, stopped: event.stopped, ms: event.ms }
+      }
+  }
+}
+
+window.stemma.run.onEvent((event) => set(reduce(state, event)))
+
+/** Runs or checks code. Files are saved first, since the run reads them from disk. */
+export async function startRun(request: RunRequest): Promise<void> {
+  if (request.source.kind === 'file') {
+    const { path } = request.source
+    await flushDocument(path)
+    // A conflict or a failed save leaves other code on disk than in the editor.
+    if (hasUnsavedChanges(path)) {
+      notices.publish(t('run.unsaved'))
+      return
+    }
+  } else {
+    await flushDocument(request.source.note)
+  }
+  try {
+    await window.stemma.run.start(request)
+  } catch (error) {
+    notices.publish(describeError(error))
+  }
+}
+
+/**
+ * Runs or checks what is in front: the file in the active tab, or in a note
+ * the code block that holds the cursor.
+ */
+export function runActive(path: string | null, action: RunAction): void {
+  const request = path === null ? null : runRequestOf(path, action)
+  if (request) void startRun(request)
+  else notices.publish(t('run.nothing'))
+}
+
+/** Runs the last run again, with the code as it is now. */
+export function runAgain(): void {
+  const request = state.run?.request
+  if (!request) return
+  const { source } = request
+  if (source.kind === 'file') {
+    void startRun(request)
+    return
+  }
+  // The block may have changed since; take its code as it is now if the
+  // note is still open, and else run what ran before.
+  const fresh = runRequestOf(source.note, request.action, source.line)
+  void startRun(fresh ?? request)
+}
+
+export function stopRun(): void {
+  const run = state.run
+  if (run?.running) void window.stemma.run.stop(run.id)
+}
+
+export function sendInput(text: string | null): void {
+  const run = state.run
+  if (!run?.running) return
+  if (text !== null) set({ ...state, run: { ...run, items: append(run.items, { kind: 'input', text }) } })
+  void window.stemma.run.input(run.id, text === null ? null : `${text}\n`)
+}
+
+export function clearOutput(): void {
+  if (state.run) set({ ...state, run: { ...state.run, items: [] } })
+}
+
+export function setOutputOpen(open: boolean): void {
+  if (state.open !== open) set({ ...state, open })
+}
+
+/**
+ * Forgets the run, for a newly opened folder: its paths belong to the
+ * folder that was open, so running it again there would run something else.
+ */
+export function resetOutput(): void {
+  stopRun()
+  set({ open: false, run: null })
+}
+
+export function toggleOutput(): void {
+  set({ ...state, open: !state.open })
+}

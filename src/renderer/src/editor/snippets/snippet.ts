@@ -60,6 +60,12 @@ export interface SnippetDefinition {
   /** Snippets with a higher priority are tried first. 0 if left out. */
   priority?: number
   description?: string
+  /**
+   * For a pattern trigger, a text that sets it off, such as `xhat` for
+   * `([a-zA-Z])hat`. The snippet list in the settings shows it; a pattern
+   * without one is not listed.
+   */
+  example?: string
 }
 
 /** A snippet made ready for matching. */

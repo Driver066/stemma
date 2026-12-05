@@ -14,15 +14,16 @@ describe('callouts', () => {
       kind: 'tip',
       title: 'Draw the forces first',
       markFrom: 2,
-      titleFrom: 9
+      titleFrom: 9,
+      fold: null
     })
     expect(parseCallout('> [!Theorem]')).toMatchObject({ kind: 'theorem', title: '' })
     expect(parseCallout('>[!note]   spaced  ')).toMatchObject({ kind: 'note', title: 'spaced' })
   })
 
   it('accepts the fold marks and the extra settings of Obsidian', () => {
-    expect(parseCallout('> [!faq]- Folded')).toMatchObject({ kind: 'faq', title: 'Folded' })
-    expect(parseCallout('> [!faq]+ Open')).toMatchObject({ kind: 'faq', title: 'Open' })
+    expect(parseCallout('> [!faq]- Folded')).toMatchObject({ kind: 'faq', title: 'Folded', fold: '-' })
+    expect(parseCallout('> [!faq]+ Open')).toMatchObject({ kind: 'faq', title: 'Open', fold: '+' })
     expect(parseCallout('> [!note|wide] Wide')).toMatchObject({ kind: 'note', title: 'Wide' })
   })
 

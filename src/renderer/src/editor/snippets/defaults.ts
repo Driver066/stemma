@@ -43,8 +43,8 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
       return rest.slice(marker.length).trim() === '' ? block : `\n${indent}${block}`
     }
   },
-  { trigger: /([^\\\w])beg/, replacement: '[[0]]\\begin{$0}\n$1\n\\end{$0}', options: 'MA' },
-  { trigger: /([^\\\w])beg/, replacement: '[[0]]\\begin{$0} $1 \\end{$0}', options: 'nA' },
+  { trigger: /([^\\\w])beg/, replacement: '[[0]]\\begin{$0}\n$1\n\\end{$0}', options: 'MA', example: ' beg' },
+  { trigger: /([^\\\w])beg/, replacement: '[[0]]\\begin{$0} $1 \\end{$0}', options: 'nA', example: ' beg' },
 
   // Greek letters
   { trigger: '@a', replacement: '\\alpha', options: 'mA' },
@@ -84,11 +84,11 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   { trigger: '_', replacement: '_{$0}$1', options: 'mA' },
   { trigger: 'sts', replacement: '_\\text{$0}', options: 'mA' },
   { trigger: 'sq', replacement: '\\sqrt{ $0 }$1', options: 'mA' },
-  { trigger: /(\d)rt/, replacement: '\\sqrt[[[0]]]{ $0 }$1', options: 'mA', description: 'Nth root' },
+  { trigger: /(\d)rt/, replacement: '\\sqrt[[[0]]]{ $0 }$1', options: 'mA', description: 'Nth root', example: '3rt' },
   { trigger: '//', replacement: '\\frac{$0}{$1}$2', options: 'mA' },
-  { trigger: /\bee/, replacement: 'e^{ $0 }$1', options: 'mA' },
+  { trigger: /\bee/, replacement: 'e^{ $0 }$1', options: 'mA', example: 'ee' },
   { trigger: 'invs', replacement: '^{-1}', options: 'mA' },
-  { trigger: /([^\\])(exp|log|ln)/, replacement: '[[0]]\\[[1]]', options: 'rmA' },
+  { trigger: /([^\\])(exp|log|ln)/, replacement: '[[0]]\\[[1]]', options: 'rmA', example: ' ln' },
   { trigger: 'conj', replacement: '^{*}', options: 'mA' },
   { trigger: 'Re', replacement: '\\mathrm{Re}', options: 'mA' },
   { trigger: 'Im', replacement: '\\mathrm{Im}', options: 'mA' },
@@ -96,18 +96,18 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   { trigger: 'rm', replacement: '\\mathrm{$0}$1', options: 'mA' },
 
   // Linear algebra
-  { trigger: /([^\\])(det)/, replacement: '[[0]]\\[[1]]', options: 'rmA' },
+  { trigger: /([^\\])(det)/, replacement: '[[0]]\\[[1]]', options: 'rmA', example: ' det' },
   { trigger: 'trace', replacement: '\\mathrm{Tr}', options: 'mA' },
 
   // Accents and other things put on a letter
-  { trigger: '([a-zA-Z])hat', replacement: '\\hat{[[0]]}', options: 'rmA' },
-  { trigger: '([a-zA-Z])bar', replacement: '\\bar{[[0]]}', options: 'rmA' },
-  { trigger: '([a-zA-Z])dot', replacement: '\\dot{[[0]]}', options: 'rmA', priority: -1 },
-  { trigger: '([a-zA-Z])ddot', replacement: '\\ddot{[[0]]}', options: 'rmA', priority: 1 },
-  { trigger: '([a-zA-Z])tilde', replacement: '\\tilde{[[0]]}', options: 'rmA' },
-  { trigger: '([a-zA-Z])und', replacement: '\\underline{[[0]]}', options: 'rmA' },
-  { trigger: '([a-zA-Z])vec', replacement: '\\vec{[[0]]}', options: 'rmA' },
-  { trigger: '([a-zA-Z]),\\.', replacement: '\\mathbf{[[0]]}', options: 'rmA' },
+  { trigger: '([a-zA-Z])hat', replacement: '\\hat{[[0]]}', options: 'rmA', example: 'xhat' },
+  { trigger: '([a-zA-Z])bar', replacement: '\\bar{[[0]]}', options: 'rmA', example: 'xbar' },
+  { trigger: '([a-zA-Z])dot', replacement: '\\dot{[[0]]}', options: 'rmA', priority: -1, example: 'xdot' },
+  { trigger: '([a-zA-Z])ddot', replacement: '\\ddot{[[0]]}', options: 'rmA', priority: 1, example: 'xddot' },
+  { trigger: '([a-zA-Z])tilde', replacement: '\\tilde{[[0]]}', options: 'rmA', example: 'xtilde' },
+  { trigger: '([a-zA-Z])und', replacement: '\\underline{[[0]]}', options: 'rmA', example: 'xund' },
+  { trigger: '([a-zA-Z])vec', replacement: '\\vec{[[0]]}', options: 'rmA', example: 'xvec' },
+  { trigger: '([a-zA-Z]),\\.', replacement: '\\mathbf{[[0]]}', options: 'rmA', example: 'x,.' },
   { trigger: '([a-zA-Z])\\.,', replacement: '\\mathbf{[[0]]}', options: 'rmA' },
   { trigger: '\\\\(${GREEK}),\\.', replacement: '\\boldsymbol{\\[[0]]}', options: 'rmA' },
   { trigger: '\\\\(${GREEK})\\.,', replacement: '\\boldsymbol{\\[[0]]}', options: 'rmA' },
@@ -134,7 +134,8 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
     },
     options: 'rmA',
     priority: -1,
-    description: 'Subscript from a digit typed after a letter'
+    description: 'Subscript from a digit typed after a letter',
+    example: 'x2'
   },
   // x_{3}4 gives x_{34}
   {
@@ -241,7 +242,8 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   {
     trigger: /par([0-9])/,
     replacement: '\\frac{ \\partial^{[[0]]} ${0:y} }{ \\partial ${1:x}^{[[0]]} } $2',
-    options: 'mA'
+    options: 'mA',
+    example: 'par2'
   },
   {
     trigger: 'parn',
@@ -251,11 +253,12 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   {
     trigger: /pa([A-Za-z])([A-Za-z])/,
     replacement: '\\frac{ \\partial [[0]] }{ \\partial [[1]] } ',
-    options: 'rm'
+    options: 'rm',
+    example: 'paxy'
   },
   { trigger: 'ddt', replacement: '\\frac{d}{dt} ', options: 'mA' },
 
-  { trigger: /([^\\])int/, replacement: '[[0]]\\int', options: 'mA', priority: -1 },
+  { trigger: /([^\\])int/, replacement: '[[0]]\\int', options: 'mA', priority: -1, example: ' int' },
   { trigger: '\\int', replacement: '\\int $0 \\, d${1:x} $2', options: 'm' },
   {
     trigger: 'dint',
@@ -273,7 +276,8 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   {
     trigger: /([^\\])(arcsin|sin|arccos|cos|arctan|tan|csc|sec|cot)/,
     replacement: '[[0]]\\[[1]]',
-    options: 'rmA'
+    options: 'rmA',
+    example: ' sin'
   },
   {
     trigger: /(arccsc|arcsec|arccot)/,
@@ -306,15 +310,17 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
   {
     trigger: /([pbBvV]mat)/,
     replacement: '\\begin{[[0]]rix}\n$0\n\\end{[[0]]rix}',
-    options: 'rMA'
+    options: 'rMA',
+    example: 'pmat'
   },
   {
     trigger: /(matrix|cases|array)/,
     replacement: '\\begin{[[0]]}\n$0\n\\end{[[0]]}',
-    options: 'rMA'
+    options: 'rMA',
+    example: 'cases'
   },
-  { trigger: /([pbBvV]mat)/, replacement: '\\begin{[[0]]rix}$0\\end{[[0]]rix}', options: 'rnA' },
-  { trigger: /(matrix|cases|array)/, replacement: '\\begin{[[0]]}$0\\end{[[0]]}', options: 'rnA' },
+  { trigger: /([pbBvV]mat)/, replacement: '\\begin{[[0]]rix}$0\\end{[[0]]rix}', options: 'rnA', example: 'pmat' },
+  { trigger: /(matrix|cases|array)/, replacement: '\\begin{[[0]]}$0\\end{[[0]]}', options: 'rnA', example: 'cases' },
   { trigger: 'align', replacement: '\\begin{aligned}\n$0\n\\end{aligned}', options: 'MA' },
   { trigger: 'align', replacement: '\\begin{aligned}$0\\end{aligned}', options: 'nA' },
 
@@ -349,6 +355,7 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
       return `\\begin{pmatrix}\n${rows.join(' \\\\\n')}\n\\end{pmatrix}`
     },
     options: 'mA',
-    description: 'Identity matrix'
+    description: 'Identity matrix',
+    example: 'iden3'
   }
 ]

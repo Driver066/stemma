@@ -1,0 +1,254 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { joinPath, parentDir } from '../../../shared/paths'
+import { BLOCK_FILE, findLocations } from '../../../shared/run'
+import type { RunRequest } from '../../../shared/run'
+import type { RevealTarget } from '../editor/registry'
+import { t } from '../i18n'
+import {
+  clearOutput,
+  runAgain,
+  sendInput,
+  setOutputOpen,
+  stopRun,
+  useOutput
+} from '../run/runs'
+import type { OutputItem, RunView } from '../run/runs'
+
+const HEIGHT_KEY = 'stemma.outputHeight'
+const MIN_HEIGHT = 80
+
+function storedHeight(): number {
+  const stored = Number(localStorage.getItem(HEIGHT_KEY))
+  return Number.isFinite(stored) && stored >= MIN_HEIGHT ? stored : 220
+}
+
+function seconds(ms: number): string {
+  return t('output.time', { seconds: (ms / 1000).toFixed(ms < 10_000 ? 2 : 1) })
+}
+
+function statusOf(run: RunView): string {
+  if (run.running) return t('output.running')
+  if (run.stopped) return t('output.stopped', { time: seconds(run.ms) })
+  if (run.code === null) return t('output.ended', { time: seconds(run.ms) })
+  return t('output.exited', { code: String(run.code), time: seconds(run.ms) })
+}
+
+/**
+ * Where a file named in the output is, as candidates in order: next to the
+ * file that ran, or from the workspace root. The code of a block points
+ * into its note.
+ */
+function targetsOf(
+  request: RunRequest,
+  file: string,
+  line: number,
+  column: number | undefined
+): { path: string; target: RevealTarget }[] {
+  const { source } = request
+  const target: RevealTarget = { line, ...(column ? { column: column - 1 } : {}) }
+  if (source.kind === 'block') {
+    if (file !== BLOCK_FILE[request.language]) return []
+    return [{ path: source.note, target: { ...target, line: source.line + line - 1 } }]
+  }
+  const clean = file.replace(/^\.\//, '')
+  const candidates = [joinPath(parentDir(source.path), clean), clean]
+  return [...new Set(candidates)].map((path) => ({ path, target }))
+}
+
+/** Text of the output, with the places in the code that it names as links. */
+function Linked({
+  text,
+  request,
+  onOpen
+}: {
+  text: string
+  request: RunRequest
+  onOpen(path: string, target: RevealTarget): void
+}) {
+  const locations = findLocations(text).filter(
+    (location) => targetsOf(request, location.file, location.line, location.column).length > 0
+  )
+  if (locations.length === 0) return <>{text}</>
+  const parts: ReactNode[] = []
+  let at = 0
+  for (const [index, location] of locations.entries()) {
+    if (location.from < at) continue
+    parts.push(text.slice(at, location.from))
+    const open = async (): Promise<void> => {
+      for (const { path, target } of targetsOf(request, location.file, location.line, location.column)) {
+        const exists = await window.stemma.fs.mtime(path).catch(() => null)
+        if (exists !== null) {
+          onOpen(path, target)
+          return
+        }
+      }
+    }
+    parts.push(
+      <button key={index} type="button" className="output-link" onClick={() => void open()}>
+        {text.slice(location.from, location.to)}
+      </button>
+    )
+    at = location.to
+  }
+  parts.push(text.slice(at))
+  return <>{parts}</>
+}
+
+function Item({
+  item,
+  request,
+  onOpen
+}: {
+  item: OutputItem
+  request: RunRequest
+  onOpen(path: string, target: RevealTarget): void
+}) {
+  switch (item.kind) {
+    case 'step':
+      return <span className="output-step">{`$ ${item.text}\n`}</span>
+    case 'note':
+      return <span className="output-note" data-tone={item.tone}>{`${item.text}\n`}</span>
+    case 'input':
+      return <span className="output-input">{`${item.text}\n`}</span>
+    case 'output':
+      return (
+        <span className="output-text" data-stream={item.stream}>
+          <Linked text={item.text} request={request} onOpen={onOpen} />
+        </span>
+      )
+  }
+}
+
+/** The panel below the editors that shows what a run printed. */
+export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: RevealTarget): void }) {
+  const { open, run } = useOutput()
+  const [height, setHeight] = useState(storedHeight)
+  const [input, setInput] = useState('')
+  const body = useRef<HTMLPreElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // Follows new output while the view is at the bottom.
+  const following = useRef(true)
+
+  useLayoutEffect(() => {
+    const node = body.current
+    if (node && following.current) node.scrollTop = node.scrollHeight
+  }, [run?.items])
+
+  // A new run starts at the bottom. The editor keeps the focus, so that
+  // the same key runs the code again.
+  useEffect(() => {
+    following.current = true
+  }, [run?.id])
+
+  if (!open) return null
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = height
+    const max = Math.max(MIN_HEIGHT, window.innerHeight - 200)
+    let latest = startHeight
+    const move = (moveEvent: PointerEvent): void => {
+      latest = Math.min(max, Math.max(MIN_HEIGHT, startHeight + startY - moveEvent.clientY))
+      setHeight(latest)
+    }
+    const up = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      localStorage.setItem(HEIGHT_KEY, String(Math.round(latest)))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  const waitingForInput = run?.running === true && run.request.action === 'run'
+
+  return (
+    <section className="output-panel" style={{ height }} aria-label={t('output.title')}>
+      <div className="output-resize" onPointerDown={startResize} />
+      <header className="output-header">
+        <span className="output-title">{t('output.title')}</span>
+        {run && <span className="output-name">{run.title}</span>}
+        {run && (
+          <span className="output-status" data-state={run.running ? 'running' : run.code === 0 ? 'ok' : 'failed'} role="status">
+            {statusOf(run)}
+          </span>
+        )}
+        <span className="output-spacer" />
+        {run?.running ? (
+          <button type="button" className="output-button" onClick={stopRun}>
+            {t('output.stop')}
+          </button>
+        ) : (
+          run && (
+            <button type="button" className="output-button" onClick={runAgain}>
+              {t('output.rerun')}
+            </button>
+          )
+        )}
+        <button type="button" className="output-button" onClick={clearOutput} disabled={!run || run.items.length === 0}>
+          {t('output.clear')}
+        </button>
+        <button
+          type="button"
+          className="icon-button output-close"
+          title={t('output.close')}
+          aria-label={t('output.close')}
+          onClick={() => setOutputOpen(false)}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </header>
+      <pre
+        ref={body}
+        className="output-body"
+        tabIndex={0}
+        onScroll={(event) => {
+          const node = event.currentTarget
+          following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 24
+        }}
+      >
+        {run ? (
+          run.items.map((item, index) => (
+            <Item key={index} item={item} request={run.request} onOpen={onOpenFile} />
+          ))
+        ) : (
+          <span className="output-empty">{t('output.empty')}</span>
+        )}
+      </pre>
+      {waitingForInput && (
+        <form
+          className="output-input-row"
+          onSubmit={(event) => {
+            event.preventDefault()
+            sendInput(input)
+            setInput('')
+          }}
+        >
+          <span aria-hidden="true">›</span>
+          <input
+            ref={inputRef}
+            value={input}
+            placeholder={t('output.input')}
+            aria-label={t('output.input')}
+            spellCheck={false}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              // Ctrl+D ends the input, as in a terminal.
+              if (event.key === 'd' && event.ctrlKey && !event.metaKey) {
+                event.preventDefault()
+                sendInput(null)
+              }
+            }}
+          />
+          <button type="button" className="output-button" onClick={() => sendInput(null)}>
+            {t('output.endInput')}
+          </button>
+        </form>
+      )}
+    </section>
+  )
+}

@@ -1,15 +1,53 @@
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
+import { runLanguageOfFile } from '../../../shared/run'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
 import { setMode, useMode } from '../editor/modes'
 import { t } from '../i18n'
+import { runActive } from '../run/runs'
+
+const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
+const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
+
+/** The Run and Check buttons for a Python or C++ file in front. */
+function RunButtons({ path }: { path: string }) {
+  const run = `${t('run.run')} (${RUN_KEY})`
+  const check = `${t('run.checkHint')} (${CHECK_KEY})`
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-button check-button"
+        title={check}
+        aria-label={t('run.check')}
+        onClick={() => runActive(path, 'check')}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.5 8.5l3 3 6-7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="icon-button run-button"
+        title={run}
+        aria-label={t('run.run')}
+        onClick={() => runActive(path, 'run')}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M5 3.2v9.6l7.6-4.8z" fill="currentColor" />
+        </svg>
+      </button>
+    </>
+  )
+}
 
 /**
- * The button at the right end of a tab bar that switches the editing mode of
- * the note in front. The switch lasts until the tab is closed or the app
- * quits; the mode that notes open in is chosen in the settings.
+ * The buttons at the right end of a tab bar: Run and Check for code that
+ * can run, and the switch of editing mode for a note. A switch of mode
+ * lasts until the tab is closed or the app quits; the mode that notes open
+ * in is chosen in the settings.
  */
 export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
   // Rendered again when the file in front is renamed, which can change its kind.
@@ -24,7 +62,15 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
   const tabId = activePanel?.id ?? ''
   const mode = useMode(tabId)
   const path = (activePanel?.params as { path?: unknown } | undefined)?.path
-  if (!activePanel || typeof path !== 'string' || fileKind(path) !== 'markdown') return null
+  if (!activePanel || typeof path !== 'string') return null
+  const note = fileKind(path) === 'markdown'
+  if (!note) {
+    return runLanguageOfFile(path) ? (
+      <div className="tab-bar-actions">
+        <RunButtons path={path} />
+      </div>
+    ) : null
+  }
 
   const choose = async (): Promise<void> => {
     const choice = await window.stemma.showContextMenu(
