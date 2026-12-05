@@ -227,3 +227,24 @@ test('works out the math at the cursor with values given earlier in the note', a
   })
   await expect(page.locator('.app-notice')).toContainText('v has no value')
 })
+
+test('checks an equation with units in a quote, and says why math cannot be worked out', async () => {
+  const note = '$3\\,\\mathrm{km} =$\n\n> [!formula]\n> $$\n> 2\\,\\mathrm{s} = 2\\,\\mathrm{s}\n> $$'
+  await openNote(note)
+  // From the end of the note to the end of the equation.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect(page.locator('.app-notice')).toContainText('Both sides are equal: 2 s. Their units agree.')
+
+  await page.keyboard.press(`${modifier}+Home`)
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect(page.locator('.app-notice')).toContainText('The unit “km” is not known')
+  expect(await saved()).toBe(note)
+})

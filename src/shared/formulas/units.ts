@@ -1,5 +1,7 @@
 import type { Expr } from './expression'
 import { evaluate, EvalError } from './evaluate'
+import { base, BASE, DIMENSIONLESS, parseUnit, sameDimension, scale, times } from './unitTable'
+import type { Dimension } from './unitTable'
 
 /**
  * Units and dimensions: reading a unit such as `kg*m/s^2`, and working out
@@ -7,99 +9,8 @@ import { evaluate, EvalError } from './evaluate'
  * whether the sides agree.
  */
 
-/** Powers of kg, m, s, A, K, mol and cd. */
-export type Dimension = readonly number[]
-
-const BASE = ['kg', 'm', 's', 'A', 'K', 'mol', 'cd'] as const
-
-export const DIMENSIONLESS: Dimension = [0, 0, 0, 0, 0, 0, 0]
-
-function base(index: number): Dimension {
-  return DIMENSIONLESS.map((_, i) => (i === index ? 1 : 0))
-}
-
-function times(a: Dimension, b: Dimension, power = 1): Dimension {
-  return a.map((value, i) => value + power * b[i])
-}
-
-function scale(a: Dimension, power: number): Dimension {
-  return a.map((value) => value * power)
-}
-
-export function sameDimension(a: Dimension, b: Dimension): boolean {
-  return a.every((value, i) => Math.abs(value - b[i]) < 1e-9)
-}
-
-const UNITS = new Map<string, Dimension>()
-BASE.forEach((name, index) => UNITS.set(name, base(index)))
-function define(name: string, unit: string): void {
-  UNITS.set(name, parseUnit(unit))
-}
-
-export class UnitError extends Error {}
-
-/** Reads a unit such as `kg*m/s^2`, `N*m^2/kg^2`, `C^2/(N*m^2)` or `1`. */
-export function parseUnit(text: string): Dimension {
-  let index = 0
-  const source = text.replace(/\s+/g, '')
-  const peek = (): string => source[index] ?? ''
-
-  function factor(): Dimension {
-    let value: Dimension
-    if (peek() === '(') {
-      index++
-      value = product()
-      if (peek() !== ')') throw new UnitError(`unit ${text}: expected )`)
-      index++
-    } else {
-      const name = /^[A-Za-z]+|^1/.exec(source.slice(index))
-      if (!name) throw new UnitError(`unit ${text}: unexpected ${peek() || 'end'}`)
-      index += name[0].length
-      if (name[0] === '1') value = DIMENSIONLESS
-      else {
-        const known = UNITS.get(name[0])
-        if (!known) throw new UnitError(`unit ${text}: unknown unit ${name[0]}`)
-        value = known
-      }
-    }
-    if (peek() === '^') {
-      index++
-      const power = /^-?\d+(?:\.\d+)?/.exec(source.slice(index))
-      if (!power) throw new UnitError(`unit ${text}: expected a power`)
-      index += power[0].length
-      value = scale(value, Number(power[0]))
-    }
-    return value
-  }
-
-  function product(): Dimension {
-    let value = factor()
-    while (peek() === '*' || peek() === '/') {
-      const op = source[index++]
-      value = times(value, factor(), op === '*' ? 1 : -1)
-    }
-    return value
-  }
-
-  const result = product()
-  if (index !== source.length) throw new UnitError(`unit ${text}: unexpected ${peek()}`)
-  return result
-}
-
-define('rad', '1')
-define('N', 'kg*m/s^2')
-define('J', 'N*m')
-define('eV', 'J')
-define('W', 'J/s')
-define('Pa', 'N/m^2')
-define('Hz', '1/s')
-define('C', 'A*s')
-define('V', 'W/A')
-define('F', 'C/V')
-define('Ohm', 'V/A')
-define('T', 'N/(A*m)')
-define('Wb', 'T*m^2')
-define('H', 'Wb/A')
+export { BASE, DIMENSIONLESS, parseUnit, parseUnitValue, sameDimension, UnitError } from './unitTable'
+export type { Dimension, UnitValue } from './unitTable'
 
 const SUPERSCRIPT: Record<string, string> = {
   '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '.': '·'
@@ -114,6 +25,30 @@ export function formatDimension(dimension: Dimension): string {
   const top = above.length > 0 ? above.join('·') : '1'
   if (below.length === 0) return top
   return `${top}/${below.length > 1 ? `(${below.join('·')})` : below[0]}`
+}
+
+/** Units with a name that a result is written in when its dimension is theirs exactly. */
+const NAMED = ['N', 'J', 'W', 'Pa', 'C', 'V', 'F', 'Ohm', 'T', 'Wb', 'H'] as const
+
+/**
+ * A dimension as a unit to write after a number in LaTeX, as `\,\mathrm{J}`
+ * or `\,\mathrm{kg\cdot m^{2}/s}`; empty when it has none. With `bare`, only
+ * the unit, as `\mathrm{J}`, and `1` for none.
+ */
+export function dimensionUnitLatex(dimension: Dimension, bare = false): string {
+  if (sameDimension(dimension, DIMENSIONLESS)) return bare ? '1' : ''
+  const named = NAMED.find((name) => sameDimension(parseUnit(name), dimension))
+  let body: string
+  if (named) body = named === 'Ohm' ? '\\Omega' : named
+  else {
+    const part = (index: number, power: number): string =>
+      BASE[index] + (power === 1 ? '' : `^{${Number(power.toFixed(6))}}`)
+    const above = dimension.flatMap((power, i) => (power > 0 ? [part(i, power)] : []))
+    const below = dimension.flatMap((power, i) => (power < 0 ? [part(i, -power)] : []))
+    const top = above.length > 0 ? above.join('\\cdot ') : '1'
+    body = below.length === 0 ? top : `${top}/${below.length > 1 ? `(${below.join('\\cdot ')})` : below[0]}`
+  }
+  return bare ? `\\mathrm{${body}}` : `\\,\\mathrm{${body}}`
 }
 
 /** The units of the symbols, by name; a symbol without one is left out. */
@@ -235,6 +170,8 @@ export function dimensionOf(expr: Expr, units: UnitTable): Maybe {
       const operand = dimensionOf(expr.operand, units)
       return operand === null ? null : times(operand, METRE, -1)
     }
+    case 'unit':
+      return expr.dimension
   }
 }
 
@@ -267,4 +204,110 @@ export function checkDimensions(sides: readonly Expr[], units: UnitTable): Dimen
     known = dimension
   }
   return unknown || known === null ? { kind: 'unknown' } : { kind: 'agree', dimension: known }
+}
+
+/**
+ * The unit of an expression as a function of the unit D of one symbol in
+ * it: `a + k D`, with D's powers counted k times, as m/s · D for `x / t`.
+ */
+interface Affine {
+  a: Dimension
+  k: number
+}
+
+/** That `k D = c` must hold for the expression to make sense. */
+interface Constraint {
+  k: number
+  c: Dimension
+  left: Affine
+  right: Affine
+}
+
+const NONE: Affine = { a: DIMENSIONLESS, k: 0 }
+
+function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Constraint[]): Affine | null {
+  const of = (part: Expr): Affine | null => affineOf(part, units, unknown, constraints)
+  const same = (left: Affine | null, right: Affine | null): void => {
+    if (left && right) constraints.push({ k: left.k - right.k, c: times(right.a, left.a, -1), left, right })
+  }
+  const combine = (left: Affine | null, right: Affine | null, sign: number): Affine | null =>
+    left && right ? { a: times(left.a, right.a, sign), k: left.k + sign * right.k } : null
+  const raise = (base: Affine | null, power: number | null): Affine | null => {
+    if (base && base.k === 0 && sameDimension(base.a, DIMENSIONLESS)) return NONE
+    return base && power !== null ? { a: scale(base.a, power), k: base.k * power } : null
+  }
+  switch (expr.kind) {
+    case 'number':
+      return expr.value === 0 ? null : NONE
+    case 'constant':
+      return NONE
+    case 'symbol': {
+      if (expr.name === unknown) return { a: DIMENSIONLESS, k: 1 }
+      const dimension = units.get(expr.name) ?? dotted(expr.name, units)
+      return dimension ? { a: dimension, k: 0 } : null
+    }
+    case 'add':
+    case 'subtract': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      same(left, right)
+      return left ?? right
+    }
+    case 'multiply':
+    case 'divide':
+      return combine(of(expr.left), of(expr.right), expr.kind === 'multiply' ? 1 : -1)
+    case 'negate':
+      return of(expr.operand)
+    case 'factorial':
+      same(of(expr.operand), NONE)
+      return NONE
+    case 'power': {
+      const base = of(expr.base)
+      same(of(expr.exponent), NONE)
+      return raise(base, exponentValue(expr.exponent))
+    }
+    case 'root': {
+      const index = exponentValue(expr.index)
+      return raise(of(expr.radicand), index === null ? null : 1 / index)
+    }
+    case 'call': {
+      const argument = of(expr.argument)
+      if (expr.fn === 'abs') return argument
+      same(argument, NONE)
+      return NONE
+    }
+    case 'derivative':
+      return combine(of(expr.of), raise(of(expr.by), expr.order), -1)
+    case 'integral':
+      return expr.over.reduce<Affine | null>((result, variable) => combine(result, of(variable), 1), of(expr.integrand))
+    case 'sum':
+      return of(expr.term)
+    case 'nabla':
+      return combine(of(expr.operand), { a: METRE, k: 0 }, -1)
+    case 'unit':
+      return { a: expr.dimension, k: 0 }
+  }
+}
+
+/**
+ * The unit a symbol must have for the sides of an equation, and every sum
+ * and function in it, to agree: from `x + 1\,\mathrm{s} = 3\,\mathrm{s}`,
+ * seconds. Null when nothing in the equation fixes it. Throws a
+ * DimensionError when no unit would do, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`.
+ */
+export function unitOfSymbol(sides: readonly Expr[], unknown: string, units: UnitTable): Dimension | null {
+  const constraints: Constraint[] = []
+  const affine = sides.map((side) => affineOf(side, units, unknown, constraints))
+  for (let i = 1; i < affine.length; i++) {
+    const [left, right] = [affine[0], affine[i]]
+    if (left && right) constraints.push({ k: left.k - right.k, c: times(right.a, left.a, -1), left, right })
+  }
+  const close = (a: Dimension, b: Dimension): boolean => a.every((value, i) => Math.abs(value - b[i]) < 1e-9)
+  const fixing = constraints.find((constraint) => Math.abs(constraint.k) > 1e-9)
+  const dimension = fixing ? fixing.c.map((value) => Number((value / fixing.k).toFixed(9)) || 0) : null
+  for (const constraint of constraints) {
+    if (close(dimension ? scale(dimension, constraint.k) : DIMENSIONLESS, constraint.c)) continue
+    const at = (side: Affine): Dimension => (dimension ? times(side.a, dimension, side.k) : side.a)
+    throw new DimensionError('the terms have different units', at(constraint.left), at(constraint.right))
+  }
+  return dimension
 }

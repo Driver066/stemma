@@ -10,6 +10,7 @@ import { FunctionPanel } from './components/FunctionPanel'
 import { resetFunctions } from './functions'
 import { bindDocsOpener, openDocs } from './docs/docs'
 import type { FormulaPanelHandle } from './components/FormulaPanel'
+import { plainText, symbolLatex } from '../../shared/formulas/calculate'
 import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
 import { evaluateAtCursor } from './formulas/insert'
@@ -40,22 +41,48 @@ import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { bindBrowserTabs } from './browser/tabs'
 
-/** Why the math at the cursor could not be worked out, for the notice. */
-function describeFailure(result: Exclude<MathResult, { ok: true }>): string {
-  switch (result.reason) {
-    case 'missing':
-      return t('evaluate.missing', { symbols: (result.missing ?? []).map(displayName).join(', ') })
-    case 'unreadable':
-      return t('evaluate.unreadable')
-    case 'not-a-number':
-      return t('evaluate.notANumber')
+/** What came of working out the math at the cursor, for the notice; null when a value went in. */
+function describeResult(result: MathResult): string | null {
+  const names = (missing: readonly string[]): string => missing.map(symbolLatex).join(', ')
+  switch (result.kind) {
+    case 'value':
+    case 'solved':
+      return null
+    case 'check': {
+      const sides = result.sides.map(plainText)
+      const units =
+        result.units === 'agree'
+          ? t('evaluate.unitsAgree')
+          : result.units === 'disagree'
+            ? t('evaluate.unitsDisagree')
+            : ''
+      const verdict = result.equal
+        ? t('evaluate.equal', { value: sides[0] })
+        : t('evaluate.notEqual', { sides: sides.join(t('evaluate.against')) })
+      return units ? `${verdict} ${units}` : verdict
+    }
+    case 'failure':
+      switch (result.reason) {
+        case 'missing':
+          return t('evaluate.missing', { symbols: names(result.missing) })
+        case 'too-many-unknowns':
+          return t('evaluate.tooManyUnknowns', { symbols: names(result.missing) })
+        case 'unreadable':
+          if (result.unknownUnit && result.near) return t('evaluate.unknownUnit', { unit: result.near })
+          if (result.near) return t('evaluate.unreadableNear', { part: result.near })
+          return t('evaluate.unreadable')
+        case 'units':
+          return t('evaluate.units', { left: plainText(result.left), right: plainText(result.right) })
+        case 'no-solution':
+          return t('evaluate.noSolution')
+        case 'cannot-work-out':
+          return t('evaluate.cannot')
+        case 'not-a-number':
+          return t('evaluate.notANumber')
+      }
   }
 }
 
-/** A symbol's name as written, from the spaced-out form the parser keeps. */
-function displayName(name: string): string {
-  return name.replace(/ (?=[^a-zA-Z])|(?<=[^a-zA-Z]) /g, '')
-}
 
 type SidebarView = 'files' | 'formulas' | 'functions'
 
@@ -332,7 +359,10 @@ export function App() {
             editDocument(path, (state) => {
               const evaluated = evaluateAtCursor(state)
               if (!evaluated) setNotice(t('evaluate.notInMath'))
-              else if (!evaluated.result.ok) setNotice(describeFailure(evaluated.result))
+              else {
+                const message = describeResult(evaluated.result)
+                if (message) setNotice(message)
+              }
               return evaluated?.change ?? null
             })
             break
