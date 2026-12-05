@@ -27,8 +27,14 @@ export interface MathItem {
   latex: string
   /** Where the math starts in the note. */
   from: number
-  /** The section it is in, counted by headings; 0 before the first, and what is there holds in every section. */
+  /** The section it is in, counted by headings: 0 before the first heading. */
   section: number
+  /**
+   * The sections around it, outermost first: those of the headings above
+   * its own of a higher level, as `# HW 13` above `## Problem 2`. What the
+   * working before a heading knows holds under it. Left out: only section 0.
+   */
+  outer?: readonly number[]
   /** In a `[!given]` callout: definitions and assumptions, not working. */
   given: boolean
   /** Marked not to be checked. */
@@ -59,6 +65,8 @@ interface Knowledge {
   ranges: Map<string, Range>
   /** Equations written so far, oldest first, as `\frac{T}{m} = \frac59 g`. */
   equations: Equation[]
+  /** A hash of the math all this was read from, for caching what steps are found to be. */
+  context: number
 }
 
 interface Equation {
@@ -76,6 +84,9 @@ interface Mode {
   facts: boolean
   constraint?: Constraint
 }
+
+/** A mode in which only whether the claim holds matters: two points where it fails settle it. */
+const QUICK = { quick: true }
 
 /** `x = expr`, or `F(t) = expr` for a function. */
 interface Fact {
@@ -179,9 +190,14 @@ interface Trial {
 type Verdict = { kind: 'holds' } | { kind: 'fails'; sample: Sample | null } | { kind: 'unknown' }
 
 class Checker {
-  private readonly next: () => number
+  private next: () => number
 
   constructor(seed: number) {
+    this.next = random(seed)
+  }
+
+  /** Starts the random values afresh, so that a step is checked the same way wherever it is. */
+  reseed(seed: number): void {
     this.next = random(seed)
   }
 
@@ -213,7 +229,7 @@ class Checker {
     return { base: [...base], derived }
   }
 
-  private run(trial: Trial, knowledge: Knowledge, mode: Mode, signs: Signs): Verdict {
+  private run(trial: Trial, knowledge: Knowledge, mode: Mode, signs: Signs, { quick = false } = {}): Verdict {
     const { facts: useFacts, constraint } = mode
     const symbols = constraint
       ? [...new Set([...trial.symbols, ...symbolsIn(constraint.left), ...symbolsIn(constraint.right)])]
@@ -223,7 +239,9 @@ class Checker {
     let valid = 0
     let failed = 0
     let sample: Sample | null = null
-    for (let i = 0; i < trial.samples; i++) {
+    // Points where the claim cannot be told, as where a logarithm is of a
+    // negative number, are made up for with more, up to three times as many.
+    for (let i = 0; i < trial.samples * 3 && valid < trial.samples; i++) {
       const values = sampleValues(sampled, this.next, knowledge.ranges, signs)
       const functions = new Map<string, (x: number) => number>()
       for (const name of trial.functions) {
@@ -275,6 +293,7 @@ class Checker {
       valid++
       if (!result) {
         failed++
+        if (quick && failed >= 2) return { kind: 'fails', sample: null }
         if (sample === null && trial.describe && failedAt) {
           try {
             sample = trial.describe(failedAt, functions)
@@ -360,19 +379,24 @@ class Checker {
     const withFacts = this.closure(trial.symbols, knowledge, true).derived.length > 0 ||
       [...trial.functions].some((name) => knowledge.facts.get(name)?.param !== undefined)
     const modes: Mode[] = withFacts ? [{ facts: false }, { facts: true }] : [{ facts: false }]
+    // The example shown comes from the mode that knows most: with the facts put in.
     let failure: Verdict | null = null
     for (const mode of modes) {
       const verdict = this.run(trial, knowledge, mode, { kind: 'mixed' })
       if (verdict.kind === 'holds') return verdict
-      if (verdict.kind === 'fails' && failure === null) failure = verdict
+      if (verdict.kind === 'fails') failure = verdict
     }
     if (failure === null) return { kind: 'unknown' }
     const constrained = this.constrained(trial, knowledge)
     for (const mode of constrained) {
-      if (this.run(trial, knowledge, mode, { kind: 'mixed' }).kind === 'holds') return { kind: 'holds' }
+      if (this.run(trial, knowledge, mode, { kind: 'mixed' }, QUICK).kind === 'holds') return { kind: 'holds' }
     }
+    // An example with positive values reads more naturally, when there is one.
+    let positive: Sample | null = null
     for (const mode of [...modes, ...constrained]) {
-      if (this.run(trial, knowledge, mode, { kind: 'positive' }).kind !== 'holds') continue
+      const verdict = this.run(trial, knowledge, mode, { kind: 'positive' }, mode.constraint ? QUICK : {})
+      if (verdict.kind === 'fails' && verdict.sample && !mode.constraint) positive = verdict.sample
+      if (verdict.kind !== 'holds') continue
       const { base } = this.closure(trial.symbols, knowledge, mode.facts)
       const free = base.filter((name) => !knowledge.ranges.has(name) && !isVectorName(name) && name !== mode.constraint?.unknown)
       const names = free.filter(
@@ -380,7 +404,7 @@ class Checker {
       )
       return { kind: 'negative', names: names.length > 0 ? names : free }
     }
-    return failure
+    return positive ? { kind: 'fails', sample: positive } : failure
   }
 }
 
@@ -435,6 +459,8 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     const r = readSide(right.text, functions)
     if (!l || !r) continue
     const symbols = [...new Set([...symbolsIn(l), ...symbolsIn(r)])]
+    // A name cannot be a function and a number at once, as m in `m(u \ln\frac{M}{m})`.
+    if (symbols.some((name) => functions.has(name))) continue
     // The imaginary unit: complex values are not checked yet.
     if (symbols.includes('i')) return null
     const trial: Trial = {
@@ -703,25 +729,57 @@ function usedIn(name: string, later: readonly string[]): boolean {
   return later.some((latex) => ` ${canonicalText(latex)} `.includes(needle))
 }
 
+/** A 32-bit FNV-1a hash of `text`, carried on from `seed`. */
+function hashOf(text: string, seed = 0x811c9dc5): number {
+  let hash = seed >>> 0
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/**
+ * What steps were found to be, by the math they were checked with, so that
+ * checking a note again after an edit only checks what the edit changed.
+ */
+export type StepCache = Map<string, unknown>
+
 /** Checks the working of a note's math, in order. */
-export function checkMath(items: readonly MathItem[], seed = 1): Finding[] {
-  const checker = new Checker(seed)
+export function checkMath(items: readonly MathItem[], cache: StepCache = new Map()): Finding[] {
+  const checker = new Checker(1)
   const findings: Finding[] = []
-  let preamble: Knowledge = { facts: new Map(), ranges: new Map(), equations: [] }
-  let knowledge: Knowledge = preamble
+  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], context: 0x811c9dc5 })
+  /** Works out `compute` with random values of its own, or takes it from the cache. */
+  const cached = <T>(key: string, compute: () => T): T => {
+    if (cache.has(key)) return cache.get(key) as T
+    checker.reseed(hashOf(key))
+    const value = compute()
+    cache.set(key, value)
+    return value
+  }
+  /** What each section knew when the next began. */
+  const known = new Map<number, Knowledge>()
+  let knowledge = fresh()
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
 
   for (let index = 0; index < items.length; index++) {
     const item = items[index]
     if (item.section !== section) {
-      if (section === 0) preamble = knowledge
+      known.set(section, knowledge)
       section = item.section
-      knowledge = { facts: new Map(preamble.facts), ranges: new Map(preamble.ranges), equations: [...preamble.equations] }
+      const outer = [...(item.outer ?? [0])].reverse().find((id) => known.has(id) && id !== section)
+      const from = outer === undefined ? undefined : known.get(outer)
+      knowledge = from
+        ? { facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], context: from.context }
+        : fresh()
       last = null
     }
     const at = (side: Side): { from: number; to: number } => ({ from: item.from + side.from, to: item.from + side.to })
 
+    const context = `${knowledge.context}\u0001${item.latex}\u0001`
+    knowledge.context = hashOf((item.given ? 'given:' : '') + item.latex, knowledge.context)
     const ranges = rangesIn(item.latex)
     if (ranges) {
       for (const [name, range] of ranges) knowledge.ranges.set(name, range)
@@ -749,8 +807,8 @@ export function checkMath(items: readonly MathItem[], seed = 1): Finding[] {
             pairs.push({ left: statement.sides[i], right: statement.sides[i + 1], relation: statement.relations[i] })
           }
         }
-        for (const { left, right, relation } of pairs) {
-          const verdict = checkStep(checker, knowledge, left, right, relation)
+        for (const [p, { left, right, relation }] of pairs.entries()) {
+          const verdict = cached(`${context}${s}:${p}`, () => checkStep(checker, knowledge, left, right, relation))
           if (!verdict) continue
           if (verdict.kind === 'fails') {
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx' })
@@ -762,8 +820,9 @@ export function checkMath(items: readonly MathItem[], seed = 1): Finding[] {
         if (s > 0 && links[s - 1] !== 'none') {
           const given = statements[s - 1]
           const span = { from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to }
-          const forward = checkImplication(checker, knowledge, given, statement)
-          const backward = links[s - 1] === 'iff' ? checkImplication(checker, knowledge, statement, given) : null
+          const forward = cached(`${context}${s}:then`, () => checkImplication(checker, knowledge, given, statement))
+          const backward =
+            links[s - 1] === 'iff' ? cached(`${context}${s}:back`, () => checkImplication(checker, knowledge, statement, given)) : null
           for (const verdict of [forward, backward]) {
             if (!verdict) continue
             if (verdict.kind === 'fails') {

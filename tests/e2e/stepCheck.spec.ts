@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  '# HW 13',
+  '',
+  '$$',
+  'v = u\\ln\\frac{M}{m}',
+  '$$',
+  '',
+  '## Problem 1',
+  '',
+  '> [!given]',
+  '> $k := 2$',
+  '',
+  '$$',
+  'y = \\sqrt{x^2} = x',
+  '$$',
+  '',
+  '$$',
+  'a = (b + c)^2 = b^2 + c^2',
+  '$$',
+  '',
+  '$$',
+  'K = \\frac12 m v^2 = \\frac12 u^2 m \\ln^2\\frac{M}{m}',
+  '$$',
+  '',
+  '## Problem 2',
+  '',
+  'Momentum is $p = mv = 2mv$ here.',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('hw13.md')
+const flagged = () => panel().locator('.cm-math-flagged')
+
+async function openNote(): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'hw13.md'), NOTE)
+  await treeItem('hw13.md').click()
+  await panel().getByText('last line').click()
+}
+
+/** Hovers over the marked step in the source being shown. */
+async function hoverMark(): Promise<void> {
+  const mark = panel().locator('.cm-lintRange-error, .cm-lintRange-warning').first()
+  await expect(mark).toBeVisible()
+  await mark.hover()
+  await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
+}
+
+test('marks the steps that are wrong, and nothing else', async () => {
+  await openNote()
+  // The square that lost its middle term, the step that holds for positive x only, and 2mv.
+  await expect(flagged()).toHaveCount(3)
+  await expect(flagged().nth(0)).toContainText('x')
+  await expect(flagged().nth(1)).toContainText('b')
+  await expect(flagged().nth(2)).toContainText('2mv')
+  // The definition in the Given callout shows as ≔.
+  await expect(panel().locator('.cm-callout-gray .cm-math-inline')).toContainText('≔')
+  // The kinetic energy that uses v from above the problem is right.
+  await expect(panel().locator('.cm-math', { hasText: 'K' }).first()).not.toHaveClass(/cm-math-flagged/)
+})
+
+test('says why a step is wrong, and leaves it alone when told to', async () => {
+  await openNote()
+  await expect(flagged()).toHaveCount(3)
+  // The cursor at the start of the formula shows its source.
+  await panel().getByText('Momentum is').click()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 'Momentum is '.length; i++) await page.keyboard.press('ArrowRight')
+  await hoverMark()
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('The two sides of this step are not equal.')
+  await page.locator('.cm-tooltip-lint .cm-diagnosticAction', { hasText: 'Ignore' }).click()
+  await expect.poll(() => readFile('hw13.md')).toContain('$p = mv = 2mv$%%nocheck%%')
+  await panel().getByText('last line').click()
+  await expect(flagged()).toHaveCount(2)
+})
+
+test('writes that a symbol is positive into the problem’s Given callout', async () => {
+  await openNote()
+  await expect(flagged()).toHaveCount(3)
+  await panel().locator('.cm-math-display', { hasText: 'x' }).first().click()
+  await hoverMark()
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('only holds when x is positive')
+  await page.locator('.cm-tooltip-lint .cm-diagnosticAction', { hasText: 'Assume positive' }).click()
+  await expect.poll(() => readFile('hw13.md')).toContain('> [!given]\n> $k := 2$\n> $x > 0$\n')
+  await panel().getByText('last line').click()
+  await expect(flagged()).toHaveCount(2)
+})

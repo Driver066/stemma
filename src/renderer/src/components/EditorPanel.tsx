@@ -43,6 +43,7 @@ import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
 import { remeasureOnResize } from '../editor/remeasure'
+import { stepCheck } from '../editor/stepCheck'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
@@ -126,6 +127,7 @@ function kindExtensions(
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
     kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, tableEditing] : [],
+    kind === 'markdown' && settings.checkSteps ? stepCheck(() => getSettings().checkSteps) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -177,6 +179,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     noteLineNumbers,
     mathSnippets: snippetsOn,
     codeCompletion,
+    checkSteps,
     formatBar: showFormatBar
   } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
@@ -523,7 +526,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion])
+  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

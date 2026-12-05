@@ -37,6 +37,7 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - Vectors written with arrows or in bold, as you choose (done)
 - Mark a formula in your own notes with a `> [!formula] Name` callout to add it to your personal library (done)
 - Numeric and dimensional checks: fill in values to work out the remaining symbol, see whether the units of both sides agree, and work out the math at the cursor with Cmd/Ctrl+Shift+E (done)
+- Step-by-step checking of the working in notes: each `=` after the first in a chain, and what follows `\Rightarrow`, is compared at random values with the definitions and equations written earlier under the same headings, and a step that is wrong, or only right for positive values, is marked with an example. Math in a `> [!given]` callout is taken as known, `:=` marks a definition and shows as ≔, and `%%nocheck%%` after a formula leaves it alone (done)
 
 **Programming**
 

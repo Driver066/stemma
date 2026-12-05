@@ -265,3 +265,11 @@ export function withLinePrefix(expansion: FormulaExpansion, prefix: string): For
     stops: expansion.stops.map((stop) => ({ ...stop, from: shift(stop.from), to: shift(stop.to) }))
   }
 }
+
+/**
+ * Math as it is typeset: a definition written `:=` shows as `≔`, with the
+ * colon centred on the equals sign as in print. The source keeps `:=`.
+ */
+export function typesetDefinitions(tex: string): string {
+  return tex.replace(/(?<!\\):=/g, '\\coloneqq ')
+}

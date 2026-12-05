@@ -100,7 +100,9 @@ export const BUILT_IN_CALLOUTS: Readonly<Record<string, CalloutKind>> = {
   exercise: { color: 'orange', icon: 'pencil' },
   problem: { color: 'orange', icon: 'pencil' },
   solution: { color: 'green', icon: 'check' },
-  formula: { color: 'teal', icon: 'sigma' }
+  formula: { color: 'teal', icon: 'sigma' },
+  /** What a problem gives: definitions and assumptions, which the working may use and which are not checked. */
+  given: { color: 'gray', icon: 'clipboard' }
 }
 
 /** The kinds that Obsidian itself knows, for completing `> [!`; the others are aliases or the app's own. */

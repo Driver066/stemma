@@ -138,7 +138,8 @@ export const CALLOUT_TYPES: { type: string; label: Label }[] = [
   { type: 'danger', label: { en: 'Danger', zh: '危险' } },
   { type: 'success', label: { en: 'Success', zh: '完成' } },
   { type: 'quote', label: { en: 'Quote', zh: '引文' } },
-  { type: 'formula', label: { en: 'Formula', zh: '公式' } }
+  { type: 'formula', label: { en: 'Formula', zh: '公式' } },
+  { type: 'given', label: { en: 'Given', zh: '已知' } }
 ]
 for (const { type, label } of CALLOUT_TYPES) {
   add(`md.callout.${type}`, label.en, label.zh, { kind: 'callout', type }, `> [!${type}]`)
