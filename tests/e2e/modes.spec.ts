@@ -233,8 +233,12 @@ test('applies the text size and the title setting to open notes', async () => {
   await settingsPage('Appearance')
   const slider = page.getByRole('slider', { name: 'Text size' })
   await slider.focus()
-  for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowRight')
-  await expect(slider).toHaveValue('20')
+  // One step at a time, as a person presses keys: a step taken before the
+  // last one is shown would start from the value before it.
+  for (const size of ['17', '18', '19', '20']) {
+    await page.keyboard.press('ArrowRight')
+    await expect(slider).toHaveValue(size)
+  }
   await settingsPage('Editor')
   await page.getByRole('switch', { name: 'Show the title above a note' }).uncheck()
   await expect

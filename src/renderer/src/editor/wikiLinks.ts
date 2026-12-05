@@ -129,6 +129,9 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
     end: number,
     inPlace: boolean
   ): void => {
+    // A view plugin may not replace a line break, so a picture whose source
+    // goes over two lines is shown after it.
+    if (inPlace && state.doc.lineAt(start).number !== state.doc.lineAt(end).number) inPlace = false
     const widget = new ImageWidget(workspaceFileUrl(path, fileVersion(path)), alt, size, !inPlace)
     decorations.push(
       inPlace ? Decoration.replace({ widget }).range(start, end) : Decoration.widget({ widget, side: 1 }).range(end)

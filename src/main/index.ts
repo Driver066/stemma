@@ -803,8 +803,11 @@ async function fileForUrl(url: URL): Promise<string | null> {
   if (url.host === 'workspace') {
     return workspaceRoot ? resolveInside(workspaceRoot, parts.join('/')) : null
   }
-  if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0]) && !parts.includes('..')) {
-    return path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), ...parts)
+  if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
+    // Checked after decoding, since an encoded slash would hide a `..`.
+    const folder = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), parts[0])
+    const file = path.resolve(folder, ...parts.slice(1))
+    return file.startsWith(folder + path.sep) ? file : null
   }
   return null
 }

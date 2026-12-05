@@ -1,13 +1,16 @@
+import { StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import {
   attachmentFolder,
+  attachmentName,
   freePath,
   isImage,
   markdownAddressFor,
   pastedImageName,
   wikiTargetFor
 } from '../../../shared/links'
+import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { diskChanges, notices } from '../fileOps'
 import { t } from '../i18n'
@@ -39,7 +42,9 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
 function linkTo(path: string, from: string, config: VaultConfig): string {
   const embed = isImage(path) || /\.pdf$/i.test(path)
   if (config.useMarkdownLinks) {
-    return `${embed ? '!' : ''}[](${markdownAddressFor(path, from)})`
+    // A plain link needs text of its own, or live preview would show nothing.
+    const label = embed ? '' : baseName(path).replace(/[[\]]/g, '')
+    return `${embed ? '!' : ''}[${label}](${markdownAddressFor(path, from)})`
   }
   return `${embed ? '!' : ''}[[${wikiTargetFor(path, workspaceFiles())}]]`
 }
@@ -49,7 +54,8 @@ async function saveFiles(files: { name: string; data: Uint8Array }[], from: stri
   await refreshFiles()
   const folder = attachmentFolder(config.attachmentFolderPath, from)
   const saved: string[] = []
-  for (const file of files) {
+  for (const { name: written, data } of files) {
+    const file = { name: attachmentName(written), data }
     const taken = [...workspaceFiles(), ...saved]
     let path = freePath(folder, file.name, taken)
     try {
@@ -72,17 +78,59 @@ async function saveFiles(files: { name: string; data: Uint8Array }[], from: stri
   return saved
 }
 
-/** Writes links to `paths` at `pos`, or in place of the selection, and puts the cursor after them. */
-function insertLinks(view: EditorView, paths: string[], config: VaultConfig, pos?: number): void {
-  if (paths.length === 0) return
+/**
+ * Where pasted or dropped files go, kept in step with edits made while the
+ * files are saved, by an id for each paste or drop.
+ */
+interface Place {
+  id: number
+  from: number
+  to: number
+}
+
+const addPlace = StateEffect.define<Place>()
+const removePlace = StateEffect.define<number>()
+
+const places = StateField.define<Place[]>({
+  create: () => [],
+  update(value, tr) {
+    let next = tr.docChanged
+      ? value.map((place) => ({
+          id: place.id,
+          from: tr.changes.mapPos(place.from, -1),
+          to: tr.changes.mapPos(place.to, 1)
+        }))
+      : value
+    for (const effect of tr.effects) {
+      if (effect.is(addPlace)) next = [...next, effect.value]
+      else if (effect.is(removePlace)) next = next.filter((place) => place.id !== effect.value)
+    }
+    return next
+  }
+})
+
+let nextPlace = 1
+
+/** Remembers the range from `from` to `to` until the links for it are written. */
+function holdPlace(view: EditorView, from: number, to: number): number {
+  const id = nextPlace++
+  view.dispatch({ effects: addPlace.of({ id, from, to }) })
+  return id
+}
+
+/** Writes links to `paths` where the paste or drop `id` was, and puts the cursor after them. */
+function insertLinks(view: EditorView, paths: string[], config: VaultConfig, id: number): void {
+  const place = view.state.field(places, false)?.find((candidate) => candidate.id === id)
+  if (!place || paths.length === 0) {
+    view.dispatch({ effects: removePlace.of(id) })
+    return
+  }
   const from = view.state.facet(notePath)()
   const text = paths.map((path) => linkTo(path, from, config)).join('\n')
-  // The text may have changed while the files were saved.
-  const at = pos === undefined ? undefined : Math.min(pos, view.state.doc.length)
-  const range = at === undefined ? view.state.selection.main : { from: at, to: at }
   view.dispatch({
-    changes: { from: range.from, to: range.to, insert: text },
-    selection: { anchor: range.from + text.length },
+    changes: { from: place.from, to: place.to, insert: text },
+    selection: { anchor: place.from + text.length },
+    effects: removePlace.of(id),
     userEvent: 'input.paste',
     scrollIntoView: true
   })
@@ -99,6 +147,8 @@ function onPaste(event: ClipboardEvent, view: EditorView): boolean {
   event.preventDefault()
   const from = view.state.facet(notePath)()
   const now = new Date()
+  const { main } = view.state.selection
+  const id = holdPlace(view, main.from, main.to)
   void (async () => {
     const config = await vaultConfig()
     // A copied picture file keeps its name; a screenshot gets a dated one.
@@ -107,7 +157,7 @@ function onPaste(event: ClipboardEvent, view: EditorView): boolean {
         read(file, file.name && file.name !== 'image.png' ? file.name : pastedImageName(now, IMAGE_EXTENSIONS[file.type]))
       )
     )
-    insertLinks(view, await saveFiles(files, from, config), config)
+    insertLinks(view, await saveFiles(files, from, config), config, id)
   })()
   return true
 }
@@ -119,23 +169,25 @@ function onDrop(event: DragEvent, view: EditorView): boolean {
   const workspacePath = transfer.getData(WORKSPACE_PATH_TYPE)
   if (workspacePath) {
     event.preventDefault()
-    void vaultConfig().then((config) => insertLinks(view, [workspacePath], config, pos))
+    const id = holdPlace(view, pos, pos)
+    void vaultConfig().then((config) => insertLinks(view, [workspacePath], config, id))
     return true
   }
   const dropped = [...transfer.files]
   if (dropped.length === 0) return false
   event.preventDefault()
   const from = view.state.facet(notePath)()
+  const id = holdPlace(view, pos, pos)
   void (async () => {
     const config = await vaultConfig()
     const files = await Promise.all(dropped.map((file) => read(file, file.name || 'file')))
-    insertLinks(view, await saveFiles(files, from, config), config, pos)
+    insertLinks(view, await saveFiles(files, from, config), config, id)
   })()
   return true
 }
 
 /** Pasting and dropping files into a note. */
-export const attachments: Extension = EditorView.domEventHandlers({
+export const attachments: Extension = [places, EditorView.domEventHandlers({
   paste: onPaste,
   drop: onDrop,
   dragover(event) {
@@ -145,4 +197,4 @@ export const attachments: Extension = EditorView.domEventHandlers({
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
     return false
   }
-})
+})]
