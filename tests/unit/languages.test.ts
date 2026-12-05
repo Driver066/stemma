@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileKind, isProse } from '../../src/renderer/src/editor/languages'
+import { codeLanguage, fileKind, isProse } from '../../src/renderer/src/editor/languages'
 
 describe('fileKind', () => {
   it.each([
@@ -24,5 +24,29 @@ describe('isProse', () => {
     expect(isProse('latex')).toBe(true)
     expect(isProse('python')).toBe(false)
     expect(isProse('cpp')).toBe(false)
+  })
+})
+
+describe('codeLanguage', () => {
+  it.each([
+    ['python', 'python'],
+    ['py', 'python'],
+    ['Python title="demo.py"', 'python'],
+    ['{.python .numberLines}', 'python'],
+    ['c++', 'cpp'],
+    ['cpp', 'cpp'],
+    ['c', 'cpp'],
+    ['tex', 'latex'],
+    ['bash', 'shell'],
+    ['js', 'javascript'],
+    ['matlab', 'matlab']
+  ])('a block marked %s is highlighted as %s', (info, name) => {
+    expect(codeLanguage(info)?.name).toBe(name)
+  })
+
+  it('leaves blocks without a known language plain', () => {
+    expect(codeLanguage('')).toBeNull()
+    expect(codeLanguage('klingon')).toBeNull()
+    expect(codeLanguage('   ')).toBeNull()
   })
 })

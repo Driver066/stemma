@@ -7,7 +7,7 @@ import {
   indentOnInput,
   indentUnit
 } from '@codemirror/language'
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
+import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import type { FileKind } from '../editor/languages'
@@ -55,7 +56,7 @@ function baseExtensions(): Extension[] {
     bracketMatching(),
     closeBrackets(),
     highlightSelectionMatches(),
-    search({ top: true }),
+    findBar(),
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
     keymap.of([
@@ -80,12 +81,14 @@ function kindExtensions(
   title: Extension
 ): Extension[] {
   const prose = isProse(kind)
+  const settings = getSettings()
+  const numbered = [lineNumbers(), highlightActiveLineGutter()]
   return [
     prose
-      ? EditorView.lineWrapping
-      : [lineNumbers(), highlightActiveLineGutter(), foldGutter(), keymap.of(foldKeymap)],
+      ? [EditorView.lineWrapping, kind === 'markdown' && settings.noteLineNumbers ? numbered : []]
+      : [numbered, foldGutter(), keymap.of(foldKeymap)],
     // Notes show their name as a title above the text, as Obsidian does.
-    kind === 'markdown' ? title : [],
+    kind === 'markdown' && settings.inlineTitle ? title : [],
     language,
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
@@ -132,7 +135,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const kindRef = useRef<FileKind>(fileKind(path))
   const languageRef = useRef<Extension>([])
   const mode = useMode(api.id)
-  const { inlineTitle: showTitle } = useSettings()
+  const { inlineTitle: showTitle, noteLineNumbers } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
@@ -182,7 +185,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           kindRef.current,
           languageRef.current,
           modeOf(api.id),
-          getSettings().inlineTitle ? titleExtension : []
+          titleExtension
         )
       )
     })
@@ -283,7 +286,17 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         const openDocument: OpenDocument = {
           path: currentPath(),
           saver,
-          syncWithDisk: () => void syncWithDisk(false)
+          syncWithDisk: () => void syncWithDisk(false),
+          reveal: ({ line, column = 0, length = 0 }) => {
+            const { doc } = view.state
+            const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
+            const from = Math.min(target.from + column, target.to)
+            view.dispatch({
+              selection: { anchor: from, head: Math.min(from + length, target.to) },
+              effects: EditorView.scrollIntoView(from, { y: 'center' })
+            })
+            view.focus()
+          }
         }
 
         view = new EditorView({
@@ -297,7 +310,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                   kind,
                   language,
                   modeOf(api.id),
-                  getSettings().inlineTitle ? titleExtension : []
+                  titleExtension
                 )
               ),
               EditorView.updateListener.of((update) => {
@@ -350,7 +363,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle])
+  }, [mode, showTitle, noteLineNumbers])
 
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {

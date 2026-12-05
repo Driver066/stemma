@@ -19,7 +19,9 @@ const api: StemmaApi = {
     create: (file, kind) => ipcRenderer.invoke(IPC.fsCreate, file, kind),
     move: (from, to) => ipcRenderer.invoke(IPC.fsMove, from, to),
     trash: (file) => ipcRenderer.invoke(IPC.fsTrash, file),
-    reveal: (file) => ipcRenderer.invoke(IPC.fsReveal, file)
+    reveal: (file) => ipcRenderer.invoke(IPC.fsReveal, file),
+    files: () => ipcRenderer.invoke(IPC.fsFiles),
+    search: (query) => ipcRenderer.invoke(IPC.fsSearch, query)
   },
   onFilesChanged(listener) {
     const handler = (_event: Electron.IpcRendererEvent, paths: string[]): void => listener(paths)

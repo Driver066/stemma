@@ -17,7 +17,9 @@ describe('normalizeSettings', () => {
       editingMode: 'source-highlight',
       language: 'zh-CN',
       fontSize: 18,
-      inlineTitle: false
+      inlineTitle: false,
+      noteLineNumbers: true,
+      matchColor: '#ffcc00'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })
@@ -36,6 +38,16 @@ describe('normalizeSettings', () => {
       ...DEFAULT_SETTINGS,
       editingMode: 'source'
     })
+  })
+
+  it('accepts a highlight color only as #rrggbb, or null for the default', () => {
+    const custom = { ...DEFAULT_SETTINGS, matchColor: '#ffcc00' }
+    expect(normalizeSettings({ matchColor: '#FFCC00' }).matchColor).toBe('#ffcc00')
+    expect(normalizeSettings({ matchColor: null }, custom).matchColor).toBeNull()
+    for (const bad of ['red', '#fc0', '#ffcc00ff', 'url(x)', '#ffcc00; color: red', 7]) {
+      expect(normalizeSettings({ matchColor: bad }).matchColor).toBeNull()
+      expect(normalizeSettings({ matchColor: bad }, custom).matchColor).toBe('#ffcc00')
+    }
   })
 
   it('rounds the text size and keeps it within range', () => {

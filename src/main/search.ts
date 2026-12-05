@@ -1,0 +1,136 @@
+import type { Dirent } from 'node:fs'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type { TextMatch, TextSearchResult } from '../shared/api'
+import { isHiddenPath } from './workspace'
+
+/** Limits that keep searching a large folder quick and its results readable. */
+export const SEARCH_LIMITS = {
+  /** Files listed for searching by name. */
+  files: 20_000,
+  /** Larger files are not searched for text. */
+  fileBytes: 1024 * 1024,
+  /** Lines returned by one text search. */
+  matches: 100,
+  /** Lines returned from one file, so that one file cannot crowd out the rest. */
+  matchesPerFile: 5,
+  /** Longest line preview, in characters. */
+  preview: 160,
+  /** Longest text that is searched for, in characters. */
+  query: 200
+} as const
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/**
+ * Lists the files in the workspace, as workspace-relative paths, leaving out
+ * what the file tree leaves out. Links are not followed, so a link to a
+ * place outside the workspace is neither listed nor searched.
+ */
+export async function listFiles(
+  root: string,
+  isCancelled: () => boolean = () => false
+): Promise<string[]> {
+  const files: string[] = []
+  // Folders still to read, as workspace-relative paths. A folder's own files
+  // come before the files of its subfolders, each group in name order.
+  const pending = ['']
+  while (pending.length > 0 && files.length < SEARCH_LIMITS.files) {
+    if (isCancelled()) return []
+    const dir = pending.shift() as string
+    let entries: Dirent[]
+    try {
+      entries = await fs.readdir(path.join(root, dir), { withFileTypes: true })
+    } catch {
+      continue // removed or unreadable since it was listed
+    }
+    entries.sort((a, b) => collator.compare(a.name, b.name))
+    const folders: string[] = []
+    for (const entry of entries) {
+      const relPath = dir === '' ? entry.name : `${dir}/${entry.name}`
+      if (isHiddenPath(relPath)) continue
+      if (entry.isDirectory()) folders.push(relPath)
+      else if (entry.isFile() && files.length < SEARCH_LIMITS.files) files.push(relPath)
+    }
+    pending.unshift(...folders)
+  }
+  return files
+}
+
+/** The part of a line shown in the results, with the match inside it. */
+function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'previewStart'> {
+  const indent = line.length - line.trimStart().length
+  // Start at the text, or a little before the match when it is far into the line.
+  let start = Math.min(indent, column)
+  let prefix = ''
+  if (column - start > SEARCH_LIMITS.preview / 2) {
+    start = column - 40
+    prefix = '…'
+  }
+  const text = line.slice(start, start + SEARCH_LIMITS.preview - prefix.length)
+  return {
+    preview: prefix + text + (start + text.length < line.trimEnd().length ? '…' : ''),
+    previewStart: prefix.length + (column - start)
+  }
+}
+
+/** Finds the lines of one file's text that contain `needle`, ignoring case. */
+export function matchLines(relPath: string, text: string, needle: string): TextMatch[] {
+  const lowerNeedle = needle.toLowerCase()
+  if (!text.toLowerCase().includes(lowerNeedle)) return []
+  const matches: TextMatch[] = []
+  const lines = text.split(/\r\n|\r|\n/)
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    const lower = line.toLowerCase()
+    // Lowercasing changes the length of a few characters; positions found in
+    // such a line would be off, so it is searched as written instead.
+    const column = (lower.length === line.length ? lower : line).indexOf(
+      lower.length === line.length ? lowerNeedle : needle
+    )
+    if (column === -1) continue
+    matches.push({
+      path: relPath,
+      line: index + 1,
+      column,
+      length: needle.length,
+      ...preview(line, column)
+    })
+    if (matches.length === SEARCH_LIMITS.matchesPerFile) break
+  }
+  return matches
+}
+
+/**
+ * Searches the text of the files in the workspace for `query`, ignoring
+ * case. Binary and very large files are skipped. Resolves to nothing if
+ * `isCancelled` turns true along the way.
+ */
+export async function searchText(
+  root: string,
+  query: string,
+  isCancelled: () => boolean = () => false
+): Promise<TextSearchResult> {
+  const needle = query.slice(0, SEARCH_LIMITS.query)
+  if (needle.trim() === '') return { matches: [], truncated: false }
+  const matches: TextMatch[] = []
+  for (const relPath of await listFiles(root, isCancelled)) {
+    if (isCancelled()) return { matches: [], truncated: false }
+    let text: string
+    try {
+      const absolute = path.join(root, relPath)
+      if ((await fs.stat(absolute)).size > SEARCH_LIMITS.fileBytes) continue
+      const bytes = await fs.readFile(absolute)
+      // A zero byte near the start means the file is not text.
+      if (bytes.subarray(0, 8000).includes(0)) continue
+      text = bytes.toString('utf8')
+    } catch {
+      continue
+    }
+    for (const match of matchLines(relPath, text, needle)) {
+      if (matches.length === SEARCH_LIMITS.matches) return { matches, truncated: true }
+      matches.push(match)
+    }
+  }
+  return { matches, truncated: false }
+}

@@ -3,6 +3,8 @@ import type { DockviewApi, DockviewReadyEvent } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode } from '../editor/modes'
+import { revealInDocument } from '../editor/registry'
+import type { RevealTarget } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
 import { usePrefersDark } from '../hooks'
 import { t } from '../i18n'
@@ -12,8 +14,11 @@ import { ModeButton } from './ModeButton'
 import { SettingsPanel } from './SettingsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
-  /** Opens a file in a tab, or brings its tab to the front if it is already open. */
-  openFile(path: string): void
+  /**
+   * Opens a file in a tab, or brings its tab to the front if it is already
+   * open. With `target`, also goes to that place in the file.
+   */
+  openFile(path: string, target?: RevealTarget): void
   /** The path of the file in the active tab, if any. */
   activeFile(): string | null
   /** Opens the settings in a tab, or brings that tab to the front. */
@@ -67,9 +72,10 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   useImperativeHandle(
     ref,
     () => ({
-      openFile(path) {
+      openFile(path, target) {
         const api = apiRef.current
         if (!api) return
+        if (target) revealInDocument(path, target)
         const existing = api.panels.find((panel) => pathOf(panel) === path)
         if (existing) {
           existing.api.setActive()

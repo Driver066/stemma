@@ -6,7 +6,7 @@ import { app, editor, launch, modifier, page, useWorkspace, workspace } from './
 useWorkspace()
 
 test('shows the workspace with folders before files', async () => {
-  await expect(page.locator('.title-bar-title')).toHaveText('coursework')
+  await expect(page.locator('.search-button')).toHaveText('coursework')
   await expect(page.locator('.tree-root > li > .tree-row .tree-name')).toHaveText([
     'code',
     'notes',

@@ -1,4 +1,5 @@
-import { StreamLanguage } from '@codemirror/language'
+import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
+import type { StreamParser } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 
 export type FileKind = 'markdown' | 'latex' | 'python' | 'cpp' | 'text'
@@ -35,12 +36,95 @@ export function isProse(kind: FileKind): boolean {
   return kind === 'markdown' || kind === 'latex' || kind === 'text'
 }
 
+/** Describes a language whose support is a stream parser, loaded on first use. */
+function streamed(
+  name: string,
+  alias: string[],
+  load: () => Promise<StreamParser<unknown>>
+): LanguageDescription {
+  return LanguageDescription.of({
+    name,
+    alias,
+    load: async () => new LanguageSupport(StreamLanguage.define(await load()))
+  })
+}
+
+/**
+ * The languages that are highlighted inside a note's code blocks, found by
+ * the word after the opening fence, as in "```python". Each one is loaded
+ * the first time a note uses it.
+ */
+const CODE_LANGUAGES: LanguageDescription[] = [
+  LanguageDescription.of({
+    name: 'python',
+    alias: ['py', 'python3'],
+    load: async () => (await import('@codemirror/lang-python')).python()
+  }),
+  LanguageDescription.of({
+    name: 'cpp',
+    alias: ['c++', 'c', 'cc', 'cxx', 'h', 'hpp'],
+    load: async () => (await import('@codemirror/lang-cpp')).cpp()
+  }),
+  streamed('latex', ['tex'], async () => (await import('@codemirror/legacy-modes/mode/stex')).stex),
+  streamed(
+    'javascript',
+    ['js', 'jsx', 'node'],
+    async () => (await import('@codemirror/legacy-modes/mode/javascript')).javascript
+  ),
+  streamed(
+    'typescript',
+    ['ts', 'tsx'],
+    async () => (await import('@codemirror/legacy-modes/mode/javascript')).typescript
+  ),
+  streamed('json', [], async () => (await import('@codemirror/legacy-modes/mode/javascript')).json),
+  streamed('java', [], async () => (await import('@codemirror/legacy-modes/mode/clike')).java),
+  streamed(
+    'shell',
+    ['sh', 'bash', 'zsh', 'console'],
+    async () => (await import('@codemirror/legacy-modes/mode/shell')).shell
+  ),
+  streamed(
+    'matlab',
+    ['octave'],
+    async () => (await import('@codemirror/legacy-modes/mode/octave')).octave
+  ),
+  streamed(
+    'mathematica',
+    ['wolfram', 'wl'],
+    async () => (await import('@codemirror/legacy-modes/mode/mathematica')).mathematica
+  ),
+  streamed('julia', ['jl'], async () => (await import('@codemirror/legacy-modes/mode/julia')).julia),
+  streamed('r', [], async () => (await import('@codemirror/legacy-modes/mode/r')).r),
+  streamed('rust', ['rs'], async () => (await import('@codemirror/legacy-modes/mode/rust')).rust),
+  streamed('go', ['golang'], async () => (await import('@codemirror/legacy-modes/mode/go')).go),
+  streamed(
+    'fortran',
+    ['f90', 'f95'],
+    async () => (await import('@codemirror/legacy-modes/mode/fortran')).fortran
+  ),
+  streamed(
+    'sql',
+    [],
+    async () => (await import('@codemirror/legacy-modes/mode/sql')).standardSQL
+  ),
+  streamed('yaml', ['yml'], async () => (await import('@codemirror/legacy-modes/mode/yaml')).yaml),
+  streamed('toml', [], async () => (await import('@codemirror/legacy-modes/mode/toml')).toml)
+]
+
+/** The language of a code block from the text after its opening fence. */
+export function codeLanguage(info: string): LanguageDescription | null {
+  // The first word names the language; anything after it is extra, as in
+  // "python title=demo" or "{.python .numberLines}".
+  const name = /[\w+#-]+/.exec(info)?.[0]
+  return name ? LanguageDescription.matchLanguageName(CODE_LANGUAGES, name, false) : null
+}
+
 /** Loads the syntax support for a file kind on demand. */
 export async function languageSupport(kind: FileKind): Promise<Extension> {
   switch (kind) {
     case 'markdown': {
       const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
-      return markdown({ base: markdownLanguage })
+      return markdown({ base: markdownLanguage, codeLanguages: codeLanguage })
     }
     case 'latex': {
       const { stex } = await import('@codemirror/legacy-modes/mode/stex')

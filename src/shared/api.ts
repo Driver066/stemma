@@ -32,7 +32,32 @@ export type WriteResult =
   /** The file changed on disk since it was last read, so nothing was written. */
   | { ok: false; reason: 'conflict'; mtimeMs: number }
 
-export type MenuCommand = 'save' | 'open-folder' | 'toggle-sidebar' | 'new-file' | 'settings'
+/** A line of a file that contains the text searched for. */
+export interface TextMatch {
+  path: string
+  /** Line number, counted from 1. */
+  line: number
+  /** Where the match starts in the line, counted from 0, and how long it is. */
+  column: number
+  length: number
+  /** The line, shortened to fit the results, and where the match starts in it. */
+  preview: string
+  previewStart: number
+}
+
+export interface TextSearchResult {
+  matches: TextMatch[]
+  /** True if there were more matching lines than are returned. */
+  truncated: boolean
+}
+
+export type MenuCommand =
+  | 'save'
+  | 'open-folder'
+  | 'toggle-sidebar'
+  | 'new-file'
+  | 'settings'
+  | 'quick-open'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -72,6 +97,13 @@ export interface StemmaApi {
     trash(path: string): Promise<boolean>
     /** Shows a file or folder in the system file manager. */
     reveal(path: string): Promise<void>
+    /** Every file in the workspace that the file tree can show. */
+    files(): Promise<string[]>
+    /**
+     * Searches the text of the workspace's files, ignoring case. A newer
+     * search cancels one that is still running, which then resolves empty.
+     */
+    search(query: string): Promise<TextSearchResult>
   }
   /**
    * Subscribes to changes on disk inside the workspace, whoever made them.
@@ -109,6 +141,8 @@ export const IPC = {
   fsMove: 'fs:move',
   fsTrash: 'fs:trash',
   fsReveal: 'fs:reveal',
+  fsFiles: 'fs:files',
+  fsSearch: 'fs:search',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',
   settingsGet: 'settings:get',

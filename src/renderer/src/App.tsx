@@ -10,6 +10,7 @@ import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
 import { bindTabs, notices } from './fileOps'
 import { t } from './i18n'
+import { QuickOpen } from './components/QuickOpen'
 import { useSettings } from './settings'
 
 export function App() {
@@ -20,11 +21,22 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
-  const { fontSize } = useSettings()
+  const { fontSize, matchColor } = useSettings()
+  const [searching, setSearching] = useState(false)
 
   useEffect(() => {
     document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
   }, [fontSize])
+
+  useEffect(() => {
+    const style = document.documentElement.style
+    // Translucent, so that the text and the selection stay readable under it.
+    if (matchColor) {
+      style.setProperty('--selection-match', `color-mix(in srgb, ${matchColor} 45%, transparent)`)
+    } else {
+      style.removeProperty('--selection-match')
+    }
+  }, [matchColor])
   // Set when "New File" is chosen while the sidebar is hidden.
   const [pendingNewFile, setPendingNewFile] = useState(false)
 
@@ -80,6 +92,9 @@ export function App() {
           case 'settings':
             workspaceRef.current?.openSettings()
             break
+          case 'quick-open':
+            setSearching(true)
+            break
           case 'new-file':
             // The name is typed in the sidebar, so make sure it is showing.
             setSidebarVisible(true)
@@ -99,7 +114,14 @@ export function App() {
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
+        onSearch={workspace ? () => setSearching(true) : undefined}
       />
+      {workspace && searching && (
+        <QuickOpen
+          onClose={() => setSearching(false)}
+          onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+        />
+      )}
       {notice && (
         <div className="app-notice" role="alert">
           <span>{notice}</span>

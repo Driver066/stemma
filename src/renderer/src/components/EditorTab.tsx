@@ -63,17 +63,17 @@ export function GearIcon() {
     <svg
       className="gear-icon"
       viewBox="0 0 16 16"
-      width="15"
-      height="15"
+      width="16"
+      height="16"
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.3"
-      strokeLinecap="round"
+      strokeWidth="1.2"
       strokeLinejoin="round"
     >
+      {/* A cog with eight teeth around a hub. */}
+      <path d="M6.79 3.15L6.92 1.49L9.08 1.49L9.21 3.15L10.58 3.72L11.84 2.63L13.37 4.16L12.28 5.42L12.85 6.79L14.51 6.92L14.51 9.08L12.85 9.21L12.28 10.58L13.37 11.84L11.84 13.37L10.58 12.28L9.21 12.85L9.08 14.51L6.92 14.51L6.79 12.85L5.42 12.28L4.16 13.37L2.63 11.84L3.72 10.58L3.15 9.21L1.49 9.08L1.49 6.92L3.15 6.79L3.72 5.42L2.63 4.16L4.16 2.63L5.42 3.72Z" />
       <circle cx="8" cy="8" r="2.1" />
-      <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
     </svg>
   )
 }
