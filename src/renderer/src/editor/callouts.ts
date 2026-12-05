@@ -1,5 +1,6 @@
 import { syntaxTree } from '@codemirror/language'
-import type { Extension, Range } from '@codemirror/state'
+import { StateEffect, StateField } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { MessageKey } from '../../../shared/i18n'
@@ -92,6 +93,11 @@ export interface Callout {
   kind: string
   /** The title written after the kind, or '' to use the kind's own name. */
   title: string
+  /**
+   * `-` if the callout starts folded, `+` if it starts open but can be
+   * folded, and null if it cannot be folded.
+   */
+  fold: '+' | '-' | null
   /** Where `[!kind]` starts in the line, and where the title starts. */
   markFrom: number
   titleFrom: number
@@ -99,11 +105,12 @@ export interface Callout {
 
 /** Reads the first line of a quote as the start of a callout, if it is one. */
 export function parseCallout(line: string): Callout | null {
-  const match = /^([ \t]*>[ \t]?)\[!([^\]|]+)(?:\|[^\]]*)?\][+-]?[ \t]*/.exec(line)
+  const match = /^([ \t]*>[ \t]?)\[!([^\]|]+)(?:\|[^\]]*)?\]([+-]?)[ \t]*/.exec(line)
   if (!match) return null
   return {
     kind: match[2].trim().toLowerCase(),
     title: line.slice(match[0].length).trim(),
+    fold: match[3] === '+' || match[3] === '-' ? match[3] : null,
     markFrom: match[1].length,
     titleFrom: match[0].length
   }
@@ -151,6 +158,160 @@ class TitleWidget extends WidgetType {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Folding
+// ---------------------------------------------------------------------------
+
+/** A callout that can be folded: where it starts, and where its title line ends. */
+interface Foldable {
+  from: number
+  to: number
+  titleEnd: number
+  fold: '+' | '-'
+}
+
+/** The callouts of the note that can be folded, in order. */
+function foldables(state: EditorState): Foldable[] {
+  const found: Foldable[] = []
+  const { doc } = state
+  syntaxTree(state).iterate({
+    enter(node) {
+      if (node.name !== 'Blockquote') return
+      const first = doc.lineAt(node.from)
+      const callout = parseCallout(first.text.slice(node.from - first.from))
+      if (callout?.fold) {
+        found.push({ from: node.from, to: node.to, titleEnd: first.to, fold: callout.fold })
+      }
+      return false
+    }
+  })
+  return found
+}
+
+/** Folds or opens the callout that starts at the given position. */
+export const toggleCallout = StateEffect.define<number>({
+  map: (position, mapping) => mapping.mapPos(position)
+})
+
+interface Folds {
+  /** Where the folded callouts start. */
+  folded: number[]
+  /** Where the callouts start that were already seen, so that `-` folds a callout only once. */
+  known: number[]
+  decorations: DecorationSet
+}
+
+const hidden = Decoration.replace({})
+
+function foldDecorations(folded: number[], all: Foldable[]): DecorationSet {
+  const ranges: Range<Decoration>[] = []
+  for (const callout of all) {
+    if (folded.includes(callout.from) && callout.to > callout.titleEnd) {
+      ranges.push(hidden.range(callout.titleEnd, callout.to))
+    }
+  }
+  return Decoration.set(ranges, true)
+}
+
+function updateFolds(state: EditorState, previous: Folds | null, toggles: number[]): Folds {
+  const all = foldables(state)
+  const starts = new Set(all.map((callout) => callout.from))
+  const known = new Set((previous?.known ?? []).filter((at) => starts.has(at)))
+  const folded = new Set((previous?.folded ?? []).filter((at) => starts.has(at)))
+  for (const callout of all) {
+    // A callout marked "-" starts folded the first time it is seen.
+    if (!known.has(callout.from) && callout.fold === '-') folded.add(callout.from)
+    known.add(callout.from)
+  }
+  for (const at of toggles) {
+    if (!starts.has(at)) continue
+    if (folded.has(at)) folded.delete(at)
+    else folded.add(at)
+  }
+  // The cursor never hides in a folded callout: going there opens it.
+  for (const callout of all) {
+    if (!folded.has(callout.from)) continue
+    const inside = state.selection.ranges.some(
+      (range) => range.to > callout.titleEnd && range.from <= callout.to && range.head > callout.titleEnd
+    )
+    if (inside) folded.delete(callout.from)
+  }
+  const list = [...folded].sort((a, b) => a - b)
+  return { folded: list, known: [...known], decorations: foldDecorations(list, all) }
+}
+
+const foldField = StateField.define<Folds>({
+  create: (state) => updateFolds(state, null, []),
+  update(value, transaction) {
+    const toggles = transaction.effects
+      .filter((effect) => effect.is(toggleCallout))
+      .map((effect) => effect.value as number)
+    if (
+      toggles.length === 0 &&
+      !transaction.docChanged &&
+      !transaction.selection &&
+      syntaxTree(transaction.startState) === syntaxTree(transaction.state)
+    ) {
+      return value
+    }
+    const mapped: Folds = transaction.docChanged
+      ? {
+          ...value,
+          folded: value.folded.map((at) => transaction.changes.mapPos(at)),
+          known: value.known.map((at) => transaction.changes.mapPos(at))
+        }
+      : value
+    return updateFolds(transaction.state, mapped, toggles)
+  },
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
+})
+
+/** Whether the callout that starts at `from` is folded. */
+function isFolded(state: EditorState, from: number): boolean {
+  return state.field(foldField, false)?.folded.includes(from) ?? false
+}
+
+/** The arrow after the title of a callout that can be folded. */
+class FoldWidget extends WidgetType {
+  constructor(
+    private readonly from: number,
+    private readonly folded: boolean
+  ) {
+    super()
+  }
+
+  eq(other: FoldWidget): boolean {
+    return other.from === this.from && other.folded === this.folded
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cm-callout-fold'
+    button.dataset.folded = String(this.folded)
+    const label = t(this.folded ? 'callout.unfold' : 'callout.fold')
+    button.title = label
+    button.setAttribute('aria-label', label)
+    button.setAttribute('aria-expanded', String(!this.folded))
+    button.innerHTML =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>'
+    button.addEventListener('mousedown', (event) => event.preventDefault())
+    button.addEventListener('click', () => {
+      // The callout may have moved since the button was drawn.
+      const line = view.state.doc.lineAt(Math.min(view.posAtDOM(button), view.state.doc.length))
+      const start = foldables(view.state).find(
+        (callout) => view.state.doc.lineAt(callout.from).number === line.number
+      )
+      if (start) view.dispatch({ effects: toggleCallout.of(start.from) })
+    })
+    return button
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
+
 function build(view: EditorView, hideMarks: boolean): DecorationSet {
   const { state } = view
   const { doc } = state
@@ -179,7 +340,8 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
           tail?.name === 'BlockMath' &&
           tail.getChildren('MathMark').length === 2 &&
           !state.selection.ranges.some((range) => range.from <= tail.to && range.to >= tail.from)
-        const lastShown = tail && tailShown ? doc.lineAt(tail.from).number : end
+        const folded = callout.fold !== null && isFolded(state, node.from)
+        const lastShown = folded ? start : tail && tailShown ? doc.lineAt(tail.from).number : end
         const seen = done >= start
         const from = Math.max(start, firstVisible, done + 1)
         const to = Math.min(end, lastVisible)
@@ -191,6 +353,12 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
             Decoration.line({ class: classes.join(' ') }).range(doc.line(number).from)
           )
           done = number
+        }
+
+        if (callout.fold && !seen && start >= firstVisible) {
+          decorations.push(
+            Decoration.widget({ widget: new FoldWidget(node.from, folded), side: 1 }).range(first.to)
+          )
         }
 
         // With the cursor elsewhere, the icon stands in for "[!kind]".
@@ -254,6 +422,33 @@ const theme = EditorView.baseTheme({
   '.cm-line.cm-callout-last': { paddingBottom: '4px', borderRadius: '0 0 6px 6px' },
   '.cm-line.cm-callout-title.cm-callout-last': { borderRadius: '6px' },
   '.cm-callout-mark': { color: 'var(--callout-color)' },
+  '.cm-callout-fold': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '1.4em',
+    height: '1.4em',
+    marginLeft: '0.3em',
+    padding: '0',
+    border: 'none',
+    borderRadius: '4px',
+    background: 'transparent',
+    color: 'var(--callout-color)',
+    verticalAlign: '-0.3em',
+    cursor: 'pointer'
+  },
+  '.cm-callout-fold:hover': { backgroundColor: 'color-mix(in srgb, var(--callout-color) 15%, transparent)' },
+  '.cm-callout-fold svg': {
+    width: '1em',
+    height: '1em',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '1.6',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    transition: 'transform 120ms ease'
+  },
+  '.cm-callout-fold[data-folded="true"] svg': { transform: 'rotate(-90deg)' },
   '.cm-callout-mark svg': {
     width: '1em',
     height: '1em',
@@ -274,6 +469,7 @@ const theme = EditorView.baseTheme({
 export function callouts(hideMarks: boolean): Extension {
   return [
     theme,
+    foldField,
     ViewPlugin.fromClass(
       class {
         decorations: DecorationSet
@@ -287,6 +483,7 @@ export function callouts(hideMarks: boolean): Extension {
             update.docChanged ||
             update.viewportChanged ||
             update.selectionSet ||
+            update.startState.field(foldField, false) !== update.state.field(foldField, false) ||
             syntaxTree(update.startState) !== syntaxTree(update.state)
           ) {
             this.decorations = build(update.view, hideMarks)

@@ -79,6 +79,8 @@ const en = {
   'settings.tool.missing': 'Not found',
   'settings.tool.looking': 'Looking…',
   'settings.reset': 'Reset',
+  'callout.fold': 'Fold',
+  'callout.unfold': 'Unfold',
 
   'dialog.openFolder': 'Open Folder',
   'dialog.unsaved.message': 'Some changes could not be saved',
@@ -307,6 +309,8 @@ const zhCN: Record<MessageKey, string> = {
   'settings.tool.missing': '没有找到',
   'settings.tool.looking': '正在查找…',
   'settings.reset': '恢复默认',
+  'callout.fold': '折叠',
+  'callout.unfold': '展开',
 
   'dialog.openFolder': '打开文件夹',
   'dialog.unsaved.message': '有些更改未能保存',
