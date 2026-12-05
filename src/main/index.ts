@@ -39,6 +39,16 @@ import {
 
 const isMac = process.platform === 'darwin'
 
+/**
+ * The icon to show while Stemma runs from its sources. A packaged app on
+ * macOS has its icon in the bundle, where macOS 26 and later draw it in
+ * Liquid Glass.
+ */
+const DEV_ICON = app.isPackaged ? null : path.join(__dirname, '../../build/icon.png')
+
+/** The window icon outside macOS. Linux takes it from the window, packaged or not. */
+const WINDOW_ICON = app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : DEV_ICON
+
 // Tests point these at temporary folders so they never touch real user data.
 if (process.env.STEMMA_USER_DATA) {
   app.setPath('userData', process.env.STEMMA_USER_DATA)
@@ -648,6 +658,7 @@ function createWindow(): void {
     // inside it; on other platforms the native window controls are overlaid.
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: true }),
+    ...(!isMac && WINDOW_ICON ? { icon: WINDOW_ICON } : {}),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -741,6 +752,7 @@ async function restoreWorkspace(): Promise<void> {
 }
 
 void app.whenReady().then(async () => {
+  if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
   settings = await loadSettings(settingsFile())
   locale = chooseLocale(settings)
   t = createTranslator(locale)

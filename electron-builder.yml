@@ -1,0 +1,39 @@
+# Packages Stemma as an app: npm run package
+appId: app.stemma.editor
+productName: Stemma
+copyright: Copyright © 2026 Stemma contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# Pyright runs as a separate Node process and node-pty starts a helper
+# program, so both must be real files rather than parts of the archive.
+asarUnpack:
+  - node_modules/pyright/**
+  - node_modules/node-pty/**
+# node-pty comes with prebuilt binaries for Electron's Node API.
+npmRebuild: false
+afterPack: scripts/after-pack.cjs
+mac:
+  # The Icon Composer bundle, compiled by actool into Assets.car, which
+  # macOS 26 and later draw in Liquid Glass. Needs full Xcode 26 or later.
+  icon: build/icons/AppIcon.icon
+  category: public.app-category.education
+  darkModeSupport: true
+  target: dir
+  # Signed ad hoc: enough to run on this Mac, not to hand to others.
+  identity: '-'
+  hardenedRuntime: false
+linux:
+  icon: build/icon.png
+  # The window shows this; Linux does not take it from the executable.
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
+  category: Education
+  target: dir
+win:
+  icon: build/icon.png
+  target: dir

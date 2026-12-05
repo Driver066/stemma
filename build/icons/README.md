@@ -11,7 +11,12 @@ historically a long S, so it also stands for the S in Stemma.
 | `source/icon.svg` | Source of the fallback icon: an 824 px rounded square centered on a 1024 px canvas, with the standard shadow. |
 | `source/icon-small.svg` | Same, with a heavier glyph. Used for the 16 and 32 px renditions. |
 
-The icon is not wired into the app yet. That happens when packaging is set up.
+`npm run package` uses these files (see `electron-builder.yml`). On macOS,
+electron-builder compiles `AppIcon.icon` with `actool` into `Assets.car` and
+sets `CFBundleIconName`; `scripts/after-pack.cjs` then replaces the 256 px
+icns that electron-builder derives from it with the full-size
+`../icon.icns`. When the app runs from its sources, the main process shows
+`../icon.png` in the Dock and window.
 
 ## Colors
 

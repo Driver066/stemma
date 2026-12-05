@@ -64,6 +64,15 @@ Other commands:
 | `npm run typecheck` | Check types |
 | `npm test` | Run unit tests |
 | `npm run test:e2e` | Build, then run end-to-end tests against the real app |
+| `npm run package` | Build, then package the app for this system into `release/` |
+
+### Packaging
+
+`npm run package` makes an app you can run from `release/`, such as `release/mac-arm64/Stemma.app`. It is signed ad hoc, which is enough to run on the computer that built it but not to hand to others.
+
+On a Mac, the icon is the Icon Composer bundle in `build/icons/AppIcon.icon`, which macOS 26 and later draw in Liquid Glass. Compiling it needs full Xcode 26 or later, not only the Command Line Tools. Earlier macOS versions use `build/icon.icns`. When you run from the sources, the Dock shows the plain icon in `build/icon.png`. See [build/icons/README.md](build/icons/README.md).
+
+To run the end-to-end tests against a packaged app, set `STEMMA_APP` to its executable, for example `STEMMA_APP=release/mac-arm64/Stemma.app/Contents/MacOS/Stemma npx playwright test`.
 
 The code is split by Electron process: `src/main` (window, menu, file access), `src/preload` (the narrow API exposed to the page), and `src/renderer` (the interface). `src/shared` holds the types both sides agree on. The page never touches the file system directly, and the main process only reads and writes inside the folder you opened.
 
