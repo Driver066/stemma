@@ -178,7 +178,8 @@ test('answers input() and interrupts a cell that runs too long', async () => {
 
   await cell('calc').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+a`)
-  await page.keyboard.type('import time\ntime.sleep(60)')
+  // A loop rather than time.sleep: on Windows an interrupt reaches Python between steps of its code, and a sleep is one step.
+  await page.keyboard.type('while True: pass')
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(page.locator('.nb-kernel-state')).toHaveText('Busy')
   await page.locator('.nb-toolbar').getByRole('button', { name: 'Interrupt' }).click()
