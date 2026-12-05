@@ -126,7 +126,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
 
   return (
     <section className="formula-panel" aria-label={t('formulas.title')}>
-      <div className="file-tree-header">
+      <div className="formula-header">
         <span>{t('formulas.title')}</span>
       </div>
       <div className="formula-controls">
@@ -243,6 +243,25 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   )
 })
 
+/** A constant's value, with a power of ten when it is very large or small. */
+function Value({ value }: { value: number }) {
+  const [mantissa, exponent] = value.toExponential(5).split('e')
+  const digits = mantissa.replace(/\.?0+$/, '')
+  const power = Number(exponent)
+  return (
+    <span className="formula-value">
+      {' = '}
+      {power >= -3 && power < 5 ? (
+        String(Number(value.toPrecision(6)))
+      ) : (
+        <>
+          {digits}×10<sup>{power}</sup>
+        </>
+      )}
+    </span>
+  )
+}
+
 function FormulaDetails(props: {
   formula: Formula
   locale: string
@@ -284,9 +303,7 @@ function FormulaDetails(props: {
                   </td>
                   <td>
                     {pick(symbol.meaning, locale)}
-                    {symbol.value !== undefined && (
-                      <span className="formula-value"> = {symbol.value.toPrecision(6).replace(/\.?0+(e|$)/, '$1')}</span>
-                    )}
+                    {symbol.value !== undefined && <Value value={symbol.value} />}
                   </td>
                   <td className="formula-unit">{symbol.unit && symbol.unit !== '1' ? symbol.unit : ''}</td>
                 </tr>

@@ -656,6 +656,7 @@ button {
 
 .formula-preview {
   margin-top: 4px;
+  white-space: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
   font-size: 13px;
@@ -770,7 +771,8 @@ button {
   padding: 2px 8px 16px;
 }
 
-.file-tree-header {
+.file-tree-header,
+.formula-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
