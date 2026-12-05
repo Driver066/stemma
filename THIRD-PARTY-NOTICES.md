@@ -1,0 +1,31 @@
+# Third-party notices
+
+Stemma includes work adapted from the project below. The packages Stemma depends on are not listed here; each comes with its own license in `node_modules`.
+
+## Obsidian LaTeX Suite
+
+The default math snippets in `src/renderer/src/editor/snippets/defaults.ts`, the snippet format, and the behavior of automatic fractions, of Tab inside math, and of Tab and Enter in matrices follow [Obsidian LaTeX Suite](https://github.com/artisticat1/obsidian-latex-suite). The snippets are adapted from its default snippets. The code that runs them was written for Stemma.
+
+```
+MIT License
+
+Copyright (c) 2022 artisticat1
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

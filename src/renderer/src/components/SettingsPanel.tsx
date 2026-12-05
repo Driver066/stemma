@@ -78,6 +78,17 @@ export function SettingsPanel() {
             />
           </Setting>
 
+          <Setting label={t('settings.mathSnippets')} hint={t('settings.mathSnippets.hint')}>
+            <input
+              type="checkbox"
+              className="settings-switch"
+              role="switch"
+              aria-label={t('settings.mathSnippets')}
+              checked={settings.mathSnippets}
+              onChange={(event) => void updateSettings({ mathSnippets: event.target.checked })}
+            />
+          </Setting>
+
           <Setting label={t('settings.matchColor')} hint={t('settings.matchColor.hint')}>
             {settings.matchColor !== null && (
               <button

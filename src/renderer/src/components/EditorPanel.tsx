@@ -32,6 +32,7 @@ import type { LineBreak } from '../editor/lineBreaks'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
+import { mathSnippets } from '../editor/snippets'
 import type { SaveState } from '../editor/saver'
 import { modeOf, useMode } from '../editor/modes'
 import { editorTheme, markdownTheme } from '../editor/theme'
@@ -84,6 +85,8 @@ function kindExtensions(
   const settings = getSettings()
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
   return [
+    // First, so that its keys come before the ones for Markdown lists and quotes.
+    kind === 'markdown' && settings.mathSnippets ? mathSnippets() : [],
     prose
       ? [EditorView.lineWrapping, kind === 'markdown' && settings.noteLineNumbers ? numbered : []]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
@@ -135,7 +138,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const kindRef = useRef<FileKind>(fileKind(path))
   const languageRef = useRef<Extension>([])
   const mode = useMode(api.id)
-  const { inlineTitle: showTitle, noteLineNumbers } = useSettings()
+  const { inlineTitle: showTitle, noteLineNumbers, mathSnippets: snippetsOn } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
@@ -363,7 +366,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers])
+  }, [mode, showTitle, noteLineNumbers, snippetsOn])
 
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {

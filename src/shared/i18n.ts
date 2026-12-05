@@ -91,6 +91,9 @@ const en = {
   'settings.matchColor': 'Highlight color for matching text',
   'settings.matchColor.hint': 'Marks the other places where the selected text appears.',
   'settings.matchColor.reset': 'Use default',
+  'settings.mathSnippets': 'Math snippets',
+  'settings.mathSnippets.hint':
+    'Expands shortcuts while you type math, such as mk into $…$ and sr into ^{2}. Tab moves on through a formula and out of it.',
   'welcome.tagline': 'Open a folder to browse and edit your notes and code.',
   'welcome.openFolder': 'Open Folder…',
   'workspace.emptyTitle': 'No file is open',
@@ -234,6 +237,9 @@ const zhCN: Record<MessageKey, string> = {
   'settings.matchColor': '相同文字的高亮颜色',
   'settings.matchColor.hint': '选中一段文字后，用这个颜色标出其他相同的地方。',
   'settings.matchColor.reset': '恢复默认',
+  'settings.mathSnippets': '公式 snippet',
+  'settings.mathSnippets.hint':
+    '写公式时自动展开缩写，例如 mk 变成 $…$，sr 变成 ^{2}。按 Tab 在公式里跳到下一处，最后跳出公式。',
   'welcome.tagline': '打开一个文件夹，浏览和编辑你的笔记与代码。',
   'welcome.openFolder': '打开文件夹…',
   'workspace.emptyTitle': '没有打开的文件',

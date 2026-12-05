@@ -29,9 +29,12 @@ function isDigit(code: number): boolean {
 
 /**
  * Parses math inside a line. `$` opens math only if what follows is not a
- * space, and closes it only if what precedes is not a space and what
- * follows is not a digit, so that prices such as "$5 and $10" stay text.
- * `$$ ... $$` inside a line is math shown on its own line.
+ * space, and closes it only if what follows is not a digit, so that prices
+ * such as "$5 and $10" stay text. Unlike in Pandoc, a space may come before
+ * the closing dollar: a formula that already has its closing dollar, as
+ * every formula started by a snippet does, would otherwise stop being math
+ * each time a space is typed at its end. `$$ ... $$` inside a line is math
+ * shown on its own line.
  */
 function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
   if (next !== DOLLAR) return -1
@@ -50,7 +53,7 @@ function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
     if (index === start) return -1 // nothing between the dollars
     if (width === 2) {
       if (cx.char(index + 1) !== DOLLAR) continue
-    } else if (isSpace(cx.char(index - 1)) || isDigit(cx.char(index + 1))) {
+    } else if (isDigit(cx.char(index + 1))) {
       continue
     }
     return cx.addElement(

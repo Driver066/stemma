@@ -1,0 +1,210 @@
+import { EditorSelection, StateEffect, StateField } from '@codemirror/state'
+import type { ChangeDesc, EditorState, Range, TransactionSpec } from '@codemirror/state'
+import { Decoration, EditorView, WidgetType } from '@codemirror/view'
+import type { DecorationSet } from '@codemirror/view'
+import type { Expansion } from './template'
+
+/**
+ * The stops of the snippets that were expanded and not yet walked through.
+ * Tab goes to the next stop and Shift+Tab to the previous one. A snippet
+ * expanded at a stop of another one puts its own stops before the rest of
+ * the outer one's, so that Tab first finishes the inner snippet.
+ */
+
+interface StopRange {
+  from: number
+  to: number
+}
+
+/** The stops with one number: they are visited, and edited, together. */
+interface StopGroup {
+  ranges: readonly StopRange[]
+  /** Started out holding text, which is selected so that typing replaces it. */
+  placeholder: boolean
+}
+
+interface Tabstops {
+  groups: readonly StopGroup[]
+  /** The group the cursor is at. */
+  index: number
+}
+
+const startStops = StateEffect.define<readonly StopGroup[]>()
+const moveToStop = StateEffect.define<number>()
+const endStops = StateEffect.define<null>()
+
+function mapGroups(groups: readonly StopGroup[], changes: ChangeDesc): StopGroup[] {
+  return groups.map((group) => ({
+    // Once its text is edited, a placeholder is ordinary text.
+    placeholder:
+      group.placeholder && !group.ranges.some(({ from, to }) => changes.touchesRange(from, to)),
+    // Text typed at either end of a stop becomes part of it.
+    ranges: group.ranges.map(({ from, to }) => ({
+      from: changes.mapPos(from, -1),
+      to: changes.mapPos(to, 1)
+    }))
+  }))
+}
+
+class StopWidget extends WidgetType {
+  toDOM(): HTMLElement {
+    const node = document.createElement('span')
+    node.className = 'cm-snippet-stop'
+    node.setAttribute('aria-hidden', 'true')
+    return node
+  }
+
+  eq(): boolean {
+    return true
+  }
+}
+
+const stopWidget = Decoration.widget({ widget: new StopWidget(), side: 1 })
+const stopMark = Decoration.mark({ class: 'cm-snippet-placeholder' })
+
+/** Marks the stops that Tab has yet to reach. */
+function decorate(value: Tabstops | null): DecorationSet {
+  if (!value) return Decoration.none
+  const decorations: Range<Decoration>[] = []
+  for (const group of value.groups.slice(value.index + 1)) {
+    for (const { from, to } of group.ranges) {
+      decorations.push(from === to ? stopWidget.range(from) : stopMark.range(from, to))
+    }
+  }
+  return Decoration.set(decorations, true)
+}
+
+export const tabstopField = StateField.define<Tabstops | null>({
+  create: () => null,
+  update(value, transaction) {
+    if (value && transaction.docChanged) {
+      value = { ...value, groups: mapGroups(value.groups, transaction.changes) }
+    }
+    let moved = false
+    for (const effect of transaction.effects) {
+      if (effect.is(startStops)) {
+        const at = value ? value.index + 1 : 0
+        const groups = value ? [...value.groups] : []
+        groups.splice(at, 0, ...effect.value)
+        value = { groups, index: at }
+        moved = true
+      } else if (effect.is(moveToStop)) {
+        if (value) value = { ...value, index: effect.value }
+        moved = true
+      } else if (effect.is(endStops)) {
+        value = null
+      }
+    }
+    // The stops are given up once the cursor leaves the snippet.
+    if (value && transaction.selection && !moved) {
+      const ranges = value.groups.flatMap((group) => group.ranges)
+      const from = Math.min(...ranges.map((range) => range.from))
+      const to = Math.max(...ranges.map((range) => range.to))
+      const { head } = transaction.newSelection.main
+      if (head < from || head > to) value = null
+    }
+    return value
+  },
+  provide: (field) => EditorView.decorations.from(field, decorate)
+})
+
+export const tabstopTheme = EditorView.baseTheme({
+  '.cm-snippet-stop': {
+    display: 'inline-block',
+    width: '0',
+    height: '1em',
+    verticalAlign: 'text-bottom',
+    borderLeft: '1px solid var(--accent)',
+    marginRight: '-1px',
+    opacity: '0.5'
+  },
+  '.cm-snippet-placeholder': {
+    borderRadius: '2px',
+    backgroundColor: 'color-mix(in srgb, var(--accent) 16%, transparent)'
+  }
+})
+
+function groupsOf(expansion: Expansion, offset: number): StopGroup[] {
+  const numbers = [...new Set(expansion.stops.map((stop) => stop.number))].sort((a, b) => a - b)
+  return numbers.map((number) => {
+    const stops = expansion.stops.filter((stop) => stop.number === number)
+    return {
+      ranges: stops.map((stop) => ({ from: offset + stop.from, to: offset + stop.to })),
+      placeholder: stops.some((stop) => stop.to > stop.from)
+    }
+  })
+}
+
+function select(group: StopGroup, whole: boolean): EditorSelection {
+  return EditorSelection.create(
+    group.ranges.map(({ from, to }) =>
+      whole ? EditorSelection.range(from, to) : EditorSelection.cursor(to)
+    )
+  )
+}
+
+/**
+ * Replaces `from..to` with an expansion and puts the cursor at its first
+ * stop, or at its end if it has none.
+ */
+export function insertExpansion(
+  state: EditorState,
+  from: number,
+  to: number,
+  expansion: Expansion
+): TransactionSpec {
+  const groups = groupsOf(expansion, from)
+  const active = state.field(tabstopField, false) ?? null
+  const effects: StateEffect<unknown>[] = []
+  // A single stop needs no remembering, unless other stops are waiting
+  // behind it or it holds text that typing is to replace.
+  if (groups.length > 1 || (groups.length === 1 && (active || groups[0].placeholder))) {
+    effects.push(startStops.of(groups))
+  }
+  return {
+    changes: { from, to, insert: expansion.text },
+    selection:
+      groups.length > 0
+        ? select(groups[0], groups[0].placeholder)
+        : EditorSelection.cursor(from + expansion.text.length),
+    effects,
+    scrollIntoView: true,
+    userEvent: 'input.snippet'
+  }
+}
+
+/** Whether the selection is the untouched text of the stop the cursor is at. */
+export function atPlaceholder(state: EditorState): boolean {
+  const value = state.field(tabstopField, false)
+  const group = value?.groups[value.index]
+  if (!group?.placeholder) return false
+  const { main } = state.selection
+  return group.ranges.some((range) => range.from === main.from && range.to === main.to)
+}
+
+/**
+ * The move to the next stop (`step` 1) or the previous one (-1), or null if
+ * there is none. Arriving at the last stop ends the snippet.
+ */
+export function moveStop(state: EditorState, step: 1 | -1): TransactionSpec | null {
+  const value = state.field(tabstopField, false)
+  if (!value) return null
+  const index = value.index + step
+  const group = value.groups[index]
+  if (!group) return null
+  const last = index === value.groups.length - 1
+  // Going back selects what was typed there, as it would a placeholder.
+  const whole = step === -1 || group.placeholder
+  return {
+    selection: select(group, whole),
+    // The last stop is kept only while its text waits to be replaced.
+    effects: last && !group.placeholder ? endStops.of(null) : moveToStop.of(index),
+    scrollIntoView: true,
+    userEvent: 'select.snippet'
+  }
+}
+
+/** Forgets the stops, if there are any. */
+export function dropStops(state: EditorState): TransactionSpec | null {
+  return state.field(tabstopField, false) ? { effects: endStops.of(null) } : null
+}

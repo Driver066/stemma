@@ -48,6 +48,13 @@ describe('inline math', () => {
     expect(math('empty $$ here')).toEqual([])
   })
 
+  it('lets a space come before the closing dollar, but not after the opening one', () => {
+    // While a formula that already has its closing dollar is typed, it
+    // often ends in a space.
+    expect(math('so $a + $ holds').map((entry) => entry.tex)).toEqual(['a + '])
+    expect(math('so $ a$ holds')).toEqual([])
+  })
+
   it('does not open or close at an escaped dollar', () => {
     expect(math('\\$5 is not $x$')).toEqual([{ kind: 'InlineMath', text: '$x$', tex: 'x' }])
     expect(math('$a \\$ b$').map((entry) => entry.tex)).toEqual(['a \\$ b'])
