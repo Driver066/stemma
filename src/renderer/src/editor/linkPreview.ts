@@ -143,17 +143,27 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
 class PreviewBox {
   private element: HTMLElement | null = null
   private hideTimer: ReturnType<typeof setTimeout> | undefined
-  /** The link the box belongs to. */
+  /** The element of the link the box belongs to. The editor may draw it anew. */
   anchor: HTMLElement | null = null
+  /** The editor and the place in it of the link the box belongs to. */
+  view: EditorView | null = null
+  from = -1
 
   get shown(): boolean {
     return this.element !== null
   }
 
-  show(anchor: HTMLElement, preview: Preview): void {
+  /** True if the box shows the link at `from` in `view`. */
+  isFor(view: EditorView, from: number): boolean {
+    return this.shown && this.view === view && this.from === from
+  }
+
+  show(anchor: HTMLElement, view: EditorView, from: number, preview: Preview): void {
     this.cancelHide()
     this.element?.remove()
     this.anchor = anchor
+    this.view = view
+    this.from = from
     const box = document.createElement('div')
     box.className = 'link-preview'
     box.setAttribute('role', 'tooltip')
@@ -214,6 +224,8 @@ class PreviewBox {
     this.element?.remove()
     this.element = null
     this.anchor = null
+    this.view = null
+    this.from = -1
   }
 }
 
@@ -225,8 +237,14 @@ const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean =>
 
 export const linkPreview: Extension = ViewPlugin.fromClass(
   class {
-    /** The link under the mouse, and whether the key was held when it last moved. */
-    hovered: HTMLElement | null = null
+    /**
+     * Where the mouse is, and the start of the link under it, or -1. The
+     * link is known by its place in the text rather than by its element,
+     * which the editor may draw anew at any time, as when the list of
+     * files arrives.
+     */
+    mouse: { x: number; y: number } | null = null
+    hovered = -1
     showTimer: ReturnType<typeof setTimeout> | undefined
     /** Counts requests, so that a preview that is ready late is dropped. */
     request = 0
@@ -238,28 +256,45 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       window.addEventListener('keydown', this.onKey, true)
     }
 
+    /** The element of the link under the mouse now. */
+    anchorAtMouse(): HTMLElement | null {
+      if (!this.mouse) return null
+      const element = document.elementFromPoint(this.mouse.x, this.mouse.y)?.closest<HTMLElement>(ANCHORS) ?? null
+      return element && this.view.dom.contains(element) ? element : null
+    }
+
+    /** Where the link drawn as `anchor` starts, or -1. */
+    linkFrom(anchor: HTMLElement | null): number {
+      if (!anchor?.isConnected) return -1
+      return nodeAt(this.view, this.view.posAtDOM(anchor))?.from ?? -1
+    }
+
     onMove = (event: MouseEvent): void => {
+      this.mouse = { x: event.clientX, y: event.clientY }
       const anchor = (event.target as HTMLElement | null)?.closest<HTMLElement>(ANCHORS) ?? null
-      if (anchor !== this.hovered) {
-        this.hovered = anchor
+      const from = this.linkFrom(anchor)
+      if (from !== this.hovered) {
+        this.hovered = from
         clearTimeout(this.showTimer)
         this.showTimer = undefined
-        if (box.shown && box.anchor !== anchor) box.hideSoon()
+        if (box.shown && !box.isFor(this.view, from)) box.hideSoon()
       }
-      if (!anchor) return
-      if (box.anchor === anchor) {
+      if (from === -1 || !anchor) return
+      if (box.isFor(this.view, from)) {
+        box.anchor = anchor
         box.cancelHide()
         return
       }
       const mode = getSettings().linkPreview
       if (mode === 'off' || (mode === 'modifier' && !modifierHeld(event))) return
       if (this.showTimer === undefined) {
-        this.showTimer = setTimeout(() => this.show(anchor), mode === 'modifier' ? SHOW_DELAY.key : SHOW_DELAY.hover)
+        this.showTimer = setTimeout(() => this.show(), mode === 'modifier' ? SHOW_DELAY.key : SHOW_DELAY.hover)
       }
     }
 
     onLeave = (event: MouseEvent): void => {
-      this.hovered = null
+      this.mouse = null
+      this.hovered = -1
       clearTimeout(this.showTimer)
       this.showTimer = undefined
       if (!box.contains(event.relatedTarget)) box.hideSoon()
@@ -276,26 +311,32 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       }
       // Pressing the key while the mouse rests on a link shows its preview.
       const key = isMac ? 'Meta' : 'Control'
-      if (event.key === key && this.hovered && getSettings().linkPreview === 'modifier' && box.anchor !== this.hovered) {
-        this.show(this.hovered)
-      }
+      if (event.key !== key || this.hovered === -1 || getSettings().linkPreview !== 'modifier') return
+      if (!box.isFor(this.view, this.hovered)) this.show()
     }
 
-    show(anchor: HTMLElement): void {
+    /** Shows the preview of the link under the mouse. */
+    show(): void {
       clearTimeout(this.showTimer)
       this.showTimer = undefined
+      const anchor = this.anchorAtMouse()
+      const from = this.linkFrom(anchor)
+      if (!anchor || from === -1) return
       const request = ++this.request
       void previewOf(this.view, anchor).then(
         (preview) => {
-          if (request !== this.request || !preview || this.hovered !== anchor || !anchor.isConnected) return
-          box.show(anchor, preview)
+          if (request !== this.request || !preview) return
+          // Still over the same link, perhaps drawn anew meanwhile.
+          const now = this.anchorAtMouse()
+          if (!now || this.linkFrom(now) !== from) return
+          box.show(now, this.view, from, preview)
         },
         () => undefined
       )
     }
 
     update(update: ViewUpdate): void {
-      if (update.docChanged && box.shown && this.view.dom.contains(box.anchor)) box.hide()
+      if (update.docChanged && box.view === this.view) box.hide()
     }
 
     destroy(): void {
@@ -304,7 +345,7 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       this.view.dom.removeEventListener('mouseleave', this.onLeave)
       this.view.scrollDOM.removeEventListener('scroll', this.onScroll)
       window.removeEventListener('keydown', this.onKey, true)
-      if (box.anchor && this.view.dom.contains(box.anchor)) box.hide()
+      if (box.view === this.view) box.hide()
     }
   }
 )
