@@ -136,6 +136,9 @@ const SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w)
 /** How many pieces of math a number worked out in the working is kept for. */
 const NUMBER_LIFE = 10
 
+/** A capital letter raised to a power before brackets, as `D^n\\bigl(e^{-x} f\\bigr)`, or before sized ones: an operator. */
+const OPERATOR = /(?<!\\[a-zA-Z]*)[A-Z]\s*(?:\^(?:\{[^}]*\}|\w)\s*(?:\\(?:big|Big|bigg|Bigg)l?|\\left)?|\\(?:big|Big|bigg|Bigg)l?)\s*\(/
+
 /** `\\log` with no base: e or 10, which the note does not say. */
 const LOG = /\\log\b(?!\s*_)/
 
@@ -296,7 +299,7 @@ class Checker {
     // Points where the claim cannot be told, as where a logarithm is of a
     // negative number, are made up for with more, up to three times as many.
     for (let i = 0; i < trial.samples * 3 && valid < trial.samples; i++) {
-      const values = sampleValues(sampled, this.next, knowledge.ranges, signs)
+      const values = sampleValues(sampled, this.next, knowledge.ranges, signs, i)
       const functions = new Map<string, (x: number) => number>()
       for (const name of trial.functions) {
         const fact = useFacts ? knowledge.facts.get(name) : undefined
@@ -475,7 +478,7 @@ function sideTexts(...sides: Side[]): string[] {
 
 /** Whether a side holds what cannot be checked with numbers. */
 function outOfReach(text: string): boolean {
-  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text)) return true
+  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text) || OPERATOR.test(text)) return true
   if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
   return !text.includes('\\int') && DIFFERENTIAL.test(text)
 }

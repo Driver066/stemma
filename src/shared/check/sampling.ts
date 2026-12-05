@@ -57,9 +57,11 @@ export function sampleValues(
   names: readonly string[],
   next: () => number,
   ranges: ReadonlyMap<string, Range>,
-  signs: Signs
+  signs: Signs,
+  index?: number
 ): Map<string, Value> {
   const values = new Map<string, Value>()
+  let scalars = 0
   for (const name of names) {
     if (isVectorName(name)) {
       const vector = [0, 0, 0].map(() => next() * 4 - 2)
@@ -71,8 +73,17 @@ export function sampleValues(
       }
       continue
     }
+    // With either sign, the first three symbols take every way of signs in turn, so that over
+    // eight points each is negative at four: a step that only holds for positive values fails at half.
+    const turn = scalars++
     const negative =
-      signs.kind === 'mixed' ? next() < 0.5 : signs.kind === 'negative' ? signs.names.has(name) : false
+      signs.kind === 'mixed'
+        ? index !== undefined && turn < 3
+          ? ((index >> turn) & 1) === 1
+          : next() < 0.5
+        : signs.kind === 'negative'
+          ? signs.names.has(name)
+          : false
     values.set(name, scalarValue(next, ranges.get(name), negative))
   }
   return values
