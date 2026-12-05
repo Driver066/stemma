@@ -12,6 +12,7 @@ import {
   splitExtension
 } from '../../../shared/paths'
 import { describeError } from '../errors'
+import { carriesFiles, importDropped } from '../fileImport'
 import { createPath, diskChanges, movePath, moves, notices, trashPath } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
@@ -270,7 +271,15 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   }
 
   const onDragOver = (event: DragEvent, dir: string): void => {
-    if (dragged.current === null) return
+    if (dragged.current === null) {
+      // Files from Finder or another file manager are copied in.
+      if (!carriesFiles(event.dataTransfer)) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.dataTransfer.dropEffect = 'copy'
+      setDropDir(dir)
+      return
+    }
     event.stopPropagation()
     if (!canDropInto(dir)) {
       setDropDir(null)
@@ -283,7 +292,16 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   const onDrop = (event: DragEvent, dir: string): void => {
     const from = dragged.current
-    if (from === null) return
+    if (from === null) {
+      if (!carriesFiles(event.dataTransfer)) return
+      event.preventDefault()
+      event.stopPropagation()
+      setDropDir(null)
+      void importDropped(event.dataTransfer, dir).then((written) => {
+        if (written.length > 0) expand(dir)
+      })
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     setDropDir(null)

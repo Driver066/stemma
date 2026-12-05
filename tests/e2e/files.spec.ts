@@ -212,6 +212,38 @@ test('moves a file into a folder by dragging, taking its tab along', async () =>
   await expect(treeItem('hw1.md')).toBeVisible()
 })
 
+test('copies files dropped from Finder into the folder they are dropped on', async () => {
+  // As Finder hands them over: files with their contents, one named as a file already there.
+  const drop = (selector: string) =>
+    page.evaluate((target) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['dropped\n'], 'hw1.md', { type: 'text/markdown' }))
+      data.items.add(new File(['%PDF-1.4\n'], 'scan.pdf', { type: 'application/pdf' }))
+      data.items.add(new File(['x'], '.DS_Store'))
+      data.items.add(new File(['out/\n'], '.gitignore'))
+      const element = document.querySelector(target)!
+      for (const type of ['dragover', 'drop']) {
+        element.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
+      }
+    }, selector)
+
+  await drop('.tree-row[data-path="notes"]')
+  await expect.poll(() => readFile('notes/scan.pdf'), { timeout: 8000 }).toBe('%PDF-1.4\n')
+  // A name already taken gets a number; the file there is left alone.
+  expect(await readFile('notes/hw1 1.md')).toBe('dropped\n')
+  expect(await readFile('notes/hw1.md')).toContain('Homework 1')
+  expect(await readFile('notes/.DS_Store')).toBeNull()
+  // A hidden file cannot be made in the workspace, and the notice says so.
+  expect(await readFile('notes/.gitignore')).toBeNull()
+  await expect(page.locator('.app-notice')).toContainText('1 hidden')
+  // The folder opens to show them.
+  await expect(treeItem('scan.pdf')).toBeVisible()
+
+  // Dropped below the rows, they go to the top of the folder.
+  await drop('.file-tree')
+  await expect.poll(() => readFile('scan.pdf'), { timeout: 8000 }).toBe('%PDF-1.4\n')
+})
+
 test('moves a folder with an open file inside it', async () => {
   await treeItem('notes').click()
   await treeItem('hw1.md').click()
