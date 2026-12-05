@@ -21,6 +21,8 @@ export interface RenderContext {
   calloutLook(kind: string): { color: string; icon: string }
   /** The title of a callout that does not give one. */
   calloutTitle(kind: string): string
+  /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
+  attachment?(name: string): string | null
 }
 
 const escape = (text: string): string =>
@@ -128,6 +130,16 @@ export function renderNote(text: string, context: RenderContext): string {
   md.renderer.rules.image = (tokens: Token[], index, options, env, self) => {
     const token = tokens[index]
     const src = String(token.attrGet('src') ?? '')
+    if (context.attachment && /^attachment:/i.test(src)) {
+      let name = src.slice('attachment:'.length)
+      try {
+        name = decodeURIComponent(name)
+      } catch {
+        // Kept as written.
+      }
+      const url = context.attachment(name)
+      return url ? `<img src="${escape(url)}" alt="${escape(token.content)}">` : escape(token.content)
+    }
     const path = resolveMarkdownAddress(src, context.notePath, context.files)
     if (path === null) return defaultImage(tokens, index, options, env, self)
     const alt = token.content
@@ -135,7 +147,10 @@ export function renderNote(text: string, context: RenderContext): string {
     return imageTag(path, size ? alt.slice(0, alt.lastIndexOf('|')) : alt, size ? alt : null)
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.
-  md.validateLink = (url) => /^(https?:|mailto:)/i.test(url.trim()) || !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
+  md.validateLink = (url) =>
+    /^(https?:|mailto:)/i.test(url.trim()) ||
+    (context.attachment !== undefined && /^attachment:/i.test(url.trim())) ||
+    !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
 
   return md.render(withoutHidden(text))
 }

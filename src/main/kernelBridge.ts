@@ -194,8 +194,10 @@ for line in sys.stdin:
     op = command.get("op")
     try:
         if op == "execute":
-            msg_id = client.execute(command.get("code", ""), allow_stdin=True, stop_on_error=True)
+            # Held while sending, so that the watchers cannot see the kernel's
+            # first answers before the request is known.
             with runs_lock:
+                msg_id = client.execute(command.get("code", ""), allow_stdin=True, stop_on_error=True)
                 runs[msg_id] = command.get("id")
         elif op == "input":
             client.input(command.get("value", ""))

@@ -292,9 +292,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         }
         case 'done': {
           const cell = execs.get(event.id)
-          execs.delete(event.id)
           clearOnNext.delete(event.id)
+          // A thread the cell started can still print after it is done, so
+          // the cell's latest run keeps its output until the cell runs again.
           if (cell && latestExec.get(cell) === event.id) finishRun(cell)
+          else execs.delete(event.id)
           break
         }
         case 'fail':
@@ -357,6 +359,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       if (!cell.source.trim()) continue
       execCounter.current += 1
       const exec = `${id}:${execCounter.current}`
+      // An earlier run of the cell gives up the output it might still print.
+      const previous = latestExec.get(id)
+      if (previous) execs.delete(previous)
       execs.set(exec, id)
       latestExec.set(id, exec)
       toRun.push({ exec, code: cell.source, cell: id })
@@ -376,6 +381,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       startKernel()
       return
     }
+    // The old kernel ends with its runs unfinished and says nothing more about them.
+    execs.clear()
+    clearOnNext.clear()
+    kernel.pending.length = 0
+    setRunning({})
+    setInputRequest(null)
     void window.stemma.kernel.restart(session)
   }
   const sendInput = (value: string): void => {
@@ -587,7 +598,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const html = new Map<string, string>()
     // From the cells as they are now: typing in a cell does not draw the notebook again.
     for (const cell of cellsRef.current) {
-      if (cell.cell_type === 'markdown' && !unrendered.has(cell.id)) html.set(cell.id, renderMarkdown(cell.source, currentPath()))
+      if (cell.cell_type === 'markdown' && !unrendered.has(cell.id)) html.set(cell.id, renderMarkdown(cell.source, currentPath(), cell.rest.attachments ?? {}))
     }
     return html
     // The path only matters for pictures, which follow the next change of a cell.

@@ -32,6 +32,8 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>()
+/** Starts still looking for the notebook and Python; stopping a session cancels its start. */
+const starting = new Map<string, symbol>()
 
 function write(session: Session, command: object): void {
   const input = session.child.stdin
@@ -43,16 +45,34 @@ export async function startKernel(request: KernelStart, context: KernelContext):
   stopKernel(request.session)
   const { session: id } = request
   const emit = (event: KernelMessage): void => context.send({ ...event, session: id })
+  const token = Symbol(id)
+  starting.set(id, token)
+  // The notebook can close, or start again, while this one is still looking.
+  const cancelled = (): boolean => starting.get(id) !== token
 
-  const file = await context.resolve(request.path)
-  const { python } = await findTools(context.settings)
-  if (!python.path) {
-    emit({ type: 'fail', message: context.messages.notFound(python.command) })
-    emit({ type: 'exit' })
-    return
+  let file: string
+  let pythonPath: string
+  let env: NodeJS.ProcessEnv
+  try {
+    file = await context.resolve(request.path)
+    if (cancelled()) return
+    const { python } = await findTools(context.settings)
+    if (cancelled()) return
+    if (!python.path) {
+      starting.delete(id)
+      emit({ type: 'fail', message: context.messages.notFound(python.command) })
+      emit({ type: 'exit' })
+      return
+    }
+    pythonPath = python.path
+    env = await environment()
+    if (cancelled()) return
+  } catch (error) {
+    if (!cancelled()) starting.delete(id)
+    throw error
   }
-  const env = await environment()
-  const child = spawn(python.path, ['-u', '-c', KERNEL_BRIDGE, request.kernelName, path.dirname(file)], {
+  starting.delete(id)
+  const child = spawn(pythonPath, ['-u', '-c', KERNEL_BRIDGE, request.kernelName, path.dirname(file)], {
     cwd: path.dirname(file),
     env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     // Its own process group, so that stopping it reaches the kernel too.
@@ -84,7 +104,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         const text = String(message.message ?? '')
         emit({
           type: 'fail',
-          message: message.missing ? context.messages.missing(python.path!) : context.messages.failedToStart(text)
+          message: message.missing ? context.messages.missing(pythonPath) : context.messages.failedToStart(text)
         })
         continue
       }
@@ -141,6 +161,7 @@ export function restartKernel(session: string): void {
 
 /** Stops a notebook's kernel: asks its bridge to shut it down, and ends them both if that takes long. */
 export function stopKernel(session: string): void {
+  starting.delete(session)
   const running = sessions.get(session)
   if (!running) return
   sessions.delete(session)
@@ -153,6 +174,7 @@ export function stopKernel(session: string): void {
 }
 
 export function stopAllKernels(): void {
+  starting.clear()
   for (const [session, running] of [...sessions]) {
     sessions.delete(session)
     write(running, { op: 'shutdown' })
