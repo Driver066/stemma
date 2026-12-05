@@ -20,7 +20,7 @@
  * does; otherwise the IPython kernel of this same Python.
  */
 export const KERNEL_BRIDGE = String.raw`
-import json, os, sys, threading, queue, traceback
+import json, os, sys, threading, time, queue, traceback
 
 out_lock = threading.Lock()
 real_stdout = sys.stdout
@@ -152,6 +152,11 @@ def end(run, idle=False, status=None):
         del ending[run]
     send({"type": "done", "id": run, "status": seen["status"]})
 
+# Set once a restarted kernel answers. The watchers read every channel, so
+# the restart cannot wait for the answer itself as wait_for_ready() would:
+# a watcher could take it first.
+restarted = threading.Event()
+
 def watch_shell():
     while not stopping.is_set():
         try:
@@ -159,6 +164,9 @@ def watch_shell():
         except queue.Empty:
             continue
         except Exception:
+            continue
+        if message.get("msg_type") == "kernel_info_reply":
+            restarted.set()
             continue
         if message.get("msg_type") != "execute_reply":
             continue
@@ -205,8 +213,15 @@ for line in sys.stdin:
             manager.interrupt_kernel()
         elif op == "restart":
             send({"type": "status", "state": "restarting"})
+            restarted.clear()
             manager.restart_kernel(now=True)
-            client.wait_for_ready(timeout=120)
+            # Asked until the new kernel answers, which it does once it is ready.
+            deadline = time.time() + 120
+            client.kernel_info()
+            while not restarted.wait(1):
+                if time.time() > deadline or not manager.is_alive():
+                    raise RuntimeError("The kernel did not start again.")
+                client.kernel_info()
             send({"type": "status", "state": "idle"})
         elif op == "shutdown":
             break
