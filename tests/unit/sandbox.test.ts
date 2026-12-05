@@ -86,7 +86,7 @@ describe('the sandbox', () => {
     const other = path.join(temp, 'stemma-sandbox-other')
     await fs.mkdir(other)
 
-    removeLeftSandboxes(temp)
+    expect(removeLeftSandboxes(temp)).toEqual([gone])
     expect(isSandbox(mine)).toBe(true)
     expect(isSandbox(open)).toBe(true)
     await expect(fs.stat(path.dirname(gone))).rejects.toThrow()

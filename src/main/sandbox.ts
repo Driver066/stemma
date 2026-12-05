@@ -1,4 +1,4 @@
-import { promises as fs, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { promises as fs, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -104,15 +104,20 @@ function isRunning(pid: number): boolean {
 }
 
 /**
- * Deletes the sandboxes that apps no longer running left behind. Those of
- * another copy of the app that is still open are kept.
+ * Deletes the sandboxes that apps no longer running left behind, and
+ * returns the workspace folders they held, whose file history is to go
+ * too. Those of another copy of the app that is still open are kept.
  */
-export function removeLeftSandboxes(temp: string = os.tmpdir()): void {
+export function removeLeftSandboxes(folder: string = os.tmpdir()): string[] {
+  const removed: string[] = []
+  let temp: string
   let names: string[]
   try {
+    // As sandboxes are made, so that the paths match their history's.
+    temp = realpathSync(folder)
     names = readdirSync(temp)
   } catch {
-    return
+    return removed
   }
   for (const name of names) {
     if (!name.startsWith(PREFIX)) continue
@@ -126,9 +131,14 @@ export function removeLeftSandboxes(temp: string = os.tmpdir()): void {
     }
     if (typeof pid === 'number' && (pid === process.pid || isRunning(pid))) continue
     try {
+      const roots = readdirSync(holder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(holder, entry.name))
       rmSync(holder, { recursive: true, force: true })
+      removed.push(...roots)
     } catch {
       // Tried again at the next start.
     }
   }
+  return removed
 }

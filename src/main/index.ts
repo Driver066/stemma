@@ -1303,7 +1303,13 @@ function serveFiles(): void {
 
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
-  removeLeftSandboxes()
+  for (const root of removeLeftSandboxes()) {
+    try {
+      historyStore().forget(root)
+    } catch (error) {
+      console.error('Could not delete the history of a sandbox left behind', error)
+    }
+  }
   settings = await loadSettings(settingsFile())
   locale = chooseLocale(settings)
   t = createTranslator(locale)
