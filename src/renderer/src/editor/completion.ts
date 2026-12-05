@@ -14,6 +14,7 @@ import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { codeBlockAt } from './codeRun'
+import { notePath } from './notePath'
 import { serverSuggestions } from './languageServer'
 import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
@@ -251,22 +252,71 @@ const CPP_HEADERS = words(`
   cfloat complex random chrono bitset tuple optional cassert bits/stdc++.h
 `).map((label) => ({ label, type: 'namespace' }))
 
+// ---------------------------------------------------------------- C
+
+const C_WORDS: [string, string][] = [
+  [
+    'keyword',
+    `auto break case char const continue default do double else enum extern float for goto if
+     inline int long register restrict return short signed sizeof static struct switch typedef
+     union unsigned void volatile while _Bool _Complex _Static_assert bool true false`
+  ],
+  ['type', 'size_t ptrdiff_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t FILE time_t'],
+  [
+    'function',
+    `main printf scanf fprintf sprintf snprintf sscanf puts fputs fgets getchar putchar fopen fclose
+     fread fwrite fflush malloc calloc realloc free memset memcpy memmove memcmp strlen strcmp strncmp
+     strcpy strncpy strcat strchr strstr atoi atof strtol strtod abs labs fabs sqrt pow exp log log2
+     log10 sin cos tan asin acos atan atan2 floor ceil round fmod hypot qsort bsearch rand srand time
+     exit isdigit isalpha isspace toupper tolower`
+  ],
+  ['variable', 'NULL EOF stdin stdout stderr INT_MAX INT_MIN LLONG_MAX LLONG_MIN RAND_MAX M_PI EXIT_SUCCESS EXIT_FAILURE']
+]
+
+/** The names a beginner writes most in C, put first among equal matches. */
+const C_COMMON = new Set(words('printf scanf int double return include main for while if else'))
+
+const C_OPTIONS: Completion[] = C_WORDS.flatMap(([type, list]) =>
+  words(list).map((label) => ({ label, type, boost: C_COMMON.has(label) ? 1 : 0 }))
+)
+
+const C_HEADERS = words(`
+  stdio.h stdlib.h string.h math.h stdbool.h stdint.h ctype.h time.h limits.h float.h assert.h
+  errno.h stddef.h stdarg.h complex.h inttypes.h signal.h locale.h setjmp.h tgmath.h stdatomic.h
+  threads.h
+`).map((label) => ({ label, type: 'namespace' }))
+
+// ------------------------------------------------------------ C and C++
+
 const cppDontComplete = ['String', 'RawString', 'CharLiteral', 'Comment', 'LineComment', 'BlockComment']
 
 const cppNames = ifNotIn(cppDontComplete, completeFromList(CPP_OPTIONS))
+const cNames = ifNotIn(cppDontComplete, completeFromList(C_OPTIONS))
 const cppWords = ifNotIn(cppDontComplete, completeAnyWord)
+
+/** Whether the code at `context` is C rather than C++: a `.c` file, or a `c` block in a note. */
+function isC(context: CompletionContext): boolean {
+  const file = context.state.facet(notePath)()
+  if (/\.c$/i.test(file)) return true
+  if (!/\.(md|markdown)$/i.test(file)) return false
+  return codeBlockAt(context.state, context.pos)?.language === 'c'
+}
 
 /** Directives after `#`, headers after `#include <`, then keywords and the names in the file. */
 export function cppCompletion(context: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> {
+  const c = isC(context)
   const line = context.state.doc.lineAt(context.pos)
   const before = line.text.slice(0, context.pos - line.from)
   const header = /^\s*#\s*include\s*[<"]([\w./+]*)$/.exec(before)
-  if (header) return { from: context.pos - header[1].length, options: CPP_HEADERS, validFor: /^[\w./+]*$/ }
+  if (header) return { from: context.pos - header[1].length, options: c ? C_HEADERS : CPP_HEADERS, validFor: /^[\w./+]*$/ }
   const directive = /^\s*#\s*(\w*)$/.exec(before)
   if (directive) return { from: context.pos - directive[1].length, options: CPP_DIRECTIVES, validFor: /^\w*$/ }
   if (/^\s*#/.test(before)) return null
-  return cppNames(context)
+  return c ? cNames(context) : cppNames(context)
 }
+
+/** For ranking a language server's suggestions, which come for C or C++ as the file is. */
+const C_AND_CPP_COMMON = new Set([...CPP_COMMON, ...C_COMMON])
 
 // ---------------------------------------------------------------- Notes
 
@@ -448,7 +498,7 @@ export function completion(kind: FileKind): Extension {
     case 'python':
       return [autocompletion({ ...UI, override: [preferServer(pythonLocal)] }), tabAccepts]
     case 'cpp':
-      return [autocompletion({ ...UI, override: [preferServer(cppLocal, inDirective, CPP_COMMON)] }), tabAccepts]
+      return [autocompletion({ ...UI, override: [preferServer(cppLocal, inDirective, C_AND_CPP_COMMON)] }), tabAccepts]
     case 'text':
       return []
   }

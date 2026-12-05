@@ -18,6 +18,7 @@ const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion
   '../../src/renderer/src/editor/completion'
 )
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
+const { notePath } = await import('../../src/renderer/src/editor/notePath')
 
 /** The text with `|` marking the cursor. */
 async function complete(
@@ -84,5 +85,23 @@ describe('C++', () => {
     expect(headers?.from).toBe(10)
     expect((await complete(cppCompletion, 'std::co|', cpp))?.labels).toContain('cout')
     expect(await complete(cppCompletion, '// std::co|', cpp)).toBeNull()
+  })
+
+  it('offers the headers and names of C in a .c file and in a c block of a note', async () => {
+    const cpp = await languageSupport('cpp')
+    const cFile = [cpp, notePath.of(() => 'code/hello.c')]
+    const headers = await complete(cppCompletion, '#include <std|', cFile)
+    expect(headers?.labels).toEqual(expect.arrayContaining(['stdio.h', 'stdlib.h', 'stdbool.h']))
+    expect(headers?.labels).not.toContain('cstdio')
+    const names = (await complete(cppCompletion, 'pri|', cFile))?.labels
+    expect(names).toContain('printf')
+    expect((await complete(cppCompletion, 'co|', cFile))?.labels).not.toContain('cout')
+    // A C++ file keeps the C++ headers.
+    expect((await complete(cppCompletion, '#include <cst|', [cpp, notePath.of(() => 'a.cpp')]))?.labels).toContain('cstdio')
+
+    const markdown = await languageSupport('markdown')
+    const note = [markdown, notePath.of(() => 'notes/c.md')]
+    expect((await complete(cppCompletion, '```c\n#include <std|\n```', note))?.labels).toContain('stdio.h')
+    expect((await complete(cppCompletion, '```cpp\n#include <cst|\n```', note))?.labels).toContain('cstdio')
   })
 })
