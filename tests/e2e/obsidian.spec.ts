@@ -99,6 +99,29 @@ test('turns 【【 into [[ and offers notes', async () => {
   expect(await readFile('Index.md')).toBe('见[[Newton]]，再看![[]]')
 })
 
+test('steps out of a link with 】】', async () => {
+  await write('notes/Newton.md', '# Newton\n')
+  await write('Index.md', '')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-content').click()
+
+  await page.keyboard.type('见【【Newton')
+  await page.keyboard.press('Escape')
+  await page.keyboard.type('】】，再看【x】')
+  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('Index.md')).toBe('见[[Newton]]，再看【x】')
+  // A 】 with no open bracket before it, or in code, is written as typed.
+  await page.keyboard.type(' `[a]` 】')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('】')
+  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('Index.md')).toBe('见[[Newton]]，再看【x】 `[a】]` 】')
+})
+
 test('previews a linked note while the key is held, or on hover', async () => {
   await write('notes/Newton.md', '---\ntags: x\n---\n# Newton\n\nIntro\n\n## Third law\n\nEvery action has $F = -F$.\n\n## Other\n\nNot shown\n')
   await write('Index.md', 'See [[Newton#Third law]] and [[Missing]].\n\nLast line\n')
