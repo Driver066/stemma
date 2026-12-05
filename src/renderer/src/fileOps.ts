@@ -72,8 +72,15 @@ export async function createPath(path: string, kind: EntryKind): Promise<string 
  * Renames or moves a file or folder, taking open tabs along. Resolves to an
  * error message, or null on success.
  */
+/**
+ * The link updates of the last move, still running. The next move waits for
+ * them: it reads the links as they are after the move before it.
+ */
+let linkUpdates: Promise<void> = Promise.resolve()
+
 export async function movePath(from: string, to: string): Promise<string | null> {
   if (from === to) return null
+  await linkUpdates
   // The open documents are saved to the old location first, so that nothing
   // is written there after the move.
   const unsaved = await flushDocumentsUnder(from)
@@ -91,10 +98,13 @@ export async function movePath(from: string, to: string): Promise<string | null>
   diskChanges.publish([from, to])
   // The move is done; the links follow without holding up whoever moved it.
   if (getSettings().updateLinks) {
-    void updateLinksAfterMove(from, to).then(({ updated, skipped }) => {
-      if (skipped.length > 0) notices.publish(t('links.notUpdated', { files: skipped.map(baseName).join(', ') }))
-      else if (updated.length > 0) toasts.publish(t('links.updated', { count: String(updated.length) }))
-    })
+    linkUpdates = updateLinksAfterMove(from, to).then(
+      ({ updated, skipped }) => {
+        if (skipped.length > 0) notices.publish(t('links.notUpdated', { files: skipped.map(baseName).join(', ') }))
+        else if (updated.length > 0) toasts.publish(t('links.updated', { count: String(updated.length) }))
+      },
+      () => undefined
+    )
   }
   return null
 }
