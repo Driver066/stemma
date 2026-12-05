@@ -96,7 +96,7 @@ describe('commands', () => {
       cFlags: '-std=c17 -O2'
     })
     expect(steps).toEqual([
-      { command: 'gcc', args: ['-std=c17', '-O2', 'a.c', '-o', '/tmp/x/program', '-lm'] },
+      { command: 'gcc', args: ['-std=c17', '-O2', '-x', 'c', 'a.c', '-x', 'none', '-o', '/tmp/x/program', '-lm'] },
       { command: '/tmp/x/program', args: [] }
     ])
     const check = runSteps({
@@ -110,7 +110,24 @@ describe('commands', () => {
       cFlags: '-Wall',
       includeDir: '/notes'
     })
-    expect(check).toEqual([{ command: 'gcc', args: ['-Wall', '-iquote', '/notes', '-fsyntax-only', '/tmp/x/block.c'] }])
+    expect(check).toEqual([
+      { command: 'gcc', args: ['-Wall', '-iquote', '/notes', '-fsyntax-only', '-x', 'c', '/tmp/x/block.c', '-x', 'none'] }
+    ])
+  })
+
+  it('compiles a .C file as C, and leaves out -lm for a compiler that has no math library', () => {
+    const [compile] = runSteps({
+      language: 'c',
+      action: 'run',
+      tool: 'clang',
+      file: 'MAIN.C',
+      shownName: 'MAIN.C',
+      binary: 'program.exe',
+      cppFlags: '',
+      cFlags: '',
+      mathLibrary: false
+    })
+    expect(compile).toEqual({ command: 'clang', args: ['-x', 'c', 'MAIN.C', '-x', 'none', '-o', 'program.exe'] })
   })
 
   it('runs Python unbuffered, and checks it without running it', () => {

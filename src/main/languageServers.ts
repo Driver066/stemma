@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join, relative, isAbsolute } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ServerLanguage, ServerStatus } from '../shared/languageServer'
 import { splitArguments } from '../shared/run'
@@ -220,7 +220,7 @@ export function sendToServer(language: ServerLanguage, body: string): void {
   if (language === 'cpp' && host && message.method === 'textDocument/didOpen') {
     const uri = message.params?.textDocument?.uri
     const path = typeof uri === 'string' ? cFileOf(uri) : null
-    if (path && !hasBuildSetup(path, host.root)) {
+    if (path && !hasBuildSetup(path)) {
       // The fallback flags are C++ ones, which clangd refuses for a C file: it is read with the C settings instead.
       write(server, {
         jsonrpc: '2.0',
@@ -242,16 +242,19 @@ function cFileOf(uri: string): string | null {
   }
 }
 
-/** Whether the folders from the file's up to the open folder say how to compile it, for clangd to read instead. */
-function hasBuildSetup(path: string, root: string): boolean {
+/**
+ * Whether a folder holding the file says how to compile it, for clangd to read
+ * instead. clangd looks in every folder up from the file, past the open
+ * folder too, as when a project's source folder is opened on its own.
+ */
+function hasBuildSetup(path: string): boolean {
   let folder = dirname(path)
   for (;;) {
     if (['compile_commands.json', 'compile_flags.txt', join('build', 'compile_commands.json')].some((name) => existsSync(join(folder, name)))) {
       return true
     }
-    const inside = relative(root, folder)
     const parent = dirname(folder)
-    if (inside === '' || inside.startsWith('..') || isAbsolute(inside) || parent === folder) return false
+    if (parent === folder) return false
     folder = parent
   }
 }

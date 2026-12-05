@@ -121,6 +121,17 @@ describe('sendToServer', () => {
       'textDocument/didOpen'
     ])
   })
+
+  it('leaves a C file alone when a folder above the open one says how to compile it', async () => {
+    runner.locate.mockResolvedValue('/usr/bin/clangd')
+    const project = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
+    mkdirSync(path.join(project, 'src'))
+    writeFileSync(path.join(project, 'compile_commands.json'), '[]\n')
+    await startServer('cpp', host(path.join(project, 'src')))
+    const child = children.spawned[0] as FakeChild
+    sendToServer('cpp', didOpen(path.join(project, 'src', 'main.c')))
+    expect((written(child) as { method: string }[]).map((message) => message.method)).toEqual(['textDocument/didOpen'])
+  })
 })
 
 describe('startServer', () => {

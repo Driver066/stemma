@@ -159,6 +159,8 @@ export function runSteps(options: {
   cppFlags: string
   /** The options for compiling C. */
   cFlags?: string
+  /** Whether C programs link the math library with `-lm`; yes unless the compiler has none. */
+  mathLibrary?: boolean
   /** A folder where the compiler also looks for `#include "..."` files. */
   includeDir?: string
 }): Step[] {
@@ -173,13 +175,15 @@ export function runSteps(options: {
     ...(options.includeDir ? ['-iquote', options.includeDir] : [])
   ]
   // C programs that use <math.h> need its library, which C++ links by itself.
-  const libraries = language === 'c' ? ['-lm'] : []
+  const libraries = language === 'c' && options.mathLibrary !== false ? ['-lm'] : []
+  // Named as C even where its name says otherwise, as `.C` does to compilers.
+  const source = language === 'c' ? ['-x', 'c', file, '-x', 'none'] : [file]
   return action === 'run'
     ? [
-        { command: tool, args: [...flags, file, '-o', binary, ...libraries] },
+        { command: tool, args: [...flags, ...source, '-o', binary, ...libraries] },
         { command: binary, args: [] }
       ]
-    : [{ command: tool, args: [...flags, '-fsyntax-only', file] }]
+    : [{ command: tool, args: [...flags, '-fsyntax-only', ...source] }]
 }
 
 /** A command line as it can be shown, with arguments that need it quoted. */
