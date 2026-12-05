@@ -16,7 +16,7 @@ import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
-import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
+import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn } from './runner'
 import {
   executeCell,
   interruptKernel,
@@ -25,10 +25,11 @@ import {
   sendKernelInput,
   startKernel,
   stopAllKernels,
-  stopKernel
+  stopKernel,
+  stopKernelsIn
 } from './kernels'
 import type { KernelEvent } from '../shared/kernel'
-import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToSource } from './latex'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
@@ -48,6 +49,7 @@ import {
   createTerminal,
   killAllTerminals,
   killTerminal,
+  killTerminalsIn,
   resizeTerminal,
   writeTerminal
 } from './terminal'
@@ -62,6 +64,7 @@ import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, s
 import {
   createBinaryFile,
   createEntry,
+  isInsideFolder,
   fileMtime,
   listDir,
   moveEntry,
@@ -157,14 +160,15 @@ const SANDBOX_SOURCE = app.isPackaged
 /**
  * Deletes the sandbox at `root`, if it is one, with its file history. What
  * runs in it is stopped first, since Windows does not delete a folder that
- * a program works in.
+ * a program works in; what runs elsewhere, such as a terminal of the folder
+ * open before, goes on.
  */
 function leaveSandbox(root: string | null): void {
   if (root === null || !isSandbox(root)) return
-  stopAllRuns()
-  stopAllKernels()
-  stopAllTexBuilds()
-  killAllTerminals()
+  stopRunsIn(root)
+  stopKernelsIn(root)
+  stopTexBuildsIn(root)
+  killTerminalsIn(root)
   removeSandbox(root)
   try {
     historyStore().forget(root)
@@ -256,6 +260,10 @@ function registerIpc(): void {
     })
     const picked = result.filePaths[0]
     if (result.canceled || !picked) return null
+    // Leaving the sandbox deletes it, and with it a folder picked inside it.
+    if (workspaceRoot && isSandbox(workspaceRoot) && isInsideFolder(path.dirname(workspaceRoot), picked)) {
+      throw new Error(t('sandbox.insideSandbox'))
+    }
     setWorkspace(picked)
     await saveState({ lastWorkspace: picked })
     return workspaceInfo(picked)

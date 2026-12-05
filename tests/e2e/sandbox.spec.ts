@@ -70,3 +70,57 @@ test('opens the sandbox in Chinese for a Chinese interface', async () => {
   await expect(editor('从这里开始.md')).toContainText('这是一个临时文件夹')
   await expect(treeItem('07 公式库与计算')).toBeVisible()
 })
+
+const isRunning = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('ends the terminals of the sandbox when it is left, and keeps those of the folder before', async () => {
+  const windows = process.platform === 'win32'
+  const savePid = (file: string) => (windows ? `Set-Content -Path "${file}" -Value $PID -Encoding ascii` : `echo $$ > "${file}"`)
+  const pidOf = async (file: string): Promise<number> => {
+    await expect.poll(() => fs.readFile(file, 'utf8').catch(() => '')).toMatch(/\d/)
+    return Number((await fs.readFile(file, 'utf8')).trim())
+  }
+  const menu = (name: string) =>
+    app.evaluate(({ BrowserWindow }, command) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', command), name)
+  const type = async (text: string) => {
+    await page.locator('.output-panel .xterm').last().click()
+    await page.keyboard.type(text)
+    await page.keyboard.press('Enter')
+  }
+
+  await menu('toggle-terminal')
+  await expect(page.locator('.output-panel .xterm')).toBeVisible()
+  const ownPid = path.join(path.dirname(workspace), 'own.pid')
+  await type(savePid(ownPid))
+  const own = await pidOf(ownPid)
+
+  await openSandbox()
+  await menu('new-terminal')
+  await expect(page.locator('.output-panel .terminal-tab')).toHaveCount(2)
+  const sandboxPid = path.join(path.dirname(workspace), 'sandbox.pid')
+  await type(savePid(sandboxPid))
+  const inSandbox = await pidOf(sandboxPid)
+
+  await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
+  await expect.poll(() => isRunning(inSandbox)).toBe(false)
+  expect(isRunning(own)).toBe(true)
+})
+
+test('refuses to open a folder inside the sandbox, which leaving it would delete', async () => {
+  const root = await openSandbox()
+  const inside = path.join(root, '08 Running code')
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+  }, inside)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'open-folder'))
+  await expect(page.locator('.app-notice')).toContainText('cannot be opened on its own')
+  expect(await currentRoot()).toBe(root)
+  expect(await exists(inside)).toBe(true)
+})

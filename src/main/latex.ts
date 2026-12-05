@@ -13,6 +13,7 @@ import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import type { Settings } from '../shared/settings'
 import { environment, killTree, locate, pathRewriter, versionOf } from './runner'
+import { isInsideFolder } from './workspace'
 
 /**
  * Builds LaTeX documents into PDFs with latexmk or Tectonic. The files a
@@ -162,6 +163,11 @@ export function stopTexBuild(absolute: string): void {
 
 export function stopAllTexBuilds(): void {
   for (const root of builds.keys()) stopTexBuild(root)
+}
+
+/** Stops the builds of documents in `folder` or a folder inside it. */
+export function stopTexBuildsIn(folder: string): void {
+  for (const root of builds.keys()) if (isInsideFolder(folder, root)) stopTexBuild(root)
 }
 
 function endEvent(

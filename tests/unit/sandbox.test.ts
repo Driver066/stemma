@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FileHistory } from '../../src/main/history'
+import { isInsideFolder } from '../../src/main/workspace'
 import {
   createSandbox,
   isSandbox,
@@ -90,6 +91,14 @@ describe('the sandbox', () => {
     expect(isSandbox(open)).toBe(true)
     await expect(fs.stat(path.dirname(gone))).rejects.toThrow()
     expect((await fs.stat(other)).isDirectory()).toBe(true)
+  })
+
+  it('tells what is inside a folder by its path', () => {
+    const folder = path.join(temp, 'Stemma Sandbox')
+    expect(isInsideFolder(folder, folder)).toBe(true)
+    expect(isInsideFolder(folder, path.join(folder, '08 Running code', 'greet.py'))).toBe(true)
+    expect(isInsideFolder(folder, path.join(temp, 'Stemma Sandbox 2'))).toBe(false)
+    expect(isInsideFolder(folder, temp)).toBe(false)
   })
 
   it('forgets the file history of a sandbox that was left', async () => {
