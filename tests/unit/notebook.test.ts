@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendOutput,
+  attachmentUrl,
   emptyNotebook,
   kernelNameOf,
   NotebookFormatError,
@@ -158,5 +159,28 @@ describe('notebooks', () => {
     const two = appendOutput(one, { output_type: 'stream', name: 'stdout', text: 'b\n' })
     expect(two).toEqual([{ output_type: 'stream', name: 'stdout', text: 'ab\n' }])
     expect(appendOutput(two, { output_type: 'stream', name: 'stderr', text: 'c' })).toHaveLength(2)
+  })
+})
+
+describe('attachmentUrl', () => {
+  const attachments = {
+    'pic.png': { 'image/png': ['iVBORw0K\n', 'GgoAAAA='] },
+    'drawing.svg': { 'image/svg+xml': '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+    'bad.png': { 'image/png': 'not base64 <script>' },
+    'notes.txt': { 'text/plain': 'hello' }
+  }
+
+  it('gives the picture of a name as a data URL', () => {
+    expect(attachmentUrl(attachments, 'pic.png')).toBe('data:image/png;base64,iVBORw0KGgoAAAA=')
+    expect(attachmentUrl(attachments, 'drawing.svg')).toBe(
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')}`
+    )
+  })
+
+  it('gives nothing for a missing name, data that is not base64, or something that is not a picture', () => {
+    expect(attachmentUrl(attachments, 'other.png')).toBeNull()
+    expect(attachmentUrl(attachments, 'bad.png')).toBeNull()
+    expect(attachmentUrl(attachments, 'notes.txt')).toBeNull()
+    expect(attachmentUrl(undefined, 'pic.png')).toBeNull()
   })
 })
