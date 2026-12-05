@@ -26,8 +26,14 @@ import { describeError } from './errors'
 import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
+import { followCalloutSettings, loadCalloutKinds } from './editor/calloutSources'
+import { LinksPanel } from './components/LinksPanel'
+import { OutlinePanel } from './components/OutlinePanel'
+import { HistoryDialog } from './components/HistoryDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
+import { fileKind } from './editor/languages'
 import { QuickOpen } from './components/QuickOpen'
+import { TemplatePicker } from './components/TemplatePicker'
 import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
 import { newTerminal, showTerminal } from './terminal/terminals'
@@ -84,17 +90,23 @@ function describeResult(result: MathResult): string | null {
 }
 
 
-type SidebarView = 'files' | 'formulas' | 'functions'
+type SidebarView = 'files' | 'outline' | 'links' | 'formulas' | 'functions'
 
 const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
 
 function savedSidebarView(): SidebarView {
   const saved = localStorage.getItem(SIDEBAR_VIEW_KEY)
-  return saved === 'formulas' || saved === 'functions' ? saved : 'files'
+  return saved === 'formulas' || saved === 'functions' || saved === 'outline' || saved === 'links' ? saved : 'files'
 }
 
-const SIDEBAR_VIEWS: { view: SidebarView; label: 'tree.title' | 'formulas.title' | 'functions.title'; icon: string }[] = [
+const SIDEBAR_VIEWS: {
+  view: SidebarView
+  label: 'tree.title' | 'outline.title' | 'links.title' | 'formulas.title' | 'functions.title'
+  icon: string
+}[] = [
   { view: 'files', label: 'tree.title', icon: 'M2 3.5h4l1.5 1.5H14v7.5H2z' },
+  { view: 'outline', label: 'outline.title', icon: 'M2.5 4h11M5 8h8.5M7.5 12h6' },
+  { view: 'links', label: 'links.title', icon: 'M7 9a2.8 2.8 0 004 0l2-2a2.8 2.8 0 00-4-4l-.8.8M9 7a2.8 2.8 0 00-4 0l-2 2a2.8 2.8 0 004 4l.8-.8' },
   { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' },
   { view: 'functions', label: 'functions.title', icon: 'M6 2.5C4.5 2.5 4.5 3.5 4.5 5v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5V11c0 1.5 0 2.5 1.5 2.5M10 2.5c1.5 0 1.5 1 1.5 2.5v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5V11c0 1.5 0 2.5-1.5 2.5' }
 ]
@@ -177,6 +189,11 @@ export function App() {
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
+  // Kinds of callout of the vault's Callout Manager plugin and of the settings.
+  useEffect(() => {
+    followCalloutSettings()
+    if (workspace?.root) void loadCalloutKinds()
+  }, [workspace?.root])
   useEffect(() => {
     bindDocsOpener(workspace ? () => workspaceRef.current?.openDocs() : null)
     return () => bindDocsOpener(null)
@@ -212,6 +229,10 @@ export function App() {
   const [searching, setSearching] = useState(false)
   // The note the PDF export dialog is open for.
   const [exporting, setExporting] = useState<string | null>(null)
+  /** The note a template is being picked for. */
+  const [templating, setTemplating] = useState<string | null>(null)
+  /** File History, open on the file in front (or none): undefined while closed. */
+  const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
   const closeExport = useCallback(() => setExporting(null), [])
 
   useEffect(() => {
@@ -289,8 +310,10 @@ export function App() {
       setNotice(null)
       setActivePath(null)
       openRecentList(info.root)
-      // The export dialog's note belongs to the folder that was open.
+      // The dialogs' notes belong to the folder that was open.
       setExporting(null)
+      setTemplating(null)
+      setHistoryOf(undefined)
       setWorkspace(info)
     }
   }, [])
@@ -311,6 +334,20 @@ export function App() {
           }
           case 'export-tex':
             void exportTex(workspaceRef.current?.activeFile() ?? null)
+            break
+          case 'insert-template': {
+            const path = workspaceRef.current?.activeFile() ?? null
+            if (path && fileKind(path) === 'markdown') setTemplating(path)
+            else if (workspaceRef.current) setNotice(t('templates.noNote'))
+            break
+          }
+          case 'file-history':
+            if (workspaceRef.current) setHistoryOf(workspaceRef.current.activeFile() ?? null)
+            break
+          case 'show-outline':
+          case 'show-links':
+            setSidebarVisible(true)
+            showSidebarView(command === 'show-outline' ? 'outline' : 'links')
             break
           case 'save': {
             const path = workspaceRef.current?.activeFile()
@@ -434,6 +471,17 @@ export function App() {
           onOpenSettings={() => workspaceRef.current?.openSettings()}
         />
       )}
+      {workspace && templating && (
+        <TemplatePicker key={workspace.root} path={templating} onClose={() => setTemplating(null)} />
+      )}
+      {workspace && historyOf !== undefined && (
+        <HistoryDialog
+          key={workspace.root}
+          path={historyOf}
+          onClose={() => setHistoryOf(undefined)}
+          onOpenFile={(path) => workspaceRef.current?.openFile(path)}
+        />
+      )}
       {workspace && exporting && (
         <PdfExportDialog
           path={exporting}
@@ -480,6 +528,21 @@ export function App() {
                   root={workspace.root}
                   activePath={activePath}
                   onOpenFile={(path) => workspaceRef.current?.openFile(path)}
+                />
+              </div>
+              <div className="sidebar-view" hidden={sidebarView !== 'outline'}>
+                <OutlinePanel
+                  active={sidebarView === 'outline'}
+                  activePath={activePath}
+                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+                />
+              </div>
+              <div className="sidebar-view" hidden={sidebarView !== 'links'}>
+                <LinksPanel
+                  key={workspace.root}
+                  active={sidebarView === 'links'}
+                  activePath={activePath}
+                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
                 />
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'formulas'}>

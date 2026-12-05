@@ -1,3 +1,4 @@
+import { CalloutSettings } from './CalloutSettings'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
@@ -258,6 +259,43 @@ function EditorSettings() {
           </select>
         </Setting>
       </Group>
+
+      <Group title={t('settings.group.notesExtra')}>
+        <Setting label={t('settings.wordCount')} hint={t('settings.wordCount.hint')}>
+          <Switch
+            label={t('settings.wordCount')}
+            checked={settings.wordCount}
+            onChange={(wordCount) => void updateSettings({ wordCount })}
+          />
+        </Setting>
+        <Setting label={t('settings.tableFormat')} hint={t('settings.tableFormat.hint')}>
+          <Switch
+            label={t('settings.tableFormat')}
+            checked={settings.tableFormat}
+            onChange={(tableFormat) => void updateSettings({ tableFormat })}
+          />
+        </Setting>
+        <Setting label={t('settings.templatesFolder')} hint={t('settings.templatesFolder.hint')}>
+          <input
+            type="text"
+            className="settings-text"
+            aria-label={t('settings.templatesFolder')}
+            value={settings.templatesFolder}
+            placeholder="Templates"
+            spellCheck={false}
+            onChange={(event) => void updateSettings({ templatesFolder: event.target.value })}
+          />
+        </Setting>
+        <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
+          <Switch
+            label={t('settings.fileHistory')}
+            checked={settings.fileHistory}
+            onChange={(fileHistory) => void updateSettings({ fileHistory })}
+          />
+        </Setting>
+      </Group>
+
+      <CalloutSettings />
 
       <Group title={t('settings.group.typing')}>
         <Setting label={t('settings.codeCompletion')} hint={t('settings.codeCompletion.hint')}>

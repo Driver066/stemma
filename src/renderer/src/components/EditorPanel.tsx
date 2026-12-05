@@ -32,6 +32,7 @@ import { isTexFile } from '../../../shared/latex'
 import { buildAfterSave, buildTex } from '../latex/builds'
 import { texDiagnostics } from '../latex/diagnostics'
 import { showInPdf } from '../latex/sync'
+import { calloutSuggestions } from '../editor/calloutCompletion'
 import { linkCompletion } from '../editor/linkCompletion'
 import { linkPreview } from '../editor/linkPreview'
 import { notePath } from '../editor/notePath'
@@ -122,7 +123,7 @@ function kindExtensions(
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, linkPreview, attachments, tableEditing] : [],
+    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, tableEditing] : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -466,7 +467,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                 if (update.docChanged || update.selectionSet) {
                   const head = update.state.selection.main.head
                   const line = update.state.doc.lineAt(head)
-                  updateStatus(openDocument, { line: line.number, column: head - line.from + 1 })
+                  const { from, to } = update.state.selection.main
+                  updateStatus(openDocument, {
+                    line: line.number,
+                    column: head - line.from + 1,
+                    // Enough to count the words of any selection worth counting.
+                    selection: from === to ? '' : update.state.sliceDoc(from, Math.min(to, from + 500_000))
+                  })
                 }
               })
             ]

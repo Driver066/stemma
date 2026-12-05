@@ -53,6 +53,8 @@ import {
 import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
+import { BacklinkIndex } from './backlinks'
+import { DEFAULT_HISTORY, FileHistory } from './history'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import {
@@ -91,6 +93,14 @@ let mainWindow: BrowserWindow | null = null
 let quitting = false
 let settings: Settings = DEFAULT_SETTINGS
 let snippetStore: SnippetStore | null = null
+const backlinkIndex = new BacklinkIndex()
+let history: FileHistory | null = null
+
+/** Snapshots of files as they are saved, kept in the app's data. */
+function historyStore(): FileHistory {
+  history ??= new FileHistory({ folder: path.join(app.getPath('userData'), 'history'), ...DEFAULT_HISTORY })
+  return history
+}
 
 // Set once the app is ready, when the system language is known.
 let locale: Locale = 'en'
@@ -252,14 +262,43 @@ function registerIpc(): void {
   )
 
   ipcMain.handle(IPC.fsWrite, (_event, file: unknown, content: unknown, expected: unknown) =>
-    localized(() =>
-      writeTextFile(
-        requireWorkspace(),
-        asString(file),
-        asString(content),
-        typeof expected === 'number' ? expected : undefined
-      )
-    )
+    localized(async () => {
+      const root = requireWorkspace()
+      const relPath = asString(file)
+      const text = asString(content)
+      const keep = settings.fileHistory
+      if (keep) {
+        await historyStore()
+          .beforeWrite(root, relPath, async () => {
+            const mtime = await fileMtime(root, relPath)
+            return mtime === null ? null : { text: (await readTextFile(root, relPath)).content, time: mtime }
+          })
+          .catch((error: unknown) => console.error('Could not keep the history of', relPath, error))
+      }
+      const result = await writeTextFile(root, relPath, text, typeof expected === 'number' ? expected : undefined)
+      if (keep && result.ok) {
+        // A history that cannot be kept must not stop the save.
+        await historyStore().record(root, relPath, text).catch((error: unknown) => console.error('Could not keep the history of', relPath, error))
+      }
+      return result
+    })
+  )
+
+  ipcMain.handle(IPC.historyList, (_event, file: unknown) => localized(() => historyStore().list(requireWorkspace(), asString(file))))
+  ipcMain.handle(IPC.historyFiles, () => localized(() => historyStore().files(requireWorkspace())))
+  ipcMain.handle(IPC.historyRead, (_event, file: unknown, time: unknown) =>
+    localized(() => historyStore().read(requireWorkspace(), asString(file), typeof time === 'number' ? time : -1))
+  )
+
+  let backlinkQuery = 0
+  ipcMain.handle(IPC.linksBacklinks, (_event, file: unknown) =>
+    localized(async () => {
+      const root = requireWorkspace()
+      // A newer question makes an older one stop.
+      const query = ++backlinkQuery
+      const files = await listFiles(root)
+      return backlinkIndex.find(root, asString(file), files, () => query !== backlinkQuery)
+    })
   )
 
   ipcMain.handle(IPC.fsWriteBinary, (_event, file: unknown, data: unknown, expected: unknown) =>
@@ -310,7 +349,12 @@ function registerIpc(): void {
   )
 
   ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>
-    localized(() => moveEntry(requireWorkspace(), asString(from), asString(to)))
+    localized(async () => {
+      const root = requireWorkspace()
+      await moveEntry(root, asString(from), asString(to))
+      // The history goes with a file; a folder's files start a new one.
+      await historyStore().move(root, asString(from), asString(to)).catch(() => undefined)
+    })
   )
 
   ipcMain.handle(IPC.fsTrash, (_event, target: unknown) =>
@@ -855,6 +899,10 @@ function buildMenu(): Menu {
           label: t('menu.exportTex'),
           click: () => sendMenuCommand('export-tex')
         },
+        {
+          label: t('menu.fileHistory'),
+          click: () => sendMenuCommand('file-history')
+        },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
         isMac
@@ -877,6 +925,10 @@ function buildMenu(): Menu {
           label: t('menu.evaluateMath'),
           accelerator: 'CmdOrCtrl+Shift+E',
           click: () => sendMenuCommand('evaluate-math')
+        },
+        {
+          label: t('menu.insertTemplate'),
+          click: () => sendMenuCommand('insert-template')
         }
       ]
     },
@@ -887,6 +939,14 @@ function buildMenu(): Menu {
           label: t('menu.toggleSidebar'),
           accelerator: 'CmdOrCtrl+B',
           click: () => sendMenuCommand('toggle-sidebar')
+        },
+        {
+          label: t('menu.outline'),
+          click: () => sendMenuCommand('show-outline')
+        },
+        {
+          label: t('menu.links'),
+          click: () => sendMenuCommand('show-links')
         },
         {
           label: t('menu.formulas'),

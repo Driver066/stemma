@@ -6,9 +6,12 @@ import type { MenuLanguage } from '../../shared/languageMenu'
 import { baseName, parentDir, splitExtension } from '../../shared/paths'
 import { EDITING_MODES } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
+import { TABLE_CHANGES } from '../../shared/tableFormat'
+import type { TableChange } from '../../shared/tableFormat'
 import { applyFormatById } from './editor/formatting'
 import { fileKind } from './editor/languages'
 import { setMode } from './editor/modes'
+import { inTableRow, tableEdit } from './editor/tableCommands'
 import {
   documentText,
   editDocument,
@@ -492,6 +495,16 @@ async function run(command: string, target: CommandTarget): Promise<void> {
     case 'toggle-comment':
       editDocument(path, (state) => commandChange(state, toggleComment))
       return
+    case 'table': {
+      if (language !== 'markdown' || !(TABLE_CHANGES as readonly string[]).includes(argument)) return
+      let found = true
+      editDocument(path, (state) => {
+        found = inTableRow(state)
+        return tableEdit(state, argument as TableChange)
+      })
+      if (!found) toasts.publish(t('langMenu.md.table.none'))
+      return
+    }
     case 'format':
       if (language === 'python' || language === 'cpp') await formatFile(path, language)
       return

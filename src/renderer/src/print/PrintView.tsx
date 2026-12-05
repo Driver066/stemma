@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { normalizePdfExport } from '../../../shared/pdfExport'
 import { splitExtension, baseName } from '../../../shared/paths'
 import { calloutLook, defaultTitle } from '../editor/callouts'
+import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
 import './print.css'
 import { propertiesTable, renderNote } from './renderNote'
@@ -27,6 +28,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
     void (async () => {
       try {
         const choices = normalizePdfExport(options ? JSON.parse(options) : {})
+        // The vault's own kinds of callout, as the editor shows them.
+        await loadCalloutKinds()
         const [file, files] = await Promise.all([window.stemma.fs.read(path), window.stemma.fs.files()])
         const html = renderNote(file.content, {
           notePath: path,

@@ -46,6 +46,8 @@ export interface DocumentStatus {
   /** Cursor position, counted from 1. */
   line: number
   column: number
+  /** The selected text, empty if nothing is selected, for counting its words. */
+  selection?: string
 }
 
 const documents = new Map<OpenDocument, DocumentStatus>()
@@ -89,7 +91,8 @@ export function updateStatus(document: OpenDocument, change: Partial<DocumentSta
   if (
     next.saveState === current.saveState &&
     next.line === current.line &&
-    next.column === current.column
+    next.column === current.column &&
+    next.selection === current.selection
   ) {
     return
   }

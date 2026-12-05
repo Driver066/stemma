@@ -1,4 +1,9 @@
+import { useEffect, useState } from 'react'
+import { countedText, countWords } from '../../../shared/wordCount'
+import type { Count } from '../../../shared/wordCount'
 import { fileKind } from '../editor/languages'
+import { documentText, subscribeStatus } from '../editor/registry'
+import { useSettings } from '../settings'
 import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -7,9 +12,41 @@ import { t, useLocale } from '../i18n'
  * The strip at the bottom of the window. It says, for the document in the
  * active tab, whether it is saved, where the cursor is, and what kind of file it is.
  */
+/** The words of the note at `path`, counted again a moment after it changes; null for other files. */
+function useWordCount(path: string | null, enabled: boolean): Count | null {
+  const [count, setCount] = useState<Count | null>(null)
+  useEffect(() => {
+    setCount(null)
+    if (!enabled || path === null || !['markdown', 'text'].includes(fileKind(path))) return
+    let text: string | null = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): void => {
+      const now = documentText(path)
+      if (now === null || now === text) return
+      text = now
+      setCount(countWords(countedText(now)))
+    }
+    read()
+    const unsubscribe = subscribeStatus(() => {
+      clearTimeout(timer)
+      timer = setTimeout(read, 300)
+    })
+    return () => {
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [path, enabled])
+  return count
+}
+
+const number = (value: number): string => value.toLocaleString()
+
 export function StatusBar({ activePath }: { activePath: string | null }) {
   useLocale()
   const status = useDocumentStatus(activePath)
+  const { wordCount } = useSettings()
+  const count = useWordCount(activePath, wordCount)
+  const selected = count && status?.selection ? countWords(status.selection).words : 0
   return (
     <footer className="status-bar">
       {activePath !== null && status && (
@@ -30,6 +67,15 @@ export function StatusBar({ activePath }: { activePath: string | null }) {
             <span>{t('kind.notebook')}</span>
           ) : (
             <>
+              {count && (
+                <span className="status-words" title={t('status.characters', { count: number(count.characters) })}>
+                  {selected > 0
+                    ? t('status.selectedWords', { count: number(selected) })
+                    : count.words === 1
+                      ? t('status.oneWord')
+                      : t('status.words', { count: number(count.words) })}
+                </span>
+              )}
               <span>
                 {t('status.position', { line: String(status.line), column: String(status.column) })}
               </span>
