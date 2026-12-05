@@ -48,40 +48,118 @@ function call(fn: string, x: number): number {
   throw new EvalError(`unknown function ${fn}`)
 }
 
-/** The value of an expression. Throws an EvalError naming the symbols without a value. */
-export function evaluate(expr: Expr, values: ReadonlyMap<string, number>): number {
+/** A vector, given by its components. */
+export type Vector = readonly number[]
+
+/** What an expression is worth: a number, or a vector for formulas such as `\vec{L} = \vec{r} \times \vec{p}`. */
+export type Value = number | Vector
+
+export function isVector(value: Value): value is Vector {
+  return typeof value !== 'number'
+}
+
+/** The length of a vector. */
+export function norm(vector: Vector): number {
+  return Math.hypot(...vector)
+}
+
+/** The vector with as many components as `size`, the missing ones zero. */
+function padded(vector: Vector, size: number): number[] {
+  return Array.from({ length: size }, (_, i) => vector[i] ?? 0)
+}
+
+function componentwise(a: Vector, b: Vector, op: (x: number, y: number) => number): Vector {
+  const size = Math.max(a.length, b.length)
+  const [x, y] = [padded(a, size), padded(b, size)]
+  return x.map((value, i) => op(value, y[i]))
+}
+
+function dot(a: Vector, b: Vector): number {
+  return componentwise(a, b, (x, y) => x * y).reduce((sum, value) => sum + value, 0)
+}
+
+/** The cross product; vectors in the plane are taken as lying in the xy-plane of space. */
+function cross(a: Vector, b: Vector): Vector {
+  if (a.length > 3 || b.length > 3) throw new EvalError('a cross product needs vectors in space')
+  // Two vectors on one line: their cross product is zero.
+  if (a.length === 1 && b.length === 1) return [0]
+  const [a1, a2, a3] = padded(a, 3)
+  const [b1, b2, b3] = padded(b, 3)
+  return [a2 * b3 - a3 * b2, a3 * b1 - a1 * b3, a1 * b2 - a2 * b1]
+}
+
+function scalar(value: Value, what: string): number {
+  if (isVector(value)) throw new EvalError(`${what} of a vector`)
+  return value
+}
+
+/** The value of an expression that is a number. Throws an EvalError naming the symbols without a value. */
+export function evaluate(expr: Expr, values: ReadonlyMap<string, Value>): number {
+  return scalar(evaluateValue(expr, values), 'the value')
+}
+
+/** The value of an expression, a number or a vector. Throws an EvalError naming the symbols without a value. */
+export function evaluateValue(expr: Expr, values: ReadonlyMap<string, Value>): Value {
   const missing = symbolsIn(expr).filter((name) => !values.has(name))
   if (missing.length > 0) throw new EvalError('some symbols have no value', missing)
   return valueOf(expr, values)
 }
 
-function valueOf(expr: Expr, values: ReadonlyMap<string, number>): number {
+function product(left: Value, right: Value, op: 'dot' | 'cross' | undefined): Value {
+  if (!isVector(left) && !isVector(right)) return left * right
+  if (!isVector(left)) return (right as Vector).map((value) => left * value)
+  if (!isVector(right)) return left.map((value) => value * right)
+  return op === 'cross' ? cross(left, right) : dot(left, right)
+}
+
+function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
+  const number = (inner: Expr, what: string): number => scalar(valueOf(inner, values), what)
   switch (expr.kind) {
     case 'number':
       return expr.value
     case 'constant':
       return expr.name === 'pi' ? Math.PI : Math.E
     case 'symbol':
-      return values.get(expr.name) as number
+      return values.get(expr.name) as Value
     case 'add':
-      return valueOf(expr.left, values) + valueOf(expr.right, values)
-    case 'subtract':
-      return valueOf(expr.left, values) - valueOf(expr.right, values)
+    case 'subtract': {
+      const sign = expr.kind === 'add' ? 1 : -1
+      const left = valueOf(expr.left, values)
+      const right = valueOf(expr.right, values)
+      if (!isVector(left) && !isVector(right)) return left + sign * right
+      if (isVector(left) && isVector(right)) return componentwise(left, right, (x, y) => x + sign * y)
+      throw new EvalError('a vector added to a number')
+    }
     case 'multiply':
-      return valueOf(expr.left, values) * valueOf(expr.right, values)
-    case 'divide':
-      return valueOf(expr.left, values) / valueOf(expr.right, values)
-    case 'power':
-      return Math.pow(valueOf(expr.base, values), valueOf(expr.exponent, values))
-    case 'negate':
-      return -valueOf(expr.operand, values)
+      return product(valueOf(expr.left, values), valueOf(expr.right, values), expr.op)
+    case 'divide': {
+      const left = valueOf(expr.left, values)
+      const right = number(expr.right, 'division by')
+      return isVector(left) ? left.map((value) => value / right) : left / right
+    }
+    case 'power': {
+      const base = valueOf(expr.base, values)
+      const exponent = number(expr.exponent, 'a power')
+      if (!isVector(base)) return Math.pow(base, exponent)
+      // v^2 is v · v.
+      if (exponent === 2) return dot(base, base)
+      throw new EvalError('a power of a vector')
+    }
+    case 'negate': {
+      const operand = valueOf(expr.operand, values)
+      return isVector(operand) ? operand.map((value) => -value) : -operand
+    }
     case 'factorial':
-      return factorial(valueOf(expr.operand, values))
-    case 'call':
-      return call(expr.fn, valueOf(expr.argument, values))
+      return factorial(number(expr.operand, 'a factorial'))
+    case 'call': {
+      const argument = valueOf(expr.argument, values)
+      // |v| is the length of v.
+      if (isVector(argument) && expr.fn === 'abs') return norm(argument)
+      return call(expr.fn, scalar(argument, expr.fn))
+    }
     case 'root': {
-      const index = valueOf(expr.index, values)
-      const radicand = valueOf(expr.radicand, values)
+      const index = number(expr.index, 'a root')
+      const radicand = number(expr.radicand, 'a root')
       // An odd root of a negative number is real.
       if (radicand < 0 && Number.isInteger(index) && index % 2 === 1) return -Math.pow(-radicand, 1 / index)
       return Math.pow(radicand, 1 / index)
@@ -100,19 +178,31 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, number>): number {
 /** How close to zero counts as a solution, relative to the size of the sides. */
 const TOLERANCE = 1e-10
 
+/** How far apart two values are, and how large they are. */
+function difference(l: Value, r: Value): { distance: number; scale: number } {
+  if (!isVector(l) && !isVector(r)) return { distance: Math.abs(l - r), scale: Math.max(Math.abs(l), Math.abs(r)) }
+  if (isVector(l) && isVector(r)) {
+    return { distance: norm(componentwise(l, r, (x, y) => x - y)), scale: Math.max(norm(l), norm(r)) }
+  }
+  throw new EvalError('a vector equal to a number')
+}
+
 /**
  * The value of `unknown` that makes the sides of an equation equal, given
  * values for every other symbol. A side that is the unknown by itself is
- * simply worked out from the other; otherwise the answer is searched for,
- * and the one nearest `guess`, which is usually positive, is returned.
+ * simply worked out from the other. Otherwise a number is searched for, and
+ * the one nearest `guess`, which is usually positive, is returned; when
+ * `size` is given the unknown is a vector with that many components, found
+ * for equations that are linear in it, such as `\vec{F} = m\vec{a}`.
  * Throws an EvalError when there is no answer to be found.
  */
 export function solveFor(
   sides: readonly Expr[],
   unknown: string,
-  values: ReadonlyMap<string, number>,
-  guess = 1
-): number {
+  values: ReadonlyMap<string, Value>,
+  guess = 1,
+  size?: number
+): Value {
   if (sides.length !== 2) throw new EvalError('needs an equation with two sides')
   const [left, right] = sides
   for (const [alone, other] of [
@@ -120,7 +210,7 @@ export function solveFor(
     [right, left]
   ] as const) {
     if (alone.kind === 'symbol' && alone.name === unknown && !symbolsIn(other).includes(unknown)) {
-      return evaluate(other, values)
+      return evaluateValue(other, values)
     }
   }
   const missing = [...symbolsIn(left), ...symbolsIn(right)].filter(
@@ -131,13 +221,93 @@ export function solveFor(
     throw new EvalError(`the equation does not contain the unknown`)
   }
 
-  const f = (x: number): Residual => {
+  const sidesAt = (x: Value): [Value, Value] => {
     const with_ = new Map(values).set(unknown, x)
-    const l = valueOf(left, with_)
-    const r = valueOf(right, with_)
-    return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
+    return [valueOf(left, with_), valueOf(right, with_)]
   }
-  return findRoot(f, guess)
+  if (size !== undefined) return solveLinear(sidesAt, size)
+
+  const [l0, r0] = sidesAt(guess)
+  if (!isVector(l0) && !isVector(r0)) {
+    return findRoot((x) => {
+      const [l, r] = sidesAt(x) as [number, number]
+      return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
+    }, guess)
+  }
+  // A number that makes two vectors equal, as m in F = m a: it makes one
+  // pair of components equal, and then the others must agree too.
+  const components = Math.max(isVector(l0) ? l0.length : 0, isVector(r0) ? r0.length : 0)
+  const component = (value: Value, i: number): number => (isVector(value) ? (value[i] ?? 0) : NaN)
+  for (let i = 0; i < components; i++) {
+    let x: number
+    try {
+      x = findRoot((at) => {
+        const [l, r] = sidesAt(at)
+        const [a, b] = [component(l, i), component(r, i)]
+        return { y: a - b, scale: Math.max(Math.abs(a), Math.abs(b)) }
+      }, guess)
+    } catch (error) {
+      if (error instanceof EvalError) continue
+      throw error
+    }
+    const { distance, scale } = difference(...sidesAt(x))
+    if (distance <= 1e-9 * scale) return x
+  }
+  throw new EvalError('no solution found')
+}
+
+/**
+ * The vector that makes the sides equal, for an equation that is linear in
+ * it: the difference of the sides at zero and at each unit vector gives a
+ * system of equations, solved by least squares and then checked.
+ */
+function solveLinear(sidesAt: (x: Value) => [Value, Value], size: number): Vector {
+  const residual = (x: Vector): number[] => {
+    const [l, r] = sidesAt(x)
+    if (!isVector(l) || !isVector(r)) throw new EvalError('a vector equal to a number')
+    return padded(componentwise(l, r, (a, b) => a - b), Math.max(size, l.length, r.length))
+  }
+  const zero = residual(new Array(size).fill(0))
+  // Newton steps: the first from zero with unit probes, then from the answer
+  // so far with probes as large as it, so that an answer far larger than 1
+  // is not lost to rounding in the differences.
+  let x: number[] = new Array(size).fill(0)
+  for (let step = 0; step < 4; step++) {
+    const here = residual(x)
+    const probe = Math.max(1, norm(x))
+    const columns = Array.from({ length: size }, (_, j) => {
+      const moved = x.map((value, i) => (i === j ? value + probe : value))
+      return residual(moved).map((value, i) => (value - (here[i] ?? 0)) / probe)
+    })
+    // Normal equations: (JᵀJ) dx = -Jᵀ r.
+    const matrix = columns.map((a) => columns.map((b) => dot(a, b)))
+    const rhs = columns.map((a) => -dot(a, here))
+    const dx = gaussianSolve(matrix, rhs)
+    if (!dx) throw new EvalError('more than one solution')
+    x = x.map((value, i) => value + dx[i])
+    const { distance, scale } = difference(...sidesAt(x))
+    if (distance <= 1e-9 * Math.max(scale, norm(zero))) return x
+  }
+  throw new EvalError('no solution found')
+}
+
+/** Solves a small linear system; null when it has no single solution. */
+function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
+  const n = rhs.length
+  const a = matrix.map((row, i) => [...row, rhs[i]])
+  const largest = Math.max(...matrix.flat().map(Math.abs), 0)
+  for (let col = 0; col < n; col++) {
+    let pivot = col
+    for (let row = col + 1; row < n; row++) if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row
+    if (Math.abs(a[pivot][col]) <= 1e-12 * largest || largest === 0) return null
+    ;[a[col], a[pivot]] = [a[pivot], a[col]]
+    for (let row = 0; row < n; row++) {
+      if (row === col) continue
+      const factor = a[row][col] / a[col][col]
+      for (let k = col; k <= n; k++) a[row][k] -= factor * a[col][k]
+    }
+  }
+  return a.map((row, i) => row[n] / row[i])
 }
 
 /** How far apart the two sides of an equation are at a point, and how large they are. */

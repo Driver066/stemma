@@ -15,7 +15,9 @@ export type Expr =
   /** `name` is the symbol's canonical text, as `canonicalText` gives it. */
   | { kind: 'symbol'; name: string }
   | { kind: 'constant'; name: 'pi' | 'e' }
-  | { kind: 'add' | 'subtract' | 'multiply' | 'divide'; left: Expr; right: Expr }
+  | { kind: 'add' | 'subtract' | 'divide'; left: Expr; right: Expr }
+  /** `op` is the product written: `\cdot` is a dot product of vectors, `\times` a cross product. */
+  | { kind: 'multiply'; left: Expr; right: Expr; op?: 'dot' | 'cross' }
   | { kind: 'power'; base: Expr; exponent: Expr }
   | { kind: 'negate'; operand: Expr }
   | { kind: 'call'; fn: FunctionName; argument: Expr }
@@ -228,7 +230,8 @@ class Parser {
       if (this.atDifferential() || (token === '\\cdot' && this.atDifferential(1))) return left
       if (token === '\\cdot' || token === '\\times' || token === '*') {
         this.next()
-        left = { kind: 'multiply', left, right: this.unary() }
+        const op = token === '\\cdot' ? 'dot' : token === '\\times' ? 'cross' : undefined
+        left = { kind: 'multiply', left, right: this.unary(), ...(op ? { op } : {}) }
       } else if (token === '/' || token === '\\div') {
         this.next()
         left = { kind: 'divide', left, right: this.unary() }

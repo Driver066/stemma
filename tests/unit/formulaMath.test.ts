@@ -1,14 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { evaluate, EvalError, solveFor } from '../../src/shared/formulas/evaluate'
+import { evaluate, evaluateValue, EvalError, solveFor } from '../../src/shared/formulas/evaluate'
 import { parseFormula, ParseError, symbolName } from '../../src/shared/formulas/expression'
 import {
   assignmentsIn,
   equationsOf,
   evaluateMath,
   formatNumber,
+  formatValue,
+  isVectorSymbol,
+  prepareValues,
+  readInput,
   readValue,
+  readVector,
   solveEquation,
   substitute
 } from '../../src/shared/formulas/calculate'
@@ -75,7 +80,7 @@ describe('evaluate', () => {
 
 describe('solveFor', () => {
   const solve = (latex: string, unknown: string, values: Record<string, number>, symbols: string[] = []): number =>
-    solveFor(
+    <number>solveFor(
       parseFormula(latex, symbols),
       symbolName(unknown),
       new Map(Object.entries(values).map(([k, v]) => [symbolName(k), v]))
@@ -250,5 +255,118 @@ describe('calculate', () => {
       'x = r \\cos\\theta',
       'y = r \\sin\\theta'
     ])
+  })
+})
+
+describe('vectors', () => {
+  const L = ['\\vec{L}', '\\vec{r}', '\\vec{p}']
+  const at = (latex: string, values: Record<string, number | number[]>, symbols: string[] = []) =>
+    evaluateValue(parseFormula(latex, symbols)[0], new Map(Object.entries(values).map(([k, v]) => [symbolName(k), v])))
+
+  it('reads vectors as typed', () => {
+    expect(readVector('1, 2, 0')).toEqual([1, 2, 0])
+    expect(readVector('(3, -4)')).toEqual([3, -4])
+    expect(readVector('<1, \\frac{1}{2}>')).toEqual([1, 0.5])
+    expect(readVector('5')).toBeNull()
+    expect(readInput('5', true)).toBe(5)
+    expect(readInput('1, 2', false)).toBeNull()
+    expect(isVectorSymbol(symbolName('\\vec{v}_{1}'))).toBe(true)
+    expect(isVectorSymbol(symbolName('v_{1}'))).toBe(false)
+    expect(formatValue([0, 0, 2.5])).toBe('\\left(0, 0, 2.5\\right)')
+  })
+
+  it('works out dot and cross products, sums, multiples and lengths', () => {
+    expect(at('\\vec{r} \\times \\vec{p}', { '\\vec{r}': [1, 0, 0], '\\vec{p}': [0, 2, 0] })).toEqual([0, 0, 2])
+    // Vectors in the plane are crossed as vectors in the xy-plane.
+    expect(at('\\vec{r} \\times \\vec{p}', { '\\vec{r}': [1, 0], '\\vec{p}': [0, 3] })).toEqual([0, 0, 3])
+    expect(at('\\vec{F} \\cdot \\vec{d}', { '\\vec{F}': [1, 2, 3], '\\vec{d}': [4, 5, 6] })).toBe(32)
+    expect(at('m \\vec{a}', { m: 2, '\\vec{a}': [1, -1] })).toEqual([2, -2])
+    expect(at('\\vec{u} + \\vec{v}', { '\\vec{u}': [1, 2], '\\vec{v}': [3, 4] })).toEqual([4, 6])
+    expect(at('|\\vec{v}|', { '\\vec{v}': [3, 4] })).toBe(5)
+    expect(at('\\vec{v}^{2}', { '\\vec{v}': [3, 4] })).toBe(25)
+    // One number is a component on a line, sign and all.
+    expect(at('m \\vec{v}', { m: 2, '\\vec{v}': -3 })).toBe(-6)
+    expect(() => at('\\vec{u} + m', { '\\vec{u}': [1, 2], m: 1 })).toThrow(EvalError)
+    expect(() => at('\\sin \\vec{u}', { '\\vec{u}': [1, 2] })).toThrow(EvalError)
+  })
+
+  it('solves for a vector or a number in a vector equation', () => {
+    const [equation] = equationsOf('\\vec{L} = \\vec{r} \\times \\vec{p}', L)
+    expect(solveEquation(equation, new Map([[symbolName('\\vec{r}'), [1, 0, 0]], [symbolName('\\vec{p}'), [0, 2, 0]]]))).toEqual({
+      ok: true,
+      unknown: symbolName('\\vec{L}'),
+      value: [0, 0, 2]
+    })
+    // r × p = L does not fix r: more than one answer.
+    expect(solveEquation(equation, new Map([[symbolName('\\vec{L}'), [0, 0, 2]], [symbolName('\\vec{p}'), [0, 2, 0]]])).ok).toBe(false)
+
+    const [newton] = equationsOf('\\vec{F} = m \\vec{a}', ['\\vec{F}', 'm', '\\vec{a}'])
+    const a = solveEquation(newton, new Map<string, number | number[]>([[symbolName('\\vec{F}'), [6, -3]], ['m', 3]]), 2)
+    expect(a.ok && a.value).toEqual([2, -1])
+    const m = solveEquation(newton, new Map([[symbolName('\\vec{F}'), [6, -3]], [symbolName('\\vec{a}'), [2, -1]]]), 2)
+    expect(m.ok && m.value).toBeCloseTo(3, 9)
+    // Not parallel: no mass makes them equal.
+    expect(solveEquation(newton, new Map([[symbolName('\\vec{F}'), [6, -3]], [symbolName('\\vec{a}'), [2, 1]]]), 2).ok).toBe(false)
+
+    const [momentum] = equationsOf('m_1 \\vec{v}_1 + m_2 \\vec{v}_2 = (m_1 + m_2) \\vec{v}', ['m_1', '\\vec{v}_1', 'm_2', '\\vec{v}_2', '\\vec{v}'])
+    const v = solveEquation(
+      momentum,
+      new Map<string, number | number[]>([
+        [symbolName('m_1'), 1],
+        [symbolName('\\vec{v}_1'), [4, 0]],
+        [symbolName('m_2'), 1],
+        [symbolName('\\vec{v}_2'), [0, 2]]
+      ]),
+      2
+    )
+    expect(v.ok && v.value).toEqual([2, 1])
+  })
+
+  it('finds a vector far larger than 1', () => {
+    const [newton] = equationsOf('\\vec{F} = m \\vec{a}', ['\\vec{F}', 'm', '\\vec{a}'])
+    const a = solveEquation(newton, new Map<string, number | number[]>([[symbolName('\\vec{F}'), [1, 2, 0]], ['m', 1e-8]]))
+    expect(a.ok).toBe(true)
+    const [x, y, z] = (a.ok ? a.value : []) as number[]
+    expect(x / 1e8).toBeCloseTo(1, 9)
+    expect(y / 2e8).toBeCloseTo(1, 9)
+    expect(z).toBeCloseTo(0, 0)
+  })
+
+  it('holds up on vectors typed wrong instead of leaving them out', () => {
+    const L = symbolName('\\vec{L}')
+    const r = symbolName('\\vec{r}')
+    const p = symbolName('\\vec{p}')
+    // Too many components for 2D.
+    const tooMany = prepareValues(new Map<string, number | number[]>([[L, [1, 2, 3]], [r, [1, 0]], [p, [0, 1]]]), 2)
+    expect([...tooMany.problems]).toEqual([[L, 'too-many']])
+    // One number next to vectors with components.
+    const mixed = prepareValues(new Map<string, number | number[]>([[r, [1, 0]], [p, -2], ['m', 3]]), 'auto')
+    expect([...mixed.problems]).toEqual([[p, 'needs-components']])
+    expect(mixed.values.get('m')).toBe(3)
+    // Numbers only: components on a line, crossed to zero.
+    const line = prepareValues(new Map<string, number | number[]>([[r, 1.5], [p, -2], ['m', 2]]), 'auto')
+    expect(line.problems.size).toBe(0)
+    expect(line.size).toBe(1)
+    expect([...line.values]).toEqual([[r, [1.5]], [p, [-2]], ['m', 2]])
+    const [cross] = equationsOf('\\vec{L} = \\vec{r} \\times \\vec{p}', ['\\vec{L}', '\\vec{r}', '\\vec{p}'])
+    expect(solveEquation(cross, line.values, line.size)).toMatchObject({ ok: true, value: [0] })
+    const [newton] = equationsOf('\\vec{F} = m \\vec{a}', ['\\vec{F}', 'm', '\\vec{a}'])
+    expect(solveEquation(newton, new Map<string, number | number[]>([[symbolName('\\vec{a}'), [-3]], ['m', 2]]), 1)).toMatchObject({
+      ok: true,
+      value: [-6]
+    })
+    expect(formatValue([-6])).toBe('-6')
+    // Forced into the plane, one number is not enough.
+    expect([...prepareValues(new Map<string, number | number[]>([[r, 1]]), 2).problems]).toEqual([[r, 'needs-components']])
+    // Shorter vectors get zeros.
+    const auto = prepareValues(new Map<string, number | number[]>([[r, [1, 0, 0]], [p, [0, 3]]]), 'auto')
+    expect(auto.size).toBe(3)
+    expect(auto.values.get(p)).toEqual([0, 3, 0])
+  })
+
+  it('substitutes vectors into the working', () => {
+    expect(substitute('\\vec{L} = \\vec{r} \\times \\vec{p}', L, new Map([['\\vec{r}', [1, 0, 0]], ['\\vec{p}', [0, 2, 0]]]))).toBe(
+      '\\vec{L} = \\left(1, 0, 0\\right) \\times \\left(0, 2, 0\\right)'
+    )
   })
 })
