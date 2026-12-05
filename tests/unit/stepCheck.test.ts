@@ -259,11 +259,36 @@ describe('homework written by hand, typed in as it was written', () => {
     ['v = u\\ln\\frac{M}{m}', 'K = \\frac12 m v^2 = \\frac12 m u \\ln^2\\frac{M}{m}'],
     ['E = K_{max} = \\frac12 u^2 \\frac{M}{e^2} \\cdot 2^2 = 3\\frac{u^2 M}{e^2}'],
     ['\\lambda_1 \\le R = \\frac{\\frac13 + \\frac{1}{60}}{\\frac{1}{30}} = 10.7'],
-    ['a + b = c', 'x = a + b + c = 3c']
+    ['a + b = c', 'x = a + b + c = 3c'],
+    ['F = mg\\sin\\theta - \\mu mg\\cos\\theta = mg(\\sin\\theta + \\mu\\cos\\theta)'],
+    ['x = 2A', 'E = \\frac12 k x^2 = \\frac12 k (2A)^2 = kA^2'],
+    ['s = (a + b)^2 = a^2 + ab + b^2']
   ]
   for (const latex of slips) {
     it(`marks the slip in ${latex.at(-1)}`, () => {
       expect(checkMath(items(...latex)).filter((finding) => finding.kind !== 'definition')).toHaveLength(1)
+    })
+  }
+
+  // What real notes write that is not a step to check: each must be left alone.
+  const notSteps: [string, string[]][] = [
+    ['a list of what is equal', ['q_1 = q_2 = q', 'x_1 = x_3 = x_4 = 0', 'm = M = 1']],
+    ['a step that leans on words', ['z = br = r/a', 'mv_c^2 = \\frac{GMm}{R} = \\frac{\\alpha}{R}']],
+    ['classes and rows in brackets', ['M(q) = \\lambda q = [x\\cdot q]', 'f(e^1) = [1\\ \\ 0]M = [1\\ \\ 2]']],
+    ['the zero vector', ['\\vec{v} + \\vec{0} = \\vec{0} + \\vec{v} = \\vec{v}']],
+    ['a cross product of points', ['A\\times d = A\\times(B - A) = A\\times B']],
+    ['an approximation', ['U = \\frac{GMm}{R}\\left(1 - \\frac{1}{1 + y/R}\\right) \\approx \\frac{GMm}{R}\\cdot\\frac{y}{R}']],
+    ['a slash before a product', ['k = L^2/m\\alpha', 'r_0 = k = \\frac{L^2}{m\\alpha}']],
+    ['a log with no base', ['W = Ce^{3\\log x} = Cx^3']],
+    ['a time derivative', ['F_f = -bv = -b\\dot x']],
+    ['words after an implication', ['va > 0 \\Rightarrow \\text{faster}, \\qquad va < 0 \\Rightarrow \\text{slower}']],
+    ['a number from an example long before', ['\\alpha_1 = 2', ...Array.from({ length: 12 }, (_, i) => `c_{${i}} = ${i}`), 'f = \\alpha_1\\beta_1 = 1\\cdot 3']],
+    ['an equation set to zero', ['r = 2', 'r(r-1) + 3r + 5 = r^2 + 2r + 5 = 0']],
+    ['a derivative of what was given', ['A = x', 'B = \\frac{3}{x}', 'D = B + \\frac{A\'}{A} = \\frac{4}{x}']]
+  ]
+  for (const [name, latex] of notSteps) {
+    it(`leaves alone ${name}`, () => {
+      expect(marked(items(...latex)).filter((line) => !line.startsWith('definition'))).toEqual([])
     })
   }
 })

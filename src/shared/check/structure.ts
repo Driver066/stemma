@@ -89,6 +89,9 @@ const ALIGNED = /\\(begin|end)\{(aligned|align\*?|gathered|gather\*?|split|equat
 const SEE_THROUGH = new Set(['\\boxed', '\\cancel', '\\bcancel', '\\xcancel', '\\underline', '\\overline', '\\mathbf', '\\bm', '\\boldsymbol', '\\displaystyle'])
 
 /** Tokens dropped from the math before it is split: they say nothing about its value. */
+/** Separators that are words or punctuation, not space. */
+const WORDS = new Set([',', ';', '\\text', '\\textrm', '\\textnormal', '\\mbox'])
+
 const DROPPED = new Set(['&', '\\nonumber', '\\notag', '\\displaystyle', '\\left', '\\right', '\\middle', '\\,', '\\;', '\\:', '\\!', '\\ '])
 
 const OPENING = new Set(['{', '(', '[', '\\{', '\\langle', '\\lbrace', '\\begin'])
@@ -220,7 +223,8 @@ export function splitMath(source: string): MathStructure {
     current.sides.push({ text: text.slice(sideStart, sideEnd), from: sideStart, to: sideEnd })
     sideStart = -1
   }
-  const endStatement = (link: Link): void => {
+  /** `words`: what ends it is words or a comma, which end what `\Rightarrow` was waiting for. */
+  const endStatement = (link: Link, words = false): void => {
     endSide()
     if (current.sides.length > 0) {
       if (statements.length > 0) links.push(pending)
@@ -228,6 +232,9 @@ export function splitMath(source: string): MathStructure {
       pending = link
     } else if (link !== 'none') {
       pending = link
+    } else if (words) {
+      // `x > 0 \Rightarrow \text{it grows}, \quad x < 0`: what follows is not led to.
+      pending = 'none'
     }
     current = { sides: [], relations: [], relationRanges: [], continues: false }
   }
@@ -261,7 +268,7 @@ export function splitMath(source: string): MathStructure {
       continue
     }
     if (SEPARATORS.has(token.text)) {
-      endStatement('none')
+      endStatement('none', WORDS.has(token.text))
       // The words of `\text{where}` go with it.
       if (tokens[index + 1]?.text === '{') {
         let inner = 0

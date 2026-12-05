@@ -57,9 +57,9 @@ describe('the math of a note', () => {
       '$$K = \\frac12 m v^2 = \\frac12 u^2 m \\ln^2\\frac{M}{m}$$',
       '$$w = 2u$$',
       '## 2',
-      '$$L = w^2 = 4u^2$$'
+      '$$L = w u = 2u^2 \\frac{w}{w}$$'
     ].join('\n')
     // In problem 2, w is not the w of problem 1.
-    expect(marked(doc).filter((line) => !line.startsWith('definition'))).toEqual(['unequal: 4u^2'])
+    expect(marked(doc).filter((line) => !line.startsWith('definition'))).toEqual(['unequal: 2u^2 \\frac{w}{w}'])
   })
 })

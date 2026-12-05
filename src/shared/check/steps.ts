@@ -65,6 +65,8 @@ interface Knowledge {
   ranges: Map<string, Range>
   /** Equations written so far, oldest first, as `\frac{T}{m} = \frac59 g`. */
   equations: Equation[]
+  /** Symbols that had a number worked out long ago: what they are now is not known. */
+  forgotten: Set<string>
   /** A hash of the math all this was read from, for caching what steps are found to be. */
   context: number
 }
@@ -101,12 +103,52 @@ const EQUATIONS = 12
 const MAX_CONSTRAINTS = 24
 
 /** Sides that hold what numbers cannot stand in for: series cut short, limits and the like. */
-const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|infty|partial|prod|cancelto)\b/
+const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|mathsf|infty|partial|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|hbar|dot|ddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
+
+/**
+ * Derivatives written with primes, as `y''` or `f'(0)`, and partial
+ * derivatives as subscripts of a bracket, as `(u_x)_y`: what they stand for
+ * is not known. A prime on a symbol alone, as `v'`, names a symbol.
+ */
+const DERIVATIVE = /''|'\s*\(|\)\s*'|\}\s*'|\)\s*_/
 
 /** A differential written out, as `dm` or `d\theta`, outside an integral: a step with one is first order only. */
 const DIFFERENTIAL = /(?<![\\a-zA-Z])d\s*(?:\\(?:alpha|beta|gamma|theta|phi|varphi|psi|omega|tau|mu|lambda|rho|sigma|vec|mathbf)|[a-zA-Z])/
 
+/** A square bracket that is not a size of brackets: classes as `[x]`, rows as `[1\ \ 0]`. */
+const BRACKET = /(?<!\\(?:left|right|big|Big|bigg|Bigg|bigl|Bigl|biggl|Biggl|bigr|Bigr|biggr|Biggr)\s*)[[\]]/
+
+/** The zero vector, as `\vec{0}` or `\mathbf 0`: a vector space of its own. */
+const ZERO_VECTOR = /\\(?:vec|mathbf|boldsymbol)\s*\{?\s*0/
+
+/** `\times` with something other than a number on a side: a cross product of points or vectors. */
+const CROSS = /(?<![\d.}]\s*)\\times|\\times(?!\s*[\d.])/
+
+/** Names that count, as n in `\frac{1}{2n+1}`: a step that only holds for positive ones is fine. */
+const INDEX = new Set(['n', 'k', 'j', 'N', '\\ell'])
+
+/**
+ * A slash before a product, as `L^2/m\\alpha` or `L/2m`: books mean `L^2/(m\\alpha)`,
+ * which is not how it reads. Which is meant cannot be told.
+ */
+const SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?\s*(?:[a-zA-Z(]|\\(?!right|cdot|times|quad|qquad|text|Big|big)[a-zA-Z]+)/
+
+/** How many pieces of math a number worked out in the working is kept for. */
+const NUMBER_LIFE = 10
+
+/** `\\log` with no base: e or 10, which the note does not say. */
+const LOG = /\\log\b(?!\s*_)/
+
+/** Words written in math. */
+const TEXT = /\\(?:text|textrm|textnormal|mbox)\b/
+
 class Unreadable extends Error {}
+
+/** The work a step may take ran out: what it is cannot be told. */
+class Exhausted extends Unreadable {}
+
+/** How many times a step's sides may be worked out, counting the tries of solving equations. */
+const BUDGET = 40000
 
 /** One side, read with `functions` as functions; null when it cannot be read as one expression. */
 function readSide(text: string, functions: ReadonlySet<string>, applicable?: (name: string) => void): Expr | null {
@@ -196,9 +238,21 @@ class Checker {
     this.next = random(seed)
   }
 
-  /** Starts the random values afresh, so that a step is checked the same way wherever it is. */
+  private work = 0
+  private exhausted = false
+
+  /** Starts the random values and the work allowed afresh, so that a step is checked the same way wherever it is. */
   reseed(seed: number): void {
     this.next = random(seed)
+    this.work = 0
+    this.exhausted = false
+  }
+
+  private spend(): void {
+    if (++this.work > BUDGET) {
+      this.exhausted = true
+      throw new Exhausted()
+    }
   }
 
   /** The symbols facts bring in, and the facts to work out, in order. */
@@ -275,6 +329,7 @@ class Checker {
         for (const root of roots) {
           if (constraint && root !== null) values.set(constraint.unknown, root)
           derive()
+          this.spend()
           const at = trial.claim(values, functions)
           if (at === true) {
             result = true
@@ -317,6 +372,7 @@ class Checker {
     range: Range | undefined
   ): number[] {
     const residual = (x: number): Residual => {
+      this.spend()
       try {
         values.set(constraint.unknown, x)
         derive()
@@ -375,7 +431,12 @@ class Checker {
    * section put in, or else with an earlier equation holding. When it only
    * holds for positive values, the symbols whose being negative breaks it.
    */
-  judge(trial: Trial, knowledge: Knowledge): Verdict | { kind: 'negative'; names: string[] } {
+  judge(trial: Trial, knowledge: Knowledge, deep = true): Verdict | { kind: 'negative'; names: string[] } {
+    const verdict = this.weigh(trial, knowledge, deep)
+    return this.exhausted ? { kind: 'unknown' } : verdict
+  }
+
+  private weigh(trial: Trial, knowledge: Knowledge, deep: boolean): Verdict | { kind: 'negative'; names: string[] } {
     const withFacts = this.closure(trial.symbols, knowledge, true).derived.length > 0 ||
       [...trial.functions].some((name) => knowledge.facts.get(name)?.param !== undefined)
     const modes: Mode[] = withFacts ? [{ facts: false }, { facts: true }] : [{ facts: false }]
@@ -386,7 +447,7 @@ class Checker {
       if (verdict.kind === 'holds') return verdict
       if (verdict.kind === 'fails') failure = verdict
     }
-    if (failure === null) return { kind: 'unknown' }
+    if (failure === null || !deep) return failure ?? { kind: 'unknown' }
     const constrained = this.constrained(trial, knowledge)
     for (const mode of constrained) {
       if (this.run(trial, knowledge, mode, { kind: 'mixed' }, QUICK).kind === 'holds') return { kind: 'holds' }
@@ -414,7 +475,8 @@ function sideTexts(...sides: Side[]): string[] {
 
 /** Whether a side holds what cannot be checked with numbers. */
 function outOfReach(text: string): boolean {
-  if (OUT_OF_REACH.test(text)) return true
+  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text)) return true
+  if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
   return !text.includes('\\int') && DIFFERENTIAL.test(text)
 }
 
@@ -425,6 +487,69 @@ function plainValue(value: Value): number | number[] {
 /** `values` for showing, the symbols of a step only. */
 function shown(values: Map<string, Value>, names: readonly string[]): [string, number | number[]][] {
   return names.filter((name) => values.has(name)).map((name) => [name, plainValue(values.get(name) as Value)])
+}
+
+/** Whether `constant` is a number and `other` holds symbols that neither facts nor ranges give values to. */
+function isCondition(constant: Expr, other: Expr, knowledge: Knowledge): boolean {
+  if (symbolsIn(constant).length > 0) return false
+  // `r^2 + 2r + 5 = 0` asks for the r that makes it so, whatever r was before.
+  if (constant.kind === 'number' && constant.value === 0 && symbolsIn(other).length > 0) return true
+  const pending = [...symbolsIn(other)]
+  const seen = new Set<string>()
+  while (pending.length > 0) {
+    const name = pending.pop() as string
+    if (seen.has(name)) continue
+    seen.add(name)
+    const fact = knowledge.facts.get(name)
+    if (fact && fact.param === undefined) pending.push(...symbolsIn(fact.expr))
+    else return true
+  }
+  return false
+}
+
+/** The symbols `exprs` stand on once what facts say is put in: those nothing gives a value to. */
+function freeSymbols(knowledge: Knowledge, ...exprs: Expr[]): Set<string> {
+  const free = new Set<string>()
+  const seen = new Set<string>()
+  const pending = exprs.flatMap((expr) => symbolsIn(expr))
+  while (pending.length > 0) {
+    const name = pending.pop() as string
+    if (seen.has(name)) continue
+    seen.add(name)
+    const fact = knowledge.facts.get(name)
+    if (fact && fact.param === undefined) pending.push(...symbolsIn(fact.expr))
+    else free.add(name)
+  }
+  return free
+}
+
+/**
+ * Whether going from `before` to `after` brings in or drops symbols that no
+ * earlier equation ties to the rest, as `z = br = r/a`: the step leans on
+ * something the note says in words, and cannot be checked.
+ */
+function swapsSymbols(knowledge: Knowledge, before: Set<string>, after: Set<string>): boolean {
+  const inPlay = new Set([...before, ...after])
+  /** Whether an equation ties `name` to the symbols in play, and to nothing else. */
+  const tied = (name: string): boolean =>
+    !INDEX.has(name) &&
+    !knowledge.forgotten.has(name) &&
+    knowledge.equations.some((equation) => {
+      // An equation that only gives a symbol its value, as `y' = \\frac{2c - s}{x^2}`, ties nothing.
+      if (equation.left.kind === 'symbol') {
+        const fact = knowledge.facts.get(equation.left.name)
+        if (fact && fact.param === undefined && JSON.stringify(fact.expr) === JSON.stringify(equation.right)) return false
+      }
+      const symbols = freeSymbols(knowledge, equation.left, equation.right)
+      return symbols.has(name) && [...symbols].every((other) => inPlay.has(other))
+    })
+  for (const [from, to] of [
+    [before, after],
+    [after, before]
+  ]) {
+    for (const name of from) if (!to.has(name) && !tied(name)) return true
+  }
+  return false
 }
 
 function inEquations(name: string, knowledge: Knowledge): boolean {
@@ -453,14 +578,38 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     applicable.clear()
   }
   const tol = tolerance(sideTexts(left, right), relation === '\\approx')
+  // The sides as they read without functions: what each stands on.
+  const plainLeft = readSide(left.text, new Set(), () => {})
+  const plainRight = readSide(right.text, new Set(), () => {})
+  if (plainLeft && plainRight) {
+    const before = freeSymbols(knowledge, plainLeft)
+    const after = freeSymbols(knowledge, plainRight)
+    if (swapsSymbols(knowledge, before, after)) return null
+    // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
+    const primed = (name: string): boolean => name.endsWith("'") && knowledge.facts.has(name.replace(/[\s']+$/, ''))
+    if ([...symbolsIn(plainLeft), ...symbolsIn(plainRight)].some(primed)) return null
+    // `\approx` between expressions is an approximation that holds when something is small:
+    // only an approximate number is checked.
+    if (relation === '\\approx' && before.size > 0 && after.size > 0) return null
+  }
   let result: ReturnType<Checker['judge']> = { kind: 'unknown' }
+  /** Whether some way of reading the step could not be told: then it is not marked. */
+  let undecided = false
   for (const functions of readings([...applicable])) {
     const l = readSide(left.text, functions)
     const r = readSide(right.text, functions)
     if (!l || !r) continue
     const symbols = [...new Set([...symbolsIn(l), ...symbolsIn(r)])]
     // A name cannot be a function and a number at once, as m in `m(u \ln\frac{M}{m})`.
-    if (symbols.some((name) => functions.has(name))) continue
+    if (symbols.some((name) => functions.has(name))) {
+      // `(q + r)(f) = q(f) + r(f)` adds functions: whether that holds cannot be told.
+      // `mg(\\sin\\theta + 1)` is only a product.
+      const texts = left.text + ' ' + right.text
+      // `D\\bigl(e^{-x} f\\bigr)`: a capital letter before brackets is an operator.
+      if ([...functions].some((name) => /^[A-Z]$/.test(name))) undecided = true
+      if ([...functions].some((name) => /^[a-zA-Z]$/.test(name) && new RegExp(`(?<![\\\\a-zA-Z])${name}\\s*\\(\\s*[a-zA-Z]\\s*\\)`).test(texts))) undecided = true
+      continue
+    }
     // The imaginary unit: complex values are not checked yet.
     if (symbols.includes('i')) return null
     const trial: Trial = {
@@ -475,11 +624,27 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
         right: plainValue(evaluateValue(r, values, fns))
       })
     }
-    const verdict = checker.judge(trial, knowledge)
+    // A function the note names but does not define, and a condition such as
+    // `y(0) = 0`, can only be found to hold as they are: see below.
+    const madeUp = [...functions].some((name) => knowledge.facts.get(name)?.param === undefined)
+    const condition = isCondition(l, r, knowledge) || isCondition(r, l, knowledge)
+    const verdict = checker.judge(trial, knowledge, !madeUp && !condition)
     if (verdict.kind === 'holds') return verdict
+    // A function the note names but does not define, as L in `L_3(53) = L_6(18)`,
+    // is a made-up one here: that it does not come out equal says nothing.
+    if (verdict.kind === 'unknown' || madeUp) {
+      undecided = true
+      continue
+    }
+    // `y(0) = 0` or `2C_2 = 0`: a number on one side, and on the other symbols
+    // nothing gives values to. That is a condition the note states, not a step.
+    if (condition) {
+      undecided = true
+      continue
+    }
     if (result.kind === 'unknown' || (result.kind === 'fails' && verdict.kind === 'negative')) result = verdict
   }
-  return result
+  return undecided ? null : result
 }
 
 /** The two ends of a statement that is an equation, `first = last`, or an inequality, with the relation. */
@@ -533,6 +698,15 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   if (!al || !ar || !bl || !br || applied) return null
   const symbols = [...new Set([al, ar, bl, br].flatMap((expr) => symbolsIn(expr)))]
   if (symbols.includes('i')) return null
+  // `m = 2 \Rightarrow m = 3`: a case supposed, and where it leads, in words.
+  if ((al.kind === 'symbol' && symbolsIn(ar).length === 0) || (ar.kind === 'symbol' && symbolsIn(al).length === 0)) return null
+  const before = freeSymbols(knowledge, al, ar)
+  const after = freeSymbols(knowledge, bl, br)
+  // What it leads to brings in a symbol, as k in `\sin x = 0 \iff x = k\pi`: that leans on words.
+  if ([...after].some((name) => !before.has(name))) return null
+  // `m = 2 \Rightarrow m = 3` sets out a contradiction; `(1 + \lambda^2) v = 0 \Rightarrow \lambda^2 = -1`
+  // drops what is taken to be nonzero. Either way a condition comes out, and leans on words.
+  if ((isCondition(bl, br, knowledge) || isCondition(br, bl, knowledge)) && ([...before].some((name) => !after.has(name)) || isCondition(al, ar, knowledge) || isCondition(ar, al, knowledge))) return null
   const tol = tolerance(texts, false)
   const equation = a.relation === '=' && b.relation === '='
   const inequality = a.relation !== '=' && b.relation !== '='
@@ -747,9 +921,22 @@ export type StepCache = Map<string, unknown>
 
 /** Checks the working of a note's math, in order. */
 export function checkMath(items: readonly MathItem[], cache: StepCache = new Map()): Finding[] {
+  // Math that cannot be worked out at a point throws, often many thousand
+  // times; without stack traces that costs next to nothing.
+  const errors = Error as ErrorConstructor & { stackTraceLimit?: number }
+  const limit = errors.stackTraceLimit
+  errors.stackTraceLimit = 0
+  try {
+    return checkItems(items, cache)
+  } finally {
+    errors.stackTraceLimit = limit
+  }
+}
+
+function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
-  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], context: 0x811c9dc5 })
+  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5 })
   /** Works out `compute` with random values of its own, or takes it from the cache. */
   const cached = <T>(key: string, compute: () => T): T => {
     if (cache.has(key)) return cache.get(key) as T
@@ -763,6 +950,8 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
   let knowledge = fresh()
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
+  /** Numbers worked out, and the item from which on they are forgotten. */
+  const expiring = new Map<string, { fact: Fact; until: number }>()
 
   for (let index = 0; index < items.length; index++) {
     const item = items[index]
@@ -772,9 +961,17 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
       const outer = [...(item.outer ?? [0])].reverse().find((id) => known.has(id) && id !== section)
       const from = outer === undefined ? undefined : known.get(outer)
       knowledge = from
-        ? { facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], context: from.context }
+        ? { facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten), context: from.context }
         : fresh()
       last = null
+    }
+    for (const [name, { fact, until }] of expiring) {
+      if (index < until) continue
+      if (knowledge.facts.get(name) === fact) {
+        knowledge.facts.delete(name)
+        knowledge.forgotten.add(name)
+      }
+      expiring.delete(name)
     }
     const at = (side: Side): { from: number; to: number } => ({ from: item.from + side.from, to: item.from + side.to })
 
@@ -804,20 +1001,26 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
           // The first `=` states something; the working comes after it.
           const first = statement.relations.findIndex((relation) => relation === '=' || relation === ':=' || relation === '\\approx')
           for (let i = first + 1; i < statement.relations.length; i++) {
+            // `q_1 = q_2 = q` lists what is equal: a symbol nothing gives a value to starts no step.
+            const alone = readSide(statement.sides[i].text, new Set())
+            if (alone?.kind === 'symbol') continue
             pairs.push({ left: statement.sides[i], right: statement.sides[i + 1], relation: statement.relations[i] })
           }
         }
+        // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
+        if (statement.sides.some((side) => outOfReach(side.text))) pairs.length = 0
         for (const [p, { left, right, relation }] of pairs.entries()) {
           const verdict = cached(`${context}${s}:${p}`, () => checkStep(checker, knowledge, left, right, relation))
           if (!verdict) continue
           if (verdict.kind === 'fails') {
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx' })
-          } else if (verdict.kind === 'negative') {
+          } else if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {
             findings.push({ kind: 'negative', ...at(right), names: verdict.names, section: item.section })
           }
         }
         // What `\Rightarrow` leads to.
-        if (s > 0 && links[s - 1] !== 'none') {
+        // Words in the math, as `\text{ and }`, may say what the implication leans on.
+        if (s > 0 && links[s - 1] !== 'none' && !TEXT.test(item.latex)) {
           const given = statements[s - 1]
           const span = { from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to }
           const forward = cached(`${context}${s}:then`, () => checkImplication(checker, knowledge, given, statement))
@@ -829,7 +1032,7 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
               findings.push({ kind: 'not-implied', ...span, sample: verdict.sample })
               break
             }
-            if (verdict.kind === 'negative') {
+            if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {
               findings.push({ kind: 'negative', ...span, names: verdict.names, section: item.section })
               break
             }
@@ -856,6 +1059,10 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
           findings.push({ kind: 'definition', from: item.from + range.from, to: item.from + range.to, symbol: found.name })
         }
         knowledge.facts.set(found.name, found.fact)
+        knowledge.forgotten.delete(found.name)
+        // A number worked out, as `n = 2` in an example, is soon a name for something else.
+        if (!item.given && !found.definition && symbolsIn(found.fact.expr).length === 0) expiring.set(found.name, { fact: found.fact, until: index + NUMBER_LIFE })
+        else expiring.delete(found.name)
       }
       const equation = equationOf(statement)
       if (equation) knowledge.equations.push(equation)
