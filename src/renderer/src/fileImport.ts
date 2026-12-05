@@ -1,4 +1,5 @@
 import { freePath } from '../../shared/links'
+import { isValidName } from '../../shared/paths'
 import { describeError } from './errors'
 import { diskChanges, notices } from './fileOps'
 import { t } from './i18n'
@@ -15,6 +16,26 @@ type Dropped = { kind: 'file'; name: string; file: File } | { kind: 'dir'; name:
 
 /** Files the system puts in folders, which nobody means to copy. */
 const SYSTEM_FILES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini'])
+
+/**
+ * Whether a dropped file or folder is left out. Names the workspace does not
+ * take, such as hidden ones like `.git` or `.obsidian`, cannot be created;
+ * the system's own files are not meant to be copied.
+ */
+function leftOut(name: string): boolean {
+  return SYSTEM_FILES.has(name) || !isValidName(name)
+}
+
+/** What one import has done so far. */
+interface Progress {
+  /** The workspace the drop was made in. */
+  root: string
+  written: string[]
+  /** Hidden files and folders, and others whose names cannot be used, that were not copied. */
+  skipped: number
+  /** Set once the workspace changed, after which nothing more is written. */
+  stopped: boolean
+}
 
 /** Whether a drag carries files from outside the app. */
 export function carriesFiles(transfer: DataTransfer | null): boolean {
@@ -36,11 +57,14 @@ async function childrenOf(entry: FileSystemDirectoryEntry): Promise<FileSystemEn
   }
 }
 
-async function read(entry: FileSystemEntry): Promise<Dropped | null> {
-  if (SYSTEM_FILES.has(entry.name)) return null
+async function read(entry: FileSystemEntry, progress: Progress): Promise<Dropped | null> {
+  if (leftOut(entry.name)) {
+    if (!SYSTEM_FILES.has(entry.name)) progress.skipped++
+    return null
+  }
   if (entry.isFile) return { kind: 'file', name: entry.name, file: await fileOf(entry as FileSystemFileEntry) }
   if (entry.isDirectory) {
-    const children = await Promise.all((await childrenOf(entry as FileSystemDirectoryEntry)).map(read))
+    const children = await Promise.all((await childrenOf(entry as FileSystemDirectoryEntry)).map((child) => read(child, progress)))
     return { kind: 'dir', name: entry.name, children: children.filter((child): child is Dropped => child !== null) }
   }
   return null
@@ -57,16 +81,37 @@ function freeName(dir: string, name: string, kind: Dropped['kind'], taken: reado
   }
 }
 
-/** Writes a dropped file or folder at `path`; resolves to the files written. */
-async function write(item: Dropped, path: string): Promise<string[]> {
-  if (item.kind === 'file') {
-    await window.stemma.fs.createBinary(path, new Uint8Array(await item.file.arrayBuffer()))
-    return [path]
+/** Whether the workspace is still the one the drop was made in. */
+async function sameWorkspace(progress: Progress): Promise<boolean> {
+  if (!progress.stopped && (await window.stemma.workspace.current())?.root !== progress.root) {
+    progress.stopped = true
+    notices.publish(t('tree.importStopped'))
   }
-  await window.stemma.fs.create(path, 'dir')
-  const written: string[] = [path]
-  for (const child of item.children) written.push(...(await write(child, `${path}/${child.name}`)))
-  return written
+  return !progress.stopped
+}
+
+/**
+ * Writes a dropped file or folder at `path`. A file or folder in it that
+ * cannot be written is said and passed over; the rest are still written.
+ */
+async function write(item: Dropped, path: string, progress: Progress): Promise<void> {
+  if (!(await sameWorkspace(progress))) return
+  try {
+    if (item.kind === 'file') {
+      const data = new Uint8Array(await item.file.arrayBuffer())
+      if (!(await sameWorkspace(progress))) return
+      await window.stemma.fs.createBinary(path, data)
+    } else {
+      await window.stemma.fs.create(path, 'dir')
+    }
+  } catch (error) {
+    notices.publish(t('links.cannotCreate', { file: path, reason: describeError(error) }))
+    return
+  }
+  progress.written.push(path)
+  if (item.kind === 'dir') {
+    for (const child of item.children) await write(child, `${path}/${child.name}`, progress)
+  }
 }
 
 /**
@@ -82,23 +127,24 @@ export function importDropped(transfer: DataTransfer, dir: string): Promise<stri
     .map((item) => item.webkitGetAsEntry() ?? item.getAsFile())
     .filter((item): item is FileSystemEntry | File => item !== null)
   return (async () => {
+    const root = (await window.stemma.workspace.current())?.root
+    if (root === undefined) return []
+    const progress: Progress = { root, written: [], skipped: 0, stopped: false }
     const all = await Promise.all(
-      items.map((item): Promise<Dropped | null> | Dropped | null =>
-        item instanceof File ? (SYSTEM_FILES.has(item.name) ? null : { kind: 'file', name: item.name, file: item }) : read(item)
-      )
+      items.map(async (item): Promise<Dropped | null> => {
+        if (!(item instanceof File)) return read(item, progress)
+        if (!leftOut(item.name)) return { kind: 'file', name: item.name, file: item }
+        if (!SYSTEM_FILES.has(item.name)) progress.skipped++
+        return null
+      })
     )
     const dropped = all.filter((item): item is Dropped => item !== null)
     const taken = (await window.stemma.fs.list(dir).catch(() => [])).map((entry) => entry.path)
-    const written: string[] = []
     for (const item of dropped) {
-      const path = freeName(dir, item.name, item.kind, [...taken, ...written])
-      try {
-        written.push(...(await write(item, path)))
-      } catch (error) {
-        notices.publish(t('links.cannotCreate', { file: path, reason: describeError(error) }))
-      }
+      await write(item, freeName(dir, item.name, item.kind, [...taken, ...progress.written]), progress)
     }
-    if (written.length > 0) diskChanges.publish(written)
-    return written
+    if (progress.skipped > 0) notices.publish(t('tree.importSkipped', { count: String(progress.skipped) }))
+    if (progress.written.length > 0) diskChanges.publish(progress.written)
+    return progress.written
   })()
 }

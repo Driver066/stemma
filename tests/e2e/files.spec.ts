@@ -220,6 +220,7 @@ test('copies files dropped from Finder into the folder they are dropped on', asy
       data.items.add(new File(['dropped\n'], 'hw1.md', { type: 'text/markdown' }))
       data.items.add(new File(['%PDF-1.4\n'], 'scan.pdf', { type: 'application/pdf' }))
       data.items.add(new File(['x'], '.DS_Store'))
+      data.items.add(new File(['out/\n'], '.gitignore'))
       const element = document.querySelector(target)!
       for (const type of ['dragover', 'drop']) {
         element.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
@@ -232,6 +233,9 @@ test('copies files dropped from Finder into the folder they are dropped on', asy
   expect(await readFile('notes/hw1 1.md')).toBe('dropped\n')
   expect(await readFile('notes/hw1.md')).toContain('Homework 1')
   expect(await readFile('notes/.DS_Store')).toBeNull()
+  // A hidden file cannot be made in the workspace, and the notice says so.
+  expect(await readFile('notes/.gitignore')).toBeNull()
+  await expect(page.locator('.app-notice')).toContainText('1 hidden')
   // The folder opens to show them.
   await expect(treeItem('scan.pdf')).toBeVisible()
 
