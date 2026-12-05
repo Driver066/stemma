@@ -92,6 +92,30 @@ function setWorkspace(root: string): void {
   })
 }
 
+/**
+ * The language chosen in the settings, or else the first preferred system
+ * language. STEMMA_LOCALE stands in for the system language in tests.
+ */
+function chooseLocale(current: Settings): Locale {
+  return pickLocale(
+    current.language === 'system'
+      ? (process.env.STEMMA_LOCALE ?? app.getPreferredSystemLanguages()[0] ?? app.getLocale())
+      : current.language
+  )
+}
+
+/** Switches the interface language while the app runs: the menus, and the pages. */
+function followLocale(): void {
+  const next = chooseLocale(settings)
+  if (next === locale) return
+  locale = next
+  t = createTranslator(locale)
+  Menu.setApplicationMenu(buildMenu())
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC.localeChanged, locale)
+  }
+}
+
 function requireWorkspace(): string {
   if (!workspaceRoot) throw new Error(t('error.noFolder'))
   return workspaceRoot
@@ -134,6 +158,7 @@ function registerIpc(): void {
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(IPC.settingsChanged, stored)
     }
+    followLocale()
     await storeSettings(stored).catch((error: unknown) => {
       console.error('Could not store the settings:', error)
     })
@@ -587,14 +612,7 @@ async function restoreWorkspace(): Promise<void> {
 
 void app.whenReady().then(async () => {
   settings = await loadSettings(settingsFile())
-  // The language chosen in the settings, or else the first preferred system
-  // language. STEMMA_LOCALE overrides both for tests.
-  locale = pickLocale(
-    process.env.STEMMA_LOCALE ??
-      (settings.language === 'system'
-        ? (app.getPreferredSystemLanguages()[0] ?? app.getLocale())
-        : settings.language)
-  )
+  locale = chooseLocale(settings)
   t = createTranslator(locale)
   await restoreWorkspace()
   registerIpc()

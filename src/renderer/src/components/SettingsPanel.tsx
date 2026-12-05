@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { MessageKey } from '../../../shared/i18n'
 import type { RunTools, ToolInfo } from '../../../shared/run'
 import {
   DEFAULT_CPP_FLAGS,
   DEFAULT_MATCH_COLOR,
   EDITING_MODES,
   FONT_SIZE,
-  LANGUAGE_CHOICES
+  LANGUAGE_CHOICES,
+  NOTE_WIDTH
 } from '../../../shared/settings'
-import type { LanguageChoice } from '../../../shared/settings'
-import { t } from '../i18n'
+import type { LanguageChoice, NoteWidth } from '../../../shared/settings'
+import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { updateSettings, useSettings } from '../settings'
 
@@ -18,133 +20,278 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
   'zh-CN': '简体中文'
 }
 
-/** The settings screen. Every change is stored and applied at once. */
+/** The pages of the settings, in the order of the list on the left. */
+const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'shortcuts'] as const
+type Category = (typeof CATEGORIES)[number]
+
+const CATEGORY_TITLES: Record<Category, MessageKey> = {
+  general: 'settings.general',
+  editor: 'settings.editor',
+  appearance: 'settings.appearance',
+  math: 'settings.math',
+  run: 'settings.run',
+  shortcuts: 'settings.shortcuts'
+}
+
+const ICONS: Record<Category, string> = {
+  general: 'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
+  editor: 'M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5zM9.5 4l2 2',
+  appearance: 'M2.5 13.5L6.5 3h1l4 10.5M4 9.5h7M12.5 13.5h1',
+  math: 'M12 3H4l4.5 5L4 13h8',
+  run: 'M5 3.5v9l7.5-4.5z',
+  shortcuts: 'M2 4.5h12v7H2zM4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6'
+}
+
+const CATEGORY_KEY = 'stemma.settingsCategory'
+
+function savedCategory(): Category {
+  const saved = localStorage.getItem(CATEGORY_KEY)
+  return CATEGORIES.includes(saved as Category) ? (saved as Category) : 'general'
+}
+
+/** The settings screen: a list of pages on the left. Every change is stored and applied at once. */
 export function SettingsPanel() {
-  const settings = useSettings()
+  useLocale()
+  const [category, setCategory] = useState<Category>(savedCategory)
+
+  const choose = (next: Category): void => {
+    setCategory(next)
+    localStorage.setItem(CATEGORY_KEY, next)
+  }
 
   return (
     <div className="settings">
-      <div className="settings-page">
+      <nav className="settings-nav" aria-label={t('settings.title')}>
         <h1>{t('settings.title')}</h1>
-
-        <Section title={t('settings.editor')}>
-          <Setting label={t('settings.editingMode')} hint={t('settings.editingMode.hint')} stacked>
-            <div className="settings-options" role="radiogroup" aria-label={t('settings.editingMode')}>
-              {EDITING_MODES.map((mode) => (
-                <label key={mode} className="settings-option">
-                  <input
-                    type="radio"
-                    name="editing-mode"
-                    checked={settings.editingMode === mode}
-                    onChange={() => void updateSettings({ editingMode: mode })}
-                  />
-                  <span>
-                    <span className="settings-option-name">{t(`mode.${mode}`)}</span>
-                    <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </Setting>
-
-          <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>
-            <input
-              type="range"
-              aria-label={t('settings.fontSize')}
-              min={FONT_SIZE.min}
-              max={FONT_SIZE.max}
-              step={1}
-              value={settings.fontSize}
-              onChange={(event) => void updateSettings({ fontSize: Number(event.target.value) })}
-            />
-            <output className="settings-value">{settings.fontSize}</output>
-          </Setting>
-
-          <Setting label={t('settings.inlineTitle')} hint={t('settings.inlineTitle.hint')}>
-            <input
-              type="checkbox"
-              className="settings-switch"
-              role="switch"
-              aria-label={t('settings.inlineTitle')}
-              checked={settings.inlineTitle}
-              onChange={(event) => void updateSettings({ inlineTitle: event.target.checked })}
-            />
-          </Setting>
-
-          <Setting label={t('settings.noteLineNumbers')} hint={t('settings.noteLineNumbers.hint')}>
-            <input
-              type="checkbox"
-              className="settings-switch"
-              role="switch"
-              aria-label={t('settings.noteLineNumbers')}
-              checked={settings.noteLineNumbers}
-              onChange={(event) => void updateSettings({ noteLineNumbers: event.target.checked })}
-            />
-          </Setting>
-
-          <Setting label={t('settings.mathSnippets')} hint={t('settings.mathSnippets.hint')}>
-            <input
-              type="checkbox"
-              className="settings-switch"
-              role="switch"
-              aria-label={t('settings.mathSnippets')}
-              checked={settings.mathSnippets}
-              onChange={(event) => void updateSettings({ mathSnippets: event.target.checked })}
-            />
-          </Setting>
-
-          <Setting label={t('settings.matchColor')} hint={t('settings.matchColor.hint')}>
-            {settings.matchColor !== null && (
+        <ul role="tablist" aria-orientation="vertical">
+          {CATEGORIES.map((name) => (
+            <li key={name}>
               <button
                 type="button"
-                className="settings-button"
-                onClick={() => void updateSettings({ matchColor: null })}
+                role="tab"
+                id={`settings-tab-${name}`}
+                aria-selected={category === name}
+                aria-controls="settings-page"
+                className="settings-nav-item"
+                onClick={() => choose(name)}
+                onKeyDown={(event) => {
+                  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+                  if (step === 0) return
+                  event.preventDefault()
+                  const next = CATEGORIES[(CATEGORIES.indexOf(name) + step + CATEGORIES.length) % CATEGORIES.length]
+                  choose(next)
+                  document.getElementById(`settings-tab-${next}`)?.focus()
+                }}
               >
-                {t('settings.matchColor.reset')}
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d={ICONS[name]} />
+                </svg>
+                {t(CATEGORY_TITLES[name])}
               </button>
-            )}
-            <input
-              type="color"
-              className="settings-color"
-              aria-label={t('settings.matchColor')}
-              value={settings.matchColor ?? DEFAULT_MATCH_COLOR}
-              onChange={(event) => void updateSettings({ matchColor: event.target.value })}
-            />
-          </Setting>
-        </Section>
-
-        <Section title={t('settings.run')}>
-          <RunSettings />
-        </Section>
-
-        <Section title={t('settings.interface')}>
-          <Setting label={t('settings.language')} hint={t('settings.language.restart')}>
-            <select
-              aria-label={t('settings.language')}
-              value={settings.language}
-              onChange={(event) =>
-                void updateSettings({ language: event.target.value as LanguageChoice })
-              }
-            >
-              {LANGUAGE_CHOICES.map((choice) => (
-                <option key={choice} value={choice}>
-                  {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
-                </option>
-              ))}
-            </select>
-          </Setting>
-        </Section>
-
-        <Section title={t('settings.shortcuts')}>
-          <ShortcutList />
-        </Section>
-
-        <Section title={t('settings.snippets')}>
-          <p className="settings-hint settings-section-hint">{t('settings.snippets.hint')}</p>
-          <SnippetList />
-        </Section>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="settings-scroll">
+        <div
+          className="settings-page"
+          id="settings-page"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${category}`}
+          data-category={category}
+        >
+          <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+          <CategoryPage category={category} />
+        </div>
       </div>
     </div>
+  )
+}
+
+function CategoryPage({ category }: { category: Category }) {
+  switch (category) {
+    case 'general':
+      return <GeneralSettings />
+    case 'editor':
+      return <EditorSettings />
+    case 'appearance':
+      return <AppearanceSettings />
+    case 'math':
+      return <MathSettings />
+    case 'run':
+      return <RunSettings />
+    case 'shortcuts':
+      return <ShortcutList />
+  }
+}
+
+function GeneralSettings() {
+  const settings = useSettings()
+  return (
+    <Group>
+      <Setting label={t('settings.language')} hint={t('settings.language.hint')}>
+        <select
+          aria-label={t('settings.language')}
+          value={settings.language}
+          onChange={(event) => void updateSettings({ language: event.target.value as LanguageChoice })}
+        >
+          {LANGUAGE_CHOICES.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
+            </option>
+          ))}
+        </select>
+      </Setting>
+    </Group>
+  )
+}
+
+function EditorSettings() {
+  const settings = useSettings()
+  return (
+    <>
+      <Group title={t('settings.editingMode')} hint={t('settings.editingMode.hint')}>
+        <div className="settings-options" role="radiogroup" aria-label={t('settings.editingMode')}>
+          {EDITING_MODES.map((mode) => (
+            <label key={mode} className="settings-option">
+              <input
+                type="radio"
+                name="editing-mode"
+                checked={settings.editingMode === mode}
+                onChange={() => void updateSettings({ editingMode: mode })}
+              />
+              <span>
+                <span className="settings-option-name">{t(`mode.${mode}`)}</span>
+                <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Group>
+
+      <Group title={t('settings.group.notes')}>
+        <Setting label={t('settings.inlineTitle')} hint={t('settings.inlineTitle.hint')}>
+          <Switch
+            label={t('settings.inlineTitle')}
+            checked={settings.inlineTitle}
+            onChange={(inlineTitle) => void updateSettings({ inlineTitle })}
+          />
+        </Setting>
+        <Setting label={t('settings.noteLineNumbers')} hint={t('settings.noteLineNumbers.hint')}>
+          <Switch
+            label={t('settings.noteLineNumbers')}
+            checked={settings.noteLineNumbers}
+            onChange={(noteLineNumbers) => void updateSettings({ noteLineNumbers })}
+          />
+        </Setting>
+      </Group>
+    </>
+  )
+}
+
+function AppearanceSettings() {
+  const settings = useSettings()
+  return (
+    <>
+      <Group title={t('settings.group.text')}>
+        <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>
+          <input
+            type="range"
+            aria-label={t('settings.fontSize')}
+            min={FONT_SIZE.min}
+            max={FONT_SIZE.max}
+            step={1}
+            value={settings.fontSize}
+            onChange={(event) => void updateSettings({ fontSize: Number(event.target.value) })}
+          />
+          <output className="settings-value">{settings.fontSize}</output>
+        </Setting>
+        <Setting label={t('settings.noteWidth')} hint={t('settings.noteWidth.hint')} stacked>
+          <NoteWidthControl width={settings.noteWidth} />
+        </Setting>
+      </Group>
+
+      <Group title={t('settings.group.colors')}>
+        <Setting label={t('settings.matchColor')} hint={t('settings.matchColor.hint')}>
+          {settings.matchColor !== null && (
+            <button type="button" className="settings-button" onClick={() => void updateSettings({ matchColor: null })}>
+              {t('settings.matchColor.reset')}
+            </button>
+          )}
+          <input
+            type="color"
+            className="settings-color"
+            aria-label={t('settings.matchColor')}
+            value={settings.matchColor ?? DEFAULT_MATCH_COLOR}
+            onChange={(event) => void updateSettings({ matchColor: event.target.value })}
+          />
+        </Setting>
+      </Group>
+    </>
+  )
+}
+
+/** The last percentage picked, so that switching away to Readable and back keeps it. */
+let lastPercent = 80
+
+function NoteWidthControl({ width }: { width: NoteWidth }) {
+  if (typeof width === 'number' && width < 100) lastPercent = width
+  const choice = width === 'readable' ? 'readable' : width === 100 ? 'full' : 'percent'
+  const choices = [
+    { id: 'readable', label: t('settings.noteWidth.readable'), value: 'readable' as const },
+    { id: 'full', label: t('settings.noteWidth.full'), value: 100 },
+    { id: 'percent', label: t('settings.noteWidth.percent'), value: lastPercent }
+  ]
+  return (
+    <div className="settings-width">
+      <div className="settings-segmented" role="radiogroup" aria-label={t('settings.noteWidth')}>
+        {choices.map((item) => (
+          <label key={item.id} data-checked={choice === item.id}>
+            <input
+              type="radio"
+              name="note-width"
+              checked={choice === item.id}
+              onChange={() => void updateSettings({ noteWidth: item.value })}
+            />
+            {item.label}
+          </label>
+        ))}
+      </div>
+      {choice === 'percent' && (
+        <div className="settings-width-amount">
+          <input
+            type="range"
+            aria-label={t('settings.noteWidth.amount')}
+            min={NOTE_WIDTH.min}
+            max={NOTE_WIDTH.max - 5}
+            step={5}
+            value={width as number}
+            onChange={(event) => void updateSettings({ noteWidth: Number(event.target.value) })}
+          />
+          <output className="settings-value">{width}%</output>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MathSettings() {
+  const settings = useSettings()
+  return (
+    <>
+      <Group>
+        <Setting label={t('settings.mathSnippets')} hint={t('settings.mathSnippets.hint')}>
+          <Switch
+            label={t('settings.mathSnippets')}
+            checked={settings.mathSnippets}
+            onChange={(mathSnippets) => void updateSettings({ mathSnippets })}
+          />
+        </Setting>
+      </Group>
+      <Group title={t('settings.snippets')} hint={t('settings.snippets.hint')} plain>
+        <SnippetList />
+      </Group>
+    </>
   )
 }
 
@@ -169,6 +316,7 @@ function useRunTools(pythonPath: string, cppCompiler: string): RunTools | null {
 }
 
 function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
+  useLocale()
   if (!tool) return <span className="settings-tool">{t('settings.tool.looking')}</span>
   if (!tool.path) {
     return (
@@ -185,12 +333,10 @@ function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
 }
 
 function RunSettings() {
+  useLocale()
   const settings = useSettings()
   const tools = useRunTools(settings.pythonPath, settings.cppCompiler)
-  const field = (
-    key: 'pythonPath' | 'cppCompiler' | 'cppFlags',
-    placeholder: string
-  ): ReactNode => (
+  const field = (key: 'pythonPath' | 'cppCompiler' | 'cppFlags', placeholder: string): ReactNode => (
     <input
       type="text"
       className="settings-text"
@@ -203,36 +349,68 @@ function RunSettings() {
   )
   return (
     <>
-      <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
-        {field('pythonPath', 'python3')}
-        <ToolStatus tool={tools?.python} />
-      </Setting>
-      <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
-        {field('cppCompiler', window.stemma.platform === 'darwin' ? 'clang++' : 'g++')}
-        <ToolStatus tool={tools?.cpp} />
-      </Setting>
-      <Setting label={t('settings.cppFlags')} hint={t('settings.cppFlags.hint')} stacked>
-        {field('cppFlags', DEFAULT_CPP_FLAGS)}
-        {settings.cppFlags !== DEFAULT_CPP_FLAGS && (
-          <button
-            type="button"
-            className="settings-button"
-            onClick={() => void updateSettings({ cppFlags: DEFAULT_CPP_FLAGS })}
-          >
-            {t('settings.reset')}
-          </button>
-        )}
-      </Setting>
+      <Group title="Python">
+        <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
+          {field('pythonPath', 'python3')}
+          <ToolStatus tool={tools?.python} />
+        </Setting>
+      </Group>
+      <Group title="C++">
+        <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
+          {field('cppCompiler', window.stemma.platform === 'darwin' ? 'clang++' : 'g++')}
+          <ToolStatus tool={tools?.cpp} />
+        </Setting>
+        <Setting label={t('settings.cppFlags')} hint={t('settings.cppFlags.hint')} stacked>
+          {field('cppFlags', DEFAULT_CPP_FLAGS)}
+          {settings.cppFlags !== DEFAULT_CPP_FLAGS && (
+            <button
+              type="button"
+              className="settings-button"
+              onClick={() => void updateSettings({ cppFlags: DEFAULT_CPP_FLAGS })}
+            >
+              {t('settings.reset')}
+            </button>
+          )}
+        </Setting>
+      </Group>
     </>
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A group of settings under a heading, drawn as one card. A `plain` group
+ * holds something with a frame of its own, such as a table.
+ */
+function Group({
+  title,
+  hint,
+  plain,
+  children
+}: {
+  title?: string
+  hint?: string
+  plain?: boolean
+  children: ReactNode
+}) {
   return (
-    <section className="settings-section">
-      <h2>{title}</h2>
-      {children}
+    <section className="settings-group">
+      {title && <h3>{title}</h3>}
+      {hint && <p className="settings-hint settings-group-hint">{hint}</p>}
+      <div className={plain ? 'settings-group-plain' : 'settings-card'}>{children}</div>
     </section>
+  )
+}
+
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
+  return (
+    <input
+      type="checkbox"
+      className="settings-switch"
+      role="switch"
+      aria-label={label}
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+    />
   )
 }
 

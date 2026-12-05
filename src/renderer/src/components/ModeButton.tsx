@@ -5,7 +5,7 @@ import { EDITING_MODES } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
 import { setMode, useMode } from '../editor/modes'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { runActive } from '../run/runs'
 
 const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
@@ -13,6 +13,7 @@ const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shif
 
 /** The Run and Check buttons for a Python or C++ file in front. */
 function RunButtons({ path }: { path: string }) {
+  useLocale()
   const run = `${t('run.run')} (${RUN_KEY})`
   const check = `${t('run.checkHint')} (${CHECK_KEY})`
   return (
@@ -50,6 +51,7 @@ function RunButtons({ path }: { path: string }) {
  * in is chosen in the settings.
  */
 export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
+  useLocale()
   // Rendered again when the file in front is renamed, which can change its kind.
   const [, setRevision] = useState(0)
   useEffect(() => {

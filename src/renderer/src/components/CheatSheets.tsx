@@ -5,7 +5,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import { cheatSheet } from '../editor/snippets/cheatSheet'
 import type { CheatSheetEntry } from '../editor/snippets/cheatSheet'
 import { DEFAULT_SNIPPETS } from '../editor/snippets/defaults'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 
 const isMac = window.stemma.platform === 'darwin'
 
@@ -88,6 +88,7 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
 ]
 
 export function ShortcutList() {
+  useLocale()
   return (
     <div className="cheat-sheet">
       {SHORTCUTS.map(({ group, items }) => (
@@ -124,6 +125,7 @@ function typeset(tex: string): string {
 }
 
 function Entry({ entry }: { entry: CheatSheetEntry }) {
+  useLocale()
   const html = useMemo(() => (entry.math ? typeset(entry.result) : ''), [entry])
   return (
     <tr>
@@ -146,6 +148,7 @@ function Entry({ entry }: { entry: CheatSheetEntry }) {
 }
 
 export function SnippetList() {
+  useLocale()
   const entries = useMemo(() => cheatSheet(DEFAULT_SNIPPETS), [])
   const [filter, setFilter] = useState('')
   const query = filter.trim().toLowerCase()

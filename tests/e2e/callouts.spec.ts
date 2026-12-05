@@ -122,6 +122,23 @@ test('names callouts in the interface language', async () => {
   await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', '提示', 'Lab-note', '证明'])
 })
 
+test('follows a change of the interface language without a restart', async () => {
+  await fs.writeFile(path.join(workspace, 'callouts.md'), `${NOTE}\n\`\`\`python\nprint(1)\n\`\`\`\n`)
+  await treeItem('callouts.md').click()
+  await panel().getByText('last line').click()
+  await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', 'Tip', 'Lab-note', 'Proof'])
+  await expect(panel().locator('.cm-code-action-run')).toHaveText('Run')
+
+  await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'General', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN')
+  await page.locator('.dv-tab', { hasText: 'callouts.md' }).click()
+  await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', '提示', 'Lab-note', '证明'])
+  await expect(panel().locator('.cm-code-action-run')).toHaveText('运行')
+  await expect(panel().locator('.cm-code-action-run')).toHaveAttribute('title', '运行')
+  await expect(page.locator('.status-bar')).toContainText('行')
+})
+
 test('folds callouts marked with a minus and opens them with the arrow', async () => {
   await fs.writeFile(
     path.join(workspace, 'folds.md'),

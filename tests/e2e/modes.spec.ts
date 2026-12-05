@@ -33,6 +33,11 @@ async function switchMode(label: string): Promise<void> {
   await modeButton().click()
 }
 
+/** Shows a page of the settings, such as Editor. */
+async function settingsPage(name: string): Promise<void> {
+  await page.getByRole('tab', { name, exact: true }).click()
+}
+
 async function openSettings(): Promise<void> {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
@@ -186,6 +191,7 @@ test('forgets a switch on restart but keeps the default chosen in the settings',
   await expect(panel()).toHaveAttribute('data-mode', 'live')
 
   await openSettings()
+  await settingsPage('Editor')
   await page.getByRole('radio', { name: /^Source with Highlighting/ }).check()
   await expect.poll(async () => (await storedSettings()).editingMode).toBe('source-highlight')
   // Open notes that were not switched by hand follow the new default at once.
@@ -197,6 +203,8 @@ test('forgets a switch on restart but keeps the default chosen in the settings',
   await launch()
   await expect(panel()).toHaveAttribute('data-mode', 'source-highlight')
   await tab('Settings').click()
+  // The settings open on the page that was shown last.
+  await expect(page.getByRole('tab', { name: 'Editor', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('radio', { name: /^Source with Highlighting/ })).toBeChecked()
 })
 
@@ -206,6 +214,7 @@ test('a tab switched by hand keeps its mode when the default changes', async () 
   await treeItem('README.md').click()
 
   await openSettings()
+  await settingsPage('Editor')
   await page.getByRole('radio', { name: /^Plain Source/ }).check()
   await tab('README.md').click()
   await expect(editor('README.md')).toHaveAttribute('data-mode', 'source')
@@ -221,10 +230,12 @@ test('applies the text size and the title setting to open notes', async () => {
   await expect(panel().locator('.cm-inline-title')).toHaveText('modes')
 
   await openSettings()
+  await settingsPage('Appearance')
   const slider = page.getByRole('slider', { name: 'Text size' })
   await slider.focus()
   for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowRight')
   await expect(slider).toHaveValue('20')
+  await settingsPage('Editor')
   await page.getByRole('switch', { name: 'Show the title above a note' }).uncheck()
   await expect
     .poll(storedSettings)
@@ -246,10 +257,22 @@ test('opens the settings from the menu command and stores the language choice', 
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(tab('Settings')).toHaveCount(1)
 
+  await settingsPage('General')
   await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN')
   await expect.poll(async () => (await storedSettings()).language).toBe('zh-CN')
-  // The interface changes at the next start, not under the user's hands.
+  // The interface changes at once, the menus included, without a restart.
+  await expect(page.getByRole('heading', { name: '设置', level: 1 })).toBeVisible()
+  await expect(tab('设置')).toHaveCount(1)
+  await expect(page.getByRole('tab', { name: '通用', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.title-bar').getByRole('button', { name: '设置' })).toBeVisible()
+  const menuLabels = () =>
+    app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? [])
+  await expect.poll(menuLabels).toContain('文件')
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('zh-CN')
+
+  await page.getByRole('combobox', { name: '语言' }).selectOption('en')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect.poll(menuLabels).toContain('File')
 })
 
 test('hides the address of a link that is written across several lines', async () => {

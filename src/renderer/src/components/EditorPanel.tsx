@@ -42,7 +42,7 @@ import { modeOf, useMode } from '../editor/modes'
 import { editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
-import { t } from '../i18n'
+import { retranslate, t, translate, useLocale } from '../i18n'
 import { startRun } from '../run/runs'
 import { getSettings, useSettings } from '../settings'
 
@@ -138,6 +138,7 @@ function replaceText(view: EditorView, text: string): void {
 }
 
 export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
+  const locale = useLocale()
   const { path } = params
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
@@ -157,7 +158,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const kindCompartment = useRef(new Compartment()).current
   const titleExtension = useRef(
     inlineTitle({
-      label: t('editor.title'),
+      label: (field) => translate(field, { 'aria-label': 'editor.title' }),
       onRename(title, revert) {
         const current = documentRef.current?.path
         if (!current) return
@@ -422,6 +423,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
   }, [mode, showTitle, noteLineNumbers, snippetsOn])
+
+  // A tab in the background is not in the page, so the language of its
+  // buttons and labels is changed here.
+  useEffect(() => {
+    if (viewRef.current) retranslate(viewRef.current.dom)
+  }, [locale])
 
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {

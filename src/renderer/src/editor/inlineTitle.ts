@@ -3,8 +3,8 @@ import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
 
 export interface InlineTitleOptions {
-  /** Accessible name of the title field. */
-  label: string
+  /** Gives the title field its accessible name, which may change with the interface language. */
+  label(field: HTMLElement): void
   /**
    * Called when the user has typed a new title. Call `revert` if the title
    * cannot be used, to show the old one again.
@@ -56,7 +56,7 @@ class TitleWidget extends WidgetType {
     field.contentEditable = 'plaintext-only'
     field.spellcheck = false
     field.setAttribute('role', 'textbox')
-    field.setAttribute('aria-label', this.options.label)
+    this.options.label(field)
     field.textContent = this.title
 
     const revert = (): void => {

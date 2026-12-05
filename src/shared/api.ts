@@ -75,6 +75,8 @@ export interface StemmaApi {
   platform: string
   /** The interface language tag chosen by the main process, such as "zh-CN". */
   locale: string
+  /** Subscribes to changes of the interface language. Returns an unsubscribe function. */
+  onLocaleChange(listener: (locale: string) => void): () => void
   workspace: {
     /** The workspace restored from the last session, if it still exists. */
     current(): Promise<WorkspaceInfo | null>
@@ -170,6 +172,7 @@ export const IPC = {
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
   locale: 'app:locale',
+  localeChanged: 'app:locale-changed',
   runStart: 'run:start',
   runStop: 'run:stop',
   runInput: 'run:input',

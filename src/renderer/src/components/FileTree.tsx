@@ -12,7 +12,7 @@ import {
 } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { createPath, diskChanges, movePath, moves, notices, trashPath } from '../fileOps'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 
 export interface FileTreeHandle {
@@ -41,6 +41,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   { root, activePath, onOpenFile },
   ref
 ) {
+  useLocale()
   // Folder listings by folder path. '' is the workspace root.
   const [listings, setListings] = useState<Record<string, Listing>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())

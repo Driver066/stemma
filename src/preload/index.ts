@@ -7,6 +7,11 @@ import type { Settings } from '../shared/settings'
 const api: StemmaApi = {
   platform: process.platform,
   locale: ipcRenderer.sendSync(IPC.locale) as string,
+  onLocaleChange: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, locale: string): void => listener(locale)
+    ipcRenderer.on(IPC.localeChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.localeChanged, handler)
+  },
   workspace: {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
     pick: () => ipcRenderer.invoke(IPC.workspacePick)

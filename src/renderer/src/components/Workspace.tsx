@@ -7,7 +7,7 @@ import { revealInDocument } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
 import { usePrefersDark } from '../hooks'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
@@ -33,6 +33,7 @@ interface WorkspaceProps {
 
 const components = { editor: EditorPanel, settings: SettingsPanel }
 
+/** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'
 
 /** The path of the file a panel shows. */
@@ -46,6 +47,7 @@ function layoutKey(root: string): string {
 }
 
 function Watermark() {
+  useLocale()
   return (
     <div className="watermark">
       <p>{t('workspace.emptyTitle')}</p>
@@ -58,6 +60,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   { root, onActiveFileChange },
   ref
 ) {
+  const locale = useLocale()
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])
   const dark = usePrefersDark()
@@ -130,6 +133,8 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         api.clear()
       }
     }
+    // The layout keeps the title the settings tab had in the language of then.
+    api.getPanel(SETTINGS_TAB_ID)?.api.setTitle(t('settings.title'))
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined
     saveLayout.current = () => {
@@ -151,6 +156,10 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       () => clearTimeout(saveTimer)
     ]
   }
+
+  useEffect(() => {
+    apiRef.current?.getPanel(SETTINGS_TAB_ID)?.api.setTitle(t('settings.title'))
+  }, [locale])
 
   useEffect(
     () => () => {

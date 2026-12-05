@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
 
 interface TitleBarProps {
@@ -24,6 +24,7 @@ export function TitleBar({
   onOpenSettings,
   onSearch
 }: TitleBarProps) {
+  useLocale()
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   return (
     <header className="title-bar" data-platform={window.stemma.platform}>

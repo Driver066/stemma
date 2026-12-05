@@ -1,12 +1,13 @@
 import { fileKind } from '../editor/languages'
 import { useDocumentStatus } from '../hooks'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 
 /**
  * The strip at the bottom of the window. It says, for the document in the
  * active tab, whether it is saved, where the cursor is, and what kind of file it is.
  */
 export function StatusBar({ activePath }: { activePath: string | null }) {
+  useLocale()
   const status = useDocumentStatus(activePath)
   return (
     <footer className="status-bar">

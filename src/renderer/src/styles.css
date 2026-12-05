@@ -45,6 +45,7 @@
   --title-bar-height: 38px;
   /* Set from the text size setting. */
   --editor-font-size: 16px;
+  --note-width: 46rem;
   --sidebar-width: 248px;
 }
 
@@ -960,37 +961,174 @@ button {
 /* ---- Settings ----------------------------------------------------------- */
 
 .settings {
+  display: flex;
   height: 100%;
-  overflow: auto;
   background: var(--surface);
   font-size: 14px;
 }
 
-.settings-page {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 28px 32px 64px;
+.settings-nav {
+  flex: none;
+  width: 200px;
+  padding: 24px 12px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
 }
 
-.settings h1 {
-  margin: 0 0 20px;
-  font-size: 24px;
+.settings-nav h1 {
+  margin: 0 10px 14px;
+  font-size: 20px;
   font-weight: 700;
 }
 
-.settings-section {
-  margin-bottom: 28px;
+.settings-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.settings-section h2 {
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-nav-item svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   color: var(--text-muted);
-  font-size: 12px;
+}
+
+.settings-nav-item:hover {
+  background: var(--hover);
+}
+
+.settings-nav-item[aria-selected='true'] {
+  background: var(--active);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.settings-nav-item[aria-selected='true'] svg {
+  color: var(--accent);
+}
+
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--chrome);
+}
+
+.settings-page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 24px 32px 64px;
+}
+
+.settings-page[data-category='math'],
+.settings-page[data-category='shortcuts'] {
+  max-width: 60rem;
+}
+
+.settings-page-title {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.settings-group {
+  margin-bottom: 26px;
+}
+
+.settings-group h3 {
+  margin: 0 0 8px 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-group-hint {
+  margin: -4px 0 10px 4px;
+}
+
+.settings-card {
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.settings-card > .settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-card > .settings-options {
+  padding: 8px 0;
+}
+
+.settings-width {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.settings-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+}
+
+.settings-segmented label {
+  padding: 3px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.settings-segmented label[data-checked='true'] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.settings-segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-width-amount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .settings-row {
@@ -1453,6 +1591,7 @@ button {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--surface);
 }
 
 .cheat-table {

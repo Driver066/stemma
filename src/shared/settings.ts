@@ -20,6 +20,14 @@ export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
 /**
+ * How wide the text of a note is: `readable`, a comfortable measure in the
+ * middle, or a percentage of the width the editor has.
+ */
+export type NoteWidth = 'readable' | number
+
+export const NOTE_WIDTH = { min: 40, max: 100, readable: '46rem' } as const
+
+/**
  * The color shown on the settings screen while `matchColor` is not set. The
  * real default differs a little between the light and the dark look.
  */
@@ -38,6 +46,8 @@ export interface Settings {
   language: LanguageChoice
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
   fontSize: number
+  /** How wide the text of a note is. */
+  noteWidth: NoteWidth
   /** Whether a note shows its file name as a title above the text. */
   inlineTitle: boolean
   /** Whether notes show line numbers. Code always does. */
@@ -67,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
   language: 'system',
   fontSize: FONT_SIZE.default,
+  noteWidth: 'readable',
   inlineTitle: true,
   noteLineNumbers: false,
   matchColor: null,
@@ -80,6 +91,17 @@ function text(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.length <= MAX_COMMAND_LENGTH && !value.includes('\n')
     ? value
     : fallback
+}
+
+function noteWidth(value: unknown, fallback: NoteWidth): NoteWidth {
+  if (value === 'readable') return value
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(NOTE_WIDTH.max, Math.max(NOTE_WIDTH.min, Math.round(value)))
+}
+
+/** The width of a note's text as CSS. */
+export function noteWidthCss(width: NoteWidth): string {
+  return width === 'readable' ? NOTE_WIDTH.readable : `${width}%`
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -101,6 +123,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))
         : base.fontSize,
+    noteWidth: noteWidth(input.noteWidth, base.noteWidth),
     inlineTitle: typeof input.inlineTitle === 'boolean' ? input.inlineTitle : base.inlineTitle,
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,

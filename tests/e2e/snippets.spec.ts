@@ -128,7 +128,8 @@ test('brings back what was typed with Undo, and leaves text and Tab outside math
 test('can be turned off in the settings', async () => {
   await openNote()
   await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('switch', { name: 'Math snippets' }).uncheck()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await page.getByRole('switch', { name: 'Use math snippets' }).uncheck()
 
   await page.locator('.dv-tab', { hasText: 'work.md' }).click()
   await content().click()

@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
-import { DEFAULT_SETTINGS, FONT_SIZE, normalizeSettings } from '../../src/shared/settings'
+import { DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
 
 describe('normalizeSettings', () => {
   it('gives the defaults for anything that is not an object', () => {
@@ -17,6 +17,7 @@ describe('normalizeSettings', () => {
       editingMode: 'source-highlight',
       language: 'zh-CN',
       fontSize: 18,
+      noteWidth: 70,
       inlineTitle: false,
       noteLineNumbers: true,
       matchColor: '#ffcc00',
@@ -65,6 +66,18 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ fontSize: 17.6 }).fontSize).toBe(18)
     expect(normalizeSettings({ fontSize: 2 }).fontSize).toBe(FONT_SIZE.min)
     expect(normalizeSettings({ fontSize: 400 }).fontSize).toBe(FONT_SIZE.max)
+  })
+
+  it('takes a note width as readable or a whole percentage within range', () => {
+    expect(normalizeSettings({ noteWidth: 'readable' }).noteWidth).toBe('readable')
+    expect(normalizeSettings({ noteWidth: 72.4 }).noteWidth).toBe(72)
+    expect(normalizeSettings({ noteWidth: 5 }).noteWidth).toBe(NOTE_WIDTH.min)
+    expect(normalizeSettings({ noteWidth: 300 }).noteWidth).toBe(NOTE_WIDTH.max)
+    for (const bad of ['full', '80%', null, Number.NaN]) {
+      expect(normalizeSettings({ noteWidth: bad }).noteWidth).toBe('readable')
+    }
+    expect(noteWidthCss('readable')).toBe('46rem')
+    expect(noteWidthCss(100)).toBe('100%')
   })
 })
 

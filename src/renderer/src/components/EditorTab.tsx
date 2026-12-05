@@ -2,7 +2,7 @@ import type { IDockviewPanelHeaderProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import { baseName } from '../../../shared/paths'
 import { useDocumentStatus } from '../hooks'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 
 /**
@@ -10,6 +10,7 @@ import { FileIcon } from './FileIcon'
  * has unsaved changes and a close button otherwise and on hover.
  */
 export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: string }>) {
+  useLocale()
   // The path changes when the file is renamed. A tab without one is not a
   // file, for example the settings.
   const [path, setPath] = useState(params.path ?? null)
@@ -23,7 +24,9 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
 
   const status = useDocumentStatus(path)
   const unsaved = status !== undefined && status.saveState !== 'saved'
-  const name = path === null ? (api.title ?? '') : baseName(path)
+  // The settings tab is named in the current interface language, not the
+  // language it had when it was opened.
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : (api.title ?? '')
 
   return (
     <div

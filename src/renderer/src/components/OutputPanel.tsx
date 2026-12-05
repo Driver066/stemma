@@ -4,7 +4,7 @@ import { joinPath, parentDir } from '../../../shared/paths'
 import { BLOCK_FILE, findLocations } from '../../../shared/run'
 import type { RunRequest } from '../../../shared/run'
 import type { RevealTarget } from '../editor/registry'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import {
   clearOutput,
   runAgain,
@@ -122,6 +122,7 @@ function Item({
 
 /** The panel below the editors that shows what a run printed. */
 export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: RevealTarget): void }) {
+  useLocale()
   const { open, run } = useOutput()
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')

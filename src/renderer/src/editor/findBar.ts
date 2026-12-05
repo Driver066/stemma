@@ -12,7 +12,7 @@ import {
 import type { EditorState, Extension } from '@codemirror/state'
 import { EditorView, runScopeHandlers } from '@codemirror/view'
 import type { Panel, ViewUpdate } from '@codemirror/view'
-import { t } from '../i18n'
+import { onLocaleChange, t, translate } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 
 /**
@@ -60,11 +60,7 @@ function icon(path: string): SVGSVGElement {
 }
 
 function button(label: MessageKey, content: string | SVGSVGElement, className: string): HTMLButtonElement {
-  const node = element('button', className, {
-    type: 'button',
-    title: t(label),
-    'aria-label': t(label)
-  })
+  const node = translate(element('button', className, { type: 'button' }), { title: label, 'aria-label': label })
   node.append(content)
   return node
 }
@@ -97,6 +93,7 @@ class FindBar implements Panel {
   private readonly count: HTMLElement
   private readonly replaceRow: HTMLElement
   private readonly expand: HTMLButtonElement
+  private readonly stopFollowingLocale: () => void
   private readonly toggles: { key: 'caseSensitive' | 'wholeWord' | 'regexp'; node: HTMLButtonElement }[]
 
   constructor(private readonly view: EditorView) {
@@ -105,8 +102,6 @@ class FindBar implements Panel {
     this.searchField = element('input', 'find-input', {
       type: 'text',
       name: 'search',
-      placeholder: t('find.placeholder'),
-      'aria-label': t('find.placeholder'),
       // CodeMirror focuses the element with this attribute when the bar opens.
       'main-field': 'true',
       spellcheck: 'false',
@@ -115,11 +110,11 @@ class FindBar implements Panel {
     this.replaceField = element('input', 'find-input', {
       type: 'text',
       name: 'replace',
-      placeholder: t('find.replacePlaceholder'),
-      'aria-label': t('find.replacePlaceholder'),
       spellcheck: 'false',
       autocomplete: 'off'
     })
+    translate(this.searchField, { placeholder: 'find.placeholder', 'aria-label': 'find.placeholder' })
+    translate(this.replaceField, { placeholder: 'find.replacePlaceholder', 'aria-label': 'find.replacePlaceholder' })
     this.count = element('span', 'find-count', { 'aria-live': 'polite' })
 
     this.toggles = [
@@ -149,10 +144,10 @@ class FindBar implements Panel {
     close.addEventListener('click', () => closeSearchPanel(view))
 
     const replaceOne = element('button', 'find-text-button', { type: 'button' })
-    replaceOne.textContent = t('find.replace')
+    translate(replaceOne, { text: 'find.replace' })
     replaceOne.addEventListener('click', () => replaceNext(view))
     const replaceEvery = element('button', 'find-text-button', { type: 'button' })
-    replaceEvery.textContent = t('find.replaceAll')
+    translate(replaceEvery, { text: 'find.replaceAll' })
     replaceEvery.addEventListener('click', () => replaceAll(view))
 
     const field = element('div', 'find-field')
@@ -180,6 +175,7 @@ class FindBar implements Panel {
     this.show(this.query)
     this.showReplace(this.query.replace !== '')
     this.showCount()
+    this.stopFollowingLocale = onLocaleChange(() => this.showCount())
   }
 
   /** Fills the fields from a query. */
@@ -280,6 +276,10 @@ class FindBar implements Panel {
 
   mount(): void {
     this.searchField.select()
+  }
+
+  destroy(): void {
+    this.stopFollowingLocale()
   }
 }
 
