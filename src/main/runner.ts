@@ -337,6 +337,10 @@ function displayStep(step: Step, tool: ToolInfo): Step {
     : step
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -352,14 +356,18 @@ export function pathRewriter(
 ): (text: string) => string {
   const list = (value: string | string[] | null): string[] =>
     value === null ? [] : Array.isArray(value) ? value : [value]
-  const prefixes = [...new Set([...list(temp), ...list(root)])]
+  // Programs on Windows write a folder with either slash, and its letters in either case.
+  const bases = [...list(temp), ...list(root)]
     .filter(Boolean)
-    .map((prefix) => prefix.replace(/[/\\]+$/, '') + path.sep)
+    .map((prefix) => prefix.replace(/[/\\]+$/, ''))
+    .flatMap((base) => [base, base.replaceAll('\\', '/'), base.replaceAll('/', '\\')])
+  const prefixes = [...new Set(bases)]
     // The longest first, so that a real path is not cut by a shorter link to it.
     .sort((a, b) => b.length - a.length)
+    .map((base) => new RegExp(escapeRegExp(base) + '[/\\\\]', isWindows ? 'gi' : 'g'))
   return (text) => {
     text = text.replace(ESCAPES, '')
-    for (const prefix of prefixes) text = text.replaceAll(prefix, '')
+    for (const prefix of prefixes) text = text.replace(prefix, '')
     return text
   }
 }

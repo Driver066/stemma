@@ -116,6 +116,12 @@ describe('output paths', () => {
     expect(rewrite('/tmp/stemma-run-1/block.cpp:2:1: \u001b[31merror\u001b[0m')).toBe('block.cpp:2:1: error')
   })
 
+  it('takes a folder written with either slash, as programs on Windows do', () => {
+    const rewrite = pathRewriter('C:\\Users\\me\\work', 'C:\\Temp\\stemma-run-1')
+    expect(rewrite('File "C:\\Users\\me\\work\\hw\\a.py", line 1')).toBe('File "hw\\a.py", line 1')
+    expect(rewrite('C:/Temp/stemma-run-1/block.cpp:2:1: error')).toBe('block.cpp:2:1: error')
+  })
+
   it('also knows the folders by their real path, where a link leads to them', () => {
     const rewrite = pathRewriter(
       ['/var/folders/x/work', '/private/var/folders/x/work'],

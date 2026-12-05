@@ -26,13 +26,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # The later steps run even when an earlier one fails, to show every failure at once.
       - run: npm test
+        if: ${{ !cancelled() }}
       - run: npm run build
+        if: ${{ !cancelled() }}
       - name: End-to-end tests
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: xvfb-run -a npx playwright test --trace off
       - name: End-to-end tests
-        if: runner.os != 'Linux'
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
         run: npx playwright test --trace off
       - name: Keep the failures
         if: failure()
