@@ -42,6 +42,7 @@ import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
+import { remeasureOnResize } from '../editor/remeasure'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
@@ -78,6 +79,7 @@ function baseExtensions(): Extension[] {
     closeBrackets(),
     highlightSelectionMatches(),
     findBar(),
+    remeasureOnResize,
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
     keymap.of([
