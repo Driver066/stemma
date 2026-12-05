@@ -336,9 +336,14 @@ export function App() {
             })
             break
           }
-          case 'docs-open':
-            openDocs()
+          case 'docs-open': {
+            // The documentation of the language in front, or the panel as it is.
+            const path = workspaceRef.current?.activeFile() ?? null
+            if (path !== null && menuLanguageOf(path) !== null) {
+              languageCommand(command, { path, tabId: activeTabRef.current, root: workspaceRootRef.current })
+            } else openDocs()
             break
+          }
           case 'formulas':
             setSidebarVisible(true)
             showSidebarView('formulas')
@@ -346,7 +351,7 @@ export function App() {
             break
           default:
             // The menu for the language of the file in front, and its documentation.
-            if (command.startsWith('lang:') || command === 'docs-lookup' || command === 'docs-open') {
+            if (command.startsWith('lang:') || command === 'docs-lookup') {
               languageCommand(command, {
                 path: workspaceRef.current?.activeFile() ?? null,
                 tabId: activeTabRef.current,

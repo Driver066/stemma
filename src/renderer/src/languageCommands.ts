@@ -16,12 +16,13 @@ import {
   hasUnsavedChanges,
   statusOf
 } from './editor/registry'
+import { lookUpDocs as lookUpOffline, openDocs as openOffline } from './docs/docs'
 import { describeError } from './errors'
 import { notices, openPath, toasts } from './fileOps'
 import { t } from './i18n'
 import { buildOf, stopBuild } from './latex/builds'
 import { showInPdf } from './latex/sync'
-import { showPanel, startRun } from './run/runs'
+import { showPanel } from './run/runs'
 import { getSettings, updateSettings } from './settings'
 import {
   cursorLine,
@@ -70,8 +71,12 @@ function python(): string {
   return program(getSettings().pythonPath.trim() || (isWindows ? 'python' : 'python3'))
 }
 
-function compiler(): string {
-  return program(getSettings().cppCompiler.trim() || (isMac ? 'clang++' : 'g++'))
+const isC = (path: string): boolean => /\.c$/i.test(path)
+
+function compiler(path: string): string {
+  const settings = getSettings()
+  if (isC(path)) return program(settings.cCompiler.trim() || (isMac ? 'clang' : 'gcc'))
+  return program(settings.cppCompiler.trim() || (isMac ? 'clang++' : 'g++'))
 }
 
 /** Where a compiled program goes: a temporary folder, so that it does not clutter the notes. */
@@ -87,8 +92,13 @@ function andThen(first: string, run: string): string {
 
 function compileAndRun(path: string, extraFlags: string): string {
   const binary = binaryFor(path)
-  const flags = [getSettings().cppFlags.trim(), extraFlags].filter(Boolean).join(' ')
-  const compile = `${compiler()} ${flags} ${quote(baseName(path))} -o ${binary}`
+  const settings = getSettings()
+  const flags = [(isC(path) ? settings.cFlags : settings.cppFlags).trim(), extraFlags].filter(Boolean).join(' ')
+  // C is named as C, since compilers take `.C` for C++, and linked with its math library, which
+  // Windows compilers keep in the C runtime instead.
+  const source = isC(path) ? `-x c ${quote(baseName(path))} -x none` : quote(baseName(path))
+  const libraries = isC(path) && !isWindows ? ' -lm' : ''
+  const compile = `${compiler(path)} ${flags} ${source} -o ${binary}${libraries}`
   return andThen(compile, isWindows ? `& ${binary}` : binary)
 }
 
@@ -370,24 +380,13 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
         notices.publish(t('langMenu.docs.noName'))
         return
       }
-      const full = resolvePythonName(name, documentText(path) ?? '')
-      const code = [
-        'import pydoc',
-        'try:',
-        `    print(pydoc.render_doc(${JSON.stringify(full)}, renderer=pydoc.plaintext))`,
-        'except ImportError as error:',
-        '    print(error)'
-      ].join('\n')
-      await startRun({ language: 'python', action: 'run', source: { kind: 'block', note: path, line: 1, code } })
+      // The offline documentation, which also asks an installed package about its own names.
+      lookUpOffline(resolvePythonName(name, documentText(path) ?? ''), 'python')
       return
     }
     case 'cpp': {
       const name = nameAtCursor(path, /[A-Za-z_][\w:]*/g)
-      openUrl(
-        name
-          ? `https://en.cppreference.com/mwiki/index.php?search=${encodeURIComponent(name)}`
-          : 'https://en.cppreference.com/w/cpp'
-      )
+      lookUpOffline(name, isC(path) ? 'c' : 'cpp')
       return
     }
     case 'latex': {
@@ -410,7 +409,10 @@ async function texdoc(name: string): Promise<void> {
   if (!opened) openUrl(`https://texdoc.org/serve/${encodeURIComponent(name)}/0`)
 }
 
-function openDocs(language: MenuLanguage): void {
+function openDocs(language: MenuLanguage, path?: string): void {
+  // Python, C and C++ have their documentation offline; Markdown and LaTeX on the web.
+  if (language === 'python') return openOffline({ language: 'python' })
+  if (language === 'cpp') return openOffline({ language: path && isC(path) ? 'c' : 'cpp' })
   openUrl(
     {
       python: 'https://docs.python.org/3/',
@@ -547,7 +549,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await lookUpDocs(path, language)
       return
     case 'docs-open':
-      openDocs(language)
+      openDocs(language, path)
       return
   }
 }
