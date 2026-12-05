@@ -375,6 +375,15 @@ export function attachmentFolder(setting: string, notePath: string): string {
   return normalize(value) ?? ''
 }
 
+/**
+ * A name that wiki links can carry: `#`, `|`, `^`, brackets and characters
+ * that file systems refuse become `-`, as in `graph#1.png` → `graph-1.png`.
+ */
+export function attachmentName(name: string): string {
+  const cleaned = name.replace(/[#|^[\]\\/:*?"<>\u0000-\u001f]/g, '-').trim()
+  return cleaned === '' || cleaned.startsWith('.') ? `file${cleaned}` : cleaned
+}
+
 /** `name` in `folder`, with a number added if a file of that name is there, as in `a 1.png`. */
 export function freePath(folder: string, name: string, files: readonly string[]): string {
   const taken = new Set(files.map(lower))

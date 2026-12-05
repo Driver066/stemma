@@ -75,7 +75,7 @@ test('copies a dropped file into the vault and links it', async () => {
     async ({ png, x, y }) => {
       const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
       const data = new DataTransfer()
-      data.items.add(new File([bytes], 'plot.png', { type: 'image/png' }))
+      data.items.add(new File([bytes], 'plot#1.png', { type: 'image/png' }))
       const target = document.querySelector('.editor-panel[data-path="Drop.md"] .cm-content')!
       for (const type of ['dragover', 'drop']) {
         target.dispatchEvent(new DragEvent(type, { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }))
@@ -84,6 +84,6 @@ test('copies a dropped file into the vault and links it', async () => {
     { png: PNG, x: box.x + box.width - 4, y: box.y + box.height / 2 }
   )
 
-  await expect.poll(() => readFile('Drop.md'), { timeout: 8000 }).toBe('Here: ![[plot.png]]\n')
-  expect(await readFile('plot.png')).not.toBeNull()
+  await expect.poll(() => readFile('Drop.md'), { timeout: 8000 }).toBe('Here: ![[plot-1.png]]\n')
+  expect(await readFile('plot-1.png')).not.toBeNull()
 })

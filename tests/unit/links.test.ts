@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachmentFolder,
+  attachmentName,
   freePath,
   imageSize,
   pastedImageName,
@@ -218,5 +219,14 @@ describe('review cases', () => {
       moved: (path: string) => (path === 'notes/Old.markdown' ? 'notes/New.markdown' : path)
     }
     expect(rewriteLinks('[[notes/Old.markdown]]', 'Index.md', 'Index.md', move)).toBe('[[notes/New.markdown]]')
+  })
+})
+
+describe('attachment names', () => {
+  it('replaces what wiki links and file systems cannot carry', () => {
+    expect(attachmentName('graph#1.png')).toBe('graph-1.png')
+    expect(attachmentName('a|b [c].png')).toBe('a-b -c-.png')
+    expect(attachmentName('Pasted image 20261205090407.png')).toBe('Pasted image 20261205090407.png')
+    expect(attachmentName('.png')).toBe('file.png')
   })
 })
