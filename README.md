@@ -46,6 +46,15 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - **Local first.** Everything runs on your machine.
 - **Plain files.** Your work stays in `.md`, `.tex`, `.ipynb`, `.py`, and `.cpp` files that any other tool can open. The formula library and the function index are layers on top of those files.
 
+## Installing
+
+Each pull request builds an installer for Windows (`Stemma Setup <version>.exe`) and a disk image for Apple silicon Macs (`Stemma-<version>-arm64.dmg`), kept with the run of the CI workflow under **Artifacts**. Neither is signed by a registered developer, so the system asks once before the first start:
+
+- **macOS:** drag Stemma to Applications and open it. When macOS says it cannot check the app, open **System Settings > Privacy & Security**, scroll to the message about Stemma, and click **Open Anyway**. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Stemma.app`.
+- **Windows:** when SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
+
+Python runs and completion use the Python on your computer. C++ needs a compiler and, for completion from libraries, clangd: on a Mac both come with the Xcode command line tools (`xcode-select --install`), and on Windows with LLVM or MinGW.
+
 ## Development
 
 You need [Node.js](https://nodejs.org) 22 or later.
@@ -68,7 +77,7 @@ Other commands:
 
 ### Packaging
 
-`npm run package` makes an app you can run from `release/`, such as `release/mac-arm64/Stemma.app`. It is signed ad hoc, which is enough to run on the computer that built it but not to hand to others.
+`npm run package` makes the app for the system you run it on, in `release/`: on a Mac `release/mac-arm64/Stemma.app` and a disk image, on Windows an installer. It is not signed by a registered developer; see Installing for what that means for others.
 
 On a Mac, the icon is the Icon Composer bundle in `build/icons/AppIcon.icon`, which macOS 26 and later draw in Liquid Glass. Compiling it needs full Xcode 26 or later, not only the Command Line Tools. Earlier macOS versions use `build/icon.icns`. When you run from the sources, the Dock shows the plain icon in `build/icon.png`. See [build/icons/README.md](build/icons/README.md).
 
