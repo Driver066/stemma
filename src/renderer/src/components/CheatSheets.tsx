@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { cheatSheet } from '../editor/snippets/cheatSheet'
 import type { CheatSheetEntry } from '../editor/snippets/cheatSheet'
-import { DEFAULT_SNIPPETS } from '../editor/snippets/defaults'
+import { useActiveSnippets } from '../editor/snippets/active'
 import { t, useLocale } from '../i18n'
 
 const isMac = window.stemma.platform === 'darwin'
@@ -124,7 +124,7 @@ function typeset(tex: string): string {
   }
 }
 
-function Entry({ entry }: { entry: CheatSheetEntry }) {
+function Entry({ entry, mine }: { entry: CheatSheetEntry; mine: boolean }) {
   useLocale()
   const html = useMemo(() => (entry.math ? typeset(entry.result) : ''), [entry])
   return (
@@ -133,6 +133,7 @@ function Entry({ entry }: { entry: CheatSheetEntry }) {
         <kbd>{entry.trigger}</kbd>
         {!entry.auto && !entry.visual && <span className="cheat-badge">Tab</span>}
         {entry.visual && <span className="cheat-badge">{t('snippets.visual')}</span>}
+        {mine && <span className="cheat-badge cheat-badge-mine">{t('snippets.mine')}</span>}
       </td>
       <td>
         <div className="cheat-result">
@@ -149,7 +150,14 @@ function Entry({ entry }: { entry: CheatSheetEntry }) {
 
 export function SnippetList() {
   useLocale()
-  const entries = useMemo(() => cheatSheet(DEFAULT_SNIPPETS), [])
+  const active = useActiveSnippets()
+  const entries = useMemo(
+    () => [
+      ...cheatSheet(active.user).map((entry) => ({ ...entry, mine: true })),
+      ...cheatSheet(active.builtIn).map((entry) => ({ ...entry, mine: false }))
+    ],
+    [active]
+  )
   const [filter, setFilter] = useState('')
   const query = filter.trim().toLowerCase()
   const shown = query
@@ -188,7 +196,7 @@ export function SnippetList() {
           </thead>
           <tbody>
             {shown.map((entry) => (
-              <Entry key={`${entry.trigger}/${entry.auto}`} entry={entry} />
+              <Entry key={`${entry.mine}/${entry.trigger}/${entry.auto}`} entry={entry} mine={entry.mine} />
             ))}
           </tbody>
         </table>

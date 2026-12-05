@@ -13,6 +13,8 @@ import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
+import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
+import type { SnippetStore } from './userSnippets'
 import { watchWorkspace } from './watcher'
 import {
   createEntry,
@@ -37,6 +39,7 @@ let stopWatching: (() => void) | null = null
 let mainWindow: BrowserWindow | null = null
 let quitting = false
 let settings: Settings = DEFAULT_SETTINGS
+let snippetStore: SnippetStore | null = null
 
 // Set once the app is ready, when the system language is known.
 let locale: Locale = 'en'
@@ -265,6 +268,48 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+
+  ipcMain.on(IPC.snippetsGet, (event) => {
+    event.returnValue = snippetStore?.current() ?? describeSnippets('', '').state
+  })
+  ipcMain.handle(IPC.snippetsSave, async (_event, source: unknown, variables: unknown) => {
+    if (!snippetStore) throw new Error('Snippets are not ready')
+    const state = await snippetStore.save(asString(source), asString(variables))
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(IPC.snippetsChanged, state)
+    return state
+  })
+  ipcMain.handle(IPC.snippetsCheck, (_event, source: unknown, variables: unknown) =>
+    describeSnippets(asString(source), asString(variables)).state
+  )
+  ipcMain.on(IPC.snippetsCall, (event, index: unknown, args: unknown) => {
+    const call = args as { kind?: unknown } | null
+    const valid =
+      typeof index === 'number' &&
+      call !== null &&
+      typeof call === 'object' &&
+      (call.kind === 'match' || call.kind === 'visual')
+    event.returnValue = valid && snippetStore ? snippetStore.call(index, args as Parameters<SnippetStore['call']>[1]) : null
+  })
+  ipcMain.handle(IPC.snippetsImport, async () => {
+    if (!mainWindow) return null
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: t('snippets.import.title'),
+      buttonLabel: t('snippets.import.button'),
+      properties: ['openFile', 'showHiddenFiles'],
+      filters: [
+        { name: t('snippets.import.filter'), extensions: ['json', 'js', 'txt'] },
+        { name: t('snippets.import.all'), extensions: ['*'] }
+      ]
+    })
+    const picked = result.filePaths[0]
+    if (result.canceled || !picked) return null
+    try {
+      return await readImport(picked)
+    } catch (error) {
+      if (error instanceof ImportError && error.code === 'noSnippets') throw new Error(t('snippets.import.none'))
+      throw new Error(t('snippets.import.unreadable', { name: baseName(picked) }))
+    }
+  })
 
   ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
@@ -614,6 +659,7 @@ void app.whenReady().then(async () => {
   settings = await loadSettings(settingsFile())
   locale = chooseLocale(settings)
   t = createTranslator(locale)
+  snippetStore = await openSnippetStore(app.getPath('userData'))
   await restoreWorkspace()
   registerIpc()
   Menu.setApplicationMenu(buildMenu())

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -136,4 +136,91 @@ test('can be turned off in the settings', async () => {
   await page.keyboard.press(`${modifier}+End`)
   await page.keyboard.type(' mk $xsr')
   expect(await saved()).toBe('Work\n\nstart mk $xsr')
+})
+
+test('imports snippets from LaTeX Suite and uses them instead of the built-in ones', async () => {
+  const data = path.join(workspace, '..', `latex-suite-${Date.now()}.json`)
+  await fs.writeFile(
+    data,
+    JSON.stringify({
+      snippets: [
+        '[',
+        '  // Mine',
+        '  {trigger: "mk", replacement: "$$0$", options: "tA"},',
+        '  {trigger: "qq", replacement: "\\\\quad ", options: "mA"},',
+        '  {trigger: /iden(\\d)/, replacement: (match) => "I_{" + match[1] + "}", options: "mA"},',
+        '  {trigger: "(${MINE})", replacement: "\\\\[[0]]", options: "rmA"},',
+        ']'
+      ].join('\n'),
+      // LaTeX Suite keeps the variables as a module.
+      snippetVariables: 'export default {\n\t"${MINE}": "(?:nabla|hbar)",\n}'
+    })
+  )
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog
+  }, data)
+
+  await openNote()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await expect(page.locator('.snippet-status')).toHaveText('No snippets of your own yet.')
+  await page.getByRole('button', { name: 'Import from LaTeX Suite…' }).click()
+  await expect(page.locator('.snippet-note')).toContainText('Imported from latex-suite-')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 4.')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 4.')
+  await expect.poll(async () => (await storedSettings()).builtInSnippets).toBe(false)
+  await expect(page.getByRole('switch', { name: 'Use the snippets that come with Stemma' })).not.toBeChecked()
+  // The list shows only these now, marked as the user's.
+  await expect(page.locator('.cheat-table tbody tr')).toHaveCount(2)
+  await expect(page.locator('.cheat-badge-mine')).toHaveCount(2)
+
+  await page.locator('.dv-tab', { hasText: 'work.md' }).click()
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type(' mkqqiden3 hbar xsr')
+  // sr comes with the app, which is now off.
+  expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr$')
+})
+
+test('checks snippets as they are typed and applies them when saved', async () => {
+  await openNote()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  const code = page.getByRole('textbox', { name: 'Your snippets' })
+  await code.click()
+  await page.keyboard.insertText('[\n  {trigger: "zz" replacement: "\\\\zeta"}\n]')
+  await expect(page.locator('.snippet-status')).toContainText('Problems found: 1.')
+  await expect(page.locator('.snippet-problems')).toContainText('Line 2')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('[\n  {trigger: "zz", replacement: "\\\\zeta", options: "mA"}\n]')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 1.')
+  await page.keyboard.press(`${modifier}+s`)
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 1.')
+  // The built-in snippets stay on beside it.
+  await expect(page.getByRole('switch', { name: 'Use the snippets that come with Stemma' })).toBeChecked()
+
+  await page.locator('.dv-tab', { hasText: 'work.md' }).click()
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type(' mkzz+xsr')
+  await page.keyboard.press('Tab')
+  expect(await saved()).toBe('Work\n\nstart $\\zeta+x^{2}$')
+})
+
+test('keeps snippets that are not saved yet while another settings page is shown', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Your snippets' }).click()
+  await page.keyboard.insertText('[{trigger: "qq", replacement: "\\\\quad", options: "mA"}]')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 1.')
+
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Your snippets' })).toContainText('trigger: "qq"')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 1.')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 1.')
 })

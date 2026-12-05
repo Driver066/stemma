@@ -201,9 +201,14 @@ function run(view: EditorView, steps: Step[] | null): boolean {
   return true
 }
 
-/** The typing aids for math, with the snippets that come with the app. */
-export function mathSnippets(): Extension {
-  const snippets = compileSnippets(DEFAULT_SNIPPETS)
+/**
+ * The typing aids for math. `current` gives the snippets in use, asked at
+ * every key so that a change of snippets applies at once; by default they
+ * are the ones that come with the app.
+ */
+export function mathSnippets(current?: () => readonly Snippet[]): Extension {
+  const builtIn = current ? null : compileSnippets(DEFAULT_SNIPPETS)
+  const snippets = (): readonly Snippet[] => builtIn ?? current!()
   return [
     tabstopField,
     tabstopTheme,
@@ -214,10 +219,10 @@ export function mathSnippets(): Extension {
         if (view.composing || view.compositionStarted) return false
         const { main } = view.state.selection
         if (from !== main.from || to !== main.to) return false
-        return run(view, onType(view.state, text, snippets))
+        return run(view, onType(view.state, text, snippets()))
       }),
       keymap.of([
-        { key: 'Tab', run: (view) => run(view, onTab(view.state, snippets)) },
+        { key: 'Tab', run: (view) => run(view, onTab(view.state, snippets())) },
         { key: 'Shift-Tab', run: (view) => run(view, onShiftTab(view.state)) },
         { key: 'Enter', run: (view) => run(view, onEnter(view.state, false)) },
         { key: 'Shift-Enter', run: (view) => run(view, onEnter(view.state, true)) }

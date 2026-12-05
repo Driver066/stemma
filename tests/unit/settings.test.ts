@@ -22,6 +22,7 @@ describe('normalizeSettings', () => {
       noteLineNumbers: true,
       matchColor: '#ffcc00',
       mathSnippets: false,
+      builtInSnippets: false,
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
       cppFlags: '-std=c++20 -O0 -g'
