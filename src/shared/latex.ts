@@ -30,8 +30,12 @@ export interface TexProblem {
 }
 
 export type TexEvent =
-  /** A build began. `file` is the file it was asked for; `root` the document that is built. */
-  | { kind: 'start'; id: number; file: string; root: string; command: string }
+  /**
+   * A build began. `file` is the file it was asked for; `root` the document
+   * that is built. `manual` says that it was asked for by hand rather than
+   * by a save, so that the interface shows its outcome.
+   */
+  | { kind: 'start'; id: number; file: string; root: string; command: string; manual: boolean }
   /**
    * The build is over. `pdf` is the workspace path of the PDF that it wrote
    * or brought up to date, if any. `note` is a message of Stemma's own,
@@ -42,6 +46,7 @@ export type TexEvent =
       id: number
       file: string
       root: string
+      manual: boolean
       ok: boolean
       stopped: boolean
       pdf: string | null
@@ -153,8 +158,9 @@ export function parseTexLog(log: string): Omit<TexProblem, 'path'>[] {
     let match = tectonic.exec(text)
     if (match) {
       const message = match[4].trim()
-      // Tectonic ends with a summary that repeats that the build failed.
-      if (/^halted on potentially-recoverable error/i.test(message)) continue
+      // Tectonic ends with a summary that repeats that the build failed, or
+      // that errors were passed over, pointing at its own options for more.
+      if (/^halted on potentially-recoverable error|--keep-logs for details/i.test(message)) continue
       add({
         severity: match[1] === 'error' ? 'error' : 'warning',
         file: match[2] ?? null,
@@ -216,4 +222,36 @@ export function parseTexLog(log: string): Omit<TexProblem, 'path'>[] {
 
 function cleanMessage(message: string): string {
   return message.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Lists each problem once. Tectonic prints a problem that its log has too,
+ * in other words: `Undefined control sequence.` beside the log's
+ * `Undefined control sequence: \\foo`, or without the file that the log
+ * names. Two problems on the same line, where one says less than the other,
+ * are one problem, told the fuller way.
+ */
+export function dedupeProblems(problems: TexProblem[]): TexProblem[] {
+  const kept: TexProblem[] = []
+  const core = (message: string): string => message.replace(/[.:]\s*$/, '').trim().toLowerCase()
+  for (const problem of problems) {
+    const same = kept.findIndex((other) => {
+      if (other.severity !== problem.severity || other.line !== problem.line) return false
+      if (other.path !== null && problem.path !== null && other.path !== problem.path) return false
+      const [a, b] = [core(other.message), core(problem.message)]
+      return a.startsWith(b) || b.startsWith(a)
+    })
+    if (same === -1) {
+      kept.push(problem)
+      continue
+    }
+    const other = kept[same]
+    const fuller = problem.message.length > other.message.length ? problem : other
+    kept[same] = {
+      ...fuller,
+      file: other.file ?? problem.file,
+      path: other.path ?? problem.path
+    }
+  }
+  return kept
 }

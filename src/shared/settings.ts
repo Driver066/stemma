@@ -1,3 +1,6 @@
+import { VECTOR_NOTATIONS } from './formulas/model'
+import type { VectorNotation } from './formulas/model'
+
 /**
  * User settings. They are stored by the main process in one JSON file and
  * edited on the settings screen.
@@ -38,6 +41,9 @@ export const DEFAULT_MATCH_COLOR = '#5fbf6a'
 
 /** The options for compiling C++ that come with the app. */
 export const DEFAULT_CPP_FLAGS = '-std=c++17 -O2 -Wall'
+
+export { VECTOR_NOTATIONS }
+export type { VectorNotation }
 
 /** The longest text accepted for a command or for compiler options. */
 const MAX_COMMAND_LENGTH = 1000
@@ -108,6 +114,8 @@ export interface Settings {
   texCommand: string
   /** Whether a LaTeX document that was built builds again each time it is saved. */
   texBuildOnSave: boolean
+  /** How formulas from the library write vectors: `\vec{a}` or `\mathbf{a}`. */
+  vectorNotation: VectorNotation
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -133,7 +141,8 @@ export const DEFAULT_SETTINGS: Settings = {
   texTool: 'latexmk',
   texEngine: 'pdflatex',
   texCommand: '',
-  texBuildOnSave: true
+  texBuildOnSave: true,
+  vectorNotation: 'arrow'
 }
 
 function text(value: unknown, fallback: string): string {
@@ -203,6 +212,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     texTool: oneOf(TEX_TOOLS, input.texTool, base.texTool),
     texEngine: oneOf(TEX_ENGINES, input.texEngine, base.texEngine),
     texCommand: text(input.texCommand, base.texCommand),
-    texBuildOnSave: flag(input.texBuildOnSave, base.texBuildOnSave)
+    texBuildOnSave: flag(input.texBuildOnSave, base.texBuildOnSave),
+    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation)
   }
 }

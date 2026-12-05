@@ -104,7 +104,7 @@ const api: StemmaApi = {
     }
   },
   tex: {
-    build: (path) => ipcRenderer.invoke(IPC.texBuild, path),
+    build: (path, manual) => ipcRenderer.invoke(IPC.texBuild, path, manual),
     stop: (root) => ipcRenderer.invoke(IPC.texStop, root),
     tool: () => ipcRenderer.invoke(IPC.texTool),
     toPdf: (path, line) => ipcRenderer.invoke(IPC.texToPdf, path, line),
@@ -114,6 +114,9 @@ const api: StemmaApi = {
       ipcRenderer.on(IPC.texEvent, handler)
       return () => ipcRenderer.removeListener(IPC.texEvent, handler)
     }
+  },
+  formulas: {
+    scan: () => ipcRenderer.invoke(IPC.formulasScan)
   },
   onMenuCommand(listener) {
     const handler = (_event: Electron.IpcRendererEvent, command: MenuCommand): void =>

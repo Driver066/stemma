@@ -126,8 +126,13 @@ interface PageView {
 /** How long a place shown from the source stays marked. */
 const MARK_MS = 2400
 
+type Viewer = InstanceType<PdfViewerModule['PDFViewer']>
+
+/** The place each viewer marks, and until when. */
+const marking = new WeakMap<Viewer, { place: PdfReveal; until: number }>()
+
 /** Scrolls to a place from the source and marks it for a moment. */
-function reveal(viewer: InstanceType<PdfViewerModule['PDFViewer']>, place: PdfReveal): void {
+function reveal(viewer: Viewer, place: PdfReveal): void {
   const view = viewer.getPageView(place.page - 1) as PageView | undefined
   if (!view) return
   const [left, , , top] = view.viewport.viewBox
@@ -138,7 +143,27 @@ function reveal(viewer: InstanceType<PdfViewerModule['PDFViewer']>, place: PdfRe
     destArray: [null, { name: 'XYZ' }, first ? left + first.left - 40 : null, first ? top - first.top + 60 : null, null],
     allowNegativeOffset: true
   })
-  for (const rect of place.rects) {
+  for (const old of viewer.container.querySelectorAll('.sync-mark')) old.remove()
+  marking.set(viewer, { place, until: Date.now() + MARK_MS })
+  drawMarks(viewer)
+}
+
+/**
+ * Draws the marks of the place being shown, unless they are there: also
+ * after pdf.js draws the page anew, as at another size, which takes them away.
+ */
+function drawMarks(viewer: Viewer): void {
+  const shown = marking.get(viewer)
+  if (!shown) return
+  const remaining = shown.until - Date.now()
+  if (remaining <= 0) {
+    marking.delete(viewer)
+    return
+  }
+  const view = viewer.getPageView(shown.place.page - 1) as PageView | undefined
+  if (!view || view.div.querySelector('.sync-mark')) return
+  const [left, , , top] = view.viewport.viewBox
+  for (const rect of shown.place.rects) {
     const [x1, y1] = view.viewport.convertToViewportPoint(left + rect.left, top - rect.top - rect.height)
     const [x2, y2] = view.viewport.convertToViewportPoint(left + rect.left + rect.width, top - rect.top)
     const mark = document.createElement('div')
@@ -148,7 +173,7 @@ function reveal(viewer: InstanceType<PdfViewerModule['PDFViewer']>, place: PdfRe
     mark.style.width = `${Math.abs(x2 - x1) + 4}px`
     mark.style.height = `${Math.max(Math.abs(y2 - y1), 6) + 4}px`
     view.div.appendChild(mark)
-    setTimeout(() => mark.remove(), MARK_MS)
+    setTimeout(() => mark.remove(), remaining)
   }
 }
 
@@ -165,6 +190,8 @@ export function PdfPanel(props: ViewerProps) {
   const container = useRef<HTMLDivElement>(null)
   const findField = useRef<HTMLInputElement>(null)
   const viewerRef = useRef<InstanceType<PdfViewerModule['PDFViewer']> | null>(null)
+  /** A place to show once the tab is in view again. */
+  const pendingReveal = useRef<PdfReveal | null>(null)
   /** The tab's path now: a rename reaches the tab's parameters before `path`. */
   const pathNow = (): string => (props.api.getParameters() as { path?: string } | undefined)?.path ?? path
   const busRef = useRef<InstanceType<PdfViewerModule['EventBus']> | null>(null)
@@ -210,6 +237,10 @@ export function PdfPanel(props: ViewerProps) {
           // A place in this PDF that was asked for before it was open.
           const waiting = takeWaitingReveal(pathNow())
           if (waiting) reveal(viewer, waiting)
+        })
+        // Drawing a page anew takes away what was put on it.
+        eventBus.on('pagerendered', ({ pageNumber }: { pageNumber: number }) => {
+          if (marking.get(viewer)?.place.page === pageNumber) drawMarks(viewer)
         })
         eventBus.on('pagechanging', ({ pageNumber }: { pageNumber: number }) =>
           setPage((current) => ({ ...current, page: pageNumber }))
@@ -268,6 +299,12 @@ export function PdfPanel(props: ViewerProps) {
       if (viewer && ['page-width', 'page-fit', 'auto'].includes(viewer.currentScaleValue)) {
         viewer.currentScaleValue = viewer.currentScaleValue
       }
+      // A place asked for while the tab was hidden, now that its pages are laid out again.
+      const place = pendingReveal.current
+      if (viewer && place && element.clientWidth > 0) {
+        pendingReveal.current = null
+        reveal(viewer, place)
+      }
     })
     observer.observe(element)
     return () => observer.disconnect()
@@ -294,7 +331,11 @@ export function PdfPanel(props: ViewerProps) {
         const viewer = viewerRef.current
         if (place.pdf !== pathNow() || !viewer || viewer.pagesCount === 0) return
         takeWaitingReveal(place.pdf)
-        reveal(viewer, place)
+        // A tab behind another one is out of the page: laying it out again
+        // would wipe the marks, so they wait until it is back.
+        const element = container.current
+        if (!element?.isConnected || element.clientWidth === 0) pendingReveal.current = place
+        else reveal(viewer, place)
       }),
     []
   )

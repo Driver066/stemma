@@ -15,6 +15,7 @@ import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
 import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
+import { scanFormulas } from './formulas'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -289,6 +290,14 @@ function registerIpc(): void {
     })
   )
 
+  let formulaScan = 0
+  ipcMain.handle(IPC.formulasScan, () =>
+    localized(() => {
+      const run = ++formulaScan
+      return scanFormulas(requireWorkspace(), () => run !== formulaScan)
+    })
+  )
+
   ipcMain.handle(IPC.runStart, (event, request: unknown) => {
     const valid = parseRunRequest(request)
     const root = requireWorkspace()
@@ -340,7 +349,9 @@ function registerIpc(): void {
     }
   }
 
-  ipcMain.handle(IPC.texBuild, (event, file: unknown) => buildTex(asString(file), texContext(event.sender)))
+  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) =>
+    buildTex(asString(file), texContext(event.sender), manual !== false)
+  )
 
   ipcMain.handle(IPC.texToPdf, (event, file: unknown, line: unknown) =>
     texToPdf(asString(file), asNumber(line), texContext(event.sender)).catch(() => null)
@@ -350,8 +361,11 @@ function registerIpc(): void {
     texToSource(asString(pdf), asNumber(page), asNumber(x), asNumber(y), texContext(event.sender)).catch(() => null)
   )
 
-  ipcMain.handle(IPC.texStop, (_event, root: unknown) => {
-    if (typeof root === 'string') stopTexBuild(root)
+  ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
+    if (typeof root !== 'string') return
+    const workspace = requireWorkspace()
+    const absolute = await localized(() => resolveInside(workspace, root)).catch(() => null)
+    if (absolute) stopTexBuild(absolute)
   })
 
   ipcMain.handle(IPC.texTool, () => findTexTool(settings))
@@ -626,6 +640,11 @@ function buildMenu(): Menu {
           label: t('menu.toggleSidebar'),
           accelerator: 'CmdOrCtrl+B',
           click: () => sendMenuCommand('toggle-sidebar')
+        },
+        {
+          label: t('menu.formulas'),
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => sendMenuCommand('formulas')
         },
         { type: 'separator' },
         { role: 'resetZoom', label: t('menu.actualSize') },

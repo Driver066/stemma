@@ -29,9 +29,11 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 
 **Formula library**
 
-- A searchable sidebar of formulas, each with a name, aliases, several forms, and the meaning of every symbol
-- Click to insert, then replace any symbol with another expression or with a value
-- Tag a formula or a derivation in your own notes to add it to your personal library
+- A searchable sidebar of formulas, each with a name, aliases, several forms, and the meaning and unit of every symbol (done: search by name or alias in English or Chinese, by the first letters of the pinyin, or by the formula itself; open it with Cmd/Ctrl+Shift+M)
+- Packs for calculus I to III, university physics I and II, intermediate mechanics, and linear algebra with differential equations (done; see [formulas/](formulas/README.md))
+- Click to insert, then replace any symbol with another expression or with a value: each symbol is a stop that Tab visits (done)
+- Vectors written with arrows or in bold, as you choose (done)
+- Mark a formula in your own notes with a `> [!formula] Name` callout to add it to your personal library (done)
 - Numeric and dimensional checks
 
 **Programming**

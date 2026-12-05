@@ -45,8 +45,6 @@ const listeners = new Set<() => void>()
 
 /** The document each file was built as, so that saving it builds the right one again. */
 const rootOfFile = new Map<string, string>()
-/** Builds asked for with the keyboard or a button, rather than by a save. */
-const asked = new Set<number>()
 
 function set(next: BuildState): void {
   state = next
@@ -117,13 +115,12 @@ window.stemma.tex.onEvent((event) => {
   rootOfFile.set(event.file, event.root)
   set(reduce(state, event))
   if (event.kind !== 'end') return
-  const byHand = asked.delete(event.id)
+  const byHand = event.manual
   // A build started by a save leaves the tabs alone: an open PDF follows by itself.
   if (event.pdf && byHand) openPathBeside(event.pdf, event.file)
   // A build that was asked for shows what went wrong; one started by a
   // save marks the lines in the editor and says no more.
-  const failed = event.note !== null || (!event.ok && !event.stopped && event.pdf === null)
-  if (byHand && (failed || event.problems.some((problem) => problem.severity === 'error'))) {
+  if (byHand && (buildFailed(event) || errorsOf(event) > 0)) {
     showPanel('latex')
   }
 })
@@ -135,29 +132,61 @@ window.stemma.tex.onEvent((event) => {
 export async function buildTex(path: string, options: { auto?: boolean } = {}): Promise<void> {
   if (!isTexFile(path)) return
   starting++
+  startedRoots.add(rootOfFile.get(path) ?? path)
   try {
-    await flushAllDocuments()
-    if (hasUnsavedChanges(path)) {
-      if (!options.auto) notices.publish(t('tex.unsaved', { file: baseName(path) }))
+    const unsaved = (await flushAllDocuments()).filter(isTexSource)
+    // The build reads the files from disk: one that could not be saved would be built as it was.
+    const left = hasUnsavedChanges(path) ? path : unsaved[0]
+    if (left !== undefined) {
+      if (!options.auto) notices.publish(t('tex.unsaved', { file: baseName(left) }))
       return
     }
-    const id = await window.stemma.tex.build(path)
-    if (!options.auto) asked.add(id)
+    await window.stemma.tex.build(path, !options.auto)
   } catch (error) {
     if (!options.auto) notices.publish(describeError(error))
   } finally {
     starting--
+    if (starting === 0) buildDeferred()
   }
 }
 
-/** Builds being started: the saves they make first must not start more. */
+/** Files a build reads besides the document: what must be saved before it. */
+function isTexSource(path: string): boolean {
+  return isTexFile(path) || /\.(bib|sty|cls)$/i.test(path)
+}
+
+/** Builds being started: the saves they make first wait until they have. */
 let starting = 0
+/** The documents those builds build. */
+const startedRoots = new Set<string>()
+/** Files saved meanwhile, to build after, unless they belong to a document being built. */
+const deferred = new Set<string>()
+
+function buildDeferred(): void {
+  const files = [...deferred]
+  const roots = new Set(startedRoots)
+  deferred.clear()
+  startedRoots.clear()
+  for (const file of files) {
+    if (!roots.has(rootOfFile.get(file) ?? file)) void buildTex(file, { auto: true })
+  }
+}
 
 /** Builds again after a save, if this document was built before and the settings ask for it. */
 export function buildAfterSave(path: string): void {
   if (!isTexFile(path) || !getSettings().texBuildOnSave) return
-  if (buildOf(path) === null || starting > 0) return
-  void buildTex(path, { auto: true })
+  if (buildOf(path) === null) return
+  if (starting > 0) deferred.add(path)
+  else void buildTex(path, { auto: true })
+}
+
+/** Whether a build went wrong in a way that its problems do not tell. */
+export function buildFailed(build: { note: string | null; ok: boolean; stopped: boolean; problems: TexProblem[] }): boolean {
+  return build.note !== null || (!build.ok && !build.stopped && errorsOf(build) === 0)
+}
+
+export function errorsOf(build: { problems: TexProblem[] }): number {
+  return build.problems.filter((problem) => problem.severity === 'error').length
 }
 
 export function stopBuild(root: string): void {
@@ -168,6 +197,6 @@ export function stopBuild(root: string): void {
 export function resetBuilds(): void {
   for (const build of state.builds.values()) if (build.running) stopBuild(build.root)
   rootOfFile.clear()
-  asked.clear()
+  deferred.clear()
   set({ builds: new Map(), latest: null })
 }

@@ -2,7 +2,7 @@ import type { TexProblem } from '../../../shared/latex'
 import { baseName } from '../../../shared/paths'
 import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
-import { buildTex, stopBuild, useBuilds } from '../latex/builds'
+import { buildFailed, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
 import type { BuildView } from '../latex/builds'
 
 /**
@@ -16,8 +16,9 @@ const BUILD_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
 function statusOf(build: BuildView): { text: string; state: string } {
   if (build.running) return { text: t('tex.building'), state: 'running' }
   if (build.stopped) return { text: t('tex.stopped'), state: 'failed' }
-  if (build.note !== null || (!build.ok && build.pdf === null)) return { text: t('tex.failed'), state: 'failed' }
-  const errors = build.problems.filter((problem) => problem.severity === 'error').length
+  // From this build alone: the PDF of an earlier one may still be shown.
+  if (buildFailed(build)) return { text: t('tex.failed'), state: 'failed' }
+  const errors = errorsOf(build)
   if (errors > 0) return { text: t('tex.errors', { count: String(errors) }), state: 'failed' }
   return { text: t('tex.built', { seconds: (build.ms / 1000).toFixed(1) }), state: 'ok' }
 }

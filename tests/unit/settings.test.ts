@@ -36,9 +36,14 @@ describe('normalizeSettings', () => {
       texTool: 'tectonic',
       texEngine: 'xelatex',
       texCommand: '/opt/bin/tectonic',
-      texBuildOnSave: false
+      texBuildOnSave: false,
+      vectorNotation: 'bold'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('falls back to arrows for an unknown vector notation', () => {
+    expect(normalizeSettings({ vectorNotation: 'hat' }).vectorNotation).toBe('arrow')
   })
 
   it('refuses commands that are not one line of text', () => {

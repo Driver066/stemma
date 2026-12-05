@@ -67,11 +67,11 @@ for (const tool of ['latexmk', 'tectonic'] as const) {
     await expect(page.locator('.dv-groupview')).toHaveCount(2)
     await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum')
 
-    // The unknown command is an error that leads to its line.
+    // The unknown command is an error that leads to its line, listed once,
+    // though Tectonic prints what its log says too.
+    const problem = panel().locator('.latex-problem[data-severity="error"]')
+    await expect(problem).toHaveText([/^(?=[\s\S]*main\.tex:6)(?=[\s\S]*\\foo)/])
     await expect(panel().locator('.output-status')).toHaveText('Errors: 1')
-    const problem = panel().locator('.latex-problem[data-severity="error"]').first()
-    await expect(problem).toContainText('main.tex:6')
-    await expect(problem).toContainText('\\foo')
     await expect(page.locator('.tex-status')).toHaveText('Errors: 1')
     const source = editor('paper/main.tex')
     await expect(source.locator('.cm-lintRange-error')).toHaveCount(1)
@@ -100,6 +100,14 @@ test('builds the document a part names as its root', async () => {
   await openTex('paper/parts/second.tex')
   await page.locator('.build-button').click()
   await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum', { timeout: 90_000 })
+
+  // With the PDF gone and nothing changed, latexmk finds its own copy up to
+  // date; building again still brings the PDF back.
+  await fs.rm(path.join(workspace, 'paper', 'main.pdf'))
+  await expect(treeItem('main.pdf')).toHaveCount(0)
+  await page.locator('.build-button').click()
+  await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum', { timeout: 90_000 })
+  await expect(page.locator('.tex-status')).toHaveCount(0)
 })
 
 test('says when the build tool cannot be found', async () => {
@@ -159,4 +167,14 @@ test('goes from a line of the source to the PDF and back', async () => {
   await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().click({ modifiers: [modifier] })
   await expect(editor('paper/main.tex')).toBeVisible()
   await expect(page.locator('.status-bar')).toContainText('Ln 3')
+
+  // A PDF hidden behind another tab of its group comes to the front.
+  await write('notes.md', 'Notes\n')
+  await viewer.locator('.textLayer').first().click()
+  await treeItem('notes.md').click()
+  await expect(viewer).toBeHidden()
+  await page.locator('.dv-tab', { hasText: 'main.tex' }).click()
+  await page.locator('.sync-button').click()
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+  await expect(editor('paper/main.tex')).toBeVisible()
 })

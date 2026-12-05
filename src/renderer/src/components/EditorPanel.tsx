@@ -45,7 +45,7 @@ import type { LineBreak } from '../editor/lineBreaks'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
-import { mathSnippets } from '../editor/snippets'
+import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import type { SaveState } from '../editor/saver'
 import { modeOf, useMode } from '../editor/modes'
@@ -104,7 +104,7 @@ function kindExtensions(
     // First, so that its keys come before the ones for Markdown lists and quotes.
     kind === 'markdown' && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
-      : [],
+      : insertionStops(),
     kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
     prose
       ? [
@@ -425,6 +425,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             view.focus()
           },
           runRequest,
+          edit: (change) => {
+            const spec = change(view.state)
+            if (spec) view.dispatch(spec)
+            view.focus()
+          },
           text: () => view.state.doc.toString(),
           setText: (text) => replaceText(view, text)
         }

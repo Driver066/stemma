@@ -4,6 +4,9 @@ import { baseName } from '../../shared/paths'
 import { isNote } from '../../shared/links'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
+import { FormulaPanel } from './components/FormulaPanel'
+import type { FormulaPanelHandle } from './components/FormulaPanel'
+import { resetOwnFormulas } from './formulas/library'
 import type { FileTreeHandle } from './components/FileTree'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
@@ -21,6 +24,44 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { useSettings } from './settings'
+
+type SidebarView = 'files' | 'formulas'
+
+const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
+
+function savedSidebarView(): SidebarView {
+  return localStorage.getItem(SIDEBAR_VIEW_KEY) === 'formulas' ? 'formulas' : 'files'
+}
+
+const SIDEBAR_VIEWS: { view: SidebarView; label: 'tree.title' | 'formulas.title'; icon: string }[] = [
+  { view: 'files', label: 'tree.title', icon: 'M2 3.5h4l1.5 1.5H14v7.5H2z' },
+  { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' }
+]
+
+/** The switch between the views of the sidebar. */
+function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): void }) {
+  return (
+    <div className="sidebar-tabs" role="tablist" aria-label={t('sidebar.views')}>
+      {SIDEBAR_VIEWS.map(({ view, label, icon }) => (
+        <button
+          key={view}
+          type="button"
+          role="tab"
+          className="icon-button"
+          data-view={view}
+          aria-selected={props.view === view}
+          title={t(label)}
+          aria-label={t(label)}
+          onClick={() => props.onChange(view)}
+        >
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
+            <path d={icon} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /** Exports the note at `path` to PDF, after saving it, and says how it went. */
 async function exportPdf(path: string | null): Promise<void> {
@@ -55,6 +96,14 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
+  const formulaRef = useRef<FormulaPanelHandle>(null)
+  const [sidebarView, setSidebarView] = useState<SidebarView>(savedSidebarView)
+  const showSidebarView = useCallback((view: SidebarView) => {
+    setSidebarView(view)
+    localStorage.setItem(SIDEBAR_VIEW_KEY, view)
+  }, [])
+  // Set when the formula library is asked for, to focus its search once it shows.
+  const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
   const [searching, setSearching] = useState(false)
 
@@ -97,10 +146,16 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!pendingNewFile || !sidebarVisible) return
+    if (!pendingNewFile || !sidebarVisible || sidebarView !== 'files') return
     setPendingNewFile(false)
     treeRef.current?.newFile()
-  }, [pendingNewFile, sidebarVisible])
+  }, [pendingNewFile, sidebarVisible, sidebarView])
+
+  useEffect(() => {
+    if (!pendingFormulaFocus || !sidebarVisible || sidebarView !== 'formulas') return
+    setPendingFormulaFocus(false)
+    formulaRef.current?.focusSearch()
+  }, [pendingFormulaFocus, sidebarVisible, sidebarView])
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
@@ -121,6 +176,7 @@ export function App() {
     if (info) {
       resetOutput()
       resetBuilds()
+      resetOwnFormulas()
       setNotice(null)
       setActivePath(null)
       setWorkspace(info)
@@ -177,11 +233,17 @@ export function App() {
           case 'new-file':
             // The name is typed in the sidebar, so make sure it is showing.
             setSidebarVisible(true)
+            showSidebarView('files')
             setPendingNewFile(true)
+            break
+          case 'formulas':
+            setSidebarVisible(true)
+            showSidebarView('formulas')
+            setPendingFormulaFocus(true)
             break
         }
       }),
-    [openFolder]
+    [openFolder, showSidebarView]
   )
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
@@ -229,12 +291,24 @@ export function App() {
         <div className="body">
           {sidebarVisible && (
             <aside className="sidebar">
-              <FileTree
-                ref={treeRef}
-                root={workspace.root}
-                activePath={activePath}
-                onOpenFile={(path) => workspaceRef.current?.openFile(path)}
-              />
+              <SidebarTabs view={sidebarView} onChange={showSidebarView} />
+              {/* Both stay mounted, so that each keeps its state while the other shows. */}
+              <div className="sidebar-view" hidden={sidebarView !== 'files'}>
+                <FileTree
+                  ref={treeRef}
+                  root={workspace.root}
+                  activePath={activePath}
+                  onOpenFile={(path) => workspaceRef.current?.openFile(path)}
+                />
+              </div>
+              <div className="sidebar-view" hidden={sidebarView !== 'formulas'}>
+                <FormulaPanel
+                  ref={formulaRef}
+                  key={workspace.root}
+                  activePath={activePath}
+                  onOpenFile={(path, line) => workspaceRef.current?.openFile(path, { line })}
+                />
+              </div>
             </aside>
           )}
           <main className="main">

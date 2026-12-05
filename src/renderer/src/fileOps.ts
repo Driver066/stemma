@@ -30,7 +30,7 @@ export interface TabsHandle {
   openFile(path: string, target?: RevealTarget, awayFrom?: string): void
   /**
    * Opens a file in a split beside the tab of `beside`, leaving that tab in
-   * front, unless the file is open already.
+   * front. A file that is open already is brought to the front of its group.
    */
   openBeside(path: string, beside: string): void
   movePath(from: string, to: string): void

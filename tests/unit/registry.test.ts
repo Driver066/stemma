@@ -31,6 +31,7 @@ function open(path: string, write?: () => Promise<WriteResult>) {
     syncWithDisk: vi.fn(),
     reveal: vi.fn(),
     runRequest: () => null,
+    edit: vi.fn(),
     text: () => 'text',
     setText: vi.fn()
   }

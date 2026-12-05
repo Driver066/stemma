@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
@@ -70,6 +71,7 @@ export type MenuCommand =
   | 'toggle-output'
   | 'new-terminal'
   | 'toggle-terminal'
+  | 'formulas'
   | 'export-pdf'
 
 export type EntryKind = 'file' | 'dir'
@@ -193,9 +195,10 @@ export interface StemmaApi {
   tex: {
     /**
      * Builds the LaTeX document that the file at `path` belongs to. Resolves
-     * to the build's id; how it went arrives as events.
+     * to the build's id; how it went arrives as events. `manual` is false for
+     * a build that a save started.
      */
-    build(path: string): Promise<number>
+    build(path: string, manual?: boolean): Promise<number>
     /** Stops the build of the document at `root`. */
     stop(root: string): Promise<void>
     /** The build tool that the current settings use. */
@@ -211,6 +214,13 @@ export interface StemmaApi {
      */
     toSource(pdf: string, page: number, x: number, y: number): Promise<{ path: string; line: number } | null>
     onEvent(listener: (event: TexEvent) => void): () => void
+  }
+  formulas: {
+    /**
+     * The user's own formulas: the `[!formula]` callouts in the notes of the
+     * open folder. A newer scan cancels one still running, which then resolves empty.
+     */
+    scan(): Promise<Formula[]>
   }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
@@ -301,5 +311,6 @@ export const IPC = {
   texTool: 'tex:tool',
   texToPdf: 'tex:to-pdf',
   texToSource: 'tex:to-source',
-  texEvent: 'tex:event'
+  texEvent: 'tex:event',
+  formulasScan: 'formulas:scan'
 } as const

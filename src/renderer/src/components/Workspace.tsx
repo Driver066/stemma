@@ -96,8 +96,17 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       },
       openBeside(path, beside) {
         const api = apiRef.current
-        if (!api || api.panels.some((panel) => pathOf(panel) === path)) return
+        if (!api) return
         const reference = api.panels.find((panel) => pathOf(panel) === beside)
+        const existing = api.panels.find((panel) => pathOf(panel) === path)
+        if (existing) {
+          // Brought to the front of its group, should another tab hide it.
+          if (existing.group.activePanel === existing) return
+          existing.api.setActive()
+          // The source keeps the keyboard if they are side by side.
+          if (reference && reference.group !== existing.group) reference.api.setActive()
+          return
+        }
         api.addPanel({
           id: crypto.randomUUID(),
           component: viewerFor(path) ?? 'editor',
