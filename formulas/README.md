@@ -7,9 +7,9 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `calculus-1.yaml` | Calculus I: limits, derivatives, first integrals |
 | `calculus-2.yaml` | Calculus II: integration techniques, series, parametric and polar curves |
 | `calculus-3.yaml` | Calculus III: vectors, several variables, multiple integrals, vector calculus |
-| `physics-1.yaml` | University Physics I: mechanics, oscillations, waves, fluids |
-| `physics-2.yaml` | University Physics II: electricity, magnetism, circuits, light |
-| `intermediate-mechanics.yaml` | Intermediate mechanics: Lagrangian and Hamiltonian mechanics, central forces, rigid bodies, rotating frames, special relativity |
+| `physics-1.yaml` | University Physics I: conservation laws, Newtonian mechanics, rotation, gravity, oscillations, special relativity, fluids |
+| `physics-2.yaml` | University Physics II: heat, ideal gases, statistical mechanics, waves, interference, quantum physics, electricity, magnetism, circuits, optics |
+| `intermediate-mechanics.yaml` | Intermediate mechanics: Lagrangian and Hamiltonian mechanics, central forces, rigid bodies, rotating frames, relativistic Doppler effect and force |
 | `linear-algebra-ode.yaml` | Linear algebra and ordinary differential equations |
 
 ## Writing a pack

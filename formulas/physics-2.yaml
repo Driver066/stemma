@@ -1,8 +1,217 @@
-# University Physics II: electric fields and potential, circuits, magnetism,
-# induction, electromagnetic waves and optics.
+# University Physics II, following PHYSICS 1251H: heat, ideal gases and
+# statistical mechanics; waves, interference and quantum physics; and
+# electricity and magnetism. Inductance, AC circuits and geometric optics are
+# added as in most courses.
 id: physics-2
 name: { en: University Physics II, zh: 大学物理二 }
 formulas:
+  - id: temperature-scales
+    name: { en: Temperature scales, zh: 温标换算 }
+    aliases: [kelvin, celsius, fahrenheit, 开尔文, 摄氏, 华氏]
+    forms:
+      - latex: T = T_{C} + 273.15
+      - latex: T_{F} = \frac{9}{5} T_{C} + 32
+    symbols:
+      T: temperature in kelvin | 开氏温度 [K]
+      T_{C}: temperature in degrees Celsius | 摄氏温度
+      T_{F}: temperature in degrees Fahrenheit | 华氏温度
+
+  - id: heat-capacity
+    name: { en: Specific heat and latent heat, zh: 比热容和潜热 }
+    aliases: [calorimetry, 量热, heat, 热量, phase change, 相变]
+    forms:
+      - latex: Q = m c \Delta T
+      - latex: Q = n C \Delta T
+        label: { en: molar heat capacity, zh: 摩尔热容 }
+      - latex: Q = m L
+        label: { en: phase change, zh: 相变 }
+    symbols:
+      Q: heat put in | 吸收的热量 [J]
+      m: mass | 质量 [kg]
+      c: specific heat | 比热容 [J/(kg*K)]
+      \Delta T: temperature change | 温度变化 [K]
+      n: amount of substance | 物质的量 [mol]
+      C: molar heat capacity | 摩尔热容 [J/(mol*K)]
+      L: latent heat | 潜热 [J/kg]
+    note:
+      en: Heat taken out is negative. In a calorimeter with no losses, the heats of all the parts add up to zero.
+      zh: 放热为负。量热器没有热损失时，各部分的热量之和为零。
+
+  - id: heat-conduction
+    name: { en: Heat conduction, zh: 热传导 }
+    aliases: [thermal conductivity, 导热系数, heat flow, 热流]
+    latex: P = \frac{k A \Delta T}{L}
+    symbols:
+      P: rate of heat flow | 热流速率 [W]
+      k: thermal conductivity | 导热系数 [W/(m*K)]
+      A: cross-section area | 横截面积 [m^2]
+      \Delta T: temperature difference across the slab | 两侧温差 [K]
+      L: thickness | 厚度 [m]
+
+  - id: thermal-expansion
+    name: { en: Thermal expansion, zh: 热膨胀 }
+    aliases: [热胀冷缩]
+    forms:
+      - latex: \Delta L = \alpha L_{0} \Delta T
+      - latex: \Delta V = \beta V_{0} \Delta T
+        label: { en: volume, zh: 体积 }
+    symbols:
+      \Delta L: change in length | 长度变化 [m]
+      \alpha: coefficient of linear expansion | 线膨胀系数 [1/K]
+      L_{0}: original length | 原长 [m]
+      \Delta T: temperature change | 温度变化 [K]
+      \Delta V: change in volume | 体积变化 [m^3]
+      \beta: coefficient of volume expansion | 体膨胀系数 [1/K]
+      V_{0}: original volume | 原体积 [m^3]
+
+  - id: ideal-gas-law
+    name: { en: Ideal gas law, zh: 理想气体状态方程 }
+    aliases: [PV=nRT, 克拉珀龙方程, Boyle, Charles, 玻意耳定律, 查理定律]
+    forms:
+      - latex: P V = n R T
+      - latex: P V = N k_{B} T
+        label: { en: counting molecules, zh: 用分子数 }
+    symbols:
+      P: pressure | 压强 [Pa]
+      V: volume | 体积 [m^3]
+      n: amount of gas | 物质的量 [mol]
+      R: gas constant | 摩尔气体常量 = 8.314462618 [J/(mol*K)]
+      T: temperature | 温度 [K]
+      N: number of molecules | 分子数 [1]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+
+  - id: first-law-thermodynamics
+    name: { en: First law of thermodynamics, zh: 热力学第一定律 }
+    aliases: [热一律, internal energy, 内能]
+    forms:
+      - latex: \Delta U = Q + W
+      - latex: W = -\int P\, dV
+        label: { en: work done on a gas, zh: 外界对气体做的功 }
+    symbols:
+      \Delta U: change in internal energy | 内能变化 [J]
+      Q: heat put into the system | 系统吸收的热量 [J]
+      W: work done on the system | 外界对系统做的功 [J]
+      P: pressure | 压强 [Pa]
+      V: volume | 体积 [m^3]
+    note:
+      en: W is the work done on the gas, so a gas that expands has W < 0. Books that count the work done by the gas write ΔU = Q − W.
+      zh: W 是外界对气体做的功，气体膨胀时 W < 0。按气体对外做功计算的书写成 ΔU = Q − W。
+
+  - id: ideal-gas-processes
+    name: { en: Ideal gas processes, zh: 理想气体的过程 }
+    aliases: [isothermal, adiabatic, isobaric, isochoric, 等温, 绝热, 等压, 等容, PV diagram]
+    forms:
+      - latex: W = -P \Delta V
+        label: { en: constant pressure, zh: 等压 }
+      - latex: W = -n R T \ln\frac{V_{f}}{V_{i}}
+        label: { en: constant temperature, zh: 等温 }
+      - latex: P_{i} V_{i}^{\gamma} = P_{f} V_{f}^{\gamma}, \quad \gamma = \frac{C_{P}}{C_{V}}
+        label: { en: adiabatic, zh: 绝热 }
+      - latex: \Delta U = n C_{V} \Delta T, \quad C_{P} = C_{V} + R
+        label: { en: internal energy, zh: 内能 }
+    symbols:
+      W: work done on the gas | 外界对气体做的功 [J]
+      P: pressure | 压强 [Pa]
+      \Delta V: change in volume | 体积变化 [m^3]
+      n: amount of gas | 物质的量 [mol]
+      R: gas constant | 摩尔气体常量 = 8.314462618 [J/(mol*K)]
+      T: temperature | 温度 [K]
+      V_{f}: final volume | 末体积 [m^3]
+      V_{i}: initial volume | 初体积 [m^3]
+      P_{i}: initial pressure | 初压强 [Pa]
+      P_{f}: final pressure | 末压强 [Pa]
+      \gamma: ratio of heat capacities | 比热容比 [1]
+      C_{P}: molar heat capacity at constant pressure | 定压摩尔热容 [J/(mol*K)]
+      C_{V}: molar heat capacity at constant volume | 定容摩尔热容 [J/(mol*K)]
+      \Delta U: change in internal energy | 内能变化 [J]
+      \Delta T: temperature change | 温度变化 [K]
+    note:
+      en: At constant volume no work is done, so ΔU = Q. Around a closed cycle ΔU = 0.
+      zh: 等容过程不做功，ΔU = Q。循环一周 ΔU = 0。
+
+  - id: equipartition
+    name: { en: Equipartition of energy, zh: 能量均分定理 }
+    aliases: [degrees of freedom, 自由度]
+    forms:
+      - latex: U = \frac{f}{2} N k_{B} T
+      - latex: C_{V} = \frac{f}{2} R
+        label: { en: molar heat capacity, zh: 摩尔热容 }
+    symbols:
+      U: thermal energy | 热能 [J]
+      f: degrees of freedom | 自由度数 [1]
+      N: number of molecules | 分子数 [1]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      T: temperature | 温度 [K]
+      C_{V}: molar heat capacity at constant volume | 定容摩尔热容 [J/(mol*K)]
+      R: gas constant | 摩尔气体常量 = 8.314462618 [J/(mol*K)]
+    note:
+      en: f is 3 for a monatomic gas, 5 for a diatomic gas near room temperature, and 6 for an atom in a solid.
+      zh: 单原子气体 f = 3，常温下双原子气体 f = 5，固体中的原子 f = 6。
+
+  - id: einstein-solid
+    name: { en: Multiplicity of an Einstein solid, zh: 爱因斯坦固体的微观态数 }
+    aliases: [multiplicity, 微观态数, microstates, 微观态, macropartition, 宏观分配]
+    forms:
+      - latex: \Omega = \frac{(q + 3 N - 1)!}{q!\, (3 N - 1)!}
+      - latex: U = q \varepsilon
+        label: { en: energy, zh: 能量 }
+      - latex: \Omega_{AB} = \Omega_{A} \Omega_{B}
+        label: { en: two solids together, zh: 两块固体合起来 }
+    symbols:
+      \Omega: multiplicity | 微观态数 [1]
+      q: number of energy units | 能量单元数 [1]
+      N: number of atoms | 原子数 [1]
+      U: thermal energy | 热能 [J]
+      \varepsilon: size of one energy unit | 一个能量单元的大小 [J]
+      \Omega_{AB}: multiplicity of the two solids together | 两块固体合起来的微观态数 [1]
+      \Omega_{A}: multiplicity of solid A | 固体 A 的微观态数 [1]
+      \Omega_{B}: multiplicity of solid B | 固体 B 的微观态数 [1]
+    note:
+      en: Each way of sharing the energy between two solids in contact is as likely as its multiplicity.
+      zh: 两块接触的固体之间每一种能量分配的概率与其微观态数成正比。
+
+  - id: entropy
+    name: { en: Entropy and temperature, zh: 熵和温度 }
+    aliases: [second law, 热力学第二定律, 熵增]
+    forms:
+      - latex: S = k_{B} \ln \Omega
+      - latex: \frac{1}{T} = \frac{\partial S}{\partial U}
+        label: { en: what temperature is, zh: 温度的定义 }
+      - latex: \Delta S = \frac{Q}{T}
+        label: { en: heat at constant temperature, zh: 恒温下吸热 }
+      - latex: \Delta S = \int \frac{dQ}{T}
+        label: { en: heat while the temperature changes, zh: 变温过程中吸热 }
+    symbols:
+      S: entropy | 熵 [J/K]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      \Omega: multiplicity | 微观态数 [1]
+      T: temperature | 温度 [K]
+      U: thermal energy | 热能 [J]
+      \Delta S: change in entropy | 熵变 [J/K]
+      Q: heat put in | 吸收的热量 [J]
+    note:
+      en: The total entropy of an isolated system never decreases.
+      zh: 孤立系统的总熵不会减少。
+
+  - id: boltzmann-factor
+    name: { en: Boltzmann factor, zh: 玻尔兹曼因子 }
+    aliases: [partition function, 配分函数, canonical, 正则分布, reservoir, 热库]
+    forms:
+      - latex: P_{n} = \frac{1}{Z} e^{-E_{n}/(k_{B} T)}
+      - latex: Z = \sum_{i} e^{-E_{i}/(k_{B} T)}
+        label: { en: partition function, zh: 配分函数 }
+      - latex: \bar{E} = \sum_{i} E_{i} P_{i}
+        label: { en: average energy, zh: 平均能量 }
+    symbols:
+      P_{n}: probability of state n | 处于态 n 的概率 [1]
+      Z: partition function | 配分函数 [1]
+      E_{n}: energy of state n | 态 n 的能量 [J]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      T: temperature of the reservoir | 热库温度 [K]
+      E_{i}: energy of state i | 态 i 的能量 [J]
+      P_{i}: probability of state i | 处于态 i 的概率 [1]
+      \bar{E}: average energy | 平均能量 [J]
+
   - id: coulombs-law
     name: { en: Coulomb's law, zh: 库仑定律 }
     forms:
@@ -146,6 +355,8 @@ formulas:
       - latex: I = \frac{dQ}{dt} = n q v_{d} A
       - latex: R = \frac{\rho L}{A}
         label: { en: resistance of a wire, zh: 导线电阻 }
+      - latex: \vec{J} = n q \vec{v}_{d} = \sigma \vec{E}, \quad \sigma = \frac{1}{\rho}
+        label: { en: current density, zh: 电流密度 }
     symbols:
       I: current | 电流 [A]
       Q: charge | 电荷 [C]
@@ -157,6 +368,10 @@ formulas:
       R: resistance | 电阻 [Ohm]
       \rho: resistivity | 电阻率 [Ohm*m]
       L: length | 长度 [m]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      \vec{v}_{d}: drift velocity | 漂移速度 [m/s]
+      \sigma: conductivity | 电导率 [1/(Ohm*m)]
+      \vec{E}: electric field | 电场强度 [V/m]
 
   - id: ohms-law
     name: { en: Ohm's law and power, zh: 欧姆定律和电功率 }
@@ -262,12 +477,17 @@ formulas:
 
   - id: biot-savart
     name: { en: Biot-Savart law, zh: 毕奥-萨伐尔定律 }
-    latex: d\vec{B} = \frac{\mu_{0}}{4\pi} \frac{I\, d\vec{s} \times \hat{r}}{r^{2}}
+    forms:
+      - latex: d\vec{B} = \frac{\mu_{0}}{4\pi} \frac{I\, d\vec{s} \times \hat{r}}{r^{2}}
+      - latex: \vec{B} = \frac{\mu_{0}}{4\pi} \frac{q \vec{v} \times \hat{r}}{r^{2}}
+        label: { en: moving point charge, zh: 运动的点电荷 }
     symbols:
       \vec{B}: magnetic field | 磁感应强度 [T]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
       I: current | 电流 [A]
       r: distance | 距离 [m]
+      q: charge | 电荷 [C]
+      \vec{v}: velocity of the charge | 电荷的速度 [m/s]
 
   - id: common-magnetic-fields
     name: { en: Magnetic fields of common currents, zh: 常见电流的磁场 }
@@ -463,6 +683,59 @@ formulas:
       R_{1}: radius of the first surface | 第一面曲率半径 [m]
       R_{2}: radius of the second surface | 第二面曲率半径 [m]
 
+  - id: traveling-wave
+    name: { en: Traveling wave, zh: 行波 }
+    aliases: [wave equation, 波动方程]
+    forms:
+      - latex: y(x, t) = A \sin(k x - \omega t)
+      - latex: v = f \lambda = \frac{\omega}{k}
+        label: { en: wave speed, zh: 波速 }
+      - latex: k = \frac{2\pi}{\lambda}, \quad \omega = 2\pi f, \quad f = \frac{1}{T}
+        label: { en: wave number and angular frequency, zh: 波数和角频率 }
+      - latex: v = \sqrt{\frac{F_{T}}{\mu}}
+        label: { en: on a string, zh: 弦上的波速 }
+    symbols:
+      y: displacement | 位移 [m]
+      A: amplitude | 振幅 [m]
+      k: wave number | 波数 [rad/m]
+      \omega: angular frequency | 角频率 [rad/s]
+      x: position | 位置 [m]
+      t: time | 时间 [s]
+      v: wave speed | 波速 [m/s]
+      f: frequency | 频率 [Hz]
+      \lambda: wavelength | 波长 [m]
+      F_{T}: tension | 张力 [N]
+      \mu: mass per length | 线密度 [kg/m]
+      T: period | 周期 [s]
+
+  - id: standing-waves
+    name: { en: Standing waves, zh: 驻波 }
+    aliases: [harmonics, 谐波]
+    forms:
+      - latex: \lambda_{n} = \frac{2 L}{n}, \quad f_{n} = \frac{n v}{2 L}
+        label: { en: both ends fixed or both open, zh: 两端固定或两端开口 }
+      - latex: f_{n} = \frac{n v}{4 L}, \quad n = 1, 3, 5, \dots
+        label: { en: one end closed, zh: 一端封闭 }
+    symbols:
+      \lambda_{n}: wavelength of mode n | 第 n 个模式的波长 [m]
+      f_{n}: frequency of mode n | 第 n 个模式的频率 [Hz]
+      L: length | 长度 [m]
+      n: mode number | 模式序号 [1]
+      v: wave speed | 波速 [m/s]
+
+  - id: doppler-sound
+    name: { en: Doppler effect for sound, zh: 声波多普勒效应 }
+    latex: f' = f \frac{v \pm v_{o}}{v \mp v_{s}}
+    symbols:
+      f': frequency heard | 接收频率 [Hz]
+      f: frequency sent | 发出频率 [Hz]
+      v: speed of sound | 声速 [m/s]
+      v_{o}: speed of the observer | 观察者速率 [m/s]
+      v_{s}: speed of the source | 声源速率 [m/s]
+    note:
+      en: The upper signs when observer and source move toward each other.
+      zh: 观察者与声源相互靠近时取上面的符号。
+
   - id: double-slit
     name: { en: Double-slit interference, zh: 双缝干涉 }
     aliases: [Young, 杨氏双缝]
@@ -471,11 +744,15 @@ formulas:
         label: { en: bright fringes, zh: 明纹 }
       - latex: d \sin\theta = \left( m + \frac{1}{2} \right) \lambda
         label: { en: dark fringes, zh: 暗纹 }
+      - latex: y_{m} = \frac{m \lambda D}{d}
+        label: { en: bright fringes on a screen, small angles, zh: 屏上明纹位置（小角度） }
     symbols:
       d: slit separation | 缝间距 [m]
       \theta: angle | 角度 [rad]
       m: order | 级次 [1]
       \lambda: wavelength | 波长 [m]
+      y_{m}: distance of fringe m from the center | 第 m 级明纹到中心的距离 [m]
+      D: distance to the screen | 缝到屏的距离 [m]
 
   - id: single-slit
     name: { en: Single-slit diffraction, zh: 单缝衍射 }
@@ -519,3 +796,122 @@ formulas:
       \lambda: wavelength | 波长 [m]
       K_{\max}: largest kinetic energy of the electrons | 光电子最大动能 [J]
       \phi: work function | 逸出功 [J]
+
+  - id: de-broglie
+    name: { en: de Broglie wavelength, zh: 德布罗意波长 }
+    aliases: [matter wave, 物质波, wave-particle duality, 波粒二象性, Davisson-Germer, 电子衍射]
+    forms:
+      - latex: \lambda = \frac{h}{p}, \quad p = \hbar k
+      - latex: \lambda = \frac{h}{\sqrt{2 m K}}
+        label: { en: from the kinetic energy, zh: 由动能求 }
+      - latex: a \sin\theta = n \lambda
+        label: { en: electrons scattered by a crystal, zh: 晶体对电子的衍射 }
+    symbols:
+      \lambda: wavelength | 波长 [m]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      p: momentum | 动量 [kg*m/s]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      k: wave number | 波数 [rad/m]
+      m: mass | 质量 [kg]
+      K: kinetic energy | 动能 [J]
+      a: spacing of the atoms | 原子间距 [m]
+      \theta: angle | 角度 [rad]
+      n: order | 级次 [1]
+
+  - id: hydrogen-levels
+    name: { en: Hydrogen energy levels, zh: 氢原子能级 }
+    aliases: [Bohr model, 玻尔模型, spectrum, 光谱, emission, 跃迁, transition]
+    forms:
+      - latex: E_{n} = -\frac{E_{0}}{n^{2}}
+      - latex: \frac{h c}{\lambda} = E_{i} - E_{f}
+        label: { en: light given off in a jump down, zh: 向下跃迁发出的光 }
+      - latex: n \lambda = 2\pi r
+        label: { en: a standing wave around the orbit, zh: 轨道上的驻波 }
+    symbols:
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      E_{0}: ionization energy of hydrogen, 13.6 eV | 氢的电离能 13.6 eV = 2.179872e-18 [J]
+      n: level | 能级序号 [1]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \lambda: wavelength | 波长 [m]
+      E_{i}: energy before the jump | 跃迁前的能量 [J]
+      E_{f}: energy after the jump | 跃迁后的能量 [J]
+      r: radius of the orbit | 轨道半径 [m]
+
+  - id: particle-in-a-box
+    name: { en: Particle in a box, zh: 一维无限深势阱 }
+    aliases: [infinite square well, 无限深方势阱, 势阱, quantum well]
+    forms:
+      - latex: \psi_{n}(x) = \sqrt{\frac{2}{L}} \sin\frac{n \pi x}{L}
+      - latex: E_{n} = \frac{n^{2} h^{2}}{8 m L^{2}}
+        label: { en: energy levels, zh: 能级 }
+    symbols:
+      \psi_{n}: wavefunction of level n | 第 n 能级的波函数
+      L: width of the box | 势阱宽度 [m]
+      n: level, from 1 | 能级序号，从 1 开始 [1]
+      x: position | 位置 [m]
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      m: mass | 质量 [kg]
+
+  - id: quantum-harmonic-oscillator
+    name: { en: Quantum harmonic oscillator, zh: 量子谐振子 }
+    latex: E_{n} = \left( n + \frac{1}{2} \right) \hbar \omega
+    symbols:
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      n: level, from 0 | 能级序号，从 0 开始 [1]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      \omega: angular frequency | 角频率 [rad/s]
+
+  - id: uncertainty-principle
+    name: { en: Heisenberg uncertainty principle, zh: 海森堡不确定性原理 }
+    aliases: [uncertainty, 不确定关系, 测不准]
+    latex: \Delta x\, \Delta p_{x} \ge \frac{\hbar}{2}
+    symbols:
+      \Delta x: spread in position | 位置的不确定度 [m]
+      \Delta p_{x}: spread in momentum | 动量的不确定度 [kg*m/s]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+
+  - id: schrodinger-equation
+    name: { en: Schrödinger equation, zh: 薛定谔方程 }
+    aliases: [schrodinger, wavefunction, 波函数, 定态, probability, 概率]
+    forms:
+      - latex: -\frac{\hbar^{2}}{2 m} \frac{d^{2}\psi}{dx^{2}} + V \psi = E \psi
+      - latex: P = \int_{x_{1}}^{x_{2}} \lvert\psi\rvert^{2}\, dx
+        label: { en: chance of finding it between x₁ and x₂, zh: 在 x₁ 与 x₂ 之间找到的概率 }
+      - latex: \int_{-\infty}^{\infty} \lvert\psi\rvert^{2}\, dx = 1
+        label: { en: normalized, zh: 归一化 }
+    symbols:
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      m: mass | 质量 [kg]
+      \psi: wavefunction | 波函数
+      x: position | 位置 [m]
+      V: potential energy | 势能 [J]
+      E: energy | 能量 [J]
+      P: probability | 概率 [1]
+      x_{1}: one end of the range | 区间一端 [m]
+      x_{2}: other end of the range | 区间另一端 [m]
+
+  - id: energy-measurement
+    name: { en: Measuring the energy of a superposition, zh: 叠加态的能量测量 }
+    aliases: [superposition, 叠加态, collapse, 坍缩, Born rule, 玻恩规则, eigenfunction, 本征函数]
+    forms:
+      - latex: \psi = c_{1} \psi_{1} + c_{2} \psi_{2} + c_{3} \psi_{3} + \cdots
+      - latex: c_{n} = \int_{-\infty}^{\infty} \psi_{n}^{*} \psi\, dx
+        label: { en: amplitude of level n, zh: 第 n 能级的系数 }
+      - latex: \lvert c_{1}\rvert^{2} + \lvert c_{2}\rvert^{2} + \lvert c_{3}\rvert^{2} + \cdots = 1
+        label: { en: the chances add to one, zh: 概率之和为一 }
+    symbols:
+      \psi: wavefunction | 波函数
+      c_{1}: amplitude of level 1 | 第 1 能级的系数 [1]
+      c_{2}: amplitude of level 2 | 第 2 能级的系数 [1]
+      c_{3}: amplitude of level 3 | 第 3 能级的系数 [1]
+      \psi_{1}: wavefunction of level 1 | 第 1 能级的波函数
+      \psi_{2}: wavefunction of level 2 | 第 2 能级的波函数
+      \psi_{3}: wavefunction of level 3 | 第 3 能级的波函数
+      c_{n}: amplitude of level n | 第 n 能级的系数 [1]
+      \psi_{n}: wavefunction of level n | 第 n 能级的波函数
+      x: position | 位置 [m]
+    note:
+      en: Measuring the energy gives Eₙ with chance |cₙ|², and the wavefunction becomes ψₙ.
+      zh: 测量能量得到 Eₙ 的概率是 |cₙ|²，测量后波函数变成 ψₙ。

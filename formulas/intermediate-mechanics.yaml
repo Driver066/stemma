@@ -1,6 +1,8 @@
 # Intermediate mechanics, the two semesters of PHYSICS 2300 and 2301: the
 # topics of a course in classical mechanics at the level of Morin's
-# "Introduction to Classical Mechanics", special relativity included.
+# "Introduction to Classical Mechanics". The basics of special relativity are
+# in University Physics I, where they are first taught; the Doppler effect,
+# force and gravity in relativity are here.
 id: intermediate-mechanics
 name: { en: Intermediate Mechanics, zh: 中级动力学 }
 formulas:
@@ -412,60 +414,6 @@ formulas:
       \vec{A}: any vector | 任一向量
       \vec{\omega}: angular velocity of the frame | 参考系角速度 [rad/s]
 
-  - id: lorentz-factor
-    name: { en: Lorentz factor, zh: 洛伦兹因子 }
-    aliases: [gamma, beta, 相对论因子]
-    latex: \gamma = \frac{1}{\sqrt{1 - v^{2}/c^{2}}}, \quad \beta = \frac{v}{c}
-    symbols:
-      \gamma: Lorentz factor | 洛伦兹因子 [1]
-      \beta: speed as a fraction of c | 速度与光速之比 [1]
-      v: relative speed of the frames | 参考系相对速率 [m/s]
-      c: speed of light | 光速 = 299792458 [m/s]
-
-  - id: time-dilation
-    name: { en: Time dilation and length contraction, zh: 时间膨胀和长度收缩 }
-    aliases: [时间延缓, 尺缩, proper time, 固有时]
-    forms:
-      - latex: \Delta t = \gamma\, \Delta t_{0}
-        label: { en: time dilation, zh: 时间膨胀 }
-      - latex: L = \frac{L_{0}}{\gamma}
-        label: { en: length contraction, zh: 长度收缩 }
-      - latex: \Delta t = \frac{L v}{c^{2}}
-        label: { en: rear clock ahead, zh: 后钟超前 }
-    symbols:
-      \Delta t: time between events in the frame where the clock moves | 时钟运动的参考系中的时间间隔 [s]
-      \Delta t_{0}: proper time | 固有时 [s]
-      \gamma: Lorentz factor | 洛伦兹因子 [1]
-      L: length while moving | 运动时的长度 [m]
-      L_{0}: proper length | 固有长度 [m]
-      v: speed | 速率 [m/s]
-      c: speed of light | 光速 = 299792458 [m/s]
-
-  - id: lorentz-transformation
-    name: { en: Lorentz transformation, zh: 洛伦兹变换 }
-    forms:
-      - latex: x' = \gamma (x - v t), \quad t' = \gamma \left( t - \frac{v x}{c^{2}} \right)
-      - latex: \Delta s^{2} = c^{2} \Delta t^{2} - \Delta x^{2}
-        label: { en: invariant interval, zh: 不变间隔 }
-    symbols:
-      x: position in S | S 系中位置 [m]
-      t: time in S | S 系中时间 [s]
-      x': position in S' | S' 系中位置 [m]
-      t': time in S' | S' 系中时间 [s]
-      \gamma: Lorentz factor | 洛伦兹因子 [1]
-      v: velocity of S' relative to S | S' 相对 S 的速度 [m/s]
-      c: speed of light | 光速 = 299792458 [m/s]
-
-  - id: velocity-addition
-    name: { en: Relativistic velocity addition, zh: 相对论速度叠加 }
-    aliases: [速度变换]
-    latex: u = \frac{u' + v}{1 + u' v / c^{2}}
-    symbols:
-      u: velocity in S | S 系中的速度 [m/s]
-      u': velocity in S' | S' 系中的速度 [m/s]
-      v: velocity of S' relative to S | S' 相对 S 的速度 [m/s]
-      c: speed of light | 光速 = 299792458 [m/s]
-
   - id: relativistic-doppler
     name: { en: Relativistic Doppler effect, zh: 相对论多普勒效应 }
     latex: f_{\text{obs}} = \sqrt{\frac{1 - \beta}{1 + \beta}}\, f_{\text{src}}
@@ -476,44 +424,6 @@ formulas:
     note:
       en: Source and observer moving apart; flip the sign of β when they approach.
       zh: 源与观察者相互远离；相互靠近时 β 取负。
-
-  - id: relativistic-energy-momentum
-    name: { en: Relativistic energy and momentum, zh: 相对论能量和动量 }
-    aliases: [E=mc^2, 质能方程, 能量动量关系, rest energy, 静能]
-    forms:
-      - latex: E = \gamma m c^{2}, \quad \vec{p} = \gamma m \vec{v}
-      - latex: E^{2} = p^{2} c^{2} + m^{2} c^{4}
-        label: { en: energy-momentum relation, zh: 能量动量关系 }
-      - latex: K = (\gamma - 1) m c^{2}
-        label: { en: kinetic energy, zh: 动能 }
-      - latex: \frac{\vec{p} c^{2}}{E} = \vec{v}
-        label: { en: velocity, zh: 速度 }
-    symbols:
-      E: energy | 能量 [J]
-      \gamma: Lorentz factor | 洛伦兹因子 [1]
-      m: mass | 质量 [kg]
-      c: speed of light | 光速 = 299792458 [m/s]
-      \vec{p}: momentum | 动量 [kg*m/s]
-      p: size of the momentum | 动量大小 [kg*m/s]
-      \vec{v}: velocity | 速度 [m/s]
-      K: kinetic energy | 动能 [J]
-
-  - id: four-vectors
-    name: { en: Four-vectors, zh: 四维矢量 }
-    aliases: [4-vector, four-momentum, 四维动量, inner product, 内积]
-    forms:
-      - latex: P = (E/c, \vec{p}), \quad P \cdot P = \frac{E^{2}}{c^{2}} - \lvert\vec{p}\rvert^{2} = m^{2} c^{2}
-      - latex: U = \gamma (c, \vec{v})
-        label: { en: four-velocity, zh: 四维速度 }
-    symbols:
-      P: four-momentum | 四维动量
-      E: energy | 能量 [J]
-      c: speed of light | 光速 = 299792458 [m/s]
-      \vec{p}: momentum | 动量 [kg*m/s]
-      m: mass | 质量 [kg]
-      U: four-velocity | 四维速度
-      \gamma: Lorentz factor | 洛伦兹因子 [1]
-      \vec{v}: velocity | 速度 [m/s]
 
   - id: relativistic-force
     name: { en: Relativistic force, zh: 相对论中的力 }
