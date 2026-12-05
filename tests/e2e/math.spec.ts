@@ -131,3 +131,27 @@ test('reads a quote mark in a formula as the quote it is in, and a greater-than 
   await expect(block().nth(1).locator('annotation')).toHaveText('\na\n> b\n')
 })
 
+
+test('shows the formula being typed inside a line above it', async () => {
+  await openNote()
+  const tooltip = () => panel().locator('.cm-math-tooltip')
+  await expect(tooltip()).toHaveCount(0)
+
+  // Into the formula: its source shows, and above it the result.
+  await inline().first().locator('.katex-html').click()
+  await expect(tooltip().locator('annotation')).toHaveText('F = ma')
+  const above = await tooltip().boundingBox()
+  const source = await panel().locator('.cm-math-source').first().boundingBox()
+  expect(above!.y + above!.height).toBeLessThanOrEqual(source!.y + 1)
+
+  // It follows the typing.
+  await page.keyboard.type('c')
+  await expect(tooltip().locator('annotation')).toContainText('c')
+  // A formula with a mistake shows the mistake.
+  await page.keyboard.type('}')
+  await expect(tooltip().locator('.katex-error')).toBeVisible()
+
+  // Out of the formula, the preview goes.
+  await panel().getByText('last line').click()
+  await expect(tooltip()).toHaveCount(0)
+})
