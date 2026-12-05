@@ -263,6 +263,8 @@ describe('calculate', () => {
     expect(evaluateMath('m g h =', known)).toMatchObject({ kind: 'value', text: ' 58.86\\,\\mathrm{J}' })
     // A plain number says nothing about the unit, so none is given.
     expect(evaluateMath('m g h =', quantitiesIn(['m = 2', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3']))).toMatchObject({ text: ' 58.86' })
+    // A definition, `k := 2a`, is a value to work with like `k = 2a`.
+    expect(evaluateMath('3k =', quantitiesIn(['a = 2', 'k := 2a']))).toMatchObject({ text: ' 12' })
     expect(evaluateMath('2\\,\\mathrm{kg} \\cdot 3\\,\\mathrm{m/s} =', new Map())).toMatchObject({
       kind: 'value',
       text: ' 6\\,\\mathrm{kg\\cdot m/s}'

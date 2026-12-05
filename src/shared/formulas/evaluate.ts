@@ -128,6 +128,21 @@ export function integrate(f: (x: number) => number, a: number, b: number, pieces
   return (total * width) / 2
 }
 
+/**
+ * The integral of `f` from `a` to `b`, with the pieces doubled until the
+ * result settles. An integrand that blows up at an end, as `1/\\sqrt{x}` at
+ * 0, does not settle: its value is not given rather than given wrong.
+ */
+function settledIntegral(f: (x: number) => number, a: number, b: number): number {
+  let previous = integrate(f, a, b, 32)
+  for (let pieces = 64; pieces <= 512; pieces *= 2) {
+    const next = integrate(f, a, b, pieces)
+    if (Math.abs(next - previous) <= 1e-9 * Math.max(1, Math.abs(next))) return next
+    previous = next
+  }
+  throw new EvalError('this integral does not settle to a number')
+}
+
 function product(left: Value, right: Value, op: 'dot' | 'cross' | undefined): Value {
   if (!isVector(left) && !isVector(right)) return left * right
   if (!isVector(left)) return (right as Vector).map((value) => left * value)
@@ -196,7 +211,7 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Fun
       const variable = over[0].name
       const f = (x: number): number =>
         scalar(valueOf(expr.integrand, new Map(values).set(variable, x), functions), 'an integral')
-      return integrate(f, number(lower, 'a limit'), number(upper, 'a limit'))
+      return settledIntegral(f, number(lower, 'a limit'), number(upper, 'a limit'))
     }
     case 'apply': {
       const fn = functions?.get(expr.fn)

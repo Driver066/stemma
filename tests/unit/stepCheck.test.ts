@@ -295,4 +295,21 @@ describe('homework written by hand, typed in as it was written', () => {
       expect(marked(items(...latex)).filter((line) => !line.startsWith('definition'))).toEqual([])
     })
   }
+
+  it('adds up bounds written apart', () => {
+    expect(marked(items('x > 10', 'x < 11', 'y = \\sqrt{(x-10)^2} = x - 10'))).toEqual([])
+  })
+
+  it('does not take an integral that does not settle for a number', () => {
+    expect(marked(items('A = \\int_0^1 \\frac{1}{\\sqrt{x}}\\,dx = 2', 'B = \\int_0^1 \\ln x\\,dx = -1'))).toEqual([])
+    expect(marked(items('C = \\int_0^1 x^2\\,dx = \\frac12'))).toEqual(['unequal: \\frac12'])
+  })
+
+  it('checks a line again when whether it goes on from the one before changes', () => {
+    const cache = new Map()
+    const display = items('a = 2', '= 2 = 3')
+    expect(checkMath(display, cache)).toHaveLength(1)
+    const inline = display.map((item, index) => (index === 0 ? { ...item, display: false } : item))
+    expect(checkMath(inline, cache)).toEqual(checkMath(inline))
+  })
 })
