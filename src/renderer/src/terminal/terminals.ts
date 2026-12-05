@@ -1,0 +1,195 @@
+import { FitAddon } from '@xterm/addon-fit'
+import { Terminal } from '@xterm/xterm'
+import type { ITheme } from '@xterm/xterm'
+import '@xterm/xterm/css/xterm.css'
+import { useSyncExternalStore } from 'react'
+import { describeError } from '../errors'
+import { notices } from '../fileOps'
+import { t } from '../i18n'
+import { showPanel } from '../run/runs'
+
+/**
+ * The terminals in the panel below the editors. Each keeps its screen while
+ * another is shown or the panel is closed; it ends when its shell exits or
+ * when it is closed.
+ */
+
+export interface TerminalTab {
+  id: number
+  title: string
+  /** The shell's exit code once it has ended. */
+  exitCode: number | null
+  terminal: Terminal
+  fit: FitAddon
+  /** The element the terminal draws in, moved into the panel while shown. */
+  element: HTMLDivElement
+  opened: boolean
+}
+
+interface TerminalState {
+  tabs: TerminalTab[]
+  active: number | null
+}
+
+let state: TerminalState = { tabs: [], active: null }
+const listeners = new Set<() => void>()
+
+function set(next: TerminalState): void {
+  state = next
+  for (const listener of [...listeners]) listener()
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export function getTerminals(): TerminalState {
+  return state
+}
+
+export function useTerminals(): TerminalState {
+  return useSyncExternalStore(subscribe, getTerminals)
+}
+
+function tabOf(id: number): TerminalTab | undefined {
+  return state.tabs.find((tab) => tab.id === id)
+}
+
+const isMac = window.stemma.platform === 'darwin'
+
+/** The colors of the terminal, taken from the app's own in the light or dark look. */
+function theme(): ITheme {
+  const style = getComputedStyle(document.documentElement)
+  const color = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  return {
+    background: color('--surface', dark ? '#232221' : '#ffffff'),
+    foreground: color('--text', dark ? '#e8e6e1' : '#24231f'),
+    cursor: color('--accent', '#3565c9'),
+    cursorAccent: color('--surface', '#ffffff'),
+    selectionBackground: color('--selection', 'rgba(53, 101, 201, 0.22)'),
+    ...(dark
+      ? {}
+      : {
+          // The usual bright yellow and white cannot be read on white.
+          yellow: '#9a6700',
+          brightYellow: '#b08800',
+          white: '#6e6e6e',
+          brightWhite: '#8c8c8c'
+        })
+  }
+}
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  for (const tab of state.tabs) tab.terminal.options.theme = theme()
+})
+
+window.stemma.terminal.onEvent((event) => {
+  const tab = tabOf(event.id)
+  if (!tab) return
+  if (event.kind === 'data') {
+    tab.terminal.write(event.data)
+    return
+  }
+  tab.terminal.write(`\r\n\x1b[2m${t('terminal.exited', { code: String(event.code) })}\x1b[0m\r\n`)
+  set({ ...state, tabs: state.tabs.map((other) => (other.id === tab.id ? { ...other, exitCode: event.code } : other)) })
+})
+
+/** Copy and paste with the keys of the platform; everything else goes to the shell. */
+function clipboardKeys(terminal: Terminal) {
+  return (event: KeyboardEvent): boolean => {
+    if (event.type !== 'keydown') return true
+    const copy = isMac ? event.metaKey && event.key === 'c' : event.ctrlKey && event.shiftKey && event.key === 'C'
+    const paste = isMac ? event.metaKey && event.key === 'v' : event.ctrlKey && event.shiftKey && event.key === 'V'
+    if (copy && terminal.hasSelection()) {
+      void navigator.clipboard.writeText(terminal.getSelection())
+      return false
+    }
+    if (paste) {
+      event.preventDefault()
+      void navigator.clipboard.readText().then((text) => terminal.paste(text))
+      return false
+    }
+    return true
+  }
+}
+
+/** Starts a new terminal in the open folder and shows it. */
+export async function newTerminal(): Promise<void> {
+  showPanel('terminal')
+  const style = getComputedStyle(document.documentElement)
+  const terminal = new Terminal({
+    fontFamily: style.getPropertyValue('--font-mono').trim() || 'monospace',
+    fontSize: 13,
+    lineHeight: 1.2,
+    cursorBlink: true,
+    scrollback: 5000,
+    allowProposedApi: false,
+    macOptionIsMeta: false,
+    theme: theme()
+  })
+  const fit = new FitAddon()
+  terminal.loadAddon(fit)
+  terminal.attachCustomKeyEventHandler(clipboardKeys(terminal))
+  const element = document.createElement('div')
+  element.className = 'terminal-screen'
+
+  let created: { id: number; title: string }
+  try {
+    created = await window.stemma.terminal.create(80, 24)
+  } catch (error) {
+    terminal.dispose()
+    notices.publish(t('terminal.failed', { message: describeError(error) }))
+    return
+  }
+  const { id } = created
+  terminal.onData((data) => window.stemma.terminal.write(id, data))
+  terminal.onResize(({ cols, rows }) => window.stemma.terminal.resize(id, cols, rows))
+  const tab: TerminalTab = { id, title: created.title, exitCode: null, terminal, fit, element, opened: false }
+  set({ tabs: [...state.tabs, tab], active: id })
+}
+
+/** Shows a terminal, or starts one if there is none. */
+export function showTerminal(): void {
+  if (state.tabs.length === 0) void newTerminal()
+  else showPanel('terminal')
+}
+
+export function selectTerminal(id: number): void {
+  if (state.active !== id && tabOf(id)) set({ ...state, active: id })
+}
+
+/** Ends a terminal's shell and removes it. */
+export function closeTerminal(id: number): void {
+  const index = state.tabs.findIndex((tab) => tab.id === id)
+  if (index < 0) return
+  const tab = state.tabs[index]
+  window.stemma.terminal.kill(id)
+  tab.terminal.dispose()
+  tab.element.remove()
+  const tabs = state.tabs.filter((other) => other.id !== id)
+  const active =
+    state.active === id ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? null) : state.active
+  set({ tabs, active })
+}
+
+/** Puts a terminal's screen into `host`, the first time by opening it there. */
+export function attachTerminal(tab: TerminalTab, host: HTMLElement): void {
+  if (tab.element.parentElement !== host) host.append(tab.element)
+  if (!tab.opened) {
+    tab.terminal.open(tab.element)
+    tab.opened = true
+  }
+  fitTerminal(tab)
+}
+
+/** Sizes a shown terminal to its place, and tells the shell. */
+export function fitTerminal(tab: TerminalTab): void {
+  if (!tab.opened || !tab.element.isConnected || tab.element.clientWidth === 0) return
+  try {
+    tab.fit.fit()
+  } catch {
+    // Not measurable yet.
+  }
+}

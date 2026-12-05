@@ -3,6 +3,7 @@ import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { RunEvent } from '../shared/run'
 import type { Settings } from '../shared/settings'
+import type { TerminalEvent } from '../shared/terminal'
 import type { UserSnippets } from '../shared/userSnippets'
 
 const api: StemmaApi = {
@@ -56,6 +57,17 @@ const api: StemmaApi = {
       const handler = (_event: Electron.IpcRendererEvent, snippets: UserSnippets): void => listener(snippets)
       ipcRenderer.on(IPC.snippetsChanged, handler)
       return () => ipcRenderer.removeListener(IPC.snippetsChanged, handler)
+    }
+  },
+  terminal: {
+    create: (cols, rows) => ipcRenderer.invoke(IPC.terminalCreate, cols, rows),
+    write: (id, data) => ipcRenderer.send(IPC.terminalWrite, id, data),
+    resize: (id, cols, rows) => ipcRenderer.send(IPC.terminalResize, id, cols, rows),
+    kill: (id) => ipcRenderer.send(IPC.terminalKill, id),
+    onEvent(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, terminalEvent: TerminalEvent): void => listener(terminalEvent)
+      ipcRenderer.on(IPC.terminalEvent, handler)
+      return () => ipcRenderer.removeListener(IPC.terminalEvent, handler)
     }
   },
   run: {

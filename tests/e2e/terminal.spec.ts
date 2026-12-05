@@ -1,0 +1,109 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, launch, page, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const panel = () => page.locator('.output-panel')
+const screen = () => panel().locator('.xterm-rows')
+const terminalTabs = () => panel().locator('.terminal-tab')
+
+async function menu(command: string): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', name),
+    command
+  )
+}
+
+/** Types a command into the shown terminal and presses Return. */
+async function command(text: string): Promise<void> {
+  await panel().locator('.xterm').click()
+  await page.keyboard.type(text)
+  await page.keyboard.press('Enter')
+}
+
+test('opens a shell in the open folder that runs commands and programs', async () => {
+  await menu('toggle-terminal')
+  await expect(panel().getByRole('tab', { name: 'Terminal' })).toHaveAttribute('aria-selected', 'true')
+  await expect(terminalTabs()).toHaveCount(1)
+  await expect(panel().locator('.xterm')).toBeVisible()
+
+  await command('echo "sum: $((6*7))"; basename "$PWD"')
+  await expect(screen()).toContainText('sum: 42', { timeout: 10000 })
+  await expect(screen()).toContainText(path.basename(workspace))
+
+  // A program that asks for input gets it from the terminal.
+  await fs.writeFile(path.join(workspace, 'ask.py'), 'name = input("name? ")\nprint("hi " + name)\n')
+  await command('python3 ask.py')
+  await expect(screen()).toContainText('name?', { timeout: 10000 })
+  await page.keyboard.type('Ada')
+  await page.keyboard.press('Enter')
+  await expect(screen()).toContainText('hi Ada', { timeout: 10000 })
+})
+
+test('keeps several terminals, closes them, and says when a shell ends', async () => {
+  await menu('toggle-terminal')
+  await command('echo first-terminal')
+  await expect(screen()).toContainText('first-terminal', { timeout: 10000 })
+
+  await panel().getByRole('button', { name: 'New Terminal' }).click()
+  await expect(terminalTabs()).toHaveCount(2)
+  await expect(screen()).not.toContainText('first-terminal')
+  await command('echo second-terminal')
+  await expect(screen()).toContainText('second-terminal', { timeout: 10000 })
+
+  // Each keeps its screen while the other is shown.
+  await terminalTabs().first().getByRole('tab').click()
+  await expect(screen()).toContainText('first-terminal')
+
+  await command('exit')
+  await expect(screen()).toContainText('The shell ended with code 0.', { timeout: 10000 })
+  await expect(terminalTabs().first()).toHaveAttribute('data-exited', 'true')
+  await terminalTabs().first().getByRole('button', { name: 'Close Terminal' }).click()
+  await expect(terminalTabs()).toHaveCount(1)
+  await expect(screen()).toContainText('second-terminal')
+})
+
+test('shares the panel with the output of runs', async () => {
+  await fs.writeFile(path.join(workspace, 'code', 'hi.py'), 'print("from a run")\n')
+  await menu('toggle-terminal')
+  await command('echo in-the-terminal')
+  await expect(screen()).toContainText('in-the-terminal', { timeout: 10000 })
+
+  // Running code shows its output; the terminal is still there afterwards.
+  await treeItem('code').click()
+  await treeItem('hi.py').click()
+  await page.locator('.run-button').click()
+  await expect(panel().locator('.output-body')).toContainText('from a run', { timeout: 10000 })
+  await expect(panel().locator('.xterm')).toHaveCount(0)
+  await panel().getByRole('tab', { name: 'Terminal' }).click()
+  await expect(screen()).toContainText('in-the-terminal')
+
+  // The shortcut hides the panel and brings the same terminal back.
+  await menu('toggle-terminal')
+  await expect(panel()).toHaveCount(0)
+  await menu('toggle-terminal')
+  await expect(screen()).toContainText('in-the-terminal')
+  await expect(terminalTabs()).toHaveCount(1)
+})
+
+test('ends its shells when the app quits', async () => {
+  await menu('toggle-terminal')
+  const marker = path.join(workspace, 'pid.txt')
+  await command(`echo $$ > "${marker}"`)
+  await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => ''), { timeout: 10000 }).toMatch(/\d+/)
+  const pid = Number((await fs.readFile(marker, 'utf8')).trim())
+  await app.close()
+  await expect
+    .poll(() => {
+      try {
+        process.kill(pid, 0)
+        return 'alive'
+      } catch {
+        return 'gone'
+      }
+    })
+    .toBe('gone')
+  await launch()
+})

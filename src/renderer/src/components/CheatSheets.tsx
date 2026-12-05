@@ -9,11 +9,12 @@ import { t, useLocale } from '../i18n'
 
 const isMac = window.stemma.platform === 'darwin'
 
-/** Keys as written in the lists below: `Mod` is Cmd on a Mac and Ctrl elsewhere. */
-type Key = 'Mod' | 'Shift' | 'Alt' | 'Enter' | 'Tab' | string
+/** Keys as written in the lists below: `Mod` is Cmd on a Mac and Ctrl elsewhere; `Ctrl` is Control everywhere. */
+type Key = 'Mod' | 'Ctrl' | 'Shift' | 'Alt' | 'Enter' | 'Tab' | string
 
 const MAC_SYMBOLS: Record<string, string> = {
   Mod: '⌘',
+  Ctrl: '⌃',
   Shift: '⇧',
   Alt: '⌥',
   Enter: '↩',
@@ -24,13 +25,13 @@ const MAC_SYMBOLS: Record<string, string> = {
 export function formatKeys(keys: Key[]): string {
   if (isMac) {
     // A Mac lists modifiers in the order Control, Option, Shift, Command.
-    const order = ['Alt', 'Shift', 'Mod']
+    const order = ['Ctrl', 'Alt', 'Shift', 'Mod']
     const modifiers = keys.filter((key) => order.includes(key)).sort((a, b) => order.indexOf(a) - order.indexOf(b))
     const rest = keys.filter((key) => !order.includes(key))
     return [...modifiers, ...rest].map((key) => MAC_SYMBOLS[key] ?? key).join('')
   }
   // Elsewhere the order is Ctrl, Alt, Shift.
-  const order = ['Mod', 'Alt', 'Shift']
+  const order = ['Mod', 'Ctrl', 'Alt', 'Shift']
   const rank = (key: Key): number => (order.includes(key) ? order.indexOf(key) : order.length)
   return [...keys]
     .sort((a, b) => rank(a) - rank(b))
@@ -72,6 +73,13 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
       { label: 'menu.checkCode', keys: [['Shift', 'Mod', 'Enter'], ['F6']] },
       { label: 'menu.stopRun', keys: [['Shift', 'F5']] },
       { label: 'menu.toggleOutput', keys: [['Mod', 'J']] }
+    ]
+  },
+  {
+    group: 'menu.terminal',
+    items: [
+      { label: 'menu.toggleTerminal', keys: [['Ctrl', '`']] },
+      { label: 'menu.newTerminal', keys: [['Ctrl', 'Shift', '`']] }
     ]
   },
   {

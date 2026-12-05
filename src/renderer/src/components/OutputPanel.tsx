@@ -10,10 +10,13 @@ import {
   runAgain,
   sendInput,
   setOutputOpen,
+  showPanel,
   stopRun,
   useOutput
 } from '../run/runs'
 import type { OutputItem, RunView } from '../run/runs'
+import { showTerminal as showTerminalView } from '../terminal/terminals'
+import { TerminalTabs, TerminalView } from './TerminalView'
 
 const HEIGHT_KEY = 'stemma.outputHeight'
 const MIN_HEIGHT = 80
@@ -123,7 +126,7 @@ function Item({
 /** The panel below the editors that shows what a run printed. */
 export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: RevealTarget): void }) {
   useLocale()
-  const { open, run } = useOutput()
+  const { open, view, run } = useOutput()
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
@@ -163,21 +166,36 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
     window.addEventListener('pointerup', up)
   }
 
-  const waitingForInput = run?.running === true && run.request.action === 'run'
+  const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run'
+  const viewTab = (name: 'output' | 'terminal', label: string): ReactNode => (
+    <button
+      type="button"
+      role="tab"
+      className="panel-tab"
+      aria-selected={view === name}
+      onClick={() => (name === 'terminal' ? showTerminalView() : showPanel('output'))}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <section className="output-panel" style={{ height }} aria-label={t('output.title')}>
       <div className="output-resize" onPointerDown={startResize} />
       <header className="output-header">
-        <span className="output-title">{t('output.title')}</span>
-        {run && <span className="output-name">{run.title}</span>}
-        {run && (
+        <div className="panel-tabs" role="tablist">
+          {viewTab('output', t('output.title'))}
+          {viewTab('terminal', t('terminal.title'))}
+        </div>
+        {view === 'output' && run && <span className="output-name">{run.title}</span>}
+        {view === 'output' && run && (
           <span className="output-status" data-state={run.running ? 'running' : run.code === 0 ? 'ok' : 'failed'} role="status">
             {statusOf(run)}
           </span>
         )}
+        {view === 'terminal' && <TerminalTabs />}
         <span className="output-spacer" />
-        {run?.running ? (
+        {view === 'output' && (run?.running ? (
           <button type="button" className="output-button" onClick={stopRun}>
             {t('output.stop')}
           </button>
@@ -187,10 +205,12 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
               {t('output.rerun')}
             </button>
           )
+        ))}
+        {view === 'output' && (
+          <button type="button" className="output-button" onClick={clearOutput} disabled={!run || run.items.length === 0}>
+            {t('output.clear')}
+          </button>
         )}
-        <button type="button" className="output-button" onClick={clearOutput} disabled={!run || run.items.length === 0}>
-          {t('output.clear')}
-        </button>
         <button
           type="button"
           className="icon-button output-close"
@@ -203,8 +223,10 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           </svg>
         </button>
       </header>
+      {view === 'terminal' && <TerminalView />}
       <pre
         ref={body}
+        hidden={view !== 'output'}
         className="output-body"
         tabIndex={0}
         onScroll={(event) => {

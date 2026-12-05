@@ -7,6 +7,7 @@
 
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { Settings } from './settings'
+import type { TerminalEvent } from './terminal'
 import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
 
 export interface WorkspaceInfo {
@@ -64,6 +65,8 @@ export type MenuCommand =
   | 'check'
   | 'stop-run'
   | 'toggle-output'
+  | 'new-terminal'
+  | 'toggle-terminal'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -145,6 +148,14 @@ export interface StemmaApi {
     call(index: number, args: SnippetCall): string | false | null
     onChange(listener: (snippets: UserSnippets) => void): () => void
   }
+  terminal: {
+    /** Starts the user's shell in the open folder. Resolves to its id and the shell's name. */
+    create(cols: number, rows: number): Promise<{ id: number; title: string }>
+    write(id: number, data: string): void
+    resize(id: number, cols: number, rows: number): void
+    kill(id: number): void
+    onEvent(listener: (event: TerminalEvent) => void): () => void
+  }
   run: {
     /**
      * Runs or checks code, after stopping a run that is still going.
@@ -197,6 +208,11 @@ export const IPC = {
   snippetsImport: 'snippets:import',
   snippetsCall: 'snippets:call',
   snippetsChanged: 'snippets:changed',
+  terminalCreate: 'terminal:create',
+  terminalWrite: 'terminal:write',
+  terminalResize: 'terminal:resize',
+  terminalKill: 'terminal:kill',
+  terminalEvent: 'terminal:event',
   runStart: 'run:start',
   runStop: 'run:stop',
   runInput: 'run:input',

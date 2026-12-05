@@ -13,7 +13,8 @@ import { bindTabs, notices } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
-import { resetOutput, runActive, stopRun, toggleOutput } from './run/runs'
+import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
+import { newTerminal, showTerminal } from './terminal/terminals'
 import { useSettings } from './settings'
 
 export function App() {
@@ -114,6 +115,15 @@ export function App() {
           case 'toggle-output':
             toggleOutput()
             break
+          case 'new-terminal':
+            void newTerminal()
+            break
+          case 'toggle-terminal': {
+            const { open, view } = getOutput()
+            if (open && view === 'terminal') setOutputOpen(false)
+            else showTerminal()
+            break
+          }
           case 'new-file':
             // The name is typed in the sidebar, so make sure it is showing.
             setSidebarVisible(true)
