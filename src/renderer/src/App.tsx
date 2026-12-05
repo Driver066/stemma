@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceInfo } from '../../shared/api'
 import { baseName } from '../../shared/paths'
+import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
 import type { FileTreeHandle } from './components/FileTree'
 import { StatusBar } from './components/StatusBar'
@@ -9,13 +10,14 @@ import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
 import { bindTabs, notices } from './fileOps'
-import { t } from './i18n'
+import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
 import { resetOutput, runActive, stopRun, toggleOutput } from './run/runs'
 import { useSettings } from './settings'
 
 export function App() {
+  useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
@@ -23,12 +25,16 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
-  const { fontSize, matchColor } = useSettings()
+  const { fontSize, noteWidth, matchColor } = useSettings()
   const [searching, setSearching] = useState(false)
 
   useEffect(() => {
     document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
   }, [fontSize])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--note-width', noteWidthCss(noteWidth))
+  }, [noteWidth])
 
   useEffect(() => {
     const style = document.documentElement.style

@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client'
 import 'dockview-react/dist/styles/dockview.css'
 import './styles.css'
 import { App } from './App'
-import { locale } from './i18n'
+import { getLocale } from './i18n'
 
-document.documentElement.lang = locale
+document.documentElement.lang = getLocale()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

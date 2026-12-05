@@ -102,8 +102,8 @@ const proseTheme = EditorView.theme({
   // shown, right beside it instead of at the far edge.
   '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7', justifyContent: 'center' },
   '.cm-content': {
-    flex: '0 1 46rem',
-    maxWidth: '46rem',
+    flex: '0 1 var(--note-width)',
+    maxWidth: 'var(--note-width)',
     fontSize: 'var(--editor-font-size)'
   },
   '.cm-gutters': { backgroundColor: 'transparent' },
@@ -124,8 +124,8 @@ const proseTheme = EditorView.theme({
 const sourceTheme = EditorView.theme({
   '.cm-scroller': { lineHeight: '1.7', justifyContent: 'center' },
   '.cm-content': {
-    flex: '0 1 46rem',
-    maxWidth: '46rem',
+    flex: '0 1 var(--note-width)',
+    maxWidth: 'var(--note-width)',
     fontSize: 'calc(var(--editor-font-size) * 0.9)'
   },
   '.cm-gutters': { backgroundColor: 'transparent' }

@@ -3,7 +3,7 @@ import type { TextMatch } from '../../../shared/api'
 import { rankFiles } from '../../../shared/fileSearch'
 import { baseName, parentDir } from '../../../shared/paths'
 import type { RevealTarget } from '../editor/registry'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 
 interface QuickOpenProps {
@@ -24,6 +24,7 @@ const FILE_LIMIT = 12
  * name or path and lines of text inside files, and opens what is chosen.
  */
 export function QuickOpen({ onClose, onOpenFile }: QuickOpenProps) {
+  useLocale()
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState<string[]>([])
   const [text, setText] = useState<{ query: string; matches: TextMatch[]; truncated: boolean }>({

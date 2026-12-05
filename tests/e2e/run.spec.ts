@@ -208,6 +208,7 @@ test('checks Python without running it, and stops a program that does not end', 
 test('uses the Python set in the settings and says when it is missing', async () => {
   await write('code/hi.py', 'print("hi")\n')
   await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Run', exact: true }).click()
   const python = page.getByRole('textbox', { name: 'Python' })
   await expect(page.locator('.settings-tool').first()).toHaveAttribute('data-found', 'true', { timeout: 10000 })
   await python.fill('/no/such/python')
@@ -223,6 +224,7 @@ test('uses the Python set in the settings and says when it is missing', async ()
 
 test('lists the keyboard shortcuts and the math snippets in the settings', async () => {
   await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Keyboard shortcuts', exact: true }).click()
   const shortcuts = page.locator('.cheat-row').filter({ hasText: 'Run Code' })
   await expect(shortcuts.locator('kbd').first()).toHaveText(
     process.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
@@ -231,6 +233,7 @@ test('lists the keyboard shortcuts and the math snippets in the settings', async
     process.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
   )
 
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
   const filter = page.getByRole('searchbox', { name: 'Filter, such as frac or sr' })
   await filter.fill('sqrt')
   const rows = page.locator('.cheat-table tbody tr')

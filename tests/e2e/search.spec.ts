@@ -226,7 +226,9 @@ test('turns on line numbers for notes and changes the highlight color in the set
   await expect(panel.locator('.cm-lineNumbers')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
   await page.getByRole('switch', { name: 'Show line numbers in notes' }).check()
+  await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
   const color = page.getByLabel('Highlight color for matching text')
   await expect(page.getByRole('button', { name: 'Use default' })).toHaveCount(0)
   await color.fill('#ff8800')

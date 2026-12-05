@@ -4,7 +4,7 @@ import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { MessageKey } from '../../../shared/i18n'
-import { t } from '../i18n'
+import { t, translate } from '../i18n'
 
 /**
  * Callouts, written as in Obsidian: a quote whose first line names a kind.
@@ -131,6 +131,7 @@ function kindOf(name: string): Kind {
 class TitleWidget extends WidgetType {
   constructor(
     private readonly icon: keyof typeof ICONS,
+    private readonly kind: string,
     private readonly title: string
   ) {
     super()
@@ -149,7 +150,13 @@ class TitleWidget extends WidgetType {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
     path.setAttribute('d', ICONS[this.icon])
     svg.append(path)
-    node.append(svg, this.title)
+    node.append(svg)
+    // The name of a known kind follows the interface language.
+    if (this.title !== '' && Object.hasOwn(KINDS, this.kind)) {
+      node.append(translate(document.createElement('span'), { text: `callout.${this.kind}` as MessageKey }))
+    } else {
+      node.append(this.title)
+    }
     return node
   }
 
@@ -289,9 +296,8 @@ class FoldWidget extends WidgetType {
     button.type = 'button'
     button.className = 'cm-callout-fold'
     button.dataset.folded = String(this.folded)
-    const label = t(this.folded ? 'callout.unfold' : 'callout.fold')
-    button.title = label
-    button.setAttribute('aria-label', label)
+    const label = this.folded ? 'callout.unfold' : 'callout.fold'
+    translate(button, { title: label, 'aria-label': label })
     button.setAttribute('aria-expanded', String(!this.folded))
     button.innerHTML =
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>'
@@ -368,7 +374,7 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
         if (hideMarks && !touched && !seen && start >= firstVisible) {
           const title = callout.title === '' ? defaultTitle(callout.kind) : ''
           decorations.push(
-            Decoration.replace({ widget: new TitleWidget(kind.icon, title) }).range(
+            Decoration.replace({ widget: new TitleWidget(kind.icon, callout.kind, title) }).range(
               node.from + callout.markFrom,
               node.from + callout.titleFrom
             )

@@ -5,7 +5,8 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { Prec } from '@codemirror/state'
 import { runLanguageOfFence } from '../../../shared/run'
 import type { RunAction, RunLanguage } from '../../../shared/run'
-import { t } from '../i18n'
+import type { MessageKey } from '../../../shared/i18n'
+import { translate } from '../i18n'
 
 /**
  * The code blocks of a note as things that can be run: where each one is,
@@ -107,16 +108,15 @@ const ICONS = {
   copy: '<rect x="5.5" y="5.5" width="7" height="8" rx="1.5" fill="none"/><path d="M3.5 10.5v-7a1 1 0 0 1 1-1h5.5" fill="none"/>'
 } as const
 
-function button(kind: keyof typeof ICONS, label: string, title: string): HTMLButtonElement {
+function button(kind: keyof typeof ICONS, label: MessageKey, title: MessageKey): HTMLButtonElement {
   const node = document.createElement('button')
   node.type = 'button'
   node.className = `cm-code-action cm-code-action-${kind}`
-  node.title = title
-  node.setAttribute('aria-label', title)
+  translate(node, { title, 'aria-label': title })
   node.innerHTML =
     `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" stroke="currentColor" ` +
-    `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[kind]}</svg>` +
-    `<span>${label}</span>`
+    `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[kind]}</svg>`
+  node.append(translate(document.createElement('span'), { text: label }))
   // The editor keeps its cursor and selection when a button is pressed.
   node.addEventListener('mousedown', (event) => event.preventDefault())
   return node
@@ -159,29 +159,29 @@ class ActionsWidget extends WidgetType {
       return codeBlockAt(view.state, line.to)
     }
     if (this.language) {
-      const run = button('run', t('run.run'), t('run.run'))
+      const run = button('run', 'run.run', 'run.run')
       run.addEventListener('click', () => {
         const block = current()
         if (block) this.handlers.run(block, 'run')
       })
-      const check = button('check', t('run.check'), t('run.checkHint'))
+      const check = button('check', 'run.check', 'run.checkHint')
       check.addEventListener('click', () => {
         const block = current()
         if (block) this.handlers.run(block, 'check')
       })
       bar.append(run, check)
     }
-    const copy = button('copy', t('run.copy'), t('run.copy'))
+    const copy = button('copy', 'run.copy', 'run.copy')
     copy.addEventListener('click', () => {
       const block = current()
       if (!block) return
       void copyText(block.code).then(() => {
         const label = copy.querySelector('span')
         if (!label) return
-        label.textContent = t('run.copied')
+        translate(label, { text: 'run.copied' })
         copy.dataset.done = 'true'
         setTimeout(() => {
-          label.textContent = t('run.copy')
+          translate(label, { text: 'run.copy' })
           delete copy.dataset.done
         }, 1200)
       })
