@@ -67,11 +67,11 @@ for (const tool of ['latexmk', 'tectonic'] as const) {
     await expect(page.locator('.dv-groupview')).toHaveCount(2)
     await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum')
 
-    // The unknown command is an error that leads to its line.
+    // The unknown command is an error that leads to its line, listed once,
+    // though Tectonic prints what its log says too.
+    const problem = panel().locator('.latex-problem[data-severity="error"]')
+    await expect(problem).toHaveText([/^(?=[\s\S]*main\.tex:6)(?=[\s\S]*\\foo)/])
     await expect(panel().locator('.output-status')).toHaveText('Errors: 1')
-    const problem = panel().locator('.latex-problem[data-severity="error"]').first()
-    await expect(problem).toContainText('main.tex:6')
-    await expect(problem).toContainText('\\foo')
     await expect(page.locator('.tex-status')).toHaveText('Errors: 1')
     const source = editor('paper/main.tex')
     await expect(source.locator('.cm-lintRange-error')).toHaveCount(1)

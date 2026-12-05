@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTexFile, parseTexLog, texBuildStep, texDirectives } from '../../src/shared/latex'
+import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives } from '../../src/shared/latex'
 import { normalizeSettings } from '../../src/shared/settings'
 
 /** Part of a real pdflatex log of a document with mistakes in it and in a file it inputs. */
@@ -71,7 +71,8 @@ describe('parseTexLog', () => {
       'note: Running TeX ...',
       'error: main.tex:4: Undefined control sequence',
       'warning: main.tex:7: Overfull \\hbox (12.0pt too wide) in paragraph',
-      'error: halted on potentially-recoverable error as specified'
+      'error: halted on potentially-recoverable error as specified',
+      'warning: errors were issued by the TeX engine, but were ignored; use --print and/or --keep-logs for details.'
     ].join('\n')
     expect(parseTexLog(output)).toEqual([
       { severity: 'error', file: 'main.tex', line: 4, message: 'Undefined control sequence' },
@@ -145,4 +146,34 @@ it('knows LaTeX files by their extension', () => {
   expect(isTexFile('a/MAIN.TEX')).toBe(true)
   expect(isTexFile('style.sty')).toBe(false)
   expect(isTexFile('notes.md')).toBe(false)
+})
+
+describe('dedupeProblems', () => {
+  const problem = (message: string, path: string | null, line: number | null = 6) => ({
+    severity: 'error' as const,
+    file: path,
+    path,
+    line,
+    message
+  })
+
+  it('takes a problem that Tectonic and its log tell in other words as one, told the fuller way', () => {
+    expect(
+      dedupeProblems([
+        problem('Undefined control sequence.', 'main.tex'),
+        problem('Undefined control sequence: \\foo', 'main.tex'),
+        problem('Undefined control sequence.', null)
+      ])
+    ).toEqual([problem('Undefined control sequence: \\foo', 'main.tex')])
+  })
+
+  it('keeps problems on other lines, in other files, or that say something else', () => {
+    const problems = [
+      problem('Undefined control sequence.', 'main.tex'),
+      problem('Undefined control sequence.', 'main.tex', 7),
+      problem('Undefined control sequence.', 'parts/second.tex'),
+      problem('Missing $ inserted.', 'main.tex')
+    ]
+    expect(dedupeProblems(problems)).toEqual(problems)
+  })
 })

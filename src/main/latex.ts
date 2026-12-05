@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { isTexFile, parseTexLog, texBuildStep, texDirectives } from '../shared/latex'
+import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives } from '../shared/latex'
 import type { TexEngine, TexEvent, TexProblem, TexTool, TexToolInfo } from '../shared/latex'
 import { showCommand } from '../shared/run'
 import type { Settings } from '../shared/settings'
@@ -274,7 +274,7 @@ async function execute(
   const single = !/\\(?:input|include|subfile|import|subimport)\b/.test(text)
   const log = await fs.readFile(path.join(outDir, `${stem}.log`), 'utf8').catch(() => '')
   const found = [...parseTexLog(output), ...parseTexLog(log)]
-  const problems = dedupe(
+  const problems = dedupeProblems(
     await Promise.all(found.map((problem) => withPath(problem, { dir, absolute, root, single }, context)))
   )
 
@@ -300,16 +300,6 @@ async function execute(
   }
   const ok = code === 0 && !problems.some((problem) => problem.severity === 'error')
   finish({ ok, pdf, problems, output: rewrite(output) })
-}
-
-function dedupe(problems: TexProblem[]): TexProblem[] {
-  const seen = new Set<string>()
-  return problems.filter((problem) => {
-    const key = `${problem.severity}|${problem.path ?? problem.file}|${problem.line}|${problem.message}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }
 
 /**
