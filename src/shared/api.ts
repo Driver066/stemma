@@ -7,6 +7,7 @@
 
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
+import type { KernelEvent, KernelStart } from './kernel'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
 import type { PdfPlace } from './synctex'
@@ -194,6 +195,18 @@ export interface StemmaApi {
     tools(): Promise<RunTools>
     onEvent(listener: (event: RunEvent) => void): () => void
   }
+  kernel: {
+    /** Starts the Jupyter kernel of a notebook; how it goes arrives as events for `request.session`. */
+    start(request: KernelStart): Promise<void>
+    /** Runs code in a started kernel. Resolves to false when the kernel is not running. */
+    execute(session: string, id: string, code: string): Promise<boolean>
+    /** Answers the kernel's request for input, as from `input()`. */
+    input(session: string, value: string): Promise<void>
+    interrupt(session: string): Promise<void>
+    restart(session: string): Promise<void>
+    stop(session: string): Promise<void>
+    onEvent(listener: (event: KernelEvent) => void): () => void
+  }
   tex: {
     /**
      * Builds the LaTeX document that the file at `path` belongs to. Resolves
@@ -314,5 +327,12 @@ export const IPC = {
   texToPdf: 'tex:to-pdf',
   texToSource: 'tex:to-source',
   texEvent: 'tex:event',
+  kernelStart: 'kernel:start',
+  kernelExecute: 'kernel:execute',
+  kernelInput: 'kernel:input',
+  kernelInterrupt: 'kernel:interrupt',
+  kernelRestart: 'kernel:restart',
+  kernelStop: 'kernel:stop',
+  kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan'
 } as const
