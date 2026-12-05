@@ -1177,6 +1177,24 @@ button {
   font-family: var(--font-ui);
 }
 
+.settings-servers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 60%;
+}
+
+.settings-servers .settings-tool {
+  flex-basis: auto;
+  white-space: normal;
+  text-align: right;
+}
+
+.settings-servers .settings-tool[data-found='false'] {
+  color: var(--text-muted);
+}
+
 .settings-label {
   flex: 1;
   display: flex;

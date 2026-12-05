@@ -70,7 +70,7 @@ test('completes C++ directives, headers and names', async () => {
   await accept()
   await page.keyboard.type(' << tot')
   // A name declared in the file.
-  await expect(suggestions('main.cpp').getByRole('option', { name: 'total' })).toBeVisible()
+  await expect(suggestions('main.cpp').getByRole('option').first()).toHaveText(/^total/)
   await accept()
   await page.keyboard.type('; }')
 
@@ -127,4 +127,49 @@ test('can be turned off in the settings', async () => {
   await page.keyboard.type('nt')
   await page.waitForTimeout(400)
   await expect(suggestions('off.py')).toHaveCount(0)
+})
+
+test('suggests names from libraries and modules through the language server, with their parameters', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'helpers.py'),
+    'def kinetic_energy(mass, speed):\n    """The kinetic energy of a moving mass."""\n    return mass * speed ** 2 / 2\n'
+  )
+  await open('lib.py', 'import os\nimport helpers\n\n')
+
+  // Names that only the server knows: a module of the folder, and a part of the standard library.
+  await page.keyboard.type('helpers.kin')
+  await expect(suggestions('lib.py').getByRole('option').first()).toHaveText(/^kinetic_energy/, { timeout: 20000 })
+  await accept()
+  await page.keyboard.type('(')
+  // The parameters show while the call is typed.
+  await expect(editor('lib.py').locator('.cm-lsp-signature-tooltip')).toContainText('mass', { timeout: 10000 })
+  await page.keyboard.type('2, 3)')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('os.path.jo')
+  await expect(suggestions('lib.py').getByRole('option').first()).toHaveText(/^join/, { timeout: 10000 })
+  await accept()
+
+  expect(await saved('lib.py')).toBe('import os\nimport helpers\n\nhelpers.kinetic_energy(2, 3)\nos.path.join')
+})
+
+test('suggests C++ members through clangd when it is installed, and says so in the settings', async () => {
+  const clangd = await page.evaluate(() => window.stemma.languageServer.find('cpp'))
+  await open('main.cpp', '#include <string>\n\nint main() {\n    std::string name;\n    ')
+  if (clangd !== null) {
+    await page.keyboard.type('name.subs')
+    // The server's own label, with the parameters.
+    await expect(suggestions('main.cpp').getByRole('option').first()).toContainText(/^substr\(size_type/, {
+      timeout: 20000
+    })
+  } else {
+    // Without clangd the editor's own suggestions remain.
+    await page.keyboard.type('ret')
+    await expect(suggestions('main.cpp').getByRole('option').first()).toHaveText(/^return/)
+  }
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await expect(page.locator('.settings-servers')).toContainText('Python: pyright, built in')
+  await expect(page.locator('.settings-servers')).toContainText(clangd === null ? 'clangd not found' : `clangd at ${clangd}`)
 })

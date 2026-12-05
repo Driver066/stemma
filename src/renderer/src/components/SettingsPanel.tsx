@@ -195,6 +195,9 @@ function EditorSettings() {
             onChange={(codeCompletion) => void updateSettings({ codeCompletion })}
           />
         </Setting>
+        <Setting label={t('settings.libraryCompletion')} hint={t('settings.libraryCompletion.hint')}>
+          <ServerStatus />
+        </Setting>
       </Group>
     </>
   )
@@ -349,6 +352,35 @@ function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
   return (
     <span className="settings-tool" data-found="true" title={tool.path}>
       {t('settings.tool.found', { path: tool.path, version: tool.version ?? '' })}
+    </span>
+  )
+}
+
+/** Which language servers can run: pyright comes with the app, clangd has to be on the computer. */
+function ServerStatus() {
+  useLocale()
+  const [clangd, setClangd] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    let current = true
+    void window.stemma.languageServer.find('cpp').then((found) => {
+      if (current) setClangd(found)
+    })
+    return () => {
+      current = false
+    }
+  }, [])
+  return (
+    <span className="settings-servers">
+      <span className="settings-tool" data-found="true">
+        {t('settings.libraryCompletion.python')}
+      </span>
+      <span className="settings-tool" data-found={clangd === undefined ? undefined : String(clangd !== null)} title={clangd ?? undefined}>
+        {clangd === undefined
+          ? t('settings.tool.looking')
+          : clangd === null
+            ? t('settings.libraryCompletion.noClangd')
+            : t('settings.libraryCompletion.clangd', { path: clangd })}
+      </span>
     </span>
   )
 }

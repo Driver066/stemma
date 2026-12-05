@@ -15,11 +15,14 @@ import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
 import { newTerminal, showTerminal } from './terminal/terminals'
+import { setServerRoot } from './editor/languageServer'
 import { useSettings } from './settings'
 
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
+  // The language servers read the open folder.
+  useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [activePath, setActivePath] = useState<string | null>(null)

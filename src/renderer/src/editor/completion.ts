@@ -13,6 +13,7 @@ import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { codeBlockAt } from './codeRun'
+import { serverSuggestions } from './languageServer'
 import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
@@ -278,18 +279,16 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   const block = codeBlockAt(context.state, context.pos)
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
-  if (block.language === 'cpp') return cppCompletion(context)
-  if (block.language === 'python') return pythonInNote(context)
+  if (block.language === 'cpp') return cppLocal(context)
+  if (block.language === 'python') return pythonLocal(context)
   return null
 }
 
-async function pythonInNote(context: CompletionContext): Promise<CompletionResult | null> {
-  python ??= await import('@codemirror/lang-python')
-  const sources = [python.localCompletionSource, python.globalCompletion, pythonCompletion]
+/** Asks every source and gives one result from the start of the word, without the same name twice. */
+async function merged(context: CompletionContext, sources: CompletionSource[]): Promise<CompletionResult | null> {
   const results = await Promise.all(sources.map((source) => source(context)))
   const found = results.filter((result): result is CompletionResult => result !== null)
   if (found.length === 0) return null
-  // One result from the start of the word, with every option in it.
   const from = Math.min(...found.map((result) => result.from))
   const seen = new Set<string>()
   const options = found
@@ -297,6 +296,44 @@ async function pythonInNote(context: CompletionContext): Promise<CompletionResul
     .flatMap((result) => result.options)
     .filter((option) => !seen.has(option.label) && Boolean(seen.add(option.label)))
   return { from, options, validFor: /^\w*$/ }
+}
+
+/** What the editor knows of Python by itself: the file's names, the built-ins, keywords and a few modules. */
+async function pythonLocal(context: CompletionContext): Promise<CompletionResult | null> {
+  python ??= await import('@codemirror/lang-python')
+  return merged(context, [python.localCompletionSource, python.globalCompletion, pythonCompletion])
+}
+
+/** What the editor knows of C++ by itself. */
+function cppLocal(context: CompletionContext): Promise<CompletionResult | null> {
+  return merged(context, [cppCompletion, cppWords])
+}
+
+/**
+ * The language server's suggestions when it has some in time, else the
+ * editor's own. `localOnly` says where the editor's own are better.
+ */
+function preferServer(
+  local: CompletionSource,
+  localOnly?: (context: CompletionContext) => boolean,
+  common?: ReadonlySet<string>
+): CompletionSource {
+  return async (context) => {
+    const server = localOnly?.(context) ? null : await serverSuggestions(context)
+    if (!server) return local(context)
+    if (!common) return server
+    // Among names that match as well, the ones a beginner writes most come first.
+    return { ...server, options: server.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) }
+  }
+}
+
+/**
+ * Whether the cursor is on a line such as `#include`: clangd offers these
+ * as templates to fill in, which typing the line out does better.
+ */
+function inDirective(context: CompletionContext): boolean {
+  const line = context.state.doc.lineAt(context.pos)
+  return /^\s*#/.test(line.text)
 }
 
 // ---------------------------------------------------------------- Setup
@@ -308,19 +345,24 @@ const tabAccepts = Prec.highest(
   keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
 )
 
-/** The completion for a kind of file; nothing for plain text. */
+// Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
+const UI = { icons: false, maxRenderedOptions: 60, filterStrict: true }
+
+/**
+ * The completion for a kind of file; nothing for plain text. In Python and
+ * C++ files the language server, once it runs, gives the suggestions, and
+ * the editor's own stand in until then.
+ */
 export function completion(kind: FileKind): Extension {
-  // Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
-  const ui = autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true })
   switch (kind) {
     case 'markdown':
-      return [ui, sources(noteMathCompletion), sources(noteCodeCompletion)]
+      return [autocompletion(UI), sources(noteMathCompletion), sources(noteCodeCompletion)]
     case 'latex':
-      return [ui, sources(latexFileCompletion)]
+      return [autocompletion(UI), sources(latexFileCompletion)]
     case 'python':
-      return [ui, tabAccepts, sources(pythonCompletion)]
+      return [autocompletion({ ...UI, override: [preferServer(pythonLocal)] }), tabAccepts]
     case 'cpp':
-      return [ui, tabAccepts, sources(cppCompletion), sources(cppWords)]
+      return [autocompletion({ ...UI, override: [preferServer(cppLocal, inDirective, CPP_COMMON)] }), tabAccepts]
     case 'text':
       return []
   }
