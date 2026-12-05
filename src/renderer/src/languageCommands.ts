@@ -99,7 +99,7 @@ function compileAndRun(path: string, extraFlags: string): string {
   const flags = [(isC(path) ? settings.cFlags : settings.cppFlags).trim(), extraFlags].filter(Boolean).join(' ')
   // C is named as C, since compilers take `.C` for C++, and linked with its math library, which
   // Windows compilers keep in the C runtime instead.
-  const source = isC(path) ? `-x c ${quote(baseName(path))} -x none` : quote(baseName(path))
+  const source = isC(path) && !/\.c$/.test(path) ? `-x c ${quote(baseName(path))}` : quote(baseName(path))
   const libraries = isC(path) && !isWindows ? ' -lm' : ''
   const compile = `${compiler(path)} ${flags} ${source} -o ${binary}${libraries}`
   return andThen(compile, isWindows ? `& ${binary}` : binary)
