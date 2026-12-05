@@ -104,9 +104,9 @@ function configuredTool(language: RunLanguage, settings: Settings): string {
   return language === 'python' ? settings.pythonPath : language === 'c' ? settings.cCompiler : settings.cppCompiler
 }
 
-export function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+export function versionOf(file: string, env: NodeJS.ProcessEnv, timeoutMs = 5000): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile(file, ['--version'], { timeout: 5000, env, encoding: 'utf8' }, (error, stdout, stderr) => {
+    execFile(file, ['--version'], { timeout: timeoutMs, env, encoding: 'utf8' }, (error, stdout, stderr) => {
       // Older Pythons print their version on stderr.
       const text = `${stdout ?? ''}\n${stderr ?? ''}`.trim()
       resolve(error && !text ? null : (text.split('\n')[0]?.trim() ?? null))
