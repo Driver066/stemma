@@ -146,4 +146,12 @@ describe('handlesCjk', () => {
     expect(hasCjk('F = ma，')).toBe(true)
     expect(hasCjk('F = ma, café')).toBe(false)
   })
+
+  it('looks past the names of pictures and linked files', async () => {
+    const { hasCjk, withoutFileNames } = await import('../../src/shared/texProfiles')
+    expect(hasCjk(withoutFileNames('A picture: ![[图 1.png]] and ![图](图 2.png).'))).toBe(false)
+    expect(withoutFileNames('See [the notes](笔记.md) and [[x|y]].')).toBe('See [the notes] and [[x|y]].')
+    expect(hasCjk(withoutFileNames('See [笔记](notes.md).'))).toBe(true)
+    expect(hasCjk(withoutFileNames('See [[牛顿定律]].'))).toBe(true)
+  })
 })

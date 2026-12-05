@@ -2,7 +2,7 @@ import { isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
 import { withoutHidden } from '../../../shared/noteMarkdown'
 import { isExported, noteToTex } from '../../../shared/texExport'
-import { handlesCjk, hasCjk } from '../../../shared/texProfiles'
+import { handlesCjk, hasCjk, withoutFileNames } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
 import { describeError } from '../errors'
@@ -47,8 +47,9 @@ export async function exportTex(path: string | null): Promise<void> {
     // A note in Chinese would come out without it: a profile that can show it is used instead.
     let profile = chosen
     let switched = false
-    // Only what is exported counts: not front matter or comments, but the title made from the name.
-    const shown = withoutHidden(note.content) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
+    // Only what is exported counts: not front matter, comments or the names of
+    // pictures and linked files, but the title made from the name.
+    const shown = withoutFileNames(withoutHidden(note.content)) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
     if (hasCjk(shown) && !handlesCjk(chosen)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
