@@ -8,6 +8,7 @@
 import type { SearchKind } from './fileSearch'
 import type { MenuContext } from './languageMenu'
 import type { Formula } from './formulas/model'
+import type { FunctionEntry } from './functions'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelStart } from './kernel'
 import type { RunEvent, RunRequest, RunTools } from './run'
@@ -53,6 +54,13 @@ export interface TextMatch {
   /** The line, shortened to fit the results, and where the match starts in it. */
   preview: string
   previewStart: number
+}
+
+/** The functions defined in one file of the workspace. */
+export interface FileFunctions {
+  /** Workspace-relative path. */
+  path: string
+  functions: FunctionEntry[]
 }
 
 export interface TextSearchResult {
@@ -255,6 +263,13 @@ export interface StemmaApi {
      */
     scan(): Promise<Formula[]>
   }
+  functions: {
+    /**
+     * The functions defined in the Python, notebook, C and C++ files of the
+     * open folder. A newer scan cancels one still running, which then resolves empty.
+     */
+    scan(): Promise<FileFunctions[]>
+  }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   menu: {
@@ -369,5 +384,6 @@ export const IPC = {
   kernelRestart: 'kernel:restart',
   kernelStop: 'kernel:stop',
   kernelEvent: 'kernel:event',
-  formulasScan: 'formulas:scan'
+  formulasScan: 'formulas:scan',
+  functionsScan: 'functions:scan'
 } as const

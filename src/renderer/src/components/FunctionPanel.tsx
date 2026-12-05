@@ -1,0 +1,314 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import type { FileFunctions } from '../../../shared/api'
+import { matchesFunction, parseDoc } from '../../../shared/docstrings'
+import type { DocItem } from '../../../shared/docstrings'
+import { functionSourceOf, functionsOf } from '../../../shared/functions'
+import type { FunctionEntry } from '../../../shared/functions'
+import { baseName } from '../../../shared/paths'
+import { documentText, subscribeStatus } from '../editor/registry'
+import type { RevealTarget } from '../editor/registry'
+import { useFolderFunctions } from '../functions'
+import { t, useLocale } from '../i18n'
+import { renderMarkdown } from '../notebook/markdown'
+
+/**
+ * The function list in the sidebar: the functions of the file being edited
+ * or of the whole folder, found by name, signature or documentation, each
+ * with a card made from its docstring. Choosing one goes to its definition.
+ */
+
+interface FunctionPanelProps {
+  /** Whether the panel is showing; the folder is only read while it is. */
+  active: boolean
+  activePath: string | null
+  onOpenFile(path: string, target: RevealTarget): void
+}
+
+type Scope = 'file' | 'folder'
+
+const SCOPE_KEY = 'stemma.functionScope'
+
+/** How many results are shown at once; typing more narrows them. */
+const MAX_RESULTS = 200
+
+interface Result {
+  key: string
+  path: string
+  entry: FunctionEntry
+}
+
+/** The functions of the open document, read again a moment after it changes. */
+function useLiveFunctions(path: string | null, active: boolean): FileFunctions | null {
+  const [live, setLive] = useState<FileFunctions | null>(null)
+  useEffect(() => {
+    setLive(null)
+    if (!active || path === null || functionSourceOf(path) === null) return
+    let text: string | null = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): void => {
+      const now = documentText(path)
+      if (now === null || now === text) return
+      text = now
+      setLive({ path, functions: functionsOf(path, now) })
+    }
+    read()
+    const unsubscribe = subscribeStatus(() => {
+      clearTimeout(timer)
+      timer = setTimeout(read, 300)
+    })
+    return () => {
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [path, active])
+  return live
+}
+
+/** Results whose name matches come first: exactly, then from its start, then anywhere. */
+function rank(entry: FunctionEntry, query: string): number {
+  const word = query.trim().toLowerCase()
+  if (word === '' || /\s/.test(word)) return 0
+  const name = entry.name.toLowerCase()
+  if (name === word || entry.qualifiedName.toLowerCase() === word) return 0
+  if (name.startsWith(word)) return 1
+  if (entry.qualifiedName.toLowerCase().includes(word)) return 2
+  return 3
+}
+
+export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelProps) {
+  useLocale()
+  const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<Scope>(() => (localStorage.getItem(SCOPE_KEY) === 'file' ? 'file' : 'folder'))
+  const [selected, setSelected] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const deferredQuery = useDeferredValue(query)
+  const folder = useFolderFunctions(active && scope === 'folder')
+  const live = useLiveFunctions(activePath, active)
+
+  const sources: readonly FileFunctions[] = useMemo(() => {
+    if (scope === 'file') return live ? [live] : []
+    // The open document as it is in its editor, rather than as last saved.
+    if (!live) return folder.files
+    const others = folder.files.filter((file) => file.path !== live.path)
+    return live.functions.length > 0 ? [...others, live] : others
+  }, [scope, live, folder.files])
+
+  const results = useMemo(() => {
+    const found: (Result & { rank: number; order: number })[] = []
+    for (const file of sources) {
+      for (const entry of file.functions) {
+        if (!matchesFunction(entry, file.path, deferredQuery)) continue
+        found.push({
+          key: `${file.path}\u0000${entry.cell ?? ''}\u0000${entry.line}\u0000${entry.qualifiedName}`,
+          path: file.path,
+          entry,
+          rank: rank(entry, deferredQuery),
+          order: found.length
+        })
+      }
+    }
+    return found.sort((a, b) => a.rank - b.rank || a.order - b.order)
+  }, [sources, deferredQuery])
+  const shown = results.slice(0, MAX_RESULTS)
+
+  // Keep the selected result in view while moving with the keyboard.
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+
+  const go = (result: Result): void => {
+    onOpenFile(result.path, { line: result.entry.line, ...(result.entry.cell !== undefined ? { cell: result.entry.cell } : {}) })
+  }
+
+  const move = (step: 1 | -1): void => {
+    if (shown.length === 0) return
+    const at = shown.findIndex((result) => result.key === selected)
+    const next = at === -1 ? (step === 1 ? 0 : shown.length - 1) : Math.min(shown.length - 1, Math.max(0, at + step))
+    setSelected(shown[next].key)
+  }
+
+  const changeScope = (next: Scope): void => {
+    setScope(next)
+    localStorage.setItem(SCOPE_KEY, next)
+  }
+
+  let empty: string | null = null
+  if (shown.length === 0) {
+    if (scope === 'file' && (activePath === null || functionSourceOf(activePath) === null)) empty = t('functions.noCodeFile')
+    else if (scope === 'folder' && !folder.loaded) empty = t('functions.reading')
+    else if (query.trim() !== '') empty = t('functions.noMatch')
+    else empty = scope === 'file' ? t('functions.noneInFile') : t('functions.noneInFolder')
+  }
+
+  let lastPath: string | null = null
+  return (
+    <section className="function-panel" aria-label={t('functions.title')}>
+      <div className="formula-header">
+        <span>{t('functions.title')}</span>
+      </div>
+      <div className="formula-controls">
+        <input
+          type="search"
+          className="formula-search"
+          placeholder={t('functions.search')}
+          aria-label={t('functions.search')}
+          aria-controls="function-results"
+          value={query}
+          spellCheck={false}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setSelected(null)
+          }}
+          onKeyDown={(event) => {
+            // Keys that pick a candidate in an input method are its own.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              move(event.key === 'ArrowDown' ? 1 : -1)
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              const result = shown.find((candidate) => candidate.key === selected) ?? shown[0]
+              if (!result) return
+              if (event.shiftKey) {
+                setSelected(result.key)
+                setOpen(open === result.key ? null : result.key)
+              } else go(result)
+            } else if (event.key === 'Escape' && query !== '') {
+              event.preventDefault()
+              setQuery('')
+            }
+          }}
+        />
+        <select
+          className="formula-scope"
+          aria-label={t('functions.scope')}
+          value={scope}
+          onChange={(event) => changeScope(event.target.value === 'file' ? 'file' : 'folder')}
+        >
+          <option value="folder">{t('functions.scope.folder')}</option>
+          <option value="file">{t('functions.scope.file')}</option>
+        </select>
+      </div>
+      <ul id="function-results" ref={listRef} className="formula-results" role="listbox" aria-label={t('functions.results')}>
+        {shown.map((result) => {
+          const { entry, path } = result
+          const expanded = open === result.key
+          // In the folder, each file's functions follow its name, unless the search mixed them.
+          const heading = scope === 'folder' && deferredQuery.trim() === '' && path !== lastPath
+          lastPath = path
+          const summary = entry.doc === '' ? '' : parseDoc(entry.doc).summary
+          return [
+            heading && (
+              <li key={`${path}\u0000heading`} className="function-file" role="presentation" title={path}>
+                {path}
+              </li>
+            ),
+            <li
+              key={result.key}
+              role="option"
+              aria-selected={selected === result.key}
+              aria-expanded={expanded}
+              className="formula-item function-item"
+              data-function={entry.qualifiedName}
+              onClick={() => {
+                setSelected(result.key)
+                setOpen(expanded ? null : result.key)
+              }}
+              onDoubleClick={() => go(result)}
+            >
+              <div className="formula-item-head">
+                <span className="formula-name function-name">{entry.qualifiedName}</span>
+                <button
+                  type="button"
+                  className="icon-button formula-insert"
+                  title={t('functions.goTo')}
+                  aria-label={`${t('functions.goTo')}: ${entry.qualifiedName}`}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    go(result)
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
+                  </svg>
+                </button>
+              </div>
+              <div className="function-signature">{entry.signature}</div>
+              {(summary || scope === 'folder' || deferredQuery.trim() !== '') && (
+                <div className="formula-meta">
+                  {summary && <span className="function-summary">{summary.split('\n')[0]}</span>}
+                  {(scope === 'folder' && deferredQuery.trim() !== '') && <span>{baseName(path)}</span>}
+                </div>
+              )}
+              {expanded && <FunctionCard entry={entry} path={path} onGo={() => go(result)} />}
+            </li>
+          ]
+        })}
+        {empty !== null && <li className="tree-note">{empty}</li>}
+        {results.length > shown.length && (
+          <li className="tree-note">{t('functions.more', { count: String(results.length - shown.length) })}</li>
+        )}
+      </ul>
+    </section>
+  )
+}
+
+/** Markdown with math, as in notes. */
+function Prose({ text, path, className }: { text: string; path: string; className?: string }) {
+  const html = useMemo(() => renderMarkdown(text, path), [text, path])
+  return <div className={`function-prose ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function Items({ title, items, path }: { title: string; items: DocItem[]; path: string }) {
+  if (items.length === 0) return null
+  return (
+    <>
+      <h4>{title}</h4>
+      <dl className="function-items">
+        {items.map((item, index) => (
+          <div key={index} className="function-doc-item">
+            <dt>
+              {item.name && <code className="function-param">{item.name}</code>}
+              {item.type && <span className="function-type">{item.type}</span>}
+            </dt>
+            {item.text && (
+              <dd>
+                <Prose text={item.text} path={path} />
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
+/** The usage card of a function: its signature and the parts of its docstring. */
+function FunctionCard({ entry, path, onGo }: { entry: FunctionEntry; path: string; onGo(): void }) {
+  const doc = useMemo(() => parseDoc(entry.doc), [entry.doc])
+  const where = entry.cell !== undefined ? t('functions.whereCell', { file: path, cell: String(entry.cell + 1), line: String(entry.line) }) : `${path}:${entry.line}`
+  return (
+    <div className="formula-details function-card" onClick={(event) => event.stopPropagation()}>
+      <pre className="function-card-signature">{entry.signature}</pre>
+      {doc.summary ? <Prose text={doc.summary} path={path} /> : entry.doc === '' && <p className="function-nodoc">{t('functions.noDoc')}</p>}
+      <Items title={t('functions.params')} items={doc.params} path={path} />
+      <Items title={t('functions.returns')} items={doc.returns} path={path} />
+      <Items title={t('functions.raises')} items={doc.raises} path={path} />
+      {doc.details && <Prose text={doc.details} path={path} />}
+      {doc.examples.length > 0 && (
+        <>
+          <h4>{t('functions.examples')}</h4>
+          {doc.examples.map((example, index) => (
+            <pre key={index} className="function-example">
+              {example}
+            </pre>
+          ))}
+        </>
+      )}
+      <button type="button" className="formula-source" onClick={onGo} title={where}>
+        {t('functions.goToWhere', { where })}
+      </button>
+    </div>
+  )
+}
