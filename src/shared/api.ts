@@ -194,7 +194,8 @@ export interface StemmaApi {
      * Builds the LaTeX document that the file at `path` belongs to. Resolves
      * to the build's id; how it went arrives as events.
      */
-    build(path: string): Promise<number>
+    /** Builds the document of a file; `manual` is false for a build that a save started. */
+    build(path: string, manual?: boolean): Promise<number>
     /** Stops the build of the document at `root`. */
     stop(root: string): Promise<void>
     /** The build tool that the current settings use. */

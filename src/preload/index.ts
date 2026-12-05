@@ -104,7 +104,7 @@ const api: StemmaApi = {
     }
   },
   tex: {
-    build: (path) => ipcRenderer.invoke(IPC.texBuild, path),
+    build: (path, manual) => ipcRenderer.invoke(IPC.texBuild, path, manual),
     stop: (root) => ipcRenderer.invoke(IPC.texStop, root),
     tool: () => ipcRenderer.invoke(IPC.texTool),
     onEvent(listener) {

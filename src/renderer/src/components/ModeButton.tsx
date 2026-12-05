@@ -8,7 +8,7 @@ import { setMode, useMode } from '../editor/modes'
 import { t, useLocale } from '../i18n'
 import { runActive, showPanel } from '../run/runs'
 import { isTexFile } from '../../../shared/latex'
-import { buildOf, buildTex, stopBuild, useBuilds } from '../latex/builds'
+import { buildFailed, buildOf, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
 
 const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
 const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
@@ -51,8 +51,8 @@ function BuildButton({ path }: { path: string }) {
   useLocale()
   const builds = useBuilds()
   const build = buildOf(path, builds)
-  const errors = build?.problems.filter((problem) => problem.severity === 'error').length ?? 0
-  const failed = build !== null && !build.running && (build.note !== null || errors > 0)
+  const errors = build ? errorsOf(build) : 0
+  const failed = build !== null && !build.running && (buildFailed(build) || errors > 0)
   return (
     <>
       {failed && (

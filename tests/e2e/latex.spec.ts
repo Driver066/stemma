@@ -100,6 +100,14 @@ test('builds the document a part names as its root', async () => {
   await openTex('paper/parts/second.tex')
   await page.locator('.build-button').click()
   await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum', { timeout: 90_000 })
+
+  // With the PDF gone and nothing changed, latexmk finds its own copy up to
+  // date; building again still brings the PDF back.
+  await fs.rm(path.join(workspace, 'paper', 'main.pdf'))
+  await expect(treeItem('main.pdf')).toHaveCount(0)
+  await page.locator('.build-button').click()
+  await expect(pdf('paper/main.pdf').locator('.textLayer').first()).toContainText('Momentum', { timeout: 90_000 })
+  await expect(page.locator('.tex-status')).toHaveCount(0)
 })
 
 test('says when the build tool cannot be found', async () => {

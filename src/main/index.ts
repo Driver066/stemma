@@ -320,7 +320,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
 
-  ipcMain.handle(IPC.texBuild, (event, file: unknown) => {
+  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) => {
     const root = requireWorkspace()
     const sender = event.sender
     return buildTex(asString(file), {
@@ -336,11 +336,14 @@ function registerIpc(): void {
       send: (texEvent: TexEvent) => {
         if (!sender.isDestroyed()) sender.send(IPC.texEvent, texEvent)
       }
-    })
+    }, manual !== false)
   })
 
-  ipcMain.handle(IPC.texStop, (_event, root: unknown) => {
-    if (typeof root === 'string') stopTexBuild(root)
+  ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
+    if (typeof root !== 'string') return
+    const workspace = requireWorkspace()
+    const absolute = await localized(() => resolveInside(workspace, root)).catch(() => null)
+    if (absolute) stopTexBuild(absolute)
   })
 
   ipcMain.handle(IPC.texTool, () => findTexTool(settings))

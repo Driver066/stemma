@@ -58,14 +58,22 @@ export async function findTexTool(settings: Settings): Promise<TexToolInfo> {
 
 interface Build {
   id: number
+  /** The workspace path of the document. */
+  root: string
   child: ChildProcess | null
   stopped: boolean
+  /** Whether the build under way was asked for by hand. */
+  manual: boolean
   /** Another build of the same document is wanted once this one is over: for this file. */
   again: string | null
+  againManual: boolean
 }
 
 let nextId = 1
-/** The builds under way, by the workspace path of the document. */
+/**
+ * The builds under way, by the absolute path of the document: a workspace
+ * path alone could name a document of the folder that was open before.
+ */
 const builds = new Map<string, Build>()
 
 /**
@@ -88,7 +96,7 @@ async function rootOf(file: string, context: TexContext): Promise<{ root: string
 }
 
 /** Builds the document that `file` belongs to. Resolves to the build's id. */
-export async function buildTex(file: string, context: TexContext): Promise<number> {
+export async function buildTex(file: string, context: TexContext, manual = true): Promise<number> {
   if (!isTexFile(file)) throw new Error('Not a LaTeX file')
   const id = nextId++
   let target: { root: string; absolute: string }
@@ -96,33 +104,52 @@ export async function buildTex(file: string, context: TexContext): Promise<numbe
     target = await rootOf(file, context)
   } catch (error) {
     const note = errorMessage(error)
-    context.send({ kind: 'start', id, file, root: file, command: '' })
-    context.send(endEvent(id, file, file, { note, ms: 0 }))
+    context.send({ kind: 'start', id, file, root: file, command: '', manual })
+    context.send(endEvent(id, file, file, manual, { note, ms: 0 }))
     return id
   }
-  const running = builds.get(target.root)
+  const running = builds.get(target.absolute)
   if (running) {
     running.again = file
+    running.againManual ||= manual
     return running.id
   }
-  const build: Build = { id, child: null, stopped: false, again: null }
-  builds.set(target.root, build)
+  const build: Build = {
+    id,
+    root: target.root,
+    child: null,
+    stopped: false,
+    manual,
+    again: null,
+    againManual: false
+  }
+  builds.set(target.absolute, build)
   void (async () => {
     let wanted: string | null = file
-    while (wanted !== null) {
-      await execute(build, wanted, target, context)
-      wanted = build.stopped ? null : build.again
-      build.again = null
-      if (wanted !== null) build.id = nextId++
+    try {
+      while (wanted !== null) {
+        try {
+          await execute(build, wanted, target, context)
+        } catch (error) {
+          // Such as a build folder that cannot be made: the build ends, saying why.
+          context.send(endEvent(build.id, wanted, target.root, build.manual, { note: errorMessage(error) }))
+        }
+        wanted = build.stopped ? null : build.again
+        build.manual = build.againManual
+        build.again = null
+        build.againManual = false
+        if (wanted !== null) build.id = nextId++
+      }
+    } finally {
+      builds.delete(target.absolute)
     }
-    builds.delete(target.root)
   })()
   return id
 }
 
-/** Stops the build of a document, if one is under way. */
-export function stopTexBuild(root: string): void {
-  const build = builds.get(root)
+/** Stops the build of a document, by its absolute path, if one is under way. */
+export function stopTexBuild(absolute: string): void {
+  const build = builds.get(absolute)
   if (!build) return
   build.stopped = true
   build.again = null
@@ -137,6 +164,7 @@ function endEvent(
   id: number,
   file: string,
   root: string,
+  manual: boolean,
   parts: Partial<Extract<TexEvent, { kind: 'end' }>>
 ): TexEvent {
   return {
@@ -144,6 +172,7 @@ function endEvent(
     id,
     file,
     root,
+    manual,
     ok: false,
     stopped: false,
     pdf: null,
@@ -162,15 +191,15 @@ async function execute(
   context: TexContext
 ): Promise<void> {
   const { send, settings, messages } = context
-  const { id } = build
+  const { id, manual } = build
   const { root, absolute } = target
   const started = Date.now()
   const finish = (parts: Partial<Extract<TexEvent, { kind: 'end' }>>): void =>
-    send(endEvent(id, file, root, { ms: Date.now() - started, ...parts }))
+    send(endEvent(id, file, root, manual, { ms: Date.now() - started, ...parts }))
 
   const tool = await findTexTool(settings)
   if (!tool.path) {
-    send({ kind: 'start', id, file, root, command: tool.command })
+    send({ kind: 'start', id, file, root, command: tool.command, manual })
     finish({ note: messages.notFound(tool.command) })
     return
   }
@@ -189,7 +218,7 @@ async function execute(
   const engine: TexEngine = texDirectives(text).program ?? settings.texEngine
   const step = texBuildStep({ tool: settings.texTool as TexTool, engine, command: tool.path, file: name, outDir })
   const shown = { ...step, command: tool.command, args: step.args.map((arg) => arg.replace(outDir, '…')) }
-  send({ kind: 'start', id, file, root, command: showCommand(shown) })
+  send({ kind: 'start', id, file, root, command: showCommand(shown), manual })
 
   const pdfBuilt = path.join(outDir, `${stem}.pdf`)
   const before = await mtime(pdfBuilt)
@@ -197,6 +226,12 @@ async function execute(
   env.PATH = [env.PATH ?? '', ...EXTRA_PATH].join(path.delimiter)
   const realRoot = await fs.realpath(context.root).catch(() => context.root)
   const rewrite = pathRewriter([context.root, realRoot], [outDir])
+
+  // Stopped while getting ready: the tool is not started at all.
+  if (build.stopped) {
+    finish({ stopped: true })
+    return
+  }
 
   let output = ''
   let code: number | null = null
@@ -243,16 +278,20 @@ async function execute(
     await Promise.all(found.map((problem) => withPath(problem, { dir, absolute, root, single }, context)))
   )
 
-  // TeX usually writes a PDF even past an error, as Overleaf shows it.
+  // TeX usually writes a PDF even past an error, as Overleaf shows it. A
+  // successful build may also have found the PDF up to date and left it.
   let pdf: string | null = null
   const after = await mtime(pdfBuilt)
-  if (after !== null && after !== before) {
+  if (after !== null && (after !== before || code === 0)) {
     const destination = path.join(dir, `${stem}.pdf`)
     const temporary = `${destination}.stemma-tmp`
     try {
-      await fs.copyFile(pdfBuilt, temporary)
-      // In one step, so that a viewer never reads half a file.
-      await fs.rename(temporary, destination)
+      // Copied only when it changed, or when the copy beside the source is gone.
+      if (after !== before || (await mtime(destination)) === null) {
+        await fs.copyFile(pdfBuilt, temporary)
+        // In one step, so that a viewer never reads half a file.
+        await fs.rename(temporary, destination)
+      }
       pdf = path.posix.join(path.posix.dirname(root), `${stem}.pdf`).replace(/^\.\//, '')
     } catch (error) {
       await fs.rm(temporary, { force: true }).catch(() => undefined)

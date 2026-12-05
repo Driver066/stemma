@@ -30,8 +30,12 @@ export interface TexProblem {
 }
 
 export type TexEvent =
-  /** A build began. `file` is the file it was asked for; `root` the document that is built. */
-  | { kind: 'start'; id: number; file: string; root: string; command: string }
+  /**
+   * A build began. `file` is the file it was asked for; `root` the document
+   * that is built. `manual` says that it was asked for by hand rather than
+   * by a save, so that the interface shows its outcome.
+   */
+  | { kind: 'start'; id: number; file: string; root: string; command: string; manual: boolean }
   /**
    * The build is over. `pdf` is the workspace path of the PDF that it wrote
    * or brought up to date, if any. `note` is a message of Stemma's own,
@@ -42,6 +46,7 @@ export type TexEvent =
       id: number
       file: string
       root: string
+      manual: boolean
       ok: boolean
       stopped: boolean
       pdf: string | null
