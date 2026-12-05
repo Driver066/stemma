@@ -64,6 +64,44 @@ test('opens each file in one tab and reuses it', async () => {
   )
 })
 
+test('takes a tab closed from the overflow list out of the list', async () => {
+  const names = Array.from(
+    { length: 10 },
+    (_, i) => `MATH_5520H_Midterm2_Chapter_${i + 1}_Solutions.md`
+  )
+  for (const name of names) await fs.writeFile(path.join(workspace, name), `# ${name}\n`)
+  for (const name of names) {
+    await page.getByRole('treeitem', { name, exact: true }).click()
+    await expect(editor(name)).toBeVisible()
+  }
+
+  // The tabs do not fit, so the rest are in a list behind the chevron.
+  await page.locator('.dv-tabs-overflow-dropdown-root').click()
+  const list = page.locator('.dv-tabs-overflow-container')
+  const rows = list.locator('.dv-tab')
+  const count = await rows.count()
+  expect(count).toBeGreaterThan(1)
+
+  const first = rows.first()
+  const closed = (await first.locator('.editor-tab-name').textContent()) ?? ''
+  await first.hover()
+  await first.locator('.editor-tab-close').click()
+
+  // The tab is gone from the header and from the list, which stays open.
+  await expect(
+    page.locator('.dv-tabs-container .editor-tab-name', { hasText: closed })
+  ).toHaveCount(0)
+  await expect(rows).toHaveCount(count - 1)
+  await expect(list.locator('.editor-tab-name', { hasText: closed })).toHaveCount(0)
+
+  // Closing the last row hides the list.
+  while ((await rows.count()) > 0) {
+    await rows.first().hover()
+    await rows.first().locator('.editor-tab-close').click()
+  }
+  await expect(list).toHaveCount(0)
+})
+
 test('does not overwrite a file that changed on disk', async () => {
   await page.getByRole('treeitem', { name: 'README.md' }).click()
   const panel = editor('README.md')
