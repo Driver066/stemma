@@ -52,6 +52,10 @@ export interface WorkspaceInfo {
   root: string
   /** The folder name, shown in the title bar. */
   name: string
+  /** True for the sandbox, a temporary folder of samples that is deleted when it is left. */
+  sandbox?: boolean
+  /** A note to open as the folder opens, such as the sandbox's guide to itself. */
+  startFile?: string
 }
 
 export interface DirEntry {
@@ -101,6 +105,7 @@ export interface TextSearchResult {
 export type MenuCommand =
   | 'save'
   | 'open-folder'
+  | 'open-sandbox'
   | 'toggle-sidebar'
   | 'new-file'
   | 'settings'
@@ -150,6 +155,13 @@ export interface StemmaApi {
     current(): Promise<WorkspaceInfo | null>
     /** Shows the folder picker. Resolves to null if the user cancels. */
     pick(): Promise<WorkspaceInfo | null>
+    /** Opens a new sandbox in the interface language. */
+    openSandbox(): Promise<WorkspaceInfo>
+    /**
+     * Leaves the sandbox, which is deleted, for the folder that was open
+     * before it, or for none.
+     */
+    leaveSandbox(): Promise<WorkspaceInfo | null>
   }
   fs: {
     list(dir: string): Promise<DirEntry[]>
@@ -394,6 +406,8 @@ export const IPC = {
   historyFiles: 'history:files',
   workspaceCurrent: 'workspace:current',
   workspacePick: 'workspace:pick',
+  workspaceSandbox: 'workspace:sandbox',
+  workspaceLeaveSandbox: 'workspace:leave-sandbox',
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',

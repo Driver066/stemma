@@ -56,6 +56,7 @@ import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
+import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import {
@@ -145,7 +146,41 @@ async function isDirectory(dir: string): Promise<boolean> {
 }
 
 function workspaceInfo(root: string): WorkspaceInfo {
-  return { root, name: path.basename(root) }
+  return { root, name: path.basename(root), ...(isSandbox(root) ? { sandbox: true } : {}) }
+}
+
+/** Where the sandbox's samples are: a folder per language. */
+const SANDBOX_SOURCE = app.isPackaged
+  ? path.join(process.resourcesPath, 'sandbox')
+  : path.join(__dirname, '../../sandbox')
+
+/**
+ * Deletes the sandbox at `root`, if it is one, with its file history. What
+ * runs in it is stopped first, since Windows does not delete a folder that
+ * a program works in.
+ */
+function leaveSandbox(root: string | null): void {
+  if (root === null || !isSandbox(root)) return
+  stopAllRuns()
+  stopAllKernels()
+  stopAllTexBuilds()
+  killAllTerminals()
+  removeSandbox(root)
+  try {
+    historyStore().forget(root)
+  } catch (error) {
+    console.error('Could not delete the history of the sandbox', error)
+  }
+}
+
+/** Closes the open workspace, leaving none open. */
+function clearWorkspace(): void {
+  stopWatching?.()
+  stopWatching = null
+  stopServers()
+  const left = workspaceRoot
+  workspaceRoot = null
+  leaveSandbox(left)
 }
 
 /** Makes `root` the open workspace and reports changes on disk inside it to the page. */
@@ -153,7 +188,9 @@ function setWorkspace(root: string): void {
   stopWatching?.()
   const changed = root !== workspaceRoot
   if (changed) stopServers()
+  const left = workspaceRoot
   workspaceRoot = root
+  if (changed) leaveSandbox(left)
   // A virtual environment of the folder is among the Pythons, so they are looked for again.
   if (changed && (pythons !== null || pythonSearch !== null)) {
     pythons = null
@@ -222,6 +259,25 @@ function registerIpc(): void {
     setWorkspace(picked)
     await saveState({ lastWorkspace: picked })
     return workspaceInfo(picked)
+  })
+
+  // The sandbox is never remembered as the last workspace, so that leaving
+  // it, or the next start, returns to the folder that was open before.
+  ipcMain.handle(IPC.workspaceSandbox, async () => {
+    const language = sandboxLanguage(locale)
+    const root = await createSandbox(language, { source: SANDBOX_SOURCE })
+    setWorkspace(root)
+    return { ...workspaceInfo(root), startFile: START_NOTE[language] }
+  })
+
+  ipcMain.handle(IPC.workspaceLeaveSandbox, async () => {
+    const before = process.env.STEMMA_WORKSPACE ?? (await loadState()).lastWorkspace
+    if (before && !isSandbox(before) && (await isDirectory(before))) {
+      setWorkspace(before)
+      return workspaceInfo(before)
+    }
+    clearWorkspace()
+    return null
   })
 
   ipcMain.on(IPC.locale, (event) => {
@@ -884,6 +940,10 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('open-folder')
         },
         {
+          label: t('menu.openSandbox'),
+          click: () => sendMenuCommand('open-sandbox')
+        },
+        {
           label: t('menu.goToFile'),
           accelerator: 'CmdOrCtrl+P',
           click: () => sendMenuCommand('quick-open')
@@ -1235,6 +1295,7 @@ function serveFiles(): void {
 
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
+  removeLeftSandboxes()
   settings = await loadSettings(settingsFile())
   locale = chooseLocale(settings)
   t = createTranslator(locale)
@@ -1262,6 +1323,7 @@ app.on('will-quit', () => {
   stopAllTexBuilds()
   killAllTerminals()
   stopServers()
+  leaveSandbox(workspaceRoot)
 })
 
 app.on('window-all-closed', () => {

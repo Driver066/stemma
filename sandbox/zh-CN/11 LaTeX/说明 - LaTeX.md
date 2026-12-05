@@ -1,0 +1,23 @@
+## 编译 .tex
+
+打开 `example.tex`，按 Cmd/Ctrl+Enter 编译。PDF 在右边分栏打开，之后每次保存都会自动重新编译，PDF 停在原来的位置。
+
+- 编译器用 latexmk 或 Tectonic，在「设置 > LaTeX」里选。电脑上要先装其中一个（例如 MacTeX，或 `brew install tectonic`）。
+- 文件开头的 `% !TeX program = xelatex` 指定引擎，`% !TeX root = main.tex` 指定主文件。
+- 菜单栏的 LaTeX 菜单里有引擎、常用环境、文档模板和文档。
+
+> [!example] 试一试
+> 1. 编译 `example.tex`，找到写着「去掉下一行开头的 %」的注释，照做后保存：错误会标在那一行上，下方面板的「LaTeX」里列出全部错误和警告。
+> 2. 把光标放在某一段，按 Opt+Cmd+J（Windows：Ctrl+Alt+J），或点编译按钮旁边的按钮：PDF 里会标出这一行对应的位置。
+> 3. 在 PDF 上按住 Cmd/Ctrl 点一处，会跳回源码里对应的那一行（SyncTeX）。
+> 4. `ctex-example.tex` 是中文文档，要用 XeLaTeX（文件开头已经写好）。
+
+> [!info] 文件名
+> 用 pdfLaTeX 时，`.tex` 文件名最好只用英文字母和数字，所以这里的文件名是英文的。
+
+## 把笔记导出为 LaTeX
+
+打开 [[导出练习]]，用「文件 > 导出为 LaTeX」：旁边会生成同名的 `.tex` 并打开，可以直接编译。
+
+- 「设置 > LaTeX」里可以编辑导出方案：文档类、导言区、引擎、每级标题用什么命令、块公式和代码块怎么写、每种 callout 变成什么环境。
+- 自带两个方案：英文 article，和用 ctex + XeLaTeX 的中文方案。笔记里有中文而方案不支持中文时，会自动换成中文方案。

@@ -32,7 +32,9 @@ const api: StemmaApi = {
   },
   workspace: {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
-    pick: () => ipcRenderer.invoke(IPC.workspacePick)
+    pick: () => ipcRenderer.invoke(IPC.workspacePick),
+    openSandbox: () => ipcRenderer.invoke(IPC.workspaceSandbox),
+    leaveSandbox: () => ipcRenderer.invoke(IPC.workspaceLeaveSandbox)
   },
   fs: {
     list: (dir) => ipcRenderer.invoke(IPC.fsList, dir),

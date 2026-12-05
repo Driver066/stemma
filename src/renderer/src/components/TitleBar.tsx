@@ -10,6 +10,8 @@ interface TitleBarProps {
   onOpenSettings?: () => void
   /** Opens the search box. Absent while no folder is open. */
   onSearch?: () => void
+  /** Present while the sandbox is open: deletes it and returns to the folder before. */
+  onLeaveSandbox?: () => void
 }
 
 /**
@@ -22,7 +24,8 @@ export function TitleBar({
   sidebarVisible,
   onToggleSidebar,
   onOpenSettings,
-  onSearch
+  onSearch,
+  onLeaveSandbox
 }: TitleBarProps) {
   useLocale()
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
@@ -60,6 +63,14 @@ export function TitleBar({
           </button>
         ) : (
           <div className="title-bar-title">{title ?? 'Stemma'}</div>
+        )}
+        {onLeaveSandbox && (
+          <div className="sandbox-badge" title={t('sandbox.hint')}>
+            <span className="sandbox-badge-label">{t('sandbox.badge')}</span>
+            <button type="button" title={t('sandbox.leaveHint')} onClick={onLeaveSandbox}>
+              {t('sandbox.leave')}
+            </button>
+          </div>
         )}
       </div>
       <button

@@ -1,0 +1,158 @@
+import { spawnSync } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FileHistory } from '../../src/main/history'
+import {
+  createSandbox,
+  isSandbox,
+  removeLeftSandboxes,
+  removeSandbox,
+  sandboxLanguage,
+  START_NOTE
+} from '../../src/main/sandbox'
+import type { SandboxLanguage } from '../../src/main/sandbox'
+import { findMarkdownLinks, findWikiLinks, lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../src/shared/links'
+
+const SOURCE = path.join(__dirname, '../../sandbox')
+const LANGUAGES: SandboxLanguage[] = ['en', 'zh-CN']
+
+/** Links in the samples that lead nowhere on purpose: following them makes the note. */
+const NEW_NOTES = new Set(['A new note', '一篇新笔记'])
+
+let temp: string
+
+beforeEach(async () => {
+  temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-sandbox-test-')))
+})
+
+afterEach(async () => {
+  await fs.rm(temp, { recursive: true, force: true })
+})
+
+/** Every file under `root`, as workspace paths with forward slashes. */
+async function filesIn(root: string): Promise<string[]> {
+  const entries = await fs.readdir(root, { recursive: true, withFileTypes: true })
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .sort()
+}
+
+describe('the sandbox', () => {
+  it('is written in the language of the interface, English for any other', () => {
+    expect(sandboxLanguage('zh-CN')).toBe('zh-CN')
+    expect(sandboxLanguage('zh')).toBe('zh-CN')
+    expect(sandboxLanguage('en')).toBe('en')
+    expect(sandboxLanguage('fr')).toBe('en')
+  })
+
+  it('copies the samples into a temporary folder named for the title bar', async () => {
+    const root = await createSandbox('zh-CN', { source: SOURCE, temp })
+    expect(path.basename(root)).toBe('Stemma 测试沙盒')
+    expect(path.dirname(path.dirname(root))).toBe(temp)
+    expect(await filesIn(root)).toEqual(await filesIn(path.join(SOURCE, 'zh-CN')))
+    expect(isSandbox(root)).toBe(true)
+
+    const english = await createSandbox('en', { source: SOURCE, temp })
+    expect(path.basename(english)).toBe('Stemma Sandbox')
+    expect(english).not.toBe(root)
+  })
+
+  it('deletes a sandbox and nothing that is not one', async () => {
+    const root = await createSandbox('en', { source: SOURCE, temp })
+    removeSandbox(root)
+    await expect(fs.stat(path.dirname(root))).rejects.toThrow()
+
+    const folder = path.join(temp, 'notes', 'Stemma Sandbox')
+    await fs.mkdir(folder, { recursive: true })
+    expect(isSandbox(folder)).toBe(false)
+    removeSandbox(folder)
+    expect((await fs.stat(folder)).isDirectory()).toBe(true)
+    expect(isSandbox(null)).toBe(false)
+  })
+
+  it('deletes at start the sandboxes of apps that are gone, and keeps those of apps still open', async () => {
+    const mine = await createSandbox('en', { source: SOURCE, temp })
+    const open = await createSandbox('en', { source: SOURCE, temp })
+    const gone = await createSandbox('en', { source: SOURCE, temp })
+    // A process that has ended, and one that is running: this test's parent.
+    const ended = spawnSync(process.execPath, ['-e', '0']).pid
+    await fs.writeFile(path.join(path.dirname(gone), 'stemma-sandbox.json'), JSON.stringify({ pid: ended }))
+    await fs.writeFile(path.join(path.dirname(open), 'stemma-sandbox.json'), JSON.stringify({ pid: process.ppid }))
+    // Named alike, but not made by Stemma.
+    const other = path.join(temp, 'stemma-sandbox-other')
+    await fs.mkdir(other)
+
+    removeLeftSandboxes(temp)
+    expect(isSandbox(mine)).toBe(true)
+    expect(isSandbox(open)).toBe(true)
+    await expect(fs.stat(path.dirname(gone))).rejects.toThrow()
+    expect((await fs.stat(other)).isDirectory()).toBe(true)
+  })
+
+  it('forgets the file history of a sandbox that was left', async () => {
+    const folder = path.join(temp, 'history')
+    const history = new FileHistory({ folder, intervalMs: 0, keepMs: 60_000, keepCount: 10 })
+    await history.record('/sandbox', 'a.md', 'text', Date.now())
+    await history.record('/vault', 'a.md', 'text', Date.now())
+    history.forget('/sandbox')
+    expect(await history.list('/sandbox', 'a.md')).toEqual([])
+    expect(await history.list('/vault', 'a.md')).toHaveLength(1)
+  })
+})
+
+describe.each(LANGUAGES)('the samples in %s', (language) => {
+  const root = path.join(SOURCE, language)
+
+  it('open on a note that exists, with a guide in every folder', async () => {
+    const files = await filesIn(root)
+    expect(files).toContain(START_NOTE[language])
+    const folders = (await fs.readdir(root, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name)
+    expect(folders.length).toBeGreaterThan(10)
+    const guide = (folder: string) => `${language === 'en' ? 'Guide' : '说明'} - ${folder.slice(3)}.md`
+    for (const folder of folders) expect(files, folder).toContain(`${folder}/${guide(folder)}`)
+  })
+
+  it('have the same folders in both languages', async () => {
+    const numbers = async (lang: SandboxLanguage) =>
+      (await fs.readdir(path.join(SOURCE, lang))).filter((name) => /^\d\d /.test(name)).map((name) => name.slice(0, 2))
+    expect(await numbers(language)).toEqual(await numbers('en'))
+  })
+
+  it('link only to files and headings that exist', async () => {
+    const files = await filesIn(root)
+    const broken: string[] = []
+    for (const note of files.filter((file) => file.endsWith('.md'))) {
+      const text = await fs.readFile(path.join(root, note), 'utf8')
+      for (const link of findWikiLinks(text)) {
+        if (NEW_NOTES.has(link.target)) continue
+        const target = resolveWikiTarget(link.target, note, files)
+        if (target === null) {
+          broken.push(`${note}: [[${link.target}]]`)
+          continue
+        }
+        if (link.heading && target.endsWith('.md')) {
+          const linked = await fs.readFile(path.join(root, target), 'utf8')
+          if (lineOfSubpath(linked, link.heading) === null) broken.push(`${note}: [[${link.target}#${link.heading}]]`)
+        }
+      }
+      for (const link of findMarkdownLinks(text)) {
+        if (resolveMarkdownAddress(link.address, note, files) === null) broken.push(`${note}: (${link.address})`)
+      }
+    }
+    expect(broken).toEqual([])
+  })
+
+  it('have notebooks that read as JSON', async () => {
+    const notebooks = (await filesIn(root)).filter((file) => file.endsWith('.ipynb'))
+    expect(notebooks).toHaveLength(1)
+    for (const notebook of notebooks) {
+      const parsed = JSON.parse(await fs.readFile(path.join(root, notebook), 'utf8')) as { nbformat: number }
+      expect(parsed.nbformat).toBe(4)
+    }
+  })
+})

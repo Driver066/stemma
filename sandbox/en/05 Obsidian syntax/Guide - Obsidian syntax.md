@@ -1,0 +1,15 @@
+Stemma reads what notes in an Obsidian vault commonly use, the same way in the editor and in exported PDF and LaTeX. Open [[Syntax samples]] beside this guide.
+
+| Written | What it does |
+| --- | --- |
+| `==highlight==` | ==highlight== |
+| `%%comment%%` | Seen only while editing; left out of exports |
+| `[^1]` and `^[inline note]` | Footnotes, shown as raised numbers that lead to their text |
+| `#tag` | A tag; typing `#` suggests the tags already in the vault |
+| `^block-id` | A block id: `[[note#^block-id]]` links to that block |
+| `<u>underline</u>`, `<br>`, `<sup>`, `<sub>` | Formatting HTML |
+
+> [!example] Try it
+> 1. Hold Cmd/Ctrl with the mouse over a footnote number: its text shows.
+> 2. At the end of [[Syntax samples]], type `#` to see tags suggested.
+> 3. Export [[Syntax samples]] with File > Export to PDF… and see the comments gone and the footnotes at the foot of the page.

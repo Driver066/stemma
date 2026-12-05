@@ -1,0 +1,51 @@
+% 用 Cmd/Ctrl+Enter 编译。
+\documentclass{article}
+\usepackage{amsmath, amssymb}
+\usepackage{hyperref}
+
+\title{A Stemma Sandbox Document}
+\author{Stemma}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Projectile motion}
+
+A body thrown with speed $v_0$ at an angle $\theta$ above the ground reaches the height
+\begin{equation}
+  h = \frac{v_0^2 \sin^2\theta}{2g}
+  \label{eq:height}
+\end{equation}
+and lands at the distance
+\begin{equation}
+  R = \frac{v_0^2 \sin 2\theta}{g}.
+\end{equation}
+By \eqref{eq:height}, the height is greatest when $\theta = 90^\circ$.
+
+% 去掉下一行开头的 %，保存后看错误标注。
+% The range is largest at $\theta = 45^\circ
+
+\section{A short table}
+
+\begin{center}
+\begin{tabular}{ccc}
+  $\theta$ & $\sin\theta$ & $\cos\theta$ \\ \hline
+  $0$ & $0$ & $1$ \\
+  $\pi/6$ & $1/2$ & $\sqrt{3}/2$ \\
+  $\pi/4$ & $\sqrt{2}/2$ & $\sqrt{2}/2$ \\
+  $\pi/2$ & $1$ & $0$
+\end{tabular}
+\end{center}
+
+\section{Something longer}
+
+Put the cursor in this paragraph and press Opt+Cmd+J (Ctrl+Alt+J) to find it in the PDF.
+Then Cmd/Ctrl+click a word in the PDF to come back here.
+
+\begin{align}
+  \nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0}, &
+  \nabla \times \mathbf{B} &= \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}.
+\end{align}
+
+\end{document}
