@@ -12,9 +12,12 @@ formulas:
       - latex: T = T_{C} + 273.15
       - latex: T_{F} = \frac{9}{5} T_{C} + 32
     symbols:
-      T: temperature in kelvin | 开氏温度 [K]
+      T: temperature in kelvin | 开氏温度
       T_{C}: temperature in degrees Celsius | 摄氏温度
       T_{F}: temperature in degrees Fahrenheit | 华氏温度
+    note:
+      en: The scales start from different zeros, so these are numbers on each scale, not quantities with a unit. A change of 1 K is a change of 1 °C, or 1.8 °F.
+      zh: 各温标零点不同，这里是各温标上的读数，不带单位换算。变化 1 K 等于变化 1 °C，或 1.8 °F。
 
   - id: heat-capacity
     name: { en: Specific heat and latent heat, zh: 比热容和潜热 }
