@@ -26,7 +26,6 @@ import { getSettings, updateSettings } from './settings'
 import {
   cursorLine,
   newTerminal,
-  pasteInto,
   selectTerminal,
   terminalAlive,
   typeInto
@@ -229,9 +228,23 @@ async function runSelection(path: string): Promise<void> {
   if (!code.trim()) return
   const id = await pythonPrompt(path)
   if (id === null) return
-  pasteInto(id, code)
-  // A block that spans lines ends with an empty line.
-  typeInto(id, code.includes('\n') ? '\r\r' : '\r')
+  sendToPython(id, code)
+}
+
+/**
+ * Sends code to the Python prompt. Code of several lines goes as one line
+ * that runs it, since how a prompt takes pasted lines differs between
+ * Python versions: 3.13 and later indent by themselves and need the block
+ * ended in their own way.
+ */
+function sendToPython(id: number, code: string): void {
+  // A plain line is typed as it is, so that the prompt shows the value of an expression.
+  if (!code.includes('\n') && !/^(for|while|if|with|def|class|try|async)\b/.test(code)) {
+    typeInto(id, `${code}\r`)
+    return
+  }
+  // A JSON string is also a Python string.
+  typeInto(id, `exec(compile(${JSON.stringify(code + '\n')}, "<selection>", "exec"))\r`)
 }
 
 // ---------------------------------------------------------------------------

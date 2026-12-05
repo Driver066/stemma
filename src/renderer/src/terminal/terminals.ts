@@ -168,11 +168,6 @@ export function typeInto(id: number, text: string): void {
   window.stemma.terminal.write(id, text)
 }
 
-/** Pastes text into a terminal, marked as a paste for programs that ask for that. */
-export function pasteInto(id: number, text: string): void {
-  tabOf(id)?.terminal.paste(text)
-}
-
 /** The line of a terminal's screen that the cursor is on. */
 export function cursorLine(id: number): string {
   const buffer = tabOf(id)?.terminal.buffer.active
