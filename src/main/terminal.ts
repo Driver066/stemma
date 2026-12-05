@@ -67,11 +67,13 @@ function allowSpawnHelper(): Promise<void> {
 async function prepareSpawnHelper(): Promise<void> {
   if (process.platform !== 'darwin') return
   try {
-    const root = path.join(path.dirname(require.resolve('node-pty')), '..')
+    // In a packaged app the helper is the unpacked copy beside app.asar, as node-pty itself finds it.
+    const root = path.join(path.dirname(require.resolve('node-pty')), '..').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked')
     for (const dir of [`prebuilds/darwin-${process.arch}`, 'build/Release']) {
       const helper = path.join(root, dir, 'spawn-helper')
       const stat = await fs.stat(helper).catch(() => null)
-      if (stat && (stat.mode & 0o111) === 0) await fs.chmod(helper, stat.mode | 0o755)
+      // The packaged app is given it when built; this is for running from the source.
+      if (stat && (stat.mode & 0o111) === 0) await fs.chmod(helper, stat.mode | 0o755).catch(() => undefined)
     }
   } catch (error) {
     console.error('Could not prepare the terminal helper:', error)

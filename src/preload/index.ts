@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { KernelEvent } from '../shared/kernel'
+import type { DocsEvent } from '../shared/docs'
 import type { RunEvent } from '../shared/run'
 import type { TexEvent } from '../shared/latex'
 import type { Settings } from '../shared/settings'
@@ -137,6 +138,20 @@ const api: StemmaApi = {
   },
   functions: {
     scan: () => ipcRenderer.invoke(IPC.functionsScan)
+  },
+  docs: {
+    list: () => ipcRenderer.invoke(IPC.docsList),
+    install: (id) => ipcRenderer.invoke(IPC.docsInstall, id),
+    installFromFile: (id) => ipcRenderer.invoke(IPC.docsInstallFromFile, id),
+    stop: (id) => ipcRenderer.invoke(IPC.docsStop, id),
+    remove: (id) => ipcRenderer.invoke(IPC.docsRemove, id),
+    search: (query, only) => ipcRenderer.invoke(IPC.docsSearch, query, only),
+    inspect: (name) => ipcRenderer.invoke(IPC.docsInspect, name),
+    onEvent(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, docsEvent: DocsEvent): void => listener(docsEvent)
+      ipcRenderer.on(IPC.docsEvent, handler)
+      return () => ipcRenderer.removeListener(IPC.docsEvent, handler)
+    }
   },
   onMenuCommand(listener) {
     const handler = (_event: Electron.IpcRendererEvent, command: MenuCommand): void =>

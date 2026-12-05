@@ -13,12 +13,15 @@ import { ModeButton } from './ModeButton'
 import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
 import { NotebookPanel } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
+import { DocsPanel } from './DocsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
   activeFile(): string | null
   /** Opens the settings in a tab, or brings that tab to the front. */
   openSettings(): void
+  /** Opens the documentation in a tab, or brings that tab to the front. */
+  openDocs(): void
 }
 
 interface WorkspaceProps {
@@ -31,6 +34,7 @@ interface WorkspaceProps {
 const components = {
   editor: EditorPanel,
   settings: SettingsPanel,
+  docs: DocsPanel,
   image: ImagePanel,
   pdf: PdfPanel,
   notebook: NotebookPanel
@@ -38,6 +42,7 @@ const components = {
 
 /** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'
+const DOCS_TAB_ID = 'docs'
 
 /** The path of the file a panel shows. */
 function pathOf(panel: { params?: unknown }): string | null {
@@ -131,6 +136,13 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         const existing = api.getPanel(SETTINGS_TAB_ID)
         if (existing) existing.api.setActive()
         else api.addPanel({ id: SETTINGS_TAB_ID, component: 'settings', title: t('settings.title') })
+      },
+      openDocs() {
+        const api = apiRef.current
+        if (!api) return
+        const existing = api.getPanel(DOCS_TAB_ID)
+        if (existing) existing.api.setActive()
+        else api.addPanel({ id: DOCS_TAB_ID, component: 'docs', title: t('docs.title') })
       },
       movePath(from, to) {
         for (const panel of apiRef.current?.panels ?? []) {

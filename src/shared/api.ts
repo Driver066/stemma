@@ -9,6 +9,7 @@ import type { SearchKind } from './fileSearch'
 import type { MenuContext } from './languageMenu'
 import type { Formula } from './formulas/model'
 import type { FunctionEntry } from './functions'
+import type { DocsEvent, DocsHit, DocsId, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelStart } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
@@ -281,6 +282,21 @@ export interface StemmaApi {
      */
     scan(): Promise<FileFunctions[]>
   }
+  docs: {
+    /** The documentation sets, whether each is on the computer, and any download under way. */
+    list(): Promise<DocsSource[]>
+    /** Downloads a set; how it goes arrives as events. */
+    install(id: DocsId): Promise<void>
+    /** Asks for a zip of a set that was downloaded by hand, and unpacks it. Resolves to false if none was picked. */
+    installFromFile(id: DocsId): Promise<boolean>
+    stop(id: DocsId): Promise<void>
+    remove(id: DocsId): Promise<void>
+    /** Names in the sets on the computer, best first; in one set with `only`. */
+    search(query: string, only?: DocsId): Promise<DocsHit[]>
+    /** What an installed Python package says about a dotted name, or null. */
+    inspect(name: string): Promise<PackageDoc | null>
+    onEvent(listener: (event: DocsEvent) => void): () => void
+  }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   menu: {
@@ -400,5 +416,13 @@ export const IPC = {
   kernelStop: 'kernel:stop',
   kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan',
-  functionsScan: 'functions:scan'
+  functionsScan: 'functions:scan',
+  docsList: 'docs:list',
+  docsInstall: 'docs:install',
+  docsInstallFromFile: 'docs:install-from-file',
+  docsStop: 'docs:stop',
+  docsRemove: 'docs:remove',
+  docsSearch: 'docs:search',
+  docsInspect: 'docs:inspect',
+  docsEvent: 'docs:event'
 } as const
