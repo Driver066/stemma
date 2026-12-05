@@ -88,6 +88,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const [inputRequest, setInputRequest] = useState<InputRequest | null>(null)
 
   const container = useRef<HTMLDivElement>(null)
+  const focusRequest = useRef(0)
   const notebookRef = useRef<Notebook | null>(null)
   const cellsRef = useRef<NotebookCell[]>([])
   const views = useRef(new Map<string, EditorView>()).current
@@ -397,6 +398,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   // -------------------------------------------------------------- Cells
 
   const focusCell = (id: string, edit: boolean, at: 'start' | 'end' | 'keep' = 'keep'): void => {
+    // A later request, such as Escape right after a new cell, wins over one still waiting for its cell.
+    const request = ++focusRequest.current
+    const current = (): boolean => request === focusRequest.current
     setSelected(id)
     const cell = cellsRef.current.find((value) => value.id === id)
     if (!edit) {
@@ -407,13 +411,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       if (now) {
         now.focus({ preventScroll: true })
         now.scrollIntoView({ block: 'nearest' })
-      } else requestAnimationFrame(() => element()?.focus())
+      } else
+        requestAnimationFrame(() => {
+          if (current()) element()?.focus()
+        })
       return
     }
     if (cell?.cell_type === 'markdown') setUnrendered((set) => (set.has(id) ? set : new Set(set).add(id)))
     setEditing(id)
     // The editor of a Markdown cell may only appear with the next render.
     const focus = (tries: number): void => {
+      if (!current()) return
       const view = views.get(id)
       if (!view) {
         if (tries > 0) requestAnimationFrame(() => focus(tries - 1))

@@ -226,10 +226,17 @@ async function runSelection(path: string): Promise<void> {
   const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
   code = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
   if (!code.trim()) return
-  const id = await pythonPrompt(path)
-  if (id === null) return
-  sendToPython(id, code)
+  // Code goes to Python in the order it was sent, also while Python is
+  // still starting for the code sent before.
+  const send = pythonQueue.then(async () => {
+    const id = await pythonPrompt(path)
+    if (id !== null) sendToPython(id, code)
+  })
+  pythonQueue = send.catch(() => undefined)
+  await send
 }
+
+let pythonQueue: Promise<void> = Promise.resolve()
 
 /**
  * Sends code to the Python prompt. Code of several lines goes as one line
