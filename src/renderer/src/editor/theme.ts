@@ -5,6 +5,7 @@ import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
+import { mathHighlight } from './mathHighlight'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
@@ -190,6 +191,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         baseTheme,
         syntaxHighlighting(highlightStyle),
         codeBlocks,
+        mathHighlight,
         mathPreview,
         callouts(true),
         hideMarkers
@@ -200,11 +202,12 @@ export function markdownTheme(mode: EditingMode): Extension {
         baseTheme,
         syntaxHighlighting(highlightStyle),
         codeBlocks,
+        mathHighlight,
         mathPreview,
         callouts(false)
       ]
     case 'source-highlight':
-      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle)]
+      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight]
     case 'source':
       return [sourceTheme, baseTheme]
   }
