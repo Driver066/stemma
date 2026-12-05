@@ -26,7 +26,7 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
   const unsaved = status !== undefined && status.saveState !== 'saved'
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
-  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : (api.title ?? '')
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : (api.title ?? '')
 
   return (
     <div
@@ -37,7 +37,7 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
         if (event.button === 1) api.close()
       }}
     >
-      {path === null ? <GearIcon /> : <FileIcon name={name} />}
+      {path !== null ? <FileIcon name={name} /> : api.id === 'docs' ? <BookIcon /> : <GearIcon />}
       <span className="editor-tab-name">{name}</span>
       <button
         type="button"
@@ -58,6 +58,15 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
         </svg>
       </button>
     </div>
+  )
+}
+
+/** An open book, for the documentation. */
+function BookIcon() {
+  return (
+    <svg className="gear-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
+      <path d="M8 4.2C6.6 3.2 4.6 2.8 2 3v9.3c2.6-.2 4.6.2 6 1.2 1.4-1 3.4-1.4 6-1.2V3c-2.6-.2-4.6.2-6 1.2zM8 4.2v9.3" />
+    </svg>
   )
 }
 

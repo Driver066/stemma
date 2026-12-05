@@ -8,6 +8,7 @@ import { FileTree } from './components/FileTree'
 import { FormulaPanel } from './components/FormulaPanel'
 import { FunctionPanel } from './components/FunctionPanel'
 import { resetFunctions } from './functions'
+import { bindDocsOpener, openDocs } from './docs/docs'
 import type { FormulaPanelHandle } from './components/FormulaPanel'
 import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
@@ -148,6 +149,10 @@ export function App() {
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
+  useEffect(() => {
+    bindDocsOpener(workspace ? () => workspaceRef.current?.openDocs() : null)
+    return () => bindDocsOpener(null)
+  }, [workspace])
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
@@ -331,6 +336,9 @@ export function App() {
             })
             break
           }
+          case 'docs-open':
+            openDocs()
+            break
           case 'formulas':
             setSidebarVisible(true)
             showSidebarView('formulas')

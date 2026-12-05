@@ -1,0 +1,274 @@
+import { useEffect, useRef, useState } from 'react'
+import { FILE_SCHEME } from '../../../shared/api'
+import type { DocsHit, DocsId, DocsSource, PackageDoc } from '../../../shared/docs'
+import { docsRequests, markStarting, reloadDocs, takePendingRequest, useDocsSources } from '../docs/docs'
+import type { DocsRequest } from '../docs/docs'
+import { t, useLocale } from '../i18n'
+import { DocBody } from './DocBody'
+
+/**
+ * The documentation panel: the Python documentation and cppreference,
+ * downloaded when first wanted and read without a connection, and what an
+ * installed Python package says about its own names.
+ */
+
+const CPPREFERENCE_ARCHIVES = 'https://en.cppreference.com/w/Cppreference:Archives'
+
+type Shown = { kind: 'page'; id: DocsId; path: string } | { kind: 'package'; doc: PackageDoc } | { kind: 'none' }
+
+function pageUrl(id: DocsId, page: string): string {
+  const [file, anchor] = page.split('#')
+  const encoded = file.split('/').map(encodeURIComponent).join('/')
+  return `${FILE_SCHEME}://docs/${id}/${encoded}${anchor ? `#${anchor}` : ''}`
+}
+
+function megabytes(bytes: number): string {
+  return (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)
+}
+
+/** A name an installed Python package could have, such as `numpy.linspace`. */
+function isPythonName(query: string): boolean {
+  return /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/.test(query.trim())
+}
+
+export function DocsPanel() {
+  useLocale()
+  const sources = useDocsSources()
+  const [query, setQuery] = useState('')
+  const [language, setLanguage] = useState<DocsRequest['language']>()
+  const [hits, setHits] = useState<DocsHit[]>([])
+  const [shown, setShown] = useState<Shown>({ kind: 'none' })
+  const [selected, setSelected] = useState(0)
+  const [looking, setLooking] = useState(false)
+  const [packageMissing, setPackageMissing] = useState<string | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const installed = sources.filter((source) => source.installed !== null)
+
+  // A request to look something up, made before or after the panel opened.
+  useEffect(() => {
+    const take = (): void => {
+      const request = takePendingRequest()
+      if (!request) return
+      setLanguage(request.language)
+      if (request.query !== undefined) setQuery(request.query)
+      searchRef.current?.focus()
+      searchRef.current?.select()
+    }
+    take()
+    return docsRequests.subscribe(take)
+  }, [])
+
+  // Searching follows typing, and a set that has just been installed.
+  const installedKey = installed.map((source) => `${source.id}:${source.installed?.version}`).join(',')
+  useEffect(() => {
+    let current = true
+    const wanted = query.trim()
+    if (wanted === '') {
+      setHits([])
+      return
+    }
+    const timer = setTimeout(() => {
+      void window.stemma.docs.search(wanted).then((found) => {
+        if (!current) return
+        // The set of the language being written in comes first.
+        const preferred: DocsId | undefined = language === 'python' ? 'python' : language ? 'cpp' : undefined
+        const ordered = preferred ? [...found.filter((hit) => hit.id === preferred), ...found.filter((hit) => hit.id !== preferred)] : found
+        setHits(ordered)
+        setSelected(0)
+      })
+    }, 120)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [query, language, installedKey])
+
+  const lookUpPackage = async (name: string): Promise<void> => {
+    setLooking(true)
+    setPackageMissing(null)
+    const doc = await window.stemma.docs.inspect(name).catch(() => null)
+    setLooking(false)
+    if (doc) setShown({ kind: 'package', doc })
+    else setPackageMissing(name)
+  }
+
+  const showHit = (hit: DocsHit): void => setShown({ kind: 'page', id: hit.id, path: hit.path })
+
+  const offerPackage = isPythonName(query) && language !== 'c' && language !== 'cpp'
+  const sourceTitle = (id: DocsId): string => (id === 'python' ? t('docs.python') : t('docs.cpp'))
+
+  return (
+    <div className="docs-panel">
+      <aside className="docs-side">
+        <input
+          ref={searchRef}
+          type="search"
+          className="formula-search docs-search"
+          placeholder={t('docs.search')}
+          aria-label={t('docs.search')}
+          aria-controls="docs-results"
+          value={query}
+          spellCheck={false}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPackageMissing(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              const step = event.key === 'ArrowDown' ? 1 : -1
+              setSelected((at) => Math.min(Math.max(0, at + step), Math.max(0, hits.length - 1)))
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              const hit = hits[selected]
+              if (hit) showHit(hit)
+              else if (offerPackage) void lookUpPackage(query.trim())
+            }
+          }}
+        />
+        <ul id="docs-results" className="docs-results" role="listbox" aria-label={t('docs.results')}>
+          {hits.map((hit, index) => (
+            <li
+              key={`${hit.id}:${hit.path}:${hit.name}`}
+              role="option"
+              aria-selected={index === selected}
+              className="docs-hit"
+              onClick={() => {
+                setSelected(index)
+                showHit(hit)
+              }}
+            >
+              <span className="docs-hit-name">{hit.name}</span>
+              <span className="docs-hit-kind">
+                {hit.kind} · {hit.id === 'python' ? 'Python' : 'cppreference'}
+              </span>
+            </li>
+          ))}
+          {offerPackage && (
+            <li className="docs-hit docs-package" role="presentation">
+              <button type="button" className="formula-source" disabled={looking} onClick={() => void lookUpPackage(query.trim())}>
+                {looking ? t('docs.package.looking') : t('docs.package.lookUp', { name: query.trim() })}
+              </button>
+              {packageMissing !== null && <span className="docs-hit-kind">{t('docs.package.missing', { name: packageMissing })}</span>}
+            </li>
+          )}
+          {query.trim() !== '' && hits.length === 0 && installed.length > 0 && <li className="tree-note">{t('docs.noMatch')}</li>}
+        </ul>
+        <section className="docs-sources" aria-label={t('docs.sources')}>
+          <h4>{t('docs.sources')}</h4>
+          {sources.map((source) => (
+            <Source
+              key={source.id}
+              source={source}
+              title={sourceTitle(source.id)}
+              onOpen={() => source.installed && setShown({ kind: 'page', id: source.id, path: source.installed.start })}
+            />
+          ))}
+        </section>
+      </aside>
+      <div className="docs-view">
+        {shown.kind === 'page' && (
+          <iframe
+            key={`${shown.id}:${shown.path}`}
+            className="docs-frame"
+            title={sourceTitle(shown.id)}
+            src={pageUrl(shown.id, shown.path)}
+            // Pages are read, not run: no scripts, no pop-ups, no leaving the frame.
+            sandbox="allow-same-origin"
+          />
+        )}
+        {shown.kind === 'package' && (
+          <div className="docs-package-card formula-details function-card">
+            <h3 className="docs-package-name">{shown.doc.name}</h3>
+            <p className="docs-hit-kind">
+              {shown.doc.kind}
+              {shown.doc.module && shown.doc.module !== shown.doc.name ? ` · ${shown.doc.module}` : ''}
+            </p>
+            {shown.doc.signature && (
+              <pre className="function-card-signature">
+                {shown.doc.name.split('.').pop()}
+                {shown.doc.signature}
+              </pre>
+            )}
+            <DocBody doc={shown.doc.doc} path="" />
+          </div>
+        )}
+        {shown.kind === 'none' && (
+          <div className="watermark">
+            <p>{t('docs.title')}</p>
+            <p className="muted">{installed.length > 0 ? t('docs.hint') : t('docs.hintNone')}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Source({ source, title, onOpen }: { source: DocsSource; title: string; onOpen(): void }) {
+  const { id, installed, progress, error } = source
+  return (
+    <div className="docs-source" data-source={id}>
+      <div className="docs-source-title">{title}</div>
+      {progress ? (
+        <>
+          <progress
+            className="docs-progress"
+            aria-label={t('docs.downloading', { title })}
+            value={progress.total ? progress.received : undefined}
+            max={progress.total ?? undefined}
+          />
+          <div className="docs-source-actions">
+            <span className="docs-hit-kind">
+              {progress.total
+                ? t('docs.progress', { received: megabytes(progress.received), total: megabytes(progress.total) })
+                : t('docs.progressUnknown', { received: megabytes(progress.received) })}
+            </span>
+            <button type="button" className="settings-button" onClick={() => void window.stemma.docs.stop(id)}>
+              {t('docs.stop')}
+            </button>
+          </div>
+        </>
+      ) : installed ? (
+        <div className="docs-source-actions">
+          <span className="docs-hit-kind">{t('docs.installed', { version: installed.version, size: megabytes(installed.size) })}</span>
+          <button type="button" className="settings-button" onClick={onOpen}>
+            {t('docs.open')}
+          </button>
+          <button type="button" className="settings-button" onClick={() => void window.stemma.docs.remove(id).then(reloadDocs)}>
+            {t('docs.remove')}
+          </button>
+        </div>
+      ) : (
+        <div className="docs-source-actions">
+          <button
+            type="button"
+            className="settings-button settings-button-primary"
+            onClick={() => {
+              markStarting(id)
+              void window.stemma.docs.install(id)
+            }}
+          >
+            {t('docs.download')}
+          </button>
+          <button type="button" className="settings-button" onClick={() => void window.stemma.docs.installFromFile(id)}>
+            {t('docs.fromFile')}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="docs-error" role="alert">
+          {error}
+          {id === 'cpp' && (
+            <>
+              {' '}
+              <a href={CPPREFERENCE_ARCHIVES} target="_blank" rel="noreferrer">
+                {t('docs.cppArchives')}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  )
+}

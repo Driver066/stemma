@@ -43,7 +43,7 @@ Stemma 把公式和函数当成可以搜索、插入和复用的对象，并且�
 - 由 docstring 和自己写的说明组成的用法卡片（由 docstring 和文档注释生成的卡片已完成：参数、返回值、异常和示例分开显示，公式会渲染，支持 Google、NumPy、reStructuredText 和 Doxygen 写法；自己写的说明还没做）
 - 运行 Python 和 notebook，编译运行 C 和 C++（Python、C 和 C++ 文件及代码块已完成，C 程序自动链接数学库；Jupyter notebook 也已完成：`.ipynb` 按单元格打开，在“设置”里那个 Python 的 Jupyter 内核中运行，快捷键和 Jupyter 一样，能显示表格、图片和公式等输出，支持 `input()`、中断和重启，保存格式和 Jupyter 一致；这个 Python 需要装 `ipykernel`）
 - 借助语言服务器、能理解导入的库的输入补全（Python、C 和 C++ 文件已完成；笔记里的代码块用编辑器自己的补全）
-- 离线文档面板
+- 离线文档面板（已完成：“视图 → 文档”或 Cmd/Ctrl+Shift+D。第一次用时按需下载与设置里 Python 版本对应的 Python 官方文档，以及 C、C++ 的 cppreference 离线版，也可以从自己下载的 zip 安装；之后不联网也能按名字搜索、看页面。已安装的 Python 包里的名字，比如 `numpy.linspace`，直接读它自己的 docstring，不用下载）
 
 ## 原则
 
