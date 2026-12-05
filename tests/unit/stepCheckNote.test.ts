@@ -1,0 +1,65 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorState } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { mathItems } from '../../src/renderer/src/editor/noteMath'
+import { checkMath } from '../../src/shared/check/steps'
+
+function stateOf(doc: string): EditorState {
+  return EditorState.create({ doc, extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }) })
+}
+
+/** The math of a note checked, as the text each finding marks. */
+function marked(doc: string): string[] {
+  return checkMath(mathItems(stateOf(doc))).map((finding) => `${finding.kind}: ${doc.slice(finding.from, finding.to).trim()}`)
+}
+
+describe('the math of a note', () => {
+  it('is read with its sections, Given callouts and marks to leave it alone', () => {
+    const doc = [
+      '# HW',
+      '$a = 1$',
+      '## 1',
+      '> [!given]',
+      '> $$',
+      '> k = 2',
+      '> $$',
+      '',
+      'Then $b = c$%%nocheck%% and $d = e$.',
+      '',
+      '%%nocheck%%',
+      '$$',
+      'f = g',
+      '$$',
+      '### 1 (a)',
+      '$h = i$'
+    ].join('\n')
+    const items = mathItems(stateOf(doc))
+    expect(items.map((item) => [item.latex.trim(), item.section, item.outer, item.given, item.ignored])).toEqual([
+      ['a = 1', 1, [0], false, false],
+      ['k = 2', 2, [0, 1], true, false],
+      ['b = c', 2, [0, 1], false, true],
+      ['d = e', 2, [0, 1], false, false],
+      ['f = g', 2, [0, 1], false, true],
+      ['h = i', 3, [0, 1, 2], false, false]
+    ])
+    // Quote marks are blanked, so that offsets are the note's.
+    const given = items[1]
+    expect(doc.slice(given.from, given.from + given.latex.length)).toBe('\n> k = 2\n> ')
+  })
+
+  it('uses what the headings above a problem defined, but not what a problem beside it did', () => {
+    const doc = [
+      '# HW',
+      '$$v = u\\ln\\frac{M}{m}$$',
+      '## 1',
+      '$$K = \\frac12 m v^2 = \\frac12 u^2 m \\ln^2\\frac{M}{m}$$',
+      '$$w = 2u$$',
+      '## 2',
+      '$$L = w u = 2u^2 \\frac{w}{w}$$'
+    ].join('\n')
+    // In problem 2, w is not the w of problem 1.
+    expect(marked(doc).filter((line) => !line.startsWith('definition'))).toEqual(['unequal: 2u^2 \\frac{w}{w}'])
+  })
+})

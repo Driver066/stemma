@@ -93,16 +93,39 @@ function scalar(value: Value, what: string): number {
   return value
 }
 
+/** Functions of one number, by name, for the functions a note applies, as `F` in `F(n)`. */
+export type Functions = ReadonlyMap<string, (x: number) => number>
+
 /** The value of an expression that is a number. Throws an EvalError naming the symbols without a value. */
-export function evaluate(expr: Expr, values: ReadonlyMap<string, Value>): number {
-  return scalar(evaluateValue(expr, values), 'the value')
+export function evaluate(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Functions): number {
+  return scalar(evaluateValue(expr, values, functions), 'the value')
 }
 
 /** The value of an expression, a number or a vector. Throws an EvalError naming the symbols without a value. */
-export function evaluateValue(expr: Expr, values: ReadonlyMap<string, Value>): Value {
+export function evaluateValue(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Functions): Value {
   const missing = symbolsIn(expr).filter((name) => !values.has(name))
   if (missing.length > 0) throw new EvalError('some symbols have no value', missing)
-  return valueOf(expr, values)
+  return valueOf(expr, values, functions)
+}
+
+/** Nodes and weights of the 5-point Gauss–Legendre rule on [-1, 1]. */
+const GAUSS: readonly (readonly [number, number])[] = [
+  [0, 0.5688888888888889],
+  [-0.5384693101056831, 0.4786286704993665],
+  [0.5384693101056831, 0.4786286704993665],
+  [-0.906179845938664, 0.2369268850561891],
+  [0.906179845938664, 0.2369268850561891]
+]
+
+/** The integral of `f` from `a` to `b`, by Gauss–Legendre on equal pieces: exact enough for smooth integrands. */
+export function integrate(f: (x: number) => number, a: number, b: number, pieces = 32): number {
+  const width = (b - a) / pieces
+  let total = 0
+  for (let piece = 0; piece < pieces; piece++) {
+    const middle = a + (piece + 0.5) * width
+    for (const [node, weight] of GAUSS) total += weight * f(middle + (node * width) / 2)
+  }
+  return (total * width) / 2
 }
 
 function product(left: Value, right: Value, op: 'dot' | 'cross' | undefined): Value {
@@ -112,8 +135,9 @@ function product(left: Value, right: Value, op: 'dot' | 'cross' | undefined): Va
   return op === 'cross' ? cross(left, right) : dot(left, right)
 }
 
-function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
-  const number = (inner: Expr, what: string): number => scalar(valueOf(inner, values), what)
+function valueOf(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Functions): Value {
+  const number = (inner: Expr, what: string): number => scalar(valueOf(inner, values, functions), what)
+  const valueOf_ = (inner: Expr): Value => valueOf(inner, values, functions)
   switch (expr.kind) {
     case 'number':
       return expr.value
@@ -124,21 +148,21 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
     case 'add':
     case 'subtract': {
       const sign = expr.kind === 'add' ? 1 : -1
-      const left = valueOf(expr.left, values)
-      const right = valueOf(expr.right, values)
+      const left = valueOf_(expr.left)
+      const right = valueOf_(expr.right)
       if (!isVector(left) && !isVector(right)) return left + sign * right
       if (isVector(left) && isVector(right)) return componentwise(left, right, (x, y) => x + sign * y)
       throw new EvalError('a vector added to a number')
     }
     case 'multiply':
-      return product(valueOf(expr.left, values), valueOf(expr.right, values), expr.op)
+      return product(valueOf_(expr.left), valueOf_(expr.right), expr.op)
     case 'divide': {
-      const left = valueOf(expr.left, values)
+      const left = valueOf_(expr.left)
       const right = number(expr.right, 'division by')
       return isVector(left) ? left.map((value) => value / right) : left / right
     }
     case 'power': {
-      const base = valueOf(expr.base, values)
+      const base = valueOf_(expr.base)
       const exponent = number(expr.exponent, 'a power')
       if (!isVector(base)) return Math.pow(base, exponent)
       // v^2 is v · v.
@@ -146,13 +170,13 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
       throw new EvalError('a power of a vector')
     }
     case 'negate': {
-      const operand = valueOf(expr.operand, values)
+      const operand = valueOf_(expr.operand)
       return isVector(operand) ? operand.map((value) => -value) : -operand
     }
     case 'factorial':
       return factorial(number(expr.operand, 'a factorial'))
     case 'call': {
-      const argument = valueOf(expr.argument, values)
+      const argument = valueOf_(expr.argument)
       // |v| is the length of v.
       if (isVector(argument) && expr.fn === 'abs') return norm(argument)
       return call(expr.fn, scalar(argument, expr.fn))
@@ -166,8 +190,19 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
     }
     case 'derivative':
       throw new EvalError('a derivative has no value to work out')
-    case 'integral':
-      throw new EvalError('an integral has no value to work out')
+    case 'integral': {
+      const { lower, upper, over } = expr
+      if (!lower || !upper || over[0].kind !== 'symbol') throw new EvalError('an integral has no value to work out')
+      const variable = over[0].name
+      const f = (x: number): number =>
+        scalar(valueOf(expr.integrand, new Map(values).set(variable, x), functions), 'an integral')
+      return integrate(f, number(lower, 'a limit'), number(upper, 'a limit'))
+    }
+    case 'apply': {
+      const fn = functions?.get(expr.fn)
+      if (!fn) throw new EvalError(`unknown function ${expr.fn}`)
+      return fn(number(expr.argument, expr.fn))
+    }
     case 'sum':
       throw new EvalError('a sum has no value to work out')
     case 'nabla':
@@ -313,7 +348,7 @@ function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
 }
 
 /** How far apart the two sides of an equation are at a point, and how large they are. */
-interface Residual {
+export interface Residual {
   y: number
   scale: number
 }
@@ -334,7 +369,7 @@ function bisect(f: (x: number) => Residual, a: number, b: number, fa: number): n
 }
 
 /** A zero of `f` near `guess`, found by stepping outwards on both sides until the sign changes. */
-function findRoot(f: (x: number) => Residual, guess: number): number {
+export function findRoot(f: (x: number) => Residual, guess: number): number {
   const start = guess === 0 ? 1 : guess
   /** How far from the guess a point is, on a log scale; the other sign counts as far. */
   const distanceOf = (x: number): number =>

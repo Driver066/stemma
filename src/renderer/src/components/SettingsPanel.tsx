@@ -455,6 +455,13 @@ function MathSettings() {
         ))}
       </Group>
       <Group title={t('settings.group.formulas')}>
+        <Setting label={t('settings.checkSteps')} hint={t('settings.checkSteps.hint')}>
+          <Switch
+            label={t('settings.checkSteps')}
+            checked={settings.checkSteps}
+            onChange={(checkSteps) => void updateSettings({ checkSteps })}
+          />
+        </Setting>
         <Setting label={t('settings.vectorNotation')} hint={t('settings.vectorNotation.hint')}>
           <div className="settings-segmented" role="radiogroup" aria-label={t('settings.vectorNotation')}>
             {VECTOR_NOTATIONS.map((notation) => (

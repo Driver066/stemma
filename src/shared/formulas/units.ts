@@ -166,6 +166,8 @@ export function dimensionOf(expr: Expr, units: UnitTable): Maybe {
     }
     case 'sum':
       return dimensionOf(expr.term, units)
+    case 'apply':
+      return null
     case 'nabla': {
       const operand = dimensionOf(expr.operand, units)
       return operand === null ? null : times(operand, METRE, -1)
@@ -281,6 +283,8 @@ function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Co
       return expr.over.reduce<Affine | null>((result, variable) => combine(result, of(variable), 1), of(expr.integrand))
     case 'sum':
       return of(expr.term)
+    case 'apply':
+      return null
     case 'nabla':
       return combine(of(expr.operand), { a: METRE, k: 0 }, -1)
     case 'unit':

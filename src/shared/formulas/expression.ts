@@ -27,12 +27,22 @@ export type Expr =
   | { kind: 'factorial'; operand: Expr }
   /** `d^n y / dx^n`: only its unit can be worked out, not its value. */
   | { kind: 'derivative'; of: Expr; by: Expr; order: number }
-  /** `\int f\, dx`, with the variables integrated over: only its unit can be worked out. */
-  | { kind: 'integral'; integrand: Expr; over: Expr[] }
+  /**
+   * `\int f\, dx`, with the variables integrated over. Its unit can be
+   * worked out, and its value when it has limits, as `\int_0^1 x^2\, dx`,
+   * and one variable: the limits are kept then.
+   */
+  | { kind: 'integral'; integrand: Expr; over: Expr[]; lower?: Expr; upper?: Expr }
   /** `\sum a`: only its unit, that of a term, can be worked out. */
   | { kind: 'sum'; term: Expr }
   /** `\nabla f`, `\nabla \cdot \vec{F}`, `\nabla \times \vec{F}`: only its unit can be worked out. */
   | { kind: 'nabla'; operand: Expr }
+  /**
+   * A function of the note applied to an argument, as `F(n)`: only read so
+   * when the parser is told that `F` is a function, since `m(v + u)` is
+   * usually a product.
+   */
+  | { kind: 'apply'; fn: string; argument: Expr }
   /** A unit written in the math, as `\mathrm{m/s^2}` in `9.81\,\mathrm{m/s^2}`: its size in SI units, and its dimension. */
   | { kind: 'unit'; text: string; factor: number; dimension: Dimension }
 
@@ -126,6 +136,20 @@ const RELATIONS = new Set(['=', '\\approx', '\\equiv', '<', '>', '\\le', '\\leq'
 const INTEGRALS = new Set(['\\int', '\\iint', '\\iiint', '\\oint', '\\oiint'])
 const ELLIPSES = new Set(['\\cdots', '\\dots', '\\ldots'])
 
+/** How the parser reads what it may read in more than one way. */
+export interface ParseOptions {
+  /**
+   * The symbols that are functions where brackets follow them, as `F` in
+   * `F(n-1)`. When given, a symbol not in it is multiplied by the brackets
+   * that follow it, whatever they hold; when left out, brackets that hold
+   * only symbols, as `(t)` in `x(t)`, say what the symbol depends on and
+   * are passed over.
+   */
+  functions?: ReadonlySet<string>
+  /** Told of each symbol that brackets follow but that is not in `functions`, which might be a function. */
+  applicable?: (name: string) => void
+}
+
 class Parser {
   private index = 0
   private readonly tokens: Token[]
@@ -135,7 +159,8 @@ class Parser {
   constructor(
     private readonly latex: string,
     /** The symbols the formula declares, as token texts, longest first. */
-    private readonly symbols: readonly string[][]
+    private readonly symbols: readonly string[][],
+    private readonly options: ParseOptions = {}
   ) {
     // Arguments without braces get braces, so that `x^2` and `x^{2}` read alike.
     this.tokens = canonicalize(tokenize(latex)).filter((token) => !IGNORED.has(token.text))
@@ -185,10 +210,20 @@ class Parser {
   }
 
   private integral(): Expr {
-    // Limits, if any, say nothing about the unit.
+    // Limits say nothing about the unit, but give the integral a value.
+    const limits: { lower?: Expr; upper?: Expr } = {}
+    let limited = 0
     while (this.peek() === '_' || this.peek() === '^') {
-      this.next()
-      this.skipGroup()
+      const which = this.next() === '_' ? 'lower' : 'upper'
+      limited++
+      const start = this.index
+      try {
+        limits[which] = this.group()
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+        this.index = start
+        this.skipGroup()
+      }
     }
     this.integrals++
     let integrand: Expr = { kind: 'number', value: 1 }
@@ -203,7 +238,8 @@ class Parser {
     }
     this.integrals--
     if (over.length === 0) throw new ParseError('an integral without dx')
-    return { kind: 'integral', integrand, over }
+    const definite = limited === 2 && limits.lower && limits.upper && over.length === 1 && over[0].kind === 'symbol'
+    return definite ? { kind: 'integral', integrand, over, lower: limits.lower, upper: limits.upper } : { kind: 'integral', integrand, over }
   }
 
   /** What is inside a brace group. */
@@ -342,10 +378,7 @@ class Parser {
 
   private primary(): Expr {
     const declared = this.declared()
-    if (declared !== null) {
-      this.skipArguments()
-      return { kind: 'symbol', name: declared }
-    }
+    if (declared !== null) return this.applied(declared)
     const token = this.peek()
     if (token === undefined) throw new ParseError('unexpected end')
     if (/^[0-9.]$/.test(token)) return this.number()
@@ -534,7 +567,25 @@ class Parser {
       .slice(start, this.index)
       .map((t) => t.text)
       .join(' ')
-    this.skipArguments()
+    return this.applied(name)
+  }
+
+  /** A symbol, and the brackets after it: an argument if it is a function, or else what it depends on or a factor. */
+  private applied(name: string): Expr {
+    const { functions } = this.options
+    if (functions === undefined) {
+      this.skipArguments()
+      return { kind: 'symbol', name }
+    }
+    if (this.peek() === '(') {
+      if (functions.has(name)) {
+        this.next()
+        const argument = this.expression()
+        this.expect(')')
+        return { kind: 'apply', fn: name, argument }
+      }
+      this.options.applicable?.(name)
+    }
     return { kind: 'symbol', name }
   }
 
@@ -572,13 +623,14 @@ export function parseFormula(latex: string, symbols: readonly string[] = []): Ex
 /** Like `parseFormula`, with the relations between the sides: `=`, `\\le` and so on. */
 export function parseRelation(
   latex: string,
-  symbols: readonly string[] = []
+  symbols: readonly string[] = [],
+  options: ParseOptions = {}
 ): { sides: Expr[]; relations: string[] } {
   const declared = symbols
     .map((symbol) => canonicalize(tokenize(symbol)).map((token) => token.text))
     .filter((texts) => texts.length > 0)
     .sort((a, b) => b.length - a.length)
-  const parser = new Parser(latex, declared)
+  const parser = new Parser(latex, declared, options)
   const sides = parser.sides()
   return { sides, relations: parser.relations }
 }
@@ -616,8 +668,21 @@ export function symbolsIn(expr: Expr, found: string[] = []): string[] {
       symbolsIn(expr.by, found)
       break
     case 'integral':
+      if (expr.lower && expr.upper) {
+        // The variable of a definite integral stands for no value outside it.
+        symbolsIn(expr.lower, found)
+        symbolsIn(expr.upper, found)
+        const bound = symbolsIn(expr.over[0])
+        for (const name of symbolsIn(expr.integrand)) {
+          if (!bound.includes(name) && !found.includes(name)) found.push(name)
+        }
+        break
+      }
       symbolsIn(expr.integrand, found)
       for (const variable of expr.over) symbolsIn(variable, found)
+      break
+    case 'apply':
+      symbolsIn(expr.argument, found)
       break
     case 'sum':
       symbolsIn(expr.term, found)

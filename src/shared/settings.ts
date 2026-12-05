@@ -109,6 +109,8 @@ export interface Settings {
    * into `^{2}`, and Tab moves on through a formula.
    */
   mathSnippets: boolean
+  /** Whether the working in the math of a note is checked step by step, and steps that look wrong are marked. */
+  checkSteps: boolean
   /**
    * Whether suggestions show while typing: names in Python and C++ code and
    * LaTeX commands in math.
@@ -201,6 +203,7 @@ export const DEFAULT_SETTINGS: Settings = {
   linkPreview: 'modifier',
   matchColor: null,
   mathSnippets: true,
+  checkSteps: true,
   codeCompletion: true,
   builtInSnippets: true,
   autoFraction: true,
@@ -294,6 +297,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           ? input.matchColor.toLowerCase()
           : base.matchColor,
     mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
+    checkSteps: typeof input.checkSteps === 'boolean' ? input.checkSteps : base.checkSteps,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     builtInSnippets:
