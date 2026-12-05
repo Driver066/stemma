@@ -19,7 +19,10 @@ export async function scanFormulas(
     let text: string
     try {
       const absolute = path.join(root, relPath)
-      if ((await fs.stat(absolute)).size > SEARCH_LIMITS.fileBytes) continue
+      const { size } = await fs.stat(absolute)
+      // An empty file holds no formulas; it may be the placeholder of a
+      // rename that is under way, which an open handle would hold up on Windows.
+      if (size === 0 || size > SEARCH_LIMITS.fileBytes) continue
       text = await fs.readFile(absolute, 'utf8')
     } catch {
       continue
