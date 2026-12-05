@@ -22,3 +22,10 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Test output
+test-results/
+playwright-report/
+
+# TypeScript build cache
+*.tsbuildinfo

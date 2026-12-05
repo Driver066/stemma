@@ -1,0 +1,123 @@
+import type { WriteResult } from '../../../shared/api'
+
+export type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error'
+
+export interface DocumentSaverOptions {
+  /** Returns the current text of the document. */
+  getContent: () => string
+  /** Writes the document. `expectedMtimeMs` is undefined when overwriting on purpose. */
+  write: (content: string, expectedMtimeMs: number | undefined) => Promise<WriteResult>
+  /** Modification time of the file when it was loaded. */
+  mtimeMs: number
+  /** How long to wait after the last edit before saving. */
+  delayMs: number
+  onStateChange: (state: SaveState, errorMessage?: string) => void
+}
+
+/**
+ * Saves one document: shortly after the last edit, on demand, and never over
+ * a version of the file that changed on disk behind the editor's back.
+ *
+ * Saves run one at a time. Edits made while a save is in flight are picked up
+ * by a follow-up save.
+ */
+export class DocumentSaver {
+  private version = 0
+  private savedVersion = 0
+  private mtimeMs: number
+  private conflict = false
+  private disposed = false
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private queue: Promise<void> = Promise.resolve()
+  private state: SaveState = 'saved'
+
+  constructor(private readonly options: DocumentSaverOptions) {
+    this.mtimeMs = options.mtimeMs
+  }
+
+  get isDirty(): boolean {
+    return this.version !== this.savedVersion
+  }
+
+  get currentState(): SaveState {
+    return this.state
+  }
+
+  /** Call after every edit. */
+  markChanged(): void {
+    this.version++
+    if (this.conflict) return
+    this.setState('dirty')
+    this.schedule()
+  }
+
+  /** Saves now if there is anything to save. Resolves when the save has finished. */
+  flush(): Promise<void> {
+    return this.enqueue(false)
+  }
+
+  /** Resolves a conflict by keeping the editor's version. */
+  overwrite(): Promise<void> {
+    return this.enqueue(true)
+  }
+
+  /** Resolves a conflict after the editor was reloaded from disk. */
+  reloaded(mtimeMs: number): void {
+    clearTimeout(this.timer)
+    this.mtimeMs = mtimeMs
+    this.conflict = false
+    this.savedVersion = this.version
+    this.setState('saved')
+  }
+
+  dispose(): void {
+    this.disposed = true
+    clearTimeout(this.timer)
+  }
+
+  private schedule(): void {
+    clearTimeout(this.timer)
+    if (this.disposed) return
+    this.timer = setTimeout(() => void this.flush(), this.options.delayMs)
+  }
+
+  private enqueue(force: boolean): Promise<void> {
+    clearTimeout(this.timer)
+    this.queue = this.queue.then(() => this.save(force))
+    return this.queue
+  }
+
+  private async save(force: boolean): Promise<void> {
+    if (!force && (this.conflict || !this.isDirty)) return
+
+    const version = this.version
+    this.setState('saving')
+    try {
+      const result = await this.options.write(
+        this.options.getContent(),
+        force ? undefined : this.mtimeMs
+      )
+      if (!result.ok) {
+        this.conflict = true
+        this.setState('conflict')
+        return
+      }
+      this.mtimeMs = result.mtimeMs
+      this.savedVersion = version
+      this.conflict = false
+      if (this.isDirty) {
+        this.setState('dirty')
+        this.schedule()
+      } else {
+        this.setState('saved')
+      }
+    } catch (error) {
+      this.setState('error', error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  private setState(state: SaveState, errorMessage?: string): void {
+    this.state = state
+    if (!this.disposed) this.options.onStateChange(state, errorMessage)
+  }
+}

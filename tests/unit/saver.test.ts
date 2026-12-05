@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DocumentSaver } from '../../src/renderer/src/editor/saver'
+import type { SaveState } from '../../src/renderer/src/editor/saver'
+import type { WriteResult } from '../../src/shared/api'
+
+function setup(write: (content: string, expected: number | undefined) => Promise<WriteResult>) {
+  const doc = { text: 'initial' }
+  const states: SaveState[] = []
+  const writeSpy = vi.fn(write)
+  const saver = new DocumentSaver({
+    getContent: () => doc.text,
+    write: writeSpy,
+    mtimeMs: 100,
+    delayMs: 1000,
+    onStateChange: (state) => states.push(state)
+  })
+  const edit = (text: string): void => {
+    doc.text = text
+    saver.markChanged()
+  }
+  return { saver, states, writeSpy, edit }
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
+describe('DocumentSaver', () => {
+  it('saves once, shortly after the last edit', async () => {
+    const { saver, writeSpy, edit } = setup(async () => ({ ok: true, mtimeMs: 200 }))
+
+    edit('a')
+    await vi.advanceTimersByTimeAsync(600)
+    edit('ab')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(writeSpy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(400)
+    expect(writeSpy).toHaveBeenCalledTimes(1)
+    expect(writeSpy).toHaveBeenCalledWith('ab', 100)
+    expect(saver.isDirty).toBe(false)
+    expect(saver.currentState).toBe('saved')
+  })
+
+  it('passes the modification time of the previous save to the next one', async () => {
+    const { saver, writeSpy, edit } = setup(async () => ({ ok: true, mtimeMs: 200 }))
+
+    edit('a')
+    await saver.flush()
+    edit('b')
+    await saver.flush()
+
+    expect(writeSpy).toHaveBeenNthCalledWith(1, 'a', 100)
+    expect(writeSpy).toHaveBeenNthCalledWith(2, 'b', 200)
+  })
+
+  it('does not write when nothing changed', async () => {
+    const { saver, writeSpy } = setup(async () => ({ ok: true, mtimeMs: 200 }))
+    await saver.flush()
+    expect(writeSpy).not.toHaveBeenCalled()
+  })
+
+  it('saves again when an edit lands while a save is in flight', async () => {
+    let release: (result: WriteResult) => void = () => undefined
+    const { saver, writeSpy, edit } = setup(
+      () => new Promise<WriteResult>((resolve) => (release = resolve))
+    )
+
+    edit('first')
+    const firstSave = saver.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    edit('second')
+    release({ ok: true, mtimeMs: 200 })
+    await firstSave
+
+    expect(saver.isDirty).toBe(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    release({ ok: true, mtimeMs: 300 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(writeSpy).toHaveBeenLastCalledWith('second', 200)
+    expect(saver.isDirty).toBe(false)
+  })
+
+  it('stops saving on a conflict until it is resolved', async () => {
+    const { saver, writeSpy, states, edit } = setup(async () => ({
+      ok: false,
+      reason: 'conflict',
+      mtimeMs: 999
+    }))
+
+    edit('mine')
+    await saver.flush()
+    expect(states.at(-1)).toBe('conflict')
+
+    edit('mine, continued')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(writeSpy).toHaveBeenCalledTimes(1)
+    expect(saver.currentState).toBe('conflict')
+  })
+
+  it('overwrites without a time check when the user keeps their version', async () => {
+    const results: WriteResult[] = [
+      { ok: false, reason: 'conflict', mtimeMs: 999 },
+      { ok: true, mtimeMs: 1000 }
+    ]
+    const { saver, writeSpy, edit } = setup(async () => results.shift()!)
+
+    edit('mine')
+    await saver.flush()
+    await saver.overwrite()
+
+    expect(writeSpy).toHaveBeenLastCalledWith('mine', undefined)
+    expect(saver.currentState).toBe('saved')
+    expect(saver.isDirty).toBe(false)
+  })
+
+  it('is clean after a reload from disk and saves against the new time', async () => {
+    const results: WriteResult[] = [
+      { ok: false, reason: 'conflict', mtimeMs: 999 },
+      { ok: true, mtimeMs: 1001 }
+    ]
+    const { saver, writeSpy, edit } = setup(async () => results.shift()!)
+
+    edit('mine')
+    await saver.flush()
+    edit('content from disk') // the editor replacing its text counts as an edit
+    saver.reloaded(999)
+    expect(saver.isDirty).toBe(false)
+    expect(saver.currentState).toBe('saved')
+
+    edit('new edit')
+    await saver.flush()
+    expect(writeSpy).toHaveBeenLastCalledWith('new edit', 999)
+  })
+
+  it('reports a failed write and retries on the next flush', async () => {
+    let fail = true
+    const { saver, states, edit } = setup(async () => {
+      if (fail) throw new Error('disk full')
+      return { ok: true, mtimeMs: 200 }
+    })
+
+    edit('a')
+    await saver.flush()
+    expect(states.at(-1)).toBe('error')
+    expect(saver.isDirty).toBe(true)
+
+    fail = false
+    await saver.flush()
+    expect(saver.currentState).toBe('saved')
+  })
+})
