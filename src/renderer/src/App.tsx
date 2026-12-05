@@ -22,6 +22,7 @@ import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput
 import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
+import { resetBuilds } from './latex/builds'
 import { useSettings } from './settings'
 
 type SidebarView = 'files' | 'formulas'
@@ -174,6 +175,7 @@ export function App() {
     const info = await window.stemma.workspace.pick()
     if (info) {
       resetOutput()
+      resetBuilds()
       resetOwnFormulas()
       setNotice(null)
       setActivePath(null)

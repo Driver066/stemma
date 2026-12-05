@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
+import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
+import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
 import type { RunTools, ToolInfo } from '../../../shared/run'
 import {
   DEFAULT_CPP_FLAGS,
@@ -23,7 +25,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 }
 
 /** The pages of the settings, in the order of the list on the left. */
-const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'shortcuts'] as const
+const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
@@ -32,6 +34,7 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   appearance: 'settings.appearance',
   math: 'settings.math',
   run: 'settings.run',
+  latex: 'settings.latex',
   shortcuts: 'settings.shortcuts'
 }
 
@@ -41,6 +44,7 @@ const ICONS: Record<Category, string> = {
   appearance: 'M2.5 13.5L6.5 3h1l4 10.5M4 9.5h7M12.5 13.5h1',
   math: 'M12 3H4l4.5 5L4 13h8',
   run: 'M5 3.5v9l7.5-4.5z',
+  latex: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
   shortcuts: 'M2 4.5h12v7H2zM4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6'
 }
 
@@ -122,6 +126,8 @@ function CategoryPage({ category }: { category: Category }) {
       return <MathSettings />
     case 'run':
       return <RunSettings />
+    case 'latex':
+      return <LatexSettings />
     case 'shortcuts':
       return <ShortcutList />
   }
@@ -470,6 +476,82 @@ function RunSettings() {
         </Setting>
       </Group>
     </>
+  )
+}
+
+/** The LaTeX build tool, as found with the current settings. */
+function useTexTool(tool: TexTool, command: string): TexToolInfo | null {
+  const [found, setFound] = useState<TexToolInfo | null>(null)
+  useEffect(() => {
+    let current = true
+    setFound(null)
+    const timer = setTimeout(() => {
+      void window.stemma.tex.tool().then((info) => {
+        if (current) setFound(info)
+      })
+    }, 400)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [tool, command])
+  return found
+}
+
+function LatexSettings() {
+  useLocale()
+  const settings = useSettings()
+  const tool = useTexTool(settings.texTool, settings.texCommand)
+  return (
+    <Group>
+      <Setting label={t('settings.texTool')} hint={t('settings.texTool.hint')}>
+        <select
+          aria-label={t('settings.texTool')}
+          value={settings.texTool}
+          onChange={(event) => void updateSettings({ texTool: event.target.value as TexTool })}
+        >
+          {TEX_TOOLS.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`settings.texTool.${choice}`)}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texCommand')} hint={t('settings.texCommand.hint')} stacked>
+        <input
+          type="text"
+          className="settings-text"
+          aria-label={t('settings.texCommand')}
+          value={settings.texCommand}
+          placeholder={settings.texTool}
+          spellCheck={false}
+          onChange={(event) => void updateSettings({ texCommand: event.target.value })}
+        />
+        <ToolStatus tool={tool ?? undefined} />
+      </Setting>
+      {settings.texTool === 'latexmk' && (
+        <Setting label={t('settings.texEngine')} hint={t('settings.texEngine.hint')}>
+          <select
+            aria-label={t('settings.texEngine')}
+            value={settings.texEngine}
+            onChange={(event) => void updateSettings({ texEngine: event.target.value as TexEngine })}
+          >
+            {TEX_ENGINES.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      )}
+      <Setting label={t('settings.texBuildOnSave')} hint={t('settings.texBuildOnSave.hint')}>
+        <Switch
+          label={t('settings.texBuildOnSave')}
+          checked={settings.texBuildOnSave}
+          onChange={(on) => void updateSettings({ texBuildOnSave: on })}
+        />
+      </Setting>
+    </Group>
   )
 }
 

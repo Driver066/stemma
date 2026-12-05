@@ -33,6 +33,10 @@ describe('normalizeSettings', () => {
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
       cppFlags: '-std=c++20 -O0 -g',
+      texTool: 'tectonic',
+      texEngine: 'xelatex',
+      texCommand: '/opt/bin/tectonic',
+      texBuildOnSave: false,
       vectorNotation: 'bold'
     }
     expect(normalizeSettings(settings)).toEqual(settings)

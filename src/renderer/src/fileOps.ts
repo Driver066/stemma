@@ -26,6 +26,11 @@ export interface TabsHandle {
    * open. With `target`, also goes to that place in the file.
    */
   openFile(path: string, target?: RevealTarget): void
+  /**
+   * Opens a file in a split beside the tab of `beside`, leaving that tab in
+   * front, unless the file is open already.
+   */
+  openBeside(path: string, beside: string): void
   movePath(from: string, to: string): void
   closePath(path: string): void
 }
@@ -34,6 +39,11 @@ let tabs: () => TabsHandle | null = () => null
 
 export function bindTabs(getTabs: () => TabsHandle | null): void {
   tabs = getTabs
+}
+
+/** Opens a file beside another; see `TabsHandle.openBeside`. */
+export function openPathBeside(path: string, beside: string): void {
+  tabs()?.openBeside(path, beside)
 }
 
 /** Opens a file in a tab; see `TabsHandle.openFile`. */

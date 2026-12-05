@@ -12,6 +12,8 @@ import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild } from './latex'
+import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
@@ -326,6 +328,34 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+
+  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) => {
+    const root = requireWorkspace()
+    const sender = event.sender
+    return buildTex(asString(file), {
+      root,
+      settings,
+      buildBase: path.join(app.getPath('userData'), 'latex-build'),
+      resolve: (relPath) => localized(() => resolveInside(root, relPath)),
+      messages: {
+        notFound: (command) => t('tex.notFound', { command }),
+        rootNotFound: (file) => t('tex.rootNotFound', { file }),
+        failedToStart: (message) => t('run.failedToStart', { message })
+      },
+      send: (texEvent: TexEvent) => {
+        if (!sender.isDestroyed()) sender.send(IPC.texEvent, texEvent)
+      }
+    }, manual !== false)
+  })
+
+  ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
+    if (typeof root !== 'string') return
+    const workspace = requireWorkspace()
+    const absolute = await localized(() => resolveInside(workspace, root)).catch(() => null)
+    if (absolute) stopTexBuild(absolute)
+  })
+
+  ipcMain.handle(IPC.texTool, () => findTexTool(settings))
 
   ipcMain.handle(IPC.terminalCreate, (event, cols: unknown, rows: unknown) => {
     // The terminals live in the panel of an open folder.
@@ -867,6 +897,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
+  stopAllTexBuilds()
   killAllTerminals()
   stopServers()
 })

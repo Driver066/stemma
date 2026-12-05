@@ -6,7 +6,9 @@ import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
 import { setMode, useMode } from '../editor/modes'
 import { t, useLocale } from '../i18n'
-import { runActive } from '../run/runs'
+import { runActive, showPanel } from '../run/runs'
+import { isTexFile } from '../../../shared/latex'
+import { buildFailed, buildOf, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
 
 const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
 const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
@@ -44,6 +46,55 @@ function RunButtons({ path }: { path: string }) {
   )
 }
 
+/** The Build button of a LaTeX document, with how its last build went. */
+function BuildButton({ path }: { path: string }) {
+  useLocale()
+  const builds = useBuilds()
+  const build = buildOf(path, builds)
+  const errors = build ? errorsOf(build) : 0
+  const failed = build !== null && !build.running && (buildFailed(build) || errors > 0)
+  return (
+    <>
+      {failed && (
+        <button
+          type="button"
+          className="tex-status"
+          title={t('tex.title')}
+          onClick={() => showPanel('latex')}
+        >
+          {errors > 0 ? t('tex.errors', { count: String(errors) }) : t('tex.failed')}
+        </button>
+      )}
+      {build?.running ? (
+        <button
+          type="button"
+          className="icon-button build-button"
+          data-running="true"
+          title={t('tex.stop')}
+          aria-label={t('tex.stop')}
+          onClick={() => stopBuild(build.root)}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
+          </svg>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="icon-button build-button"
+          title={`${t('tex.build')} (${RUN_KEY})`}
+          aria-label={t('tex.build')}
+          onClick={() => void buildTex(path)}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M5 3.2v9.6l7.6-4.8z" fill="currentColor" />
+          </svg>
+        </button>
+      )}
+    </>
+  )
+}
+
 /**
  * The buttons at the right end of a tab bar: Run and Check for code that
  * can run, and the switch of editing mode for a note. A switch of mode
@@ -66,6 +117,13 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
   const path = (activePanel?.params as { path?: unknown } | undefined)?.path
   if (!activePanel || typeof path !== 'string') return null
   const note = fileKind(path) === 'markdown'
+  if (isTexFile(path)) {
+    return (
+      <div className="tab-bar-actions">
+        <BuildButton path={path} />
+      </div>
+    )
+  }
   if (!note) {
     return runLanguageOfFile(path) ? (
       <div className="tab-bar-actions">

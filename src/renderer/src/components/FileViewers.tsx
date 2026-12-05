@@ -129,6 +129,11 @@ export function PdfPanel(props: ViewerProps) {
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<FindState | null>(null)
   const [page, setPage] = useState({ page: 0, pages: 0 })
+  /**
+   * Where the reader was when the file changed on disk, as when a LaTeX
+   * build writes it again, so that the new version opens at the same place.
+   */
+  const keep = useRef<{ path: string; scale: string; top: number; left: number } | null>(null)
 
   useEffect(() => {
     let disposed = false
@@ -150,7 +155,15 @@ export function PdfPanel(props: ViewerProps) {
         })
         linkService.setViewer(viewer)
         eventBus.on('pagesinit', () => {
-          viewer.currentScaleValue = 'page-width'
+          const kept = keep.current
+          keep.current = null
+          if (kept && kept.path === path && container.current) {
+            viewer.currentScaleValue = kept.scale
+            container.current.scrollTop = kept.top
+            container.current.scrollLeft = kept.left
+          } else {
+            viewer.currentScaleValue = 'page-width'
+          }
         })
         eventBus.on('pagechanging', ({ pageNumber }: { pageNumber: number }) =>
           setPage((current) => ({ ...current, page: pageNumber }))
@@ -170,6 +183,14 @@ export function PdfPanel(props: ViewerProps) {
           iccUrl: PDFJS_DATA + 'iccs/'
         })
         cleanup = () => {
+          if (viewer.pagesCount > 0 && container.current) {
+            keep.current = {
+              path,
+              scale: viewer.currentScaleValue,
+              top: container.current.scrollTop,
+              left: container.current.scrollLeft
+            }
+          }
           viewer.setDocument(null as never)
           void task.destroy()
         }

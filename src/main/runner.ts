@@ -98,7 +98,7 @@ const CANDIDATES: Record<RunLanguage, string[]> = {
         : ['g++', 'clang++', 'c++']
 }
 
-function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+export function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(file, ['--version'], { timeout: 5000, env, encoding: 'utf8' }, (error, stdout, stderr) => {
       // Older Pythons print their version on stderr.
@@ -182,13 +182,12 @@ interface ActiveRun {
 let nextId = 1
 let active: ActiveRun | null = null
 
-/** Ends a process and everything it started. */
 /**
  * Ends a process and everything it started. Called until the step's output
  * closes, which can be after the process itself has exited: a program it
  * started may still hold the output open.
  */
-function kill(child: ChildProcess): void {
+export function killTree(child: ChildProcess): void {
   if (child.pid === undefined) return
   try {
     if (isWindows) killTreeOnWindows(child.pid)
@@ -246,7 +245,7 @@ async function begin(request: RunRequest, context: RunContext): Promise<number> 
     stopped: false,
     stop: () => {
       run.stopped = true
-      if (run.child) kill(run.child)
+      if (run.child) killTree(run.child)
       return done
     }
   }
