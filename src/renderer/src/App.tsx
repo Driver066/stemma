@@ -5,6 +5,8 @@ import { isNote } from '../../shared/links'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
 import { FormulaPanel } from './components/FormulaPanel'
+import { FunctionPanel } from './components/FunctionPanel'
+import { resetFunctions } from './functions'
 import type { FormulaPanelHandle } from './components/FormulaPanel'
 import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
@@ -46,17 +48,19 @@ function displayName(name: string): string {
   return name.replace(/ (?=[^a-zA-Z])|(?<=[^a-zA-Z]) /g, '')
 }
 
-type SidebarView = 'files' | 'formulas'
+type SidebarView = 'files' | 'formulas' | 'functions'
 
 const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
 
 function savedSidebarView(): SidebarView {
-  return localStorage.getItem(SIDEBAR_VIEW_KEY) === 'formulas' ? 'formulas' : 'files'
+  const saved = localStorage.getItem(SIDEBAR_VIEW_KEY)
+  return saved === 'formulas' || saved === 'functions' ? saved : 'files'
 }
 
-const SIDEBAR_VIEWS: { view: SidebarView; label: 'tree.title' | 'formulas.title'; icon: string }[] = [
+const SIDEBAR_VIEWS: { view: SidebarView; label: 'tree.title' | 'formulas.title' | 'functions.title'; icon: string }[] = [
   { view: 'files', label: 'tree.title', icon: 'M2 3.5h4l1.5 1.5H14v7.5H2z' },
-  { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' }
+  { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' },
+  { view: 'functions', label: 'functions.title', icon: 'M6 2.5C4.5 2.5 4.5 3.5 4.5 5v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5V11c0 1.5 0 2.5 1.5 2.5M10 2.5c1.5 0 1.5 1 1.5 2.5v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5V11c0 1.5 0 2.5-1.5 2.5' }
 ]
 
 /** The switch between the views of the sidebar. */
@@ -198,6 +202,7 @@ export function App() {
       resetOutput()
       resetBuilds()
       resetOwnFormulas()
+      resetFunctions()
       setNotice(null)
       setActivePath(null)
       setWorkspace(info)
@@ -342,6 +347,14 @@ export function App() {
                   key={workspace.root}
                   activePath={activePath}
                   onOpenFile={(path, line) => workspaceRef.current?.openFile(path, { line })}
+                />
+              </div>
+              <div className="sidebar-view" hidden={sidebarView !== 'functions'}>
+                <FunctionPanel
+                  key={workspace.root}
+                  active={sidebarView === 'functions'}
+                  activePath={activePath}
+                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
                 />
               </div>
             </aside>

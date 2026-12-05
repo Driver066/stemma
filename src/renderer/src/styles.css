@@ -2910,3 +2910,117 @@ button {
   background: var(--hover);
   color: var(--text);
 }
+
+/* ---- Function list ------------------------------------------------------ */
+
+.function-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 2px 8px 16px;
+}
+
+.function-file {
+  margin: 10px 8px 2px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-file:first-child {
+  margin-top: 2px;
+}
+
+.function-name,
+.function-param {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.function-signature {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.function-card-signature,
+.function-example {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.function-example {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.function-prose {
+  line-height: 1.5;
+}
+
+.function-prose > :first-child {
+  margin-top: 0;
+}
+
+.function-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.function-prose p {
+  margin: 4px 0;
+}
+
+.function-prose code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.function-items {
+  margin: 0;
+}
+
+.function-doc-item {
+  margin: 0 0 4px;
+}
+
+.function-doc-item dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: baseline;
+}
+
+.function-doc-item dd {
+  margin: 0 0 0 12px;
+}
+
+.function-type {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.function-nodoc {
+  margin: 0;
+  color: var(--text-muted);
+}

@@ -1,4 +1,4 @@
-import type { EditorView } from '@codemirror/view'
+import { EditorView } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
@@ -14,7 +14,7 @@ import {
 import type { CellType, Notebook, NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import { baseName } from '../../../shared/paths'
 import { registerDocument, updateStatus } from '../editor/registry'
-import type { OpenDocument } from '../editor/registry'
+import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
 import { describeError } from '../errors'
@@ -93,6 +93,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const views = useRef(new Map<string, EditorView>()).current
   const saverRef = useRef<DocumentSaver | null>(null)
   const documentRef = useRef<OpenDocument | null>(null)
+  const revealRef = useRef<(target: RevealTarget) => void>(() => undefined)
   const session = useRef(newSession()).current
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
@@ -183,7 +184,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           path: currentPath(),
           saver,
           syncWithDisk: () => void syncWithDisk(),
-          reveal: () => container.current?.focus(),
+          reveal: (target) => revealRef.current(target),
           runRequest: () => null,
           edit: () => undefined,
           text: () => serializeNotebook(current()),
@@ -417,6 +418,34 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       view.dom.scrollIntoView({ block: 'nearest' })
     }
     focus(3)
+  }
+
+  /** Shows a line of a cell, from the function list or a link; without a cell, the notebook. */
+  revealRef.current = (target: RevealTarget): void => {
+    const cell = target.cell === undefined ? undefined : cellsRef.current[target.cell]
+    if (!cell) {
+      container.current?.focus()
+      return
+    }
+    setSelected(cell.id)
+    if (cell.cell_type === 'markdown') setUnrendered((set) => (set.has(cell.id) ? set : new Set(set).add(cell.id)))
+    setEditing(cell.id)
+    // The cell's editor may only be there after a few renders when the notebook has just opened.
+    const place = (tries: number): void => {
+      const view = views.get(cell.id)
+      if (!view) {
+        if (tries > 0) requestAnimationFrame(() => place(tries - 1))
+        return
+      }
+      const line = view.state.doc.line(Math.min(Math.max(1, target.line), view.state.doc.lines))
+      const from = Math.min(line.from + (target.column ?? 0), line.to)
+      view.dispatch({
+        selection: { anchor: from, head: Math.min(from + (target.length ?? 0), line.to) },
+        effects: EditorView.scrollIntoView(from, { y: 'center' })
+      })
+      view.focus()
+    }
+    place(30)
   }
 
   const insertCell = (type: CellType, where: 'above' | 'below', edit = true): void => {

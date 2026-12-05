@@ -26,6 +26,7 @@ import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToS
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
+import { scanFunctions } from './functionIndex'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -305,6 +306,14 @@ function registerIpc(): void {
     localized(() => {
       const run = ++formulaScan
       return scanFormulas(requireWorkspace(), () => run !== formulaScan)
+    })
+  )
+
+  let functionScan = 0
+  ipcMain.handle(IPC.functionsScan, () =>
+    localized(() => {
+      const run = ++functionScan
+      return scanFunctions(requireWorkspace(), () => run !== functionScan)
     })
   )
 

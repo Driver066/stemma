@@ -36,6 +36,8 @@ export interface RevealTarget {
   /** Where the selection starts in the line, counted from 0, and its length. */
   column?: number
   length?: number
+  /** In a notebook, the cell that `line` is in, counted from 0. */
+  cell?: number
 }
 
 /** What the tab and the status bar show about a document. */

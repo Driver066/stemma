@@ -1,0 +1,305 @@
+import type { SyntaxNode, Tree } from '@lezer/common'
+import { parser as cppParser } from '@lezer/cpp'
+import { parser as pythonParser } from '@lezer/python'
+import { parseNotebook } from './notebook'
+
+/**
+ * Finds the functions defined in Python, C and C++ code, and in the code
+ * cells of Jupyter notebooks, with their signature and the documentation
+ * written for them: the docstring in Python, the comment just above the
+ * definition in C and C++.
+ */
+
+export type FunctionLanguage = 'python' | 'c' | 'cpp'
+
+export interface FunctionEntry {
+  /** The name alone, such as `area`. */
+  name: string
+  /** The name with the classes or namespaces around it, such as `Circle.area` or `geo::area`. */
+  qualifiedName: string
+  /** The definition up to its body, on one line: `def area(r: float) -> float`. */
+  signature: string
+  /** The docstring or comment, without its quote or comment marks and indentation; empty if there is none. */
+  doc: string
+  /** The line of the definition, counted from 1; in a notebook, within its cell. */
+  line: number
+  /** In a notebook, the index of the cell, counted from 0. */
+  cell?: number
+  language: FunctionLanguage
+}
+
+/** Files bigger than this are not read for functions: they are rarely written by hand. */
+export const MAX_FUNCTION_FILE_BYTES = 1_000_000
+
+const LANGUAGE_BY_EXTENSION: Record<string, FunctionLanguage | 'notebook'> = {
+  py: 'python',
+  pyi: 'python',
+  ipynb: 'notebook',
+  c: 'c',
+  h: 'cpp',
+  cc: 'cpp',
+  cpp: 'cpp',
+  cxx: 'cpp',
+  hh: 'cpp',
+  hpp: 'cpp',
+  hxx: 'cpp'
+}
+
+/** What kind of file `path` is for the function index, or null if it holds no functions to find. */
+export function functionSourceOf(path: string): FunctionLanguage | 'notebook' | null {
+  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return null
+  return LANGUAGE_BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null
+}
+
+/** The functions of the file at `path`, whose text is `text`. A notebook that cannot be read has none. */
+export function functionsOf(path: string, text: string): FunctionEntry[] {
+  const source = functionSourceOf(path)
+  if (source === null) return []
+  if (source === 'notebook') return notebookFunctions(text)
+  return source === 'python' ? pythonFunctions(text) : cFunctions(text, source)
+}
+
+/** The functions of the code cells of a notebook, each with its cell. */
+export function notebookFunctions(text: string): FunctionEntry[] {
+  let cells
+  try {
+    cells = parseNotebook(text).cells
+  } catch {
+    return []
+  }
+  const found: FunctionEntry[] = []
+  cells.forEach((cell, index) => {
+    if (cell.cell_type !== 'code') return
+    for (const entry of pythonFunctions(cell.source)) found.push({ ...entry, cell: index })
+  })
+  return found
+}
+
+// ---------------------------------------------------------------- Python
+
+export function pythonFunctions(code: string): FunctionEntry[] {
+  const tree = pythonParser.parse(code)
+  const found: FunctionEntry[] = []
+  const lines = lineStarts(code)
+  const visit = (node: SyntaxNode, scope: string[]): void => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      const definition = child.name === 'DecoratedStatement' ? child.getChild('FunctionDefinition') ?? child.getChild('ClassDefinition') : child
+      if (!definition) continue
+      if (definition.name === 'FunctionDefinition') {
+        const nameNode = definition.getChild('VariableName')
+        if (!nameNode) continue
+        const name = code.slice(nameNode.from, nameNode.to)
+        const body = definition.getChild('Body')
+        found.push({
+          name,
+          qualifiedName: [...scope, name].join('.'),
+          signature: oneLine(code.slice(definition.from, body ? body.from : definition.to)),
+          doc: body ? pythonDocstring(body, code) : '',
+          line: lineOf(lines, nameNode.from),
+          language: 'python'
+        })
+        if (body) visit(body, [...scope, name])
+      } else if (definition.name === 'ClassDefinition') {
+        const nameNode = definition.getChild('VariableName')
+        const body = definition.getChild('Body')
+        if (nameNode && body) visit(body, [...scope, code.slice(nameNode.from, nameNode.to)])
+      } else if (isBlock(definition.name)) {
+        // Functions defined under `if`, `try` and the like are still the file's own.
+        visit(definition, scope)
+      }
+    }
+  }
+  visit(tree.topNode, [])
+  return found
+}
+
+const BLOCKS = new Set(['IfStatement', 'TryStatement', 'WithStatement', 'Body'])
+
+function isBlock(name: string): boolean {
+  return BLOCKS.has(name)
+}
+
+/** The docstring of a body: its first statement, if that is a string alone. */
+function pythonDocstring(body: SyntaxNode, code: string): string {
+  let first = body.firstChild
+  while (first && (first.name === ':' || first.name === 'Comment')) first = first.nextSibling
+  if (!first || first.name !== 'ExpressionStatement') return ''
+  const string = first.firstChild
+  if (!string || string.name !== 'String' || string.nextSibling) return ''
+  return cleanDoc(unquote(code.slice(string.from, string.to)))
+}
+
+/** The text of a Python string literal, without its prefix and quotes, with the common escapes read. */
+function unquote(literal: string): string {
+  const match = /^([rRuUbBfF]*)("""|'''|"|')([\s\S]*?)\2$/.exec(literal)
+  if (!match) return literal
+  const raw = /r/i.test(match[1])
+  const text = match[3]
+  if (raw) return text
+  return text.replace(/\\(\\|n|t|"|'|\n)/g, (_, escaped: string) =>
+    escaped === 'n' ? '\n' : escaped === 't' ? '\t' : escaped === '\n' ? '' : escaped
+  )
+}
+
+/**
+ * A docstring as `inspect.cleandoc` gives it: the indentation the lines
+ * after the first share is taken away, and blank lines at the ends.
+ */
+export function cleanDoc(text: string): string {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n')
+  const indents = lines
+    .slice(1)
+    .filter((line) => line.trim() !== '')
+    .map((line) => line.length - line.trimStart().length)
+  const common = indents.length > 0 ? Math.min(...indents) : 0
+  const cleaned = [lines[0].trim(), ...lines.slice(1).map((line) => line.slice(common).trimEnd())]
+  while (cleaned.length > 0 && cleaned[0] === '') cleaned.shift()
+  while (cleaned.length > 0 && cleaned[cleaned.length - 1] === '') cleaned.pop()
+  return cleaned.join('\n')
+}
+
+// ---------------------------------------------------------------- C and C++
+
+export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[] {
+  const tree: Tree = cppParser.parse(code)
+  const found: FunctionEntry[] = []
+  const lines = lineStarts(code)
+  const visit = (node: SyntaxNode, scope: string[]): void => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      // A template's comment sits above the `template` line.
+      const outer = child
+      const definition = child.name === 'TemplateDeclaration' ? (child.getChild('FunctionDefinition') ?? child) : child
+      if (definition.name === 'FunctionDefinition') {
+        const declarator = functionDeclarator(definition)
+        const nameNode = declarator && nameOf(declarator)
+        if (!declarator || !nameNode) continue
+        const written = code.slice(nameNode.from, nameNode.to).replace(/\s+/g, '')
+        const parts = written.split('::')
+        const body = definition.getChild('CompoundStatement') ?? definition.getChild('FunctionTryBlock')
+        found.push({
+          name: parts[parts.length - 1],
+          qualifiedName: [...scope, written].join('::'),
+          signature: oneLine(code.slice(outer.from, body ? body.from : definition.to)),
+          doc: commentAbove(outer, code),
+          line: lineOf(lines, nameNode.from),
+          language
+        })
+      } else if (definition.name === 'NamespaceDefinition') {
+        const name = definition.getChild('NamespaceIdentifier') ?? definition.getChild('Identifier')
+        const body = definition.getChild('CompoundStatement') ?? definition.getChild('DeclarationList')
+        if (body) visit(body, name ? [...scope, code.slice(name.from, name.to)] : scope)
+      } else if (definition.name === 'ClassSpecifier' || definition.name === 'StructSpecifier') {
+        visitClass(definition, scope)
+      } else if (definition.name === 'Declaration' || definition.name === 'TemplateDeclaration' || definition.name === 'LinkageSpecification') {
+        // `struct A { ... };` is a declaration, and `extern "C" { ... }` holds definitions.
+        for (let inner = definition.firstChild; inner; inner = inner.nextSibling) {
+          if (inner.name === 'ClassSpecifier' || inner.name === 'StructSpecifier') visitClass(inner, scope)
+          else if (inner.name === 'DeclarationList') visit(inner, scope)
+        }
+      }
+    }
+  }
+  const visitClass = (node: SyntaxNode, scope: string[]): void => {
+    const name = node.getChild('TypeIdentifier')
+    const fields = node.getChild('FieldDeclarationList')
+    if (fields) visit(fields, name ? [...scope, code.slice(name.from, name.to)] : scope)
+  }
+  visit(tree.topNode, [])
+  return found
+}
+
+/** The declarator that holds a function's name and parameters, through pointers and parentheses. */
+function functionDeclarator(node: SyntaxNode): SyntaxNode | null {
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'CompoundStatement' || child.name === 'FunctionTryBlock') return null
+    if (child.name === 'FunctionDeclarator') return innermost(child)
+    if (/Declarator$/.test(child.name)) {
+      const inner = functionDeclarator(child)
+      if (inner) return inner
+    }
+  }
+  return null
+}
+
+/** In `(*f(void))(int)` the function is `f`: the declarator inside the outer one. */
+function innermost(declarator: SyntaxNode): SyntaxNode {
+  const first = declarator.firstChild
+  if (first && /Declarator$/.test(first.name)) {
+    const inner = first.name === 'FunctionDeclarator' ? first : functionDeclarator(first)
+    if (inner) return innermost(inner)
+  }
+  return declarator
+}
+
+const NAME_NODES = new Set(['Identifier', 'FieldIdentifier', 'ScopedIdentifier', 'DestructorName', 'OperatorName', 'ScopedFieldIdentifier', 'TemplateFunction'])
+
+function nameOf(declarator: SyntaxNode): SyntaxNode | null {
+  for (let child = declarator.firstChild; child; child = child.nextSibling) {
+    if (NAME_NODES.has(child.name)) return child
+    if (child.name === 'ParameterList') return null
+  }
+  return null
+}
+
+/**
+ * The comment written just above a definition, with nothing but space
+ * between: a block comment, or a run of line comments.
+ */
+function commentAbove(node: SyntaxNode, code: string): string {
+  const comments: SyntaxNode[] = []
+  let end = node.from
+  for (let previous = node.prevSibling; previous; previous = previous.prevSibling) {
+    if (previous.name !== 'LineComment' && previous.name !== 'BlockComment') break
+    const between = code.slice(previous.to, end)
+    // A blank line, or anything but space, ends the comment that belongs to the definition.
+    if (/\S/.test(between) || (between.match(/\n/g)?.length ?? 0) > 1) break
+    comments.unshift(previous)
+    end = previous.from
+    if (previous.name === 'BlockComment') break
+  }
+  if (comments.length === 0) return ''
+  return cleanDoc(comments.map((comment) => uncomment(code.slice(comment.from, comment.to))).join('\n'))
+}
+
+/** A comment's text without its marks: line comment slashes, or the block comment marks and the stars down its side. */
+function uncomment(comment: string): string {
+  if (comment.startsWith('//')) return comment.replace(/^\/\/[/!]?\s?/, '')
+  const inner = comment.replace(/^\/\*[*!]?/, '').replace(/\*+\/$/, '')
+  const lines = inner.split('\n')
+  const starred = lines.slice(1).every((line) => line.trim() === '' || /^\s*\*/.test(line))
+  return (starred ? lines.map((line, index) => (index === 0 ? line : line.replace(/^\s*\*\s?/, ''))) : lines).join('\n')
+}
+
+// ---------------------------------------------------------------- Text
+
+function lineStarts(text: string): number[] {
+  const starts = [0]
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1)
+  return starts
+}
+
+function lineOf(starts: number[], position: number): number {
+  let low = 0
+  let high = starts.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (starts[middle] <= position) low = middle
+    else high = middle - 1
+  }
+  return low + 1
+}
+
+/** Code over several lines as one line, with runs of space made one. */
+function oneLine(text: string): string {
+  return text
+    .replace(/\s*(?:\/\/[^\n]*|#[^\n]*)?\n\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/,\s*\)/g, ')')
+    .trim()
+    .replace(/:$/, '')
+    .trim()
+}
