@@ -125,13 +125,18 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
     case 'markdown': {
       const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
       const { mathSyntax } = await import('./mathSyntax')
-      return markdown({
-        base: markdownLanguage,
-        codeLanguages: codeLanguage,
-        // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
-        completeHTMLTags: false,
-        extensions: [mathSyntax]
-      })
+      const { quotedCode } = await import('./quotedCode')
+      return [
+        // Ahead of Markdown's own Enter, which leaves the quote in a code block.
+        quotedCode,
+        markdown({
+          base: markdownLanguage,
+          codeLanguages: codeLanguage,
+          // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
+          completeHTMLTags: false,
+          extensions: [mathSyntax]
+        })
+      ]
     }
     case 'latex': {
       const { stex } = await import('@codemirror/legacy-modes/mode/stex')
