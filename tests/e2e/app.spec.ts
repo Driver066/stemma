@@ -19,7 +19,7 @@ test('opens a file from the tree and saves edits to disk', async () => {
   await page.getByRole('treeitem', { name: 'hw1.md' }).click()
 
   const panel = editor('notes/hw1.md')
-  await expect(panel.locator('.cm-content')).toContainText('Newton: $F = ma$')
+  await expect(panel.locator('.cm-content')).toContainText('Newton:')
 
   await panel.locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)

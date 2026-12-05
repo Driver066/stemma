@@ -124,7 +124,12 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
   switch (kind) {
     case 'markdown': {
       const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
-      return markdown({ base: markdownLanguage, codeLanguages: codeLanguage })
+      const { mathSyntax } = await import('./mathSyntax')
+      return markdown({
+        base: markdownLanguage,
+        codeLanguages: codeLanguage,
+        extensions: [mathSyntax]
+      })
     }
     case 'latex': {
       const { stex } = await import('@codemirror/legacy-modes/mode/stex')
