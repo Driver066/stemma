@@ -178,6 +178,30 @@ test('compiles and runs C++, and shows compiler errors at their line', async () 
   await expect(page.locator('.status-bar')).toContainText('Ln 3')
 })
 
+test('compiles and runs C with the math library, from a file and from a block', async () => {
+  // sqrt of a number known only when the program runs needs the math library.
+  await write(
+    'code/root.c',
+    '#include <math.h>\n#include <stdio.h>\nint main(int argc, char **argv) {\n  (void)argv;\n  printf("root %.1f\\n", sqrt(15.0 + argc));\n  return 0;\n}\n'
+  )
+  await treeItem('code').click()
+  await treeItem('root.c').click()
+  await expect(editor('code/root.c').locator('.cm-content')).toContainText('sqrt')
+  await page.locator('.run-button').click()
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 30000 })
+  await expect(outputText()).toContainText('root 4.0')
+  await expect(outputText()).toContainText('-lm')
+  await expect(outputText()).toContainText('-std=c17')
+
+  await write('notes/c.md', ['# C', '', '```c', '#include <stdio.h>', 'int main(void) { puts("from c"); }', '```', ''].join('\n'))
+  await treeItem('notes').click()
+  await treeItem('c.md').click()
+  await editor('notes/c.md').locator('.cm-code-action-run').click()
+  await expect(outputText()).toContainText(/^from c$/m, { timeout: 30000 })
+  await expect(status()).toHaveAttribute('data-state', 'ok')
+  await expect(outputText()).toContainText('block.c')
+})
+
 test('checks Python without running it, and stops a program that does not end', async () => {
   await write('code/loop.py', 'import time\nprint("start", flush=True)\nwhile True:\n    time.sleep(0.1)\n')
   await treeItem('code').click()

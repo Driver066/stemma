@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
 import type { RunEvent, RunRequest } from '../shared/run'
+import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
 import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
@@ -201,7 +202,7 @@ function registerIpc(): void {
     const stored = settings
     // A server reads these when it starts, so it starts again with the new ones.
     if (stored.pythonPath !== before.pythonPath) stopServer('python')
-    if (stored.cppFlags !== before.cppFlags) stopServer('cpp')
+    if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(IPC.settingsChanged, stored)
     }
@@ -329,7 +330,7 @@ function registerIpc(): void {
       settings,
       messages: {
         notFound: (language, command) =>
-          t('run.notFound', { command, language: language === 'python' ? 'Python' : 'C++' }),
+          t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
         compiling: t('run.compiling'),
         checkPassed: t('run.checkPassed'),
         tooMuchOutput: t('run.tooMuchOutput'),
@@ -572,7 +573,8 @@ function parseRunRequest(value: unknown): RunRequest {
   const source = (typeof input.source === 'object' && input.source !== null
     ? input.source
     : {}) as Record<string, unknown>
-  const language = input.language === 'cpp' ? 'cpp' : input.language === 'python' ? 'python' : null
+  const language =
+    input.language === 'cpp' || input.language === 'c' || input.language === 'python' ? input.language : null
   const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
   if (!language || !action) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {

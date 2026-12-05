@@ -95,7 +95,13 @@ const CANDIDATES: Record<RunLanguage, string[]> = {
       ? ['clang++', 'g++', 'c++']
       : isWindows
         ? ['g++', 'clang++']
-        : ['g++', 'clang++', 'c++']
+        : ['g++', 'clang++', 'c++'],
+  c: process.platform === 'darwin' ? ['clang', 'gcc', 'cc'] : isWindows ? ['gcc', 'clang'] : ['gcc', 'clang', 'cc']
+}
+
+/** The compiler or interpreter that the settings name for a language; empty to find one. */
+function configuredTool(language: RunLanguage, settings: Settings): string {
+  return language === 'python' ? settings.pythonPath : language === 'c' ? settings.cCompiler : settings.cppCompiler
 }
 
 export function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null> {
@@ -106,6 +112,25 @@ export function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string 
       resolve(error && !text ? null : (text.split('\n')[0]?.trim() ?? null))
     })
   })
+}
+
+const targets = new Map<string, Promise<string>>()
+
+/**
+ * Whether a C compiler links the math library on its own request (`-lm`).
+ * Compilers for Windows that use Microsoft's runtime have none to ask for:
+ * its math is in the C runtime, and `-lm` makes linking fail.
+ */
+export async function needsMathLibrary(compiler: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  if (process.platform !== 'win32') return true
+  let target = targets.get(compiler)
+  if (!target) {
+    target = new Promise((resolve) => {
+      execFile(compiler, ['-dumpmachine'], { timeout: 5000, env, encoding: 'utf8' }, (_error, stdout) => resolve((stdout ?? '').trim()))
+    })
+    targets.set(compiler, target)
+  }
+  return !/msvc/i.test(await target)
 }
 
 /** The environment programs are started in: the app's own, with the login shell's PATH. */
@@ -141,13 +166,12 @@ async function findTool(language: RunLanguage, configured: string): Promise<Tool
   return { command: candidates[0], path: null, version: null }
 }
 
-/** The Python and the C++ compiler that runs would use with these settings. */
+/** The Python and the C and C++ compilers that runs would use with these settings. */
 export async function findTools(settings: Settings): Promise<RunTools> {
-  const [python, cpp] = await Promise.all([
-    findTool('python', settings.pythonPath),
-    findTool('cpp', settings.cppCompiler)
-  ])
-  return { python, cpp }
+  const [python, cpp, c] = await Promise.all(
+    (['python', 'cpp', 'c'] as const).map((language) => findTool(language, configuredTool(language, settings)))
+  )
+  return { python, cpp, c }
 }
 
 // ---------------------------------------------------------------------------
@@ -284,7 +308,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
   const title = source.kind === 'file' ? path.basename(source.path) : path.basename(source.note)
   send({ kind: 'start', id, request, title })
   try {
-    const tool = await findTool(language, language === 'python' ? settings.pythonPath : settings.cppCompiler)
+    const tool = await findTool(language, configuredTool(language, settings))
     if (!tool.path) {
       send({ kind: 'note', id, text: messages.notFound(language, tool.command), tone: 'error' })
       return
@@ -306,6 +330,11 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       shownName = BLOCK_FILE[language]
       await fs.writeFile(file, source.code, 'utf8')
     }
+    const env = await environment()
+    if (source.kind === 'block' && language === 'python') {
+      // Modules beside the note can be imported.
+      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
+    }
     const steps = runSteps({
       language,
       action,
@@ -314,16 +343,13 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       shownName,
       binary: path.join(temp, isWindows ? 'program.exe' : 'program'),
       cppFlags: settings.cppFlags,
+      cFlags: settings.cFlags,
+      mathLibrary: language === 'c' ? await needsMathLibrary(tool.path, env) : undefined,
       // The code of a block is saved elsewhere, so headers beside the note
       // are found through the note's folder.
       includeDir: source.kind === 'block' ? cwd : undefined
     })
 
-    const env = await environment()
-    if (source.kind === 'block' && language === 'python') {
-      // Likewise, modules beside the note can be imported.
-      env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
-    }
     // Programs may name files by their real path, which differs from the
     // one Stemma knows where a folder on the way is a link, as /var is on macOS.
     const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
@@ -331,7 +357,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
     for (const [index, step] of steps.entries()) {
       if (run.stopped) break
       const last = index === steps.length - 1
-      if (language === 'cpp' && action === 'run' && !last) {
+      if (language !== 'python' && action === 'run' && !last) {
         send({ kind: 'note', id, text: messages.compiling, tone: 'info' })
       }
       send({ kind: 'step', id, command: rewrite(showCommand(displayStep(step, tool))) })

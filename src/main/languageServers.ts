@@ -1,5 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { ServerLanguage, ServerStatus } from '../shared/languageServer'
 import { splitArguments } from '../shared/run'
 import type { Settings } from '../shared/settings'
@@ -190,6 +193,7 @@ export function sendToServer(language: ServerLanguage, body: string): void {
       initializationOptions?: unknown
       rootUri?: unknown
       workspaceFolders?: unknown
+      textDocument?: { uri?: unknown }
     }
   }
   try {
@@ -213,7 +217,51 @@ export function sendToServer(language: ServerLanguage, body: string): void {
     write(server, message)
     return
   }
+  if (language === 'cpp' && host && message.method === 'textDocument/didOpen') {
+    const uri = message.params?.textDocument?.uri
+    const path = typeof uri === 'string' ? cFileOf(uri) : null
+    if (path && !hasBuildSetup(path)) {
+      // The fallback flags are C++ ones, which clangd refuses for a C file: it is read with the C settings instead.
+      write(server, {
+        jsonrpc: '2.0',
+        method: 'workspace/didChangeConfiguration',
+        params: { settings: { compilationDatabaseChanges: { [path]: cCommand(path, host.settings.cFlags) } } }
+      })
+    }
+  }
   write(server, body)
+}
+
+/** The path of a C source file, from its address; null for anything else. */
+function cFileOf(uri: string): string | null {
+  if (!uri.startsWith('file:') || !/\.c$/i.test(uri)) return null
+  try {
+    return fileURLToPath(uri)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether a folder holding the file says how to compile it, for clangd to read
+ * instead. clangd looks in every folder up from the file, past the open
+ * folder too, as when a project's source folder is opened on its own.
+ */
+function hasBuildSetup(path: string): boolean {
+  let folder = dirname(path)
+  for (;;) {
+    if (['compile_commands.json', 'compile_flags.txt', join('build', 'compile_commands.json')].some((name) => existsSync(join(folder, name)))) {
+      return true
+    }
+    const parent = dirname(folder)
+    if (parent === folder) return false
+    folder = parent
+  }
+}
+
+/** How clangd should read a C file that has no build setup: as C, with the options C runs use. */
+export function cCommand(path: string, flags: string): { workingDirectory: string; compilationCommand: string[] } {
+  return { workingDirectory: dirname(path), compilationCommand: ['clang', '-xc', ...fallbackFlags(flags, '-std=c17'), path] }
 }
 
 /** Options that take what follows as their value when it is not joined to them. */
@@ -223,7 +271,7 @@ const SEPARATE_VALUE = new Set(['-I', '-D', '-U', '-isystem', '-iquote', '-inclu
  * The compiler options of the settings that matter for reading code: the
  * standard, the include folders and the macros, each with its value.
  */
-export function fallbackFlags(flags: string): string[] {
+export function fallbackFlags(flags: string, defaultStandard = '-std=c++17'): string[] {
   const args = splitArguments(flags)
   const wanted: string[] = []
   for (let i = 0; i < args.length; i++) {
@@ -234,7 +282,7 @@ export function fallbackFlags(flags: string): string[] {
       wanted.push(arg)
     }
   }
-  return wanted.some((flag) => flag.startsWith('-std=')) ? wanted : ['-std=c++17', ...wanted]
+  return wanted.some((flag) => flag.startsWith('-std=')) ? wanted : [defaultStandard, ...wanted]
 }
 
 export function stopServers(): void {
