@@ -1,0 +1,521 @@
+# University Physics II: electric fields and potential, circuits, magnetism,
+# induction, electromagnetic waves and optics.
+id: physics-2
+name: { en: University Physics II, zh: 大学物理二 }
+formulas:
+  - id: coulombs-law
+    name: { en: Coulomb's law, zh: 库仑定律 }
+    forms:
+      - latex: F = k \frac{\lvert q_{1} q_{2}\rvert}{r^{2}}
+      - latex: k = \frac{1}{4\pi\varepsilon_{0}}
+        label: { en: Coulomb constant, zh: 静电力常量 }
+    symbols:
+      F: electric force | 静电力 [N]
+      k: Coulomb constant | 静电力常量 = 8.9875517923e9 [N*m^2/C^2]
+      q_{1}: first charge | 第一个电荷 [C]
+      q_{2}: second charge | 第二个电荷 [C]
+      r: distance | 距离 [m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: electric-field
+    name: { en: Electric field, zh: 电场强度 }
+    aliases: [point charge field, 点电荷电场]
+    forms:
+      - latex: \vec{E} = \frac{\vec{F}}{q}
+      - latex: E = k \frac{\lvert q\rvert}{r^{2}}
+        label: { en: point charge, zh: 点电荷 }
+      - latex: \vec{E} = k \int \frac{dq}{r^{2}} \hat{r}
+        label: { en: continuous charge, zh: 连续电荷分布 }
+    symbols:
+      \vec{E}: electric field | 电场强度 [N/C]
+      E: size of the field | 场强大小 [N/C]
+      \vec{F}: force on the test charge | 试探电荷受力 [N]
+      q: charge | 电荷 [C]
+      k: Coulomb constant | 静电力常量 = 8.9875517923e9 [N*m^2/C^2]
+      r: distance | 距离 [m]
+
+  - id: common-fields
+    name: { en: Fields of common charge distributions, zh: 常见电荷分布的电场 }
+    forms:
+      - latex: E = \frac{\lambda}{2\pi\varepsilon_{0} r}
+        label: { en: long line of charge, zh: 无限长带电直线 }
+      - latex: E = \frac{\sigma}{2\varepsilon_{0}}
+        label: { en: large sheet, zh: 无限大带电平面 }
+      - latex: E = \frac{\sigma}{\varepsilon_{0}}
+        label: { en: just outside a conductor, zh: 导体表面外 }
+    symbols:
+      E: electric field | 电场强度 [N/C]
+      \lambda: charge per length | 线电荷密度 [C/m]
+      \sigma: charge per area | 面电荷密度 [C/m^2]
+      r: distance from the line | 到直线距离 [m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: gauss-law
+    name: { en: Gauss's law, zh: 高斯定律 }
+    aliases: [electric flux, 电通量]
+    forms:
+      - latex: \Phi_{E} = \oint \vec{E} \cdot d\vec{A} = \frac{Q_{\text{enc}}}{\varepsilon_{0}}
+    symbols:
+      \Phi_{E}: electric flux | 电通量 [N*m^2/C]
+      \vec{E}: electric field | 电场强度 [N/C]
+      Q_{\text{enc}}: charge enclosed | 包围的电荷 [C]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: electric-dipole
+    name: { en: Electric dipole, zh: 电偶极子 }
+    forms:
+      - latex: \vec{p} = q \vec{d}
+      - latex: \vec{\tau} = \vec{p} \times \vec{E}, \quad U = -\vec{p} \cdot \vec{E}
+        label: { en: in a field, zh: 在电场中 }
+    symbols:
+      \vec{p}: dipole moment | 电偶极矩 [C*m]
+      q: charge | 电荷 [C]
+      \vec{d}: from the negative to the positive charge | 从负电荷指向正电荷 [m]
+      \vec{\tau}: torque | 力矩 [N*m]
+      \vec{E}: electric field | 电场强度 [N/C]
+      U: potential energy | 势能 [J]
+
+  - id: electric-potential
+    name: { en: Electric potential, zh: 电势 }
+    aliases: [voltage, 电压, 电势差]
+    forms:
+      - latex: V = k \frac{q}{r}
+        label: { en: point charge, zh: 点电荷 }
+      - latex: \Delta V = -\int_{a}^{b} \vec{E} \cdot d\vec{s}
+      - latex: \vec{E} = -\nabla V
+        label: { en: field from potential, zh: 由电势求场强 }
+      - latex: U = q V
+        label: { en: potential energy, zh: 电势能 }
+    symbols:
+      V: potential | 电势 [V]
+      k: Coulomb constant | 静电力常量 = 8.9875517923e9 [N*m^2/C^2]
+      q: charge | 电荷 [C]
+      r: distance | 距离 [m]
+      \vec{E}: electric field | 电场强度 [N/C]
+      U: potential energy | 电势能 [J]
+
+  - id: capacitance
+    name: { en: Capacitance, zh: 电容 }
+    aliases: [parallel plate capacitor, 平行板电容器]
+    forms:
+      - latex: C = \frac{Q}{V}
+      - latex: C = \frac{\kappa \varepsilon_{0} A}{d}
+        label: { en: parallel plates, zh: 平行板 }
+      - latex: U = \frac{Q^{2}}{2 C} = \frac{1}{2} C V^{2}
+        label: { en: stored energy, zh: 储存的能量 }
+    symbols:
+      C: capacitance | 电容 [F]
+      Q: charge on a plate | 极板电荷 [C]
+      V: voltage | 电压 [V]
+      \kappa: dielectric constant | 相对介电常数 [1]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      A: plate area | 极板面积 [m^2]
+      d: plate separation | 极板间距 [m]
+      U: stored energy | 储能 [J]
+
+  - id: capacitors-combined
+    name: { en: Capacitors in series and parallel, zh: 电容串并联 }
+    forms:
+      - latex: \frac{1}{C_{\text{eq}}} = \frac{1}{C_{1}} + \frac{1}{C_{2}} + \cdots
+        label: { en: series, zh: 串联 }
+      - latex: C_{\text{eq}} = C_{1} + C_{2} + \cdots
+        label: { en: parallel, zh: 并联 }
+    symbols:
+      C_{\text{eq}}: equivalent capacitance | 等效电容 [F]
+      C_{1}: first capacitor | 电容 1 [F]
+      C_{2}: second capacitor | 电容 2 [F]
+
+  - id: energy-density-field
+    name: { en: Energy density of a field, zh: 场的能量密度 }
+    forms:
+      - latex: u_{E} = \frac{1}{2} \varepsilon_{0} E^{2}
+      - latex: u_{B} = \frac{B^{2}}{2 \mu_{0}}
+        label: { en: magnetic, zh: 磁场 }
+    symbols:
+      u_{E}: electric energy per volume | 电场能量密度 [J/m^3]
+      u_{B}: magnetic energy per volume | 磁场能量密度 [J/m^3]
+      E: electric field | 电场强度 [N/C]
+      B: magnetic field | 磁感应强度 [T]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: current-resistance
+    name: { en: Current and resistance, zh: 电流和电阻 }
+    aliases: [resistivity, 电阻率, drift velocity, 漂移速度]
+    forms:
+      - latex: I = \frac{dQ}{dt} = n q v_{d} A
+      - latex: R = \frac{\rho L}{A}
+        label: { en: resistance of a wire, zh: 导线电阻 }
+    symbols:
+      I: current | 电流 [A]
+      Q: charge | 电荷 [C]
+      t: time | 时间 [s]
+      n: carriers per volume | 载流子数密度 [1/m^3]
+      q: charge of a carrier | 载流子电荷 [C]
+      v_{d}: drift speed | 漂移速度 [m/s]
+      A: cross-section area | 横截面积 [m^2]
+      R: resistance | 电阻 [Ohm]
+      \rho: resistivity | 电阻率 [Ohm*m]
+      L: length | 长度 [m]
+
+  - id: ohms-law
+    name: { en: Ohm's law and power, zh: 欧姆定律和电功率 }
+    aliases: [欧姆定律, electric power, 电功率]
+    forms:
+      - latex: V = I R
+      - latex: P = I V = I^{2} R = \frac{V^{2}}{R}
+        label: { en: power, zh: 功率 }
+    symbols:
+      V: voltage | 电压 [V]
+      I: current | 电流 [A]
+      R: resistance | 电阻 [Ohm]
+      P: power | 功率 [W]
+
+  - id: resistors-combined
+    name: { en: Resistors in series and parallel, zh: 电阻串并联 }
+    forms:
+      - latex: R_{\text{eq}} = R_{1} + R_{2} + \cdots
+        label: { en: series, zh: 串联 }
+      - latex: \frac{1}{R_{\text{eq}}} = \frac{1}{R_{1}} + \frac{1}{R_{2}} + \cdots
+        label: { en: parallel, zh: 并联 }
+    symbols:
+      R_{\text{eq}}: equivalent resistance | 等效电阻 [Ohm]
+      R_{1}: first resistor | 电阻 1 [Ohm]
+      R_{2}: second resistor | 电阻 2 [Ohm]
+
+  - id: kirchhoff
+    name: { en: Kirchhoff's rules, zh: 基尔霍夫定律 }
+    aliases: [junction rule, loop rule, 节点电流, 回路电压]
+    forms:
+      - latex: \sum I_{\text{in}} = \sum I_{\text{out}}
+        label: { en: junction rule, zh: 节点电流定律 }
+      - latex: \sum \Delta V = 0
+        label: { en: loop rule, zh: 回路电压定律 }
+
+  - id: rc-circuit
+    name: { en: RC circuit, zh: RC 电路 }
+    aliases: [time constant, 时间常数, charging capacitor, 电容充电]
+    forms:
+      - latex: q(t) = C \mathcal{E} \left( 1 - e^{-t/(R C)} \right)
+        label: { en: charging, zh: 充电 }
+      - latex: q(t) = Q_{0}\, e^{-t/(R C)}
+        label: { en: discharging, zh: 放电 }
+      - latex: \tau = R C
+        label: { en: time constant, zh: 时间常数 }
+    symbols:
+      q: charge on the capacitor | 电容上的电荷 [C]
+      C: capacitance | 电容 [F]
+      \mathcal{E}: emf | 电动势 [V]
+      t: time | 时间 [s]
+      R: resistance | 电阻 [Ohm]
+      Q_{0}: starting charge | 初始电荷 [C]
+      \tau: time constant | 时间常数 [s]
+
+  - id: magnetic-force
+    name: { en: Magnetic force, zh: 磁场力 }
+    aliases: [Lorentz force, 洛伦兹力, 安培力]
+    forms:
+      - latex: \vec{F} = q \vec{v} \times \vec{B}
+        label: { en: moving charge, zh: 运动电荷 }
+      - latex: \vec{F} = q (\vec{E} + \vec{v} \times \vec{B})
+        label: { en: Lorentz force, zh: 洛伦兹力 }
+      - latex: \vec{F} = I \vec{L} \times \vec{B}
+        label: { en: wire carrying current, zh: 载流导线 }
+    symbols:
+      \vec{F}: force | 力 [N]
+      q: charge | 电荷 [C]
+      \vec{v}: velocity | 速度 [m/s]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \vec{E}: electric field | 电场强度 [N/C]
+      I: current | 电流 [A]
+      \vec{L}: length along the current | 沿电流方向的长度 [m]
+
+  - id: cyclotron
+    name: { en: Charge circling in a magnetic field, zh: 带电粒子在磁场中的圆周运动 }
+    aliases: [cyclotron frequency, 回旋频率]
+    forms:
+      - latex: r = \frac{m v}{\lvert q\rvert B}
+      - latex: \omega = \frac{\lvert q\rvert B}{m}
+        label: { en: cyclotron frequency, zh: 回旋角频率 }
+    symbols:
+      r: radius | 半径 [m]
+      m: mass | 质量 [kg]
+      v: speed | 速率 [m/s]
+      q: charge | 电荷 [C]
+      B: magnetic field | 磁感应强度 [T]
+      \omega: angular frequency | 角频率 [rad/s]
+
+  - id: magnetic-dipole
+    name: { en: Current loop in a magnetic field, zh: 磁场中的载流线圈 }
+    aliases: [magnetic moment, 磁矩]
+    forms:
+      - latex: \vec{\mu} = N I \vec{A}
+      - latex: \vec{\tau} = \vec{\mu} \times \vec{B}, \quad U = -\vec{\mu} \cdot \vec{B}
+    symbols:
+      \vec{\mu}: magnetic moment | 磁矩 [A*m^2]
+      N: turns | 匝数 [1]
+      I: current | 电流 [A]
+      \vec{A}: area, normal by the right-hand rule | 面积，法向按右手定则 [m^2]
+      \vec{\tau}: torque | 力矩 [N*m]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      U: potential energy | 势能 [J]
+
+  - id: biot-savart
+    name: { en: Biot-Savart law, zh: 毕奥-萨伐尔定律 }
+    latex: d\vec{B} = \frac{\mu_{0}}{4\pi} \frac{I\, d\vec{s} \times \hat{r}}{r^{2}}
+    symbols:
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+      I: current | 电流 [A]
+      r: distance | 距离 [m]
+
+  - id: common-magnetic-fields
+    name: { en: Magnetic fields of common currents, zh: 常见电流的磁场 }
+    forms:
+      - latex: B = \frac{\mu_{0} I}{2\pi r}
+        label: { en: long straight wire, zh: 无限长直导线 }
+      - latex: B = \frac{\mu_{0} I}{2 R}
+        label: { en: center of a loop, zh: 圆环中心 }
+      - latex: B = \mu_{0} n I
+        label: { en: inside a solenoid, zh: 螺线管内部 }
+    symbols:
+      B: magnetic field | 磁感应强度 [T]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+      I: current | 电流 [A]
+      r: distance from the wire | 到导线距离 [m]
+      R: radius of the loop | 圆环半径 [m]
+      n: turns per length | 单位长度匝数 [1/m]
+
+  - id: amperes-law
+    name: { en: Ampère's law, zh: 安培环路定理 }
+    aliases: [Ampere-Maxwell, 安培-麦克斯韦, displacement current, 位移电流]
+    forms:
+      - latex: \oint \vec{B} \cdot d\vec{s} = \mu_{0} I_{\text{enc}}
+      - latex: \oint \vec{B} \cdot d\vec{s} = \mu_{0} I_{\text{enc}} + \mu_{0} \varepsilon_{0} \frac{d\Phi_{E}}{dt}
+        label: { en: with displacement current, zh: 含位移电流 }
+    symbols:
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+      I_{\text{enc}}: current through the loop | 穿过回路的电流 [A]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \Phi_{E}: electric flux | 电通量 [N*m^2/C]
+
+  - id: faradays-law
+    name: { en: Faraday's law, zh: 法拉第电磁感应定律 }
+    aliases: [induction, 电磁感应, Lenz, 楞次定律, motional emf, 动生电动势]
+    forms:
+      - latex: \mathcal{E} = -N \frac{d\Phi_{B}}{dt}
+      - latex: \Phi_{B} = \int \vec{B} \cdot d\vec{A}
+        label: { en: magnetic flux, zh: 磁通量 }
+      - latex: \mathcal{E} = B L v
+        label: { en: rod moving across a field, zh: 导体棒切割磁感线 }
+    symbols:
+      \mathcal{E}: induced emf | 感应电动势 [V]
+      N: turns | 匝数 [1]
+      \Phi_{B}: magnetic flux | 磁通量 [Wb]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      B: magnetic field | 磁感应强度 [T]
+      L: length of the rod | 棒长 [m]
+      v: speed | 速率 [m/s]
+
+  - id: inductance
+    name: { en: Inductance, zh: 电感 }
+    aliases: [self-inductance, 自感, solenoid inductance]
+    forms:
+      - latex: \mathcal{E} = -L \frac{dI}{dt}
+      - latex: L = \mu_{0} n^{2} A \ell
+        label: { en: solenoid, zh: 螺线管 }
+      - latex: U = \frac{1}{2} L I^{2}
+        label: { en: stored energy, zh: 储存的能量 }
+    symbols:
+      \mathcal{E}: self-induced emf | 自感电动势 [V]
+      L: inductance | 电感 [H]
+      I: current | 电流 [A]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+      n: turns per length | 单位长度匝数 [1/m]
+      A: cross-section area | 横截面积 [m^2]
+      \ell: length | 长度 [m]
+      U: stored energy | 储能 [J]
+
+  - id: rl-lc-circuits
+    name: { en: RL and LC circuits, zh: RL 和 LC 电路 }
+    forms:
+      - latex: I(t) = \frac{\mathcal{E}}{R} \left( 1 - e^{-R t / L} \right)
+        label: { en: RL, current rising, zh: RL 电流上升 }
+      - latex: \omega = \frac{1}{\sqrt{L C}}
+        label: { en: LC oscillation, zh: LC 振荡 }
+    symbols:
+      I: current | 电流 [A]
+      \mathcal{E}: emf | 电动势 [V]
+      R: resistance | 电阻 [Ohm]
+      t: time | 时间 [s]
+      L: inductance | 电感 [H]
+      C: capacitance | 电容 [F]
+      \omega: angular frequency | 角频率 [rad/s]
+
+  - id: ac-circuits
+    name: { en: Alternating current, zh: 交流电路 }
+    aliases: [reactance, 电抗, impedance, 阻抗, RLC, resonance, 共振]
+    forms:
+      - latex: X_{L} = \omega L, \quad X_{C} = \frac{1}{\omega C}
+        label: { en: reactance, zh: 电抗 }
+      - latex: Z = \sqrt{R^{2} + (X_{L} - X_{C})^{2}}
+        label: { en: impedance of series RLC, zh: 串联 RLC 阻抗 }
+      - latex: V_{\text{rms}} = \frac{V_{\max}}{\sqrt{2}}
+        label: { en: rms value, zh: 有效值 }
+    symbols:
+      X_{L}: inductive reactance | 感抗 [Ohm]
+      X_{C}: capacitive reactance | 容抗 [Ohm]
+      \omega: angular frequency | 角频率 [rad/s]
+      L: inductance | 电感 [H]
+      C: capacitance | 电容 [F]
+      Z: impedance | 阻抗 [Ohm]
+      R: resistance | 电阻 [Ohm]
+      V_{\text{rms}}: rms voltage | 电压有效值 [V]
+      V_{\max}: peak voltage | 电压峰值 [V]
+
+  - id: transformer
+    name: { en: Transformer, zh: 变压器 }
+    latex: \frac{V_{s}}{V_{p}} = \frac{N_{s}}{N_{p}}
+    symbols:
+      V_{s}: secondary voltage | 副线圈电压 [V]
+      V_{p}: primary voltage | 原线圈电压 [V]
+      N_{s}: secondary turns | 副线圈匝数 [1]
+      N_{p}: primary turns | 原线圈匝数 [1]
+
+  - id: maxwell-equations
+    name: { en: Maxwell's equations, zh: 麦克斯韦方程组 }
+    forms:
+      - latex: \oint \vec{E} \cdot d\vec{A} = \frac{Q_{\text{enc}}}{\varepsilon_{0}}
+      - latex: \oint \vec{B} \cdot d\vec{A} = 0
+      - latex: \oint \vec{E} \cdot d\vec{s} = -\frac{d\Phi_{B}}{dt}
+      - latex: \oint \vec{B} \cdot d\vec{s} = \mu_{0} I_{\text{enc}} + \mu_{0} \varepsilon_{0} \frac{d\Phi_{E}}{dt}
+      - latex: \nabla \cdot \vec{E} = \frac{\rho}{\varepsilon_{0}}, \quad \nabla \cdot \vec{B} = 0, \quad \nabla \times \vec{E} = -\frac{\partial \vec{B}}{\partial t}, \quad \nabla \times \vec{B} = \mu_{0} \vec{J} + \mu_{0} \varepsilon_{0} \frac{\partial \vec{E}}{\partial t}
+        label: { en: differential form, zh: 微分形式 }
+    symbols:
+      \vec{E}: electric field | 电场强度 [N/C]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      Q_{\text{enc}}: charge enclosed | 包围的电荷 [C]
+      I_{\text{enc}}: current through the loop | 穿过回路的电流 [A]
+      \rho: charge per volume | 体电荷密度 [C/m^3]
+      \vec{J}: current per area | 电流密度 [A/m^2]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: electromagnetic-waves
+    name: { en: Electromagnetic waves, zh: 电磁波 }
+    aliases: [speed of light, 光速, Poynting vector, 坡印廷矢量, intensity, 光强]
+    forms:
+      - latex: c = \frac{1}{\sqrt{\mu_{0} \varepsilon_{0}}}, \quad E = c B
+      - latex: \vec{S} = \frac{1}{\mu_{0}} \vec{E} \times \vec{B}
+        label: { en: Poynting vector, zh: 坡印廷矢量 }
+      - latex: I = \frac{E_{\max}^{2}}{2 \mu_{0} c}
+        label: { en: intensity, zh: 强度 }
+      - latex: p_{\text{rad}} = \frac{I}{c}
+        label: { en: radiation pressure, absorbed, zh: 辐射压（全吸收） }
+    symbols:
+      c: speed of light | 光速 = 299792458 [m/s]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      E: electric field | 电场强度 [N/C]
+      B: magnetic field | 磁感应强度 [T]
+      \vec{S}: Poynting vector | 坡印廷矢量 [W/m^2]
+      \vec{E}: electric field | 电场强度 [N/C]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      I: intensity | 强度 [W/m^2]
+      E_{\max}: peak electric field | 电场峰值 [N/C]
+      p_{\text{rad}}: radiation pressure | 辐射压 [Pa]
+
+  - id: reflection-refraction
+    name: { en: Reflection and refraction, zh: 反射和折射 }
+    aliases: [Snell's law, 斯涅尔定律, 折射定律, total internal reflection, 全反射]
+    forms:
+      - latex: n_{1} \sin\theta_{1} = n_{2} \sin\theta_{2}
+      - latex: n = \frac{c}{v}
+        label: { en: index of refraction, zh: 折射率 }
+      - latex: \sin\theta_{c} = \frac{n_{2}}{n_{1}}
+        label: { en: critical angle, zh: 临界角 }
+    symbols:
+      n_{1}: index of the first medium | 介质 1 折射率 [1]
+      n_{2}: index of the second medium | 介质 2 折射率 [1]
+      \theta_{1}: angle of incidence | 入射角 [rad]
+      \theta_{2}: angle of refraction | 折射角 [rad]
+      n: index of refraction | 折射率 [1]
+      c: speed of light | 光速 = 299792458 [m/s]
+      v: speed in the medium | 介质中光速 [m/s]
+      \theta_{c}: critical angle | 临界角 [rad]
+
+  - id: thin-lens
+    name: { en: Thin lens and mirror equation, zh: 薄透镜和面镜成像公式 }
+    aliases: [lens equation, 成像公式, magnification, 放大率]
+    forms:
+      - latex: \frac{1}{s} + \frac{1}{s'} = \frac{1}{f}
+      - latex: m = -\frac{s'}{s}
+        label: { en: magnification, zh: 放大率 }
+      - latex: \frac{1}{f} = (n - 1) \left( \frac{1}{R_{1}} - \frac{1}{R_{2}} \right)
+        label: { en: lensmaker's equation, zh: 透镜制造者公式 }
+    symbols:
+      s: object distance | 物距 [m]
+      s': image distance | 像距 [m]
+      f: focal length | 焦距 [m]
+      m: magnification | 放大率 [1]
+      n: index of the lens | 透镜折射率 [1]
+      R_{1}: radius of the first surface | 第一面曲率半径 [m]
+      R_{2}: radius of the second surface | 第二面曲率半径 [m]
+
+  - id: double-slit
+    name: { en: Double-slit interference, zh: 双缝干涉 }
+    aliases: [Young, 杨氏双缝]
+    forms:
+      - latex: d \sin\theta = m \lambda
+        label: { en: bright fringes, zh: 明纹 }
+      - latex: d \sin\theta = \left( m + \frac{1}{2} \right) \lambda
+        label: { en: dark fringes, zh: 暗纹 }
+    symbols:
+      d: slit separation | 缝间距 [m]
+      \theta: angle | 角度 [rad]
+      m: order | 级次 [1]
+      \lambda: wavelength | 波长 [m]
+
+  - id: single-slit
+    name: { en: Single-slit diffraction, zh: 单缝衍射 }
+    aliases: [diffraction grating, 光栅, Rayleigh criterion, 瑞利判据]
+    forms:
+      - latex: a \sin\theta = m \lambda
+        label: { en: dark fringes, zh: 暗纹 }
+      - latex: \sin\theta = 1.22 \frac{\lambda}{D}
+        label: { en: round opening, Rayleigh, zh: 圆孔，瑞利判据 }
+    symbols:
+      a: slit width | 缝宽 [m]
+      \theta: angle | 角度 [rad]
+      m: order | 级次 [1]
+      \lambda: wavelength | 波长 [m]
+      D: diameter of the opening | 孔径 [m]
+
+  - id: thin-film
+    name: { en: Thin-film interference, zh: 薄膜干涉 }
+    latex: 2 n t = \left( m + \frac{1}{2} \right) \lambda
+    symbols:
+      n: index of the film | 薄膜折射率 [1]
+      t: thickness | 厚度 [m]
+      m: order | 级次 [1]
+      \lambda: wavelength in vacuum | 真空中波长 [m]
+    note:
+      en: Bright reflection when exactly one of the two reflections flips the phase; with zero or two flips, use m in place of m + 1/2.
+      zh: 两次反射中恰有一次半波损失时为反射加强；没有或有两次半波损失时把 m + 1/2 换成 m。
+
+  - id: photon-energy
+    name: { en: Photon energy, zh: 光子能量 }
+    aliases: [photoelectric effect, 光电效应, Planck, 普朗克]
+    forms:
+      - latex: E = h f = \frac{h c}{\lambda}
+      - latex: K_{\max} = h f - \phi
+        label: { en: photoelectric effect, zh: 光电效应 }
+    symbols:
+      E: photon energy | 光子能量 [J]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      f: frequency | 频率 [Hz]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \lambda: wavelength | 波长 [m]
+      K_{\max}: largest kinetic energy of the electrons | 光电子最大动能 [J]
+      \phi: work function | 逸出功 [J]

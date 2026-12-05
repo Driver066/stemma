@@ -1,3 +1,6 @@
+import { VECTOR_NOTATIONS } from './formulas/model'
+import type { VectorNotation } from './formulas/model'
+
 /**
  * User settings. They are stored by the main process in one JSON file and
  * edited on the settings screen.
@@ -35,6 +38,9 @@ export const DEFAULT_MATCH_COLOR = '#5fbf6a'
 
 /** The options for compiling C++ that come with the app. */
 export const DEFAULT_CPP_FLAGS = '-std=c++17 -O2 -Wall'
+
+export { VECTOR_NOTATIONS }
+export type { VectorNotation }
 
 /** The longest text accepted for a command or for compiler options. */
 const MAX_COMMAND_LENGTH = 1000
@@ -95,6 +101,8 @@ export interface Settings {
   cppCompiler: string
   /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
   cppFlags: string
+  /** How formulas from the library write vectors: `\vec{a}` or `\mathbf{a}`. */
+  vectorNotation: VectorNotation
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -115,7 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   removeSnippetWhitespace: true,
   pythonPath: '',
   cppCompiler: '',
-  cppFlags: DEFAULT_CPP_FLAGS
+  cppFlags: DEFAULT_CPP_FLAGS,
+  vectorNotation: 'arrow'
 }
 
 function text(value: unknown, fallback: string): string {
@@ -180,6 +189,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     pythonPath: text(input.pythonPath, base.pythonPath),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
-    cppFlags: text(input.cppFlags, base.cppFlags)
+    cppFlags: text(input.cppFlags, base.cppFlags),
+    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation)
   }
 }

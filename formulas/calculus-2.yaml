@@ -1,0 +1,228 @@
+# Calculus II: techniques of integration, applications, sequences and series,
+# parametric curves and polar coordinates.
+id: calculus-2
+name: { en: Calculus II, zh: 微积分二 }
+formulas:
+  - id: integration-by-parts
+    name: { en: Integration by parts, zh: 分部积分 }
+    aliases: [IBP, LIATE]
+    forms:
+      - latex: \int u\, dv = u v - \int v\, du
+      - latex: \int_{a}^{b} f(x)\, g'(x)\, dx = \Big[ f(x)\, g(x) \Big]_{a}^{b} - \int_{a}^{b} f'(x)\, g(x)\, dx
+        label: { en: definite integral, zh: 定积分 }
+    symbols:
+      u: the part that is differentiated | 求导的部分
+      v: antiderivative of dv | dv 的原函数
+
+  - id: trig-identities-integration
+    name: { en: Power-reducing identities, zh: 降幂公式 }
+    aliases: [half-angle, 半角公式]
+    forms:
+      - latex: \sin^{2} x = \frac{1 - \cos 2x}{2}
+      - latex: \cos^{2} x = \frac{1 + \cos 2x}{2}
+      - latex: \sin x \cos x = \frac{\sin 2x}{2}
+
+  - id: trig-substitution
+    name: { en: Trigonometric substitution, zh: 三角换元 }
+    aliases: [第二类换元]
+    forms:
+      - latex: \sqrt{a^{2} - x^{2}}, \quad x = a \sin\theta
+      - latex: \sqrt{a^{2} + x^{2}}, \quad x = a \tan\theta
+      - latex: \sqrt{x^{2} - a^{2}}, \quad x = a \sec\theta
+    symbols:
+      a: positive constant | 正常数
+      \theta: new variable | 新变量
+
+  - id: partial-fractions
+    name: { en: Partial fractions, zh: 部分分式 }
+    aliases: [有理函数积分]
+    forms:
+      - latex: \frac{p(x)}{(x - a)(x - b)} = \frac{A}{x - a} + \frac{B}{x - b}
+      - latex: \frac{p(x)}{(x - a)^{2}} = \frac{A}{x - a} + \frac{B}{(x - a)^{2}}
+        label: { en: repeated factor, zh: 重因式 }
+      - latex: \frac{p(x)}{(x - a)(x^{2} + b x + c)} = \frac{A}{x - a} + \frac{B x + C}{x^{2} + b x + c}
+        label: { en: irreducible quadratic, zh: 不可约二次因式 }
+    symbols:
+      p: polynomial of lower degree | 次数较低的多项式
+
+  - id: improper-integral
+    name: { en: Improper integral, zh: 反常积分 }
+    aliases: [广义积分, p-integral]
+    forms:
+      - latex: \int_{a}^{\infty} f(x)\, dx = \lim_{t \to \infty} \int_{a}^{t} f(x)\, dx
+      - latex: \int_{1}^{\infty} \frac{1}{x^{p}}\, dx \text{ converges} \iff p > 1
+        label: { en: p-integral, zh: p 积分 }
+    symbols:
+      p: exponent | 指数
+
+  - id: disk-method
+    name: { en: Volume by disks and washers, zh: 圆盘法求体积 }
+    aliases: [washer method, 垫圈法, 旋转体体积]
+    forms:
+      - latex: V = \pi \int_{a}^{b} \left[ R(x) \right]^{2} dx
+      - latex: V = \pi \int_{a}^{b} \left( \left[ R(x) \right]^{2} - \left[ r(x) \right]^{2} \right) dx
+        label: { en: washers, zh: 垫圈 }
+    symbols:
+      V: volume | 体积
+      R: outer radius | 外半径
+      r: inner radius | 内半径
+
+  - id: shell-method
+    name: { en: Volume by shells, zh: 柱壳法求体积 }
+    aliases: [cylindrical shells, 圆柱壳]
+    latex: V = 2\pi \int_{a}^{b} r(x)\, h(x)\, dx
+    symbols:
+      V: volume | 体积
+      r: radius of a shell | 柱壳半径
+      h: height of a shell | 柱壳高度
+
+  - id: arc-length
+    name: { en: Arc length, zh: 弧长 }
+    aliases: [曲线长度]
+    forms:
+      - latex: L = \int_{a}^{b} \sqrt{1 + \left[ f'(x) \right]^{2}}\, dx
+      - latex: L = \int_{\alpha}^{\beta} \sqrt{\left( \frac{dx}{dt} \right)^{2} + \left( \frac{dy}{dt} \right)^{2}}\, dt
+        label: { en: parametric curve, zh: 参数曲线 }
+      - latex: L = \int_{\alpha}^{\beta} \sqrt{r^{2} + \left( \frac{dr}{d\theta} \right)^{2}}\, d\theta
+        label: { en: polar curve, zh: 极坐标曲线 }
+    symbols:
+      L: arc length | 弧长
+      f: function whose graph is the curve | 曲线的函数
+
+  - id: surface-of-revolution
+    name: { en: Area of a surface of revolution, zh: 旋转曲面面积 }
+    latex: S = 2\pi \int_{a}^{b} f(x) \sqrt{1 + \left[ f'(x) \right]^{2}}\, dx
+    symbols:
+      S: surface area | 曲面面积
+      f: curve rotated about the x-axis | 绕 x 轴旋转的曲线
+
+  - id: work-integral
+    name: { en: Work done by a varying force, zh: 变力做功 }
+    latex: W = \int_{a}^{b} F(x)\, dx
+    symbols:
+      W: work | 功 [J]
+      F: force along the path | 沿路径的力 [N]
+      x: position | 位置 [m]
+
+  - id: geometric-series
+    name: { en: Geometric series, zh: 等比级数 }
+    aliases: [几何级数]
+    forms:
+      - latex: \sum_{n=0}^{\infty} a r^{n} = \frac{a}{1 - r}, \quad \lvert r\rvert < 1
+      - latex: \sum_{n=0}^{N-1} a r^{n} = a \frac{1 - r^{N}}{1 - r}
+        label: { en: finite sum, zh: 有限项和 }
+    symbols:
+      a: first term | 首项
+      r: common ratio | 公比
+      N: number of terms | 项数
+
+  - id: p-series
+    name: { en: p-series, zh: p 级数 }
+    aliases: [harmonic series, 调和级数]
+    latex: \sum_{n=1}^{\infty} \frac{1}{n^{p}} \text{ converges} \iff p > 1
+    symbols:
+      p: exponent | 指数
+
+  - id: divergence-test
+    name: { en: Test for divergence, zh: 发散判别法 }
+    aliases: [nth term test, 通项判别]
+    latex: \lim_{n \to \infty} a_{n} \neq 0 \implies \sum a_{n} \text{ diverges}
+    symbols:
+      a_{n}: terms of the series | 级数的通项
+
+  - id: ratio-test
+    name: { en: Ratio test, zh: 比值判别法 }
+    aliases: [达朗贝尔判别法]
+    latex: L = \lim_{n \to \infty} \left\lvert \frac{a_{n+1}}{a_{n}} \right\rvert
+    symbols:
+      L: the limit | 极限值
+      a_{n}: terms of the series | 级数的通项
+    note:
+      en: Converges absolutely if L < 1, diverges if L > 1, no conclusion if L = 1.
+      zh: L < 1 绝对收敛，L > 1 发散，L = 1 无法判断。
+
+  - id: root-test
+    name: { en: Root test, zh: 根值判别法 }
+    aliases: [柯西判别法]
+    latex: L = \lim_{n \to \infty} \sqrt[n]{\lvert a_{n}\rvert}
+    symbols:
+      L: the limit | 极限值
+      a_{n}: terms of the series | 级数的通项
+    note:
+      en: Converges absolutely if L < 1, diverges if L > 1, no conclusion if L = 1.
+      zh: L < 1 绝对收敛，L > 1 发散，L = 1 无法判断。
+
+  - id: alternating-series-bound
+    name: { en: Alternating series estimate, zh: 交错级数误差估计 }
+    aliases: [Leibniz test, 莱布尼茨判别法]
+    note:
+      en: For an alternating series whose terms decrease in size to 0.
+      zh: 适用于项的绝对值单调递减趋于 0 的交错级数。
+    latex: \lvert S - S_{n}\rvert \le b_{n+1}
+    symbols:
+      S: sum of the series | 级数的和
+      S_{n}: partial sum | 部分和
+      b_{n+1}: size of the first term left out | 第一个略去的项的绝对值
+
+  - id: taylor-series
+    name: { en: Taylor series, zh: 泰勒级数 }
+    aliases: [泰勒展开, Maclaurin, 麦克劳林]
+    forms:
+      - latex: f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!} (x - a)^{n}
+      - latex: f(x) = f(a) + f'(a)(x - a) + \frac{f''(a)}{2!}(x - a)^{2} + \cdots
+        label: { en: written out, zh: 展开写 }
+    symbols:
+      f: function | 函数
+      a: center | 展开点
+
+  - id: taylor-remainder
+    name: { en: Taylor remainder, zh: 泰勒余项 }
+    aliases: [Lagrange remainder, 拉格朗日余项, Taylor inequality]
+    forms:
+      - latex: R_{n}(x) = \frac{f^{(n+1)}(c)}{(n+1)!} (x - a)^{n+1}
+      - latex: \lvert R_{n}(x)\rvert \le \frac{M}{(n+1)!} \lvert x - a\rvert^{n+1}
+        label: { en: bound, zh: 估计 }
+    symbols:
+      R_{n}: remainder after degree n | n 次之后的余项
+      a: center | 展开点
+      c: some point between a and x | a 与 x 之间的某点
+      M: bound on the (n+1)th derivative | n+1 阶导数的上界
+
+  - id: common-maclaurin
+    name: { en: Common Maclaurin series, zh: 常用麦克劳林级数 }
+    aliases: [泰勒展开表]
+    forms:
+      - latex: e^{x} = \sum_{n=0}^{\infty} \frac{x^{n}}{n!}
+      - latex: \sin x = \sum_{n=0}^{\infty} \frac{(-1)^{n} x^{2n+1}}{(2n+1)!}
+      - latex: \cos x = \sum_{n=0}^{\infty} \frac{(-1)^{n} x^{2n}}{(2n)!}
+      - latex: \frac{1}{1 - x} = \sum_{n=0}^{\infty} x^{n}, \quad \lvert x\rvert < 1
+      - latex: \ln(1 + x) = \sum_{n=1}^{\infty} \frac{(-1)^{n+1} x^{n}}{n}, \quad -1 < x \le 1
+      - latex: \arctan x = \sum_{n=0}^{\infty} \frac{(-1)^{n} x^{2n+1}}{2n+1}, \quad \lvert x\rvert \le 1
+      - latex: (1 + x)^{k} = \sum_{n=0}^{\infty} \binom{k}{n} x^{n}, \quad \lvert x\rvert < 1
+        label: { en: binomial series, zh: 二项式级数 }
+
+  - id: parametric-derivative
+    name: { en: Slope of a parametric curve, zh: 参数方程求导 }
+    forms:
+      - latex: \frac{dy}{dx} = \frac{dy/dt}{dx/dt}
+      - latex: \frac{d^{2}y}{dx^{2}} = \frac{\frac{d}{dt}\left( \frac{dy}{dx} \right)}{dx/dt}
+        label: { en: second derivative, zh: 二阶导数 }
+
+  - id: polar-coordinates
+    name: { en: Polar coordinates, zh: 极坐标 }
+    aliases: [极坐标变换]
+    forms:
+      - latex: x = r \cos\theta, \quad y = r \sin\theta
+      - latex: r^{2} = x^{2} + y^{2}, \quad \tan\theta = \frac{y}{x}
+    symbols:
+      r: distance from the origin | 到原点的距离
+      \theta: angle from the positive x-axis | 与 x 轴正方向的夹角
+
+  - id: polar-area
+    name: { en: Area in polar coordinates, zh: 极坐标面积 }
+    latex: A = \frac{1}{2} \int_{\alpha}^{\beta} r^{2}\, d\theta
+    symbols:
+      A: area | 面积
+      r: the curve r(θ) | 曲线 r(θ)
+      \alpha: starting angle | 起始角
+      \beta: ending angle | 终止角

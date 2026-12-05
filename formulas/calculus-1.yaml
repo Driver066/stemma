@@ -1,0 +1,206 @@
+# Calculus I: limits, derivatives, and first integrals.
+id: calculus-1
+name: { en: Calculus I, zh: 微积分一 }
+formulas:
+  - id: derivative-definition
+    name: { en: Definition of the derivative, zh: 导数的定义 }
+    aliases: [difference quotient, 差商]
+    forms:
+      - latex: f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}
+      - latex: f'(a) = \lim_{x \to a} \frac{f(x) - f(a)}{x - a}
+        label: { en: at a point, zh: 在一点处 }
+    symbols:
+      f: function | 函数
+      x: variable | 自变量
+      h: increment | 增量
+      a: point | 点
+
+  - id: special-limit-sine
+    name: { en: Limit of sin x over x, zh: 重要极限 sinx/x }
+    aliases: [sinx/x, 第一重要极限]
+    latex: \lim_{x \to 0} \frac{\sin x}{x} = 1
+
+  - id: special-limit-e
+    name: { en: Limit that defines e, zh: 重要极限 e }
+    aliases: [第二重要极限, compound interest]
+    forms:
+      - latex: \lim_{n \to \infty} \left(1 + \frac{1}{n}\right)^{n} = e
+      - latex: \lim_{x \to 0} (1 + x)^{1/x} = e
+
+  - id: power-rule
+    name: { en: Power rule, zh: 幂函数求导 }
+    aliases: [幂法则]
+    latex: \frac{d}{dx} x^{n} = n x^{n-1}
+    symbols:
+      n: exponent | 指数
+      x: variable | 自变量
+
+  - id: product-rule
+    name: { en: Product rule, zh: 乘积法则 }
+    aliases: [莱布尼茨法则, 积的求导]
+    latex: (f g)' = f' g + f g'
+    symbols:
+      f: first factor | 第一个因子
+      g: second factor | 第二个因子
+
+  - id: quotient-rule
+    name: { en: Quotient rule, zh: 商的求导法则 }
+    aliases: [除法法则]
+    latex: \left(\frac{f}{g}\right)' = \frac{f' g - f g'}{g^{2}}
+    symbols:
+      f: numerator | 分子
+      g: denominator | 分母
+
+  - id: chain-rule
+    name: { en: Chain rule, zh: 链式法则 }
+    aliases: [复合函数求导]
+    forms:
+      - latex: \frac{d}{dx} f(g(x)) = f'(g(x))\, g'(x)
+      - latex: \frac{dy}{dx} = \frac{dy}{du} \frac{du}{dx}
+        label: { en: Leibniz notation, zh: 莱布尼茨记号 }
+    symbols:
+      f: outer function | 外层函数
+      g: inner function | 内层函数
+      u: inner variable | 中间变量
+
+  - id: derivatives-trig
+    name: { en: Derivatives of trigonometric functions, zh: 三角函数的导数 }
+    forms:
+      - latex: \frac{d}{dx} \sin x = \cos x
+      - latex: \frac{d}{dx} \cos x = -\sin x
+      - latex: \frac{d}{dx} \tan x = \sec^{2} x
+      - latex: \frac{d}{dx} \sec x = \sec x \tan x
+      - latex: \frac{d}{dx} \csc x = -\csc x \cot x
+      - latex: \frac{d}{dx} \cot x = -\csc^{2} x
+
+  - id: derivatives-exp-log
+    name: { en: Derivatives of exponentials and logarithms, zh: 指数和对数的导数 }
+    forms:
+      - latex: \frac{d}{dx} e^{x} = e^{x}
+      - latex: \frac{d}{dx} a^{x} = a^{x} \ln a
+      - latex: \frac{d}{dx} \ln x = \frac{1}{x}
+      - latex: \frac{d}{dx} \log_{a} x = \frac{1}{x \ln a}
+    symbols:
+      a: base | 底数
+
+  - id: derivatives-inverse-trig
+    name: { en: Derivatives of inverse trigonometric functions, zh: 反三角函数的导数 }
+    forms:
+      - latex: \frac{d}{dx} \arcsin x = \frac{1}{\sqrt{1 - x^{2}}}
+      - latex: \frac{d}{dx} \arccos x = -\frac{1}{\sqrt{1 - x^{2}}}
+      - latex: \frac{d}{dx} \arctan x = \frac{1}{1 + x^{2}}
+
+  - id: inverse-function-derivative
+    name: { en: Derivative of an inverse function, zh: 反函数求导 }
+    latex: (f^{-1})'(y) = \frac{1}{f'(f^{-1}(y))}
+    symbols:
+      f: function | 函数
+      y: value of f | 函数值
+
+  - id: linear-approximation
+    name: { en: Linear approximation, zh: 线性近似 }
+    aliases: [tangent line, 切线, linearization, 线性化]
+    forms:
+      - latex: L(x) = f(a) + f'(a)(x - a)
+      - latex: \Delta y \approx f'(x)\, \Delta x
+        label: { en: differentials, zh: 微分 }
+    symbols:
+      f: function | 函数
+      a: point of tangency | 切点
+
+  - id: newtons-method
+    name: { en: Newton's method, zh: 牛顿法 }
+    aliases: [Newton-Raphson, 牛顿迭代]
+    latex: x_{n+1} = x_{n} - \frac{f(x_{n})}{f'(x_{n})}
+    symbols:
+      x_{n}: current estimate | 当前近似值
+      f: function whose zero is sought | 求零点的函数
+
+  - id: mean-value-theorem
+    name: { en: Mean value theorem, zh: 拉格朗日中值定理 }
+    aliases: [MVT, 中值定理]
+    latex: f'(c) = \frac{f(b) - f(a)}{b - a}
+    symbols:
+      f: function, continuous on the closed interval | 函数，在闭区间上连续
+      a: left end | 左端点
+      b: right end | 右端点
+      c: some point in (a, b) | (a, b) 中的某点
+    note:
+      en: f continuous on [a, b] and differentiable on (a, b).
+      zh: f 在 [a, b] 上连续，在 (a, b) 内可导。
+
+  - id: lhopital
+    name: { en: L'Hôpital's rule, zh: 洛必达法则 }
+    aliases: [lhopital, lhospital]
+    latex: \lim_{x \to a} \frac{f(x)}{g(x)} = \lim_{x \to a} \frac{f'(x)}{g'(x)}
+    symbols:
+      f: numerator | 分子
+      g: denominator | 分母
+      a: limit point | 极限点
+    note:
+      en: For the forms 0/0 and ∞/∞, when the limit on the right exists.
+      zh: 适用于 0/0 和 ∞/∞ 型，且右边的极限存在。
+
+  - id: fundamental-theorem
+    name: { en: Fundamental theorem of calculus, zh: 微积分基本定理 }
+    aliases: [FTC, 牛顿-莱布尼茨公式, Newton-Leibniz]
+    forms:
+      - latex: \int_{a}^{b} f(x)\, dx = F(b) - F(a)
+      - latex: \frac{d}{dx} \int_{a}^{x} f(t)\, dt = f(x)
+        label: { en: derivative of an integral, zh: 变上限积分求导 }
+    symbols:
+      f: integrand | 被积函数
+      F: antiderivative of f | f 的原函数
+      a: lower limit | 下限
+      b: upper limit | 上限
+
+  - id: riemann-sum
+    name: { en: Riemann sum, zh: 黎曼和 }
+    aliases: [definite integral, 定积分定义]
+    latex: \int_{a}^{b} f(x)\, dx = \lim_{n \to \infty} \sum_{i=1}^{n} f(x_{i}^{*})\, \Delta x
+    symbols:
+      f: integrand | 被积函数
+      \Delta x: width of each piece | 每段宽度
+      n: number of pieces | 分段数
+
+  - id: basic-antiderivatives
+    name: { en: Basic antiderivatives, zh: 基本积分表 }
+    aliases: [integral table, 积分表]
+    forms:
+      - latex: \int x^{n}\, dx = \frac{x^{n+1}}{n+1} + C
+        label: { en: "n ≠ -1", zh: "n ≠ -1" }
+      - latex: \int \frac{1}{x}\, dx = \ln\lvert x\rvert + C
+      - latex: \int e^{x}\, dx = e^{x} + C
+      - latex: \int \sin x\, dx = -\cos x + C
+      - latex: \int \cos x\, dx = \sin x + C
+      - latex: \int \sec^{2} x\, dx = \tan x + C
+      - latex: \int \frac{1}{1 + x^{2}}\, dx = \arctan x + C
+      - latex: \int \frac{1}{\sqrt{1 - x^{2}}}\, dx = \arcsin x + C
+
+  - id: substitution
+    name: { en: Substitution rule, zh: 换元积分法 }
+    aliases: [u-substitution, 第一类换元, 凑微分]
+    forms:
+      - latex: \int f(g(x))\, g'(x)\, dx = \int f(u)\, du
+      - latex: \int_{a}^{b} f(g(x))\, g'(x)\, dx = \int_{g(a)}^{g(b)} f(u)\, du
+        label: { en: definite integral, zh: 定积分 }
+    symbols:
+      u: new variable, u = g(x) | 新变量 u = g(x)
+      g: inner function | 内层函数
+
+  - id: average-value
+    name: { en: Average value of a function, zh: 函数的平均值 }
+    aliases: [积分中值]
+    latex: f_{\text{avg}} = \frac{1}{b - a} \int_{a}^{b} f(x)\, dx
+    symbols:
+      f: function | 函数
+      a: left end | 左端点
+      b: right end | 右端点
+
+  - id: area-between-curves
+    name: { en: Area between curves, zh: 曲线间的面积 }
+    latex: A = \int_{a}^{b} \left[ f(x) - g(x) \right] dx
+    symbols:
+      A: area | 面积
+      f: upper curve | 上方曲线
+      g: lower curve | 下方曲线

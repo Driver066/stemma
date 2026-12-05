@@ -377,7 +377,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             })
             view.focus()
           },
-          runRequest
+          runRequest,
+          edit: (change) => {
+            const spec = change(view.state)
+            if (spec) view.dispatch(spec)
+            view.focus()
+          }
         }
 
         view = new EditorView({

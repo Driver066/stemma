@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const panel = () => editor('work.md')
+const content = () => panel().locator('.cm-content')
+const library = () => page.locator('.formula-panel')
+const search = () => library().getByRole('searchbox')
+const result = (id: string) => library().locator(`[data-formula="${id}"]`)
+const saved = async (): Promise<string | null> => {
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  return readFile('work.md')
+}
+
+/** Opens a note and puts the cursor at the end of its last line. */
+async function openNote(text: string): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'work.md'), text)
+  await treeItem('work.md').click()
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+}
+
+async function showLibrary(): Promise<void> {
+  await page.getByRole('tab', { name: 'Formulas' }).click()
+  await expect(search()).toBeVisible()
+}
+
+test('finds formulas by name, alias, pinyin initials and the formula itself', async () => {
+  await showLibrary()
+  for (const query of ["newton's second", 'F=ma', '牛顿第二', 'nddedl']) {
+    await search().fill(query)
+    await expect(library().locator('.formula-item').first()).toHaveAttribute(
+      'data-formula',
+      'physics-1/newton-second-law'
+    )
+  }
+  await search().fill('nothing like this')
+  await expect(library()).toContainText('No formula matches.')
+
+  // A pack can be chosen on its own.
+  await search().fill('')
+  await library().getByRole('combobox').selectOption({ label: 'Calculus II' })
+  await expect(result('calculus-2/taylor-series')).toBeVisible()
+  await expect(result('physics-1/newton-second-law')).toHaveCount(0)
+})
+
+test('inserts a formula whose symbols Tab visits and typing replaces', async () => {
+  await openNote('Work\n\nForce: ')
+  await showLibrary()
+  await search().fill('kinetic energy')
+  await result('physics-1/kinetic-energy').getByRole('button', { name: /Insert/ }).click()
+
+  // In the middle of a line the formula goes between single dollars, and its
+  // first symbol is selected.
+  await expect(content()).toContainText('Force: $K = \\frac{1}{2} m v^{2}$')
+  await page.keyboard.type('E')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('2')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('3')
+  // The last Tab leaves the formula.
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(' done')
+  expect(await saved()).toBe('Work\n\nForce: $E = \\frac{1}{2} 2 3^{2}$ done')
+})
+
+test('puts a formula on lines of its own on an empty line, in the chosen vector notation', async () => {
+  await openNote('Work\n\n')
+  await showLibrary()
+  await search().fill('lorentz force')
+  await result('physics-2/magnetic-force').click()
+  // The details show every form; clicking one inserts it.
+  await result('physics-2/magnetic-force').getByRole('button', { name: 'Insert this form: Lorentz force' }).click()
+  expect(await saved()).toBe('Work\n\n$$\n\\vec{F} = q (\\vec{E} + \\vec{v} \\times \\vec{B})\n$$')
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
+  })
+  await page.getByRole('tab', { name: 'Math' }).click()
+  await page.getByRole('radiogroup', { name: 'Vectors' }).getByText('Bold').click()
+  await page.getByRole('tab', { name: 'work.md' }).click()
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('Enter')
+  await result('physics-2/magnetic-force').getByRole('button', { name: 'Insert: Magnetic force' }).click()
+  await expect(content()).toContainText('$\\mathbf{F} = q \\mathbf{v} \\times \\mathbf{B}$')
+})
+
+test('lists the formulas marked in notes and opens their note', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'notes', 'mine.md'),
+    [
+      '# My formulas',
+      '',
+      '> [!formula] Spring period',
+      '> aliases: 弹簧周期',
+      '> $$T = 2\\pi\\sqrt{m/k}$$',
+      '> - $m$: mass [kg]',
+      '> - $k$: spring constant [N/m]'
+    ].join('\n')
+  )
+  await showLibrary()
+  await library().getByRole('combobox').selectOption({ label: 'My notes (1)' })
+  await search().fill('thzq')
+  const own = result('note:notes/mine.md:3')
+  await expect(own).toContainText('Spring period')
+  await own.click()
+  await expect(own.locator('.formula-symbols')).toContainText('spring constant')
+  await own.getByRole('button', { name: 'Open the note' }).click()
+  await expect(editor('notes/mine.md')).toBeVisible()
+
+  // A formula added to a note shows up without reopening anything.
+  await fs.appendFile(
+    path.join(workspace, 'notes', 'mine.md'),
+    '\n\n> [!formula] Pendulum period\n> $$T = 2\\pi\\sqrt{L/g}$$\n'
+  )
+  await search().fill('pendulum period')
+  await expect(result('note:notes/mine.md:9')).toBeVisible({ timeout: 5000 })
+})
+
+test('opens the library from the menu with its search focused', async () => {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'formulas')
+  })
+  await expect(search()).toBeFocused()
+  await page.keyboard.type('chain rule')
+  await page.keyboard.press('ArrowDown')
+  await expect(result('calculus-1/chain-rule')).toHaveAttribute('aria-selected', 'true')
+})

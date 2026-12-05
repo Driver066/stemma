@@ -31,9 +31,14 @@ describe('normalizeSettings', () => {
       removeSnippetWhitespace: false,
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
-      cppFlags: '-std=c++20 -O0 -g'
+      cppFlags: '-std=c++20 -O0 -g',
+      vectorNotation: 'bold'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('falls back to arrows for an unknown vector notation', () => {
+    expect(normalizeSettings({ vectorNotation: 'hat' }).vectorNotation).toBe('arrow')
   })
 
   it('refuses commands that are not one line of text', () => {

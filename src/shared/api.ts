@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { Settings } from './settings'
@@ -68,6 +69,7 @@ export type MenuCommand =
   | 'toggle-output'
   | 'new-terminal'
   | 'toggle-terminal'
+  | 'formulas'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -182,6 +184,13 @@ export interface StemmaApi {
     tools(): Promise<RunTools>
     onEvent(listener: (event: RunEvent) => void): () => void
   }
+  formulas: {
+    /**
+     * The user's own formulas: the `[!formula]` callouts in the notes of the
+     * open folder. A newer scan cancels one still running, which then resolves empty.
+     */
+    scan(): Promise<Formula[]>
+  }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   /**
@@ -236,5 +245,6 @@ export const IPC = {
   runStop: 'run:stop',
   runInput: 'run:input',
   runTools: 'run:tools',
-  runEvent: 'run:event'
+  runEvent: 'run:event',
+  formulasScan: 'formulas:scan'
 } as const
