@@ -7,7 +7,7 @@ export interface KernelInfo {
   /** The name to show, such as "Python 3 (ipykernel)". */
   display: string
   language: string
-  /** The Python that started it. */
+  /** The program the kernel runs in, such as its Python. */
   python: string
 }
 
@@ -38,4 +38,18 @@ export interface KernelStart {
   path: string
   /** The kernel spec the notebook names, if any. */
   kernelName: string
+  /**
+   * A Python to run the kernel in, chosen in the notebook, in place of the
+   * kernel spec. It needs ipykernel.
+   */
+  python?: string
+}
+
+/** A Jupyter kernel spec installed on the computer. */
+export interface KernelSpecInfo {
+  name: string
+  display: string
+  language: string
+  /** The program its kernel runs, such as a Python. */
+  program: string
 }

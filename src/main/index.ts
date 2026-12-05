@@ -20,6 +20,7 @@ import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun } fro
 import {
   executeCell,
   interruptKernel,
+  kernelSpecs,
   restartKernel,
   sendKernelInput,
   startKernel,
@@ -473,12 +474,19 @@ function registerIpc(): void {
     language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, workspaceRoot) : []
   )
 
+  ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
-    const { session, path: relPath, kernelName } = (request ?? {}) as Record<string, unknown>
+    const { session, path: relPath, kernelName, python } = (request ?? {}) as Record<string, unknown>
     const root = requireWorkspace()
     const sender = event.sender
     return startKernel(
-      { session: asString(session), path: asString(relPath), kernelName: typeof kernelName === 'string' ? kernelName : '' },
+      {
+        session: asString(session),
+        path: asString(relPath),
+        kernelName: typeof kernelName === 'string' ? kernelName : '',
+        // Chosen by the user in the notebook, as a Python can be typed in the settings.
+        python: typeof python === 'string' && path.isAbsolute(python) ? python : undefined
+      },
       {
         resolve: (file) => localized(() => resolveExistingEntry(root, file)),
         settings,

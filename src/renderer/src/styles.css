@@ -2794,8 +2794,24 @@ button.link-preview-title:hover { color: var(--accent); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
   color: var(--text-muted);
+  font: inherit;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.nb-kernel:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nb-kernel-caret {
+  color: var(--text-faint);
+  font-size: 0.8em;
 }
 
 .nb-kernel-state {

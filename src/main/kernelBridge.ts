@@ -17,7 +17,10 @@
  *      {"type": "fail", "message": "...", "missing": true?}
  *
  * The kernel named by the notebook is used when it is installed, as Jupyter
- * does; otherwise the IPython kernel of this same Python.
+ * does; otherwise the IPython kernel of this same Python. With "own" as the
+ * third argument, the IPython kernel of this Python is used whatever kernel
+ * specs are installed: a "python3" spec of another Python would otherwise
+ * win, and its Python may not have the user's packages.
  */
 export const KERNEL_BRIDGE = String.raw`
 import json, os, sys, threading, time, queue, traceback
@@ -40,9 +43,23 @@ except Exception as error:
 
 wanted = sys.argv[1] if len(sys.argv) > 1 else ""
 cwd = sys.argv[2] if len(sys.argv) > 2 else None
+own = len(sys.argv) > 3 and sys.argv[3] == "own"
 specs = KernelSpecManager()
 name = "python3"
-if wanted:
+if own:
+    import atexit, platform, shutil, tempfile
+    spec_root = tempfile.mkdtemp(prefix="stemma-kernel-")
+    atexit.register(shutil.rmtree, spec_root, True)
+    os.makedirs(os.path.join(spec_root, "stemma-python"))
+    with open(os.path.join(spec_root, "stemma-python", "kernel.json"), "w") as spec_file:
+        json.dump({
+            "argv": [sys.executable, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
+            "display_name": "Python " + platform.python_version(),
+            "language": "python",
+        }, spec_file)
+    specs = KernelSpecManager(kernel_dirs=[spec_root])
+    name = "stemma-python"
+elif wanted:
     try:
         specs.get_kernel_spec(wanted)
         name = wanted
@@ -52,7 +69,7 @@ if wanted:
         pass
 
 try:
-    manager = KernelManager(kernel_name=name)
+    manager = KernelManager(kernel_name=name, kernel_spec_manager=specs)
     manager.start_kernel(cwd=cwd)
     client = manager.blocking_client()
     client.start_channels()
@@ -65,13 +82,23 @@ except Exception as error:
         pass
     sys.exit(1)
 
+def program_of(argv):
+    # A spec names its program as a path, or as a command found on the PATH.
+    if not argv:
+        return sys.executable
+    first = argv[0]
+    if first in ("python", "python3", "{python}"):
+        return sys.executable if first == "{python}" else (__import__("shutil").which(first) or first)
+    return first
+
 try:
-    spec = specs.get_kernel_spec(name)
+    spec = manager.kernel_spec
     display = spec.display_name
     language = spec.language
+    program = program_of(spec.argv)
 except Exception:
-    display, language = name, "python"
-send({"type": "started", "kernel": {"name": name, "display": display, "language": language, "python": sys.executable}})
+    display, language, program = name, "python", sys.executable
+send({"type": "started", "kernel": {"name": name, "display": display, "language": language, "python": program}})
 
 # Which run each request of the kernel belongs to.
 runs = {}

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { chooseFromNextMenu, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -241,4 +241,25 @@ test('says how to get Jupyter when the Python of the settings lacks it', async (
   await expect(page.locator('.nb-failure')).toContainText('-m pip install ipykernel jupyter_client')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
+})
+
+test('switches the kernel to a Python picked from the kernel name, keeping the choice out of the notebook', async () => {
+  test.skip(!python, 'needs a Python with Jupyter')
+  test.setTimeout(150_000)
+  await openNotebook()
+  const choice = await page.evaluate(async (wanted) => {
+    const choices = await window.stemma.run.choices('python')
+    const found = choices.find((candidate) => candidate.path === wanted || candidate.aliases.includes(wanted)) ?? choices[0]
+    return found && { path: found.path, label: `${[found.label, found.version].filter(Boolean).join(' · ')} — ${found.path}` }
+  }, python as string)
+  expect(choice).toBeTruthy()
+  await chooseFromNextMenu(choice!.label)
+  await page.locator('.nb-kernel').click()
+  // The IPython kernel of that Python, whatever kernel specs are installed.
+  await expect(page.locator('.nb-kernel-name')).toHaveText(/^Python \d+\.\d+\.\d+$/, { timeout: 60000 })
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle', { timeout: 60000 })
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60000 })
+  expect(await page.evaluate(() => localStorage.getItem('stemma.notebookPythons'))).toContain('falling.ipynb')
+  await expect.poll(async () => (await stored()).metadata.kernelspec.name).toBe('python3')
 })
