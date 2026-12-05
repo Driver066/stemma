@@ -58,6 +58,8 @@ export function parseDoc(doc: string): FunctionDoc {
   const lines = doc.replace(/\r\n?/g, '\n').split('\n')
   const prose: string[] = []
   let section: Section | null = null
+  // NumPy sections run to the next heading; Google ones end where the indent does.
+  let numpySection = false
   let sectionLines: string[] = []
 
   const flush = (): void => {
@@ -75,6 +77,7 @@ export function parseDoc(doc: string): FunctionDoc {
     if (numpy) {
       flush()
       section = numpy
+      numpySection = true
       i++
       continue
     }
@@ -84,6 +87,7 @@ export function parseDoc(doc: string): FunctionDoc {
     if (googleSection) {
       flush()
       section = googleSection
+      numpySection = false
       continue
     }
     // reST fields and Doxygen commands are read line by line, wherever they are.
@@ -99,7 +103,14 @@ export function parseDoc(doc: string): FunctionDoc {
     }
     if (section !== null) {
       // A section ends at a line that is not indented after a blank line.
-      if (trimmed !== '' && !/^\s/.test(line) && sectionLines.length > 0 && sectionLines[sectionLines.length - 1].trim() === '' && section !== 'examples') {
+      if (
+        !numpySection &&
+        trimmed !== '' &&
+        !/^\s/.test(line) &&
+        sectionLines.length > 0 &&
+        sectionLines[sectionLines.length - 1].trim() === '' &&
+        section !== 'examples'
+      ) {
         flush()
         prose.push(line)
         continue

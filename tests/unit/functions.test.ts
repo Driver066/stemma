@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchesFunction, parseDoc } from '../../src/shared/docstrings'
-import { cFunctions, functionSourceOf, functionsOf, pythonFunctions } from '../../src/shared/functions'
+import { cFunctions, changesFunctions, functionSourceOf, functionsOf, pythonFunctions } from '../../src/shared/functions'
 import { emptyNotebook, newCell, serializeNotebook } from '../../src/shared/notebook'
 
 describe('Python functions', () => {
@@ -125,6 +125,21 @@ describe('C and C++ functions', () => {
     expect(functionSourceOf('notes.md')).toBeNull()
     expect(functionSourceOf('.py')).toBeNull()
   })
+
+  it('finds functions defined in loops', () => {
+    const code = ['for name in names:', '    def show(x=name):', '        return x', 'while True:', '    def tick():', '        pass', '    break'].join('\n')
+    expect(pythonFunctions(code).map((entry) => entry.qualifiedName)).toEqual(['show', 'tick'])
+  })
+
+  it('knows which changes can change the functions of the folder', () => {
+    const indexed = [{ path: 'pkg.v1/module.py' }]
+    expect(changesFunctions(['pkg.v1'], indexed)).toBe(true)
+    expect(changesFunctions(['lib.v2'], [])).toBe(true)
+    expect(changesFunctions(['src'], [])).toBe(true)
+    expect(changesFunctions(['a/b.py'], [])).toBe(true)
+    expect(changesFunctions([''], [])).toBe(true)
+    expect(changesFunctions(['notes/hw1.md', 'attachments/plot.png', 'hw.tex'], indexed)).toBe(false)
+  })
 })
 
 describe('parseDoc', () => {
@@ -193,6 +208,15 @@ describe('parseDoc', () => {
     expect(doc.returns).toEqual([{ name: 'area', type: 'float', text: 'The integral.' }])
     expect(doc.summary).toBe('Integrate with the trapezoid rule.')
     expect(doc.details).toBe('Exact for straight lines.')
+  })
+
+  it('keeps NumPy items apart when blank lines separate them', () => {
+    const doc = parseDoc(
+      ['Add.', '', 'Parameters', '----------', 'x : int', '    First value.', '', 'y : float', '    Second value.', '', 'Raises', '------', 'ValueError', '    When negative.', '', 'TypeError', '    When not a number.'].join('\n')
+    )
+    expect(doc.params.map((item) => item.name)).toEqual(['x', 'y'])
+    expect(doc.raises.map((item) => item.name ?? item.type ?? item.text)).toHaveLength(2)
+    expect(doc.details).toBe('')
   })
 
   it('reads reST fields and Doxygen commands, and doctests in the prose', () => {

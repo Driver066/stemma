@@ -53,6 +53,24 @@ export function functionSourceOf(path: string): FunctionLanguage | 'notebook' | 
   return LANGUAGE_BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null
 }
 
+/** Kinds of file that hold no code, and are seldom the names of folders. */
+const PLAIN_FILES = /\.(?:md|markdown|txt|pdf|png|jpe?g|gif|svg|webp|bmp|tiff?|tex|bib|sty|cls|aux|log|toc|out|synctex|gz|zip|json|canvas|csv|tsv|docx?|pptx?|xlsx?|html?|tmp)$/i
+
+/**
+ * Whether a change to `paths` can change the functions of the folder, whose
+ * indexed files are `indexed`. A folder is told apart from a file only by
+ * its name, so a name that could be a folder counts, as does one that held
+ * indexed files, such as `pkg.v1` moved away.
+ */
+export function changesFunctions(paths: readonly string[], indexed: readonly { path: string }[]): boolean {
+  return paths.some((path) => {
+    if (path === '' || functionSourceOf(path) !== null) return true
+    if (indexed.some((file) => file.path.startsWith(`${path}/`))) return true
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return !/\.[^.]+$/.test(name) || !PLAIN_FILES.test(name)
+  })
+}
+
 /** The functions of the file at `path`, whose text is `text`. A notebook that cannot be read has none. */
 export function functionsOf(path: string, text: string): FunctionEntry[] {
   const source = functionSourceOf(path)
@@ -106,7 +124,7 @@ export function pythonFunctions(code: string): FunctionEntry[] {
         const body = definition.getChild('Body')
         if (nameNode && body) visit(body, [...scope, code.slice(nameNode.from, nameNode.to)])
       } else if (isBlock(definition.name)) {
-        // Functions defined under `if`, `try` and the like are still the file's own.
+        // Functions defined under `if`, `try`, loops and the like are still the file's own.
         visit(definition, scope)
       }
     }
@@ -115,7 +133,7 @@ export function pythonFunctions(code: string): FunctionEntry[] {
   return found
 }
 
-const BLOCKS = new Set(['IfStatement', 'TryStatement', 'WithStatement', 'Body'])
+const BLOCKS = new Set(['IfStatement', 'TryStatement', 'WithStatement', 'ForStatement', 'WhileStatement', 'Body'])
 
 function isBlock(name: string): boolean {
   return BLOCKS.has(name)
