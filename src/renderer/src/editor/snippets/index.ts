@@ -315,3 +315,25 @@ export function mathSnippets(
     ])
   ]
 }
+
+/**
+ * Only the stops of inserted text, for editors without the typing aids:
+ * Tab and Shift+Tab move between the stops of a formula put in from the
+ * library, and do what they always do when there are none.
+ */
+export function insertionStops(): Extension {
+  const move = (step: 1 | -1) => (view: EditorView): boolean => {
+    const spec = moveStop(view.state, step)
+    if (!spec) return false
+    view.dispatch(spec)
+    return true
+  }
+  return [
+    tabstopField,
+    tabstopTheme,
+    Prec.high(keymap.of([
+      { key: 'Tab', run: move(1) },
+      { key: 'Shift-Tab', run: move(-1) }
+    ]))
+  ]
+}

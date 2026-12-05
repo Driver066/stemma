@@ -150,6 +150,8 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
             setSelected(null)
           }}
           onKeyDown={(event) => {
+            // Keys that pick a candidate in an input method are its own.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               event.preventDefault()
               move(event.key === 'ArrowDown' ? 1 : -1)

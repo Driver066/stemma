@@ -229,3 +229,17 @@ export function formulaExpansion(
   if (stops.length > 0) stops.push({ number: numbers.size, from: text.length, to: text.length })
   return { text, stops }
 }
+
+/**
+ * The expansion with `prefix`, such as the `> ` of a quote, put at the start
+ * of each of its lines after the first, so that it stays inside its quote
+ * or list item. The stops move with the text.
+ */
+export function withLinePrefix(expansion: FormulaExpansion, prefix: string): FormulaExpansion {
+  if (prefix === '' || !expansion.text.includes('\n')) return expansion
+  const shift = (at: number): number => at + prefix.length * (expansion.text.slice(0, at).split('\n').length - 1)
+  return {
+    text: expansion.text.replaceAll('\n', '\n' + prefix),
+    stops: expansion.stops.map((stop) => ({ ...stop, from: shift(stop.from), to: shift(stop.to) }))
+  }
+}

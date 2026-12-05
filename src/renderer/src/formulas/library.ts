@@ -99,4 +99,6 @@ export function useLibrary(): Library {
 export function resetOwnFormulas(): void {
   scanning++
   setOwn([])
+  // The library may be showing, and the folder may be the same one again.
+  if (watching) rescanOwnFormulas(0)
 }

@@ -67,6 +67,27 @@ test('inserts a formula whose symbols Tab visits and typing replaces', async () 
   expect(await saved()).toBe('Work\n\nForce: $E = \\frac{1}{2} 2 3^{2}$ done')
 })
 
+test('moves through the symbols with Tab in a LaTeX file too, and keeps a formula inside its quote', async () => {
+  await fs.writeFile(path.join(workspace, 'work.tex'), 'Energy: ')
+  await treeItem('work.tex').click()
+  const tex = editor('work.tex').locator('.cm-content')
+  await tex.click()
+  await page.keyboard.press(`${modifier}+End`)
+  await showLibrary()
+  await search().fill('kinetic energy')
+  await result('physics-1/kinetic-energy').getByRole('button', { name: /Insert/ }).click()
+  await page.keyboard.type('E')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('2')
+  await expect(tex).toContainText('Energy: E = \\frac{1}{2} 2 v^{2}')
+
+  await page.getByRole('tab', { name: 'Files' }).click()
+  await openNote('Work\n\n> ')
+  await showLibrary()
+  await result('physics-1/kinetic-energy').getByRole('button', { name: /Insert/ }).click()
+  expect(await saved()).toBe('Work\n\n> $$\n> K = \\frac{1}{2} m v^{2}\n> $$')
+})
+
 test('puts a formula on lines of its own on an empty line, in the chosen vector notation', async () => {
   await openNote('Work\n\n')
   await showLibrary()

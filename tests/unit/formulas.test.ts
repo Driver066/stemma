@@ -4,7 +4,8 @@ import {
   applyNotation,
   canonicalText,
   findSymbols,
-  formulaExpansion
+  formulaExpansion,
+  withLinePrefix
 } from '../../src/shared/formulas/latex'
 import { same } from '../../src/shared/formulas/model'
 import type { Formula } from '../../src/shared/formulas/model'
@@ -82,6 +83,13 @@ describe('formulaExpansion', () => {
 
   it('has no stops without symbols', () => {
     expect(formulaExpansion('e^{i\\pi} + 1 = 0', [])).toEqual({ text: 'e^{i\\pi} + 1 = 0', stops: [] })
+  })
+
+  it('keeps the lines of a formula inside the quote it goes in', () => {
+    const expansion = withLinePrefix(formulaExpansion('a = b\nc = d', ['a', 'c'], '$$\n', '\n$$'), '> ')
+    expect(expansion.text).toBe('$$\n> a = b\n> c = d\n> $$')
+    expect(expansion.stops.map((stop) => expansion.text.slice(stop.from, stop.to))).toEqual(['a', 'c', ''])
+    expect(expansion.stops[2].from).toBe(expansion.text.length)
   })
 })
 
