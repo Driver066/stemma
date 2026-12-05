@@ -27,6 +27,7 @@ import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
+import { attachments } from '../editor/attachments'
 import { linkCompletion } from '../editor/linkCompletion'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -109,7 +110,7 @@ function kindExtensions(
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? linkCompletion : [],
+    kind === 'markdown' ? [linkCompletion, attachments] : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }

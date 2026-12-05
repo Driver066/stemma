@@ -4,8 +4,16 @@ import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
-import { fileListChanges, workspaceFiles } from '../links/fileIndex'
+import { workspaceFileUrl } from '../../../shared/api'
+import {
+  findMarkdownLinks,
+  findWikiLinks,
+  imageSize,
+  isImage,
+  resolveMarkdownAddress,
+  resolveWikiTarget
+} from '../../../shared/links'
+import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { notePath } from './notePath'
 
@@ -15,7 +23,18 @@ import { notePath } from './notePath'
  * are hidden while the cursor is elsewhere, and a click follows them; in
  * every mode Cmd-click (Ctrl-click on Windows and Linux) does. Markdown
  * links to files of the workspace are followed the same way.
+ *
+ * In the live modes, embedded pictures (`![[a.png]]`, `![](a.png)`) are
+ * shown: in place of their source in live preview while the cursor is
+ * elsewhere, and after their source otherwise.
  */
+
+export interface LinkOptions {
+  /** Hide brackets and follow links on a plain click, as live preview does. */
+  hideMarks: boolean
+  /** Show embedded pictures. */
+  images: boolean
+}
 
 const filesChanged = StateEffect.define<null>()
 
@@ -32,6 +51,55 @@ class SeparatorWidget extends WidgetType {
   }
 }
 
+class ImageWidget extends WidgetType {
+  constructor(
+    readonly url: string,
+    readonly alt: string,
+    readonly size: { width: number; height: number | null } | null,
+    /** Shown after its source, on a line of its own, rather than in its place. */
+    readonly below: boolean
+  ) {
+    super()
+  }
+
+  eq(other: ImageWidget): boolean {
+    return (
+      other.url === this.url &&
+      other.alt === this.alt &&
+      other.below === this.below &&
+      other.size?.width === this.size?.width &&
+      other.size?.height === this.size?.height
+    )
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement('span')
+    wrap.className = this.below ? 'cm-embed-image cm-embed-image-below' : 'cm-embed-image'
+    const image = document.createElement('img')
+    image.src = this.url
+    image.alt = this.alt
+    image.draggable = false
+    if (this.size) {
+      image.style.width = `${this.size.width}px`
+      if (this.size.height !== null) image.style.height = `${this.size.height}px`
+    }
+    // The line's height changes once the picture is there.
+    image.addEventListener('load', () => view.requestMeasure())
+    image.addEventListener('error', () => {
+      wrap.classList.add('cm-embed-broken')
+      wrap.textContent = this.alt
+      view.requestMeasure()
+    })
+    wrap.append(image)
+    return wrap
+  }
+
+  // A click on the picture puts the cursor there, so that its source shows.
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
 const hide = Decoration.replace({})
 const separator = Decoration.replace({ widget: new SeparatorWidget() })
 
@@ -45,13 +113,30 @@ function linkMark(missing: boolean, rendered: boolean): Decoration {
 const fileLinkMark = Decoration.mark({ class: 'cm-filelink' })
 const fileLinkMarkRendered = Decoration.mark({ class: 'cm-filelink cm-link-rendered' })
 
-function build(view: EditorView, hideMarks: boolean): DecorationSet {
+function build(view: EditorView, { hideMarks, images }: LinkOptions): DecorationSet {
   const { state } = view
   const from = state.facet(notePath)()
   const files = workspaceFiles()
   const decorations: Range<Decoration>[] = []
   const touched = (start: number, end: number): boolean =>
     state.selection.ranges.some((range) => range.from <= end && range.to >= start)
+  /** A picture in place of `start`–`end`, or after it while its source shows. */
+  const showImage = (
+    path: string,
+    alt: string,
+    size: { width: number; height: number | null } | null,
+    start: number,
+    end: number,
+    inPlace: boolean
+  ): void => {
+    // A view plugin may not replace a line break, so a picture whose source
+    // goes over two lines is shown after it.
+    if (inPlace && state.doc.lineAt(start).number !== state.doc.lineAt(end).number) inPlace = false
+    const widget = new ImageWidget(workspaceFileUrl(path, fileVersion(path)), alt, size, !inPlace)
+    decorations.push(
+      inPlace ? Decoration.replace({ widget }).range(start, end) : Decoration.widget({ widget, side: 1 }).range(end)
+    )
+  }
 
   for (const visible of view.visibleRanges) {
     syntaxTree(state).iterate({
@@ -62,8 +147,14 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
           const [link] = findWikiLinks(state.doc.sliceString(ref.from, ref.to))
           if (!link) return false
           const at = ref.from
-          const missing = resolveWikiTarget(link.target, from, files) === null
+          const resolved = resolveWikiTarget(link.target, from, files)
+          const missing = resolved === null
           const rendered = hideMarks && !touched(ref.from, ref.to)
+          if (images && link.embed && resolved !== null && isImage(resolved)) {
+            const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
+            showImage(resolved, alt, imageSize(link.alias), ref.from, ref.to, rendered)
+            if (rendered) return false
+          }
           decorations.push(linkMark(missing, rendered).range(ref.from, ref.to))
           if (!rendered) return false
           const targetFrom = at + link.targetFrom
@@ -89,8 +180,16 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
         if (ref.name === 'Link' || ref.name === 'Image') {
           const text = state.doc.sliceString(ref.from, ref.to)
           const [link] = findMarkdownLinks(text)
-          if (!link || resolveMarkdownAddress(link.address, from, files) === null) return false
+          const resolved = link ? resolveMarkdownAddress(link.address, from, files) : null
+          if (resolved === null) return false
           const rendered = hideMarks && !touched(ref.from, ref.to)
+          if (images && ref.name === 'Image' && isImage(resolved)) {
+            const written = /^!\[([^\]\n]*)\]/.exec(text)?.[1] ?? ''
+            const size = imageSize(written)
+            const alt = size ? written.slice(0, written.lastIndexOf('|')) : written
+            showImage(resolved, alt, size, ref.from, ref.to, rendered)
+            if (rendered) return false
+          }
           decorations.push((rendered ? fileLinkMarkRendered : fileLinkMark).range(ref.from, ref.to))
           return false
         }
@@ -155,11 +254,15 @@ const theme = EditorView.baseTheme({
   '.cm-wikilink-missing, .cm-wikilink-missing span': { opacity: '0.65' },
   '.cm-link-rendered': { cursor: 'pointer' },
   '.cm-link-rendered:hover': { textDecoration: 'underline' },
-  '.cm-wikilink-separator': { color: 'var(--text-faint)' }
+  '.cm-wikilink-separator': { color: 'var(--text-faint)' },
+  '.cm-embed-image img': { maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '4px' },
+  '.cm-embed-image-below': { display: 'block', margin: '4px 0' },
+  '.cm-embed-broken': { color: 'var(--text-faint)', fontStyle: 'italic' }
 })
 
-/** Wiki links and file links in a note; with `hideMarks`, as in live preview. */
-export function wikiLinks(hideMarks: boolean): Extension {
+/** Wiki links, file links and embedded pictures in a note. */
+export function wikiLinks(options: LinkOptions): Extension {
+  const { hideMarks } = options
   const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
@@ -167,7 +270,7 @@ export function wikiLinks(hideMarks: boolean): Extension {
       destroyed = false
 
       constructor(view: EditorView) {
-        this.decorations = build(view, hideMarks)
+        this.decorations = build(view, options)
         // Whether a link leads somewhere can change when files come and go.
         this.stop = fileListChanges.subscribe(() => {
           queueMicrotask(() => {
@@ -184,7 +287,7 @@ export function wikiLinks(hideMarks: boolean): Extension {
           update.transactions.some((tr) => tr.effects.some((effect) => effect.is(filesChanged))) ||
           syntaxTree(update.startState) !== syntaxTree(update.state)
         ) {
-          this.decorations = build(update.view, hideMarks)
+          this.decorations = build(update.view, options)
         }
       }
 

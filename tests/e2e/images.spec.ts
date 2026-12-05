@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+/** A red picture, 40 by 20 pixels. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
+
+async function write(relPath: string, content: string | Buffer): Promise<void> {
+  await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
+  await fs.writeFile(path.join(workspace, relPath), content)
+}
+
+async function open(file: string): Promise<void> {
+  await treeItem(path.basename(file)).click()
+  await expect(editor(file).locator('.cm-content')).toBeVisible()
+}
+
+/** The width at which each picture in the note is shown, once it has loaded. */
+async function shownWidths(file: string): Promise<number[]> {
+  return editor(file)
+    .locator('.cm-embed-image img')
+    .evaluateAll((images) => images.map((image) => ((image as HTMLImageElement).complete ? (image as HTMLImageElement).naturalWidth && Math.round(image.getBoundingClientRect().width) : -1)))
+}
+
+test('shows embedded pictures in the note, in place of their source', async () => {
+  await write('attachments/graph.png', Buffer.from(PNG, 'base64'))
+  await write('Index.md', 'A graph: ![[graph.png]]\n\nSmaller: ![[graph.png|20]]\n\nMarkdown: ![a graph](attachments/graph.png)\n\nEnd\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+
+  await expect.poll(() => shownWidths('Index.md')).toEqual([40, 20, 40])
+  await expect(index.locator('.cm-line').first()).toHaveText('A graph: ')
+
+  // With the cursor on it, the source shows and the picture stays below it.
+  await index.locator('.cm-line').first().click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('End')
+  await expect(index.locator('.cm-line').first()).toContainText('![[graph.png]]')
+  await expect(index.locator('.cm-embed-image-below')).toHaveCount(1)
+})
+
+test('saves a pasted picture in the attachment folder and links it', async () => {
+  await write('.obsidian/app.json', JSON.stringify({ attachmentFolderPath: './assets' }))
+  await write('notes/Paste.md', 'Before\n')
+  await treeItem('notes').click()
+  await open('notes/Paste.md')
+  await editor('notes/Paste.md').locator('.cm-line').last().click()
+
+  await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'image.png', { type: 'image/png' }))
+    document.querySelector('.editor-panel[data-path="notes/Paste.md"] .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  }, PNG)
+
+  await expect.poll(() => readFile('notes/Paste.md'), { timeout: 8000 }).toMatch(/^Before\n!\[\[Pasted image \d{14}\.png\]\]$/)
+  const name = (await readFile('notes/Paste.md'))!.match(/Pasted image \d{14}\.png/)![0]
+  const saved = await fs.readFile(path.join(workspace, 'notes', 'assets', name))
+  expect(saved.equals(Buffer.from(PNG, 'base64'))).toBe(true)
+  await expect.poll(() => shownWidths('notes/Paste.md')).toEqual([40])
+})
+
+test('copies a dropped file into the vault and links it', async () => {
+  await write('Drop.md', 'Here: \n')
+  await open('Drop.md')
+  const line = editor('Drop.md').locator('.cm-line').first()
+  const box = (await line.boundingBox())!
+
+  await page.evaluate(
+    async ({ png, x, y }) => {
+      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'plot#1.png', { type: 'image/png' }))
+      const target = document.querySelector('.editor-panel[data-path="Drop.md"] .cm-content')!
+      for (const type of ['dragover', 'drop']) {
+        target.dispatchEvent(new DragEvent(type, { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }))
+      }
+    },
+    { png: PNG, x: box.x + box.width - 4, y: box.y + box.height / 2 }
+  )
+
+  await expect.poll(() => readFile('Drop.md'), { timeout: 8000 }).toBe('Here: ![[plot-1.png]]\n')
+  expect(await readFile('plot-1.png')).not.toBeNull()
+})

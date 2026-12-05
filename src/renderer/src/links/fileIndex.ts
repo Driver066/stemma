@@ -1,3 +1,4 @@
+import { isImage } from '../../../shared/links'
 import { createChannel } from '../events'
 import { diskChanges } from '../fileOps'
 
@@ -14,8 +15,17 @@ let generation = 0
 let hasWorkspace = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
-/** Published after the list of files changed. */
+/** Published after the list of files changed, or a picture changed on disk. */
 export const fileListChanges = createChannel<void>()
+
+/** Counts the changes of each picture seen on disk, so that a changed one is loaded again. */
+const versions = new Map<string, number>()
+let epoch = 0
+
+/** A number that changes whenever the file at `path` may have changed. */
+export function fileVersion(path: string): number {
+  return epoch * 1000 + (versions.get(path) ?? 0)
+}
 
 /** Every file of the workspace that the file tree shows, as workspace-relative paths. */
 export function workspaceFiles(): readonly string[] {
@@ -47,6 +57,14 @@ export function refreshFiles(): Promise<void> {
 
 diskChanges.subscribe((paths) => {
   if (!hasWorkspace) return
+  const pictures = paths.filter((path) => path === '' || isImage(path))
+  if (pictures.length > 0) {
+    for (const path of pictures) {
+      if (path === '') epoch++
+      else versions.set(path, (versions.get(path) ?? 0) + 1)
+    }
+    fileListChanges.publish()
+  }
   // Saving a file that is already listed changes nothing in the list. A
   // change to an unknown path, a folder or everything ('') may.
   const mayChangeList = async (): Promise<boolean> => {

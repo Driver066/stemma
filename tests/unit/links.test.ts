@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  attachmentFolder,
+  attachmentName,
+  freePath,
+  imageSize,
+  pastedImageName,
   findMarkdownLinks,
   findWikiLinks,
   headingsOf,
@@ -156,6 +161,30 @@ describe('suggesting link targets', () => {
   })
 })
 
+describe('attachments', () => {
+  it('finds the attachment folder from the vault setting', () => {
+    expect(attachmentFolder('/', 'Math/Energy.md')).toBe('')
+    expect(attachmentFolder('', 'Math/Energy.md')).toBe('')
+    expect(attachmentFolder('./', 'Math/Energy.md')).toBe('Math')
+    expect(attachmentFolder('./assets', 'Math/Energy.md')).toBe('Math/assets')
+    expect(attachmentFolder('./assets', 'Index.md')).toBe('assets')
+    expect(attachmentFolder('attachments', 'Math/Energy.md')).toBe('attachments')
+  })
+
+  it('picks a free name and names pasted pictures as Obsidian does', () => {
+    expect(freePath('attachments', 'graph.png', FILES)).toBe('attachments/graph 1.png')
+    expect(freePath('', 'graph.png', FILES)).toBe('graph.png')
+    expect(pastedImageName(new Date(2026, 11, 5, 9, 4, 7), 'png')).toBe('Pasted image 20261205090407.png')
+  })
+
+  it('reads the size written with a picture', () => {
+    expect(imageSize('300')).toEqual({ width: 300, height: null })
+    expect(imageSize('graph|300x200')).toEqual({ width: 300, height: 200 })
+    expect(imageSize('a graph')).toBeNull()
+    expect(imageSize(null)).toBeNull()
+  })
+})
+
 describe('review cases', () => {
   it('finds the address after a label with brackets of its own', () => {
     const text = '[value (SI)](old.md)'
@@ -190,5 +219,14 @@ describe('review cases', () => {
       moved: (path: string) => (path === 'notes/Old.markdown' ? 'notes/New.markdown' : path)
     }
     expect(rewriteLinks('[[notes/Old.markdown]]', 'Index.md', 'Index.md', move)).toBe('[[notes/New.markdown]]')
+  })
+})
+
+describe('attachment names', () => {
+  it('replaces what wiki links and file systems cannot carry', () => {
+    expect(attachmentName('graph#1.png')).toBe('graph-1.png')
+    expect(attachmentName('a|b [c].png')).toBe('a-b -c-.png')
+    expect(attachmentName('Pasted image 20261205090407.png')).toBe('Pasted image 20261205090407.png')
+    expect(attachmentName('.png')).toBe('file.png')
   })
 })
