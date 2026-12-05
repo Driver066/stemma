@@ -131,6 +131,18 @@ export function texBuildStep(options: {
   }
 }
 
+/**
+ * The message of an error, naming the command that TeX does not know from
+ * the line it quotes after it (`l.12 \\foo`), as Tectonic's log has it too.
+ */
+function namingCommand(text: string, lines: string[], index: number): string {
+  const message = cleanMessage(text)
+  if (!/^Undefined control sequence/.test(message)) return message
+  const quoted = lines.slice(index + 1, index + 8).find((next) => /^l\.\d+ /.test(next))
+  const command = quoted ? /(\\[A-Za-z@]+|\\.)\s*$/.exec(quoted)?.[1] : undefined
+  return command ? `${message.replace(/\.$/, '')}: ${command}` : message
+}
+
 /** Files that TeX reads and that a problem can point at. */
 const SOURCE = String.raw`[^\s:()][^:\n()]*?\.(?:tex|ltx|latex|sty|cls|bib|bbl|def|cfg|clo|dtx|ins|aux|toc)`
 
@@ -171,14 +183,7 @@ export function parseTexLog(log: string): Omit<TexProblem, 'path'>[] {
     }
     match = fileLine.exec(text)
     if (match) {
-      let message = cleanMessage(match[3])
-      // Name the command that TeX does not know, from the line it quotes.
-      if (/^Undefined control sequence/.test(message)) {
-        const quoted = lines.slice(index + 1, index + 8).find((next) => /^l\.\d+ /.test(next))
-        const command = quoted ? /(\\[A-Za-z@]+|\\.)\s*$/.exec(quoted)?.[1] : undefined
-        if (command) message = `${message.replace(/\.$/, '')}: ${command}`
-      }
-      add({ severity: 'error', file: match[1], line: Number(match[2]), message })
+      add({ severity: 'error', file: match[1], line: Number(match[2]), message: namingCommand(match[3], lines, index) })
       continue
     }
     if (text.startsWith('! ')) {
@@ -191,7 +196,7 @@ export function parseTexLog(log: string): Omit<TexProblem, 'path'>[] {
           break
         }
       }
-      add({ severity: 'error', file: null, line, message: cleanMessage(text.slice(2)) })
+      add({ severity: 'error', file: null, line, message: namingCommand(text.slice(2), lines, index) })
       continue
     }
     const warning = /^((?:LaTeX|Package|Class) (?:[\w.-]+ )?Warning:.*)$/.exec(text)

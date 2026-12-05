@@ -80,6 +80,12 @@ describe('parseTexLog', () => {
     ])
   })
 
+  it('names the unknown command in a log written without file and line', () => {
+    expect(parseTexLog('! Undefined control sequence.\nl.6 \\foo\n')).toEqual([
+      { severity: 'error', file: null, line: 6, message: 'Undefined control sequence: \\foo' }
+    ])
+  })
+
   it('lists a problem once even if the output and the log both have it', () => {
     expect(parseTexLog('./a.tex:3: Oops.\n./a.tex:3: Oops.\n')).toHaveLength(1)
   })
