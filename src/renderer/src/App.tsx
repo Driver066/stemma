@@ -11,6 +11,7 @@ import { resetOwnFormulas } from './formulas/library'
 import { evaluateAtCursor } from './formulas/insert'
 import { editDocument } from './editor/registry'
 import type { FileTreeHandle } from './components/FileTree'
+import { SidebarResizer, useSidebarWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { Workspace } from './components/Workspace'
@@ -113,6 +114,7 @@ export function App() {
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [activePath, setActivePath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -346,7 +348,7 @@ export function App() {
       {workspace && (
         <div className="body">
           {sidebarVisible && (
-            <aside className="sidebar">
+            <aside className="sidebar" style={{ width: sidebarWidth }}>
               <SidebarTabs view={sidebarView} onChange={showSidebarView} />
               {/* Both stay mounted, so that each keeps its state while the other shows. */}
               <div className="sidebar-view" hidden={sidebarView !== 'files'}>
@@ -367,6 +369,7 @@ export function App() {
               </div>
             </aside>
           )}
+          {sidebarVisible && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />}
           <main className="main">
             <Workspace
               key={workspace.root}
