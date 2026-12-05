@@ -46,7 +46,7 @@ function build(view: EditorView): DecorationSet {
       start = line.to + 1
     }
   }
-  /** Extends a marker over the spaces after it, as in "# Title" and "> quote". */
+  /** Extends a marker over the spaces after it, as in "# Title". */
   const withSpaceAfter = (to: number, limit: number): number => {
     let end = to
     while (end < limit && state.doc.sliceString(end, end + 1) === ' ') end++
@@ -89,7 +89,10 @@ function build(view: EditorView): DecorationSet {
         } else if (name === 'QuoteMark') {
           const line = state.doc.lineAt(from)
           decorations.push(quoteLine.range(line.from))
-          if (!touched(line.from, line.to)) hideRange(from, withSpaceAfter(to, line.to))
+          // Only the one space that belongs to the mark: more is the text's
+          // own indentation, as in the code of a block inside a quote.
+          const end = state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
+          if (!touched(line.from, line.to)) hideRange(from, Math.min(end, line.to))
         }
       }
     })
