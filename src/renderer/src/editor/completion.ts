@@ -17,7 +17,7 @@ import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
 import { linePrefix } from './snippets/mathKeys'
-import { insertExpansion } from './snippets/tabstops'
+import { insertExpansion, moveStop, tabstopField, tabstopTheme } from './snippets/tabstops'
 import { parseTemplate } from './snippets/template'
 
 /**
@@ -187,8 +187,9 @@ export const pythonCompletion: CompletionSource = ifNotIn(pythonDontComplete, (c
   if (module) return { from: context.pos - module[1].length, options: PYTHON_MODULES, validFor: /^\w*$/ }
   const member = /\b([A-Za-z_]\w*)\.(\w*)$/.exec(before)
   if (member) {
+    // Only the module names listed, not what every object has, such as `constructor`.
+    if (!Object.hasOwn(PYTHON_MEMBERS, member[1])) return null
     const names = PYTHON_MEMBERS[member[1]]
-    if (!names) return null
     return {
       from: context.pos - member[2].length,
       options: words(names).map((label) => ({ label, type: PYTHON_CONSTANTS.has(label) ? 'constant' : 'function' })),
@@ -278,9 +279,23 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   const block = codeBlockAt(context.state, context.pos)
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
-  if (block.language === 'cpp') return cppCompletion(context)
+  if (block.language === 'cpp') return cppInNote(context)
   if (block.language === 'python') return pythonInNote(context)
   return null
+}
+
+/** C++ in a note: keywords and standard names, and the words of the note. */
+async function cppInNote(context: CompletionContext): Promise<CompletionResult | null> {
+  const results = await Promise.all([cppCompletion(context), cppWords(context)])
+  const found = results.filter((result): result is CompletionResult => result !== null)
+  if (found.length === 0) return null
+  const from = Math.min(...found.map((result) => result.from))
+  const seen = new Set<string>()
+  const options = found
+    .filter((result) => result.from === from)
+    .flatMap((result) => result.options)
+    .filter((option) => !seen.has(option.label) && Boolean(seen.add(option.label)))
+  return { from, options, validFor: /^\w*$/ }
 }
 
 async function pythonInNote(context: CompletionContext): Promise<CompletionResult | null> {
@@ -303,6 +318,28 @@ async function pythonInNote(context: CompletionContext): Promise<CompletionResul
 
 const sources = (source: CompletionSource): Extension => EditorState.languageData.of(() => [{ autocomplete: source }])
 
+/**
+ * In a LaTeX file, which has no math snippets, the places in a command
+ * such as `\frac{}{}` that Tab moves through.
+ */
+const templateStops: Extension = [
+  tabstopField,
+  tabstopTheme,
+  Prec.high(
+    keymap.of([
+      { key: 'Tab', run: (view) => step(view, 1) },
+      { key: 'Shift-Tab', run: (view) => step(view, -1) }
+    ])
+  )
+]
+
+function step(view: EditorView, direction: 1 | -1): boolean {
+  const spec = moveStop(view.state, direction)
+  if (!spec) return false
+  view.dispatch(spec)
+  return true
+}
+
 /** Tab takes the suggestion, as Enter does, in code files. */
 const tabAccepts = Prec.highest(
   keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
@@ -316,7 +353,7 @@ export function completion(kind: FileKind): Extension {
     case 'markdown':
       return [ui, sources(noteMathCompletion), sources(noteCodeCompletion)]
     case 'latex':
-      return [ui, sources(latexFileCompletion)]
+      return [ui, sources(latexFileCompletion), templateStops]
     case 'python':
       return [ui, tabAccepts, sources(pythonCompletion)]
     case 'cpp':

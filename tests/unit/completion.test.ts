@@ -66,6 +66,9 @@ describe('Python', () => {
     expect(members?.labels).not.toContain('return')
     expect(await complete(pythonCompletion, 'x = "ret|"', python)).toBeNull()
     expect(await complete(pythonCompletion, 'obj.unknown|', python)).toBeNull()
+    // Names every JavaScript object has are not modules.
+    expect(await complete(pythonCompletion, 'constructor.x|', python)).toBeNull()
+    expect(await complete(pythonCompletion, '__proto__.x|', python)).toBeNull()
   })
 })
 
