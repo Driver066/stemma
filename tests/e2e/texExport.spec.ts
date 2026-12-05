@@ -19,7 +19,8 @@ function installed(command: string): boolean {
   }
 }
 
-const canBuild = installed('latexmk') || installed('tectonic')
+// Tectonic where latexmk is missing, as on the macOS and Windows machines of CI.
+const buildTool: Settings['texTool'] | null = installed('latexmk') ? 'latexmk' : installed('tectonic') ? 'tectonic' : null
 
 async function menuCommand(command: string): Promise<void> {
   await app.evaluate(({ BrowserWindow }, name) => {
@@ -76,8 +77,11 @@ test('exports a note to LaTeX beside it, ready to build', async () => {
   await page.keyboard.press(`${modifier}+End`)
   await expect(editor('notes/hw1.tex').locator('.cm-content')).toContainText('More.')
 
-  if (!canBuild) return
+  if (!buildTool) return
   // The LaTeX builds as it is.
+  await page.evaluate((texTool) => window.stemma.settings.update({ texTool }), buildTool)
+  await expect.poll(async () => (await storedSettings()).texTool).toBe(buildTool)
+  await editor('notes/hw1.tex').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(page.locator('.pdf-panel[data-path="notes/hw1.pdf"] .textLayer').first()).toContainText('Problem', {
     timeout: 180_000
