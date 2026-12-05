@@ -1,6 +1,7 @@
 import { isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
 import { isExported, noteToTex } from '../../../shared/texExport'
+import { handlesCjk, hasCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
 import { describeError } from '../errors'
@@ -26,7 +27,7 @@ export async function exportTex(path: string | null): Promise<void> {
     return
   }
   const settings = getSettings()
-  const profile =
+  const chosen =
     settings.texExportProfiles.find((candidate) => candidate.id === settings.texExportProfile) ??
     settings.texExportProfiles[0]
   const target = joinPath(parentDir(path), `${splitExtension(baseName(path)).stem}.tex`)
@@ -42,6 +43,18 @@ export async function exportTex(path: string | null): Promise<void> {
       notices.publish(t('exportTex.exists', { file: baseName(target) }))
       return
     }
+    // A note in Chinese would come out without it: a profile that can show it is used instead.
+    let profile = chosen
+    let switched = false
+    if (hasCjk(note.content) && !handlesCjk(chosen)) {
+      const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
+      if (other) {
+        profile = other
+        switched = true
+      } else {
+        notices.publish(t('exportTex.noCjk', { profile: chosen.name }))
+      }
+    }
     const tex = noteToTex(note.content, profile, { notePath: path, files, calloutTitle: defaultTitle })
     const written = await window.stemma.fs.write(target, tex, existing?.mtimeMs)
     if (!written.ok) {
@@ -49,7 +62,11 @@ export async function exportTex(path: string | null): Promise<void> {
       return
     }
     openPathBeside(target, path)
-    toasts.publish(t('export.done', { file: baseName(target) }))
+    toasts.publish(
+      switched
+        ? t('exportTex.doneWithCjk', { file: baseName(target), profile: profile.name, chosen: chosen.name })
+        : t('export.done', { file: baseName(target) })
+    )
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
   }

@@ -109,3 +109,17 @@ it('reads callout environments one a line', () => {
     ['note', 'remark']
   ])
 })
+
+describe('handlesCjk', () => {
+  it('knows the profiles that can show Chinese', async () => {
+    const { handlesCjk, hasCjk } = await import('../../src/shared/texProfiles')
+    expect(handlesCjk(DEFAULT_TEX_PROFILES[0])).toBe(false)
+    expect(handlesCjk(DEFAULT_TEX_PROFILES[1])).toBe(true)
+    expect(handlesCjk({ ...DEFAULT_TEX_PROFILES[0], preamble: '\\usepackage{xeCJK}' })).toBe(true)
+    // Only the body: the document that takes it in decides.
+    expect(handlesCjk({ ...DEFAULT_TEX_PROFILES[0], standalone: false })).toBe(true)
+    expect(hasCjk('Newton 第一定律')).toBe(true)
+    expect(hasCjk('F = ma，')).toBe(true)
+    expect(hasCjk('F = ma, café')).toBe(false)
+  })
+})
