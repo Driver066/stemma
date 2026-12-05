@@ -144,22 +144,16 @@ export function serverExtension(language: ServerLanguage, path: string): { key: 
   }
 }
 
-/** How long a suggestion waits for the server before the editor's own suggestions are shown. */
-const SERVER_WAIT_MS = 1500
-
 /**
  * The server's suggestions for the editor in `context`, or null when it has
- * no server, the server is slow or the server fails.
+ * no server or the server fails. A server can take seconds to answer while
+ * it reads libraries.
  */
 export async function serverSuggestions(context: CompletionContext): Promise<CompletionResult | null> {
   const plugin = context.view ? LSPPlugin.get(context.view) : null
   if (!plugin?.client.connected) return null
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const slow = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), SERVER_WAIT_MS)
-  })
   try {
-    const result = await Promise.race([Promise.resolve(serverCompletionSource(context)), slow])
+    const result = await serverCompletionSource(context)
     if (!result) return null
     // clangd starts its labels with a space or a dot, kept for a mark of its own.
     const options = result.options.map((option) =>
@@ -168,7 +162,5 @@ export async function serverSuggestions(context: CompletionContext): Promise<Com
     return { ...result, options }
   } catch {
     return null
-  } finally {
-    clearTimeout(timer)
   }
 }

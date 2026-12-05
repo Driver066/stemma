@@ -24,6 +24,21 @@ async function accept(key = 'Enter'): Promise<void> {
   await page.keyboard.press(key)
 }
 
+/**
+ * Waits for the language server's suggestions, asking again as a person
+ * would: a server that has only just started may answer before it has
+ * read the libraries, with nothing.
+ */
+async function serverSuggests(file: string, first: RegExp): Promise<void> {
+  const option = suggestions(file).getByRole('option').first()
+  await expect(async () => {
+    if (!(await option.textContent({ timeout: 2000 }).catch(() => null))?.match(first)) {
+      await page.keyboard.press('Control+Space')
+    }
+    await expect(option).toContainText(first, { timeout: 3000 })
+  }).toPass({ timeout: 40000 })
+}
+
 async function saved(file: string): Promise<string | null> {
   await expect(editor(file)).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
   return readFile(file)
@@ -147,6 +162,7 @@ test('can be turned off in the settings', async () => {
 })
 
 test('suggests names from libraries and modules through the language server, with their parameters', async () => {
+  test.setTimeout(90000)
   await fs.writeFile(
     path.join(workspace, 'helpers.py'),
     'def kinetic_energy(mass, speed):\n    """The kinetic energy of a moving mass."""\n    return mass * speed ** 2 / 2\n'
@@ -155,7 +171,7 @@ test('suggests names from libraries and modules through the language server, wit
 
   // Names that only the server knows: a module of the folder, and a part of the standard library.
   await page.keyboard.type('helpers.kin')
-  await expect(suggestions('lib.py').getByRole('option').first()).toHaveText(/^kinetic_energy/, { timeout: 20000 })
+  await serverSuggests('lib.py', /^kinetic_energy/)
   await accept()
   await page.keyboard.type('(')
   // The parameters show while the call is typed.
@@ -170,14 +186,13 @@ test('suggests names from libraries and modules through the language server, wit
 })
 
 test('suggests C++ members through clangd when it is installed, and says so in the settings', async () => {
+  test.setTimeout(90000)
   const clangd = await page.evaluate(() => window.stemma.languageServer.find('cpp'))
   await open('main.cpp', '#include <string>\n\nint main() {\n    std::string name;\n    ')
   if (clangd !== null) {
     await page.keyboard.type('name.subs')
     // The server's own label, with the parameters.
-    await expect(suggestions('main.cpp').getByRole('option').first()).toContainText(/^substr\(size_type/, {
-      timeout: 20000
-    })
+    await serverSuggests('main.cpp', /^substr\(size_type/)
   } else {
     // Without clangd the editor's own suggestions remain.
     await page.keyboard.type('ret')
