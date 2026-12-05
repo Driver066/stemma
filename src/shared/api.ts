@@ -7,6 +7,7 @@
 
 import type { SearchKind } from './fileSearch'
 import type { MenuContext } from './languageMenu'
+import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { FunctionEntry } from './functions'
 import type { DocsEvent, DocsHit, DocsId, DocsSource, PackageDoc } from './docs'
@@ -100,6 +101,7 @@ export type MenuCommand =
   | 'docs-lookup'
   /** Opens the documentation of the language of the file in front. */
   | 'docs-open'
+  | 'new-browser-tab'
   /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
   | `lang:${string}`
 
@@ -317,6 +319,8 @@ export interface StemmaApi {
    * any, the user is asked before the window closes.
    */
   onBeforeClose(handler: () => Promise<string[]>): () => void
+  /** The built-in browser. */
+  browser: BrowserApi
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out

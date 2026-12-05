@@ -54,6 +54,7 @@ import { findServer, sendToServer, startServer, stopServer, stopServers } from '
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
+import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import {
   createBinaryFile,
   createEntry,
@@ -230,6 +231,7 @@ function registerIpc(): void {
     // A server reads these when it starts, so it starts again with the new ones.
     if (stored.pythonPath !== before.pythonPath) stopServer('python')
     if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
+    browserSettingsChanged(before, stored)
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(IPC.settingsChanged, stored)
     }
@@ -834,6 +836,11 @@ function buildMenu(): Menu {
           accelerator: 'CmdOrCtrl+P',
           click: () => sendMenuCommand('quick-open')
         },
+        {
+          label: t('menu.newBrowserTab'),
+          accelerator: 'CmdOrCtrl+T',
+          click: () => sendMenuCommand('new-browser-tab')
+        },
         { type: 'separator' },
         {
           label: t('menu.save'),
@@ -1012,17 +1019,21 @@ function createWindow(): void {
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: true }),
     ...(!isMac && WINDOW_ICON ? { icon: WINDOW_ICON } : {}),
-    webPreferences: WEB_PREFERENCES
+    // The browser's tabs are <webview> elements; guardWebviews limits them.
+    webPreferences: { ...WEB_PREFERENCES, webviewTag: true }
   })
   mainWindow = window
 
   window.once('ready-to-show', () => window.show())
 
   // The app is a single local page: never navigate away, never open child windows.
+  // Web links open in a tab of the built-in browser, or in the system's browser.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) void shell.openExternal(url)
+    if (opensInBrowser(url)) openInBrowser(url)
+    else if (url.startsWith('https://') || url.startsWith('http://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
+  guardWebviews(window)
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   // The documentation shows in a frame that may follow its own links, and opens others in the browser.
   window.webContents.on('will-frame-navigate', (event) => {
@@ -1163,6 +1174,7 @@ void app.whenReady().then(async () => {
   await restoreWorkspace()
   serveFiles()
   registerIpc()
+  setUpBrowser({ window: () => mainWindow, settings: () => settings, t: () => t })
   Menu.setApplicationMenu(buildMenu())
   createWindow()
 

@@ -47,7 +47,11 @@ describe('normalizeSettings', () => {
       texExportProfiles: [{ ...DEFAULT_TEX_PROFILES[1], name: 'Mine', displayMath: 'equation*', headings: ['chapter'] }],
       texExportProfile: 'ctex',
       vectorNotation: 'bold',
-      pdfExport: { ...DEFAULT_PDF_EXPORT, pageSize: 'Letter', footer: '{page}', customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } }
+      pdfExport: { ...DEFAULT_PDF_EXPORT, pageSize: 'Letter', footer: '{page}', customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } },
+      browserSearchEngine: 'bing',
+      browserHomePage: 'https://example.org/',
+      browserAdBlock: false,
+      browserOpenLinks: false
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })
