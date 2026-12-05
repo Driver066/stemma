@@ -2,17 +2,22 @@ import { DockviewReact, themeDark, themeLight } from 'dockview-react'
 import type { DockviewApi, DockviewReadyEvent } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import { forgetMode } from '../editor/modes'
 import type { TabsHandle } from '../fileOps'
 import { usePrefersDark } from '../hooks'
 import { t } from '../i18n'
 import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
+import { ModeButton } from './ModeButton'
+import { SettingsPanel } from './SettingsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** Opens a file in a tab, or brings its tab to the front if it is already open. */
   openFile(path: string): void
   /** The path of the file in the active tab, if any. */
   activeFile(): string | null
+  /** Opens the settings in a tab, or brings that tab to the front. */
+  openSettings(): void
 }
 
 interface WorkspaceProps {
@@ -21,7 +26,9 @@ interface WorkspaceProps {
   onActiveFileChange(path: string | null): void
 }
 
-const components = { editor: EditorPanel }
+const components = { editor: EditorPanel, settings: SettingsPanel }
+
+const SETTINGS_TAB_ID = 'settings'
 
 /** The path of the file a panel shows. */
 function pathOf(panel: { params?: unknown }): string | null {
@@ -77,6 +84,13 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         })
       },
       activeFile,
+      openSettings() {
+        const api = apiRef.current
+        if (!api) return
+        const existing = api.getPanel(SETTINGS_TAB_ID)
+        if (existing) existing.api.setActive()
+        else api.addPanel({ id: SETTINGS_TAB_ID, component: 'settings', title: t('settings.title') })
+      },
       movePath(from, to) {
         for (const panel of apiRef.current?.panels ?? []) {
           const current = pathOf(panel)
@@ -120,11 +134,14 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     }
     const layoutSubscription = api.onDidLayoutChange(() => saveLayout.current())
     const activeSubscription = api.onDidActivePanelChange(() => onActiveFileChange(activeFile()))
+    // A closed tab's editing mode is not kept.
+    const removeSubscription = api.onDidRemovePanel((panel) => forgetMode(panel.id))
     onActiveFileChange(activeFile())
 
     disposers.current = [
       () => layoutSubscription.dispose(),
       () => activeSubscription.dispose(),
+      () => removeSubscription.dispose(),
       () => clearTimeout(saveTimer)
     ]
   }
@@ -143,6 +160,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       theme={dark ? themeDark : themeLight}
       components={components}
       defaultTabComponent={EditorTab}
+      rightHeaderActionsComponent={ModeButton}
       watermarkComponent={Watermark}
       onReady={onReady}
     />

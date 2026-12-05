@@ -10,6 +10,7 @@ import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
 import { bindTabs, notices } from './fileOps'
 import { t } from './i18n'
+import { useSettings } from './settings'
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
@@ -19,6 +20,11 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
+  const { fontSize } = useSettings()
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
+  }, [fontSize])
   // Set when "New File" is chosen while the sidebar is hidden.
   const [pendingNewFile, setPendingNewFile] = useState(false)
 
@@ -71,6 +77,9 @@ export function App() {
           case 'toggle-sidebar':
             setSidebarVisible((visible) => !visible)
             break
+          case 'settings':
+            workspaceRef.current?.openSettings()
+            break
           case 'new-file':
             // The name is typed in the sidebar, so make sure it is showing.
             setSidebarVisible(true)
@@ -89,6 +98,7 @@ export function App() {
         title={workspace?.name ?? null}
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
+        onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
       />
       {notice && (
         <div className="app-notice" role="alert">

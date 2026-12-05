@@ -7,6 +7,9 @@ import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
 import { createTranslator, pickLocale } from '../shared/i18n'
 import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
+import { DEFAULT_SETTINGS } from '../shared/settings'
+import type { Settings } from '../shared/settings'
+import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { watchWorkspace } from './watcher'
 import {
   createEntry,
@@ -30,6 +33,7 @@ let workspaceRoot: string | null = null
 let stopWatching: (() => void) | null = null
 let mainWindow: BrowserWindow | null = null
 let quitting = false
+let settings: Settings = DEFAULT_SETTINGS
 
 // Set once the app is ready, when the system language is known.
 let locale: Locale = 'en'
@@ -41,6 +45,10 @@ let t: Translate = createTranslator(locale)
 
 interface AppState {
   lastWorkspace?: string
+}
+
+function settingsFile(): string {
+  return path.join(app.getPath('userData'), 'settings.json')
 }
 
 function stateFile(): string {
@@ -108,6 +116,25 @@ function registerIpc(): void {
 
   ipcMain.on(IPC.locale, (event) => {
     event.returnValue = locale
+  })
+
+  ipcMain.on(IPC.settingsGet, (event) => {
+    event.returnValue = settings
+  })
+
+  const storeSettings = createSettingsWriter(settingsFile())
+  ipcMain.handle(IPC.settingsUpdate, async (_event, change: unknown) => {
+    // Applied before anything is awaited, so that two changes arriving close
+    // together build on each other instead of one undoing the other.
+    settings = applyChange(settings, change)
+    const stored = settings
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send(IPC.settingsChanged, stored)
+    }
+    await storeSettings(stored).catch((error: unknown) => {
+      console.error('Could not store the settings:', error)
+    })
+    return stored
   })
 
   ipcMain.handle(IPC.fsList, (_event, dir: unknown) =>
@@ -183,6 +210,9 @@ function showContextMenu(window: BrowserWindow, items: ContextMenuItem[]): Promi
       return {
         label: String(item.label),
         enabled: item.enabled !== false,
+        ...(typeof item.checked === 'boolean'
+          ? { type: 'checkbox' as const, checked: item.checked }
+          : {}),
         click: () => resolve(String(item.id))
       }
     })
@@ -236,8 +266,31 @@ function sendMenuCommand(command: MenuCommand): void {
 }
 
 function buildMenu(): Menu {
+  const settingsItem: MenuItemConstructorOptions = {
+    label: t('menu.settings'),
+    accelerator: 'CmdOrCtrl+,',
+    click: () => sendMenuCommand('settings')
+  }
+  const name = app.name
+  // On macOS, Settings belongs in the application menu.
+  const appMenu: MenuItemConstructorOptions = {
+    label: name,
+    submenu: [
+      { role: 'about', label: t('menu.about', { name }) },
+      { type: 'separator' },
+      settingsItem,
+      { type: 'separator' },
+      { role: 'services', label: t('menu.services') },
+      { type: 'separator' },
+      { role: 'hide', label: t('menu.hide', { name }) },
+      { role: 'hideOthers', label: t('menu.hideOthers') },
+      { role: 'unhide', label: t('menu.showAll') },
+      { type: 'separator' },
+      { role: 'quit', label: t('menu.quitApp', { name }) }
+    ]
+  }
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
+    ...(isMac ? [appMenu] : []),
     {
       label: t('menu.file'),
       submenu: [
@@ -258,6 +311,7 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('save')
         },
         { type: 'separator' },
+        ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
         isMac
           ? { role: 'close', label: t('menu.closeWindow') }
           : { role: 'quit', label: t('menu.quit') }
@@ -428,9 +482,14 @@ async function restoreWorkspace(): Promise<void> {
 }
 
 void app.whenReady().then(async () => {
-  // The first preferred system language decides; STEMMA_LOCALE overrides it for tests.
+  settings = await loadSettings(settingsFile())
+  // The language chosen in the settings, or else the first preferred system
+  // language. STEMMA_LOCALE overrides both for tests.
   locale = pickLocale(
-    process.env.STEMMA_LOCALE ?? app.getPreferredSystemLanguages()[0] ?? app.getLocale()
+    process.env.STEMMA_LOCALE ??
+      (settings.language === 'system'
+        ? (app.getPreferredSystemLanguages()[0] ?? app.getLocale())
+        : settings.language)
   )
   t = createTranslator(locale)
   await restoreWorkspace()

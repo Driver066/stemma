@@ -1,0 +1,114 @@
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
+import { DEFAULT_SETTINGS, FONT_SIZE, normalizeSettings } from '../../src/shared/settings'
+
+describe('normalizeSettings', () => {
+  it('gives the defaults for anything that is not an object', () => {
+    for (const raw of [undefined, null, 'live', 42, []]) {
+      expect(normalizeSettings(raw)).toEqual(DEFAULT_SETTINGS)
+    }
+  })
+
+  it('keeps valid values', () => {
+    const settings = {
+      editingMode: 'source-highlight',
+      language: 'zh-CN',
+      fontSize: 18,
+      inlineTitle: false
+    }
+    expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('replaces invalid values one by one and drops unknown keys', () => {
+    expect(
+      normalizeSettings({
+        editingMode: 'wysiwyg',
+        language: 'fr',
+        fontSize: '18',
+        inlineTitle: 'yes',
+        theme: 'dark'
+      })
+    ).toEqual(DEFAULT_SETTINGS)
+    expect(normalizeSettings({ editingMode: 'source', fontSize: Number.NaN })).toEqual({
+      ...DEFAULT_SETTINGS,
+      editingMode: 'source'
+    })
+  })
+
+  it('rounds the text size and keeps it within range', () => {
+    expect(normalizeSettings({ fontSize: 17.6 }).fontSize).toBe(18)
+    expect(normalizeSettings({ fontSize: 2 }).fontSize).toBe(FONT_SIZE.min)
+    expect(normalizeSettings({ fontSize: 400 }).fontSize).toBe(FONT_SIZE.max)
+  })
+})
+
+describe('applyChange', () => {
+  const current = { ...DEFAULT_SETTINGS, editingMode: 'source' as const, fontSize: 20 }
+
+  it('changes only what was asked for', () => {
+    expect(applyChange(current, { inlineTitle: false })).toEqual({
+      ...current,
+      inlineTitle: false
+    })
+  })
+
+  it('keeps the current value when the new one is invalid', () => {
+    expect(applyChange(current, { editingMode: 'nonsense', fontSize: 'big' })).toEqual(current)
+    expect(applyChange(current, null)).toEqual(current)
+    expect(applyChange(current, 'source')).toEqual(current)
+  })
+})
+
+describe('settings file', () => {
+  let dir: string
+  let file: string
+
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-settings-'))
+    // In a folder that does not exist yet, as on the first start.
+    file = path.join(dir, 'user-data', 'settings.json')
+  })
+
+  afterEach(async () => {
+    await fs.rm(dir, { recursive: true, force: true })
+  })
+
+  it('gives the defaults when there is no file or it cannot be read', async () => {
+    expect(await loadSettings(file)).toEqual(DEFAULT_SETTINGS)
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.writeFile(file, '{ not json')
+    expect(await loadSettings(file)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('reads back what was stored', async () => {
+    const settings = { ...DEFAULT_SETTINGS, editingMode: 'live-marks' as const, fontSize: 14 }
+    await createSettingsWriter(file)(settings)
+    expect(await loadSettings(file)).toEqual(settings)
+    expect(await fs.readdir(path.dirname(file))).toEqual(['settings.json'])
+  })
+
+  it('ends with the last of a quick series of changes on disk', async () => {
+    const store = createSettingsWriter(file)
+    const writes = []
+    for (let size = FONT_SIZE.min; size <= FONT_SIZE.max; size++) {
+      writes.push(store({ ...DEFAULT_SETTINGS, fontSize: size }))
+    }
+    await Promise.all(writes)
+    expect((await loadSettings(file)).fontSize).toBe(FONT_SIZE.max)
+    expect(await fs.readdir(path.dirname(file))).toEqual(['settings.json'])
+  })
+
+  it('keeps storing after a write has failed', async () => {
+    const store = createSettingsWriter(file)
+    // A file where the folder should be makes the first write fail.
+    await fs.writeFile(path.dirname(file), 'in the way')
+    await expect(store(DEFAULT_SETTINGS)).rejects.toThrow()
+    await fs.rm(path.dirname(file))
+    const settings = { ...DEFAULT_SETTINGS, inlineTitle: false }
+    await store(settings)
+    expect(await loadSettings(file)).toEqual(settings)
+  })
+})
