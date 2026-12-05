@@ -131,7 +131,7 @@ const INDEX = new Set(['n', 'k', 'j', 'N', '\\ell'])
  * A slash before a product, as `L^2/m\\alpha` or `L/2m`: books mean `L^2/(m\\alpha)`,
  * which is not how it reads. Which is meant cannot be told.
  */
-const SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?\s*(?:[a-zA-Z(]|\\(?!right|cdot|times|quad|qquad|text|Big|big)[a-zA-Z]+)/
+export const AMBIGUOUS_SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?\s*(?:[a-zA-Z(]|\\(?!right|cdot|times|quad|qquad|text|Big|big)[a-zA-Z]+)/
 
 /** How many pieces of math a number worked out in the working is kept for. */
 const NUMBER_LIFE = 10
@@ -484,7 +484,7 @@ function sideTexts(...sides: Side[]): string[] {
 
 /** Whether a side holds what cannot be checked with numbers. */
 function outOfReach(text: string): boolean {
-  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || SLASH.test(text) || LOG.test(text) || OPERATOR.test(text) || MATRIX.test(text)) return true
+  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || AMBIGUOUS_SLASH.test(text) || LOG.test(text) || OPERATOR.test(text) || MATRIX.test(text)) return true
   if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
   return !text.includes('\\int') && DIFFERENTIAL.test(text)
 }
