@@ -1,7 +1,7 @@
 import { indentUnit, syntaxTree } from '@codemirror/language'
-import { EditorSelection, Prec } from '@codemirror/state'
-import type { ChangeSpec, EditorState, Extension, SelectionRange } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
+import { EditorSelection, EditorState, Prec } from '@codemirror/state'
+import type { ChangeSpec, Extension, SelectionRange, Transaction, TransactionSpec } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
 import type { Command } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 
@@ -11,22 +11,31 @@ import type { SyntaxNode } from '@lezer/common'
  * code block, where the text belongs to the code's language; the new line
  * then falls out of the quote and the block with it. Here the new line gets
  * the quote marks of the line it was split from, as in Obsidian, and the
- * code's indentation.
+ * code's indentation. Between brackets, as in `{|}`, the closing bracket
+ * goes on a line of its own below an indented empty line, as it does in a
+ * code block outside a quote.
  */
+
+/** The code block at `pos` and how many quotes hold it, or null if `pos` is not in a code block. */
+function quotedCodeAt(state: EditorState, pos: number): { code: SyntaxNode; quotes: number } | null {
+  let code: SyntaxNode | null = null
+  let quotes = 0
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (node.name === 'FencedCode') code ??= node
+    else if (code && node.name === 'Blockquote') quotes++
+  }
+  return code ? { code, quotes } : null
+}
 
 /** How many quotes hold the code block at `pos`, or 0 if `pos` is not in a code block. */
 function quotesAroundCode(state: EditorState, pos: number): number {
-  let inCode = false
-  let quotes = 0
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (node.name === 'FencedCode') inCode = true
-    else if (inCode && node.name === 'Blockquote') quotes++
-  }
-  return inCode ? quotes : 0
+  return quotedCodeAt(state, pos)?.quotes ?? 0
 }
 
 /** Openers after which code usually goes on indented. */
 const OPENS_BLOCK = /[:{([]$/
+
+const CLOSER: Record<string, string> = { '{': '}', '(': ')', '[': ']' }
 
 /** The text that starts the line after `line`, split at `column`, inside `quotes` quotes. */
 export function quotedLineStart(
@@ -57,7 +66,20 @@ function split(
   const node = syntaxTree(state).resolveInner(range.from, -1)
   const isFence = node.name === 'CodeInfo' || node.name === 'CodeMark'
   const unit = state.facet(indentUnit)
-  const insert = state.lineBreak + quotedLineStart(line.text, range.from - line.from, quotes, unit, isFence)
+  const start = quotedLineStart(line.text, range.from - line.from, quotes, unit, isFence)
+  const insert = state.lineBreak + start
+  // `{|}`: the closing bracket goes on the line after the cursor's, back at
+  // the indentation of the line with the opening one.
+  const before = line.text.slice(0, range.from - line.from).trimEnd()
+  const after = /^[ \t]*/.exec(line.text.slice(range.to - line.from))?.[0] ?? ''
+  const closer = line.text.charAt(range.to - line.from + after.length)
+  if (!isFence && before.length > 0 && CLOSER[before.charAt(before.length - 1)] === closer) {
+    const outer = quotedLineStart(line.text, range.from - line.from, quotes, unit, true)
+    return {
+      changes: { from: range.from, to: range.to + after.length, insert: insert + state.lineBreak + outer },
+      range: EditorSelection.cursor(range.from + insert.length)
+    }
+  }
   return {
     changes: { from: range.from, to: range.to, insert },
     range: EditorSelection.cursor(range.from + insert.length)
@@ -128,10 +150,141 @@ function shiftQuotedCode(more: boolean): Command {
   }
 }
 
-/** Enter and Tab in a quoted code block, ahead of the editor's own keys and Markdown's. */
-export const quotedCode: Extension = Prec.high(
-  keymap.of([
-    { key: 'Enter', run: continueQuotedCode },
-    { key: 'Tab', run: shiftQuotedCode(true), shift: shiftQuotedCode(false) }
-  ])
-)
+const OPENER: Record<string, string> = { '}': '{', ')': '(', ']': '[' }
+
+/**
+ * The indentation of the line that opens the bracket closed at `pos`, in a
+ * code block in `quotes` quotes that starts at `codeFrom`, or null if no line
+ * of the block opens it. Strings and comments are not told apart from code.
+ */
+function openerIndent(state: EditorState, pos: number, codeFrom: number, quotes: number): string | null {
+  const first = state.doc.lineAt(codeFrom).number + 1
+  const stack: string[] = []
+  for (let number = state.doc.lineAt(pos).number - 1; number >= first; number--) {
+    const text = state.doc.line(number).text
+    const code = text.slice(prefixLength(text, quotes))
+    for (let index = code.length - 1; index >= 0; index--) {
+      const char = code.charAt(index)
+      if (OPENER[char]) stack.push(char)
+      else if (CLOSER[char]) {
+        if (stack.length === 0) return /^[ \t]*/.exec(code)?.[0] ?? ''
+        stack.pop()
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * A closing bracket typed on an empty line of a quoted code block goes back
+ * to the indentation of the line that opened it, as the code's language
+ * does it outside a quote. There, the quote marks keep the language from
+ * seeing that the line holds nothing else.
+ */
+const dedentClosing = EditorView.inputHandler.of((view, from, to, text) => {
+  const { state } = view
+  if (!OPENER[text] || state.selection.ranges.length > 1 || from !== to) return false
+  const found = quotedCodeAt(state, from)
+  if (!found || found.quotes === 0) return false
+  const line = state.doc.lineAt(from)
+  if (from === found.code.from || line.from === state.doc.lineAt(found.code.from).from) return false
+  const quoted = prefixLength(line.text, found.quotes)
+  if (quoted === 0 || from - line.from < quoted) return false
+  if (!/^[ \t]*$/.test(line.text.slice(quoted, from - line.from))) return false
+  if (!/^[ \t]*$/.test(line.text.slice(from - line.from))) return false
+  const indent = openerIndent(state, from, found.code.from, found.quotes)
+  if (indent === null) return false
+  const start = line.from + quoted
+  const insert = indent + text
+  view.dispatch({
+    changes: { from: start, to: from, insert },
+    selection: { anchor: start + insert.length },
+    userEvent: 'input.type'
+  })
+  return true
+})
+
+/** The quote marks in front of `pos` on its line, if `pos` is in a quote and after them; empty otherwise. */
+export function quotePrefixAt(state: EditorState, pos: number): string {
+  let quotes = 0
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (node.name === 'Blockquote') quotes++
+  }
+  const line = state.doc.lineAt(pos)
+  const marks = line.text.slice(0, prefixLength(line.text, quotes))
+  if (!marks || pos - line.from < marks.length) return ''
+  // A bare `>` still gets its space on the new lines.
+  return /[ \t]$/.test(marks) ? marks : marks + ' '
+}
+
+/** `text` with `prefix` in front of every line after the first, unless they already have one. */
+export function quotePasted(text: string, prefix: string): string {
+  const lines = text.split(/\r\n?|\n/)
+  if (!prefix || lines.length < 2) return text
+  const rest = lines.slice(1).filter((line) => line.trim() !== '')
+  // Copied out of the same quote, the lines kept their marks.
+  if (rest.length > 0 && rest.every((line) => line.startsWith(prefix.trimEnd()))) return text
+  return lines.map((line, index) => (index === 0 ? line : prefix + line)).join('\n')
+}
+
+/**
+ * Text pasted or dropped into a quote or a callout gets the quote marks on
+ * each of its lines, so that all of it stays in the box: pasted code lands
+ * in the code block it is pasted into, rather than its second line ending
+ * the callout. Text pasted at the very start of a line, before the marks,
+ * is left as it is.
+ */
+const quotePaste = EditorState.transactionFilter.of((tr: Transaction): Transaction | TransactionSpec[] => {
+  if (!tr.docChanged || !(tr.isUserEvent('input.paste') || tr.isUserEvent('input.drop'))) return tr
+  const start = tr.startState
+  const changes: { from: number; to: number; insert: string }[] = []
+  let changed = false
+  tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+    let insert = inserted.toString()
+    const prefix = quotePrefixAt(start, fromA)
+    if (prefix && inserted.lines > 1) {
+      const quoted = quotePasted(insert, prefix).replace(/\n/g, start.lineBreak)
+      if (quoted !== insert) {
+        insert = quoted
+        changed = true
+      }
+    }
+    changes.push({ from: fromA, to: toA, insert })
+  })
+  if (!changed) return tr
+  // The cursor goes after each pasted piece, as it does without the marks.
+  const ends: number[] = []
+  let shift = 0
+  for (const change of changes) {
+    shift += change.insert.length - (change.to - change.from)
+    ends.push(change.to + shift)
+  }
+  const ranges = tr.newSelection.ranges
+  const selection =
+    ranges.length === ends.length && ranges.every((range) => range.empty)
+      ? EditorSelection.create(ends.map((end) => EditorSelection.cursor(end)))
+      : undefined
+  return [
+    {
+      changes,
+      selection,
+      scrollIntoView: tr.scrollIntoView,
+      userEvent: tr.isUserEvent('input.drop') ? 'input.drop' : 'input.paste'
+    }
+  ]
+})
+
+/**
+ * Enter, Tab and closing brackets in a quoted code block, ahead of the
+ * editor's own keys and Markdown's, and pasting into a quote.
+ */
+export const quotedCode: Extension = [
+  Prec.high(
+    keymap.of([
+      { key: 'Enter', run: continueQuotedCode },
+      { key: 'Tab', run: shiftQuotedCode(true), shift: shiftQuotedCode(false) }
+    ])
+  ),
+  Prec.high(dedentClosing),
+  quotePaste
+]

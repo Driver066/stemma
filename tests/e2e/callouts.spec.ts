@@ -247,6 +247,50 @@ test('keeps a code block in a callout when Enter is pressed in it', async () => 
   await expect(note.locator('.cm-line', { hasText: 'return 1' })).toHaveText('    return 1')
 })
 
+test('opens brackets in a callout code block as outside one, and keeps pasted code in it', async () => {
+  await fs.writeFile(path.join(workspace, 'code.md'), '> [!note]\n> ```c++\n\nlast line\n')
+  await treeItem('code.md').click()
+  const note = editor('code.md')
+  await note.getByText('c++').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('int main()')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('{')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('return 0;')
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('code.md')).toBe('> [!note]\n> ```c++\n> int main()\n> {\n>     return 0;\n> }\n\nlast line\n')
+
+  // Below the block, pasted code gets the quote marks on every line.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'void f()\n{\n    g();\n}')
+    document.querySelector('.editor-panel[data-path="code.md"] .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  })
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```')
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('code.md')).toBe(
+    '> [!note]\n> ```c++\n> int main()\n> {\n>     return 0;\n> }\n> void f()\n> {\n>     g();\n> }\n> ```\n\nlast line\n'
+  )
+  await expect(note.locator('.cm-line.cm-callout')).toHaveCount(11)
+})
+
+test('draws `---` under the title of a callout as a rule', async () => {
+  await fs.writeFile(path.join(workspace, 'rule.md'), '> [!note] 笔记\n> ---\n> after\n\nlast line\n')
+  await treeItem('rule.md').click()
+  const note = editor('rule.md')
+  await note.getByText('last line').click()
+  await expect(note.locator('.cm-callout-title')).toHaveText('笔记')
+  await expect(note.locator('.cm-callout .cm-hr')).toHaveCount(1)
+})
+
 test('shows the formula being edited in a callout below its source', async () => {
   await fs.writeFile(
     path.join(workspace, 'formula.md'),

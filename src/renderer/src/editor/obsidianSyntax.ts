@@ -34,6 +34,9 @@ const NEWLINE = 10
 
 const isSpace = (text: string): boolean => /^\s?$/.test(text)
 
+/** The `[!kind]` that makes the first line of a quote the title of a callout. */
+const CALLOUT_TITLE = /^\[![^\]|]+(?:\|[^\]]*)?\]/
+
 // ------------------------------------------------------------- Highlight
 
 const HighlightDelim = { resolve: 'Highlight', mark: 'HighlightMark' }
@@ -208,6 +211,13 @@ export const obsidianSyntax: MarkdownConfig = {
       // A definition on the next line starts a block of its own, as in `[^a]: A` then `[^b]: B`.
       endLeaf: (_cx, line) => /^\[\^[^\]\s]+\]:/.test(line.text.slice(line.pos)),
       before: 'LinkReference'
+    },
+    {
+      // The title line of a callout is a block of its own, as in Obsidian,
+      // so that `---` under it is a rule and not the underline of a heading.
+      name: 'CalloutTitle',
+      endLeaf: (cx, _line, leaf) =>
+        cx.parentType().name === 'Blockquote' && !leaf.content.includes('\n') && CALLOUT_TITLE.test(leaf.content)
     }
   ]
 }
