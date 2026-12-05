@@ -1180,15 +1180,12 @@ button {
 .settings-servers {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 2px;
-  max-width: 60%;
 }
 
 .settings-servers .settings-tool {
   flex-basis: auto;
   white-space: normal;
-  text-align: right;
 }
 
 .settings-servers .settings-tool[data-found='false'] {

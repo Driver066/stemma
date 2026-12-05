@@ -195,7 +195,7 @@ function EditorSettings() {
             onChange={(codeCompletion) => void updateSettings({ codeCompletion })}
           />
         </Setting>
-        <Setting label={t('settings.libraryCompletion')} hint={t('settings.libraryCompletion.hint')}>
+        <Setting label={t('settings.libraryCompletion')} hint={t('settings.libraryCompletion.hint')} stacked>
           <ServerStatus />
         </Setting>
       </Group>
