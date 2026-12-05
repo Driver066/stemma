@@ -86,13 +86,40 @@ async function onPath(language: RunLanguage, searchPath: string): Promise<{ path
   return found
 }
 
+interface Candidate {
+  path: string
+  label?: string
+  /** For a program of the open folder: what its folder says its version is, as it is not run to ask. */
+  version?: string
+}
+
+/** The folder of the virtual environment a Python belongs to, which holds pyvenv.cfg; null for none. */
+async function venvOf(python: string): Promise<string | null> {
+  const folder = path.dirname(path.dirname(python))
+  return (await exists(path.join(folder, 'pyvenv.cfg'))) ? folder : null
+}
+
+/** The Python version a virtual environment's pyvenv.cfg gives, or an empty string. */
+async function venvVersion(folder: string): Promise<string> {
+  try {
+    const text = await fs.readFile(path.join(folder, 'pyvenv.cfg'), 'utf8')
+    const version = /^\s*(?:version|version_info)\s*=\s*([\w.+-]+)/m.exec(text)?.[1]
+    return version ? `Python ${version}` : ''
+  } catch {
+    return ''
+  }
+}
+
 /** Pythons that live in environments: conda's, pyenv's, and a virtual environment in the open folder. */
-async function environments(root: string | null): Promise<{ path: string; label: string }[]> {
-  const found: { path: string; label: string }[] = []
+async function environments(root: string | null): Promise<Candidate[]> {
+  const found: Candidate[] = []
   if (root) {
     for (const name of ['.venv', 'venv', 'env']) {
-      const python = pythonIn(isWindows ? path.join(root, name, 'Scripts') : path.join(root, name))
-      if (await exists(python)) found.push({ path: python, label: `venv: ${name}` })
+      const folder = path.join(root, name)
+      const python = pythonIn(isWindows ? path.join(folder, 'Scripts') : folder)
+      // A file of the open folder, which could be anything a downloaded
+      // project put there: it is listed, but not run until it is chosen.
+      if (await exists(python)) found.push({ path: python, label: `venv: ${name}`, version: await venvVersion(folder) })
     }
   }
   for (const condaRoot of CONDA_ROOTS.map(home)) {
@@ -133,9 +160,12 @@ export async function toolChoices(language: RunLanguage, root: string | null): P
     ...(await onPath(language, env.PATH ?? ''))
   ]
   // The same program can be on the PATH under several names, such as python3 and python3.12.
-  const byReal = new Map<string, { path: string; label?: string; aliases: string[] }>()
+  // A virtual environment's Python is a link to another one, but runs with
+  // its own packages, so it is one choice of its own.
+  const byReal = new Map<string, Candidate & { aliases: string[] }>()
   for (const candidate of candidates) {
-    const real = await realPath(candidate.path)
+    const venv = language === 'python' ? await venvOf(candidate.path) : null
+    const real = venv !== null ? `venv:${await realPath(venv)}` : await realPath(candidate.path)
     const known = byReal.get(real)
     if (known) {
       if (!known.aliases.includes(candidate.path) && known.path !== candidate.path) known.aliases.push(candidate.path)
@@ -145,7 +175,10 @@ export async function toolChoices(language: RunLanguage, root: string | null): P
     byReal.set(real, { ...candidate, aliases: [] })
   }
   const answered = await Promise.all(
-    [...byReal.values()].map(async (candidate) => ({ ...candidate, version: await versionOf(candidate.path, env) }))
+    [...byReal.values()].map(async (candidate) => ({
+      ...candidate,
+      version: candidate.version ?? (await versionOf(candidate.path, env))
+    }))
   )
   return answered.filter((choice): choice is ToolChoice => choice.version !== null)
 }

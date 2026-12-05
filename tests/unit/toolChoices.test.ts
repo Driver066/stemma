@@ -3,11 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const fake = vi.hoisted(() => ({ path: '', home: '', versions: new Map<string, string | null>() }))
+const fake = vi.hoisted(() => ({ path: '', home: '', versions: new Map<string, string | null>(), asked: [] as string[] }))
 
 vi.mock('../../src/main/runner', () => ({
   environment: async () => ({ PATH: fake.path }),
-  versionOf: async (file: string) => (fake.versions.has(file) ? fake.versions.get(file) : 'Version 1')
+  versionOf: async (file: string) => {
+    fake.asked.push(file)
+    return fake.versions.has(file) ? fake.versions.get(file) : 'Version 1'
+  }
 }))
 
 vi.mock('node:os', async (original) => {
@@ -29,6 +32,7 @@ beforeEach(async () => {
   base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-tools-'))
   fake.home = path.join(base, 'home')
   fake.versions.clear()
+  fake.asked.length = 0
 })
 
 afterEach(async () => {
@@ -55,12 +59,36 @@ describe.skipIf(process.platform === 'win32')('toolChoices', () => {
     // Conda installed for everyone on the computer that runs the test is left out.
     const found = (await toolChoices('python', root)).filter((choice) => choice.path.startsWith(base))
     expect(found).toEqual([
-      { path: venv, label: 'venv: .venv', aliases: [], version: 'Version 1' },
+      { path: venv, label: 'venv: .venv', aliases: [], version: '' },
       { path: condaBase, label: 'conda: base', aliases: [path.join(bin, 'python')], version: 'Version 1' },
       { path: physics, label: 'conda: physics', aliases: [], version: 'Version 1' },
       { path: pyenv, label: 'pyenv: 3.11.9', aliases: [], version: 'Version 1' },
       { path: path.join(bin, 'python3'), aliases: [python312], version: 'Version 1' }
     ])
+  })
+
+  it('does not run a Python of the open folder, and keeps virtual environments apart from their base', async () => {
+    const bin = path.join(base, 'bin')
+    const python312 = await program(path.join(bin, 'python3.12'))
+    const root = path.join(base, 'work')
+    // A virtual environment's python is a link to the Python it was made from.
+    await fs.mkdir(path.join(root, '.venv', 'bin'), { recursive: true })
+    await fs.writeFile(path.join(root, '.venv', 'pyvenv.cfg'), 'home = /usr/bin\nversion = 3.12.4\n')
+    await fs.symlink(python312, path.join(root, '.venv', 'bin', 'python'))
+    // An activated environment elsewhere puts its own bin on the PATH.
+    const elsewhere = path.join(base, 'tools', 'env')
+    await fs.mkdir(path.join(elsewhere, 'bin'), { recursive: true })
+    await fs.writeFile(path.join(elsewhere, 'pyvenv.cfg'), 'version_info = 3.12.4.final.0\n')
+    await fs.symlink(python312, path.join(elsewhere, 'bin', 'python'))
+    fake.path = [path.join(elsewhere, 'bin'), bin].join(path.delimiter)
+
+    const found = (await toolChoices('python', root)).filter((choice) => choice.path.startsWith(base))
+    expect(found).toEqual([
+      { path: path.join(root, '.venv', 'bin', 'python'), label: 'venv: .venv', aliases: [], version: 'Python 3.12.4' },
+      { path: path.join(elsewhere, 'bin', 'python'), aliases: [], version: 'Version 1' },
+      { path: python312, aliases: [], version: 'Version 1' }
+    ])
+    expect(fake.asked.some((file) => file.startsWith(root))).toBe(false)
   })
 
   it('finds compilers under their versioned names', async () => {

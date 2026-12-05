@@ -485,7 +485,7 @@ function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: 
   const selected = typing || (value.trim() !== '' && !chosen) ? CUSTOM : value.trim() === '' ? '' : (chosen?.path ?? CUSTOM)
   const inUse = props.tool?.path ?? null
   const describe = (choice: ToolChoice): string => {
-    const name = `${choice.label ? `${choice.label} · ` : ''}${choice.version} — ${choice.path}`
+    const name = [choice.label, choice.version].filter(Boolean).join(' · ') + ` — ${choice.path}`
     return isChoice(choice, inUse) ? t('settings.tool.inUse', { name }) : name
   }
   // While the list is still being looked for, a path in the settings shows as it is.
