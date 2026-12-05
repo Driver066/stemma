@@ -8,6 +8,7 @@ import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
 import type { RunTools, ToolInfo } from '../../../shared/run'
 import {
   DEFAULT_CPP_FLAGS,
+  DEFAULT_C_FLAGS,
   DEFAULT_MATCH_COLOR,
   EDITING_MODES,
   FONT_SIZE,
@@ -387,7 +388,7 @@ function MathSettings() {
 }
 
 /** The tools that runs use, as found with the current settings. */
-function useRunTools(pythonPath: string, cppCompiler: string): RunTools | null {
+function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string): RunTools | null {
   const [tools, setTools] = useState<RunTools | null>(null)
   useEffect(() => {
     let current = true
@@ -402,7 +403,7 @@ function useRunTools(pythonPath: string, cppCompiler: string): RunTools | null {
       current = false
       clearTimeout(timer)
     }
-  }, [pythonPath, cppCompiler])
+  }, [pythonPath, cppCompiler, cCompiler])
   return tools
 }
 
@@ -455,8 +456,8 @@ function ServerStatus() {
 function RunSettings() {
   useLocale()
   const settings = useSettings()
-  const tools = useRunTools(settings.pythonPath, settings.cppCompiler)
-  const field = (key: 'pythonPath' | 'cppCompiler' | 'cppFlags', placeholder: string): ReactNode => (
+  const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler)
+  const field = (key: 'pythonPath' | 'cppCompiler' | 'cppFlags' | 'cCompiler' | 'cFlags', placeholder: string): ReactNode => (
     <input
       type="text"
       className="settings-text"
@@ -487,6 +488,24 @@ function RunSettings() {
               type="button"
               className="settings-button"
               onClick={() => void updateSettings({ cppFlags: DEFAULT_CPP_FLAGS })}
+            >
+              {t('settings.reset')}
+            </button>
+          )}
+        </Setting>
+      </Group>
+      <Group title="C">
+        <Setting label={t('settings.cCompiler')} hint={t('settings.cCompiler.hint')} stacked>
+          {field('cCompiler', window.stemma.platform === 'darwin' ? 'clang' : 'gcc')}
+          <ToolStatus tool={tools?.c} />
+        </Setting>
+        <Setting label={t('settings.cFlags')} hint={t('settings.cFlags.hint')} stacked>
+          {field('cFlags', DEFAULT_C_FLAGS)}
+          {settings.cFlags !== DEFAULT_C_FLAGS && (
+            <button
+              type="button"
+              className="settings-button"
+              onClick={() => void updateSettings({ cFlags: DEFAULT_C_FLAGS })}
             >
               {t('settings.reset')}
             </button>

@@ -281,7 +281,7 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   const block = codeBlockAt(context.state, context.pos)
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
-  if (block.language === 'cpp') return cppLocal(context)
+  if (block.language === 'cpp' || block.language === 'c') return cppLocal(context)
   if (block.language === 'python') return pythonLocal(context)
   return null
 }
