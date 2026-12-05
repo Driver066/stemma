@@ -1,0 +1,82 @@
+import { CompletionContext } from '@codemirror/autocomplete'
+import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete'
+import { ensureSyntaxTree } from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
+import { describe, expect, it, vi } from 'vitest'
+
+// The code blocks' buttons are labelled in the interface's language, which needs a window.
+vi.mock('../../src/renderer/src/i18n', async () => {
+  const { createTranslator } = await import('../../src/shared/i18n')
+  return { t: createTranslator('en'), translate: () => undefined }
+})
+
+const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion } = await import(
+  '../../src/renderer/src/editor/completion'
+)
+const { languageSupport } = await import('../../src/renderer/src/editor/languages')
+
+/** The text with `|` marking the cursor. */
+async function complete(
+  source: CompletionSource,
+  marked: string,
+  language: Extension = [],
+  explicit = false
+): Promise<{ from: number; labels: string[] } | null> {
+  const pos = marked.indexOf('|')
+  const state = EditorState.create({ doc: marked.replace('|', ''), extensions: language })
+  ensureSyntaxTree(state, state.doc.length, 5000)
+  const result = (await source(new CompletionContext(state, pos, explicit))) as CompletionResult | null
+  return result && { from: result.from, labels: result.options.map((option) => option.label) }
+}
+
+describe('LaTeX commands', () => {
+  it('are offered in the math of a note and not in its text', async () => {
+    const markdown = await languageSupport('markdown')
+    const inMath = await complete(noteMathCompletion, 'Area $\\fr|$ here', markdown)
+    expect(inMath?.from).toBe(6)
+    expect(inMath?.labels).toContain('\\frac')
+    expect(await complete(noteMathCompletion, 'Area \\fr| here', markdown)).toBeNull()
+    expect(await complete(noteMathCompletion, '$$\n\\sq|\n$$', markdown)).not.toBeNull()
+  })
+
+  it('wait for a letter after the backslash, and leave line breaks alone', async () => {
+    const markdown = await languageSupport('markdown')
+    expect(await complete(noteMathCompletion, '$a \\| b$', markdown)).toBeNull()
+    expect(await complete(noteMathCompletion, '$a \\| b$', markdown, true)).not.toBeNull()
+    expect(await complete(noteMathCompletion, '$$\na \\\\|\n$$', markdown, true)).toBeNull()
+  })
+
+  it('are offered in a LaTeX file outside its comments', async () => {
+    expect((await complete(latexFileCompletion, '\\sec|'))?.labels).toContain('\\section')
+    expect(await complete(latexFileCompletion, '% see \\sec|')).toBeNull()
+    expect(await complete(latexFileCompletion, '50\\% \\sec|')).not.toBeNull()
+  })
+})
+
+describe('Python', () => {
+  it('offers keywords, modules after import, and the parts of math after a dot', async () => {
+    const python = await languageSupport('python')
+    expect((await complete(pythonCompletion, 'ret|', python))?.labels).toContain('return')
+    const modules = await complete(pythonCompletion, 'import ma|', python)
+    expect(modules?.labels).toContain('math')
+    expect(modules?.from).toBe(7)
+    const members = await complete(pythonCompletion, 'import math\nmath.sq|', python)
+    expect(members?.labels).toContain('sqrt')
+    expect(members?.labels).not.toContain('return')
+    expect(await complete(pythonCompletion, 'x = "ret|"', python)).toBeNull()
+    expect(await complete(pythonCompletion, 'obj.unknown|', python)).toBeNull()
+  })
+})
+
+describe('C++', () => {
+  it('offers directives, headers and names', async () => {
+    const cpp = await languageSupport('cpp')
+    expect((await complete(cppCompletion, '#inc|', cpp))?.labels).toContain('include')
+    const headers = await complete(cppCompletion, '#include <vec|', cpp)
+    expect(headers?.labels).toContain('vector')
+    expect(headers?.from).toBe(10)
+    expect((await complete(cppCompletion, 'std::co|', cpp))?.labels).toContain('cout')
+    expect(await complete(cppCompletion, '// std::co|', cpp)).toBeNull()
+  })
+})
