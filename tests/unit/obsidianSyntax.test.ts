@@ -85,6 +85,9 @@ describe('Obsidian syntax', () => {
     // Under other lines, `---` still underlines a heading.
     expect(blocks('> [!tip]\n> body\n> ---')).toEqual(['SetextHeading2:body\n> ---'])
     expect(blocks('> plain\n> ---')).toEqual(['SetextHeading2:plain\n> ---'])
+    // Only the first line of a quote is the title of a callout.
+    expect(blocks('> ordinary\n>\n> [!note] x\n> ---')).toEqual(['SetextHeading2:[!note] x\n> ---'])
+    expect(blocks('> [!note]\n> > [!tip] t\n> > ---')).toEqual(['HorizontalRule:---'])
     expect(blocks('[!note] not in a quote\n---')).toEqual(['SetextHeading2:[!note] not in a quote\n---'])
   })
 
