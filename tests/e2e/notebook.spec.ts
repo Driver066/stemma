@@ -103,7 +103,11 @@ test('runs cells in a kernel and saves their outputs as Jupyter does', async () 
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(cellAt(3).locator('.nb-error')).toContainText('ValueError: math domain error')
 
-  await expect.poll(async () => (await stored()).cells.length, { timeout: 10_000 }).toBe(4)
+  // The fourth cell is saved empty as soon as it is added, before the outputs
+  // of the cell above arrive, so wait for what was typed into it.
+  await expect
+    .poll(async () => (await stored()).cells[3]?.source, { timeout: 10_000 })
+    .toEqual(['import math\n', 'math.sqrt(-1)'])
   const saved = await stored()
   const calc = saved.cells[2] as (typeof NOTEBOOK.cells)[2]
   expect(calc.execution_count).toBe(2)
