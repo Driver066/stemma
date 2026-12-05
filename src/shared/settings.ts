@@ -73,6 +73,19 @@ export interface Settings {
    * app for the same trigger.
    */
   builtInSnippets: boolean
+  /** Whether `/` in math makes a fraction of what is before it, as `x/` gives `\frac{x}{}`. */
+  autoFraction: boolean
+  /**
+   * Whether brackets around a sum, integral or fraction that a snippet just
+   * wrote grow to fit, as `(\frac{a}{b})` becomes `\left( \frac{a}{b} \right)`.
+   */
+  autoEnlargeBrackets: boolean
+  /** Whether Tab leaves the brackets or the formula that the cursor is at the end of. */
+  tabout: boolean
+  /** Whether Tab and Enter start the next cell and row in a matrix and similar environments. */
+  matrixShortcuts: boolean
+  /** Whether a snippet in math inside a line leaves out the space at the end of its text. */
+  removeSnippetWhitespace: boolean
   /**
    * The Python that runs Python code: a command such as `python3`, or a
    * full path. Empty finds `python3` or `python` by itself.
@@ -95,6 +108,11 @@ export const DEFAULT_SETTINGS: Settings = {
   mathSnippets: true,
   codeCompletion: true,
   builtInSnippets: true,
+  autoFraction: true,
+  autoEnlargeBrackets: true,
+  tabout: true,
+  matrixShortcuts: true,
+  removeSnippetWhitespace: true,
   pythonPath: '',
   cppCompiler: '',
   cppFlags: DEFAULT_CPP_FLAGS
@@ -115,6 +133,10 @@ function noteWidth(value: unknown, fallback: NoteWidth): NoteWidth {
 /** The width of a note's text as CSS. */
 export function noteWidthCss(width: NoteWidth): string {
   return width === 'readable' ? NOTE_WIDTH.readable : `${width}%`
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -151,6 +173,11 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     builtInSnippets:
       typeof input.builtInSnippets === 'boolean' ? input.builtInSnippets : base.builtInSnippets,
+    autoFraction: flag(input.autoFraction, base.autoFraction),
+    autoEnlargeBrackets: flag(input.autoEnlargeBrackets, base.autoEnlargeBrackets),
+    tabout: flag(input.tabout, base.tabout),
+    matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
+    removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     pythonPath: text(input.pythonPath, base.pythonPath),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
     cppFlags: text(input.cppFlags, base.cppFlags)

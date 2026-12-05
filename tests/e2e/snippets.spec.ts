@@ -49,7 +49,8 @@ test('walks through the stops of a snippet and shows where Tab goes next', async
   await openNote()
 
   await page.keyboard.type(' mkdint')
-  await expect(content()).toContainText('$\\int_{0}^{1}  \\, dx $')
+  // Inside $…$ the space at the end of the snippet is left out, as in LaTeX Suite.
+  await expect(content()).toContainText('$\\int_{0}^{1}  \\, dx$')
   // The stops still ahead are marked.
   await expect(panel().locator('.cm-snippet-placeholder')).toHaveText(['1', 'x'])
   await page.keyboard.type('a')
@@ -153,7 +154,9 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
         ']'
       ].join('\n'),
       // LaTeX Suite keeps the variables as a module.
-      snippetVariables: 'export default {\n\t"${MINE}": "(?:nabla|hbar)",\n}'
+      snippetVariables: 'export default {\n\t"${MINE}": "(?:nabla|hbar)",\n}',
+      autofractionEnabled: false,
+      autoEnlargeBrackets: true
     })
   )
   await app.evaluate(({ dialog }, file) => {
@@ -171,6 +174,10 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
   await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 4.')
   await expect.poll(async () => (await storedSettings()).builtInSnippets).toBe(false)
   await expect(page.getByRole('switch', { name: 'Use the snippets that come with Stemma' })).not.toBeChecked()
+  // LaTeX Suite's switches come along.
+  await expect.poll(async () => (await storedSettings()).autoFraction).toBe(false)
+  await expect(page.getByRole('switch', { name: 'Make fractions with /' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Grow brackets around sums, integrals and fractions' })).toBeChecked()
   // The list shows only these now, marked as the user's.
   await expect(page.locator('.cheat-table tbody tr')).toHaveCount(2)
   await expect(page.locator('.cheat-badge-mine')).toHaveCount(2)
@@ -178,9 +185,19 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
   await page.locator('.dv-tab', { hasText: 'work.md' }).click()
   await content().click()
   await page.keyboard.press(`${modifier}+End`)
-  await page.keyboard.type(' mkqqiden3 hbar xsr')
-  // sr comes with the app, which is now off.
-  expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr$')
+  await page.keyboard.type(' mkqqiden3 hbar xsr a/b')
+  // sr comes with the app, which is now off, and so is / for fractions.
+  expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr a/b$')
+
+  // Importing again after only the switches changed in LaTeX Suite can still be saved.
+  const json = JSON.parse(await fs.readFile(data, 'utf8')) as Record<string, unknown>
+  await fs.writeFile(data, JSON.stringify({ ...json, autofractionEnabled: true }))
+  await page.locator('.dv-tab', { hasText: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Import from LaTeX Suite…' }).click()
+  await expect(page.locator('.snippet-note')).toContainText('Imported from latex-suite-')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => (await storedSettings()).autoFraction).toBe(true)
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 })
 
 test('checks snippets as they are typed and applies them when saved', async () => {

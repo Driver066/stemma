@@ -40,22 +40,38 @@ const SERIALIZE = `(function () {
     if (typeof item.priority === 'number' && isFinite(item.priority)) entry.priority = item.priority
     if (typeof item.description === 'string') entry.description = item.description
     if (typeof item.flags === 'string') entry.flags = item.flags
+    var names = ['excludedMacros', 'excludedEnvironments', 'includedMacros']
+    for (var n = 0; n < names.length; n++) {
+      var listed = item[names[n]]
+      if (!Array.isArray(listed)) continue
+      var kept = []
+      for (var k = 0; k < listed.length; k++) if (typeof listed[k] === 'string') kept.push(listed[k])
+      entry[names[n]] = kept
+    }
     out.push(entry)
   }
   return JSON.stringify(out)
 })()`
 
-/** Calls a kept function with arguments built inside the context from JSON. */
+/**
+ * Calls a kept function with arguments built inside the context from JSON.
+ * As in LaTeX Suite, `this` is the snippet, whose `trigger` is the pattern
+ * with the snippet variables filled in, and a match has its named groups.
+ */
 const CALL = `globalThis.__call = function (index, json) {
   try {
     var args = JSON.parse(json)
+    var trigger = args.trigger
+    if (trigger !== null && typeof trigger === 'object') trigger = new RegExp(trigger.source, trigger.flags)
+    var self = { trigger: trigger, replacement: globalThis.__functions[index] }
     var result
-    if (args.kind === 'visual') result = globalThis.__functions[index](args.selection)
+    if (args.kind === 'visual') result = globalThis.__functions[index].call(self, args.selection)
     else {
       var match = args.groups.slice()
       match.index = args.index
       match.input = args.input
-      result = globalThis.__functions[index](match)
+      match.groups = args.named
+      result = globalThis.__functions[index].call(self, match)
     }
     return typeof result === 'string' ? result : false
   } catch (e) {

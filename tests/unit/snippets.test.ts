@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { contextAt, environmentAt, inTextCommand } from '../../src/renderer/src/editor/snippets/context'
 import { DEFAULT_SNIPPETS } from '../../src/renderer/src/editor/snippets/defaults'
-import { onEnter, onShiftTab, onTab, onType } from '../../src/renderer/src/editor/snippets/index'
+import { ALL_AIDS, onEnter, onShiftTab, onTab, onType } from '../../src/renderer/src/editor/snippets/index'
 import type { Step } from '../../src/renderer/src/editor/snippets/index'
-import { autoFraction } from '../../src/renderer/src/editor/snippets/mathKeys'
+import { autoFraction, bracketsToEnlarge, trimSnippetEnd } from '../../src/renderer/src/editor/snippets/mathKeys'
 import { compileSnippets, findSnippet } from '../../src/renderer/src/editor/snippets/snippet'
 import type { SnippetDefinition } from '../../src/renderer/src/editor/snippets/snippet'
 import { tabstopField } from '../../src/renderer/src/editor/snippets/tabstops'
@@ -299,11 +299,12 @@ describe('typing math', () => {
 
   it('selects a placeholder so that typing replaces it', () => {
     let state = type(editor('$|$'), 'lim')
-    expect(show(state)).toBe('$\\lim_{ [n] \\to \\infty } $')
+    // Math inside a line leaves out a snippet's last space, as in LaTeX Suite.
+    expect(show(state)).toBe('$\\lim_{ [n] \\to \\infty }$')
     state = tab(type(state, 'x'))
-    expect(show(state)).toBe('$\\lim_{ x \\to [\\infty] } $')
+    expect(show(state)).toBe('$\\lim_{ x \\to [\\infty] }$')
     state = tab(type(state, '0'))
-    expect(show(state)).toBe('$\\lim_{ x \\to 0 } |$')
+    expect(show(state)).toBe('$\\lim_{ x \\to 0 }|$')
   })
 
   it('finishes a snippet inside another before going on with the outer one', () => {
@@ -332,9 +333,9 @@ describe('typing math', () => {
     let state = type(editor('$|$'), 'sum')
     expect(show(state)).toBe('$\\sum|$')
     state = tab(state)
-    expect(show(state)).toBe('$\\sum_{[i]=1}^{N} $')
+    expect(show(state)).toBe('$\\sum_{[i]=1}^{N}$')
     expect(show(tab(type(editor('$|$'), 'paxy')))).toBe(
-      '$\\frac{ \\partial x }{ \\partial y } |$'
+      '$\\frac{ \\partial x }{ \\partial y }|$'
     )
   })
 
@@ -470,5 +471,104 @@ describe('Tab and Enter in math', () => {
     expect(show(type(editor('$$\n|\n$$'), 'iden2'))).toBe(
       '$$\n\\begin{pmatrix}\n1 & 0 \\\\\n0 & 1\n\\end{pmatrix}|\n$$'
     )
+  })
+})
+
+describe('LaTeX Suite snippet fields', () => {
+  const own = compileSnippets([
+    { trigger: '([A-Za-z])(\\d)', replacement: '[[0]]_{[[1]]}', options: 'rmA', excludedMacros: ['pu'] },
+    { trigger: 'C', replacement: '\\cancel{ ${VISUAL} }', options: 'mA' }
+  ])
+
+  function typeOwn(state: EditorState, text: string): EditorState {
+    for (const char of text) {
+      const steps = onType(state, char, own)
+      state = steps
+        ? apply(state, steps)
+        : state.update({ ...state.replaceSelection(char), userEvent: 'input.type' }).state
+    }
+    return state
+  }
+
+  it('leave math inside an excluded command as typed', () => {
+    expect(typeOwn(editor('$\\pu{3 |}$'), 'x2').doc.toString()).toBe('$\\pu{3 x2}$')
+    expect(typeOwn(editor('$|$'), 'x2').doc.toString()).toBe('$x_{2}$')
+  })
+
+  it('wrap the selection with a snippet whose replacement has ${VISUAL}, and leave the letter alone otherwise', () => {
+    expect(typeOwn(editor('$A=|$'), 'C').doc.toString()).toBe('$A=C$')
+    const selected = editor('$a+b$').update({ selection: EditorSelection.range(1, 4) }).state
+    expect(typeOwn(selected, 'C').doc.toString()).toBe('$\\cancel{ a+b }$')
+  })
+})
+
+describe('the other typing aids of LaTeX Suite', () => {
+  it('finds the brackets around a sum, integral or fraction', () => {
+    const grow = (source: string): string => {
+      let out = source
+      for (const change of bracketsToEnlarge(source).reverse()) {
+        out = out.slice(0, change.from) + change.insert + out.slice(change.to)
+      }
+      return out
+    }
+    expect(grow('(\\frac{a}{b})')).toBe('\\left( \\frac{a}{b} \\right)')
+    expect(grow('x[\\sum_i (a_i)]')).toBe('x\\left[ \\sum_i (a_i) \\right]')
+    expect(grow('\\{ \\int f \\}')).toBe('\\left\\{  \\int f  \\right\\}')
+    expect(grow('\\left( \\frac{a}{b} \\right) (\\frac{c}{d})')).toBe(
+      '\\left( \\frac{a}{b} \\right) \\left( \\frac{c}{d} \\right)'
+    )
+    expect(grow('\\big( \\frac{a}{b} \\big)')).toBe('\\big( \\frac{a}{b} \\big)')
+    expect(grow('\\sqrt{\\frac{a}{b}} (x)')).toBe('\\sqrt{\\frac{a}{b}} (x)')
+    expect(grow('\\bigcup_i (A_i)')).toBe('\\bigcup_i (A_i)')
+    // The optional argument of a command is not a bracket.
+    expect(grow('\\sqrt[\\frac{1}{2}]{x}')).toBe('\\sqrt[\\frac{1}{2}]{x}')
+    // \\left and \\right cannot pair up across cells or rows.
+    expect(grow('\\begin{aligned}(\\frac{a}{b} &= c)\\end{aligned}')).toBe(
+      '\\begin{aligned}(\\frac{a}{b} &= c)\\end{aligned}'
+    )
+    expect(grow('(\\frac{a}{b} \\\\ c)')).toBe('(\\frac{a}{b} \\\\ c)')
+    // A whole environment inside the brackets is fine.
+    expect(grow('(\\begin{matrix} \\frac{1}{2} & 0 \\\\ 0 & 1 \\end{matrix})')).toBe(
+      '\\left( \\begin{matrix} \\frac{1}{2} & 0 \\\\ 0 & 1 \\end{matrix} \\right)'
+    )
+    expect(grow('\\begin{aligned} a &= (\\frac{b}{c}) \\end{aligned}')).toBe(
+      '\\begin{aligned} a &= \\left( \\frac{b}{c} \\right) \\end{aligned}'
+    )
+  })
+
+  it('makes brackets grow when a snippet or a fraction writes a trigger inside them', () => {
+    expect(show(type(editor('$(a|)$'), '/'))).toBe('$\\left( \\frac{a}{|} \\right)$')
+    expect(show(type(editor('$(|)$'), '//'))).toBe('$\\left( \\frac{|}{} \\right)$')
+    const off = { ...ALL_AIDS, autoEnlargeBrackets: false }
+    let state = editor('$(a|)$')
+    state = apply(state, onType(state, '/', snippets, off)!)
+    expect(show(state)).toBe('$(\\frac{a}{|})$')
+  })
+
+  it('takes the growing back first on Undo', () => {
+    const state = type(editor('$(a|)$'), '/')
+    expect(show(state)).toBe('$\\left( \\frac{a}{|} \\right)$')
+    let undone = state
+    undo({ state: undone, dispatch: (tr) => (undone = tr.state) })
+    expect(undone.doc.toString()).toBe('$(\\frac{a}{})$')
+  })
+
+  it('leaves the space at the end of a snippet in math on its own line', () => {
+    expect(trimSnippetEnd('\\frac{d}{dx} ')).toBe('\\frac{d}{dx}')
+    expect(trimSnippetEnd('\\lim_{ $0 } $1')).toBe('\\lim_{ $0 }$1')
+    expect(trimSnippetEnd('\\alpha')).toBe('\\alpha')
+    // Before a letter, a command keeps the space that ends it.
+    expect(trimSnippetEnd('\\oplus ', 'x')).toBe('\\oplus ')
+    expect(trimSnippetEnd('\\oplus ', '+')).toBe('\\oplus')
+    expect(trimSnippetEnd('\\frac{d}{dx} ', 'y')).toBe('\\frac{d}{dx}')
+    expect(show(type(editor('$|x$'), 'o+'))).toBe('$\\oplus |x$')
+    expect(show(tab(type(editor('$$\n|\n$$'), 'paxy')))).toBe('$$\n\\frac{ \\partial x }{ \\partial y } |\n$$')
+  })
+
+  it('turns fractions, tab-out and matrix keys off as asked', () => {
+    const none = { ...ALL_AIDS, autoFraction: false, tabout: false, matrixShortcuts: false }
+    expect(onType(editor('$a|$'), '/', snippets, none)).toBeNull()
+    expect(onTab(editor('$(a|)$'), snippets, none)).toBeNull()
+    expect(onEnter(editor('$$\\begin{pmatrix}a|\\end{pmatrix}$$'), false, none)).toBeNull()
   })
 })

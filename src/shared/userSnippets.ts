@@ -17,6 +17,12 @@ export interface SnippetData {
   description?: string
   /** Flags for a trigger written as text with the `r` option, such as `i`. */
   flags?: string
+  /** Commands, such as `ce` for `\ce{}`, inside whose braces the snippet does not expand. */
+  excludedMacros?: string[]
+  /** Environments, such as `pmatrix`, inside which the snippet does not expand. */
+  excludedEnvironments?: string[]
+  /** Commands inside whose braces alone the snippet expands. */
+  includedMacros?: string[]
 }
 
 /** Something wrong with the snippets, put into words by the page. */
@@ -43,16 +49,44 @@ export interface UserSnippets {
   problems: SnippetProblem[]
 }
 
+/**
+ * The trigger as a replacement function sees it in `this.trigger`, as in
+ * LaTeX Suite: a pattern, with the snippet variables filled in, or text.
+ */
+export type CallTrigger = string | { source: string; flags: string }
+
 /** Arguments for a replacement function: a match, or the selection for a visual snippet. */
 export type SnippetCall =
-  | { kind: 'match'; groups: string[]; index: number; input: string }
-  | { kind: 'visual'; selection: string }
+  | {
+      kind: 'match'
+      groups: string[]
+      /** The named groups of the match, as in `match.groups`. */
+      named?: Record<string, string | undefined>
+      index: number
+      input: string
+      trigger?: CallTrigger
+    }
+  | { kind: 'visual'; selection: string; trigger?: CallTrigger }
+
+/** Stemma's settings that LaTeX Suite has switches for, with the name of each in its data.json. */
+export const SUITE_SWITCHES = {
+  mathSnippets: 'snippetsEnabled',
+  autoFraction: 'autofractionEnabled',
+  autoEnlargeBrackets: 'autoEnlargeBrackets',
+  tabout: 'taboutEnabled',
+  matrixShortcuts: 'matrixShortcutsEnabled',
+  removeSnippetWhitespace: 'removeSnippetWhitespace'
+} as const
+
+export type SuiteSwitches = Partial<Record<keyof typeof SUITE_SWITCHES, boolean>>
 
 /** What `import` found in a file. */
 export interface ImportedSnippets {
   source: string
   /** Null when the file had no variables, so that the current ones stay. */
   variables: string | null
+  /** LaTeX Suite's switches, from its data.json; null for a snippets file. */
+  switches: SuiteSwitches | null
   /** The file read, for the user's information. */
   file: string
 }

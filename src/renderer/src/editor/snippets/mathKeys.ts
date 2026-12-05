@@ -233,3 +233,115 @@ export function tabOut(state: EditorState, pos: number, math: MathRange): Transa
     userEvent: 'select'
   }
 }
+
+/** Commands inside brackets that make them grow, as in LaTeX Suite. */
+export const ENLARGE_TRIGGERS = ['\\sum', '\\int', '\\frac', '\\prod', '\\bigcup', '\\bigcap']
+
+/** Opening brackets that can grow, and what closes each. */
+const GROWING: Record<string, string> = {
+  '(': ')',
+  '[': ']',
+  '\\{': '\\}',
+  '\\lbrace': '\\rbrace',
+  '\\lbrack': '\\rbrack',
+  '\\langle': '\\rangle',
+  '\\lvert': '\\rvert',
+  '\\lVert': '\\rVert',
+  '\\lfloor': '\\rfloor',
+  '\\lceil': '\\rceil'
+}
+const CLOSING = new Map([...Object.entries(GROWING), ['{', '}']].map(([open, close]) => [close, open]))
+
+/** Commands that give the bracket after them a size of its own. */
+const SIZED = /^\\(?:left|right|middle|big|Big|bigg|Bigg)[lrm]?$/
+
+/** A change to a formula's text, at positions in that text. */
+export interface TextChange {
+  from: number
+  to: number
+  insert: string
+}
+
+/**
+ * The changes that make brackets in `source`, a whole formula, grow to fit
+ * a sum, an integral or a fraction inside them: `(\frac{a}{b})` becomes
+ * `\left( \frac{a}{b} \right)`. Brackets that already have a size, such as
+ * `\left(` or `\big[`, and braces stay as they are.
+ */
+export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): TextChange[] {
+  interface Open {
+    token: string
+    from: number
+    to: number
+    /** Brackets that stay as they are: sized already, braces, or a command's optional argument. */
+    fixed: boolean
+    /** How many environments were open around it. */
+    depth: number
+    /** Whether a cell or row of its environment ends inside it, where \left and \right cannot pair up. */
+    split: boolean
+  }
+  const open: Open[] = []
+  const changes: TextChange[] = []
+  let sized = false
+  // Whether the token before was a command, whose [ starts an optional argument, as in \sqrt[3].
+  let afterCommand = false
+  let depth = 0
+  for (let index = 0; index < source.length; ) {
+    let token = source[index]
+    if (token === '\\') {
+      const name = /^[A-Za-z]+/.exec(source.slice(index + 1, index + 40))
+      token = name ? '\\' + name[0] : source.slice(index, index + 2)
+    }
+    const from = index
+    index += token.length
+    if (SIZED.test(token)) {
+      sized = true
+      afterCommand = false
+      continue
+    }
+    if (token === '\\begin') depth++
+    else if (token === '\\end') depth = Math.max(0, depth - 1)
+    else if (token === '&' || token === '\\\\') {
+      for (const pair of open) if (pair.depth === depth) pair.split = true
+    }
+    if (token === '{' || token in GROWING) {
+      const fixed = token === '{' || sized || (token === '[' && afterCommand)
+      open.push({ token, from, to: index, fixed, depth, split: false })
+    } else if (CLOSING.has(token)) {
+      const opener = CLOSING.get(token)
+      let at = open.length - 1
+      while (at >= 0 && open[at].token !== opener) at--
+      if (at >= 0) {
+        const pair = open[at]
+        open.length = at
+        const inside = source.slice(pair.to, from)
+        if (!pair.fixed && !pair.split && !sized && triggers.some((name) => inside.includes(name))) {
+          changes.push({ from: pair.from, to: pair.to, insert: `\\left${pair.token} ` })
+          changes.push({ from, to: index, insert: ` \\right${token}` })
+        }
+      }
+    } else if (token.trim() === '') {
+      continue
+    }
+    sized = false
+    afterCommand = /^\\[A-Za-z]+$/.test(token)
+  }
+  return changes.sort((a, b) => a.from - b.from)
+}
+
+/**
+ * A snippet's text without the space at its end, for math inside a line,
+ * as LaTeX Suite's "remove snippet whitespace" does: `\frac{d}{dx} ` and
+ * `\lim_{ $0 } $1` lose the space before the end or before the last stop.
+ */
+export function trimSnippetEnd(template: string, next = ''): string {
+  let trimmed = template
+  if (template.endsWith(' ')) trimmed = template.trimEnd()
+  else {
+    const last = / (\$\d)$/.exec(template)
+    if (last) trimmed = template.slice(0, last.index) + last[1]
+  }
+  // A command such as \oplus keeps its space before a letter that follows, or the two would run together.
+  if (/[A-Za-z]/.test(next) && /\\[A-Za-z]+(?:\$\d)?$/.test(trimmed)) return template
+  return trimmed
+}

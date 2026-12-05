@@ -49,8 +49,15 @@ const SCAN_LIMIT = 4000
  * inside the braces of a command such as `\text{}`.
  */
 export function inTextCommand(source: string): boolean {
-  // For each open brace, whether it belongs to such a command.
-  const open: boolean[] = []
+  return openCommands(source).some((name) => TEXT_COMMANDS.has(name))
+}
+
+/**
+ * The commands whose braces the end of `source` is inside, outermost
+ * first: `pu` for `\pu{3 x`. Braces of no command are left out.
+ */
+export function openCommands(source: string): string[] {
+  const open: (string | null)[] = []
   let command: string | null = null
   for (let index = 0; index < source.length; index++) {
     const char = source[index]
@@ -64,7 +71,7 @@ export function inTextCommand(source: string): boolean {
         index++ // an escaped character, such as \{
       }
     } else if (char === '{') {
-      open.push(command !== null && TEXT_COMMANDS.has(command))
+      open.push(command)
       command = null
     } else if (char === '}') {
       open.pop()
@@ -73,17 +80,22 @@ export function inTextCommand(source: string): boolean {
       command = null
     }
   }
-  return open.includes(true)
+  return open.filter((name): name is string => name !== null)
 }
 
-/** The environment, as in `\begin{pmatrix}`, that the end of `source` is inside. */
-export function environmentAt(source: string): string | null {
+/** The environments, as in `\begin{pmatrix}`, that the end of `source` is inside, outermost first. */
+export function openEnvironments(source: string): string[] {
   const open: string[] = []
   for (const match of source.matchAll(/\\(begin|end)\{([^{}]*)\}/g)) {
     if (match[1] === 'begin') open.push(match[2])
     else open.pop()
   }
-  return open.at(-1) ?? null
+  return open
+}
+
+/** The environment, as in `\begin{pmatrix}`, that the end of `source` is inside. */
+export function environmentAt(source: string): string | null {
+  return openEnvironments(source).at(-1) ?? null
 }
 
 function treeAt(state: EditorState, pos: number): Tree {

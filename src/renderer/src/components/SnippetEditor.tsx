@@ -142,7 +142,8 @@ export function SnippetEditor() {
   const [imported, setImported] = useState<ImportedSnippets | null>(unsaved?.imported ?? null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const dirty = source !== stored.source || variables !== stored.variables
+  // A pending import counts even if its snippets equal the stored ones, for its switches.
+  const dirty = source !== stored.source || variables !== stored.variables || imported !== null
   unsaved = dirty ? { source, variables, imported } : null
 
   // Snippets saved elsewhere replace what is shown, unless it was changed here.
@@ -179,9 +180,10 @@ export function SnippetEditor() {
     try {
       const saved = await saveUserSnippets(source, variables)
       setChecked(saved)
-      // An import from LaTeX Suite brings its whole set, the defaults included.
-      if (imported && imported.file.toLowerCase().endsWith('.json')) {
-        await updateSettings({ builtInSnippets: false })
+      // An import from LaTeX Suite brings its whole set, the defaults
+      // included, and its switches for the other typing aids.
+      if (imported && imported.switches) {
+        await updateSettings({ ...imported.switches, builtInSnippets: false })
       }
       setImported(null)
     } catch (failure) {
@@ -238,7 +240,7 @@ export function SnippetEditor() {
       </div>
       {imported && (
         <p className="snippet-note" role="status">
-          {t(imported.file.toLowerCase().endsWith('.json') ? 'snippets.imported.suite' : 'snippets.imported', {
+          {t(imported.switches ? 'snippets.imported.suite' : 'snippets.imported', {
             name
           })}
         </p>

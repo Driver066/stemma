@@ -1,4 +1,5 @@
 import type { EditorState } from '@codemirror/state'
+import { openCommands, openEnvironments } from './context'
 
 /**
  * Snippets: short triggers that expand into longer text while typing, such
@@ -66,6 +67,12 @@ export interface SnippetDefinition {
    * without one is not listed.
    */
   example?: string
+  /** Commands, such as `ce` for `\ce{}`, inside whose braces the snippet does not expand. */
+  excludedMacros?: readonly string[]
+  /** Environments, such as `pmatrix`, inside which the snippet does not expand. */
+  excludedEnvironments?: readonly string[]
+  /** Commands inside whose braces alone the snippet expands. */
+  includedMacros?: readonly string[]
 }
 
 /** A snippet made ready for matching. */
@@ -80,6 +87,9 @@ export interface Snippet {
   wordBoundary: boolean
   visual: boolean
   priority: number
+  excludedMacros: readonly string[]
+  excludedEnvironments: readonly string[]
+  includedMacros: readonly string[]
 }
 
 /** Names that stand for a list of alternatives in a pattern, as `${GREEK}`. */
@@ -148,8 +158,15 @@ export function compileSnippets(
         modes: modesOf(options),
         auto: options.includes('A'),
         wordBoundary: options.includes('w'),
-        visual: options.includes('v'),
-        priority: definition.priority ?? 0
+        // As in LaTeX Suite, a replacement that wraps the selection makes the
+        // snippet one that only runs on a selection, `v` or not.
+        visual:
+          options.includes('v') ||
+          (typeof definition.replacement === 'string' && definition.replacement.includes('${VISUAL}')),
+        priority: definition.priority ?? 0,
+        excludedMacros: definition.excludedMacros ?? [],
+        excludedEnvironments: definition.excludedEnvironments ?? [],
+        includedMacros: definition.includedMacros ?? []
       },
       length: source.length,
       order
@@ -184,11 +201,33 @@ export interface Query {
   /** True while typing, false when Tab asks for an expansion. */
   auto: boolean
   context: Omit<ReplacementContext, 'matched'>
+  /**
+   * The formula from its start up to the cursor, to tell which commands and
+   * environments the cursor is inside. Outside math there is none.
+   */
+  scope?: string
+}
+
+/** The commands and environments that the end of `scope` is inside, worked out once asked. */
+function enclosing(scope: string): () => { macros: string[]; environments: string[] } {
+  let found: { macros: string[]; environments: string[] } | null = null
+  return () => (found ??= { macros: openCommands(scope), environments: openEnvironments(scope) })
+}
+
+/** Whether the snippet's lists of commands and environments let it expand here. */
+function allowedIn(snippet: Snippet, inside: () => { macros: string[]; environments: string[] }): boolean {
+  const { excludedMacros, excludedEnvironments, includedMacros } = snippet
+  if (excludedMacros.length === 0 && excludedEnvironments.length === 0 && includedMacros.length === 0) return true
+  const { macros, environments } = inside()
+  if (excludedMacros.some((name) => macros.includes(name))) return false
+  if (excludedEnvironments.some((name) => environments.includes(name))) return false
+  return includedMacros.length === 0 || includedMacros.some((name) => macros.includes(name))
 }
 
 /** The first snippet that the text before the cursor sets off. */
 export function findSnippet(snippets: readonly Snippet[], query: Query): Found | null {
   const { before, after, mode } = query
+  const inside = enclosing(query.scope ?? '')
   for (const snippet of snippets) {
     if (snippet.visual || snippet.auto !== query.auto || !snippet.modes.has(mode)) continue
     if (snippet.literal !== null && !before.endsWith(snippet.literal)) continue
@@ -200,6 +239,7 @@ export function findSnippet(snippets: readonly Snippet[], query: Query): Found |
     ) {
       continue
     }
+    if (!allowedIn(snippet, inside)) continue
     const template = fill(snippet.replacement, match, { ...query.context, matched: match[0] })
     if (template === false) continue
     return { length: match[0].length, template }
@@ -212,10 +252,13 @@ export function findVisualSnippet(
   snippets: readonly Snippet[],
   typed: string,
   mode: SnippetMode,
-  context: Omit<ReplacementContext, 'matched'>
+  context: Omit<ReplacementContext, 'matched'>,
+  scope = ''
 ): string | null {
+  const inside = enclosing(scope)
   for (const snippet of snippets) {
     if (!snippet.visual || snippet.literal !== typed || !snippet.modes.has(mode)) continue
+    if (!allowedIn(snippet, inside)) continue
     const template = fill(snippet.replacement, [typed], { ...context, matched: typed })
     if (template !== false) return template
   }
