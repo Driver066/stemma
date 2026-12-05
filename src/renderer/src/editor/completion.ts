@@ -371,7 +371,12 @@ function preferServer(
       })
       return local(context)
     }
-    return server ? ranked(server) : local(context)
+    if (server?.options.length) return ranked(server)
+    // A server that has nothing yet, as clangd while it reads newly
+    // included headers, says the word is done with; the editor's own
+    // suggestions show instead, and the next key asks again.
+    const own = await local(context)
+    return own?.options.length || !server ? own : { from: server.from, options: [] }
   }
 }
 
