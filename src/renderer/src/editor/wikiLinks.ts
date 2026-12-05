@@ -11,7 +11,8 @@ import {
   imageSize,
   isImage,
   resolveMarkdownAddress,
-  resolveWikiTarget
+  resolveWikiTarget,
+  webImageAddress
 } from '../../../shared/links'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
@@ -110,6 +111,9 @@ function linkMark(missing: boolean, rendered: boolean): Decoration {
   return Decoration.mark({ class: classes.join(' ') })
 }
 
+/** The address of a workspace file for a picture, new when the file changes. */
+const fileUrl = (path: string): string => workspaceFileUrl(path, fileVersion(path))
+
 const fileLinkMark = Decoration.mark({ class: 'cm-filelink' })
 const fileLinkMarkRendered = Decoration.mark({ class: 'cm-filelink cm-link-rendered' })
 
@@ -122,7 +126,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
     state.selection.ranges.some((range) => range.from <= end && range.to >= start)
   /** A picture in place of `start`–`end`, or after it while its source shows. */
   const showImage = (
-    path: string,
+    url: string,
     alt: string,
     size: { width: number; height: number | null } | null,
     start: number,
@@ -132,7 +136,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
     // A view plugin may not replace a line break, so a picture whose source
     // goes over two lines is shown after it.
     if (inPlace && state.doc.lineAt(start).number !== state.doc.lineAt(end).number) inPlace = false
-    const widget = new ImageWidget(workspaceFileUrl(path, fileVersion(path)), alt, size, !inPlace)
+    const widget = new ImageWidget(url, alt, size, !inPlace)
     decorations.push(
       inPlace ? Decoration.replace({ widget }).range(start, end) : Decoration.widget({ widget, side: 1 }).range(end)
     )
@@ -152,7 +156,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
           const rendered = hideMarks && !touched(ref.from, ref.to)
           if (images && link.embed && resolved !== null && isImage(resolved)) {
             const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
-            showImage(resolved, alt, imageSize(link.alias), ref.from, ref.to, rendered)
+            showImage(fileUrl(resolved), alt, imageSize(link.alias), ref.from, ref.to, rendered)
             if (rendered) return false
           }
           decorations.push(linkMark(missing, rendered).range(ref.from, ref.to))
@@ -179,15 +183,21 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
         }
         if (ref.name === 'Link' || ref.name === 'Image') {
           const text = state.doc.sliceString(ref.from, ref.to)
+          const rendered = hideMarks && !touched(ref.from, ref.to)
+          const written = /^!\[([^\]\n]*)\]/.exec(text)?.[1] ?? ''
+          const size = imageSize(written)
+          const alt = size ? written.slice(0, written.lastIndexOf('|')) : written
+          // A picture from the web, such as `![alt|300](https://…/a.svg)`.
+          const web = ref.name === 'Image' ? webImageAddress(text) : null
+          if (web !== null) {
+            if (images) showImage(web, alt, size, ref.from, ref.to, rendered)
+            return false
+          }
           const [link] = findMarkdownLinks(text)
           const resolved = link ? resolveMarkdownAddress(link.address, from, files) : null
           if (resolved === null) return false
-          const rendered = hideMarks && !touched(ref.from, ref.to)
           if (images && ref.name === 'Image' && isImage(resolved)) {
-            const written = /^!\[([^\]\n]*)\]/.exec(text)?.[1] ?? ''
-            const size = imageSize(written)
-            const alt = size ? written.slice(0, written.lastIndexOf('|')) : written
-            showImage(resolved, alt, size, ref.from, ref.to, rendered)
+            showImage(fileUrl(resolved), alt, size, ref.from, ref.to, rendered)
             if (rendered) return false
           }
           decorations.push((rendered ? fileLinkMarkRendered : fileLinkMark).range(ref.from, ref.to))

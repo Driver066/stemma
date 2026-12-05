@@ -220,6 +220,13 @@ function registerIpc(): void {
     )
   )
 
+  ipcMain.handle(IPC.fsWriteBinary, (_event, file: unknown, data: unknown, expected: unknown) =>
+    localized(() => {
+      if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
+      return writeTextFile(requireWorkspace(), asString(file), data, typeof expected === 'number' ? expected : undefined)
+    })
+  )
+
   ipcMain.handle(IPC.fsMtime, (_event, file: unknown) =>
     localized(() => fileMtime(requireWorkspace(), asString(file)))
   )

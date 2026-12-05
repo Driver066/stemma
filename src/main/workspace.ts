@@ -315,13 +315,13 @@ export async function fileMtime(root: string, relPath: string): Promise<number |
 }
 
 /**
- * Writes a text file. If `expectedMtimeMs` is given and the file on disk has a
+ * Writes a text file, or a file of bytes such as a PDF with new marks. If `expectedMtimeMs` is given and the file on disk has a
  * different modification time, nothing is written and a conflict is reported.
  */
 export async function writeTextFile(
   root: string,
   relPath: string,
-  content: string,
+  content: string | Uint8Array,
   expectedMtimeMs?: number
 ): Promise<WriteResult> {
   const file = await resolveInside(root, relPath)
@@ -352,7 +352,7 @@ export async function writeTextFile(
   try {
     handle = await fs.open(temp, 'wx', mode ?? 0o666)
     created = true
-    await handle.writeFile(content, 'utf8')
+    await (typeof content === 'string' ? handle.writeFile(content, 'utf8') : handle.writeFile(content))
     // The mode given to open() is reduced by the umask, so set it again.
     if (mode !== undefined) await handle.chmod(mode)
     await handle.close()

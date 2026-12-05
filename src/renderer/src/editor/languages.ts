@@ -119,6 +119,13 @@ export function codeLanguage(info: string): LanguageDescription | null {
   return name ? LanguageDescription.matchLanguageName(CODE_LANGUAGES, name, false) : null
 }
 
+/**
+ * Syntax that CodeMirror's Markdown knows and Obsidian does not: `:emoji:`
+ * codes, `~sub~` and `^sup^`. With them, a time such as 10:56:06 had its
+ * `:56:` coloured as an emoji code.
+ */
+export const notObsidian = { remove: ['Emoji', 'Subscript', 'Superscript'] }
+
 /** Loads the syntax support for a file kind on demand. */
 export async function languageSupport(kind: FileKind): Promise<Extension> {
   switch (kind) {
@@ -135,7 +142,7 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
           codeLanguages: codeLanguage,
           // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
           completeHTMLTags: false,
-          extensions: [mathSyntax, wikiLinkSyntax]
+          extensions: [mathSyntax, wikiLinkSyntax, notObsidian]
         })
       ]
     }

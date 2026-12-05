@@ -115,6 +115,16 @@ export function findMarkdownLinks(text: string): MarkdownLink[] {
   return links
 }
 
+/**
+ * The address of a picture on the web written as `![alt](https://…)`, or
+ * null if `text` is not one. The address may be in angle brackets and be
+ * followed by a title.
+ */
+export function webImageAddress(text: string): string | null {
+  const match = /^!\[[^\]\n]*\]\(\s*(?:<(https?:\/\/[^>\n]+)>|(https?:\/\/[^)\s]+))(?:\s+"[^"\n]*")?\s*\)$/i.exec(text)
+  return match ? (match[1] ?? match[2]) : null
+}
+
 const lower = (text: string): string => text.toLowerCase()
 
 /** True for a picture that a note can show. */

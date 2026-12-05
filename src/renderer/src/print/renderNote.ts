@@ -30,10 +30,10 @@ function tex(source: string, displayMode: boolean): string {
   return katex.renderToString(source, { displayMode, throwOnError: false, output: 'html', strict: false, trust: false })
 }
 
-function imageTag(path: string, alt: string, sizeText: string | null): string {
+function imageTag(url: string, alt: string, sizeText: string | null): string {
   const size = imageSize(sizeText)
   const style = size ? ` style="width:${size.width}px${size.height ? `;height:${size.height}px` : ''}"` : ''
-  return `<img src="${escape(workspaceFileUrl(path))}" alt="${escape(alt)}"${style}>`
+  return `<img src="${escape(url)}" alt="${escape(alt)}"${style}>`
 }
 
 // --------------------------------------------------------------- Callouts
@@ -120,7 +120,7 @@ export function renderNote(text: string, context: RenderContext): string {
     const path = resolveWikiTarget(link.target, context.notePath, context.files)
     if (path !== null && isImage(path)) {
       const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
-      return imageTag(path, alt, link.alias)
+      return imageTag(workspaceFileUrl(path), alt, link.alias)
     }
     return `<span class="internal-link">${escape(link.alias || link.target)}</span>`
   }
@@ -128,11 +128,14 @@ export function renderNote(text: string, context: RenderContext): string {
   md.renderer.rules.image = (tokens: Token[], index, options, env, self) => {
     const token = tokens[index]
     const src = String(token.attrGet('src') ?? '')
-    const path = resolveMarkdownAddress(src, context.notePath, context.files)
-    if (path === null) return defaultImage(tokens, index, options, env, self)
     const alt = token.content
     const size = imageSize(alt)
-    return imageTag(path, size ? alt.slice(0, alt.lastIndexOf('|')) : alt, size ? alt : null)
+    const shownAlt = size ? alt.slice(0, alt.lastIndexOf('|')) : alt
+    // A picture from the web keeps its address.
+    if (/^https?:\/\//i.test(src)) return imageTag(src, shownAlt, size ? alt : null)
+    const path = resolveMarkdownAddress(src, context.notePath, context.files)
+    if (path === null) return defaultImage(tokens, index, options, env, self)
+    return imageTag(workspaceFileUrl(path), shownAlt, size ? alt : null)
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.
   md.validateLink = (url) => /^(https?:|mailto:)/i.test(url.trim()) || !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())

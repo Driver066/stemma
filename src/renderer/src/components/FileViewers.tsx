@@ -5,7 +5,7 @@ import { workspaceFileUrl } from '../../../shared/api'
 import { isImage } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
-import { diskChanges } from '../fileOps'
+import { diskChanges, notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
@@ -106,6 +106,19 @@ function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
     lib.GlobalWorkerOptions.workerSrc = worker.default
     const viewer = await import('pdfjs-dist/web/pdf_viewer.mjs')
     await import('pdfjs-dist/web/pdf_viewer.css')
+    // The bundler leaves pictures named in pdf.js's CSS variables behind, so
+    // the ones the marking tools use are given again.
+    const icons = await Promise.all([
+      import('pdfjs-dist/web/images/editor-toolbar-delete.svg?url'),
+      import('pdfjs-dist/web/images/toolbarButton-menuArrow.svg?url'),
+      import('pdfjs-dist/web/images/cursor-editorInk.svg?url')
+    ])
+    const [remove, arrow, pen] = icons.map((icon) => icon.default)
+    const style = document.createElement('style')
+    style.textContent = `.pdf-panel .editToolbar { --editor-toolbar-delete-image: url(${remove}); }
+.pdf-panel .editToolbar, .pdf-panel #highlightParamsToolbarContainer { --editor-toolbar-colorpicker-arrow-image: url(${arrow}); }
+.pdf-panel .annotationEditorLayer { --draw-cursor: url(${pen}) 0 16, pointer; }`
+    document.head.append(style)
     return { lib, viewer }
   })()
   return pdfModules
@@ -182,6 +195,59 @@ interface FindState {
   total: number
 }
 
+/** The marking tools: none (reading), the highlighter and the pen. */
+type Tool = 'none' | 'highlight' | 'ink'
+
+/** pdf.js's numbers for the marking tools and their settings. */
+const EDITOR_MODE: Record<Tool, number> = { none: 0, highlight: 9, ink: 15 }
+const PARAM_HIGHLIGHT_COLOR = 31
+const PARAM_INK_COLOR = 21
+const PARAM_INK_THICKNESS = 22
+
+/** Highlighter colours, as pdf.js names them. */
+const HIGHLIGHT_COLORS = [
+  ['yellow', '#FFFF98'],
+  ['green', '#53FFBC'],
+  ['blue', '#80EBFF'],
+  ['pink', '#FFCBE6']
+] as const
+
+const INK_COLORS = ['#E5484D', '#2F6FED', '#1F1F1F', '#30A46C'] as const
+
+/** How long after the last mark the PDF is saved. */
+const SAVE_DELAY_MS = 800
+
+/** A pause in drawing this long ends a run of pen strokes. */
+const STROKE_PAUSE_MS = 1500
+
+type EventBus = InstanceType<PdfViewerModule['EventBus']>
+
+/** Puts the viewer's marking tool and colours where the toolbar has them. */
+function applyMarking(
+  viewer: Viewer,
+  bus: EventBus,
+  { tool, highlightColor, inkColor }: { tool: Tool; highlightColor: string; inkColor: string }
+): void {
+  try {
+    viewer.annotationEditorMode = { mode: EDITOR_MODE[tool] }
+  } catch {
+    // A PDF that cannot be marked, such as an XFA form.
+    return
+  }
+  applyParams(bus, { tool, highlightColor, inkColor })
+}
+
+/** Gives the tool in use its colour and thickness. */
+function applyParams(bus: EventBus, { tool, highlightColor, inkColor }: { tool: Tool; highlightColor: string; inkColor: string }): void {
+  const set = (type: number, value: unknown): void =>
+    bus.dispatch('switchannotationeditorparams', { source: null, type, value })
+  if (tool === 'highlight') set(PARAM_HIGHLIGHT_COLOR, highlightColor)
+  if (tool === 'ink') {
+    set(PARAM_INK_COLOR, inkColor)
+    set(PARAM_INK_THICKNESS, 2)
+  }
+}
+
 export function PdfPanel(props: ViewerProps) {
   useLocale()
   useTab(props)
@@ -199,6 +265,24 @@ export function PdfPanel(props: ViewerProps) {
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<FindState | null>(null)
   const [page, setPage] = useState({ page: 0, pages: 0 })
+  /** The page number being typed in the toolbar, while it is. */
+  const [pageText, setPageText] = useState<string | null>(null)
+  const [tool, setTool] = useState<Tool>('none')
+  const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
+  const [inkColor, setInkColor] = useState<string>(INK_COLORS[0])
+  /** The tool and colours now, for a document that finishes loading later. */
+  const tools = useRef({ tool, highlightColor, inkColor })
+  tools.current = { tool, highlightColor, inkColor }
+  /** The version of the file on screen: a save of the marks made here is not a reason to load it again. */
+  const [shownVersion, setShownVersion] = useState(version)
+  /** Modification times of the saves made here. */
+  const ownWrites = useRef(new Set<number>())
+  /** The save under way, if any. */
+  const saving = useRef<Promise<void>>(Promise.resolve())
+  /** pdf.js's keeper of the marks being made, once there is a document. */
+  const editors = useRef<{ endCurrentEditing(): void } | null>(null)
+  /** Ends a run of pen strokes a moment after the last, so that they are saved. */
+  const strokeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /**
    * Where the reader was when the file changed on disk, as when a LaTeX
    * build writes it again, so that the new version opens at the same place.
@@ -214,16 +298,29 @@ export function PdfPanel(props: ViewerProps) {
         const { lib, viewer: components } = await loadPdfJs()
         if (disposed || !container.current) return
         const eventBus = new components.EventBus()
-        const linkService = new components.PDFLinkService({ eventBus })
+        // A link to a web page opens in the browser, through the main process.
+        const linkService = new components.PDFLinkService({
+          eventBus,
+          externalLinkTarget: components.LinkTarget.BLANK,
+          externalLinkRel: 'noopener noreferrer'
+        })
         const findController = new components.PDFFindController({ eventBus, linkService })
         const viewer = new components.PDFViewer({
           container: container.current,
           eventBus,
           linkService,
           findController,
-          removePageBorders: false
+          removePageBorders: false,
+          // Marking is on, with no tool picked until one is.
+          annotationEditorMode: EDITOR_MODE.none,
+          annotationEditorHighlightColors: HIGHLIGHT_COLORS.map(([name, color]) => `${name}=${color}`).join(',')
         })
         linkService.setViewer(viewer)
+        eventBus.on('annotationeditoruimanager', ({ uiManager }: { uiManager: { endCurrentEditing(): void } }) => {
+          editors.current = uiManager
+        })
+        // A tool takes its colour once pdf.js has switched to it.
+        eventBus.on('annotationeditormodechanged', () => applyParams(eventBus, tools.current))
         eventBus.on('pagesinit', () => {
           const kept = keep.current
           keep.current = null
@@ -237,6 +334,7 @@ export function PdfPanel(props: ViewerProps) {
           // A place in this PDF that was asked for before it was open.
           const waiting = takeWaitingReveal(pathNow())
           if (waiting) reveal(viewer, waiting)
+          applyMarking(viewer, eventBus, tools.current)
         })
         // Drawing a page anew takes away what was put on it.
         eventBus.on('pagerendered', ({ pageNumber }: { pageNumber: number }) => {
@@ -252,14 +350,25 @@ export function PdfPanel(props: ViewerProps) {
           if (matchesCount) setFound(matchesCount)
         })
         const task = lib.getDocument({
-          url: workspaceFileUrl(path, version),
+          url: workspaceFileUrl(path, shownVersion),
           cMapUrl: PDFJS_DATA + 'cmaps/',
           cMapPacked: true,
           standardFontDataUrl: PDFJS_DATA + 'standard_fonts/',
           wasmUrl: PDFJS_DATA + 'wasm/',
           iccUrl: PDFJS_DATA + 'iccs/'
         })
+        let stopSaving = (): Promise<void> => Promise.resolve()
         cleanup = () => {
+          // Marks not saved yet are taken from the page before it goes,
+          // with the pen strokes still being made.
+          if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
+          try {
+            editors.current?.endCurrentEditing()
+          } catch {
+            // Nothing being drawn.
+          }
+          editors.current = null
+          const saved = stopSaving()
           if (viewer.pagesCount > 0 && container.current) {
             keep.current = {
               path,
@@ -269,10 +378,13 @@ export function PdfPanel(props: ViewerProps) {
             }
           }
           viewer.setDocument(null as never)
-          void task.destroy()
+          void saved.finally(() => void task.destroy())
         }
         const document = await task.promise
         if (disposed) return
+        const loadedMtime = await window.stemma.fs.mtime(path).catch(() => null)
+        if (disposed) return
+        stopSaving = keepSaved(document, loadedMtime)
         viewer.setDocument(document)
         linkService.setDocument(document, null)
         viewerRef.current = viewer
@@ -288,7 +400,93 @@ export function PdfPanel(props: ViewerProps) {
       busRef.current = null
       cleanup()
     }
-  }, [path, version])
+  }, [path, shownVersion])
+
+  /**
+   * Saves the marks made on `document` into the file, a moment after each
+   * change. Returns what stops it, which saves what is left at once.
+   */
+  function keepSaved(document: import('pdfjs-dist').PDFDocumentProxy, loadedMtime: number | null): () => Promise<void> {
+    const storage = document.annotationStorage as unknown as {
+      serializable: { hash: string }
+      size: number
+      setValue(key: string, value: unknown): void
+      remove(key: string): void
+    }
+    let savedHash = storage.serializable.hash
+    let mtime = loadedMtime
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let stopped = false
+    const save = (): Promise<void> => {
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      const { hash } = storage.serializable
+      if (hash === savedHash) return saving.current
+      savedHash = hash
+      // The marks are read now; the bytes come later.
+      const bytes = storage.size > 0 ? document.saveDocument() : document.getData()
+      const target = pathNow()
+      saving.current = saving.current
+        .then(async () => {
+          const result = await window.stemma.fs.writeBinary(target, await bytes, mtime ?? undefined)
+          if (result.ok) {
+            mtime = result.mtimeMs
+            ownWrites.current.add(result.mtimeMs)
+          } else {
+            notices.publish(t('viewer.marksNotSaved', { file: baseName(target) }))
+          }
+        })
+        .catch((cause: unknown) =>
+          notices.publish(t('viewer.cannotSaveMarks', { file: baseName(target), reason: describeError(cause) }))
+        )
+      return saving.current
+    }
+    const changed = (): void => {
+      if (stopped) return
+      if (timer !== null) clearTimeout(timer)
+      timer = setTimeout(() => void save(), SAVE_DELAY_MS)
+    }
+    // Every change to the marks, including taking one away, which pdf.js
+    // does not count as a modification.
+    const setValue = storage.setValue.bind(storage)
+    const remove = storage.remove.bind(storage)
+    storage.setValue = (key, value) => {
+      setValue(key, value)
+      changed()
+    }
+    storage.remove = (key) => {
+      remove(key)
+      changed()
+    }
+    return () => {
+      const pending = timer !== null
+      stopped = true
+      return pending ? save() : saving.current
+    }
+  }
+
+  // A change on disk shows the new version, unless it is a save of the marks made here.
+  useEffect(() => {
+    if (version === shownVersion) return
+    let current = true
+    void (async () => {
+      await saving.current
+      const mtime = await window.stemma.fs.mtime(pathNow()).catch(() => null)
+      if (!current) return
+      if (mtime !== null && ownWrites.current.has(mtime)) return
+      setShownVersion(version)
+    })()
+    return () => {
+      current = false
+    }
+  }, [version, shownVersion])
+
+  // The tool and colours picked in the toolbar.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const bus = busRef.current
+    if (viewer && bus && viewer.pagesCount > 0) applyMarking(viewer, bus, { tool, highlightColor, inkColor })
+  }, [tool, highlightColor, inkColor])
 
   // The viewer lays out its pages again when the tab changes size.
   useEffect(() => {
@@ -342,7 +540,7 @@ export function PdfPanel(props: ViewerProps) {
 
   /** Cmd/Ctrl+click on a page opens the line of the source it comes from. */
   const onClick = (event: React.MouseEvent<HTMLDivElement>): void => {
-    if (!(event.metaKey || event.ctrlKey)) return
+    if (!(event.metaKey || event.ctrlKey) || tool !== 'none') return
     const viewer = viewerRef.current
     const pageDiv = (event.target as HTMLElement).closest<HTMLElement>('.page')
     const pageNumber = Number(pageDiv?.dataset.pageNumber)
@@ -358,6 +556,16 @@ export function PdfPanel(props: ViewerProps) {
     ) as number[]
     const [left, , , top] = view.viewport.viewBox
     void showSource(pathNow(), pageNumber, x - left, top - y)
+  }
+
+  /** Goes to the page typed in the toolbar. */
+  const goToPage = (typed: string): void => {
+    const viewer = viewerRef.current
+    const wanted = Number(typed)
+    setPageText(null)
+    if (viewer && Number.isInteger(wanted) && wanted >= 1 && wanted <= viewer.pagesCount) {
+      viewer.currentPageNumber = wanted
+    }
   }
 
   const zoom = (factor: number): void => {
@@ -388,11 +596,13 @@ export function PdfPanel(props: ViewerProps) {
     } else if (mod && event.key === '-') {
       event.preventDefault()
       zoom(1 / 1.2)
+    } else if (event.key === 'Escape' && tool !== 'none' && !(event.target instanceof HTMLInputElement)) {
+      setTool('none')
     }
   }
 
   return (
-    <div className="pdf-panel" data-path={path} onKeyDown={onKeyDown} tabIndex={-1} ref={panel}>
+    <div className="pdf-panel" data-path={path} data-tool={tool} onKeyDown={onKeyDown} tabIndex={-1} ref={panel}>
       <div className="pdf-toolbar">
         <input
           ref={findField}
@@ -428,8 +638,68 @@ export function PdfPanel(props: ViewerProps) {
         <button type="button" className="pdf-button" aria-label={t('find.next')} title={t('find.next')} onClick={() => find('again')}>
           ↓
         </button>
+        <span className="pdf-separator" />
+        <div className="pdf-tools" role="group" aria-label={t('viewer.marking')}>
+          {(['highlight', 'ink'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="pdf-button pdf-tool"
+              data-tool={name}
+              aria-pressed={tool === name}
+              title={t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}
+              onClick={() => setTool((current) => (current === name ? 'none' : name))}
+            >
+              {name === 'highlight' ? <HighlighterIcon color={highlightColor} /> : <PenIcon color={inkColor} />}
+              <span>{t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}</span>
+            </button>
+          ))}
+          {tool !== 'none' && (
+            <span className="pdf-colors">
+              {(tool === 'highlight' ? HIGHLIGHT_COLORS.map(([, color]) => color) : INK_COLORS).map((color) => {
+                const chosen = (tool === 'highlight' ? highlightColor : inkColor) === color
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    className="pdf-color"
+                    style={{ background: color }}
+                    aria-label={color}
+                    aria-pressed={chosen}
+                    onClick={() => (tool === 'highlight' ? setHighlightColor(color) : setInkColor(color))}
+                  />
+                )
+              })}
+            </span>
+          )}
+        </div>
         <span className="pdf-spacer" />
-        <span className="pdf-page">{page.pages > 0 ? t('viewer.page', { page: String(page.page), pages: String(page.pages) }) : ''}</span>
+        {page.pages > 0 && (
+          <span className="pdf-page">
+            <input
+              className="pdf-page-input"
+              aria-label={t('viewer.goToPage')}
+              title={t('viewer.goToPage')}
+              inputMode="numeric"
+              value={pageText ?? String(page.page)}
+              size={Math.max(2, String(page.pages).length)}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setPageText(event.target.value.replace(/[^0-9]/g, ''))}
+              onBlur={() => setPageText(null)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  goToPage(event.currentTarget.value)
+                  panel.current?.focus()
+                } else if (event.key === 'Escape') {
+                  setPageText(null)
+                  panel.current?.focus()
+                }
+              }}
+            />
+            {t('viewer.ofPages', { pages: String(page.pages) })}
+          </span>
+        )}
         <button type="button" className="pdf-button" aria-label={t('viewer.zoomOut')} title={t('viewer.zoomOut')} onClick={() => zoom(1 / 1.2)}>
           −
         </button>
@@ -453,10 +723,45 @@ export function PdfPanel(props: ViewerProps) {
         </p>
       )}
       <div className="pdf-scroller">
-        <div ref={container} className="pdf-container" onClick={onClick}>
+        <div
+          ref={container}
+          className="pdf-container"
+          onClick={onClick}
+          onPointerDown={() => {
+            if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
+          }}
+          onPointerUp={() => {
+            // The pen's strokes become one mark only when drawing stops: a
+            // pause ends them, as switching tools does, and they are saved.
+            if (tool !== 'ink') return
+            if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
+            strokeTimer.current = setTimeout(() => {
+              strokeTimer.current = null
+              editors.current?.endCurrentEditing()
+            }, STROKE_PAUSE_MS)
+          }}
+        >
           <div className="pdfViewer" />
         </div>
       </div>
     </div>
+  )
+}
+
+function HighlighterIcon({ color }: { color: string }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9.5 2.5l4 4-6 6H4.5v-3z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <rect x="2" y="13.5" width="12" height="2" rx="0.6" fill={color} />
+    </svg>
+  )
+}
+
+function PenIcon({ color }: { color: string }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M11 2.5l2.5 2.5-7.5 7.5-3.2.7.7-3.2z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M2 14.8c2-1 3.5.6 5.5-.3" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   )
 }

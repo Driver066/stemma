@@ -10,6 +10,7 @@ import {
   headingsOf,
   lineOfSubpath,
   suggestLinkTargets,
+  webImageAddress,
   markdownAddressFor,
   maskCode,
   resolveMarkdownAddress,
@@ -228,5 +229,21 @@ describe('attachment names', () => {
     expect(attachmentName('a|b [c].png')).toBe('a-b -c-.png')
     expect(attachmentName('Pasted image 20261205090407.png')).toBe('Pasted image 20261205090407.png')
     expect(attachmentName('.png')).toBe('file.png')
+  })
+})
+
+describe('webImageAddress', () => {
+  it('finds the address of a picture on the web', () => {
+    const url = 'https://swcarpentry.github.io/shell-novice/fig/shell_command_syntax.svg'
+    expect(webImageAddress(`![General syntax of a shell command|231](${url})`)).toBe(url)
+    expect(webImageAddress(`![](<${url}>)`)).toBe(url)
+    expect(webImageAddress(`![a](${url} "title")`)).toBe(url)
+    expect(webImageAddress('![a](http://example.com/a.png)')).toBe('http://example.com/a.png')
+  })
+
+  it('leaves workspace files and other links alone', () => {
+    expect(webImageAddress('![a](pics/a.png)')).toBeNull()
+    expect(webImageAddress('[a](https://example.com)')).toBeNull()
+    expect(webImageAddress('![a](file:///etc/passwd)')).toBeNull()
   })
 })

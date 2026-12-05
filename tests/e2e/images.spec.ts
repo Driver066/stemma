@@ -87,3 +87,22 @@ test('copies a dropped file into the vault and links it', async () => {
   await expect.poll(() => readFile('Drop.md'), { timeout: 8000 }).toBe('Here: ![[plot-1.png]]\n')
   expect(await readFile('plot-1.png')).not.toBeNull()
 })
+
+test('shows a picture from the web at the width written with it', async () => {
+  const url = 'https://pictures.example.com/fig/shell_command_syntax.png'
+  await page.route(url, (route) => route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG, 'base64') }))
+  await write('Web.md', `![General syntax of a shell command|30](${url})\n\nEnd\n`)
+  await open('Web.md')
+  await editor('Web.md').locator('.cm-line').last().click()
+  await expect.poll(() => shownWidths('Web.md')).toEqual([30])
+  await expect(editor('Web.md').locator('.cm-embed-image img')).toHaveAttribute('alt', 'General syntax of a shell command')
+})
+
+test('leaves a time such as 10:56:06 as plain text', async () => {
+  await write('Times.md', '10:56:06 的照片；新的出现在 11:02:39 的照片中。\n')
+  await open('Times.md')
+  const line = editor('Times.md').locator('.cm-line').first()
+  await expect(line).toHaveText('10:56:06 的照片；新的出现在 11:02:39 的照片中。')
+  // Plain text has no span of its own for a highlighting style.
+  expect(await line.locator('span').count()).toBe(0)
+})

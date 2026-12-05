@@ -33,7 +33,9 @@ export function PrintView({ path }: { path: string }) {
         if (body.current) body.current.innerHTML = title + html
         // Wait for the pictures and the math fonts, so that the PDF has them.
         const pictures = [...(body.current?.querySelectorAll('img') ?? [])]
-        await Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined)))
+        // A picture from the web may be slow to come, or never come.
+        const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 15000))
+        await Promise.race([Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined))), giveUp])
         await document.fonts.ready
         window.stemma.pdf.ready()
       } catch (cause) {
