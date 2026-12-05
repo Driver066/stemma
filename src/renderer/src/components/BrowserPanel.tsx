@@ -84,7 +84,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   const addressRef = useRef<HTMLInputElement | null>(null)
   const findRef = useRef<HTMLInputElement | null>(null)
   // The page loads its first address once; later ones go through loadURL.
-  const [initialUrl] = useState(
+  const [initialUrl, setInitialUrl] = useState(
     () => params.url || homePage(settings.browserHomePage, settings.browserSearchEngine)
   )
   const [url, setUrl] = useState(initialUrl)
@@ -120,7 +120,10 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       setFailure(null)
       setUrl(target)
       setAddress(target)
-      void webviewRef.current?.loadURL(target).catch(() => undefined)
+      const view = webviewRef.current
+      // Before the page is there, it starts at the new address instead.
+      if (view) void view.loadURL(target).catch(() => undefined)
+      else setInitialUrl(target)
     },
     [engine]
   )

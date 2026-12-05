@@ -280,12 +280,16 @@ let browserUsed = false
  * Gets the browser ready for its first tab: loads the ad blocker, unless
  * that takes longer than a moment, as a first download of its lists may.
  */
-async function prepare(): Promise<void> {
-  if (!browserUsed) {
+let preparing: Promise<void> | null = null
+
+function prepare(): Promise<void> {
+  if (!preparing) {
     browserUsed = true
     const applied = applyAdBlock(host.settings().browserAdBlock)
-    await Promise.race([applied, new Promise((resolve) => setTimeout(resolve, 3000))])
+    // Every tab that opens meanwhile waits for the same thing.
+    preparing = Promise.race([applied, new Promise<void>((resolve) => setTimeout(resolve, 3000))])
   }
+  return preparing
 }
 
 /** Turns the ad blocker on or off, as the settings say. */

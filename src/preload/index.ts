@@ -17,6 +17,9 @@ function listen<Args extends unknown[]>(channel: string, listener: (...args: Arg
   return () => ipcRenderer.removeListener(channel, handler)
 }
 
+/** How many tabs listen for changes of the extensions' toolbar buttons. */
+let actionObservers = 0
+
 const api: StemmaApi = {
   platform: process.platform,
   locale: ipcRenderer.sendSync(IPC.locale) as string,
@@ -188,10 +191,19 @@ const api: StemmaApi = {
       onActionsChange(listener) {
         const handler = (): void => listener()
         ipcRenderer.on(EXTENSION_ACTION_IPC.update, handler)
-        void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.addObserver)
+        // The main process keeps one registration for the whole page, so it
+        // is made by the first subscriber and taken back by the last.
+        if (actionObservers++ === 0) {
+          void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.addObserver)
+        }
+        let subscribed = true
         return () => {
+          if (!subscribed) return
+          subscribed = false
           ipcRenderer.removeListener(EXTENSION_ACTION_IPC.update, handler)
-          void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.removeObserver)
+          if (--actionObservers === 0) {
+            void ipcRenderer.invoke(EXTENSION_ACTION_IPC.channel, BROWSER_PARTITION, EXTENSION_ACTION_IPC.removeObserver)
+          }
         }
       }
     }
