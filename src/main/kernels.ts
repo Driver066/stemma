@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import type { KernelEvent, KernelMessage, KernelStart, KernelState } from '../shared/kernel'
+import type { KernelEvent, KernelMessage, KernelSpecInfo, KernelStart, KernelState } from '../shared/kernel'
 import type { Settings } from '../shared/settings'
 import { KERNEL_BRIDGE } from './kernelBridge'
 import { environment, findTools, killTree } from './runner'
@@ -56,15 +56,19 @@ export async function startKernel(request: KernelStart, context: KernelContext):
   try {
     file = await context.resolve(request.path)
     if (cancelled()) return
-    const { python } = await findTools(context.settings)
-    if (cancelled()) return
-    if (!python.path) {
-      starting.delete(id)
-      emit({ type: 'fail', message: context.messages.notFound(python.command) })
-      emit({ type: 'exit' })
-      return
+    if (request.python) {
+      pythonPath = request.python
+    } else {
+      const { python } = await findTools(context.settings)
+      if (cancelled()) return
+      if (!python.path) {
+        starting.delete(id)
+        emit({ type: 'fail', message: context.messages.notFound(python.command) })
+        emit({ type: 'exit' })
+        return
+      }
+      pythonPath = python.path
     }
-    pythonPath = python.path
     env = await environment()
     if (cancelled()) return
   } catch (error) {
@@ -72,7 +76,8 @@ export async function startKernel(request: KernelStart, context: KernelContext):
     throw error
   }
   starting.delete(id)
-  const child = spawn(pythonPath, ['-u', '-c', KERNEL_BRIDGE, request.kernelName, path.dirname(file)], {
+  const args = ['-u', '-c', KERNEL_BRIDGE, request.kernelName, path.dirname(file), ...(request.python ? ['own'] : [])]
+  const child = spawn(pythonPath, args, {
     cwd: path.dirname(file),
     env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     // Its own process group, so that stopping it reaches the kernel too.
@@ -180,4 +185,36 @@ export function stopAllKernels(): void {
     write(running, { op: 'shutdown' })
     killTree(running.child)
   }
+}
+
+const LIST_SPECS = String.raw`
+import json
+from jupyter_client.kernelspec import KernelSpecManager
+found = []
+for name, entry in sorted(KernelSpecManager().get_all_specs().items()):
+    spec = entry.get("spec", {})
+    argv = spec.get("argv") or [""]
+    found.append({"name": name, "display": spec.get("display_name") or name, "language": spec.get("language") or "", "program": argv[0]})
+print(json.dumps(found))
+`
+
+/**
+ * The Jupyter kernel specs installed, as the Python of the settings sees
+ * them; none when it has no jupyter_client.
+ */
+export async function kernelSpecs(settings: Settings): Promise<KernelSpecInfo[]> {
+  const { python } = await findTools(settings)
+  if (!python.path) return []
+  const env = await environment()
+  return new Promise((resolve) => {
+    execFile(python.path as string, ['-c', LIST_SPECS], { env, timeout: 20_000, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
+      if (error) return resolve([])
+      try {
+        const found = JSON.parse(stdout.trim().split('\n').pop() ?? '[]') as KernelSpecInfo[]
+        resolve(Array.isArray(found) ? found.filter((spec) => typeof spec?.name === 'string') : [])
+      } catch {
+        resolve([])
+      }
+    })
+  })
 }

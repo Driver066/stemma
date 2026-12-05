@@ -2,6 +2,7 @@ import { EditorView } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import type { ContextMenuItem } from '../../../shared/api'
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
 import {
   appendOutput,
@@ -59,6 +60,37 @@ function loadError(error: unknown): string {
   return describeError(error)
 }
 
+const CHOSEN_PYTHONS = 'stemma.notebookPythons'
+
+function chosenPythons(): Record<string, string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CHOSEN_PYTHONS) ?? '{}') as unknown
+    return stored && typeof stored === 'object' ? (stored as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The open folder, so that a notebook of the same name in another folder keeps its own choice. */
+let workspaceRoot = ''
+export function setNotebookWorkspace(root: string): void {
+  workspaceRoot = root
+}
+const choiceKey = (notebook: string): string => `${workspaceRoot}\u0000${notebook}`
+
+/** The Python picked for a notebook, kept on this computer rather than in the notebook. */
+function chosenPython(notebook: string): string | null {
+  const python = chosenPythons()[choiceKey(notebook)]
+  return typeof python === 'string' ? python : null
+}
+
+function choosePython(notebook: string, python: string | null): void {
+  const all = chosenPythons()
+  if (python === null) delete all[choiceKey(notebook)]
+  else all[choiceKey(notebook)] = python
+  localStorage.setItem(CHOSEN_PYTHONS, JSON.stringify(all))
+}
+
 /** A fresh name for a notebook's kernel, so that its events reach only this tab. */
 const newSession = (): string => `nb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -95,7 +127,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const saverRef = useRef<DocumentSaver | null>(null)
   const documentRef = useRef<OpenDocument | null>(null)
   const revealRef = useRef<(target: RevealTarget) => void>(() => undefined)
-  const session = useRef(newSession()).current
+  // A new one for each kernel switched to, so that what the old kernel still says is not taken for the new one.
+  const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
   const execs = useRef(new Map<string, string>()).current
@@ -235,13 +268,15 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   useEffect(() => {
     const onEvent = (event: KernelEvent): void => {
-      if (event.session !== session) return
+      if (event.session !== sessionRef.current) return
       switch (event.type) {
         case 'started':
           kernel.ready = true
           setKernelInfo(event.kernel)
           setFailure(null)
-          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(session, exec, code)
+          // The kernel says nothing about its state until it runs something.
+          setKernelState((state) => (state === 'starting' ? 'idle' : state))
+          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(sessionRef.current, exec, code)
           break
         case 'status':
           setKernelState(event.state)
@@ -318,7 +353,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const unsubscribe = window.stemma.kernel.onEvent(onEvent)
     return () => {
       unsubscribe()
-      void window.stemma.kernel.stop(session)
+      void window.stemma.kernel.stop(sessionRef.current)
     }
   }, [])
 
@@ -332,7 +367,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setFailure(null)
     setKernelState('starting')
     void window.stemma.kernel
-      .start({ session, path: currentPath(), kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '' })
+      .start({
+        session: sessionRef.current,
+        path: currentPath(),
+        kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
+        python: chosenPython(currentPath()) ?? undefined
+      })
       .catch((error) => {
         kernel.started = false
         setKernelState('off')
@@ -371,12 +411,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setRunning((state) => ({ ...state, ...Object.fromEntries(toRun.map(({ cell }) => [cell, 'queued' as const])) }))
     startKernel()
     for (const { exec, code } of toRun) {
-      if (kernel.ready) void window.stemma.kernel.execute(session, exec, code)
+      if (kernel.ready) void window.stemma.kernel.execute(sessionRef.current, exec, code)
       else kernel.pending.push({ exec, code })
     }
   }
 
-  const interrupt = (): void => void window.stemma.kernel.interrupt(session)
+  const interrupt = (): void => void window.stemma.kernel.interrupt(sessionRef.current)
   const restart = (): void => {
     if (!kernel.started) {
       startKernel()
@@ -388,10 +428,66 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     kernel.pending.length = 0
     setRunning({})
     setInputRequest(null)
-    void window.stemma.kernel.restart(session)
+    void window.stemma.kernel.restart(sessionRef.current)
   }
+  /** Ends the kernel, if one runs, and starts the one chosen now. */
+  const switchKernel = (): void => {
+    void window.stemma.kernel.stop(sessionRef.current)
+    sessionRef.current = newSession()
+    execs.clear()
+    clearOnNext.clear()
+    kernel.pending.length = 0
+    setRunning({})
+    setInputRequest(null)
+    setKernelInfo(null)
+    kernel.started = false
+    startKernel()
+  }
+
+  /** Offers the kernel specs and the Pythons found on the computer, and switches to the one picked. */
+  const [lookingForKernels, setLookingForKernels] = useState(false)
+  const chooseKernel = async (): Promise<void> => {
+    if (lookingForKernels) return
+    setLookingForKernels(true)
+    const [specs, pythons] = await Promise.all([
+      window.stemma.kernel.specs().catch(() => []),
+      window.stemma.run.choices('python').catch(() => [])
+    ]).finally(() => setLookingForKernels(false))
+    const python = chosenPython(currentPath())
+    const specName = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
+    const items: ContextMenuItem[] = [{ id: 'title:specs', label: t('notebook.kernel.specs'), enabled: false }]
+    for (const spec of specs) {
+      items.push({ id: `spec:${spec.name}`, label: `${spec.display} — ${spec.program}`, checked: python === null && (kernelInfo?.name ?? specName) === spec.name })
+    }
+    if (specs.length === 0) items.push({ id: 'none:specs', label: t('notebook.kernel.noSpecs'), enabled: false })
+    items.push({ type: 'separator' }, { id: 'title:pythons', label: t('notebook.kernel.pythons'), enabled: false })
+    for (const choice of pythons) {
+      const name = [choice.label, choice.version].filter(Boolean).join(' · ')
+      items.push({ id: `python:${choice.path}`, label: `${name} — ${choice.path}`, checked: python === choice.path })
+    }
+    if (pythons.length === 0) items.push({ id: 'none:pythons', label: t('notebook.kernel.noPythons'), enabled: false })
+    const picked = await window.stemma.showContextMenu(items)
+    if (!picked) return
+    if (picked.startsWith('python:')) {
+      choosePython(currentPath(), picked.slice('python:'.length))
+    } else if (picked.startsWith('spec:')) {
+      const spec = specs.find((candidate) => `spec:${candidate.name}` === picked)
+      if (!spec) return
+      choosePython(currentPath(), null)
+      // Kept in the notebook, as Jupyter does, so that it opens with this kernel next time.
+      if (notebookRef.current && specName !== spec.name) {
+        notebookRef.current = {
+          ...notebookRef.current,
+          metadata: { ...notebookRef.current.metadata, kernelspec: { name: spec.name, display_name: spec.display, language: spec.language } }
+        }
+        saverRef.current?.markChanged()
+      }
+    } else return
+    switchKernel()
+  }
+
   const sendInput = (value: string): void => {
-    void window.stemma.kernel.input(session, value)
+    void window.stemma.kernel.input(sessionRef.current, value)
     setInputRequest(null)
   }
 
@@ -612,7 +708,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     // The path only matters for pictures, which follow the next change of a cell.
   }, [cells, unrendered])
 
-  const kernelLabel = kernelInfo?.display ?? (notebookRef.current?.metadata.kernelspec as { display_name?: string } | undefined)?.display_name ?? 'Python'
+  const kernelLabel =
+    kernelInfo?.display ??
+    (chosenPython(currentPath()) !== null ? 'Python' : undefined) ??
+    (notebookRef.current?.metadata.kernelspec as { display_name?: string } | undefined)?.display_name ??
+    'Python'
 
   return (
     <div className="notebook-panel editor-panel" data-path={path} data-save-state={saveState} data-kernel={kernelState}>
@@ -637,11 +737,21 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           + <span>{t('notebook.addMarkdown')}</span>
         </button>
         <span className="nb-toolbar-fill" />
-        <span className="nb-kernel" title={kernelInfo?.python ?? ''}>
+        <button
+          type="button"
+          className="nb-kernel"
+          title={[kernelInfo?.python, t('notebook.kernel.choose')].filter(Boolean).join('\n')}
+          aria-label={t('notebook.kernel.chooseNamed', { name: kernelLabel })}
+          aria-busy={lookingForKernels}
+          onClick={() => void chooseKernel()}
+        >
           <span className="nb-kernel-dot" data-state={kernelState} />
           <span className="nb-kernel-name">{kernelLabel}</span>
-          <span className="nb-kernel-state">{t(STATE_LABEL[kernelState])}</span>
-        </span>
+          <span className="nb-kernel-state">{lookingForKernels ? t('notebook.kernel.looking') : t(STATE_LABEL[kernelState])}</span>
+          <span className="nb-kernel-caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
       </div>
       {failure && (
         <div className="editor-banner nb-failure" role="alert">

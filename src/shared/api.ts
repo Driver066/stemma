@@ -12,7 +12,7 @@ import type { Formula } from './formulas/model'
 import type { FunctionEntry } from './functions'
 import type { DocsEvent, DocsHit, DocsId, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
-import type { KernelEvent, KernelStart } from './kernel'
+import type { KernelEvent, KernelSpecInfo, KernelStart } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
 import type { BacklinkResult } from './backlinks'
@@ -267,6 +267,8 @@ export interface StemmaApi {
     interrupt(session: string): Promise<void>
     restart(session: string): Promise<void>
     stop(session: string): Promise<void>
+    /** The Jupyter kernel specs installed, as the Python in the settings sees them. */
+    specs(): Promise<KernelSpecInfo[]>
     onEvent(listener: (event: KernelEvent) => void): () => void
   }
   tex: {
@@ -456,6 +458,7 @@ export const IPC = {
   kernelInterrupt: 'kernel:interrupt',
   kernelRestart: 'kernel:restart',
   kernelStop: 'kernel:stop',
+  kernelSpecs: 'kernel:specs',
   kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan',
   functionsScan: 'functions:scan',

@@ -139,6 +139,7 @@ const api: StemmaApi = {
     interrupt: (session) => ipcRenderer.invoke(IPC.kernelInterrupt, session),
     restart: (session) => ipcRenderer.invoke(IPC.kernelRestart, session),
     stop: (session) => ipcRenderer.invoke(IPC.kernelStop, session),
+    specs: () => ipcRenderer.invoke(IPC.kernelSpecs),
     onEvent(listener) {
       const handler = (_event: Electron.IpcRendererEvent, kernelEvent: KernelEvent): void => listener(kernelEvent)
       ipcRenderer.on(IPC.kernelEvent, handler)

@@ -27,30 +27,75 @@ const FLUSH_MS = 30
 let shellPath: Promise<string> | null = null
 
 /**
+ * The shell command that prints PATH between two markers, so that whatever
+ * the shell's startup files print around it can be told apart. The braces
+ * matter: without them the shell reads `$PATH__STEMMA_PATH__` as the name
+ * of another, empty variable.
+ */
+export const PATH_MARKER = '__STEMMA_PATH__'
+export const PRINT_PATH = `printf '%s' "${PATH_MARKER}\${PATH}${PATH_MARKER}"`
+
+/** The PATH between the markers in what the shell printed, or null if it is not there. */
+export function pathFromShellOutput(stdout: string): string | null {
+  const parts = stdout.split(PATH_MARKER)
+  return parts.length >= 3 && parts[1] ? parts[1] : null
+}
+
+/**
+ * Folders that installers put programs in on macOS, for when the shell
+ * could not be asked: python.org's Pythons, Homebrew, MacTeX. They come
+ * before the app's own short PATH, so that a Python someone installed is
+ * found before the one macOS ships in /usr/bin.
+ */
+async function knownFolders(): Promise<string[]> {
+  if (process.platform !== 'darwin') return []
+  const frameworks = '/Library/Frameworks/Python.framework/Versions'
+  let versions: string[] = []
+  try {
+    versions = (await fs.readdir(frameworks)).filter((name) => /^\d+\.\d+$/.test(name))
+  } catch {
+    // No Python from python.org.
+  }
+  // The newest first, as its installer puts it first on the PATH.
+  versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  return [
+    ...versions.map((version) => path.join(frameworks, version, 'bin')),
+    '/opt/homebrew/bin',
+    '/opt/homebrew/sbin',
+    '/usr/local/bin',
+    '/Library/TeX/texbin'
+  ]
+}
+
+/** The shell's folders first, then the folders installers use, then whatever the app was given. */
+export function joinPaths(...paths: (string | string[])[]): string {
+  const parts = paths.flatMap((item) => (typeof item === 'string' ? item.split(path.delimiter) : item)).filter(Boolean)
+  return [...new Set(parts)].join(path.delimiter)
+}
+
+/**
  * The PATH of the user's login shell. An app opened from the Finder gets a
  * short PATH that leaves out Homebrew, conda and the like, which the
- * shell's own startup files add.
+ * shell's own startup files add. If the shell does not answer in time, the
+ * folders installers use stand in for it, and the shell is asked again
+ * next time.
  */
 function loginShellPath(): Promise<string> {
-  shellPath ??= new Promise((resolve) => {
+  shellPath ??= (async () => {
     const inherited = process.env.PATH ?? ''
-    if (isWindows) {
-      resolve(inherited)
-      return
-    }
-    const marker = '__STEMMA_PATH__'
-    execFile(
-      process.env.SHELL || '/bin/zsh',
-      ['-ilc', `printf '%s' "${marker}$PATH${marker}"`],
-      { timeout: 5000, encoding: 'utf8' },
-      (_error, stdout) => {
-        const found = typeof stdout === 'string' ? stdout.split(marker)[1] : undefined
-        // The shell's own folders first, then whatever the app was given.
-        const parts = [...(found ?? '').split(':'), ...inherited.split(':')].filter(Boolean)
-        resolve([...new Set(parts)].join(':'))
-      }
-    )
-  })
+    if (isWindows) return inherited
+    const found = await new Promise<string | null>((resolve) => {
+      execFile(
+        process.env.SHELL || '/bin/zsh',
+        ['-ilc', PRINT_PATH],
+        // Startup files that set up conda can take a while on a cold start.
+        { timeout: 15_000, encoding: 'utf8' },
+        (_error, stdout) => resolve(typeof stdout === 'string' ? pathFromShellOutput(stdout) : null)
+      )
+    })
+    if (found === null) shellPath = null
+    return joinPaths(found ?? '', await knownFolders(), inherited)
+  })()
   return shellPath
 }
 

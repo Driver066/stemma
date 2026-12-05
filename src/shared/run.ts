@@ -176,8 +176,9 @@ export function runSteps(options: {
   ]
   // C programs that use <math.h> need its library, which C++ links by itself.
   const libraries = language === 'c' && options.mathLibrary !== false ? ['-lm'] : []
-  // Named as C even where its name says otherwise, as `.C` does to compilers.
-  const source = language === 'c' ? ['-x', 'c', file, '-x', 'none'] : [file]
+  // Named as C where its name says otherwise, as `.C` does to compilers. Only
+  // where needed: clang warns that the language given goes unused otherwise.
+  const source = language === 'c' && !/\.c$/.test(file) ? ['-x', 'c', file] : [file]
   return action === 'run'
     ? [
         { command: tool, args: [...flags, ...source, '-o', binary, ...libraries] },
