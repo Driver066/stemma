@@ -27,6 +27,7 @@ import {
 import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
+import { exportNoteToPdf } from './pdfExport'
 import {
   createBinaryFile,
   createEntry,
@@ -230,6 +231,19 @@ function registerIpc(): void {
       if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
       return createBinaryFile(requireWorkspace(), asString(target), data)
     })
+  )
+
+  ipcMain.handle(IPC.pdfExport, (event, note: unknown) =>
+    localized(() =>
+      exportNoteToPdf({
+        owner: BrowserWindow.fromWebContents(event.sender),
+        root: requireWorkspace(),
+        note: asString(note),
+        dialogTitle: t('export.dialogTitle'),
+        loadPage,
+        webPreferences: WEB_PREFERENCES
+      })
+    )
   )
 
   ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>
@@ -539,6 +553,10 @@ function buildMenu(): Menu {
           accelerator: 'CmdOrCtrl+S',
           click: () => sendMenuCommand('save')
         },
+        {
+          label: t('menu.exportPdf'),
+          click: () => sendMenuCommand('export-pdf')
+        },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
         isMac
@@ -656,6 +674,20 @@ function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
   return choice === 1
 }
 
+const WEB_PREFERENCES: Electron.WebPreferences = {
+  preload: path.join(__dirname, '../preload/index.js'),
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false
+}
+
+/** Loads the app's page into a window, optionally with a `#hash` that asks for a special view. */
+function loadPage(window: BrowserWindow, hash?: string): Promise<void> {
+  const devServerUrl = process.env.ELECTRON_RENDERER_URL
+  if (!app.isPackaged && devServerUrl) return window.loadURL(hash ? `${devServerUrl}#${hash}` : devServerUrl)
+  return window.loadFile(path.join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1280,
@@ -669,12 +701,7 @@ function createWindow(): void {
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: true }),
     ...(!isMac && WINDOW_ICON ? { icon: WINDOW_ICON } : {}),
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
-    }
+    webPreferences: WEB_PREFERENCES
   })
   mainWindow = window
 
@@ -741,12 +768,7 @@ function createWindow(): void {
     if (mainWindow === window) mainWindow = null
   })
 
-  const devServerUrl = process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && devServerUrl) {
-    void window.loadURL(devServerUrl)
-  } else {
-    void window.loadFile(path.join(__dirname, '../renderer/index.html'))
-  }
+  void loadPage(window)
 }
 
 // ---------------------------------------------------------------------------

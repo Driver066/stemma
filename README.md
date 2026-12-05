@@ -22,7 +22,7 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - Markdown as the main format, with math rendered in place as you type (done) and a plain source mode when you want it (done)
 - Snippets in the style of Obsidian LaTeX Suite (done: the default set, your own snippets, and importing them from LaTeX Suite)
 - Callouts as in Obsidian, with kinds for theorems, definitions and proofs, and folding (done)
-- Works with an Obsidian vault: `[[links]]` between notes that you can click and complete, and that follow a note when it is renamed or moved (done), and pictures shown in notes, with pasted and dropped pictures saved in the attachment folder (done); pictures and PDFs open in tabs, and PDFs can be searched and placed beside a note (done); export to PDF is next
+- Works with an Obsidian vault: `[[links]]` between notes that you can click and complete, and that follow a note when it is renamed or moved (done), and pictures shown in notes, with pasted and dropped pictures saved in the attachment folder (done); pictures and PDFs open in tabs, and PDFs can be searched and placed beside a note (done), and export of a note to PDF as it reads, from File > Export to PDF (done)
 - Configurable Markdown to LaTeX conversion, with export profiles you edit in a settings screen
 - Side-by-side panes that you can split and arrange freely, for example Markdown on the left and the generated LaTeX or the compiled PDF on the right
 - Full LaTeX editing and compilation for `.tex` files, with a choice of engine

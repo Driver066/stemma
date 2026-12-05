@@ -127,6 +127,12 @@ function kindOf(name: string): Kind {
   return Object.hasOwn(KINDS, name) ? KINDS[name] : KINDS.note
 }
 
+/** The color and the icon's SVG path of a kind of callout, for showing it outside the editor. */
+export function calloutLook(kind: string): { color: Color; icon: string } {
+  const { color, icon } = kindOf(kind)
+  return { color, icon: ICONS[icon] }
+}
+
 /** The icon of a callout and, if it has no title of its own, its kind's name. */
 class TitleWidget extends WidgetType {
   constructor(

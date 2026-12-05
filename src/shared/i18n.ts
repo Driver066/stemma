@@ -181,6 +181,7 @@ const en = {
   'titleBar.hideSidebar': 'Hide sidebar',
   'titleBar.settings': 'Settings',
   'menu.goToFile': 'Go to File…',
+  'menu.exportPdf': 'Export to PDF…',
   'find.placeholder': 'Find',
   'find.replacePlaceholder': 'Replace',
   'find.previous': 'Previous match',
@@ -339,7 +340,11 @@ const en = {
   'viewer.fitWidth': 'Fit width',
   'viewer.actualSize': 'Actual size',
   'viewer.cannotOpen': 'Could not open {file}: {reason}',
-  'viewer.cannotShow': 'Could not show {file}.'
+  'viewer.cannotShow': 'Could not show {file}.',
+  'export.done': 'Exported {file}.',
+  'export.onlyNotes': 'Only notes can be exported to PDF. Open a Markdown note first.',
+  'export.failed': 'Could not export {file}: {reason}',
+  'export.dialogTitle': 'Export to PDF'
 }
 
 export type MessageKey = keyof typeof en
@@ -523,6 +528,7 @@ const zhCN: Record<MessageKey, string> = {
   'titleBar.hideSidebar': '隐藏侧栏',
   'titleBar.settings': '设置',
   'menu.goToFile': '转到文件…',
+  'menu.exportPdf': '导出为 PDF…',
   'find.placeholder': '查找',
   'find.replacePlaceholder': '替换',
   'find.previous': '上一个',
@@ -677,7 +683,11 @@ const zhCN: Record<MessageKey, string> = {
   'viewer.fitWidth': '适合宽度',
   'viewer.actualSize': '实际大小',
   'viewer.cannotOpen': '无法打开 {file}：{reason}',
-  'viewer.cannotShow': '无法显示 {file}。'
+  'viewer.cannotShow': '无法显示 {file}。',
+  'export.done': '已导出 {file}。',
+  'export.onlyNotes': '只有笔记能导出为 PDF，请先打开一篇 Markdown 笔记。',
+  'export.failed': '无法导出 {file}：{reason}',
+  'export.dialogTitle': '导出为 PDF'
 }
 
 const messages = { en, 'zh-CN': zhCN }
