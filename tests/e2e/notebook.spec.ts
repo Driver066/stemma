@@ -247,6 +247,9 @@ test('switches the kernel to a Python picked from the kernel name, keeping the c
   test.skip(!python, 'needs a Python with Jupyter')
   test.setTimeout(150_000)
   await openNotebook()
+  // A kernel already runs, and the new one replaces it.
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60000 })
   const choice = await page.evaluate(async (wanted) => {
     const choices = await window.stemma.run.choices('python')
     const found = choices.find((candidate) => candidate.path === wanted || candidate.aliases.includes(wanted)) ?? choices[0]
@@ -260,6 +263,9 @@ test('switches the kernel to a Python picked from the kernel name, keeping the c
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle', { timeout: 60000 })
   await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60000 })
-  expect(await page.evaluate(() => localStorage.getItem('stemma.notebookPythons'))).toContain('falling.ipynb')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle')
+  // Kept for this folder's notebook, not for every notebook of that name.
+  const picked = JSON.parse((await page.evaluate(() => localStorage.getItem('stemma.notebookPythons'))) ?? '{}') as Record<string, string>
+  expect(Object.keys(picked)).toEqual([expect.stringMatching(/.\u0000falling\.ipynb$/)])
   await expect.poll(async () => (await stored()).metadata.kernelspec.name).toBe('python3')
 })

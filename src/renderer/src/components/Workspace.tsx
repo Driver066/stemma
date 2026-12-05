@@ -11,7 +11,7 @@ import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
 import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
-import { NotebookPanel } from '../notebook/NotebookPanel'
+import { NotebookPanel, setNotebookWorkspace } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { DocsPanel } from './DocsPanel'
 import { BrowserPanel } from './BrowserPanel'
@@ -72,6 +72,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   { root, onActiveFileChange },
   ref
 ) {
+  setNotebookWorkspace(root)
   const locale = useLocale()
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])

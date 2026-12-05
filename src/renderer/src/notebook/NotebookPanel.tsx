@@ -71,16 +71,23 @@ function chosenPythons(): Record<string, string> {
   }
 }
 
+/** The open folder, so that a notebook of the same name in another folder keeps its own choice. */
+let workspaceRoot = ''
+export function setNotebookWorkspace(root: string): void {
+  workspaceRoot = root
+}
+const choiceKey = (notebook: string): string => `${workspaceRoot}\u0000${notebook}`
+
 /** The Python picked for a notebook, kept on this computer rather than in the notebook. */
 function chosenPython(notebook: string): string | null {
-  const python = chosenPythons()[notebook]
+  const python = chosenPythons()[choiceKey(notebook)]
   return typeof python === 'string' ? python : null
 }
 
 function choosePython(notebook: string, python: string | null): void {
   const all = chosenPythons()
-  if (python === null) delete all[notebook]
-  else all[notebook] = python
+  if (python === null) delete all[choiceKey(notebook)]
+  else all[choiceKey(notebook)] = python
   localStorage.setItem(CHOSEN_PYTHONS, JSON.stringify(all))
 }
 
@@ -120,7 +127,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const saverRef = useRef<DocumentSaver | null>(null)
   const documentRef = useRef<OpenDocument | null>(null)
   const revealRef = useRef<(target: RevealTarget) => void>(() => undefined)
-  const session = useRef(newSession()).current
+  // A new one for each kernel switched to, so that what the old kernel still says is not taken for the new one.
+  const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
   const execs = useRef(new Map<string, string>()).current
@@ -260,7 +268,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   useEffect(() => {
     const onEvent = (event: KernelEvent): void => {
-      if (event.session !== session) return
+      if (event.session !== sessionRef.current) return
       switch (event.type) {
         case 'started':
           kernel.ready = true
@@ -268,7 +276,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           setFailure(null)
           // The kernel says nothing about its state until it runs something.
           setKernelState((state) => (state === 'starting' ? 'idle' : state))
-          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(session, exec, code)
+          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(sessionRef.current, exec, code)
           break
         case 'status':
           setKernelState(event.state)
@@ -345,7 +353,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const unsubscribe = window.stemma.kernel.onEvent(onEvent)
     return () => {
       unsubscribe()
-      void window.stemma.kernel.stop(session)
+      void window.stemma.kernel.stop(sessionRef.current)
     }
   }, [])
 
@@ -360,7 +368,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setKernelState('starting')
     void window.stemma.kernel
       .start({
-        session,
+        session: sessionRef.current,
         path: currentPath(),
         kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
         python: chosenPython(currentPath()) ?? undefined
@@ -403,12 +411,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setRunning((state) => ({ ...state, ...Object.fromEntries(toRun.map(({ cell }) => [cell, 'queued' as const])) }))
     startKernel()
     for (const { exec, code } of toRun) {
-      if (kernel.ready) void window.stemma.kernel.execute(session, exec, code)
+      if (kernel.ready) void window.stemma.kernel.execute(sessionRef.current, exec, code)
       else kernel.pending.push({ exec, code })
     }
   }
 
-  const interrupt = (): void => void window.stemma.kernel.interrupt(session)
+  const interrupt = (): void => void window.stemma.kernel.interrupt(sessionRef.current)
   const restart = (): void => {
     if (!kernel.started) {
       startKernel()
@@ -420,10 +428,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     kernel.pending.length = 0
     setRunning({})
     setInputRequest(null)
-    void window.stemma.kernel.restart(session)
+    void window.stemma.kernel.restart(sessionRef.current)
   }
   /** Ends the kernel, if one runs, and starts the one chosen now. */
   const switchKernel = (): void => {
+    void window.stemma.kernel.stop(sessionRef.current)
+    sessionRef.current = newSession()
     execs.clear()
     clearOnNext.clear()
     kernel.pending.length = 0
@@ -477,7 +487,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }
 
   const sendInput = (value: string): void => {
-    void window.stemma.kernel.input(session, value)
+    void window.stemma.kernel.input(sessionRef.current, value)
     setInputRequest(null)
   }
 
