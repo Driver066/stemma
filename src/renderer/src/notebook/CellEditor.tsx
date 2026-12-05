@@ -1,0 +1,144 @@
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
+import { highlightSelectionMatches } from '@codemirror/search'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
+import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
+import { useEffect, useRef } from 'react'
+import type { CellType } from '../../../shared/notebook'
+import { completion } from '../editor/completion'
+import { languageSupport } from '../editor/languages'
+import { insertionStops, mathSnippets } from '../editor/snippets'
+import { getActiveSnippets } from '../editor/snippets/active'
+import { editorTheme } from '../editor/theme'
+import { getSettings, useSettings } from '../settings'
+
+/** What the keys of a cell's editor ask the notebook to do. */
+export interface CellKeys {
+  /** Shift+Enter, Mod+Enter and Alt+Enter: run the cell, then go on, stay, or add a cell below. */
+  run(then: 'next' | 'stay' | 'insert'): void
+  /** Escape: leave the editor for the cell. */
+  leave(): void
+  /** Up on the first line or Down on the last: on to the cell above or below. */
+  move(direction: -1 | 1): boolean
+}
+
+interface Props {
+  type: CellType
+  initial: string
+  placeholderText: string
+  onChange(text: string): void
+  onFocus(): void
+  keys: CellKeys
+  /** Receives the editor once it exists, and null when it goes. */
+  onView(view: EditorView | null): void
+  /** Takes the keyboard as soon as it is made, so that no key typed just after a new cell is lost. */
+  autoFocus: boolean
+}
+
+/** The extensions for a kind of cell: Python for code, Markdown with math snippets for text. */
+async function kindExtensions(type: CellType): Promise<Extension> {
+  const settings = getSettings()
+  if (type === 'code') {
+    return [await languageSupport('python'), settings.codeCompletion ? completion('python') : [], editorTheme(false)]
+  }
+  if (type === 'markdown') {
+    return [
+      settings.mathSnippets
+        ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
+        : insertionStops(),
+      await languageSupport('markdown'),
+      settings.codeCompletion ? completion('markdown') : [],
+      EditorView.lineWrapping,
+      editorTheme(true)
+    ]
+  }
+  return [EditorView.lineWrapping, editorTheme(true)]
+}
+
+/**
+ * The editor of one cell. It is made once for the cell and keeps its text
+ * and undo history; the notebook reads the text through `onChange`.
+ */
+export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus }: Props) {
+  const host = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<EditorView | null>(null)
+  const kind = useRef(new Compartment()).current
+  // The latest handlers, for the editor made once.
+  const handlers = useRef({ onChange, onFocus, keys })
+  handlers.current = { onChange, onFocus, keys }
+  const { codeCompletion, mathSnippets: snippetsOn } = useSettings()
+
+  useEffect(() => {
+    const keymaps = Prec.highest(
+      keymap.of([
+        { key: 'Shift-Enter', run: () => (handlers.current.keys.run('next'), true) },
+        { key: 'Mod-Enter', run: () => (handlers.current.keys.run('stay'), true) },
+        { key: 'Alt-Enter', run: () => (handlers.current.keys.run('insert'), true) },
+        { key: 'Escape', run: () => (handlers.current.keys.leave(), true) },
+        {
+          key: 'ArrowUp',
+          run: (view) => {
+            const { head, empty } = view.state.selection.main
+            return empty && view.state.doc.lineAt(head).number === 1 && handlers.current.keys.move(-1)
+          }
+        },
+        {
+          key: 'ArrowDown',
+          run: (view) => {
+            const { head, empty } = view.state.selection.main
+            const { doc } = view.state
+            return empty && doc.lineAt(head).number === doc.lines && handlers.current.keys.move(1)
+          }
+        }
+      ])
+    )
+    const view = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: initial,
+        extensions: [
+          keymaps,
+          history(),
+          drawSelection(),
+          indentOnInput(),
+          bracketMatching(),
+          closeBrackets(),
+          highlightSelectionMatches(),
+          EditorState.tabSize.of(4),
+          indentUnit.of('    '),
+          placeholder(placeholderText),
+          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          kind.of([]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
+            if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
+          })
+        ]
+      })
+    })
+    viewRef.current = view
+    onView(view)
+    if (autoFocus) view.focus()
+    return () => {
+      onView(null)
+      viewRef.current = null
+      view.destroy()
+    }
+    // Made once on purpose: see above.
+  }, [])
+
+  // The language and the keys follow the kind of cell and the settings.
+  useEffect(() => {
+    let current = true
+    void kindExtensions(type).then((extensions) => {
+      if (current && viewRef.current) viewRef.current.dispatch({ effects: kind.reconfigure(extensions) })
+    })
+    return () => {
+      current = false
+    }
+  }, [type, codeCompletion, snippetsOn])
+
+  return <div className="nb-editor" ref={host} />
+}

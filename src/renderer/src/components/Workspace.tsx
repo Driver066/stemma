@@ -11,6 +11,7 @@ import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
 import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
+import { NotebookPanel } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
@@ -26,7 +27,13 @@ interface WorkspaceProps {
   onActiveFileChange(path: string | null): void
 }
 
-const components = { editor: EditorPanel, settings: SettingsPanel, image: ImagePanel, pdf: PdfPanel }
+const components = {
+  editor: EditorPanel,
+  settings: SettingsPanel,
+  image: ImagePanel,
+  pdf: PdfPanel,
+  notebook: NotebookPanel
+}
 
 /** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'

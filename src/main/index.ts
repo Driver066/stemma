@@ -12,6 +12,16 @@ import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
+import {
+  executeCell,
+  interruptKernel,
+  restartKernel,
+  sendKernelInput,
+  startKernel,
+  stopAllKernels,
+  stopKernel
+} from './kernels'
+import type { KernelEvent } from '../shared/kernel'
 import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
@@ -329,6 +339,36 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+
+  ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
+    const { session, path: relPath, kernelName } = (request ?? {}) as Record<string, unknown>
+    const root = requireWorkspace()
+    const sender = event.sender
+    return startKernel(
+      { session: asString(session), path: asString(relPath), kernelName: typeof kernelName === 'string' ? kernelName : '' },
+      {
+        resolve: (file) => localized(() => resolveExistingEntry(root, file)),
+        settings,
+        messages: {
+          notFound: (command) => t('run.notFound', { command, language: 'Python' }),
+          missing: (python) => t('kernel.missing', { python }),
+          failedToStart: (message) => t('kernel.failedToStart', { message })
+        },
+        send: (kernelEvent: KernelEvent) => {
+          if (!sender.isDestroyed()) sender.send(IPC.kernelEvent, kernelEvent)
+        }
+      }
+    )
+  })
+  ipcMain.handle(IPC.kernelExecute, (_event, session: unknown, id: unknown, code: unknown) =>
+    executeCell(asString(session), asString(id), asString(code))
+  )
+  ipcMain.handle(IPC.kernelInput, (_event, session: unknown, value: unknown) =>
+    sendKernelInput(asString(session), asString(value))
+  )
+  ipcMain.handle(IPC.kernelInterrupt, (_event, session: unknown) => interruptKernel(asString(session)))
+  ipcMain.handle(IPC.kernelRestart, (_event, session: unknown) => restartKernel(asString(session)))
+  ipcMain.handle(IPC.kernelStop, (_event, session: unknown) => stopKernel(asString(session)))
 
   /** What LaTeX builds need to know, sending their events to `sender`. */
   const texContext = (sender: Electron.WebContents): TexContext => {
@@ -925,6 +965,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
+  stopAllKernels()
   stopAllTexBuilds()
   killAllTerminals()
   stopServers()

@@ -1,0 +1,220 @@
+import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+/** A Python that can start Jupyter kernels, by its full path, or null. */
+function jupyterPython(): string | null {
+  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      return execFileSync(command, ['-c', 'import ipykernel, jupyter_client, sys; print(sys.executable)'], {
+        encoding: 'utf8',
+        timeout: 30000
+      }).trim()
+    } catch {
+      // Not this one.
+    }
+  }
+  return null
+}
+
+const python = jupyterPython()
+
+const NOTEBOOK = {
+  cells: [
+    {
+      cell_type: 'markdown',
+      id: 'intro',
+      metadata: {},
+      source: ['# Falling\n', '\n', 'Distance $d = \\frac{1}{2} g t^2$.']
+    },
+    {
+      cell_type: 'code',
+      execution_count: 7,
+      id: 'old',
+      metadata: {},
+      outputs: [{ name: 'stdout', output_type: 'stream', text: ['from before\n'] }],
+      source: ['g = 9.8\n', 'print("from before")']
+    },
+    {
+      cell_type: 'code',
+      execution_count: null,
+      id: 'calc',
+      metadata: {},
+      outputs: [],
+      source: ['t = 2\n', 'print("falls", 0.5 * g * t**2)\n', 'g * t']
+    }
+  ],
+  metadata: {
+    kernelspec: { display_name: 'Python 3 (ipykernel)', language: 'python', name: 'python3' },
+    language_info: { name: 'python' }
+  },
+  nbformat: 4,
+  nbformat_minor: 5
+}
+
+const cell = (id: string) => page.locator(`.nb-cell[data-cell="${id}"]`)
+const cellAt = (index: number) => page.locator('.nb-cell').nth(index)
+const stored = async (): Promise<typeof NOTEBOOK> =>
+  JSON.parse(await fs.readFile(path.join(workspace, 'falling.ipynb'), 'utf8'))
+
+async function openNotebook(): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'falling.ipynb'), JSON.stringify(NOTEBOOK, null, 1))
+  if (python) {
+    await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python)
+    await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
+  }
+  await treeItem('falling.ipynb').click()
+  await expect(page.locator('.notebook-panel')).toBeVisible()
+}
+
+test('shows the cells of a notebook, with math and the outputs it was saved with', async () => {
+  await openNotebook()
+  await expect(cell('intro').locator('h1')).toHaveText('Falling')
+  await expect(cell('intro').locator('.katex')).toBeVisible()
+  await expect(cell('old').locator('.nb-count')).toHaveText('[7]')
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
+  await expect(cell('calc').locator('.cm-content')).toContainText('print("falls", 0.5 * g * t**2)')
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
+})
+
+test('runs cells in a kernel and saves their outputs as Jupyter does', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('old').locator('.cm-content').click()
+  await page.keyboard.press('Shift+Enter')
+  // The kernel starts, runs the cell, and the next cell is the selected one.
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
+  await expect(cell('calc')).toHaveAttribute('data-selected', 'true')
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
+
+  // From the cell itself, Shift+Enter runs it and adds a cell after the last.
+  await page.keyboard.press('Shift+Enter')
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+  await expect(cell('calc').locator('.nb-output[data-type="execute_result"]')).toHaveText('19.6')
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+  await page.keyboard.type('import math\nmath.sqrt(-1)')
+  await page.keyboard.press(`${modifier}+Enter`)
+  await expect(cellAt(3).locator('.nb-error')).toContainText('ValueError: math domain error')
+
+  await expect.poll(async () => (await stored()).cells.length, { timeout: 10_000 }).toBe(4)
+  const saved = await stored()
+  const calc = saved.cells[2] as (typeof NOTEBOOK.cells)[2]
+  expect(calc.execution_count).toBe(2)
+  expect(calc.outputs).toEqual([
+    { name: 'stdout', output_type: 'stream', text: ['falls 19.6\n'] },
+    { data: { 'text/plain': ['19.6'] }, execution_count: 2, metadata: {}, output_type: 'execute_result' }
+  ])
+  expect(saved.cells[3].source).toEqual(['import math\n', 'math.sqrt(-1)'])
+  const text = await fs.readFile(path.join(workspace, 'falling.ipynb'), 'utf8')
+  // As Jupyter writes it: keys in order, one space of indent.
+  expect(text.startsWith('{\n "cells": [\n  {\n   "cell_type": "markdown",')).toBe(true)
+})
+
+test('edits cells with the keys of Jupyter', async () => {
+  await openNotebook()
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press('Escape')
+  await expect(cell('calc')).toBeFocused()
+  // B adds a cell below, M makes it Markdown, Shift+Enter shows it.
+  await page.keyboard.press('b')
+  await page.keyboard.type('Speed is $v = g t$.')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('m')
+  await expect(cellAt(3)).toHaveAttribute('data-type', 'markdown')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Enter')
+  await expect(cellAt(3).locator('.nb-markdown .katex')).toBeVisible()
+  // Going on from the last cell adds a code cell to type in.
+  await expect(page.locator('.nb-cell')).toHaveCount(5)
+  await expect(cellAt(4).locator('.cm-content')).toBeFocused()
+  // D D deletes a cell, Z brings it back.
+  await cellAt(3).click()
+  await page.keyboard.press('d')
+  await page.keyboard.press('d')
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+  await expect(cellAt(3)).toHaveAttribute('data-type', 'code')
+  await page.keyboard.press('z')
+  await expect(page.locator('.nb-cell')).toHaveCount(5)
+  // A double-click shows the source of a Markdown cell again.
+  await cellAt(3).locator('.nb-markdown').dblclick()
+  await expect(cellAt(3).locator('.cm-content')).toHaveText('Speed is $v = g t$.')
+  await page.keyboard.press('Escape')
+
+  await expect
+    .poll(async () => (await stored()).cells.map((value) => [value.cell_type, value.id === undefined]), {
+      timeout: 10_000
+    })
+    .toEqual([
+      ['markdown', false],
+      ['code', false],
+      ['code', false],
+      ['markdown', false],
+      ['code', false]
+    ])
+  expect((await stored()).cells[3].source).toEqual(['Speed is $v = g t$.'])
+})
+
+test('answers input() and interrupts a cell that runs too long', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('name = input("Name? ")\nprint("Hello", name)')
+  await page.keyboard.press(`${modifier}+Enter`)
+  const field = cell('calc').getByRole('textbox', { name: 'Input for the running cell' })
+  await expect(field).toBeVisible({ timeout: 60_000 })
+  await expect(cell('calc').locator('.nb-input')).toContainText('Name?')
+  await field.fill('Ada')
+  await field.press('Enter')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('Hello Ada')
+
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('import time\ntime.sleep(60)')
+  await page.keyboard.press(`${modifier}+Enter`)
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Busy')
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Interrupt' }).click()
+  await expect(cell('calc').locator('.nb-error')).toContainText('KeyboardInterrupt', { timeout: 20_000 })
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
+})
+
+test('stops running the rest of the notebook at an error', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('old').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('undefined_name')
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  await expect(cell('old').locator('.nb-error')).toContainText("NameError: name 'undefined_name' is not defined", {
+    timeout: 60_000
+  })
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+  await expect(cell('calc').locator('.nb-output')).toHaveCount(0)
+})
+
+test('says how to get Jupyter when the Python of the settings lacks it', async () => {
+  test.skip(!python || process.platform === 'win32', 'needs a Python and a shell script to stand for another one')
+  test.setTimeout(60_000)
+  // The same Python without its installed packages, as a Python without Jupyter is.
+  const bare = path.join(workspace, '..', 'bare-python')
+  await fs.writeFile(bare, `#!/bin/sh\nexec "${python}" -S "$@"\n`, { mode: 0o755 })
+  await openNotebook()
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), bare)
+  await expect.poll(async () => (await storedSettings()).pythonPath).toBe(bare)
+  await cell('calc').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+Enter`)
+  await expect(page.locator('.nb-failure')).toContainText('cannot run notebooks', { timeout: 30_000 })
+  await expect(page.locator('.nb-failure')).toContainText('-m pip install ipykernel jupyter_client')
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
+})

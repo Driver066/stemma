@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
+import type { KernelEvent } from '../shared/kernel'
 import type { RunEvent } from '../shared/run'
 import type { TexEvent } from '../shared/latex'
 import type { Settings } from '../shared/settings'
@@ -113,6 +114,19 @@ const api: StemmaApi = {
       const handler = (_event: Electron.IpcRendererEvent, texEvent: TexEvent): void => listener(texEvent)
       ipcRenderer.on(IPC.texEvent, handler)
       return () => ipcRenderer.removeListener(IPC.texEvent, handler)
+    }
+  },
+  kernel: {
+    start: (request) => ipcRenderer.invoke(IPC.kernelStart, request),
+    execute: (session, id, code) => ipcRenderer.invoke(IPC.kernelExecute, session, id, code),
+    input: (session, value) => ipcRenderer.invoke(IPC.kernelInput, session, value),
+    interrupt: (session) => ipcRenderer.invoke(IPC.kernelInterrupt, session),
+    restart: (session) => ipcRenderer.invoke(IPC.kernelRestart, session),
+    stop: (session) => ipcRenderer.invoke(IPC.kernelStop, session),
+    onEvent(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, kernelEvent: KernelEvent): void => listener(kernelEvent)
+      ipcRenderer.on(IPC.kernelEvent, handler)
+      return () => ipcRenderer.removeListener(IPC.kernelEvent, handler)
     }
   },
   formulas: {
