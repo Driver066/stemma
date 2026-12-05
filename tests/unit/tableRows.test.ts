@@ -26,7 +26,7 @@ const render = (text: string): string =>
     notePath: 'note.md',
     files: ['note.md', 'other.md'],
     calloutLook: () => ({ color: '#000', icon: '' }),
-    calloutTitle: (kind) => kind
+    calloutTitle: (kind: string) => kind
   } as never)
 
 const table = [
