@@ -74,6 +74,7 @@ export type MenuCommand =
   | 'formulas'
   | 'export-pdf'
   | 'export-tex'
+  | 'evaluate-math'
 
 export type EntryKind = 'file' | 'dir'
 

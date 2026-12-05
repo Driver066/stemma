@@ -634,7 +634,13 @@ function buildMenu(): Menu {
         { role: 'cut', label: t('menu.cut') },
         { role: 'copy', label: t('menu.copy') },
         { role: 'paste', label: t('menu.paste') },
-        { role: 'selectAll', label: t('menu.selectAll') }
+        { role: 'selectAll', label: t('menu.selectAll') },
+        { type: 'separator' },
+        {
+          label: t('menu.evaluateMath'),
+          accelerator: 'CmdOrCtrl+Shift+E',
+          click: () => sendMenuCommand('evaluate-math')
+        }
       ]
     },
     {

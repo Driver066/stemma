@@ -1,11 +1,11 @@
-import katex from 'katex'
-import 'katex/dist/katex.min.css'
 import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { pick } from '../../../shared/formulas/model'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
 import { searchFormulas } from '../../../shared/formulas/search'
 import { editDocument } from '../editor/registry'
-import { formText, insertFormula } from '../formulas/insert'
+import { formText, insertFormula, insertLatex } from '../formulas/insert'
+import { FormulaCalculator } from './FormulaCalculator'
+import { Tex } from './Tex'
 import { PACKS, useLibrary } from '../formulas/library'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
@@ -31,25 +31,6 @@ const MAX_RESULTS = 80
 
 const ALL = 'all'
 const OWN = 'own'
-
-const rendered = new Map<string, string>()
-
-function Tex({ latex, display = false }: { latex: string; display?: boolean }) {
-  const key = (display ? 'D' : 'I') + latex
-  let html = rendered.get(key)
-  if (html === undefined) {
-    html = katex.renderToString(latex, {
-      displayMode: display,
-      throwOnError: false,
-      errorColor: 'var(--danger)',
-      strict: 'ignore',
-      trust: false
-    })
-    if (rendered.size > 1000) rendered.clear()
-    rendered.set(key, html)
-  }
-  return <span className="formula-math" dangerouslySetInnerHTML={{ __html: html }} />
-}
 
 function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
@@ -111,6 +92,16 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
       editDocument(activePath, (state) => insertFormula(state, formula, form, notation, isNote(activePath)))
     if (!inserted) {
       void navigator.clipboard.writeText(formText(form, notation))
+      setNotice(t('formulas.copied'))
+    }
+  }
+
+  /** Puts math worked out in the calculator into the note, or copies it. */
+  const insertMath = (latex: string): void => {
+    const inserted =
+      activePath !== null && editDocument(activePath, (state) => insertLatex(state, latex, [], isNote(activePath)))
+    if (!inserted) {
+      void navigator.clipboard.writeText(latex)
       setNotice(t('formulas.copied'))
     }
   }
@@ -237,6 +228,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
                   locale={locale}
                   notation={vectorNotation}
                   onInsert={(form) => insert(formula, form)}
+                  onInsertLatex={insertMath}
                   onOpenFile={onOpenFile}
                 />
               )}
@@ -276,9 +268,11 @@ function FormulaDetails(props: {
   locale: string
   notation: VectorNotation
   onInsert(form: FormulaForm): void
+  onInsertLatex(latex: string): void
   onOpenFile(path: string, line: number): void
 }) {
   const { formula, locale, notation } = props
+  const [calculating, setCalculating] = useState(false)
   return (
     <div className="formula-details" onClick={(event) => event.stopPropagation()}>
       {formula.forms.length > 1 && <h4>{t('formulas.forms')}</h4>}
@@ -322,6 +316,22 @@ function FormulaDetails(props: {
         </>
       )}
       {formula.note && <p className="formula-note">{pick(formula.note, locale)}</p>}
+      <button
+        type="button"
+        className="formula-calc-toggle"
+        aria-expanded={calculating}
+        onClick={() => setCalculating(!calculating)}
+      >
+        {t('formulas.calculate')}
+      </button>
+      {calculating && (
+        <FormulaCalculator
+          formula={formula}
+          locale={locale}
+          notation={notation}
+          onInsert={props.onInsertLatex}
+        />
+      )}
       {formula.aliases.length > 0 && (
         <p className="formula-aliases">
           {t('formulas.aliases')}: {formula.aliases.join(', ')}

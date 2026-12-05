@@ -75,16 +75,26 @@ function matchQuality(field: string, word: string): number {
   return 0
 }
 
-/** How well a whole query matches a formula; 0 if some word of it matches nothing. */
+/** The best match of one word, or of the whole query run together, in any field. */
+function bestMatch(entry: IndexedFormula, word: string): number {
+  let best = 0
+  for (const field of entry.fields) best = Math.max(best, field.weight * matchQuality(field.text, word))
+  return best
+}
+
+/**
+ * How well a whole query matches a formula; 0 if some word of it matches
+ * nothing. A query of several words also counts as a phrase, so that
+ * "chain rule" puts "Chain rule" before "Chain rule in several variables".
+ */
 function score(entry: IndexedFormula, words: readonly string[]): number {
   let total = 0
   for (const word of words) {
-    let best = 0
-    for (const field of entry.fields) best = Math.max(best, field.weight * matchQuality(field.text, word))
+    const best = bestMatch(entry, word)
     if (best === 0) return 0
     total += best
   }
-  return total
+  return words.length > 1 ? total + bestMatch(entry, words.join('')) : total
 }
 
 /**
