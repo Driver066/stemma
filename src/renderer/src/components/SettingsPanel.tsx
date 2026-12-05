@@ -206,6 +206,13 @@ function EditorSettings() {
             onChange={(updateLinks) => void updateSettings({ updateLinks })}
           />
         </Setting>
+        <Setting label={t('settings.formatBar')} hint={t('settings.formatBar.hint')}>
+          <Switch
+            label={t('settings.formatBar')}
+            checked={settings.formatBar}
+            onChange={(formatBar) => void updateSettings({ formatBar })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.typing')}>

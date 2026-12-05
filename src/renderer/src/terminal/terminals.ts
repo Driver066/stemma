@@ -118,8 +118,11 @@ function clipboardKeys(terminal: Terminal) {
   }
 }
 
-/** Starts a new terminal in the open folder and shows it. */
-export async function newTerminal(): Promise<void> {
+/**
+ * Starts a new terminal in the open folder, or in its folder `cwd`, and
+ * shows it. Resolves to its id, or null if it could not start.
+ */
+export async function newTerminal(cwd?: string): Promise<number | null> {
   showPanel('terminal')
   const style = getComputedStyle(document.documentElement)
   const terminal = new Terminal({
@@ -140,17 +143,41 @@ export async function newTerminal(): Promise<void> {
 
   let created: { id: number; title: string }
   try {
-    created = await window.stemma.terminal.create(80, 24)
+    created = await window.stemma.terminal.create(80, 24, cwd)
   } catch (error) {
     terminal.dispose()
     notices.publish(t('terminal.failed', { message: describeError(error) }))
-    return
+    return null
   }
   const { id } = created
   terminal.onData((data) => window.stemma.terminal.write(id, data))
   terminal.onResize(({ cols, rows }) => window.stemma.terminal.resize(id, cols, rows))
   const tab: TerminalTab = { id, title: created.title, exitCode: null, terminal, fit, element, opened: false }
   set({ tabs: [...state.tabs, tab], active: id })
+  return id
+}
+
+/** Whether a terminal is still there and its shell has not ended. */
+export function terminalAlive(id: number | null): id is number {
+  const tab = id === null ? undefined : tabOf(id)
+  return tab !== undefined && tab.exitCode === null
+}
+
+/** Types text into a terminal's shell, as if from the keyboard. */
+export function typeInto(id: number, text: string): void {
+  window.stemma.terminal.write(id, text)
+}
+
+/** Pastes text into a terminal, marked as a paste for programs that ask for that. */
+export function pasteInto(id: number, text: string): void {
+  tabOf(id)?.terminal.paste(text)
+}
+
+/** The line of a terminal's screen that the cursor is on. */
+export function cursorLine(id: number): string {
+  const buffer = tabOf(id)?.terminal.buffer.active
+  if (!buffer) return ''
+  return buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? ''
 }
 
 /** Shows a terminal, or starts one if there is none. */

@@ -1,0 +1,665 @@
+/**
+ * The formatting aids: what the buttons of the format bar beside a note or a
+ * LaTeX file write, and the code that the language menus insert. The page
+ * applies them; the main process names them in the menus. Both find them by id.
+ *
+ * Templates are written as snippets are: `$1`, `$2`, … are the places Tab
+ * visits, `$0` the last one, `${1:text}` a place that starts out holding
+ * `text`, and `${VISUAL}` the text that was selected.
+ */
+
+/** A name in both interface languages. */
+export interface Label {
+  en: string
+  zh: string
+}
+
+export type FormatAction =
+  /**
+   * Puts `before` and `after` around the selection, or takes them away if
+   * they are already there. With nothing selected the cursor goes between.
+   */
+  | { kind: 'wrap'; before: string; after: string }
+  /** Makes the lines of the selection headings, list items or quotes, or plain text again. */
+  | { kind: 'line'; style: LineStyle }
+  /** Inserts the template on lines of its own. */
+  | { kind: 'block'; template: string; selected?: string }
+  /** Inserts the template where the cursor is. */
+  | { kind: 'insert'; template: string; selected?: string }
+  /**
+   * Inserts math. In the text of a note it goes between dollars; in math,
+   * or in a LaTeX file, it goes in as it is.
+   */
+  | { kind: 'math'; template: string; selected?: string }
+  /** Makes the selected lines a callout of this type, or starts one. */
+  | { kind: 'callout'; type: string }
+
+export type LineStyle =
+  | 'paragraph'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'h4'
+  | 'h5'
+  | 'h6'
+  | 'bullet'
+  | 'ordered'
+  | 'task'
+  | 'quote'
+
+export interface FormatEntry {
+  id: string
+  label: Label
+  /** What it writes, shown beside the name. */
+  syntax?: string
+  action: FormatAction
+}
+
+/** A button of the format bar: one aid, or a list of aids to choose from. */
+export type BarItem =
+  | { kind: 'button'; entry: string; icon: BarIcon }
+  | { kind: 'choose'; label: Label; entries: (string | null)[]; icon: BarIcon }
+  | { kind: 'separator' }
+
+/** How a button looks: a glyph in a style, math typeset by KaTeX, or a drawn icon. */
+export type BarIcon =
+  | { text: string; style?: 'bold' | 'italic' | 'strike' | 'underline' | 'mark' | 'mono' | 'serif' }
+  | { math: string }
+  | { svg: string }
+
+const entries: FormatEntry[] = []
+const byId = new Map<string, FormatEntry>()
+
+function add(id: string, en: string, zh: string, action: FormatAction, syntax?: string): string {
+  const entry: FormatEntry = { id, label: { en, zh }, action, syntax }
+  entries.push(entry)
+  byId.set(id, entry)
+  return id
+}
+
+export function formatEntry(id: string): FormatEntry | undefined {
+  return byId.get(id)
+}
+
+// ---------------------------------------------------------------------------
+// Markdown
+// ---------------------------------------------------------------------------
+
+add('md.bold', 'Bold', '粗体', { kind: 'wrap', before: '**', after: '**' }, '**text**')
+add('md.italic', 'Italic', '斜体', { kind: 'wrap', before: '*', after: '*' }, '*text*')
+add('md.strike', 'Strikethrough', '删除线', { kind: 'wrap', before: '~~', after: '~~' }, '~~text~~')
+add('md.highlight', 'Highlight', '高亮', { kind: 'wrap', before: '==', after: '==' }, '==text==')
+add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after: '`' }, '`code`')
+add('md.paragraph', 'Body Text', '正文', { kind: 'line', style: 'paragraph' })
+for (let level = 1; level <= 6; level++) {
+  add(
+    `md.h${level}`,
+    `Heading ${level}`,
+    `${level} 级标题`,
+    { kind: 'line', style: `h${level}` as LineStyle },
+    `${'#'.repeat(level)} `
+  )
+}
+add('md.bullet', 'Bulleted List', '无序列表', { kind: 'line', style: 'bullet' }, '- ')
+add('md.ordered', 'Numbered List', '有序列表', { kind: 'line', style: 'ordered' }, '1. ')
+add('md.task', 'Task List', '任务列表', { kind: 'line', style: 'task' }, '- [ ] ')
+add('md.quote', 'Quote', '引用', { kind: 'line', style: 'quote' }, '> ')
+add(
+  'md.link',
+  'Link',
+  '链接',
+  { kind: 'insert', template: '[$1]($2)$0', selected: '[${VISUAL}]($1)$0' },
+  '[text](url)'
+)
+add('md.wikilink', 'Link to Note', '双链', { kind: 'insert', template: '[[$1]]$0', selected: '[[${VISUAL}]]$0' }, '[[note]]')
+add('md.embed', 'Embed Image or Note', '嵌入图片或笔记', { kind: 'insert', template: '![[$1]]$0' }, '![[file]]')
+add(
+  'md.table',
+  'Table',
+  '表格',
+  { kind: 'block', template: '| ${1:A} | ${2:B} |\n| --- | --- |\n| $3 | $4 |\n$0' },
+  '| a | b |'
+)
+add('md.codeblock', 'Code Block', '代码块', { kind: 'block', template: '```$1\n${VISUAL}$2\n```\n$0' }, '```')
+add('md.codeblock.python', 'Python Code Block', 'Python 代码块', { kind: 'block', template: '```python\n${VISUAL}$1\n```\n$0' }, '```python')
+add('md.codeblock.cpp', 'C++ Code Block', 'C++ 代码块', { kind: 'block', template: '```cpp\n${VISUAL}$1\n```\n$0' }, '```cpp')
+add('md.hr', 'Divider', '分割线', { kind: 'block', template: '---\n$0' }, '---')
+add('md.footnote', 'Footnote', '脚注', { kind: 'insert', template: '[^$1]$0' }, '[^1]')
+add('md.inlineMath', 'Inline Math', '行内公式', { kind: 'wrap', before: '$', after: '$' }, '$x$')
+add('md.blockMath', 'Display Math', '公式块', { kind: 'block', template: '$$\n${VISUAL}$1\n$$\n$0' }, '$$ … $$')
+
+export const CALLOUT_TYPES: { type: string; label: Label }[] = [
+  { type: 'note', label: { en: 'Note', zh: '笔记' } },
+  { type: 'tip', label: { en: 'Tip', zh: '提示' } },
+  { type: 'info', label: { en: 'Info', zh: '信息' } },
+  { type: 'example', label: { en: 'Example', zh: '例子' } },
+  { type: 'question', label: { en: 'Question', zh: '问题' } },
+  { type: 'warning', label: { en: 'Warning', zh: '注意' } },
+  { type: 'danger', label: { en: 'Danger', zh: '危险' } },
+  { type: 'success', label: { en: 'Success', zh: '完成' } },
+  { type: 'quote', label: { en: 'Quote', zh: '引文' } },
+  { type: 'formula', label: { en: 'Formula', zh: '公式' } }
+]
+for (const { type, label } of CALLOUT_TYPES) {
+  add(`md.callout.${type}`, label.en, label.zh, { kind: 'callout', type }, `> [!${type}]`)
+}
+
+// ---------------------------------------------------------------------------
+// LaTeX
+// ---------------------------------------------------------------------------
+
+function command(name: string): FormatAction {
+  return { kind: 'insert', template: `\\${name}{$1}$0`, selected: `\\${name}{\${VISUAL}}$0` }
+}
+
+function environment(name: string, body = '$1', options = ''): FormatAction {
+  return {
+    kind: 'block',
+    template: `\\begin{${name}}${options}\n    ${body}\n\\end{${name}}\n$0`,
+    selected: `\\begin{${name}}${options}\n    \${VISUAL}\n\\end{${name}}\n$0`
+  }
+}
+
+add('tex.bold', 'Bold', '粗体', command('textbf'), '\\textbf{}')
+add('tex.italic', 'Italic', '斜体', command('textit'), '\\textit{}')
+add('tex.underline', 'Underline', '下划线', command('underline'), '\\underline{}')
+add('tex.emph', 'Emphasis', '强调', command('emph'), '\\emph{}')
+add('tex.mono', 'Typewriter', '等宽', command('texttt'), '\\texttt{}')
+add('tex.smallcaps', 'Small Capitals', '小型大写', command('textsc'), '\\textsc{}')
+for (const [name, en, zh] of [
+  ['part', 'Part', '部分'],
+  ['chapter', 'Chapter', '章'],
+  ['section', 'Section', '节'],
+  ['subsection', 'Subsection', '小节'],
+  ['subsubsection', 'Subsubsection', '小小节'],
+  ['paragraph', 'Paragraph', '段落标题']
+] as const) {
+  add(
+    `tex.${name}`,
+    en,
+    zh,
+    { kind: 'block', template: `\\${name}{$1}\n$0`, selected: `\\${name}{\${VISUAL}}\n$0` },
+    `\\${name}{}`
+  )
+}
+add('tex.itemize', 'Bulleted List', '无序列表', environment('itemize', '\\item $1'), 'itemize')
+add('tex.enumerate', 'Numbered List', '有序列表', environment('enumerate', '\\item $1'), 'enumerate')
+add('tex.description', 'Description List', '描述列表', environment('description', '\\item[$1] $2'), 'description')
+add('tex.item', 'Item', '列表项', { kind: 'insert', template: '\\item $0' }, '\\item')
+add('tex.environment', 'Environment…', '环境…', {
+  kind: 'block',
+  template: '\\begin{${1:name}}\n    $2\n\\end{${1:name}}\n$0',
+  selected: '\\begin{${1:name}}\n    ${VISUAL}\n\\end{${1:name}}\n$0'
+}, '\\begin{} … \\end{}')
+add('tex.equation', 'Numbered Equation', '带编号公式', environment('equation'), 'equation')
+add('tex.equationStar', 'Equation without Number', '无编号公式', environment('equation*'), 'equation*')
+add('tex.align', 'Aligned Equations', '对齐公式组', environment('align', '$1 &= $2'), 'align')
+add('tex.alignStar', 'Aligned, without Numbers', '对齐公式组（无编号）', environment('align*', '$1 &= $2'), 'align*')
+add('tex.gather', 'Centered Equations', '居中公式组', environment('gather'), 'gather')
+add('tex.center', 'Centered', '居中', environment('center'), 'center')
+add('tex.flushleft', 'Left-aligned', '左对齐', environment('flushleft'), 'flushleft')
+add('tex.flushright', 'Right-aligned', '右对齐', environment('flushright'), 'flushright')
+add(
+  'tex.figure',
+  'Figure',
+  '插图',
+  {
+    kind: 'block',
+    template:
+      '\\begin{figure}[htbp]\n    \\centering\n    \\includegraphics[width=${1:0.8}\\textwidth]{$2}\n    \\caption{$3}\n    \\label{fig:$4}\n\\end{figure}\n$0'
+  },
+  'figure'
+)
+add(
+  'tex.table',
+  'Table',
+  '表格',
+  {
+    kind: 'block',
+    template:
+      '\\begin{table}[htbp]\n    \\centering\n    \\caption{$1}\n    \\label{tab:$2}\n    \\begin{tabular}{${3:cc}}\n        \\hline\n        $4 & $5 \\\\\n        \\hline\n    \\end{tabular}\n\\end{table}\n$0'
+  },
+  'table + tabular'
+)
+add('tex.tabular', 'Tabular', '表格内容', environment('tabular', '$2 & $3 \\\\', '{${1:cc}}'), 'tabular')
+add('tex.theorem', 'Theorem', '定理', environment('theorem'), 'theorem')
+add('tex.proof', 'Proof', '证明', environment('proof'), 'proof')
+add('tex.minipage', 'Minipage', '小页', environment('minipage', '$2', '{${1:0.45}\\textwidth}'), 'minipage')
+add('tex.verbatim', 'Verbatim', '原样输出', environment('verbatim'), 'verbatim')
+add('tex.frame', 'Slide (Beamer)', '幻灯片（Beamer）', environment('frame', '$2', '{${1:Title}}'), 'frame')
+add('tex.label', 'Label', '标签', { kind: 'insert', template: '\\label{$1}$0' }, '\\label{}')
+add('tex.ref', 'Reference', '引用编号', { kind: 'insert', template: '\\ref{$1}$0' }, '\\ref{}')
+add('tex.eqref', 'Equation Reference', '公式引用', { kind: 'insert', template: '\\eqref{$1}$0' }, '\\eqref{}')
+add('tex.cite', 'Citation', '文献引用', { kind: 'insert', template: '\\cite{$1}$0' }, '\\cite{}')
+add('tex.footnote', 'Footnote', '脚注', command('footnote'), '\\footnote{}')
+add('tex.href', 'Link', '链接', { kind: 'insert', template: '\\href{$1}{$2}$0', selected: '\\href{$1}{${VISUAL}}$0' }, '\\href{}{}')
+add(
+  'tex.includegraphics',
+  'Picture',
+  '图片',
+  { kind: 'insert', template: '\\includegraphics[width=${1:0.8}\\textwidth]{$2}$0' },
+  '\\includegraphics{}'
+)
+add('tex.newline', 'Line Break', '换行', { kind: 'insert', template: '\\\\\n$0' }, '\\\\')
+add('tex.newpage', 'New Page', '新页', { kind: 'block', template: '\\newpage\n$0' }, '\\newpage')
+add('tex.inlineMath', 'Inline Math', '行内公式', { kind: 'wrap', before: '\\(', after: '\\)' }, '\\( … \\)')
+add('tex.displayMath', 'Display Math', '行间公式', { kind: 'block', template: '\\[\n    ${VISUAL}$1\n\\]\n$0' }, '\\[ … \\]')
+add(
+  'tex.template.article',
+  'Article',
+  '文章（article）',
+  {
+    kind: 'block',
+    template:
+      '\\documentclass{article}\n\\usepackage{amsmath, amssymb}\n\\usepackage{graphicx}\n\\usepackage{hyperref}\n\n\\title{$1}\n\\author{$2}\n\\date{\\today}\n\n\\begin{document}\n\\maketitle\n\n$0\n\n\\end{document}\n'
+  },
+  '\\documentclass{article}'
+)
+add(
+  'tex.template.ctex',
+  'Chinese Article (ctex)',
+  '中文文章（ctex，XeLaTeX）',
+  {
+    kind: 'block',
+    template:
+      '% !TeX program = xelatex\n\\documentclass[UTF8]{ctexart}\n\\usepackage{amsmath, amssymb}\n\\usepackage{graphicx}\n\\usepackage{hyperref}\n\n\\title{$1}\n\\author{$2}\n\\date{\\today}\n\n\\begin{document}\n\\maketitle\n\n$0\n\n\\end{document}\n'
+  },
+  '\\documentclass{ctexart}'
+)
+add(
+  'tex.template.homework',
+  'Homework',
+  '作业',
+  {
+    kind: 'block',
+    template:
+      '\\documentclass[11pt]{article}\n\\usepackage[margin=1in]{geometry}\n\\usepackage{amsmath, amssymb, amsthm}\n\\usepackage{enumitem}\n\n\\title{${1:Homework 1}}\n\\author{$2}\n\\date{\\today}\n\n\\begin{document}\n\\maketitle\n\n\\section*{Problem 1}\n$0\n\n\\end{document}\n'
+  },
+  'article + amsthm'
+)
+add(
+  'tex.template.beamer',
+  'Slides (Beamer)',
+  '幻灯片（Beamer）',
+  {
+    kind: 'block',
+    template:
+      '\\documentclass{beamer}\n\\usetheme{${1:Madrid}}\n\n\\title{$2}\n\\author{$3}\n\\date{\\today}\n\n\\begin{document}\n\n\\frame{\\titlepage}\n\n\\begin{frame}{$4}\n    $0\n\\end{frame}\n\n\\end{document}\n'
+  },
+  '\\documentclass{beamer}'
+)
+
+// ---------------------------------------------------------------------------
+// Math, for notes and LaTeX files alike
+// ---------------------------------------------------------------------------
+
+function math(template: string, selected?: string): FormatAction {
+  return { kind: 'math', template, selected }
+}
+
+add('math.frac', 'Fraction', '分式', math('\\frac{$1}{$2}$0', '\\frac{${VISUAL}}{$1}$0'), '\\frac{a}{b}')
+add('math.sup', 'Superscript', '上标', math('^{$1}$0', '${VISUAL}^{$1}$0'), 'x^{2}')
+add('math.sub', 'Subscript', '下标', math('_{$1}$0', '${VISUAL}_{$1}$0'), 'x_{i}')
+add('math.sqrt', 'Square Root', '根号', math('\\sqrt{$1}$0', '\\sqrt{${VISUAL}}$0'), '\\sqrt{x}')
+add('math.nthroot', 'n-th Root', 'n 次根号', math('\\sqrt[$1]{$2}$0', '\\sqrt[$1]{${VISUAL}}$0'), '\\sqrt[n]{x}')
+add('math.sum', 'Sum', '求和', math('\\sum_{${1:i=1}}^{${2:n}} $0'), '\\sum_{i=1}^{n}')
+add('math.prod', 'Product', '连乘', math('\\prod_{${1:i=1}}^{${2:n}} $0'), '\\prod_{i=1}^{n}')
+add('math.int', 'Integral', '积分', math('\\int_{$1}^{$2} $3 \\,\\mathrm{d}${4:x}$0'), '\\int_a^b f \\,dx')
+add('math.oint', 'Contour Integral', '环路积分', math('\\oint_{$1} $2 \\,\\mathrm{d}${3:l}$0'), '\\oint')
+add('math.lim', 'Limit', '极限', math('\\lim_{${1:x} \\to ${2:0}} $0'), '\\lim_{x \\to 0}')
+add('math.deriv', 'Derivative', '导数', math('\\frac{\\mathrm{d}$1}{\\mathrm{d}${2:x}}$0'), '\\frac{dy}{dx}')
+add('math.partial', 'Partial Derivative', '偏导数', math('\\frac{\\partial $1}{\\partial ${2:x}}$0'), '\\frac{\\partial f}{\\partial x}')
+add('math.vec', 'Vector', '矢量', math('\\vec{$1}$0', '\\vec{${VISUAL}}$0'), '\\vec{v}')
+add('math.hat', 'Hat', '尖帽（单位矢量）', math('\\hat{$1}$0', '\\hat{${VISUAL}}$0'), '\\hat{x}')
+add('math.bar', 'Bar', '横线（平均）', math('\\bar{$1}$0', '\\bar{${VISUAL}}$0'), '\\bar{x}')
+add('math.dot', 'Dot (Time Derivative)', '点（对时间求导）', math('\\dot{$1}$0', '\\dot{${VISUAL}}$0'), '\\dot{x}')
+add('math.ddot', 'Double Dot', '双点', math('\\ddot{$1}$0', '\\ddot{${VISUAL}}$0'), '\\ddot{x}')
+add('math.mathbf', 'Bold Symbol', '粗体符号', math('\\mathbf{$1}$0', '\\mathbf{${VISUAL}}$0'), '\\mathbf{F}')
+add('math.text', 'Words in Math', '公式里的文字', math('\\text{$1}$0', '\\text{${VISUAL}}$0'), '\\text{}')
+add('math.parens', 'Growing Brackets', '自动大小括号', math('\\left( $1 \\right)$0', '\\left( ${VISUAL} \\right)$0'), '\\left( \\right)')
+add('math.abs', 'Absolute Value', '绝对值', math('\\left| $1 \\right|$0', '\\left| ${VISUAL} \\right|$0'), '\\left| x \\right|')
+add('math.unit', 'Unit', '单位', math('\\,\\mathrm{${1:m}}$0'), '\\,\\mathrm{m}')
+
+function matrix(env: string): FormatAction {
+  return math(`\\begin{${env}}\n$1 & $2 \\\\\n$3 & $4\n\\end{${env}}$0`)
+}
+add('math.pmatrix', 'Matrix ( )', '矩阵 ( )', matrix('pmatrix'), 'pmatrix')
+add('math.bmatrix', 'Matrix [ ]', '矩阵 [ ]', matrix('bmatrix'), 'bmatrix')
+add('math.vmatrix', 'Determinant', '行列式', matrix('vmatrix'), 'vmatrix')
+add('math.cases', 'Cases', '分段函数', math('\\begin{cases}\n$1, & $2 \\\\\n$3, & $4\n\\end{cases}$0'), 'cases')
+add('math.aligned', 'Aligned Lines', '多行对齐', math('\\begin{aligned}\n$1 &= $2 \\\\\n&= $3\n\\end{aligned}$0'), 'aligned')
+
+/** Symbols that go in as a command and a space. */
+const GREEK: [string, string][] = [
+  ['α', 'alpha'], ['β', 'beta'], ['γ', 'gamma'], ['δ', 'delta'], ['ε', 'varepsilon'], ['ζ', 'zeta'],
+  ['η', 'eta'], ['θ', 'theta'], ['κ', 'kappa'], ['λ', 'lambda'], ['μ', 'mu'], ['ν', 'nu'], ['ξ', 'xi'],
+  ['π', 'pi'], ['ρ', 'rho'], ['σ', 'sigma'], ['τ', 'tau'], ['φ', 'varphi'], ['χ', 'chi'], ['ψ', 'psi'],
+  ['ω', 'omega'], ['Γ', 'Gamma'], ['Δ', 'Delta'], ['Θ', 'Theta'], ['Λ', 'Lambda'], ['Π', 'Pi'],
+  ['Σ', 'Sigma'], ['Φ', 'Phi'], ['Ψ', 'Psi'], ['Ω', 'Omega']
+]
+
+const SYMBOLS: ([string, string, string, string] | null)[] = [
+  ['≤', 'leq', 'Less or Equal', '小于等于'],
+  ['≥', 'geq', 'Greater or Equal', '大于等于'],
+  ['≠', 'neq', 'Not Equal', '不等于'],
+  ['≈', 'approx', 'Approximately', '约等于'],
+  ['≡', 'equiv', 'Identical', '恒等于'],
+  ['∝', 'propto', 'Proportional to', '正比于'],
+  ['∼', 'sim', 'Similar', '相似'],
+  null,
+  ['±', 'pm', 'Plus or Minus', '正负'],
+  ['×', 'times', 'Times', '乘'],
+  ['·', 'cdot', 'Dot', '点乘'],
+  ['÷', 'div', 'Divided by', '除'],
+  ['∞', 'infty', 'Infinity', '无穷'],
+  ['∂', 'partial', 'Partial', '偏微分'],
+  ['∇', 'nabla', 'Nabla', '梯度算符'],
+  ['ℏ', 'hbar', 'h-bar', '约化普朗克常数'],
+  ['°', 'degree', 'Degree', '度'],
+  null,
+  ['∈', 'in', 'Element of', '属于'],
+  ['∉', 'notin', 'Not an Element of', '不属于'],
+  ['⊂', 'subset', 'Subset', '真子集'],
+  ['⊆', 'subseteq', 'Subset or Equal', '子集'],
+  ['∪', 'cup', 'Union', '并集'],
+  ['∩', 'cap', 'Intersection', '交集'],
+  ['∅', 'emptyset', 'Empty Set', '空集'],
+  ['∀', 'forall', 'For All', '任意'],
+  ['∃', 'exists', 'There Exists', '存在'],
+  null,
+  ['→', 'to', 'Arrow', '箭头'],
+  ['⇒', 'Rightarrow', 'Implies', '推出'],
+  ['⇔', 'Leftrightarrow', 'If and Only If', '等价'],
+  ['↦', 'mapsto', 'Maps to', '映射到'],
+  ['⟨⟩', 'langle', 'Angle Brackets', '尖括号']
+]
+
+for (const [glyph, name] of GREEK) {
+  add(`math.greek.${name}`, glyph, glyph, math(`\\${name} `), `\\${name}`)
+}
+for (const symbol of SYMBOLS) {
+  if (!symbol) continue
+  const [glyph, name, en, zh] = symbol
+  const action =
+    name === 'langle'
+      ? math('\\langle $1 \\rangle$0', '\\langle ${VISUAL} \\rangle$0')
+      : name === 'degree'
+        ? math('^{\\circ}')
+        : math(`\\${name} `)
+  add(`math.symbol.${name}`, `${glyph}  ${en}`, `${glyph}  ${zh}`, action, name === 'degree' ? '^{\\circ}' : `\\${name}`)
+}
+
+const GREEK_IDS = GREEK.map(([, name]) => `math.greek.${name}`)
+const SYMBOL_IDS = SYMBOLS.map((symbol) => (symbol ? `math.symbol.${symbol[1]}` : null))
+
+// ---------------------------------------------------------------------------
+// The bars
+// ---------------------------------------------------------------------------
+
+const SVG = {
+  bullet: 'M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01',
+  ordered: 'M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5M2 2.8l1-.6v3.3M2 7.2h1.8l-1.8 2h1.8M2 11h1.6l-.8 1 .8 1H2',
+  task: 'M2.5 3h3.5v3.5H2.5zM2.5 9.5h3.5V13H2.5zM3.2 4.8l.9.9 1.5-1.8M8.5 4.8H14M8.5 11.2H14',
+  quote: 'M3 4v8M6.5 5h7M6.5 8h7M6.5 11h5',
+  callout: 'M2.5 3h11v10h-11zM2.5 6h11M4.5 4.5h.01',
+  link: 'M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-.8.8M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.8-.8',
+  image: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 3 3 2-2 3 3M10.5 6h.01',
+  table: 'M2.5 3h11v10h-11zM2.5 6.5h11M2.5 9.8h11M7 3v10',
+  codeBlock: 'M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5l-2 9',
+  hr: 'M2 8h12M4 4.5h8M4 11.5h8',
+  heading: 'M3 3v10M10 3v10M3 8h7M12.5 9.5l1.5-1v4.5',
+  section: 'M3 3v10M10 3v10M3 8h7M12.5 9.5l1.5-1v4.5',
+  environment: 'M3 3.5h4M3 12.5h4M3 3.5v9M9.5 6.5l2 1.5-2 1.5M13 6.5v3',
+  reference: 'M8 2.5a5.5 5.5 0 1 0 3.2 10M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.5 8v1.3c0 1.7 3 1.7 3-.3V8',
+  template: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
+  center: 'M3 4h10M5 8h6M3 12h10'
+} as const
+
+function icon(name: keyof typeof SVG): BarIcon {
+  return { svg: SVG[name] }
+}
+
+const MATH_BAR: BarItem[] = [
+  { kind: 'button', entry: 'math.frac', icon: { math: '\\footnotesize\\dfrac{x}{y}' } },
+  { kind: 'button', entry: 'math.sup', icon: { math: 'x^{2}' } },
+  { kind: 'button', entry: 'math.sub', icon: { math: 'x_{2}' } },
+  { kind: 'button', entry: 'math.sqrt', icon: { math: '\\sqrt{x}' } },
+  { kind: 'button', entry: 'math.sum', icon: { math: '\\textstyle\\sum' } },
+  { kind: 'button', entry: 'math.int', icon: { math: '\\textstyle\\int' } },
+  { kind: 'button', entry: 'math.vec', icon: { math: '\\vec{v}' } },
+  {
+    kind: 'choose',
+    label: { en: 'Calculus and Accents', zh: '微积分与修饰' },
+    icon: { math: '\\partial' },
+    entries: [
+      'math.deriv', 'math.partial', 'math.lim', 'math.prod', 'math.oint', 'math.nthroot', null,
+      'math.hat', 'math.bar', 'math.dot', 'math.ddot', 'math.mathbf', null,
+      'math.parens', 'math.abs', 'math.text', 'math.unit'
+    ]
+  },
+  { kind: 'choose', label: { en: 'Greek Letters', zh: '希腊字母' }, icon: { math: '\\alpha' }, entries: GREEK_IDS },
+  { kind: 'choose', label: { en: 'Symbols', zh: '符号' }, icon: { math: '\\leq' }, entries: SYMBOL_IDS },
+  {
+    kind: 'choose',
+    label: { en: 'Matrices and Cases', zh: '矩阵与分段' },
+    icon: { math: '\\left(\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}\\right)' },
+    entries: ['math.pmatrix', 'math.bmatrix', 'math.vmatrix', 'math.cases', 'math.aligned']
+  }
+]
+
+export const MARKDOWN_BAR: BarItem[] = [
+  { kind: 'button', entry: 'md.bold', icon: { text: 'B', style: 'bold' } },
+  { kind: 'button', entry: 'md.italic', icon: { text: 'I', style: 'italic' } },
+  { kind: 'button', entry: 'md.strike', icon: { text: 'S', style: 'strike' } },
+  { kind: 'button', entry: 'md.highlight', icon: { text: 'H', style: 'mark' } },
+  { kind: 'button', entry: 'md.code', icon: { text: '</>', style: 'mono' } },
+  { kind: 'separator' },
+  {
+    kind: 'choose',
+    label: { en: 'Heading', zh: '标题' },
+    icon: icon('heading'),
+    entries: ['md.paragraph', null, 'md.h1', 'md.h2', 'md.h3', 'md.h4', 'md.h5', 'md.h6']
+  },
+  { kind: 'button', entry: 'md.bullet', icon: icon('bullet') },
+  { kind: 'button', entry: 'md.ordered', icon: icon('ordered') },
+  { kind: 'button', entry: 'md.task', icon: icon('task') },
+  { kind: 'button', entry: 'md.quote', icon: icon('quote') },
+  {
+    kind: 'choose',
+    label: { en: 'Callout', zh: 'Callout' },
+    icon: icon('callout'),
+    entries: CALLOUT_TYPES.map(({ type }) => `md.callout.${type}`)
+  },
+  { kind: 'separator' },
+  { kind: 'button', entry: 'md.link', icon: icon('link') },
+  { kind: 'button', entry: 'md.wikilink', icon: { text: '[[]]', style: 'mono' } },
+  { kind: 'button', entry: 'md.embed', icon: icon('image') },
+  { kind: 'button', entry: 'md.table', icon: icon('table') },
+  {
+    kind: 'choose',
+    label: { en: 'Code Block', zh: '代码块' },
+    icon: icon('codeBlock'),
+    entries: ['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp']
+  },
+  { kind: 'button', entry: 'md.hr', icon: icon('hr') },
+  { kind: 'separator' },
+  { kind: 'button', entry: 'md.inlineMath', icon: { text: '$', style: 'serif' } },
+  { kind: 'button', entry: 'md.blockMath', icon: { text: '$$', style: 'serif' } },
+  ...MATH_BAR
+]
+
+export const LATEX_BAR: BarItem[] = [
+  { kind: 'button', entry: 'tex.bold', icon: { text: 'B', style: 'bold' } },
+  { kind: 'button', entry: 'tex.italic', icon: { text: 'I', style: 'italic' } },
+  { kind: 'button', entry: 'tex.underline', icon: { text: 'U', style: 'underline' } },
+  { kind: 'button', entry: 'tex.emph', icon: { text: 'E', style: 'italic' } },
+  { kind: 'button', entry: 'tex.mono', icon: { text: 'T', style: 'mono' } },
+  { kind: 'separator' },
+  {
+    kind: 'choose',
+    label: { en: 'Sectioning', zh: '章节' },
+    icon: icon('section'),
+    entries: ['tex.part', 'tex.chapter', 'tex.section', 'tex.subsection', 'tex.subsubsection', 'tex.paragraph']
+  },
+  { kind: 'button', entry: 'tex.itemize', icon: icon('bullet') },
+  { kind: 'button', entry: 'tex.enumerate', icon: icon('ordered') },
+  {
+    kind: 'choose',
+    label: { en: 'Alignment', zh: '对齐' },
+    icon: icon('center'),
+    entries: ['tex.center', 'tex.flushleft', 'tex.flushright']
+  },
+  {
+    kind: 'choose',
+    label: { en: 'Environment', zh: '环境' },
+    icon: icon('environment'),
+    entries: [
+      'tex.environment', null, 'tex.equation', 'tex.equationStar', 'tex.align', 'tex.alignStar', 'tex.gather', null,
+      'tex.figure', 'tex.table', 'tex.tabular', 'tex.minipage', null,
+      'tex.description', 'tex.theorem', 'tex.proof', 'tex.verbatim', 'tex.frame'
+    ]
+  },
+  {
+    kind: 'choose',
+    label: { en: 'Labels and References', zh: '标签与引用' },
+    icon: icon('reference'),
+    entries: ['tex.label', 'tex.ref', 'tex.eqref', 'tex.cite', 'tex.footnote', 'tex.href']
+  },
+  { kind: 'button', entry: 'tex.includegraphics', icon: icon('image') },
+  { kind: 'separator' },
+  { kind: 'button', entry: 'tex.inlineMath', icon: { text: '\\(\\)', style: 'mono' } },
+  { kind: 'button', entry: 'tex.displayMath', icon: { text: '\\[\\]', style: 'mono' } },
+  ...MATH_BAR
+]
+
+// ---------------------------------------------------------------------------
+// Code that the Python and C++ menus insert
+// ---------------------------------------------------------------------------
+
+add('py.main', 'Main Guard', '主程序入口', { kind: 'insert', template: 'def main():\n    ${1:pass}\n\n\nif __name__ == "__main__":\n    main()\n$0' }, 'if __name__ == "__main__":')
+add(
+  'py.def',
+  'Function with Docstring',
+  '带说明的函数',
+  {
+    kind: 'insert',
+    template:
+      'def ${1:name}(${2:x}):\n    """${3:What it does.}\n\n    Args:\n        ${2:x}: $4\n\n    Returns:\n        $5\n    """\n    $0'
+  },
+  'def f(x): """…"""'
+)
+add('py.class', 'Class', '类', { kind: 'insert', template: 'class ${1:Name}:\n    def __init__(self, $2):\n        $0' }, 'class Name:')
+add(
+  'py.dataclass',
+  'Data Class',
+  '数据类',
+  { kind: 'insert', template: 'from dataclasses import dataclass\n\n\n@dataclass\nclass ${1:Point}:\n    ${2:x}: ${3:float}\n    $0' },
+  '@dataclass'
+)
+add('py.forRange', 'for … in range', 'for 循环（range）', { kind: 'insert', template: 'for ${1:i} in range(${2:n}):\n    $0' }, 'for i in range(n):')
+add('py.forEnumerate', 'for … in enumerate', 'for 循环（enumerate）', { kind: 'insert', template: 'for ${1:i}, ${2:item} in enumerate(${3:items}):\n    $0' }, 'for i, x in enumerate(xs):')
+add('py.while', 'while Loop', 'while 循环', { kind: 'insert', template: 'while ${1:condition}:\n    $0' }, 'while …:')
+add('py.if', 'if / elif / else', 'if / elif / else', { kind: 'insert', template: 'if ${1:condition}:\n    $2\nelif ${3:condition}:\n    $4\nelse:\n    $0' }, 'if …: elif …: else:')
+add('py.try', 'try / except', 'try / except', { kind: 'insert', template: 'try:\n    $1\nexcept ${2:Exception} as ${3:error}:\n    $0' }, 'try: except:')
+add('py.withOpen', 'Read a File', '读取文件', { kind: 'insert', template: 'with open(${1:"data.txt"}, encoding="utf-8") as ${2:file}:\n    ${3:text} = ${2:file}.read()\n$0' }, 'with open(…) as f:')
+add('py.listComp', 'List Comprehension', '列表推导式', { kind: 'insert', template: '[${1:x} for ${2:x} in ${3:items}]$0' }, '[x for x in xs]')
+add('py.dictComp', 'Dict Comprehension', '字典推导式', { kind: 'insert', template: '{${1:k}: ${2:v} for ${1:k}, ${2:v} in ${3:items}.items()}$0' }, '{k: v for …}')
+add('py.lambda', 'Lambda', 'lambda 函数', { kind: 'insert', template: 'lambda ${1:x}: $0' }, 'lambda x: …')
+add('py.fprint', 'Print with f-string', 'f-string 输出', { kind: 'insert', template: 'print(f"${1:x} = {${2:x}}")$0' }, 'print(f"{x}")')
+add('py.input', 'Read Numbers from Input', '读入一行数字', { kind: 'insert', template: '${1:numbers} = list(map(${2:int}, input().split()))\n$0' }, 'list(map(int, input().split()))')
+add('py.numpy', 'Import NumPy and Matplotlib', '导入 NumPy 和 Matplotlib', { kind: 'insert', template: 'import numpy as np\nimport matplotlib.pyplot as plt\n$0' }, 'import numpy as np')
+add(
+  'py.plot',
+  'Plot a Function',
+  '画函数图像',
+  {
+    kind: 'insert',
+    template:
+      'x = np.linspace(${1:0}, ${2:10}, ${3:200})\ny = ${4:np.sin(x)}\n\nplt.plot(x, y)\nplt.xlabel("${5:x}")\nplt.ylabel("${6:y}")\nplt.grid(True)\nplt.show()\n$0'
+  },
+  'plt.plot(x, y)'
+)
+add('py.timer', 'Time Some Code', '计时', { kind: 'insert', template: 'import time\n\nstart = time.perf_counter()\n$1\nprint(f"{time.perf_counter() - start:.3f} s")\n$0' }, 'time.perf_counter()')
+add(
+  'py.argparse',
+  'Command-line Arguments',
+  '命令行参数',
+  {
+    kind: 'insert',
+    template:
+      'import argparse\n\nparser = argparse.ArgumentParser(description="${1:What the program does.}")\nparser.add_argument("${2:path}")\nargs = parser.parse_args()\n$0'
+  },
+  'argparse'
+)
+
+add(
+  'cpp.program',
+  'Program',
+  '程序骨架',
+  { kind: 'insert', template: '#include <iostream>\n#include <vector>\n\nint main() {\n    $0\n    return 0;\n}\n' },
+  'int main() { … }'
+)
+add(
+  'cpp.fastio',
+  'Fast Input and Output',
+  '快速输入输出',
+  { kind: 'insert', template: 'std::ios::sync_with_stdio(false);\nstd::cin.tie(nullptr);\n$0' },
+  'sync_with_stdio(false)'
+)
+add('cpp.for', 'for Loop', 'for 循环', { kind: 'insert', template: 'for (${1:int} ${2:i} = 0; ${2:i} < ${3:n}; ++${2:i}) {\n    $0\n}' }, 'for (int i = 0; i < n; ++i)')
+add('cpp.forRange', 'Range-based for', '范围 for 循环', { kind: 'insert', template: 'for (${1:const auto&} ${2:x} : ${3:items}) {\n    $0\n}' }, 'for (auto& x : xs)')
+add('cpp.while', 'while Loop', 'while 循环', { kind: 'insert', template: 'while (${1:condition}) {\n    $0\n}' }, 'while (…)')
+add('cpp.if', 'if / else', 'if / else', { kind: 'insert', template: 'if (${1:condition}) {\n    $2\n} else {\n    $0\n}' }, 'if (…) else')
+add('cpp.switch', 'switch', 'switch', { kind: 'insert', template: 'switch (${1:value}) {\ncase ${2:0}:\n    $3\n    break;\ndefault:\n    $0\n    break;\n}' }, 'switch (…)')
+add('cpp.function', 'Function', '函数', { kind: 'insert', template: '${1:int} ${2:name}(${3:int x}) {\n    $0\n}' }, 'int f(int x)')
+add('cpp.template', 'Function Template', '函数模板', { kind: 'insert', template: 'template <typename ${1:T}>\n${2:T} ${3:name}(${4:const T& x}) {\n    $0\n}' }, 'template <typename T>')
+add(
+  'cpp.class',
+  'Class',
+  '类',
+  { kind: 'insert', template: 'class ${1:Name} {\npublic:\n    ${1:Name}($2);\n\nprivate:\n    $0\n};' },
+  'class Name { … };'
+)
+add('cpp.struct', 'Struct', '结构体', { kind: 'insert', template: 'struct ${1:Point} {\n    ${2:double} ${3:x};\n    $0\n};' }, 'struct Point { … };')
+add(
+  'cpp.readVector',
+  'Read n Numbers',
+  '读入 n 个数',
+  { kind: 'insert', template: 'int ${1:n};\nstd::cin >> ${1:n};\nstd::vector<${2:int}> ${3:a}(${1:n});\nfor (auto& x : ${3:a}) std::cin >> x;\n$0' },
+  'std::cin >> n; vector a(n)'
+)
+add('cpp.sort', 'Sort with a Comparison', '自定义排序', { kind: 'insert', template: 'std::sort(${1:a}.begin(), ${1:a}.end(), [](const auto& ${2:x}, const auto& ${3:y}) {\n    return ${2:x} < ${3:y};\n});\n$0' }, 'std::sort(…, lambda)')
+add('cpp.map', 'Loop over a Map', '遍历 map', { kind: 'insert', template: 'for (const auto& [${1:key}, ${2:value}] : ${3:counts}) {\n    $0\n}' }, 'for (auto& [k, v] : m)')
+add('cpp.cout', 'Print', '输出', { kind: 'insert', template: 'std::cout << ${1:x} << \'\\n\';\n$0' }, 'std::cout << x')
+add('cpp.headerGuard', 'Header Guard', '头文件保护', { kind: 'insert', template: '#pragma once\n\n$0' }, '#pragma once')
+
+export const PYTHON_TEMPLATES: (string | null)[] = [
+  'py.main', 'py.def', 'py.class', 'py.dataclass', null,
+  'py.forRange', 'py.forEnumerate', 'py.while', 'py.if', 'py.try', null,
+  'py.listComp', 'py.dictComp', 'py.lambda', 'py.fprint', null,
+  'py.withOpen', 'py.input', 'py.argparse', 'py.timer', null,
+  'py.numpy', 'py.plot'
+]
+
+export const CPP_TEMPLATES: (string | null)[] = [
+  'cpp.program', 'cpp.fastio', 'cpp.headerGuard', null,
+  'cpp.for', 'cpp.forRange', 'cpp.while', 'cpp.if', 'cpp.switch', null,
+  'cpp.function', 'cpp.template', 'cpp.class', 'cpp.struct', null,
+  'cpp.readVector', 'cpp.sort', 'cpp.map', 'cpp.cout'
+]
+
+/** Every aid, for tests. */
+export function allFormatEntries(): readonly FormatEntry[] {
+  return entries
+}
+
+/** A label in the interface language. */
+export function labelIn(label: Label, locale: string): string {
+  return locale.startsWith('zh') ? label.zh : label.en
+}
+
+/** How an aid is named in a menu or a tooltip: its name and what it writes. */
+export function describeEntry(entry: FormatEntry, locale: string): string {
+  const name = labelIn(entry.label, locale)
+  return entry.syntax && entry.syntax !== name ? `${name}    ${entry.syntax}` : name
+}

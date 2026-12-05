@@ -19,7 +19,7 @@ import {
   lineNumbers
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
@@ -45,6 +45,8 @@ import type { LineBreak } from '../editor/lineBreaks'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
+import { applyFormatById } from '../editor/formatting'
+import { FormatBar } from './FormatBar'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import type { SaveState } from '../editor/saver'
@@ -165,7 +167,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const kindRef = useRef<FileKind>(fileKind(path))
   const languageRef = useRef<Extension>([])
   const mode = useMode(api.id)
-  const { inlineTitle: showTitle, noteLineNumbers, mathSnippets: snippetsOn, codeCompletion } = useSettings()
+  const {
+    inlineTitle: showTitle,
+    noteLineNumbers,
+    mathSnippets: snippetsOn,
+    codeCompletion,
+    formatBar: showFormatBar
+  } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
@@ -538,6 +546,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     }
   }
 
+  const applyFormat = useCallback((id: string) => {
+    documentRef.current?.edit((state) => applyFormatById(state, id, kindRef.current))
+  }, [])
+  const kind = fileKind(path)
+  const barKind = kind === 'markdown' || kind === 'latex' ? kind : null
+
   return (
     <div
       className="editor-panel"
@@ -571,7 +585,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           <p className="muted">{load.message}</p>
         </div>
       )}
-      <div className="editor-host" ref={host} hidden={load.kind === 'failed'} />
+      <div className="editor-body" hidden={load.kind === 'failed'}>
+        <div className="editor-host" ref={host} />
+        {barKind && showFormatBar && load.kind === 'ready' && <FormatBar kind={barKind} onApply={applyFormat} />}
+      </div>
     </div>
   )
 }

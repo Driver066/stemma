@@ -65,6 +65,8 @@ export interface Settings {
   noteLineNumbers: boolean
   /** Whether links to a renamed or moved file are changed to follow it. */
   updateLinks: boolean
+  /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
+  formatBar: boolean
   /**
    * The color that marks other occurrences of the selected text, as
    * `#rrggbb`. Null uses the color that comes with the light or dark look.
@@ -132,6 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineTitle: true,
   noteLineNumbers: false,
   updateLinks: true,
+  formatBar: true,
   matchColor: null,
   mathSnippets: true,
   codeCompletion: true,
@@ -200,6 +203,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
     updateLinks: typeof input.updateLinks === 'boolean' ? input.updateLinks : base.updateLinks,
+    formatBar: flag(input.formatBar, base.formatBar),
     matchColor:
       input.matchColor === null
         ? null

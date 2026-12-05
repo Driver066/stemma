@@ -23,7 +23,8 @@ export interface WorkspaceHandle extends TabsHandle {
 interface WorkspaceProps {
   /** Absolute path of the workspace, used to keep one saved layout per folder. */
   root: string
-  onActiveFileChange(path: string | null): void
+  /** The file in the active tab, and the tab's id. */
+  onActiveFileChange(path: string | null, tabId: string | null): void
 }
 
 const components = { editor: EditorPanel, settings: SettingsPanel, image: ImagePanel, pdf: PdfPanel }
@@ -130,7 +131,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           const moved = current === null ? null : pathAfterMove(current, from, to)
           if (moved !== null) panel.api.updateParameters({ path: moved })
         }
-        onActiveFileChange(activeFile())
+        onActiveFileChange(activeFile(), apiRef.current?.activePanel?.id ?? null)
         saveLayout.current()
       },
       closePath(path) {
@@ -168,10 +169,10 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       }, 300)
     }
     const layoutSubscription = api.onDidLayoutChange(() => saveLayout.current())
-    const activeSubscription = api.onDidActivePanelChange(() => onActiveFileChange(activeFile()))
+    const activeSubscription = api.onDidActivePanelChange(() => onActiveFileChange(activeFile(), api.activePanel?.id ?? null))
     // A closed tab's editing mode is not kept.
     const removeSubscription = api.onDidRemovePanel((panel) => forgetMode(panel.id))
-    onActiveFileChange(activeFile())
+    onActiveFileChange(activeFile(), api.activePanel?.id ?? null)
 
     disposers.current = [
       () => layoutSubscription.dispose(),

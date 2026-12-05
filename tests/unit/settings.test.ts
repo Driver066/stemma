@@ -22,6 +22,7 @@ describe('normalizeSettings', () => {
       inlineTitle: false,
       noteLineNumbers: true,
       updateLinks: false,
+      formatBar: false,
       matchColor: '#ffcc00',
       mathSnippets: false,
       codeCompletion: false,
