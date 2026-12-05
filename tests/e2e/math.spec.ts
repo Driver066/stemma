@@ -142,7 +142,8 @@ test('shows the formula being typed inside a line above it', async () => {
   await expect(tooltip().locator('annotation')).toHaveText('F = ma')
   const above = await tooltip().boundingBox()
   const source = await panel().locator('.cm-math-source').first().boundingBox()
-  expect(above!.y + above!.height).toBeLessThanOrEqual(source!.y + 1)
+  // Within a rounding of the line box, which differs between systems' fonts.
+  expect(above!.y + above!.height).toBeLessThanOrEqual(source!.y + 2)
 
   // It follows the typing.
   await page.keyboard.type('c')

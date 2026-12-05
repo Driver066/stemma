@@ -191,13 +191,34 @@ let active: ActiveRun | null = null
 function kill(child: ChildProcess): void {
   if (child.pid === undefined) return
   try {
-    if (isWindows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'])
+    if (isWindows) killTreeOnWindows(child.pid)
     // The child leads its own process group, so this reaches its children too.
     else process.kill(-child.pid, 'SIGKILL')
   } catch {
     // The group is gone already.
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
+}
+
+/**
+ * Windows has no process groups, and `taskkill /T` cannot follow a
+ * program's children once the program itself has exited. A child still
+ * names the process that started it, though, so the tree is found by that.
+ */
+function killTreeOnWindows(pid: number): void {
+  const script = [
+    `$ids = @(${pid})`,
+    '$all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId)',
+    'for ($i = 0; $i -lt $ids.Count; $i++) {',
+    '  foreach ($p in $all) { if ($p.ParentProcessId -eq $ids[$i] -and $ids -notcontains $p.ProcessId) { $ids += $p.ProcessId } }',
+    '}',
+    'foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }'
+  ].join('\n')
+  const killer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    stdio: 'ignore',
+    windowsHide: true
+  })
+  killer.on('error', () => undefined)
 }
 
 /** Starts that are under way, one after the other. */

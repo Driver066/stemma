@@ -21,7 +21,7 @@ const windows = process.platform === 'win32'
 const shell = {
   sumAndFolder: windows ? '"sum: $(6*7)"; Split-Path -Leaf $PWD' : 'echo "sum: $((6*7))"; basename "$PWD"',
   python: windows ? 'python' : 'python3',
-  savePid: (file: string) => (windows ? `Set-Content -Path "${file}" -Value $PID` : `echo $$ > "${file}"`),
+  savePid: (file: string) => (windows ? `Set-Content -Path "${file}" -Value $PID -Encoding ascii` : `echo $$ > "${file}"`),
   // About 4 MB of output.
   flood: windows
     ? "[Console]::Out.Write(('0123456789abcdef' + [Environment]::NewLine) * 250000); 'flood-done'"
