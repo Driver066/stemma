@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
 import { StateField } from '@codemirror/state'
-import type { EditorState, Extension, Range } from '@codemirror/state'
+import type { EditorState, Extension, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, showTooltip, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import katex from 'katex'
@@ -59,7 +59,12 @@ class MathWidget extends WidgetType {
     /** For a preview in a quote or a callout, how it joins the box around it. */
     private readonly frame: Frame | null = null,
     /** What is wrong with the working in it, if a step check marked it. */
-    private readonly flag: Flag | null = null
+    private readonly flag: Flag | null = null,
+    /**
+     * For a block indented into a list item, its indentation: the formula
+     * is shown that far in, as part of the item.
+     */
+    private readonly indent = ''
   ) {
     super()
   }
@@ -73,18 +78,34 @@ class MathWidget extends WidgetType {
       other.frame?.className === this.frame?.className &&
       other.frame?.style === this.frame?.style &&
       other.flag?.message === this.flag?.message &&
-      other.flag?.warning === this.flag?.warning
+      other.flag?.warning === this.flag?.warning &&
+      other.indent === this.indent
     )
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const node = this.formula(view)
+    const node = this.indented(this.formula(view))
     if (!this.frame) return node
     const frame = document.createElement('div')
     frame.className = this.frame.className
     frame.setAttribute('style', this.frame.style)
     frame.append(node)
     return frame
+  }
+
+  /**
+   * The formula behind its indentation, written out as the same spaces as
+   * in the note so that it lines up with the item's text and its source.
+   */
+  private indented(formula: HTMLElement): HTMLElement {
+    if (!this.indent) return formula
+    const row = document.createElement('div')
+    row.className = 'cm-math-indented'
+    const space = document.createElement('span')
+    space.className = 'cm-math-indent'
+    space.textContent = this.indent
+    row.append(space, formula)
+    return row
   }
 
   private formula(view: EditorView): HTMLElement {
@@ -104,7 +125,7 @@ class MathWidget extends WidgetType {
         if (event.button !== 0) return
         event.preventDefault()
         const position = view.posAtDOM(node)
-        view.dispatch({ selection: { anchor: position + (this.display ? 2 : 1) } })
+        view.dispatch({ selection: { anchor: position + this.indent.length + (this.display ? 2 : 1) } })
         view.focus()
       })
     }
@@ -171,25 +192,30 @@ function build(state: EditorState): DecorationSet {
       if (tex.trim() === '') return
       const display = marks[0].to - marks[0].from === 2
 
-      // A block can be replaced as a block only if it has its lines to itself.
-      const ownLines =
-        ref.name === 'BlockMath' && doc.lineAt(from).from === from && doc.lineAt(to).to === to
+      // A block can be replaced as a block only if it has its lines to
+      // itself. One indented into a list item has them too, after its
+      // indentation, and is shown as far in.
+      const start = doc.lineAt(from)
+      const lead = doc.sliceString(start.from, from)
+      const ownLines = ref.name === 'BlockMath' && /^[ \t]*$/.test(lead) && doc.lineAt(to).to === to
+      const indent = ownLines ? lead : ''
+      const blockFrom = from - indent.length
       // In a quote or a callout, a block starts after the quote marks but
       // still ends its last line, so its preview can go below it.
       const endsLine = ref.name === 'BlockMath' && doc.lineAt(to).to === to
 
-      if (touched(from, to)) {
+      if (touched(blockFrom, to)) {
         const source = Decoration.mark({ class: 'cm-math-source' })
         pieces[0][0] = from
         pieces[pieces.length - 1][1] = to
-        for (const [start, end] of pieces) {
+        for (const [start, end] of indent ? withoutIndent(doc, pieces, indent.length) : pieces) {
           if (end > start) decorations.push(source.range(start, end))
         }
         if (endsLine) {
           const frame = ownLines ? null : frameAt(state, to)
           decorations.push(
             Decoration.widget({
-              widget: new MathWidget(tex, true, true, true, frame),
+              widget: new MathWidget(tex, true, true, true, frame, null, indent),
               block: true,
               side: 1
             }).range(to)
@@ -198,15 +224,39 @@ function build(state: EditorState): DecorationSet {
       } else {
         decorations.push(
           Decoration.replace({
-            widget: new MathWidget(tex, display, ownLines, false, null, flagOf(from, to)),
+            widget: new MathWidget(tex, display, ownLines, false, null, flagOf(from, to), indent),
             block: ownLines
-          }).range(from, to)
+          }).range(blockFrom, to)
         )
       }
       return false
     }
   })
   return Decoration.set(decorations, true)
+}
+
+/**
+ * Ranges of a block's source without the indentation that puts its lines
+ * into a list item, so that the lines stay as far in as the item's text and
+ * only the formula's own indentation takes the width of code.
+ */
+function withoutIndent(doc: Text, pieces: [number, number][], indent: number): [number, number][] {
+  const ranges: [number, number][] = []
+  for (const [from, to] of pieces) {
+    let at = from
+    while (at < to) {
+      const line = doc.lineAt(at)
+      let start = at
+      if (start === line.from) {
+        const spaces = /^[ \t]*/.exec(line.text)?.[0].length ?? 0
+        start += Math.min(spaces, indent)
+      }
+      const end = Math.min(line.to, to)
+      if (end > start) ranges.push([start, end])
+      at = line.to + 1
+    }
+  }
+  return ranges
 }
 
 /** The source of the formula inside a line that holds the cursor, and where it starts. */
@@ -322,6 +372,9 @@ export const mathPreview: Extension = [
       cursor: 'text'
     },
     'span.cm-math-display': { display: 'inline-block', width: '100%' },
+    '.cm-math-indented': { display: 'flex', alignItems: 'stretch' },
+    '.cm-math-indent': { whiteSpace: 'pre', flex: 'none' },
+    '.cm-math-indented > .cm-math': { flex: '1 1 auto', minWidth: '0' },
     // Line spacing meant for prose pulls a formula's rows apart.
     '.cm-math .katex-display': { margin: '0' },
     '.cm-math-preview': {

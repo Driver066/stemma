@@ -132,6 +132,49 @@ test('reads a quote mark in a formula as the quote it is in, and a greater-than 
 })
 
 
+test('shows a block formula indented under a list item as part of the item', async () => {
+  const note = [
+    '- Bayes',
+    '    - The rule:',
+    '      $$',
+    '      P(A \\mid B) = \\frac{P(B \\mid A)}{P(B)}',
+    '      $$',
+    '',
+    '$$',
+    'x',
+    '$$',
+    '',
+    'last line',
+    ''
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'math.md'), note)
+  await treeItem('math.md').click()
+  await panel().getByText('last line').click()
+
+  // Typeset as a block of its own, as far in as its indentation.
+  await expect(block()).toHaveCount(2)
+  const left = async (locator: ReturnType<typeof block>): Promise<number> =>
+    (await locator.boundingBox())?.x ?? NaN
+  const indent = panel().locator('.cm-math-indent')
+  await expect(indent).toHaveCount(1)
+  expect(await left(block().first())).toBeGreaterThan((await left(block().nth(1))) + 10)
+  // No line of spaces is left above it.
+  const item = await panel().locator('.cm-line', { hasText: 'The rule:' }).boundingBox()
+  const formula = await block().first().boundingBox()
+  expect(formula!.y - (item!.y + item!.height)).toBeLessThan(4)
+
+  // While it is edited, its lines start where its first line does, and the
+  // preview is as far in.
+  await block().first().locator('.katex-html').click()
+  await expect(preview()).toHaveCount(1)
+  const lines = panel().locator('.cm-line .cm-math-source')
+  await expect(lines).toHaveCount(3)
+  const starts = await Promise.all([0, 1, 2].map(async (n) => left(lines.nth(n))))
+  expect(Math.abs(starts[1] - starts[0])).toBeLessThan(1)
+  expect(Math.abs(starts[2] - starts[0])).toBeLessThan(1)
+  await expect(preview().locator('xpath=..').locator('.cm-math-indent')).toHaveCount(1)
+})
+
 test('shows the formula being typed inside a line above it', async () => {
   await openNote()
   const tooltip = () => panel().locator('.cm-math-tooltip')

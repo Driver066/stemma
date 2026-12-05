@@ -39,4 +39,13 @@ $$
 \end{aligned}
 $$
 
+Display math in a list: a block indented under an item's text belongs to that item, and is shown indented with it.
+
+- Bayes' theorem
+    - The rule:
+      $$
+      P(A \mid B) = \frac{P(B \mid A) \cdot P(A)}{P(B)}
+      $$
+- The next item
+
 A formula with a mistake (a missing brace), to see how errors show: $\frac{1}{2$
