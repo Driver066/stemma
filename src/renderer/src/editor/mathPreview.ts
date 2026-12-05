@@ -1,11 +1,14 @@
 import { syntaxTree } from '@codemirror/language'
+import { forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, showTooltip, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
+import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
+import { STEP_MARK } from './noteMath'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
 
@@ -28,7 +31,7 @@ function render(tex: string, display: boolean): string {
   const key = (display ? 'D' : 'I') + tex
   let html = rendered.get(key)
   if (html === undefined) {
-    html = katex.renderToString(tex, {
+    html = katex.renderToString(typesetDefinitions(tex), {
       displayMode: display,
       // A formula with a mistake shows the mistake instead of failing.
       throwOnError: false,
@@ -54,7 +57,9 @@ class MathWidget extends WidgetType {
     /** A preview below the source that is being edited. */
     private readonly preview: boolean,
     /** For a preview in a quote or a callout, how it joins the box around it. */
-    private readonly frame: Frame | null = null
+    private readonly frame: Frame | null = null,
+    /** What is wrong with the working in it, if a step check marked it. */
+    private readonly flag: Flag | null = null
   ) {
     super()
   }
@@ -66,7 +71,9 @@ class MathWidget extends WidgetType {
       other.block === this.block &&
       other.preview === this.preview &&
       other.frame?.className === this.frame?.className &&
-      other.frame?.style === this.frame?.style
+      other.frame?.style === this.frame?.style &&
+      other.flag?.message === this.flag?.message &&
+      other.flag?.warning === this.flag?.warning
     )
   }
 
@@ -85,9 +92,12 @@ class MathWidget extends WidgetType {
     node.className = [
       'cm-math',
       this.display ? 'cm-math-display' : 'cm-math-inline',
-      this.preview ? 'cm-math-preview' : ''
+      this.preview ? 'cm-math-preview' : '',
+      this.flag ? 'cm-math-flagged' : '',
+      this.flag?.warning ? 'cm-math-flagged-warning' : ''
     ].join(' ')
     node.innerHTML = render(this.tex, this.display)
+    if (this.flag) node.title = this.flag.message
     if (!this.preview) {
       // A press on a formula puts the cursor into its source.
       node.addEventListener('mousedown', (event) => {
@@ -106,9 +116,34 @@ class MathWidget extends WidgetType {
   }
 }
 
+/** What a step check found in a formula: its messages, and whether they are only warnings. */
+interface Flag {
+  message: string
+  warning: boolean
+}
+
+/** The steps marked wrong, or as holding only for positive values, as ranges with their messages. */
+function flaggedSteps(state: EditorState): { from: number; to: number; message: string; warning: boolean }[] {
+  const flagged: { from: number; to: number; message: string; warning: boolean }[] = []
+  forEachDiagnostic(state, (diagnostic, from, to) => {
+    if (diagnostic.markClass !== STEP_MARK || (diagnostic.severity !== 'error' && diagnostic.severity !== 'warning')) return
+    flagged.push({ from, to, message: diagnostic.message, warning: diagnostic.severity === 'warning' })
+  })
+  return flagged
+}
+
 function build(state: EditorState): DecorationSet {
   const { doc, selection } = state
   const decorations: Range<Decoration>[] = []
+  const flagged = flaggedSteps(state)
+  const flagOf = (from: number, to: number): Flag | null => {
+    const inside = flagged.filter((step) => step.from >= from && step.to <= to)
+    if (inside.length === 0) return null
+    return {
+      message: [...new Set(inside.map((step) => step.message))].join('\n'),
+      warning: inside.every((step) => step.warning)
+    }
+  }
   // True if a cursor or selection is inside the range or touches either end.
   const touched = (from: number, to: number): boolean =>
     selection.ranges.some((range) => range.from <= to && range.to >= from)
@@ -163,7 +198,7 @@ function build(state: EditorState): DecorationSet {
       } else {
         decorations.push(
           Decoration.replace({
-            widget: new MathWidget(tex, display, ownLines, false),
+            widget: new MathWidget(tex, display, ownLines, false, null, flagOf(from, to)),
             block: ownLines
           }).range(from, to)
         )
@@ -249,7 +284,8 @@ const mathField = StateField.define<DecorationSet>({
   update(value, transaction) {
     return transaction.docChanged ||
       transaction.selection ||
-      syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+      syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+      transaction.effects.some((effect) => effect.is(setDiagnosticsEffect))
       ? build(transaction.state)
       : value
   },
@@ -293,6 +329,21 @@ export const mathPreview: Extension = [
       borderRadius: '6px',
       backgroundColor: 'var(--hover)',
       cursor: 'default'
+    },
+    // A formula with a step that looks wrong, while it is shown typeset.
+    '.cm-math-flagged': {
+      textDecoration: 'underline wavy var(--danger)',
+      textDecorationSkipInk: 'none',
+      textUnderlineOffset: '4px'
+    },
+    'div.cm-math-flagged, span.cm-math-display.cm-math-flagged': {
+      textDecoration: 'none',
+      boxShadow: 'inset 3px 0 0 var(--danger)',
+      paddingLeft: '8px'
+    },
+    '.cm-math-flagged-warning': { textDecorationColor: 'var(--icon-orange)' },
+    'div.cm-math-flagged-warning, span.cm-math-display.cm-math-flagged-warning': {
+      boxShadow: 'inset 3px 0 0 var(--icon-orange)'
     },
     '.cm-math .katex-error': { color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: '0.85em' },
     '.cm-math-source, .cm-math-source span': {

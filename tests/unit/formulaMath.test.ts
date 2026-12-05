@@ -68,9 +68,20 @@ describe('evaluate', () => {
   })
 
   it('reads integrals, sums and derivatives but does not work them out', () => {
-    for (const latex of ['\\int_0^1 x\\, dx', '\\sum_{n=1}^{\\infty} a_n', '\\frac{dy}{dx}', '\\nabla V']) {
+    for (const latex of ['\\int x\\, dx', '\\int_0^{\\infty} x\\, dx', '\\sum_{n=1}^{\\infty} a_n', '\\frac{dy}{dx}', '\\nabla V']) {
       expect(() => value(latex, { x: 1, a_n: 1, y: 1, V: 1 }), latex).toThrow(EvalError)
     }
+  })
+
+  it('works out integrals with limits, whose variable needs no value', () => {
+    expect(value('\\int_0^1 (1-2x)^2 \\, dx', {})).toBeCloseTo(1 / 3, 12)
+    expect(value('\\int_0^{\\pi} \\sin t \\, dt', {})).toBeCloseTo(2, 12)
+    expect(value('\\int_a^b x\\, dx', { a: 1, b: 3 })).toBeCloseTo(4, 12)
+  })
+
+  it('reads fractions written without braces', () => {
+    expect(value('\\frac12 m', { m: 4 })).toBe(2)
+    expect(value('\\frac{1}2 + \\tfrac1{4}', {})).toBe(0.75)
   })
 
   it('gives up on what it does not understand', () => {
@@ -252,6 +263,8 @@ describe('calculate', () => {
     expect(evaluateMath('m g h =', known)).toMatchObject({ kind: 'value', text: ' 58.86\\,\\mathrm{J}' })
     // A plain number says nothing about the unit, so none is given.
     expect(evaluateMath('m g h =', quantitiesIn(['m = 2', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3']))).toMatchObject({ text: ' 58.86' })
+    // A definition, `k := 2a`, is a value to work with like `k = 2a`.
+    expect(evaluateMath('3k =', quantitiesIn(['a = 2', 'k := 2a']))).toMatchObject({ text: ' 12' })
     expect(evaluateMath('2\\,\\mathrm{kg} \\cdot 3\\,\\mathrm{m/s} =', new Map())).toMatchObject({
       kind: 'value',
       text: ' 6\\,\\mathrm{kg\\cdot m/s}'

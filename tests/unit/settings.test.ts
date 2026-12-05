@@ -29,6 +29,7 @@ describe('normalizeSettings', () => {
       linkPreview: 'hover',
       matchColor: '#ffcc00',
       mathSnippets: false,
+      checkSteps: false,
       codeCompletion: false,
       builtInSnippets: false,
       autoFraction: false,

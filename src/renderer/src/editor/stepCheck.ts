@@ -1,0 +1,230 @@
+import { syntaxTree } from '@codemirror/language'
+import { linter } from '@codemirror/lint'
+import type { Action, Diagnostic } from '@codemirror/lint'
+import type { EditorState, Extension } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
+import type { SyntaxNode } from '@lezer/common'
+import { checkMath } from '../../../shared/check/steps'
+import type { Finding, MathItem, Sample, StepCache } from '../../../shared/check/steps'
+import { t } from '../i18n'
+import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
+
+/**
+ * Marks the steps of a note's working that look wrong, as found by
+ * `checkMath`: underlined in the source, and with the formula marked where
+ * it is shown typeset. Each mark offers to ignore that math from then on;
+ * a step that only holds for positive values offers to say so in the
+ * section's Given callout, and a likely definition to be marked as one.
+ */
+
+/** A number for a message: three significant digits, without trailing zeros. */
+function shortNumber(value: number): string {
+  if (value === 0) return '0'
+  const text = Math.abs(value) >= 1e5 || Math.abs(value) < 1e-3 ? value.toExponential(2) : value.toPrecision(3)
+  return text.includes('e') ? text.replace(/\.?0+e/, 'e') : text.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+}
+
+function shortValue(value: number | number[]): string {
+  return Array.isArray(value) ? `(${value.map(shortNumber).join(', ')})` : shortNumber(value)
+}
+
+function valuesText(sample: Sample): string {
+  return sample.values.map(([name, value]) => `${name} = ${shortValue(value)}`).join(', ')
+}
+
+/** Inserts `text` after the math that holds `pos`, or on the line before a block of math. */
+function ignoreAction(): Action {
+  return {
+    name: t('steps.ignore'),
+    apply(view, from) {
+      const state = view.state
+      let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1)
+      while (node && node.name !== 'InlineMath' && node.name !== 'BlockMath') node = node.parent
+      if (!node) return
+      if (node.name === 'InlineMath') {
+        view.dispatch({ changes: { from: node.to, insert: IGNORE_MARK }, userEvent: 'input' })
+        return
+      }
+      const line = state.doc.lineAt(node.from)
+      view.dispatch({
+        changes: { from: line.from, insert: quotePrefix(line.text) + IGNORE_MARK + '\n' },
+        userEvent: 'input'
+      })
+    }
+  }
+}
+
+function definitionAction(): Action {
+  return {
+    name: t('steps.makeDefinition'),
+    apply(view, from, to) {
+      if (view.state.sliceDoc(from, to) !== '=') return
+      view.dispatch({ changes: { from, to, insert: ':=' }, userEvent: 'input' })
+    }
+  }
+}
+
+/** The start of the section that holds `pos`: its heading, or null before the first. */
+function headingBefore(state: EditorState, pos: number): SyntaxNode | null {
+  let found: SyntaxNode | null = null
+  syntaxTree(state).iterate({
+    to: pos,
+    enter(ref) {
+      if (HEADING.test(ref.name)) {
+        if (ref.from <= pos) found = ref.node
+        return false
+      }
+      return ref.name === 'Document' ? undefined : false
+    }
+  })
+  return found
+}
+
+/** The first heading after `pos`, or the end of the note. */
+function sectionEnd(state: EditorState, pos: number): number {
+  let end = state.doc.length
+  syntaxTree(state).iterate({
+    from: pos,
+    enter(ref) {
+      if (HEADING.test(ref.name) && ref.from > pos && ref.from < end) end = ref.from
+      return ref.name === 'Document' ? undefined : false
+    }
+  })
+  return end
+}
+
+/**
+ * Says in the section's Given callout that `names` are positive, as
+ * `$m, M > 0$`, and makes the callout under the heading if there is none.
+ */
+export function assumePositive(view: EditorView, pos: number, names: readonly string[]): void {
+  const state = view.state
+  const { doc } = state
+  const math = `$${names.join(', ')} > 0$`
+  const heading = headingBefore(state, pos)
+  const start = heading ? heading.to : 0
+  const end = sectionEnd(state, pos)
+  let callout: SyntaxNode | null = null
+  syntaxTree(state).iterate({
+    from: start,
+    to: end,
+    enter(ref) {
+      if (callout) return false
+      if (ref.name === 'Blockquote' && ref.from >= start && ref.to <= pos) {
+        const line = doc.lineAt(ref.from)
+        if (calloutKindOf(line.text.slice(ref.from - line.from)) === 'given') callout = ref.node
+        return false
+      }
+      return undefined
+    }
+  })
+  if (callout) {
+    const last = doc.lineAt((callout as SyntaxNode).to)
+    const first = doc.lineAt((callout as SyntaxNode).from)
+    const prefix = quotePrefix(first.text).replace(/[ \t]*$/, ' ')
+    view.dispatch({ changes: { from: last.to, insert: `\n${prefix}${math}` }, userEvent: 'input' })
+    return
+  }
+  const block = `> [!given]\n> ${math}`
+  if (heading) {
+    const line = doc.lineAt(heading.to)
+    const next = line.number < doc.lines ? doc.line(line.number + 1).text : ''
+    view.dispatch({ changes: { from: line.to, insert: `\n\n${block}${next.trim() === '' ? '' : '\n'}` }, userEvent: 'input' })
+    return
+  }
+  // Before the first heading: after the front matter, if there is any.
+  const front = /^---\n[\s\S]*?\n---[ \t]*(?:\n|$)/.exec(doc.sliceString(0, Math.min(doc.length, 20000)))
+  const at = front ? front[0].length : 0
+  view.dispatch({ changes: { from: at, insert: `${block}\n\n` }, userEvent: 'input' })
+}
+
+function positiveAction(names: readonly string[]): Action {
+  return {
+    name: t('steps.assumePositive'),
+    apply: (view, from) => assumePositive(view, from, names)
+  }
+}
+
+/** Two sentences, with a space between them unless the first ends with a full-width stop. */
+function sentences(first: string, second: string): string {
+  if (!second) return first
+  return /[。！？]$/.test(first) ? first + second : `${first} ${second}`
+}
+
+/** A finding as a mark on the note. */
+export function diagnosticOf(finding: Finding): Diagnostic {
+  const base = { from: finding.from, to: finding.to, source: t('steps.source'), markClass: STEP_MARK }
+  switch (finding.kind) {
+    case 'unequal': {
+      const head = t(finding.approx ? 'steps.unequal.approx' : 'steps.unequal')
+      const sample = finding.sample
+        ? t('steps.sample', { values: valuesText(finding.sample), left: shortValue(finding.sample.left), right: shortValue(finding.sample.right) })
+        : ''
+      return { ...base, severity: 'error', message: sentences(head, sample), actions: [ignoreAction()] }
+    }
+    case 'not-implied': {
+      const sample = finding.sample ? t('steps.notImplied.sample', { values: valuesText(finding.sample) }) : ''
+      return { ...base, severity: 'error', message: sentences(t('steps.notImplied'), sample), actions: [ignoreAction()] }
+    }
+    case 'negative':
+      return {
+        ...base,
+        severity: 'warning',
+        message: t(finding.names.length > 1 ? 'steps.negative.many' : 'steps.negative', { names: finding.names.join(', ') }),
+        actions: [positiveAction(finding.names), ignoreAction()]
+      }
+    case 'definition':
+      return {
+        ...base,
+        severity: 'hint',
+        message: t('steps.definition', { symbol: finding.symbol }),
+        actions: [definitionAction()]
+      }
+  }
+}
+
+/** The last note checked, so that typing outside its math does not check it again. */
+interface Checked {
+  key: string
+  items: MathItem[]
+  findings: Finding[]
+}
+
+function keyOf(items: readonly MathItem[]): string {
+  return JSON.stringify(items.map(({ latex, section, outer, given, ignored, display }) => [latex, section, outer, given, ignored, display]))
+}
+
+/** Findings of `checked` moved to where the same math is now. */
+function moved(checked: Checked, items: readonly MathItem[]): Finding[] {
+  return checked.findings.map((finding) => {
+    const index = checked.items.findLastIndex((item) => item.from <= finding.from)
+    const shift = index < 0 ? 0 : items[index].from - checked.items[index].from
+    return { ...finding, from: finding.from + shift, to: finding.to + shift }
+  })
+}
+
+/** What steps were found to be, kept for every note: an edit checks again only what it changed. */
+const cache: StepCache = new Map()
+const CACHE_LIMIT = 20000
+
+/** The step marks for notes, while `enabled()` says so. */
+export function stepCheck(enabled: () => boolean): Extension {
+  let last: Checked | null = null
+  return linter(
+    (view) => {
+      if (!enabled()) return []
+      const items = mathItems(view.state)
+      const key = keyOf(items)
+      let findings: Finding[]
+      if (last && last.key === key) {
+        findings = moved(last, items)
+      } else {
+        if (cache.size > CACHE_LIMIT) cache.clear()
+        findings = checkMath(items, cache)
+      }
+      last = { key, items, findings }
+      return findings.map(diagnosticOf)
+    },
+    { delay: 600 }
+  )
+}

@@ -90,6 +90,20 @@ function argumentEnd(tokens: readonly Token[], start: number): number {
   return tokens.length
 }
 
+/** Fractions, whose two arguments may be written without braces, as `\frac12`. */
+const FRACTIONS = new Set(['\\frac', '\\dfrac', '\\tfrac'])
+
+/** The tokens from `start` to `end`, an argument written without braces, in implied braces. */
+function braced(tokens: readonly Token[], start: number, end: number): Token[] {
+  const first = tokens[start]
+  const last = tokens[end - 1]
+  return [
+    { text: '{', from: first.from, to: first.from, implied: true },
+    ...canonicalize(tokens.slice(start, end)),
+    { text: '}', from: last.to, to: last.to, implied: true }
+  ]
+}
+
 /**
  * Writes every argument in braces, so that `x_1`, `x_{1}` and `x_{ 1 }`
  * read the same, and so do `\vec a` and `\vec{a}`.
@@ -99,15 +113,25 @@ export function canonicalize(tokens: readonly Token[]): Token[] {
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]
     out.push(token)
+    if (FRACTIONS.has(token.text)) {
+      // `\frac12` is `\frac{1}{2}`: both arguments may be written without braces.
+      let at = index + 1
+      for (let argument = 0; argument < 2 && at < tokens.length; argument++) {
+        const end = argumentEnd(tokens, at)
+        if (tokens[at].text === '{') out.push(...canonicalize(tokens.slice(at, end)))
+        else out.push(...braced(tokens, at, end))
+        at = end
+      }
+      index = at - 1
+      continue
+    }
     const next = tokens[index + 1]
-    const takesArgument = token.text === '_' || token.text === '^' || ONE_ARGUMENT.has(token.text)
+    // `\sqrt5` is `\sqrt{5}`; `\sqrt[3]{x}` is left as it is.
+    const takesArgument =
+      token.text === '_' || token.text === '^' || ONE_ARGUMENT.has(token.text) || (token.text === '\\sqrt' && next?.text !== '[')
     if (!takesArgument || !next || next.text === '{' || next.text === '}') continue
     const end = argumentEnd(tokens, index + 1)
-    const inner = canonicalize(tokens.slice(index + 1, end))
-    out.push({ text: '{', from: next.from, to: next.from, implied: true })
-    out.push(...inner)
-    const last = tokens[end - 1]
-    out.push({ text: '}', from: last.to, to: last.to, implied: true })
+    out.push(...braced(tokens, index + 1, end))
     index = end - 1
   }
   return out
@@ -242,4 +266,12 @@ export function withLinePrefix(expansion: FormulaExpansion, prefix: string): For
     text: expansion.text.replaceAll('\n', '\n' + prefix),
     stops: expansion.stops.map((stop) => ({ ...stop, from: shift(stop.from), to: shift(stop.to) }))
   }
+}
+
+/**
+ * Math as it is typeset: a definition written `:=` shows as `≔`, with the
+ * colon centred on the equals sign as in print. The source keeps `:=`.
+ */
+export function typesetDefinitions(tex: string): string {
+  return tex.replace(/(?<!\\):=/g, '\\coloneqq ')
 }

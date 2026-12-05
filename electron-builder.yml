@@ -16,6 +16,10 @@ asarUnpack:
 # node-pty comes with prebuilt binaries for Electron's Node API.
 npmRebuild: false
 afterPack: scripts/after-pack.cjs
+# The sandbox's samples, copied into a temporary folder when it opens.
+extraResources:
+  - from: sandbox
+    to: sandbox
 mac:
   # The Icon Composer bundle, compiled by actool into Assets.car, which
   # macOS 26 and later draw in Liquid Glass. Needs full Xcode 26 or later.

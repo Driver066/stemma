@@ -2,6 +2,7 @@ import katex from 'katex'
 import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
+import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
@@ -31,7 +32,7 @@ const escape = (text: string): string =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] as string)
 
 function tex(source: string, displayMode: boolean): string {
-  return katex.renderToString(source, { displayMode, throwOnError: false, output: 'html', strict: false, trust: false })
+  return katex.renderToString(typesetDefinitions(source), { displayMode, throwOnError: false, output: 'html', strict: false, trust: false })
 }
 
 function imageTag(url: string, alt: string, sizeText: string | null): string {

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { isInsideFolder } from './workspace'
 import type { IPty } from 'node-pty'
 import type { TerminalEvent } from '../shared/terminal'
 
@@ -15,6 +16,8 @@ interface Running {
   /** Output sent to the page that it has not yet drawn, in characters. */
   unacknowledged: number
   paused: boolean
+  /** The folder it started in. */
+  cwd: string
 }
 
 const terminals = new Map<number, Running>()
@@ -101,7 +104,7 @@ export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions)
     cwd: cwd ?? os.homedir(),
     env: environment()
   })
-  const running: Running = { pty: process_, unacknowledged: 0, paused: false }
+  const running: Running = { pty: process_, unacknowledged: 0, paused: false, cwd: cwd ?? os.homedir() }
   terminals.set(id, running)
 
   // Output is passed on in batches, so that a flood of it does not flood the page.
@@ -170,4 +173,11 @@ export function killTerminal(id: number): void {
 
 export function killAllTerminals(): void {
   for (const id of [...terminals.keys()]) killTerminal(id)
+}
+
+/** Ends the shells that were started in `folder` or a folder inside it. */
+export function killTerminalsIn(folder: string): void {
+  for (const [id, terminal] of [...terminals]) {
+    if (isInsideFolder(folder, terminal.cwd)) killTerminal(id)
+  }
 }

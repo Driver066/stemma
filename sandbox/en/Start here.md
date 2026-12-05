@@ -1,0 +1,40 @@
+This is a **temporary folder** of guides and samples for Stemma's features. Change, delete and run anything you like.
+
+> [!warning] Deleted when you leave
+> When you press Leave beside "Sandbox" in the title bar, open another folder, or quit Stemma, this folder is deleted with everything you changed in it, and so is its file history. Copy anything you want to keep into a folder of your own first.
+>
+> Settings are not part of the sandbox: it uses your own settings and snippets, and settings you change here stay changed. If you have changed the defaults, some things may look a little different from what the guides say.
+
+## How to use it
+
+Each folder is named for the feature its files let you try. Open a folder, read its Guide, then follow the steps in it with the sample files. Click files in the tree on the left, or press Cmd/Ctrl+P to find them by name.
+
+- [[Guide - Editing modes and live preview|01 Editing modes and live preview]]: the four editing modes, live preview, the title you can edit, the format bar, properties, the word count
+- [[Guide - Math and snippets|02 Math and snippets]]: typeset math, the preview and colors while you type it, LaTeX Suite style snippets, Tab stops
+- [[Guide - Callouts|03 Callouts]]: kinds of callout, folding, callouts in callouts, code and math in callouts
+- [[Guide - Links and pictures|04 Links and pictures]]: `[[wiki links]]` followed and completed, links updated on rename, pictures shown and pasted, previews on hover, backlinks
+- [[Guide - Obsidian syntax|05 Obsidian syntax]]: footnotes, highlights, comments, tags, block ids, HTML
+- [[Guide - Tables|06 Tables]]: tables in live preview, lining up with Tab, adding rows and columns, math in tables
+- [[Guide - Formula library and calculation|07 Formula library and calculation]]: searching and inserting formulas, your own formulas, working out and checking math with units
+- [[Guide - Running code|08 Running code]]: running Python, C and C++ with one key, input, errors linked to their line, code blocks in notes, terminals, completion
+- [[Guide - Notebooks|09 Notebooks]]: `.ipynb` notebooks, kernels, rich output
+- [[Guide - Functions and documentation|10 Functions and documentation]]: the function index, usage cards, offline documentation
+- [[Guide - LaTeX|11 LaTeX]]: building `.tex` files, errors on their lines, SyncTeX both ways, exporting a note to LaTeX
+- [[Guide - PDF|12 PDF]]: reading, searching and marking PDFs, exporting a note to PDF
+- [[Guide - Organizing notes|13 Organizing notes]]: search, outline, links panel, templates, file history
+- [[Guide - Browser|14 Browser]]: the built-in browser, ad blocking, extensions
+
+## Shortcuts that work everywhere
+
+| Shortcut | What it does |
+| --- | --- |
+| Cmd/Ctrl+P | Go to a file by name |
+| Cmd/Ctrl+B | Show or hide the sidebar |
+| Cmd/Ctrl+, | Settings |
+| Cmd/Ctrl+Shift+M | Formula library |
+| Cmd/Ctrl+Shift+D | Offline documentation |
+| Cmd/Ctrl+Enter or F5 | Run the code in front |
+| Cmd/Ctrl+J | Show or hide the output panel |
+| Ctrl+` | Terminal |
+
+On Windows, Cmd is Ctrl.

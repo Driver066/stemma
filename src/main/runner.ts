@@ -242,6 +242,8 @@ export interface RunContext {
 
 interface ActiveRun {
   id: number
+  /** The workspace it was started in. */
+  root: string
   child: ChildProcess | null
   stopped: boolean
   /** Stops the run and resolves when it is over. */
@@ -310,6 +312,7 @@ async function begin(request: RunRequest, context: RunContext): Promise<number> 
   const done = new Promise<void>((resolve) => (over = resolve))
   const run: ActiveRun = {
     id,
+    root: context.root,
     child: null,
     stopped: false,
     stop: () => {
@@ -332,6 +335,11 @@ export function stopRun(id: number): void {
 
 export function stopAllRuns(): void {
   void active?.stop()
+}
+
+/** Stops the run started in the workspace at `root`, if it is the one running. */
+export function stopRunsIn(root: string): void {
+  if (active?.root === root) void active.stop()
 }
 
 /** Sends text to what the running program reads. Null ends its input. */
