@@ -105,12 +105,14 @@ test('asks before closing when changes could not be saved', async () => {
   const panel = editor('README.md')
   await expect(panel.locator('.cm-content')).toContainText('Coursework')
 
+  // The edit comes first: a file with no changes of its own would just
+  // take the new text from the disk, as soon as the change is noticed.
+  await panel.locator('.cm-content').click()
+  await page.keyboard.type('my edit ')
   const file = path.join(workspace, 'README.md')
   await fs.writeFile(file, 'Edited in another app\n')
   const later = new Date(Date.now() + 10_000)
   await fs.utimes(file, later, later)
-  await panel.locator('.cm-content').click()
-  await page.keyboard.type('my edit ')
   await expect(panel.getByRole('alert')).toBeVisible({ timeout: 5000 })
 
   // Answer the confirmation with "Cancel": the window stays open.
