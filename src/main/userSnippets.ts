@@ -58,15 +58,16 @@ export async function openSnippetStore(folder: string): Promise<SnippetStore> {
   return {
     current: () => loaded.state,
     async save(source, variables) {
-      loaded = describeSnippets(source, variables)
-      const state = loaded.state
+      const next = describeSnippets(source, variables)
       const write = queue.then(async () => {
         await writeText(sourceFile, source)
         await writeText(variablesFile, variables)
+        // Only now, so that a failed save leaves the snippets and their functions as they were.
+        loaded = next
       })
       queue = write.catch(() => undefined)
       await write
-      return state
+      return next.state
     },
     call: (index, args) => loaded.runtime.call(index, args)
   }

@@ -108,6 +108,23 @@ describe('loadSnippets', () => {
     expect(loadSnippets('(() => { while (true) {} })()').problems).toEqual([{ kind: 'timeout' }])
   })
 
+  it('reads what the code throws under the time limit, so that a trap in it cannot hang the app', () => {
+    // A getter on the thrown object that never returns.
+    expect(loadSnippets('(() => { throw { get name() { while (true) {} } } })()').problems).toEqual([{ kind: 'timeout' }])
+    // A getter on an entry of the list that throws.
+    const trap = loadSnippets('[{ get trigger() { throw { get message() { while (true) {} } } } }]')
+    expect(trap.problems).toEqual([{ kind: 'timeout' }])
+    // A thrown value that is not an error is told as text.
+    expect(loadSnippets('(() => { throw "nope" })()').problems).toEqual([
+      { kind: 'syntax', line: null, detail: 'Error: nope' }
+    ])
+    // A function that throws such an object fails, and the app goes on.
+    const runtime = loadSnippets('[{trigger: /x/, replacement: () => { throw { get message() { while (true) {} } } }, options: "mA"}]')
+    expect(runtime.call(0, { kind: 'match', groups: ['x'], index: 0, input: 'x' })).toBeNull()
+    // The variables are read the same way.
+    expect(parseVariables('export default (() => { throw { get name() { while (true) {} } } })()').problem?.kind).toBe('variables')
+  })
+
   it('keeps the code away from the app: no require, no process, no eval', () => {
     // require stands in for LaTeX Suite modules and gives nothing that works.
     const required = loadSnippets(
@@ -183,11 +200,29 @@ describe('user snippets in the editor', () => {
     const result = toDefinitions(
       [
         { trigger: { source: '(', flags: '' }, replacement: 'x', options: 'mA' },
-        { trigger: 'a(', replacement: 'x', options: 'rmA', flags: 'i' }
+        { trigger: 'a(', replacement: 'x', options: 'rmA', flags: 'i' },
+        // A pattern written as text, without flags of its own.
+        { trigger: '(', replacement: 'x', options: 'rmA' },
+        // A variable that the given variables fill with a broken pattern.
+        { trigger: '${BAD}x', replacement: 'x', options: 'rmA' },
+        { trigger: '${GOOD}x', replacement: 'x', options: 'rmA' }
       ],
-      () => false
+      () => false,
+      [],
+      { BAD: '(', GOOD: '(?:a|b)' }
     )
-    expect(result.broken).toEqual([0, 1])
+    expect(result.broken).toEqual([0, 1, 2, 3])
+    expect(result.definitions).toHaveLength(1)
+  })
+
+  it('give a function the match where the pattern found it', () => {
+    const runtime = loadSnippets('[{trigger: /xx/, replacement: (m) => m.index + ":" + m.input, options: "mA"}]')
+    const snippets = compileSnippets(toDefinitions(runtime.snippets, runtime.call).definitions)
+    const state = EditorState.create({ doc: '' })
+    expect(
+      findSnippet(snippets, { before: 'prefix xx', after: '', mode: 'inline', auto: true, context: { state, pos: 0 } })
+        ?.template
+    ).toBe('7:prefix xx')
   })
 
   it('replace a built-in snippet with the same trigger', () => {
@@ -219,6 +254,17 @@ describe('storing and importing', () => {
     const again = await openSnippetStore(dir)
     expect(again.current().source).toContain('trigger: "a"')
     expect(again.current().variables).toBe('{"${X}": "y"}')
+  })
+
+  it('keeps the snippets in use when a save fails', async () => {
+    const store = await openSnippetStore(dir)
+    await store.save('[{trigger: "a", replacement: () => "first", options: "mA"}]', '')
+    // A folder where the file should be makes the next write fail.
+    await fs.rm(path.join(dir, 'snippets.js'))
+    await fs.mkdir(path.join(dir, 'snippets.js'))
+    await expect(store.save('[{trigger: "b", replacement: () => "second", options: "mA"}]', '')).rejects.toThrow()
+    expect(store.current().source).toContain('first')
+    expect(store.call(0, { kind: 'match', groups: ['a'], index: 0, input: 'a' })).toBe('first')
   })
 
   it('imports the snippets and variables kept in LaTeX Suite data.json', async () => {

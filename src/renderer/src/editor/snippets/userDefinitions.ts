@@ -1,4 +1,5 @@
 import type { SnippetCall, SnippetData } from '../../../../shared/userSnippets'
+import { compileSnippets, SNIPPET_VARIABLES } from './snippet'
 import type { ReplacementContext, SnippetDefinition } from './snippet'
 
 /**
@@ -30,12 +31,14 @@ function fallbackFill(
  * there, through `call`. A function that fails, for example because it
  * uses something of Obsidian's, gives way to the snippets in `fallbacks`
  * for the same trigger, such as the one that comes with the app. A pattern
- * that does not compile is left out and its number in the list is reported.
+ * that does not compile with `variables` filled in, as the snippets in use
+ * are compiled, is left out and its number in the list is reported.
  */
 export function toDefinitions(
   data: readonly SnippetData[],
   call: CallFunction,
-  fallbacks: readonly SnippetDefinition[] = []
+  fallbacks: readonly SnippetDefinition[] = [],
+  variables: Record<string, string> = SNIPPET_VARIABLES
 ): { definitions: SnippetDefinition[]; broken: number[] } {
   const byTrigger = new Map<string, SnippetDefinition[]>()
   for (const fallback of fallbacks) {
@@ -82,10 +85,21 @@ export function toDefinitions(
           const { from, to } = context.state.selection.main
           result = call(replacement.fn, { kind: 'visual', selection: context.state.sliceDoc(from, to) })
         } else {
-          result = call(replacement.fn, { kind: 'match', groups: [...match], index: 0, input: match[0] ?? '' })
+          // The match as the pattern found it, in the text before the cursor.
+          const { index, input } = match as Partial<RegExpExecArray>
+          result = call(replacement.fn, {
+            kind: 'match',
+            groups: [...match],
+            index: typeof index === 'number' ? index : 0,
+            input: typeof input === 'string' ? input : (match[0] ?? '')
+          })
         }
         return result ?? fallbackFill(others, match, context)
       }
+    }
+    if (compileSnippets([definition], variables).length === 0) {
+      broken.push(index)
+      return
     }
     definitions.push(definition)
   })

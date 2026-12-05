@@ -1,3 +1,4 @@
+import { types } from 'node:util'
 import vm from 'node:vm'
 import type { SnippetCall, SnippetData, SnippetProblem } from '../shared/userSnippets'
 
@@ -46,39 +47,103 @@ const SERIALIZE = `(function () {
 
 /** Calls a kept function with arguments built inside the context from JSON. */
 const CALL = `globalThis.__call = function (index, json) {
-  var args = JSON.parse(json)
-  var result
-  if (args.kind === 'visual') result = globalThis.__functions[index](args.selection)
-  else {
-    var match = args.groups.slice()
-    match.index = args.index
-    match.input = args.input
-    result = globalThis.__functions[index](match)
+  try {
+    var args = JSON.parse(json)
+    var result
+    if (args.kind === 'visual') result = globalThis.__functions[index](args.selection)
+    else {
+      var match = args.groups.slice()
+      match.index = args.index
+      match.input = args.input
+      result = globalThis.__functions[index](match)
+    }
+    return typeof result === 'string' ? result : false
+  } catch (e) {
+    return null
   }
-  return typeof result === 'string' ? result : false
 }`
 
-function lineOf(error: unknown, file = FILE): number | null {
-  // An error thrown inside the context is not an Error of this one.
-  const stack = typeof error === 'object' && error !== null ? String((error as { stack?: unknown }).stack ?? '') : ''
-  const found = new RegExp(`${file.replace('.', '\\.')}:(\\d+)`).exec(stack)
+/** An exception, as text read inside the context. */
+interface Failure {
+  name: string
+  message: string
+  stack: string
+}
+
+/**
+ * Describes the exception in `__thrown` as JSON. It runs inside the context
+ * under the time limit, because reading an object that the code threw can
+ * run more of that code, such as a getter that never returns.
+ */
+const DESCRIBE = `(function () {
+  var e = globalThis.__thrown
+  globalThis.__thrown = undefined
+  try {
+    if (e !== null && (typeof e === 'object' || typeof e === 'function')) {
+      var name = e.name, message = e.message, stack = e.stack
+      return JSON.stringify({
+        name: typeof name === 'string' ? name : 'Error',
+        message: String(message),
+        stack: typeof stack === 'string' ? stack : ''
+      })
+    }
+    return JSON.stringify({ name: 'Error', message: String(e), stack: '' })
+  } catch (x) {
+    return JSON.stringify({ name: 'Error', message: 'an error that cannot be read', stack: '' })
+  }
+})()`
+
+/**
+ * Runs `code`, statements that may run the user's code, in the context.
+ * Gives what it threw, read inside the context, or null. A syntax error
+ * and running out of time are thrown, as errors of the app's own.
+ */
+function runGuarded(
+  context: vm.Context,
+  code: string,
+  options: { filename?: string; lineOffset?: number; timeout: number }
+): Failure | null {
+  // `try` shares the code's first line, so that its line numbers stay as they are.
+  const script = new vm.Script(`globalThis.__thrown = undefined; try { ${code}\n; 'done' } catch (e) { globalThis.__thrown = e; 'thrown' }`, {
+    filename: options.filename,
+    lineOffset: options.lineOffset
+  })
+  const outcome: unknown = script.runInContext(context, { timeout: options.timeout })
+  if (outcome !== 'thrown') return null
+  return JSON.parse(textFrom(context, DESCRIBE, options.timeout)) as Failure
+}
+
+/**
+ * Reads text that code in the context built, under the time limit. Anything
+ * but text is refused unread, since even turning it into text runs its code.
+ */
+function textFrom(context: vm.Context, expression: string, timeout: number): string {
+  const guarded = `(function () { try { var v = ${expression}; return typeof v === 'string' ? v : null } catch (e) { return null } })()`
+  const value: unknown = vm.runInContext(guarded, context, { timeout })
+  if (typeof value !== 'string') throw new Error('the snippets changed what the app reads back')
+  return value
+}
+
+function lineOf(failure: Failure | Error, file = FILE): number | null {
+  const found = new RegExp(`${file.replace('.', '\\.')}:(\\d+)`).exec(failure.stack ?? '')
   return found ? Number(found[1]) : null
 }
 
-function messageOf(error: unknown): string {
-  if (error instanceof Error || (typeof error === 'object' && error !== null && 'message' in error)) {
-    const { name, message } = error as { name?: unknown; message?: unknown }
-    return `${typeof name === 'string' ? name : 'Error'}: ${String(message)}`
-  }
-  return String(error)
+function messageOf(failure: Failure | Error): string {
+  return `${failure.name}: ${failure.message}`
 }
 
+/*
+ * Only errors of Node's own get out of the context: a syntax error found
+ * before the code runs, and the end of the time limit. Whatever the code
+ * throws is caught inside it.
+ */
 function isTimeout(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: unknown }).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT'
-  )
+  return types.isNativeError(error) && (error as { code?: unknown }).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT'
+}
+
+function hostError(error: unknown): Error {
+  return types.isNativeError(error) ? error : new Error('unknown error')
 }
 
 const EXPORT = /^[ \t]*export[ \t]+default[ \t]+/m
@@ -127,22 +192,27 @@ export function loadSnippets(source: string): SnippetRuntime {
   try {
     vm.runInContext(REQUIRE, context)
     // The file starts on the second line, so lines are counted from -1.
-    new vm.Script(`globalThis.__snippets = ${snippetExpression(source)}`, {
+    const failure = runGuarded(context, `globalThis.__snippets = ${snippetExpression(source)}`, {
       filename: FILE,
-      lineOffset: -1
-    }).runInContext(context, { timeout: READ_TIMEOUT })
+      lineOffset: -1,
+      timeout: READ_TIMEOUT
+    })
+    if (failure) return { ...none, problems: [{ kind: 'syntax', line: lineOf(failure), detail: messageOf(failure) }] }
   } catch (error) {
     if (isTimeout(error)) return { ...none, problems: [{ kind: 'timeout' }] }
-    return { ...none, problems: [{ kind: 'syntax', line: lineOf(error), detail: messageOf(error) }] }
+    const failure = hostError(error)
+    return { ...none, problems: [{ kind: 'syntax', line: lineOf(failure), detail: messageOf(failure) }] }
   }
 
   let raw: string
   try {
-    raw = vm.runInContext(SERIALIZE, context, { timeout: READ_TIMEOUT }) as string
-    vm.runInContext(CALL, context, { timeout: READ_TIMEOUT })
+    const failure = runGuarded(context, `globalThis.__serialized = ${SERIALIZE}`, { timeout: READ_TIMEOUT })
+    if (failure) return { ...none, problems: [{ kind: 'syntax', line: null, detail: messageOf(failure) }] }
+    raw = textFrom(context, 'globalThis.__serialized', READ_TIMEOUT)
+    vm.runInContext(CALL, context)
   } catch (error) {
     if (isTimeout(error)) return { ...none, problems: [{ kind: 'timeout' }] }
-    return { ...none, problems: [{ kind: 'syntax', line: null, detail: messageOf(error) }] }
+    return { ...none, problems: [{ kind: 'syntax', line: null, detail: messageOf(hostError(error)) }] }
   }
   if (raw === 'null') return { ...none, problems: [{ kind: 'notArray' }] }
 
@@ -161,8 +231,9 @@ export function loadSnippets(source: string): SnippetRuntime {
         context,
         { timeout: CALL_TIMEOUT }
       )
-      return typeof result === 'string' ? result : false
+      return typeof result === 'string' || result === null ? result : false
     } catch {
+      // Out of time; nothing the code made reaches here.
       return null
     }
   }
@@ -182,14 +253,22 @@ export function parseVariables(text: string): { variables: Record<string, string
     microtaskMode: 'afterEvaluate'
   })
   let raw: string
+  const fail = (failure: Failure | Error, timeout = false): ReturnType<typeof parseVariables> => {
+    const line = lineOf(failure, 'snippet-variables.js')
+    const detail = timeout ? 'timeout' : messageOf(failure)
+    return { variables: {}, problem: { kind: 'variables', detail: line === null ? detail : `${line}: ${detail}` } }
+  }
   try {
     vm.runInContext(REQUIRE, context)
-    new vm.Script(`globalThis.__variables = ${snippetExpression(text)}`, {
+    const failure = runGuarded(context, `globalThis.__variables = ${snippetExpression(text)}`, {
       filename: 'snippet-variables.js',
-      lineOffset: -1
-    }).runInContext(context, { timeout: READ_TIMEOUT })
-    raw = vm.runInContext(
-      `(function () {
+      lineOffset: -1,
+      timeout: READ_TIMEOUT
+    })
+    if (failure) return fail(failure)
+    const reading = runGuarded(
+      context,
+      `globalThis.__read = (function () {
         var v = globalThis.__variables
         if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify({ error: 'not an object' })
         var out = {}
@@ -200,13 +279,12 @@ export function parseVariables(text: string): { variables: Record<string, string
         }
         return JSON.stringify({ variables: out })
       })()`,
-      context,
       { timeout: READ_TIMEOUT }
-    ) as string
+    )
+    if (reading) return fail(reading)
+    raw = textFrom(context, 'globalThis.__read', READ_TIMEOUT)
   } catch (error) {
-    const line = lineOf(error, 'snippet-variables.js')
-    const detail = isTimeout(error) ? 'timeout' : messageOf(error)
-    return { variables: {}, problem: { kind: 'variables', detail: line === null ? detail : `${line}: ${detail}` } }
+    return fail(hostError(error), isTimeout(error))
   }
   const result = JSON.parse(raw) as { error?: string; variables?: Record<string, string> }
   if (result.error !== undefined || !result.variables) {

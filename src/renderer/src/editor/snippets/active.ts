@@ -28,13 +28,14 @@ let cache: { user: UserSnippets; builtIns: boolean; active: ActiveSnippets } | n
 export function getActiveSnippets(): ActiveSnippets {
   const builtIns = getSettings().builtInSnippets
   if (cache && cache.user === user && cache.builtIns === builtIns) return cache.active
-  const { definitions, broken } = toDefinitions(user.snippets, window.stemma.snippets.call, DEFAULT_SNIPPETS)
+  const variables = { ...SNIPPET_VARIABLES, ...user.variableMap }
+  const { definitions, broken } = toDefinitions(user.snippets, window.stemma.snippets.call, DEFAULT_SNIPPETS, variables)
   const builtIn = builtIns ? builtInsBeside(definitions, DEFAULT_SNIPPETS) : []
   const active: ActiveSnippets = {
     user: definitions,
     builtIn,
     broken,
-    compiled: compileSnippets([...definitions, ...builtIn], { ...SNIPPET_VARIABLES, ...user.variableMap })
+    compiled: compileSnippets([...definitions, ...builtIn], variables)
   }
   cache = { user, builtIns, active }
   return active

@@ -209,3 +209,18 @@ test('checks snippets as they are typed and applies them when saved', async () =
   await page.keyboard.press('Tab')
   expect(await saved()).toBe('Work\n\nstart $\\zeta+x^{2}$')
 })
+
+test('keeps snippets that are not saved yet while another settings page is shown', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Your snippets' }).click()
+  await page.keyboard.insertText('[{trigger: "qq", replacement: "\\\\quad", options: "mA"}]')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 1.')
+
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Your snippets' })).toContainText('trigger: "qq"')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 1.')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 1.')
+})

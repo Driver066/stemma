@@ -10,6 +10,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import type { ImportedSnippets, SnippetProblem, UserSnippets } from '../../../shared/userSnippets'
 import { describeError } from '../errors'
 import { saveUserSnippets, useUserSnippets } from '../editor/snippets/active'
+import { SNIPPET_VARIABLES } from '../editor/snippets/snippet'
 import { toDefinitions } from '../editor/snippets/userDefinitions'
 import { editorTheme } from '../editor/theme'
 import { t, useLocale } from '../i18n'
@@ -118,24 +119,31 @@ function describeProblem(problem: SnippetProblem): string {
 
 /** What is wrong with snippets as read, including patterns the page cannot compile. */
 function problemsOf(read: UserSnippets): string[] {
-  const { broken } = toDefinitions(read.snippets, () => false)
+  const { broken } = toDefinitions(read.snippets, () => false, [], { ...SNIPPET_VARIABLES, ...read.variableMap })
   return [
     ...read.problems.map(describeProblem),
     ...broken.map((index) => t('snippets.problem.pattern', { number: String(index + 1) }))
   ]
 }
 
+/**
+ * What was typed here and not saved. It outlives the editor, so that a
+ * visit to another page of the settings does not lose it.
+ */
+let unsaved: { source: string; variables: string; imported: ImportedSnippets | null } | null = null
+
 /** The user's own snippets: edited here, checked as they are typed, applied when saved. */
 export function SnippetEditor() {
   useLocale()
   const stored = useUserSnippets()
-  const [source, setSource] = useState(stored.source)
-  const [variables, setVariables] = useState(stored.variables)
+  const [source, setSource] = useState(unsaved?.source ?? stored.source)
+  const [variables, setVariables] = useState(unsaved?.variables ?? stored.variables)
   const [checked, setChecked] = useState<UserSnippets>(stored)
-  const [imported, setImported] = useState<ImportedSnippets | null>(null)
+  const [imported, setImported] = useState<ImportedSnippets | null>(unsaved?.imported ?? null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const dirty = source !== stored.source || variables !== stored.variables
+  unsaved = dirty ? { source, variables, imported } : null
 
   // Snippets saved elsewhere replace what is shown, unless it was changed here.
   const previous = useRef(stored)
