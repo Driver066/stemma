@@ -39,6 +39,22 @@ export interface TexProfile {
   callouts: string
 }
 
+/** Chinese, Japanese or Korean characters, including their full-width punctuation. */
+const CJK = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/
+
+export const hasCjk = (text: string): boolean => CJK.test(text)
+
+/**
+ * Whether a document made with `profile` can show Chinese, Japanese or
+ * Korean text. Without a package for it, such as ctex, XeLaTeX leaves the
+ * characters out and pdfLaTeX stops. Only the body is up to the document
+ * that takes it in.
+ */
+export function handlesCjk(profile: TexProfile): boolean {
+  if (!profile.standalone) return true
+  return /ctex|xeCJK|CJK|luatexja|kotex/i.test(`${profile.documentClass}\n${profile.classOptions}\n${profile.preamble}`)
+}
+
 /** The first line of the comment that says a file was made by an export, and may be made again. */
 export const EXPORT_MARK = '% Made by Stemma from '
 

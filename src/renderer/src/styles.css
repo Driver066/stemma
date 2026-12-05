@@ -3220,8 +3220,15 @@ button.link-preview-title:hover { color: var(--accent); }
   cursor: crosshair;
 }
 
-/* pdf.js's toolbar of a selected mark: its icons sit inside their buttons. */
-.pdf-panel .editToolbar .basic::before {
+/*
+ * pdf.js's toolbar of a selected mark: its icons sit inside their buttons.
+ * As pdf.js leaves them, inline in a button, they drop below it and the
+ * delete button shows empty; the selector outweighs pdf.js's own.
+ */
+.pdf-panel .annotationEditorLayer :is(.inkEditor, .highlightEditor, .freeTextEditor, .stampEditor, .signatureEditor)
+  .editToolbar
+  .buttons
+  .basic::before {
   display: block;
   -webkit-mask-size: 16px 16px;
   mask-size: 16px 16px;

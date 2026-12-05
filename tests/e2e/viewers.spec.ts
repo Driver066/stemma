@@ -229,3 +229,29 @@ test('saves a pen stroke still being drawn when the window closes', async () => 
   await windowClosed
   expect(/\/Subtype\s*\/Ink/.test((await fs.readFile(file)).toString('latin1'))).toBe(true)
 })
+
+test('shows the delete icon in the toolbar of a selected mark', async () => {
+  await fs.writeFile(path.join(workspace, 'icons.pdf'), pdf(['Momentum']))
+  await treeItem('icons.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="icons.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  const box = (await viewer.locator('.page[data-page-number="1"]').boundingBox())!
+  await page.mouse.move(box.x + 100, box.y + 300)
+  await page.mouse.down()
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
+  await page.mouse.up()
+  await expect(viewer.locator('.inkEditor')).toHaveCount(1)
+  await viewer.locator('.inkEditor').click()
+  const remove = viewer.locator('.editToolbar .deleteButton')
+  await expect(remove).toBeVisible()
+  // The icon is drawn inside its button: hiding it changes the button's picture.
+  const shown = await remove.screenshot()
+  const hiding = await page.addStyleTag({ content: '.editToolbar .deleteButton::before { visibility: hidden !important; }' })
+  const hidden = await remove.screenshot()
+  expect(shown.equals(hidden)).toBe(false)
+  await hiding.evaluate((style) => (style as HTMLStyleElement).remove())
+  // And it takes the mark away.
+  await remove.click()
+  await expect(viewer.locator('.inkEditor')).toHaveCount(0)
+})
