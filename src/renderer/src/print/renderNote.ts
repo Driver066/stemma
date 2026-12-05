@@ -1,5 +1,6 @@
 import katex from 'katex'
-import type { StateCore, Token } from 'markdown-it'
+import { parse } from 'yaml'
+import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import type { WikiLink } from '../../../shared/links'
@@ -102,12 +103,32 @@ function taskLists(state: StateCore): void {
   }
 }
 
+/**
+ * A line that is only `\newpage`, `\pagebreak` or Obsidian's
+ * `<div style="page-break-after: always"></div>` starts a new page, also
+ * where it ends a paragraph or one follows it.
+ */
+const PAGE_BREAK = /^(?:\\newpage|\\pagebreak|<div\s[^>]*page-break-(?:after|before)[^>]*>\s*<\/div>)$/i
+
+function pageBreak(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
+  if (state.sCount[startLine] - state.blkIndent >= 4) return false
+  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]).trim()
+  if (!PAGE_BREAK.test(text)) return false
+  if (silent) return true
+  const token = state.push('html_block', '', 0)
+  token.content = '<div class="page-break"></div>\n'
+  token.map = [startLine, startLine + 1]
+  state.line = startLine + 1
+  return true
+}
+
 // ------------------------------------------------------------------ Setup
 
 export function renderNote(text: string, context: RenderContext): string {
   const md = noteParser()
   md.core.ruler.push('callouts', callouts(context))
   md.core.ruler.push('task_lists', taskLists)
+  md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
 
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
@@ -156,4 +177,29 @@ export function renderNote(text: string, context: RenderContext): string {
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
 
   return md.render(withoutHidden(text))
+}
+
+/** The note's front matter as a table of its properties, or nothing if it has none. */
+export function propertiesTable(text: string): string {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
+  if (!match) return ''
+  let data: unknown
+  try {
+    data = parse(match[1])
+  } catch {
+    return ''
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return ''
+  const shown = (value: unknown): string =>
+    Array.isArray(value)
+      ? value.map(shown).join(', ')
+      : value instanceof Date
+        ? value.toISOString().slice(0, 10)
+        : typeof value === 'object' && value !== null
+          ? JSON.stringify(value)
+          : String(value ?? '')
+  const rows = Object.entries(data as Record<string, unknown>)
+    .map(([key, value]) => `<tr><th>${escape(key)}</th><td>${escape(shown(value))}</td></tr>`)
+    .join('')
+  return rows ? `<table class="print-properties"><tbody>${rows}</tbody></table>` : ''
 }
