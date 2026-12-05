@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeTex, isExported, noteToTex } from '../../src/shared/texExport'
+import { escapeTex, isExported, noteToTex, texFileName } from '../../src/shared/texExport'
 import { DEFAULT_TEX_PROFILES, calloutEnvironments } from '../../src/shared/texProfiles'
 import type { TexProfile } from '../../src/shared/texProfiles'
 
@@ -7,7 +7,15 @@ const article = DEFAULT_TEX_PROFILES[0]
 const body: TexProfile = { ...article, standalone: false }
 const context = {
   notePath: 'notes/kinematics.md',
-  files: ['notes/kinematics.md', 'attachments/cart.png', 'notes/Other.md', 'notes/plot%1.png'],
+  files: [
+    'notes/kinematics.md',
+    'attachments/cart.png',
+    'notes/Other.md',
+    'notes/plot%1.png',
+    'attachments/Pasted image 20260927025841.png',
+    'attachments/图 1.png',
+    'attachments/a&b~c.png'
+  ],
   calloutTitle: (kind: string) => kind[0].toUpperCase() + kind.slice(1)
 }
 
@@ -94,6 +102,18 @@ describe('noteToTex', () => {
     )
     expect(convert('![[plot%1.png]]', {})).not.toContain('includegraphics')
     expect(convert('See ![[cart.png|200]] here.')).toBe('See \\includegraphics[width=150pt]{../attachments/cart.png} here.')
+
+  })
+
+  it('hands LaTeX a picture name with spaces or Chinese letters as it is', () => {
+    expect(convert('![[Pasted image 20260927025841.png]]', { imageWidth: '' })).toBe(
+      '\\begin{center}\n\\includegraphics{\\detokenize{../attachments/Pasted image 20260927025841.png}}\n\\end{center}'
+    )
+    expect(convert('See ![[图 1.png|200]] here.')).toBe(
+      'See \\includegraphics[width=150pt]{\\detokenize{../attachments/图 1.png}} here.'
+    )
+    expect(convert('![[a&b~c.png]]')).toContain('{\\detokenize{../attachments/a&b~c.png}}')
+    expect(texFileName('../figs/plot-1_a.png')).toBe('../figs/plot-1_a.png')
   })
 
   it('writes wiki links as their text, and leaves out front matter and comments', () => {

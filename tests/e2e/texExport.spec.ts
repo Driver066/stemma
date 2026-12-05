@@ -39,13 +39,14 @@ const NOTE = [
   '- one',
   '- two',
   '',
-  '![[graph.png]]',
+  // A name with a space and Chinese letters, as Obsidian names a pasted picture.
+  '![[图 1.png]]',
   ''
 ].join('\n')
 
 test('exports a note to LaTeX beside it, ready to build', async () => {
   test.setTimeout(240_000)
-  await fs.writeFile(path.join(workspace, 'graph.png'), Buffer.from(PNG, 'base64'))
+  await fs.writeFile(path.join(workspace, '图 1.png'), Buffer.from(PNG, 'base64'))
   await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), NOTE)
   await treeItem('notes').click()
   await treeItem('hw1.md').click()
@@ -60,7 +61,7 @@ test('exports a note to LaTeX beside it, ready to build', async () => {
   expect(tex).toContain('\\section{Problem 1}')
   expect(tex).toContain('about 5\\% of the work')
   expect(tex).toContain('\\begin{theorem}[{Work and energy}]')
-  expect(tex).toContain('\\includegraphics[width=0.8\\linewidth]{../graph.png}')
+  expect(tex).toContain('\\includegraphics[width=0.8\\linewidth]{\\detokenize{../图 1.png}}')
   expect(tex).toContain('Unsaved words.')
   // The LaTeX opens beside the note.
   await expect(page.locator('.dv-groupview')).toHaveCount(2)
