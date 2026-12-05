@@ -3,6 +3,7 @@ import { IPC } from '../shared/api'
 import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { RunEvent } from '../shared/run'
 import type { Settings } from '../shared/settings'
+import type { ServerLanguage } from '../shared/languageServer'
 import type { TerminalEvent } from '../shared/terminal'
 import type { UserSnippets } from '../shared/userSnippets'
 
@@ -57,6 +58,23 @@ const api: StemmaApi = {
       const handler = (_event: Electron.IpcRendererEvent, snippets: UserSnippets): void => listener(snippets)
       ipcRenderer.on(IPC.snippetsChanged, handler)
       return () => ipcRenderer.removeListener(IPC.snippetsChanged, handler)
+    }
+  },
+  languageServer: {
+    start: (language) => ipcRenderer.invoke(IPC.lspStart, language),
+    find: (language) => ipcRenderer.invoke(IPC.lspFind, language),
+    send: (language, message) => ipcRenderer.send(IPC.lspSend, language, message),
+    onMessage: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, language: ServerLanguage, message: string): void =>
+        listener(language, message)
+      ipcRenderer.on(IPC.lspMessage, handler)
+      return () => ipcRenderer.removeListener(IPC.lspMessage, handler)
+    },
+    onExit: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, language: ServerLanguage, crashed: boolean): void =>
+        listener(language, crashed === true)
+      ipcRenderer.on(IPC.lspExit, handler)
+      return () => ipcRenderer.removeListener(IPC.lspExit, handler)
     }
   },
   terminal: {

@@ -72,7 +72,7 @@ function expandHome(command: string): string {
 }
 
 /** Where a command is: itself if it is a path, or else the first match on the PATH. */
-async function locate(command: string, searchPath: string): Promise<string | null> {
+export async function locate(command: string, searchPath: string): Promise<string | null> {
   const expanded = expandHome(command)
   if (expanded.includes('/') || expanded.includes('\\')) {
     return (await isExecutable(expanded)) ? path.resolve(expanded) : null
@@ -108,7 +108,8 @@ function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string | null>
   })
 }
 
-async function environment(): Promise<NodeJS.ProcessEnv> {
+/** The environment programs are started in: the app's own, with the login shell's PATH. */
+export async function environment(): Promise<NodeJS.ProcessEnv> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: await loginShellPath(),

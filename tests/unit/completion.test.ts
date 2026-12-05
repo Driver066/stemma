@@ -11,6 +11,9 @@ vi.mock('../../src/renderer/src/i18n', async () => {
   return { t: createTranslator('en'), translate: () => undefined }
 })
 
+// The language servers live in the main process; these tests are about the editor's own suggestions.
+vi.mock('../../src/renderer/src/editor/languageServer', () => ({ serverSuggestions: async () => null }))
+
 const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion } = await import(
   '../../src/renderer/src/editor/completion'
 )

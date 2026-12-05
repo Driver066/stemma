@@ -27,6 +27,7 @@ import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
+import { onServersChange, serverExtension } from '../editor/languageServer'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
@@ -159,6 +160,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // The kind-specific extensions live in a compartment so that they can be
   // replaced without rebuilding the editor.
   const kindCompartment = useRef(new Compartment()).current
+  // The connection to the language server, once it runs, for Python and C++ files.
+  const serverCompartment = useRef(new Compartment()).current
+  const serverKey = useRef('')
   const titleExtension = useRef(
     inlineTitle({
       label: (field) => translate(field, { 'aria-label': 'editor.title' }),
@@ -251,6 +255,17 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     })
     // The title field may only exist since the line above, so it is set after it.
     view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+    connectServer(view)
+  }
+
+  /** Connects the editor to its language server, or disconnects it, when that changed. */
+  const connectServer = (view: EditorView): void => {
+    const kind = kindRef.current
+    const wanted = getSettings().codeCompletion && (kind === 'python' || kind === 'cpp')
+    const { key, extension } = wanted ? serverExtension(kind, currentPath()) : { key: '', extension: [] }
+    if (key === serverKey.current) return
+    serverKey.current = key
+    view.dispatch({ effects: serverCompartment.reconfigure(extension) })
   }
 
   /**
@@ -262,7 +277,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     const latest = currentPath()
     view.dispatch({ effects: setInlineTitle.of(titleOf(latest)) })
     const kind = fileKind(latest)
-    if (kind === kindRef.current) return
+    if (kind === kindRef.current) {
+      connectServer(view)
+      return
+    }
     kindRef.current = kind
     void languageSupport(kind).then((language) => {
       if (viewRef.current !== view || kindRef.current !== kind) return
@@ -375,6 +393,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                   runExtensions
                 )
               ),
+              serverCompartment.of([]),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
                 if (update.docChanged || update.selectionSet) {
@@ -390,10 +409,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         viewRef.current = view
         documentRef.current = openDocument
         followPath(view)
+        connectServer(view)
+        const stopFollowingServers = onServersChange(() => connectServer(view))
         setLoad({ kind: 'ready' })
         if (api.isActive) view.focus()
 
         cleanup = () => {
+          stopFollowingServers()
           viewRef.current = null
           documentRef.current = null
           // Save what is left before the panel goes away. The editor state

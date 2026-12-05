@@ -23,6 +23,8 @@ import {
   resizeTerminal,
   writeTerminal
 } from './terminal'
+import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
+import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import {
   createEntry,
@@ -97,6 +99,7 @@ function workspaceInfo(root: string): WorkspaceInfo {
 /** Makes `root` the open workspace and reports changes on disk inside it to the page. */
 function setWorkspace(root: string): void {
   stopWatching?.()
+  if (root !== workspaceRoot) stopServers()
   workspaceRoot = root
   stopWatching = watchWorkspace(root, (paths) => {
     mainWindow?.webContents.send(IPC.fsChanged, paths)
@@ -164,8 +167,12 @@ function registerIpc(): void {
   ipcMain.handle(IPC.settingsUpdate, async (_event, change: unknown) => {
     // Applied before anything is awaited, so that two changes arriving close
     // together build on each other instead of one undoing the other.
+    const before = settings
     settings = applyChange(settings, change)
     const stored = settings
+    // A server reads these when it starts, so it starts again with the new ones.
+    if (stored.pythonPath !== before.pythonPath) stopServer('python')
+    if (stored.cppFlags !== before.cppFlags) stopServer('cpp')
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(IPC.settingsChanged, stored)
     }
@@ -288,6 +295,27 @@ function registerIpc(): void {
         if (!event.sender.isDestroyed()) event.sender.send(IPC.terminalEvent, terminalEvent)
       }
     })
+  })
+  ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
+    if (language !== 'python' && language !== 'cpp') return Promise.resolve({ available: false, missing: '' })
+    if (workspaceRoot === null) return Promise.resolve({ available: false, missing: '' })
+    const page = event.sender
+    return startServer(language, {
+      root: workspaceRoot,
+      settings,
+      send: (which, message) => {
+        if (!page.isDestroyed()) page.send(IPC.lspMessage, which, message)
+      },
+      exited: (which, crashed) => {
+        if (!page.isDestroyed()) page.send(IPC.lspExit, which, crashed)
+      }
+    })
+  })
+  ipcMain.handle(IPC.lspFind, (_event, language: unknown) =>
+    language === 'python' || language === 'cpp' ? findServer(language) : null
+  )
+  ipcMain.on(IPC.lspSend, (_event, language: unknown, message: unknown) => {
+    if ((language === 'python' || language === 'cpp') && typeof message === 'string') sendToServer(language, message)
   })
   ipcMain.on(IPC.terminalAck, (_event, id: unknown, length: unknown) => {
     if (typeof id === 'number' && typeof length === 'number') acknowledgeTerminal(id, length)
@@ -680,11 +708,15 @@ function createWindow(): void {
   })
 
   // A reload starts the page afresh, without the terminals it showed.
-  window.webContents.on('did-navigate', () => killAllTerminals())
+  window.webContents.on('did-navigate', () => {
+    killAllTerminals()
+    stopServers()
+  })
 
   window.on('closed', () => {
     // The page that showed the terminals is gone, so their shells end too.
     killAllTerminals()
+    stopServers()
     if (mainWindow === window) mainWindow = null
   })
 
@@ -731,6 +763,7 @@ app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
   killAllTerminals()
+  stopServers()
 })
 
 app.on('window-all-closed', () => {

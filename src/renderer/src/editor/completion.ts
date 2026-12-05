@@ -5,7 +5,8 @@ import {
   completeFromList,
   completionStatus,
   ifNotIn,
-  pickedCompletion
+  pickedCompletion,
+  startCompletion
 } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { EditorState, Prec } from '@codemirror/state'
@@ -13,6 +14,7 @@ import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { codeBlockAt } from './codeRun'
+import { serverSuggestions } from './languageServer'
 import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
@@ -279,14 +281,14 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   const block = codeBlockAt(context.state, context.pos)
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
-  if (block.language === 'cpp') return cppInNote(context)
-  if (block.language === 'python') return pythonInNote(context)
+  if (block.language === 'cpp') return cppLocal(context)
+  if (block.language === 'python') return pythonLocal(context)
   return null
 }
 
-/** C++ in a note: keywords and standard names, and the words of the note. */
-async function cppInNote(context: CompletionContext): Promise<CompletionResult | null> {
-  const results = await Promise.all([cppCompletion(context), cppWords(context)])
+/** Asks every source and gives one result from the start of the word, without the same name twice. */
+async function merged(context: CompletionContext, sources: CompletionSource[]): Promise<CompletionResult | null> {
+  const results = await Promise.all(sources.map((source) => source(context)))
   const found = results.filter((result): result is CompletionResult => result !== null)
   if (found.length === 0) return null
   const from = Math.min(...found.map((result) => result.from))
@@ -298,20 +300,104 @@ async function cppInNote(context: CompletionContext): Promise<CompletionResult |
   return { from, options, validFor: /^\w*$/ }
 }
 
-async function pythonInNote(context: CompletionContext): Promise<CompletionResult | null> {
+/** What the editor knows of Python by itself: the file's names, the built-ins, keywords and a few modules. */
+async function pythonLocal(context: CompletionContext): Promise<CompletionResult | null> {
   python ??= await import('@codemirror/lang-python')
-  const sources = [python.localCompletionSource, python.globalCompletion, pythonCompletion]
-  const results = await Promise.all(sources.map((source) => source(context)))
-  const found = results.filter((result): result is CompletionResult => result !== null)
-  if (found.length === 0) return null
-  // One result from the start of the word, with every option in it.
-  const from = Math.min(...found.map((result) => result.from))
-  const seen = new Set<string>()
-  const options = found
-    .filter((result) => result.from === from)
-    .flatMap((result) => result.options)
-    .filter((option) => !seen.has(option.label) && Boolean(seen.add(option.label)))
-  return { from, options, validFor: /^\w*$/ }
+  return merged(context, [python.localCompletionSource, python.globalCompletion, pythonCompletion])
+}
+
+/** What the editor knows of C++ by itself. */
+function cppLocal(context: CompletionContext): Promise<CompletionResult | null> {
+  return merged(context, [cppCompletion, cppWords])
+}
+
+/** How long a suggestion waits for the server before the editor's own suggestions are shown. */
+const SERVER_WAIT_MS = 1500
+
+/** The word being typed and the line before it, which a late answer must still fit. */
+function placeOf(context: CompletionContext): { from: number; before: string } {
+  const from = context.matchBefore(/[\w$]*/)?.from ?? context.pos
+  return { from, before: context.state.sliceDoc(context.state.doc.lineAt(from).from, from) }
+}
+
+/**
+ * The language server's suggestions when it has some in time, else the
+ * editor's own. A server that answers late, as on its first question while
+ * it reads the libraries, has its answer shown when it comes, if the word
+ * it was for is still being typed. `localOnly` says where the editor's own
+ * are better.
+ */
+function preferServer(
+  local: CompletionSource,
+  localOnly?: (context: CompletionContext) => boolean,
+  common?: ReadonlySet<string>
+): CompletionSource {
+  let late: { view: EditorView; from: number; before: string; result: CompletionResult } | null = null
+  // Among names that match as well, the ones a beginner writes most come first.
+  const ranked = (result: CompletionResult): CompletionResult =>
+    common ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) } : result
+
+  return async (context) => settled(context, await choose(context))
+
+  async function choose(context: CompletionContext): Promise<CompletionResult | null> {
+    if (localOnly?.(context)) return local(context)
+    const place = placeOf(context)
+    if (late && late.view === context.view && late.from === place.from && late.before === place.before) {
+      const result = late.result
+      late = null
+      return ranked(result)
+    }
+    late = null
+    const asking = serverSuggestions(context)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const slow = new Promise<'slow'>((resolve) => {
+      timer = setTimeout(() => resolve('slow'), SERVER_WAIT_MS)
+    })
+    const server = await Promise.race([asking, slow])
+    clearTimeout(timer)
+    if (server === 'slow') {
+      const view = context.view
+      void asking.then((result) => {
+        if (!result?.options.length || !view) return
+        const now = view.state
+        const head = now.selection.main.head
+        const line = now.doc.lineAt(head)
+        // Still in the same word, after the same text on its line.
+        if (place.from < line.from || place.from > head) return
+        if (!/^[\w$]*$/.test(now.sliceDoc(place.from, head))) return
+        if (now.sliceDoc(line.from, place.from) !== place.before) return
+        late = { view, from: place.from, before: place.before, result }
+        startCompletion(view)
+      })
+      return local(context)
+    }
+    if (server?.options.length) return ranked(server)
+    // A server that has nothing yet, as clangd while it reads newly
+    // included headers, says the word is done with; the editor's own
+    // suggestions show instead, and the next key asks again.
+    const own = await local(context)
+    return own?.options.length || !server ? own : { from: server.from, options: [] }
+  }
+}
+
+/**
+ * Nothing to suggest, said in a way that asks again if the text changed
+ * while the server was being asked: the editor drops a source that answers
+ * null after more was typed, until the next key, so `std::cou` typed while
+ * the server answered for `std::` would show nothing.
+ */
+function settled(context: CompletionContext, result: CompletionResult | null): CompletionResult | null {
+  if (result || !context.view || context.view.state.doc === context.state.doc) return result
+  return { from: context.pos, options: [] }
+}
+
+/**
+ * Whether the cursor is on a line such as `#include`: clangd offers these
+ * as templates to fill in, which typing the line out does better.
+ */
+function inDirective(context: CompletionContext): boolean {
+  const line = context.state.doc.lineAt(context.pos)
+  return /^\s*#/.test(line.text)
 }
 
 // ---------------------------------------------------------------- Setup
@@ -345,19 +431,24 @@ const tabAccepts = Prec.highest(
   keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
 )
 
-/** The completion for a kind of file; nothing for plain text. */
+// Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
+const UI = { icons: false, maxRenderedOptions: 60, filterStrict: true }
+
+/**
+ * The completion for a kind of file; nothing for plain text. In Python and
+ * C++ files the language server, once it runs, gives the suggestions, and
+ * the editor's own stand in until then.
+ */
 export function completion(kind: FileKind): Extension {
-  // Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
-  const ui = autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true })
   switch (kind) {
     case 'markdown':
-      return [ui, sources(noteMathCompletion), sources(noteCodeCompletion)]
+      return [autocompletion(UI), sources(noteMathCompletion), sources(noteCodeCompletion)]
     case 'latex':
-      return [ui, sources(latexFileCompletion), templateStops]
+      return [autocompletion(UI), sources(latexFileCompletion), templateStops]
     case 'python':
-      return [ui, tabAccepts, sources(pythonCompletion)]
+      return [autocompletion({ ...UI, override: [preferServer(pythonLocal)] }), tabAccepts]
     case 'cpp':
-      return [ui, tabAccepts, sources(cppCompletion), sources(cppWords)]
+      return [autocompletion({ ...UI, override: [preferServer(cppLocal, inDirective, CPP_COMMON)] }), tabAccepts]
     case 'text':
       return []
   }

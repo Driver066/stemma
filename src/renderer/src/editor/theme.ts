@@ -103,7 +103,32 @@ const baseTheme = EditorView.theme({
   },
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '600' },
   '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal', marginLeft: '1em' },
-  'li[aria-selected] .cm-completionDetail': { color: 'inherit', opacity: '0.8' }
+  'li[aria-selected] .cm-completionDetail': { color: 'inherit', opacity: '0.8' },
+  // What a language server says about a name: its signature and documentation.
+  '.cm-tooltip.cm-completionInfo': {
+    maxWidth: '28em',
+    maxHeight: '16em',
+    overflow: 'auto',
+    padding: '6px 10px',
+    fontSize: '12.5px',
+    lineHeight: '1.45'
+  },
+  '.cm-tooltip.cm-lsp-signature-tooltip': {
+    maxWidth: '36em',
+    maxHeight: '9.5em',
+    overflowY: 'auto',
+    padding: '5px 10px',
+    fontSize: '12.5px',
+    lineHeight: '1.45'
+  },
+  '.cm-tooltip.cm-lsp-signature-tooltip.cm-lsp-signature-multiple': { paddingLeft: '2.8em' },
+  '.cm-lsp-signature-tooltip .cm-lsp-signature-num': { left: '8px', top: '7px' },
+  '.cm-lsp-signature-tooltip .cm-lsp-signature': { fontFamily: 'var(--font-mono)' },
+  '.cm-lsp-signature-tooltip .cm-lsp-active-parameter': { color: 'var(--accent)' },
+  '.cm-lsp-signature-tooltip .cm-lsp-signature-num.cm-lsp-signature-num': { color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' },
+  '.cm-lsp-signature-tooltip .cm-lsp-documentation': { color: 'var(--text-muted)', marginTop: '4px', fontSize: '12px' },
+  '.cm-lsp-documentation pre, .cm-lsp-documentation code': { fontFamily: 'var(--font-mono)', fontSize: '12px' },
+  '.cm-lsp-documentation pre': { whiteSpace: 'pre-wrap' }
 })
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */

@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
@@ -148,6 +149,16 @@ export interface StemmaApi {
     call(index: number, args: SnippetCall): string | false | null
     onChange(listener: (snippets: UserSnippets) => void): () => void
   }
+  languageServer: {
+    /** Starts the language server for a language in the open folder, unless it runs already. */
+    start(language: ServerLanguage): Promise<ServerStatus>
+    /** Where the server program for a language is, or null if it is not there. Starts nothing. */
+    find(language: ServerLanguage): Promise<string | null>
+    send(language: ServerLanguage, message: string): void
+    onMessage(listener: (language: ServerLanguage, message: string) => void): () => void
+    /** A server ended: `crashed` unless it was stopped on purpose, as when its settings changed. */
+    onExit(listener: (language: ServerLanguage, crashed: boolean) => void): () => void
+  }
   terminal: {
     /** Starts the user's shell in the open folder. Resolves to its id and the shell's name. */
     create(cols: number, rows: number): Promise<{ id: number; title: string }>
@@ -215,6 +226,11 @@ export const IPC = {
   terminalResize: 'terminal:resize',
   terminalKill: 'terminal:kill',
   terminalAck: 'terminal:ack',
+  lspStart: 'lsp:start',
+  lspFind: 'lsp:find',
+  lspSend: 'lsp:send',
+  lspMessage: 'lsp:message',
+  lspExit: 'lsp:exit',
   terminalEvent: 'terminal:event',
   runStart: 'run:start',
   runStop: 'run:stop',
