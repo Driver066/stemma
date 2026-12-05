@@ -139,9 +139,42 @@ export const fullWidthBrackets = EditorState.transactionFilter.of((tr) => {
   ]
 })
 
+/**
+ * Typing `】` before a `]` that closes an open bracket on the line moves
+ * past it, as typing `]` does in English input, so `】】` steps out of a
+ * link that `【【` opened. Not in code or math.
+ */
+export const fullWidthClose = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent('input.type') || tr.startState.selection.ranges.length > 1) return tr
+  const start = tr.startState.selection.main
+  if (!start.empty) return tr
+  let typed = ''
+  let changes = 0
+  tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+    changes++
+    if (fromA === start.head && toA === fromA) typed = inserted.toString()
+  })
+  if (changes !== 1 || !/^】+$/.test(typed)) return tr
+  const state = tr.startState
+  const line = state.doc.lineAt(start.head)
+  const after = state.sliceDoc(start.head, start.head + typed.length)
+  if (after !== ']'.repeat(typed.length) || inCodeOrMath(state, start.head)) return tr
+  // Brackets opened before the cursor and not closed before it, so that a
+  // stray `]` earlier on the line, as in `$(0,1]$`, does not count.
+  const before = state.sliceDoc(line.from, start.head)
+  let open = 0
+  for (let i = before.length - 1, depth = 0; i >= 0; i--) {
+    if (before[i] === ']') depth++
+    else if (before[i] === '[') depth > 0 ? depth-- : open++
+  }
+  if (open < typed.length) return tr
+  return { selection: { anchor: start.head + typed.length }, scrollIntoView: true, userEvent: 'input.type' }
+})
+
 /** Link completion for notes, with or without the rest of completion. */
 export const linkCompletion: Extension = [
   autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true }),
   EditorState.languageData.of(() => [{ autocomplete: wikiLinkCompletion }]),
-  fullWidthBrackets
+  fullWidthBrackets,
+  fullWidthClose
 ]
