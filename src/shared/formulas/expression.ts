@@ -1,4 +1,6 @@
 import { canonicalize, tokenize } from './latex'
+import { parseUnitValue, UnitError } from './unitTable'
+import type { Dimension } from './unitTable'
 import type { Token } from './latex'
 
 /**
@@ -31,6 +33,8 @@ export type Expr =
   | { kind: 'sum'; term: Expr }
   /** `\nabla f`, `\nabla \cdot \vec{F}`, `\nabla \times \vec{F}`: only its unit can be worked out. */
   | { kind: 'nabla'; operand: Expr }
+  /** A unit written in the math, as `\mathrm{m/s^2}` in `9.81\,\mathrm{m/s^2}`: its size in SI units, and its dimension. */
+  | { kind: 'unit'; text: string; factor: number; dimension: Dimension }
 
 export const FUNCTIONS = [
   'sin',
@@ -52,7 +56,30 @@ export const FUNCTIONS = [
 ] as const
 export type FunctionName = (typeof FUNCTIONS)[number]
 
-export class ParseError extends Error {}
+export class ParseError extends Error {
+  constructor(
+    message: string,
+    /** The part of the math that could not be read, when there is one. */
+    readonly near?: string,
+    /** Whether `near` is a unit that is not known. */
+    readonly unknownUnit = false
+  ) {
+    super(message)
+  }
+}
+
+/** A unit as written in LaTeX, `kg\cdot m/s^{2}` or `N\,m`, in the plain form `parseUnit` reads, `kg*m/s^2`. */
+export function unitText(latex: string): string {
+  return latex
+    .replace(/\\(?:,|;|:|!|\s|quad)/g, ' ')
+    .replace(/\\cdot|\\times|·/g, '*')
+    .replace(/\\Omega|Ω/g, 'Ohm')
+    .replace(/\^\{([^{}]*)\}/g, '^$1')
+    .replace(/[{}]/g, '')
+    .trim()
+    .replace(/\s*([*/^])\s*/g, '$1')
+    .replace(/\s+/g, '*')
+}
 
 const GREEK = new Set([
   'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta',
@@ -106,7 +133,7 @@ class Parser {
   private readonly bars: string[] = []
 
   constructor(
-    latex: string,
+    private readonly latex: string,
     /** The symbols the formula declares, as token texts, longest first. */
     private readonly symbols: readonly string[][]
   ) {
@@ -143,7 +170,7 @@ class Parser {
       this.relations.push(this.next())
       sides.push(this.expression())
     }
-    if (!this.atEnd()) throw new ParseError(`unexpected ${this.peek()}`)
+    if (!this.atEnd()) throw new ParseError(`unexpected ${this.peek()}`, this.peek())
     return sides
   }
 
@@ -372,6 +399,7 @@ class Parser {
       this.next()
       return { kind: 'constant', name: 'pi' }
     }
+    if ((token === '\\mathrm' || token === '\\text') && this.peek(1) === '{') return this.unit()
     if (token === 'e' && this.peek(1) !== '_') {
       this.next()
       return { kind: 'constant', name: 'e' }
@@ -382,9 +410,34 @@ class Parser {
       return this.call(fn as FunctionName)
     }
     if (token === '\\operatorname' && this.peek(1) === '{') {
-      throw new ParseError(`unknown function`)
+      throw new ParseError(`unknown function`, this.latex.slice(this.tokens[this.index].from, this.tokens[this.index + 2]?.to ?? this.latex.length).trim())
     }
     return this.symbol()
+  }
+
+  /** A unit in upright letters, as `\mathrm{kg\cdot m/s^{2}}`, read from the LaTeX as written. */
+  private unit(): Expr {
+    this.next()
+    const open = this.tokens[this.index]
+    let depth = 0
+    let close = this.index
+    for (; close < this.tokens.length; close++) {
+      const text = this.tokens[close].text
+      if (text === '{') depth++
+      else if (text === '}' && --depth === 0) break
+    }
+    if (close >= this.tokens.length) throw new ParseError('unexpected end')
+    const written = this.latex.slice(open.to, this.tokens[close].from)
+    this.index = close + 1
+    const text = unitText(written)
+    if (text === 'e') return { kind: 'constant', name: 'e' }
+    try {
+      const { dimension, factor } = parseUnitValue(text)
+      return { kind: 'unit', text, factor, dimension }
+    } catch (error) {
+      if (error instanceof UnitError) throw new ParseError(error.message, written.trim(), true)
+      throw error
+    }
   }
 
   /** A function and its argument: in brackets, or the factors that follow. */
@@ -470,7 +523,7 @@ class Parser {
     if (ACCENTS.has(token)) {
       this.skipGroup()
     } else if (!(/^\p{L}$/u.test(token) || (token.startsWith('\\') && GREEK.has(token.slice(1))))) {
-      throw new ParseError(`unexpected ${token}`)
+      throw new ParseError(`unexpected ${token}`, token)
     }
     if (this.peek() === '_') {
       this.next()

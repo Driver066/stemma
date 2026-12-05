@@ -10,6 +10,8 @@ import {
   formatNumber,
   formatValue,
   isVectorSymbol,
+  plainText,
+  quantitiesIn,
   prepareValues,
   readInput,
   readValue,
@@ -237,11 +239,60 @@ describe('calculate', () => {
       ['g', 9.81],
       ['h', 3]
     ])
-    expect(evaluateMath('m g h', values)).toEqual({ ok: true, value: 58.86, text: ' = 58.86' })
-    expect(evaluateMath('U = m g h =', values)).toMatchObject({ ok: true, text: ' 58.86' })
-    expect(evaluateMath('\\sqrt{2 g h} = ', values)).toMatchObject({ ok: true, text: '7.672' })
-    expect(evaluateMath('m v^2', values)).toEqual({ ok: false, reason: 'missing', missing: ['v'] })
-    expect(evaluateMath('\\int x', values)).toEqual({ ok: false, reason: 'unreadable' })
+    expect(evaluateMath('m g h', values)).toEqual({ kind: 'value', value: 58.86, text: ' = 58.86' })
+    expect(evaluateMath('U = m g h =', values)).toMatchObject({ kind: 'value', text: ' 58.86' })
+    expect(evaluateMath('\\sqrt{2 g h} = ', values)).toMatchObject({ kind: 'value', text: '7.672' })
+    expect(evaluateMath('m v^2', values)).toEqual({ kind: 'failure', reason: 'missing', missing: ['v'] })
+    expect(evaluateMath('\\int x', values)).toMatchObject({ kind: 'failure', reason: 'unreadable' })
+  })
+
+  it('works with units written in the math and given in the note', () => {
+    const known = quantitiesIn(['m = 2\\,\\mathrm{kg}', 'g = 9.81\\,\\mathrm{m/s^{2}}', 'h = 3\\,\\mathrm{m}', 'E = 1\\,\\mathrm{eV}'])
+    expect(known.values.get('E')).toBeCloseTo(1.602176634e-19, 25)
+    expect(evaluateMath('m g h =', known)).toMatchObject({ kind: 'value', text: ' 58.86\\,\\mathrm{J}' })
+    // A plain number says nothing about the unit, so none is given.
+    expect(evaluateMath('m g h =', quantitiesIn(['m = 2', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3']))).toMatchObject({ text: ' 58.86' })
+    expect(evaluateMath('2\\,\\mathrm{kg} \\cdot 3\\,\\mathrm{m/s} =', new Map())).toMatchObject({
+      kind: 'value',
+      text: ' 6\\,\\mathrm{kg\\cdot m/s}'
+    })
+    expect(evaluateMath('2\\,\\mathrm{s} + 3\\,\\mathrm{m} =', new Map())).toEqual({
+      kind: 'failure',
+      reason: 'units',
+      left: '\\mathrm{s}',
+      right: '\\mathrm{m}'
+    })
+    expect(evaluateMath('2\\,\\mathrm{km} =', new Map())).toEqual({ kind: 'failure', reason: 'unreadable', near: 'km', unknownUnit: true })
+    expect(evaluateMath('\\det A =', new Map())).toMatchObject({ kind: 'failure', reason: 'unreadable', near: '\\det' })
+    expect(plainText('2.998 \\times 10^{8}\\,\\mathrm{kg\\cdot m^{2}/s}')).toBe('2.998×10⁸ kg·m²/s')
+  })
+
+  it('checks an equation with nothing left to work out', () => {
+    expect(evaluateMath('2\\,\\mathrm{s} = 2\\,\\mathrm{s}', new Map())).toEqual({
+      kind: 'check',
+      equal: true,
+      sides: ['2\\,\\mathrm{s}', '2\\,\\mathrm{s}'],
+      units: 'agree'
+    })
+    expect(evaluateMath('2\\,\\mathrm{s} = 3\\,\\mathrm{m}', new Map())).toMatchObject({ kind: 'check', equal: false, units: 'disagree' })
+    const known = quantitiesIn(['m = 2\\,\\mathrm{kg}', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3\\,\\mathrm{m}', 'U = 58.86\\,\\mathrm{J}'])
+    expect(evaluateMath('U = m g h', known)).toMatchObject({ kind: 'check', equal: true, units: 'agree' })
+  })
+
+  it('solves an equation for its one symbol without a value', () => {
+    const known = quantitiesIn(['m = 2\\,\\mathrm{kg}', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3\\,\\mathrm{m}'])
+    // The unknown alone on the left: the equation goes on.
+    expect(evaluateMath('U = m g h', known)).toMatchObject({ kind: 'solved', unknown: 'U', text: ' = 58.86\\,\\mathrm{J}' })
+    // Elsewhere it is named.
+    const period = quantitiesIn(['T = 2\\,\\mathrm{s}', 'g = 9.81\\,\\mathrm{m/s^2}'])
+    const solved = evaluateMath('T = 2\\pi\\sqrt{\\frac{L}{g}}', period)
+    expect(solved).toMatchObject({ kind: 'solved', unknown: 'L', text: ' \\quad\\Rightarrow\\quad L = 0.994\\,\\mathrm{m}' })
+    expect(evaluateMath('T = 2\\pi\\sqrt{\\frac{L}{g}}', quantitiesIn(['T = 2']))).toEqual({
+      kind: 'failure',
+      reason: 'too-many-unknowns',
+      missing: ['L', 'g']
+    })
+    expect(evaluateMath('x^2 = -1', new Map())).toEqual({ kind: 'failure', reason: 'no-solution' })
   })
 
   it('solves an equation of a form for the symbol left out', () => {

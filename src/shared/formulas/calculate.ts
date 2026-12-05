@@ -2,6 +2,8 @@ import { evaluate, EvalError, isVector, solveFor } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
+import { checkDimensions, DIMENSIONLESS, DimensionError, dimensionOf, dimensionUnitLatex, sameDimension } from './units'
+import type { Dimension } from './units'
 import { findSymbols } from './latex'
 
 /**
@@ -161,68 +163,229 @@ export interface Assignment {
   value: number
 }
 
+/** What a note says about its symbols: their values in SI units, and the units of those that have one. */
+export interface Known {
+  values: Map<string, number>
+  units: Map<string, Dimension>
+}
+
 /**
  * The values given to symbols in math such as `$m = 2$` or
- * `$g = 9.81\,\mathrm{m/s^2}$`: one symbol, then a number, maybe with a
- * unit after it. Later values win.
+ * `$g = 9.81\,\mathrm{m/s^2}$`: one symbol, then what it equals, which
+ * may use units and symbols given before. Values are kept in SI units,
+ * with the unit they were given. Later values win.
  */
-export function assignmentsIn(math: readonly string[]): Map<string, number> {
+export function quantitiesIn(math: readonly string[]): Known {
   const values = new Map<string, number>()
+  const units = new Map<string, Dimension>()
   for (const latex of math) {
-    // A unit written after the number is not part of the value.
-    const withoutUnit = latex.replace(/\\(?:,|;|:|\s)?\s*\\(?:mathrm|text|operatorname)\{[^}]*\}\s*$/, '')
-      .replace(/\\(?:mathrm|text)\{[^}]*\}\s*$/, '')
     let parsed: { sides: Expr[]; relations: string[] }
     try {
-      parsed = parseRelation(withoutUnit)
+      parsed = parseRelation(latex)
     } catch {
       continue
     }
     const { sides, relations } = parsed
     if (sides.length !== 2 || relations[0] !== '=' || sides[0].kind !== 'symbol') continue
+    const name = sides[0].name
     try {
       const value = evaluate(sides[1], values)
-      if (Number.isFinite(value)) values.set(sides[0].name, value)
+      if (!Number.isFinite(value)) continue
+      values.set(name, value)
     } catch {
       // Not a number yet: it uses a symbol without a value.
+      continue
+    }
+    units.delete(name)
+    // A plain number, as in `m = 2`, says nothing about the unit.
+    if (!hasUnit(sides[1], units)) continue
+    try {
+      const dimension = dimensionOf(sides[1], units)
+      if (dimension) units.set(name, dimension)
+    } catch (error) {
+      if (!(error instanceof DimensionError)) throw error
     }
   }
-  return values
+  return { values, units }
+}
+
+/** Whether an expression has a unit written in it, or a symbol whose unit is known. */
+function hasUnit(expr: Expr, units: ReadonlyMap<string, Dimension>): boolean {
+  if (expr.kind === 'unit') return true
+  if (expr.kind === 'symbol') return units.has(expr.name)
+  return Object.values(expr).some(
+    (part) => typeof part === 'object' && part !== null && 'kind' in part && hasUnit(part as Expr, units)
+  )
+}
+
+/** The values given to symbols in math such as `$m = 2$`; see `quantitiesIn`. */
+export function assignmentsIn(math: readonly string[]): Map<string, number> {
+  return quantitiesIn(math).values
+}
+
+/** A symbol's name as LaTeX, from the spaced-out form the parser keeps: `v _ { 0 }` is `v_{0}`. */
+export function symbolLatex(name: string): string {
+  return name.replace(/ (?=[^a-zA-Z])|(?<=[^a-zA-Z]) /g, '')
 }
 
 export type MathResult =
-  | { ok: true; value: number; text: string }
-  | { ok: false; reason: 'unreadable' | 'missing' | 'not-a-number'; missing?: string[] }
+  /** A value worked out, with the text to insert after the cursor. */
+  | { kind: 'value'; value: number; text: string }
+  /** An equation whose one symbol without a value was worked out, with the text to insert. */
+  | { kind: 'solved'; unknown: string; value: number; text: string }
+  /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
+  | { kind: 'check'; equal: boolean; sides: string[]; units: 'agree' | 'disagree' | 'unknown' }
+  | { kind: 'failure'; reason: 'unreadable'; near?: string; unknownUnit?: boolean }
+  /** Symbols without a value: one in an expression, or more than one in an equation. */
+  | { kind: 'failure'; reason: 'missing' | 'too-many-unknowns'; missing: string[] }
+  /** Things of different units added or set equal, as 2 s + 3 m. */
+  | { kind: 'failure'; reason: 'units'; left: string; right: string }
+  | { kind: 'failure'; reason: 'not-a-number' | 'no-solution' | 'cannot-work-out' }
+
+const SUPERSCRIPTS: Record<string, string> = {
+  '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '.': '·'
+}
+
+/** A quantity or unit written by this module in LaTeX, as plain text for a message: `2.998×10⁸ kg·m²/s`. */
+export function plainText(latex: string): string {
+  return latex
+    .replace(/\\,/g, ' ')
+    .replace(/\\mathrm\{(.*?)\}$/, '$1')
+    .replace(/\\mathrm\{(.*?)\}/g, '$1')
+    .replace(/\s*\\times\s*/g, '×')
+    .replace(/\\cdot\s*/g, '·')
+    .replace(/\\Omega/g, 'Ω')
+    .replace(/\^\{([^{}]*)\}/g, (_, power: string) => [...power].map((char) => SUPERSCRIPTS[char] ?? char).join(''))
+    .trim()
+}
+
+/** A number with its unit as LaTeX, as `2\,\mathrm{s}`; no unit when it has none or it is not known. */
+function quantityLatex(value: number, dimension: Dimension | null): string {
+  return formatNumber(value) + (dimension ? dimensionUnitLatex(dimension) : '')
+}
 
 /**
- * Works out the math that ends at the cursor: the expression after the
- * last `=`, or the whole formula if it has none. `values` are the values
- * known for symbols, as `assignmentsIn` finds them. The text to insert is
- * ` = result` after a formula, or `result` after a trailing `=`.
+ * The unit the unknown of an equation must have for its sides to agree, or
+ * null if that cannot be told. The unit of a side is a linear function of
+ * the unknown's, found by trying the unknown with no unit and with kg.
  */
-export function evaluateMath(source: string, values: ReadonlyMap<string, number>): MathResult {
+export function unitOfUnknown(sides: readonly Expr[], unknown: string, units: ReadonlyMap<string, Dimension>): Dimension | null {
+  if (sides.length !== 2) return null
+  const at = (dimension: Dimension): [Dimension, Dimension] | null => {
+    const table = new Map(units).set(unknown, dimension)
+    try {
+      const [left, right] = sides.map((side) => dimensionOf(side, table))
+      return left && right ? [left, right] : null
+    } catch (error) {
+      if (error instanceof DimensionError) return null
+      throw error
+    }
+  }
+  const none = DIMENSIONLESS
+  const kg = none.map((_, i) => (i === 0 ? 1 : 0))
+  const [zero, one] = [at(none), at(kg)]
+  if (!zero || !one) return null
+  // left(d) - right(d) = c + k d, with c and k found from d = 0 and d = kg.
+  const c = zero[0].map((value, i) => value - zero[1][i])
+  const k = one[0][0] - one[1][0] - c[0]
+  if (Math.abs(k) < 1e-9) return null
+  const dimension = c.map((value) => (value === 0 ? 0 : -value / k))
+  const check = at(dimension)
+  return check && sameDimension(check[0], check[1]) ? dimension : null
+}
+
+function failureOf(error: unknown): MathResult {
+  if (error instanceof ParseError) {
+    return { kind: 'failure', reason: 'unreadable', near: error.near, unknownUnit: error.unknownUnit || undefined }
+  }
+  if (error instanceof DimensionError) {
+    return { kind: 'failure', reason: 'units', left: dimensionUnitLatex(error.left, true), right: dimensionUnitLatex(error.right, true) }
+  }
+  if (error instanceof EvalError) {
+    if (error.missing.length > 0) return { kind: 'failure', reason: 'missing', missing: [...error.missing] }
+    if (/derivative|integral|sum|gradient/.test(error.message)) return { kind: 'failure', reason: 'cannot-work-out' }
+    return { kind: 'failure', reason: 'not-a-number' }
+  }
+  throw error
+}
+
+/**
+ * Works out the math that ends at the cursor. `known` holds the values and
+ * units the note gave symbols earlier, as `quantitiesIn` finds them; units
+ * written in the math, as `2\,\mathrm{s}`, count too.
+ *
+ * - After a trailing `=`, or for math without one, the last expression is
+ *   worked out: ` = result` goes after a formula, `result` after the `=`.
+ * - An equation with one symbol without a value is solved for it: after
+ *   `U = m g h` comes ` = 58.86\,\mathrm{J}`, after `T = 2\pi\sqrt{L/g}`
+ *   with T and g known comes `\quad\Rightarrow\quad L = …`.
+ * - An equation with every symbol known is checked: whether its sides are
+ *   equal, and whether their units agree. Nothing is inserted.
+ */
+export function evaluateMath(source: string, known: Known | ReadonlyMap<string, number>): MathResult {
+  const { values, units } =
+    known instanceof Map ? { values: known as ReadonlyMap<string, number>, units: new Map<string, Dimension>() } : (known as Known)
   const trimmed = source.trimEnd()
   const open = /(?:=|\\approx)$/.test(trimmed)
   const body = open ? trimmed.replace(/(?:=|\\approx)$/, '') : trimmed
   let sides: Expr[]
+  let relations: string[]
   try {
-    sides = parseFormula(body)
-  } catch {
-    return { ok: false, reason: 'unreadable' }
-  }
-  const expr = sides[sides.length - 1]
-  try {
-    const value = evaluate(expr, values)
-    if (!Number.isFinite(value)) return { ok: false, reason: 'not-a-number' }
-    const text = formatNumber(value)
-    return { ok: true, value, text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}` }
+    ;({ sides, relations } = parseRelation(body))
   } catch (error) {
-    if (error instanceof EvalError) {
-      return error.missing.length > 0
-        ? { ok: false, reason: 'missing', missing: [...error.missing] }
-        : { ok: false, reason: 'not-a-number' }
+    return failureOf(error)
+  }
+  const equation = !open && sides.length >= 2 && relations.every((relation) => relation === '=')
+  try {
+    if (!equation) {
+      const expr = sides[sides.length - 1]
+      const value = evaluate(expr, values)
+      if (!Number.isFinite(value)) return { kind: 'failure', reason: 'not-a-number' }
+      const text = quantityLatex(value, dimensionOf(expr, units))
+      return { kind: 'value', value, text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}` }
     }
-    throw error
+
+    const missing = [...new Set(sides.flatMap((side) => symbolsIn(side)))].filter((name) => !values.has(name))
+    if (missing.length > 1 || (missing.length === 1 && sides.length > 2)) {
+      return { kind: 'failure', reason: 'too-many-unknowns', missing }
+    }
+    if (missing.length === 1) {
+      const unknown = missing[0]
+      const value = solveFor(sides, unknown, values)
+      if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
+      const result = quantityLatex(value, unitOfUnknown(sides, unknown, units))
+      // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
+      const first = sides[0]
+      const text =
+        first.kind === 'symbol' && first.name === unknown
+          ? ` = ${result}`
+          : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
+      return { kind: 'solved', unknown, value, text }
+    }
+
+    const sideValues = sides.map((side) => evaluate(side, values))
+    if (!sideValues.every(Number.isFinite)) return { kind: 'failure', reason: 'not-a-number' }
+    const scale = Math.max(...sideValues.map(Math.abs))
+    const equal = sideValues.every((value) => Math.abs(value - sideValues[0]) <= 1e-9 * scale)
+    const check = checkDimensions(sides, units)
+    const dimensions = sides.map((side) => {
+      try {
+        return dimensionOf(side, units)
+      } catch {
+        return null
+      }
+    })
+    return {
+      kind: 'check',
+      equal,
+      sides: sideValues.map((value, i) => quantityLatex(value, dimensions[i])),
+      units: check.kind
+    }
+  } catch (error) {
+    if (error instanceof EvalError && /no solution|more than one/.test(error.message)) {
+      return { kind: 'failure', reason: 'no-solution' }
+    }
+    return failureOf(error)
   }
 }
 

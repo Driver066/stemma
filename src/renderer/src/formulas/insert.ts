@@ -1,7 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
-import { assignmentsIn, evaluateMath } from '../../../shared/formulas/calculate'
+import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
@@ -84,8 +84,9 @@ function mathBefore(state: EditorState, pos: number): string[] {
 
 /**
  * Works out the math that ends at the cursor, with the values that the
- * note gave symbols earlier, as in `$m = 2$`; see `evaluateMath`. The
- * result goes in at the cursor. Null outside math.
+ * note gave symbols earlier, as in `$m = 2$`; see `evaluateMath`. A value
+ * goes in at the cursor; a check of an equation, or why nothing could be
+ * worked out, comes back without a change. Null outside math.
  */
 export function evaluateAtCursor(state: EditorState): { result: MathResult; change: TransactionSpec | null } | null {
   const { main } = state.selection
@@ -99,8 +100,8 @@ export function evaluateAtCursor(state: EditorState): { result: MathResult; chan
     .split('\\\\')
     .pop()!
     .replace(/&/g, '')
-  const result = evaluateMath(source, assignmentsIn(mathBefore(state, math.from)))
-  if (!result.ok) return { result, change: null }
+  const result = evaluateMath(source, quantitiesIn(mathBefore(state, math.from)))
+  if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null }
   return {
     result,
     change: {

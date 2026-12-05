@@ -172,6 +172,8 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>): Value {
       throw new EvalError('a sum has no value to work out')
     case 'nabla':
       throw new EvalError('a gradient has no value to work out')
+    case 'unit':
+      return expr.factor
   }
 }
 
