@@ -25,6 +25,8 @@ const exists = (folder: string): Promise<boolean> =>
   )
 
 test('opens the sandbox on its guide, and deletes it when it is left', async () => {
+  // A small screen, as on CI's Macs, shows only the top of the guide.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 640))
   const root = await openSandbox()
   expect(path.basename(root)).toBe('Stemma Sandbox')
   await expect(page.locator('.title-bar')).toContainText('Stemma Sandbox')
@@ -34,8 +36,14 @@ test('opens the sandbox on its guide, and deletes it when it is left', async () 
   // The samples are files of a folder, like any other.
   expect(await fs.readFile(path.join(root, '08 Running code', 'greet.py'), 'utf8')).toContain('input(')
 
-  // A link in the guide leads to a folder's guide.
-  await editor('Start here.md').getByText('03 Callouts', { exact: true }).click()
+  // A link in the guide leads to a folder's guide. The editor draws only
+  // the lines in view, so the list of guides is scrolled into view first.
+  const link = editor('Start here.md').getByText('03 Callouts', { exact: true })
+  await expect(async () => {
+    await editor('Start here.md').locator('.cm-scroller').evaluate((scroller) => scroller.scrollBy(0, 200))
+    await expect(link).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await link.click()
   await expect(editor('03 Callouts/Guide - Callouts.md')).toContainText('Callouts are written as in Obsidian')
 
   await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
