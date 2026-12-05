@@ -185,3 +185,87 @@ test('folds callouts marked with a minus and opens them with the arrow', async (
   await page.keyboard.press('Enter')
   await expect(note.locator('.cm-content')).toContainText('Shown at first.')
 })
+
+const NESTED = [
+  '> [!note] Outer',
+  '> Outer text.',
+  '> > [!tip] Inner',
+  '> > Inner text.',
+  '> ',
+  '> Outer again.',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+test('shows a callout inside a callout as a box inside the box', async () => {
+  await fs.writeFile(path.join(workspace, 'nested.md'), NESTED)
+  await treeItem('nested.md').click()
+  const note = editor('nested.md')
+  await note.getByText('last line').click()
+
+  await expect(note.locator('.cm-callout-mark')).toHaveCount(2)
+  await expect(note.locator('.cm-content')).not.toContainText('[!')
+  const inner = note.locator('.cm-line.cm-callout-inner-title')
+  await expect(inner).toHaveText('Inner')
+  // The inner box is teal, inside the outer blue one, and its text moves in.
+  await expect(inner).toHaveClass(/cm-callout-blue/)
+  expect(await inner.evaluate((node) => getComputedStyle(node).color)).not.toBe(
+    await note
+      .locator('.cm-line.cm-callout-title')
+      .evaluate((node) => getComputedStyle(node).color)
+  )
+  const indent = (text: string) =>
+    note
+      .locator('.cm-line', { hasText: text })
+      .evaluate((node) => parseFloat(getComputedStyle(node).paddingLeft))
+  expect(await indent('Inner text.')).toBeGreaterThan(await indent('Outer text.'))
+  expect(await indent('Outer again.')).toBe(await indent('Outer text.'))
+  await expect(note.locator('.cm-line.cm-callout-nested')).toHaveCount(2)
+})
+
+test('keeps a code block in a callout when Enter is pressed in it', async () => {
+  await fs.writeFile(path.join(workspace, 'code.md'), '> [!note]\n> ```python\n\nlast line\n')
+  await treeItem('code.md').click()
+  const note = editor('code.md')
+  await note.getByText('python').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('def f():')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('return 1')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('```')
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('code.md')).toBe(
+    '> [!note]\n> ```python\n> def f():\n>     return 1\n> ```\n\nlast line\n'
+  )
+  await expect(note.locator('.cm-line.cm-callout')).toHaveCount(5)
+  // Away from the block, the quote marks hide but the code keeps its indentation.
+  await note.getByText('last line').click()
+  await expect(note.locator('.cm-line', { hasText: 'return 1' })).toHaveText('    return 1')
+})
+
+test('shows the formula being edited in a callout below its source', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'formula.md'),
+    '> [!note]\n> $$\n> e^{x} \\approx 1 + x\n> $$\n> after\n\nlast line\n'
+  )
+  await treeItem('formula.md').click()
+  const note = editor('formula.md')
+  await note.getByText('last line').click()
+  await expect(note.locator('.cm-math-display')).toHaveCount(1)
+  await expect(note.locator('.cm-math-preview')).toHaveCount(0)
+
+  await note.locator('.cm-math-display').click()
+  const preview = note.locator('.cm-callout-frame .cm-math-preview')
+  await expect(preview).toHaveCount(1)
+  await expect(preview.locator('.katex')).toHaveCount(1)
+  // The quote marks are not shown as part of the formula's source.
+  await expect(note.locator('.cm-math-source', { hasText: '>' })).toHaveCount(0)
+
+  await page.keyboard.press('End')
+  await page.keyboard.type(' + y')
+  await expect(preview).toContainText('y')
+})
