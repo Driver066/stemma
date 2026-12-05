@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachmentFolder,
+  attachmentName,
   freePath,
   imageSize,
   pastedImageName,
@@ -181,5 +182,51 @@ describe('attachments', () => {
     expect(imageSize('graph|300x200')).toEqual({ width: 300, height: 200 })
     expect(imageSize('a graph')).toBeNull()
     expect(imageSize(null)).toBeNull()
+  })
+})
+
+describe('review cases', () => {
+  it('finds the address after a label with brackets of its own', () => {
+    const text = '[value (SI)](old.md)'
+    const [link] = findMarkdownLinks(text)
+    expect(text.slice(link.from, link.to)).toBe('old.md')
+  })
+
+  it('leaves indented code and inline code over several lines alone', () => {
+    const text = 'Text\n\n    [[Indented]]\n\n- item\n\n    [[InList]]\n\nA `span\n[[Spanned]]` and [[Real]]'
+    expect(findWikiLinks(text).map((link) => link.target)).toEqual(['InList', 'Real'])
+    expect(findWikiLinks('`a` [[b]] `c`').map((link) => link.target)).toEqual(['b'])
+  })
+
+  it('prefers the exact path from the root', () => {
+    const files = ['Folder/note.md', 'Deep/Folder/note.md', 'Deep/Folder/Index.md']
+    expect(resolveWikiTarget('Folder/note', 'Deep/Folder/Index.md', files)).toBe('Folder/note.md')
+  })
+
+  it('round-trips names with reserved characters in Markdown links', () => {
+    const files = ['Chapter#1.md', 'Index.md']
+    const address = markdownAddressFor('Chapter#1.md', 'Index.md')
+    expect(address).toBe('Chapter%231.md')
+    expect(resolveMarkdownAddress(address, 'Index.md', files)).toBe('Chapter#1.md')
+    expect(resolveMarkdownAddress('a%2F..%2FIndex.md', 'Index.md', files)).toBeNull()
+  })
+
+  it('keeps the .markdown extension when following a move', () => {
+    const before = ['notes/Old.markdown', 'Index.md']
+    const move = {
+      before,
+      after: ['notes/New.markdown', 'Index.md'],
+      moved: (path: string) => (path === 'notes/Old.markdown' ? 'notes/New.markdown' : path)
+    }
+    expect(rewriteLinks('[[notes/Old.markdown]]', 'Index.md', 'Index.md', move)).toBe('[[notes/New.markdown]]')
+  })
+})
+
+describe('attachment names', () => {
+  it('replaces what wiki links and file systems cannot carry', () => {
+    expect(attachmentName('graph#1.png')).toBe('graph-1.png')
+    expect(attachmentName('a|b [c].png')).toBe('a-b -c-.png')
+    expect(attachmentName('Pasted image 20261205090407.png')).toBe('Pasted image 20261205090407.png')
+    expect(attachmentName('.png')).toBe('file.png')
   })
 })

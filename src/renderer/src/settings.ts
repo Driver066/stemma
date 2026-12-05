@@ -10,21 +10,7 @@ function replace(next: Settings): void {
   for (const listener of [...listeners]) listener()
 }
 
-/** Settings changed here whose change the main process has not answered yet, with how many changes. */
-const pending = new Map<keyof Settings, number>()
-
-/**
- * Takes the settings the main process announces. A setting changed here
- * since then keeps its newer value: when a slider moves quickly, the
- * announcement of one step would otherwise undo the steps after it.
- */
-function announced(next: Settings): void {
-  const merged = { ...next }
-  for (const key of pending.keys()) (merged as Record<string, unknown>)[key] = current[key]
-  replace(merged)
-}
-
-window.stemma.settings.onChange(announced)
+window.stemma.settings.onChange(replace)
 
 export function getSettings(): Settings {
   return current
@@ -37,28 +23,10 @@ export function subscribeSettings(listener: () => void): () => void {
 
 export async function updateSettings(change: Partial<Settings>): Promise<void> {
   // Shown at once. The main process then announces what it actually accepted
-  // through onChange, in the order the changes were made; while a newer
-  // change of the same setting is on its way, that setting keeps its value.
-  const keys = Object.keys(change) as (keyof Settings)[]
-  for (const key of keys) pending.set(key, (pending.get(key) ?? 0) + 1)
+  // through onChange, in the order the changes were made; its reply to this
+  // call can arrive after a newer change and is therefore not applied.
   replace({ ...current, ...change })
-  let stored: Settings | undefined
-  try {
-    stored = await window.stemma.settings.update(change)
-  } finally {
-    const settled: Partial<Record<keyof Settings, unknown>> = {}
-    for (const key of keys) {
-      const left = (pending.get(key) ?? 1) - 1
-      if (left > 0) {
-        pending.set(key, left)
-      } else {
-        pending.delete(key)
-        // The last change of this setting is answered: take the value as stored.
-        if (stored) settled[key] = stored[key]
-      }
-    }
-    if (Object.keys(settled).length > 0) replace({ ...current, ...settled } as Settings)
-  }
+  await window.stemma.settings.update(change)
 }
 
 /** The current settings. Updates live. */
