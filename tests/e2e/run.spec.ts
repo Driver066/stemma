@@ -176,3 +176,22 @@ test('uses the Python set in the settings and says when it is missing', async ()
   await page.locator('.run-button').click()
   await expect(outputText()).toContainText('Could not find /no/such/python for Python', { timeout: 10000 })
 })
+
+test('lists the keyboard shortcuts and the math snippets in the settings', async () => {
+  await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  const shortcuts = page.locator('.cheat-row').filter({ hasText: 'Run Code' })
+  await expect(shortcuts.locator('kbd').first()).toHaveText(
+    process.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
+  )
+  await expect(page.locator('.cheat-row').filter({ hasText: 'Check Code' }).locator('kbd').first()).toHaveText(
+    process.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
+  )
+
+  const filter = page.getByRole('searchbox', { name: 'Filter, such as frac or sr' })
+  await filter.fill('sqrt')
+  const rows = page.locator('.cheat-table tbody tr')
+  await expect(rows.filter({ hasText: 'sq' }).first().locator('.katex')).toBeVisible()
+  await expect(rows.filter({ has: page.locator('kbd', { hasText: /^3rt$/ }) })).toHaveCount(1)
+  await filter.fill('zzz-nothing')
+  await expect(rows).toHaveCount(0)
+})

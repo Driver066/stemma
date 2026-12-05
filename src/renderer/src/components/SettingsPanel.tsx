@@ -10,6 +10,7 @@ import {
 } from '../../../shared/settings'
 import type { LanguageChoice } from '../../../shared/settings'
 import { t } from '../i18n'
+import { ShortcutList, SnippetList } from './CheatSheets'
 import { updateSettings, useSettings } from '../settings'
 
 const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
@@ -132,6 +133,15 @@ export function SettingsPanel() {
               ))}
             </select>
           </Setting>
+        </Section>
+
+        <Section title={t('settings.shortcuts')}>
+          <ShortcutList />
+        </Section>
+
+        <Section title={t('settings.snippets')}>
+          <p className="settings-hint settings-section-hint">{t('settings.snippets.hint')}</p>
+          <SnippetList />
         </Section>
       </div>
     </div>
