@@ -58,7 +58,7 @@ test('exports a note to LaTeX beside it, ready to build', async () => {
   expect(tex).toContain('% Made by Stemma from notes/hw1.md with the export profile "Article".')
   expect(tex).toContain('\\section{Problem 1}')
   expect(tex).toContain('about 5\\% of the work')
-  expect(tex).toContain('\\begin{theorem}[Work and energy]')
+  expect(tex).toContain('\\begin{theorem}[{Work and energy}]')
   expect(tex).toContain('\\includegraphics[width=0.8\\linewidth]{../graph.png}')
   expect(tex).toContain('Unsaved words.')
   // The LaTeX opens beside the note.
