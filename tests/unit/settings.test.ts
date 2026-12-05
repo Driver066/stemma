@@ -20,6 +20,7 @@ describe('normalizeSettings', () => {
       noteWidth: 70,
       inlineTitle: false,
       noteLineNumbers: true,
+      updateLinks: false,
       matchColor: '#ffcc00',
       mathSnippets: false,
       codeCompletion: false,

@@ -125,12 +125,13 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
     case 'markdown': {
       const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
       const { mathSyntax } = await import('./mathSyntax')
+      const { wikiLinkSyntax } = await import('./wikiLinkSyntax')
       return markdown({
         base: markdownLanguage,
         codeLanguages: codeLanguage,
         // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
         completeHTMLTags: false,
-        extensions: [mathSyntax]
+        extensions: [mathSyntax, wikiLinkSyntax]
       })
     }
     case 'latex': {

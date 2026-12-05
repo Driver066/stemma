@@ -17,6 +17,10 @@ export interface OpenDocument {
    * code starts on that line. Null if there is nothing to run.
    */
   runRequest(action: RunAction, codeLine?: number): RunRequest | null
+  /** The text in the editor, with `\n` line breaks. */
+  text(): string
+  /** Changes the text in the editor, keeping the cursor; it is saved as edits are. */
+  setText(text: string): void
 }
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
@@ -114,6 +118,18 @@ export function runRequestOf(
   codeLine?: number
 ): RunRequest | null {
   return find(path)?.runRequest(action, codeLine) ?? null
+}
+
+/** The text of the document at `path` as it is in its editor, or null if it is not open. */
+export function documentText(path: string): string | null {
+  return find(path)?.text() ?? null
+}
+
+/** Changes the text of the open document at `path`. False if it is not open. */
+export function setDocumentText(path: string, text: string): boolean {
+  const document = find(path)
+  document?.setText(text)
+  return document !== undefined
 }
 
 /** Whether the document at `path` has changes that are not on disk. */

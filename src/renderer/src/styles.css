@@ -672,6 +672,20 @@ button {
   border-top: 1px solid var(--border);
 }
 
+.app-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 50;
+  max-width: 360px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chrome);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
 .editor-banner span,
 .app-notice span {
   flex: 1;

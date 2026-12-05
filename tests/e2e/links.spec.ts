@@ -1,0 +1,125 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import {
+  chooseFromNextMenu,
+  editor,
+  modifier,
+  page,
+  readFile,
+  treeItem,
+  useWorkspace,
+  workspace
+} from './harness'
+
+useWorkspace()
+
+const nameField = () => page.locator('.file-tree input')
+
+async function write(relPath: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
+  await fs.writeFile(path.join(workspace, relPath), text)
+}
+
+/** Opens a note from the tree, which must show it. */
+async function open(file: string): Promise<void> {
+  await treeItem(path.basename(file)).click()
+  await expect(editor(file).locator('.cm-content')).toBeVisible()
+}
+
+test('shows wiki links as links and follows them to notes and headings', async () => {
+  await write('notes/Newton.md', '# Newton\n\nIntro\n\n## Third law\n\nEvery action...\n')
+  await write('Index.md', 'See [[Newton#Third law|the third law]] and [[Missing note]].\n\nLast line\n')
+  await treeItem('notes').click()
+  await open('Index.md')
+  const index = editor('Index.md')
+
+  // Live preview: only the shown text, and a note that does not exist is dimmer.
+  await index.locator('.cm-line').last().click()
+  const link = index.locator('.cm-wikilink').first()
+  await expect(link).toHaveText('the third law')
+  await expect(index.locator('.cm-wikilink-missing')).toHaveCount(1)
+  await expect(index.locator('.cm-wikilink-missing')).toHaveText('Missing note')
+
+  await link.click()
+  const newton = editor('notes/Newton.md')
+  await expect(newton).toBeVisible()
+  // The cursor is on the heading's line.
+  await expect(page.locator('.status-bar')).toContainText('Ln 5, Col 1')
+
+  // Following a link to a note that does not exist creates it.
+  await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+  await index.locator('.cm-line').last().click()
+  await index.locator('.cm-wikilink-missing').click()
+  await expect(editor('Missing note.md')).toBeVisible()
+  expect(await readFile('Missing note.md')).toBe('')
+})
+
+test('follows a link with Cmd or Ctrl in source mode', async () => {
+  await write('notes/Newton.md', '# Newton\n')
+  await write('Index.md', 'See [[Newton]].\n')
+  await open('Index.md')
+  await chooseFromNextMenu('Plain Source')
+  await page.locator('.mode-button').click()
+  const link = editor('Index.md').locator('.cm-wikilink')
+  await expect(link).toHaveText('[[Newton]]')
+  // A plain click only places the cursor.
+  await link.click()
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await link.click({ modifiers: [modifier === 'Meta' ? 'Meta' : 'Control'] })
+  await expect(editor('notes/Newton.md')).toBeVisible()
+})
+
+test('completes note names and headings inside two brackets', async () => {
+  await write('notes/Newton laws.md', '# Laws\n\n## Second law\n')
+  await write('notes/Energy.md', '# Energy\n')
+  await write('Index.md', '')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-content').click()
+
+  await page.keyboard.type('See [[new')
+  const list = index.locator('.cm-tooltip-autocomplete')
+  await expect(list.getByRole('option').first()).toContainText('Newton laws')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(' and [[Newton laws#sec')
+  await expect(list.getByRole('option').first()).toContainText('Second law')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('Index.md')).toBe('See [[Newton laws]] and [[Newton laws#Second law]]')
+})
+
+test('updates links when a note is renamed or moved', async () => {
+  await write('notes/Newton.md', '# Newton\n')
+  await write('notes/Other.md', 'Back to [[Index]] and [n](../Index.md)\n')
+  await write('Index.md', 'See [[Newton#Laws|laws]] and [n](notes/Newton.md).\n')
+  await treeItem('notes').click()
+  await open('Index.md')
+
+  await chooseFromNextMenu('Rename')
+  await treeItem('Newton.md').click({ button: 'right' })
+  await nameField().fill('Isaac Newton.md')
+  await nameField().press('Enter')
+
+  // The open note changes in its editor and is saved from there.
+  await expect(editor('Index.md').locator('.cm-content')).toContainText('laws')
+  await expect
+    .poll(() => readFile('Index.md'))
+    .toBe('See [[Isaac Newton#Laws|laws]] and [n](notes/Isaac%20Newton.md).\n')
+  await expect(page.locator('.app-toast')).toContainText('Links updated in notes: 1')
+
+  // Moving a note changes its own relative links.
+  await chooseFromNextMenu('Rename')
+  await treeItem('Other.md').click({ button: 'right' })
+  await nameField().fill('Other note.md')
+  await nameField().press('Enter')
+  await expect.poll(() => readFile('notes/Other note.md')).toBe('Back to [[Index]] and [n](../Index.md)\n')
+  // A closed note is written directly.
+  await chooseFromNextMenu('Rename')
+  await treeItem('Index.md').click({ button: 'right' })
+  await nameField().fill('Home.md')
+  await nameField().press('Enter')
+  await expect.poll(() => readFile('notes/Other note.md')).toBe('Back to [[Home]] and [n](../Home.md)\n')
+})

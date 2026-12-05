@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest'
+import {
+  findMarkdownLinks,
+  findWikiLinks,
+  headingsOf,
+  lineOfSubpath,
+  suggestLinkTargets,
+  markdownAddressFor,
+  maskCode,
+  resolveMarkdownAddress,
+  resolveWikiTarget,
+  rewriteLinks,
+  wikiTargetFor
+} from '../../src/shared/links'
+import { pathAfterMove } from '../../src/shared/paths'
+
+const FILES = [
+  'Physics/Newton.md',
+  'Physics/Energy.md',
+  'Math/Energy.md',
+  'Math/Calculus/Limits.md',
+  'attachments/graph.png',
+  'Index.md'
+]
+
+describe('finding links', () => {
+  it('reads targets, headings, shown text and embeds', () => {
+    const text = 'See [[Newton]], [[Physics/Energy#Work|work]] and ![[graph.png]] or [[#Top]].'
+    expect(findWikiLinks(text).map(({ embed, target, heading, alias }) => [embed, target, heading, alias])).toEqual([
+      [false, 'Newton', null, null],
+      [false, 'Physics/Energy', 'Work', 'work'],
+      [true, 'graph.png', null, null],
+      [false, '', 'Top', null]
+    ])
+    const [first] = findWikiLinks(text)
+    expect(text.slice(first.from, first.to)).toBe('[[Newton]]')
+    expect(text.slice(first.targetFrom, first.targetTo)).toBe('Newton')
+  })
+
+  it('leaves links in code alone', () => {
+    const text = 'a `[[Not]]` b\n```\n[[Neither]]\n```\n[[Yes]] ``x [[No]] x``'
+    expect(findWikiLinks(text).map((link) => link.target)).toEqual(['Yes'])
+    expect(maskCode('x\n```py\ncode\n')).toBe('x\n     \n    \n')
+  })
+
+  it('finds Markdown links to files, not to the web or the same note', () => {
+    const text = '[a](Physics/Newton.md) [b](https://x.org) [c](#top) ![d](<attachments/my graph.png>) [e](mailto:x@y)'
+    expect(findMarkdownLinks(text).map((link) => link.address)).toEqual(['Physics/Newton.md', 'attachments/my graph.png'])
+    const [, picture] = findMarkdownLinks(text)
+    expect(text.slice(picture.from, picture.to)).toBe('attachments/my graph.png')
+  })
+})
+
+describe('resolving links', () => {
+  it('finds a note by name, the closest one first, in any letter case', () => {
+    expect(resolveWikiTarget('Newton', 'Index.md', FILES)).toBe('Physics/Newton.md')
+    expect(resolveWikiTarget('newton', 'Index.md', FILES)).toBe('Physics/Newton.md')
+    expect(resolveWikiTarget('Energy', 'Math/Calculus/Limits.md', FILES)).toBe('Math/Energy.md')
+    expect(resolveWikiTarget('Energy', 'Physics/Newton.md', FILES)).toBe('Physics/Energy.md')
+    expect(resolveWikiTarget('Missing', 'Index.md', FILES)).toBeNull()
+  })
+
+  it('finds a note or file by path, and the note itself for an empty target', () => {
+    expect(resolveWikiTarget('Math/Energy', 'Physics/Newton.md', FILES)).toBe('Math/Energy.md')
+    expect(resolveWikiTarget('Calculus/Limits', 'Index.md', FILES)).toBe('Math/Calculus/Limits.md')
+    expect(resolveWikiTarget('graph.png', 'Index.md', FILES)).toBe('attachments/graph.png')
+    expect(resolveWikiTarget('../Energy', 'Math/Calculus/Limits.md', FILES)).toBe('Math/Energy.md')
+    expect(resolveWikiTarget('', 'Index.md', FILES)).toBe('Index.md')
+  })
+
+  it('names a file by its name when that is unique, else by its path', () => {
+    expect(wikiTargetFor('Physics/Newton.md', FILES)).toBe('Newton')
+    expect(wikiTargetFor('Math/Energy.md', FILES)).toBe('Math/Energy')
+    expect(wikiTargetFor('attachments/graph.png', FILES)).toBe('graph.png')
+  })
+
+  it('resolves and writes relative Markdown addresses', () => {
+    expect(resolveMarkdownAddress('../Physics/Newton.md#Laws', 'Math/Energy.md', FILES)).toBe('Physics/Newton.md')
+    expect(resolveMarkdownAddress('Newton.md', 'Index.md', FILES)).toBeNull()
+    expect(markdownAddressFor('attachments/my graph.png', 'Math/Calculus/Limits.md')).toBe(
+      '../../attachments/my%20graph.png'
+    )
+    expect(markdownAddressFor('Physics/Newton.md', 'Physics/Energy.md')).toBe('Newton.md')
+  })
+})
+
+describe('links after a move', () => {
+  const moveOf = (from: string, to: string) => ({
+    before: FILES,
+    after: FILES.map((file) => pathAfterMove(file, from, to) ?? file),
+    moved: (path: string) => pathAfterMove(path, from, to) ?? path
+  })
+
+  it('follows a renamed note, keeping headings and shown text', () => {
+    const move = moveOf('Physics/Newton.md', 'Physics/Newton laws.md')
+    expect(rewriteLinks('[[Newton#First|first law]] and [[Newton]]', 'Index.md', 'Index.md', move)).toBe(
+      '[[Newton laws#First|first law]] and [[Newton laws]]'
+    )
+  })
+
+  it('changes nothing when the name still leads to the note', () => {
+    const move = moveOf('Physics/Newton.md', 'Mechanics/Newton.md')
+    expect(rewriteLinks('[[Newton]]', 'Index.md', 'Index.md', move)).toBeNull()
+  })
+
+  it('writes a path when the new name is shared, and keeps writing paths', () => {
+    const move = moveOf('Physics/Newton.md', 'Physics/Energy 2.md')
+    expect(rewriteLinks('[[Physics/Newton]]', 'Index.md', 'Index.md', move)).toBe('[[Physics/Energy 2]]')
+    const clash = moveOf('Math/Calculus/Limits.md', 'Math/Calculus/Energy.md')
+    expect(rewriteLinks('[[Limits]]', 'Index.md', 'Index.md', clash)).toBe('[[Math/Calculus/Energy]]')
+  })
+
+  it('follows a moved folder and embeds, and fixes relative links of a moved note', () => {
+    const move = moveOf('attachments', 'media')
+    expect(rewriteLinks('![[attachments/graph.png]] ![x](attachments/graph.png)', 'Index.md', 'Index.md', move)).toBe(
+      '![[media/graph.png]] ![x](media/graph.png)'
+    )
+    const note = moveOf('Index.md', 'Notes/Index.md')
+    expect(rewriteLinks('[n](Physics/Newton.md#Laws) [[Newton]]', 'Index.md', 'Notes/Index.md', note)).toBe(
+      '[n](../Physics/Newton.md#Laws) [[Newton]]'
+    )
+  })
+
+  it('leaves links it cannot resolve, and links in code', () => {
+    const move = moveOf('Physics/Newton.md', 'Physics/Isaac.md')
+    expect(rewriteLinks('[[Nowhere]] `[[Newton]]`', 'Index.md', 'Index.md', move)).toBeNull()
+  })
+})
+
+describe('places inside a note', () => {
+  const note = '# Laws\nIntro\n```\n# not a heading\n```\n## First law  ##\nA body at rest. ^rest\n\nTable\n\n^table\n'
+
+  it('lists headings outside code', () => {
+    expect(headingsOf(note)).toEqual([
+      { level: 1, text: 'Laws', line: 1 },
+      { level: 2, text: 'First law', line: 6 }
+    ])
+  })
+
+  it('finds a heading or a block by its id', () => {
+    expect(lineOfSubpath(note, 'first  LAW')).toBe(6)
+    expect(lineOfSubpath(note, 'Laws#First law')).toBe(6)
+    expect(lineOfSubpath(note, '^rest')).toBe(7)
+    expect(lineOfSubpath(note, '^table')).toBe(9)
+    expect(lineOfSubpath(note, 'Missing')).toBeNull()
+  })
+})
+
+describe('suggesting link targets', () => {
+  it('puts names that start with what was typed first, notes before other files', () => {
+    expect(suggestLinkTargets('ene', FILES)).toEqual(['Math/Energy.md', 'Physics/Energy.md'])
+    expect(suggestLinkTargets('calc', FILES)).toEqual(['Math/Calculus/Limits.md'])
+    expect(suggestLinkTargets('', FILES).slice(0, 2)).toEqual(['Index.md', 'Math/Energy.md'])
+    expect(suggestLinkTargets('gr', FILES)).toEqual(['attachments/graph.png'])
+    expect(suggestLinkTargets('g', FILES)[0]).toBe('attachments/graph.png')
+  })
+})

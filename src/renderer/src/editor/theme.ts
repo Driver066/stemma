@@ -9,6 +9,7 @@ import { mathHighlight } from './mathHighlight'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
+import { wikiLinks } from './wikiLinks'
 
 /**
  * The editor takes all of its colors from CSS variables defined in
@@ -229,7 +230,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         callouts(true),
-        hideMarkers
+        hideMarkers,
+        wikiLinks(true)
       ]
     case 'live-marks':
       return [
@@ -239,11 +241,12 @@ export function markdownTheme(mode: EditingMode): Extension {
         codeBlocks,
         mathHighlight,
         mathPreview,
-        callouts(false)
+        callouts(false),
+        wikiLinks(false)
       ]
     case 'source-highlight':
-      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight]
+      return [sourceTheme, baseTheme, syntaxHighlighting(sourceHighlightStyle), mathHighlight, wikiLinks(false)]
     case 'source':
-      return [sourceTheme, baseTheme]
+      return [sourceTheme, baseTheme, wikiLinks(false)]
   }
 }

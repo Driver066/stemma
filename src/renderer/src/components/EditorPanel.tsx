@@ -27,6 +27,8 @@ import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
+import { linkCompletion } from '../editor/linkCompletion'
+import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
@@ -106,6 +108,8 @@ function kindExtensions(
     kind === 'markdown' && settings.inlineTitle ? title : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
+    // Links are completed even without the rest of completion, as in Obsidian.
+    kind === 'markdown' ? linkCompletion : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -377,7 +381,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             })
             view.focus()
           },
-          runRequest
+          runRequest,
+          text: () => view.state.doc.toString(),
+          setText: (text) => replaceText(view, text)
         }
 
         view = new EditorView({
@@ -396,6 +402,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                 )
               ),
               serverCompartment.of([]),
+              notePath.of(() => openDocument.path),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
                 if (update.docChanged || update.selectionSet) {
