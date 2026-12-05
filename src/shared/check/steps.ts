@@ -1,0 +1,808 @@
+import { EvalError, evaluate, evaluateValue, findRoot, isVector, solveFor } from '../formulas/evaluate'
+import type { Functions, Residual, Value } from '../formulas/evaluate'
+import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
+import type { Expr } from '../formulas/expression'
+import { canonicalText } from '../formulas/latex'
+import { isVectorName, random, randomFunction, sampleValues } from './sampling'
+import type { Range, Signs } from './sampling'
+import { splitMath } from './structure'
+import type { Relation, Side, Statement } from './structure'
+
+/**
+ * Checks the working in a note, step by step, by comparing what each step
+ * says is equal at random values of its symbols.
+ *
+ * - In `A = B = C`, the first `=` states something (a law, a definition),
+ *   and the ones after it are working: `B = C` is checked.
+ * - A line that starts with `=` goes on from the line before.
+ * - `A \Rightarrow B` is checked: B must hold whenever A does.
+ * - Definitions and results written earlier in the same section, as
+ *   `k = L^2/(m\alpha)`, are used when a step needs them.
+ * - What cannot be read or worked out with numbers, such as a proof about
+ *   operators, a derivative or a sum to `n`, is passed over in silence.
+ */
+
+/** A piece of math in a note. */
+export interface MathItem {
+  latex: string
+  /** Where the math starts in the note. */
+  from: number
+  /** The section it is in, counted by headings; 0 before the first, and what is there holds in every section. */
+  section: number
+  /** In a `[!given]` callout: definitions and assumptions, not working. */
+  given: boolean
+  /** Marked not to be checked. */
+  ignored: boolean
+  display: boolean
+}
+
+/** The values a step was found wrong at. */
+export interface Sample {
+  values: [string, number | number[]][]
+  left: number | number[]
+  right: number | number[]
+}
+
+export type Finding =
+  /** The two sides of a step are not equal. */
+  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean }
+  /** A step holds for positive values only: `names` taking a negative value breaks it. */
+  | { kind: 'negative'; from: number; to: number; names: string[]; section: number }
+  /** What follows `\Rightarrow` does not follow from what comes before. */
+  | { kind: 'not-implied'; from: number; to: number; sample: Sample | null }
+  /** `symbol = …` that may be a definition, with the range of its `=`. */
+  | { kind: 'definition'; from: number; to: number; symbol: string }
+
+/** What the working of a section knows. */
+interface Knowledge {
+  facts: Map<string, Fact>
+  ranges: Map<string, Range>
+  /** Equations written so far, oldest first, as `\frac{T}{m} = \frac59 g`. */
+  equations: Equation[]
+}
+
+interface Equation {
+  left: Expr
+  right: Expr
+}
+
+/** An equation that must hold, solved for `unknown`. */
+interface Constraint extends Equation {
+  unknown: string
+}
+
+/** How a claim is tried: with the facts of the section put in or not, and with an equation holding. */
+interface Mode {
+  facts: boolean
+  constraint?: Constraint
+}
+
+/** `x = expr`, or `F(t) = expr` for a function. */
+interface Fact {
+  expr: Expr
+  param?: string
+}
+
+const SAMPLES = 8
+const IMPLICATION_SAMPLES = 48
+/** How many of the latest equations a step may lean on, and how many ways of solving them are tried. */
+const EQUATIONS = 12
+const MAX_CONSTRAINTS = 24
+
+/** Sides that hold what numbers cannot stand in for: series cut short, limits and the like. */
+const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|infty|partial|prod|cancelto)\b/
+
+/** A differential written out, as `dm` or `d\theta`, outside an integral: a step with one is first order only. */
+const DIFFERENTIAL = /(?<![\\a-zA-Z])d\s*(?:\\(?:alpha|beta|gamma|theta|phi|varphi|psi|omega|tau|mu|lambda|rho|sigma|vec|mathbf)|[a-zA-Z])/
+
+class Unreadable extends Error {}
+
+/** One side, read with `functions` as functions; null when it cannot be read as one expression. */
+function readSide(text: string, functions: ReadonlySet<string>, applicable?: (name: string) => void): Expr | null {
+  try {
+    const { sides, relations } = parseRelation(text, [], { functions, applicable })
+    return relations.length === 0 && sides.length === 1 ? sides[0] : null
+  } catch (error) {
+    if (error instanceof ParseError) return null
+    throw error
+  }
+}
+
+/** Every subset of `names`, or only none and all when there are many. */
+function readings(names: readonly string[]): Set<string>[] {
+  if (names.length > 3) return [new Set(), new Set(names)]
+  const all: Set<string>[] = []
+  for (let mask = 0; mask < 1 << names.length; mask++) {
+    all.push(new Set(names.filter((_, i) => mask & (1 << i))))
+  }
+  return all
+}
+
+/** The smallest number of significant digits among the decimals written, or null for none. */
+function writtenDigits(texts: readonly string[]): number | null {
+  let fewest: number | null = null
+  for (const text of texts) {
+    for (const match of text.matchAll(/\d*\.\d+/g)) {
+      const digits = match[0].replace('.', '').replace(/^0+/, '').length
+      if (digits > 0) fewest = fewest === null ? digits : Math.min(fewest, digits)
+    }
+  }
+  return fewest
+}
+
+function tolerance(texts: readonly string[], approx: boolean): number {
+  const digits = writtenDigits(texts)
+  const written = digits === null ? 0 : 0.6 * 10 ** (1 - digits)
+  return approx ? Math.max(5e-3, 2 * written) : Math.max(1e-7, written)
+}
+
+function size(value: Value): number {
+  return isVector(value) ? Math.hypot(...value) : Math.abs(value)
+}
+
+function finite(value: Value): boolean {
+  return isVector(value) ? value.every(Number.isFinite) : Number.isFinite(value)
+}
+
+/** Whether two values are equal within a relative tolerance; null when they cannot be compared. */
+function equal(left: Value, right: Value, tol: number): boolean | null {
+  if (!finite(left) || !finite(right)) return null
+  if (isVector(left) !== isVector(right)) return null
+  let distance: number
+  if (isVector(left) && isVector(right)) {
+    const length = Math.max(left.length, right.length)
+    distance = Math.hypot(...Array.from({ length }, (_, i) => (left[i] ?? 0) - (right[i] ?? 0)))
+  } else {
+    distance = Math.abs((left as number) - (right as number))
+  }
+  const scale = Math.max(size(left), size(right))
+  if (scale > 1e12) return null
+  return distance <= tol * scale + 1e-10
+}
+
+/** A claim about the values of some symbols: true, false, or null when it cannot be told at these values. */
+type Claim = (values: Map<string, Value>, functions: Functions) => boolean | null
+
+interface Trial {
+  /** The symbols to give values to. */
+  symbols: readonly string[]
+  /** The functions the claim applies, by name. */
+  functions: ReadonlySet<string>
+  claim: Claim
+  /** How many sample points, and how many must fail for the claim to be wrong. */
+  samples: number
+  failures: (failed: number, valid: number) => boolean
+  /** A sample to show, from the values at a point where the claim failed. */
+  describe?: (values: Map<string, Value>, functions: Functions) => Sample | null
+}
+
+type Verdict = { kind: 'holds' } | { kind: 'fails'; sample: Sample | null } | { kind: 'unknown' }
+
+class Checker {
+  private readonly next: () => number
+
+  constructor(seed: number) {
+    this.next = random(seed)
+  }
+
+  /** The symbols facts bring in, and the facts to work out, in order. */
+  private closure(symbols: readonly string[], knowledge: Knowledge, useFacts: boolean): { base: string[]; derived: string[] } {
+    const base = new Set<string>()
+    const derived: string[] = []
+    const visiting = new Set<string>()
+    const visit = (name: string): void => {
+      if (derived.includes(name) || base.has(name)) return
+      const fact = useFacts ? knowledge.facts.get(name) : undefined
+      if (!fact || fact.param !== undefined || visiting.has(name)) {
+        base.add(name)
+        return
+      }
+      visiting.add(name)
+      for (const inner of symbolsIn(fact.expr)) visit(inner)
+      visiting.delete(name)
+      derived.push(name)
+    }
+    for (const name of symbols) visit(name)
+    // Functions defined by facts bring their symbols too.
+    if (useFacts) {
+      for (const fact of knowledge.facts.values()) {
+        if (fact.param === undefined) continue
+        for (const inner of symbolsIn(fact.expr)) if (inner !== fact.param && !derived.includes(inner)) base.add(inner)
+      }
+    }
+    return { base: [...base], derived }
+  }
+
+  private run(trial: Trial, knowledge: Knowledge, mode: Mode, signs: Signs): Verdict {
+    const { facts: useFacts, constraint } = mode
+    const symbols = constraint
+      ? [...new Set([...trial.symbols, ...symbolsIn(constraint.left), ...symbolsIn(constraint.right)])]
+      : trial.symbols
+    const { base, derived } = this.closure(symbols, knowledge, useFacts)
+    const sampled = constraint ? base.filter((name) => name !== constraint.unknown) : base
+    let valid = 0
+    let failed = 0
+    let sample: Sample | null = null
+    for (let i = 0; i < trial.samples; i++) {
+      const values = sampleValues(sampled, this.next, knowledge.ranges, signs)
+      const functions = new Map<string, (x: number) => number>()
+      for (const name of trial.functions) {
+        const fact = useFacts ? knowledge.facts.get(name) : undefined
+        if (fact?.param !== undefined) {
+          const { expr, param } = fact
+          functions.set(name, (x) => evaluate(expr, new Map(values).set(param, x), functions))
+        } else {
+          functions.set(name, randomFunction(this.next))
+        }
+      }
+      const derive = (): void => {
+        for (const name of derived) {
+          values.set(name, evaluateValue((knowledge.facts.get(name) as Fact).expr, values, functions))
+        }
+      }
+      // The values of the unknown that make the constraint hold, or one pass without.
+      let roots: (number | null)[] = [null]
+      try {
+        if (constraint) {
+          roots = this.roots(constraint, values, functions, derive, knowledge.ranges.get(constraint.unknown))
+          if (roots.length === 0) continue
+        }
+      } catch (error) {
+        if (error instanceof Unreadable) return { kind: 'unknown' }
+        throw error
+      }
+      let result: boolean | null = null
+      let failedAt: Map<string, Value> | null = null
+      try {
+        for (const root of roots) {
+          if (constraint && root !== null) values.set(constraint.unknown, root)
+          derive()
+          const at = trial.claim(values, functions)
+          if (at === true) {
+            result = true
+            break
+          }
+          if (at === false && result === null) {
+            result = false
+            failedAt = new Map(values)
+          }
+        }
+      } catch (error) {
+        if (error instanceof EvalError || error instanceof Unreadable) return { kind: 'unknown' }
+        throw error
+      }
+      if (result === null) continue
+      valid++
+      if (!result) {
+        failed++
+        if (sample === null && trial.describe && failedAt) {
+          try {
+            sample = trial.describe(failedAt, functions)
+          } catch (error) {
+            if (!(error instanceof EvalError || error instanceof Unreadable)) throw error
+          }
+        }
+      }
+    }
+    if (valid < 2) return { kind: 'unknown' }
+    if (failed === 0) return { kind: 'holds' }
+    return trial.failures(failed, valid) ? { kind: 'fails', sample } : { kind: 'holds' }
+  }
+
+  /** The values of the constraint's unknown that make it hold, near 1 and near -1, within its range. */
+  private roots(
+    constraint: Constraint,
+    values: Map<string, Value>,
+    functions: Functions,
+    derive: () => void,
+    range: Range | undefined
+  ): number[] {
+    const residual = (x: number): Residual => {
+      try {
+        values.set(constraint.unknown, x)
+        derive()
+        const left = evaluateValue(constraint.left, values, functions)
+        const right = evaluateValue(constraint.right, values, functions)
+        if (isVector(left) || isVector(right)) throw new Unreadable()
+        return { y: left - right, scale: Math.max(Math.abs(left), Math.abs(right)) }
+      } catch (error) {
+        if (error instanceof EvalError) return { y: NaN, scale: 1 }
+        throw error
+      }
+    }
+    // An equation that holds whatever the unknown is, as one the facts already
+    // make true, says nothing about it.
+    const loose = [0.37, 2.9, -1.7].every((x) => {
+      const { y, scale } = residual(x)
+      return Number.isFinite(y) && Math.abs(y) <= 1e-9 * Math.max(scale, 1e-12)
+    })
+    if (loose) return []
+    const roots: number[] = []
+    for (const guess of [1, -1]) {
+      let root: number
+      try {
+        root = findRoot(residual, guess)
+      } catch (error) {
+        if (error instanceof EvalError) continue
+        throw error
+      }
+      if (range?.min !== undefined && root <= range.min) continue
+      if (range?.max !== undefined && root >= range.max) continue
+      if (!roots.some((other) => Math.abs(other - root) <= 1e-9 * Math.max(1, Math.abs(root)))) roots.push(root)
+    }
+    return roots
+  }
+
+  /**
+   * Ways to read a claim with an equation written earlier in the section
+   * holding, as `\frac{T}{m} = \frac59 g` or `v_0^2 = \frac{GM}{R}`: the
+   * equation solved for each symbol it shares with the claim.
+   */
+  private constrained(trial: Trial, knowledge: Knowledge): Mode[] {
+    const reach = new Set(this.closure(trial.symbols, knowledge, true).base)
+    const modes: Mode[] = []
+    for (const equation of knowledge.equations.slice(-EQUATIONS).reverse()) {
+      const own = this.closure([...symbolsIn(equation.left), ...symbolsIn(equation.right)], knowledge, true).base
+      for (const unknown of own) {
+        if (!reach.has(unknown) || isVectorName(unknown) || trial.functions.has(unknown)) continue
+        modes.push({ facts: true, constraint: { left: equation.left, right: equation.right, unknown } })
+      }
+    }
+    return modes.slice(0, MAX_CONSTRAINTS)
+  }
+
+  /**
+   * Whether a claim holds: for any values, or else with the facts of the
+   * section put in, or else with an earlier equation holding. When it only
+   * holds for positive values, the symbols whose being negative breaks it.
+   */
+  judge(trial: Trial, knowledge: Knowledge): Verdict | { kind: 'negative'; names: string[] } {
+    const withFacts = this.closure(trial.symbols, knowledge, true).derived.length > 0 ||
+      [...trial.functions].some((name) => knowledge.facts.get(name)?.param !== undefined)
+    const modes: Mode[] = withFacts ? [{ facts: false }, { facts: true }] : [{ facts: false }]
+    let failure: Verdict | null = null
+    for (const mode of modes) {
+      const verdict = this.run(trial, knowledge, mode, { kind: 'mixed' })
+      if (verdict.kind === 'holds') return verdict
+      if (verdict.kind === 'fails' && failure === null) failure = verdict
+    }
+    if (failure === null) return { kind: 'unknown' }
+    const constrained = this.constrained(trial, knowledge)
+    for (const mode of constrained) {
+      if (this.run(trial, knowledge, mode, { kind: 'mixed' }).kind === 'holds') return { kind: 'holds' }
+    }
+    for (const mode of [...modes, ...constrained]) {
+      if (this.run(trial, knowledge, mode, { kind: 'positive' }).kind !== 'holds') continue
+      const { base } = this.closure(trial.symbols, knowledge, mode.facts)
+      const free = base.filter((name) => !knowledge.ranges.has(name) && !isVectorName(name) && name !== mode.constraint?.unknown)
+      const names = free.filter(
+        (name) => this.run(trial, knowledge, mode, { kind: 'negative', names: new Set([name]) }).kind === 'fails'
+      )
+      return { kind: 'negative', names: names.length > 0 ? names : free }
+    }
+    return failure
+  }
+}
+
+function sideTexts(...sides: Side[]): string[] {
+  return sides.map((side) => side.text)
+}
+
+/** Whether a side holds what cannot be checked with numbers. */
+function outOfReach(text: string): boolean {
+  if (OUT_OF_REACH.test(text)) return true
+  return !text.includes('\\int') && DIFFERENTIAL.test(text)
+}
+
+function plainValue(value: Value): number | number[] {
+  return isVector(value) ? [...value] : value
+}
+
+/** `values` for showing, the symbols of a step only. */
+function shown(values: Map<string, Value>, names: readonly string[]): [string, number | number[]][] {
+  return names.filter((name) => values.has(name)).map((name) => [name, plainValue(values.get(name) as Value)])
+}
+
+function inEquations(name: string, knowledge: Knowledge): boolean {
+  return knowledge.equations.some((equation) => symbolsIn(equation.left).includes(name) || symbolsIn(equation.right).includes(name))
+}
+
+/** Checks one step: whether `left` and `right` are equal. */
+function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation) {
+  if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
+  if (outOfReach(left.text) || outOfReach(right.text)) return null
+  // A symbol on its own that nothing gives a value to names what is on the other side, as `K_{max}`.
+  // Such a step could only hold by chance.
+  for (const [side, other] of [
+    [left, right],
+    [right, left]
+  ]) {
+    const alone = readSide(side.text, new Set())
+    if (alone?.kind !== 'symbol' || knowledge.facts.has(alone.name) || inEquations(alone.name, knowledge)) continue
+    const rest = readSide(other.text, new Set(), () => {})
+    if (!rest || !symbolsIn(rest).includes(alone.name)) return null
+  }
+  const applicable = new Set<string>()
+  const note = (name: string): void => void applicable.add(name)
+  if (readSide(left.text, new Set(), note) === null || readSide(right.text, new Set(), note) === null) {
+    // It may still read with some symbols as functions.
+    applicable.clear()
+  }
+  const tol = tolerance(sideTexts(left, right), relation === '\\approx')
+  let result: ReturnType<Checker['judge']> = { kind: 'unknown' }
+  for (const functions of readings([...applicable])) {
+    const l = readSide(left.text, functions)
+    const r = readSide(right.text, functions)
+    if (!l || !r) continue
+    const symbols = [...new Set([...symbolsIn(l), ...symbolsIn(r)])]
+    // The imaginary unit: complex values are not checked yet.
+    if (symbols.includes('i')) return null
+    const trial: Trial = {
+      symbols,
+      functions,
+      samples: SAMPLES,
+      failures: (failed, valid) => failed >= 2 && failed * 2 >= valid,
+      claim: (values, fns) => equal(evaluateValue(l, values, fns), evaluateValue(r, values, fns), tol),
+      describe: (values, fns) => ({
+        values: shown(values, symbols),
+        left: plainValue(evaluateValue(l, values, fns)),
+        right: plainValue(evaluateValue(r, values, fns))
+      })
+    }
+    const verdict = checker.judge(trial, knowledge)
+    if (verdict.kind === 'holds') return verdict
+    if (result.kind === 'unknown' || (result.kind === 'fails' && verdict.kind === 'negative')) result = verdict
+  }
+  return result
+}
+
+/** The two ends of a statement that is an equation, `first = last`, or an inequality, with the relation. */
+function ends(statement: Statement): { left: Side; right: Side; relation: Relation } | null {
+  if (statement.continues || statement.sides.length < 2) return null
+  const relations = new Set(statement.relations)
+  const left = statement.sides[0]
+  const right = statement.sides[statement.sides.length - 1]
+  if ([...relations].every((relation) => relation === '=' || relation === ':=')) return { left, right, relation: '=' }
+  if (statement.relations.length === 1 && ['<', '>', '\\le', '\\ge'].includes(statement.relations[0])) {
+    return { left, right, relation: statement.relations[0] }
+  }
+  return null
+}
+
+function holdsRelation(left: number, right: number, relation: Relation, margin: number): boolean | null {
+  const gap = margin * Math.max(Math.abs(left), Math.abs(right), 1e-9)
+  switch (relation) {
+    case '<':
+    case '\\le':
+      if (Math.abs(left - right) <= gap) return null
+      return left < right
+    case '>':
+    case '\\ge':
+      if (Math.abs(left - right) <= gap) return null
+      return left > right
+    default:
+      return null
+  }
+}
+
+function number(value: Value): number {
+  if (isVector(value)) throw new Unreadable()
+  return value
+}
+
+/** Checks that `then` follows from `given`: an equation from an equation, or an inequality from an inequality. */
+function checkImplication(checker: Checker, knowledge: Knowledge, given: Statement, then: Statement) {
+  const a = ends(given)
+  const b = ends(then)
+  if (!a || !b) return null
+  const texts = [a.left.text, a.right.text, b.left.text, b.right.text]
+  if (texts.some(outOfReach)) return null
+  const none = new Set<string>()
+  let applied = false
+  const note = (): void => {
+    applied = true
+  }
+  const [al, ar, bl, br] = texts.map((text) => readSide(text, none, note))
+  // Functions are not read in implications: `y(x)` would be a product.
+  if (!al || !ar || !bl || !br || applied) return null
+  const symbols = [...new Set([al, ar, bl, br].flatMap((expr) => symbolsIn(expr)))]
+  if (symbols.includes('i')) return null
+  const tol = tolerance(texts, false)
+  const equation = a.relation === '=' && b.relation === '='
+  const inequality = a.relation !== '=' && b.relation !== '='
+  if (equation) {
+    // `… \Rightarrow x = expr`: the x found must make the first equation hold.
+    if (bl.kind === 'symbol' && !symbolsIn(br).includes(bl.name) && symbolsIn(al).concat(symbolsIn(ar)).includes(bl.name)) {
+      const unknown = bl.name
+      const trial: Trial = {
+        symbols: symbols.filter((name) => name !== unknown),
+        functions: none,
+        samples: SAMPLES,
+        failures: (failed, valid) => failed >= 2 && failed * 2 >= valid,
+        claim: (values, fns) => {
+          const at = new Map(values).set(unknown, evaluateValue(br, values, fns))
+          return equal(evaluateValue(al, at, fns), evaluateValue(ar, at, fns), tol)
+        },
+        describe: (values, fns) => {
+          const at = new Map(values).set(unknown, evaluateValue(br, values, fns))
+          return { values: shown(at, symbols), left: plainValue(evaluateValue(al, at, fns)), right: plainValue(evaluateValue(ar, at, fns)) }
+        }
+      }
+      return checker.judge(trial, knowledge)
+    }
+    // Otherwise: solve the first equation for a symbol both share, and see that the second then holds.
+    const shared = symbols.filter((name) => (symbolsIn(al).includes(name) || symbolsIn(ar).includes(name)) && (symbolsIn(bl).includes(name) || symbolsIn(br).includes(name)) && !isVectorName(name))
+    for (const unknown of shared) {
+      const trial: Trial = {
+        symbols: symbols.filter((name) => name !== unknown),
+        functions: none,
+        samples: SAMPLES,
+        failures: (failed, valid) => failed >= 3 && failed === valid,
+        claim: (values, fns) => {
+          let solved = false
+          for (const guess of [1, -1, 0.3, -0.3, 3, -3]) {
+            let root: Value
+            try {
+              root = solveFor([al, ar], unknown, values, guess)
+            } catch (error) {
+              if (error instanceof EvalError) continue
+              throw error
+            }
+            solved = true
+            const at = new Map(values).set(unknown, root)
+            if (equal(evaluateValue(bl, at, fns), evaluateValue(br, at, fns), Math.max(tol, 1e-6))) return true
+          }
+          return solved ? false : null
+        }
+      }
+      const verdict = checker.judge(trial, knowledge)
+      if (verdict.kind !== 'unknown') return verdict.kind === 'fails' ? { kind: 'fails' as const, sample: null } : verdict
+    }
+    return null
+  }
+  if (inequality) {
+    const trial: Trial = {
+      symbols,
+      functions: none,
+      samples: IMPLICATION_SAMPLES,
+      failures: (failed) => failed >= 2,
+      claim: (values, fns) => {
+        const first = holdsRelation(number(evaluateValue(al, values, fns)), number(evaluateValue(ar, values, fns)), a.relation, 1e-9)
+        const second = holdsRelation(number(evaluateValue(bl, values, fns)), number(evaluateValue(br, values, fns)), b.relation, 1e-9)
+        if (first === null || second === null) return null
+        return !first || second
+      },
+      describe: (values, fns) => ({
+        values: shown(values, symbols),
+        left: number(evaluateValue(bl, values, fns)),
+        right: number(evaluateValue(br, values, fns))
+      })
+    }
+    return checker.judge(trial, knowledge)
+  }
+  return null
+}
+
+/** A number written with only numbers and constants, as `0`, `1` or `\frac{\pi}{2}`; null otherwise. */
+function constant(text: string): number | null {
+  const expr = readSide(text, new Set())
+  if (!expr || symbolsIn(expr).length > 0) return null
+  try {
+    return evaluate(expr, new Map())
+  } catch {
+    return null
+  }
+}
+
+const BOUND = /^(.*?)(<|>|\\le|\\leq|\\ge|\\geq|\\leqslant|\\geqslant)(.*?)(?:(<|>|\\le|\\leq|\\ge|\\geq|\\leqslant|\\geqslant)(.*))?$/s
+
+/**
+ * The ranges an assumption gives: `x > 0`, `m, M > 0`, `0 < \theta < \pi/2`,
+ * `\mu \ge 1` or `\theta \in (0, \pi)`. Null when the math is not one.
+ */
+export function rangesIn(latex: string): Map<string, Range> | null {
+  const text = latex.trim()
+  const interval = /^(.*?)\\in\s*(?:\\left)?\s*([([])(.*),(.*?)(?:\\right)?\s*([)\]])$/s.exec(text)
+  if (interval) {
+    const names = symbolNames(interval[1])
+    const [min, max] = [constant(interval[3]), constant(interval[4])]
+    if (!names || min === null || max === null) return null
+    return new Map(names.map((name) => [name, { min, max }]))
+  }
+  const match = BOUND.exec(text)
+  if (!match) return null
+  const [, first, op1, second, op2, third] = match
+  const below = (op: string): boolean => op === '<' || op.startsWith('\\le')
+  if (op2 === undefined) {
+    // `names > c` or `c < names`.
+    const leftNames = symbolNames(first)
+    const rightNames = symbolNames(second)
+    if (leftNames) {
+      const bound = constant(second)
+      if (bound === null) return null
+      return new Map(leftNames.map((name) => [name, below(op1) ? { max: bound } : { min: bound }]))
+    }
+    if (rightNames) {
+      const bound = constant(first)
+      if (bound === null) return null
+      return new Map(rightNames.map((name) => [name, below(op1) ? { min: bound } : { max: bound }]))
+    }
+    return null
+  }
+  // `a < names < b`.
+  const names = symbolNames(second)
+  const [low, high] = [constant(first), constant(third)]
+  if (!names || low === null || high === null || below(op1) !== below(op2)) return null
+  return new Map(names.map((name) => [name, below(op1) ? { min: low, max: high } : { min: high, max: low }]))
+}
+
+/** The symbols of `a, b, c`, or null when that is not a list of symbols. */
+function symbolNames(text: string): string[] | null {
+  const names: string[] = []
+  for (const part of text.split(',')) {
+    const expr = readSide(part.trim(), new Set())
+    if (!expr || expr.kind !== 'symbol') return null
+    names.push(expr.name)
+  }
+  return names.length > 0 ? names : null
+}
+
+/** A fact a statement states: `x = …` or `F(t) = …`, with the last side that can be read. */
+function factOf(statement: Statement): { name: string; fact: Fact; definition: boolean } | null {
+  if (statement.continues || statement.sides.length < 2) return null
+  const relation = statement.relations[0]
+  if (relation !== '=' && relation !== ':=') return null
+  let candidate: string | null = null
+  const lhs = readSide(statement.sides[0].text, new Set(), (name) => {
+    candidate = name
+  })
+  if (!lhs) return null
+  let name: string
+  let param: string | undefined
+  if (lhs.kind === 'symbol' && candidate === null) {
+    name = lhs.name
+  } else if (candidate !== null) {
+    // `F(t) = …`, a function of one symbol.
+    const applied = readSide(statement.sides[0].text, new Set([candidate]))
+    if (!applied || applied.kind !== 'apply' || applied.argument.kind !== 'symbol') return null
+    name = applied.fn
+    param = applied.argument.name
+  } else {
+    return null
+  }
+  for (let i = statement.sides.length - 1; i >= 1; i--) {
+    if (outOfReach(statement.sides[i].text)) continue
+    const expr = readSide(statement.sides[i].text, new Set(param !== undefined ? [name] : []))
+    if (!expr) continue
+    if (param === undefined && symbolsIn(expr).includes(name)) continue
+    if (param !== undefined && JSON.stringify(expr).includes(`"fn":${JSON.stringify(name)}`)) continue
+    return { name, fact: { expr, param }, definition: relation === ':=' }
+  }
+  return null
+}
+
+/** The equation a statement states, `first = last`, when both read without functions. */
+function equationOf(statement: Statement): Equation | null {
+  const both = ends(statement)
+  if (!both || both.relation !== '=') return null
+  if (outOfReach(both.left.text) || outOfReach(both.right.text)) return null
+  let applied = false
+  const note = (): void => {
+    applied = true
+  }
+  const left = readSide(both.left.text, new Set(), note)
+  const right = readSide(both.right.text, new Set(), note)
+  if (!left || !right || applied) return null
+  if (symbolsIn(left).length + symbolsIn(right).length === 0) return null
+  return { left, right }
+}
+
+/** Whether the symbol `name` is written in any of `later`. */
+function usedIn(name: string, later: readonly string[]): boolean {
+  const needle = ` ${name} `
+  return later.some((latex) => ` ${canonicalText(latex)} `.includes(needle))
+}
+
+/** Checks the working of a note's math, in order. */
+export function checkMath(items: readonly MathItem[], seed = 1): Finding[] {
+  const checker = new Checker(seed)
+  const findings: Finding[] = []
+  let preamble: Knowledge = { facts: new Map(), ranges: new Map(), equations: [] }
+  let knowledge: Knowledge = preamble
+  let section = 0
+  let last: { side: Side; item: MathItem } | null = null
+
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]
+    if (item.section !== section) {
+      if (section === 0) preamble = knowledge
+      section = item.section
+      knowledge = { facts: new Map(preamble.facts), ranges: new Map(preamble.ranges), equations: [...preamble.equations] }
+      last = null
+    }
+    const at = (side: Side): { from: number; to: number } => ({ from: item.from + side.from, to: item.from + side.to })
+
+    const ranges = rangesIn(item.latex)
+    if (ranges) {
+      for (const [name, range] of ranges) knowledge.ranges.set(name, range)
+      last = null
+      continue
+    }
+    const { statements, links } = splitMath(item.latex)
+    const report = !item.given && !item.ignored
+    for (let s = 0; s < statements.length; s++) {
+      const statement = statements[s]
+      // Steps in the statement.
+      if (report) {
+        const pairs: { left: Side; right: Side; relation: Relation }[] = []
+        if (statement.continues) {
+          const previous = s > 0 ? statements[s - 1].sides.at(-1) : last && last.item.display && item.display ? last.side : null
+          // A side from an earlier piece of math is read from its own text.
+          if (previous) pairs.push({ left: previous, right: statement.sides[0], relation: statement.relations[0] })
+          for (let i = 1; i < statement.sides.length; i++) {
+            pairs.push({ left: statement.sides[i - 1], right: statement.sides[i], relation: statement.relations[i] })
+          }
+        } else {
+          // The first `=` states something; the working comes after it.
+          const first = statement.relations.findIndex((relation) => relation === '=' || relation === ':=' || relation === '\\approx')
+          for (let i = first + 1; i < statement.relations.length; i++) {
+            pairs.push({ left: statement.sides[i], right: statement.sides[i + 1], relation: statement.relations[i] })
+          }
+        }
+        for (const { left, right, relation } of pairs) {
+          const verdict = checkStep(checker, knowledge, left, right, relation)
+          if (!verdict) continue
+          if (verdict.kind === 'fails') {
+            findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx' })
+          } else if (verdict.kind === 'negative') {
+            findings.push({ kind: 'negative', ...at(right), names: verdict.names, section: item.section })
+          }
+        }
+        // What `\Rightarrow` leads to.
+        if (s > 0 && links[s - 1] !== 'none') {
+          const given = statements[s - 1]
+          const span = { from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to }
+          const forward = checkImplication(checker, knowledge, given, statement)
+          const backward = links[s - 1] === 'iff' ? checkImplication(checker, knowledge, statement, given) : null
+          for (const verdict of [forward, backward]) {
+            if (!verdict) continue
+            if (verdict.kind === 'fails') {
+              findings.push({ kind: 'not-implied', ...span, sample: verdict.sample })
+              break
+            }
+            if (verdict.kind === 'negative') {
+              findings.push({ kind: 'negative', ...span, names: verdict.names, section: item.section })
+              break
+            }
+          }
+        }
+      }
+      // What the statement tells the rest of the section.
+      const found = factOf(statement)
+      if (found) {
+        const leadsTo = s > 0 && links[s - 1] !== 'none'
+        if (
+          report &&
+          !found.definition &&
+          found.fact.param === undefined &&
+          !leadsTo &&
+          !knowledge.facts.has(found.name) &&
+          symbolsIn(found.fact.expr).length > 0 &&
+          usedIn(
+            found.name,
+            items.slice(index + 1).filter((later) => later.section === item.section).map((later) => later.latex)
+          )
+        ) {
+          const range = statement.relationRanges[0]
+          findings.push({ kind: 'definition', from: item.from + range.from, to: item.from + range.to, symbol: found.name })
+        }
+        knowledge.facts.set(found.name, found.fact)
+      }
+      const equation = equationOf(statement)
+      if (equation) knowledge.equations.push(equation)
+    }
+    const lastStatement = statements.at(-1)
+    last = lastStatement ? { side: lastStatement.sides.at(-1) as Side, item } : null
+  }
+  return findings
+}
