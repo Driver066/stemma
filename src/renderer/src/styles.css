@@ -1600,6 +1600,25 @@ button {
   animation: build-pulse 1.2s ease-in-out infinite;
 }
 
+.sync-mark {
+  position: absolute;
+  z-index: 3;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  outline: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  pointer-events: none;
+  animation: sync-fade 2.4s ease-in forwards;
+}
+
+@keyframes sync-fade {
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes build-pulse {
   50% {
     opacity: 0.45;

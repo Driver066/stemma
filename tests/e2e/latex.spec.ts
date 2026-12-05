@@ -124,3 +124,39 @@ test('shows the LaTeX settings and the tool it finds', async () => {
   await expect(page.getByRole('combobox', { name: 'TeX engine' })).toHaveCount(0)
   await expect.poll(async () => (await storedSettings()).texTool).toBe('tectonic')
 })
+
+test('goes from a line of the source to the PDF and back', async () => {
+  // Tectonic where latexmk is missing, so that both write what this reads.
+  const tool = hasLatexmk ? 'latexmk' : 'tectonic'
+  test.skip(!hasLatexmk && !hasTectonic, 'no LaTeX build tool is installed')
+  test.setTimeout(240_000)
+  await useTool(tool)
+  await write('paper/main.tex', MAIN.replace('\\foo\n', ''))
+  await write('paper/parts/second.tex', 'Momentum $p = m v$.\n')
+  await openTex('paper/main.tex')
+  await page.keyboard.press(`${modifier}+Enter`)
+  const viewer = pdf('paper/main.pdf')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 180_000 })
+  await expect(page.locator('.sync-button')).toBeVisible()
+
+  // From the line under the cursor to the words it made, marked for a moment.
+  await editor('paper/main.tex').locator('.cm-line', { hasText: 'Kinetic' }).click()
+  await page.keyboard.press(`${modifier}+Alt+j`)
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+  // The mark covers the words of that line.
+  const mark = (await viewer.locator('.sync-mark').first().boundingBox())!
+  const words = (await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().boundingBox())!
+  expect(Math.abs(mark.y + mark.height / 2 - (words.y + words.height / 2))).toBeLessThan(words.height)
+  expect(mark.x).toBeLessThanOrEqual(words.x + 2)
+  await expect(viewer.locator('.sync-mark')).toHaveCount(0, { timeout: 10000 })
+  await page.locator('.sync-button').click()
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+
+  // From a word on the page to its line, in the file that the document inputs too.
+  await viewer.locator('.textLayer span', { hasText: 'Momentum' }).first().click({ modifiers: [modifier] })
+  await expect(editor('paper/parts/second.tex')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 1')
+  await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().click({ modifiers: [modifier] })
+  await expect(editor('paper/main.tex')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 3')
+})

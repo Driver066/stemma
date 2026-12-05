@@ -107,6 +107,8 @@ const api: StemmaApi = {
     build: (path) => ipcRenderer.invoke(IPC.texBuild, path),
     stop: (root) => ipcRenderer.invoke(IPC.texStop, root),
     tool: () => ipcRenderer.invoke(IPC.texTool),
+    toPdf: (path, line) => ipcRenderer.invoke(IPC.texToPdf, path, line),
+    toSource: (pdf, page, x, y) => ipcRenderer.invoke(IPC.texToSource, pdf, page, x, y),
     onEvent(listener) {
       const handler = (_event: Electron.IpcRendererEvent, texEvent: TexEvent): void => listener(texEvent)
       ipcRenderer.on(IPC.texEvent, handler)

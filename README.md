@@ -25,7 +25,7 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - Works with an Obsidian vault: `[[links]]` between notes that you can click and complete, and that follow a note when it is renamed or moved (done), and pictures shown in notes, with pasted and dropped pictures saved in the attachment folder (done); pictures and PDFs open in tabs, and PDFs can be searched and placed beside a note (done), and export of a note to PDF as it reads, from File > Export to PDF (done)
 - Configurable Markdown to LaTeX conversion, with export profiles you edit in a settings screen
 - Side-by-side panes that you can split and arrange freely, for example Markdown on the left and the generated LaTeX or the compiled PDF on the right
-- Full LaTeX editing and compilation for `.tex` files, with a choice of engine (done: Cmd/Ctrl+Enter builds with latexmk or Tectonic, the PDF opens beside the source and follows each save, and errors and warnings are marked on their lines and listed in the panel below; `% !TeX root` and `% !TeX program` are understood; jumping between the PDF and the source is next)
+- Full LaTeX editing and compilation for `.tex` files, with a choice of engine (done: Cmd/Ctrl+Enter builds with latexmk or Tectonic, the PDF opens beside the source and follows each save, and errors and warnings are marked on their lines and listed in the panel below; `% !TeX root` and `% !TeX program` are understood; Opt+Cmd+J (Ctrl+Alt+J) or the button beside the build button shows the line under the cursor in the PDF, and Cmd/Ctrl+click on the PDF opens the line it comes from, through SyncTeX)
 
 **Formula library**
 

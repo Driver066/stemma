@@ -9,8 +9,11 @@ import { t, useLocale } from '../i18n'
 import { runActive, showPanel } from '../run/runs'
 import { isTexFile } from '../../../shared/latex'
 import { buildOf, buildTex, stopBuild, useBuilds } from '../latex/builds'
+import { showInPdf } from '../latex/sync'
+import { statusOf } from '../editor/registry'
 
 const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
+const SYNC_KEY = window.stemma.platform === 'darwin' ? '⌥⌘J' : 'Ctrl+Alt+J'
 const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
 
 /** The Run and Check buttons for a Python or C++ file in front. */
@@ -63,6 +66,19 @@ function BuildButton({ path }: { path: string }) {
           onClick={() => showPanel('latex')}
         >
           {errors > 0 ? t('tex.errors', { count: String(errors) }) : t('tex.failed')}
+        </button>
+      )}
+      {build?.pdf && (
+        <button
+          type="button"
+          className="icon-button sync-button"
+          title={`${t('tex.showInPdf')} (${SYNC_KEY})`}
+          aria-label={t('tex.showInPdf')}
+          onClick={() => void showInPdf(path, statusOf(path)?.line ?? 1)}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 8h9M8 5l3 3-3 3M13.5 3v10" />
+          </svg>
         </button>
       )}
       {build?.running ? (

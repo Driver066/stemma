@@ -22,7 +22,9 @@ const MAC_SYMBOLS: Record<string, string> = {
 }
 
 /** A key combination as the platform writes it: ⇧⌘↩ on a Mac, Ctrl+Shift+Enter elsewhere. */
-export function formatKeys(keys: Key[]): string {
+export function formatKeys(given: Key[]): string {
+  // A click is named in the interface language.
+  const keys = given.map((key) => (key === 'Click' ? t('tex.click') : key))
   if (isMac) {
     // A Mac lists modifiers in the order Control, Option, Shift, Command.
     const order = ['Ctrl', 'Alt', 'Shift', 'Mod']
@@ -73,6 +75,14 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
       { label: 'menu.checkCode', keys: [['Shift', 'Mod', 'Enter'], ['F6']] },
       { label: 'menu.stopRun', keys: [['Shift', 'F5']] },
       { label: 'menu.toggleOutput', keys: [['Mod', 'J']] }
+    ]
+  },
+  {
+    group: 'tex.title',
+    items: [
+      { label: 'tex.build', keys: [['Mod', 'Enter']] },
+      { label: 'tex.showInPdf', keys: [['Alt', 'Mod', 'J']] },
+      { label: 'tex.showSource', keys: [['Mod', 'Click']] }
     ]
   },
   {

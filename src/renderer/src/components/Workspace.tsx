@@ -70,7 +70,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   useImperativeHandle(
     ref,
     () => ({
-      openFile(path, target) {
+      openFile(path, target, awayFrom) {
         const api = apiRef.current
         if (!api) return
         if (target) revealInDocument(path, target)
@@ -79,12 +79,19 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           existing.api.setActive()
           return
         }
+        const away = awayFrom === undefined ? undefined : api.panels.find((panel) => pathOf(panel) === awayFrom)
+        const other = away && api.groups.find((group) => group !== away.group)
         api.addPanel({
           // Not the path: a panel keeps its id when its file is renamed.
           id: crypto.randomUUID(),
           component: viewerFor(path) ?? 'editor',
           title: baseName(path),
-          params: { path }
+          params: { path },
+          position: other
+            ? { referenceGroup: other }
+            : away
+              ? { referenceGroup: away.group, direction: 'left' }
+              : undefined
         })
       },
       openBeside(path, beside) {
