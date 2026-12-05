@@ -78,15 +78,20 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
     }
   }))
 
-  const results = useMemo(() => {
-    const index = library.index.filter(({ formula }) => {
-      if (scope === ALL) return true
-      if (scope === OWN) return formula.source.kind === 'note'
-      return formula.source.kind === 'builtin' && formula.source.pack === scope
-    })
-    return searchFormulas(index, deferredQuery)
-  }, [library, scope, deferredQuery])
+  const index = useMemo(
+    () =>
+      library.index.filter(({ formula }) => {
+        if (scope === ALL) return true
+        if (scope === OWN) return formula.source.kind === 'note'
+        return formula.source.kind === 'builtin' && formula.source.pack === scope
+      }),
+    [library, scope]
+  )
+  const results = useMemo(() => searchFormulas(index, deferredQuery), [index, deferredQuery])
   const shown = results.slice(0, MAX_RESULTS)
+  /** The results for what is typed now, which the list can be a moment behind. */
+  const current = (): Formula[] =>
+    deferredQuery === query ? shown : searchFormulas(index, query).slice(0, MAX_RESULTS)
 
   useEffect(() => {
     if (notice === null) return
@@ -111,10 +116,11 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   }
 
   const move = (step: 1 | -1): void => {
-    if (shown.length === 0) return
-    const at = shown.findIndex((formula) => formula.id === selected)
-    const next = at === -1 ? (step === 1 ? 0 : shown.length - 1) : Math.min(shown.length - 1, Math.max(0, at + step))
-    setSelected(shown[next].id)
+    const list = current()
+    if (list.length === 0) return
+    const at = list.findIndex((formula) => formula.id === selected)
+    const next = at === -1 ? (step === 1 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + step))
+    setSelected(list[next].id)
   }
 
   const packName = (formula: Formula): string => {
@@ -149,7 +155,8 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
               move(event.key === 'ArrowDown' ? 1 : -1)
             } else if (event.key === 'Enter') {
               event.preventDefault()
-              const formula = shown.find((candidate) => candidate.id === selected) ?? shown[0]
+              const list = current()
+              const formula = list.find((candidate) => candidate.id === selected) ?? list[0]
               if (!formula) return
               if (event.shiftKey) setOpen(open === formula.id ? null : formula.id)
               else insert(formula)
