@@ -31,6 +31,7 @@ import { attachments } from '../editor/attachments'
 import { isTexFile } from '../../../shared/latex'
 import { buildAfterSave, buildTex } from '../latex/builds'
 import { texDiagnostics } from '../latex/diagnostics'
+import { showInPdf } from '../latex/sync'
 import { linkCompletion } from '../editor/linkCompletion'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -250,6 +251,15 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               const latest = currentPath()
               if (!isTexFile(latest)) return false
               void buildTex(latest)
+              return true
+            }
+          },
+          {
+            key: 'Mod-Alt-j',
+            run: (view) => {
+              const latest = currentPath()
+              if (!isTexFile(latest)) return false
+              void showInPdf(latest, view.state.doc.lineAt(view.state.selection.main.head).number)
               return true
             }
           }

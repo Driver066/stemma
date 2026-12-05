@@ -12,7 +12,8 @@ import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
-import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild } from './latex'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToSource } from './latex'
+import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
 import { listFiles, searchText } from './search'
@@ -329,10 +330,10 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
 
-  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) => {
+  /** What LaTeX builds need to know, sending their events to `sender`. */
+  const texContext = (sender: Electron.WebContents): TexContext => {
     const root = requireWorkspace()
-    const sender = event.sender
-    return buildTex(asString(file), {
+    return {
       root,
       settings,
       buildBase: path.join(app.getPath('userData'), 'latex-build'),
@@ -345,8 +346,20 @@ function registerIpc(): void {
       send: (texEvent: TexEvent) => {
         if (!sender.isDestroyed()) sender.send(IPC.texEvent, texEvent)
       }
-    }, manual !== false)
-  })
+    }
+  }
+
+  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) =>
+    buildTex(asString(file), texContext(event.sender), manual !== false)
+  )
+
+  ipcMain.handle(IPC.texToPdf, (event, file: unknown, line: unknown) =>
+    texToPdf(asString(file), asNumber(line), texContext(event.sender)).catch(() => null)
+  )
+
+  ipcMain.handle(IPC.texToSource, (event, pdf: unknown, page: unknown, x: unknown, y: unknown) =>
+    texToSource(asString(pdf), asNumber(page), asNumber(x), asNumber(y), texContext(event.sender)).catch(() => null)
+  )
 
   ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
     if (typeof root !== 'string') return
@@ -527,6 +540,11 @@ function parseRunRequest(value: unknown): RunRequest {
     }
   }
   throw new TypeError('Unknown source')
+}
+
+function asNumber(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Expected a number')
+  return value
 }
 
 function asString(value: unknown): string {

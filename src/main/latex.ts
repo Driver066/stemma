@@ -7,6 +7,10 @@ import { StringDecoder } from 'node:string_decoder'
 import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives } from '../shared/latex'
 import type { TexEngine, TexEvent, TexProblem, TexTool, TexToolInfo } from '../shared/latex'
 import { showCommand } from '../shared/run'
+import { parseSynctex, pdfPlaceOf, sourceAt } from '../shared/synctex'
+import type { PdfPlace, Synctex } from '../shared/synctex'
+import { gunzip } from 'node:zlib'
+import { promisify } from 'node:util'
 import type { Settings } from '../shared/settings'
 import { environment, killTree, locate, pathRewriter, versionOf } from './runner'
 
@@ -207,7 +211,7 @@ async function execute(
   const dir = path.dirname(absolute)
   const name = path.basename(absolute)
   const stem = name.replace(/\.[^.]+$/, '')
-  const outDir = path.join(context.buildBase, createHash('sha256').update(absolute).digest('hex').slice(0, 16))
+  const outDir = outDirOf(absolute, context)
   await fs.mkdir(outDir, { recursive: true })
   let text = ''
   try {
@@ -326,6 +330,122 @@ async function withPath(
     }
   }
   return { ...problem, path: null }
+}
+
+/** The folder where the builds of a document keep their files. */
+function outDirOf(absolute: string, context: Pick<TexContext, 'buildBase'>): string {
+  return path.join(context.buildBase, createHash('sha256').update(absolute).digest('hex').slice(0, 16))
+}
+
+const unzip = promisify(gunzip)
+
+/** The SyncTeX files read last, kept while they do not change. */
+const synctexCache = new Map<string, { mtimeMs: number; synctex: Synctex }>()
+
+/** The SyncTeX data of the last build of a document, or null if it has none. */
+async function loadSynctex(absolute: string, context: TexContext): Promise<Synctex | null> {
+  const stem = path.basename(absolute).replace(/\.[^.]+$/, '')
+  const dir = outDirOf(absolute, context)
+  for (const name of [`${stem}.synctex.gz`, `${stem}.synctex`]) {
+    const file = path.join(dir, name)
+    let stat
+    try {
+      stat = await fs.stat(file)
+    } catch {
+      continue
+    }
+    const cached = synctexCache.get(file)
+    if (cached?.mtimeMs === stat.mtimeMs) return cached.synctex
+    const data = await fs.readFile(file)
+    const text = (name.endsWith('.gz') ? await unzip(data) : data).toString('utf8')
+    const synctex = parseSynctex(text)
+    // A file named relative to the folder the build ran in, and through a
+    // link as the document spelled it: by its real path, as the editor names it.
+    for (const [tag, input] of synctex.inputs) {
+      const full = path.isAbsolute(input) ? input : path.resolve(path.dirname(absolute), input)
+      synctex.inputs.set(tag, await fs.realpath(full).catch(() => full))
+    }
+    synctexCache.clear()
+    synctexCache.set(file, { mtimeMs: stat.mtimeMs, synctex })
+    return synctex
+  }
+  return null
+}
+
+/** The same file under each spelling a program might use for it. */
+async function spellings(file: string): Promise<string[]> {
+  const real = await fs.realpath(file).catch(() => file)
+  return [...new Set([file, real])]
+}
+
+/**
+ * Where a line of a LaTeX file is in the PDF of its document, as the last
+ * build left it. Null if the document has not been built, or the line
+ * made nothing on the pages.
+ */
+export async function texToPdf(
+  file: string,
+  line: number,
+  context: TexContext
+): Promise<(PdfPlace & { pdf: string }) | null> {
+  const target = await rootOf(file, context)
+  const synctex = await loadSynctex(target.absolute, context)
+  if (!synctex) return null
+  for (const spelling of await spellings(await context.resolve(file))) {
+    const place = pdfPlaceOf(synctex, spelling, line)
+    if (place) {
+      const stem = path.posix.basename(target.root).replace(/\.[^.]+$/, '')
+      return { ...place, pdf: path.posix.join(path.posix.dirname(target.root), `${stem}.pdf`).replace(/^\.\//, '') }
+    }
+  }
+  return null
+}
+
+/**
+ * The line of the source that a point on a page of a built PDF comes
+ * from, as a workspace path. Null if the PDF was not built here, or the
+ * point comes from a file outside the workspace.
+ */
+export async function texToSource(
+  pdf: string,
+  page: number,
+  x: number,
+  y: number,
+  context: TexContext
+): Promise<{ path: string; line: number } | null> {
+  // The source beside the PDF with its name, as it is spelled on disk (`main.TEX` too).
+  const stem = path.posix.basename(pdf).replace(/\.pdf$/i, '')
+  const folder = path.posix.dirname(pdf)
+  let names: string[] = []
+  try {
+    names = await fs.readdir(await context.resolve(folder))
+  } catch {
+    return null
+  }
+  const sources = names.filter((name) => isTexFile(name) && name.replace(/\.[^.]+$/, '') === stem)
+  for (const name of sources) {
+    let absolute: string
+    try {
+      absolute = await context.resolve(folder === '.' ? name : `${folder}/${name}`)
+    } catch {
+      continue
+    }
+    const synctex = await loadSynctex(absolute, context)
+    if (!synctex) continue
+    const place = sourceAt(synctex, page, x, y)
+    if (!place) return null
+    const full = path.resolve(place.file)
+    for (const base of await spellings(context.root)) {
+      for (const spelling of await spellings(full)) {
+        const relative = path.relative(base, spelling)
+        if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+          return { path: relative.split(path.sep).join('/'), line: place.line }
+        }
+      }
+    }
+    return null
+  }
+  return null
 }
 
 async function mtime(file: string): Promise<number | null> {

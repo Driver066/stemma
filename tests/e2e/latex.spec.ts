@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
+import { gunzipSync } from 'node:zlib'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -18,6 +19,16 @@ function installed(command: string): boolean {
 
 const hasLatexmk = installed('latexmk')
 const hasTectonic = installed('tectonic')
+
+/** The start of the SyncTeX file of a build, to show when a check of it fails. */
+async function synctexOf(stem: string): Promise<string> {
+  const base = path.join(await app.evaluate(({ app }) => app.getPath('userData')), 'latex-build')
+  for (const dir of await fs.readdir(base).catch(() => [])) {
+    const data = await fs.readFile(path.join(base, dir, `${stem}.synctex.gz`)).catch(() => null)
+    if (data) return gunzipSync(data).toString('utf8').split('\n').slice(0, 80).join('\n')
+  }
+  return 'no SyncTeX file'
+}
 
 async function write(relPath: string, text: string): Promise<void> {
   await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
@@ -131,4 +142,50 @@ test('shows the LaTeX settings and the tool it finds', async () => {
   await page.getByRole('combobox', { name: 'Build with' }).selectOption('tectonic')
   await expect(page.getByRole('combobox', { name: 'TeX engine' })).toHaveCount(0)
   await expect.poll(async () => (await storedSettings()).texTool).toBe('tectonic')
+})
+
+test('goes from a line of the source to the PDF and back', async () => {
+  // Tectonic where latexmk is missing, so that both write what this reads.
+  const tool = hasLatexmk ? 'latexmk' : 'tectonic'
+  test.skip(!hasLatexmk && !hasTectonic, 'no LaTeX build tool is installed')
+  test.setTimeout(240_000)
+  await useTool(tool)
+  await write('paper/main.tex', MAIN.replace('\\foo\n', ''))
+  await write('paper/parts/second.tex', 'Momentum $p = m v$.\n')
+  await openTex('paper/main.tex')
+  await page.keyboard.press(`${modifier}+Enter`)
+  const viewer = pdf('paper/main.pdf')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 180_000 })
+  await expect(page.locator('.sync-button')).toBeVisible()
+
+  // From the line under the cursor to the words it made, marked for a moment.
+  await editor('paper/main.tex').locator('.cm-line', { hasText: 'Kinetic' }).click()
+  await page.keyboard.press(`${modifier}+Alt+j`)
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+  // The mark covers the words of that line.
+  const mark = (await viewer.locator('.sync-mark').first().boundingBox())!
+  const words = (await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().boundingBox())!
+  expect(Math.abs(mark.y + mark.height / 2 - (words.y + words.height / 2))).toBeLessThan(words.height)
+  expect(mark.x, await synctexOf('main')).toBeLessThanOrEqual(words.x + 2)
+  await expect(viewer.locator('.sync-mark')).toHaveCount(0, { timeout: 10000 })
+  await page.locator('.sync-button').click()
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+
+  // From a word on the page to its line, in the file that the document inputs too.
+  await viewer.locator('.textLayer span', { hasText: 'Momentum' }).first().click({ modifiers: [modifier] })
+  await expect(editor('paper/parts/second.tex')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 1')
+  await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().click({ modifiers: [modifier] })
+  await expect(editor('paper/main.tex')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 3')
+
+  // A PDF hidden behind another tab of its group comes to the front.
+  await write('notes.md', 'Notes\n')
+  await viewer.locator('.textLayer').first().click()
+  await treeItem('notes.md').click()
+  await expect(viewer).toBeHidden()
+  await page.locator('.dv-tab', { hasText: 'main.tex' }).click()
+  await page.locator('.sync-button').click()
+  await expect(viewer.locator('.sync-mark').first()).toBeVisible()
+  await expect(editor('paper/main.tex')).toBeVisible()
 })

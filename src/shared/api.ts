@@ -9,6 +9,7 @@ import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
 import type { TexEvent, TexToolInfo } from './latex'
+import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
 import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
@@ -202,6 +203,16 @@ export interface StemmaApi {
     stop(root: string): Promise<void>
     /** The build tool that the current settings use. */
     tool(): Promise<TexToolInfo>
+    /**
+     * Where a line of a LaTeX file is in the PDF of its document, from the
+     * last build: the PDF's path, the page and the rectangles to mark.
+     */
+    toPdf(path: string, line: number): Promise<(PdfPlace & { pdf: string }) | null>
+    /**
+     * The line of the source that a point on a page of a built PDF comes
+     * from. `x` and `y` are in PDF points from the page's top left corner.
+     */
+    toSource(pdf: string, page: number, x: number, y: number): Promise<{ path: string; line: number } | null>
     onEvent(listener: (event: TexEvent) => void): () => void
   }
   formulas: {
@@ -298,6 +309,8 @@ export const IPC = {
   texBuild: 'tex:build',
   texStop: 'tex:stop',
   texTool: 'tex:tool',
+  texToPdf: 'tex:to-pdf',
+  texToSource: 'tex:to-source',
   texEvent: 'tex:event',
   formulasScan: 'formulas:scan'
 } as const
