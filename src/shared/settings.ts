@@ -66,6 +66,12 @@ export interface Settings {
   /** Whether links to a renamed or moved file are changed to follow it. */
   updateLinks: boolean
   /**
+   * Folders and files the search box leaves out, one per line: a path, a
+   * pattern with `*`, or a regular expression between slashes. The vault's
+   * own "Excluded files" from Obsidian are left out too.
+   */
+  searchExclude: string
+  /**
    * The color that marks other occurrences of the selected text, as
    * `#rrggbb`. Null uses the color that comes with the light or dark look.
    */
@@ -132,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineTitle: true,
   noteLineNumbers: false,
   updateLinks: true,
+  searchExclude: '',
   matchColor: null,
   mathSnippets: true,
   codeCompletion: true,
@@ -200,6 +207,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
     updateLinks: typeof input.updateLinks === 'boolean' ? input.updateLinks : base.updateLinks,
+    searchExclude:
+      typeof input.searchExclude === 'string' && input.searchExclude.length <= 20_000
+        ? input.searchExclude
+        : base.searchExclude,
     matchColor:
       input.matchColor === null
         ? null

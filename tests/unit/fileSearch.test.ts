@@ -50,3 +50,27 @@ describe('rankFiles', () => {
     expect(rankFiles(FILES, 'm', 2)).toHaveLength(2)
   })
 })
+
+describe('isExcluded and isOfKind', () => {
+  it('leaves out folders, names, wildcards and expressions', async () => {
+    const { isExcluded } = await import('../../src/shared/fileSearch')
+    expect(isExcluded('Attachments/Pasted image 1.png', ['Attachments'])).toBe(true)
+    expect(isExcluded('Attachments/Pasted image 1.png', ['Attachments/'])).toBe(true)
+    expect(isExcluded('Attachments-old/a.png', ['Attachments'])).toBe(false)
+    expect(isExcluded('Math/archive/a.md', ['archive'])).toBe(true)
+    expect(isExcluded('Math/a.png', ['*.png'])).toBe(true)
+    expect(isExcluded('Math/a.md', ['*.png'])).toBe(false)
+    expect(isExcluded('Math/Pasted image 2.png', ['/Pasted image/'])).toBe(true)
+    expect(isExcluded('Math/a.md', ['/[/'])).toBe(false)
+    expect(isExcluded('Math/a.md', ['', '# a comment'])).toBe(false)
+  })
+
+  it('narrows to a kind of file', async () => {
+    const { isOfKind } = await import('../../src/shared/fileSearch')
+    expect(isOfKind('a/b.md', 'notes')).toBe(true)
+    expect(isOfKind('a/b.png', 'notes')).toBe(false)
+    expect(isOfKind('a/b.PDF', 'pdf')).toBe(true)
+    expect(isOfKind('a/b.py', 'code')).toBe(true)
+    expect(isOfKind('a/b.png', 'all')).toBe(true)
+  })
+})

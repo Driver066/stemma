@@ -58,3 +58,60 @@ function inOrder(text: string, term: string): boolean {
   }
   return true
 }
+
+/** The kinds of file the search box can be narrowed to. */
+export type SearchKind = 'all' | 'notes' | 'pdf' | 'images' | 'code'
+
+export const SEARCH_KINDS: readonly SearchKind[] = ['all', 'notes', 'pdf', 'images', 'code']
+
+const KIND_PATTERNS: Record<Exclude<SearchKind, 'all'>, RegExp> = {
+  notes: /\.(md|markdown)$/i,
+  pdf: /\.pdf$/i,
+  images: /\.(png|jpe?g|gif|svg|webp|bmp|avif|ico|heic)$/i,
+  code: /\.(py|pyi|ipynb|c|h|cc|cpp|cxx|hh|hpp|hxx|tex|sty|cls|bib|js|ts|jsx|tsx|json|ya?ml|toml|sh|m|jl|r|rs|go|java|sql)$/i
+}
+
+/** Whether the file at `path` is of the kind searched for. */
+export function isOfKind(path: string, kind: SearchKind): boolean {
+  return kind === 'all' || KIND_PATTERNS[kind].test(path)
+}
+
+/**
+ * Whether `path` is left out of searches by one of `patterns`, written as
+ * Obsidian's "Excluded files" are: a folder or file path (`Attachments`,
+ * `Attachments/`), a path with `*` standing for any part of a name
+ * (`*.png`, `Archive/*`), or a regular expression between slashes
+ * (`/^Pasted image/`). A pattern without a slash matches a name anywhere.
+ */
+export function isExcluded(path: string, patterns: readonly string[]): boolean {
+  for (const raw of patterns) {
+    const pattern = raw.trim()
+    if (pattern === '' || pattern.startsWith('#')) continue
+    const regex = /^\/(.+)\/([a-z]*)$/.exec(pattern)
+    if (regex) {
+      try {
+        if (new RegExp(regex[1], regex[2].replace(/[gy]/g, '')).test(path)) return true
+      } catch {
+        // Not a valid expression: it excludes nothing.
+      }
+      continue
+    }
+    const clean = pattern.replace(/^\.?\/+/, '').replace(/\/+$/, '')
+    if (clean === '') continue
+    if (clean.includes('*')) {
+      const source = clean
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[^/]*')
+      const anywhere = clean.includes('/') ? '^' : '(?:^|/)'
+      if (new RegExp(`${anywhere}${source}(?:/|$)`, 'i').test(path)) return true
+      continue
+    }
+    const lowerPath = path.toLowerCase()
+    const lowerClean = clean.toLowerCase()
+    if (lowerPath === lowerClean || lowerPath.startsWith(`${lowerClean}/`)) return true
+    // A bare name, such as `Archive`, is a folder or file of that name anywhere.
+    if (!clean.includes('/') && (lowerPath.includes(`/${lowerClean}/`) || lowerPath.endsWith(`/${lowerClean}`))) return true
+  }
+  return false
+}

@@ -16,6 +16,7 @@ import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToS
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
+import { SEARCH_KINDS } from '../shared/fileSearch'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -290,10 +291,13 @@ function registerIpc(): void {
 
   // Each search replaces the one before it, which stops at its next file.
   let searchRun = 0
-  ipcMain.handle(IPC.fsSearch, (_event, query: unknown) =>
+  ipcMain.handle(IPC.fsSearch, (_event, query: unknown, scope: unknown) =>
     localized(() => {
       const run = ++searchRun
-      return searchText(requireWorkspace(), asString(query), () => run !== searchRun)
+      const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { exclude?: unknown; kind?: unknown }
+      const exclude = Array.isArray(given.exclude) ? given.exclude.filter((item): item is string => typeof item === 'string') : []
+      const kind = SEARCH_KINDS.find((candidate) => candidate === given.kind) ?? 'all'
+      return searchText(requireWorkspace(), asString(query), () => run !== searchRun, { exclude, kind })
     })
   )
 

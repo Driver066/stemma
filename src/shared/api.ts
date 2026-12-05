@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { SearchKind } from './fileSearch'
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
@@ -129,7 +130,7 @@ export interface StemmaApi {
      * Searches the text of the workspace's files, ignoring case. A newer
      * search cancels one that is still running, which then resolves empty.
      */
-    search(query: string): Promise<TextSearchResult>
+    search(query: string, scope?: { exclude?: string[]; kind?: SearchKind }): Promise<TextSearchResult>
   }
   /**
    * Subscribes to changes on disk inside the workspace, whoever made them.

@@ -60,5 +60,17 @@ describe('review cases', () => {
     expect(html).toContain(' and ')
     expect(html).not.toContain('katex-error')
   })
+
+  it('makes bold that ends in Chinese punctuation, and tables inside callouts', () => {
+    expect(render('**第一条：上。**M01P07')).toContain('<strong>第一条：上。</strong>M01P07')
+    const table = render('> [!note] 考试\n> | 项目 | 内容 |\n> | --- | --- |\n> | 日期 | $x^2$ |\n')
+    expect(table).toContain('<table>')
+    expect(table).toContain('<th>项目</th>')
+    expect(table).toContain('katex')
+  })
+
+  it('shows pictures from the web at the width written with them', () => {
+    expect(render('![syntax|231](https://example.com/a.svg)')).toContain('<img src="https://example.com/a.svg" alt="syntax" style="width:231px">')
+  })
 })
 

@@ -1,0 +1,116 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  '---',
+  'title: "MATH 5520H · Midterm 2"',
+  'tags:',
+  '  - midterm',
+  '  - review',
+  'exam_date: 2026-11-13',
+  '---',
+  '',
+  '**第一条：分数大部分在证明上。**M01P07 的 243 分',
+  '',
+  '- [x] 准确说出定义',
+  '- [ ] 证明的骨架',
+  '- 一个圆点',
+  '',
+  '---',
+  '',
+  '| 项目 | 内容 |',
+  '| --- | --- |',
+  '| 日期 | $x^2$ |',
+  '',
+  '> [!note] 考试',
+  '> | 项目 | 内容 |',
+  '> | --- | --- |',
+  '> | 分值 | 1700 |',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('note.md')
+
+async function openNote(text = NOTE): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'note.md'), text)
+  await treeItem('note.md').click()
+  await panel().getByText('last line').click()
+}
+
+test('shows front matter as properties, and bold next to Chinese punctuation', async () => {
+  await openNote()
+  const properties = panel().locator('.cm-properties')
+  await expect(properties).toBeVisible()
+  await expect(properties.locator('.cm-property-key')).toHaveText(['title', 'tags', 'exam_date'])
+  await expect(properties.locator('.cm-property-chip')).toHaveText(['#midterm', '#review'])
+  await expect(panel().locator('.cm-content')).not.toContainText('exam_date: 2026')
+  // No heading was made of the YAML.
+  await expect(panel().locator('.cm-content')).not.toContainText('---')
+
+  // The bold ends at its closing marks, which are hidden.
+  const bold = panel().locator('.cm-line', { hasText: 'M01P07' })
+  await expect(bold).toHaveText('第一条：分数大部分在证明上。M01P07 的 243 分')
+
+  // A press on the properties shows the YAML to edit.
+  await properties.click()
+  await expect(panel().locator('.cm-content')).toContainText('exam_date: 2026-11-13')
+})
+
+test('shows tasks as boxes that a click ticks, bullets as dots and rules as lines', async () => {
+  await openNote()
+  const boxes = panel().locator('.cm-task-box')
+  await expect(boxes).toHaveCount(2)
+  await expect(boxes.first()).toBeChecked()
+  await expect(boxes.nth(1)).not.toBeChecked()
+  await expect(panel().locator('.cm-list-bullet')).toHaveCount(1)
+  await expect(panel().locator('.cm-line', { hasText: '准确说出定义' })).toHaveText('准确说出定义')
+  await expect(panel().locator('.cm-hr')).toHaveCount(1)
+
+  await boxes.nth(1).click()
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('- [x] 证明的骨架')
+})
+
+test('shows tables, in callouts too, and their source while the cursor is in them', async () => {
+  await openNote()
+  const tables = panel().locator('.cm-table-preview table')
+  await expect(tables).toHaveCount(2)
+  await expect(tables.first().locator('th')).toHaveText(['项目', '内容'])
+  await expect(tables.first().locator('.katex')).toHaveCount(1)
+  // The one in the callout sits in the callout's box.
+  await expect(panel().locator('.cm-callout-frame .cm-table-preview td')).toHaveText(['分值', '1700'])
+
+  // A press on a cell puts the cursor in its source.
+  await tables.first().locator('td').first().click()
+  await expect(panel().locator('.cm-line', { hasText: '| 日期 |' })).toBeVisible()
+  await expect(tables).toHaveCount(1)
+})
+
+test('adds table rows and moves between cells, and continues quotes', async () => {
+  await openNote('last line\n')
+  await panel().locator('.cm-content').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('| a | b |')
+  await page.keyboard.press('Enter')
+  // The delimiter row came by itself; the cursor is in the first cell of a new row.
+  await page.keyboard.type('1')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('2')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('3')
+  await page.keyboard.press('Enter')
+  // Enter on an empty row ends the table.
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('> quoted')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('more')
+  await expect
+    .poll(() => readFile('note.md'), { timeout: 5000 })
+    .toBe('last line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 |  |\n> quoted\n> more')
+})

@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it'
+import cjkFriendly from 'markdown-it-cjk-friendly'
 import type { StateBlock, StateInline } from 'markdown-it'
 import { findWikiLinks, maskCode } from './links'
 
@@ -15,6 +16,8 @@ import { findWikiLinks, maskCode } from './links'
 
 export function noteParser(): ReturnType<typeof MarkdownIt> {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+  // `**第一条。**接着` is bold, as in Obsidian and the editor (cjkEmphasis.ts).
+  md.use(cjkFriendly)
   md.inline.ruler.before('escape', 'math', inlineMath)
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })

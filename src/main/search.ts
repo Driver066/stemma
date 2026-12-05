@@ -2,6 +2,8 @@ import type { Dirent } from 'node:fs'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { TextMatch, TextSearchResult } from '../shared/api'
+import { isExcluded, isOfKind } from '../shared/fileSearch'
+import type { SearchKind } from '../shared/fileSearch'
 import { isHiddenPath } from './workspace'
 
 /** Limits that keep searching a large folder quick and its results readable. */
@@ -116,7 +118,9 @@ export function matchLines(
 export async function searchText(
   root: string,
   query: string,
-  isCancelled: () => boolean = () => false
+  isCancelled: () => boolean = () => false,
+  /** What to leave out, as isExcluded() reads it, and which kind of file to search. */
+  scope: { exclude?: readonly string[]; kind?: SearchKind } = {}
 ): Promise<TextSearchResult> {
   const needle = query.slice(0, SEARCH_LIMITS.query)
   if (needle.trim() === '') return { matches: [], truncated: false }
@@ -124,6 +128,7 @@ export async function searchText(
   let truncated = false
   for (const relPath of await listFiles(root, isCancelled)) {
     if (isCancelled()) return { matches: [], truncated: false }
+    if (!isOfKind(relPath, scope.kind ?? 'all') || isExcluded(relPath, scope.exclude ?? [])) continue
     let text: string
     try {
       const absolute = path.join(root, relPath)

@@ -39,6 +39,7 @@ import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
+import { tableEditing } from '../editor/tableEditing'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
@@ -118,7 +119,7 @@ function kindExtensions(
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, attachments] : [],
+    kind === 'markdown' ? [linkCompletion, attachments, tableEditing] : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -322,7 +323,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       return
     }
     kindRef.current = kind
-    void languageSupport(kind).then((language) => {
+    void languageSupport(kind, latest).then((language) => {
       if (viewRef.current !== view || kindRef.current !== kind) return
       languageRef.current = language
       configure(view)
@@ -350,7 +351,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             }
           }
         }
-        const [file, language] = await Promise.all([readFile(), languageSupport(kind)])
+        const [file, language] = await Promise.all([readFile(), languageSupport(kind, path)])
         if (disposed || !host.current) return
         lineBreakRef.current = detectLineBreak(file.content)
         kindRef.current = kind
