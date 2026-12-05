@@ -47,6 +47,17 @@ export async function readFile(relPath: string): Promise<string | null> {
 }
 
 /**
+ * The settings as stored on disk. Empty until the app has stored them for
+ * the first time, so that a test can wait for a setting to arrive.
+ */
+export async function storedSettings(): Promise<Record<string, unknown>> {
+  const text = await fs
+    .readFile(path.join(base, 'user-data', 'settings.json'), 'utf8')
+    .catch(() => '{}')
+  return JSON.parse(text) as Record<string, unknown>
+}
+
+/**
  * Makes the next native context menu pick the item with this label, since
  * native menus cannot be clicked from a test.
  */

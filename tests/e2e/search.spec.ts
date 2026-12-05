@@ -1,7 +1,19 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import {
+  app,
+  base,
+  editor,
+  launch,
+  modifier,
+  page,
+  readFile,
+  storedSettings,
+  treeItem,
+  useWorkspace,
+  workspace
+} from './harness'
 
 useWorkspace()
 
@@ -12,11 +24,6 @@ const findField = () => page.getByRole('textbox', { name: 'Find', exact: true })
 const replaceField = () => page.getByRole('textbox', { name: 'Replace', exact: true })
 const count = () => page.locator('.find-count')
 
-async function storedSettings(): Promise<Record<string, unknown>> {
-  return JSON.parse(
-    await fs.readFile(path.join(base, 'user-data', 'settings.json'), 'utf8')
-  ) as Record<string, unknown>
-}
 
 test('shows the folder in a search field that finds files by name and path', async () => {
   await expect(searchButton()).toHaveText('coursework')
