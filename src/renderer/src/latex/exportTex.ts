@@ -1,8 +1,7 @@
-import { isImage, isNote } from '../../../shared/links'
+import { isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
-import { withoutHidden } from '../../../shared/noteMarkdown'
-import { isExported, noteToTex } from '../../../shared/texExport'
-import { handlesCjk, hasCjk } from '../../../shared/texProfiles'
+import { isExported, noteToTex, typesetsCjk } from '../../../shared/texExport'
+import { handlesCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
 import { describeError } from '../errors'
@@ -45,21 +44,21 @@ export async function exportTex(path: string | null): Promise<void> {
       return
     }
     // A note in Chinese would come out without it: a profile that can show it is used instead.
+    // Only what the LaTeX puts on the page counts, not front matter, comments or the names of pictures.
+    const options = { notePath: path, files, calloutTitle: defaultTitle }
     let profile = chosen
     let switched = false
-    // Only what is exported counts: not front matter or comments, but the title made from the name.
-    const shown =
-      withoutPictureNames(withoutHidden(note.content)) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
-    if (hasCjk(shown) && !handlesCjk(chosen)) {
+    let tex = noteToTex(note.content, chosen, options)
+    if (!handlesCjk(chosen) && typesetsCjk(tex)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
         profile = other
         switched = true
+        tex = noteToTex(note.content, other, options)
       } else {
         notices.publish(t('exportTex.noCjk', { profile: chosen.name }))
       }
     }
-    const tex = noteToTex(note.content, profile, { notePath: path, files, calloutTitle: defaultTitle })
     const written = await window.stemma.fs.write(target, tex, existing?.mtimeMs)
     if (!written.ok) {
       notices.publish(t('exportTex.exists', { file: baseName(target) }))
@@ -74,16 +73,4 @@ export async function exportTex(path: string | null): Promise<void> {
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
   }
-}
-
-/**
- * The text without the names of embedded pictures. They are only read as
- * file names, which every profile can do (texFileName), and are not shown,
- * so a picture named in Chinese does not make the note need a profile for
- * Chinese. Embedded notes are shown by name and stay.
- */
-function withoutPictureNames(text: string): string {
-  return text
-    .replace(/!\[\[([^\]|#^]*)[^\]]*\]\]/g, (embed, target: string) => (isImage(target.trim()) ? '' : embed))
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
 }
