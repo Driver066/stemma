@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import {
   app,
@@ -127,4 +128,29 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await editor('calc.py').locator('.cm-line').nth(3).click()
   await menu('lang:run-selection')
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('double: 42', { timeout: 15000 })
+
+  // Once Python is left, the code goes to a new Python, not to the shell.
+  await page.locator('.output-panel .xterm').click()
+  await page.keyboard.type('exit()')
+  await page.keyboard.press('Enter')
+  await editor('calc.py').locator('.cm-line').nth(3).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('  # again')
+  await menu('lang:run-selection')
+  // A new Python reads it: it knows nothing of the function from before.
+  await expect(page.locator('.output-panel .xterm-rows')).toContainText('>>> print("double:", double(21))  # again', {
+    timeout: 15000
+  })
+  await expect(page.locator('.output-panel .xterm-rows')).toContainText('NameError')
+  await expect(page.locator('.output-panel .xterm-rows')).not.toContainText('command not found')
+})
+
+test('formats Python with the formatter that is installed, and Undo takes it back', async () => {
+  test.skip(!process.env.PATH?.split(path.delimiter).some((dir) => ['ruff', 'black'].some((name) => existsSync(path.join(dir, name)))), 'needs ruff or black')
+  await open('messy.py', 'x=[1,2 ,3]\n')
+  await editor('messy.py').locator('.cm-line').first().click()
+  await menu('lang:format')
+  await expect(editor('messy.py').locator('.cm-content')).toHaveText('x = [1, 2, 3]', { timeout: 15000 })
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(editor('messy.py').locator('.cm-content')).toHaveText('x=[1,2 ,3]')
 })

@@ -57,6 +57,15 @@ function markerBefore(state: EditorState, from: number, marker: string): boolean
   return !single || state.sliceDoc(from - marker.length - 1, from - marker.length) !== marker[0]
 }
 
+/**
+ * Whether `rest`, the text just inside a marker made of one character
+ * repeated, goes on with that character, as `**word**` does inside `*`.
+ */
+function longerRun(rest: string, marker: string): boolean {
+  const single = marker.split('').every((char) => char === marker[0])
+  return single && rest.startsWith(marker[0])
+}
+
 function markerAfter(state: EditorState, to: number, marker: string): boolean {
   if (state.sliceDoc(to, to + marker.length) !== marker) return false
   const single = marker.split('').every((char) => char === marker[0])
@@ -98,7 +107,13 @@ function wrap(state: EditorState, before: string, after: string): TransactionSpe
         range: EditorSelection.range(range.from - before.length, range.to - before.length)
       }
     }
-    if (text.length >= before.length + after.length && text.startsWith(before) && text.endsWith(after)) {
+    if (
+      text.length >= before.length + after.length &&
+      text.startsWith(before) &&
+      text.endsWith(after) &&
+      !longerRun(text.slice(before.length), before) &&
+      !longerRun([...text.slice(0, text.length - after.length)].reverse().join(''), after)
+    ) {
       return {
         changes: { from: range.from, to: range.to, insert: text.slice(before.length, text.length - after.length) },
         range: EditorSelection.range(range.from, range.to - before.length - after.length)

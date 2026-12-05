@@ -121,15 +121,15 @@ function workspaceInfo(root: string): WorkspaceInfo {
 /** Makes `root` the open workspace and reports changes on disk inside it to the page. */
 function setWorkspace(root: string): void {
   stopWatching?.()
-  if (root !== workspaceRoot) {
-    stopServers()
-    // A virtual environment of the folder is among them.
-    if (pythons !== null) {
-      pythons = null
-      if (menuContext.language === 'python') lookForPythons()
-    }
-  }
+  const changed = root !== workspaceRoot
+  if (changed) stopServers()
   workspaceRoot = root
+  // A virtual environment of the folder is among the Pythons, so they are looked for again.
+  if (changed && (pythons !== null || pythonSearch !== null)) {
+    pythons = null
+    pythonSearch = null
+    if (menuContext.language === 'python') lookForPythons()
+  }
   stopWatching = watchWorkspace(root, (paths) => {
     mainWindow?.webContents.send(IPC.fsChanged, paths)
   })
@@ -599,7 +599,8 @@ function sendMenuCommand(command: MenuCommand): void {
 let menuContext: MenuContext = { language: null, mode: null }
 /** The Pythons found on this computer, once looked for. */
 let pythons: PythonChoice[] | null = null
-let lookingForPythons = false
+/** The search under way, if any. A search for another folder is dropped when it ends. */
+let pythonSearch: Promise<PythonChoice[]> | null = null
 
 function asMenuContext(value: unknown): MenuContext {
   const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -610,18 +611,19 @@ function asMenuContext(value: unknown): MenuContext {
 }
 
 function lookForPythons(): void {
-  if (lookingForPythons) return
-  lookingForPythons = true
-  void findPythons(workspaceRoot)
-    .catch((error: unknown) => {
-      console.error('Could not look for Pythons:', error)
-      return [] as PythonChoice[]
-    })
-    .then((found) => {
-      pythons = found
-      lookingForPythons = false
-      refreshMenu()
-    })
+  if (pythonSearch) return
+  const search = findPythons(workspaceRoot).catch((error: unknown) => {
+    console.error('Could not look for Pythons:', error)
+    return [] as PythonChoice[]
+  })
+  pythonSearch = search
+  void search.then((found) => {
+    // Another folder was opened, or a new search asked for, meanwhile.
+    if (pythonSearch !== search) return
+    pythons = found
+    pythonSearch = null
+    refreshMenu()
+  })
 }
 
 let menuRefresh: NodeJS.Immediate | null = null
@@ -661,6 +663,7 @@ function menuTemplate(items: MenuSpec[]): MenuItemConstructorOptions[] {
       click: () => {
         if (spec.command === 'lang:python-refresh') {
           pythons = null
+          pythonSearch = null
           refreshMenu()
           lookForPythons()
           return

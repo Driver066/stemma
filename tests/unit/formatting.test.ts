@@ -84,6 +84,7 @@ describe('wrapping', () => {
 
   it('does not take one star of bold for italics', () => {
     expect(show(format(editor('a **[word]** b'), 'md.italic'))).toBe('a ***[word]*** b')
+    expect(show(format(editor('a [**word**] b'), 'md.italic'))).toBe('a *[**word**]* b')
   })
 
   it('puts the cursor between new markers, and Tab leaves them', () => {

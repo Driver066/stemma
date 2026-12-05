@@ -14,7 +14,6 @@ import {
   editDocument,
   flushDocument,
   hasUnsavedChanges,
-  setDocumentText,
   statusOf
 } from './editor/registry'
 import { describeError } from './errors'
@@ -62,12 +61,18 @@ export function quote(word: string): string {
   return isWindows ? `'${word.replace(/'/g, "''")}'` : `'${word.replace(/'/g, "'\\''")}'`
 }
 
+/** A program to start, at the start of a command. PowerShell runs a quoted path only after `&`. */
+export function program(word: string): string {
+  const quoted = quote(word)
+  return isWindows && quoted !== word ? `& ${quoted}` : quoted
+}
+
 function python(): string {
-  return quote(getSettings().pythonPath.trim() || (isWindows ? 'python' : 'python3'))
+  return program(getSettings().pythonPath.trim() || (isWindows ? 'python' : 'python3'))
 }
 
 function compiler(): string {
-  return quote(getSettings().cppCompiler.trim() || (isMac ? 'clang++' : 'g++'))
+  return program(getSettings().cppCompiler.trim() || (isMac ? 'clang++' : 'g++'))
 }
 
 /** Where a compiled program goes: a temporary folder, so that it does not clutter the notes. */
@@ -183,20 +188,30 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
   return check()
 }
 
-/** Shows the terminal with a Python prompt, starting it if needed. Resolves to its id. */
+const atPythonPrompt = (id: number): boolean => /^(>>>|\.\.\.)/.test(cursorLine(id).trim())
+
+/**
+ * Shows the terminal with a Python prompt, starting Python if needed.
+ * Resolves to its id, or null if no Python prompt came up.
+ */
 async function pythonPrompt(path: string): Promise<number | null> {
+  let id: number | null
   if (terminalAlive(replTerminal)) {
-    selectTerminal(replTerminal)
+    id = replTerminal
+    selectTerminal(id)
     showPanel('terminal')
-    return replTerminal
+    // Python may have been left with exit(), which leaves the shell.
+    if (atPythonPrompt(id)) return id
+  } else {
+    id = replTerminal = await newTerminal(parentDir(path))
+    if (id === null) return null
   }
-  replTerminal = await newTerminal(parentDir(path))
-  if (replTerminal === null) return null
-  const id = replTerminal
-  typeInto(id, `${python()}\r`)
-  // Code sent before Python is ready would go to the shell.
-  await waitFor(() => /^(>>>|\.\.\.)/.test(cursorLine(id).trim()), 8000)
-  return id
+  const terminal = id
+  typeInto(terminal, `${python()}\r`)
+  // Code sent anywhere else than to Python would go to the shell.
+  if (await waitFor(() => atPythonPrompt(terminal), 8000)) return terminal
+  notices.publish(t('langMenu.python.noPrompt'))
+  return null
 }
 
 /** Sends the selected code, or the line at the cursor, to the Python prompt. */
@@ -246,10 +261,30 @@ async function formatFile(path: string, language: 'python' | 'cpp'): Promise<voi
     }
     // Typing while the formatter ran would be lost.
     if (documentText(path) !== text) return
-    if (result.text !== text) setDocumentText(path, result.text)
+    // As an edit of the user's, so that Undo takes it back.
+    if (result.text !== text) editDocument(path, (state) => replaceChange(state, result.text))
     toasts.publish(t('langMenu.format.done', { tool: result.tool }))
   } catch (error) {
     notices.publish(describeError(error))
+  }
+}
+
+/** The change that turns the editor's text into `next`, touching only the part that differs. */
+function replaceChange(state: EditorState, next: string): TransactionSpec | null {
+  const current = state.doc.toString()
+  if (current === next) return null
+  let start = 0
+  const shorter = Math.min(current.length, next.length)
+  while (start < shorter && current.charCodeAt(start) === next.charCodeAt(start)) start++
+  let currentEnd = current.length
+  let nextEnd = next.length
+  while (currentEnd > start && nextEnd > start && current.charCodeAt(currentEnd - 1) === next.charCodeAt(nextEnd - 1)) {
+    currentEnd--
+    nextEnd--
+  }
+  return {
+    changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
+    userEvent: 'input.format'
   }
 }
 
