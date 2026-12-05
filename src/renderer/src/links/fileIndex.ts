@@ -15,10 +15,10 @@ let generation = 0
 let hasWorkspace = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
-/** Published after the list of files changed, or a picture changed on disk. */
+/** Published after the list of files changed, or a picture or PDF changed on disk. */
 export const fileListChanges = createChannel<void>()
 
-/** Counts the changes of each picture seen on disk, so that a changed one is loaded again. */
+/** Counts the changes of each picture and PDF seen on disk, so that a changed one is loaded again. */
 const versions = new Map<string, number>()
 let epoch = 0
 
@@ -49,6 +49,11 @@ export function resetFiles(workspaceOpen: boolean): void {
   void reload()
 }
 
+/** Whether `path` is in the list of files. */
+export function fileExists(path: string): boolean {
+  return known.has(path)
+}
+
 /** Reloads the list now; resolves when it is up to date. */
 export function refreshFiles(): Promise<void> {
   clearTimeout(timer)
@@ -57,7 +62,7 @@ export function refreshFiles(): Promise<void> {
 
 diskChanges.subscribe((paths) => {
   if (!hasWorkspace) return
-  const pictures = paths.filter((path) => path === '' || isImage(path))
+  const pictures = paths.filter((path) => path === '' || isImage(path) || /\.pdf$/i.test(path))
   if (pictures.length > 0) {
     for (const path of pictures) {
       if (path === '') epoch++

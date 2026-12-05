@@ -332,7 +332,14 @@ const en = {
   'app.dismiss': 'Dismiss',
   'links.updated': 'Links updated in notes: {count}.',
   'links.notUpdated': 'Could not update the links in {files}, because they changed on disk meanwhile.',
-  'links.cannotCreate': 'Could not create {file}: {reason}'
+  'links.cannotCreate': 'Could not create {file}: {reason}',
+  'viewer.page': 'Page {page} of {pages}',
+  'viewer.zoomIn': 'Zoom in',
+  'viewer.zoomOut': 'Zoom out',
+  'viewer.fitWidth': 'Fit width',
+  'viewer.actualSize': 'Actual size',
+  'viewer.cannotOpen': 'Could not open {file}: {reason}',
+  'viewer.cannotShow': 'Could not show {file}.'
 }
 
 export type MessageKey = keyof typeof en
@@ -663,7 +670,14 @@ const zhCN: Record<MessageKey, string> = {
   'app.dismiss': '知道了',
   'links.updated': '已更新 {count} 篇笔记里的链接。',
   'links.notUpdated': '{files} 在磁盘上刚被改过，里面的链接没有更新。',
-  'links.cannotCreate': '无法创建 {file}：{reason}'
+  'links.cannotCreate': '无法创建 {file}：{reason}',
+  'viewer.page': '第 {page} 页，共 {pages} 页',
+  'viewer.zoomIn': '放大',
+  'viewer.zoomOut': '缩小',
+  'viewer.fitWidth': '适合宽度',
+  'viewer.actualSize': '实际大小',
+  'viewer.cannotOpen': '无法打开 {file}：{reason}',
+  'viewer.cannotShow': '无法显示 {file}。'
 }
 
 const messages = { en, 'zh-CN': zhCN }
