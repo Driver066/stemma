@@ -16,6 +16,18 @@ async function menu(command: string): Promise<void> {
   )
 }
 
+/** The commands each test types, in the shell the terminal starts: PowerShell on Windows. */
+const windows = process.platform === 'win32'
+const shell = {
+  sumAndFolder: windows ? '"sum: $(6*7)"; Split-Path -Leaf $PWD' : 'echo "sum: $((6*7))"; basename "$PWD"',
+  python: windows ? 'python' : 'python3',
+  savePid: (file: string) => (windows ? `Set-Content -Path "${file}" -Value $PID -Encoding ascii` : `echo $$ > "${file}"`),
+  // About 4 MB of output.
+  flood: windows
+    ? "[Console]::Out.Write(('0123456789abcdef' + [Environment]::NewLine) * 250000); 'flood-done'"
+    : 'yes 0123456789abcdef | head -n 250000; echo flood-done'
+}
+
 /** Types a command into the shown terminal and presses Return. */
 async function command(text: string): Promise<void> {
   await panel().locator('.xterm').click()
@@ -29,13 +41,13 @@ test('opens a shell in the open folder that runs commands and programs', async (
   await expect(terminalTabs()).toHaveCount(1)
   await expect(panel().locator('.xterm')).toBeVisible()
 
-  await command('echo "sum: $((6*7))"; basename "$PWD"')
+  await command(shell.sumAndFolder)
   await expect(screen()).toContainText('sum: 42', { timeout: 10000 })
   await expect(screen()).toContainText(path.basename(workspace))
 
   // A program that asks for input gets it from the terminal.
   await fs.writeFile(path.join(workspace, 'ask.py'), 'name = input("name? ")\nprint("hi " + name)\n')
-  await command('python3 ask.py')
+  await command(`${shell.python} ask.py`)
   await expect(screen()).toContainText('name?', { timeout: 10000 })
   await page.keyboard.type('Ada')
   await page.keyboard.press('Enter')
@@ -91,7 +103,7 @@ test('shares the panel with the output of runs', async () => {
 test('ends its shells when the app quits', async () => {
   await menu('toggle-terminal')
   const marker = path.join(workspace, 'pid.txt')
-  await command(`echo $$ > "${marker}"`)
+  await command(shell.savePid(marker))
   await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => ''), { timeout: 10000 }).toMatch(/\d+/)
   const pid = Number((await fs.readFile(marker, 'utf8')).trim())
   await app.close()
@@ -110,14 +122,14 @@ test('ends its shells when the app quits', async () => {
 
 test('keeps up with a program that prints without end, and ends its shells on a reload', async () => {
   await menu('toggle-terminal')
-  // About 4 MB of output: the shell is paused while the screen catches up, and goes on.
-  await command('yes 0123456789abcdef | head -n 250000; echo flood-done')
+  // The shell is paused while the screen catches up, and goes on.
+  await command(shell.flood)
   await expect(screen()).toContainText('flood-done', { timeout: 30000 })
   await command('echo still-here')
   await expect(screen()).toContainText('still-here', { timeout: 10000 })
 
   const marker = path.join(workspace, 'pid.txt')
-  await command(`echo $$ > "${marker}"`)
+  await command(shell.savePid(marker))
   await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => ''), { timeout: 10000 }).toMatch(/\d+/)
   const pid = Number((await fs.readFile(marker, 'utf8')).trim())
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.reload())

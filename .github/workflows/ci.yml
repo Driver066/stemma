@@ -1,0 +1,80 @@
+name: CI
+
+# Runs on pull requests and on demand, on each system Stemma supports.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # The later steps run even when an earlier one fails, to show every failure at once.
+      - run: npm test
+        if: ${{ !cancelled() }}
+      - run: npm run build
+        if: ${{ !cancelled() }}
+      - name: End-to-end tests
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a npx playwright test --trace off
+      - name: End-to-end tests
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: npx playwright test --trace off
+      - name: Keep the failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore
+
+  package:
+    name: Package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Use the newest Xcode, which the Liquid Glass icon needs (26 or later)
+        if: runner.os == 'macOS'
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$newest"
+          xcrun actool --version
+      - run: npm ci
+      - run: npm run package
+        env:
+          # electron-builder skips signing for pull requests; the Mac app is
+          # signed ad hoc, with no secret, and must be or it will not open.
+          CSC_FOR_PULL_REQUEST: 'true'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stemma-${{ runner.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+          if-no-files-found: error

@@ -22,8 +22,9 @@ mac:
   icon: build/icons/AppIcon.icon
   category: public.app-category.education
   darkModeSupport: true
-  target: dir
-  # Signed ad hoc: enough to run on this Mac, not to hand to others.
+  target: dmg
+  # Signed ad hoc, not by a registered developer: macOS asks before the
+  # first start of a downloaded copy (see the README).
   identity: '-'
   hardenedRuntime: false
 linux:
@@ -36,4 +37,8 @@ linux:
   target: dir
 win:
   icon: build/icon.png
-  target: dir
+  # An installer, not signed: Windows SmartScreen asks before the first start.
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

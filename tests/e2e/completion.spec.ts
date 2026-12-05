@@ -191,8 +191,8 @@ test('suggests C++ members through clangd when it is installed, and says so in t
   await open('main.cpp', '#include <string>\n\nint main() {\n    std::string name;\n    ')
   if (clangd !== null) {
     await page.keyboard.type('name.subs')
-    // The server's own label, with the parameters.
-    await serverSuggests('main.cpp', /^substr\(size_type/)
+    // The server's own label, with the parameters, which each standard library names its own way.
+    await serverSuggests('main.cpp', /^substr\(.*size_type/)
   } else {
     // Without clangd the editor's own suggestions remain.
     await page.keyboard.type('ret')

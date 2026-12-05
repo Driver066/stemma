@@ -129,7 +129,8 @@ test('copies the code of a block without its quote marks', async () => {
   const panel = editor('notes/sums.md')
   await panel.locator('.cm-code-action-copy').nth(1).click()
   await expect(panel.locator('.cm-code-action-copy').nth(1)).toContainText('Copied')
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  // Windows keeps text on the clipboard with its own line endings.
+  const copied = (await app.evaluate(({ clipboard }) => clipboard.readText())).replaceAll('\r\n', '\n')
   expect(copied).toBe('import os\nprint(os.path.basename(os.getcwd()))\n')
 })
 

@@ -46,6 +46,15 @@ Stemma 把公式和函数当成可以搜索、插入和复用的对象，并且�
 - **本地优先。** 所有功能都在你自己的电脑上运行。
 - **普通文件。** 你的内容保存为 `.md`、`.tex`、`.ipynb`、`.py`、`.cpp` 文件，任何其他工具都能打开。公式库和函数索引只是叠加在这些文件之上的一层。
 
+## 安装
+
+每个 PR 都会打出 Windows 安装程序（`Stemma Setup <版本>.exe`）和 Apple 芯片 Mac 用的磁盘映像（`Stemma-<版本>-arm64.dmg`），在 CI 工作流那次运行的 **Artifacts** 里下载。两者都没有经过注册开发者签名，所以第一次打开时系统会先问一下：
+
+- **macOS：** 把 Stemma 拖进“应用程序”再打开。系统提示无法验证这个应用时，打开 **系统设置 > 隐私与安全性**，往下找到关于 Stemma 的提示，点 **仍要打开**。也可以在终端里运行：`xattr -dr com.apple.quarantine /Applications/Stemma.app`。
+- **Windows：** SmartScreen 提示“已保护你的电脑”时，点 **更多信息**，再点 **仍要运行**。
+
+运行和补全 Python 用的是电脑上已有的 Python。C++ 需要编译器，要补全库里的名字还需要 clangd：Mac 上装 Xcode 命令行工具（`xcode-select --install`）就都有了，Windows 上可以装 LLVM 或 MinGW。
+
 ## 开发
 
 需要 [Node.js](https://nodejs.org) 22 或更高版本。
@@ -68,7 +77,7 @@ npm run dev        # 启动应用，修改代码后自动刷新
 
 ### 打包
 
-`npm run package` 会在 `release/` 里生成可以直接运行的应用，比如 `release/mac-arm64/Stemma.app`。它只做了临时（ad hoc）签名，在打包的那台电脑上能运行，但不适合发给别人。
+`npm run package` 会在 `release/` 里打出适合当前系统的应用：Mac 上是 `release/mac-arm64/Stemma.app` 和一个磁盘映像，Windows 上是安装程序。它没有经过注册开发者签名，别人使用时要注意的地方见“安装”一节。
 
 在 Mac 上，图标用的是 `build/icons/AppIcon.icon` 这个 Icon Composer 文件，macOS 26 及以后会以 Liquid Glass 样式显示。编译它需要完整的 Xcode 26 或更新版本，只有命令行工具不够。更早的 macOS 用 `build/icon.icns`。从源码运行时，程序坞显示的是 `build/icon.png` 里的普通图标。详见 [build/icons/README.md](build/icons/README.md)。
 
