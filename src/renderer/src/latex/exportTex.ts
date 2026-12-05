@@ -1,8 +1,7 @@
 import { isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
-import { withoutHidden } from '../../../shared/noteMarkdown'
-import { isExported, noteToTex } from '../../../shared/texExport'
-import { handlesCjk, hasCjk, withoutFileNames } from '../../../shared/texProfiles'
+import { isExported, noteToTex, typesetsCjk } from '../../../shared/texExport'
+import { handlesCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
 import { describeError } from '../errors'
@@ -45,21 +44,21 @@ export async function exportTex(path: string | null): Promise<void> {
       return
     }
     // A note in Chinese would come out without it: a profile that can show it is used instead.
+    // Only what the LaTeX puts on the page counts, not front matter, comments or the names of pictures.
+    const options = { notePath: path, files, calloutTitle: defaultTitle }
     let profile = chosen
     let switched = false
-    // Only what is exported counts: not front matter, comments or the names of
-    // pictures and linked files, but the title made from the name.
-    const shown = withoutFileNames(withoutHidden(note.content)) + (chosen.title ? `\n${splitExtension(baseName(path)).stem}` : '')
-    if (hasCjk(shown) && !handlesCjk(chosen)) {
+    let tex = noteToTex(note.content, chosen, options)
+    if (!handlesCjk(chosen) && typesetsCjk(tex)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
         profile = other
         switched = true
+        tex = noteToTex(note.content, other, options)
       } else {
         notices.publish(t('exportTex.noCjk', { profile: chosen.name }))
       }
     }
-    const tex = noteToTex(note.content, profile, { notePath: path, files, calloutTitle: defaultTitle })
     const written = await window.stemma.fs.write(target, tex, existing?.mtimeMs)
     if (!written.ok) {
       notices.publish(t('exportTex.exists', { file: baseName(target) }))

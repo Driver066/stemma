@@ -3,7 +3,7 @@ import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '.
 import type { WikiLink } from './links'
 import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 import { baseName, parentDir } from './paths'
-import { calloutEnvironments, EXPORT_MARK } from './texProfiles'
+import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
 import type { TexProfile } from './texProfiles'
 
 /**
@@ -440,6 +440,20 @@ class Writer {
  */
 export function texFileName(file: string): string {
   return /^[A-Za-z0-9._\/:+=@,-]*$/.test(file) ? file : `\\detokenize{${file}}`
+}
+
+/**
+ * Whether LaTeX made by an export puts Chinese, Japanese or Korean text on
+ * the page. The names of pictures, which `\detokenize` hands over as they
+ * are, and the comment that says where the file came from are not on it.
+ */
+export function typesetsCjk(tex: string): boolean {
+  const shown = tex
+    .split('\n')
+    .filter((line) => !line.startsWith('%'))
+    .join('\n')
+    .replace(/\\detokenize\{[^}]*\}/g, '')
+  return hasCjk(shown)
 }
 
 /**

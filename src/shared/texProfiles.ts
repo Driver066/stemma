@@ -45,18 +45,6 @@ const CJK = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\
 export const hasCjk = (text: string): boolean => CJK.test(text)
 
 /**
- * A note without the names of the files it links to and takes in, which
- * the LaTeX names but does not show: a picture called `图 1.png` puts no
- * Chinese on the page. The words of a link stay.
- */
-export function withoutFileNames(markdown: string): string {
-  return markdown
-    .replace(/!\[\[[^\]\n]*\]\]/g, '')
-    .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '')
-    .replace(/(\[[^\]\n]*\])\([^)\n]*\)/g, '$1')
-}
-
-/**
  * Whether a document made with `profile` can show Chinese, Japanese or
  * Korean text. Without a package for it, such as ctex, XeLaTeX leaves the
  * characters out and pdfLaTeX stops. Only the body is up to the document
