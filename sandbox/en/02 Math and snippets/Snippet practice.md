@@ -8,6 +8,7 @@ Try one snippet on each line, following the table in the [[Guide - Math and snip
 6. A vector xvec and a time derivative xdot:
 7. A limit with lim, then Tab to fill in the variable:
 8. A definite integral with dint:
+9. Type dm after the colon of this line: the display math is indented under this item, as part of it:
 
 On the empty line below, type dm, then pmat in the display math:
 
