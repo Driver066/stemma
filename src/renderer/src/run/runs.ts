@@ -28,12 +28,16 @@ export interface RunView {
   ms: number
 }
 
+/** What the panel below the editors shows. */
+export type PanelView = 'output' | 'terminal'
+
 export interface OutputState {
   open: boolean
+  view: PanelView
   run: RunView | null
 }
 
-let state: OutputState = { open: false, run: null }
+let state: OutputState = { open: false, view: 'output', run: null }
 const listeners = new Set<() => void>()
 
 function set(next: OutputState): void {
@@ -78,6 +82,7 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
   if (event.kind === 'start') {
     return {
       open: true,
+      view: 'output',
       run: {
         id: event.id,
         request: event.request,
@@ -180,13 +185,18 @@ export function setOutputOpen(open: boolean): void {
   if (state.open !== open) set({ ...state, open })
 }
 
+/** Opens the panel below the editors on one of its views. */
+export function showPanel(view: PanelView): void {
+  if (!state.open || state.view !== view) set({ ...state, open: true, view })
+}
+
 /**
  * Forgets the run, for a newly opened folder: its paths belong to the
  * folder that was open, so running it again there would run something else.
  */
 export function resetOutput(): void {
   stopRun()
-  set({ open: false, run: null })
+  set({ ...state, open: state.open && state.view === 'terminal', run: null })
 }
 
 export function toggleOutput(): void {

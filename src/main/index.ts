@@ -15,6 +15,14 @@ import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
 import type { SnippetStore } from './userSnippets'
+import {
+  acknowledgeTerminal,
+  createTerminal,
+  killAllTerminals,
+  killTerminal,
+  resizeTerminal,
+  writeTerminal
+} from './terminal'
 import { watchWorkspace } from './watcher'
 import {
   createEntry,
@@ -268,6 +276,31 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+
+  ipcMain.handle(IPC.terminalCreate, (event, cols: unknown, rows: unknown) => {
+    // The terminals live in the panel of an open folder.
+    if (workspaceRoot === null) throw new Error('No folder is open.')
+    return createTerminal({
+      cwd: workspaceRoot,
+      cols: typeof cols === 'number' ? cols : 80,
+      rows: typeof rows === 'number' ? rows : 24,
+      send: (terminalEvent) => {
+        if (!event.sender.isDestroyed()) event.sender.send(IPC.terminalEvent, terminalEvent)
+      }
+    })
+  })
+  ipcMain.on(IPC.terminalAck, (_event, id: unknown, length: unknown) => {
+    if (typeof id === 'number' && typeof length === 'number') acknowledgeTerminal(id, length)
+  })
+  ipcMain.on(IPC.terminalWrite, (_event, id: unknown, data: unknown) => {
+    if (typeof id === 'number' && typeof data === 'string') writeTerminal(id, data)
+  })
+  ipcMain.on(IPC.terminalResize, (_event, id: unknown, cols: unknown, rows: unknown) => {
+    if (typeof id === 'number' && typeof cols === 'number' && typeof rows === 'number') resizeTerminal(id, cols, rows)
+  })
+  ipcMain.on(IPC.terminalKill, (_event, id: unknown) => {
+    if (typeof id === 'number') killTerminal(id)
+  })
 
   ipcMain.on(IPC.snippetsGet, (event) => {
     event.returnValue = snippetStore?.current() ?? describeSnippets('', '').state
@@ -527,6 +560,21 @@ function buildMenu(): Menu {
       ]
     },
     {
+      label: t('menu.terminal'),
+      submenu: [
+        {
+          label: t('menu.newTerminal'),
+          accelerator: 'Ctrl+Shift+`',
+          click: () => sendMenuCommand('new-terminal')
+        },
+        {
+          label: t('menu.toggleTerminal'),
+          accelerator: 'Ctrl+`',
+          click: () => sendMenuCommand('toggle-terminal')
+        }
+      ]
+    },
+    {
       // The window role lets macOS add its own window list to this menu.
       role: 'window',
       label: t('menu.window'),
@@ -631,7 +679,12 @@ function createWindow(): void {
     window.webContents.send(IPC.beforeClose)
   })
 
+  // A reload starts the page afresh, without the terminals it showed.
+  window.webContents.on('did-navigate', () => killAllTerminals())
+
   window.on('closed', () => {
+    // The page that showed the terminals is gone, so their shells end too.
+    killAllTerminals()
     if (mainWindow === window) mainWindow = null
   })
 
@@ -677,6 +730,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
+  killAllTerminals()
 })
 
 app.on('window-all-closed', () => {

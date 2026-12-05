@@ -1,0 +1,171 @@
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type { IPty } from 'node-pty'
+import type { TerminalEvent } from '../shared/terminal'
+
+/**
+ * Terminals: the user's shell in a pseudo-terminal, as in a terminal app,
+ * so that programs that draw on the screen, ask for passwords or use colors
+ * work as they would there.
+ */
+
+interface Running {
+  pty: IPty
+  /** Output sent to the page that it has not yet drawn, in characters. */
+  unacknowledged: number
+  paused: boolean
+}
+
+const terminals = new Map<number, Running>()
+let nextId = 1
+
+/**
+ * A program that prints without end, such as `yes`, is paused while the
+ * page is this far behind in drawing its output, and goes on once the page
+ * has caught up to the lower mark. Without this its output would pile up
+ * faster than it is drawn.
+ */
+const PAUSE_AT = 1_000_000
+const RESUME_AT = 100_000
+
+/** The user's shell, and the arguments that make it read their login settings. */
+function shell(): { file: string; args: string[] } {
+  if (process.platform === 'win32') {
+    return { file: process.env.COMSPEC && /powershell|pwsh/i.test(process.env.COMSPEC) ? process.env.COMSPEC : 'powershell.exe', args: [] }
+  }
+  const file = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+  // A login shell reads the profile that sets PATH for conda, Homebrew and the like.
+  return { file, args: ['-l'] }
+}
+
+function environment(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && !key.startsWith('ELECTRON_')) env[key] = value
+  }
+  env.TERM = 'xterm-256color'
+  env.COLORTERM = 'truecolor'
+  env.TERM_PROGRAM = 'Stemma'
+  // An app opened from the Finder has no language set, which garbles text that is not ASCII.
+  if (!env.LANG && process.platform !== 'win32') env.LANG = 'en_US.UTF-8'
+  return env
+}
+
+/**
+ * On macOS, node-pty starts shells through a small helper program that its
+ * package ships without the permission to run, so that no shell starts.
+ * The permission is given once here.
+ */
+let helperReady: Promise<void> | null = null
+function allowSpawnHelper(): Promise<void> {
+  // Shared, so that a second terminal started meanwhile waits for it too.
+  helperReady ??= prepareSpawnHelper()
+  return helperReady
+}
+
+async function prepareSpawnHelper(): Promise<void> {
+  if (process.platform !== 'darwin') return
+  try {
+    const root = path.join(path.dirname(require.resolve('node-pty')), '..')
+    for (const dir of [`prebuilds/darwin-${process.arch}`, 'build/Release']) {
+      const helper = path.join(root, dir, 'spawn-helper')
+      const stat = await fs.stat(helper).catch(() => null)
+      if (stat && (stat.mode & 0o111) === 0) await fs.chmod(helper, stat.mode | 0o755)
+    }
+  } catch (error) {
+    console.error('Could not prepare the terminal helper:', error)
+  }
+}
+
+export interface TerminalOptions {
+  cwd: string | null
+  cols: number
+  rows: number
+  send(event: TerminalEvent): void
+}
+
+/** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
+export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions): Promise<{ id: number; title: string }> {
+  // Loaded when first needed, so that the app starts even if the module is missing.
+  const pty = await import('node-pty')
+  await allowSpawnHelper()
+  const { file, args } = shell()
+  const id = nextId++
+  const process_ = pty.spawn(file, args, {
+    name: 'xterm-256color',
+    cols: Math.max(2, Math.floor(cols)),
+    rows: Math.max(1, Math.floor(rows)),
+    cwd: cwd ?? os.homedir(),
+    env: environment()
+  })
+  const running: Running = { pty: process_, unacknowledged: 0, paused: false }
+  terminals.set(id, running)
+
+  // Output is passed on in batches, so that a flood of it does not flood the page.
+  let pending = ''
+  let timer: NodeJS.Timeout | null = null
+  const flush = (): void => {
+    timer = null
+    if (pending === '') return
+    send({ kind: 'data', id, data: pending })
+    pending = ''
+  }
+  process_.onData((data) => {
+    pending += data
+    timer ??= setTimeout(flush, 8)
+    running.unacknowledged += data.length
+    if (!running.paused && running.unacknowledged > PAUSE_AT) {
+      running.paused = true
+      process_.pause()
+    }
+  })
+  process_.onExit(({ exitCode }) => {
+    if (timer) clearTimeout(timer)
+    flush()
+    terminals.delete(id)
+    send({ kind: 'exit', id, code: exitCode })
+  })
+  const name = file.split(/[\\/]/).pop() ?? file
+  return { id, title: name.replace(/\.exe$/i, '') }
+}
+
+export function writeTerminal(id: number, data: string): void {
+  terminals.get(id)?.pty.write(data)
+}
+
+/** The page has drawn `length` more characters of a terminal's output. */
+export function acknowledgeTerminal(id: number, length: number): void {
+  const running = terminals.get(id)
+  if (!running || !Number.isFinite(length)) return
+  running.unacknowledged = Math.max(0, running.unacknowledged - length)
+  if (running.paused && running.unacknowledged < RESUME_AT) {
+    running.paused = false
+    running.pty.resume()
+  }
+}
+
+export function resizeTerminal(id: number, cols: number, rows: number): void {
+  const terminal = terminals.get(id)
+  if (!terminal || !Number.isFinite(cols) || !Number.isFinite(rows)) return
+  try {
+    terminal.pty.resize(Math.max(2, Math.floor(cols)), Math.max(1, Math.floor(rows)))
+  } catch {
+    // The shell may have just exited.
+  }
+}
+
+export function killTerminal(id: number): void {
+  const terminal = terminals.get(id)
+  if (!terminal) return
+  terminals.delete(id)
+  try {
+    terminal.pty.kill()
+  } catch {
+    // Already gone.
+  }
+}
+
+export function killAllTerminals(): void {
+  for (const id of [...terminals.keys()]) killTerminal(id)
+}
