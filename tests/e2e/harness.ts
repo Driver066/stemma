@@ -1,0 +1,90 @@
+import { _electron as electron, test } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+/**
+ * Shared setup for the end-to-end tests: every test gets a fresh workspace
+ * folder and a freshly started app. The exported variables are reassigned
+ * before each test.
+ */
+
+export let base: string
+export let workspace: string
+export let app: ElectronApplication
+export let page: Page
+
+export const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+export async function launch(locale = 'en'): Promise<void> {
+  app = await electron.launch({
+    // Chromium's sandbox cannot start as root, which is how CI containers run.
+    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    env: {
+      ...process.env,
+      STEMMA_WORKSPACE: workspace,
+      STEMMA_USER_DATA: path.join(base, 'user-data'),
+      // The tests check interface text, so they must not follow the system language.
+      STEMMA_LOCALE: locale
+    }
+  })
+  page = await app.firstWindow()
+  await page.waitForSelector('.file-tree')
+}
+
+export function editor(file: string) {
+  return page.locator(`.editor-panel[data-path="${file}"]`)
+}
+
+export function treeItem(name: string) {
+  return page.getByRole('treeitem', { name, exact: true })
+}
+
+/** Reads a workspace file, or returns null if it does not exist. */
+export async function readFile(relPath: string): Promise<string | null> {
+  return fs.readFile(path.join(workspace, relPath), 'utf8').catch(() => null)
+}
+
+/**
+ * Makes the next native context menu pick the item with this label, since
+ * native menus cannot be clicked from a test.
+ */
+export async function chooseFromNextMenu(label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const original = Menu.prototype.popup
+    Menu.prototype.popup = function (options) {
+      Menu.prototype.popup = original
+      const item = this.items.find((candidate) => candidate.label === wanted)
+      if (item) item.click()
+      else options?.callback?.()
+    }
+  }, label)
+}
+
+/** Registers the per-test setup and cleanup. Call once at the top of a test file. */
+export function useWorkspace(): void {
+  test.beforeEach(async () => {
+    base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-e2e-'))
+    workspace = path.join(base, 'coursework')
+    await fs.mkdir(path.join(workspace, 'notes'), { recursive: true })
+    await fs.mkdir(path.join(workspace, 'code'))
+    await fs.writeFile(
+      path.join(workspace, 'notes', 'hw1.md'),
+      '# Homework 1\n\nNewton: $F = ma$\n'
+    )
+    await fs.writeFile(
+      path.join(workspace, 'code', 'util.py'),
+      'def area(r):\n    return 3.14 * r * r\n'
+    )
+    await fs.writeFile(path.join(workspace, 'README.md'), 'Coursework\n')
+    await fs.writeFile(path.join(base, 'outside.txt'), 'private')
+    await launch()
+  })
+
+  test.afterEach(async () => {
+    // A test may already have closed the app.
+    await app.close().catch(() => undefined)
+    await fs.rm(base, { recursive: true, force: true })
+  })
+}

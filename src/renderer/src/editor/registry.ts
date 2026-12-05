@@ -1,24 +1,132 @@
-import type { DocumentSaver } from './saver'
+import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { DocumentSaver, SaveState } from './saver'
 
-/** The savers of all open documents, keyed by workspace-relative path. */
-const savers = new Map<string, DocumentSaver>()
+/** A document that is open in an editor tab. */
+export interface OpenDocument {
+  /** Workspace-relative path. It changes when the file is renamed or moved. */
+  path: string
+  saver: DocumentSaver
+  /** Brings the editor up to date after the file may have changed on disk. */
+  syncWithDisk(): void
+}
 
-export function registerSaver(path: string, saver: DocumentSaver): () => void {
-  savers.set(path, saver)
+/** What the tab and the status bar show about a document. */
+export interface DocumentStatus {
+  saveState: SaveState
+  /** Cursor position, counted from 1. */
+  line: number
+  column: number
+}
+
+const documents = new Map<OpenDocument, DocumentStatus>()
+const listeners = new Set<() => void>()
+
+function emit(): void {
+  for (const listener of listeners) listener()
+}
+
+function find(path: string): OpenDocument | undefined {
+  for (const document of documents.keys()) {
+    if (document.path === path) return document
+  }
+  return undefined
+}
+
+function under(path: string): OpenDocument[] {
+  return [...documents.keys()].filter((document) => isSameOrInside(document.path, path))
+}
+
+export function registerDocument(document: OpenDocument): () => void {
+  documents.set(document, { saveState: document.saver.currentState, line: 1, column: 1 })
+  emit()
   return () => {
-    if (savers.get(path) === saver) savers.delete(path)
+    documents.delete(document)
+    emit()
   }
 }
 
+export function updateStatus(document: OpenDocument, change: Partial<DocumentStatus>): void {
+  const current = documents.get(document)
+  if (!current) return
+  const next = { ...current, ...change }
+  if (
+    next.saveState === current.saveState &&
+    next.line === current.line &&
+    next.column === current.column
+  ) {
+    return
+  }
+  documents.set(document, next)
+  emit()
+}
+
+/** Subscribes to changes of any document's status or path. */
+export function subscribeStatus(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** The status of the document at `path`, or undefined if it is not open. */
+export function statusOf(path: string | null): DocumentStatus | undefined {
+  const document = path === null ? undefined : find(path)
+  return document && documents.get(document)
+}
+
 export function flushDocument(path: string): Promise<void> {
-  return savers.get(path)?.flush() ?? Promise.resolve()
+  return find(path)?.saver.flush() ?? Promise.resolve()
+}
+
+async function flush(targets: OpenDocument[]): Promise<string[]> {
+  await Promise.all(targets.map((document) => document.saver.flush()))
+  return targets.filter((document) => document.saver.isDirty).map((document) => document.path)
 }
 
 /**
  * Saves every open document. Resolves to the paths that still have unsaved
  * changes afterwards, because of a conflict or a failed write.
  */
-export async function flushAllDocuments(): Promise<string[]> {
-  await Promise.all([...savers.values()].map((saver) => saver.flush()))
-  return [...savers].filter(([, saver]) => saver.isDirty).map(([path]) => path)
+export function flushAllDocuments(): Promise<string[]> {
+  return flush([...documents.keys()])
+}
+
+/** Like `flushAllDocuments`, for the documents at or inside `path`. */
+export function flushDocumentsUnder(path: string): Promise<string[]> {
+  return flush(under(path))
+}
+
+/**
+ * Stops the documents at or inside `path` from saving, and waits for saves
+ * that are already under way. Call the returned function to let them save again.
+ */
+export async function pauseDocumentsUnder(path: string): Promise<() => void> {
+  const targets = under(path)
+  await Promise.all(targets.map((document) => document.saver.pause()))
+  return () => {
+    for (const document of targets) document.saver.resume()
+  }
+}
+
+/** Gives up unsaved changes of the documents at or inside `path`. */
+export function discardDocumentsUnder(path: string): void {
+  for (const document of under(path)) document.saver.discard()
+}
+
+/** Points open documents at their new location after `from` was moved to `to`. */
+export function moveDocuments(from: string, to: string): void {
+  for (const document of documents.keys()) {
+    const moved = pathAfterMove(document.path, from, to)
+    if (moved !== null) document.path = moved
+  }
+  emit()
+}
+
+/** Tells the affected open documents that files changed on disk. */
+export function syncDocuments(changedPaths: string[]): void {
+  const everything = changedPaths.includes('')
+  for (const document of documents.keys()) {
+    // A change reported for a folder can stand for the files inside it.
+    if (everything || changedPaths.some((changed) => isSameOrInside(document.path, changed))) {
+      document.syncWithDisk()
+    }
+  }
 }

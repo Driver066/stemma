@@ -1,12 +1,14 @@
 import { DockviewReact, themeDark, themeLight } from 'dockview-react'
 import type { DockviewApi, DockviewReadyEvent } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
-import { baseName } from '../errors'
+import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { TabsHandle } from '../fileOps'
 import { usePrefersDark } from '../hooks'
 import { t } from '../i18n'
 import { EditorPanel } from './EditorPanel'
+import { EditorTab } from './EditorTab'
 
-export interface WorkspaceHandle {
+export interface WorkspaceHandle extends TabsHandle {
   /** Opens a file in a tab, or brings its tab to the front if it is already open. */
   openFile(path: string): void
   /** The path of the file in the active tab, if any. */
@@ -21,8 +23,10 @@ interface WorkspaceProps {
 
 const components = { editor: EditorPanel }
 
-function panelId(path: string): string {
-  return `file:${path}`
+/** The path of the file a panel shows. */
+function pathOf(panel: { params?: unknown }): string | null {
+  const path = (panel.params as { path?: unknown } | undefined)?.path
+  return typeof path === 'string' ? path : null
 }
 
 function layoutKey(root: string): string {
@@ -46,9 +50,11 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   const disposers = useRef<Array<() => void>>([])
   const dark = usePrefersDark()
 
+  const saveLayout = useRef<() => void>(() => undefined)
+
   const activeFile = useCallback((): string | null => {
-    const params = apiRef.current?.activePanel?.params as { path?: string } | undefined
-    return params?.path ?? null
+    const panel = apiRef.current?.activePanel
+    return panel ? pathOf(panel) : null
   }, [])
 
   useImperativeHandle(
@@ -57,21 +63,37 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       openFile(path) {
         const api = apiRef.current
         if (!api) return
-        const existing = api.getPanel(panelId(path))
+        const existing = api.panels.find((panel) => pathOf(panel) === path)
         if (existing) {
           existing.api.setActive()
           return
         }
         api.addPanel({
-          id: panelId(path),
+          // Not the path: a panel keeps its id when its file is renamed.
+          id: crypto.randomUUID(),
           component: 'editor',
           title: baseName(path),
           params: { path }
         })
       },
-      activeFile
+      activeFile,
+      movePath(from, to) {
+        for (const panel of apiRef.current?.panels ?? []) {
+          const current = pathOf(panel)
+          const moved = current === null ? null : pathAfterMove(current, from, to)
+          if (moved !== null) panel.api.updateParameters({ path: moved })
+        }
+        onActiveFileChange(activeFile())
+        saveLayout.current()
+      },
+      closePath(path) {
+        for (const panel of [...(apiRef.current?.panels ?? [])]) {
+          const current = pathOf(panel)
+          if (current !== null && isSameOrInside(current, path)) panel.api.close()
+        }
+      }
     }),
-    [activeFile]
+    [activeFile, onActiveFileChange]
   )
 
   const onReady = (event: DockviewReadyEvent): void => {
@@ -90,12 +112,13 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     }
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined
-    const layoutSubscription = api.onDidLayoutChange(() => {
+    saveLayout.current = () => {
       clearTimeout(saveTimer)
       saveTimer = setTimeout(() => {
         localStorage.setItem(layoutKey(root), JSON.stringify(api.toJSON()))
       }, 300)
-    })
+    }
+    const layoutSubscription = api.onDidLayoutChange(() => saveLayout.current())
     const activeSubscription = api.onDidActivePanelChange(() => onActiveFileChange(activeFile()))
     onActiveFileChange(activeFile())
 
@@ -119,6 +142,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       className="workspace"
       theme={dark ? themeDark : themeLight}
       components={components}
+      defaultTabComponent={EditorTab}
       watermarkComponent={Watermark}
       onReady={onReady}
     />

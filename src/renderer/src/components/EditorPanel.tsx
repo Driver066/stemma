@@ -8,7 +8,7 @@ import {
   indentUnit
 } from '@codemirror/language'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
   drawSelection,
@@ -20,14 +20,20 @@ import {
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
+import type { FileContent } from '../../../shared/api'
+import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
+import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
+import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
-import { registerSaver } from '../editor/registry'
+import { registerDocument, updateStatus } from '../editor/registry'
+import type { OpenDocument } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
 import { editorTheme } from '../editor/theme'
-import { baseName, describeError } from '../errors'
+import { describeError } from '../errors'
+import { movePath, notices } from '../fileOps'
 import { t } from '../i18n'
 
 /** Edits are saved this long after the last keystroke. */
@@ -35,7 +41,8 @@ const AUTOSAVE_DELAY_MS = 1200
 
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; message: string }
 
-function editorExtensions(prose: boolean, language: Extension): Extension[] {
+/** The extensions that do not depend on what kind of file is being edited. */
+function baseExtensions(): Extension[] {
   return [
     history(),
     drawSelection(),
@@ -48,32 +55,133 @@ function editorExtensions(prose: boolean, language: Extension): Extension[] {
     search({ top: true }),
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
-    prose
-      ? EditorView.lineWrapping
-      : [lineNumbers(), highlightActiveLineGutter(), foldGutter(), keymap.of(foldKeymap)],
     keymap.of([
       ...closeBracketsKeymap,
       ...defaultKeymap,
       ...historyKeymap,
       ...searchKeymap,
       indentWithTab
-    ]),
+    ])
+  ]
+}
+
+/** The extensions for one kind of file. They are swapped when a rename changes the kind. */
+function kindExtensions(kind: FileKind, language: Extension, title: Extension): Extension[] {
+  const prose = isProse(kind)
+  return [
+    prose
+      ? EditorView.lineWrapping
+      : [lineNumbers(), highlightActiveLineGutter(), foldGutter(), keymap.of(foldKeymap)],
+    // Notes show their name as a title above the text, as Obsidian does.
+    kind === 'markdown' ? title : [],
     language,
     editorTheme(prose)
   ]
+}
+
+/** The title shown above a note: its file name without the extension. */
+function titleOf(path: string): string {
+  return splitExtension(baseName(path)).stem
+}
+
+/**
+ * Replaces the editor's text with `text`, changing only the part that
+ * differs so that the cursor and the scroll position stay where they are.
+ */
+function replaceText(view: EditorView, text: string): void {
+  const next = text.replace(/\r\n?/g, '\n')
+  const current = view.state.doc.toString()
+  if (current === next) return
+  const shorter = Math.min(current.length, next.length)
+  let start = 0
+  while (start < shorter && current.charCodeAt(start) === next.charCodeAt(start)) start++
+  let currentEnd = current.length
+  let nextEnd = next.length
+  while (
+    currentEnd > start &&
+    nextEnd > start &&
+    current.charCodeAt(currentEnd - 1) === next.charCodeAt(nextEnd - 1)
+  ) {
+    currentEnd--
+    nextEnd--
+  }
+  view.dispatch({
+    changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
+    // Not the user's edit, so Undo should not take it back.
+    annotations: Transaction.addToHistory.of(false)
+  })
 }
 
 export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
   const { path } = params
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const saverRef = useRef<DocumentSaver | null>(null)
+  const documentRef = useRef<OpenDocument | null>(null)
+  const kindRef = useRef<FileKind>(fileKind(path))
   // The line ending of the file on disk. The editor works with plain "\n".
   const lineBreakRef = useRef<LineBreak>('\n')
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
 
+  // The kind-specific extensions live in a compartment so that they can be
+  // replaced without rebuilding the editor.
+  const kindCompartment = useRef(new Compartment()).current
+  const titleExtension = useRef(
+    inlineTitle({
+      label: t('editor.title'),
+      onRename(title, revert) {
+        const current = documentRef.current?.path
+        if (!current) return
+        const name = title + splitExtension(baseName(current)).extension
+        if (!isValidName(name)) {
+          notices.publish(t('error.invalid-name'))
+          revert()
+          return
+        }
+        void movePath(current, joinPath(parentDir(current), name)).then((error) => {
+          if (error === null) return
+          notices.publish(error)
+          revert()
+        })
+      }
+    })
+  ).current
+
+  /**
+   * The file's path right now. A rename reaches the panel's own record at
+   * once but `params` only with the next render, and that record is empty
+   * until the first rename.
+   */
+  const pathRef = useRef(path)
+  pathRef.current = path
+  const currentPath = (): string =>
+    (api.getParameters<{ path?: string }>() as { path?: string } | undefined)?.path ??
+    pathRef.current
+
+  /**
+   * Brings the editor in line with the file's current name: the title above
+   * the text, and the editing mode if the extension changed, for example
+   * from notes.txt to notes.md.
+   */
+  const followPath = (view: EditorView): void => {
+    const latest = currentPath()
+    view.dispatch({ effects: setInlineTitle.of(titleOf(latest)) })
+    const kind = fileKind(latest)
+    if (kind === kindRef.current) return
+    kindRef.current = kind
+    void languageSupport(kind).then((language) => {
+      if (viewRef.current !== view || kindRef.current !== kind) return
+      view.dispatch({
+        effects: kindCompartment.reconfigure(kindExtensions(kind, language, titleExtension))
+      })
+      // The title field may only exist since the line above, so set it again.
+      view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+    })
+  }
+
+  // A panel shows the same document for its whole life. Renaming the file
+  // changes `path` but keeps the editor, its undo history and its cursor.
   useEffect(() => {
     let disposed = false
     let cleanup = (): void => undefined
@@ -81,44 +189,102 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     void (async () => {
       try {
         const kind = fileKind(path)
-        const [file, language] = await Promise.all([
-          window.stemma.fs.read(path),
-          languageSupport(kind)
-        ])
+        const readFile = async (): Promise<FileContent> => {
+          // The file can be renamed while it is being read. Then read it
+          // again from where it is now.
+          for (;;) {
+            const from = currentPath()
+            try {
+              return await window.stemma.fs.read(from)
+            } catch (error) {
+              if (disposed || currentPath() === from) throw error
+            }
+          }
+        }
+        const [file, language] = await Promise.all([readFile(), languageSupport(kind)])
         if (disposed || !host.current) return
         lineBreakRef.current = detectLineBreak(file.content)
+        kindRef.current = kind
 
         let view: EditorView
         const saver = new DocumentSaver({
           getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
-          write: (content, expectedMtimeMs) => window.stemma.fs.write(path, content, expectedMtimeMs),
+          write: (content, expectedMtimeMs) =>
+            window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
           onStateChange: (state, message) => {
             setSaveState(state)
             setSaveError(message ?? null)
+            updateStatus(openDocument, { saveState: state })
           }
         })
+
+        // Picks up a change made by another program, as long as there are no
+        // unsaved edits here. With unsaved edits the next save reports a conflict.
+        const syncWithDisk = async (secondLook: boolean): Promise<void> => {
+          if (disposed || saver.currentState !== 'saved') return
+          // What the editor holds when the look at the disk starts. If the
+          // user edits or saves while the answer is on its way, the answer
+          // is out of date and must not replace the newer text.
+          const text = view.state.doc
+          const basis = saver.diskMtimeMs
+          const unchanged = (): boolean =>
+            !disposed &&
+            saver.currentState === 'saved' &&
+            saver.diskMtimeMs === basis &&
+            view.state.doc === text
+
+          const mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
+          if (mtimeMs === undefined || !unchanged()) return
+          if (mtimeMs === null) {
+            // Some programs replace a file by deleting and recreating it, so
+            // look again before deciding that the file is really gone.
+            if (secondLook) api.close()
+            else setTimeout(() => void syncWithDisk(true), 500)
+            return
+          }
+          if (mtimeMs === basis) return
+          const latest = await window.stemma.fs.read(openDocument.path).catch(() => undefined)
+          if (!latest || !unchanged()) return
+          lineBreakRef.current = detectLineBreak(latest.content)
+          replaceText(view, latest.content)
+          saver.reloaded(latest.mtimeMs)
+        }
+        const openDocument: OpenDocument = {
+          path: currentPath(),
+          saver,
+          syncWithDisk: () => void syncWithDisk(false)
+        }
+
         view = new EditorView({
           parent: host.current,
           state: EditorState.create({
             doc: file.content,
             extensions: [
-              editorExtensions(isProse(kind), language),
+              baseExtensions(),
+              kindCompartment.of(kindExtensions(kind, language, titleExtension)),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
+                if (update.docChanged || update.selectionSet) {
+                  const head = update.state.selection.main.head
+                  const line = update.state.doc.lineAt(head)
+                  updateStatus(openDocument, { line: line.number, column: head - line.from + 1 })
+                }
               })
             ]
           })
         })
-        const unregister = registerSaver(path, saver)
+        const unregister = registerDocument(openDocument)
         viewRef.current = view
-        saverRef.current = saver
+        documentRef.current = openDocument
+        followPath(view)
         setLoad({ kind: 'ready' })
+        if (api.isActive) view.focus()
 
         cleanup = () => {
           viewRef.current = null
-          saverRef.current = null
+          documentRef.current = null
           // Save what is left before the panel goes away. The editor state
           // stays readable after the view is destroyed.
           void saver.flush().finally(() => {
@@ -136,6 +302,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       disposed = true
       cleanup()
     }
+    // Runs once on purpose: see the comment above this effect.
+  }, [])
+
+  // Follow a rename.
+  useEffect(() => {
+    if (viewRef.current) followPath(viewRef.current)
+    // `followPath` reads the current path itself; `path` is what triggers it.
   }, [path])
 
   // Focus the editor when its tab becomes the active one.
@@ -146,22 +319,21 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     return () => subscription.dispose()
   }, [api])
 
-  const unsaved = saveState !== 'saved'
   useEffect(() => {
-    api.setTitle(unsaved ? `${baseName(path)} •` : baseName(path))
-  }, [api, path, unsaved])
+    api.setTitle(baseName(path))
+  }, [api, path])
 
   const reloadFromDisk = async (): Promise<void> => {
     const view = viewRef.current
-    const saver = saverRef.current
+    const saver = documentRef.current?.saver
     if (!view || !saver) return
     try {
       const file = await window.stemma.fs.read(path)
       lineBreakRef.current = detectLineBreak(file.content)
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: file.content } })
+      replaceText(view, file.content)
       saver.reloaded(file.mtimeMs)
     } catch (error) {
-      setSaveError(describeError(error))
+      notices.publish(describeError(error))
     }
   }
 
@@ -173,7 +345,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           <button type="button" onClick={() => void reloadFromDisk()}>
             {t('editor.reload')}
           </button>
-          <button type="button" onClick={() => void saverRef.current?.overwrite()}>
+          <button type="button" onClick={() => void documentRef.current?.saver.overwrite()}>
             {t('editor.keepMine')}
           </button>
         </div>
@@ -181,7 +353,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       {saveState === 'error' && (
         <div className="editor-banner" role="alert">
           <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
-          <button type="button" onClick={() => void saverRef.current?.flush()}>
+          <button type="button" onClick={() => void documentRef.current?.saver.flush()}>
             {t('editor.retry')}
           </button>
         </div>
