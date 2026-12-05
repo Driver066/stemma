@@ -1,8 +1,8 @@
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyChange, createSettingsWriter, loadSettings, renameWithRetry } from '../../src/main/settings'
 import { DEFAULT_C_FLAGS, DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 
@@ -183,5 +183,34 @@ describe('settings file', () => {
     const settings = { ...DEFAULT_SETTINGS, inlineTitle: false }
     await store(settings)
     expect(await loadSettings(file)).toEqual(settings)
+  })
+
+  it('waits while another program holds the file open', async () => {
+    // Windows refuses the rename with EPERM until the other program lets go.
+    const rename = fs.rename.bind(fs)
+    let refusals = 3
+    const spy = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (refusals-- > 0) throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' })
+      return rename(from, to)
+    })
+    try {
+      const settings = { ...DEFAULT_SETTINGS, fontSize: 15 }
+      await createSettingsWriter(file)(settings)
+      expect(spy).toHaveBeenCalledTimes(4)
+      expect(await loadSettings(file)).toEqual(settings)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('gives up on a rename that keeps failing or cannot succeed', async () => {
+    await expect(renameWithRetry(path.join(path.dirname(file), 'missing'), file)).rejects.toMatchObject({ code: 'ENOENT' })
+    const spy = vi.spyOn(fs, 'rename').mockRejectedValue(Object.assign(new Error('busy'), { code: 'EBUSY' }))
+    try {
+      await expect(renameWithRetry('a', 'b', 3)).rejects.toMatchObject({ code: 'EBUSY' })
+      expect(spy).toHaveBeenCalledTimes(3)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
