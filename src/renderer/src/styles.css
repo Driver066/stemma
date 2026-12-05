@@ -914,6 +914,20 @@ button {
   border-top: 1px solid var(--border);
 }
 
+.app-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 50;
+  max-width: 360px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chrome);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
 .editor-banner span,
 .app-notice span {
   flex: 1;
@@ -2151,4 +2165,120 @@ button {
   align-items: center;
   justify-content: center;
   height: 100%;
+}
+
+/* ---- Picture and PDF tabs ------------------------------------------------ */
+
+.image-panel {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px;
+  background: var(--surface);
+  box-sizing: border-box;
+}
+
+.image-panel img {
+  max-width: 100%;
+  cursor: zoom-in;
+  /* A checkerboard shows where a picture is transparent. */
+  background: repeating-conic-gradient(var(--hover) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+}
+
+.image-panel[data-actual-size] {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.image-panel[data-actual-size] img {
+  max-width: none;
+  cursor: zoom-out;
+}
+
+.pdf-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--chrome);
+  outline: none;
+}
+
+.pdf-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pdf-find {
+  flex: 0 1 200px;
+  min-width: 80px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.pdf-find:focus {
+  border-color: var(--accent);
+}
+
+.pdf-button {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.pdf-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pdf-spacer {
+  flex: 1;
+}
+
+.pdf-page {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+
+.pdf-error {
+  margin: 16px;
+}
+
+.pdf-scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* pdf.js wants the element that scrolls to be placed absolutely. */
+.pdf-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  user-select: text;
 }

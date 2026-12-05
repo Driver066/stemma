@@ -70,6 +70,7 @@ export type MenuCommand =
   | 'new-terminal'
   | 'toggle-terminal'
   | 'formulas'
+  | 'export-pdf'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -102,6 +103,11 @@ export interface StemmaApi {
     mtime(path: string): Promise<number | null>
     /** Creates an empty file or a folder. Fails if something with that name exists. */
     create(path: string, kind: EntryKind): Promise<void>
+    /**
+     * Creates a file with these bytes, such as a pasted picture, and the
+     * folders it needs. Fails if something with that name exists.
+     */
+    createBinary(path: string, data: Uint8Array): Promise<void>
     /** Renames or moves a file or folder. Never replaces an existing one. */
     move(from: string, to: string): Promise<void>
     /**
@@ -199,6 +205,32 @@ export interface StemmaApi {
    * any, the user is asked before the window closes.
    */
   onBeforeClose(handler: () => Promise<string[]>): () => void
+  pdf: {
+    /**
+     * Asks where to save and exports the note at `path` as a PDF, laid out
+     * as it reads. Resolves to the absolute path written, or null if the
+     * user cancelled.
+     */
+    exportNote(path: string): Promise<string | null>
+    /**
+     * In the hidden page that lays out a note for export: the note is ready to
+     * print, or, with `error`, could not be laid out and must not be printed.
+     */
+    ready(error?: string): void
+  }
+}
+
+/**
+ * The scheme under which the page loads the workspace's files, such as the
+ * pictures shown in notes: `stemma-file://workspace/<path>`, each part of
+ * the path URI-encoded.
+ */
+export const FILE_SCHEME = 'stemma-file'
+
+/** The address of a workspace file for the page, such as for an `<img>`. */
+export function workspaceFileUrl(relPath: string, version = 0): string {
+  const encoded = relPath.split('/').map(encodeURIComponent).join('/')
+  return `${FILE_SCHEME}://workspace/${encoded}${version ? `?v=${version}` : ''}`
 }
 
 export const IPC = {
@@ -209,6 +241,7 @@ export const IPC = {
   fsWrite: 'fs:write',
   fsMtime: 'fs:mtime',
   fsCreate: 'fs:create',
+  fsCreateBinary: 'fs:create-binary',
   fsMove: 'fs:move',
   fsTrash: 'fs:trash',
   fsReveal: 'fs:reveal',
@@ -222,6 +255,8 @@ export const IPC = {
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
+  pdfExport: 'pdf:export',
+  pdfReady: 'pdf:ready',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
   snippetsGet: 'snippets:get',

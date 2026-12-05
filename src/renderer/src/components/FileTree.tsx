@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
+import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
 import {
   baseName,
   isSameOrInside,
@@ -353,8 +354,10 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             }}
             onDragStart={(event) => {
               dragged.current = entry.path
-              event.dataTransfer.effectAllowed = 'move'
+              // Moved within the tree; dropped into a note, it becomes a link.
+              event.dataTransfer.effectAllowed = 'copyMove'
               event.dataTransfer.setData('text/plain', entry.name)
+              if (entry.kind === 'file') event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)
             }}
             onDragEnd={() => {
               dragged.current = null

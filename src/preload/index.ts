@@ -26,6 +26,7 @@ const api: StemmaApi = {
       ipcRenderer.invoke(IPC.fsWrite, file, content, expectedMtimeMs),
     mtime: (file) => ipcRenderer.invoke(IPC.fsMtime, file),
     create: (file, kind) => ipcRenderer.invoke(IPC.fsCreate, file, kind),
+    createBinary: (file, data) => ipcRenderer.invoke(IPC.fsCreateBinary, file, data),
     move: (from, to) => ipcRenderer.invoke(IPC.fsMove, from, to),
     trash: (file) => ipcRenderer.invoke(IPC.fsTrash, file),
     reveal: (file) => ipcRenderer.invoke(IPC.fsReveal, file),
@@ -118,6 +119,10 @@ const api: StemmaApi = {
     }
     ipcRenderer.on(IPC.beforeClose, listener)
     return () => ipcRenderer.removeListener(IPC.beforeClose, listener)
+  },
+  pdf: {
+    exportNote: (file) => ipcRenderer.invoke(IPC.pdfExport, file),
+    ready: (error) => ipcRenderer.send(IPC.pdfReady, typeof error === 'string' ? error : null)
   }
 }
 

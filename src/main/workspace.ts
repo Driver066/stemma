@@ -121,6 +121,28 @@ export async function createEntry(root: string, relPath: string, kind: EntryKind
   }
 }
 
+/**
+ * Creates a file with the given bytes, and the folders it needs. Never
+ * replaces something that exists.
+ */
+export async function createBinaryFile(root: string, relPath: string, data: Uint8Array): Promise<void> {
+  const target = await resolveEntry(root, relPath)
+  try {
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    // The folders just made must still be inside the workspace.
+    await resolveInside(root, path.posix.dirname(relPath))
+    const handle = await fs.open(target, 'wx')
+    try {
+      await handle.writeFile(data)
+    } finally {
+      await handle.close()
+    }
+  } catch (error) {
+    if (error instanceof WorkspaceError) throw error
+    throw translateFsError(error)
+  }
+}
+
 /** Renames or moves a file or folder. Never replaces something that exists. */
 export async function moveEntry(root: string, relFrom: string, relTo: string): Promise<void> {
   const from = await resolveEntry(root, relFrom)

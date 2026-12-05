@@ -31,7 +31,9 @@ function open(path: string, write?: () => Promise<WriteResult>) {
     syncWithDisk: vi.fn(),
     reveal: vi.fn(),
     runRequest: () => null,
-    edit: vi.fn()
+    edit: vi.fn(),
+    text: () => 'text',
+    setText: vi.fn()
   }
   cleanups.push(registerDocument(document))
   return { document, writeSpy }

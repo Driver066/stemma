@@ -181,6 +181,7 @@ const en = {
   'titleBar.hideSidebar': 'Hide sidebar',
   'titleBar.settings': 'Settings',
   'menu.goToFile': 'Go to File…',
+  'menu.exportPdf': 'Export to PDF…',
   'find.placeholder': 'Find',
   'find.replacePlaceholder': 'Replace',
   'find.previous': 'Previous match',
@@ -300,6 +301,9 @@ const en = {
   'settings.fontSize.hint': 'Size of the text in notes, in pixels.',
   'settings.inlineTitle': 'Show the title above a note',
   'settings.inlineTitle.hint': 'The file name appears above the text, and editing it renames the file.',
+  'settings.updateLinks': 'Update links when a file moves',
+  'settings.updateLinks.hint':
+    'Renaming or moving a file changes the links to it in your notes, so that they keep working.',
   'settings.language': 'Language',
   'settings.language.system': 'Follow the system',
   'settings.language.hint': 'The language of the menus and the rest of the interface.',
@@ -348,7 +352,22 @@ const en = {
     'Could not save {files}. Resolve this in the open tab before opening another folder.',
   'app.unsavedBeforeMove':
     'Could not save {files}. Resolve this in the open tab before renaming or moving.',
-  'app.dismiss': 'Dismiss'
+  'app.dismiss': 'Dismiss',
+  'links.updated': 'Links updated in notes: {count}.',
+  'links.notUpdated': 'Could not update the links in {files}, because they changed on disk meanwhile.',
+  'links.cannotCreate': 'Could not create {file}: {reason}',
+  'viewer.page': 'Page {page} of {pages}',
+  'viewer.zoomIn': 'Zoom in',
+  'viewer.zoomOut': 'Zoom out',
+  'viewer.fitWidth': 'Fit width',
+  'viewer.actualSize': 'Actual size',
+  'viewer.cannotOpen': 'Could not open {file}: {reason}',
+  'viewer.cannotShow': 'Could not show {file}.',
+  'export.done': 'Exported {file}.',
+  'export.onlyNotes': 'Only notes can be exported to PDF. Open a Markdown note first.',
+  'export.failed': 'Could not export {file}: {reason}',
+  'export.unsaved': 'Could not save {file}, so it was not exported. Save it and try again.',
+  'export.dialogTitle': 'Export to PDF'
 }
 
 export type MessageKey = keyof typeof en
@@ -532,6 +551,7 @@ const zhCN: Record<MessageKey, string> = {
   'titleBar.hideSidebar': '隐藏侧栏',
   'titleBar.settings': '设置',
   'menu.goToFile': '转到文件…',
+  'menu.exportPdf': '导出为 PDF…',
   'find.placeholder': '查找',
   'find.replacePlaceholder': '替换',
   'find.previous': '上一个',
@@ -650,6 +670,8 @@ const zhCN: Record<MessageKey, string> = {
   'settings.fontSize.hint': '笔记正文的字号，单位是像素。',
   'settings.inlineTitle': '在笔记上方显示标题',
   'settings.inlineTitle.hint': '文件名显示在正文上方，修改它就是重命名文件。',
+  'settings.updateLinks': '移动文件时更新链接',
+  'settings.updateLinks.hint': '重命名或移动文件时，笔记里指向它的链接会跟着改，保持有效。',
   'settings.language': '语言',
   'settings.language.system': '跟随系统',
   'settings.language.hint': '菜单和整个界面的语言。',
@@ -696,7 +718,22 @@ const zhCN: Record<MessageKey, string> = {
   'settings.vectorNotation.bold': '粗体',
   'app.unsavedNotice': '无法保存 {files}。请先在对应的标签页里处理，再打开其他文件夹。',
   'app.unsavedBeforeMove': '无法保存 {files}。请先在对应的标签页里处理，再重命名或移动。',
-  'app.dismiss': '知道了'
+  'app.dismiss': '知道了',
+  'links.updated': '已更新 {count} 篇笔记里的链接。',
+  'links.notUpdated': '{files} 在磁盘上刚被改过，里面的链接没有更新。',
+  'links.cannotCreate': '无法创建 {file}：{reason}',
+  'viewer.page': '第 {page} 页，共 {pages} 页',
+  'viewer.zoomIn': '放大',
+  'viewer.zoomOut': '缩小',
+  'viewer.fitWidth': '适合宽度',
+  'viewer.actualSize': '实际大小',
+  'viewer.cannotOpen': '无法打开 {file}：{reason}',
+  'viewer.cannotShow': '无法显示 {file}。',
+  'export.done': '已导出 {file}。',
+  'export.onlyNotes': '只有笔记能导出为 PDF，请先打开一篇 Markdown 笔记。',
+  'export.failed': '无法导出 {file}：{reason}',
+  'export.unsaved': '{file} 没能保存，所以没有导出。请先保存再试。',
+  'export.dialogTitle': '导出为 PDF'
 }
 
 const messages = { en, 'zh-CN': zhCN }

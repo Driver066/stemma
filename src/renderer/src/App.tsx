@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceInfo } from '../../shared/api'
 import { baseName } from '../../shared/paths'
+import { isNote } from '../../shared/links'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
 import { FormulaPanel } from './components/FormulaPanel'
@@ -11,14 +12,16 @@ import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
-import { flushAllDocuments, flushDocument } from './editor/registry'
-import { bindTabs, notices } from './fileOps'
+import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
+import { describeError } from './errors'
+import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
 import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
+import { resetFiles } from './links/fileIndex'
 import { useSettings } from './settings'
 
 type SidebarView = 'files' | 'formulas'
@@ -59,15 +62,37 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
   )
 }
 
+/** Exports the note at `path` to PDF, after saving it, and says how it went. */
+async function exportPdf(path: string | null): Promise<void> {
+  if (path === null || !isNote(path)) {
+    notices.publish(t('export.onlyNotes'))
+    return
+  }
+  await flushDocument(path)
+  // The PDF is made from the file on disk: a save that failed would leave out the latest edits.
+  if (hasUnsavedChanges(path)) {
+    notices.publish(t('export.unsaved', { file: baseName(path) }))
+    return
+  }
+  try {
+    const written = await window.stemma.pdf.exportNote(path)
+    if (written) toasts.publish(t('export.done', { file: baseName(written.replace(/\\/g, '/')) }))
+  } catch (error) {
+    notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
+  }
+}
+
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
+  useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [activePath, setActivePath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
   const formulaRef = useRef<FormulaPanelHandle>(null)
@@ -104,6 +129,19 @@ export function App() {
   useEffect(() => {
     bindTabs(() => workspaceRef.current)
     return notices.subscribe(setNotice)
+  }, [])
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = toasts.subscribe((message) => {
+      setToast(message)
+      clearTimeout(timer)
+      timer = setTimeout(() => setToast(null), 4000)
+    })
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
   }, [])
 
   useEffect(() => {
@@ -150,6 +188,11 @@ export function App() {
           case 'open-folder':
             void openFolder()
             break
+          case 'export-pdf': {
+            const path = workspaceRef.current?.activeFile() ?? null
+            void exportPdf(path)
+            break
+          }
           case 'save': {
             const path = workspaceRef.current?.activeFile()
             if (path) void flushDocument(path)
@@ -226,6 +269,11 @@ export function App() {
           <button type="button" onClick={() => setNotice(null)}>
             {t('app.dismiss')}
           </button>
+        </div>
+      )}
+      {toast && (
+        <div className="app-toast" role="status">
+          {toast}
         </div>
       )}
       {ready && !workspace && (

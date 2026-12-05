@@ -23,6 +23,10 @@ export interface OpenDocument {
    * editor. Nothing happens if the change is null.
    */
   edit(change: (state: EditorState) => TransactionSpec | null): void
+  /** The text in the editor, with `\n` line breaks. */
+  text(): string
+  /** Changes the text in the editor, keeping the cursor; it is saved as edits are. */
+  setText(text: string): void
 }
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
@@ -131,6 +135,18 @@ export function editDocument(
   if (!document) return false
   document.edit(change)
   return true
+}
+
+/** The text of the document at `path` as it is in its editor, or null if it is not open. */
+export function documentText(path: string): string | null {
+  return find(path)?.text() ?? null
+}
+
+/** Changes the text of the open document at `path`. False if it is not open. */
+export function setDocumentText(path: string, text: string): boolean {
+  const document = find(path)
+  document?.setText(text)
+  return document !== undefined
 }
 
 /** Whether the document at `path` has changes that are not on disk. */

@@ -27,6 +27,9 @@ import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
+import { attachments } from '../editor/attachments'
+import { linkCompletion } from '../editor/linkCompletion'
+import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
@@ -106,6 +109,8 @@ function kindExtensions(
     kind === 'markdown' && settings.inlineTitle ? title : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
+    // Links are completed even without the rest of completion, as in Obsidian.
+    kind === 'markdown' ? [linkCompletion, attachments] : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }
@@ -334,7 +339,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
 
         // Picks up a change made by another program, as long as there are no
         // unsaved edits here. With unsaved edits the next save reports a conflict.
-        const syncWithDisk = async (secondLook: boolean): Promise<void> => {
+        const syncWithDisk = async (look: number): Promise<void> => {
           if (disposed || saver.currentState !== 'saved') return
           // What the editor holds when the look at the disk starts. If the
           // user edits or saves while the answer is on its way, the answer
@@ -348,12 +353,17 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             view.state.doc === text
 
           const mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
-          if (mtimeMs === undefined || !unchanged()) return
-          if (mtimeMs === null) {
-            // Some programs replace a file by deleting and recreating it, so
-            // look again before deciding that the file is really gone.
-            if (secondLook) api.close()
-            else setTimeout(() => void syncWithDisk(true), 500)
+          if (!unchanged()) return
+          // Some programs replace a file by deleting and recreating it, so look
+          // again before deciding that the file is really gone. On Windows a
+          // file that is being deleted can also refuse to be looked at for a
+          // moment, and no further change is reported once it is gone.
+          if (mtimeMs === null && look > 0) {
+            api.close()
+            return
+          }
+          if (mtimeMs === undefined || mtimeMs === null) {
+            if (look < 3) setTimeout(() => void syncWithDisk(look + 1), 500)
             return
           }
           if (mtimeMs === basis) return
@@ -366,7 +376,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         const openDocument: OpenDocument = {
           path: currentPath(),
           saver,
-          syncWithDisk: () => void syncWithDisk(false),
+          syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0 }) => {
             const { doc } = view.state
             const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
@@ -382,7 +392,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             const spec = change(view.state)
             if (spec) view.dispatch(spec)
             view.focus()
-          }
+          },
+          text: () => view.state.doc.toString(),
+          setText: (text) => replaceText(view, text)
         }
 
         view = new EditorView({
@@ -401,6 +413,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                 )
               ),
               serverCompartment.of([]),
+              notePath.of(() => openDocument.path),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
                 if (update.docChanged || update.selectionSet) {

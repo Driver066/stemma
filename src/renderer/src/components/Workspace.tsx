@@ -4,21 +4,16 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode } from '../editor/modes'
 import { revealInDocument } from '../editor/registry'
-import type { RevealTarget } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
 import { usePrefersDark } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
+import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
 import { SettingsPanel } from './SettingsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
-  /**
-   * Opens a file in a tab, or brings its tab to the front if it is already
-   * open. With `target`, also goes to that place in the file.
-   */
-  openFile(path: string, target?: RevealTarget): void
   /** The path of the file in the active tab, if any. */
   activeFile(): string | null
   /** Opens the settings in a tab, or brings that tab to the front. */
@@ -31,7 +26,7 @@ interface WorkspaceProps {
   onActiveFileChange(path: string | null): void
 }
 
-const components = { editor: EditorPanel, settings: SettingsPanel }
+const components = { editor: EditorPanel, settings: SettingsPanel, image: ImagePanel, pdf: PdfPanel }
 
 /** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'
@@ -87,7 +82,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         api.addPanel({
           // Not the path: a panel keeps its id when its file is renamed.
           id: crypto.randomUUID(),
-          component: 'editor',
+          component: viewerFor(path) ?? 'editor',
           title: baseName(path),
           params: { path }
         })

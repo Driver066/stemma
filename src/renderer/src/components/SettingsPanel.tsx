@@ -186,6 +186,13 @@ function EditorSettings() {
             onChange={(noteLineNumbers) => void updateSettings({ noteLineNumbers })}
           />
         </Setting>
+        <Setting label={t('settings.updateLinks')} hint={t('settings.updateLinks.hint')}>
+          <Switch
+            label={t('settings.updateLinks')}
+            checked={settings.updateLinks}
+            onChange={(updateLinks) => void updateSettings({ updateLinks })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.typing')}>

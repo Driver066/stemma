@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { IPC } from '../shared/api'
+import { pathToFileURL } from 'node:url'
+import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
@@ -27,13 +28,16 @@ import {
 import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
+import { exportNoteToPdf } from './pdfExport'
 import {
+  createBinaryFile,
   createEntry,
   fileMtime,
   listDir,
   moveEntry,
   readTextFile,
   resolveExistingEntry,
+  resolveInside,
   WorkspaceError,
   writeTextFile
 } from './workspace'
@@ -220,6 +224,26 @@ function registerIpc(): void {
   ipcMain.handle(IPC.fsCreate, (_event, target: unknown, kind: unknown) =>
     localized(() =>
       createEntry(requireWorkspace(), asString(target), kind === 'dir' ? 'dir' : 'file')
+    )
+  )
+
+  ipcMain.handle(IPC.fsCreateBinary, (_event, target: unknown, data: unknown) =>
+    localized(() => {
+      if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
+      return createBinaryFile(requireWorkspace(), asString(target), data)
+    })
+  )
+
+  ipcMain.handle(IPC.pdfExport, (event, note: unknown) =>
+    localized(() =>
+      exportNoteToPdf({
+        owner: BrowserWindow.fromWebContents(event.sender),
+        root: requireWorkspace(),
+        note: asString(note),
+        dialogTitle: t('export.dialogTitle'),
+        loadPage,
+        webPreferences: WEB_PREFERENCES
+      })
     )
   )
 
@@ -538,6 +562,10 @@ function buildMenu(): Menu {
           accelerator: 'CmdOrCtrl+S',
           click: () => sendMenuCommand('save')
         },
+        {
+          label: t('menu.exportPdf'),
+          click: () => sendMenuCommand('export-pdf')
+        },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
         isMac
@@ -660,6 +688,20 @@ function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
   return choice === 1
 }
 
+const WEB_PREFERENCES: Electron.WebPreferences = {
+  preload: path.join(__dirname, '../preload/index.js'),
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false
+}
+
+/** Loads the app's page into a window, optionally with a `#hash` that asks for a special view. */
+function loadPage(window: BrowserWindow, hash?: string): Promise<void> {
+  const devServerUrl = process.env.ELECTRON_RENDERER_URL
+  if (!app.isPackaged && devServerUrl) return window.loadURL(hash ? `${devServerUrl}#${hash}` : devServerUrl)
+  return window.loadFile(path.join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1280,
@@ -673,12 +715,7 @@ function createWindow(): void {
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: true }),
     ...(!isMac && WINDOW_ICON ? { icon: WINDOW_ICON } : {}),
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
-    }
+    webPreferences: WEB_PREFERENCES
   })
   mainWindow = window
 
@@ -745,12 +782,7 @@ function createWindow(): void {
     if (mainWindow === window) mainWindow = null
   })
 
-  const devServerUrl = process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && devServerUrl) {
-    void window.loadURL(devServerUrl)
-  } else {
-    void window.loadFile(path.join(__dirname, '../renderer/index.html'))
-  }
+  void loadPage(window)
 }
 
 // ---------------------------------------------------------------------------
@@ -765,6 +797,52 @@ async function restoreWorkspace(): Promise<void> {
   }
 }
 
+// The page loads the workspace's files, such as pictures in notes, from
+// stemma-file://workspace/<path>, and the data the PDF viewer needs, such
+// as character maps and fonts, from stemma-file://pdfjs/<path>. Streaming
+// lets a large PDF load in parts.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: FILE_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true }
+  }
+])
+
+/** The folders of pdf.js that its viewer loads data from. */
+const PDFJS_FOLDERS = new Set(['cmaps', 'standard_fonts', 'wasm', 'iccs'])
+
+/** Where a stemma-file:// address leads on disk, or null if it leads nowhere it may. */
+async function fileForUrl(url: URL): Promise<string | null> {
+  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  if (url.host === 'workspace') {
+    return workspaceRoot ? resolveInside(workspaceRoot, parts.join('/')) : null
+  }
+  if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
+    // Checked after decoding, since an encoded slash would hide a `..`.
+    const folder = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), parts[0])
+    const file = path.resolve(folder, ...parts.slice(1))
+    return file.startsWith(folder + path.sep) ? file : null
+  }
+  return null
+}
+
+/** Serves files to the page: the workspace's, never one outside it, and pdf.js's data. */
+function serveFiles(): void {
+  protocol.handle(FILE_SCHEME, async (request) => {
+    try {
+      const file = await fileForUrl(new URL(request.url))
+      if (file === null) return new Response(null, { status: 404 })
+      const response = await net.fetch(pathToFileURL(file).toString(), { headers: request.headers })
+      const headers = new Headers(response.headers)
+      // The page and the PDF viewer's worker fetch these from another origin.
+      headers.set('Access-Control-Allow-Origin', '*')
+      return new Response(response.body, { status: response.status, headers })
+    } catch {
+      return new Response(null, { status: 404 })
+    }
+  })
+}
+
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
   settings = await loadSettings(settingsFile())
@@ -772,6 +850,7 @@ void app.whenReady().then(async () => {
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))
   await restoreWorkspace()
+  serveFiles()
   registerIpc()
   Menu.setApplicationMenu(buildMenu())
   createWindow()

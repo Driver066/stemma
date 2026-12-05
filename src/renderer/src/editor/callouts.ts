@@ -3,6 +3,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import type { SyntaxNode } from '@lezer/common'
 import type { MessageKey } from '../../../shared/i18n'
 import { t, translate } from '../i18n'
 
@@ -17,7 +18,7 @@ import { t, translate } from '../i18n'
  * and physics notes are made of: theorem, definition, proof and so on.
  */
 
-type Color = 'blue' | 'teal' | 'green' | 'orange' | 'red' | 'purple' | 'gray'
+export type Color = 'blue' | 'teal' | 'green' | 'orange' | 'red' | 'purple' | 'gray'
 
 const ICONS = {
   pencil: 'M11 2.5l2.5 2.5L6 12.5l-3 .5.5-3z',
@@ -127,6 +128,12 @@ function kindOf(name: string): Kind {
   return Object.hasOwn(KINDS, name) ? KINDS[name] : KINDS.note
 }
 
+/** The color and the icon's SVG path of a kind of callout, for showing it outside the editor. */
+export function calloutLook(kind: string): { color: Color; icon: string } {
+  const { color, icon } = kindOf(kind)
+  return { color, icon: ICONS[icon] }
+}
+
 /** The icon of a callout and, if it has no title of its own, its kind's name. */
 class TitleWidget extends WidgetType {
   constructor(
@@ -189,7 +196,7 @@ function foldables(state: EditorState): Foldable[] {
       if (callout?.fold) {
         found.push({ from: node.from, to: node.to, titleEnd: first.to, fold: callout.fold })
       }
-      return false
+      // A callout inside this one may fold too.
     }
   })
   return found
@@ -212,9 +219,13 @@ const hidden = Decoration.replace({})
 
 function foldDecorations(folded: number[], all: Foldable[]): DecorationSet {
   const ranges: Range<Decoration>[] = []
+  // A folded callout inside another folded one is already hidden.
+  let hiddenTo = -1
   for (const callout of all) {
+    if (callout.from < hiddenTo) continue
     if (folded.includes(callout.from) && callout.to > callout.titleEnd) {
       ranges.push(hidden.range(callout.titleEnd, callout.to))
+      hiddenTo = callout.to
     }
   }
   return Decoration.set(ranges, true)
@@ -318,72 +329,276 @@ class FoldWidget extends WidgetType {
   }
 }
 
+/** The color of a kind as CSS. */
+function cssColor(color: Color): string {
+  return color === 'gray' ? 'var(--text-muted)' : `var(--icon-${color})`
+}
+
+/** How far each callout inside another is indented, and the room on its right. */
+const NEST_STEP = '1.25em'
+const NEST_RIGHT = '8px'
+
+/**
+ * The look of a line inside callouts that sit in another callout: the boxes
+ * of the inner ones, drawn over the outer box, and the text moved in to sit
+ * inside the innermost. `colors` are the inner callouts' colors, outermost
+ * first; `opens` and `closes` say which of them start or end on this line,
+ * so that their boxes leave a little of the outer box above or below.
+ */
+export function nestedStyle(colors: Color[], opens: boolean[] = [], closes: boolean[] = []): string {
+  if (colors.length === 0) return ''
+  const images: string[] = []
+  const sizes: string[] = []
+  const positions: string[] = []
+  // The innermost box is drawn last, on top: CSS draws the first layer on top.
+  for (let index = colors.length - 1; index >= 0; index--) {
+    const color = cssColor(colors[index])
+    const left = `calc(16px + ${index} * ${NEST_STEP})`
+    const right = `calc(${index + 1} * ${NEST_RIGHT})`
+    const top = opens[index] ? '3px' : '0px'
+    const height = `calc(100% - ${top} - ${closes[index] ? '3px' : '0px'})`
+    // The bar at the left of the box, then the box.
+    images.push(`linear-gradient(${color}, ${color})`)
+    sizes.push(`3px ${height}`)
+    positions.push(`${left} ${top}`)
+    const fill = `color-mix(in srgb, ${color} 9%, transparent)`
+    images.push(`linear-gradient(${fill}, ${fill})`)
+    sizes.push(`calc(100% - ${left} - ${right}) ${height}`)
+    positions.push(`${left} ${top}`)
+  }
+  return [
+    `background-image: ${images.join(', ')}`,
+    `background-size: ${sizes.join(', ')}`,
+    `background-position: ${positions.join(', ')}`,
+    'background-repeat: no-repeat',
+    `padding-left: calc(24px + ${colors.length} * ${NEST_STEP})`,
+    `padding-right: calc(24px + ${colors.length} * ${NEST_RIGHT})`
+  ].join('; ')
+}
+
+/** A callout as it is drawn: where it is and how it ends. */
+interface Box {
+  from: number
+  callout: Callout
+  kind: Kind
+  /** How many callouts it sits in. */
+  depth: number
+  /** Its first and last line, and the last line still shown. */
+  start: number
+  end: number
+  lastShown: number
+  /** True if what closes the box is drawn below its last line. */
+  openEnd: boolean
+}
+
+/**
+ * The block formula that ends the quote `node`, if it is closed. It may sit
+ * in a quote or a callout inside this one.
+ */
+function closingFormula(state: EditorState, node: SyntaxNode): SyntaxNode | null {
+  const end = state.doc.lineAt(node.to).number
+  for (let at: SyntaxNode | null = syntaxTree(state).resolveInner(node.to, -1); at; at = at.parent) {
+    if (at.from < node.from || at.name === 'Blockquote') break
+    if (at.name === 'BlockMath') {
+      const closed = at.getChildren('MathMark').length === 2
+      return closed && state.doc.lineAt(at.to).number === end ? at : null
+    }
+  }
+  // Not in the quote itself: look inside the quotes it holds.
+  const last = node.lastChild
+  return last?.name === 'Blockquote' ? closingFormula(state, last) : null
+}
+
+/**
+ * True if the formula is being edited and its rendering is drawn below its
+ * source (see `mathPreview`): it then closes the box instead of the source's
+ * last line.
+ */
+function previewedBelow(state: EditorState, math: SyntaxNode): boolean {
+  const edited = state.selection.ranges.some((range) => range.from <= math.to && range.to >= math.from)
+  if (!edited || state.doc.lineAt(math.to).to !== math.to) return false
+  const marks = math.getChildren('MathMark')
+  return /[^\s>]/.test(state.doc.sliceString(marks[0].to, marks[1].from))
+}
+
+/**
+ * The title line of a folded callout inside `node` that hides its last
+ * line, `end`, or null if there is none.
+ */
+function foldedTail(state: EditorState, node: SyntaxNode, end: number): number | null {
+  const { doc } = state
+  for (let last = node.lastChild; last?.name === 'Blockquote'; last = last.lastChild) {
+    if (doc.lineAt(last.to).number !== end) return null
+    const first = doc.lineAt(last.from)
+    const callout = parseCallout(first.text.slice(last.from - first.from))
+    if (callout?.fold && isFolded(state, last.from)) return first.number
+  }
+  return null
+}
+
+function boxOf(state: EditorState, node: SyntaxNode, depth: number): Box | null {
+  const { doc } = state
+  const first = doc.lineAt(node.from)
+  const callout = parseCallout(first.text.slice(node.from - first.from))
+  if (!callout) return null
+  const start = first.number
+  const end = doc.lineAt(node.to).number
+  const folded = callout.fold !== null && isFolded(state, node.from)
+  // A block formula is shown as a single line while the cursor is
+  // elsewhere. If the callout ends with one, that line is its last.
+  const math = folded ? null : closingFormula(state, node)
+  let lastShown = end
+  let openEnd = false
+  const foldedEnd = folded ? null : foldedTail(state, node, end)
+  if (folded) lastShown = start
+  else if (foldedEnd !== null) lastShown = foldedEnd
+  else if (math && previewedBelow(state, math)) openEnd = true
+  else if (math) lastShown = doc.lineAt(math.from).number
+  return { from: node.from, callout, kind: kindOf(callout.kind), depth, start, end, lastShown, openEnd }
+}
+
+/** The callouts that hold `pos`, outermost first. */
+function boxesAt(state: EditorState, pos: number): Box[] {
+  const chain: SyntaxNode[] = []
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (node.name === 'Blockquote') chain.unshift(node)
+  }
+  const boxes: Box[] = []
+  for (const node of chain) {
+    const box = boxOf(state, node, boxes.length)
+    if (box) boxes.push(box)
+  }
+  return boxes
+}
+
+/**
+ * How a block drawn among the lines at `pos`, such as the rendering of a
+ * formula being edited, joins the quotes and callouts around it: a class
+ * and a style for its frame, or null outside of any quote. `last` says that
+ * the block ends the outermost callout.
+ */
+export function frameAt(
+  state: EditorState,
+  pos: number
+): { className: string; style: string } | null {
+  const boxes = boxesAt(state, pos)
+  if (boxes.length === 0) {
+    for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+      if (node.name === 'Blockquote') return { className: 'cm-quote-frame', style: '' }
+    }
+    return null
+  }
+  const [outer, ...inner] = boxes
+  const line = state.doc.lineAt(pos).number
+  const classes = ['cm-callout-frame', `cm-callout-${outer.kind.color}`]
+  if (line === outer.end) classes.push('cm-callout-last')
+  return {
+    className: classes.join(' '),
+    style: nestedStyle(
+      inner.map((box) => box.kind.color),
+      [],
+      inner.map((box) => line === box.end)
+    )
+  }
+}
+
 function build(view: EditorView, hideMarks: boolean): DecorationSet {
   const { state } = view
   const { doc } = state
   const decorations: Range<Decoration>[] = []
-  // A quote that reaches across two visible ranges is met twice.
-  let done = 0
+
+  // The callouts on screen, each once: one that reaches across two visible
+  // ranges is met in both.
+  const boxes = new Map<number, Box>()
   for (const visible of view.visibleRanges) {
-    const firstVisible = doc.lineAt(visible.from).number
-    const lastVisible = doc.lineAt(visible.to).number
+    let depth = 0
+    const opened: boolean[] = []
     syntaxTree(state).iterate({
       from: visible.from,
       to: visible.to,
       enter(node) {
         if (node.name !== 'Blockquote') return
-        const first = doc.lineAt(node.from)
-        const callout = parseCallout(first.text.slice(node.from - first.from))
-        if (!callout) return
-        const kind = kindOf(callout.kind)
-        const start = first.number
-        const end = doc.lineAt(node.to).number
-
-        // A block formula is shown as a single line while the cursor is
-        // elsewhere. If the callout ends with one, that line is its last.
-        const tail = node.node.lastChild
-        const tailShown =
-          tail?.name === 'BlockMath' &&
-          tail.getChildren('MathMark').length === 2 &&
-          !state.selection.ranges.some((range) => range.from <= tail.to && range.to >= tail.from)
-        const folded = callout.fold !== null && isFolded(state, node.from)
-        const lastShown = folded ? start : tail && tailShown ? doc.lineAt(tail.from).number : end
-        const seen = done >= start
-        const from = Math.max(start, firstVisible, done + 1)
-        const to = Math.min(end, lastVisible)
-        for (let number = from; number <= to; number++) {
-          const classes = ['cm-callout', `cm-callout-${kind.color}`]
-          if (number === start) classes.push('cm-callout-title')
-          if (number === end || number === lastShown) classes.push('cm-callout-last')
-          decorations.push(
-            Decoration.line({ class: classes.join(' ') }).range(doc.line(number).from)
-          )
-          done = number
-        }
-
-        if (callout.fold && !seen && start >= firstVisible) {
-          decorations.push(
-            Decoration.widget({ widget: new FoldWidget(node.from, folded), side: 1 }).range(first.to)
-          )
-        }
-
-        // With the cursor elsewhere, the icon stands in for "[!kind]".
-        const touched = state.selection.ranges.some(
-          (range) => range.from <= first.to && range.to >= first.from
-        )
-        if (hideMarks && !touched && !seen && start >= firstVisible) {
-          const title = callout.title === '' ? defaultTitle(callout.kind) : ''
-          decorations.push(
-            Decoration.replace({ widget: new TitleWidget(kind.icon, callout.kind, title) }).range(
-              node.from + callout.markFrom,
-              node.from + callout.titleFrom
-            )
-          )
-        }
-        // A callout inside this one is part of its text.
-        return false
+        const box = boxes.get(node.from) ?? boxOf(state, node.node, depth)
+        opened.push(box !== null)
+        if (!box) return
+        boxes.set(box.from, box)
+        depth++
+      },
+      leave(node) {
+        if (node.name === 'Blockquote' && opened.pop()) depth--
       }
     })
+  }
+  const all = [...boxes.values()].sort((a, b) => a.depth - b.depth || a.from - b.from)
+  const visibleLine = (number: number): boolean => {
+    const { from } = doc.line(number)
+    return view.visibleRanges.some((range) => range.from <= from && from <= range.to)
+  }
+
+  // Each visible line inside callouts: the outermost one's box, with the
+  // boxes of those inside it drawn over it.
+  const lines = new Set<number>()
+  for (const visible of view.visibleRanges) {
+    const last = doc.lineAt(visible.to).number
+    for (let number = doc.lineAt(visible.from).number; number <= last; number++) lines.add(number)
+  }
+  for (const number of [...lines].sort((a, b) => a - b)) {
+    const holding = all.filter((box) => box.start <= number && number <= box.end)
+    if (holding.length === 0) continue
+    // Only callouts inside the outermost: a callout whose own quote sits in
+    // a plain quote is drawn as if the quote were not there.
+    const [outer, ...inner] = holding
+    const ends = (box: Box): boolean => !box.openEnd && (number === box.end || number === box.lastShown)
+    const classes = ['cm-callout', `cm-callout-${outer.kind.color}`]
+    if (number === outer.start) classes.push('cm-callout-title')
+    if (ends(outer)) classes.push('cm-callout-last')
+    const attributes: Record<string, string> = {}
+    if (inner.length > 0) {
+      classes.push('cm-callout-nested')
+      const innermost = inner[inner.length - 1]
+      let style = nestedStyle(
+        inner.map((box) => box.kind.color),
+        inner.map((box) => number === box.start),
+        inner.map(ends)
+      )
+      if (number === innermost.start) {
+        classes.push('cm-callout-inner-title')
+        style += `; --callout-title-color: ${cssColor(innermost.kind.color)}`
+      }
+      if (inner.some((box) => number === box.start)) classes.push('cm-callout-inner-open')
+      if (inner.some(ends)) classes.push('cm-callout-inner-close')
+      attributes.style = style
+    }
+    decorations.push(
+      Decoration.line({ class: classes.join(' '), attributes }).range(doc.line(number).from)
+    )
+  }
+
+  for (const box of all) {
+    if (!visibleLine(box.start)) continue
+    const first = doc.line(box.start)
+    const { callout } = box
+    if (callout.fold) {
+      decorations.push(
+        Decoration.widget({
+          widget: new FoldWidget(box.from, isFolded(state, box.from)),
+          side: 1
+        }).range(first.to)
+      )
+    }
+    // With the cursor elsewhere, the icon stands in for "[!kind]".
+    const touched = state.selection.ranges.some(
+      (range) => range.from <= first.to && range.to >= first.from
+    )
+    if (hideMarks && !touched) {
+      const title = callout.title === '' ? defaultTitle(callout.kind) : ''
+      decorations.push(
+        Decoration.replace({ widget: new TitleWidget(box.kind.icon, callout.kind, title) }).range(
+          box.from + callout.markFrom,
+          box.from + callout.titleFrom
+        )
+      )
+    }
   }
   return Decoration.set(decorations, true)
 }
@@ -412,12 +627,12 @@ const theme = EditorView.baseTheme({
   },
   '.cm-line.cm-callout-title::before': { top: '0', borderTopLeftRadius: '6px' },
   '.cm-line.cm-callout-last::before': { bottom: '0', borderBottomLeftRadius: '6px' },
-  '.cm-line.cm-callout-teal': { '--callout-color': 'var(--icon-teal)' },
-  '.cm-line.cm-callout-green': { '--callout-color': 'var(--icon-green)' },
-  '.cm-line.cm-callout-orange': { '--callout-color': 'var(--icon-orange)' },
-  '.cm-line.cm-callout-red': { '--callout-color': 'var(--icon-red)' },
-  '.cm-line.cm-callout-purple': { '--callout-color': 'var(--icon-purple)' },
-  '.cm-line.cm-callout-gray': { '--callout-color': 'var(--text-muted)' },
+  ...Object.fromEntries(
+    (['teal', 'green', 'orange', 'red', 'purple', 'gray'] as const).map((color) => [
+      `.cm-line.cm-callout-${color}, .cm-callout-frame.cm-callout-${color}`,
+      { '--callout-color': cssColor(color) }
+    ])
+  ),
   '.cm-line.cm-callout-title': {
     '--quote-color': 'var(--callout-color)',
     color: 'var(--callout-color)',
@@ -427,7 +642,36 @@ const theme = EditorView.baseTheme({
   },
   '.cm-line.cm-callout-last': { paddingBottom: '4px', borderRadius: '0 0 6px 6px' },
   '.cm-line.cm-callout-title.cm-callout-last': { borderRadius: '6px' },
-  '.cm-callout-mark': { color: 'var(--callout-color)' },
+  // A callout inside another: its title and the room above and below its box.
+  '.cm-line.cm-callout-inner-title': {
+    '--quote-color': 'var(--callout-title-color)',
+    color: 'var(--callout-title-color)',
+    fontWeight: '600'
+  },
+  '.cm-line.cm-callout-inner-open': { paddingTop: '6px' },
+  '.cm-line.cm-callout-inner-close': { paddingBottom: '6px' },
+  // A block among the lines of a callout, such as the rendering of a
+  // formula being edited, continues the box.
+  '.cm-callout-frame': {
+    '--callout-color': 'var(--icon-blue)',
+    display: 'flow-root',
+    position: 'relative',
+    padding: '0 24px',
+    backgroundColor: 'color-mix(in srgb, var(--callout-color) 9%, transparent)'
+  },
+  '.cm-callout-frame::before': {
+    content: '""',
+    position: 'absolute',
+    left: '0',
+    top: '-1px',
+    bottom: '-1px',
+    width: '3px',
+    backgroundColor: 'var(--callout-color)'
+  },
+  '.cm-callout-frame.cm-callout-last': { paddingBottom: '4px', borderRadius: '0 0 6px 6px' },
+  '.cm-callout-frame.cm-callout-last::before': { bottom: '0', borderBottomLeftRadius: '6px' },
+  '.cm-quote-frame': { display: 'flow-root', padding: '0 24px', boxShadow: 'inset 3px 0 0 var(--border-strong)' },
+  '.cm-callout-mark': { color: 'var(--callout-title-color, var(--callout-color))' },
   '.cm-callout-fold': {
     display: 'inline-flex',
     alignItems: 'center',
@@ -439,7 +683,7 @@ const theme = EditorView.baseTheme({
     border: 'none',
     borderRadius: '4px',
     background: 'transparent',
-    color: 'var(--callout-color)',
+    color: 'var(--callout-title-color, var(--callout-color))',
     verticalAlign: '-0.3em',
     cursor: 'pointer'
   },
