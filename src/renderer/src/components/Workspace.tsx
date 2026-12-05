@@ -12,12 +12,15 @@ import { EditorTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
 import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
 import { SettingsPanel } from './SettingsPanel'
+import { BrowserPanel } from './BrowserPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
   activeFile(): string | null
   /** Opens the settings in a tab, or brings that tab to the front. */
   openSettings(): void
+  /** Opens an address, or the home page, in a new browser tab. */
+  openBrowser(url?: string, request?: string | null): void
 }
 
 interface WorkspaceProps {
@@ -26,7 +29,13 @@ interface WorkspaceProps {
   onActiveFileChange(path: string | null): void
 }
 
-const components = { editor: EditorPanel, settings: SettingsPanel, image: ImagePanel, pdf: PdfPanel }
+const components = {
+  editor: EditorPanel,
+  settings: SettingsPanel,
+  image: ImagePanel,
+  pdf: PdfPanel,
+  browser: BrowserPanel
+}
 
 /** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'
@@ -123,6 +132,21 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         const existing = api.getPanel(SETTINGS_TAB_ID)
         if (existing) existing.api.setActive()
         else api.addPanel({ id: SETTINGS_TAB_ID, component: 'settings', title: t('settings.title') })
+      },
+      openBrowser(url, request) {
+        const api = apiRef.current
+        if (!api) return
+        const active = api.activePanel
+        api.addPanel({
+          id: crypto.randomUUID(),
+          component: 'browser',
+          title: t('browser.newTab'),
+          params: { url: url ?? '', ...(request ? { request } : {}) },
+          // A page that is taken out of the document loads again, so the
+          // page stays in the document while another tab is in front.
+          renderer: 'always',
+          position: active ? { referenceGroup: active.group } : undefined
+        })
       },
       movePath(from, to) {
         for (const panel of apiRef.current?.panels ?? []) {

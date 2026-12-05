@@ -95,6 +95,17 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
     ]
   },
   {
+    group: 'settings.browser',
+    items: [
+      { label: 'menu.newBrowserTab', keys: [['Mod', 'T']] },
+      { label: 'browser.address', keys: [['Mod', 'L']] },
+      { label: 'browser.find', keys: [['Mod', 'F']] },
+      { label: 'browser.reload', keys: [['Mod', 'R']] },
+      { label: 'browser.back', keys: [['Mod', '['], ...(isMac ? [] : [['Alt', 'Left'] as Key[]])] },
+      { label: 'browser.forward', keys: [['Mod', ']'], ...(isMac ? [] : [['Alt', 'Right'] as Key[]])] }
+    ]
+  },
+  {
     group: 'shortcuts.math',
     items: [
       { label: 'shortcuts.nextStop', keys: [['Tab']] },

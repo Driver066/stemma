@@ -44,6 +44,12 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 - Completion as you type, from language servers that understand imported libraries (done for Python and C++ files; code blocks in notes get the editor's own suggestions)
 - An offline documentation pane
 
+**Browsing**
+
+- A web browser in tabs beside your notes, with an address bar that also searches, find in page, and web links from notes and PDFs opening there (done: File > New Browser Tab, Cmd/Ctrl+T)
+- A built-in ad and tracker blocker, from EasyList and EasyPrivacy (done; it can be turned off under Settings, Browser)
+- Chrome extensions, installed from the Chrome Web Store or loaded from a folder, `.zip` or `.crx` file, with their buttons in the toolbar (done; extensions that block with Chrome's newer `declarativeNetRequest` rules, such as uBlock Origin Lite, do not work, but uBlock Origin's Chromium release does)
+
 ## Principles
 
 - **Local first.** Everything runs on your machine.

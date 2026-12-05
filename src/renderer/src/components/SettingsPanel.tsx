@@ -20,6 +20,8 @@ import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { updateSettings, useSettings } from '../settings'
+import { BrowserSettings } from './BrowserSettings'
+import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
 
 const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
   en: 'English',
@@ -27,7 +29,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 }
 
 /** The pages of the settings, in the order of the list on the left. */
-const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'shortcuts'] as const
+const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'browser', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
@@ -37,6 +39,7 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   math: 'settings.math',
   run: 'settings.run',
   latex: 'settings.latex',
+  browser: 'settings.browser',
   shortcuts: 'settings.shortcuts'
 }
 
@@ -47,10 +50,11 @@ const ICONS: Record<Category, string> = {
   math: 'M12 3H4l4.5 5L4 13h8',
   run: 'M5 3.5v9l7.5-4.5z',
   latex: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
+  browser: 'M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8zM1.8 8h12.4M8 1.8c-3.6 3.6-3.6 8.8 0 12.4M8 1.8c3.6 3.6 3.6 8.8 0 12.4',
   shortcuts: 'M2 4.5h12v7H2zM4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6'
 }
 
-const CATEGORY_KEY = 'stemma.settingsCategory'
+const CATEGORY_KEY = SETTINGS_CATEGORY_KEY
 
 function savedCategory(): Category {
   const saved = localStorage.getItem(CATEGORY_KEY)
@@ -66,6 +70,15 @@ export function SettingsPanel() {
     setCategory(next)
     localStorage.setItem(CATEGORY_KEY, next)
   }
+
+  // Other places can open the settings at a page, such as the browser's.
+  useEffect(
+    () =>
+      settingsPageRequests.subscribe((next) => {
+        if (CATEGORIES.includes(next as Category)) setCategory(next as Category)
+      }),
+    []
+  )
 
   return (
     <div className="settings">
@@ -135,6 +148,8 @@ function CategoryPage({ category }: { category: Category }) {
           <TexExportSettings />
         </>
       )
+    case 'browser':
+      return <BrowserSettings />
     case 'shortcuts':
       return <ShortcutList />
   }
@@ -750,7 +765,7 @@ const DISPLAY_MATH_NAMES: Record<DisplayMathStyle, string> = {
  * A group of settings under a heading, drawn as one card. A `plain` group
  * holds something with a frame of its own, such as a table.
  */
-function Group({
+export function Group({
   title,
   hint,
   plain,
@@ -770,7 +785,7 @@ function Group({
   )
 }
 
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
+export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
   return (
     <input
       type="checkbox"
@@ -791,7 +806,7 @@ interface SettingProps {
   children: ReactNode
 }
 
-function Setting({ label, hint, stacked, children }: SettingProps) {
+export function Setting({ label, hint, stacked, children }: SettingProps) {
   return (
     <div className="settings-row" data-stacked={stacked === true}>
       <div className="settings-label">

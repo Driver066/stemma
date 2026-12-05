@@ -28,6 +28,7 @@ import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
 import { useSettings } from './settings'
+import { bindBrowserTabs } from './browser/tabs'
 
 /** Why the math at the cursor could not be worked out, for the notice. */
 function describeFailure(result: Exclude<MathResult, { ok: true }>): string {
@@ -271,6 +272,9 @@ export function App() {
             })
             break
           }
+          case 'new-browser-tab':
+            workspaceRef.current?.openBrowser()
+            break
           case 'formulas':
             setSidebarVisible(true)
             showSidebarView('formulas')
@@ -282,6 +286,23 @@ export function App() {
   )
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
+
+  // The browser's tabs live in the tab area of an open folder. Without one,
+  // a web link opens in the system's browser.
+  useEffect(() => {
+    bindBrowserTabs({
+      openBrowser: (url, request) => workspaceRef.current?.openBrowser(url, request),
+      openSettings: () => workspaceRef.current?.openSettings()
+    })
+    const stop = window.stemma.browser.onOpen((url, request) => {
+      if (workspaceRef.current) workspaceRef.current.openBrowser(url, request)
+      else void window.stemma.browser.openExternal(url)
+    })
+    return () => {
+      stop()
+      bindBrowserTabs(null)
+    }
+  }, [])
 
   return (
     <div className="app">

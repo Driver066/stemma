@@ -40,7 +40,11 @@ describe('normalizeSettings', () => {
       texBuildOnSave: false,
       texExportProfiles: [{ ...DEFAULT_TEX_PROFILES[1], name: 'Mine', displayMath: 'equation*', headings: ['chapter'] }],
       texExportProfile: 'ctex',
-      vectorNotation: 'bold'
+      vectorNotation: 'bold',
+      browserSearchEngine: 'bing',
+      browserHomePage: 'https://example.org/',
+      browserAdBlock: false,
+      browserOpenLinks: false
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

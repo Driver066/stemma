@@ -10,6 +10,8 @@ import { TEX_ENGINES, TEX_TOOLS } from './latex'
 import type { TexEngine, TexTool } from './latex'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
+import { SEARCH_ENGINES } from './browser'
+import type { SearchEngine } from './browser'
 
 /**
  * How a Markdown note is shown while editing.
@@ -122,6 +124,14 @@ export interface Settings {
   texExportProfile: string
   /** How formulas from the library write vectors: `\vec{a}` or `\mathbf{a}`. */
   vectorNotation: VectorNotation
+  /** What the browser's address bar searches with. */
+  browserSearchEngine: SearchEngine
+  /** The page a new browser tab opens. Empty opens the search engine. */
+  browserHomePage: string
+  /** Whether the browser blocks ads and trackers by itself. */
+  browserAdBlock: boolean
+  /** Whether web links in notes and PDFs open in the browser in a tab, rather than the system's browser. */
+  browserOpenLinks: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -150,7 +160,11 @@ export const DEFAULT_SETTINGS: Settings = {
   texBuildOnSave: true,
   texExportProfiles: DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile })),
   texExportProfile: DEFAULT_TEX_PROFILES[0].id,
-  vectorNotation: 'arrow'
+  vectorNotation: 'arrow',
+  browserSearchEngine: 'google',
+  browserHomePage: '',
+  browserAdBlock: true,
+  browserOpenLinks: true
 }
 
 function text(value: unknown, fallback: string): string {
@@ -227,6 +241,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     texExportProfile: profiles.some((profile) => profile.id === input.texExportProfile)
       ? (input.texExportProfile as string)
       : profiles[0].id,
-    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation)
+    vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation),
+    browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),
+    browserHomePage: text(input.browserHomePage, base.browserHomePage),
+    browserAdBlock: flag(input.browserAdBlock, base.browserAdBlock),
+    browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks)
   }
 }

@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
@@ -75,6 +76,7 @@ export type MenuCommand =
   | 'export-pdf'
   | 'export-tex'
   | 'evaluate-math'
+  | 'new-browser-tab'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -232,6 +234,8 @@ export interface StemmaApi {
    * any, the user is asked before the window closes.
    */
   onBeforeClose(handler: () => Promise<string[]>): () => void
+  /** The built-in browser. */
+  browser: BrowserApi
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
