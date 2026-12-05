@@ -111,8 +111,9 @@ test('edits the export profiles in the settings', async () => {
   await page.getByRole('combobox', { name: 'Display math' }).selectOption('equation*')
   await expect
     .poll(async () => {
-      const settings = (await storedSettings()) as unknown as Settings
-      return settings.texExportProfiles.find((candidate) => candidate.id === settings.texExportProfile)
+      // The file can be missing for a moment while it is replaced, on Windows.
+      const settings = (await storedSettings()) as unknown as Partial<Settings>
+      return settings.texExportProfiles?.find((candidate) => candidate.id === settings.texExportProfile)
     })
     .toMatchObject({ name: 'Article (copy)', headings: ['chapter', 'section'], displayMath: 'equation*' })
 
@@ -122,5 +123,5 @@ test('edits the export profiles in the settings', async () => {
 
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(profile).toHaveValue('article')
-  await expect.poll(async () => ((await storedSettings()) as unknown as Settings).texExportProfiles.length).toBe(2)
+  await expect.poll(async () => ((await storedSettings()) as unknown as Partial<Settings>).texExportProfiles?.length).toBe(2)
 })

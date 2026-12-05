@@ -33,6 +33,7 @@ import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
 import { SEARCH_KINDS } from '../shared/fileSearch'
 import { scanFunctions } from './functionIndex'
+import { toolChoices } from './toolChoices'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -372,6 +373,9 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
+  ipcMain.handle(IPC.runChoices, (_event, language: unknown) =>
+    language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, workspaceRoot) : []
+  )
 
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
     const { session, path: relPath, kernelName } = (request ?? {}) as Record<string, unknown>
