@@ -988,7 +988,16 @@ function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
     knowledge.context = hashOf((item.given ? 'given:' : '') + item.latex, knowledge.context)
     const ranges = rangesIn(item.latex)
     if (ranges) {
-      for (const [name, range] of ranges) knowledge.ranges.set(name, range)
+      for (const [name, range] of ranges) {
+        // `x > 10` and then `x < 11` mean `10 < x < 11`: bounds written apart add up.
+        const before = knowledge.ranges.get(name)
+        const tighter = (a: number | undefined, b: number | undefined, pick: (...values: number[]) => number): number | undefined =>
+          a === undefined ? b : b === undefined ? a : pick(a, b)
+        const min = tighter(before?.min, range.min, Math.max)
+        const max = tighter(before?.max, range.max, Math.min)
+        // Bounds that cannot both hold start over with the new ones.
+        knowledge.ranges.set(name, min !== undefined && max !== undefined && min >= max ? range : { min, max })
+      }
       last = null
       continue
     }
@@ -1019,7 +1028,10 @@ function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
         // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
         if (statement.sides.some((side) => outOfReach(side.text))) pairs.length = 0
         for (const [p, { left, right, relation }] of pairs.entries()) {
-          const verdict = cached(`${context}${s}:${p}`, () => checkStep(checker, knowledge, left, right, relation))
+          // The sides are in the key: whether a line goes on from the one before changes what is compared.
+          const verdict = cached(`${context}${s}:${p}\u0001${left.text}\u0001${relation}\u0001${right.text}`, () =>
+            checkStep(checker, knowledge, left, right, relation)
+          )
           if (!verdict) continue
           if (verdict.kind === 'fails') {
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx' })

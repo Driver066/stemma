@@ -191,8 +191,17 @@ class Parser {
   /** Sides of an equation, split at `=` and the other relations. */
   sides(): Expr[] {
     const sides = [this.expression()]
-    while (this.peek() !== undefined && RELATIONS.has(this.peek() as string)) {
-      this.relations.push(this.next())
+    for (;;) {
+      // A definition, `k := 2a`, says what `k = 2a` says.
+      if (this.peek() === ':' && this.peek(1) === '=') {
+        this.next()
+        this.next()
+        this.relations.push('=')
+      } else if (this.peek() !== undefined && RELATIONS.has(this.peek() as string)) {
+        this.relations.push(this.next())
+      } else {
+        break
+      }
       sides.push(this.expression())
     }
     if (!this.atEnd()) throw new ParseError(`unexpected ${this.peek()}`, this.peek())

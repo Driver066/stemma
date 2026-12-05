@@ -110,7 +110,7 @@ export function assumePositive(view: EditorView, pos: number, names: readonly st
     to: end,
     enter(ref) {
       if (callout) return false
-      if (ref.name === 'Blockquote' && ref.from >= start) {
+      if (ref.name === 'Blockquote' && ref.from >= start && ref.to <= pos) {
         const line = doc.lineAt(ref.from)
         if (calloutKindOf(line.text.slice(ref.from - line.from)) === 'given') callout = ref.node
         return false
