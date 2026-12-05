@@ -245,15 +245,12 @@ test('shows the delete icon in the toolbar of a selected mark', async () => {
   await viewer.locator('.inkEditor').click()
   const remove = viewer.locator('.editToolbar .deleteButton')
   await expect(remove).toBeVisible()
-  // The icon is drawn inside its button: the button's picture is not one plain colour.
-  const shot = await remove.screenshot()
-  const colours = await app.evaluate(({ nativeImage }, png) => {
-    const bitmap = nativeImage.createFromBuffer(Buffer.from(png, 'base64')).toBitmap()
-    const seen = new Set<number>()
-    for (let at = 0; at < bitmap.length; at += 4) seen.add(bitmap.readUInt32LE(at))
-    return seen.size
-  }, shot.toString('base64'))
-  expect(colours).toBeGreaterThan(10)
+  // The icon is drawn inside its button: hiding it changes the button's picture.
+  const shown = await remove.screenshot()
+  const hiding = await page.addStyleTag({ content: '.editToolbar .deleteButton::before { visibility: hidden !important; }' })
+  const hidden = await remove.screenshot()
+  expect(shown.equals(hidden)).toBe(false)
+  await hiding.evaluate((style) => (style as HTMLStyleElement).remove())
   // And it takes the mark away.
   await remove.click()
   await expect(viewer.locator('.inkEditor')).toHaveCount(0)
