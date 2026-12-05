@@ -811,6 +811,10 @@ button {
   font-size: 10px;
 }
 
+.formula-calc-kind[data-problem='true'] {
+  color: var(--danger);
+}
+
 .formula-calc-units[data-agree='true']::before {
   content: '✓ ';
   color: var(--icon-green);

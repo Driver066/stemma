@@ -81,6 +81,8 @@ function dot(a: Vector, b: Vector): number {
 /** The cross product; vectors in the plane are taken as lying in the xy-plane of space. */
 function cross(a: Vector, b: Vector): Vector {
   if (a.length > 3 || b.length > 3) throw new EvalError('a cross product needs vectors in space')
+  // Two vectors on one line: their cross product is zero.
+  if (a.length === 1 && b.length === 1) return [0]
   const [a1, a2, a3] = padded(a, 3)
   const [b1, b2, b3] = padded(b, 3)
   return [a2 * b3 - a3 * b2, a3 * b1 - a1 * b3, a1 * b2 - a2 * b1]
@@ -266,18 +268,27 @@ function solveLinear(sidesAt: (x: Value) => [Value, Value], size: number): Vecto
     return padded(componentwise(l, r, (a, b) => a - b), Math.max(size, l.length, r.length))
   }
   const zero = residual(new Array(size).fill(0))
-  const columns = Array.from({ length: size }, (_, j) => {
-    const unit = Array.from({ length: size }, (_, i) => (i === j ? 1 : 0))
-    return residual(unit).map((value, i) => value - (zero[i] ?? 0))
-  })
-  // Normal equations: (JᵀJ) x = -Jᵀ r0.
-  const matrix = columns.map((a) => columns.map((b) => dot(a, b)))
-  const rhs = columns.map((a) => -dot(a, zero))
-  const x = gaussianSolve(matrix, rhs)
-  if (!x) throw new EvalError('more than one solution')
-  const { distance, scale } = difference(...sidesAt(x))
-  if (distance > 1e-9 * Math.max(scale, norm(zero))) throw new EvalError('no solution found')
-  return x
+  // Newton steps: the first from zero with unit probes, then from the answer
+  // so far with probes as large as it, so that an answer far larger than 1
+  // is not lost to rounding in the differences.
+  let x: number[] = new Array(size).fill(0)
+  for (let step = 0; step < 4; step++) {
+    const here = residual(x)
+    const probe = Math.max(1, norm(x))
+    const columns = Array.from({ length: size }, (_, j) => {
+      const moved = x.map((value, i) => (i === j ? value + probe : value))
+      return residual(moved).map((value, i) => (value - (here[i] ?? 0)) / probe)
+    })
+    // Normal equations: (JᵀJ) dx = -Jᵀ r.
+    const matrix = columns.map((a) => columns.map((b) => dot(a, b)))
+    const rhs = columns.map((a) => -dot(a, here))
+    const dx = gaussianSolve(matrix, rhs)
+    if (!dx) throw new EvalError('more than one solution')
+    x = x.map((value, i) => value + dx[i])
+    const { distance, scale } = difference(...sidesAt(x))
+    if (distance <= 1e-9 * Math.max(scale, norm(zero))) return x
+  }
+  throw new EvalError('no solution found')
 }
 
 /** Solves a small linear system; null when it has no single solution. */

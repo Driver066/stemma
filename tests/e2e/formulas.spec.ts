@@ -183,10 +183,19 @@ test('works out a cross product from components and says how a vector was read',
   await expect(item.getByRole('textbox', { name: 'Value of \\vec{L}' })).toHaveAttribute('placeholder', '0, 0, 3')
   await expect(item).toContainText('Units agree: kg·m²/s')
 
-  // One number is a component on a line.
+  // One number next to vectors with components holds up the calculation.
   await item.getByRole('textbox', { name: 'Value of \\vec{p}' }).fill('-2')
-  await expect(item).toContainText('component on a line')
+  await expect(item).toContainText('type its components, as the other vectors')
+  await expect(item.getByRole('textbox', { name: 'Value of \\vec{L}' })).not.toHaveAttribute('placeholder', /,/)
 
+  // Numbers only are components on a line.
+  await item.getByRole('textbox', { name: 'Value of \\vec{r}' }).fill('1.5')
+  await expect(item).toContainText('component on a line')
+  await expect(item.getByRole('combobox', { name: 'Dimensions' })).toContainText('Auto (on a line)')
+  // Two vectors on one line have no cross product.
+  await expect(item.getByRole('textbox', { name: 'Value of \\vec{L}' })).toHaveAttribute('placeholder', '0')
+
+  await item.getByRole('textbox', { name: 'Value of \\vec{r}' }).fill('1, 0')
   await item.getByRole('textbox', { name: 'Value of \\vec{p}' }).fill('0, 3, 0')
   await expect(item.getByRole('combobox', { name: 'Dimensions' })).toContainText('Auto (3D)')
   await item.getByRole('button', { name: 'Insert the working' }).click()

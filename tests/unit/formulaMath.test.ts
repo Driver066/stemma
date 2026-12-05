@@ -10,6 +10,7 @@ import {
   formatNumber,
   formatValue,
   isVectorSymbol,
+  prepareValues,
   readInput,
   readValue,
   readVector,
@@ -319,6 +320,48 @@ describe('vectors', () => {
       2
     )
     expect(v.ok && v.value).toEqual([2, 1])
+  })
+
+  it('finds a vector far larger than 1', () => {
+    const [newton] = equationsOf('\\vec{F} = m \\vec{a}', ['\\vec{F}', 'm', '\\vec{a}'])
+    const a = solveEquation(newton, new Map<string, number | number[]>([[symbolName('\\vec{F}'), [1, 2, 0]], ['m', 1e-8]]))
+    expect(a.ok).toBe(true)
+    const [x, y, z] = (a.ok ? a.value : []) as number[]
+    expect(x / 1e8).toBeCloseTo(1, 9)
+    expect(y / 2e8).toBeCloseTo(1, 9)
+    expect(z).toBeCloseTo(0, 0)
+  })
+
+  it('holds up on vectors typed wrong instead of leaving them out', () => {
+    const L = symbolName('\\vec{L}')
+    const r = symbolName('\\vec{r}')
+    const p = symbolName('\\vec{p}')
+    // Too many components for 2D.
+    const tooMany = prepareValues(new Map<string, number | number[]>([[L, [1, 2, 3]], [r, [1, 0]], [p, [0, 1]]]), 2)
+    expect([...tooMany.problems]).toEqual([[L, 'too-many']])
+    // One number next to vectors with components.
+    const mixed = prepareValues(new Map<string, number | number[]>([[r, [1, 0]], [p, -2], ['m', 3]]), 'auto')
+    expect([...mixed.problems]).toEqual([[p, 'needs-components']])
+    expect(mixed.values.get('m')).toBe(3)
+    // Numbers only: components on a line, crossed to zero.
+    const line = prepareValues(new Map<string, number | number[]>([[r, 1.5], [p, -2], ['m', 2]]), 'auto')
+    expect(line.problems.size).toBe(0)
+    expect(line.size).toBe(1)
+    expect([...line.values]).toEqual([[r, [1.5]], [p, [-2]], ['m', 2]])
+    const [cross] = equationsOf('\\vec{L} = \\vec{r} \\times \\vec{p}', ['\\vec{L}', '\\vec{r}', '\\vec{p}'])
+    expect(solveEquation(cross, line.values, line.size)).toMatchObject({ ok: true, value: [0] })
+    const [newton] = equationsOf('\\vec{F} = m \\vec{a}', ['\\vec{F}', 'm', '\\vec{a}'])
+    expect(solveEquation(newton, new Map<string, number | number[]>([[symbolName('\\vec{a}'), [-3]], ['m', 2]]), 1)).toMatchObject({
+      ok: true,
+      value: [-6]
+    })
+    expect(formatValue([-6])).toBe('-6')
+    // Forced into the plane, one number is not enough.
+    expect([...prepareValues(new Map<string, number | number[]>([[r, 1]]), 2).problems]).toEqual([[r, 'needs-components']])
+    // Shorter vectors get zeros.
+    const auto = prepareValues(new Map<string, number | number[]>([[r, [1, 0, 0]], [p, [0, 3]]]), 'auto')
+    expect(auto.size).toBe(3)
+    expect(auto.values.get(p)).toEqual([0, 3, 0])
   })
 
   it('substitutes vectors into the working', () => {

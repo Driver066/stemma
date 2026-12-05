@@ -52,6 +52,43 @@ export function readInput(text: string, vector = false): Value | null {
   return (vector ? readVector(text) : null) ?? readValue(text)
 }
 
+export type InputProblem = 'too-many' | 'needs-components'
+
+/**
+ * The values typed into a calculator, ready to work with. Vectors get as
+ * many components as `dimensions`, or, when it is `auto`, as the longest
+ * vector typed (2 or 3), the missing ones zero. When no vector has
+ * components, one number for a vector symbol is its component on a line,
+ * a vector with one component: so `\vec{r} \times \vec{p}` is zero, as
+ * for any two vectors on a line. A vector with more components than the
+ * size, or one number for a vector symbol while other vectors were given
+ * components, is a problem: the calculation waits for it to be fixed
+ * rather than leave the field out.
+ */
+export function prepareValues(
+  typed: ReadonlyMap<string, Value>,
+  dimensions: 'auto' | 2 | 3
+): { values: Map<string, Value>; size: number; problems: Map<string, InputProblem> } {
+  const longest = Math.max(0, ...[...typed.values()].map((value) => (isVector(value) ? value.length : 0)))
+  const size = dimensions !== 'auto' ? dimensions : longest === 0 ? 1 : longest === 2 ? 2 : 3
+  const values = new Map<string, Value>()
+  const problems = new Map<string, InputProblem>()
+  for (const [name, value] of typed) {
+    if (isVector(value)) {
+      if (value.length > size) problems.set(name, 'too-many')
+      else values.set(name, Array.from({ length: size }, (_, i) => value[i] ?? 0))
+    } else if (size === 1 && isVectorSymbol(name)) {
+      values.set(name, [value])
+    } else if (isVectorSymbol(name)) {
+      // A component on a line means nothing next to vectors in the plane or space.
+      problems.set(name, 'needs-components')
+    } else {
+      values.set(name, value)
+    }
+  }
+  return { values, size, problems }
+}
+
 /** Significant digits a result is written with. */
 const DIGITS = 4
 
@@ -77,11 +114,14 @@ export function formatNumber(value: number, digits = DIGITS): string {
 /** A number or a vector as LaTeX; a vector as `\left(1, 2, 0\right)`. */
 export function formatValue(value: Value, digits = DIGITS): string {
   if (!isVector(value)) return formatNumber(value, digits)
+  // A component on a line is written as a number.
+  if (value.length === 1) return formatNumber(value[0], digits)
   return `\\left(${value.map((component) => formatNumber(component, digits)).join(', ')}\\right)`
 }
 
 /** A value written so that it can stand in place of a symbol: in brackets when needed. */
 function asFactor(value: Value): string {
+  if (isVector(value) && value.length === 1) return asFactor(value[0])
   if (isVector(value)) return formatValue(value)
   const text = formatNumber(value)
   return value < 0 || text.includes('\\times') ? `\\left(${text}\\right)` : text

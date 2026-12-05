@@ -4,11 +4,13 @@ import {
   formatNumber,
   formatValue,
   isVectorSymbol,
+  prepareValues,
   readInput,
   solveEquation,
   substitute,
   symbolName
 } from '../../../shared/formulas/calculate'
+import type { Solution } from '../../../shared/formulas/calculate'
 import { isVector } from '../../../shared/formulas/evaluate'
 import type { Value } from '../../../shared/formulas/evaluate'
 import { applyNotation } from '../../../shared/formulas/latex'
@@ -92,16 +94,9 @@ export function FormulaCalculator({ formula, locale, notation, onInsert }: Calcu
     if (value !== null) typed.set(name, value)
   }
   const hasVectors = equation.symbols.some(isVectorSymbol)
-  // Automatic: as many components as the longest vector typed, else three.
-  const longest = Math.max(0, ...[...typed.values()].map((value) => (isVector(value) ? value.length : 0)))
-  const size = dimensions === 'auto' ? (longest === 2 ? 2 : 3) : dimensions
-  const values = new Map<string, Value>()
-  for (const [name, value] of typed) {
-    if (!isVector(value)) values.set(name, value)
-    // Missing components are zero; a vector with too many is left out.
-    else if (value.length <= size) values.set(name, Array.from({ length: size }, (_, i) => value[i] ?? 0))
-  }
-  const solution = solveEquation(equation, values, size)
+  const { values, size, problems } = prepareValues(typed, dimensions)
+  // A field typed wrong holds up the calculation rather than become the unknown.
+  const solution: Solution = problems.size > 0 ? { ok: false, reason: 'one-unknown' } : solveEquation(equation, values, size)
 
   const units = new Map(
     equation.symbols.flatMap((name) => {
@@ -154,7 +149,9 @@ export function FormulaCalculator({ formula, locale, notation, onInsert }: Calcu
               setDimensions(chosenSize === 'auto' ? 'auto' : (Number(chosenSize) as 2 | 3))
             }}
           >
-            <option value="auto">{t('formulas.calculate.dimensionsAuto', { n: String(size) })}</option>
+            <option value="auto">
+              {size === 1 ? t('formulas.calculate.dimensionsLine') : t('formulas.calculate.dimensionsAuto', { n: String(size) })}
+            </option>
             <option value="2">2D</option>
             <option value="3">3D</option>
           </select>
@@ -167,14 +164,17 @@ export function FormulaCalculator({ formula, locale, notation, onInsert }: Calcu
             const solved = solution.ok && solution.unknown === name
             const vector = isVectorSymbol(name)
             const entered = solved ? solution.value : typed.get(name)
-            const kind = !vector || entered === undefined
-              ? ''
-              : isVector(entered)
-                ? !solved && entered.length > size
-                  ? t('formulas.calculate.tooMany', { n: String(size) })
-                  : // A cross product of vectors in the plane points out of it.
-                    t('formulas.calculate.vector', { n: String(Math.max(size, entered.length)) })
-                : t('formulas.calculate.component')
+            const problem = problems.get(name)
+            const kind = problem === 'too-many'
+              ? t('formulas.calculate.tooMany', { n: String(size) })
+              : problem === 'needs-components'
+                ? t('formulas.calculate.needsComponents')
+                : !vector || entered === undefined
+                  ? ''
+                  : isVector(entered) && entered.length > 1
+                    ? // A cross product of vectors in the plane points out of it.
+                      t('formulas.calculate.vector', { n: String(Math.max(size, entered.length)) })
+                    : t('formulas.calculate.component')
             return (
               <tr key={name}>
                 <td>
@@ -193,7 +193,11 @@ export function FormulaCalculator({ formula, locale, notation, onInsert }: Calcu
                 </td>
                 <td className="formula-unit">
                   {symbol?.unit && symbol.unit !== '1' ? symbol.unit : ''}
-                  {kind && <span className="formula-calc-kind">{kind}</span>}
+                  {kind && (
+                    <span className="formula-calc-kind" data-problem={problem !== undefined}>
+                      {kind}
+                    </span>
+                  )}
                 </td>
               </tr>
             )
