@@ -27,14 +27,45 @@ export interface WikiLink {
 const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*)(?:#([^[\]\n|]*))?(?:\|([^[\]\n]*))?\]\]/g
 
 /**
- * Replaces code (fenced blocks and inline spans) with spaces of the same
- * length, so that links written as code are not taken for links.
+ * Replaces code (fenced blocks, indented blocks and inline spans) with
+ * spaces of the same length, so that links written as code are not taken
+ * for links.
  */
 export function maskCode(text: string): string {
   const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
-  return text
-    .replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?\2[ \t]*$|(?![\s\S]))/gm, blank)
-    .replace(/(`+)([^\n]*?[^`\n])\1(?!`)/g, blank)
+  const fenced = text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?\2[ \t]*$|(?![\s\S]))/gm, blank)
+  // An inline span may go over several lines of a paragraph, not over a blank line.
+  return maskIndentedCode(fenced).replace(/(`+)((?:(?!\n[ \t]*\n)[^`]|(?!\1)`+)*?[^`])\1(?!`)/g, blank)
+}
+
+/**
+ * Masks blocks indented by four spaces or a tab that follow a blank line,
+ * unless they continue a list item, where such lines are part of the item.
+ */
+function maskIndentedCode(text: string): string {
+  const lines = text.split('\n')
+  const indented = (line: string): boolean => /^(?: {4}|\t)/.test(line)
+  const listItem = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/
+  let inCode = false
+  let inList = false
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    const empty = line.trim() === ''
+    if (inCode && (indented(line) || empty)) {
+      lines[index] = line.replace(/[^\n]/g, ' ')
+      continue
+    }
+    inCode = false
+    const previous = index > 0 ? lines[index - 1] : ''
+    if (indented(line) && !empty && previous.trim() === '' && !inList) {
+      inCode = true
+      lines[index] = line.replace(/[^\n]/g, ' ')
+      continue
+    }
+    if (!empty) inList = listItem.test(line) || (inList && /^[ \t]/.test(line))
+    else if (inList && index + 1 < lines.length && !/^[ \t]/.test(lines[index + 1]) && !listItem.test(lines[index + 1])) inList = false
+  }
+  return lines.join('\n')
 }
 
 /** The wiki links and embeds in a note, outside code. */
@@ -68,7 +99,7 @@ export interface MarkdownLink {
 }
 
 /** `[text](address)` and `![text](address)`, with the address in angle brackets or not. */
-const MARKDOWN_LINK = /!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\s]*)(?:\s+"[^"\n]*")?\)/g
+const MARKDOWN_LINK = /!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\s]*)(?:\s+"[^"\n]*")?\)/dg
 
 /** Markdown links to files of the workspace: not to web pages, mail or places in the same note. */
 export function findMarkdownLinks(text: string): MarkdownLink[] {
@@ -78,7 +109,7 @@ export function findMarkdownLinks(text: string): MarkdownLink[] {
     const bracketed = written.startsWith('<')
     const address = bracketed ? written.slice(1, -1) : written
     if (address === '' || address.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(address)) continue
-    const from = match.index + match[0].indexOf('(') + 1 + (bracketed ? 1 : 0)
+    const from = (match.indices as [number, number][])[1][0] + (bracketed ? 1 : 0)
     links.push({ from, to: from + address.length, address })
   }
   return links
@@ -119,6 +150,11 @@ export function resolveWikiTarget(target: string, from: string, files: readonly 
     relative = normalize(`${parentDir(from)}/${wanted}`)
     if (relative === null) return null
   }
+  // A path from the root that names a file exactly wins over the same path deeper down.
+  if (relative === null && wanted.includes('/')) {
+    const exact = files.find((file) => names.includes(lower(file)))
+    if (exact) return exact
+  }
   const matches = files.filter((file) => {
     const path = lower(file)
     if (relative !== null) return path === lower(relative) || path === lower(relative) + '.md'
@@ -152,10 +188,16 @@ export function wikiTargetFor(path: string, files: readonly string[]): string {
 export function resolveMarkdownAddress(address: string, from: string, files: readonly string[]): string | null {
   let decoded: string
   try {
-    decoded = decodeURI(address.split('#')[0])
+    // Each part on its own, so that `%23` and `%2F` in a name stay in that name.
+    decoded = address
+      .split('#')[0]
+      .split('/')
+      .map((part) => decodeURIComponent(part).replace(/\//g, '\u0000'))
+      .join('/')
   } catch {
     return null
   }
+  if (decoded.includes('\u0000')) return null
   if (decoded === '') return null
   const path = decoded.startsWith('/') ? normalize(decoded) : normalize(`${parentDir(from)}/${decoded}`)
   if (path === null) return null
@@ -198,7 +240,8 @@ export function rewriteLinks(
     if (before === null) continue
     const expected = move.moved(before)
     if (resolveWikiTarget(link.target, notePath, move.after) === expected) continue
-    const pathForm = isNote(expected) ? expected.replace(/\.(md|markdown)$/i, '') : expected
+    // Only `.md` may be left out: the resolver adds no other extension.
+    const pathForm = expected.replace(/\.md$/i, '')
     // A link that named a file by its path keeps doing so.
     let target = link.target.includes('/') ? pathForm : wikiTargetFor(expected, move.after)
     if (resolveWikiTarget(target, notePath, move.after) !== expected) target = pathForm

@@ -56,7 +56,7 @@ function fileOptions(query: string, from: string): Completion[] {
     .filter((file) => file !== from)
     .map((file) => {
       const name = baseName(file)
-      const text = query.includes('/') ? (isNote(file) ? file.replace(/\.(md|markdown)$/i, '') : file) : wikiTargetFor(file, files)
+      const text = query.includes('/') ? file.replace(/\.md$/i, '') : wikiTargetFor(file, files)
       return {
         label: isNote(file) ? name.replace(/\.(md|markdown)$/i, '') : name,
         detail: parentDir(file),
