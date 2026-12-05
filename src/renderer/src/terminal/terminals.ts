@@ -7,6 +7,7 @@ import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { showPanel } from '../run/runs'
+import { isDarkTheme, subscribeTheme } from '../theme'
 
 /**
  * The terminals in the panel below the editors. Each keeps its screen while
@@ -62,7 +63,7 @@ const isMac = window.stemma.platform === 'darwin'
 function theme(): ITheme {
   const style = getComputedStyle(document.documentElement)
   const color = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback
-  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  const dark = isDarkTheme()
   return {
     background: color('--surface', dark ? '#232221' : '#ffffff'),
     foreground: color('--text', dark ? '#e8e6e1' : '#24231f'),
@@ -81,7 +82,10 @@ function theme(): ITheme {
   }
 }
 
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+let themedDark = isDarkTheme()
+subscribeTheme(() => {
+  if (isDarkTheme() === themedDark) return
+  themedDark = isDarkTheme()
   for (const tab of state.tabs) tab.terminal.options.theme = theme()
 })
 

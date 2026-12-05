@@ -5,7 +5,7 @@ import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode } from '../editor/modes'
 import { revealInDocument } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
-import { usePrefersDark } from '../hooks'
+import { useDarkTheme } from '../theme'
 import { t, useLocale } from '../i18n'
 import { EditorPanel } from './EditorPanel'
 import { EditorTab } from './EditorTab'
@@ -76,7 +76,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   const locale = useLocale()
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])
-  const dark = usePrefersDark()
+  const dark = useDarkTheme()
 
   const saveLayout = useRef<() => void>(() => undefined)
 

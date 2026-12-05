@@ -247,6 +247,7 @@ function registerIpc(): void {
       window.webContents.send(IPC.settingsChanged, stored)
     }
     followLocale()
+    if (stored.theme !== before.theme) applyTheme()
     refreshMenu()
     await storeSettings(stored).catch((error: unknown) => {
       console.error('Could not store the settings:', error)
@@ -1043,6 +1044,16 @@ function buildMenu(): Menu {
 // Window
 // ---------------------------------------------------------------------------
 
+/**
+ * Makes the app light or dark as the settings say. Electron passes this on to
+ * every page as `prefers-color-scheme`, so styles, the terminal and web pages
+ * in the browser all follow, as do the window's own controls and menus.
+ */
+function applyTheme(): void {
+  nativeTheme.themeSource = settings.theme
+  mainWindow?.setBackgroundColor(windowBackground())
+}
+
 function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#1c1b1a' : '#f6f5f2'
 }
@@ -1236,6 +1247,7 @@ function serveFiles(): void {
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
   settings = await loadSettings(settingsFile())
+  nativeTheme.themeSource = settings.theme
   locale = chooseLocale(settings)
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))

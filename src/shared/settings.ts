@@ -39,6 +39,13 @@ export type LinkPreview = (typeof LINK_PREVIEW_CHOICES)[number]
 export const LANGUAGE_CHOICES = ['system', 'en', 'zh-CN'] as const
 export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
+/**
+ * The look of the app: following the system's light or dark appearance, or
+ * always one of them. More themes may join this list later.
+ */
+export const THEME_CHOICES = ['system', 'light', 'dark'] as const
+export type ThemeChoice = (typeof THEME_CHOICES)[number]
+
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
 /**
@@ -70,6 +77,8 @@ export interface Settings {
   editingMode: EditingMode
   /** Interface language; `system` follows the first preferred system language. */
   language: LanguageChoice
+  /** Light or dark look; `system` follows the system's appearance. */
+  theme: ThemeChoice
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
   fontSize: number
   /** How wide the text of a note is. */
@@ -181,6 +190,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
   language: 'system',
+  theme: 'system',
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
   inlineTitle: true,
@@ -261,6 +271,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
   return {
     editingMode: oneOf(EDITING_MODES, input.editingMode, base.editingMode),
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
+    theme: oneOf(THEME_CHOICES, input.theme, base.theme),
     fontSize:
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))

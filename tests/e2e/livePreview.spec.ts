@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, editor, launch, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -146,4 +146,58 @@ test('keeps formulas with bars, as in $|x|$, in their cell', async () => {
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('$|x|$')
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('范数')
+})
+
+test('keeps line numbers beside their lines under properties and when the text changes size', async () => {
+  await app.close()
+  await fs.mkdir(path.join(base, 'user-data'), { recursive: true })
+  await fs.writeFile(path.join(base, 'user-data', 'settings.json'), JSON.stringify({ noteLineNumbers: true }))
+  await launch()
+  await openNote(
+    [
+      '---',
+      'tags: [physics5680, midterm2, practice]',
+      '---',
+      '# Midterm 2 Practice',
+      '',
+      'Choose the best answer. 在每题的“你的答案”后面写字母，写完告诉我。',
+      '',
+      '## Question 1',
+      'A. Each vector has to be learned with gradient descent.',
+      '',
+      'last line',
+      ''
+    ].join('\n')
+  )
+  await expect(panel().locator('.cm-properties')).toBeVisible()
+
+  /** How far each line number sits from the top of its line, in pixels. */
+  const offsets = () =>
+    panel().evaluate((element) => {
+      const numbers = [...element.querySelectorAll<HTMLElement>('.cm-lineNumbers .cm-gutterElement')]
+      const lines = [...element.querySelectorAll<HTMLElement>('.cm-line')]
+      return (
+        [
+          ['4', 'Midterm'],
+          ['6', 'Choose'],
+          ['9', 'A. Each'],
+          ['11', 'last line']
+        ] as const
+      ).map(([number, text]) => {
+        const gutter = numbers.find((candidate) => candidate.textContent === number)
+        const line = lines.find((candidate) => candidate.textContent?.startsWith(text))
+        if (!gutter || !line) return NaN
+        return Math.round(gutter.getBoundingClientRect().top - line.getBoundingClientRect().top)
+      })
+    })
+  const aligned = [0, 0, 0, 0]
+  await expect.poll(offsets).toEqual(aligned)
+
+  // The settings change these while the note stays open beside them.
+  const setVariable = (name: string, value: string) =>
+    page.evaluate(([name, value]) => document.documentElement.style.setProperty(name, value), [name, value])
+  await setVariable('--editor-font-size', '21px')
+  await expect.poll(offsets).toEqual(aligned)
+  await setVariable('--note-width', '360px')
+  await expect.poll(offsets).toEqual(aligned)
 })

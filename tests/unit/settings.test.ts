@@ -18,6 +18,7 @@ describe('normalizeSettings', () => {
     const settings = {
       editingMode: 'source-highlight',
       language: 'zh-CN',
+      theme: 'dark',
       fontSize: 18,
       noteWidth: 70,
       inlineTitle: false,
@@ -95,7 +96,8 @@ describe('normalizeSettings', () => {
         language: 'fr',
         fontSize: '18',
         inlineTitle: 'yes',
-        theme: 'dark'
+        theme: 'sepia',
+        colorScheme: 'dark'
       })
     ).toEqual(DEFAULT_SETTINGS)
     expect(normalizeSettings({ editingMode: 'source', fontSize: Number.NaN })).toEqual({

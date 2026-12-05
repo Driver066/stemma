@@ -5,6 +5,7 @@ import './styles.css'
 import { App } from './App'
 import { getLocale } from './i18n'
 import { PrintView } from './print/PrintView'
+import './theme'
 
 document.documentElement.lang = getLocale()
 
