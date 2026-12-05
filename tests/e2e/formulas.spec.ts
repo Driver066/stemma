@@ -132,6 +132,9 @@ test('lists the formulas marked in notes and opens their note', async () => {
   await expect(own.locator('.formula-symbols')).toContainText('spring constant')
   await own.getByRole('button', { name: 'Open the note' }).click()
   await expect(editor('notes/mine.md')).toBeVisible()
+  // The note takes the focus once it has loaded, so the search is typed in
+  // after that; typing sooner would lose the rest of the text to the note.
+  await expect(editor('notes/mine.md').locator('.cm-content')).toBeFocused()
 
   // A formula added to a note shows up without reopening anything.
   await fs.appendFile(
