@@ -762,20 +762,45 @@ async function restoreWorkspace(): Promise<void> {
 }
 
 // The page loads the workspace's files, such as pictures in notes, from
-// stemma-file://workspace/<path>. Streaming lets a large PDF load in parts.
+// stemma-file://workspace/<path>, and the data the PDF viewer needs, such
+// as character maps and fonts, from stemma-file://pdfjs/<path>. Streaming
+// lets a large PDF load in parts.
 protocol.registerSchemesAsPrivileged([
-  { scheme: FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+  {
+    scheme: FILE_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true }
+  }
 ])
 
-/** Serves a workspace file to the page, never one outside the workspace. */
-function serveWorkspaceFiles(): void {
+/** The folders of pdf.js that its viewer loads data from. */
+const PDFJS_FOLDERS = new Set(['cmaps', 'standard_fonts', 'wasm', 'iccs'])
+
+/** Where a stemma-file:// address leads on disk, or null if it leads nowhere it may. */
+async function fileForUrl(url: URL): Promise<string | null> {
+  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  if (url.host === 'workspace') {
+    return workspaceRoot ? resolveInside(workspaceRoot, parts.join('/')) : null
+  }
+  if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
+    // Checked after decoding, since an encoded slash would hide a `..`.
+    const folder = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), parts[0])
+    const file = path.resolve(folder, ...parts.slice(1))
+    return file.startsWith(folder + path.sep) ? file : null
+  }
+  return null
+}
+
+/** Serves files to the page: the workspace's, never one outside it, and pdf.js's data. */
+function serveFiles(): void {
   protocol.handle(FILE_SCHEME, async (request) => {
     try {
-      const url = new URL(request.url)
-      if (url.host !== 'workspace' || !workspaceRoot) return new Response(null, { status: 404 })
-      const relPath = url.pathname.split('/').filter(Boolean).map(decodeURIComponent).join('/')
-      const file = await resolveInside(workspaceRoot, relPath)
-      return await net.fetch(pathToFileURL(file).toString(), { headers: request.headers })
+      const file = await fileForUrl(new URL(request.url))
+      if (file === null) return new Response(null, { status: 404 })
+      const response = await net.fetch(pathToFileURL(file).toString(), { headers: request.headers })
+      const headers = new Headers(response.headers)
+      // The page and the PDF viewer's worker fetch these from another origin.
+      headers.set('Access-Control-Allow-Origin', '*')
+      return new Response(response.body, { status: response.status, headers })
     } catch {
       return new Response(null, { status: 404 })
     }
@@ -789,7 +814,7 @@ void app.whenReady().then(async () => {
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))
   await restoreWorkspace()
-  serveWorkspaceFiles()
+  serveFiles()
   registerIpc()
   Menu.setApplicationMenu(buildMenu())
   createWindow()
