@@ -11,7 +11,7 @@ import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
-import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
+import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
 import {
   executeCell,
   interruptKernel,
@@ -27,6 +27,10 @@ import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
 import { scanFunctions } from './functionIndex'
+import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs } from './docs'
+import type { DocsHost } from './docs'
+import { DOCS_IDS } from '../shared/docs'
+import type { DocsId } from '../shared/docs'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
@@ -156,6 +160,16 @@ function followLocale(): void {
   Menu.setApplicationMenu(buildMenu())
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.localeChanged, locale)
+  }
+}
+
+/** Where the documentation sets are kept, and how they reach the page. */
+function docsHost(): DocsHost {
+  return {
+    root: path.join(app.getPath('userData'), 'docs'),
+    python: async () => (await findTools(settings)).python.path,
+    fetch: (url) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` } }),
+    send: (event) => mainWindow?.webContents.send(IPC.docsEvent, event)
   }
 }
 
@@ -307,6 +321,32 @@ function registerIpc(): void {
       const run = ++formulaScan
       return scanFormulas(requireWorkspace(), () => run !== formulaScan)
     })
+  )
+
+  const asDocsId = (value: unknown): DocsId => {
+    if (typeof value === 'string' && (DOCS_IDS as readonly string[]).includes(value)) return value as DocsId
+    throw new Error('Unknown documentation.')
+  }
+  ipcMain.handle(IPC.docsList, () => listDocs(docsHost()))
+  ipcMain.handle(IPC.docsInstall, (_event, id: unknown) => {
+    void installDocs(docsHost(), asDocsId(id))
+  })
+  ipcMain.handle(IPC.docsInstallFromFile, async (event, id: unknown) => {
+    const which = asDocsId(id)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options = { properties: ['openFile' as const], filters: [{ name: 'Zip', extensions: ['zip'] }] }
+    const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
+    if (picked.canceled || picked.filePaths.length === 0) return false
+    void installDocs(docsHost(), which, picked.filePaths[0])
+    return true
+  })
+  ipcMain.handle(IPC.docsStop, (_event, id: unknown) => stopDocs(asDocsId(id)))
+  ipcMain.handle(IPC.docsRemove, (_event, id: unknown) => removeDocs(docsHost(), asDocsId(id)))
+  ipcMain.handle(IPC.docsSearch, (_event, query: unknown, only: unknown) =>
+    searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
+  )
+  ipcMain.handle(IPC.docsInspect, async (_event, name: unknown) =>
+    inspectPackage((await findTools(settings)).python.path, asString(name), await environment())
   )
 
   let functionScan = 0
@@ -705,6 +745,11 @@ function buildMenu(): Menu {
           accelerator: 'CmdOrCtrl+Shift+M',
           click: () => sendMenuCommand('formulas')
         },
+        {
+          label: t('menu.docs'),
+          accelerator: 'CmdOrCtrl+Shift+D',
+          click: () => sendMenuCommand('docs-open')
+        },
         { type: 'separator' },
         { role: 'resetZoom', label: t('menu.actualSize') },
         { role: 'zoomIn', label: t('menu.zoomIn') },
@@ -834,6 +879,13 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
+  // The documentation shows in a frame that may follow its own links, and opens others in the browser.
+  window.webContents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame) return
+    if (event.url.startsWith(`${FILE_SCHEME}://docs/`)) return
+    event.preventDefault()
+    if (event.url.startsWith('https://') || event.url.startsWith('http://')) void shell.openExternal(event.url)
+  })
   window.webContents.on('context-menu', (_event, params) => showEditMenu(window, params))
 
   // Give the renderer a chance to save unsaved documents before closing, and
@@ -924,6 +976,7 @@ async function fileForUrl(url: URL): Promise<string | null> {
   if (url.host === 'workspace') {
     return workspaceRoot ? resolveInside(workspaceRoot, parts.join('/')) : null
   }
+  if (url.host === 'docs' && parts.length > 1) return docsFile(docsHost(), parts[0], parts.slice(1))
   if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
     // Checked after decoding, since an encoded slash would hide a `..`.
     const folder = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), parts[0])
@@ -943,6 +996,12 @@ function serveFiles(): void {
       const headers = new Headers(response.headers)
       // The page and the PDF viewer's worker fetch these from another origin.
       headers.set('Access-Control-Allow-Origin', '*')
+      // Documentation pages are read, not run: their scripts stay off.
+      if (new URL(request.url).host === 'docs') {
+        headers.set('Content-Security-Policy', "script-src 'none'; object-src 'none'")
+        // Both sets are written in UTF-8, which a page without a charset would not say.
+        if (/\.html?$/i.test(file)) headers.set('Content-Type', 'text/html; charset=utf-8')
+      }
       return new Response(response.body, { status: response.status, headers })
     } catch {
       return new Response(null, { status: 404 })

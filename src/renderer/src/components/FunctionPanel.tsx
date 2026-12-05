@@ -1,7 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
 import { matchesFunction, parseDoc } from '../../../shared/docstrings'
-import type { DocItem } from '../../../shared/docstrings'
 import { functionSourceOf, functionsOf } from '../../../shared/functions'
 import type { FunctionEntry } from '../../../shared/functions'
 import { baseName } from '../../../shared/paths'
@@ -9,7 +8,7 @@ import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { useFolderFunctions } from '../functions'
 import { t, useLocale } from '../i18n'
-import { renderMarkdown } from '../notebook/markdown'
+import { DocBody } from './DocBody'
 
 /**
  * The function list in the sidebar: the functions of the file being edited
@@ -254,58 +253,13 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
   )
 }
 
-/** Markdown with math, as in notes. */
-function Prose({ text, path, className }: { text: string; path: string; className?: string }) {
-  const html = useMemo(() => renderMarkdown(text, path), [text, path])
-  return <div className={`function-prose ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
-}
-
-function Items({ title, items, path }: { title: string; items: DocItem[]; path: string }) {
-  if (items.length === 0) return null
-  return (
-    <>
-      <h4>{title}</h4>
-      <dl className="function-items">
-        {items.map((item, index) => (
-          <div key={index} className="function-doc-item">
-            <dt>
-              {item.name && <code className="function-param">{item.name}</code>}
-              {item.type && <span className="function-type">{item.type}</span>}
-            </dt>
-            {item.text && (
-              <dd>
-                <Prose text={item.text} path={path} />
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
-    </>
-  )
-}
-
 /** The usage card of a function: its signature and the parts of its docstring. */
 function FunctionCard({ entry, path, onGo }: { entry: FunctionEntry; path: string; onGo(): void }) {
-  const doc = useMemo(() => parseDoc(entry.doc), [entry.doc])
   const where = entry.cell !== undefined ? t('functions.whereCell', { file: path, cell: String(entry.cell + 1), line: String(entry.line) }) : `${path}:${entry.line}`
   return (
     <div className="formula-details function-card" onClick={(event) => event.stopPropagation()}>
       <pre className="function-card-signature">{entry.signature}</pre>
-      {doc.summary ? <Prose text={doc.summary} path={path} /> : entry.doc === '' && <p className="function-nodoc">{t('functions.noDoc')}</p>}
-      <Items title={t('functions.params')} items={doc.params} path={path} />
-      <Items title={t('functions.returns')} items={doc.returns} path={path} />
-      <Items title={t('functions.raises')} items={doc.raises} path={path} />
-      {doc.details && <Prose text={doc.details} path={path} />}
-      {doc.examples.length > 0 && (
-        <>
-          <h4>{t('functions.examples')}</h4>
-          {doc.examples.map((example, index) => (
-            <pre key={index} className="function-example">
-              {example}
-            </pre>
-          ))}
-        </>
-      )}
+      <DocBody doc={entry.doc} path={path} />
       <button type="button" className="formula-source" onClick={onGo} title={where}>
         {t('functions.goToWhere', { where })}
       </button>

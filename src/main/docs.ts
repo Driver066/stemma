@@ -1,0 +1,391 @@
+import { execFile } from 'node:child_process'
+import { createWriteStream, promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { inflateSync } from 'node:zlib'
+import yauzl from 'yauzl'
+import { cppreferenceKind, cppreferenceNames, DOCS_IDS, parseInventory, searchDocs } from '../shared/docs'
+import type { DocsEntry, DocsEvent, DocsHit, DocsId, DocsSource, InstalledDocs, PackageDoc } from '../shared/docs'
+
+/**
+ * Downloads, unpacks and indexes the reference documentation, and finds
+ * names in it. Each set lives in a folder of its own under `root`: the
+ * pages in `files`, with `manifest.json` and `index.json` beside them.
+ */
+
+export interface DocsHost {
+  /** The folder the sets are kept in. */
+  root: string
+  /** The Python of the settings, whose version decides which Python documentation is fetched. */
+  python(): Promise<string | null>
+  /** Fetches a URL, through the system's proxy settings. */
+  fetch(url: string): Promise<Response>
+  send(event: DocsEvent): void
+}
+
+/** Where cppreference's offline book is published, as releases of a GitHub repository. */
+const CPPREFERENCE_RELEASES = 'https://api.github.com/repos/PeterFeicht/cppreference-doc/releases/latest'
+export const CPPREFERENCE_ARCHIVES = 'https://en.cppreference.com/w/Cppreference:Archives'
+
+/** Nothing bigger is unpacked: the documentation sets are a few hundred megabytes at most. */
+const MAX_UNPACKED_BYTES = 1_500_000_000
+
+interface Manifest extends InstalledDocs {
+  id: DocsId
+}
+
+const indexes = new Map<DocsId, DocsEntry[]>()
+const progress = new Map<DocsId, { received: number; total: number | null }>()
+const errors = new Map<DocsId, string>()
+const running = new Map<DocsId, AbortController>()
+
+function folder(host: DocsHost, id: DocsId): string {
+  return path.join(host.root, id)
+}
+
+async function readManifest(host: DocsHost, id: DocsId): Promise<Manifest | null> {
+  try {
+    return JSON.parse(await fs.readFile(path.join(folder(host, id), 'manifest.json'), 'utf8')) as Manifest
+  } catch {
+    return null
+  }
+}
+
+async function index(host: DocsHost, id: DocsId): Promise<DocsEntry[]> {
+  const known = indexes.get(id)
+  if (known) return known
+  try {
+    const entries = JSON.parse(await fs.readFile(path.join(folder(host, id), 'index.json'), 'utf8')) as DocsEntry[]
+    indexes.set(id, entries)
+    return entries
+  } catch {
+    return []
+  }
+}
+
+export async function listDocs(host: DocsHost): Promise<DocsSource[]> {
+  return Promise.all(
+    DOCS_IDS.map(async (id) => {
+      const manifest = await readManifest(host, id)
+      return {
+        id,
+        installed: manifest && { version: manifest.version, start: manifest.start, size: manifest.size, entries: manifest.entries },
+        progress: progress.get(id) ?? null,
+        error: errors.get(id) ?? null
+      }
+    })
+  )
+}
+
+/** The file of a page of an installed set, or null if the path leaves its folder. */
+export function docsFile(host: DocsHost, id: string, parts: string[]): string | null {
+  if (!(DOCS_IDS as readonly string[]).includes(id)) return null
+  const files = path.join(folder(host, id as DocsId), 'files')
+  const file = path.resolve(files, ...parts)
+  return file.startsWith(files + path.sep) ? file : null
+}
+
+export async function searchAllDocs(host: DocsHost, query: string, only?: DocsId): Promise<DocsHit[]> {
+  const hits: DocsHit[] = []
+  for (const id of only ? [only] : DOCS_IDS) {
+    for (const entry of searchDocs(await index(host, id), query)) hits.push({ ...entry, id })
+  }
+  return hits
+}
+
+export async function removeDocs(host: DocsHost, id: DocsId): Promise<void> {
+  running.get(id)?.abort()
+  indexes.delete(id)
+  errors.delete(id)
+  await fs.rm(folder(host, id), { recursive: true, force: true })
+}
+
+// ---------------------------------------------------------------- Installing
+
+/** Downloads a set, or unpacks it from `zipFile` when the user picked one, and indexes it. */
+export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string): Promise<void> {
+  if (running.has(id)) return
+  const controller = new AbortController()
+  running.set(id, controller)
+  errors.delete(id)
+  const work = path.join(host.root, `.${id}-${Date.now()}`)
+  try {
+    await fs.mkdir(work, { recursive: true })
+    let archive = zipFile
+    let version = 'local'
+    if (!archive) {
+      const found = await locate(host, id)
+      version = found.version
+      archive = path.join(work, 'docs.zip')
+      await download(host, id, found.urls, archive, controller.signal)
+    }
+    host.send({ id, kind: 'extracting' })
+    progress.delete(id)
+    const files = path.join(work, 'files')
+    await unzip(archive, files)
+    const top = await soleFolder(files)
+    const entries = id === 'python' ? await pythonIndex(top) : await cppreferenceIndex(top)
+    if (entries.length === 0) throw new Error(id === 'python' ? 'This is not the Python documentation.' : 'This is not the cppreference book.')
+    const start = id === 'python' ? 'index.html' : (await firstExisting(top, ['en/index.html', 'en/Main_Page.html', 'index.html'])) ?? entries[0].path
+    if (zipFile) version = (await versionFrom(top, id)) ?? path.basename(zipFile).replace(/\.zip$/i, '')
+    // The pages move to their place, with the index and what the set is beside them.
+    const target = folder(host, id)
+    await fs.rm(target, { recursive: true, force: true })
+    await fs.mkdir(target, { recursive: true })
+    await fs.rename(top, path.join(target, 'files'))
+    await fs.writeFile(path.join(target, 'index.json'), JSON.stringify(entries))
+    const manifest: Manifest = { id, version, start, size: await sizeOf(path.join(target, 'files')), entries: entries.length }
+    await fs.writeFile(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 1))
+    indexes.set(id, entries)
+    host.send({ id, kind: 'done' })
+  } catch (error) {
+    const message = controller.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error)
+    errors.set(id, message)
+    host.send({ id, kind: 'failed', message })
+  } finally {
+    progress.delete(id)
+    running.delete(id)
+    await fs.rm(work, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+export function stopDocs(id: DocsId): void {
+  running.get(id)?.abort()
+}
+
+/** Where to download a set from, the most fitting address first, and its version. */
+async function locate(host: DocsHost, id: DocsId): Promise<{ urls: string[]; version: string }> {
+  if (id === 'python') {
+    const full = (await pythonVersion(host)) ?? '3.13'
+    const short = full.split('.').slice(0, 2).join('.')
+    const urls = [
+      ...(full !== short ? [`https://www.python.org/ftp/python/doc/${full}/python-${full}-docs-html.zip`] : []),
+      `https://docs.python.org/${short}/archives/python-${short}-docs-html.zip`
+    ]
+    return { urls, version: full }
+  }
+  const response = await host.fetch(CPPREFERENCE_RELEASES)
+  if (!response.ok) throw new Error(`Could not find the latest cppreference book (${response.status}).`)
+  const release = (await response.json()) as { tag_name?: string; assets?: { name?: string; browser_download_url?: string }[] }
+  const asset = release.assets?.find((candidate) => /html.*book.*\.zip$/i.test(candidate.name ?? ''))
+  if (!asset?.browser_download_url) throw new Error('The latest cppreference release has no HTML book to download.')
+  return { urls: [asset.browser_download_url], version: (release.tag_name ?? asset.name ?? '').replace(/^v/, '') }
+}
+
+/** The version of the Python of the settings, such as `3.12.7`, or null without one. */
+async function pythonVersion(host: DocsHost): Promise<string | null> {
+  const python = await host.python()
+  if (!python) return null
+  return new Promise((resolve) => {
+    execFile(python, ['-c', 'import sys; print("%d.%d.%d" % sys.version_info[:3])'], { timeout: 10000, encoding: 'utf8' }, (error, stdout) => {
+      const version = typeof stdout === 'string' ? stdout.trim() : ''
+      resolve(error || !/^\d+\.\d+\.\d+$/.test(version) ? null : version)
+    })
+  })
+}
+
+async function download(host: DocsHost, id: DocsId, urls: string[], file: string, signal: AbortSignal): Promise<void> {
+  let failure = ''
+  for (const url of urls) {
+    const response = await host.fetch(url)
+    if (!response.ok || !response.body) {
+      failure = `${url} answered ${response.status}.`
+      continue
+    }
+    const total = Number(response.headers.get('content-length')) || null
+    let received = 0
+    let lastSent = 0
+    const reader = response.body.getReader()
+    const out = createWriteStream(file)
+    try {
+      for (;;) {
+        if (signal.aborted) throw new Error('Stopped.')
+        const { done, value } = await reader.read()
+        if (done) break
+        received += value.byteLength
+        if (!out.write(value)) await new Promise((resolve) => out.once('drain', resolve))
+        const now = Date.now()
+        if (now - lastSent > 150) {
+          lastSent = now
+          progress.set(id, { received, total })
+          host.send({ id, kind: 'progress', received, total })
+        }
+      }
+    } finally {
+      await new Promise<void>((resolve) => out.end(resolve))
+      if (signal.aborted) await reader.cancel().catch(() => undefined)
+    }
+    return
+  }
+  throw new Error(`Could not download the documentation: ${failure}`)
+}
+
+/** Unpacks a zip file into `target`, refusing entries that would land outside it. */
+export function unzip(archive: string, target: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    yauzl.open(archive, { lazyEntries: true, decodeStrings: true }, (error, zip) => {
+      if (error || !zip) {
+        reject(new Error('The file is not a zip archive.'))
+        return
+      }
+      let unpacked = 0
+      const fail = (reason: Error): void => {
+        zip.close()
+        reject(reason)
+      }
+      zip.on('error', fail)
+      zip.on('end', () => resolve())
+      zip.on('entry', (entry: yauzl.Entry) => {
+        const name = entry.fileName.replace(/\\/g, '/')
+        const file = path.resolve(target, name)
+        if (!file.startsWith(path.resolve(target) + path.sep) || name.includes('\0')) {
+          fail(new Error(`The archive holds a file outside its folder: ${name}`))
+          return
+        }
+        unpacked += entry.uncompressedSize
+        if (unpacked > MAX_UNPACKED_BYTES) {
+          fail(new Error('The archive is too big.'))
+          return
+        }
+        if (name.endsWith('/')) {
+          void fs.mkdir(file, { recursive: true }).then(() => zip.readEntry(), fail)
+          return
+        }
+        zip.openReadStream(entry, (streamError, stream) => {
+          if (streamError || !stream) {
+            fail(streamError ?? new Error('Could not read the archive.'))
+            return
+          }
+          void fs
+            .mkdir(path.dirname(file), { recursive: true })
+            .then(() => pipeline(stream, createWriteStream(file)))
+            .then(() => zip.readEntry(), fail)
+        })
+      })
+      zip.readEntry()
+    })
+  })
+}
+
+/** An archive usually holds one folder with everything in it; that folder, or `dir` itself. */
+async function soleFolder(dir: string): Promise<string> {
+  const entries = (await fs.readdir(dir, { withFileTypes: true })).filter((entry) => !entry.name.startsWith('.') && entry.name !== '__MACOSX')
+  return entries.length === 1 && entries[0].isDirectory() ? soleFolder(path.join(dir, entries[0].name)) : dir
+}
+
+async function firstExisting(dir: string, candidates: string[]): Promise<string | null> {
+  for (const candidate of candidates) {
+    if (await fs.stat(path.join(dir, candidate)).then((stat) => stat.isFile(), () => false)) return candidate
+  }
+  return null
+}
+
+async function sizeOf(dir: string): Promise<number> {
+  let total = 0
+  for (const entry of await fs.readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile()) total += (await fs.stat(path.join(entry.parentPath, entry.name))).size
+  }
+  return total
+}
+
+/** The names of the Python documentation, from its Sphinx inventory. */
+export async function pythonIndex(dir: string): Promise<DocsEntry[]> {
+  let data: Buffer
+  try {
+    data = await fs.readFile(path.join(dir, 'objects.inv'))
+  } catch {
+    return []
+  }
+  // Four lines of header, then the rest compressed.
+  let at = 0
+  for (let line = 0; line < 4; line++) at = data.indexOf(0x0a, at) + 1
+  if (at <= 0) return []
+  return parseInventory(inflateSync(data.subarray(at)).toString('utf8'))
+}
+
+/** The names of cppreference's pages, from their titles. */
+export async function cppreferenceIndex(dir: string): Promise<DocsEntry[]> {
+  const entries: DocsEntry[] = []
+  for (const entry of await fs.readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.html')) continue
+    const file = path.join(entry.parentPath, entry.name)
+    const relative = path.relative(dir, file).split(path.sep).join('/')
+    // Only the reference pages, not the wiki's own.
+    if (!/(^|\/)(c|cpp)(\/|\.html$)/.test(relative)) continue
+    const head = (await fs.readFile(file, 'utf8')).slice(0, 4000)
+    const title = /<title>([^<]*)<\/title>/i.exec(head)?.[1]
+    if (!title) continue
+    for (const name of cppreferenceNames(decodeEntities(title))) entries.push({ name, kind: cppreferenceKind(relative), path: relative })
+  }
+  return entries
+}
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(lt|gt|amp|quot|#39);/g, (_, name: string) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'" })[name] ?? '')
+}
+
+/** The version a set picked from a file says it is. */
+async function versionFrom(dir: string, id: DocsId): Promise<string | null> {
+  if (id !== 'python') return null
+  try {
+    const data = await fs.readFile(path.join(dir, 'objects.inv'), 'latin1')
+    return /# Version: (\S+)/.exec(data)?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- Installed packages
+
+/** Reads what a name in an installed package says about itself, with `inspect`. */
+const INSPECT = String.raw`
+import importlib, inspect, json, sys
+name = sys.argv[1]
+parts = name.split('.')
+found = None
+for i in range(len(parts), 0, -1):
+    try:
+        found = importlib.import_module('.'.join(parts[:i]))
+    except Exception:
+        continue
+    try:
+        for part in parts[i:]:
+            found = getattr(found, part)
+    except AttributeError:
+        found = None
+    break
+if found is None:
+    print('null')
+    sys.exit(0)
+try:
+    signature = str(inspect.signature(found))
+except (TypeError, ValueError):
+    signature = ''
+kind = 'module' if inspect.ismodule(found) else 'class' if inspect.isclass(found) else 'function' if callable(found) else type(found).__name__
+module = getattr(found, '__module__', None) if not inspect.ismodule(found) else found.__name__
+print(json.dumps({'name': name, 'kind': kind, 'signature': signature, 'doc': inspect.getdoc(found) or '', 'module': module if isinstance(module, str) else None}))
+`
+
+export async function inspectPackage(
+  python: string | null,
+  name: string,
+  env: NodeJS.ProcessEnv
+): Promise<PackageDoc | null> {
+  if (!python || !/^[A-Za-z_][\w.]*$/.test(name)) return null
+  // Away from the open folder, so that a file there named like the package is not imported instead.
+  const options = { timeout: 15000, encoding: 'utf8' as const, maxBuffer: 4_000_000, cwd: os.tmpdir(), env: { ...env, PYTHONSAFEPATH: '1' } }
+  return new Promise((resolve) => {
+    execFile(python, ['-c', INSPECT, name], options, (error, stdout) => {
+      if (error) {
+        resolve(null)
+        return
+      }
+      try {
+        resolve(JSON.parse(String(stdout).trim().split('\n').pop() ?? 'null') as PackageDoc | null)
+      } catch {
+        resolve(null)
+      }
+    })
+  })
+}

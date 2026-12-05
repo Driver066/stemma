@@ -1,0 +1,149 @@
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { cppreferenceNames, parseInventory, searchDocs } from '../../src/shared/docs'
+import type { DocsEvent } from '../../src/shared/docs'
+import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, unzip } from '../../src/main/docs'
+import type { DocsHost } from '../../src/main/docs'
+import { cppreferenceZip, pythonDocsZip, zipFiles } from '../zipFiles'
+
+describe('reading the indexes', () => {
+  it('reads a Sphinx inventory, keeping Python names and page titles', () => {
+    expect(
+      parseInventory(
+        [
+          'math.sqrt py:function 1 library/math.html#$ -',
+          'json py:module 0 library/json.html#module-$ -',
+          'library/json std:doc -1 library/json.html json — JSON encoder and decoder',
+          'tut-intro std:label -1 tutorial/index.html#$ Introduction',
+          'Py_None c:var 1 c-api/none.html#c.$ -'
+        ].join('\n')
+      )
+    ).toEqual([
+      { name: 'math.sqrt', kind: 'function', path: 'library/math.html#math.sqrt' },
+      { name: 'json', kind: 'module', path: 'library/json.html#module-json' },
+      { name: 'json — JSON encoder and decoder', kind: 'page', path: 'library/json.html' },
+      { name: 'Py_None', kind: 'c var', path: 'c-api/none.html#c.Py_None' }
+    ])
+  })
+
+  it('reads the names in a cppreference title', () => {
+    expect(cppreferenceNames('std::sin, std::sinf, std::sinl - cppreference.com')).toEqual(['std::sin', 'std::sinf', 'std::sinl'])
+    expect(cppreferenceNames('std::map<Key,T,Compare,Allocator>::insert - cppreference.com')).toEqual([
+      'std::map<Key,T,Compare,Allocator>::insert'
+    ])
+    expect(cppreferenceNames('cppreference.com')).toEqual(['cppreference.com'])
+  })
+
+  it('finds names as typed first, then by their last part, start and anywhere', () => {
+    const entries = [
+      { name: 'math.sqrt', kind: 'function', path: 'a' },
+      { name: 'cmath.sqrt', kind: 'function', path: 'b' },
+      { name: 'sqrt', kind: 'C', path: 'c' },
+      { name: 'std::sqrt', kind: 'C++', path: 'd' },
+      { name: 'math.isqrt', kind: 'function', path: 'e' },
+      { name: 'sqrt page', kind: 'page', path: 'f' }
+    ]
+    expect(searchDocs(entries, 'sqrt').map((entry) => entry.path)).toEqual(['c', 'a', 'd', 'b', 'f', 'e'])
+    expect(searchDocs(entries, 'MATH.SQRT').map((entry) => entry.path)).toEqual(['a', 'b'])
+    expect(searchDocs(entries, '  ')).toEqual([])
+  })
+})
+
+describe('installing documentation', () => {
+  let base: string
+  let events: DocsEvent[]
+  let host: DocsHost
+  let responses: Map<string, Response>
+
+  beforeEach(async () => {
+    base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-docs-'))
+    events = []
+    responses = new Map()
+    host = {
+      root: path.join(base, 'docs'),
+      python: async () => null,
+      fetch: async (url) => responses.get(url) ?? new Response('missing', { status: 404 }),
+      send: (event) => events.push(event)
+    }
+  })
+
+  afterEach(async () => {
+    await fs.rm(base, { recursive: true, force: true })
+  })
+
+  it('downloads the Python documentation, falls back to the short version, and indexes it', async () => {
+    host.python = async () => process.execPath // Answers the version script with an error, so no version is known.
+    const zip = pythonDocsZip('3.13')
+    responses.set('https://docs.python.org/3.13/archives/python-3.13-docs-html.zip', new Response(new Uint8Array(zip), { headers: { 'content-length': String(zip.length) } }))
+    await installDocs(host, 'python')
+    expect(events.at(-1)).toEqual({ id: 'python', kind: 'done' })
+    const [python, cpp] = await listDocs(host)
+    expect(python.installed).toMatchObject({ version: '3.13', start: 'index.html', entries: 4 })
+    expect(cpp.installed).toBeNull()
+    expect((await searchAllDocs(host, 'sqrt')).map((hit) => [hit.id, hit.name, hit.path])).toEqual([
+      ['python', 'math.sqrt', 'library/math.html#math.sqrt']
+    ])
+    expect(await fs.readFile(docsFile(host, 'python', ['library', 'math.html']) as string, 'utf8')).toContain('square root')
+  })
+
+  it('installs cppreference from a zip picked by hand, and removes it again', async () => {
+    const file = path.join(base, 'html-book-20250101.zip')
+    await fs.writeFile(file, cppreferenceZip())
+    await installDocs(host, 'cpp', file)
+    expect(events.at(-1)).toEqual({ id: 'cpp', kind: 'done' })
+    const cpp = (await listDocs(host))[1]
+    expect(cpp.installed).toMatchObject({ version: 'html-book-20250101', start: 'en/index.html', entries: 7 })
+    expect((await searchAllDocs(host, 'sqrt', 'cpp')).map((hit) => [hit.name, hit.kind, hit.path])).toEqual([
+      ['sqrt', 'C', 'en/c/numeric/math/sqrt.html'],
+      ['sqrtf', 'C', 'en/c/numeric/math/sqrt.html'],
+      ['sqrtl', 'C', 'en/c/numeric/math/sqrt.html']
+    ])
+    expect((await searchAllDocs(host, 'vector')).map((hit) => hit.name)).toEqual(['std::vector'])
+    await removeDocs(host, 'cpp')
+    expect((await listDocs(host))[1].installed).toBeNull()
+    expect(await searchAllDocs(host, 'vector')).toEqual([])
+  })
+
+  it('says why a download failed, and keeps no half-made set', async () => {
+    await installDocs(host, 'cpp')
+    expect(events.at(-1)).toMatchObject({ id: 'cpp', kind: 'failed' })
+    const cpp = (await listDocs(host))[1]
+    expect(cpp.installed).toBeNull()
+    expect(cpp.error).toMatch(/cppreference/)
+
+    const wrong = path.join(base, 'notes.zip')
+    await fs.writeFile(wrong, zipFiles({ 'notes.txt': 'hello' }))
+    await installDocs(host, 'python', wrong)
+    expect(events.at(-1)).toEqual({ id: 'python', kind: 'failed', message: 'This is not the Python documentation.' })
+    expect(await fs.readdir(host.root)).toEqual([])
+  })
+
+  it('serves only files inside a set', () => {
+    expect(docsFile(host, 'python', ['..', '..', 'secret'])).toBeNull()
+    expect(docsFile(host, 'other', ['index.html'])).toBeNull()
+    expect(docsFile(host, 'python', ['index.html'])).toBe(path.join(host.root, 'python', 'files', 'index.html'))
+  })
+
+  it('refuses an archive with a file outside its folder', async () => {
+    const file = path.join(base, 'evil.zip')
+    await fs.writeFile(file, zipFiles({ '../escaped.txt': 'no' }))
+    await expect(unzip(file, path.join(base, 'out'))).rejects.toThrow(/outside|invalid relative path/)
+    await expect(fs.stat(path.join(base, 'escaped.txt'))).rejects.toThrow()
+  })
+})
+
+describe('inspectPackage', () => {
+  const python = process.platform === 'win32' ? 'python' : 'python3'
+
+  it('reads the signature and docstring of a name in an installed module', async () => {
+    const doc = await inspectPackage(python, 'json.dumps', process.env)
+    expect(doc).toMatchObject({ name: 'json.dumps', kind: 'function', module: 'json' })
+    expect(doc?.signature).toMatch(/^\(obj, \*, skipkeys=False/)
+    expect(doc?.doc).toMatch(/JSON formatted/)
+    expect(await inspectPackage(python, 'json.no_such_name', process.env)).toBeNull()
+    expect(await inspectPackage(python, 'os; import sys', process.env)).toBeNull()
+    expect(await inspectPackage(null, 'json', process.env)).toBeNull()
+  })
+})
