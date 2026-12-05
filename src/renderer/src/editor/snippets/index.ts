@@ -88,8 +88,8 @@ function templateAt(state: EditorState, pos: number, template: string, visual = 
 }
 
 /** A snippet's text as it goes in where the cursor is: without its last space in math inside a line, if asked. */
-function shaped(template: string, context: EditContext, aids: MathAids): string {
-  return aids.removeSnippetWhitespace && context.mode === 'inline' ? trimSnippetEnd(template) : template
+function shaped(template: string, context: EditContext, aids: MathAids, next: string): string {
+  return aids.removeSnippetWhitespace && context.mode === 'inline' ? trimSnippetEnd(template, next) : template
 }
 
 /**
@@ -153,7 +153,7 @@ export function onType(
     )
     if (template === null) return null
     const visual = state.sliceDoc(main.from, main.to)
-    const fitted = shaped(template, context, aids)
+    const fitted = shaped(template, context, aids, state.sliceDoc(main.to, main.to + 1))
     return [
       expand(main.from, main.to, templateAt(state, main.from, fitted, visual)),
       ...enlargeAfter(fitted, context, aids)
@@ -184,7 +184,7 @@ export function onType(
   })
   if (found) {
     const from = pos - (found.length - 1)
-    const fitted = shaped(found.template, context, aids)
+    const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
     return [
       insert(pos, text),
       expand(from, pos + 1, templateAt(state, from, fitted)),
@@ -240,7 +240,7 @@ export function onTab(
     })
     if (found) {
       const from = pos - found.length
-      const fitted = shaped(found.template, context, aids)
+      const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
       return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]
     }
   }

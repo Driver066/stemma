@@ -142,7 +142,8 @@ export function SnippetEditor() {
   const [imported, setImported] = useState<ImportedSnippets | null>(unsaved?.imported ?? null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const dirty = source !== stored.source || variables !== stored.variables
+  // A pending import counts even if its snippets equal the stored ones, for its switches.
+  const dirty = source !== stored.source || variables !== stored.variables || imported !== null
   unsaved = dirty ? { source, variables, imported } : null
 
   // Snippets saved elsewhere replace what is shown, unless it was changed here.

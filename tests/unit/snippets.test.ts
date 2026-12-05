@@ -520,6 +520,20 @@ describe('the other typing aids of LaTeX Suite', () => {
     expect(grow('\\big( \\frac{a}{b} \\big)')).toBe('\\big( \\frac{a}{b} \\big)')
     expect(grow('\\sqrt{\\frac{a}{b}} (x)')).toBe('\\sqrt{\\frac{a}{b}} (x)')
     expect(grow('\\bigcup_i (A_i)')).toBe('\\bigcup_i (A_i)')
+    // The optional argument of a command is not a bracket.
+    expect(grow('\\sqrt[\\frac{1}{2}]{x}')).toBe('\\sqrt[\\frac{1}{2}]{x}')
+    // \\left and \\right cannot pair up across cells or rows.
+    expect(grow('\\begin{aligned}(\\frac{a}{b} &= c)\\end{aligned}')).toBe(
+      '\\begin{aligned}(\\frac{a}{b} &= c)\\end{aligned}'
+    )
+    expect(grow('(\\frac{a}{b} \\\\ c)')).toBe('(\\frac{a}{b} \\\\ c)')
+    // A whole environment inside the brackets is fine.
+    expect(grow('(\\begin{matrix} \\frac{1}{2} & 0 \\\\ 0 & 1 \\end{matrix})')).toBe(
+      '\\left( \\begin{matrix} \\frac{1}{2} & 0 \\\\ 0 & 1 \\end{matrix} \\right)'
+    )
+    expect(grow('\\begin{aligned} a &= (\\frac{b}{c}) \\end{aligned}')).toBe(
+      '\\begin{aligned} a &= \\left( \\frac{b}{c} \\right) \\end{aligned}'
+    )
   })
 
   it('makes brackets grow when a snippet or a fraction writes a trigger inside them', () => {
@@ -543,6 +557,11 @@ describe('the other typing aids of LaTeX Suite', () => {
     expect(trimSnippetEnd('\\frac{d}{dx} ')).toBe('\\frac{d}{dx}')
     expect(trimSnippetEnd('\\lim_{ $0 } $1')).toBe('\\lim_{ $0 }$1')
     expect(trimSnippetEnd('\\alpha')).toBe('\\alpha')
+    // Before a letter, a command keeps the space that ends it.
+    expect(trimSnippetEnd('\\oplus ', 'x')).toBe('\\oplus ')
+    expect(trimSnippetEnd('\\oplus ', '+')).toBe('\\oplus')
+    expect(trimSnippetEnd('\\frac{d}{dx} ', 'y')).toBe('\\frac{d}{dx}')
+    expect(show(type(editor('$|x$'), 'o+'))).toBe('$\\oplus |x$')
     expect(show(tab(type(editor('$$\n|\n$$'), 'paxy')))).toBe('$$\n\\frac{ \\partial x }{ \\partial y } |\n$$')
   })
 

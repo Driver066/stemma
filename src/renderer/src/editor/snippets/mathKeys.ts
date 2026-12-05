@@ -269,9 +269,23 @@ export interface TextChange {
  * `\left(` or `\big[`, and braces stay as they are.
  */
 export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): TextChange[] {
-  const open: { token: string; from: number; to: number; sized: boolean }[] = []
+  interface Open {
+    token: string
+    from: number
+    to: number
+    /** Brackets that stay as they are: sized already, braces, or a command's optional argument. */
+    fixed: boolean
+    /** How many environments were open around it. */
+    depth: number
+    /** Whether a cell or row of its environment ends inside it, where \left and \right cannot pair up. */
+    split: boolean
+  }
+  const open: Open[] = []
   const changes: TextChange[] = []
   let sized = false
+  // Whether the token before was a command, whose [ starts an optional argument, as in \sqrt[3].
+  let afterCommand = false
+  let depth = 0
   for (let index = 0; index < source.length; ) {
     let token = source[index]
     if (token === '\\') {
@@ -282,10 +296,17 @@ export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): 
     index += token.length
     if (SIZED.test(token)) {
       sized = true
+      afterCommand = false
       continue
     }
+    if (token === '\\begin') depth++
+    else if (token === '\\end') depth = Math.max(0, depth - 1)
+    else if (token === '&' || token === '\\\\') {
+      for (const pair of open) if (pair.depth === depth) pair.split = true
+    }
     if (token === '{' || token in GROWING) {
-      open.push({ token, from, to: index, sized })
+      const fixed = token === '{' || sized || (token === '[' && afterCommand)
+      open.push({ token, from, to: index, fixed, depth, split: false })
     } else if (CLOSING.has(token)) {
       const opener = CLOSING.get(token)
       let at = open.length - 1
@@ -294,7 +315,7 @@ export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): 
         const pair = open[at]
         open.length = at
         const inside = source.slice(pair.to, from)
-        if (pair.token !== '{' && !pair.sized && !sized && triggers.some((name) => inside.includes(name))) {
+        if (!pair.fixed && !pair.split && !sized && triggers.some((name) => inside.includes(name))) {
           changes.push({ from: pair.from, to: pair.to, insert: `\\left${pair.token} ` })
           changes.push({ from, to: index, insert: ` \\right${token}` })
         }
@@ -303,6 +324,7 @@ export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): 
       continue
     }
     sized = false
+    afterCommand = /^\\[A-Za-z]+$/.test(token)
   }
   return changes.sort((a, b) => a.from - b.from)
 }
@@ -312,8 +334,14 @@ export function bracketsToEnlarge(source: string, triggers = ENLARGE_TRIGGERS): 
  * as LaTeX Suite's "remove snippet whitespace" does: `\frac{d}{dx} ` and
  * `\lim_{ $0 } $1` lose the space before the end or before the last stop.
  */
-export function trimSnippetEnd(template: string): string {
-  if (template.endsWith(' ')) return template.trimEnd()
-  const last = / (\$\d)$/.exec(template)
-  return last ? template.slice(0, last.index) + last[1] : template
+export function trimSnippetEnd(template: string, next = ''): string {
+  let trimmed = template
+  if (template.endsWith(' ')) trimmed = template.trimEnd()
+  else {
+    const last = / (\$\d)$/.exec(template)
+    if (last) trimmed = template.slice(0, last.index) + last[1]
+  }
+  // A command such as \oplus keeps its space before a letter that follows, or the two would run together.
+  if (/[A-Za-z]/.test(next) && /\\[A-Za-z]+(?:\$\d)?$/.test(trimmed)) return template
+  return trimmed
 }

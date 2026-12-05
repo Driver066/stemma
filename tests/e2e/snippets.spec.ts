@@ -188,6 +188,16 @@ test('imports snippets from LaTeX Suite and uses them instead of the built-in on
   await page.keyboard.type(' mkqqiden3 hbar xsr a/b')
   // sr comes with the app, which is now off, and so is / for fractions.
   expect(await saved()).toBe('Work\n\nstart $\\quad I_{3} \\hbar xsr a/b$')
+
+  // Importing again after only the switches changed in LaTeX Suite can still be saved.
+  const json = JSON.parse(await fs.readFile(data, 'utf8')) as Record<string, unknown>
+  await fs.writeFile(data, JSON.stringify({ ...json, autofractionEnabled: true }))
+  await page.locator('.dv-tab', { hasText: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Import from LaTeX Suite…' }).click()
+  await expect(page.locator('.snippet-note')).toContainText('Imported from latex-suite-')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => (await storedSettings()).autoFraction).toBe(true)
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 })
 
 test('checks snippets as they are typed and applies them when saved', async () => {
