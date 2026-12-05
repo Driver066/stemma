@@ -16,9 +16,10 @@ import {
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
+  THEME_CHOICES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { LanguageChoice, LinkPreview, NoteWidth, Settings } from '../../../shared/settings'
+import type { LanguageChoice, LinkPreview, NoteWidth, Settings, ThemeChoice } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
@@ -317,6 +318,22 @@ function AppearanceSettings() {
   const settings = useSettings()
   return (
     <>
+      <Group title={t('settings.group.theme')}>
+        <Setting label={t('settings.theme')} hint={t('settings.theme.hint')}>
+          <select
+            aria-label={t('settings.theme')}
+            value={settings.theme}
+            onChange={(event) => void updateSettings({ theme: event.target.value as ThemeChoice })}
+          >
+            {THEME_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.theme.${choice}`)}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      </Group>
+
       <Group title={t('settings.group.text')}>
         <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>
           <input

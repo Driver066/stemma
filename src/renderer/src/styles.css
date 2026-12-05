@@ -3,7 +3,7 @@
  * read these variables, so light and dark stay consistent everywhere.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --chrome: #f6f5f2;
   --surface: #ffffff;
@@ -51,42 +51,42 @@
   --sidebar-width: 248px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --chrome: #1c1b1a;
-    --surface: #232221;
-    --border: #33312e;
-    --border-strong: #46433f;
-    --text: #e7e4dd;
-    --text-muted: #a09c92;
-    --text-faint: #6d6a63;
-    --accent: #7ea4f5;
-    --danger: #ef7b6c;
-    --hover: rgba(255, 255, 255, 0.06);
-    --active: rgba(255, 255, 255, 0.1);
-    --selection: rgba(126, 164, 245, 0.28);
-    --selection-match: rgba(95, 191, 106, 0.3);
-    --search-match: rgba(240, 190, 60, 0.3);
-    --search-match-active: rgba(240, 150, 40, 0.55);
-    --banner: #3b3420;
-    --highlight: rgba(255, 208, 0, 0.28);
-    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-    --syntax-comment: #7f7b72;
-    --syntax-keyword: #d08ad0;
-    --syntax-string: #8dc891;
-    --syntax-number: #e0a070;
-    --syntax-function: #8ab4f8;
-    --syntax-type: #6fc3cc;
+  --chrome: #1c1b1a;
+  --surface: #232221;
+  --border: #33312e;
+  --border-strong: #46433f;
+  --text: #e7e4dd;
+  --text-muted: #a09c92;
+  --text-faint: #6d6a63;
+  --accent: #7ea4f5;
+  --danger: #ef7b6c;
+  --hover: rgba(255, 255, 255, 0.06);
+  --active: rgba(255, 255, 255, 0.1);
+  --selection: rgba(126, 164, 245, 0.28);
+  --selection-match: rgba(95, 191, 106, 0.3);
+  --search-match: rgba(240, 190, 60, 0.3);
+  --search-match-active: rgba(240, 150, 40, 0.55);
+  --banner: #3b3420;
+  --highlight: rgba(255, 208, 0, 0.28);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 
-    --icon-blue: #7fb0f5;
-    --icon-teal: #63c2cc;
-    --icon-yellow: #e2c05c;
-    --icon-orange: #eba06a;
-    --icon-purple: #c39bf0;
-    --icon-green: #7fcf9a;
-    --icon-red: #f08c7b;
-  }
+  --syntax-comment: #7f7b72;
+  --syntax-keyword: #d08ad0;
+  --syntax-string: #8dc891;
+  --syntax-number: #e0a070;
+  --syntax-function: #8ab4f8;
+  --syntax-type: #6fc3cc;
+
+  --icon-blue: #7fb0f5;
+  --icon-teal: #63c2cc;
+  --icon-yellow: #e2c05c;
+  --icon-orange: #eba06a;
+  --icon-purple: #c39bf0;
+  --icon-green: #7fcf9a;
+  --icon-red: #f08c7b;
 }
 
 * {
@@ -3087,10 +3087,8 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 /* Plots made for white paper stay on white in the dark. */
-@media (prefers-color-scheme: dark) {
-  .nb-image {
-    background: #fff;
-  }
+:root[data-theme='dark'] .nb-image {
+  background: #fff;
 }
 
 .nb-input label {
