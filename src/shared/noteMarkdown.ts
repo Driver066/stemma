@@ -1,6 +1,8 @@
 import MarkdownIt from 'markdown-it'
-import type { StateBlock, StateInline } from 'markdown-it'
+import cjkFriendly from 'markdown-it-cjk-friendly'
+import type { StateBlock, StateCore, StateInline, Token } from 'markdown-it'
 import { findWikiLinks, maskCode } from './links'
+import { keptBars } from './tableRows'
 
 /**
  * Markdown as Obsidian reads it, for what is made from a note: printing
@@ -15,10 +17,53 @@ import { findWikiLinks, maskCode } from './links'
 
 export function noteParser(): ReturnType<typeof MarkdownIt> {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+  // `**第一条。**接着` is bold, as in Obsidian and the editor (cjkEmphasis.ts).
+  md.use(cjkFriendly)
   md.inline.ruler.before('escape', 'math', inlineMath)
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  md.core.ruler.after('normalize', 'keep_bars', keepBars)
+  md.core.ruler.push('restore_bars', restoreBars)
   return md
+}
+
+// ------------------------------------------------------------------ Tables
+
+/**
+ * Stands in for a bar inside math or a wiki link while the text is parsed,
+ * so that the table rule does not divide a cell there, as in `| $|x|$ |`,
+ * nor take the backslash from `$\|v\|$` (tableRows.ts). One character for
+ * one, so that positions stay the same.
+ */
+const KEPT_BAR = '\uE000'
+
+function keepBars(state: StateCore): void {
+  if (!state.src.includes('|')) return
+  state.src = state.src
+    .split('\n')
+    .map((line) => {
+      const kept = line.includes('|') ? keptBars(line) : []
+      if (kept.length === 0) return line
+      // Positions count UTF-16 units, as split('') does.
+      const units = line.split('')
+      for (const at of kept) units[at] = KEPT_BAR
+      return units.join('')
+    })
+    .join('\n')
+}
+
+function restoreBars(state: StateCore): void {
+  const restore = (tokens: Token[] | null): void => {
+    for (const token of tokens ?? []) {
+      if (token.content.includes(KEPT_BAR)) token.content = token.content.replaceAll(KEPT_BAR, '|')
+      if (token.info.includes(KEPT_BAR)) token.info = token.info.replaceAll(KEPT_BAR, '|')
+      for (const attribute of token.attrs ?? []) {
+        if (typeof attribute[1] === 'string') attribute[1] = attribute[1].replaceAll(KEPT_BAR, '|')
+      }
+      restore(token.children)
+    }
+  }
+  restore(state.tokens)
 }
 
 // ------------------------------------------------------------------ Math
@@ -99,7 +144,7 @@ function wikiLink() {
     const { src, pos } = state
     const embed = src.charCodeAt(pos) === 0x21
     if (!src.startsWith(embed ? '![[' : '[[', pos)) return false
-    const [link] = findWikiLinks(src.slice(pos, state.posMax))
+    const [link] = findWikiLinks(src.slice(pos, state.posMax).replaceAll(KEPT_BAR, '|'))
     if (!link || link.from !== 0) return false
     if (!silent) {
       const token = state.push(embed ? 'wiki_embed' : 'wiki_link', '', 0)

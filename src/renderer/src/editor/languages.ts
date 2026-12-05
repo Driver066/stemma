@@ -107,7 +107,11 @@ const CODE_LANGUAGES: LanguageDescription[] = [
     [],
     async () => (await import('@codemirror/legacy-modes/mode/sql')).standardSQL
   ),
-  streamed('yaml', ['yml'], async () => (await import('@codemirror/legacy-modes/mode/yaml')).yaml),
+  LanguageDescription.of({
+    name: 'yaml',
+    alias: ['yml'],
+    load: async () => (await import('@codemirror/lang-yaml')).yaml()
+  }),
   streamed('toml', [], async () => (await import('@codemirror/legacy-modes/mode/toml')).toml)
 ]
 
@@ -119,14 +123,24 @@ export function codeLanguage(info: string): LanguageDescription | null {
   return name ? LanguageDescription.matchLanguageName(CODE_LANGUAGES, name, false) : null
 }
 
-/** Loads the syntax support for a file kind on demand. */
-export async function languageSupport(kind: FileKind): Promise<Extension> {
+/**
+ * Syntax that CodeMirror's Markdown knows and Obsidian does not: `:emoji:`
+ * codes, `~sub~` and `^sup^`. With them, a time such as 10:56:06 had its
+ * `:56:` coloured as an emoji code.
+ */
+export const notObsidian = { remove: ['Emoji', 'Subscript', 'Superscript'] }
+
+/** Loads the syntax support for a file kind on demand. Other files, such as YAML or JSON, by the name of their extension. */
+export async function languageSupport(kind: FileKind, path = ''): Promise<Extension> {
   switch (kind) {
     case 'markdown': {
       const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
       const { mathSyntax } = await import('./mathSyntax')
       const { quotedCode } = await import('./quotedCode')
       const { wikiLinkSyntax } = await import('./wikiLinkSyntax')
+      const { cjkEmphasis } = await import('./cjkEmphasis')
+      const { frontMatter } = await import('./frontMatter')
+      const { mathTables } = await import('./mathTables')
       return [
         // Ahead of Markdown's own Enter, which leaves the quote in a code block.
         quotedCode,
@@ -135,7 +149,7 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
           codeLanguages: codeLanguage,
           // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
           completeHTMLTags: false,
-          extensions: [mathSyntax, wikiLinkSyntax]
+          extensions: [frontMatter, mathSyntax, wikiLinkSyntax, notObsidian, cjkEmphasis, mathTables]
         })
       ]
     }
@@ -151,7 +165,11 @@ export async function languageSupport(kind: FileKind): Promise<Extension> {
       const { cpp } = await import('@codemirror/lang-cpp')
       return cpp()
     }
-    case 'text':
-      return []
+    case 'text': {
+      const name = path.slice(path.lastIndexOf('/') + 1)
+      const dot = name.lastIndexOf('.')
+      const language = dot > 0 ? codeLanguage(name.slice(dot + 1)) : null
+      return language ? await language.load() : []
+    }
   }
 }

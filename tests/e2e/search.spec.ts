@@ -29,8 +29,11 @@ test('shows the folder in a search field that finds files by name and path', asy
   await expect(searchButton()).toHaveText('coursework')
   await searchButton().click()
 
-  // Everything is listed until something is typed; hidden files never are.
-  await expect(page.getByRole('option')).toHaveText([/README\.md/, /util\.py/, /hw1\.md/])
+  // Notes are listed until something is typed; hidden files never are.
+  await expect(page.getByRole('option')).toHaveText([/README\.md/, /hw1\.md/])
+  await page.getByRole('radio', { name: 'Code' }).click()
+  await expect(page.getByRole('option')).toHaveText([/util\.py/])
+  await page.getByRole('radio', { name: 'All' }).click()
 
   await searchBox().fill('hw')
   await expect(page.getByRole('option')).toHaveText([/hw1\.md\s*notes/])
@@ -246,4 +249,43 @@ test('turns on line numbers for notes and changes the highlight color in the set
   await page.getByRole('button', { name: 'Use default' }).click()
   await expect.poll(async () => (await storedSettings()).matchColor).toBeNull()
   expect(await variable()).toBe('')
+})
+
+test('narrows the search to a kind of file, leaves folders out, and starts with recent files', async () => {
+  await fs.mkdir(path.join(workspace, 'Attachments'), { recursive: true })
+  for (let index = 0; index < 15; index++) {
+    await fs.writeFile(path.join(workspace, 'Attachments', `Pasted image ${index}.png`), 'png')
+  }
+  await fs.writeFile(path.join(workspace, 'reading.pdf'), '%PDF-1.4\n')
+  await fs.writeFile(path.join(workspace, 'Attachments', 'Pasted notes.md'), 'kept apart\n')
+
+  // Nothing typed: notes, not a heap of screenshots.
+  await searchButton().click()
+  await expect(option(/Pasted image/)).toHaveCount(0)
+  await expect(option(/hw1\.md/)).toHaveCount(1)
+
+  // A kind of file, picked by a button or by Tab.
+  await page.getByRole('radio', { name: 'PDF' }).click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(option(/reading\.pdf/)).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('radio', { name: 'Images' })).toHaveAttribute('aria-checked', 'true')
+  await expect(option(/Pasted image/)).toHaveCount(12)
+  await page.getByRole('radio', { name: 'All' }).click()
+
+  // A folder left out, in the settings.
+  await page.evaluate(() => window.stemma.settings.update({ searchExclude: 'Attachments' }))
+  await searchBox().fill('pasted')
+  await expect(option(/Pasted/)).toHaveCount(0)
+  await expect(page.locator('.quick-open-excluded')).toContainText('16 left out')
+  await page.keyboard.press('Escape')
+
+  // A file opened comes first next time.
+  await page.evaluate(() => window.stemma.settings.update({ searchExclude: '' }))
+  await searchButton().click()
+  await searchBox().fill('reading')
+  await page.keyboard.press('Enter')
+  await searchButton().click()
+  await expect(page.locator('.quick-open-heading').first()).toHaveText('Recent')
+  await expect(page.getByRole('option').first()).toContainText('reading.pdf')
 })

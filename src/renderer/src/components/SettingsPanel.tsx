@@ -206,6 +206,17 @@ function EditorSettings() {
             onChange={(updateLinks) => void updateSettings({ updateLinks })}
           />
         </Setting>
+        <Setting label={t('settings.searchExclude')} hint={t('settings.searchExclude.hint')} stacked>
+          <textarea
+            className="settings-textarea"
+            aria-label={t('settings.searchExclude')}
+            value={settings.searchExclude}
+            rows={4}
+            placeholder={'Attachments\n*.png\n/^Pasted image/'}
+            spellCheck={false}
+            onChange={(event) => void updateSettings({ searchExclude: event.target.value })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.typing')}>

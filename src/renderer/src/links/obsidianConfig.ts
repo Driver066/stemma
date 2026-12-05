@@ -13,9 +13,17 @@ export interface VaultConfig {
   attachmentFolderPath: string
   /** Whether new links are written as Markdown links rather than wiki links. */
   useMarkdownLinks: boolean
+  /** Obsidian's "Excluded files": paths and regular expressions that searches leave out. */
+  userIgnoreFilters: string[]
 }
 
-const DEFAULTS: VaultConfig = { newFileLocation: 'root', newFileFolderPath: '', attachmentFolderPath: '/', useMarkdownLinks: false }
+const DEFAULTS: VaultConfig = {
+  newFileLocation: 'root',
+  newFileFolderPath: '',
+  attachmentFolderPath: '/',
+  useMarkdownLinks: false,
+  userIgnoreFilters: []
+}
 
 /** The vault's settings, or the defaults if it has none or they cannot be read. */
 export async function vaultConfig(): Promise<VaultConfig> {
@@ -33,6 +41,9 @@ export async function vaultConfig(): Promise<VaultConfig> {
     newFileLocation: location === 'current' || location === 'folder' ? location : 'root',
     newFileFolderPath: text(input.newFileFolderPath, '').replace(/^\/+|\/+$/g, ''),
     attachmentFolderPath: text(input.attachmentFolderPath, '/'),
-    useMarkdownLinks: input.useMarkdownLinks === true
+    useMarkdownLinks: input.useMarkdownLinks === true,
+    userIgnoreFilters: Array.isArray(input.userIgnoreFilters)
+      ? input.userIgnoreFilters.filter((filter): filter is string => typeof filter === 'string')
+      : []
   }
 }

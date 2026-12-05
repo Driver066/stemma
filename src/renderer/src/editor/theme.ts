@@ -6,6 +6,7 @@ import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
 import { mathHighlight } from './mathHighlight'
+import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
@@ -230,6 +231,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         callouts(true),
+        livePreview(true),
         hideMarkers,
         wikiLinks({ hideMarks: true, images: true })
       ]
@@ -242,6 +244,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         callouts(false),
+        livePreview(false),
         wikiLinks({ hideMarks: false, images: true })
       ]
     case 'source-highlight':

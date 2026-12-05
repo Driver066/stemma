@@ -22,6 +22,7 @@ import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
+import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
 import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
@@ -115,6 +116,10 @@ export function App() {
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [activePath, setActivePath] = useState<string | null>(null)
+  const onActiveFileChange = useCallback((path: string | null): void => {
+    setActivePath(path)
+    noteOpened(path)
+  }, [])
   const [notice, setNotice] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
@@ -182,6 +187,7 @@ export function App() {
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
+      openRecentList(info?.root ?? null)
       setWorkspace(info)
       setReady(true)
     })
@@ -202,6 +208,7 @@ export function App() {
       resetOwnFormulas()
       setNotice(null)
       setActivePath(null)
+      openRecentList(info.root)
       setWorkspace(info)
     }
   }, [])
@@ -300,6 +307,7 @@ export function App() {
           key={workspace.root}
           onClose={() => setSearching(false)}
           onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+          onOpenSettings={() => workspaceRef.current?.openSettings()}
         />
       )}
       {notice && (
@@ -354,7 +362,7 @@ export function App() {
               key={workspace.root}
               ref={workspaceRef}
               root={workspace.root}
-              onActiveFileChange={setActivePath}
+              onActiveFileChange={onActiveFileChange}
             />
             <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
           </main>

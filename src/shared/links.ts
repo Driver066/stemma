@@ -23,8 +23,11 @@ export interface WikiLink {
   alias: string | null
 }
 
-/** `[[target#heading|alias]]`, with `!` in front for an embed. */
-const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*)(?:#([^[\]\n|]*))?(?:\|([^[\]\n]*))?\]\]/g
+/**
+ * `[[target#heading|alias]]`, with `!` in front for an embed. In a table the
+ * bar may be escaped, `[[target\|alias]]`, as Obsidian asks.
+ */
+const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*?)(?:#([^[\]\n|]*?))?(?:\\?\|([^[\]\n]*))?\]\]/g
 
 /**
  * Replaces code (fenced blocks, indented blocks and inline spans) with
@@ -113,6 +116,16 @@ export function findMarkdownLinks(text: string): MarkdownLink[] {
     links.push({ from, to: from + address.length, address })
   }
   return links
+}
+
+/**
+ * The address of a picture on the web written as `![alt](https://…)`, or
+ * null if `text` is not one. The address may be in angle brackets and be
+ * followed by a title.
+ */
+export function webImageAddress(text: string): string | null {
+  const match = /^!\[[^\]\n]*\]\(\s*(?:<(https?:\/\/[^>\n]+)>|(https?:\/\/[^)\s]+))(?:\s+"[^"\n]*")?\s*\)$/i.exec(text)
+  return match ? (match[1] ?? match[2]) : null
 }
 
 const lower = (text: string): string => text.toLowerCase()

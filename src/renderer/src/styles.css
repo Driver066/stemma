@@ -234,6 +234,62 @@ button {
   padding: 4px;
 }
 
+.quick-open-filters {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.quick-open-kinds {
+  display: flex;
+  gap: 2px;
+}
+
+.quick-open-kind {
+  height: 22px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.quick-open-kind:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.quick-open-kind[aria-checked='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.quick-open-excluded {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.quick-open-exclude-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.quick-open-exclude-button:hover {
+  color: var(--accent);
+}
+
 .quick-open-heading {
   padding: 6px 8px 3px;
   color: var(--text-faint);
@@ -2487,7 +2543,9 @@ body.resizing-sidebar * {
   border-bottom: 1px solid var(--border);
   background: var(--chrome);
   white-space: nowrap;
-  overflow: hidden;
+  /* A narrow split puts the rest of the tools on a second row. */
+  flex-wrap: wrap;
+  row-gap: 4px;
   user-select: none;
 }
 
@@ -2947,4 +3005,86 @@ body.resizing-sidebar * {
 .nb-cell-tools button:hover {
   background: var(--hover);
   color: var(--text);
+}
+
+.pdf-separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.pdf-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pdf-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pdf-tool[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+}
+
+.pdf-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+}
+
+.pdf-color {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+  border-radius: 50%;
+}
+
+.pdf-color[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pdf-page-input {
+  width: auto;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+}
+
+.pdf-page-input:focus {
+  border-color: var(--accent);
+}
+
+/* While a marking tool is picked, the page takes the pen rather than selecting. */
+.pdf-panel[data-tool='ink'] .pdf-container {
+  cursor: crosshair;
+}
+
+/* pdf.js's toolbar of a selected mark: its icons sit inside their buttons. */
+.pdf-panel .editToolbar .basic::before {
+  display: block;
+  -webkit-mask-size: 16px 16px;
+  mask-size: 16px 16px;
+  -webkit-mask-position: 50% 50%;
+  mask-position: 50% 50%;
 }
