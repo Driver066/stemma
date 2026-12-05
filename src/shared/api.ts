@@ -5,6 +5,7 @@
  * use forward slashes. The renderer never sees or supplies absolute paths.
  */
 
+import type { RunEvent, RunRequest, RunTools } from './run'
 import type { Settings } from './settings'
 
 export interface WorkspaceInfo {
@@ -58,6 +59,10 @@ export type MenuCommand =
   | 'new-file'
   | 'settings'
   | 'quick-open'
+  | 'run'
+  | 'check'
+  | 'stop-run'
+  | 'toggle-output'
 
 export type EntryKind = 'file' | 'dir'
 
@@ -120,6 +125,19 @@ export interface StemmaApi {
     /** Subscribes to settings changes. Returns an unsubscribe function. */
     onChange(listener: (settings: Settings) => void): () => void
   }
+  run: {
+    /**
+     * Runs or checks code, after stopping a run that is still going.
+     * Resolves to the new run's id; what happens next arrives as events.
+     */
+    start(request: RunRequest): Promise<number>
+    stop(id: number): Promise<void>
+    /** Sends text to the input of a running program. Null ends its input. */
+    input(id: number, text: string | null): Promise<void>
+    /** The Python and C++ compiler that runs use with the current settings. */
+    tools(): Promise<RunTools>
+    onEvent(listener: (event: RunEvent) => void): () => void
+  }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
   /**
@@ -151,5 +169,10 @@ export const IPC = {
   menuCommand: 'menu:command',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
-  locale: 'app:locale'
+  locale: 'app:locale',
+  runStart: 'run:start',
+  runStop: 'run:stop',
+  runInput: 'run:input',
+  runTools: 'run:tools',
+  runEvent: 'run:event'
 } as const

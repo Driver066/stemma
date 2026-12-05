@@ -1,0 +1,205 @@
+/**
+ * Running code: a Python file, a C++ file, or a code block in a note. The
+ * main process starts the programs; this module holds what both sides need
+ * to agree on, and the parts that can be worked out without a process.
+ */
+
+export type RunLanguage = 'python' | 'cpp'
+
+/** `run` runs the program; `check` only looks for mistakes in the code. */
+export type RunAction = 'run' | 'check'
+
+export type RunSource =
+  /** A file of the workspace, run from the folder it is in. */
+  | { kind: 'file'; path: string }
+  /**
+   * A code block of a note, run from the note's folder. `line` is the line
+   * of the note, counted from 1, that holds the block's first line of code.
+   */
+  | { kind: 'block'; note: string; line: number; code: string }
+
+export interface RunRequest {
+  language: RunLanguage
+  action: RunAction
+  source: RunSource
+}
+
+/** The program that runs or compiles code of a language, as found on this computer. */
+export interface ToolInfo {
+  /** The command as configured or found, such as "python3". */
+  command: string
+  /** Where it is, or null if it could not be found. */
+  path: string | null
+  /** The first line of what it says about its version. */
+  version: string | null
+}
+
+export interface RunTools {
+  python: ToolInfo
+  cpp: ToolInfo
+}
+
+export type RunEvent =
+  /** A run began. `commands` are shown so that it is clear what ran. */
+  | { kind: 'start'; id: number; request: RunRequest; title: string }
+  /** A step of the run, such as compiling, as the command line it runs. */
+  | { kind: 'step'; id: number; command: string }
+  | { kind: 'output'; id: number; stream: 'stdout' | 'stderr'; text: string }
+  /** A message from Stemma itself about the run, already in the interface language. */
+  | { kind: 'note'; id: number; text: string; tone: 'info' | 'success' | 'error' }
+  /**
+   * The run is over. `code` is the program's exit code, or null if it was
+   * stopped, ended by a signal, or never started.
+   */
+  | { kind: 'end'; id: number; code: number | null; stopped: boolean; ms: number }
+
+/** The name a code block's code is saved under while it runs. */
+export const BLOCK_FILE: Record<RunLanguage, string> = {
+  python: 'block.py',
+  cpp: 'block.cpp'
+}
+
+/** What language a file is run as, from its name, or null if it cannot be run. */
+export function runLanguageOfFile(path: string): RunLanguage | null {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return null
+  const extension = name.slice(dot + 1).toLowerCase()
+  if (extension === 'py') return 'python'
+  if (extension === 'cpp' || extension === 'cc' || extension === 'cxx') return 'cpp'
+  return null
+}
+
+/** What language a code block is run as, from the word after its fence, or null. */
+export function runLanguageOfFence(info: string): RunLanguage | null {
+  const word = info.trim().split(/[\s{]/)[0].toLowerCase()
+  if (word === 'python' || word === 'py' || word === 'python3') return 'python'
+  if (word === 'cpp' || word === 'c++' || word === 'cc' || word === 'cxx') return 'cpp'
+  return null
+}
+
+/**
+ * Splits compiler options as a shell would for simple cases: on spaces,
+ * keeping text in single or double quotes together.
+ */
+export function splitArguments(text: string): string[] {
+  const args: string[] = []
+  let current = ''
+  let quote: string | null = null
+  let started = false
+  for (const char of text) {
+    if (quote) {
+      if (char === quote) quote = null
+      else current += char
+    } else if (char === '"' || char === "'") {
+      quote = char
+      started = true
+    } else if (/\s/.test(char)) {
+      if (started) args.push(current)
+      current = ''
+      started = false
+    } else {
+      current += char
+      started = true
+    }
+  }
+  if (started) args.push(current)
+  return args
+}
+
+/**
+ * Python code that reports the first syntax error of a file without running
+ * it: only the error, as Python shows it, and not where in this code it was found.
+ */
+export const PYTHON_CHECK =
+  'import sys, traceback\n' +
+  'with open(sys.argv[1], "rb") as file:\n' +
+  '    source = file.read()\n' +
+  'try:\n' +
+  '    compile(source, sys.argv[2], "exec", dont_inherit=True)\n' +
+  'except (SyntaxError, ValueError) as error:\n' +
+  '    sys.stderr.write("".join(traceback.format_exception_only(type(error), error)))\n' +
+  '    sys.exit(1)\n'
+
+export interface Step {
+  command: string
+  args: string[]
+}
+
+/**
+ * The commands for a run, in order. `file` is the code to run, as the
+ * commands should name it; `binary` is where a compiled program goes; and
+ * `shownName` is how a syntax check names the file in its messages.
+ */
+export function runSteps(options: {
+  language: RunLanguage
+  action: RunAction
+  tool: string
+  file: string
+  shownName: string
+  binary: string
+  cppFlags: string
+}): Step[] {
+  const { language, action, tool, file, binary } = options
+  if (language === 'python') {
+    return action === 'run'
+      ? [{ command: tool, args: ['-u', file] }]
+      : [{ command: tool, args: ['-c', PYTHON_CHECK, file, options.shownName] }]
+  }
+  const flags = splitArguments(options.cppFlags)
+  return action === 'run'
+    ? [
+        { command: tool, args: [...flags, file, '-o', binary] },
+        { command: binary, args: [] }
+      ]
+    : [{ command: tool, args: [...flags, '-fsyntax-only', file] }]
+}
+
+/** A command line as it can be shown, with arguments that need it quoted. */
+export function showCommand(step: Step): string {
+  const quote = (arg: string): string => {
+    if (arg.includes('\n')) return '…'
+    return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`
+  }
+  return [step.command, ...step.args].map(quote).join(' ')
+}
+
+/** A place in a file that a line of output points at. */
+export interface OutputLocation {
+  /** Where the place is mentioned in the text, so that it can be made a link. */
+  from: number
+  to: number
+  file: string
+  line: number
+  column?: number
+}
+
+/**
+ * Finds the places in the code that a line of output from Python or a C++
+ * compiler names, such as `File "a.py", line 3` or `a.cpp:3:5: error`.
+ */
+export function findLocations(text: string): OutputLocation[] {
+  const found: OutputLocation[] = []
+  // Not `File "<string>"` and the like, which name no file.
+  const python = /File "([^"<\n][^"\n]*)", line (\d+)/g
+  for (const match of text.matchAll(python)) {
+    found.push({
+      from: match.index,
+      to: match.index + match[0].length,
+      file: match[1],
+      line: Number(match[2])
+    })
+  }
+  const compiler = /^([^\s:][^:\n]*):(\d+):(?:(\d+):)? (?:fatal error|error|warning|note)/gm
+  for (const match of text.matchAll(compiler)) {
+    const end = match.index + match[1].length + 1 + match[2].length + (match[3] ? match[3].length + 1 : 0)
+    found.push({
+      from: match.index,
+      to: end,
+      file: match[1],
+      line: Number(match[2]),
+      ...(match[3] ? { column: Number(match[3]) } : {})
+    })
+  }
+  return found.sort((a, b) => a.from - b.from)
+}

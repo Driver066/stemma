@@ -8,7 +8,7 @@ import {
   indentUnit
 } from '@codemirror/language'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorState, Transaction } from '@codemirror/state'
+import { Compartment, EditorState, Prec, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
   drawSelection,
@@ -23,6 +23,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
+import { runLanguageOfFile } from '../../../shared/run'
+import type { RunAction, RunRequest } from '../../../shared/run'
+import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
+import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
@@ -39,6 +43,7 @@ import { editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { t } from '../i18n'
+import { startRun } from '../run/runs'
 import { getSettings, useSettings } from '../settings'
 
 /** Edits are saved this long after the last keystroke. */
@@ -79,7 +84,8 @@ function kindExtensions(
   kind: FileKind,
   language: Extension,
   mode: EditingMode,
-  title: Extension
+  title: Extension,
+  run: { note: Extension; file: Extension }
 ): Extension[] {
   const prose = isProse(kind)
   const settings = getSettings()
@@ -87,6 +93,7 @@ function kindExtensions(
   return [
     // First, so that its keys come before the ones for Markdown lists and quotes.
     kind === 'markdown' && settings.mathSnippets ? mathSnippets() : [],
+    kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : [],
     prose
       ? [EditorView.lineWrapping, kind === 'markdown' && settings.noteLineNumbers ? numbered : []]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
@@ -169,6 +176,51 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     })
   ).current
 
+  /** A code block of the note as a run request. */
+  const blockRequest = (block: CodeBlock, action: RunAction): RunRequest | null =>
+    block.language
+      ? {
+          language: block.language,
+          action,
+          source: { kind: 'block', note: currentPath(), line: block.codeLine, code: block.code }
+        }
+      : null
+
+  /** See `OpenDocument.runRequest`. */
+  const runRequest = (action: RunAction, codeLine?: number): RunRequest | null => {
+    const view = viewRef.current
+    const latest = currentPath()
+    const language = runLanguageOfFile(latest)
+    if (language) return { language, action, source: { kind: 'file', path: latest } }
+    if (!view || kindRef.current !== 'markdown') return null
+    const block =
+      codeLine === undefined
+        ? codeBlockAt(view.state, view.state.selection.main.head)
+        : codeBlockStartingAt(view.state, codeLine)
+    return block ? blockRequest(block, action) : null
+  }
+
+  const runExtensions = useRef({
+    note: codeRun({
+      run(block, action) {
+        const request = blockRequest(block, action)
+        if (request) void startRun(request)
+      }
+    }),
+    file: Prec.high(
+      keymap.of(
+        (['run', 'check'] as const).map((action) => ({
+          key: action === 'run' ? 'Mod-Enter' : 'Shift-Mod-Enter',
+          run: () => {
+            const request = runRequest(action)
+            if (request) void startRun(request)
+            return request !== null
+          }
+        }))
+      )
+    )
+  }).current
+
   /**
    * The file's path right now. A rename reaches the panel's own record at
    * once but `params` only with the next render, and that record is empty
@@ -188,7 +240,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           kindRef.current,
           languageRef.current,
           modeOf(api.id),
-          titleExtension
+          titleExtension,
+          runExtensions
         )
       )
     })
@@ -299,7 +352,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               effects: EditorView.scrollIntoView(from, { y: 'center' })
             })
             view.focus()
-          }
+          },
+          runRequest
         }
 
         view = new EditorView({
@@ -313,7 +367,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                   kind,
                   language,
                   modeOf(api.id),
-                  titleExtension
+                  titleExtension,
+                  runExtensions
                 )
               ),
               EditorView.updateListener.of((update) => {

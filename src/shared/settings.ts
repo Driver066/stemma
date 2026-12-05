@@ -25,6 +25,12 @@ export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
  */
 export const DEFAULT_MATCH_COLOR = '#5fbf6a'
 
+/** The options for compiling C++ that come with the app. */
+export const DEFAULT_CPP_FLAGS = '-std=c++17 -O2 -Wall'
+
+/** The longest text accepted for a command or for compiler options. */
+const MAX_COMMAND_LENGTH = 1000
+
 export interface Settings {
   /** The mode a note opens in. Switching mode in a tab is not remembered. */
   editingMode: EditingMode
@@ -46,6 +52,15 @@ export interface Settings {
    * into `^{2}`, and Tab moves on through a formula.
    */
   mathSnippets: boolean
+  /**
+   * The Python that runs Python code: a command such as `python3`, or a
+   * full path. Empty finds `python3` or `python` by itself.
+   */
+  pythonPath: string
+  /** The C++ compiler, as a command or a full path. Empty finds one by itself. */
+  cppCompiler: string
+  /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
+  cppFlags: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,7 +70,16 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineTitle: true,
   noteLineNumbers: false,
   matchColor: null,
-  mathSnippets: true
+  mathSnippets: true,
+  pythonPath: '',
+  cppCompiler: '',
+  cppFlags: DEFAULT_CPP_FLAGS
+}
+
+function text(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.length <= MAX_COMMAND_LENGTH && !value.includes('\n')
+    ? value
+    : fallback
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -86,6 +110,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         : typeof input.matchColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.matchColor)
           ? input.matchColor.toLowerCase()
           : base.matchColor,
-    mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets
+    mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
+    pythonPath: text(input.pythonPath, base.pythonPath),
+    cppCompiler: text(input.cppCompiler, base.cppCompiler),
+    cppFlags: text(input.cppFlags, base.cppFlags)
   }
 }

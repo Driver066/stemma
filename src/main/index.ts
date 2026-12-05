@@ -4,11 +4,13 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
+import type { RunEvent, RunRequest } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
 import type { Locale, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
+import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { watchWorkspace } from './watcher'
@@ -207,6 +209,38 @@ function registerIpc(): void {
     })
   )
 
+  ipcMain.handle(IPC.runStart, (event, request: unknown) => {
+    const valid = parseRunRequest(request)
+    const root = requireWorkspace()
+    const sender = event.sender
+    return startRun(valid, {
+      root,
+      resolve: (relPath) => localized(() => resolveExistingEntry(root, relPath)),
+      settings,
+      messages: {
+        notFound: (language, command) =>
+          t('run.notFound', { command, language: language === 'python' ? 'Python' : 'C++' }),
+        compiling: t('run.compiling'),
+        checkPassed: t('run.checkPassed'),
+        tooMuchOutput: t('run.tooMuchOutput'),
+        failedToStart: (message) => t('run.failedToStart', { message })
+      },
+      send: (runEvent: RunEvent) => {
+        if (!sender.isDestroyed()) sender.send(IPC.runEvent, runEvent)
+      }
+    })
+  })
+
+  ipcMain.handle(IPC.runStop, (_event, id: unknown) => {
+    if (typeof id === 'number') stopRun(id)
+  })
+
+  ipcMain.handle(IPC.runInput, (_event, id: unknown, text: unknown) => {
+    if (typeof id === 'number') sendInput(id, typeof text === 'string' ? text : null)
+  })
+
+  ipcMain.handle(IPC.runTools, () => findTools(settings))
+
   ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || !Array.isArray(items)) return null
@@ -262,6 +296,33 @@ async function localized<T>(operation: () => Promise<T>): Promise<T> {
     if (error instanceof WorkspaceError) throw new Error(t(`error.${error.code}`))
     throw error
   }
+}
+
+/** Checks a run request from the page, which crosses a process boundary. */
+function parseRunRequest(value: unknown): RunRequest {
+  const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const source = (typeof input.source === 'object' && input.source !== null
+    ? input.source
+    : {}) as Record<string, unknown>
+  const language = input.language === 'cpp' ? 'cpp' : input.language === 'python' ? 'python' : null
+  const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
+  if (!language || !action) throw new TypeError('Unknown language or action')
+  if (source.kind === 'file') {
+    return { language, action, source: { kind: 'file', path: asString(source.path) } }
+  }
+  if (source.kind === 'block' && typeof source.line === 'number') {
+    return {
+      language,
+      action,
+      source: {
+        kind: 'block',
+        note: asString(source.note),
+        line: source.line,
+        code: asString(source.code)
+      }
+    }
+  }
+  throw new TypeError('Unknown source')
 }
 
 function asString(value: unknown): string {
@@ -367,6 +428,32 @@ function buildMenu(): Menu {
               { role: 'reload', label: t('menu.reload') },
               { role: 'toggleDevTools', label: t('menu.devTools') }
             ] as MenuItemConstructorOptions[]))
+      ]
+    },
+    {
+      label: t('menu.run'),
+      submenu: [
+        {
+          label: t('menu.runCode'),
+          accelerator: 'F5',
+          click: () => sendMenuCommand('run')
+        },
+        {
+          label: t('menu.checkCode'),
+          accelerator: 'F6',
+          click: () => sendMenuCommand('check')
+        },
+        {
+          label: t('menu.stopRun'),
+          accelerator: 'Shift+F5',
+          click: () => sendMenuCommand('stop-run')
+        },
+        { type: 'separator' },
+        {
+          label: t('menu.toggleOutput'),
+          accelerator: 'CmdOrCtrl+J',
+          click: () => sendMenuCommand('toggle-output')
+        }
       ]
     },
     {
@@ -523,7 +610,10 @@ app.on('before-quit', () => {
   quitting = true
 })
 
-app.on('will-quit', () => stopWatching?.())
+app.on('will-quit', () => {
+  stopWatching?.()
+  stopAllRuns()
+})
 
 app.on('window-all-closed', () => {
   if (!isMac) app.quit()

@@ -1,0 +1,140 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorState } from '@codemirror/state'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  findLocations,
+  runLanguageOfFence,
+  runLanguageOfFile,
+  runSteps,
+  showCommand,
+  splitArguments
+} from '../../src/shared/run'
+
+vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
+const { codeBlockAt, codeBlocksIn, codeBlockStartingAt } = await import(
+  '../../src/renderer/src/editor/codeRun'
+)
+const { pathRewriter } = await import('../../src/main/runner')
+
+describe('what can run', () => {
+  it('knows Python and C++ files and fences', () => {
+    expect(runLanguageOfFile('a/b.py')).toBe('python')
+    expect(runLanguageOfFile('x.CPP')).toBe('cpp')
+    expect(runLanguageOfFile('x.cc')).toBe('cpp')
+    expect(runLanguageOfFile('x.h')).toBeNull()
+    expect(runLanguageOfFile('.py')).toBeNull()
+    expect(runLanguageOfFence('python')).toBe('python')
+    expect(runLanguageOfFence(' py title="x"')).toBe('python')
+    expect(runLanguageOfFence('c++')).toBe('cpp')
+    expect(runLanguageOfFence('cpp{.numberLines}')).toBe('cpp')
+    expect(runLanguageOfFence('js')).toBeNull()
+    expect(runLanguageOfFence('')).toBeNull()
+  })
+})
+
+describe('commands', () => {
+  it('splits options as a shell would', () => {
+    expect(splitArguments('-std=c++17  -O2 -Wall')).toEqual(['-std=c++17', '-O2', '-Wall'])
+    expect(splitArguments(`-I "my dir" -D'NAME=a b' ""`)).toEqual(['-I', 'my dir', '-DNAME=a b', ''])
+    expect(splitArguments('   ')).toEqual([])
+  })
+
+  it('compiles C++ and then runs the program', () => {
+    const steps = runSteps({
+      language: 'cpp',
+      action: 'run',
+      tool: 'g++',
+      file: 'a.cpp',
+      shownName: 'a.cpp',
+      binary: '/tmp/x/program',
+      cppFlags: '-std=c++20 -O2'
+    })
+    expect(steps).toEqual([
+      { command: 'g++', args: ['-std=c++20', '-O2', 'a.cpp', '-o', '/tmp/x/program'] },
+      { command: '/tmp/x/program', args: [] }
+    ])
+    const check = runSteps({
+      language: 'cpp',
+      action: 'check',
+      tool: 'g++',
+      file: 'a.cpp',
+      shownName: 'a.cpp',
+      binary: '',
+      cppFlags: ''
+    })
+    expect(check).toEqual([{ command: 'g++', args: ['-fsyntax-only', 'a.cpp'] }])
+  })
+
+  it('runs Python unbuffered, and checks it without running it', () => {
+    const base = { language: 'python', tool: 'python3', file: 'a.py', shownName: 'hw/a.py', binary: '', cppFlags: '' } as const
+    expect(runSteps({ ...base, action: 'run' })).toEqual([{ command: 'python3', args: ['-u', 'a.py'] }])
+    const [check] = runSteps({ ...base, action: 'check' })
+    expect(check.args[0]).toBe('-c')
+    expect(check.args.slice(2)).toEqual(['a.py', 'hw/a.py'])
+    expect(showCommand(check)).toBe('python3 -c … a.py hw/a.py')
+    expect(showCommand({ command: 'g++', args: ['my file.cpp', "it's"] })).toBe(
+      `g++ 'my file.cpp' 'it'\\''s'`
+    )
+  })
+})
+
+describe('places named in output', () => {
+  it('finds Python tracebacks', () => {
+    const text = 'Traceback (most recent call last):\n  File "hw/a.py", line 3, in <module>\n'
+    expect(findLocations(text)).toEqual([
+      { from: 37, to: 59, file: 'hw/a.py', line: 3 }
+    ])
+    expect(text.slice(37, 59)).toBe('File "hw/a.py", line 3')
+  })
+
+  it('finds compiler messages, with and without a column', () => {
+    const text = 'a.cpp: In function main:\na.cpp:3:5: error: x was not declared\nb.h:10: warning: odd\n'
+    const found = findLocations(text)
+    expect(found.map(({ file, line, column }) => [file, line, column])).toEqual([
+      ['a.cpp', 3, 5],
+      ['b.h', 10, undefined]
+    ])
+    expect(text.slice(found[0].from, found[0].to)).toBe('a.cpp:3:5')
+  })
+})
+
+describe('output paths', () => {
+  it('names files from the workspace and drops colors and the temporary folder', () => {
+    const rewrite = pathRewriter('/home/me/work', '/tmp/stemma-run-1')
+    expect(rewrite('File "/home/me/work/hw/a.py", line 1')).toBe('File "hw/a.py", line 1')
+    expect(rewrite('/tmp/stemma-run-1/block.cpp:2:1: \u001b[31merror\u001b[0m')).toBe('block.cpp:2:1: error')
+  })
+})
+
+describe('code blocks of a note', () => {
+  const state = (doc: string) =>
+    EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] })
+
+  it('finds blocks, their language and their code', () => {
+    const doc = 'Text\n\n```python\nx = 1\n\nprint(x)\n```\n\n```\nplain\n```\n'
+    const blocks = codeBlocksIn(state(doc))
+    expect(blocks.map((block) => [block.fenceLine, block.codeLine, block.language, block.code])).toEqual([
+      [3, 4, 'python', 'x = 1\n\nprint(x)\n'],
+      [9, 10, null, 'plain\n']
+    ])
+  })
+
+  it('takes away the quote marks and the indentation of a block in a quote or list', () => {
+    const quoted = state('> [!example]\n> ```cpp\n> int a;\n>\n>   int b;\n> ```\n')
+    expect(codeBlocksIn(quoted)[0].code).toBe('int a;\n\n  int b;\n')
+    const listed = state('- item\n\n  ```py\n  if x:\n      y()\n  ```\n')
+    expect(codeBlocksIn(listed)[0].code).toBe('if x:\n    y()\n')
+  })
+
+  it('finds the block at the cursor or by its first line of code', () => {
+    const doc = state('a\n```py\nprint(1)\n```\nb\n')
+    expect(codeBlockAt(doc, doc.doc.line(3).from)?.code).toBe('print(1)\n')
+    expect(codeBlockAt(doc, doc.doc.line(5).from)).toBeNull()
+    expect(codeBlockStartingAt(doc, 3)?.fenceLine).toBe(2)
+    expect(codeBlockStartingAt(doc, 4)).toBeNull()
+  })
+
+  it('runs an unclosed block to the end of the note', () => {
+    expect(codeBlocksIn(state('```py\nprint(1)\nprint(2)'))[0].code).toBe('print(1)\nprint(2)\n')
+  })
+})

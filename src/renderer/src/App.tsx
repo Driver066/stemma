@@ -10,7 +10,9 @@ import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument } from './editor/registry'
 import { bindTabs, notices } from './fileOps'
 import { t } from './i18n'
+import { OutputPanel } from './components/OutputPanel'
 import { QuickOpen } from './components/QuickOpen'
+import { runActive, stopRun, toggleOutput } from './run/runs'
 import { useSettings } from './settings'
 
 export function App() {
@@ -95,6 +97,16 @@ export function App() {
           case 'quick-open':
             setSearching(true)
             break
+          case 'run':
+          case 'check':
+            runActive(workspaceRef.current?.activeFile() ?? null, command)
+            break
+          case 'stop-run':
+            stopRun()
+            break
+          case 'toggle-output':
+            toggleOutput()
+            break
           case 'new-file':
             // The name is typed in the sidebar, so make sure it is showing.
             setSidebarVisible(true)
@@ -160,6 +172,7 @@ export function App() {
               root={workspace.root}
               onActiveFileChange={setActivePath}
             />
+            <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
           </main>
         </div>
       )}
