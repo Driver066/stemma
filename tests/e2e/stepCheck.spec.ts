@@ -93,3 +93,36 @@ test('writes that a symbol is positive into the problem’s Given callout', asyn
   await panel().getByText('last line').click()
   await expect(flagged()).toHaveCount(2)
 })
+
+const UNITS = [
+  '## Problem 3',
+  '',
+  '> [!given]',
+  '> $[m] = \\mathrm{kg}$, $[v] = LT^{-1}$, $[g] = LT^{-2}$, $[h] = L$',
+  '',
+  '$$',
+  'E = \\frac12 mv^2 + mgh',
+  '$$',
+  '',
+  '$$',
+  'W = \\frac12 mv^2 + mg',
+  '$$',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+test('marks what adds things of different units', async () => {
+  await fs.writeFile(path.join(workspace, 'units.md'), UNITS)
+  await treeItem('units.md').click()
+  const note = editor('units.md')
+  await note.getByText('last line').click()
+  const marked = note.locator('.cm-math-flagged')
+  await expect(marked).toHaveCount(1)
+  await expect(marked.first()).toContainText('W')
+  await marked.first().click()
+  const mark = note.locator('.cm-lintRange-error').first()
+  await expect(mark).toBeVisible()
+  await mark.hover()
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('Things with different units are added here: J and N.')
+})
