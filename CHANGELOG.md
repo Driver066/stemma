@@ -2,7 +2,12 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0 and 0.6.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0 and 0.6.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.6.1: Checking units
+
+- **Units in the working:** give units to symbols in a problem's `> [!given]` callout, as `[m] = \mathrm{kg}` or `[v] = LT^{-1}`, or with a value, as `g = 9.8\,\mathrm{m/s^2}`. Symbols defined from them take their units. A step whose two sides have different units, terms of different units added together, and a unit inside a function or an exponent are marked, like the step check, under the same setting and Ignore action.
+- **Sandbox:** a new folder 15 with a guide and a homework sample for the step check and the unit check.
 
 ## 0.6.0: Sandbox, step checking and themes
 
