@@ -6,6 +6,11 @@ import type { VectorNotation } from './formulas/model'
  * edited on the settings screen.
  */
 
+import { TEX_ENGINES, TEX_TOOLS } from './latex'
+import type { TexEngine, TexTool } from './latex'
+import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
+import type { TexProfile } from './texProfiles'
+
 /**
  * How a Markdown note is shown while editing.
  *
@@ -103,6 +108,18 @@ export interface Settings {
   cppCompiler: string
   /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
   cppFlags: string
+  /** What builds LaTeX documents. */
+  texTool: TexTool
+  /** The engine latexmk runs, unless a document asks for another with `% !TeX program`. */
+  texEngine: TexEngine
+  /** The command or full path of the build tool. Empty finds it by its name. */
+  texCommand: string
+  /** Whether a LaTeX document that was built builds again each time it is saved. */
+  texBuildOnSave: boolean
+  /** The ways of making a LaTeX file from a note, edited in the settings. */
+  texExportProfiles: TexProfile[]
+  /** The id of the profile that File > Export to LaTeX uses. */
+  texExportProfile: string
   /** How formulas from the library write vectors: `\vec{a}` or `\mathbf{a}`. */
   vectorNotation: VectorNotation
 }
@@ -127,6 +144,12 @@ export const DEFAULT_SETTINGS: Settings = {
   pythonPath: '',
   cppCompiler: '',
   cppFlags: DEFAULT_CPP_FLAGS,
+  texTool: 'latexmk',
+  texEngine: 'pdflatex',
+  texCommand: '',
+  texBuildOnSave: true,
+  texExportProfiles: DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile })),
+  texExportProfile: DEFAULT_TEX_PROFILES[0].id,
   vectorNotation: 'arrow'
 }
 
@@ -163,6 +186,8 @@ function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback
 export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
   const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const size = input.fontSize
+  const profiles =
+    input.texExportProfiles === undefined ? base.texExportProfiles : normalizeTexProfiles(input.texExportProfiles)
   return {
     editingMode: oneOf(EDITING_MODES, input.editingMode, base.editingMode),
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
@@ -194,6 +219,14 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     pythonPath: text(input.pythonPath, base.pythonPath),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
     cppFlags: text(input.cppFlags, base.cppFlags),
+    texTool: oneOf(TEX_TOOLS, input.texTool, base.texTool),
+    texEngine: oneOf(TEX_ENGINES, input.texEngine, base.texEngine),
+    texCommand: text(input.texCommand, base.texCommand),
+    texBuildOnSave: flag(input.texBuildOnSave, base.texBuildOnSave),
+    texExportProfiles: profiles,
+    texExportProfile: profiles.some((profile) => profile.id === input.texExportProfile)
+      ? (input.texExportProfile as string)
+      : profiles[0].id,
     vectorNotation: oneOf(VECTOR_NOTATIONS, input.vectorNotation, base.vectorNotation)
   }
 }

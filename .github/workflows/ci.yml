@@ -25,6 +25,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # LaTeX for the build tests: latexmk with TeX Live on Linux, Tectonic on the others.
+      - name: Install TeX Live
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended
+      - name: Install Tectonic
+        if: runner.os != 'Linux'
+        uses: wtfjoke/setup-tectonic@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run typecheck
       # The later steps run even when an earlier one fails, to show every failure at once.
       - run: npm test

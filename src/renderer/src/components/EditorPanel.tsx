@@ -28,6 +28,10 @@ import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { attachments } from '../editor/attachments'
+import { isTexFile } from '../../../shared/latex'
+import { buildAfterSave, buildTex } from '../latex/builds'
+import { texDiagnostics } from '../latex/diagnostics'
+import { showInPdf } from '../latex/sync'
 import { linkCompletion } from '../editor/linkCompletion'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -91,7 +95,7 @@ function kindExtensions(
   language: Extension,
   mode: EditingMode,
   title: Extension,
-  run: { note: Extension; file: Extension }
+  run: { note: Extension; file: Extension; tex: Extension }
 ): Extension[] {
   const prose = isProse(kind)
   const settings = getSettings()
@@ -101,9 +105,13 @@ function kindExtensions(
     kind === 'markdown' && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
       : insertionStops(),
-    kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : [],
+    kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
     prose
-      ? [EditorView.lineWrapping, kind === 'markdown' && settings.noteLineNumbers ? numbered : []]
+      ? [
+          EditorView.lineWrapping,
+          // LaTeX names its mistakes by line, so its files show the numbers.
+          (kind === 'markdown' && settings.noteLineNumbers) || kind === 'latex' ? numbered : []
+        ]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle ? title : [],
@@ -233,7 +241,32 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           }
         }))
       )
-    )
+    ),
+    tex: [
+      Prec.high(
+        keymap.of([
+          {
+            key: 'Mod-Enter',
+            run: () => {
+              const latest = currentPath()
+              if (!isTexFile(latest)) return false
+              void buildTex(latest)
+              return true
+            }
+          },
+          {
+            key: 'Mod-Alt-j',
+            run: (view) => {
+              const latest = currentPath()
+              if (!isTexFile(latest)) return false
+              void showInPdf(latest, view.state.doc.lineAt(view.state.selection.main.head).number)
+              return true
+            }
+          }
+        ])
+      ),
+      texDiagnostics(() => currentPath())
+    ]
   }).current
 
   /**
@@ -324,6 +357,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         languageRef.current = language
 
         let view: EditorView
+        let lastState: SaveState = 'saved'
         const saver = new DocumentSaver({
           getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
           write: (content, expectedMtimeMs) =>
@@ -331,6 +365,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
           onStateChange: (state, message) => {
+            // A save that went through builds a LaTeX document again.
+            if (state === 'saved' && lastState === 'saving') buildAfterSave(currentPath())
+            lastState = state
             setSaveState(state)
             setSaveError(message ?? null)
             updateStatus(openDocument, { saveState: state })

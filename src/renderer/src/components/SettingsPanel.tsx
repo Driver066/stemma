@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
+import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
+import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
+import type { CodeStyle, DisplayMathStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
+import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
 import type { RunTools, ToolInfo } from '../../../shared/run'
 import {
   DEFAULT_CPP_FLAGS,
@@ -23,7 +27,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 }
 
 /** The pages of the settings, in the order of the list on the left. */
-const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'shortcuts'] as const
+const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
@@ -32,6 +36,7 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   appearance: 'settings.appearance',
   math: 'settings.math',
   run: 'settings.run',
+  latex: 'settings.latex',
   shortcuts: 'settings.shortcuts'
 }
 
@@ -41,6 +46,7 @@ const ICONS: Record<Category, string> = {
   appearance: 'M2.5 13.5L6.5 3h1l4 10.5M4 9.5h7M12.5 13.5h1',
   math: 'M12 3H4l4.5 5L4 13h8',
   run: 'M5 3.5v9l7.5-4.5z',
+  latex: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
   shortcuts: 'M2 4.5h12v7H2zM4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6'
 }
 
@@ -122,6 +128,13 @@ function CategoryPage({ category }: { category: Category }) {
       return <MathSettings />
     case 'run':
       return <RunSettings />
+    case 'latex':
+      return (
+        <>
+          <LatexSettings />
+          <TexExportSettings />
+        </>
+      )
     case 'shortcuts':
       return <ShortcutList />
   }
@@ -471,6 +484,266 @@ function RunSettings() {
       </Group>
     </>
   )
+}
+
+/** The LaTeX build tool, as found with the current settings. */
+function useTexTool(tool: TexTool, command: string): TexToolInfo | null {
+  const [found, setFound] = useState<TexToolInfo | null>(null)
+  useEffect(() => {
+    let current = true
+    setFound(null)
+    const timer = setTimeout(() => {
+      void window.stemma.tex.tool().then((info) => {
+        if (current) setFound(info)
+      })
+    }, 400)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [tool, command])
+  return found
+}
+
+function LatexSettings() {
+  useLocale()
+  const settings = useSettings()
+  const tool = useTexTool(settings.texTool, settings.texCommand)
+  return (
+    <Group>
+      <Setting label={t('settings.texTool')} hint={t('settings.texTool.hint')}>
+        <select
+          aria-label={t('settings.texTool')}
+          value={settings.texTool}
+          onChange={(event) => void updateSettings({ texTool: event.target.value as TexTool })}
+        >
+          {TEX_TOOLS.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`settings.texTool.${choice}`)}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texCommand')} hint={t('settings.texCommand.hint')} stacked>
+        <input
+          type="text"
+          className="settings-text"
+          aria-label={t('settings.texCommand')}
+          value={settings.texCommand}
+          placeholder={settings.texTool}
+          spellCheck={false}
+          onChange={(event) => void updateSettings({ texCommand: event.target.value })}
+        />
+        <ToolStatus tool={tool ?? undefined} />
+      </Setting>
+      {settings.texTool === 'latexmk' && (
+        <Setting label={t('settings.texEngine')} hint={t('settings.texEngine.hint')}>
+          <select
+            aria-label={t('settings.texEngine')}
+            value={settings.texEngine}
+            onChange={(event) => void updateSettings({ texEngine: event.target.value as TexEngine })}
+          >
+            {TEX_ENGINES.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      )}
+      <Setting label={t('settings.texBuildOnSave')} hint={t('settings.texBuildOnSave.hint')}>
+        <Switch
+          label={t('settings.texBuildOnSave')}
+          checked={settings.texBuildOnSave}
+          onChange={(on) => void updateSettings({ texBuildOnSave: on })}
+        />
+      </Setting>
+    </Group>
+  )
+}
+
+/** A new id for a profile, unlike the others. */
+function newProfileId(profiles: readonly TexProfile[]): string {
+  for (let number = profiles.length + 1; ; number++) {
+    const id = `profile-${number}`
+    if (!profiles.some((profile) => profile.id === id)) return id
+  }
+}
+
+/** The export profiles of Markdown to LaTeX: which one File > Export to LaTeX uses, and what each does. */
+function TexExportSettings() {
+  useLocale()
+  const settings = useSettings()
+  const profiles = settings.texExportProfiles
+  const profile = profiles.find((candidate) => candidate.id === settings.texExportProfile) ?? profiles[0]
+  const builtIn = DEFAULT_TEX_PROFILES.find((candidate) => candidate.id === profile.id)
+  const change = (part: Partial<TexProfile>): void =>
+    void updateSettings({
+      texExportProfiles: profiles.map((candidate) => (candidate.id === profile.id ? { ...candidate, ...part } : candidate))
+    })
+  const duplicate = (): void => {
+    const id = newProfileId(profiles)
+    void updateSettings({
+      texExportProfiles: [...profiles, { ...profile, id, name: t('settings.texExport.copyName', { name: profile.name }) }],
+      texExportProfile: id
+    })
+  }
+  const remove = (): void => {
+    const rest = profiles.filter((candidate) => candidate.id !== profile.id)
+    if (rest.length > 0) void updateSettings({ texExportProfiles: rest, texExportProfile: rest[0].id })
+  }
+  const text = (key: 'name' | 'documentClass' | 'classOptions' | 'imageWidth', label: MessageKey, hint: MessageKey) => (
+    <Setting label={t(label)} hint={t(hint)} stacked>
+      <input
+        type="text"
+        className="settings-text"
+        aria-label={t(label)}
+        value={profile[key]}
+        spellCheck={false}
+        onChange={(event) => change({ [key]: event.target.value })}
+      />
+    </Setting>
+  )
+  return (
+    <Group title={t('settings.texExport')} hint={t('settings.texExport.hint')}>
+      <Setting label={t('settings.texExport.profile')} hint={t('settings.texExport.profile.hint')} stacked>
+        <div className="settings-profile">
+          <select
+            aria-label={t('settings.texExport.profile')}
+            value={profile.id}
+            onChange={(event) => void updateSettings({ texExportProfile: event.target.value })}
+          >
+            {profiles.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>
+                {candidate.name || candidate.id}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="settings-button" onClick={duplicate}>
+            {t('settings.texExport.duplicate')}
+          </button>
+          {builtIn && (
+            <button type="button" className="settings-button" onClick={() => change({ ...builtIn })}>
+              {t('settings.texExport.restore')}
+            </button>
+          )}
+          <button type="button" className="settings-button" disabled={profiles.length < 2} onClick={remove}>
+            {t('settings.texExport.delete')}
+          </button>
+        </div>
+      </Setting>
+      {text('name', 'settings.texExport.name', 'settings.texExport.name.hint')}
+      <Setting label={t('settings.texExport.standalone')} hint={t('settings.texExport.standalone.hint')}>
+        <Switch
+          label={t('settings.texExport.standalone')}
+          checked={profile.standalone}
+          onChange={(on) => change({ standalone: on })}
+        />
+      </Setting>
+      <Setting label={t('settings.texExport.program')} hint={t('settings.texExport.program.hint')}>
+        <select
+          aria-label={t('settings.texExport.program')}
+          value={profile.program}
+          onChange={(event) => change({ program: event.target.value as TexProgram })}
+        >
+          {TEX_PROGRAMS.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice === '' ? t('settings.texExport.program.default') : choice}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      {profile.standalone && (
+        <>
+          {text('documentClass', 'settings.texExport.documentClass', 'settings.texExport.documentClass.hint')}
+          {text('classOptions', 'settings.texExport.classOptions', 'settings.texExport.classOptions.hint')}
+          <Setting label={t('settings.texExport.preamble')} hint={t('settings.texExport.preamble.hint')} stacked>
+            <textarea
+              className="settings-textarea"
+              aria-label={t('settings.texExport.preamble')}
+              value={profile.preamble}
+              rows={10}
+              spellCheck={false}
+              onChange={(event) => change({ preamble: event.target.value })}
+            />
+          </Setting>
+          <Setting label={t('settings.texExport.title')} hint={t('settings.texExport.title.hint')}>
+            <Switch label={t('settings.texExport.title')} checked={profile.title} onChange={(on) => change({ title: on })} />
+          </Setting>
+        </>
+      )}
+      <Setting label={t('settings.texExport.headings')} hint={t('settings.texExport.headings.hint')} stacked>
+        <input
+          type="text"
+          className="settings-text"
+          aria-label={t('settings.texExport.headings')}
+          value={profile.headings.join(', ')}
+          spellCheck={false}
+          onChange={(event) =>
+            change({ headings: event.target.value.split(',').map((command) => command.trim().replace(/^\\/, '')).slice(0, 6) })
+          }
+        />
+      </Setting>
+      <Setting label={t('settings.texExport.numbered')} hint={t('settings.texExport.numbered.hint')}>
+        <Switch
+          label={t('settings.texExport.numbered')}
+          checked={profile.numbered}
+          onChange={(on) => change({ numbered: on })}
+        />
+      </Setting>
+      <Setting label={t('settings.texExport.displayMath')} hint={t('settings.texExport.displayMath.hint')}>
+        <select
+          aria-label={t('settings.texExport.displayMath')}
+          value={profile.displayMath}
+          onChange={(event) => change({ displayMath: event.target.value as DisplayMathStyle })}
+        >
+          {DISPLAY_MATH_STYLES.map((choice) => (
+            <option key={choice} value={choice}>
+              {DISPLAY_MATH_NAMES[choice]}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texExport.code')} hint={t('settings.texExport.code.hint')}>
+        <select
+          aria-label={t('settings.texExport.code')}
+          value={profile.code}
+          onChange={(event) => change({ code: event.target.value as CodeStyle })}
+        >
+          {CODE_STYLES.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texExport.lineBreaks')} hint={t('settings.texExport.lineBreaks.hint')}>
+        <Switch
+          label={t('settings.texExport.lineBreaks')}
+          checked={profile.keepLineBreaks}
+          onChange={(on) => change({ keepLineBreaks: on })}
+        />
+      </Setting>
+      {text('imageWidth', 'settings.texExport.imageWidth', 'settings.texExport.imageWidth.hint')}
+      <Setting label={t('settings.texExport.callouts')} hint={t('settings.texExport.callouts.hint')} stacked>
+        <textarea
+          className="settings-textarea"
+          aria-label={t('settings.texExport.callouts')}
+          value={profile.callouts}
+          rows={6}
+          spellCheck={false}
+          onChange={(event) => change({ callouts: event.target.value })}
+        />
+      </Setting>
+    </Group>
+  )
+}
+
+const DISPLAY_MATH_NAMES: Record<DisplayMathStyle, string> = {
+  brackets: '\\[ … \\]',
+  'equation*': '\\begin{equation*}',
+  equation: '\\begin{equation}',
+  dollars: '$$ … $$'
 }
 
 /**

@@ -17,6 +17,8 @@ import {
 import type { OutputItem, RunView } from '../run/runs'
 import { showTerminal as showTerminalView } from '../terminal/terminals'
 import { TerminalTabs, TerminalView } from './TerminalView'
+import { LatexHeader, LatexView } from './LatexView'
+import { useBuilds } from '../latex/builds'
 
 const HEIGHT_KEY = 'stemma.outputHeight'
 const MIN_HEIGHT = 80
@@ -127,6 +129,7 @@ function Item({
 export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: RevealTarget): void }) {
   useLocale()
   const { open, view, run } = useOutput()
+  const { latest: latestBuild } = useBuilds()
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
@@ -167,13 +170,13 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   }
 
   const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run'
-  const viewTab = (name: 'output' | 'terminal', label: string): ReactNode => (
+  const viewTab = (name: 'output' | 'terminal' | 'latex', label: string): ReactNode => (
     <button
       type="button"
       role="tab"
       className="panel-tab"
       aria-selected={view === name}
-      onClick={() => (name === 'terminal' ? showTerminalView() : showPanel('output'))}
+      onClick={() => (name === 'terminal' ? showTerminalView() : showPanel(name))}
     >
       {label}
     </button>
@@ -186,6 +189,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
         <div className="panel-tabs" role="tablist">
           {viewTab('output', t('output.title'))}
           {viewTab('terminal', t('terminal.title'))}
+          {(latestBuild !== null || view === 'latex') && viewTab('latex', t('tex.title'))}
         </div>
         {view === 'output' && run && <span className="output-name">{run.title}</span>}
         {view === 'output' && run && (
@@ -194,7 +198,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           </span>
         )}
         {view === 'terminal' && <TerminalTabs />}
-        <span className="output-spacer" />
+        {view === 'latex' ? <LatexHeader /> : <span className="output-spacer" />}
         {view === 'output' && (run?.running ? (
           <button type="button" className="output-button" onClick={stopRun}>
             {t('output.stop')}
@@ -224,6 +228,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
         </button>
       </header>
       {view === 'terminal' && <TerminalView />}
+      {view === 'latex' && <LatexView onOpenFile={onOpenFile} />}
       <pre
         ref={body}
         hidden={view !== 'output'}

@@ -8,6 +8,8 @@
 import type { Formula } from './formulas/model'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { RunEvent, RunRequest, RunTools } from './run'
+import type { TexEvent, TexToolInfo } from './latex'
+import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
 import type { ImportedSnippets, SnippetCall, UserSnippets } from './userSnippets'
@@ -71,6 +73,7 @@ export type MenuCommand =
   | 'toggle-terminal'
   | 'formulas'
   | 'export-pdf'
+  | 'export-tex'
   | 'evaluate-math'
 
 export type EntryKind = 'file' | 'dir'
@@ -191,6 +194,29 @@ export interface StemmaApi {
     tools(): Promise<RunTools>
     onEvent(listener: (event: RunEvent) => void): () => void
   }
+  tex: {
+    /**
+     * Builds the LaTeX document that the file at `path` belongs to. Resolves
+     * to the build's id; how it went arrives as events. `manual` is false for
+     * a build that a save started.
+     */
+    build(path: string, manual?: boolean): Promise<number>
+    /** Stops the build of the document at `root`. */
+    stop(root: string): Promise<void>
+    /** The build tool that the current settings use. */
+    tool(): Promise<TexToolInfo>
+    /**
+     * Where a line of a LaTeX file is in the PDF of its document, from the
+     * last build: the PDF's path, the page and the rectangles to mark.
+     */
+    toPdf(path: string, line: number): Promise<(PdfPlace & { pdf: string }) | null>
+    /**
+     * The line of the source that a point on a page of a built PDF comes
+     * from. `x` and `y` are in PDF points from the page's top left corner.
+     */
+    toSource(pdf: string, page: number, x: number, y: number): Promise<{ path: string; line: number } | null>
+    onEvent(listener: (event: TexEvent) => void): () => void
+  }
   formulas: {
     /**
      * The user's own formulas: the `[!formula]` callouts in the notes of the
@@ -282,5 +308,11 @@ export const IPC = {
   runInput: 'run:input',
   runTools: 'run:tools',
   runEvent: 'run:event',
+  texBuild: 'tex:build',
+  texStop: 'tex:stop',
+  texTool: 'tex:tool',
+  texToPdf: 'tex:to-pdf',
+  texToSource: 'tex:to-source',
+  texEvent: 'tex:event',
   formulasScan: 'formulas:scan'
 } as const

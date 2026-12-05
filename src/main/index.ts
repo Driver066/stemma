@@ -12,6 +12,9 @@ import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { findTools, sendInput, startRun, stopAllRuns, stopRun } from './runner'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, texToPdf, texToSource } from './latex'
+import type { TexContext } from './latex'
+import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
@@ -327,6 +330,46 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
 
+  /** What LaTeX builds need to know, sending their events to `sender`. */
+  const texContext = (sender: Electron.WebContents): TexContext => {
+    const root = requireWorkspace()
+    return {
+      root,
+      settings,
+      buildBase: path.join(app.getPath('userData'), 'latex-build'),
+      resolve: (relPath) => localized(() => resolveInside(root, relPath)),
+      messages: {
+        notFound: (command) => t('tex.notFound', { command }),
+        rootNotFound: (file) => t('tex.rootNotFound', { file }),
+        failedToStart: (message) => t('run.failedToStart', { message })
+      },
+      send: (texEvent: TexEvent) => {
+        if (!sender.isDestroyed()) sender.send(IPC.texEvent, texEvent)
+      }
+    }
+  }
+
+  ipcMain.handle(IPC.texBuild, (event, file: unknown, manual: unknown) =>
+    buildTex(asString(file), texContext(event.sender), manual !== false)
+  )
+
+  ipcMain.handle(IPC.texToPdf, (event, file: unknown, line: unknown) =>
+    texToPdf(asString(file), asNumber(line), texContext(event.sender)).catch(() => null)
+  )
+
+  ipcMain.handle(IPC.texToSource, (event, pdf: unknown, page: unknown, x: unknown, y: unknown) =>
+    texToSource(asString(pdf), asNumber(page), asNumber(x), asNumber(y), texContext(event.sender)).catch(() => null)
+  )
+
+  ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
+    if (typeof root !== 'string') return
+    const workspace = requireWorkspace()
+    const absolute = await localized(() => resolveInside(workspace, root)).catch(() => null)
+    if (absolute) stopTexBuild(absolute)
+  })
+
+  ipcMain.handle(IPC.texTool, () => findTexTool(settings))
+
   ipcMain.handle(IPC.terminalCreate, (event, cols: unknown, rows: unknown) => {
     // The terminals live in the panel of an open folder.
     if (workspaceRoot === null) throw new Error('No folder is open.')
@@ -499,6 +542,11 @@ function parseRunRequest(value: unknown): RunRequest {
   throw new TypeError('Unknown source')
 }
 
+function asNumber(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Expected a number')
+  return value
+}
+
 function asString(value: unknown): string {
   if (typeof value !== 'string') throw new TypeError('Expected a string')
   return value
@@ -565,6 +613,10 @@ function buildMenu(): Menu {
         {
           label: t('menu.exportPdf'),
           click: () => sendMenuCommand('export-pdf')
+        },
+        {
+          label: t('menu.exportTex'),
+          click: () => sendMenuCommand('export-tex')
         },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
@@ -873,6 +925,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
+  stopAllTexBuilds()
   killAllTerminals()
   stopServers()
 })

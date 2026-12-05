@@ -23,9 +23,9 @@ Stemma 把公式和函数当成可以搜索、插入和复用的对象，并且�
 - Obsidian LaTeX Suite 风格的 snippet（已完成：默认 snippet 集、自定义 snippet、从 LaTeX Suite 导入）
 - Obsidian 写法的 callout，另有定理、定义、证明等类型，可以折叠和嵌套（已完成）
 - 能直接打开 Obsidian 库：笔记间的 `[[双链]]` 可以点击跳转、输入时补全，笔记改名或移动时链接跟着更新（已完成）；正文里显示嵌入图片，粘贴或拖入的图片存进附件文件夹（已完成）；图片和 PDF 在标签页里打开，PDF 可以搜索、可以和笔记并排（已完成）；按渲染效果把笔记导出为 PDF，在“文件 > 导出为 PDF”（已完成）
-- 可配置的 Markdown 转 LaTeX，导出配置在设置界面里修改
+- 可配置的 Markdown 转 LaTeX，导出配置在设置界面里修改（已完成：“文件 > 导出为 LaTeX”把笔记写成旁边的 `.tex` 文件并在旁边打开，可以直接编译；导出方案可以设置文档类、导言区和引擎、每级标题对应的命令、块公式和代码块的写法、每种 callout 对应的环境；内置两个方案：英文 article，和用 ctex、XeLaTeX 的中文文章）
 - 可以自由拆分和排列的并排面板，例如左边写 Markdown，右边显示生成的 LaTeX 或编译好的 PDF
-- 完整的 `.tex` 编辑和编译，可以选择编译引擎
+- 完整的 `.tex` 编辑和编译，可以选择编译引擎（已完成：按 Cmd/Ctrl+Enter 用 latexmk 或 Tectonic 编译，PDF 在源码旁边打开，每次保存后跟着更新，错误和警告标在对应行上，并在下方面板列出；支持 `% !TeX root` 和 `% !TeX program`；按 Opt+Cmd+J（Ctrl+Alt+J）或编译按钮旁的按钮，在 PDF 里显示光标所在的行，在 PDF 上按住 Cmd/Ctrl 点击，打开它对应的源码行，用的是 SyncTeX）
 
 **公式库**
 

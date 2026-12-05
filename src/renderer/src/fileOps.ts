@@ -23,9 +23,16 @@ import { getSettings } from './settings'
 export interface TabsHandle {
   /**
    * Opens a file in a tab, or brings its tab to the front if it is already
-   * open. With `target`, also goes to that place in the file.
+   * open. With `target`, also goes to that place in the file. With
+   * `awayFrom`, a new tab goes in another group than that file's tab, so
+   * that it does not cover it.
    */
-  openFile(path: string, target?: RevealTarget): void
+  openFile(path: string, target?: RevealTarget, awayFrom?: string): void
+  /**
+   * Opens a file in a split beside the tab of `beside`, leaving that tab in
+   * front. A file that is open already is brought to the front of its group.
+   */
+  openBeside(path: string, beside: string): void
   movePath(from: string, to: string): void
   closePath(path: string): void
 }
@@ -36,9 +43,14 @@ export function bindTabs(getTabs: () => TabsHandle | null): void {
   tabs = getTabs
 }
 
+/** Opens a file beside another; see `TabsHandle.openBeside`. */
+export function openPathBeside(path: string, beside: string): void {
+  tabs()?.openBeside(path, beside)
+}
+
 /** Opens a file in a tab; see `TabsHandle.openFile`. */
-export function openPath(path: string, target?: RevealTarget): void {
-  tabs()?.openFile(path, target)
+export function openPath(path: string, target?: RevealTarget, awayFrom?: string): void {
+  tabs()?.openFile(path, target, awayFrom)
 }
 
 /** Messages for the notice bar at the top of the window. */
