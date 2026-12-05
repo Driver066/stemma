@@ -67,6 +67,10 @@ jobs:
           xcrun actool --version
       - run: npm ci
       - run: npm run package
+        env:
+          # electron-builder skips signing for pull requests; the Mac app is
+          # signed ad hoc, with no secret, and must be or it will not open.
+          CSC_FOR_PULL_REQUEST: 'true'
       - uses: actions/upload-artifact@v4
         with:
           name: Stemma-${{ runner.os }}
