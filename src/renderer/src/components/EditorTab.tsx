@@ -1,5 +1,5 @@
 import type { IDockviewPanelHeaderProps } from 'dockview-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { baseName } from '../../../shared/paths'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -9,8 +9,24 @@ import { FileIcon } from './FileIcon'
  * A tab: file icon, name, and one control that is a dot while the document
  * has unsaved changes and a close button otherwise and on hover.
  */
-export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: string; url?: string }>) {
+export function EditorTab({
+  api,
+  containerApi,
+  params,
+  tabLocation
+}: IDockviewPanelHeaderProps<{ path?: string; url?: string }>) {
   useLocale()
+  const root = useRef<HTMLDivElement>(null)
+  // The list of tabs that do not fit is built once when it opens, so a tab
+  // closed from it takes its own row out.
+  useEffect(() => {
+    if (tabLocation !== 'headerOverflow') return
+    const subscription = containerApi.onDidRemovePanel((panel) => {
+      if (panel.id === api.id) removeOverflowRow(root.current)
+    })
+    return () => subscription.dispose()
+  }, [api, containerApi, tabLocation])
+
   // The path changes when the file is renamed. A tab without one is not a
   // file, for example the settings.
   const [path, setPath] = useState(params.path ?? null)
@@ -38,6 +54,7 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
 
   return (
     <div
+      ref={root}
       className="editor-tab"
       data-unsaved={unsaved}
       title={path ?? (params.url || name)}
@@ -67,6 +84,24 @@ export function EditorTab({ api, params }: IDockviewPanelHeaderProps<{ path?: st
       </button>
     </div>
   )
+}
+
+/**
+ * Takes a closed tab's row out of the open overflow list, and hides the list
+ * once no row is left in it.
+ */
+function removeOverflowRow(element: HTMLElement | null): void {
+  const row = element?.closest('.dv-tab')
+  const list = row?.closest('.dv-tabs-overflow-container')
+  if (!row || !list) return
+  row.remove()
+  if (list.querySelector('.dv-tab') !== null) return
+  // The list sits in a wrapper of its own. With the wrapper gone the list is
+  // closed for good the next time dockview would close it, by a press
+  // elsewhere or Escape, which then has nothing left to remove.
+  const wrapper = list.parentElement
+  if (wrapper !== null && wrapper.childElementCount === 1) wrapper.remove()
+  else list.remove()
 }
 
 /** An open book, for the documentation. */
