@@ -28,6 +28,14 @@ describe('what can run', () => {
     expect(runLanguageOfFence('c++')).toBe('cpp')
     expect(runLanguageOfFence('cpp{.numberLines}')).toBe('cpp')
     expect(runLanguageOfFence('js')).toBeNull()
+  })
+
+  it('knows C files and fences apart from C++', () => {
+    expect(runLanguageOfFile('hw/a.c')).toBe('c')
+    expect(runLanguageOfFile('A.C')).toBe('c')
+    expect(runLanguageOfFence('c')).toBe('c')
+    expect(runLanguageOfFence('C {.numberLines}')).toBe('c')
+    expect(runLanguageOfFence('csharp')).toBeNull()
     expect(runLanguageOfFence('')).toBeNull()
   })
 })
@@ -74,6 +82,35 @@ describe('commands', () => {
       includeDir: '/notes'
     })
     expect(block[0].args).toEqual(['-O2', '-iquote', '/notes', '-fsyntax-only', '/tmp/x/block.cpp'])
+  })
+
+  it('compiles C with its own options and the math library', () => {
+    const steps = runSteps({
+      language: 'c',
+      action: 'run',
+      tool: 'gcc',
+      file: 'a.c',
+      shownName: 'a.c',
+      binary: '/tmp/x/program',
+      cppFlags: '-std=c++20',
+      cFlags: '-std=c17 -O2'
+    })
+    expect(steps).toEqual([
+      { command: 'gcc', args: ['-std=c17', '-O2', 'a.c', '-o', '/tmp/x/program', '-lm'] },
+      { command: '/tmp/x/program', args: [] }
+    ])
+    const check = runSteps({
+      language: 'c',
+      action: 'check',
+      tool: 'gcc',
+      file: '/tmp/x/block.c',
+      shownName: 'block.c',
+      binary: '',
+      cppFlags: '-std=c++20',
+      cFlags: '-Wall',
+      includeDir: '/notes'
+    })
+    expect(check).toEqual([{ command: 'gcc', args: ['-Wall', '-iquote', '/notes', '-fsyntax-only', '/tmp/x/block.c'] }])
   })
 
   it('runs Python unbuffered, and checks it without running it', () => {

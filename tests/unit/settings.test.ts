@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
-import { DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
+import { DEFAULT_C_FLAGS, DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 
 describe('normalizeSettings', () => {
@@ -34,6 +34,8 @@ describe('normalizeSettings', () => {
       pythonPath: '/opt/miniconda3/bin/python',
       cppCompiler: 'g++-14',
       cppFlags: '-std=c++20 -O0 -g',
+      cCompiler: 'gcc-14',
+      cFlags: '-std=c11 -g',
       texTool: 'tectonic',
       texEngine: 'xelatex',
       texCommand: '/opt/bin/tectonic',
@@ -63,10 +65,12 @@ describe('normalizeSettings', () => {
   })
 
   it('refuses commands that are not one line of text', () => {
-    const settings = normalizeSettings({ pythonPath: 'python3\nrm', cppCompiler: 3, cppFlags: '' })
+    const settings = normalizeSettings({ pythonPath: 'python3\nrm', cppCompiler: 3, cppFlags: '', cCompiler: 'gcc\nrm', cFlags: 4 })
     expect(settings.pythonPath).toBe('')
     expect(settings.cppCompiler).toBe('')
     expect(settings.cppFlags).toBe('')
+    expect(settings.cCompiler).toBe('')
+    expect(settings.cFlags).toBe(DEFAULT_C_FLAGS)
   })
 
   it('replaces invalid values one by one and drops unknown keys', () => {

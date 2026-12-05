@@ -43,6 +43,7 @@ export const DEFAULT_MATCH_COLOR = '#5fbf6a'
 
 /** The options for compiling C++ that come with the app. */
 export const DEFAULT_CPP_FLAGS = '-std=c++17 -O2 -Wall'
+export const DEFAULT_C_FLAGS = '-std=c17 -O2 -Wall'
 
 export { VECTOR_NOTATIONS }
 export type { VectorNotation }
@@ -108,6 +109,10 @@ export interface Settings {
   cppCompiler: string
   /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
   cppFlags: string
+  /** The C compiler, as a command or a full path. Empty finds one by itself. */
+  cCompiler: string
+  /** The options for compiling C, such as `-std=c17 -O2 -Wall`. */
+  cFlags: string
   /** What builds LaTeX documents. */
   texTool: TexTool
   /** The engine latexmk runs, unless a document asks for another with `% !TeX program`. */
@@ -144,6 +149,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pythonPath: '',
   cppCompiler: '',
   cppFlags: DEFAULT_CPP_FLAGS,
+  cCompiler: '',
+  cFlags: DEFAULT_C_FLAGS,
   texTool: 'latexmk',
   texEngine: 'pdflatex',
   texCommand: '',
@@ -219,6 +226,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     pythonPath: text(input.pythonPath, base.pythonPath),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
     cppFlags: text(input.cppFlags, base.cppFlags),
+    cCompiler: text(input.cCompiler, base.cCompiler),
+    cFlags: text(input.cFlags, base.cFlags),
     texTool: oneOf(TEX_TOOLS, input.texTool, base.texTool),
     texEngine: oneOf(TEX_ENGINES, input.texEngine, base.texEngine),
     texCommand: text(input.texCommand, base.texCommand),

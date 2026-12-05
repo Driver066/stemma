@@ -1,4 +1,8 @@
 import { EventEmitter } from 'node:events'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { PassThrough } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
@@ -26,7 +30,7 @@ vi.mock('node:child_process', async (original) => ({
   }
 }))
 
-const { fallbackFlags, startServer, stopServer, stopServers } = await import('../../src/main/languageServers')
+const { cCommand, fallbackFlags, sendToServer, startServer, stopServer, stopServers } = await import('../../src/main/languageServers')
 
 type FakeChild = EventEmitter & { stdin: PassThrough; kill: ReturnType<typeof vi.fn> }
 
@@ -58,6 +62,64 @@ describe('fallbackFlags', () => {
       '/a b/c'
     ])
     expect(fallbackFlags('-O2 -I')).toEqual(['-std=c++17'])
+  })
+
+  it('gives C files a C standard', () => {
+    expect(fallbackFlags('-O2 -Iinc', '-std=c17')).toEqual(['-std=c17', '-Iinc'])
+    expect(cCommand('/w/hw/a.c', '-std=c11 -Wall -DN=3')).toEqual({
+      workingDirectory: '/w/hw',
+      compilationCommand: ['clang', '-xc', '-std=c11', '-DN=3', '/w/hw/a.c']
+    })
+  })
+})
+
+describe('sendToServer', () => {
+  beforeEach(() => {
+    stopServers()
+    children.spawned.length = 0
+    runner.locate.mockReset()
+  })
+
+  function written(child: FakeChild): unknown[] {
+    const text = String(child.stdin.read() ?? '')
+    return text
+      .split(/Content-Length: \d+\r\n\r\n/)
+      .filter(Boolean)
+      .map((body) => JSON.parse(body) as unknown)
+  }
+
+  function didOpen(file: string): string {
+    return JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'textDocument/didOpen',
+      params: { textDocument: { uri: pathToFileURL(file).href, languageId: 'cpp', version: 1, text: '' } }
+    })
+  }
+
+  it('tells clangd to read a C file as C, unless the folder says how to compile it', async () => {
+    runner.locate.mockResolvedValue('/usr/bin/clangd')
+    const root = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
+    mkdirSync(path.join(root, 'hw'))
+    mkdirSync(path.join(root, 'built'))
+    writeFileSync(path.join(root, 'built', 'compile_flags.txt'), '-std=c99\n')
+    await startServer('cpp', host(root))
+    const child = children.spawned[0] as FakeChild
+
+    const file = path.join(root, 'hw', 'a.c')
+    sendToServer('cpp', didOpen(file))
+    const [change, open] = written(child) as [{ method: string; params: { settings: unknown } }, { method: string }]
+    expect(change.method).toBe('workspace/didChangeConfiguration')
+    expect(change.params.settings).toEqual({
+      compilationDatabaseChanges: { [file]: cCommand(file, DEFAULT_SETTINGS.cFlags) }
+    })
+    expect(open.method).toBe('textDocument/didOpen')
+
+    sendToServer('cpp', didOpen(path.join(root, 'hw', 'b.cpp')))
+    sendToServer('cpp', didOpen(path.join(root, 'built', 'c.c')))
+    expect((written(child) as { method: string }[]).map((message) => message.method)).toEqual([
+      'textDocument/didOpen',
+      'textDocument/didOpen'
+    ])
   })
 })
 

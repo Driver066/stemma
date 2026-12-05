@@ -205,3 +205,13 @@ test('suggests C++ members through clangd when it is installed, and says so in t
   await expect(page.locator('.settings-servers')).toContainText('Python: pyright, built in')
   await expect(page.locator('.settings-servers')).toContainText(clangd === null ? 'clangd not found' : `clangd at ${clangd}`)
 })
+
+test('reads a C file as C through clangd, with the C options', async () => {
+  test.setTimeout(90000)
+  const clangd = await page.evaluate(() => window.stemma.languageServer.find('cpp'))
+  test.skip(clangd === null, 'clangd is not installed')
+  // `new` is a name in C but not in C++, so the members only come when the file is read as C.
+  await open('shape.c', '#include <math.h>\n\nstruct point { double x, y; };\n\nint main(void) {\n    struct point new = {3, 4};\n    ')
+  await page.keyboard.type('new.')
+  await serverSuggests('shape.c', /^x/)
+})

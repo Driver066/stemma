@@ -1,10 +1,13 @@
 /**
- * Running code: a Python file, a C++ file, or a code block in a note. The
+ * Running code: a Python, C or C++ file, or a code block in a note. The
  * main process starts the programs; this module holds what both sides need
  * to agree on, and the parts that can be worked out without a process.
  */
 
-export type RunLanguage = 'python' | 'cpp'
+export type RunLanguage = 'python' | 'cpp' | 'c'
+
+/** How each language is named to the user. */
+export const LANGUAGE_NAMES: Record<RunLanguage, string> = { python: 'Python', cpp: 'C++', c: 'C' }
 
 /** `run` runs the program; `check` only looks for mistakes in the code. */
 export type RunAction = 'run' | 'check'
@@ -37,6 +40,7 @@ export interface ToolInfo {
 export interface RunTools {
   python: ToolInfo
   cpp: ToolInfo
+  c: ToolInfo
 }
 
 export type RunEvent =
@@ -56,7 +60,8 @@ export type RunEvent =
 /** The name a code block's code is saved under while it runs. */
 export const BLOCK_FILE: Record<RunLanguage, string> = {
   python: 'block.py',
-  cpp: 'block.cpp'
+  cpp: 'block.cpp',
+  c: 'block.c'
 }
 
 /** What language a file is run as, from its name, or null if it cannot be run. */
@@ -67,6 +72,7 @@ export function runLanguageOfFile(path: string): RunLanguage | null {
   const extension = name.slice(dot + 1).toLowerCase()
   if (extension === 'py') return 'python'
   if (extension === 'cpp' || extension === 'cc' || extension === 'cxx') return 'cpp'
+  if (extension === 'c') return 'c'
   return null
 }
 
@@ -75,6 +81,7 @@ export function runLanguageOfFence(info: string): RunLanguage | null {
   const word = info.trim().split(/[\s{]/)[0].toLowerCase()
   if (word === 'python' || word === 'py' || word === 'python3') return 'python'
   if (word === 'cpp' || word === 'c++' || word === 'cc' || word === 'cxx') return 'cpp'
+  if (word === 'c') return 'c'
   return null
 }
 
@@ -139,6 +146,8 @@ export function runSteps(options: {
   shownName: string
   binary: string
   cppFlags: string
+  /** The options for compiling C. */
+  cFlags?: string
   /** A folder where the compiler also looks for `#include "..."` files. */
   includeDir?: string
 }): Step[] {
@@ -149,12 +158,14 @@ export function runSteps(options: {
       : [{ command: tool, args: ['-c', PYTHON_CHECK, file, options.shownName] }]
   }
   const flags = [
-    ...splitArguments(options.cppFlags),
+    ...splitArguments(language === 'c' ? (options.cFlags ?? '') : options.cppFlags),
     ...(options.includeDir ? ['-iquote', options.includeDir] : [])
   ]
+  // C programs that use <math.h> need its library, which C++ links by itself.
+  const libraries = language === 'c' ? ['-lm'] : []
   return action === 'run'
     ? [
-        { command: tool, args: [...flags, file, '-o', binary] },
+        { command: tool, args: [...flags, file, '-o', binary, ...libraries] },
         { command: binary, args: [] }
       ]
     : [{ command: tool, args: [...flags, '-fsyntax-only', file] }]
