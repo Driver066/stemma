@@ -35,7 +35,16 @@ function build(view: EditorView): DecorationSet {
   const touched = (from: number, to: number): boolean =>
     state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   const hideRange = (from: number, to: number): void => {
-    if (to > from) decorations.push(hide.range(from, to))
+    // A view plugin may not replace line breaks, so what spans several lines,
+    // such as a link address written on a line of its own, is hidden line by
+    // line and the line breaks stay.
+    let start = from
+    while (start < to) {
+      const line = state.doc.lineAt(start)
+      const end = Math.min(to, line.to)
+      if (end > start) decorations.push(hide.range(start, end))
+      start = line.to + 1
+    }
   }
   /** Extends a marker over the spaces after it, as in "# Title" and "> quote". */
   const withSpaceAfter = (to: number, limit: number): number => {

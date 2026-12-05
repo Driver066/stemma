@@ -256,3 +256,24 @@ test('opens the settings from the menu command and stores the language choice', 
   // The interface changes at the next start, not under the user's hands.
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 })
+
+test('hides the address of a link that is written across several lines', async () => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await fs.writeFile(
+    path.join(workspace, 'modes.md'),
+    'See [the\nbook](\nhttps://example.org/book\n"A title"\n) today.\n\nlast line\n'
+  )
+  await treeItem('modes.md').click()
+  await panel().getByText('last line').click()
+
+  await expect(panel().locator('.cm-content')).not.toContainText('example.org')
+  await expect(line(0)).toHaveText('See the')
+  await expect(line(1)).toHaveText('book')
+  await expect(panel().locator('.cm-content')).toContainText('today.')
+
+  // Back into the link: all of it shows again.
+  await panel().getByText('book', { exact: true }).click()
+  await expect(panel().locator('.cm-content')).toContainText('https://example.org/book')
+  expect(errors).toEqual([])
+})
