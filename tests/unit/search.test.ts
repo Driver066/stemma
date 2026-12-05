@@ -56,14 +56,14 @@ describe('listFiles', () => {
 
 describe('matchLines', () => {
   it('reports the line, the position and a preview of each matching line', () => {
-    expect(matchLines('a.md', 'first\n  second Line here\nthird line', 'line')).toEqual([
+    expect(matchLines('a.md', 'first\n  second Line here\nthird line', 'line').matches).toEqual([
       { path: 'a.md', line: 2, column: 9, length: 4, preview: 'second Line here', previewStart: 7 },
       { path: 'a.md', line: 3, column: 6, length: 4, preview: 'third line', previewStart: 6 }
     ])
   })
 
   it('understands every kind of line break', () => {
-    const lines = matchLines('a.md', 'x\r\nfind me\rnot this\nfind me too', 'find').map(
+    const lines = matchLines('a.md', 'x\r\nfind me\rnot this\nfind me too', 'find').matches.map(
       (match) => match.line
     )
     expect(lines).toEqual([2, 4])
@@ -71,7 +71,7 @@ describe('matchLines', () => {
 
   it('shortens long lines around the match', () => {
     const line = `${'a'.repeat(300)} needle ${'b'.repeat(300)}`
-    const [match] = matchLines('a.md', line, 'needle')
+    const [match] = matchLines('a.md', line, 'needle').matches
     expect(match.column).toBe(301)
     expect(match.preview.length).toBeLessThanOrEqual(SEARCH_LIMITS.preview + 1)
     expect(match.preview.startsWith('…')).toBe(true)
@@ -80,13 +80,18 @@ describe('matchLines', () => {
   })
 
   it('finds text that is not in Latin letters', () => {
-    const [match] = matchLines('a.md', '斜面上的受力分析：重力', '受力')
+    const [match] = matchLines('a.md', '斜面上的受力分析：重力', '受力').matches
     expect(match).toMatchObject({ line: 1, column: 4, length: 2, previewStart: 4 })
   })
 
-  it('returns only a few lines from one file', () => {
-    const text = Array.from({ length: 50 }, () => 'same line').join('\n')
-    expect(matchLines('a.md', text, 'same')).toHaveLength(SEARCH_LIMITS.matchesPerFile)
+  it('returns only a few lines from one file and says when it left some out', () => {
+    const lines = (count: number): string =>
+      Array.from({ length: count }, () => 'same line').join('\n')
+    const limit = SEARCH_LIMITS.matchesPerFile
+    expect(matchLines('a.md', lines(50), 'same').matches).toHaveLength(limit)
+    expect(matchLines('a.md', lines(50), 'same').more).toBe(true)
+    expect(matchLines('a.md', lines(limit + 1), 'same').more).toBe(true)
+    expect(matchLines('a.md', lines(limit), 'same').more).toBe(false)
   })
 })
 
@@ -130,6 +135,13 @@ describe('searchText', () => {
     }
     const result = await searchText(root, 'needle')
     expect(result.matches).toHaveLength(SEARCH_LIMITS.matches)
+    expect(result.truncated).toBe(true)
+  })
+
+  it('says so when one file has more matching lines than it returns', async () => {
+    await write('long.md', Array.from({ length: 9 }, () => 'needle').join('\n'))
+    const result = await searchText(root, 'needle')
+    expect(result.matches).toHaveLength(SEARCH_LIMITS.matchesPerFile)
     expect(result.truncated).toBe(true)
   })
 
