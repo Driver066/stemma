@@ -5,6 +5,9 @@ import { Decoration, EditorView, showTooltip, WidgetType } from '@codemirror/vie
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
+import { frameAt } from './callouts'
+
+type Frame = NonNullable<ReturnType<typeof frameAt>>
 
 /**
  * Shows the math in a note typeset, in place. A formula is replaced by its
@@ -49,7 +52,9 @@ class MathWidget extends WidgetType {
     /** A block of its own, as opposed to part of a line. */
     private readonly block: boolean,
     /** A preview below the source that is being edited. */
-    private readonly preview: boolean
+    private readonly preview: boolean,
+    /** For a preview in a quote or a callout, how it joins the box around it. */
+    private readonly frame: Frame | null = null
   ) {
     super()
   }
@@ -59,11 +64,23 @@ class MathWidget extends WidgetType {
       other.tex === this.tex &&
       other.display === this.display &&
       other.block === this.block &&
-      other.preview === this.preview
+      other.preview === this.preview &&
+      other.frame?.className === this.frame?.className &&
+      other.frame?.style === this.frame?.style
     )
   }
 
   toDOM(view: EditorView): HTMLElement {
+    const node = this.formula(view)
+    if (!this.frame) return node
+    const frame = document.createElement('div')
+    frame.className = this.frame.className
+    frame.setAttribute('style', this.frame.style)
+    frame.append(node)
+    return frame
+  }
+
+  private formula(view: EditorView): HTMLElement {
     const node: HTMLElement = document.createElement(this.block ? 'div' : 'span')
     node.className = [
       'cm-math',
@@ -105,27 +122,39 @@ function build(state: EditorState): DecorationSet {
       // Inside a quote, the lines of a block start with the quote's own
       // marks, which the parser points out. A line of the formula itself
       // may also start with ">", and that one is math.
-      let tex = ''
+      // The source is shown in pieces between the quote marks, which are
+      // not part of it.
+      const pieces: [number, number][] = []
       let at = marks[0].to
       for (const quote of ref.node.getChildren('QuoteMark')) {
         if (quote.from < at || quote.to > marks[1].from) continue
-        tex += doc.sliceString(at, quote.from)
+        pieces.push([at, quote.from])
         at = /[ \t]/.test(doc.sliceString(quote.to, quote.to + 1)) ? quote.to + 1 : quote.to
       }
-      tex += doc.sliceString(at, marks[1].from)
+      pieces.push([at, marks[1].from])
+      const tex = pieces.map(([start, end]) => doc.sliceString(start, end)).join('')
       if (tex.trim() === '') return
       const display = marks[0].to - marks[0].from === 2
 
       // A block can be replaced as a block only if it has its lines to itself.
       const ownLines =
         ref.name === 'BlockMath' && doc.lineAt(from).from === from && doc.lineAt(to).to === to
+      // In a quote or a callout, a block starts after the quote marks but
+      // still ends its last line, so its preview can go below it.
+      const endsLine = ref.name === 'BlockMath' && doc.lineAt(to).to === to
 
       if (touched(from, to)) {
-        decorations.push(Decoration.mark({ class: 'cm-math-source' }).range(from, to))
-        if (ownLines) {
+        const source = Decoration.mark({ class: 'cm-math-source' })
+        pieces[0][0] = from
+        pieces[pieces.length - 1][1] = to
+        for (const [start, end] of pieces) {
+          if (end > start) decorations.push(source.range(start, end))
+        }
+        if (endsLine) {
+          const frame = ownLines ? null : frameAt(state, to)
           decorations.push(
             Decoration.widget({
-              widget: new MathWidget(tex, true, true, true),
+              widget: new MathWidget(tex, true, true, true, frame),
               block: true,
               side: 1
             }).range(to)
