@@ -614,6 +614,10 @@ function buildMenu(): Menu {
           label: t('menu.exportPdf'),
           click: () => sendMenuCommand('export-pdf')
         },
+        {
+          label: t('menu.exportTex'),
+          click: () => sendMenuCommand('export-tex')
+        },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
         isMac

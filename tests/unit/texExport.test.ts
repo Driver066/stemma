@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { escapeTex, isExported, noteToTex } from '../../src/shared/texExport'
+import { DEFAULT_TEX_PROFILES, calloutEnvironments } from '../../src/shared/texProfiles'
+import type { TexProfile } from '../../src/shared/texProfiles'
+
+const article = DEFAULT_TEX_PROFILES[0]
+const body: TexProfile = { ...article, standalone: false }
+const context = {
+  notePath: 'notes/kinematics.md',
+  files: ['notes/kinematics.md', 'attachments/cart.png', 'notes/Other.md'],
+  calloutTitle: (kind: string) => kind[0].toUpperCase() + kind.slice(1)
+}
+
+/** The body of a note, without the comment at the top. */
+const convert = (text: string, profile: Partial<TexProfile> = {}): string =>
+  noteToTex(text, { ...body, ...profile }, context).split('\n\n').slice(1).join('\n\n').trim()
+
+describe('noteToTex', () => {
+  it('writes a whole document by the profile, from the note and its name', () => {
+    const tex = noteToTex('Hello.\n', { ...article, program: 'xelatex' }, context)
+    const lines = tex.split('\n')
+    expect(lines[0]).toBe('% !TeX program = xelatex')
+    expect(isExported(tex)).toBe(true)
+    expect(tex).toContain('\\documentclass[11pt,a4paper]{article}')
+    expect(tex).toContain('\\usepackage{amsmath,amssymb,amsthm}')
+    expect(tex).toContain('\\title{kinematics}')
+    expect(tex.indexOf('\\maketitle')).toBeGreaterThan(tex.indexOf('\\begin{document}'))
+    expect(tex.trimEnd().endsWith('Hello.\n\n\\end{document}')).toBe(true)
+  })
+
+  it('writes only the body when the profile says so', () => {
+    const tex = noteToTex('Hello.\n', body, context)
+    expect(tex).not.toContain('\\documentclass')
+    expect(tex).not.toContain('\\begin{document}')
+    expect(tex.trimEnd().endsWith('Hello.')).toBe(true)
+  })
+
+  it('turns headings into the commands of the profile', () => {
+    expect(convert('# A\n## B\n####### not a heading\n')).toBe('\\section{A}\n\n\\subsection{B}\n\n\\#\\#\\#\\#\\#\\#\\# not a heading')
+    expect(convert('# A\n## B\n', { headings: ['chapter', 'section'], numbered: false })).toBe(
+      '\\chapter*{A}\n\n\\section*{B}'
+    )
+  })
+
+  it('keeps math as it is, and writes display math by the profile', () => {
+    expect(convert('Speed $v = \\frac{dx}{dt}$, 5% of $c$.')).toBe('Speed $v = \\frac{dx}{dt}$, 5\\% of $c$.')
+    expect(convert('$$\nF = ma\n$$')).toBe('\\[\nF = ma\n\\]')
+    expect(convert('$$\nF = ma\n$$', { displayMath: 'equation' })).toBe('\\begin{equation}\nF = ma\n\\end{equation}')
+    expect(convert('$$\\begin{align} a &= b \\end{align}$$')).toBe('\\begin{align} a &= b \\end{align}')
+  })
+
+  it('escapes what LaTeX would read as commands', () => {
+    expect(escapeTex('a_b & {c} #1 ~ ^ \\ % $')).toBe(
+      'a\\_b \\& \\{c\\} \\#1 \\textasciitilde{} \\textasciicircum{} \\textbackslash{} \\% \\$'
+    )
+    expect(convert('**bold** *it* ~~gone~~ `x_1`')).toBe('\\textbf{bold} \\emph{it} \\sout{gone} \\texttt{x\\_1}')
+  })
+
+  it('keeps line breaks inside a paragraph, or joins them', () => {
+    expect(convert('one\ntwo')).toBe('one\\\\\ntwo')
+    expect(convert('one\ntwo', { keepLineBreaks: false })).toBe('one\ntwo')
+  })
+
+  it('turns callouts into the environments of the profile, and others into quotes', () => {
+    expect(convert('> [!theorem] Newton\n> $F = ma$.')).toBe('\\begin{theorem}[Newton]\n$F = ma$.\n\\end{theorem}')
+    expect(convert('> [!proof]\n> Clear.')).toBe('\\begin{proof}\nClear.\n\\end{proof}')
+    expect(convert('> [!tip]- Units\n> Check them.')).toBe('\\begin{quote}\n\\textbf{Units}\\par\nCheck them.\n\\end{quote}')
+    expect(convert('> [!warning]\n> Hot.')).toBe('\\begin{quote}\n\\textbf{Warning}\\par\nHot.\n\\end{quote}')
+    expect(convert('> Plain.')).toBe('\\begin{quote}\nPlain.\n\\end{quote}')
+  })
+
+  it('writes lists, tasks and code', () => {
+    expect(convert('- a\n- [ ] b\n- [x] c\n- [link](https://x.org)')).toBe(
+      '\\begin{itemize}\n\\item a\n\\item[$\\square$] b\n\\item[$\\boxtimes$] c\n\\item \\href{https://x.org}{link}\n\\end{itemize}'
+    )
+    expect(convert('3. a\n4. b')).toBe('\\begin{enumerate}\n\\setcounter{enumi}{2}\n\\item a\n\\item b\n\\end{enumerate}')
+    expect(convert('```python\nprint(1)\n```')).toBe('\\begin{lstlisting}[language=Python]\nprint(1)\n\\end{lstlisting}')
+    expect(convert('```js\nx\n```', { code: 'minted' })).toBe('\\begin{minted}{js}\nx\n\\end{minted}')
+    expect(convert('```\nx\n```', { code: 'verbatim' })).toBe('\\begin{verbatim}\nx\n\\end{verbatim}')
+  })
+
+  it('places pictures by their path from the note, at the size the note gives', () => {
+    expect(convert('![[cart.png]]')).toBe(
+      '\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{../attachments/cart.png}\n\\end{center}'
+    )
+    expect(convert('See ![[cart.png|200]] here.')).toBe('See \\includegraphics[width=150pt]{../attachments/cart.png} here.')
+  })
+
+  it('writes wiki links as their text, and leaves out front matter and comments', () => {
+    expect(convert('---\ntags: [a]\n---\n[[Other]] and [[Other|that]] %%hidden%%')).toBe('Other and that')
+  })
+
+  it('writes tables with their alignment', () => {
+    expect(convert('| a | b |\n|:-:|--:|\n| 1 | $x$ |')).toBe(
+      '\\begin{center}\n\\begin{tabular}{c r}\n\\hline\na & b \\\\ \\hline\n1 & $x$ \\\\\n\\hline\n\\end{tabular}\n\\end{center}'
+    )
+  })
+})
+
+it('reads callout environments one a line', () => {
+  expect([...calloutEnvironments('Theorem: theorem\nbad line\nnote : remark\n')]).toEqual([
+    ['theorem', 'theorem'],
+    ['note', 'remark']
+  ])
+})

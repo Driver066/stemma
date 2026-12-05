@@ -23,6 +23,7 @@ import { newTerminal, showTerminal } from './terminal/terminals'
 import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
+import { exportTex } from './latex/exportTex'
 import { useSettings } from './settings'
 
 type SidebarView = 'files' | 'formulas'
@@ -195,6 +196,9 @@ export function App() {
             void exportPdf(path)
             break
           }
+          case 'export-tex':
+            void exportTex(workspaceRef.current?.activeFile() ?? null)
+            break
           case 'save': {
             const path = workspaceRef.current?.activeFile()
             if (path) void flushDocument(path)

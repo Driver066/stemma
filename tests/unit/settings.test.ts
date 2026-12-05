@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyChange, createSettingsWriter, loadSettings } from '../../src/main/settings'
 import { DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
+import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 
 describe('normalizeSettings', () => {
   it('gives the defaults for anything that is not an object', () => {
@@ -37,9 +38,24 @@ describe('normalizeSettings', () => {
       texEngine: 'xelatex',
       texCommand: '/opt/bin/tectonic',
       texBuildOnSave: false,
+      texExportProfiles: [{ ...DEFAULT_TEX_PROFILES[1], name: 'Mine', displayMath: 'equation*', headings: ['chapter'] }],
+      texExportProfile: 'ctex',
       vectorNotation: 'bold'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('keeps export profiles whole, with an id each, and one of them chosen', () => {
+    const settings = normalizeSettings({
+      texExportProfiles: [{ id: 'a', name: 'A', code: 'fortran', numbered: 'yes' }, { id: 'a', name: 'Again' }, 7, { name: 'B' }],
+      texExportProfile: 'gone'
+    })
+    expect(settings.texExportProfiles.map((profile) => profile.name)).toEqual(['A', 'B'])
+    expect(settings.texExportProfiles[0].code).toBe(DEFAULT_TEX_PROFILES[0].code)
+    expect(settings.texExportProfiles[0].numbered).toBe(true)
+    expect(settings.texExportProfiles[1].id).toBe('article')
+    expect(settings.texExportProfile).toBe('a')
+    expect(normalizeSettings({ texExportProfiles: [] }).texExportProfiles).toEqual(DEFAULT_TEX_PROFILES)
   })
 
   it('falls back to arrows for an unknown vector notation', () => {

@@ -1,0 +1,403 @@
+import type { Token } from 'markdown-it'
+import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
+import type { WikiLink } from './links'
+import { noteParser, withoutHidden } from './noteMarkdown'
+import { baseName, parentDir } from './paths'
+import { calloutEnvironments, EXPORT_MARK } from './texProfiles'
+import type { TexProfile } from './texProfiles'
+
+/**
+ * A note as a LaTeX file, by the rules of an export profile: which class
+ * and preamble, which command each level of heading becomes, how display
+ * math and code are written, and which environment each kind of callout
+ * becomes. The profiles are edited in the settings; the file is written
+ * beside the note, ready to build.
+ */
+
+// ------------------------------------------------------------- Escaping
+
+const SPECIAL: Record<string, string> = {
+  '\\': '\\textbackslash{}',
+  '{': '\\{',
+  '}': '\\}',
+  $: '\\$',
+  '&': '\\&',
+  '#': '\\#',
+  '%': '\\%',
+  _: '\\_',
+  '^': '\\textasciicircum{}',
+  '~': '\\textasciitilde{}',
+  '<': '\\textless{}',
+  '>': '\\textgreater{}',
+  '|': '\\textbar{}'
+}
+
+/** Text as LaTeX prints it as it is. */
+export function escapeTex(value: string): string {
+  return value.replace(/[\\{}$&#%_^~<>|]/g, (char) => SPECIAL[char])
+}
+
+/** A URL as an argument of `\href` or `\url`. */
+function escapeUrl(url: string): string {
+  return url.replace(/[\\#%{}]/g, (char) => '\\' + char)
+}
+
+/** Languages by the name `listings` knows them by. */
+const LISTINGS: Record<string, string> = {
+  python: 'Python',
+  py: 'Python',
+  c: 'C',
+  cpp: 'C++',
+  'c++': 'C++',
+  cc: 'C++',
+  java: 'Java',
+  matlab: 'Matlab',
+  octave: 'Octave',
+  r: 'R',
+  sql: 'SQL',
+  bash: 'bash',
+  sh: 'sh',
+  shell: 'bash',
+  tex: 'TeX',
+  latex: 'TeX',
+  html: 'HTML',
+  xml: 'XML',
+  fortran: 'Fortran',
+  haskell: 'Haskell',
+  ruby: 'Ruby',
+  perl: 'Perl',
+  go: 'Go'
+}
+
+// ------------------------------------------------------------ Conversion
+
+export interface TexExportContext {
+  /** The note's workspace path. The LaTeX file is written beside it. */
+  notePath: string
+  /** Every file of the workspace, for pictures and links. */
+  files: readonly string[]
+  /** The title of a callout that does not give one. */
+  calloutTitle(kind: string): string
+}
+
+/** The path of a workspace file as seen from a folder of the workspace. */
+function relativePath(fromDir: string, to: string): string {
+  const from = fromDir === '' || fromDir === '.' ? [] : fromDir.split('/')
+  const target = to.split('/')
+  let common = 0
+  while (common < from.length && common < target.length - 1 && from[common] === target[common]) common++
+  return [...from.slice(common).map(() => '..'), ...target.slice(common)].join('/')
+}
+
+/** Display math that is an environment of its own, such as `align`, goes in as it is. */
+const OWN_ENVIRONMENT = /^\s*\\begin\{(align|alignat|flalign|gather|multline|equation|eqnarray)\*?\}/
+
+class Writer {
+  private readonly callouts: Map<string, string>
+
+  constructor(
+    private readonly profile: TexProfile,
+    private readonly context: TexExportContext,
+    private readonly md: ReturnType<typeof noteParser>
+  ) {
+    this.callouts = calloutEnvironments(profile.callouts)
+  }
+
+  /** The tokens from `start` up to `end`, as blocks of LaTeX. */
+  blocks(tokens: Token[], start: number, end: number): string {
+    const out: string[] = []
+    let index = start
+    while (index < end) {
+      const token = tokens[index]
+      const close = token.nesting === 1 ? closeOf(tokens, index) : index
+      const block = this.block(tokens, index, close)
+      if (block !== '') out.push(block)
+      index = close + 1
+    }
+    return out.join('\n\n')
+  }
+
+  private block(tokens: Token[], index: number, close: number): string {
+    const token = tokens[index]
+    switch (token.type) {
+      case 'paragraph_open':
+        return this.paragraph(tokens[index + 1])
+      case 'heading_open': {
+        const level = Number(token.tag.slice(1))
+        const command = this.profile.headings[Math.min(level, this.profile.headings.length) - 1]?.trim() || 'paragraph'
+        return `\\${command}${this.profile.numbered ? '' : '*'}{${this.inline(tokens[index + 1].children ?? [])}}`
+      }
+      case 'bullet_list_open':
+      case 'ordered_list_open':
+        return this.list(tokens, index, close)
+      case 'blockquote_open':
+        return this.quote(tokens, index, close)
+      case 'fence':
+      case 'code_block':
+        return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
+      case 'math_block':
+        return this.displayMath(token.content)
+      case 'hr':
+        return '\\par\\noindent\\rule{\\linewidth}{0.4pt}\\par'
+      case 'table_open':
+        return this.table(tokens, index, close)
+      case 'html_block':
+        return escapeTex(token.content.trim())
+      default:
+        return ''
+    }
+  }
+
+  private paragraph(inline: Token | undefined): string {
+    const children = inline?.children ?? []
+    // A picture on its own is centred, as Obsidian shows it.
+    const pictures = children.filter((child) => child.type !== 'softbreak' && !(child.type === 'text' && child.content.trim() === ''))
+    if (pictures.length === 1 && this.isPicture(pictures[0])) {
+      return `\\begin{center}\n${this.inline(pictures)}\n\\end{center}`
+    }
+    return this.inline(children)
+  }
+
+  private isPicture(token: Token): boolean {
+    if (token.type === 'image') return true
+    if (token.type !== 'wiki_embed') return false
+    const { link } = token.meta as { link: WikiLink }
+    const path = resolveWikiTarget(link.target, this.context.notePath, this.context.files)
+    return path !== null && isImage(path)
+  }
+
+  private list(tokens: Token[], index: number, close: number): string {
+    const ordered = tokens[index].type === 'ordered_list_open'
+    const environment = ordered ? 'enumerate' : 'itemize'
+    const items: string[] = []
+    let at = index + 1
+    while (at < close) {
+      const end = closeOf(tokens, at)
+      if (tokens[at].type === 'list_item_open') {
+        let body = this.blocks(tokens, at + 1, end)
+        let label = ''
+        // `- [ ] task` and `- [x] done` as boxes.
+        const task = /^\[([ xX])\]\s+/.exec(body)
+        if (task) {
+          label = task[1] === ' ' ? '[$\\square$]' : '[$\\boxtimes$]'
+          body = body.slice(task[0].length)
+        }
+        // A `[` right after `\item` would be taken for its label.
+        if (label === '' && body.startsWith('[')) label = '{}'
+        items.push(`\\item${label} ${indent(body)}`)
+      }
+      at = end + 1
+    }
+    const start = ordered ? Number(tokens[index].attrGet('start') ?? 1) : 1
+    const setStart = ordered && start !== 1 ? `\n\\setcounter{enumi}{${start - 1}}` : ''
+    return `\\begin{${environment}}${setStart}\n${items.join('\n')}\n\\end{${environment}}`
+  }
+
+  private quote(tokens: Token[], index: number, close: number): string {
+    const paragraph = tokens[index + 1]
+    const inline = tokens[index + 2]
+    const callout =
+      paragraph?.type === 'paragraph_open' && inline?.type === 'inline'
+        ? /^\[!([^\]|]+)(?:\|[^\]]*)?\][+-]?[ \t]*([^\n]*)/.exec(inline.content)
+        : null
+    if (!callout) return `\\begin{quote}\n${this.blocks(tokens, index + 1, close)}\n\\end{quote}`
+
+    const kind = callout[1].trim().toLowerCase()
+    const given = callout[2].trim()
+    // What follows the title line stays as the first paragraph.
+    const newline = inline.content.indexOf('\n')
+    const first = newline === -1 ? '' : this.inline(this.md.parseInline(inline.content.slice(newline + 1), {})[0]?.children ?? [])
+    const rest = this.blocks(tokens, closeOf(tokens, index + 1) + 1, close)
+    const body = [first, rest].filter((part) => part !== '').join('\n\n')
+    const title = given ? this.inline(this.md.parseInline(given, {})[0]?.children ?? []) : ''
+    const environment = this.callouts.get(kind)
+    if (environment) {
+      return `\\begin{${environment}}${title ? `[${title}]` : ''}\n${body}\n\\end{${environment}}`
+    }
+    const heading = title || escapeTex(this.context.calloutTitle(kind))
+    return `\\begin{quote}\n\\textbf{${heading}}\\par\n${body}\n\\end{quote}`
+  }
+
+  private code(content: string, language: string): string {
+    const source = content.replace(/\n$/, '')
+    const lang = language.toLowerCase()
+    switch (this.profile.code) {
+      case 'lstlisting': {
+        const known = LISTINGS[lang]
+        return `\\begin{lstlisting}${known ? `[language=${known}]` : ''}\n${source}\n\\end{lstlisting}`
+      }
+      case 'minted':
+        return `\\begin{minted}{${/^[a-z0-9+#-]+$/.test(lang) ? lang : 'text'}}\n${source}\n\\end{minted}`
+      default:
+        return `\\begin{verbatim}\n${source}\n\\end{verbatim}`
+    }
+  }
+
+  private displayMath(content: string): string {
+    const math = content.trim()
+    if (OWN_ENVIRONMENT.test(math)) return math
+    switch (this.profile.displayMath) {
+      case 'equation':
+      case 'equation*':
+        return `\\begin{${this.profile.displayMath}}\n${math}\n\\end{${this.profile.displayMath}}`
+      case 'dollars':
+        return `$$\n${math}\n$$`
+      default:
+        return `\\[\n${math}\n\\]`
+    }
+  }
+
+  private table(tokens: Token[], index: number, close: number): string {
+    const rows: string[][] = []
+    let aligns: string[] = []
+    let row: string[] | null = null
+    for (let at = index; at < close; at++) {
+      const token = tokens[at]
+      if (token.type === 'tr_open') row = []
+      else if (token.type === 'tr_close' && row) {
+        rows.push(row)
+        row = null
+      } else if ((token.type === 'th_open' || token.type === 'td_open') && row) {
+        const style = String(token.attrGet('style') ?? '')
+        const align = /center/.test(style) ? 'c' : /right/.test(style) ? 'r' : 'l'
+        if (rows.length === 0) aligns.push(align)
+        row.push(this.inline(tokens[at + 1].children ?? []))
+      }
+    }
+    if (aligns.length === 0) aligns = ['l']
+    const lines = rows.map((cells, number) => `${cells.join(' & ')} \\\\${number === 0 ? ' \\hline' : ''}`)
+    return `\\begin{center}\n\\begin{tabular}{${aligns.join(' ')}}\n\\hline\n${lines.join('\n')}\n\\hline\n\\end{tabular}\n\\end{center}`
+  }
+
+  /** The children of an inline token, as LaTeX. */
+  inline(children: Token[]): string {
+    let out = ''
+    for (const token of children) {
+      switch (token.type) {
+        case 'text':
+          out += escapeTex(token.content)
+          break
+        case 'softbreak':
+          out += this.profile.keepLineBreaks ? '\\\\\n' : '\n'
+          break
+        case 'hardbreak':
+          out += '\\\\\n'
+          break
+        case 'strong_open':
+          out += '\\textbf{'
+          break
+        case 'em_open':
+          out += '\\emph{'
+          break
+        case 's_open':
+          out += '\\sout{'
+          break
+        case 'strong_close':
+        case 'em_close':
+        case 's_close':
+          out += '}'
+          break
+        case 'code_inline':
+          out += `\\texttt{${escapeTex(token.content)}}`
+          break
+        case 'math_inline':
+          out += `$${token.content}$`
+          break
+        case 'math_display':
+          out += `\n${this.displayMath(token.content)}\n`
+          break
+        case 'link_open': {
+          const href = String(token.attrGet('href') ?? '')
+          // Links to the note's own files lead nowhere in the document: their text remains.
+          out += /^(https?:|mailto:)/i.test(href) ? `\\href{${escapeUrl(href)}}{` : '{'
+          break
+        }
+        case 'link_close':
+          out += '}'
+          break
+        case 'image':
+          out += this.picture(
+            resolveMarkdownAddress(String(token.attrGet('src') ?? ''), this.context.notePath, this.context.files),
+            token.content
+          )
+          break
+        case 'wiki_link': {
+          const { link } = token.meta as { link: WikiLink }
+          out += escapeTex(link.alias || [link.target, link.heading].filter(Boolean).join(' › '))
+          break
+        }
+        case 'wiki_embed': {
+          const { link } = token.meta as { link: WikiLink }
+          const path = resolveWikiTarget(link.target, this.context.notePath, this.context.files)
+          out += path !== null && isImage(path) ? this.picture(path, link.alias) : escapeTex(link.alias || link.target)
+          break
+        }
+        case 'html_inline':
+          out += escapeTex(token.content)
+          break
+        default:
+          if (token.children) out += this.inline(token.children)
+          else out += escapeTex(token.content)
+      }
+    }
+    return out
+  }
+
+  /** `\includegraphics` for a workspace picture; its size in pixels as Obsidian gives it, in points. */
+  private picture(path: string | null, sizeText: string | null): string {
+    if (path === null) return ''
+    const size = imageSize(sizeText)
+    // Obsidian's pixels are CSS pixels, 0.75 of a point.
+    const width = size ? `${Math.round(size.width * 0.75)}pt` : this.profile.imageWidth.trim()
+    const options = width ? `[width=${width}]` : ''
+    return `\\includegraphics${options}{${relativePath(parentDir(this.context.notePath), path)}}`
+  }
+}
+
+/** The index of the token that closes the one at `index`. */
+function closeOf(tokens: Token[], index: number): number {
+  let depth = 0
+  for (let at = index; at < tokens.length; at++) {
+    depth += tokens[at].nesting
+    if (depth === 0) return at
+  }
+  return tokens.length - 1
+}
+
+function indent(text: string): string {
+  return text.replace(/\n(?=.)/g, '\n  ')
+}
+
+/** The note `text` as a LaTeX file, by `profile`. */
+export function noteToTex(text: string, profile: TexProfile, context: TexExportContext): string {
+  const md = noteParser()
+  const tokens = md.parse(withoutHidden(text), {})
+  const body = new Writer(profile, context, md).blocks(tokens, 0, tokens.length)
+  const name = baseName(context.notePath).replace(/\.md$/i, '')
+  const head: string[] = []
+  if (profile.program) head.push(`% !TeX program = ${profile.program}`)
+  head.push(
+    `${EXPORT_MARK}${context.notePath} with the export profile "${profile.name}".`,
+    '% Exporting the note again replaces this file.'
+  )
+  if (!profile.standalone) return `${head.join('\n')}\n\n${body}\n`
+  const options = profile.classOptions.trim()
+  return [
+    head.join('\n'),
+    `\\documentclass${options ? `[${options}]` : ''}{${profile.documentClass.trim() || 'article'}}`,
+    profile.preamble.trim(),
+    profile.title ? `\\title{${escapeTex(name)}}\n\\author{}\n\\date{}` : '',
+    '\\begin{document}',
+    profile.title ? '\\maketitle' : '',
+    body,
+    '\\end{document}',
+    ''
+  ]
+    .filter((part, index, parts) => part !== '' || index === parts.length - 1)
+    .join('\n\n')
+}
+
+/** Whether a file was made by an export, and may be replaced by another. */
+export function isExported(text: string): boolean {
+  return text.split('\n', 4).some((line) => line.startsWith(EXPORT_MARK))
+}

@@ -73,6 +73,7 @@ export type MenuCommand =
   | 'toggle-terminal'
   | 'formulas'
   | 'export-pdf'
+  | 'export-tex'
 
 export type EntryKind = 'file' | 'dir'
 
