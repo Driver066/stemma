@@ -40,19 +40,26 @@ function useTab({ api, params }: ViewerProps): void {
   useEffect(() => {
     api.setTitle(baseName(path))
   }, [api, path])
-  useEffect(
-    () =>
-      diskChanges.subscribe((paths) => {
-        if (!paths.some((changed) => changed === '' || changed === path || path.startsWith(changed + '/'))) return
-        void window.stemma.fs.mtime(path).then(
-          (mtime) => {
-            if (mtime === null) api.close()
-          },
-          () => undefined
-        )
-      }),
-    [api, path]
-  )
+  useEffect(() => {
+    let current = true
+    // The tab's parameters change at once on a rename; `path` only with the next render.
+    const pathNow = (): string => (api.getParameters() as { path?: string } | undefined)?.path ?? path
+    const stop = diskChanges.subscribe((paths) => {
+      const checked = pathNow()
+      if (!paths.some((changed) => changed === '' || changed === checked || checked.startsWith(changed + '/'))) return
+      void window.stemma.fs.mtime(checked).then(
+        (mtime) => {
+          // A check for a name the file no longer has says nothing about it.
+          if (mtime === null && current && pathNow() === checked) api.close()
+        },
+        () => undefined
+      )
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [api, path])
 }
 
 export function ImagePanel(props: ViewerProps) {
@@ -218,6 +225,17 @@ export function PdfPanel(props: ViewerProps) {
     if (viewer) viewer.currentScale = Math.min(8, Math.max(0.25, viewer.currentScale * factor))
   }
 
+  // Like an editor, the PDF takes the keyboard when its tab comes to the front,
+  // so that Cmd/Ctrl+F reaches its find field.
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (props.api.isActive) panel.current?.focus()
+    const subscription = props.api.onDidActiveChange((event) => {
+      if (event.isActive) panel.current?.focus()
+    })
+    return () => subscription.dispose()
+  }, [props.api])
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     const mod = event.metaKey || event.ctrlKey
     if (mod && event.key.toLowerCase() === 'f') {
@@ -234,7 +252,7 @@ export function PdfPanel(props: ViewerProps) {
   }
 
   return (
-    <div className="pdf-panel" data-path={path} onKeyDown={onKeyDown} tabIndex={-1}>
+    <div className="pdf-panel" data-path={path} onKeyDown={onKeyDown} tabIndex={-1} ref={panel}>
       <div className="pdf-toolbar">
         <input
           ref={findField}

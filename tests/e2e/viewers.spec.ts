@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -54,7 +54,7 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await expect(viewer.locator('.pdf-page')).toHaveText('Page 1 of 3')
   await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
 
-  await viewer.locator('.pdf-container').click()
+  // Opened from the tree, the PDF has the keyboard: no click needed.
   await page.keyboard.press(`${modifier}+f`)
   await expect(viewer.locator('.pdf-find')).toBeFocused()
   await page.keyboard.type('newton')
@@ -74,4 +74,28 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await expect(page.locator('.dv-groupview')).toHaveCount(2)
   await expect(viewer).toBeVisible()
   await expect(editor('notes/hw1.md')).toBeVisible()
+})
+
+test('serves only workspace files and pdf.js data to the page', async () => {
+  const status = (url: string) =>
+    page.evaluate(async (address) => (await fetch(address).catch(() => null))?.status ?? 0, url)
+  expect(await status('stemma-file://workspace/README.md')).toBe(200)
+  expect(await status('stemma-file://pdfjs/cmaps/LICENSE')).toBe(200)
+  expect(await status('stemma-file://workspace/..%2Foutside.txt')).not.toBe(200)
+  expect(await status('stemma-file://pdfjs/cmaps/..%2Fpackage.json')).not.toBe(200)
+  expect(await status('stemma-file://other/README.md')).not.toBe(200)
+})
+
+test('follows a rename of an open PDF', async () => {
+  await fs.writeFile(path.join(workspace, 'old.pdf'), pdf(['Renamed']))
+  await treeItem('old.pdf').click()
+  await expect(page.locator('.pdf-panel .page')).toHaveCount(1)
+  await chooseFromNextMenu('Rename')
+  await treeItem('old.pdf').click({ button: 'right' })
+  await page.locator('.file-tree input').fill('new.pdf')
+  await page.locator('.file-tree input').press('Enter')
+  await expect(page.locator('.dv-tab')).toHaveText(/new\.pdf/)
+  await expect(page.locator('.pdf-panel[data-path="new.pdf"]')).toBeVisible()
+  await page.waitForTimeout(800)
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
 })
