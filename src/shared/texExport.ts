@@ -426,9 +426,20 @@ class Writer {
     const options = width ? `[width=${width}]` : ''
     const file = relativePath(parentDir(this.context.notePath), path)
     // LaTeX cannot read such a name as a file name: a framed note says which picture is missing.
-    if (/[%#{}\\~^&$]/.test(file)) return `\\fbox{\\texttt{${escapeTex(file)}}}`
-    return `\\includegraphics${options}{${file}}`
+    if (/[%#{}\\]|\^\^/.test(file)) return `\\fbox{\\texttt{${escapeTex(file)}}}`
+    return `\\includegraphics${options}{${texFileName(file)}}`
   }
+}
+
+/**
+ * A file name as `\includegraphics` reads it. pdfLaTeX turns each letter
+ * outside ASCII into a command, which breaks the name ("Missing
+ * \endcsname inserted"), and `~`, `$`, `&` or `^` are not plain letters to
+ * TeX: `\detokenize` hands over the bytes as they are, spaces included,
+ * in pdfLaTeX, XeLaTeX and LuaLaTeX alike. Plain names are left plain.
+ */
+export function texFileName(file: string): string {
+  return /^[A-Za-z0-9._\/:+=@,-]*$/.test(file) ? file : `\\detokenize{${file}}`
 }
 
 /**
