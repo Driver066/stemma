@@ -39,8 +39,8 @@ Stemma treats formulas and functions as things you can search, insert, and reuse
 
 **Programming**
 
-- An index of the functions in a file or a whole project, across Python, Jupyter notebooks, C, and C++
-- Usage cards built from docstrings and your own notes
+- An index of the functions in a file or a whole project, across Python, Jupyter notebooks, C, and C++ (done: the Functions view of the sidebar lists them by file, finds them by name, signature or documentation, and goes to a definition, in a notebook to its cell)
+- Usage cards built from docstrings and your own notes (cards from docstrings and doc comments are done, with parameters, return values, exceptions and examples shown apart and math typeset; Google, NumPy, reStructuredText and Doxygen styles are read; your own notes are still to come)
 - Run Python and notebooks, compile and run C and C++ (done for Python, C and C++ files and code blocks, with C linked to the math library, and for Jupyter notebooks: `.ipynb` files open as cells that run in a Jupyter kernel of the Python in Settings, with Jupyter's keys, outputs such as tables, pictures and formulas, `input()`, Interrupt and Restart, and files saved as Jupyter writes them; the Python needs `ipykernel`)
 - Completion as you type, from language servers that understand imported libraries (done for Python, C and C++ files; code blocks in notes get the editor's own suggestions)
 - An offline documentation pane
