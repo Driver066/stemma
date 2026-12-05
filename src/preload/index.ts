@@ -83,7 +83,7 @@ const api: StemmaApi = {
     }
   },
   terminal: {
-    create: (cols, rows) => ipcRenderer.invoke(IPC.terminalCreate, cols, rows),
+    create: (cols, rows, cwd) => ipcRenderer.invoke(IPC.terminalCreate, cols, rows, cwd),
     write: (id, data) => ipcRenderer.send(IPC.terminalWrite, id, data),
     resize: (id, cols, rows) => ipcRenderer.send(IPC.terminalResize, id, cols, rows),
     kill: (id) => ipcRenderer.send(IPC.terminalKill, id),
@@ -139,6 +139,14 @@ const api: StemmaApi = {
       listener(command)
     ipcRenderer.on(IPC.menuCommand, handler)
     return () => ipcRenderer.removeListener(IPC.menuCommand, handler)
+  },
+  menu: {
+    setContext: (context) => ipcRenderer.send(IPC.menuContext, context),
+    popupLanguage: () => ipcRenderer.send(IPC.menuPopupLanguage)
+  },
+  code: {
+    format: (language, text, file) => ipcRenderer.invoke(IPC.codeFormat, language, text, file),
+    texdoc: (name) => ipcRenderer.invoke(IPC.codeTexdoc, name)
   },
   onBeforeClose(handler) {
     const listener = (): void => {

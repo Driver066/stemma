@@ -5,6 +5,10 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
+import { languageMenu, MENU_LANGUAGES } from '../shared/languageMenu'
+import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
+import { EDITING_MODES } from '../shared/settings'
+import { findPythons, formatCode, openTexdoc } from './codeTools'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
@@ -129,8 +133,15 @@ function workspaceInfo(root: string): WorkspaceInfo {
 /** Makes `root` the open workspace and reports changes on disk inside it to the page. */
 function setWorkspace(root: string): void {
   stopWatching?.()
-  if (root !== workspaceRoot) stopServers()
+  const changed = root !== workspaceRoot
+  if (changed) stopServers()
   workspaceRoot = root
+  // A virtual environment of the folder is among the Pythons, so they are looked for again.
+  if (changed && (pythons !== null || pythonSearch !== null)) {
+    pythons = null
+    pythonSearch = null
+    if (menuContext.language === 'python') lookForPythons()
+  }
   stopWatching = watchWorkspace(root, (paths) => {
     mainWindow?.webContents.send(IPC.fsChanged, paths)
   })
@@ -207,6 +218,7 @@ function registerIpc(): void {
       window.webContents.send(IPC.settingsChanged, stored)
     }
     followLocale()
+    refreshMenu()
     await storeSettings(stored).catch((error: unknown) => {
       console.error('Could not store the settings:', error)
     })
@@ -422,11 +434,15 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.texTool, () => findTexTool(settings))
 
-  ipcMain.handle(IPC.terminalCreate, (event, cols: unknown, rows: unknown) => {
+  ipcMain.handle(IPC.terminalCreate, async (event, cols: unknown, rows: unknown, dir: unknown) => {
     // The terminals live in the panel of an open folder.
     if (workspaceRoot === null) throw new Error('No folder is open.')
+    const cwd =
+      typeof dir === 'string' && dir !== ''
+        ? await localized(() => resolveInside(requireWorkspace(), dir)).catch(() => workspaceRoot)
+        : workspaceRoot
     return createTerminal({
-      cwd: workspaceRoot,
+      cwd,
       cols: typeof cols === 'number' ? cols : 80,
       rows: typeof rows === 'number' ? rows : 24,
       send: (terminalEvent) => {
@@ -509,6 +525,25 @@ function registerIpc(): void {
       throw new Error(t('snippets.import.unreadable', { name: baseName(picked) }))
     }
   })
+
+  ipcMain.on(IPC.menuContext, (_event, context: unknown) => {
+    const next = asMenuContext(context)
+    if (next.language === menuContext.language && next.mode === menuContext.mode) return
+    menuContext = next
+    if (next.language === 'python' && pythons === null) lookForPythons()
+    refreshMenu()
+  })
+  ipcMain.on(IPC.menuPopupLanguage, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const menu = currentLanguageMenu()
+    if (window && menu) Menu.buildFromTemplate(menuTemplate(menu.items)).popup({ window })
+  })
+  ipcMain.handle(IPC.codeFormat, async (_event, language: unknown, text: unknown, file: unknown) => {
+    if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
+    const absolute = await localized(() => resolveInside(requireWorkspace(), asString(file)))
+    return formatCode(language, asString(text), absolute, settings)
+  })
+  ipcMain.handle(IPC.codeTexdoc, (_event, name: unknown) => openTexdoc(asString(name)))
 
   ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
@@ -611,6 +646,85 @@ function asString(value: unknown): string {
 
 function sendMenuCommand(command: MenuCommand): void {
   mainWindow?.webContents.send(IPC.menuCommand, command)
+}
+
+/** What the page last said is in front, which decides the language menu. */
+let menuContext: MenuContext = { language: null, mode: null }
+/** The Pythons found on this computer, once looked for. */
+let pythons: PythonChoice[] | null = null
+/** The search under way, if any. A search for another folder is dropped when it ends. */
+let pythonSearch: Promise<PythonChoice[]> | null = null
+
+function asMenuContext(value: unknown): MenuContext {
+  const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  return {
+    language: MENU_LANGUAGES.find((language) => language === input.language) ?? null,
+    mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null
+  }
+}
+
+function lookForPythons(): void {
+  if (pythonSearch) return
+  const search = findPythons(workspaceRoot).catch((error: unknown) => {
+    console.error('Could not look for Pythons:', error)
+    return [] as PythonChoice[]
+  })
+  pythonSearch = search
+  void search.then((found) => {
+    // Another folder was opened, or a new search asked for, meanwhile.
+    if (pythonSearch !== search) return
+    pythons = found
+    pythonSearch = null
+    refreshMenu()
+  })
+}
+
+let menuRefresh: NodeJS.Immediate | null = null
+
+/** Builds the menu bar again, once for a burst of changes. */
+function refreshMenu(): void {
+  menuRefresh ??= setImmediate(() => {
+    menuRefresh = null
+    Menu.setApplicationMenu(buildMenu())
+  })
+}
+
+function currentLanguageMenu(): ReturnType<typeof languageMenu> {
+  return languageMenu({
+    context: menuContext,
+    settings,
+    t,
+    locale,
+    platform: process.platform,
+    pythons
+  })
+}
+
+/** Turns the description of a language menu into Electron's menu items. */
+function menuTemplate(items: MenuSpec[]): MenuItemConstructorOptions[] {
+  return items.map((spec): MenuItemConstructorOptions => {
+    if (spec.kind === 'separator') return { type: 'separator' }
+    if (spec.kind === 'submenu') return { label: spec.label, submenu: menuTemplate(spec.items) }
+    return {
+      label: spec.label,
+      type: spec.type,
+      checked: spec.checked,
+      enabled: spec.enabled,
+      accelerator: spec.accelerator,
+      // The editor or another menu answers these keys already.
+      registerAccelerator: spec.shownOnly ? false : undefined,
+      click: () => {
+        if (spec.command === 'lang:python-refresh') {
+          pythons = null
+          pythonSearch = null
+          refreshMenu()
+          lookForPythons()
+          return
+        }
+        sendMenuCommand(spec.command as MenuCommand)
+      }
+    }
+  })
 }
 
 function buildMenu(): Menu {
@@ -724,6 +838,10 @@ function buildMenu(): Menu {
             ] as MenuItemConstructorOptions[]))
       ]
     },
+    ...((): MenuItemConstructorOptions[] => {
+      const menu = currentLanguageMenu()
+      return menu ? [{ label: menu.label, submenu: menuTemplate(menu.items) }] : []
+    })(),
     {
       label: t('menu.run'),
       submenu: [

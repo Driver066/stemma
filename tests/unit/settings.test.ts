@@ -23,6 +23,7 @@ describe('normalizeSettings', () => {
       noteLineNumbers: true,
       updateLinks: false,
       searchExclude: 'Attachments\n*.png',
+      formatBar: false,
       matchColor: '#ffcc00',
       mathSnippets: false,
       codeCompletion: false,

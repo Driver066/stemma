@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { formatEntry } from '../../src/shared/formatting'
+import { createTranslator } from '../../src/shared/i18n'
+import { cppStandard, languageMenu, MENU_LANGUAGES, withCppStandard } from '../../src/shared/languageMenu'
+import type { MenuInput, MenuSpec } from '../../src/shared/languageMenu'
+import { DEFAULT_SETTINGS } from '../../src/shared/settings'
+
+function input(change: Partial<MenuInput> = {}): MenuInput {
+  return {
+    context: { language: 'python', mode: null },
+    settings: DEFAULT_SETTINGS,
+    t: createTranslator('zh-CN'),
+    locale: 'zh-CN',
+    platform: 'darwin',
+    pythons: [],
+    ...change
+  }
+}
+
+function items(specs: MenuSpec[]): Extract<MenuSpec, { kind: 'item' }>[] {
+  return specs.flatMap((spec) => (spec.kind === 'item' ? [spec] : spec.kind === 'submenu' ? items(spec.items) : []))
+}
+
+describe('language menus', () => {
+  it('has none for plain text', () => {
+    expect(languageMenu(input({ context: { language: null, mode: null } }))).toBeNull()
+  })
+
+  it('is named after the language, and every item that inserts names an aid', () => {
+    for (const language of MENU_LANGUAGES) {
+      const menu = languageMenu(input({ context: { language, mode: 'live' } }))
+      expect(menu?.label).toBe({ python: 'Python', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX' }[language])
+      for (const item of items(menu?.items ?? [])) {
+        if (item.command.startsWith('lang:insert:')) {
+          expect(formatEntry(item.command.slice('lang:insert:'.length)), item.command).toBeDefined()
+        }
+      }
+    }
+  })
+
+  it('lists the Pythons found and marks the one in the settings', () => {
+    const pythons = [
+      { path: '/opt/miniconda3/bin/python', label: 'Python 3.12.4 · conda: base' },
+      { path: '/opt/miniconda3/envs/phys/bin/python', label: 'Python 3.11.9 · conda: phys' }
+    ]
+    const menu = languageMenu(
+      input({ pythons, settings: { ...DEFAULT_SETTINGS, pythonPath: '/opt/miniconda3/envs/phys/bin/python' } })
+    )
+    const checked = items(menu?.items ?? []).filter((item) => item.type === 'radio' && item.checked)
+    expect(checked.map((item) => item.label)).toEqual(['Python 3.11.9 · conda: phys'])
+  })
+
+  it('says that it is still looking for Pythons', () => {
+    const menu = languageMenu(input({ pythons: null }))
+    expect(items(menu?.items ?? []).some((item) => item.label === '正在查找 Python…' && item.enabled === false)).toBe(true)
+  })
+
+  it('marks the editing mode of the note and the C++ standard', () => {
+    const note = languageMenu(input({ context: { language: 'markdown', mode: 'source' } }))
+    expect(items(note?.items ?? []).find((item) => item.command === 'lang:mode:source')?.checked).toBe(true)
+    const cpp = languageMenu(input({ context: { language: 'cpp', mode: null } }))
+    expect(items(cpp?.items ?? []).find((item) => item.command === 'lang:std:c++17')?.checked).toBe(true)
+  })
+
+  it('only shows keys that the editor answers itself', () => {
+    const menu = languageMenu(input())
+    const run = items(menu?.items ?? []).find((item) => item.command === 'run')
+    expect(run).toMatchObject({ accelerator: 'F5', shownOnly: true })
+  })
+})
+
+describe('C++ standards', () => {
+  it('reads and replaces the standard in the options', () => {
+    expect(cppStandard('-std=c++17 -O2 -Wall')).toBe('c++17')
+    expect(withCppStandard('-std=c++17 -O2 -Wall', 'c++20')).toBe('-std=c++20 -O2 -Wall')
+    expect(withCppStandard('-O2', 'c++23')).toBe('-std=c++23 -O2')
+    expect(cppStandard('-O2')).toBeNull()
+  })
+})
