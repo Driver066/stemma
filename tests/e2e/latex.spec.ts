@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
+import { gunzipSync } from 'node:zlib'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -18,6 +19,16 @@ function installed(command: string): boolean {
 
 const hasLatexmk = installed('latexmk')
 const hasTectonic = installed('tectonic')
+
+/** The start of the SyncTeX file of a build, to show when a check of it fails. */
+async function synctexOf(stem: string): Promise<string> {
+  const base = path.join(await app.evaluate(({ app }) => app.getPath('userData')), 'latex-build')
+  for (const dir of await fs.readdir(base).catch(() => [])) {
+    const data = await fs.readFile(path.join(base, dir, `${stem}.synctex.gz`)).catch(() => null)
+    if (data) return gunzipSync(data).toString('utf8').split('\n').slice(0, 80).join('\n')
+  }
+  return 'no SyncTeX file'
+}
 
 async function write(relPath: string, text: string): Promise<void> {
   await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
@@ -155,7 +166,7 @@ test('goes from a line of the source to the PDF and back', async () => {
   const mark = (await viewer.locator('.sync-mark').first().boundingBox())!
   const words = (await viewer.locator('.textLayer span', { hasText: 'Kinetic' }).first().boundingBox())!
   expect(Math.abs(mark.y + mark.height / 2 - (words.y + words.height / 2))).toBeLessThan(words.height)
-  expect(mark.x).toBeLessThanOrEqual(words.x + 2)
+  expect(mark.x, await synctexOf('main')).toBeLessThanOrEqual(words.x + 2)
   await expect(viewer.locator('.sync-mark')).toHaveCount(0, { timeout: 10000 })
   await page.locator('.sync-button').click()
   await expect(viewer.locator('.sync-mark').first()).toBeVisible()
