@@ -1,0 +1,643 @@
+import { compile, PlotError } from './compile'
+import type { Compiled, Env } from './compile'
+import type { Item, LineProblem, PlotSpec } from './read'
+
+/**
+ * What a plot shows, worked out in the picture's own units: the curves as
+ * SVG paths, the points and arrows, the part of the plane shown and the
+ * size of the picture. svg.ts draws it.
+ */
+
+export interface PlotView {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
+export type Shape =
+  | { kind: 'path'; d: string; color: string; item: number }
+  | { kind: 'arrows'; d: string; color: string; item: number }
+  | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number }
+
+export interface Scene {
+  width: number
+  height: number
+  view: PlotView
+  /** The names on the axes. */
+  horizontal: string
+  vertical: string
+  /** Ticks in multiples of π. */
+  piX: boolean
+  piY: boolean
+  shapes: Shape[]
+  /** The lines drawn, in their colors, for a legend. */
+  legend: { latex: string; color: string; line: number }[]
+  problems: LineProblem[]
+}
+
+export interface SceneOptions {
+  /** Values of the parameters, in place of those written. */
+  values?: Readonly<Record<string, number>>
+  /** The part of the plane to show, in place of the one worked out; with `height`. */
+  view?: PlotView
+  height?: number
+  width?: number
+}
+
+/** Colors that read on a light and a dark page alike. */
+export const PLOT_COLORS = ['#2f7fe0', '#e5484d', '#2f9e5b', '#e8930c', '#8e4ec6', '#0fa3b1']
+
+export const DEFAULT_WIDTH = 640
+const GOLDEN = 0.618
+const DEFAULT_SPAN: [number, number] = [-10, 10]
+const MARGIN = 4
+
+const finite = Number.isFinite
+
+/** Values of the parameters and of what is worked out from them. */
+export function environment(spec: PlotSpec, values: Readonly<Record<string, number>> = {}): Env {
+  const env: Env = {}
+  for (const param of spec.params) env[param.name] = values[param.name] ?? param.value
+  const constants = [...spec.constants].map(([name, expr]) => {
+    try {
+      return [name, compile(expr, spec.functions)] as const
+    } catch {
+      return [name, () => NaN] as const
+    }
+  })
+  // Each may use the others: as many rounds as there are of them settles it.
+  for (let round = 0; round <= constants.length; round++) for (const [name, fn] of constants) env[name] = fn(env)
+  return env
+}
+
+interface Compiled2 {
+  item: Item
+  index: number
+  color: string
+  fx: Compiled
+  fy?: Compiled
+}
+
+/** A bounding box in the plane, grown point by point. */
+class Box {
+  x0 = Infinity
+  x1 = -Infinity
+  y0 = Infinity
+  y1 = -Infinity
+  add(x: number, y: number): void {
+    if (!finite(x) || !finite(y)) return
+    this.x0 = Math.min(this.x0, x)
+    this.x1 = Math.max(this.x1, x)
+    this.y0 = Math.min(this.y0, y)
+    this.y1 = Math.max(this.y1, y)
+  }
+  get empty(): boolean {
+    return this.x0 > this.x1
+  }
+}
+
+function rangeOf(spec: PlotSpec, name: string, env: Env): [number, number] | null {
+  const range = spec.ranges.get(name)
+  if (!range) return null
+  try {
+    const from = compile(range.from, spec.functions)(env)
+    const to = compile(range.to, spec.functions)(env)
+    return finite(from) && finite(to) && to > from ? [from, to] : null
+  } catch {
+    return null
+  }
+}
+
+/** The values of a graph over [a, b], evenly: for the range of y to show. */
+function samples(fn: Compiled, variable: string, env: Env, a: number, b: number, count: number): number[] {
+  const out: number[] = []
+  for (let i = 0; i <= count; i++) {
+    env[variable] = a + ((b - a) * i) / count
+    out.push(fn(env))
+  }
+  return out
+}
+
+/**
+ * The range of values to show for graphs: all of them, unless a graph
+ * shoots off to infinity, as 1/x or tan x do; the values near where it does
+ * are then left out, as most of the rest.
+ */
+function valueRange(series: number[][]): [number, number] | null {
+  const kept: number[] = []
+  let spikes = false
+  for (const values of series) {
+    const magnitudes = values.filter(finite).map(Math.abs).sort((a, b) => a - b)
+    const typical = magnitudes.length > 0 ? magnitudes[Math.floor(magnitudes.length / 2)] : 0
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i]
+      if (!finite(value)) continue
+      const size = Math.abs(value)
+      const near = [values[i - 1], values[i + 1]].filter((other) => other !== undefined)
+      // A value that more than doubles from the one beside it, and is far from the usual size.
+      const spike = size > 4 * typical + 1e-9 && near.some((other) => !finite(other) || size > 2 * Math.abs(other) + 1e-12)
+      if (spike) {
+        spikes = true
+        continue
+      }
+      kept.push(value)
+    }
+  }
+  if (kept.length === 0) return null
+  kept.sort((a, b) => a - b)
+  if (!spikes) return [kept[0], kept[kept.length - 1]]
+  const at = (q: number): number => kept[Math.min(kept.length - 1, Math.max(0, Math.round(q * (kept.length - 1))))]
+  return [at(0.02), at(0.98)]
+}
+
+function padded([a, b]: [number, number], share = 0.06): [number, number] {
+  if (b - a < 1e-12 * Math.max(1, Math.abs(a))) {
+    const size = Math.abs(a) > 0 ? Math.abs(a) * 0.5 : 1
+    return [a - size, b + size]
+  }
+  const pad = (b - a) * share
+  return [a - pad, b + pad]
+}
+
+export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
+  const env = environment(spec, options.values)
+  const width = options.width ?? DEFAULT_WIDTH
+  const problems = [...spec.problems]
+  const compiled: Compiled2[] = []
+  spec.items.forEach((item, index) => {
+    const color = PLOT_COLORS[index % PLOT_COLORS.length]
+    try {
+      if (item.kind === 'graph' || item.kind === 'implicit') compiled.push({ item, index, color, fx: compile(item.expr, spec.functions) })
+      else compiled.push({ item, index, color, fx: compile(item.x, spec.functions), fy: compile(item.y, spec.functions) })
+    } catch (error) {
+      problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
+    }
+  })
+  problems.sort((a, b) => a.line - b.line)
+
+  const graphs = compiled.filter((entry) => entry.item.kind === 'graph' && entry.item.axis === 'x')
+  const first = graphs[0]?.item as Extract<Item, { kind: 'graph' }> | undefined
+  const horizontal = first?.variable ?? 'x'
+  const vertical = first && graphs.every((entry) => (entry.item as typeof first).name === first.name) ? first.name : 'y'
+  const xRange = rangeOf(spec, horizontal, env) ?? (horizontal !== 'x' ? rangeOf(spec, 'x', env) : null)
+  const yRange = rangeOf(spec, vertical, env) ?? (vertical !== 'y' ? rangeOf(spec, 'y', env) : null)
+  const piX = (spec.ranges.get(horizontal) ?? spec.ranges.get('x'))?.pi ?? false
+  const piY = (spec.ranges.get(vertical) ?? spec.ranges.get('y'))?.pi ?? false
+
+  const curveRange = (entry: Compiled2): [number, number] => {
+    const item = entry.item as Extract<Item, { kind: 'curve' }>
+    const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
+    return restrict ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
+  }
+
+  let view: PlotView
+  let height: number
+  if (options.view && options.height) {
+    view = options.view
+    height = options.height
+  } else {
+    // What there is to show, besides graphs.
+    const box = new Box()
+    for (const entry of compiled) {
+      const { item } = entry
+      if (item.kind === 'point') box.add(entry.fx(env), entry.fy!(env))
+      else if (item.kind === 'curve') {
+        const [a, b] = curveRange(entry)
+        for (let i = 0; i <= 400; i++) {
+          env[item.variable] = a + ((b - a) * i) / 400
+          box.add(entry.fx(env), entry.fy!(env))
+        }
+      } else if (item.kind === 'graph' && item.axis === 'y') {
+        const [a, b] = (item.restrict && rangeFromExprs(spec, item.restrict, env)) ?? yRange ?? DEFAULT_SPAN
+        for (let i = 0; i <= 400; i++) {
+          env.y = a + ((b - a) * i) / 400
+          box.add(entry.fx(env), env.y)
+        }
+      } else if (item.kind === 'implicit') {
+        implicitBox(entry.fx, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box)
+      }
+    }
+    if (graphs.length > 0) {
+      let xs: [number, number] = xRange ?? DEFAULT_SPAN
+      if (!xRange) {
+        // Graphs drawn over part of the axis only: that part.
+        const parts = graphs.map((entry) => {
+          const item = entry.item as Extract<Item, { kind: 'graph' }>
+          return item.restrict ? rangeFromExprs(spec, item.restrict, env) : null
+        })
+        if (parts.every((part) => part !== null)) {
+          xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
+        }
+        if (!box.empty) xs = [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
+      }
+      let ys = yRange
+      if (!ys) {
+        const series = graphs.map((entry) => {
+          const item = entry.item as Extract<Item, { kind: 'graph' }>
+          const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
+          const a = Math.max(xs[0], restrict?.[0] ?? -Infinity)
+          const b = Math.min(xs[1], restrict?.[1] ?? Infinity)
+          return b > a ? samples(entry.fx, item.variable, env, a, b, 600) : []
+        })
+        let found = valueRange(series)
+        if (!box.empty) found = found ? [Math.min(found[0], box.y0), Math.max(found[1], box.y1)] : [box.y0, box.y1]
+        ys = padded(found ?? DEFAULT_SPAN)
+      }
+      view = { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] }
+      const ratio = (ys[1] - ys[0]) / (xs[1] - xs[0])
+      height = Math.round(width * (yRange && ratio >= 0.4 && ratio <= 1 ? ratio : GOLDEN))
+    } else if (xRange && yRange) {
+      view = { x0: xRange[0], x1: xRange[1], y0: yRange[0], y1: yRange[1] }
+      const ratio = (yRange[1] - yRange[0]) / (xRange[1] - xRange[0])
+      height = Math.round(width * (ratio >= 0.4 && ratio <= 1 ? ratio : GOLDEN))
+    } else {
+      // Curves, points and equations: as they are, with x and y to the same scale.
+      const content = box.empty ? null : box
+      const center = content ? [(content.x0 + content.x1) / 2, (content.y0 + content.y1) / 2] : [0, 0]
+      let xs = xRange
+      let ys = yRange
+      if (!xs && !ys) {
+        // A point alone, or points on a line, still get room around them.
+        const least = Math.max(2, Math.abs(center[0]) * 0.2, Math.abs(center[1]) * 0.2)
+        const wide = content ? Math.max(content.x1 - content.x0, least) * 1.2 : 20
+        const tall = content ? Math.max(content.y1 - content.y0, least * GOLDEN) * 1.2 : 20 * GOLDEN
+        const ratio = Math.min(1, Math.max(0.5, tall / wide))
+        const [spanX, spanY] = tall / wide > ratio ? [tall / ratio, tall] : [wide, wide * ratio]
+        xs = [center[0] - spanX / 2, center[0] + spanX / 2]
+        ys = [center[1] - spanY / 2, center[1] + spanY / 2]
+      } else if (xs) {
+        const span = (xs[1] - xs[0]) * GOLDEN
+        ys = [center[1] - span / 2, center[1] + span / 2]
+      } else {
+        const span = (ys![1] - ys![0]) / GOLDEN
+        xs = [center[0] - span / 2, center[0] + span / 2]
+      }
+      view = { x0: xs[0], x1: xs[1], y0: ys![0], y1: ys![1] }
+      height = Math.round((width * (ys![1] - ys![0])) / (xs[1] - xs[0]))
+    }
+  }
+
+  const sx = width / (view.x1 - view.x0)
+  const sy = height / (view.y1 - view.y0)
+  const px = (x: number): number => (x - view.x0) * sx
+  const py = (y: number): number => height - (y - view.y0) * sy
+  const frame = { width, height }
+
+  const shapes: Shape[] = []
+  for (const entry of compiled) {
+    const { item, color, index } = entry
+    if (item.kind === 'graph') {
+      const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
+      const variable = item.variable
+      if (item.axis === 'x') {
+        const a = Math.max(view.x0, restrict?.[0] ?? -Infinity)
+        const b = Math.min(view.x1, restrict?.[1] ?? Infinity)
+        if (b <= a) continue
+        const at = (s: number): [number, number] => {
+          env[variable] = s
+          return [px(s), py(entry.fx(env))]
+        }
+        shapes.push({ kind: 'path', d: trace(at, a, b, Math.ceil(width / 1.5), frame), color, item: index })
+      } else {
+        const a = Math.max(view.y0, restrict?.[0] ?? -Infinity)
+        const b = Math.min(view.y1, restrict?.[1] ?? Infinity)
+        if (b <= a) continue
+        const at = (s: number): [number, number] => {
+          env.y = s
+          return [px(entry.fx(env)), py(s)]
+        }
+        shapes.push({ kind: 'path', d: trace(at, a, b, Math.ceil(height / 1.5), frame), color, item: index })
+      }
+    } else if (item.kind === 'curve') {
+      const [a, b] = curveRange(entry)
+      const at = (s: number): [number, number] => {
+        env[item.variable] = s
+        return [px(entry.fx(env)), py(entry.fy!(env))]
+      }
+      shapes.push({ kind: 'path', d: trace(at, a, b, 800, frame), color, item: index })
+    } else if (item.kind === 'implicit') {
+      shapes.push({ kind: 'path', d: contour(entry.fx, env, view, frame), color, item: index })
+    } else if (item.kind === 'field') {
+      shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame), color, item: index })
+    } else {
+      const x = entry.fx(env)
+      const y = entry.fy!(env)
+      if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
+    }
+  }
+
+  return {
+    width,
+    height,
+    view,
+    horizontal,
+    vertical,
+    piX,
+    piY,
+    shapes,
+    legend: compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+    problems
+  }
+}
+
+function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {
+  try {
+    const from = compile(range.from, spec.functions)(env)
+    const to = compile(range.to, spec.functions)(env)
+    return finite(from) && finite(to) && to > from ? [from, to] : null
+  } catch {
+    return null
+  }
+}
+
+// ------------------------------------------------------------ Curves
+
+interface Frame {
+  width: number
+  height: number
+}
+
+const STEP = 5
+const DEPTH = 10
+
+/**
+ * A curve as an SVG path: `at` gives the point, in the picture's units,
+ * for each value of the variable from `a` to `b`. Pieces too far apart are
+ * filled in; a gap that does not close as they are, as at an asymptote,
+ * stays a gap, and so does a stretch without values.
+ */
+export function trace(at: (s: number) => [number, number], a: number, b: number, count: number, frame: Frame): string {
+  const out = new PathWriter(frame)
+  let budget = 40_000
+  const far = Math.max(frame.width, frame.height) * 0.5
+  const offscreen = (y: number): number => (y < -frame.height ? -1 : y > 2 * frame.height ? 1 : 0)
+  const offside = (x: number): number => (x < -frame.width ? -1 : x > 2 * frame.width ? 1 : 0)
+  const valid = (p: [number, number]): boolean => finite(p[0]) && finite(p[1])
+
+  const between = (s0: number, p0: [number, number], s1: number, p1: [number, number], depth: number): void => {
+    const ok0 = valid(p0)
+    const ok1 = valid(p1)
+    if (!ok0 && !ok1) return
+    if (ok0 !== ok1) {
+      // An edge of where it has values, as √x at 0: found, and drawn to.
+      if (depth >= DEPTH + 6 || budget-- <= 0) {
+        if (!ok1) out.end()
+        else out.move(p1)
+        return
+      }
+      const sm = (s0 + s1) / 2
+      const pm = at(sm)
+      between(s0, p0, sm, pm, depth + 1)
+      between(sm, pm, s1, p1, depth + 1)
+      return
+    }
+    // Both far off the same side: nothing of it shows.
+    const away = (offscreen(p0[1]) !== 0 && offscreen(p0[1]) === offscreen(p1[1])) || (offside(p0[0]) !== 0 && offside(p0[0]) === offside(p1[0]))
+    const distance = Math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    if (distance <= STEP || away) {
+      if (away) out.end()
+      out.line(p0, p1)
+      return
+    }
+    if (depth >= DEPTH || budget-- <= 0) {
+      // Still far apart: a jump, unless it is short.
+      if (distance > far) out.end()
+      else out.line(p0, p1)
+      return
+    }
+    const sm = (s0 + s1) / 2
+    const pm = at(sm)
+    between(s0, p0, sm, pm, depth + 1)
+    between(sm, pm, s1, p1, depth + 1)
+  }
+
+  let s0 = a
+  let p0 = at(a)
+  for (let i = 1; i <= count; i++) {
+    const s1 = a + ((b - a) * i) / count
+    const p1 = at(s1)
+    between(s0, p0, s1, p1, 0)
+    s0 = s1
+    p0 = p1
+  }
+  return out.toString()
+}
+
+/** Writes lines into a path, cut to the picture with a little room around it. */
+class PathWriter {
+  private parts: string[] = []
+  private last: [number, number] | null = null
+
+  constructor(private readonly frame: Frame) {}
+
+  end(): void {
+    this.last = null
+  }
+
+  move(p: [number, number]): void {
+    this.last = null
+    this.line(p, p)
+  }
+
+  line(p0: [number, number], p1: [number, number]): void {
+    const clipped = clip(p0, p1, -MARGIN, -MARGIN, this.frame.width + MARGIN, this.frame.height + MARGIN)
+    if (!clipped) {
+      this.last = null
+      return
+    }
+    const [a, b] = clipped
+    if (!this.last || Math.abs(this.last[0] - a[0]) > 0.05 || Math.abs(this.last[1] - a[1]) > 0.05) {
+      this.parts.push(`M${round(a[0])} ${round(a[1])}`)
+    }
+    if (a !== b && (a[0] !== b[0] || a[1] !== b[1])) this.parts.push(`L${round(b[0])} ${round(b[1])}`)
+    // A line cut at its end leaves the picture there.
+    this.last = b === p1 || (b[0] === p1[0] && b[1] === p1[1]) ? b : null
+  }
+
+  toString(): string {
+    return this.parts.join('')
+  }
+}
+
+const round = (value: number): string => (Math.round(value * 10) / 10).toString()
+
+/** Liang–Barsky: the part of a segment inside a box, or null. */
+function clip(p0: [number, number], p1: [number, number], x0: number, y0: number, x1: number, y1: number): [[number, number], [number, number]] | null {
+  const dx = p1[0] - p0[0]
+  const dy = p1[1] - p0[1]
+  let t0 = 0
+  let t1 = 1
+  const checks: [number, number][] = [
+    [-dx, p0[0] - x0],
+    [dx, x1 - p0[0]],
+    [-dy, p0[1] - y0],
+    [dy, y1 - p0[1]]
+  ]
+  for (const [p, q] of checks) {
+    if (p === 0) {
+      if (q < 0) return null
+      continue
+    }
+    const r = q / p
+    if (p < 0) {
+      if (r > t1) return null
+      if (r > t0) t0 = r
+    } else {
+      if (r < t0) return null
+      if (r < t1) t1 = r
+    }
+  }
+  const a: [number, number] = t0 === 0 ? p0 : [p0[0] + t0 * dx, p0[1] + t0 * dy]
+  const b: [number, number] = t1 === 1 ? p1 : [p0[0] + t1 * dx, p0[1] + t1 * dy]
+  return [a, b]
+}
+
+// --------------------------------------------------------- Equations
+
+/** Where an equation in x and y holds, roughly, over [-10, 10]²: to know what to show. */
+function implicitBox(fn: Compiled, env: Env, xs: [number, number], ys: [number, number], box: Box): void {
+  const n = 120
+  const grid: number[] = []
+  for (let j = 0; j <= n; j++) {
+    env.y = ys[0] + ((ys[1] - ys[0]) * j) / n
+    for (let i = 0; i <= n; i++) {
+      env.x = xs[0] + ((xs[1] - xs[0]) * i) / n
+      grid.push(fn(env))
+    }
+  }
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const corners = [grid[j * (n + 1) + i], grid[j * (n + 1) + i + 1], grid[(j + 1) * (n + 1) + i], grid[(j + 1) * (n + 1) + i + 1]]
+      if (!corners.every(finite)) continue
+      if (corners.some((value) => value > 0) && corners.some((value) => value <= 0)) {
+        box.add(xs[0] + ((xs[1] - xs[0]) * i) / n, ys[0] + ((ys[1] - ys[0]) * j) / n)
+        box.add(xs[0] + ((xs[1] - xs[0]) * (i + 1)) / n, ys[0] + ((ys[1] - ys[0]) * (j + 1)) / n)
+      }
+    }
+  }
+}
+
+/** Where `fn` is zero, by marching squares, as a path. */
+function contour(fn: Compiled, env: Env, view: PlotView, frame: Frame): string {
+  const columns = 220
+  const rows = Math.max(20, Math.round((columns * frame.height) / frame.width))
+  const xAt = (i: number): number => view.x0 + ((view.x1 - view.x0) * i) / columns
+  const yAt = (j: number): number => view.y0 + ((view.y1 - view.y0) * j) / rows
+  const values = new Float64Array((columns + 1) * (rows + 1))
+  for (let j = 0; j <= rows; j++) {
+    env.y = yAt(j)
+    for (let i = 0; i <= columns; i++) {
+      env.x = xAt(i)
+      values[j * (columns + 1) + i] = fn(env)
+    }
+  }
+  const sx = frame.width / columns
+  const sy = frame.height / rows
+  const parts: string[] = []
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      // Corners counterclockwise from the bottom left.
+      const v = [
+        values[j * (columns + 1) + i],
+        values[j * (columns + 1) + i + 1],
+        values[(j + 1) * (columns + 1) + i + 1],
+        values[(j + 1) * (columns + 1) + i]
+      ]
+      if (!v.every(finite)) continue
+      const corner = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1]
+      ]
+      const crossings: [number, number][] = []
+      for (let edge = 0; edge < 4; edge++) {
+        const a = v[edge]
+        const b = v[(edge + 1) % 4]
+        if (a > 0 === b > 0) continue
+        const t = a / (a - b)
+        const [ci, cj] = corner[edge]
+        const [di, dj] = corner[(edge + 1) % 4]
+        crossings.push([ci + (di - ci) * t, cj + (dj - cj) * t])
+      }
+      if (crossings.length < 2) continue
+      const pairs: [[number, number], [number, number]][] =
+        crossings.length === 2
+          ? [[crossings[0], crossings[1]]]
+          : // A saddle: the value in the middle says which way the lines go.
+            (() => {
+              env.x = xAt(i + 0.5)
+              env.y = yAt(j + 0.5)
+              const middle = fn(env)
+              return middle > 0 === v[0] > 0
+                ? [
+                    [crossings[0], crossings[1]],
+                    [crossings[2], crossings[3]]
+                  ]
+                : [
+                    [crossings[0], crossings[3]],
+                    [crossings[1], crossings[2]]
+                  ]
+            })()
+      const largest = Math.max(...v.map(Math.abs))
+      for (const [p, q] of pairs) {
+        // Where the sign changes by jumping through infinity, as 1/x does, there is no zero.
+        env.x = xAt((p[0] + q[0]) / 2)
+        env.y = yAt((p[1] + q[1]) / 2)
+        const middle = fn(env)
+        if (!finite(middle) || Math.abs(middle) > largest * 0.75) continue
+        parts.push(`M${round(p[0] * sx)} ${round(frame.height - p[1] * sy)}L${round(q[0] * sx)} ${round(frame.height - q[1] * sy)}`)
+      }
+    }
+  }
+  return parts.join('')
+}
+
+// ------------------------------------------------------------ Fields
+
+function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Frame): string {
+  const columns = 17
+  const rows = Math.max(4, Math.round((columns * frame.height) / frame.width))
+  const cell = Math.min(frame.width / columns, frame.height / rows)
+  const vectors: [number, number, number, number][] = []
+  let largest = 0
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const cx = ((i + 0.5) * frame.width) / columns
+      const cy = ((j + 0.5) * frame.height) / rows
+      env.x = view.x0 + ((view.x1 - view.x0) * cx) / frame.width
+      env.y = view.y1 - ((view.y1 - view.y0) * cy) / frame.height
+      const u = fx(env)
+      const w = fy(env)
+      if (!finite(u) || !finite(w)) continue
+      // Up in the plane is down in the picture; scales may differ.
+      const dx = (u * frame.width) / (view.x1 - view.x0)
+      const dy = (-w * frame.height) / (view.y1 - view.y0)
+      vectors.push([cx, cy, dx, dy])
+      largest = Math.max(largest, Math.hypot(dx, dy))
+    }
+  }
+  if (largest === 0) return ''
+  const parts: string[] = []
+  for (const [cx, cy, dx, dy] of vectors) {
+    const length = Math.hypot(dx, dy)
+    if (length === 0) continue
+    // Lengths grow with the field, but even a weak one shows its way.
+    const shown = cell * 0.85 * Math.max(0.25, Math.sqrt(length / largest))
+    const ux = dx / length
+    const uy = dy / length
+    const x0 = cx - (ux * shown) / 2
+    const y0 = cy - (uy * shown) / 2
+    const x1 = cx + (ux * shown) / 2
+    const y1 = cy + (uy * shown) / 2
+    const head = Math.min(5, shown * 0.4)
+    const hx = x1 - ux * head
+    const hy = y1 - uy * head
+    parts.push(
+      `M${round(x0)} ${round(y0)}L${round(x1)} ${round(y1)}` +
+        `M${round(hx - uy * head * 0.55)} ${round(hy + ux * head * 0.55)}L${round(x1)} ${round(y1)}L${round(hx + uy * head * 0.55)} ${round(hy - ux * head * 0.55)}`
+    )
+  }
+  return parts.join('')
+}

@@ -1,0 +1,527 @@
+import { ParseError, parseRelation, symbolName, symbolsIn } from '../formulas/expression'
+import type { Expr } from '../formulas/expression'
+import { compile, PlotError } from './compile'
+
+/**
+ * Reads a ```plot block of a note: one thing to draw per line, written as
+ * math is written in the note, without dollars.
+ *
+ *     y = a\sin(bx)              a graph; y = …, f(x) = …, v = 3t
+ *     x = y^2                    x as a function of y
+ *     r = 1 + \cos\theta         polar
+ *     (\cos 3t, \sin 2t)         a curve, by t; A = (1, 2) is a point
+ *     \vec F = (-y, x)           a vector field
+ *     x^2 + y^2 = 4              an equation in x and y
+ *     a = 1                      a parameter, with a slider
+ *     0 \le a \le 5              the slider's range
+ *     x \in [0, 50]              what is shown; also t \in …, \theta \in …
+ *     y = \sqrt{x}, 0 \le x \le 4   a graph over part of the axis only
+ *
+ * `%` starts a comment. What a line cannot be read as is reported for that
+ * line, and the rest is still drawn.
+ */
+
+/** What is wrong with a line. */
+export type PlotProblem =
+  | { kind: 'unreadable'; near?: string }
+  /** Symbols that have no value; `a = 1` would give one. */
+  | { kind: 'unknown'; symbols: string[] }
+  /** Something that can be read but not drawn, such as an inequality. */
+  | { kind: 'unsupported' }
+  | { kind: 'range' }
+
+export interface LineProblem {
+  /** The line of the block, from 0. */
+  line: number
+  problem: PlotProblem
+}
+
+/** A parameter: a symbol given a number, which a slider changes. */
+export interface Param {
+  name: string
+  value: number
+  min: number
+  max: number
+  line: number
+  /** Where the number is in its line, to write a new one there. */
+  valueFrom: number
+  valueTo: number
+}
+
+/** A range of values for a symbol, from a line such as `x \in [0, 5]`. */
+export interface Range {
+  from: Expr
+  to: Expr
+  line: number
+  /** The range is written with π, so its ticks are in π. */
+  pi: boolean
+}
+
+interface Drawn {
+  line: number
+  /** The line's math, as written, for a legend. */
+  latex: string
+}
+
+export type Item =
+  /** `y = f(x)`, or with `axis: 'y'` `x = g(y)`; `name` is what the vertical axis shows. */
+  | (Drawn & { kind: 'graph'; expr: Expr; variable: string; axis: 'x' | 'y'; name: string; restrict?: Range })
+  /** A curve by a parameter: `(x(t), y(t))`, and polar `r = f(\theta)`. */
+  | (Drawn & { kind: 'curve'; x: Expr; y: Expr; variable: string; polar: boolean; restrict?: Range })
+  /** `F(x, y) = 0`, the sides' difference. */
+  | (Drawn & { kind: 'implicit'; expr: Expr })
+  | (Drawn & { kind: 'field'; x: Expr; y: Expr })
+  | (Drawn & { kind: 'point'; x: Expr; y: Expr; label: string | null })
+
+export interface PlotFunction {
+  variable: string
+  body: Expr
+}
+
+export interface PlotSpec {
+  items: Item[]
+  params: Param[]
+  /** Symbols given a value that is worked out from others, as `k = 2a`. */
+  constants: Map<string, Expr>
+  functions: Map<string, PlotFunction>
+  ranges: Map<string, Range>
+  problems: LineProblem[]
+}
+
+/** The names that are variables of a plot, never parameters. */
+const AXES = new Set(['x', 'y', 'r'])
+const THETA = '\\theta'
+const DEFAULT_SLIDER = 10
+
+/** A name as written: a letter or Greek letter, with a subscript. */
+const NAME = String.raw`(?:\\vec\s*\{?\s*)?(?:[A-Za-z]|\\[A-Za-z]+)(?:\s*\})?(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`
+
+interface Piece {
+  text: string
+  /** Where it starts in its line. */
+  at: number
+}
+
+/** The line without its comment. */
+function withoutComment(line: string): string {
+  for (let index = 0; index < line.length; index++) {
+    if (line[index] === '\\') index++
+    else if (line[index] === '%') return line.slice(0, index)
+  }
+  return line
+}
+
+/** Splits at commas outside brackets; `\quad` and the like around them go too. */
+function pieces(line: string): Piece[] {
+  const out: Piece[] = []
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index]
+    if (char === '\\') {
+      // `\{` and `\}` are brackets; `\langle` and `\rangle` too.
+      if (/^\\(?:\{|langle)/.test(line.slice(index))) depth++
+      else if (/^\\(?:\}|rangle)/.test(line.slice(index))) depth--
+      index++
+      continue
+    }
+    if (char === '(' || char === '[' || char === '{') depth++
+    else if (char === ')' || char === ']' || char === '}') depth--
+    else if (char === ',' && depth === 0) {
+      out.push({ text: line.slice(start, index), at: start })
+      start = index + 1
+    }
+  }
+  out.push({ text: line.slice(start), at: start })
+  const SPACE = /^(?:\s|\\[,;:! ]|\\q?quad(?![a-zA-Z])|~)+/
+  return out
+    .map(({ text, at }) => {
+      const lead = SPACE.exec(text)?.[0].length ?? 0
+      let end = text.length
+      for (;;) {
+        const trail = /(?:\s|\\[,;:! ]|\\q?quad|~)+$/.exec(text.slice(lead, end))
+        if (!trail || trail[0].length === 0) break
+        end -= trail[0].length
+      }
+      return { text: text.slice(lead, end), at: at + lead }
+    })
+    .filter((piece) => piece.text !== '')
+}
+
+function parseExpr(latex: string, functions: ReadonlySet<string>): Expr {
+  const { sides, relations } = parseRelation(latex, [], { functions })
+  if (sides.length !== 1 || relations.length > 0) throw new ParseError('expression', latex.trim())
+  return sides[0]
+}
+
+/** `x \in [a, b]`, `a \le x \le b`: the symbol and its bounds. */
+function readRange(text: string, functions: ReadonlySet<string>): { name: string; from: Expr; to: Expr; pi: boolean } | null {
+  const inForm = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?[[(]([\s\S]*),([\s\S]*?)(?:\\right\s*)?[\])]$`).exec(text)
+  const between = new RegExp(String.raw`^([^<>]*?)(?:<|\\leq?(?![a-z]))\s*(${NAME})\s*(?:<|\\leq?(?![a-z]))([^<>]*)$`).exec(text)
+  const [name, low, high] = inForm ? [inForm[1], inForm[2], inForm[3]] : between ? [between[2], between[1], between[3]] : []
+  if (name === undefined || low === undefined || high === undefined) return null
+  if (low.trim() === '' || high.trim() === '') return null
+  return {
+    name: symbolName(name),
+    from: parseExpr(low, functions),
+    to: parseExpr(high, functions),
+    pi: /\\pi/.test(low + high)
+  }
+}
+
+/** The two parts of `(a, b)` or `\langle a, b \rangle`, or null if it is not a pair. */
+function pair(text: string): [string, string] | null {
+  const match = /^(?:\\left\s*)?(?:\(|\\langle)([\s\S]*?)(?:\\right\s*)?(?:\)|\\rangle)$/.exec(text.trim())
+  if (!match) return null
+  const parts = pieces(match[1])
+  // A bracket closed early is not one pair: `(a)(b)`.
+  let depth = 0
+  for (const char of match[1].replace(/\\./g, '')) {
+    if (char === '(') depth++
+    else if (char === ')' && --depth < 0) return null
+  }
+  if (parts.length !== 2) return null
+  return [parts[0].text, parts[1].text]
+}
+
+/** `f(x) =`, with the function's name and its variable. */
+function definitionOf(text: string): { name: string; variable: string; body: string } | null {
+  const match = new RegExp(String.raw`^(${NAME})\s*(?:\\left\s*)?\(\s*(${NAME})\s*(?:\\right\s*)?\)\s*:?=([\s\S]*)$`).exec(text)
+  if (!match || match[3].includes('=')) return null
+  const name = symbolName(match[1])
+  // `\vec F(x, y)` is a field, not a function; a function is not called x or y.
+  if (AXES.has(name) || /\\vec/.test(match[1])) return null
+  return { name, variable: symbolName(match[2]), body: match[3] }
+}
+
+/** The part before the first `=` that stands alone, and after it. */
+function splitAssignment(text: string): { left: string; right: string } | null {
+  let depth = 0
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]
+    if (char === '\\') {
+      index++
+      continue
+    }
+    if (char === '(' || char === '[' || char === '{') depth++
+    else if (char === ')' || char === ']' || char === '}') depth--
+    else if (char === '=' && depth === 0) {
+      const colon = text[index - 1] === ':' ? 1 : 0
+      return { left: text.slice(0, index - colon), right: text.slice(index + 1) }
+    }
+  }
+  return null
+}
+
+/** The name of a side that is one symbol, as `\vec{F}` or `y`, or null. */
+function loneName(text: string): string | null {
+  const match = new RegExp(String.raw`^\s*(${NAME})\s*(?:\(\s*(?:${NAME})\s*(?:,\s*(?:${NAME})\s*)*\))?\s*$`).exec(text)
+  return match ? symbolName(match[1]) : null
+}
+
+/** A number as written: the slider writes the same form back. */
+const NUMBER = /^-?\s*\d*\.?\d+$/
+
+function sliderRange(value: number): [number, number] {
+  if (value === 0) return [-DEFAULT_SLIDER, DEFAULT_SLIDER]
+  const size = Math.abs(value)
+  const top = size >= 1 ? Math.max(DEFAULT_SLIDER, niceAbove(2 * size)) : niceAbove(2 * size)
+  return value > 0 ? [0, top] : [-top, 0]
+}
+
+/** The smallest of 1, 2, 5 times a power of ten that is at least `value`. */
+function niceAbove(value: number): number {
+  if (value <= 0) return 1
+  const power = Math.pow(10, Math.floor(Math.log10(value)))
+  for (const step of [1, 2, 5, 10]) if (step * power >= value) return step * power
+  return 10 * power
+}
+
+interface Pending {
+  line: number
+  latex: string
+  main: Piece
+  rest: Piece[]
+}
+
+export function readPlot(source: string): PlotSpec {
+  const spec: PlotSpec = { items: [], params: [], constants: new Map(), functions: new Map(), ranges: new Map(), problems: [] }
+  const lines = source.split('\n')
+  const problem = (line: number, found: PlotProblem): void => {
+    spec.problems.push({ line, problem: found })
+  }
+  const fail = (line: number, error: unknown): void => {
+    if (error instanceof ParseError) problem(line, { kind: 'unreadable', near: error.near })
+    else problem(line, { kind: 'unreadable' })
+  }
+
+  // Functions first: every line reads `f(…)` as calling them.
+  const functionNames = new Set<string>()
+  for (const line of lines) {
+    const [main] = pieces(withoutComment(line))
+    const definition = main && definitionOf(main.text)
+    if (definition) functionNames.add(definition.name)
+  }
+
+  const pending: Pending[] = []
+  // Symbols with a value, from `a = 1` or `k = 2a`.
+  const assigned = new Map<string, { expr: Expr; line: number; main: Piece; rest: Piece[] }>()
+  lines.forEach((raw, line) => {
+    const text = withoutComment(raw)
+    const parts = pieces(text)
+    if (parts.length === 0) return
+    const [main, ...rest] = parts
+    try {
+      const range = readRange(main.text, functionNames)
+      if (range && rest.length === 0) {
+        spec.ranges.set(range.name, { from: range.from, to: range.to, line, pi: range.pi })
+        return
+      }
+      const definition = definitionOf(main.text)
+      if (definition) {
+        const body = parseExpr(definition.body, functionNames)
+        spec.functions.set(definition.name, { variable: definition.variable, body })
+        pending.push({ line, latex: text.trim(), main, rest })
+        return
+      }
+      const assignment = splitAssignment(main.text)
+      const name = assignment && loneName(assignment.left)
+      if (assignment && name && !AXES.has(name) && !/\\vec/.test(assignment.left) && pair(assignment.right) === null) {
+        const expr = parseExpr(assignment.right, functionNames)
+        // A value worked out from numbers and other values; whether those are values is known once all lines are read.
+        assigned.set(name, { expr, line, main, rest })
+        pending.push({ line, latex: text.trim(), main, rest })
+        return
+      }
+      pending.push({ line, latex: text.trim(), main, rest })
+    } catch (error) {
+      fail(line, error)
+    }
+  })
+
+  // A value is one whose symbols all have values: found until nothing more is.
+  const values = new Set<string>()
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const [name, { expr }] of assigned) {
+      if (values.has(name)) continue
+      if (symbolsIn(expr).every((symbol) => values.has(symbol))) {
+        values.add(name)
+        changed = true
+      }
+    }
+  }
+  // Symbols that are variables of what is drawn, never values.
+  const variables = new Set(['x', 'y', 't', THETA, 'r'])
+  for (const name of spec.ranges.keys()) if (!values.has(name) && !assigned.has(name)) variables.add(name)
+  for (const [name, entry] of assigned) {
+    // `v = 3t`: a graph of v, not a value.
+    if (values.has(name)) continue
+    if (symbolsIn(entry.expr).some((symbol) => variables.has(symbol))) {
+      assigned.delete(name)
+      continue
+    }
+  }
+
+  const unknownIn = (expr: Expr, allowed: ReadonlySet<string>): string[] =>
+    symbolsIn(expr).filter((symbol) => !values.has(symbol) && !allowed.has(symbol))
+
+  for (const { line, latex, main, rest } of pending) {
+    try {
+      const restriction = (): Range | undefined => {
+        if (rest.length === 0) return undefined
+        if (rest.length > 1) throw new ParseError('restriction', rest[1].text)
+        const range = readRange(rest[0].text, functionNames)
+        if (!range) throw new ParseError('restriction', rest[0].text)
+        return { from: range.from, to: range.to, line, pi: range.pi }
+      }
+      const definition = definitionOf(main.text)
+      if (definition) {
+        const fn = spec.functions.get(definition.name)!
+        const unknown = unknownIn(fn.body, new Set([fn.variable]))
+        if (unknown.length > 0) {
+          problem(line, { kind: 'unknown', symbols: unknown })
+          continue
+        }
+        spec.items.push({ kind: 'graph', line, latex, expr: fn.body, variable: fn.variable, axis: 'x', name: 'y', restrict: restriction() })
+        continue
+      }
+      const assignment = splitAssignment(main.text)
+      const name = assignment ? loneName(assignment.left) : null
+      const entry = name !== null ? assigned.get(name) : undefined
+      if (name !== null && entry && entry.line === line) {
+        if (!values.has(name)) {
+          problem(line, { kind: 'unknown', symbols: unknownIn(entry.expr, new Set()) })
+          continue
+        }
+        const number = NUMBER.exec(assignment!.right.trim())
+        if (!number) {
+          spec.constants.set(name, entry.expr)
+          continue
+        }
+        const value = Number(number[0].replace(/\s+/g, ''))
+        let [min, max] = sliderRange(value)
+        const range = rest.length > 0 ? readRange(rest[0].text, functionNames) : null
+        const written = spec.ranges.get(name) ?? (range && range.name === name ? { from: range.from, to: range.to, line, pi: false } : null)
+        if (written) {
+          const low = constantValue(written.from)
+          const high = constantValue(written.to)
+          if (low !== null && high !== null && high > low) [min, max] = [low, high]
+          else problem(written.line, { kind: 'range' })
+        }
+        const at = /(?:-\s*)?\d*\.?\d+(?=\s*$)/.exec(main.text)!
+        spec.params.push({
+          name,
+          value,
+          min: Math.min(min, value),
+          max: Math.max(max, value),
+          line,
+          valueFrom: main.at + at.index,
+          valueTo: main.at + at.index + at[0].length
+        })
+        continue
+      }
+      // A pair: a point, a curve or a field.
+      const rightText = assignment ? assignment.right : main.text
+      const leftName = assignment ? loneName(assignment.left) : null
+      const both = pair(rightText)
+      if (both && (assignment === null || leftName !== null)) {
+        const [first, second] = both.map((part) => parseExpr(part, functionNames))
+        const free = [...new Set([...unknownIn(first, new Set()), ...unknownIn(second, new Set())])]
+        const plane = free.filter((symbol) => symbol === 'x' || symbol === 'y')
+        const field = assignment !== null && /\\vec/.test(assignment.left)
+        if (free.length === 0 && !field) {
+          const label = leftName !== null && assignment ? assignment.left.trim().replace(/^\\vec\s*/, '') : null
+          spec.items.push({ kind: 'point', line, latex, x: first, y: second, label })
+        } else if (plane.length === free.length) {
+          // A field, uniform when it uses neither x nor y, as \vec F = (1, 0).
+          spec.items.push({ kind: 'field', line, latex, x: first, y: second })
+        } else if (free.length === 1) {
+          spec.items.push({ kind: 'curve', line, latex, x: first, y: second, variable: free[0], polar: false, restrict: restriction() })
+        } else {
+          problem(line, { kind: 'unknown', symbols: free.filter((symbol) => !variables.has(symbol)) })
+        }
+        continue
+      }
+      // `x(t) = …` is x against t: the brackets after a name that is a side of its own say what it depends on.
+      const named = assignment ? loneName(assignment.left) : null
+      let left: Expr
+      let right: Expr
+      if (assignment && named !== null) {
+        left = { kind: 'symbol', name: named }
+        right = parseExpr(assignment.right, functionNames)
+      } else {
+        const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+        if (relations.length !== 1 || relations[0] !== '=' || sides.length !== 2) {
+          problem(line, { kind: relations.length === 0 ? 'unreadable' : 'unsupported' })
+          continue
+        }
+        ;[left, right] = sides
+      }
+      const lone = left.kind === 'symbol' ? left.name : null
+      const rightFree = unknownIn(right, new Set())
+      const restrict = restriction()
+      if (lone === 'y' && !rightFree.includes('y') && rightFree.length <= 1) {
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0] ?? 'x', axis: 'x', name: 'y', restrict })
+        continue
+      }
+      if (lone === 'x' && !rightFree.includes('x') && rightFree.every((symbol) => symbol === 'y')) {
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: 'y', axis: 'y', name: 'x', restrict })
+        continue
+      }
+      if (lone === 'r' && rightFree.every((symbol) => symbol === THETA)) {
+        const theta: Expr = { kind: 'symbol', name: THETA }
+        spec.items.push({
+          kind: 'curve',
+          line,
+          latex,
+          x: { kind: 'multiply', left: right, right: { kind: 'call', fn: 'cos', argument: theta } },
+          y: { kind: 'multiply', left: right, right: { kind: 'call', fn: 'sin', argument: theta } },
+          variable: THETA,
+          polar: true,
+          restrict
+        })
+        continue
+      }
+      if (lone !== null && rightFree.length === 1 && rightFree[0] !== lone && variables.has(rightFree[0]) && !rightFree.includes(lone)) {
+        // `v = 3t`, `x = A\\cos(\\omega t)`: v, or x, against t.
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0], axis: 'x', name: lone, restrict })
+        continue
+      }
+      if (lone !== null && !rightFree.includes(lone) && rightFree.some((symbol) => variables.has(symbol)) && rightFree.some((symbol) => !variables.has(symbol))) {
+        // `v = v_0 - g t` before v_0 and g have values: those are missing.
+        problem(line, { kind: 'unknown', symbols: rightFree.filter((symbol) => !variables.has(symbol)) })
+        continue
+      }
+      const difference: Expr = { kind: 'subtract', left, right }
+      const free = unknownIn(difference, new Set())
+      if (free.length > 0 && free.every((symbol) => symbol === 'x' || symbol === 'y')) {
+        spec.items.push({ kind: 'implicit', line, latex, expr: difference })
+        continue
+      }
+      const unknown = free.filter((symbol) => !variables.has(symbol))
+      problem(line, unknown.length > 0 ? { kind: 'unknown', symbols: unknown } : { kind: 'unsupported' })
+    } catch (error) {
+      fail(line, error)
+    }
+  }
+  // What reads but cannot be worked out, as an integral without limits.
+  spec.items = spec.items.filter((item) => {
+    const parts = item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : [item.x, item.y]
+    try {
+      for (const part of parts) compile(part, spec.functions)
+      return true
+    } catch (error) {
+      problem(item.line, { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined })
+      return false
+    }
+  })
+  for (const range of spec.ranges.values()) {
+    const [from, to] = [constantValue(range.from), constantValue(range.to)]
+    if (from !== null && to !== null && to <= from) problem(range.line, { kind: 'range' })
+  }
+  const seen = new Set<string>()
+  spec.problems = spec.problems
+    .filter((found) => {
+      const key = JSON.stringify(found)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => a.line - b.line)
+  return spec
+}
+
+/** The value of an expression made of numbers only, or null. */
+function constantValue(expr: Expr): number | null {
+  if (symbolsIn(expr).length > 0) return null
+  try {
+    const value = evaluateConstant(expr)
+    return Number.isFinite(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function evaluateConstant(expr: Expr): number {
+  switch (expr.kind) {
+    case 'number':
+      return expr.value
+    case 'constant':
+      return expr.name === 'pi' ? Math.PI : Math.E
+    case 'negate':
+      return -evaluateConstant(expr.operand)
+    case 'add':
+      return evaluateConstant(expr.left) + evaluateConstant(expr.right)
+    case 'subtract':
+      return evaluateConstant(expr.left) - evaluateConstant(expr.right)
+    case 'multiply':
+      return evaluateConstant(expr.left) * evaluateConstant(expr.right)
+    case 'divide':
+      return evaluateConstant(expr.left) / evaluateConstant(expr.right)
+    case 'power':
+      return Math.pow(evaluateConstant(expr.base), evaluateConstant(expr.exponent))
+    default:
+      return NaN
+  }
+}

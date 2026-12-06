@@ -121,6 +121,43 @@ html.print-page #root {
   margin: 0;
 }
 
+.print-note figure.plot {
+  margin: 0.8em auto;
+  max-width: 14cm;
+  color: #333;
+  break-inside: avoid;
+}
+
+.print-note figure.plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.print-note .plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2em 1.2em;
+  margin-top: 0.4em;
+  font-size: 0.9em;
+}
+
+.print-note .plot-legend-item::before {
+  content: '';
+  display: inline-block;
+  width: 1.1em;
+  height: 3px;
+  margin-right: 0.4em;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: var(--plot-color);
+}
+
+.print-note .plot-legend-param {
+  color: #666;
+}
+
 .print-note .callout {
   --callout-color: #2f6fd0;
   margin: 0.8em 0;

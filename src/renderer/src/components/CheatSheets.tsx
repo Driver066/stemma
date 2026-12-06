@@ -58,7 +58,8 @@ const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
       { label: 'menu.toggleSidebar', keys: [['Mod', 'B']] },
       { label: 'menu.formulas', keys: [['Shift', 'Mod', 'M']] },
       { label: 'menu.evaluateMath', keys: [['Shift', 'Mod', 'E']] },
-      { label: 'menu.symbolic.simplify', keys: [['Alt', 'Mod', 'E']] }
+      { label: 'menu.symbolic.simplify', keys: [['Alt', 'Mod', 'E']] },
+      { label: 'menu.plotMath', keys: [['Alt', 'Mod', 'P']] }
     ]
   },
   {

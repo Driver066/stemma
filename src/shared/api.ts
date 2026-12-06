@@ -130,6 +130,8 @@ export type MenuCommand =
   | 'symbolic-solve'
   | 'symbolic-eigen'
   | 'symbolic-charpoly'
+  /** A ```plot block that draws the math at the cursor. */
+  | 'plot-math'
   /** Shows the documentation of the name at the cursor. */
   | 'docs-lookup'
   /** Opens the documentation of the language of the file in front. */
