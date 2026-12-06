@@ -1,4 +1,4 @@
-import { PARTIAL, readCdx, readCdxml, withMarks, withoutArcs, withoutMarks } from './chemDraw'
+import { onPage, PARTIAL, readCdx, readCdxml, withMarks, withoutArcs, withoutMarks } from './chemDraw'
 import type { ChemDrawArc, ChemDrawDrawing, ChemDrawMarks } from './chemDraw'
 import { elementByNumber, elementBySymbol, valenceElectrons } from './element'
 
@@ -233,9 +233,10 @@ export function joinElectrons(path: string, structure: string, electrons: Electr
   }
   if (isFormat(path, 'cdxml')) {
     const bare = structure.replace(COMMENT, '')
-    if (!keep) return withoutMarks(bare)
+    // Where ChemDraw shows it, marks and all, not about the origin where Indigo writes it.
+    if (!keep) return onPage(withoutMarks(bare))
     // Drawn as ChemDraw's own too, for ChemDraw to show; what was drawn noted, to tell when ChemDraw has changed it.
-    const drawn = withMarks(bare, chemDrawMarks(bare, electrons))
+    const drawn = onPage(withMarks(bare, chemDrawMarks(bare, electrons)))
     const kept = { ...rounded(electrons), chemDraw: traces(readCdxml(drawn)) }
     // A comment may not hold `--`, which JSON never writes.
     return `${drawn.replace(/\s*$/, '')}\n<!-- stemma-electrons ${JSON.stringify(kept)} -->\n`
@@ -472,7 +473,7 @@ function chemDrawMarks(cdxml: string, electrons: Electrons): ChemDrawMarks {
 /**
  * An arc ChemDraw can draw from `tail` to `head`, bowing toward `bulge`:
  * the size of turn nearest the bend's, about its center, in the page's own
- * terms, y down and positive clockwise.
+ * terms: y down, and positive anticlockwise, as ChemDraw counts.
  */
 function arcThrough(tail: Point, head: Point, bulge: Point, bend: number): { tail: Point; head: Point; center: Point; radius: number; sweep: number } | null {
   const chord: Point = [head[0] - tail[0], head[1] - tail[1]]
@@ -487,11 +488,12 @@ function arcThrough(tail: Point, head: Point, bulge: Point, bend: number): { tai
   let toward = unit([-chord[1], chord[0]])
   if ((bulge[0] - middle[0]) * toward[0] + (bulge[1] - middle[1]) * toward[1] < 0) toward = [-toward[0], -toward[1]]
   const center = add(middle, toward, -radius * Math.cos(half))
-  const start = Math.atan2(tail[1] - center[1], tail[0] - center[0])
+  // Anticlockwise on the page, the angle runs with y up.
+  const start = Math.atan2(-(tail[1] - center[1]), tail[0] - center[0])
   // Whichever way round passes the bulge.
   const sweep = [size, -size].find((each) => {
     const t = start + ((each / 2) * Math.PI) / 180
-    return (center[0] + radius * Math.cos(t) - middle[0]) * toward[0] + (center[1] + radius * Math.sin(t) - middle[1]) * toward[1] > 0
+    return (center[0] + radius * Math.cos(t) - middle[0]) * toward[0] + (center[1] - radius * Math.sin(t) - middle[1]) * toward[1] > 0
   })
   return { tail, head, center, radius, sweep: sweep ?? size }
 }

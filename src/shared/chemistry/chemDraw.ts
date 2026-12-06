@@ -223,24 +223,12 @@ function arcOf(values: Record<string, string>): ChemDrawArc | null {
     electrons: /^Half/i.test(kind) ? 1 : 2
   }
   if (box.length === 4) arc.box = [box[0], box[1], box[2], box[3]]
-  // Round the ellipse its axes make, from the start, as far as it sweeps: halfway is half as far.
-  const major = numbers(values.MajorAxisEnd3D)
-  const minor = numbers(values.MinorAxisEnd3D)
-  if (major.length >= 2 && minor.length >= 2) {
-    const a: Point = [major[0] - center[0], major[1] - center[1]]
-    const b: Point = [minor[0] - center[0], minor[1] - center[1]]
-    const start = !atHead && atTail ? head : tail
-    // The start's angle round the ellipse, from its axes.
-    const det = a[0] * b[1] - a[1] * b[0]
-    if (Math.abs(det) > 1e-9) {
-      const dx = start[0] - center[0]
-      const dy = start[1] - center[1]
-      const cos = (dx * b[1] - dy * b[0]) / det
-      const sin = (a[0] * dy - a[1] * dx) / det
-      const t = Math.atan2(sin, cos) + ((sweep / 2) * Math.PI) / 180
-      arc.middle = [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
-    }
-  }
+  // ChemDraw draws the arc to Head3D from where it is AngularSize degrees back round Center3D, anticlockwise on the page when
+  // positive: halfway is half as far back. As ChemDraw shows it, whatever Tail3D says.
+  const end = numbers(values.Head3D)
+  const radius = Math.hypot(end[0] - center[0], end[1] - center[1])
+  const at = Math.atan2(-(end[1] - center[1]), end[0] - center[0]) - ((sweep / 2) * Math.PI) / 180
+  arc.middle = [center[0] + radius * Math.cos(at), center[1] - radius * Math.sin(at)]
   return arc
 }
 
@@ -255,12 +243,56 @@ export function withoutArcs(text: string, arcs: readonly ChemDrawArc[]): string 
   return result
 }
 
+/** The attributes that place things on a .cdxml page: points, boxes and arrows' 3D points, whose z stays. */
+const PLACES = /\b(p|BoundingBox|CurvePoints|Head3D|Tail3D|Center3D|MajorAxisEnd3D|MinorAxisEnd3D)="([^"]*)"/g
+
+/** How far in from the page's corner a drawing goes, in points: half an inch. */
+const MARGIN = 36
+
+/**
+ * The text of a .cdxml file with its drawing moved to the page's top left
+ * corner, a margin in: Indigo writes it about the origin, half off the page
+ * ChemDraw shows.
+ */
+export function onPage(text: string): string {
+  let left = Infinity
+  let top = Infinity
+  const each = (name: string, value: string, use: (x: number, y: number) => void): void => {
+    const values = numbers(value)
+    const stride = name.endsWith('3D') ? 3 : 2
+    for (let i = 0; i + 1 < values.length; i += stride) use(values[i], values[i + 1])
+  }
+  for (const tag of text.matchAll(TAG)) {
+    if (tag[1] || tag[2] === 'page' || tag[2] === 'CDXML') continue
+    for (const [, name, value] of tag[3].matchAll(PLACES))
+      each(name, value, (x, y) => {
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+      })
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(top)) return text
+  const dx = MARGIN - left
+  const dy = MARGIN - top
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return text
+  const round = (value: number): string => String(Math.round(value * 100) / 100)
+  return text.replace(TAG, (whole: string, closing: string, name: string) =>
+    closing || name === 'CDXML'
+      ? whole
+      : whole.replace(PLACES, (_: string, attribute: string, value: string) => {
+          const values = numbers(value)
+          const stride = attribute.endsWith('3D') ? 3 : 2
+          const moved = values.map((v, i) => (i % stride === 0 ? v + dx : i % stride === 1 ? v + dy : v))
+          return `${attribute}="${moved.map(round).join(' ')}"`
+        })
+  )
+}
+
 /** What Stemma writes into a .cdxml file for ChemDraw to show. */
 export interface ChemDrawMarks {
   /** Symbols, each with a point on the way out from its atom, which ChemDraw turns it by, and the atom's id. */
   symbols: { type: number; at: Point; toward: Point; node?: number }[]
   texts: ChemDrawText[]
-  /** Arcs round `center`, from `tail`, `sweep` degrees: positive clockwise on the page. */
+  /** Arcs round `center`, from `tail` to `head`, `sweep` degrees: positive anticlockwise on the page, as ChemDraw counts. */
   arcs: { tail: Point; head: Point; center: Point; radius: number; sweep: number; electrons: 1 | 2; barb: 'left' | 'right' }[]
 }
 
@@ -326,7 +358,7 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
     lines.push(
       `<arrow id="${next()}" BoundingBox="${box}" FillType="None" ArrowheadHead="${head}" ArrowheadType="Solid" HeadSize="1000" ArrowheadCenterSize="875" ArrowheadWidth="250"` +
         ` AngularSize="${round(arc.sweep)}" Head3D="${point(arc.head)} 0" Tail3D="${point(arc.tail)} 0" Center3D="${point(arc.center)} 0"` +
-        ` MajorAxisEnd3D="${point([arc.center[0] + arc.radius, arc.center[1]])} 0" MinorAxisEnd3D="${point([arc.center[0], arc.center[1] + arc.radius])} 0"/>`
+        ` MajorAxisEnd3D="${point([arc.center[0] + arc.radius, arc.center[1]])} 0" MinorAxisEnd3D="${point([arc.center[0], arc.center[1] - arc.radius])} 0"/>`
     )
   }
   // Indented as the page's other children are.
