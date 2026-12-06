@@ -133,6 +133,7 @@ export type MenuCommand =
   | 'symbolic-factor'
   | 'symbolic-diff'
   | 'symbolic-integrate'
+  | 'symbolic-definite'
   | 'symbolic-series'
   | 'symbolic-solve'
   | 'symbolic-eigen'

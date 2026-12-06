@@ -266,6 +266,22 @@ describe('calculate', () => {
     expect(evaluateMath('\\int x', values)).toMatchObject({ kind: 'failure', reason: 'unreadable' })
   })
 
+  it('gives an exact answer from exact numbers, and the decimal after \\approx', () => {
+    const none = new Map<string, number>()
+    expect(evaluateMath('\\int_1^2 4x^3-7x^2+2x+2\\,dx', none)).toMatchObject({ kind: 'value', text: ' = \\frac{11}{3}' })
+    expect(evaluateMath('\\int_1^2 4x^3-7x^2+2x+2\\,dx =', none)).toMatchObject({ text: ' \\frac{11}{3}' })
+    expect(evaluateMath('\\int_1^2 4x^3-7x^2+2x+2\\,dx \\approx', none)).toMatchObject({ text: ' 3.667' })
+    expect(evaluateMath('-\\frac{1}{3} - \\frac{1}{4}', none)).toMatchObject({ text: ' = -\\frac{7}{12}' })
+    expect(evaluateMath('\\sin(\\pi/6)', none)).toMatchObject({ text: ' = \\frac{1}{2}' })
+    expect(evaluateMath('2^{20}', none)).toMatchObject({ text: ' = 1048576' })
+    expect(evaluateMath('3x + 1 = 12', none)).toMatchObject({ kind: 'solved', text: ' \\quad\\Rightarrow\\quad x = \\frac{11}{3}' })
+    // No fraction for what is not one, nor from decimals, units or values of the note.
+    expect(evaluateMath('\\sqrt{2}', none)).toMatchObject({ text: ' = 1.414' })
+    expect(evaluateMath('0.5 + \\frac{1}{3}', none)).toMatchObject({ text: ' = 0.8333' })
+    expect(evaluateMath('5\\,\\mathrm{m} / 3', none)).toMatchObject({ text: ' = 1.667\\,\\mathrm{m}' })
+    expect(evaluateMath('m / 3', new Map([['m', 2]]))).toMatchObject({ text: ' = 0.6667' })
+  })
+
   it('works with units written in the math and given in the note', () => {
     const known = quantitiesIn(['m = 2\\,\\mathrm{kg}', 'g = 9.81\\,\\mathrm{m/s^{2}}', 'h = 3\\,\\mathrm{m}', 'E = 1\\,\\mathrm{eV}'])
     expect(known.values.get('E')).toBeCloseTo(1.602176634e-19, 25)

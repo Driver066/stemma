@@ -126,6 +126,7 @@ export const SYMBOLIC_COMMANDS: (string | null)[] = [
   null,
   'diff',
   'integrate',
+  'definite',
   'series',
   'solve',
   null,

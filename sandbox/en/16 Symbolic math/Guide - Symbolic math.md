@@ -16,18 +16,24 @@ Put the cursor after an expression and choose Simplify (⌥⌘E), Expand or Fact
 
 Differentiate… and Integrate… ask which variable, unless there is only one. When the math says $y = …$ or $f(x) = …$, the answer is written as $\frac{dy}{dx} = …$ or $f'(x) = …$; an indefinite integral gets $+ C$.
 
+Definite Integral… asks for the bounds too (`0`, `\pi` and `\infty` all work) and writes $\int_a^b \dots\,dx = …$; when SymPy finds no closed form, it gives the value as a decimal after $\approx$. Math written as an integral or a derivative already is worked out by Integrate, Definite Integral and Differentiate, not taken again.
+
+4. After $\frac{1}{1 + x^2}$ in [[Symbolic math sample]], choose Definite Integral…, with `0` and `\infty` as the bounds: $\int_{0}^{\infty} \frac{1}{1 + x^2}\,dx = \frac{\pi}{2}$ goes after it.
+5. After $\int_0^1 x^x\,dx$, choose Integrate…: it has no closed form, so $\approx 0.7834305107$ goes after it.
+6. With part of a formula selected, a command works on the selection alone: select $(a + b)^2$ in $(a + b)^2 + c$ and choose Expand; the answer goes after the formula.
+
 ## Solve equations and systems
 
 With the cursor in the formula, choose Solve…: every equation of the formula is solved together. Click the unknowns in the window that opens, then press Enter.
 
-4. In the pulley system of [[Symbolic math sample]], choose Solve… and click $a$ and $T$: a formula below gives $T$ and $a$.
-5. For math inside a line, the answer goes in the same formula, after $\Rightarrow$.
+7. In the pulley system of [[Symbolic math sample]], choose Solve… and click $a$ and $T$: a formula below gives $T$ and $a$.
+8. For math inside a line, the answer goes in the same formula, after $\Rightarrow$.
 
 ## Series
 
 Series Expansion… asks for the variable and the point, 0 unless you write another, and writes the Taylor series there after the expression: $\cos x = 1 - \frac{x^{2}}{2} + \frac{x^{4}}{24} + O(x^{5})$. It goes to the third term that is not zero.
 
-6. Try it after $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$ in [[Symbolic math sample]], in $v$: the first term is the kinetic energy $\frac12 m v^2$.
+9. Try it after $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$ in [[Symbolic math sample]], in $v$: the first term is the kinetic energy $\frac12 m v^2$.
 
 ## Matrices
 
@@ -37,8 +43,8 @@ Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1
 
 Write a Lagrangian with dots for the velocities. With the cursor in it, Equations of Motion from L writes Lagrange's equations solved for the accelerations, and Hamiltonian from L writes the momenta, $H$ and Hamilton's equations. The coordinates are the symbols whose dots are written.
 
-7. In the pendulum of [[Symbolic math sample]], choose Equations of Motion from L: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.
-8. In the orbit, choose Hamiltonian from L and keep both $r$ and $\phi$: $\dot p_\phi = 0$ says the angular momentum is conserved.
+10. In the pendulum of [[Symbolic math sample]], choose Equations of Motion from L: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.
+11. In the orbit, choose Hamiltonian from L and keep both $r$ and $\phi$: $\dot p_\phi = 0$ says the angular momentum is conserved.
 
 ## What symbols are taken to be
 

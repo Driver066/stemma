@@ -12,6 +12,11 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  *   the last side of what is written there, and write `= answer` after it.
  * - Differentiate and Integrate do so too, by a variable that is chosen,
  *   and write `\frac{d}{dx}(…) = answer` or `\int … dx = answer + C`.
+ *   Definite Integral asks for the bounds too and writes `\int_a^b … dx = answer`,
+ *   `\approx` a decimal when SymPy finds no closed form. What is written as a
+ *   derivative or an integral already is worked out, not taken again:
+ *   `\int_0^1 x^2\,dx = \frac{1}{3}`; Definite Integral of `\int f\,dx` asks
+ *   for the bounds of that integral.
  * - Series does so too, by a variable and about a point that are chosen,
  *   and writes `= ` the Taylor or Laurent series, `+ \cdots`. Limits and
  *   residues need no command of their own: Simplify works out a
@@ -42,6 +47,7 @@ export type SymbolicCommand =
   | 'factor'
   | 'diff'
   | 'integrate'
+  | 'definite'
   | 'series'
   | 'solve'
   | 'eigen'
@@ -57,6 +63,7 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'factor',
   'diff',
   'integrate',
+  'definite',
   'series',
   'solve',
   'eigen',
@@ -90,6 +97,8 @@ export interface Plan {
   choose: { symbols: string[]; chosen: string[]; multiple: boolean } | null
   /** Whether a point is asked for too, as the one a series is about. */
   asksPoint?: boolean
+  /** Whether the bounds of a definite integral are asked for too. */
+  asksBounds?: boolean
   /** The symbols of the math. */
   symbols: string[]
   /** The number to work modulo. */
@@ -98,8 +107,8 @@ export interface Plan {
   vars(chosen: readonly string[]): Tree[]
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
   coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number }
-  /** How the answer is written; a key of the message when there is nothing to write. */
-  write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[]): Writing | { error: 'noSolution' }
+  /** How the answer is written, with the bounds given as written; a key of the message when there is nothing to write. */
+  write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[], bounds?: readonly [string, string]): Writing | { error: 'noSolution' }
 }
 
 /**
@@ -168,7 +177,7 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
   const read = readSymbolic(text)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
-  const equals = (answer: string): Writing => ({ text: (found.open ? ' ' : ' = ') + answer, where: 'cursor' })
+  const equals = (answer: string, approx = false): Writing => ({ text: (found.open ? ' ' : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' })
   if (modular) {
     const modulus = modulusOf(modular)
     const tail = MOD_AT_END.exec(before)
@@ -232,6 +241,27 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
       write: (answer) => equals(tidyLatex(answer.latex ?? ''))
     }
   }
+  const tree = read.sides[0]
+  if (command === 'definite' && !found.open) {
+    // `\int f\,dx`, with the bounds asked for: the integral of f by x, between them.
+    const integral = indefiniteIntegral(text, tree)
+    if (integral) return planDefinite(integral.integrand, integral.variable, integral.integrand)
+  }
+  // What is written as an integral or a derivative already is worked out, not integrated or differentiated again.
+  if ((command === 'integrate' || command === 'definite') && hasKind(tree, 'integral')) {
+    const constant = hasIndefinite(tree)
+    return {
+      op: 'integrate',
+      exprs: read.sides,
+      choose: null,
+      symbols: read.symbols,
+      vars: () => [],
+      write: (answer) => equals(tidyLatex(answer.latex ?? '') + (constant && !answer.approx ? ' + C' : ''), answer.approx)
+    }
+  }
+  if (command === 'diff' && hasKind(tree, 'derivative')) {
+    return { op: 'simplify', exprs: read.sides, choose: null, symbols: read.symbols, vars: () => [], write: (answer) => equals(tidyLatex(answer.latex ?? '')) }
+  }
   const variable = likelyVariable(read.symbols)
   if (command === 'series') {
     return {
@@ -246,6 +276,9 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
   }
   // `f = …` or `f(x) = …`: the derivative is written of `f`.
   const named = found.statement.length > 1 && !found.open ? /^([a-zA-Z]|\\[a-zA-Z]+)(?:_\{[^{}]*\}|_\w)?(\([^()]*\))?$/.exec(found.statement[0]) : null
+  // A sum is integrated in brackets: `\int (x^2 + 1)\,dx`.
+  const integrand = named ? found.statement[0] : tree.kind === 'add' || tree.kind === 'subtract' ? `\\left(${found.text}\\right)` : found.text
+  if (command === 'definite') return planDefinite(found.text, variable, integrand)
   return {
     op: command,
     exprs: read.sides,
@@ -262,10 +295,52 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
         else lead = `\\frac{d}{d${by}}\\left(${found.text}\\right)`
         return { text: `,\\quad ${lead} = ${result}`, where: 'cursor' }
       }
-      const integrand = named ? found.statement[0] : found.text
       return { text: `,\\quad \\int ${integrand}\\,d${by} = ${result} + C`, where: 'cursor' }
     }
   }
+}
+
+/**
+ * Definite Integral of `text`, by `variable` when it is one of its symbols, written as
+ * `\int_a^b integrand\,dx`, with the bounds that are given.
+ */
+function planDefinite(text: string, variable: string | null, integrand: string): Plan | PlanError {
+  const read = readSymbolic(text)
+  if (read.sides.length !== 1) return { error: 'unreadable', near: text }
+  if (hasUnit(read.sides[0])) return { error: 'units' }
+  // A constant is integrated by x, as it is usually meant.
+  const symbols = read.symbols.length > 0 ? read.symbols : ['x']
+  const first = variable !== null && symbols.includes(variable) ? variable : likelyVariable(symbols)
+  return {
+    op: 'integrate',
+    exprs: read.sides,
+    choose: { symbols, chosen: first ? [first] : [], multiple: false },
+    asksBounds: true,
+    symbols: read.symbols,
+    vars: (chosen) => [symbolTree(chosen[0] ?? first ?? 'x')],
+    write: (answer, chosen, bounds) => {
+      const by = symbolLatex(chosen[0] ?? first ?? 'x')
+      const [lower, upper] = bounds ?? ['', '']
+      const result = tidyLatex(answer.latex ?? '')
+      return { text: `,\\quad \\int_{${lower.trim()}}^{${upper.trim()}} ${integrand}\\,d${by} ${answer.approx ? '\\approx' : '='} ${result}`, where: 'cursor' }
+    }
+  }
+}
+
+/** `\int f\,dx` with no bounds: f, as written, and x. */
+function indefiniteIntegral(text: string, tree: Tree): { integrand: string; variable: string } | null {
+  if (tree.kind !== 'integral' || tree.lower !== undefined) return null
+  const over = tree.over as Tree[]
+  if (over.length !== 1 || over[0].kind !== 'symbol') return null
+  const match = /^\\int(?![a-zA-Z])\s*([\s\S]*?)\s*(?:\\[,;:!]\s*|\\cdot\s*)?(?:\\mathrm\s*\{\s*d\s*\}|d)\s*(?:[a-zA-Z]|\\[a-zA-Z]+|\{[^{}]*\})\s*$/.exec(text.trim())
+  if (!match || match[1].trim() === '') return null
+  return { integrand: match[1].trim(), variable: over[0].name as string }
+}
+
+/** Whether there is an integral with no bounds in tree. */
+function hasIndefinite(tree: Tree): boolean {
+  if (tree.kind === 'integral' && tree.lower === undefined) return true
+  return children(tree).some(hasIndefinite)
 }
 
 function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | PlanError {
@@ -419,11 +494,17 @@ function planMatrix(command: 'eigen' | 'charpoly', whole: string): Plan | PlanEr
 }
 
 function hasUnit(tree: Tree): boolean {
-  if (tree.kind === 'unit') return true
-  return Object.values(tree).some((value) =>
-    Array.isArray(value)
-      ? value.some((each) => (Array.isArray(each) ? each.some((cell) => isTree(cell) && hasUnit(cell)) : isTree(each) && hasUnit(each)))
-      : isTree(value) && hasUnit(value)
+  return hasKind(tree, 'unit')
+}
+
+function hasKind(tree: Tree, kind: string): boolean {
+  return tree.kind === kind || children(tree).some((child) => hasKind(child, kind))
+}
+
+/** The trees in tree, as the operands of a sum and the cells of a matrix. */
+function children(tree: Tree): Tree[] {
+  return Object.values(tree).flatMap((value) =>
+    Array.isArray(value) ? value.flatMap((each) => (Array.isArray(each) ? each.filter(isTree) : isTree(each) ? [each] : [])) : isTree(value) ? [value] : []
   )
 }
 

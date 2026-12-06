@@ -22,6 +22,12 @@ $f(x) = x^2 e^{-x}$
 
 $y = x \ln x$
 
+$\frac{1}{1 + x^2}$
+
+$\int_0^1 x^x\,dx$
+
+$(a + b)^2 + c$
+
 ## Series
 
 $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$

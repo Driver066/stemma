@@ -10,13 +10,15 @@
  *        | "hamilton",
  *       "exprs": [...], "vars": [...], "order": 1, "positive": ["x"],
  *       "coordinates": [[q, q dot, q double dot, other spellings of q dot], ...],
- *       "wanted": 1}  the equations of the first coordinates only
+ *       "wanted": 1,  the equations of the first coordinates only
+ *       "lower": ..., "upper": ...}  the bounds of a definite integral
  * Out: {"type": "started", "version": "1.13.3"}  once SymPy is loaded
  *      {"type": "fail", "missing": true, "message": "..."}  without SymPy
  *      {"id": 1, "ok": true, ...}: "latex" for most, "solutions" for solve,
  *        "eigen" for eigen, "equal" (true, false or null) for equal,
  *        "equations" for lagrange, and "momenta", "latex" (the Hamiltonian)
- *        and "equations" for hamilton
+ *        and "equations" for hamilton;
+ *        "approx": true when an integral was worked out numerically
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
 export const SYMBOLIC_BRIDGE = String.raw`
@@ -395,6 +397,42 @@ def series(builder, value, variable, point):
     del builder.names[step]
     return text
 
+def integral(builder, value, variables, request):
+    # The integral of value by the variable, between "lower" and "upper" when they are given;
+    # with no variable, the integrals written in value worked out. One that SymPy finds no
+    # closed form for, but that is a number, is worked out numerically: "approx".
+    if variables:
+        value = worked(value)
+        if request.get("lower") is not None and request.get("upper") is not None:
+            bounds = (variables[0], builder.build(request["lower"]), builder.build(request["upper"]))
+            result = sp.integrate(value, bounds)
+        else:
+            result = sp.integrate(value, variables[0])
+    else:
+        result = value.doit()
+        if result.has(sp.Limit):
+            raise Unsupported("limit")
+    if result.has(sp.Integral):
+        number = numerically(result)
+        if number is None:
+            raise Unsupported("integral")
+        return {"latex": builder.latex(number), "approx": True}
+    return {"latex": builder.latex(simplified(result))}
+
+def numerically(value):
+    # The value of what has integrals left in it, to ten digits; None when it is not a number.
+    if isinstance(value, sp.MatrixBase) or value.free_symbols:
+        return None
+    # SymPy's NonElementaryIntegral, as of x^x, will not be worked out numerically as it is.
+    plain = value.xreplace({each: sp.Integral(*each.args) for each in value.atoms(sp.Integral)})
+    try:
+        number = plain.evalf(15)
+    except Exception:
+        return None
+    if number.has(sp.Integral) or not number.is_number or number.is_finite is False:
+        return None
+    return number.evalf(10)
+
 def simplified(value):
     if isinstance(value, sp.MatrixBase):
         return value.applyfunc(sp.simplify)
@@ -525,6 +563,8 @@ def handle(request):
         return lagrange(builder, worked(value), request)
     if op == "hamilton":
         return hamilton(builder, worked(value), request)
+    if op == "integrate":
+        return integral(builder, value, variables, request)
     value = worked(value)
     if op == "series":
         if isinstance(value, sp.MatrixBase):
@@ -558,11 +598,6 @@ def handle(request):
         return {"latex": builder.latex(sp.factor(value))}
     if op == "diff":
         return {"latex": builder.latex(simplified(sp.diff(value, variables[0], request.get("order", 1))))}
-    if op == "integrate":
-        result = sp.integrate(value, variables[0])
-        if result.has(sp.Integral):
-            raise Unsupported("integral")
-        return {"latex": builder.latex(simplified(result))}
     raise Unsupported(op)
 
 for line in sys.stdin:

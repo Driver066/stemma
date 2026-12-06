@@ -512,6 +512,50 @@ export function displayUnit(dimension: Dimension | null, written: readonly Writt
 }
 
 /** How to write a result: with its significant figures, or with its uncertainty, in the units of the note. */
+/**
+ * Whether `expr` is worked out from exact numbers alone, as `\frac{1}{3} + 2` or
+ * `\int_1^2 4x^3\,dx`: no decimals, no units and no values but those of `unknowns`.
+ */
+export function exactInput(expr: Expr, unknowns: readonly string[] = []): boolean {
+  if (symbolsIn(expr).some((name) => !unknowns.includes(name))) return false
+  const exact = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.every(exact)
+    if (typeof value !== 'object' || value === null || !('kind' in value)) return true
+    const node = value as Expr
+    if (node.kind === 'unit') return false
+    if (node.kind === 'number') return node.text !== undefined ? /^\d+$/.test(node.text) : Number.isInteger(node.value)
+    return Object.values(node).every(exact)
+  }
+  return exact(expr)
+}
+
+/** A fraction with a denominator of at most 1000 that `value` is, as far as it was worked out; null when there is none. */
+export function fractionOf(value: number): { numerator: number; denominator: number } | null {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e12) return null
+  const tolerance = 1e-9 * Math.max(1, Math.abs(value))
+  // The convergents of its continued fraction.
+  let [p0, q0, p1, q1] = [0, 1, 1, 0]
+  let rest = Math.abs(value)
+  for (let step = 0; step < 20; step++) {
+    const whole = Math.floor(rest)
+    ;[p0, q0, p1, q1] = [p1, q1, whole * p1 + p0, whole * q1 + q0]
+    if (q1 > 1000) return null
+    if (Math.abs(Math.abs(value) - p1 / q1) <= tolerance) return { numerator: Math.sign(value) * p1, denominator: q1 }
+    if (rest - whole < 1e-12) return null
+    rest = 1 / (rest - whole)
+  }
+  return null
+}
+
+/** A value worked out from exact numbers, as LaTeX: a whole number in full, or a fraction; null for others. */
+export function exactLatex(value: number): string | null {
+  const fraction = fractionOf(value)
+  if (!fraction) return null
+  const { numerator, denominator } = fraction
+  if (denominator === 1) return String(numerator)
+  return `${numerator < 0 ? '-' : ''}\\frac{${Math.abs(numerator)}}{${denominator}}`
+}
+
 export interface Presentation {
   figures?: number
   uncertainty?: number
@@ -611,11 +655,15 @@ export function evaluateMath(
       const expr = sides[sides.length - 1]
       const value = evaluate(expr, values)
       if (!Number.isFinite(value)) return { kind: 'failure', reason: 'not-a-number' }
-      const text = resultLatex(value, dimensionOf(expr, units), {
-        figures: figuresOf(expr),
-        uncertainty: propagate(expr, values, uncertainty),
-        written
-      })
+      // From exact numbers, an exact answer: `= \frac{11}{3}` rather than 3.667. After `\approx`, the decimal.
+      const exact = !options.significant && !/\\approx$/.test(trimmed) && exactInput(expr) ? exactLatex(value) : null
+      const text =
+        exact ??
+        resultLatex(value, dimensionOf(expr, units), {
+          figures: figuresOf(expr),
+          uncertainty: propagate(expr, values, uncertainty),
+          written
+        })
       return { kind: 'value', value, text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}` }
     }
 
@@ -647,7 +695,8 @@ export function evaluateMath(
         : alone >= 0
           ? significanceOf(sides[1 - alone], values, counted).figures
           : Math.min(...sides.map((side) => leastFigures(side, counted)))
-      const result = resultLatex(value, unit, { figures, uncertainty: spread, written })
+      const exact = !options.significant && sides.every((side) => exactInput(side, [unknown])) ? exactLatex(value) : null
+      const result = exact ?? resultLatex(value, unit, { figures, uncertainty: spread, written })
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
       const text =
