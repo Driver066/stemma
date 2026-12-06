@@ -295,8 +295,10 @@ test('hides the address of a link that is written across several lines', async (
   await expect(line(1)).toHaveText('book')
   await expect(panel().locator('.cm-content')).toContainText('today.')
 
-  // Back into the link: all of it shows again.
-  await panel().getByText('book', { exact: true }).click()
+  // Back into the link: all of it shows again. A click on its text would
+  // open the page, so the cursor goes in from the start of the line.
+  await line(0).click({ position: { x: 2, y: 5 } })
+  await page.keyboard.press('End')
   await expect(panel().locator('.cm-content')).toContainText('https://example.org/book')
   expect(errors).toEqual([])
 })
