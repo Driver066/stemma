@@ -85,6 +85,20 @@ test('draws embedded structure files and SMILES blocks in a note', async () => {
   await expect(note.getByText('Not a SMILES that can be read: C1CC')).toBeVisible({ timeout: 30_000 })
 })
 
+test('draws an embedded structure again when its file changes', async () => {
+  await write('ethanol.mol', ETHANOL)
+  await write('chem.md', '![[ethanol.mol]]\n\nlast line\n')
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('last line').click()
+  const picture = note.locator('.cm-embed-structure img')
+  await expect(picture).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
+  const before = await picture.getAttribute('src')
+  // The oxygen becomes a nitrogen.
+  await write('ethanol.mol', ETHANOL.replace(' O   0', ' N   0'))
+  await expect.poll(() => note.locator('.cm-embed-structure img').getAttribute('src'), { timeout: 15_000 }).not.toBe(before)
+})
+
 test('starts a new structure from the format bar', async () => {
   await write('chem.md', 'Product:\n\nlast line\n')
   await treeItem('chem.md').click()

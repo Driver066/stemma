@@ -125,7 +125,8 @@ class SmilesWidget extends WidgetType {
   }
 
   eq(other: SmilesWidget): boolean {
-    return other.block.source === this.block.source && other.below === this.below
+    // Its place too: a click on it puts the cursor in the block where it is now.
+    return other.block.source === this.block.source && other.block.from === this.block.from && other.below === this.below
   }
 
   toDOM(view: EditorView): HTMLElement {

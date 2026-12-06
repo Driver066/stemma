@@ -3,6 +3,7 @@ import type { Ketcher } from 'ketcher-core'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
+import { addSaver } from '../editor/registry'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { readStructureFile } from './indigo'
@@ -71,31 +72,51 @@ export function StructurePanel({ params, api }: Props) {
 
   const pathNow = (): string => (api.getParameters() as { path?: string } | undefined)?.path ?? path
 
-  const save = async (): Promise<void> => {
-    pending.current = null
+  /** The save under way, and whether the last one failed: its changes are still not on disk. */
+  const saving = useRef<Promise<void>>(Promise.resolve())
+  const failed = useRef(false)
+
+  const write = async (): Promise<void> => {
     const ketcher = ketcherRef.current
     const target = pathNow()
     const kind = structureFormat(target)
     if (!ketcher || !kind) return
     try {
       const result = await writeStructure(ketcher, target, kind, mtime.current)
+      failed.current = !result.ok
       if (result.ok) mtime.current = result.mtimeMs
       else notices.publish(t('structure.saveConflict', { file: baseName(target) }))
     } catch (error) {
+      failed.current = true
       notices.publish(t('structure.saveFailed', { file: baseName(target), error: describeError(error) }))
     }
   }
 
-  // What is not saved yet is saved when the tab closes.
-  useEffect(
-    () => () => {
+  // One save at a time, each after the one before, so that the file ends as drawn last.
+  const save = (): Promise<void> => {
+    pending.current = null
+    saving.current = saving.current.then(write)
+    return saving.current
+  }
+
+  useEffect(() => {
+    // Before the window closes or another folder opens, what is drawn is saved, and the file named if it could not be.
+    const removeSaver = addSaver(async () => {
+      if (pending.current !== null) {
+        clearTimeout(pending.current)
+        await save()
+      } else await saving.current
+      return failed.current ? [pathNow()] : []
+    })
+    return () => {
+      removeSaver()
+      // What is not saved yet is saved when the tab closes.
       if (pending.current !== null) {
         clearTimeout(pending.current)
         void save()
       }
-    },
-    []
-  )
+    }
+  }, [])
 
   const onInit = (ketcher: Ketcher): void => {
     ketcherRef.current = ketcher

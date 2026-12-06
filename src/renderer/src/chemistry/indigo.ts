@@ -30,15 +30,15 @@ let worker: Worker | null = null
 let waiting: ((answer: Answer) => void) | null = null
 
 function engine(): Worker {
-  if (!worker) {
-    worker = new IndigoWorker()
-    worker.onmessage = (event: MessageEvent<Answer>) => {
-      const answer = waiting
-      waiting = null
-      answer?.(event.data)
-    }
+  if (worker) return worker
+  const started: Worker = new IndigoWorker()
+  started.onmessage = (event: MessageEvent<Answer>) => {
+    const answer = waiting
+    waiting = null
+    answer?.(event.data)
   }
-  return worker
+  worker = started
+  return started
 }
 
 let queue: Promise<unknown> = Promise.resolve()
