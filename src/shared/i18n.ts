@@ -818,7 +818,8 @@ const en = {
   'pdfDialog.pageBreak.h1': 'Before each # heading',
   'pdfDialog.pageBreak.h2': 'Before each # and ## heading',
   'pdfDialog.ruleBreaks': 'A --- line starts a new page',
-  'pdfDialog.breakHint': '\\newpage on a line of its own always starts a new page.',
+  'pdfDialog.breakHint':
+    'Any of these on a line of its own always starts a new page: `\\newpage`, `\\pagebreak`, or Obsidian\'s `<div style="page-break-after: always;"></div>`. With the box above ticked, a `---` rule does too.',
   'pdfDialog.css': 'Extra CSS',
   'pdfDialog.cssHint': 'Applied to the page, for anything else. The text is in .print-note.',
   'pdfDialog.openAfter': 'Open the PDF when done',
@@ -1818,7 +1819,8 @@ const zhCN: Record<MessageKey, string> = {
   'pdfDialog.pageBreak.h1': '每个一级标题前',
   'pdfDialog.pageBreak.h2': '每个一级、二级标题前',
   'pdfDialog.ruleBreaks': '--- 横线处分页',
-  'pdfDialog.breakHint': '单独一行写 \\newpage 总会分页。',
+  'pdfDialog.breakHint':
+    '单独一行写下面任意一种，导出时总会在那里分页：`\\newpage`、`\\pagebreak`，或 Obsidian 的 `<div style="page-break-after: always;"></div>`。勾上「--- 横线处分页」后，`---` 分隔线也会分页。',
   'pdfDialog.css': '自定义 CSS',
   'pdfDialog.cssHint': '加到导出页面上，调别的样式用。正文在 .print-note 里。',
   'pdfDialog.openAfter': '导出后打开 PDF',

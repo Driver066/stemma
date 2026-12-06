@@ -11,6 +11,8 @@ Find the extrema of $f(x) = x^3 - 3x$.
 >
 > $$\boxed{f_{\max} = 2,\quad f_{\min} = -2}$$
 
+\newpage
+
 ## Problem 2
 
 Work out $\displaystyle\int_0^{\pi} \sin x \, dx$.

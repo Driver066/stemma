@@ -96,10 +96,14 @@ describe('what the export prints besides the note', () => {
     calloutTitle: (kind: string) => kind
   }
 
-  it('starts a new page at \\newpage and at a page-break div', () => {
-    const html = renderNote('one\n\n\\newpage\n\ntwo\n\n<div style="page-break-after: always;"></div>\n\nthree\n', context)
-    expect(html.match(/<div class="page-break"><\/div>/g)).toHaveLength(2)
+  it('starts a new page at \\newpage, \\pagebreak and a page-break div', () => {
+    const html = renderNote(
+      'one\n\n\\newpage\n\ntwo\n\n\\pagebreak\n\nmore\n\n<div style="page-break-after: always;"></div>\n\nthree\n',
+      context
+    )
+    expect(html.match(/<div class="page-break"><\/div>/g)).toHaveLength(3)
     expect(html).not.toContain('newpage')
+    expect(html).not.toContain('pagebreak')
     expect(html).toContain('<p>three</p>')
   })
 
