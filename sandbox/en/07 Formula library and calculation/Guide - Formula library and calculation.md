@@ -22,5 +22,6 @@ Edit > Evaluate Math works out the math before the cursor, with the values the n
 1. Open [[Calculation practice]] and put the cursor after the `=` of `$U = m g h =$` (before the closing `$`).
 2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. At the end of an equation, it checks whether both sides are equal and their units agree.
+4. See the last two sections of [[Calculation practice]]: a unit given alone as `$[M] = \mathrm{kg}$`, a chain, a `:=` definition and a `\approx` value all count as values. By default only the values of the same section and of what comes before the first heading are used; Values to use under Settings > Math can make it the whole file. The step check and symbolic math take values the same way.
 
 It understands numbers, symbols, quantities with units such as `9.8\,\mathrm{m/s^2}`, + − × ÷, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers.

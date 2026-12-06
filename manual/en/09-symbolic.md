@@ -42,4 +42,4 @@ Write the Lagrangian with dots for the velocities, as $L = \frac12 m l^2\dot\the
 
 ## What symbols are taken to be
 
-Every symbol is taken to be real. A symbol after $x > 0$ is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$.
+Every symbol is taken to be real. A symbol after $x > 0$ (in the values the formula can use, as Values to use under Settings > Math says) is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$.

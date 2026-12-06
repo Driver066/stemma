@@ -228,6 +228,43 @@ test('works out the math at the cursor with values given earlier in the note', a
   await expect(page.locator('.app-notice')).toContainText('v has no value')
 })
 
+test('takes the values of the section, or of the whole file when the settings say so', async () => {
+  const evaluate = async (): Promise<void> => {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+    })
+  }
+  const scope = async (choice: 'This section' | 'Whole file'): Promise<void> => {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
+    })
+    await page.getByRole('tab', { name: 'Math' }).click()
+    await page.getByRole('radiogroup', { name: 'Values to use' }).getByText(choice).click()
+    await page.getByRole('tab', { name: 'work.md' }).click()
+  }
+  // Before the first heading counts everywhere; Problem 1's m does not count in Problem 2.
+  await openNote('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$')
+  await page.keyboard.press('ArrowLeft')
+  await evaluate()
+  await expect(page.locator('.app-notice')).toContainText('m has no value in this section')
+
+  await scope('Whole file')
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('ArrowLeft')
+  await evaluate()
+  await expect.poll(saved).toBe('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g = 19.6$')
+  await scope('This section')
+})
+
+test('works out math in a block whose closing dollars are not typed yet', async () => {
+  await openNote('$m = 2$\n\n$$\nm + 1 =')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2$\n\n$$\nm + 1 = 3')
+})
+
 test('checks an equation with units in a quote, and says why math cannot be worked out', async () => {
   const note = '$3\\,\\mathrm{furlong} =$\n\n> [!formula]\n> $$\n> 2\\,\\mathrm{s} = 2\\,\\mathrm{s}\n> $$'
   await openNote(note)

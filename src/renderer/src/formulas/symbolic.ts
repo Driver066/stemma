@@ -2,14 +2,16 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
 import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/symbolicCommands'
+import { scoped } from '../../../shared/check/scope'
 import { positiveBefore } from '../../../shared/symbolic'
-import { mathItems } from '../editor/noteMath'
+import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
+import { getSettings } from '../settings'
 import { pickSymbols } from './symbolPicker'
 
 const PICK_TITLES: Partial<Record<SymbolicCommand, MessageKey>> = {
@@ -100,7 +102,11 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let positive: string[] = []
   editDocument(path, (state) => {
     target = targetOf(state)
-    if (target) positive = positiveBefore(mathItems(state), target.math.from)
+    if (target) {
+      const scope = getSettings().valueScope
+      const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
+      positive = positiveBefore(scoped(mathItems(state), scope), target.math.from, place)
+    }
     return null
   })
   const found = target as Target | null

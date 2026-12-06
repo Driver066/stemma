@@ -174,6 +174,22 @@ describe('definitions', () => {
   })
 })
 
+describe('values given as approximately so', () => {
+  it('uses a number given with \\approx, as closely as it is written', () => {
+    expect(marked(items('g \\approx 9.8', 'F = m g = 9.8 m'))).toEqual([])
+    expect(marked(items('g \\approx 9.8', 'F = m g = 10.5 m'))).toEqual(['unequal: 10.5 m'])
+    // Not exact: a step that holds to the digits written is not marked.
+    expect(marked(items('x \\approx 1.414', 'y = x^2 = 2'))).toEqual([])
+    // As closely as the approximate value it uses: 1.4^2 is 1.96.
+    expect(marked(items('x \\approx 1.4', 'y = x^2 = 2'))).toEqual([])
+    expect(marked(items('x \\approx 1.4', 'y = x^2 = 3'))).toEqual(['unequal: 3'])
+  })
+
+  it('takes no fact from an approximation between expressions', () => {
+    expect(marked(items('s \\approx \\theta', 'y = s^2 = 3\\theta'))).toEqual([])
+  })
+})
+
 describe('assumptions', () => {
   it('reads ranges', () => {
     expect(rangesIn('m, M > 0')).toEqual(
