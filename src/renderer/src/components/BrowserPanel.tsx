@@ -1,7 +1,7 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { BROWSER_PARTITION, homePage, toAddress } from '../../../shared/browser'
+import { BROWSER_PARTITION, googleSignInRejected, homePage, toAddress } from '../../../shared/browser'
 import type { AdBlockStatus, BrowserAction, BrowserKey } from '../../../shared/browser'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
@@ -365,6 +365,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     }
   }
 
+  // Google sometimes turns the built-in browser away from its sign-in page.
+  const googleRejected = googleSignInRejected(url)
+
   const blockedTitle =
     adBlock.state === 'on'
       ? t('browser.adBlock.on', { count: String(blocked) })
@@ -507,6 +510,14 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           </svg>
         </button>
       </div>
+      {googleRejected && (
+        <div className="browser-notice" role="status">
+          <span className="browser-notice-text">{t('browser.googleRejected')}</span>
+          <button type="button" className="settings-button" onClick={() => void window.stemma.browser.openExternal(googleRejected)}>
+            {t('browser.googleRejectedAction')}
+          </button>
+        </div>
+      )}
       {finding && (
         <div className="browser-find">
           <input

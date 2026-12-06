@@ -14,3 +14,8 @@ Stemma has a web browser of its own: pages open in tabs that can sit beside your
 - Ads and trackers are blocked with EasyList and EasyPrivacy; Settings > Browser turns that off.
 - Chrome extensions can be installed from the Chrome Web Store, or loaded from a folder, `.zip` or `.crx` file on your computer; their buttons show in the toolbar.
 - Extensions that block with Chrome's newer `declarativeNetRequest` rules, such as uBlock Origin Lite, do not work here; uBlock Origin's Chromium release does.
+
+## Signing in to Google
+
+- You can sign in to a Google account in the built-in browser: on Google's sign-in pages Stemma says truthfully that it is a browser built on Electron, because Google answers a browser that pretends to be Chrome with "This browser or app may not be secure".
+- If Google still turns it away, a bar shows above the page; Sign In in System Browser signs you in in Safari or Chrome instead.

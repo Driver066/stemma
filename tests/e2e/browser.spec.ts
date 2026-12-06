@@ -189,3 +189,34 @@ test('the ad blocker can be turned off in the settings', async () => {
   expect(await inPage(origin, 'window.adLoaded === true')).toBe(true)
   await expect(page.locator('.browser-shield')).toHaveAttribute('data-state', 'off')
 })
+
+test('when Google turns the browser away from signing in, the tab offers the system browser', async () => {
+  // Google is stood in for: https in the browser's session answers itself.
+  await app.evaluate(async ({ session }, partition) => {
+    session.fromPartition(partition).protocol.handle('https', (request) => {
+      const body = `<title>${new URL(request.url).hostname}</title><p>Couldn’t sign you in</p>`
+      return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    })
+  }, 'persist:stemma-browser')
+  try {
+    await newBrowserTab()
+    const panel = page.locator('.browser-panel')
+    await go('https://accounts.google.com/v3/signin/identifier')
+    await expect(page.locator('.editor-tab', { hasText: 'accounts.google.com' })).toBeVisible()
+    await expect(panel.locator('.browser-notice')).toHaveCount(0)
+
+    const rejected = 'https://accounts.google.com/v3/signin/rejected?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F'
+    await inPage('https://accounts.google.com', `location.href = ${JSON.stringify(rejected)}`)
+    await expect(panel).toHaveAttribute('data-url', rejected)
+    const notice = panel.locator('.browser-notice')
+    await expect(notice).toBeVisible()
+    await expect(notice.getByRole('button', { name: 'Sign In in System Browser' })).toBeVisible()
+
+    // Leaving the page takes the notice away.
+    await go('https://example.com/')
+    await expect(panel).toHaveAttribute('data-url', 'https://example.com/')
+    await expect(notice).toHaveCount(0)
+  } finally {
+    await app.evaluate(({ session }, partition) => session.fromPartition(partition).protocol.unhandle('https'), 'persist:stemma-browser')
+  }
+})
