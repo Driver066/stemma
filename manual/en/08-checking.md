@@ -4,7 +4,7 @@ Stemma checks your working as you write it: steps whose two sides are not equal,
 
 ## Step by step
 
-In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What the same section (under the same heading) wrote earlier as `x = …` is put in, so later working can use earlier results.
+In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` is put in, so later working can use earlier results. By default that is what the same section wrote (the same heading, the headings above it, and what comes before the first heading); Values to use under Settings > Math can make it the whole note.
 
 - Display math with a mistake gets a bar on its left, inline math a wavy underline.
 - Rest the mouse on the mark to see why, such as what each side came to for which values.
@@ -28,6 +28,7 @@ Also read: `\hbar`, `\sin^{-1}` as arcsin, and units written as words, as `6.00\
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.
 - `:=` marks a definition, shown as ≔, and is not checked. An `x = …` that looks like a definition gets a faint hint; Make definition turns it into `:=`.
 - After a range such as $x > 0$ or $0 < \theta < \pi/2$, only values in the range are tried.
+- A number given as approximate, as $g \approx 9.8$, is used too; steps that use it only need to hold as closely as it is written.
 
 ## Units
 
@@ -51,4 +52,4 @@ Marked are:
 
 ## Turning it off
 
-Turn off Check the working step by step under Settings > Math, and neither steps nor units are checked.
+Under Settings > Math, Checking has a switch for steps and one for units, and Values to use, which the checks share with working out math and symbolic math.

@@ -43,7 +43,7 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
-import { updateSettings, useSettings } from './settings'
+import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
@@ -80,7 +80,7 @@ function describeResult(result: MathResult): string | null {
     case 'failure':
       switch (result.reason) {
         case 'missing':
-          return t('evaluate.missing', { symbols: names(result.missing) })
+          return t(getSettings().valueScope === 'section' ? 'evaluate.missing.section' : 'evaluate.missing', { symbols: names(result.missing) })
         case 'too-many-unknowns':
           return t('evaluate.tooManyUnknowns', { symbols: names(result.missing) })
         case 'unreadable':
@@ -448,7 +448,7 @@ export function App() {
           const path = workspaceRef.current?.activeFile()
           if (!path) break
           editDocument(path, (state) => {
-            const evaluated = evaluateAtCursor(state)
+            const evaluated = evaluateAtCursor(state, getSettings().valueScope)
             if (!evaluated) setNotice(t('evaluate.notInMath'))
             else {
               const message = describeResult(evaluated.result)

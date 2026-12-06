@@ -16,6 +16,8 @@ import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
 import { SEARCH_ENGINES } from './browser'
 import type { SearchEngine } from './browser'
+import { VALUE_SCOPES } from './check/scope'
+import type { ValueScope } from './check/scope'
 
 /**
  * How a Markdown note is shown while editing.
@@ -66,8 +68,8 @@ export const DEFAULT_MATCH_COLOR = '#5fbf6a'
 export const DEFAULT_CPP_FLAGS = '-std=c++17 -O2 -Wall'
 export const DEFAULT_C_FLAGS = '-std=c17 -O2 -Wall'
 
-export { VECTOR_NOTATIONS }
-export type { VectorNotation }
+export { VECTOR_NOTATIONS, VALUE_SCOPES }
+export type { VectorNotation, ValueScope }
 
 /** The longest text accepted for a command or for compiler options. */
 const MAX_COMMAND_LENGTH = 1000
@@ -111,6 +113,14 @@ export interface Settings {
   mathSnippets: boolean
   /** Whether the working in the math of a note is checked step by step, and steps that look wrong are marked. */
   checkSteps: boolean
+  /** Whether the units of the math of a note are checked, for symbols the note gives a unit to. */
+  checkUnits: boolean
+  /**
+   * Which values written earlier in a note the math there uses: those of
+   * its own section, or of the whole note. Working out the math at the
+   * cursor, the step and unit checks and symbolic math all follow it.
+   */
+  valueScope: ValueScope
   /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
   checkChemistry: boolean
   /**
@@ -206,6 +216,8 @@ export const DEFAULT_SETTINGS: Settings = {
   matchColor: null,
   mathSnippets: true,
   checkSteps: true,
+  checkUnits: true,
+  valueScope: 'section',
   checkChemistry: true,
   codeCompletion: true,
   builtInSnippets: true,
@@ -301,6 +313,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           : base.matchColor,
     mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
     checkSteps: typeof input.checkSteps === 'boolean' ? input.checkSteps : base.checkSteps,
+    // The step check's switch turned the unit check off too before it had its own.
+    checkUnits: flag(input.checkUnits, input.checkSteps === false ? false : base.checkUnits),
+    valueScope: oneOf(VALUE_SCOPES, input.valueScope, base.valueScope),
     checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,

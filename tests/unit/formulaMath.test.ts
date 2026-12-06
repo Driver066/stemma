@@ -291,6 +291,27 @@ describe('calculate', () => {
     expect(plainText('2.998 \\times 10^{8}\\,\\mathrm{kg\\cdot m^{2}/s}')).toBe('2.998×10⁸ kg·m²/s')
   })
 
+  it('takes values written the ways the step check reads them', () => {
+    // Chains count by the last side that can be worked out.
+    expect(quantitiesIn(['m = 2\\,\\mathrm{kg} = 2000\\,\\mathrm{g}']).values.get('m')).toBe(2)
+    expect(quantitiesIn(['a = 2', 'v = a t = 2 \\cdot 3 = 6']).values.get('v')).toBe(6)
+    // Definitions however they are written, and values given as approximately so.
+    for (const latex of ['k := 2', 'k \\coloneqq 2', 'k \\equiv 2', 'k \\approx 2']) expect(quantitiesIn([latex]).values.get('k')).toBe(2)
+    // Several in one formula.
+    const both = quantitiesIn(['m = 2\\,\\mathrm{kg}, \\quad g = 9.8\\,\\mathrm{m/s^2}'])
+    expect(evaluateMath('m g =', both)).toMatchObject({ kind: 'value', text: ' 19.6\\,\\mathrm{N}' })
+    // A unit given alone, as the unit check reads it, goes with a plain number.
+    const declared = quantitiesIn(['[m] = \\mathrm{kg}', 'm = 2', 'g = 9.8\\,\\mathrm{m/s^2}'])
+    expect(evaluateMath('m g =', declared)).toMatchObject({ kind: 'value', text: ' 19.6\\,\\mathrm{N}' })
+    // Of a unit given alone, its size counts too: 2 eV is 3.2e-19 J.
+    expect(quantitiesIn(['[E] = \\mathrm{eV}', 'E = 2']).values.get('E')).toBeCloseTo(3.204e-19, 22)
+    // Only what an = joins to the symbol is its value.
+    expect(quantitiesIn(['x = 2 < 3']).values.get('x')).toBe(2)
+    expect(quantitiesIn(['x = 2 \\ne 3']).values.get('x')).toBe(2)
+    // Units written in \\text still count.
+    expect(quantitiesIn(['v = 3 \\text{ m/s}']).units.has('v')).toBe(true)
+  })
+
   it('checks an equation with nothing left to work out', () => {
     expect(evaluateMath('2\\,\\mathrm{s} = 2\\,\\mathrm{s}', new Map())).toEqual({
       kind: 'check',

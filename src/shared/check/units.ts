@@ -82,7 +82,7 @@ function declaredUnit(text: string): Dimension | null {
 }
 
 /** The symbols a declaration gives a unit to, and the unit; null when the math is not one. */
-export function declarationIn(latex: string): { names: string[]; dimension: Dimension } | null {
+export function declarationIn(latex: string): { names: string[]; dimension: Dimension; unit: string } | null {
   const match = DECLARATION.exec(latex)
   if (!match) return null
   const dimension = declaredUnit(match[2])
@@ -96,7 +96,7 @@ export function declarationIn(latex: string): { names: string[]; dimension: Dime
       names.push(expr.name)
     }
   }
-  return names.length > 0 ? { names, dimension } : null
+  return names.length > 0 ? { names, dimension, unit: match[2] } : null
 }
 
 /**

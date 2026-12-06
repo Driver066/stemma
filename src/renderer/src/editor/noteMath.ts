@@ -1,7 +1,10 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
+import { scoped, visibleBefore } from '../../../shared/check/scope'
+import type { Place, ValueScope } from '../../../shared/check/scope'
 import type { MathItem } from '../../../shared/check/steps'
+import { quantitiesIn } from '../../../shared/formulas/calculate'
 
 /**
  * The math of a note as the step check reads it: each formula with the
@@ -91,4 +94,42 @@ function ignoredMath(state: EditorState, node: SyntaxNode): boolean {
   if (start.number === 1) return false
   const before = doc.line(start.number - 1).text
   return before.slice(quotePrefix(before).length).trim() === IGNORE_MARK
+}
+
+/** The section that `pos` is in, counted as `mathItems` counts them. */
+export function placeOf(state: EditorState, pos: number): Place {
+  const { doc } = state
+  const tree = ensureSyntaxTree(state, Math.min(doc.length, pos + 1), 500) ?? syntaxTree(state)
+  const open: { level: number; section: number }[] = []
+  let section = 0
+  tree.iterate({
+    to: pos,
+    enter(ref) {
+      if (ref.from >= pos) return false
+      if (CODE.has(ref.name)) return false
+      if (HEADING.test(ref.name)) {
+        const level = levelOf(ref.name)
+        while (open.length > 0 && open[open.length - 1].level >= level) open.pop()
+        section++
+        open.push({ level, section })
+        return false
+      }
+      return undefined
+    }
+  })
+  return { section, outer: [0, ...open.map((heading) => heading.section).filter((id) => id !== section)] }
+}
+
+/** The math of the notes seen lately, by their text and the scope they were read with. */
+const read = new WeakMap<EditorState['doc'], { scope: ValueScope; items: MathItem[] }>()
+
+/**
+ * The values that the math before `pos` gives symbols, as `$g = 9.8$`, in
+ * SI units: those the formula or block at `pos` can use, as `scope` says.
+ */
+export function noteValuesAt(state: EditorState, pos: number, scope: ValueScope): Map<string, number> {
+  let found = read.get(state.doc)
+  if (!found || found.scope !== scope) read.set(state.doc, (found = { scope, items: scoped(mathItems(state), scope) }))
+  const place: Place = scope === 'file' ? { section: 0 } : placeOf(state, pos)
+  return quantitiesIn(visibleBefore(found.items, pos, place).map((item) => item.latex)).values
 }
