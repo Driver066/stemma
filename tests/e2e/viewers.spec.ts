@@ -255,3 +255,38 @@ test('shows the delete icon in the toolbar of a selected mark', async () => {
   await remove.click()
   await expect(viewer.locator('.inkEditor')).toHaveCount(0)
 })
+
+test('frames a dot made with the pen around the dot', async () => {
+  await fs.writeFile(path.join(workspace, 'dot.pdf'), pdf(['Momentum']))
+  await treeItem('dot.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="dot.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  // The page's canvas is the size of the layer over it that takes the pen.
+  const sheet = viewer.locator('.page[data-page-number="1"]')
+  await expect(sheet.locator('.annotationEditorLayer')).toBeVisible()
+  const canvas = (await sheet.locator('.canvasWrapper').boundingBox())!
+  const layer = (await sheet.locator('.annotationEditorLayer').boundingBox())!
+  expect(Math.abs(canvas.width - layer.width)).toBeLessThan(1)
+  expect(Math.abs(canvas.height - layer.height)).toBeLessThan(1)
+
+  // A single click far down and right on the page, where any drift is largest.
+  const box = (await sheet.boundingBox())!
+  const at = { x: box.x + box.width * 0.8, y: box.y + Math.min(box.height * 0.8, 500) }
+  await page.mouse.click(at.x, at.y)
+  const mark = viewer.locator('.inkEditor')
+  await expect(mark).toHaveCount(1)
+  await mark.click()
+  await expect(mark).toHaveClass(/selectedEditor/)
+
+  // The frame is centred on the click, and so is the dot drawn there.
+  const frame = (await mark.boundingBox())!
+  const dot = (await sheet.locator('svg.draw').last().boundingBox())!
+  for (const [x, y] of [
+    [frame.x + frame.width / 2, frame.y + frame.height / 2],
+    [dot.x + dot.width / 2, dot.y + dot.height / 2]
+  ]) {
+    expect(Math.abs(x - at.x)).toBeLessThan(2)
+    expect(Math.abs(y - at.y)).toBeLessThan(2)
+  }
+})
