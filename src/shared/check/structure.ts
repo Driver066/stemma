@@ -1,5 +1,7 @@
+import { unitText } from '../formulas/expression'
 import { tokenize } from '../formulas/latex'
 import type { Token } from '../formulas/latex'
+import { parseUnitValue } from '../formulas/unitTable'
 
 /**
  * Splits a piece of math into what it states, for checking the working:
@@ -81,6 +83,31 @@ const IMPLIES = new Map<string, Link>([
 
 /** Separate one statement from the next without saying that one follows from the other. */
 const SEPARATORS = new Set([',', ';', '\\quad', '\\qquad', '\\text', '\\textrm', '\\textnormal', '\\mbox', '\\Leftarrow', '\\Longleftarrow', '\\forall', '\\because'])
+
+/** Commands for words in math, which may hold a unit, as `\text{m/s}`. */
+const UNIT_WORDS = new Set(['\\text', '\\textrm', '\\mbox'])
+
+/** The index of the brace that closes the one at `open`, or -1. */
+function closingBrace(tokens: readonly Token[], open: number): number {
+  let depth = 0
+  for (let i = open; i < tokens.length; i++) {
+    if (tokens[i].text === '{') depth++
+    else if (tokens[i].text === '}' && --depth === 0) return i
+  }
+  return -1
+}
+
+/** Whether words in math are a unit, as `m`, `eV s` or `kg\cdot m/s^2`. */
+function isUnit(words: string): boolean {
+  const text = unitText(words)
+  if (text === '' || text === '1') return false
+  try {
+    parseUnitValue(text)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** Environments whose lines are lined up, but are otherwise read as one piece of math. */
 const ALIGNED = /\\(begin|end)\{(aligned|align\*?|gathered|gather\*?|split|equation\*?|alignedat|alignat\*?|eqnarray\*?)\}(\{[^}]*\})?/g
@@ -266,6 +293,15 @@ export function splitMath(source: string): MathStructure {
       endStatement(implication.link)
       index += implication.length - 1
       continue
+    }
+    // A unit after a number, as `6.00\ \text{mm}`, is part of the side, as `\mathrm{mm}` is.
+    if (UNIT_WORDS.has(token.text) && sideStart >= 0 && tokens[index + 1]?.text === '{') {
+      const close = closingBrace(tokens, index + 1)
+      if (close > 0 && isUnit(text.slice(tokens[index + 1].to, tokens[close].from))) {
+        sideEnd = tokens[close].to
+        index = close
+        continue
+      }
     }
     if (SEPARATORS.has(token.text)) {
       endStatement('none', WORDS.has(token.text))

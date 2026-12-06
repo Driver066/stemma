@@ -3,9 +3,13 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
+import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
+import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import type { Range, Signs } from './sampling'
 import { splitMath } from './structure'
+import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
+import type { Dimension } from '../formulas/unitTable'
 import type { Relation, Side, Statement } from './structure'
 
 /**
@@ -18,8 +22,10 @@ import type { Relation, Side, Statement } from './structure'
  * - `A \Rightarrow B` is checked: B must hold whenever A does.
  * - Definitions and results written earlier in the same section, as
  *   `k = L^2/(m\alpha)`, are used when a step needs them.
+ * - Derivatives are worked out by the rules of calculus where the math
+ *   says enough, as in Lagrangian mechanics (see derivatives.ts).
  * - What cannot be read or worked out with numbers, such as a proof about
- *   operators, a derivative or a sum to `n`, is passed over in silence.
+ *   operators or a sum to `n`, is passed over in silence.
  */
 
 /** A piece of math in a note. */
@@ -108,7 +114,7 @@ const EQUATIONS = 12
 const MAX_CONSTRAINTS = 24
 
 /** Sides that hold what numbers cannot stand in for: series cut short, limits and the like. */
-const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|mathsf|infty|partial|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|hbar|dot|ddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
+const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|mathsf|infty|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|dddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
 
 /**
  * Derivatives written with primes, as `y''` or `f'(0)`, and partial
@@ -116,6 +122,9 @@ const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|
  * is not known. A prime on a symbol alone, as `v'`, names a symbol.
  */
 const DERIVATIVE = /''|'\s*\(|\)\s*'|\}\s*'|\)\s*_/
+
+/** A derivative written as a fraction, as `\frac{dx}{dt}` or `\frac{\partial^2 f}{\partial x^2}`: its d's are not differentials. */
+const DERIVATIVE_FRACTION = /\\[dt]?frac\s*\{\s*(?:d|\\partial|\\mathrm\s*\{\s*d\s*\})[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*\{\s*(?:d|\\partial|\\mathrm\s*\{\s*d\s*\})[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g
 
 /** A differential written out, as `dm` or `d\theta`, outside an integral: a step with one is first order only. */
 const DIFFERENTIAL = /(?<![\\a-zA-Z])d\s*(?:\\(?:alpha|beta|gamma|theta|phi|varphi|psi|omega|tau|mu|lambda|rho|sigma|vec|mathbf)|[a-zA-Z])/
@@ -511,7 +520,7 @@ function sideTexts(...sides: Side[]): string[] {
 function outOfReach(text: string): boolean {
   if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || AMBIGUOUS_SLASH.test(text) || LOG.test(text) || OPERATOR.test(text) || MATRIX.test(text)) return true
   if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
-  return !text.includes('\\int') && DIFFERENTIAL.test(text)
+  return !text.includes('\\int') && DIFFERENTIAL.test(text.replace(DERIVATIVE_FRACTION, ' '))
 }
 
 function plainValue(value: Value): number | number[] {
@@ -610,6 +619,80 @@ function inEquations(name: string, knowledge: Knowledge): boolean {
   return knowledge.equations.some((equation) => symbolsIn(equation.left).includes(name) || symbolsIn(equation.right).includes(name))
 }
 
+/**
+ * Whether an expression has units: a unit written in it, or in the facts it
+ * stands on, as `E_2 = -3.40\ \text{eV}`, that does not cancel, as it does in
+ * `\frac{1\,\mathrm{m}}{1\,\mathrm{cm}}`.
+ */
+function carriesUnits(expr: Expr, knowledge: Knowledge): boolean {
+  if (!writesUnits(expr, knowledge, new Set())) return false
+  const dimension = dimensionOf(expr, knowledge, new Set())
+  return dimension === null || !sameDimension(dimension, DIMENSIONLESS)
+}
+
+function writesUnits(expr: Expr, knowledge: Knowledge, seen: Set<string>): boolean {
+  if (JSON.stringify(expr).includes('"kind":"unit"')) return true
+  return symbolsIn(expr).some((name) => {
+    const fact = knowledge.facts.get(name)
+    if (!fact || seen.has(name)) return false
+    seen.add(name)
+    return writesUnits(fact.expr, knowledge, seen)
+  })
+}
+
+/** The dimension of what is written, a symbol without units being a number; null when it cannot be told. */
+function dimensionOf(expr: Expr, knowledge: Knowledge, seen: ReadonlySet<string>): Dimension | null {
+  const of = (e: Expr): Dimension | null => dimensionOf(e, knowledge, seen)
+  switch (expr.kind) {
+    case 'unit':
+      return expr.dimension
+    case 'number':
+    case 'constant':
+      return DIMENSIONLESS
+    case 'symbol': {
+      const fact = knowledge.facts.get(expr.name)
+      if (!fact) return DIMENSIONLESS
+      if (seen.has(expr.name)) return null
+      return dimensionOf(fact.expr, knowledge, new Set([...seen, expr.name]))
+    }
+    case 'negate':
+      return of(expr.operand)
+    case 'add':
+    case 'subtract': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      return left && right && sameDimension(left, right) ? left : null
+    }
+    case 'multiply':
+    case 'divide': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      return left && right ? times(left, right, expr.kind === 'divide' ? -1 : 1) : null
+    }
+    case 'power': {
+      const base = of(expr.base)
+      if (!base) return null
+      if (sameDimension(base, DIMENSIONLESS)) return of(expr.exponent) && DIMENSIONLESS
+      return expr.exponent.kind === 'number' ? scale(base, expr.exponent.value) : null
+    }
+    default:
+      return null
+  }
+}
+
+/** A variable written in brackets after a symbol, as `t` in `x(t)`: what the symbol is a function of. */
+const VARIABLE = /(?:[a-zA-Z}]|\\[a-zA-Z]+)\s*(?:\\left\s*)?\(\s*([a-zA-Z]|\\[a-zA-Z]+)\s*(?:\\right\s*)?\)/g
+
+/** What working out the derivatives of a step needs to know: the facts, and the symbols written. */
+function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): DerivativeContext {
+  const names = namesIn(...sides)
+  // What the section defined counts as written, as `\ddot x` after `\ddot x = -\omega^2 x`.
+  for (const [name, fact] of knowledge.facts) {
+    names.add(name)
+    for (const each of symbolsIn(fact.expr)) names.add(each)
+  }
+  const variables = new Set([...text.matchAll(VARIABLE)].map((match) => match[1]))
+  return { facts: knowledge.facts, names, variables }
+}
+
 /** Checks one step: whether `left` and `right` are equal. */
 function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
@@ -632,11 +715,29 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     applicable.clear()
   }
   // The sides as they read without functions: what each stands on.
-  const plainLeft = readSide(left.text, new Set(), () => {})
-  const plainRight = readSide(right.text, new Set(), () => {})
+  let plainLeft = readSide(left.text, new Set(), () => {})
+  let plainRight = readSide(right.text, new Set(), () => {})
+  // As closely as its numbers are written, and the approximate values it uses hold.
   const plain = [plainLeft, plainRight].filter((side): side is Expr => side !== null)
   const tol = tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
+  // Derivatives are worked out first: a step stands on what is left once they are.
+  let resolve = (expr: Expr): Expr => expr
+  if ((plainLeft && hasDerivative(plainLeft)) || (plainRight && hasDerivative(plainRight))) {
+    if (!plainLeft || !plainRight) return null
+    const context = derivativeContext(knowledge, [plainLeft, plainRight], `${left.text} ${right.text}`)
+    const functions = functionsIn(plainRight, functionsIn(plainLeft))
+    resolve = (expr) => resolveDerivatives(expr, context, functions)
+    try {
+      plainLeft = resolve(plainLeft)
+      plainRight = resolve(plainRight)
+    } catch (error) {
+      if (error instanceof UnknownDerivative) return null
+      throw error
+    }
+  }
   if (plainLeft && plainRight) {
+    // `-\frac{13.6}{4} = -3.40\ \text{eV}`: a side without units has them in the head of the writer.
+    if (carriesUnits(plainLeft, knowledge) !== carriesUnits(plainRight, knowledge)) return null
     const before = freeSymbols(knowledge, plainLeft)
     const after = freeSymbols(knowledge, plainRight)
     if (swapsSymbols(knowledge, before, after)) return null
@@ -651,9 +752,17 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   /** Whether some way of reading the step could not be told: then it is not marked. */
   let undecided = false
   for (const functions of readings([...applicable])) {
-    const l = readSide(left.text, functions)
-    const r = readSide(right.text, functions)
+    let l = readSide(left.text, functions)
+    let r = readSide(right.text, functions)
     if (!l || !r) continue
+    try {
+      l = resolve(l)
+      r = resolve(r)
+    } catch (error) {
+      if (!(error instanceof UnknownDerivative)) throw error
+      undecided = true
+      continue
+    }
     const symbols = [...new Set([...symbolsIn(l), ...symbolsIn(r)])]
     // A name cannot be a function and a number at once, as m in `m(u \ln\frac{M}{m})`.
     if (symbols.some((name) => functions.has(name))) {
@@ -955,6 +1064,8 @@ function equationOf(statement: Statement): Equation | null {
   const right = readSide(both.right.text, new Set(), note)
   if (!left || !right || applied) return null
   if (symbolsIn(left).length + symbolsIn(right).length === 0) return null
+  // An equation with a derivative, as `F = -\frac{dV}{dx}`, has no value to solve for.
+  if (hasDerivative(left) || hasDerivative(right)) return null
   return { left, right }
 }
 
@@ -1070,7 +1181,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
         } else {
           // The first `=` states something; the working comes after it.
           const first = statement.relations.findIndex((relation) => relation === '=' || relation === ':=' || relation === '\\approx')
-          for (let i = first + 1; i < statement.relations.length; i++) {
+          // A derivative worked out, as `\frac{\partial L}{\partial \theta} = -mgl\sin\theta`, is working from the start.
+          const derived = first >= 0 && statement.relations[first] === '=' && readSide(statement.sides[first].text, new Set())?.kind === 'derivative'
+          for (let i = derived ? first : first + 1; i < statement.relations.length; i++) {
             // `q_1 = q_2 = q` lists what is equal: a symbol nothing gives a value to starts no step.
             const alone = readSide(statement.sides[i].text, new Set())
             if (alone?.kind === 'symbol') continue

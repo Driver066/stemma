@@ -27,6 +27,14 @@ It marks two sides with different units, things of different units added togethe
 
 5. Look at Problem 2 of [[Homework sample]]: $E = \frac12 mv^2 + mg$ is marked, since J and N cannot be added.
 
+## Derivatives
+
+Derivatives are worked out before a step is checked: partial derivatives of a Lagrangian, `\frac{d}{dt}` of what the section wrote earlier, with dots as time derivatives.
+
+6. Look at Problem 3 of [[Homework sample]]: the pendulum's $\partial L/\partial\dot\theta$ and $\frac{d}{dt}(ml^2\dot\theta)$ are not marked, and $\partial L/\partial\theta = mgl\sin\theta$ is, since it has lost its minus sign.
+
+A derivative is skipped when the note does not say enough to work it out, such as a function nothing defines.
+
 With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly by SymPy before it is marked unequal, and one it proves right is not marked.
 
 ## Turning it off

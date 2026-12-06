@@ -25,8 +25,8 @@ export type Expr =
   | { kind: 'call'; fn: FunctionName; argument: Expr }
   | { kind: 'root'; index: Expr; radicand: Expr }
   | { kind: 'factorial'; operand: Expr }
-  /** `d^n y / dx^n`: only its unit can be worked out, not its value. */
-  | { kind: 'derivative'; of: Expr; by: Expr; order: number }
+  /** `d^n y / dx^n`, or with `\partial` a partial derivative: only its unit can be worked out, not its value. */
+  | { kind: 'derivative'; of: Expr; by: Expr; order: number; partial?: boolean }
   /**
    * `\int f\, dx`, with the variables integrated over. Its unit can be
    * worked out, and its value when it has limits, as `\int_0^1 x^2\, dx`,
@@ -97,6 +97,15 @@ const GREEK = new Set([
   'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Sigma',
   'Upsilon', 'Phi', 'Psi', 'Omega', 'ell', 'hbar'
 ])
+
+/** The inverses of the functions that `\sin^{-1}` names: arcsin and the like. */
+const INVERSES: Partial<Record<FunctionName, FunctionName>> = { sin: 'arcsin', cos: 'arccos', tan: 'arctan' }
+
+/** Whether an exponent is -1, as in `\sin^{-1}`. */
+function isMinusOne(exponent: Expr): boolean {
+  if (exponent.kind === 'number') return exponent.value === -1
+  return exponent.kind === 'negate' && exponent.operand.kind === 'number' && exponent.operand.value === 1
+}
 
 /** A letter, a Greek letter or π: what may follow a number in `\sin 2\theta` or `\cos 2\pi f t`. */
 function isLetter(token: string): boolean {
@@ -483,21 +492,34 @@ class Parser {
   }
 
   /** A function and its argument: in brackets, or the factors that follow. */
-  private call(fn: FunctionName): Expr {
+  private call(named: FunctionName): Expr {
+    let fn = named
     // \sin^{2} x is (\sin x)^2.
     let exponent: Expr | null = null
     if (this.peek() === '^') {
       this.next()
       exponent = this.group()
+      // \sin^{-1} x is arcsin x, as courses write it, not 1/sin x.
+      if (isMinusOne(exponent)) {
+        const inverse = INVERSES[fn]
+        if (!inverse) throw new ParseError(`inverse of ${fn}`)
+        fn = inverse
+        exponent = null
+      }
     }
     // Without brackets the argument is the next factor, and the letters
     // right after a number: \sin 2x and \sin 2\theta are sin(2x) and sin(2θ),
     // but \cos\theta\, t is cos(θ)·t.
+    const bracketed = this.peek() === '(' || this.peek() === '\\left'
     let argument = this.power()
     if (argument.kind === 'number') {
       while (this.peek() !== undefined && isLetter(this.peek() as string)) {
         argument = { kind: 'multiply', left: argument, right: this.power() }
       }
+    }
+    // `\tan^{-1}\gamma b` is meant as arctan(γb) as often as arctan(γ)·b.
+    if (fn !== named && !bracketed && this.peek() !== undefined && isLetter(this.peek() as string)) {
+      throw new ParseError(`argument of ${fn}`)
     }
     const call: Expr = { kind: 'call', fn, argument }
     return exponent ? { kind: 'power', base: call, exponent } : call
@@ -540,6 +562,7 @@ class Parser {
   private tryDerivative(): Expr | null {
     if (this.peek() !== '{' || !this.isD(1)) return null
     this.next()
+    const partial = this.peek() === '\\partial'
     this.skipD()
     const order = this.order()
     // `\frac{d}{dx} f` or `\frac{dy}{dx}`.
@@ -555,7 +578,7 @@ class Parser {
     this.order()
     this.expect('}')
     if (of === null) of = this.power()
-    return { kind: 'derivative', of, by, order }
+    return partial ? { kind: 'derivative', of, by, order, partial } : { kind: 'derivative', of, by, order }
   }
 
   /** A symbol: a letter or a Greek letter, maybe accented, with a subscript and primes. */
