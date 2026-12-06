@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import {
   chooseFromNextMenu,
@@ -68,6 +70,40 @@ test('follows a link with Cmd or Ctrl in source mode', async () => {
   await expect(page.locator('.dv-tab')).toHaveCount(1)
   await link.click({ modifiers: [modifier === 'Meta' ? 'Meta' : 'Control'] })
   await expect(editor('notes/Newton.md')).toBeVisible()
+})
+
+test('shows web links as links, also in a callout, and opens them in the browser', async () => {
+  const server = http.createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>Web page</title><p>Web</p>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  try {
+    await write(
+      'Index.md',
+      `Plain [docs](${origin}/plain) and <${origin}/bare>.\n\n` +
+        `> [!example] Try it\n> 1. Links:\n>    - [In a callout](${origin}/callout)\n\n` +
+        `> A quote with [a link](${origin}/quote).\n\nLast line\n`
+    )
+    await open('Index.md')
+    const index = editor('Index.md')
+    await index.locator('.cm-line').last().click()
+
+    const links = index.locator('.cm-weblink')
+    await expect(links).toHaveText(['docs', `${origin}/bare`, 'In a callout', 'a link'])
+    // Inside a quote or a callout, a link has the same color as anywhere else.
+    const color = (text: string) =>
+      links.filter({ hasText: text }).evaluate((element) => getComputedStyle(element).color)
+    const plain = await color('docs')
+    expect(await color('In a callout')).toBe(plain)
+    expect(await color('a link')).toBe(plain)
+
+    // A click opens the page in a tab of the browser.
+    await links.filter({ hasText: 'In a callout' }).click()
+    await expect(page.locator(`.browser-panel[data-url="${origin}/callout"]`)).toHaveCount(1)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
 })
 
 test('completes note names and headings inside two brackets', async () => {

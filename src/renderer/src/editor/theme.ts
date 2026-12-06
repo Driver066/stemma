@@ -192,9 +192,10 @@ const sourceHighlightStyle = HighlightStyle.define([
   { tag: t.strong, fontWeight: '700' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
+  // Quotes first: a link inside a quote or a callout keeps the link's color.
+  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: [t.link, t.url], color: 'var(--accent)' },
   { tag: t.monospace, color: 'var(--syntax-string)' },
-  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
 ])
@@ -207,10 +208,11 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.strong, fontWeight: '700' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
+  // Quotes first: a link inside a quote or a callout keeps the link's color.
+  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: t.link, color: 'var(--accent)' },
   { tag: t.url, color: 'var(--accent)' },
   { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
-  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
 ])
