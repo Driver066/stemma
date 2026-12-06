@@ -1,0 +1,192 @@
+import { splitMath } from './check/structure'
+import { ParseError } from './formulas/expression'
+import { hasMatrix, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
+import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
+
+/**
+ * The symbolic commands of the Edit menu: what each asks SymPy about the
+ * math at the cursor, and how the answer is written into the note.
+ *
+ * - Simplify, Expand and Factor work on the expression before the cursor,
+ *   the last side of what is written there, and write `= answer` after it.
+ * - Differentiate and Integrate do so too, by a variable that is chosen,
+ *   and write `\frac{d}{dx}(…) = answer` or `\int … dx = answer + C`.
+ * - Solve takes every equation of the formula, for the unknowns chosen.
+ * - Eigenvalues and Characteristic Polynomial take the matrix of the formula.
+ *
+ * What does not go after the cursor goes after the formula: in it after
+ * `\Rightarrow` when it is in a line, in a formula of its own below it when
+ * it is shown on its own.
+ */
+
+export type SymbolicCommand = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'solve' | 'eigen' | 'charpoly'
+
+export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = ['simplify', 'expand', 'factor', 'diff', 'integrate', 'solve', 'eigen', 'charpoly']
+
+/** Why a command cannot be done: the key of its message, and what could not be read. */
+export interface PlanError {
+  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'units'
+  near?: string
+}
+
+/** What is written: at the cursor, or after the formula. */
+export interface Writing {
+  text: string
+  where: 'cursor' | 'after'
+}
+
+export interface Plan {
+  op: SymbolicOp
+  exprs: Tree[]
+  /** The symbols to choose from, and those chosen at first; null when nothing is to be chosen. */
+  choose: { symbols: string[]; chosen: string[]; multiple: boolean } | null
+  /** The variables sent, from those chosen. */
+  vars(chosen: readonly string[]): Tree[]
+  /** How the answer is written; a key of the message when there is nothing to write. */
+  write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[]): Writing | { error: 'noSolution' }
+}
+
+/**
+ * Plans `command` on math: `before`, what is written before the cursor on its
+ * line, and `whole`, all of the formula.
+ */
+export function planSymbolic(command: SymbolicCommand, before: string, whole: string): Plan | PlanError {
+  try {
+    if (command === 'solve') return planSolve(whole)
+    if (command === 'eigen' || command === 'charpoly') return planMatrix(command, whole)
+    return planExpression(command, before)
+  } catch (error) {
+    if (error instanceof ParseError) return { error: error.unknownUnit || /^unit/.test(error.message) ? 'units' : 'unreadable', near: error.near }
+    throw error
+  }
+}
+
+/** The expression before the cursor: the last side, or the one before a relation the line ends with. */
+function lastExpression(before: string): { text: string; open: boolean; statement: string[] } | null {
+  const trailing = /(?:=|\\approx)\s*$/.test(before)
+  const { statements } = splitMath(trailing ? before.replace(/(?:=|\\approx)\s*$/, '') : before)
+  const statement = statements.at(-1)
+  const side = statement?.sides.at(-1)
+  if (!statement || !side || side.text.trim() === '') return null
+  return { text: side.text.trim(), open: trailing, statement: statement.sides.map((each) => each.text.trim()) }
+}
+
+function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'charpoly'>, before: string): Plan | PlanError {
+  const found = lastExpression(before)
+  if (!found) return { error: 'nothing' }
+  const read = readSymbolic(found.text)
+  if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
+  if (hasUnit(read.sides[0])) return { error: 'units' }
+  const equals = (answer: string): Writing => ({ text: (found.open ? ' ' : ' = ') + answer, where: 'cursor' })
+  if (command === 'simplify' || command === 'expand' || command === 'factor') {
+    return {
+      op: command,
+      exprs: read.sides,
+      choose: null,
+      vars: () => [],
+      write: (answer) => equals(tidyLatex(answer.latex ?? ''))
+    }
+  }
+  const variable = likelyVariable(read.symbols)
+  // `f = …` or `f(x) = …`: the derivative is written of `f`.
+  const named = found.statement.length > 1 && !found.open ? /^([a-zA-Z]|\\[a-zA-Z]+)(?:_\{[^{}]*\}|_\w)?(\([^()]*\))?$/.exec(found.statement[0]) : null
+  return {
+    op: command,
+    exprs: read.sides,
+    choose: read.symbols.length === 0 ? null : { symbols: read.symbols, chosen: variable ? [variable] : [], multiple: false },
+    vars: (chosen) => [symbolTree(chosen[0] ?? variable ?? 'x')],
+    write: (answer, chosen) => {
+      const by = symbolLatex(chosen[0] ?? variable ?? 'x')
+      const result = tidyLatex(answer.latex ?? '')
+      if (command === 'diff') {
+        let lead: string
+        if (named && named[2]) lead = `${found.statement[0].replace(/\(/, "'(")}`
+        else if (named) lead = `\\frac{d${found.statement[0]}}{d${by}}`
+        else lead = `\\frac{d}{d${by}}\\left(${found.text}\\right)`
+        return { text: `,\\quad ${lead} = ${result}`, where: 'cursor' }
+      }
+      const integrand = named ? found.statement[0] : found.text
+      return { text: `,\\quad \\int ${integrand}\\,d${by} = ${result} + C`, where: 'cursor' }
+    }
+  }
+}
+
+function planSolve(whole: string): Plan | PlanError {
+  const equations: Tree[] = []
+  const symbols: string[] = []
+  for (const statement of splitMath(whole).statements) {
+    if (statement.relations.some((relation) => relation !== '=')) continue
+    const sides = statement.sides.map((side) => side.text.trim())
+    if (sides.length < 2 || sides.some((side) => side === '')) continue
+    const read = sides.map((side) => readSymbolic(side))
+    for (let index = 0; index + 1 < read.length; index++) {
+      const [left, right] = [read[index].sides[0], read[index + 1].sides[0]]
+      if (!left || !right || read[index].sides.length > 1 || read[index + 1].sides.length > 1) return { error: 'unreadable', near: sides[index] }
+      if (hasUnit(left) || hasUnit(right)) return { error: 'units' }
+      equations.push({ kind: 'equation', left, right })
+    }
+    for (const each of read) for (const name of each.symbols) if (!symbols.includes(name)) symbols.push(name)
+  }
+  if (equations.length === 0) return { error: 'noEquation' }
+  // As many unknowns as equations is what is usually meant; else they are chosen.
+  const chosen = symbols.length <= equations.length ? [...symbols] : equations.length === 1 && symbols.length === 1 ? [...symbols] : []
+  return {
+    op: 'solve',
+    exprs: equations,
+    choose: { symbols, chosen, multiple: true },
+    vars: (names) => names.map(symbolTree),
+    write: (answer) => {
+      const solutions = answer.solutions ?? []
+      if (solutions.length === 0) return { error: 'noSolution' }
+      const text = solutions
+        .map((solution) => solution.map(([name, value]) => `${tidyLatex(name)} = ${tidyLatex(value)}`).join(',\\quad '))
+        .join('\\quad\\text{or}\\quad ')
+      return { text, where: 'after' }
+    }
+  }
+}
+
+function planMatrix(command: 'eigen' | 'charpoly', whole: string): Plan | PlanError {
+  const statement = splitMath(whole).statements.find((each) => each.sides.some((side) => /\\begin\{[pbB]?matrix\}/.test(side.text)))
+  if (!statement) return { error: 'noMatrix' }
+  const index = statement.sides.findIndex((side) => /\\begin\{[pbB]?matrix\}/.test(side.text))
+  const read = readSymbolic(statement.sides[index].text.trim())
+  if (read.sides.length !== 1 || !hasMatrix(read.sides[0])) return { error: 'noMatrix' }
+  const name = index > 0 ? statement.sides[0].text.trim() : null
+  const lambda = '\\lambda'
+  return {
+    op: command,
+    exprs: read.sides,
+    choose: null,
+    vars: () => [symbolTree(lambda)],
+    write: (answer) => {
+      if (command === 'charpoly') {
+        const of = name && /^[A-Z]$/.test(name) ? `\\det(\\lambda I - ${name})` : 'p(\\lambda)'
+        return { text: `${of} = ${tidyLatex(answer.latex ?? '')}`, where: 'after' }
+      }
+      const eigen = answer.eigen ?? []
+      const text = eigen
+        .map(([value, multiplicity, vectors], at) => {
+          const number = eigen.length > 1 ? `_{${at + 1}}` : ''
+          const times = multiplicity > 1 ? `\\ (\\times ${multiplicity})` : ''
+          const shown = vectors.map((vector) => tidyLatex(vector)).join(',\\ ')
+          return `\\lambda${number} = ${tidyLatex(value)}${times}:\\ ${shown}`
+        })
+        .join(';\\quad ')
+      return { text, where: 'after' }
+    }
+  }
+}
+
+function hasUnit(tree: Tree): boolean {
+  if (tree.kind === 'unit') return true
+  return Object.values(tree).some((value) =>
+    Array.isArray(value)
+      ? value.some((each) => (Array.isArray(each) ? each.some((cell) => isTree(cell) && hasUnit(cell)) : isTree(each) && hasUnit(each)))
+      : isTree(value) && hasUnit(value)
+  )
+}
+
+function isTree(value: unknown): value is Tree {
+  return typeof value === 'object' && value !== null && 'kind' in value
+}

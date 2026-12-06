@@ -9,6 +9,7 @@ import type { SearchKind } from './fileSearch'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
+import type { SymbolicAnswer, SymbolicRequest } from './symbolic'
 import type { FunctionEntry } from './functions'
 import type { DocsEvent, DocsHit, DocsId, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
@@ -120,6 +121,15 @@ export type MenuCommand =
   | 'export-pdf'
   | 'export-tex'
   | 'evaluate-math'
+  /** Symbolic math with SymPy on the math at the cursor. */
+  | 'symbolic-simplify'
+  | 'symbolic-expand'
+  | 'symbolic-factor'
+  | 'symbolic-diff'
+  | 'symbolic-integrate'
+  | 'symbolic-solve'
+  | 'symbolic-eigen'
+  | 'symbolic-charpoly'
   /** Shows the documentation of the name at the cursor. */
   | 'docs-lookup'
   /** Opens the documentation of the language of the file in front. */
@@ -312,6 +322,8 @@ export interface StemmaApi {
      * open folder. A newer scan cancels one still running, which then resolves empty.
      */
     scan(): Promise<Formula[]>
+    /** Works out math with SymPy, in the Python of the settings. */
+    symbolic(request: SymbolicRequest): Promise<SymbolicAnswer>
   }
   functions: {
     /**
@@ -475,6 +487,7 @@ export const IPC = {
   kernelSpecs: 'kernel:specs',
   kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan',
+  formulasSymbolic: 'formulas:symbolic',
   functionsScan: 'functions:scan',
   docsList: 'docs:list',
   docsInstall: 'docs:install',

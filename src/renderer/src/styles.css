@@ -4369,3 +4369,30 @@ button.link-preview-title:hover { color: var(--accent); }
 .callout-settings-row .settings-text {
   flex: 1;
 }
+
+.symbol-picker-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.symbol-picker-symbol {
+  min-width: 40px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.symbol-picker-symbol[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--chrome));
+}
+
+.symbol-picker-symbol:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
