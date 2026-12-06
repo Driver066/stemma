@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, test } from 'vitest'
 import { onPage, readCdx, readCdxml } from '../../src/shared/chemistry/chemDraw'
@@ -222,6 +223,35 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     ).arcs[0]
     expect(arc.middle![0]).toBeCloseTo(20 * Math.SQRT1_2)
     expect(arc.middle![1]).toBeCloseTo(10 * Math.SQRT1_2)
+  })
+
+  test('come back the same from a file ChemDraw saved, without the older arcs it keeps beside its arrows', async () => {
+    // Stemma's own test file, opened in ChemDraw 26 and saved again: its note gone, its symbols moved into the fragment.
+    const saved = readFileSync(new URL('../fixtures/chemdraw-saved.cdxml', import.meta.url), 'utf8')
+    const split = splitElectrons('saved.cdxml', saved)
+    expect(split.chemDraw).toEqual({ marks: 5, arrows: 2 })
+    const [oxygen, carbon, bromine] = split.electrons!.atoms
+    expect(oxygen.marks.map((mark) => [mark.kind, Math.round(mark.angle)])).toEqual([
+      ['pair', 90],
+      ['pair', 270],
+      ['pair', 0]
+    ])
+    expect(carbon.marks.map((mark) => mark.kind)).toEqual(['partial-plus'])
+    expect(bromine.marks.map((mark) => mark.kind)).toEqual(['partial-minus'])
+    expect(split.electrons!.arrows.map((arrow) => [arrow.from, arrow.to, arrow.electrons, Math.round(arrow.bend * 100) / 100])).toEqual([
+      [{ mark: [0, 0] }, { atom: 1 }, 2, 0.58],
+      [{ bond: [1, 2] }, { atom: 2 }, 1, -1]
+    ])
+    // Ketcher is given none of it: not the captions, which it would show as well, nor ChemDraw's older arcs.
+    for (const gone of ['AngularSize', 'δ+', 'LonePair']) expect(split.structure).not.toContain(gone)
+    // Saved again, once each.
+    const indigo = await load()
+    const written = indigo.convert(indigo.convert(split.structure, 'ket', new indigo.MapStringString()), 'cdxml', new indigo.MapStringString())
+    const again = joinElectrons('saved.cdxml', written, split.electrons)
+    expect(again.match(/SymbolType="LonePair"/g)).toHaveLength(3)
+    expect(again.match(/AngularSize/g)).toHaveLength(2)
+    expect(again).not.toContain('GraphicType="Arc"')
+    expect(again.match(/>δ[+−]<\/s>/g)).toHaveLength(2)
   })
 
   test('are written onto the page, not about the origin where Indigo puts what Ketcher draws', async () => {

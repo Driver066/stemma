@@ -1,4 +1,4 @@
-import { onPage, PARTIAL, readCdx, readCdxml, withMarks, withoutArcs, withoutMarks } from './chemDraw'
+import { onPage, PARTIAL, readCdx, readCdxml, withMarks, withoutMarks } from './chemDraw'
 import type { ChemDrawArc, ChemDrawDrawing, ChemDrawMarks } from './chemDraw'
 import { elementByNumber, elementBySymbol, valenceElectrons } from './element'
 
@@ -194,7 +194,8 @@ export function splitElectrons(path: string, text: string): SplitStructure {
     }
     const bare = text.replace(COMMENT, '')
     const drawing = readCdxml(bare)
-    const structure = withoutArcs(bare, drawing.arcs)
+    // Ketcher is given none of what the layer draws: Indigo would draw the curved arrows straight and the captions twice.
+    const structure = withoutMarks(bare)
     // Kept by Stemma, and not changed in ChemDraw since.
     if (kept && (written === undefined || sameTraces(written, traces(drawing)))) return { structure, electrons: kept }
     const read = fromChemDraw(drawing)

@@ -50,8 +50,6 @@ export interface ChemDrawArc {
   box?: [number, number, number, number]
   /** The point halfway round it, when its axes say which way it goes. */
   middle?: Point
-  /** Where it is in the text, to take it out of what Ketcher reads. */
-  span?: [number, number]
 }
 
 export interface ChemDrawDrawing {
@@ -185,7 +183,7 @@ export function readCdxml(text: string): ChemDrawDrawing {
       if (caption && at) drawing.texts.push({ text: caption, at })
     } else if (name === 'arrow' && values.AngularSize !== undefined) {
       const arc = arcOf(values)
-      if (arc) drawing.arcs.push({ ...arc, span: [tag.index, spanEnd(text, tag.index, whole, !!empty, 'arrow')] })
+      if (arc) drawing.arcs.push(arc)
     }
     if (!empty) stack.push(name)
   }
@@ -254,17 +252,6 @@ function ellipseMiddle(center: number[], end: number[], major: number[], minor: 
   const turn = (((sweep / 2) * Math.PI) / 180) * (cross < 0 ? 1 : -1)
   const t = Math.atan2(sin, cos) - turn
   return [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
-}
-
-/** The text of a .cdxml file without these curved arrows, which Indigo would draw straight. */
-export function withoutArcs(text: string, arcs: readonly ChemDrawArc[]): string {
-  const spans = arcs
-    .map((arc) => arc.span)
-    .filter((span): span is [number, number] => span !== undefined)
-    .sort((a, b) => b[0] - a[0])
-  let result = text
-  for (const [start, end] of spans) result = result.slice(0, start) + result.slice(end)
-  return result
 }
 
 /** The attributes that place things on a .cdxml page: points, boxes and arrows' 3D points, whose z stays. */
@@ -336,6 +323,8 @@ export function withoutMarks(text: string): string {
     const ours =
       (name === 'graphic' && values.GraphicType === 'Symbol' && MARK_SYMBOLS.has(symbolType(values.SymbolType))) ||
       (name === 'arrow' && values.AngularSize !== undefined) ||
+      // The older arc ChemDraw keeps beside each curved arrow, for older versions of itself, which would stay with the arrow gone.
+      (name === 'graphic' && values.GraphicType === 'Arc' && values.SupersededBy !== undefined) ||
       (name === 't' && !inNode && !empty && PARTIAL.test(decode(text.slice(tag.index + whole.length, text.indexOf('</t>', tag.index)))))
     if (ours) {
       // With the line it is on, when it is alone on it.
