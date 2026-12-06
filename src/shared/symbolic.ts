@@ -9,7 +9,19 @@ import type { Expr } from './formulas/expression'
  * (`pmatrix`, `bmatrix`, …) and determinants (`vmatrix`, `\det`) added.
  */
 
-export type SymbolicOp = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'solve' | 'eigen' | 'charpoly' | 'equal'
+export type SymbolicOp =
+  | 'simplify'
+  | 'expand'
+  | 'factor'
+  | 'diff'
+  | 'integrate'
+  | 'series'
+  | 'solve'
+  | 'eigen'
+  | 'charpoly'
+  | 'lagrange'
+  | 'hamilton'
+  | 'equal'
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -22,6 +34,8 @@ export interface SymbolicRequest {
   order?: number
   /** Symbols known to be positive; the others are real. */
   positive?: string[]
+  /** The generalized coordinates of a Lagrangian: each with its dot and its two dots. */
+  coordinates?: Tree[][]
 }
 
 export type SymbolicAnswer =
@@ -34,6 +48,10 @@ export type SymbolicAnswer =
       eigen?: [string, number, string[]][]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null
+      /** Equations of motion, each its two sides in LaTeX: Lagrange's, or Hamilton's. */
+      equations?: [string, string][]
+      /** The momentum of each coordinate, and what it is, in LaTeX. */
+      momenta?: [string, string][]
     }
   | {
       ok: false

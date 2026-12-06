@@ -58,3 +58,29 @@ test('solves the equations of a formula for the unknowns chosen', async () => {
     'Work\n\n$$\nT - m g = m a, \\quad M g - T = M a\n$$\n\n$$\n\\Rightarrow\\quad T = \\frac{2 M g m}{M + m},\\quad a = \\frac{g \\left(M - m\\right)}{M + m}\n$$\n\nlast line'
   )
 })
+
+test('writes the equations of motion and the Hamiltonian of a Lagrangian', async () => {
+  const lagrangian = 'Pendulum\n\n$$\nL = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta\n$$'
+  const last = '\n\nlast line'
+  await openNote(lagrangian + last)
+  await panel().locator('.cm-math-display').first().click()
+  // One coordinate: nothing to choose.
+  await command('symbolic-lagrange')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe(lagrangian + '\n\n$$\n\\Rightarrow\\quad \\ddot{\\theta} = - \\frac{g \\sin \\theta}{l}\n$$' + last)
+  await openNote(lagrangian + last)
+  await panel().locator('.cm-math-display').first().click()
+  await command('symbolic-hamilton')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe(
+    lagrangian +
+      '\n\n$$\n\\Rightarrow\\quad p_{\\theta} = l^{2} m \\dot{\\theta},\\quad H = - g l m \\cos \\theta + \\frac{p_{\\theta}^{2}}{2 l^{2} m}\n$$\n\n$$\n' +
+      '\\dot{\\theta} = \\frac{\\partial H}{\\partial p_{\\theta}} = \\frac{p_{\\theta}}{l^{2} m},\\quad \\dot{p}_{\\theta} = -\\frac{\\partial H}{\\partial \\theta} = - g l m \\sin \\theta\n$$' +
+      last
+  )
+})
+
+test('expands the math before the cursor in series', async () => {
+  await openNote('Work\n\n$\\cos x$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-series')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\cos x = 1 - \\frac{x^{2}}{2} + \\frac{x^{4}}{24} + O\\left(x^{5}\\right)$')
+})

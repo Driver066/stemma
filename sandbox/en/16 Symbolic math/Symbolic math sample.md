@@ -22,6 +22,24 @@ $f(x) = x^2 e^{-x}$
 
 $y = x \ln x$
 
+## Series
+
+$m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$
+
+## Lagrangians
+
+A pendulum of length $l$:
+
+$$
+L = \frac12 m l^2\dot\theta^2 + m g l\cos\theta
+$$
+
+An orbit in a $-k/r$ potential:
+
+$$
+L = \frac12 m\left(\dot r^2 + r^2\dot\phi^2\right) + \frac{k}{r}
+$$
+
 ## Solve
 
 $x^2 - 2 = 0$

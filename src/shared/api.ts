@@ -132,6 +132,9 @@ export type MenuCommand =
   | 'symbolic-solve'
   | 'symbolic-eigen'
   | 'symbolic-charpoly'
+  | 'symbolic-series'
+  | 'symbolic-lagrange'
+  | 'symbolic-hamilton'
   /** A ```plot block that draws the math at the cursor. */
   | 'plot-math'
   /** Shows the documentation of the name at the cursor. */
