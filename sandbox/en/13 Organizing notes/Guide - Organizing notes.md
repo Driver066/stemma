@@ -1,6 +1,7 @@
 ## Search
 
 - Click the search field in the middle of the title bar (or press Cmd/Ctrl+P) to search files by name or by their text. Try `momentum`: matching file names and lines are both listed.
+- Cmd/Ctrl+Shift+F opens the same box for the text of the files only.
 - Below the field you can keep to one kind of file: notes, PDFs, pictures or code. "Leave out folders…" keeps folders out of the search.
 - Before you type, it lists the files you opened last.
 - Cmd/Ctrl+F in a note finds and replaces in that file only.

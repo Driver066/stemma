@@ -32,9 +32,9 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 
 | Right-click on | Adds |
 | --- | --- |
-| Selected text | Bold, Italic, Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
+| Selected text | Bold (Cmd/Ctrl+B), Italic (Cmd/Ctrl+I), Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
 | A line of text | Paragraph turns it into a heading, list, task or quote; Insert adds links, footnotes, tables, callouts, a divider, code and math blocks, templates |
-| Math | Evaluate Math, Symbolic Math |
+| Math | Work Out Result, Significant Figures in This Note, Symbolic Math, Plot Math |
 | A table cell | Table: insert, delete and move rows and columns, align them |
 | A code block | Run Code Block; on a name, Look Up |
 | A wiki link | Open Link |

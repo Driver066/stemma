@@ -1,6 +1,6 @@
 # 快捷键
 
-Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有一份按你的系统写好的速查表。
+Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表里另外写出来。「设置 > 快捷键」里有一份按你的系统写好的速查表。
 
 ## 文件和窗口
 
@@ -8,10 +8,14 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有
 | --- | --- |
 | Cmd+N | 新建文件 |
 | Cmd+O | 打开文件夹 |
-| Cmd+P | 按名字转到文件，搜索 |
+| Cmd+P | 转到文件，按文件名和内容搜索 |
+| Cmd+Shift+F | 只搜所有文件的内容 |
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
-| Cmd+B | 显示或隐藏侧栏 |
+| Cmd+\\ | 显示或隐藏侧栏 |
+| Ctrl+Cmd+1–6（Windows：Ctrl+Shift+1–6） | 侧栏：文件、大纲、链接、公式、化学、函数 |
+| Cmd+Shift+M | 搜索公式库 |
+| Cmd+Shift+D | 离线文档 |
 | Cmd+T | 新建浏览器标签页 |
 | F1 | 使用手册 |
 
@@ -21,6 +25,9 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有
 | --- | --- |
 | Cmd+F | 在当前文件里查找和替换 |
 | Cmd+Z / Cmd+Shift+Z | 撤销 / 重做 |
+| Cmd+B / Cmd+I | 加粗 / 斜体，笔记和 LaTeX 里都能用 |
+| Cmd+Opt+1–6 | 笔记里的 1–6 级标题 |
+| Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
 | Cmd+Opt+[（Windows：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |
 
@@ -28,11 +35,11 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有
 
 | 快捷键 | 作用 |
 | --- | --- |
-| Cmd+Shift+M | 公式库 |
-| Cmd+Shift+E | 计算光标前的式子 |
+| Cmd+Shift+E | 算出结果：算光标前的式子 |
 | Cmd+Opt+E | 化简（符号计算） |
 | Cmd+Opt+P | 画图 |
-| 矩阵里 Tab / 回车 / Shift+回车 | 下一格 / 换行 / 跳出环境 |
+| 矩阵里 Tab / Enter / Shift+Enter | 下一格 / 换行 / 跳出环境 |
+| 在公式里选中后按 `U` `O` `B` `C` `S` | 包起来：下大括号、上大括号、下方加字、删除线、根号 |
 
 ## 运行
 
@@ -44,7 +51,8 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有
 | Cmd+J | 显示或隐藏输出面板 |
 | Ctrl+\` | 显示或隐藏终端 |
 | Ctrl+Shift+\` | 新建终端 |
-| Cmd+Shift+D | 离线文档 |
+
+「运行」菜单里 F5 和 F6 的名字跟着当前文件变：Python 是「运行文件」「检查语法」，C++ 是「编译并运行」「检查错误」，笔记是「运行这个代码块」，LaTeX 是「编译 PDF」。
 
 ## LaTeX
 
@@ -70,4 +78,4 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt。「设置 > 快捷键」里有
 | Cmd+L | 地址栏 |
 | Cmd+F | 在网页里查找 |
 | Cmd+R | 刷新 |
-| Cmd+[ / Cmd+] | 后退 / 前进 |
+| Cmd+[ / Cmd+]（Windows 也可以用 Alt+Left / Alt+Right） | 后退 / 前进 |

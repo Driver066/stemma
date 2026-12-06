@@ -63,7 +63,7 @@ Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v
 
 ## Plotting math from a note
 
-With the cursor on math in a note, Edit > Plot Math (Cmd/Ctrl+Opt/Alt+P) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an empty plot block.
+With the cursor on math in a note, Plot Math (Cmd/Ctrl+Opt/Alt+P, in the Edit menu, in Markdown > Math and on a right-click on math) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an empty plot block. Outside a note it says that plots are drawn in notes.
 
 ## Export
 

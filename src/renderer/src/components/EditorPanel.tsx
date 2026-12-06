@@ -44,6 +44,7 @@ import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
+import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { stepCheck } from '../editor/stepCheck'
@@ -119,6 +120,7 @@ function kindExtensions(
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
       : insertionStops(),
     kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
+    formatKeys(kind),
     prose
       ? [
           EditorView.lineWrapping,
