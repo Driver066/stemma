@@ -80,8 +80,13 @@ test('draws embedded structure files and SMILES blocks in a note', async () => {
   await note.locator('.cm-embed-structure').getByRole('button', { name: 'Edit' }).click()
   await expect(page.locator('.structure-panel[data-path="ethanol.cdxml"]')).toBeVisible()
 
-  // A SMILES that cannot be read says so.
-  await note.getByText('last line').click()
+  // A SMILES that cannot be read says so. Ketcher takes the focus once it has loaded, which on a slow machine can come
+  // after the click back into the note: so wait for the drawing, and for the note to have the focus, before typing.
+  await expect(page.locator('.structure-panel[data-path="ethanol.cdxml"]').getByText('OH')).toBeVisible({ timeout: 30_000 })
+  await expect(async () => {
+    await note.getByText('last line').click()
+    await expect(note.locator('.cm-content')).toBeFocused({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
   await page.keyboard.press('End')
   await page.keyboard.type('\n\n```smiles\nC1CC\n```')
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Home`)
