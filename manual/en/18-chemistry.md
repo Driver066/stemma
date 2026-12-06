@@ -51,8 +51,20 @@ The flask icon at the top of the sidebar is Chemistry:
 Structure files open in the structure editor, Ketcher: `.ket` (Ketcher's own), `.mol` and `.sdf` (molfiles), `.rxn` (reactions), and `.cdxml` and `.cdx` (ChemDraw). Click one in the file tree. The editor saves to the file as you draw, in the file's own format, so a ChemDraw file stays a ChemDraw file.
 
 - The left toolbar has bonds (single, double, triple, wedges and hashes), chains, charges, reaction arrows and plus signs. Rings are in the bottom toolbar, and elements in the right one; its periodic table button has the rest.
-- The arrow button of the left toolbar opens all the arrows: equilibrium, retrosynthesis, and curved ones for mechanisms. Radicals, isotopes and charges are in the properties of an atom: double-click it.
+- The arrow button of the left toolbar opens all the arrows: equilibrium, retrosynthesis and free curved ones. For mechanism arrows that stay on their atoms, see below. Radicals, isotopes and charges are in the properties of an atom: double-click it.
 - Undo, redo and zoom are in the top toolbar. Its structure tools hold Layout, Clean Up, Aromatize and Calculate CIP, which marks stereocenters R or S. The cube shows the structure in 3D.
+
+### Lone pairs, charges and curved arrows
+
+What Ketcher does not draw is on the strip at the bottom right of the editor:
+
+- **Lone pairs** shows the lone pairs of every atom, counted from its valence electrons, its charge, its bonds and its hydrogens: two on the oxygen of an alcohol, three on a halide, none on most carbons. The button beside it draws each pair as two dots or as a bar.
+- The lone pair tool adds a pair to the atom clicked, or takes away the pair clicked; the single electron tool adds one electron, for a radical or a Lewis symbol. Then the atom keeps the pairs as placed, and is no longer counted.
+- ⊕ and ⊖ add a circled charge, and δ+ and δ− a partial charge, to the atom clicked; click again to take it away. A circled charge counts as the atom's charge when none is set on the atom itself.
+- The curved arrow draws an arrow for a mechanism: drag from a lone pair, a bond or an atom to an atom or a bond. The fishhook arrow is the same for one electron. Each end stays on what it was dragged from and to, so the arrows follow the atoms when they move.
+- With no tool picked, drag a pair, an electron or a charge to move it around its atom. Click an arrow to pick it and drag the dot in its middle to bend it. Delete takes away what is picked, the eraser what is clicked, and ⌘Z or Ctrl+Z takes back a change.
+
+They are saved in `.ket` and `.cdxml` files, and drawn in the note's picture and its PDF. A `.mol`, `.rxn`, `.sdf` or `.cdx` file cannot keep them: the strip says so, with a button that saves a copy as `.ket` (or `.cdxml` for a `.cdx`). ChemDraw opens a `.cdxml` kept this way, but does not show these marks.
 
 ### In a note
 

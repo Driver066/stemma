@@ -17,6 +17,8 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 4. Click [[Caffeine.cdxml]]: ChemDraw files open in the editor too, and are saved as ChemDraw files.
 5. In a note, click the Chemistry button of the format bar, then Draw a Structure…: a new structure file is made, embedded where the cursor is and opened in the editor.
 6. If you have ChemDraw, copy a drawing there and paste it into a note: it is saved as a .cdx file where pasted pictures go, and drawn.
+7. Rest the mouse on the SN2 picture and click Edit. The strip at the bottom right of the editor has the electrons: turn Lone pairs off and on, add a δ+ with its tool, and drag a curved arrow from a lone pair of the oxygen to the carbon. Move the bromine: the arrows and the pairs go with it. Back in the note, the picture shows them too.
+8. Open [[Aspirin.mol]] and turn Lone pairs on: a molfile cannot keep them, and the strip offers to save a copy as .ket.
 
 ## Calculations
 
