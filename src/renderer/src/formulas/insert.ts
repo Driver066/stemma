@@ -1,10 +1,12 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { scoped, visibleBefore } from '../../../shared/check/scope'
+import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
+import { mathItems } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
 import { insertExpansion } from '../editor/snippets/tabstops'
@@ -62,33 +64,17 @@ export function insertLatex(
   return insertExpansion(state, from, to, withLinePrefix(expansion, prefix))
 }
 
-/** The math of a note before `pos`, each formula without its dollars; dollars in code do not count. */
-function mathBefore(state: EditorState, pos: number): string[] {
-  const math: string[] = []
-  const tree = ensureSyntaxTree(state, pos, 200) ?? syntaxTree(state)
-  tree.iterate({
-    to: pos,
-    enter: (node) => {
-      if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'InlineCode') return false
-      if (node.name !== 'InlineMath' && node.name !== 'BlockMath') return undefined
-      const [open, close] = node.node.getChildren('MathMark')
-      if (open && close && close.to <= pos) {
-        // Quote marks at the start of lines are not part of the math.
-        math.push(state.sliceDoc(open.to, close.from).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n'))
-      }
-      return false
-    }
-  })
-  return math
-}
-
 /**
  * Works out the math that ends at the cursor, with the values that the
- * note gave symbols earlier, as in `$m = 2$`; see `evaluateMath`. A value
- * goes in at the cursor; a check of an equation, or why nothing could be
- * worked out, comes back without a change. Null outside math.
+ * note gave symbols earlier, as in `$m = 2$`, taken from the math that
+ * `scope` lets it use; see `evaluateMath` and `visibleBefore`. A value goes
+ * in at the cursor; a check of an equation, or why nothing could be worked
+ * out, comes back without a change. Null outside math.
  */
-export function evaluateAtCursor(state: EditorState): { result: MathResult; change: TransactionSpec | null } | null {
+export function evaluateAtCursor(
+  state: EditorState,
+  scope: ValueScope
+): { result: MathResult; change: TransactionSpec | null } | null {
   const { main } = state.selection
   const math = contextAt(state, main.head).math
   if (!math) return null
@@ -100,7 +86,8 @@ export function evaluateAtCursor(state: EditorState): { result: MathResult; chan
     .split('\\\\')
     .pop()!
     .replace(/&/g, '')
-  const result = evaluateMath(source, quantitiesIn(mathBefore(state, math.from)))
+  const before = visibleBefore(scoped(mathItems(state), scope), math.from).map((item) => item.latex)
+  const result = evaluateMath(source, quantitiesIn(before))
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null }
   return {
     result,

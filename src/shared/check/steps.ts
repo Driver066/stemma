@@ -94,6 +94,8 @@ const QUICK = { quick: true }
 interface Fact {
   expr: Expr
   param?: string
+  /** Given as `x \approx 9.8`: steps that use it hold only as closely as the number does. */
+  approx?: boolean
 }
 
 const SAMPLES = 8
@@ -532,6 +534,22 @@ function freeSymbols(knowledge: Knowledge, ...exprs: Expr[]): Set<string> {
   return free
 }
 
+/** Whether `exprs` use a value given as `x \approx 9.8`, themselves or through the facts they use. */
+function approximated(knowledge: Knowledge, ...exprs: Expr[]): boolean {
+  const seen = new Set<string>()
+  const pending = exprs.flatMap((expr) => symbolsIn(expr))
+  while (pending.length > 0) {
+    const name = pending.pop() as string
+    if (seen.has(name)) continue
+    seen.add(name)
+    const fact = knowledge.facts.get(name)
+    if (!fact || fact.param !== undefined) continue
+    if (fact.approx) return true
+    pending.push(...symbolsIn(fact.expr))
+  }
+  return false
+}
+
 /**
  * Whether going from `before` to `after` brings in or drops symbols that no
  * earlier equation ties to the rest, as `z = br = r/a`: the step leans on
@@ -586,10 +604,11 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     // It may still read with some symbols as functions.
     applicable.clear()
   }
-  const tol = tolerance(sideTexts(left, right), relation === '\\approx')
   // The sides as they read without functions: what each stands on.
   const plainLeft = readSide(left.text, new Set(), () => {})
   const plainRight = readSide(right.text, new Set(), () => {})
+  const plain = [plainLeft, plainRight].filter((side): side is Expr => side !== null)
+  const tol = tolerance(sideTexts(left, right), relation === '\\approx' || approximated(knowledge, ...plain))
   if (plainLeft && plainRight) {
     const before = freeSymbols(knowledge, plainLeft)
     const after = freeSymbols(knowledge, plainRight)
@@ -860,7 +879,8 @@ function symbolNames(text: string): string[] | null {
 function factOf(statement: Statement): { name: string; fact: Fact; definition: boolean } | null {
   if (statement.continues || statement.sides.length < 2) return null
   const relation = statement.relations[0]
-  if (relation !== '=' && relation !== ':=') return null
+  if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
+  const approx = relation === '\\approx'
   let candidate: string | null = null
   const lhs = readSide(statement.sides[0].text, new Set(), (name) => {
     candidate = name
@@ -885,6 +905,8 @@ function factOf(statement: Statement): { name: string; fact: Fact; definition: b
     if (!expr) continue
     if (param === undefined && symbolsIn(expr).includes(name)) continue
     if (param !== undefined && JSON.stringify(expr).includes(`"fn":${JSON.stringify(name)}`)) continue
+    // Only a number is taken from `\approx`: `\sin\theta \approx \theta` holds when something is small.
+    if (approx) return param === undefined && symbolsIn(expr).length === 0 ? { name, fact: { expr, approx }, definition: false } : null
     return { name, fact: { expr, param }, definition: relation === ':=' }
   }
   return null

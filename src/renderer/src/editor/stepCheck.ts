@@ -4,6 +4,8 @@ import type { Action, Diagnostic } from '@codemirror/lint'
 import type { EditorState, Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { scoped } from '../../../shared/check/scope'
+import type { ValueScope } from '../../../shared/check/scope'
 import { checkMath } from '../../../shared/check/steps'
 import type { Finding, MathItem, Sample, StepCache } from '../../../shared/check/steps'
 import { checkUnits, unitLabel } from '../../../shared/check/units'
@@ -294,13 +296,24 @@ async function confirmed(findings: Finding[], items: readonly MathItem[]): Promi
   return findings.filter((finding) => !(finding.kind === 'unequal' && exact.get(keys.get(finding) ?? '') === true))
 }
 
-/** The step marks for notes, while `enabled()` says so. */
-export function stepCheck(enabled: () => boolean): Extension {
+/** What the checks do, read again each time they run. */
+export interface StepCheckOptions {
+  steps: boolean
+  units: boolean
+  scope: ValueScope
+}
+
+/** The step and unit marks for notes, as `options()` says. */
+export function stepCheck(options: () => StepCheckOptions): Extension {
   let last: Checked | null = null
   return linter(
     async (view) => {
-      if (!enabled()) return []
-      const items = mathItems(view.state)
+      const { steps, units, scope } = options()
+      if (!steps && !units) return []
+      const items = scoped(mathItems(view.state), scope)
+      // Units are quick to check: they are checked every time.
+      const unitMarks = units ? checkUnits(items).map(unitDiagnosticOf) : []
+      if (!steps) return unitMarks
       const key = keyOf(items)
       let findings: Finding[]
       if (last && last.key === key) {
@@ -310,9 +323,7 @@ export function stepCheck(enabled: () => boolean): Extension {
         findings = checkMath(items, cache)
       }
       last = { key, items, findings }
-      // Units are quick to check: they are checked every time.
-      const units = checkUnits(items).map(unitDiagnosticOf)
-      return [...(await confirmed(findings, items)).map(diagnosticOf), ...units]
+      return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks]
     },
     { delay: 600 }
   )

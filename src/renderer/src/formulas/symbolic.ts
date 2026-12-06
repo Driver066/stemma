@@ -2,6 +2,7 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
 import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/symbolicCommands'
+import { scoped } from '../../../shared/check/scope'
 import { positiveBefore } from '../../../shared/symbolic'
 import { mathItems } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
@@ -9,6 +10,7 @@ import type { MathRange } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
+import { getSettings } from '../settings'
 import { pickSymbols } from './symbolPicker'
 
 /** Where the command was given: the formula, and the cursor in it. */
@@ -87,7 +89,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let positive: string[] = []
   editDocument(path, (state) => {
     target = targetOf(state)
-    if (target) positive = positiveBefore(mathItems(state), target.math.from)
+    if (target) positive = positiveBefore(scoped(mathItems(state), getSettings().valueScope), target.math.from)
     return null
   })
   const found = target as Target | null

@@ -17,6 +17,7 @@ import {
   LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
   THEME_CHOICES,
+  VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
 import type { LanguageChoice, LinkPreview, NoteWidth, Settings, ThemeChoice } from '../../../shared/settings'
@@ -454,7 +455,7 @@ function MathSettings() {
           </Setting>
         ))}
       </Group>
-      <Group title={t('settings.group.formulas')}>
+      <Group title={t('settings.group.checks')}>
         <Setting label={t('settings.checkSteps')} hint={t('settings.checkSteps.hint')}>
           <Switch
             label={t('settings.checkSteps')}
@@ -462,6 +463,30 @@ function MathSettings() {
             onChange={(checkSteps) => void updateSettings({ checkSteps })}
           />
         </Setting>
+        <Setting label={t('settings.checkUnits')} hint={t('settings.checkUnits.hint')}>
+          <Switch
+            label={t('settings.checkUnits')}
+            checked={settings.checkUnits}
+            onChange={(checkUnits) => void updateSettings({ checkUnits })}
+          />
+        </Setting>
+        <Setting label={t('settings.valueScope')} hint={t('settings.valueScope.hint')}>
+          <div className="settings-segmented" role="radiogroup" aria-label={t('settings.valueScope')}>
+            {VALUE_SCOPES.map((scope) => (
+              <label key={scope} data-checked={settings.valueScope === scope}>
+                <input
+                  type="radio"
+                  name="value-scope"
+                  checked={settings.valueScope === scope}
+                  onChange={() => void updateSettings({ valueScope: scope })}
+                />
+                {t(`settings.valueScope.${scope}`)}
+              </label>
+            ))}
+          </div>
+        </Setting>
+      </Group>
+      <Group title={t('settings.group.formulas')}>
         <Setting label={t('settings.vectorNotation')} hint={t('settings.vectorNotation.hint')}>
           <div className="settings-segmented" role="radiogroup" aria-label={t('settings.vectorNotation')}>
             {VECTOR_NOTATIONS.map((notation) => (
