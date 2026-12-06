@@ -348,23 +348,49 @@ function openUrl(url: string): void {
   window.open(url, '_blank', 'noopener')
 }
 
+const NAME_PATTERNS = {
+  python: /[A-Za-z_][\w.]*/g,
+  cpp: /[A-Za-z_][\w:]*/g,
+  latex: /[A-Za-z][\w-]*/g
+} as const
+
 /** The dotted name at the cursor, such as `np.linspace`, or the selection. */
-function nameAtCursor(path: string, pattern: RegExp): string {
+export function docsNameAt(state: EditorState, language: keyof typeof NAME_PATTERNS): string {
+  const { from, to } = state.selection.main
+  if (from !== to) return to - from > 200 ? '' : state.sliceDoc(from, to).trim()
+  const line = state.doc.lineAt(from)
+  const at = from - line.from
+  let name = ''
+  for (const match of line.text.matchAll(NAME_PATTERNS[language])) {
+    if (match.index <= at && at <= match.index + match[0].length) name = match[0]
+  }
+  return language === 'python' ? name.replace(/\.$/, '') : name
+}
+
+function nameAtCursor(path: string, language: keyof typeof NAME_PATTERNS): string {
   let name = ''
   editDocument(path, (state) => {
-    const { from, to } = state.selection.main
-    if (from !== to) {
-      name = state.sliceDoc(from, to).trim()
-      return null
-    }
-    const line = state.doc.lineAt(from)
-    const at = from - line.from
-    for (const match of line.text.matchAll(pattern)) {
-      if (match.index <= at && at <= match.index + match[0].length) name = match[0]
-    }
+    name = docsNameAt(state, language)
     return null
   })
   return name
+}
+
+/**
+ * Shows the documentation of `name`: offline for Python, C and C++, where
+ * `code` is the code it is used in, with its imports; texdoc for LaTeX.
+ */
+export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'latex', code = ''): void {
+  if (!name) {
+    notices.publish(t('langMenu.docs.noName'))
+    return
+  }
+  if (language === 'latex') {
+    void texdoc(name)
+    return
+  }
+  // The offline documentation, which also asks an installed package about its own names.
+  lookUpOffline(language === 'python' ? resolvePythonName(name, code) : name, language)
 }
 
 /** A name with the alias of its module spelled out, as `np.linspace` gives `numpy.linspace`. */
@@ -384,23 +410,14 @@ export function resolvePythonName(name: string, code: string): string {
 
 async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
   switch (language) {
-    case 'python': {
-      const name = nameAtCursor(path, /[A-Za-z_][\w.]*/g).replace(/\.$/, '')
-      if (!name) {
-        notices.publish(t('langMenu.docs.noName'))
-        return
-      }
-      // The offline documentation, which also asks an installed package about its own names.
-      lookUpOffline(resolvePythonName(name, documentText(path) ?? ''), 'python')
+    case 'python':
+      lookUpName(nameAtCursor(path, 'python'), 'python', documentText(path) ?? '')
       return
-    }
-    case 'cpp': {
-      const name = nameAtCursor(path, /[A-Za-z_][\w:]*/g)
-      lookUpOffline(name, isC(path) ? 'c' : 'cpp')
+    case 'cpp':
+      lookUpOffline(nameAtCursor(path, 'cpp'), isC(path) ? 'c' : 'cpp')
       return
-    }
     case 'latex': {
-      const name = nameAtCursor(path, /[A-Za-z][\w-]*/g)
+      const name = nameAtCursor(path, 'latex')
       if (!name) {
         notices.publish(t('langMenu.docs.noName'))
         return

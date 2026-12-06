@@ -1,3 +1,4 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { ChangeSpec, EditorState, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
@@ -128,6 +129,108 @@ function wrap(state: EditorState, before: string, after: string): TransactionSpe
     }
   })
   return { ...spec, userEvent: 'input.format' }
+}
+
+/** Puts `before` and `after` around the selection, or takes them away: see `wrap`. */
+export function toggleWrap(state: EditorState, before: string, after: string): TransactionSpec {
+  return wrap(state, before, after)
+}
+
+/**
+ * Whether every selected stretch already has `before` and `after` around
+ * it, or at its own ends, so that the aid would take them away.
+ */
+export function isWrapped(state: EditorState, before: string, after: string): boolean {
+  return state.selection.ranges.every((range) => {
+    if (range.empty) return false
+    if (markerBefore(state, range.from, before) && markerAfter(state, range.to, after)) return true
+    const text = state.sliceDoc(range.from, range.to)
+    return (
+      text.length >= before.length + after.length &&
+      text.startsWith(before) &&
+      text.endsWith(after) &&
+      !longerRun(text.slice(before.length), before) &&
+      !longerRun([...text.slice(0, text.length - after.length)].reverse().join(''), after)
+    )
+  })
+}
+
+/** The marks of Markdown's inline styles, longest first. */
+const INLINE_MARKS = ['**', '__', '~~', '==', '*', '_', '`']
+
+/**
+ * Takes the inline styles off the selection: the marks around it and the
+ * pairs of marks inside it, as Obsidian's Clear formatting does.
+ */
+export function clearFormatting(state: EditorState): TransactionSpec | null {
+  if (state.selection.ranges.every((range) => range.empty)) return null
+  const spec = state.changeByRange((range: SelectionRange) => {
+    if (range.empty) return { range }
+    let from = range.from
+    let to = range.to
+    // Marks just outside the selection, as live preview hides them.
+    for (let found = true; found; ) {
+      found = false
+      for (const mark of INLINE_MARKS) {
+        if (markerBefore(state, from, mark) && markerAfter(state, to, mark)) {
+          from -= mark.length
+          to += mark.length
+          found = true
+          break
+        }
+      }
+    }
+    const text = withoutStyles(state, from, to)
+    return {
+      changes: { from, to, insert: text },
+      range: EditorSelection.range(from, from + text.length)
+    }
+  })
+  return { ...spec, userEvent: 'input.format' }
+}
+
+/** Parts of a note whose stars and underscores are not styles: code and math. */
+const LITERAL = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'InlineMath', 'BlockMath'])
+
+/**
+ * The text from `from` to `to` without its style marks. Code and math keep
+ * what they hold, as their marks are literal there; inline code only loses
+ * its backticks.
+ */
+function withoutStyles(state: EditorState, from: number, to: number): string {
+  const tree = ensureSyntaxTree(state, to, 200) ?? syntaxTree(state)
+  let text = ''
+  let at = from
+  tree.iterate({
+    from,
+    to,
+    enter(node) {
+      if (!LITERAL.has(node.name) || node.to <= at || node.from >= to) return undefined
+      const start = Math.max(node.from, at)
+      const end = Math.min(node.to, to)
+      text += unstyled(state.sliceDoc(at, start))
+      let literal = state.sliceDoc(start, end)
+      if (node.name === 'InlineCode' && start === node.from && end === node.to) {
+        literal = literal.replace(/^(`+)([\s\S]*?)\1$/, '$2')
+      }
+      text += literal
+      at = end
+      return false
+    }
+  })
+  return text + unstyled(state.sliceDoc(at, to))
+}
+
+/** Text without the pairs of style marks in it. */
+function unstyled(text: string): string {
+  for (let before = ''; before !== text; ) {
+    before = text
+    text = text
+      .replace(/(\*\*|__|~~|==)(?=\S)([\s\S]*?\S)\1/g, '$2')
+      .replace(/(?<![*\w])([*_])(?=\S)([^*_\n]*?\S)\1(?![*\w])/g, '$2')
+      .replace(/`([^`\n]+)`/g, '$1')
+  }
+  return text
 }
 
 // ---------------------------------------------------------------------------

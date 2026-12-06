@@ -26,6 +26,7 @@ Each folder is named for the feature its files let you try. Open a folder, read 
 - [[Guide - Checking working|15 Checking working]]: step-by-step checks of working, Given callouts, := definitions, unit checks
 - [[Guide - Symbolic math|16 Symbolic math]]: simplify, differentiate, integrate, solve and matrices with SymPy
 - [[Guide - Plotting|17 Plotting]]: plot blocks that draw graphs, curves, equations and vector fields, with sliders for parameters
+- [[Guide - Context menu|18 Context menu]]: bold or unbold a selection, look up documentation, work out math and edit tables from a right-click, and switch the text width beside the text
 
 ## Shortcuts that work everywhere
 

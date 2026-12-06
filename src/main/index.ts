@@ -742,23 +742,49 @@ function registerIpc(): void {
 /** Shows a native menu at the pointer and resolves to the id of the chosen item. */
 function showContextMenu(window: BrowserWindow, items: ContextMenuItem[]): Promise<string | null> {
   return new Promise((resolve) => {
-    const template = items.map((item): MenuItemConstructorOptions => {
-      if ('type' in item) return { type: 'separator' }
-      return {
-        label: String(item.label),
-        enabled: item.enabled !== false,
-        ...(typeof item.checked === 'boolean'
-          ? { type: 'checkbox' as const, checked: item.checked }
-          : {}),
-        click: () => resolve(String(item.id))
-      }
-    })
-    Menu.buildFromTemplate(template).popup({
+    Menu.buildFromTemplate(contextTemplate(items, resolve)).popup({
       window,
       // Closing the menu can be reported just before the click on an item,
       // so give the click a moment to win.
       callback: () => setTimeout(() => resolve(null), 100)
     })
+  })
+}
+
+const CONTEXT_ROLES = new Set(['cut', 'copy', 'paste', 'selectAll'])
+
+/** The items of a context menu from the page, which crosses a process boundary. */
+function contextTemplate(items: unknown, choose: (id: string) => void, depth = 0): MenuItemConstructorOptions[] {
+  if (!Array.isArray(items) || depth > 4) return []
+  return items.flatMap((value): MenuItemConstructorOptions[] => {
+    if (typeof value !== 'object' || value === null) return []
+    const item = value as Record<string, unknown>
+    if (item.type === 'separator') return [{ type: 'separator' }]
+    const label = String(item.label ?? '')
+    const enabled = item.enabled !== false
+    const shown =
+      typeof item.accelerator === 'string' && item.accelerator
+        ? { accelerator: item.accelerator, registerAccelerator: false }
+        : {}
+    if (Array.isArray(item.items)) {
+      return [{ label, enabled, submenu: contextTemplate(item.items, choose, depth + 1) }]
+    }
+    if (typeof item.role === 'string' && CONTEXT_ROLES.has(item.role)) {
+      return [{ role: item.role as 'cut' | 'copy' | 'paste' | 'selectAll', label, enabled, ...shown }]
+    }
+    if (typeof item.id !== 'string') return []
+    const id = item.id
+    return [
+      {
+        label,
+        enabled,
+        ...(typeof item.checked === 'boolean'
+          ? { type: item.radio === true ? ('radio' as const) : ('checkbox' as const), checked: item.checked }
+          : {}),
+        ...shown,
+        click: () => choose(id)
+      }
+    ]
   })
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { WorkspaceInfo } from '../../shared/api'
+import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
+import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
 import { isNote } from '../../shared/links'
 import type { PdfExportOptions } from '../../shared/pdfExport'
@@ -346,151 +347,152 @@ export function App() {
   const openSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.openSandbox()), [switchFolder])
   const leaveSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.leaveSandbox()), [switchFolder])
 
-  useEffect(
-    () =>
-      window.stemma.onMenuCommand((command) => {
-        switch (command) {
-          case 'open-folder':
-            void openFolder()
-            break
-          case 'open-sandbox':
-            void openSandbox()
-            break
-          case 'export-pdf': {
-            const path = workspaceRef.current?.activeFile() ?? null
-            void prepareExport(path).then((ready) => {
-              if (ready && path) setExporting(path)
-            })
-            break
-          }
-          case 'export-tex':
-            void exportTex(workspaceRef.current?.activeFile() ?? null)
-            break
-          case 'export-tex-build':
-            void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
-            break
-          case 'insert-template': {
-            const path = workspaceRef.current?.activeFile() ?? null
-            if (path && fileKind(path) === 'markdown') setTemplating(path)
-            else if (workspaceRef.current) setNotice(t('templates.noNote'))
-            break
-          }
-          case 'file-history':
-            if (workspaceRef.current) setHistoryOf(workspaceRef.current.activeFile() ?? null)
-            break
-          case 'show-outline':
-          case 'show-links':
-            setSidebarVisible(true)
-            showSidebarView(command === 'show-outline' ? 'outline' : 'links')
-            break
-          case 'save': {
-            const path = workspaceRef.current?.activeFile()
-            if (path) void flushDocument(path)
-            break
-          }
-          case 'toggle-sidebar':
-            setSidebarVisible((visible) => !visible)
-            break
-          case 'settings':
-            workspaceRef.current?.openSettings()
-            break
-          case 'quick-open':
-            setSearching(true)
-            break
-          case 'run':
-          case 'check':
-            runActive(workspaceRef.current?.activeFile() ?? null, command)
-            break
-          case 'stop-run':
-            stopRun()
-            break
-          case 'toggle-output':
-            toggleOutput()
-            break
-          case 'new-terminal':
-            // A terminal opens in the open folder, in the panel that only a folder has.
-            if (workspaceRef.current) void newTerminal()
-            break
-          case 'toggle-terminal': {
-            if (!workspaceRef.current) break
-            const { open, view } = getOutput()
-            if (open && view === 'terminal') setOutputOpen(false)
-            else showTerminal()
-            break
-          }
-          case 'new-file':
-            // The name is typed in the sidebar, so make sure it is showing.
-            setSidebarVisible(true)
-            showSidebarView('files')
-            setPendingNewFile(true)
-            break
-          case 'evaluate-math': {
-            const path = workspaceRef.current?.activeFile()
-            if (!path) break
-            editDocument(path, (state) => {
-              const evaluated = evaluateAtCursor(state)
-              if (!evaluated) setNotice(t('evaluate.notInMath'))
-              else {
-                const message = describeResult(evaluated.result)
-                if (message) setNotice(message)
-              }
-              return evaluated?.change ?? null
-            })
-            break
-          }
-          case 'symbolic-simplify':
-          case 'symbolic-expand':
-          case 'symbolic-factor':
-          case 'symbolic-diff':
-          case 'symbolic-integrate':
-          case 'symbolic-solve':
-          case 'symbolic-eigen':
-          case 'symbolic-charpoly': {
-            const path = workspaceRef.current?.activeFile()
-            if (!path) break
-            void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
-            break
-          }
-          case 'plot-math': {
-            const path = workspaceRef.current?.activeFile()
-            // A plot block belongs in a note, never in code.
-            if (!path || fileKind(path) !== 'markdown') break
-            editDocument(path, (state) => {
-              const { change, problem } = plotAtCursor(state)
-              if (problem) setNotice(t('plot.nothing'))
-              return change
-            })
-            break
-          }
-          case 'docs-open': {
-            // The documentation of the language in front, or the panel as it is.
-            const path = workspaceRef.current?.activeFile() ?? null
-            if (path !== null && menuLanguageOf(path) !== null) {
-              languageCommand(command, { path, tabId: activeTabRef.current, root: workspaceRootRef.current })
-            } else openDocs()
-            break
-          }
-          case 'new-browser-tab':
-            workspaceRef.current?.openBrowser()
-            break
-          case 'formulas':
-            setSidebarVisible(true)
-            showSidebarView('formulas')
-            setPendingFormulaFocus(true)
-            break
-          default:
-            // The menu for the language of the file in front, and its documentation.
-            if (command.startsWith('lang:') || command === 'docs-lookup') {
-              languageCommand(command, {
-                path: workspaceRef.current?.activeFile() ?? null,
-                tabId: activeTabRef.current,
-                root: workspaceRootRef.current
-              })
-            }
+  useEffect(() => {
+    const handle = (command: MenuCommand): void => {
+      switch (command) {
+        case 'open-folder':
+          void openFolder()
+          break
+        case 'open-sandbox':
+          void openSandbox()
+          break
+        case 'export-pdf': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          void prepareExport(path).then((ready) => {
+            if (ready && path) setExporting(path)
+          })
+          break
         }
-      }),
-    [openFolder, showSidebarView]
-  )
+        case 'export-tex':
+          void exportTex(workspaceRef.current?.activeFile() ?? null)
+          break
+        case 'export-tex-build':
+          void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
+          break
+        case 'insert-template': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          if (path && fileKind(path) === 'markdown') setTemplating(path)
+          else if (workspaceRef.current) setNotice(t('templates.noNote'))
+          break
+        }
+        case 'file-history':
+          if (workspaceRef.current) setHistoryOf(workspaceRef.current.activeFile() ?? null)
+          break
+        case 'show-outline':
+        case 'show-links':
+          setSidebarVisible(true)
+          showSidebarView(command === 'show-outline' ? 'outline' : 'links')
+          break
+        case 'save': {
+          const path = workspaceRef.current?.activeFile()
+          if (path) void flushDocument(path)
+          break
+        }
+        case 'toggle-sidebar':
+          setSidebarVisible((visible) => !visible)
+          break
+        case 'settings':
+          workspaceRef.current?.openSettings()
+          break
+        case 'quick-open':
+          setSearching(true)
+          break
+        case 'run':
+        case 'check':
+          runActive(workspaceRef.current?.activeFile() ?? null, command)
+          break
+        case 'stop-run':
+          stopRun()
+          break
+        case 'toggle-output':
+          toggleOutput()
+          break
+        case 'new-terminal':
+          // A terminal opens in the open folder, in the panel that only a folder has.
+          if (workspaceRef.current) void newTerminal()
+          break
+        case 'toggle-terminal': {
+          if (!workspaceRef.current) break
+          const { open, view } = getOutput()
+          if (open && view === 'terminal') setOutputOpen(false)
+          else showTerminal()
+          break
+        }
+        case 'new-file':
+          // The name is typed in the sidebar, so make sure it is showing.
+          setSidebarVisible(true)
+          showSidebarView('files')
+          setPendingNewFile(true)
+          break
+        case 'evaluate-math': {
+          const path = workspaceRef.current?.activeFile()
+          if (!path) break
+          editDocument(path, (state) => {
+            const evaluated = evaluateAtCursor(state)
+            if (!evaluated) setNotice(t('evaluate.notInMath'))
+            else {
+              const message = describeResult(evaluated.result)
+              if (message) setNotice(message)
+            }
+            return evaluated?.change ?? null
+          })
+          break
+        }
+        case 'symbolic-simplify':
+        case 'symbolic-expand':
+        case 'symbolic-factor':
+        case 'symbolic-diff':
+        case 'symbolic-integrate':
+        case 'symbolic-solve':
+        case 'symbolic-eigen':
+        case 'symbolic-charpoly': {
+          const path = workspaceRef.current?.activeFile()
+          if (!path) break
+          void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
+          break
+        }
+        case 'plot-math': {
+          const path = workspaceRef.current?.activeFile()
+          // A plot block belongs in a note, never in code.
+          if (!path || fileKind(path) !== 'markdown') break
+          editDocument(path, (state) => {
+            const { change, problem } = plotAtCursor(state)
+            if (problem) setNotice(t('plot.nothing'))
+            return change
+          })
+          break
+        }
+        case 'docs-open': {
+          // The documentation of the language in front, or the panel as it is.
+          const path = workspaceRef.current?.activeFile() ?? null
+          if (path !== null && menuLanguageOf(path) !== null) {
+            languageCommand(command, { path, tabId: activeTabRef.current, root: workspaceRootRef.current })
+          } else openDocs()
+          break
+        }
+        case 'new-browser-tab':
+          workspaceRef.current?.openBrowser()
+          break
+        case 'formulas':
+          setSidebarVisible(true)
+          showSidebarView('formulas')
+          setPendingFormulaFocus(true)
+          break
+        default:
+          // The menu for the language of the file in front, and its documentation.
+          if (command.startsWith('lang:') || command === 'docs-lookup') {
+            languageCommand(command, {
+              path: workspaceRef.current?.activeFile() ?? null,
+              tabId: activeTabRef.current,
+              root: workspaceRootRef.current
+            })
+          }
+      }
+    }
+    // The menu bar's commands, and the same commands from the editor's context menu.
+    const stops = [window.stemma.onMenuCommand(handle), pageCommands.subscribe(handle)]
+    return () => stops.forEach((stop) => stop())
+  }, [openFolder, showSidebarView])
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
 

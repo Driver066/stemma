@@ -212,7 +212,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
 }
 
 /** The wiki link or Markdown link node at `pos`, if there is one. */
-function linkNodeAt(view: EditorView, pos: number): SyntaxNode | null {
+export function linkNodeAt(view: EditorView, pos: number): SyntaxNode | null {
   for (const side of [1, -1] as const) {
     for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
       if (node.name === 'WikiLink' || node.name === 'Embed' || node.name === 'Link' || node.name === 'Image') {
