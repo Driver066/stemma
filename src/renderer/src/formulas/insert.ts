@@ -4,6 +4,7 @@ import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
 import type { MathResult } from '../../../shared/formulas/calculate'
+import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
 import { mathItems, placeOf } from '../editor/noteMath'
@@ -114,7 +115,8 @@ export function evaluateAtCursor(
   // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
   const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
-  const result = evaluateMath(source, quantitiesIn(before))
+  const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
+  const result = evaluateMath(source, quantitiesIn(before), { significant })
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null }
   return {
     result,

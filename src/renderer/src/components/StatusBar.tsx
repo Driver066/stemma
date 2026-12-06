@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { countedText, countWords } from '../../../shared/wordCount'
 import type { Count } from '../../../shared/wordCount'
 import { fileKind } from '../editor/languages'
-import { documentText, subscribeStatus } from '../editor/registry'
+import { documentText, editDocument, subscribeStatus } from '../editor/registry'
+import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
 import { useSettings } from '../settings'
 import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
@@ -41,6 +42,19 @@ function useWordCount(path: string | null, enabled: boolean): Count | null {
   return count
 }
 
+/** Whether the note at `path` counts significant figures, read again when it changes. */
+function useSigfigs(path: string | null): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    setOn(false)
+    if (path === null || fileKind(path) !== 'markdown') return
+    const read = (): void => setOn(countsSignificantFigures(documentText(path) ?? ''))
+    read()
+    return subscribeStatus(read)
+  }, [path])
+  return on
+}
+
 const number = (value: number): string => value.toLocaleString()
 
 export function StatusBar({ activePath, onOpenManual }: { activePath: string | null; onOpenManual(): void }) {
@@ -49,6 +63,7 @@ export function StatusBar({ activePath, onOpenManual }: { activePath: string | n
   const { wordCount } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
+  const sigfigs = useSigfigs(activePath)
   return (
     <footer className="status-bar">
       {/* Always there, also before a folder is open. */}
@@ -82,6 +97,16 @@ export function StatusBar({ activePath, onOpenManual }: { activePath: string | n
                       ? t('status.oneWord')
                       : t('status.words', { count: number(count.words) })}
                 </span>
+              )}
+              {sigfigs && activePath !== null && (
+                <button
+                  type="button"
+                  className="status-language status-sigfigs"
+                  title={t('status.sigfigsHint')}
+                  onClick={() => editDocument(activePath, (state) => ({ changes: sigfigsChange(state.doc.toString(), false) }))}
+                >
+                  {t('status.sigfigs')}
+                </button>
               )}
               <span>
                 {t('status.position', { line: String(status.line), column: String(status.column) })}

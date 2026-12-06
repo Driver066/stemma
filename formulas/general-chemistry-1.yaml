@@ -1,0 +1,318 @@
+# General Chemistry I: measurement and the mole, solutions and
+# stoichiometry, gases, thermochemistry, atomic structure and bonding, as in
+# the first semester of most general chemistry courses. Gases use litres and
+# atmospheres, as these courses do.
+id: general-chemistry-1
+name: { en: General Chemistry I, zh: 普通化学一 }
+formulas:
+  - id: density
+    name: { en: Density, zh: 密度 }
+    aliases: [mass and volume, 质量和体积]
+    latex: \rho = \frac{m}{V}
+    symbols:
+      \rho: density | 密度 [g/mL]
+      m: mass | 质量 [g]
+      V: volume | 体积 [mL]
+
+  - id: amount-of-substance
+    name: { en: Moles from mass, zh: 由质量求物质的量 }
+    aliases: [mole, moles, molar mass, 摩尔, 摩尔质量, n=m/M]
+    latex: n = \frac{m}{M}
+    symbols:
+      n: amount of substance | 物质的量 [mol]
+      m: mass | 质量 [g]
+      M: molar mass | 摩尔质量 [g/mol]
+
+  - id: avogadro
+    name: { en: Number of particles, zh: 粒子数 }
+    aliases: [Avogadro's number, 阿伏伽德罗常数, particles, 分子数]
+    latex: N = n N_{A}
+    symbols:
+      N: number of particles | 粒子数 [1]
+      n: amount of substance | 物质的量 [mol]
+      N_{A}: Avogadro constant | 阿伏伽德罗常数 = 6.02214076e23 [1/mol]
+
+  - id: mass-percent
+    name: { en: Mass percent, zh: 质量分数 }
+    aliases: [percent composition, 百分组成, mass fraction, 质量百分数]
+    latex: w = \frac{m_{\mathrm{part}}}{m_{\mathrm{total}}} \times 100\%
+    symbols:
+      w: mass percent | 质量分数（百分数） [1]
+      m_{\mathrm{part}}: mass of the part | 该组分的质量 [g]
+      m_{\mathrm{total}}: total mass | 总质量 [g]
+
+  - id: molarity
+    name: { en: Molarity, zh: 物质的量浓度 }
+    aliases: [concentration, 浓度, molar concentration, 摩尔浓度, c=n/V]
+    latex: c = \frac{n}{V}
+    symbols:
+      c: molarity | 物质的量浓度 [mol/L]
+      n: amount of solute | 溶质的物质的量 [mol]
+      V: volume of solution | 溶液体积 [L]
+
+  - id: dilution
+    name: { en: Dilution, zh: 稀释 }
+    aliases: [c1V1=c2V2, M1V1=M2V2, 稀释公式]
+    latex: c_{1} V_{1} = c_{2} V_{2}
+    symbols:
+      c_{1}: concentration before | 稀释前浓度 [mol/L]
+      V_{1}: volume before | 稀释前体积 [mL]
+      c_{2}: concentration after | 稀释后浓度 [mol/L]
+      V_{2}: volume after | 稀释后体积 [mL]
+
+  - id: percent-yield
+    name: { en: Percent yield, zh: 产率 }
+    aliases: [theoretical yield, 理论产量, actual yield, 实际产量]
+    latex: \text{yield} = \frac{m_{\mathrm{actual}}}{m_{\mathrm{theoretical}}} \times 100\%
+    symbols:
+      m_{\mathrm{actual}}: actual yield | 实际产量 [g]
+      m_{\mathrm{theoretical}}: theoretical yield | 理论产量 [g]
+
+  - id: ideal-gas-law
+    name: { en: Ideal gas law, zh: 理想气体状态方程 }
+    aliases: [PV=nRT, gas law, 气体定律, 克拉珀龙方程]
+    latex: P V = n R T
+    symbols:
+      P: pressure | 压强 [atm]
+      V: volume | 体积 [L]
+      n: amount of gas | 气体的物质的量 [mol]
+      R: gas constant | 摩尔气体常数 = 0.082057 [L*atm/(mol*K)]
+      T: temperature | 热力学温度 [K]
+    note:
+      en: With pressure in pascals and volume in cubic metres, R = 8.314 J/(mol·K).
+      zh: 压强用帕、体积用立方米时，R = 8.314 J/(mol·K)。
+
+  - id: combined-gas-law
+    name: { en: Combined gas law, zh: 气体状态变化 }
+    aliases: [Boyle, Charles, 玻意耳定律, 查理定律, 盖-吕萨克定律]
+    forms:
+      - latex: \frac{P_{1} V_{1}}{T_{1}} = \frac{P_{2} V_{2}}{T_{2}}
+      - latex: P_{1} V_{1} = P_{2} V_{2}
+        label: { en: Boyle, at constant T, zh: 玻意耳定律，等温 }
+      - latex: \frac{V_{1}}{T_{1}} = \frac{V_{2}}{T_{2}}
+        label: { en: Charles, at constant P, zh: 盖-吕萨克定律，等压 }
+    symbols:
+      P_{1}: pressure before | 初态压强 [atm]
+      V_{1}: volume before | 初态体积 [L]
+      T_{1}: temperature before | 初态温度 [K]
+      P_{2}: pressure after | 末态压强 [atm]
+      V_{2}: volume after | 末态体积 [L]
+      T_{2}: temperature after | 末态温度 [K]
+    note:
+      en: For a fixed amount of gas.
+      zh: 气体的量不变。
+
+  - id: gas-molar-mass
+    name: { en: Molar mass and density of a gas, zh: 气体的摩尔质量和密度 }
+    aliases: [gas density, 气体密度]
+    latex: M = \frac{\rho R T}{P}
+    symbols:
+      M: molar mass | 摩尔质量 [g/mol]
+      \rho: density of the gas | 气体密度 [g/L]
+      R: gas constant | 摩尔气体常数 = 0.082057 [L*atm/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      P: pressure | 压强 [atm]
+
+  - id: partial-pressure
+    name: { en: Dalton's law of partial pressures, zh: 道尔顿分压定律 }
+    aliases: [partial pressure, 分压, mole fraction, 摩尔分数]
+    forms:
+      - latex: P_{\mathrm{total}} = P_{A} + P_{B} + P_{C}
+      - latex: P_{A} = x_{A} P_{\mathrm{total}}
+        label: { en: from the mole fraction, zh: 由摩尔分数 }
+    symbols:
+      P_{\mathrm{total}}: total pressure | 总压 [atm]
+      P_{A}: partial pressure of A | A 的分压 [atm]
+      P_{B}: partial pressure of B | B 的分压 [atm]
+      P_{C}: partial pressure of C | C 的分压 [atm]
+      x_{A}: mole fraction of A | A 的摩尔分数 [1]
+
+  - id: rms-speed
+    name: { en: Root-mean-square speed, zh: 方均根速率 }
+    aliases: [kinetic molecular theory, 分子运动论, rms speed]
+    latex: u_{\mathrm{rms}} = \sqrt{\frac{3 R T}{M}}
+    symbols:
+      u_{\mathrm{rms}}: root-mean-square speed | 方均根速率 [m/s]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      M: molar mass | 摩尔质量 [kg/mol]
+    note:
+      en: The molar mass in kg/mol, as 0.032 for O₂.
+      zh: 摩尔质量用 kg/mol，比如 O₂ 是 0.032。
+
+  - id: graham
+    name: { en: Graham's law of effusion, zh: 格雷姆扩散定律 }
+    aliases: [effusion, 泻流, diffusion, 扩散]
+    latex: \frac{r_{1}}{r_{2}} = \sqrt{\frac{M_{2}}{M_{1}}}
+    symbols:
+      r_{1}: rate of effusion of gas 1 | 气体 1 的泻流速率 [1]
+      r_{2}: rate of effusion of gas 2 | 气体 2 的泻流速率 [1]
+      M_{1}: molar mass of gas 1 | 气体 1 的摩尔质量 [g/mol]
+      M_{2}: molar mass of gas 2 | 气体 2 的摩尔质量 [g/mol]
+
+  - id: van-der-waals
+    name: { en: Van der Waals equation, zh: 范德瓦耳斯方程 }
+    aliases: [real gas, 实际气体]
+    latex: \left(P + \frac{a n^{2}}{V^{2}}\right)(V - n b) = n R T
+    symbols:
+      P: pressure | 压强 [atm]
+      a: attraction constant | 引力常数 [L^2*atm/mol^2]
+      n: amount of gas | 气体的物质的量 [mol]
+      V: volume | 体积 [L]
+      b: excluded volume per mole | 每摩尔的排除体积 [L/mol]
+      R: gas constant | 摩尔气体常数 = 0.082057 [L*atm/(mol*K)]
+      T: temperature | 热力学温度 [K]
+
+  - id: specific-heat
+    name: { en: Heat and specific heat, zh: 热量和比热容 }
+    aliases: [calorimetry, 量热, q=mcΔT, heat capacity, 热容]
+    forms:
+      - latex: q = m c \Delta T
+      - latex: q = C_{\mathrm{cal}} \Delta T
+        label: { en: calorimeter, zh: 量热计 }
+    symbols:
+      q: heat absorbed | 吸收的热量 [J]
+      m: mass | 质量 [g]
+      c: specific heat | 比热容 [J/(g*K)]
+      \Delta T: temperature change | 温度变化 [K]
+      C_{\mathrm{cal}}: heat capacity of the calorimeter | 量热计热容 [J/K]
+    note:
+      en: Water has c = 4.184 J/(g·K). In a coffee-cup calorimeter, q of the reaction is minus q of the solution.
+      zh: 水的比热容是 4.184 J/(g·K)。杯式量热计里，反应的 q 等于溶液 q 的相反数。
+
+  - id: enthalpy-of-reaction
+    name: { en: Enthalpy of reaction from enthalpies of formation, zh: 由生成焓求反应焓 }
+    aliases: [Hess's law, 盖斯定律, standard enthalpy of formation, 标准摩尔生成焓]
+    latex: \Delta H^{\circ}_{\mathrm{rxn}} = \sum n \Delta H^{\circ}_{f}(\text{products}) - \sum m \Delta H^{\circ}_{f}(\text{reactants})
+    symbols:
+      \Delta H^{\circ}_{\mathrm{rxn}}: standard enthalpy of reaction | 标准反应焓 [kJ/mol]
+      \Delta H^{\circ}_{f}: standard enthalpy of formation | 标准摩尔生成焓 [kJ/mol]
+      n: coefficients of the products | 产物的计量数
+      m: coefficients of the reactants | 反应物的计量数
+
+  - id: first-law
+    name: { en: First law of thermodynamics, zh: 热力学第一定律 }
+    aliases: [internal energy, 内能, pressure-volume work, 体积功]
+    forms:
+      - latex: \Delta E = q + w
+      - latex: w = -P \Delta V
+        label: { en: work of expansion, zh: 膨胀功 }
+      - latex: \Delta H = \Delta E + P \Delta V
+        label: { en: at constant pressure, zh: 恒压 }
+    symbols:
+      \Delta E: change in internal energy | 内能变化 [J]
+      q: heat absorbed by the system | 系统吸收的热 [J]
+      w: work done on the system | 外界对系统做的功 [J]
+      P: external pressure | 外压 [Pa]
+      \Delta V: change in volume | 体积变化 [m^3]
+      \Delta H: change in enthalpy | 焓变 [J]
+    note:
+      en: 1 L·atm = 101.3 J.
+      zh: 1 L·atm = 101.3 J。
+
+  - id: photon-energy
+    name: { en: Energy, frequency and wavelength of light, zh: 光子能量、频率和波长 }
+    aliases: [Planck, 普朗克, photon, 光子, E=hν]
+    forms:
+      - latex: E = h \nu
+      - latex: c = \lambda \nu
+      - latex: E = \frac{h c}{\lambda}
+    symbols:
+      E: energy of a photon | 光子能量 [J]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      \nu: frequency | 频率 [1/s]
+      c: speed of light | 光速 = 2.99792458e8 [m/s]
+      \lambda: wavelength | 波长 [m]
+
+  - id: de-broglie
+    name: { en: De Broglie wavelength, zh: 德布罗意波长 }
+    aliases: [matter wave, 物质波]
+    latex: \lambda = \frac{h}{m v}
+    symbols:
+      \lambda: wavelength | 波长 [m]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      m: mass | 质量 [kg]
+      v: speed | 速度 [m/s]
+
+  - id: hydrogen-levels
+    name: { en: Energy levels of hydrogen, zh: 氢原子能级 }
+    aliases: [Bohr model, 玻尔模型, Rydberg, 里德伯公式, emission spectrum, 发射光谱]
+    forms:
+      - latex: E_{n} = -\frac{R_{H}}{n^{2}}
+      - latex: \Delta E = R_{H}\left(\frac{1}{n_{f}^{2}} - \frac{1}{n_{i}^{2}}\right)
+        label: { en: energy given out, zh: 放出的能量 }
+    symbols:
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      R_{H}: Rydberg energy | 里德伯能量 = 2.179e-18 [J]
+      n: principal quantum number | 主量子数 [1]
+      \Delta E: energy of the photon | 光子能量 [J]
+      n_{i}: level before | 初始能级 [1]
+      n_{f}: level after | 终了能级 [1]
+
+  - id: heisenberg
+    name: { en: Uncertainty principle, zh: 不确定性原理 }
+    aliases: [Heisenberg, 海森堡, 测不准原理]
+    latex: \Delta x \, m \Delta v \ge \frac{h}{4\pi}
+    symbols:
+      \Delta x: uncertainty in position | 位置的不确定度 [m]
+      m: mass | 质量 [kg]
+      \Delta v: uncertainty in speed | 速度的不确定度 [m/s]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+
+  - id: effective-nuclear-charge
+    name: { en: Effective nuclear charge, zh: 有效核电荷 }
+    aliases: [shielding, 屏蔽, Slater, 斯莱特规则]
+    latex: Z_{\mathrm{eff}} = Z - S
+    symbols:
+      Z_{\mathrm{eff}}: effective nuclear charge | 有效核电荷 [1]
+      Z: atomic number | 原子序数 [1]
+      S: screening constant | 屏蔽常数 [1]
+
+  - id: formal-charge
+    name: { en: Formal charge, zh: 形式电荷 }
+    aliases: [Lewis structure, 路易斯结构]
+    latex: FC = V - N - \frac{B}{2}
+    symbols:
+      FC: formal charge | 形式电荷 [1]
+      V: valence electrons of the free atom | 游离原子的价电子数 [1]
+      N: nonbonding electrons | 非键电子数 [1]
+      B: bonding electrons | 成键电子数 [1]
+
+  - id: bond-order
+    name: { en: Bond order, zh: 键级 }
+    aliases: [molecular orbital, 分子轨道, MO theory]
+    latex: \text{bond order} = \frac{N_{b} - N_{a}}{2}
+    symbols:
+      N_{b}: electrons in bonding orbitals | 成键轨道电子数 [1]
+      N_{a}: electrons in antibonding orbitals | 反键轨道电子数 [1]
+
+  - id: lattice-energy
+    name: { en: Coulomb energy of ions, zh: 离子间的库仑能 }
+    aliases: [lattice energy, 晶格能, Coulomb's law, 库仑定律]
+    latex: E = k \frac{Q_{1} Q_{2}}{d}
+    symbols:
+      E: potential energy | 势能 [J]
+      k: Coulomb constant | 库仑常量 = 8.988e9 [N*m^2/C^2]
+      Q_{1}: charge of ion 1 | 离子 1 的电荷 [C]
+      Q_{2}: charge of ion 2 | 离子 2 的电荷 [C]
+      d: distance between the nuclei | 核间距 [m]
+
+  - id: bond-enthalpy
+    name: { en: Enthalpy of reaction from bond enthalpies, zh: 由键焓估算反应焓 }
+    aliases: [bond energy, 键能]
+    latex: \Delta H_{\mathrm{rxn}} \approx \sum D(\text{bonds broken}) - \sum D(\text{bonds formed})
+    symbols:
+      \Delta H_{\mathrm{rxn}}: enthalpy of reaction | 反应焓 [kJ/mol]
+      D: bond enthalpy | 键焓 [kJ/mol]
+
+  - id: percent-ionic
+    name: { en: Dipole moment, zh: 偶极矩 }
+    aliases: [polarity, 极性, percent ionic character, 离子性百分数]
+    latex: \mu = Q r
+    symbols:
+      \mu: dipole moment | 偶极矩 [C*m]
+      Q: separated charge | 分开的电荷 [C]
+      r: distance between the charges | 电荷间距 [m]
+    note:
+      en: 1 D = 3.336 × 10⁻³⁰ C·m.
+      zh: 1 D = 3.336 × 10⁻³⁰ C·m。

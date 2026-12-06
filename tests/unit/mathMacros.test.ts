@@ -92,7 +92,7 @@ describe('writing math out', () => {
 
   it('lets the parser and the step check read the user’s commands', () => {
     setMathMacros('\\newcommand{\\half}[1]{\\frac{#1}{2}}')
-    expect(parseRelation('\\half{x}').sides[0]).toEqual({ kind: 'divide', left: { kind: 'symbol', name: 'x' }, right: { kind: 'number', value: 2 } })
+    expect(parseRelation('\\half{x}').sides[0]).toEqual({ kind: 'divide', left: { kind: 'symbol', name: 'x' }, right: { kind: 'number', value: 2, text: '2' } })
     expect(checkMath(items('y = \\half{4x} = 2x'))).toEqual([])
     expect(checkMath(items('y = \\half{4x} = 3x')).map((finding) => finding.kind)).toEqual(['unequal'])
   })

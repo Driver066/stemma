@@ -10,6 +10,7 @@ import './print.css'
 import { fillStructures } from '../chemistry/structurePictures'
 import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
+import { t } from '../i18n'
 
 /** The fonts of the text, by the choice in the export dialog. KaTeX keeps its own. */
 const FONTS = {
@@ -40,7 +41,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
           files,
           calloutLook,
           calloutTitle: defaultTitle,
-          plotValues
+          plotValues,
+          translate: t
         })
         const stem = splitExtension(baseName(path)).stem
         // The PDF's title in its document properties.

@@ -16,6 +16,7 @@ import { plainText, symbolLatex } from '../../shared/formulas/calculate'
 import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
 import { evaluateAtCursor } from './formulas/insert'
+import { countsSignificantFigures, sigfigsChange } from '../../shared/chemistry/sigfigs'
 import { editDocument } from './editor/registry'
 import type { FileTreeHandle } from './components/FileTree'
 import { SidebarResizer, useSidebarWidth } from './components/SidebarResizer'
@@ -464,6 +465,17 @@ export function App() {
               if (message) setNotice(message)
             }
             return evaluated?.change ?? null
+          })
+          break
+        }
+        case 'toggle-sigfigs': {
+          const path = workspaceRef.current?.activeFile()
+          if (!path || fileKind(path) !== 'markdown') break
+          editDocument(path, (state) => {
+            const text = state.doc.toString()
+            const on = !countsSignificantFigures(text)
+            setNotice(t(on ? 'sigfigs.on' : 'sigfigs.off'))
+            return { changes: sigfigsChange(text, on) }
           })
           break
         }

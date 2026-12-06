@@ -350,9 +350,9 @@ formulas:
       - latex: '\int_{0}^{2\pi} R(\cos\theta, \sin\theta)\, d\theta = \oint_{|z| = 1} R\left( \frac{z + z^{-1}}{2}, \frac{z - z^{-1}}{2i} \right) \frac{dz}{iz}'
         label: { en: around the unit circle, zh: 沿单位圆 }
       - latex: '\int_{-\infty}^{\infty} \frac{P(x)}{Q(x)}\, dx = 2\pi i \sum_{\operatorname{Im} z_{k} > 0} \operatorname{Res}_{z = z_{k}} \frac{P}{Q}'
-        label: { en: rational functions, deg Q ≥ deg P + 2, zh: 有理函数，deg Q ≥ deg P + 2 }
+        label: { en: 'rational functions, deg Q ≥ deg P + 2', zh: '有理函数，deg Q ≥ deg P + 2' }
       - latex: '\int_{-\infty}^{\infty} \frac{P(x)}{Q(x)} e^{iax}\, dx = 2\pi i \sum_{\operatorname{Im} z_{k} > 0} \operatorname{Res}_{z = z_{k}} \frac{P(z)}{Q(z)} e^{iaz}'
-        label: { en: Fourier type, a > 0, deg Q ≥ deg P + 1, zh: 傅里叶型，a > 0，deg Q ≥ deg P + 1 }
+        label: { en: 'Fourier type, a > 0, deg Q ≥ deg P + 1', zh: '傅里叶型，a > 0，deg Q ≥ deg P + 1' }
     symbols:
       R: rational function of two variables | 二元有理函数
       \theta: angle | 角

@@ -14,7 +14,8 @@ import type { Token } from './latex'
  */
 
 export type Expr =
-  | { kind: 'number'; value: number }
+  /** `text` is the number as written, for its significant figures. */
+  | { kind: 'number'; value: number; text?: string }
   /** `name` is the symbol's canonical text, as `canonicalText` gives it. */
   | { kind: 'symbol'; name: string }
   | { kind: 'constant'; name: 'pi' | 'e' }
@@ -45,7 +46,7 @@ export type Expr =
    */
   | { kind: 'apply'; fn: string; argument: Expr }
   /** A unit written in the math, as `\mathrm{m/s^2}` in `9.81\,\mathrm{m/s^2}`: its size in SI units, and its dimension. */
-  | { kind: 'unit'; text: string; factor: number; dimension: Dimension }
+  | { kind: 'unit'; text: string; factor: number; dimension: Dimension; latex?: string }
 
 export const FUNCTIONS = [
   'sin',
@@ -387,7 +388,7 @@ class Parser {
     while (this.peek() !== undefined && /^[0-9.]$/.test(this.peek() as string)) text += this.next()
     const value = Number(text)
     if (!Number.isFinite(value) || text === '.') throw new ParseError(`bad number ${text}`)
-    return { kind: 'number', value }
+    return { kind: 'number', value, text }
   }
 
   /** A declared symbol starting here, longest first. */
@@ -514,7 +515,7 @@ class Parser {
     if (text === 'e') return { kind: 'constant', name: 'e' }
     try {
       const { dimension, factor } = parseUnitValue(text)
-      return { kind: 'unit', text, factor, dimension }
+      return { kind: 'unit', text, factor, dimension, latex: written.trim() }
     } catch (error) {
       if (error instanceof UnitError) throw new ParseError(error.message, written.trim(), true)
       throw error

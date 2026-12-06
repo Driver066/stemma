@@ -16,6 +16,10 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `complex-analysis.yaml` | Complex analysis: analytic functions, branches, contour integrals, Cauchy's theorem and formula, Laurent series, residues, the argument principle, conformal maps |
 | `abstract-algebra.yaml` | Abstract algebra: groups, isomorphism theorems, group actions, Sylow theorems, rings and ideals, irreducibility, modules over a PID, field extensions, finite fields, Galois theory |
 | `probability-statistics.yaml` | Probability and statistics: probability rules, distributions, expectation, limit theorems, estimation, confidence intervals, hypothesis tests, regression |
+| `general-chemistry-1.yaml` | General Chemistry I: the mole, solutions, gases, thermochemistry, atomic structure, bonding |
+| `general-chemistry-2.yaml` | General Chemistry II: solutions, kinetics, equilibrium, acids and bases, solubility, thermodynamics, electrochemistry, nuclear chemistry |
+| `analytical-chemistry.yaml` | Analytical chemistry: statistics, propagation of uncertainty, calibration, Beer's law, titration, activity, chromatography |
+| `physical-chemistry.yaml` | Physical chemistry: thermodynamics, statistical thermodynamics, kinetics, quantum chemistry and spectroscopy |
 
 ## Writing a pack
 
@@ -52,7 +56,7 @@ formulas:
 
 - **Text** in both languages is `{ en: ..., zh: ... }`; a plain string serves both.
 - **Formulas** are LaTeX math without dollars, written with `\vec` for vectors. Stemma switches to `\mathbf` and `\boldsymbol` when the vector notation setting asks for bold.
-- **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the SI unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`, built from the SI base units and N, J, eV, W, Pa, Hz, C, V, F, Ohm, T, Wb, H and rad; `[1]` marks a quantity without a unit. The calculator in the sidebar uses the units to show the unit of a result and to check that both sides of an equation agree. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
+- **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`, built from the SI base units and N, J, eV, W, Pa, Hz, C, V, F, Ohm, T, Wb, H and rad, and the units chemistry uses, such as g, L, atm, M and kJ; `[1]` marks a quantity without a unit. The calculator in the sidebar uses the units to show the unit of a result and to check that both sides of an equation agree. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
 - **Theorems** and other statements in words take `kind` (`theorem`, `lemma`, `proposition`, `corollary` or `definition`) and a `statement` with math between dollars. A formula is optional for them:
 
   ```yaml

@@ -95,4 +95,11 @@ describe('review cases', () => {
     expect(render('> [!proof]\n> Clear. $\\blacksquare$')).not.toContain('callout-qed')
     expect(render('> [!theorem] T\n> True.')).not.toContain('callout-qed')
   })
+
+  it('works out chemistry blocks for print', () => {
+    const html = render('```ice\nHA(aq) <=> H+(aq) + A-(aq)\nI: 0.10, 0, 0\nKa = 1.8e-5\n```\n\n```reagents\nNaOH | 2.00 g | 1 equiv\n```')
+    expect(html).toContain('chem-ice-table')
+    expect(html).toContain('chem-reagents-table')
+    expect(html).not.toContain('<code')
+  })
 })

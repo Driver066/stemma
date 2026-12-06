@@ -243,7 +243,7 @@ formulas:
       J: Jacobian determinant ∂(x, y)/∂(u, v) | 雅可比行列式 ∂(x, y)/∂(u, v)
 
   - id: joint-distributions
-    name: { en: Joint, marginal and conditional densities, zh: 联合、边缘和条件密度 }
+    name: { en: 'Joint, marginal and conditional densities', zh: '联合、边缘和条件密度' }
     aliases: [marginal, 边缘分布, joint, 联合分布, conditional density, 条件密度]
     forms:
       - latex: 'f_{X}(x) = \int_{-\infty}^{\infty} f(x, y)\, dy'
@@ -269,7 +269,7 @@ formulas:
     aliases: [Markov inequality, Chebyshev inequality, tail bound, 尾部估计]
     forms:
       - latex: 'P(X \ge a) \le \frac{E[X]}{a}'
-        label: { en: X ≥ 0, a > 0, zh: X ≥ 0，a > 0 }
+        label: { en: 'X ≥ 0, a > 0', zh: 'X ≥ 0，a > 0' }
       - latex: 'P(|X - \mu| \ge k\sigma) \le \frac{1}{k^{2}}'
     symbols:
       X: random variable | 随机变量
@@ -325,7 +325,7 @@ formulas:
       - latex: 'I(\theta) = -E\left[\frac{\partial^{2}}{\partial\theta^{2}} \ln f(X; \theta)\right]'
         label: { en: Fisher information, zh: 费希尔信息 }
       - latex: '\operatorname{Var}(\hat{\theta}) \ge \frac{1}{n I(\theta)}'
-        label: { en: Cramér–Rao bound, unbiased, zh: 克拉美–罗下界，无偏 }
+        label: { en: 'Cramér–Rao bound, unbiased', zh: '克拉美–罗下界，无偏' }
     symbols:
       L: likelihood | 似然函数
       \theta: parameter | 参数
@@ -373,9 +373,9 @@ formulas:
     aliases: [CI, t interval, t 区间, margin of error, 误差范围, proportion, 比例]
     forms:
       - latex: '\bar{x} \pm z_{\alpha/2} \frac{\sigma}{\sqrt{n}}'
-        label: { en: mean, σ known, zh: 均值，σ 已知 }
+        label: { en: 'mean, σ known', zh: '均值，σ 已知' }
       - latex: '\bar{x} \pm t_{\alpha/2,\, n-1} \frac{s}{\sqrt{n}}'
-        label: { en: mean, σ unknown, zh: 均值，σ 未知 }
+        label: { en: 'mean, σ unknown', zh: '均值，σ 未知' }
       - latex: '\hat{p} \pm z_{\alpha/2} \sqrt{\frac{\hat{p}(1 - \hat{p})}{n}}'
         label: { en: proportion, zh: 比例 }
       - latex: '\left( \frac{(n - 1) s^{2}}{\chi^{2}_{\alpha/2,\, n-1}},\ \frac{(n - 1) s^{2}}{\chi^{2}_{1-\alpha/2,\, n-1}} \right)'
@@ -394,7 +394,7 @@ formulas:
     aliases: [t test, t 检验, z test, p-value, p 值, significance, 显著性, type I error, 第一类错误, power, 功效]
     forms:
       - latex: 't = \frac{\bar{x} - \mu_{0}}{s / \sqrt{n}}'
-        label: { en: one-sample t, n − 1 degrees of freedom, zh: 单样本 t，自由度 n − 1 }
+        label: { en: 'one-sample t, n − 1 degrees of freedom', zh: '单样本 t，自由度 n − 1' }
       - latex: 't = \frac{\bar{x}_{1} - \bar{x}_{2}}{\sqrt{s_{1}^{2}/n_{1} + s_{2}^{2}/n_{2}}}'
         label: { en: two-sample Welch t, zh: 两样本 Welch t }
       - latex: '\alpha = P(\text{reject } H_{0} \mid H_{0}), \qquad \beta = P(\text{keep } H_{0} \mid H_{1})'

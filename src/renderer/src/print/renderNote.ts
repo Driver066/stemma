@@ -3,9 +3,12 @@ import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
 import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
+import { createTranslator } from '../../../shared/i18n'
+import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
+import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
@@ -38,6 +41,8 @@ export interface RenderContext {
    * (asked once for each block, in order), for the block to use.
    */
   plotValues?(source: string): ReadonlyMap<string, number>
+  /** Words in the interface language, for what chemistry blocks work out; English when not given. */
+  translate?: Translate
 }
 
 const escape = (text: string): string =>
@@ -207,6 +212,14 @@ export function plotFigure(source: string, known: ReadonlyMap<string, number> = 
   return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
 }
 
+/** A ```ice, ```reagents or ```calibration block as what it works out to. */
+function chemFigure(info: string, source: string, translate: Translate): string | null {
+  const kind = chemBlockKind(info)
+  return kind ? `${chemBlockHtml(kind, source.replace(/\n$/, ''), translate)}\n` : null
+}
+
+const english = createTranslator('en')
+
 // ------------------------------------------------------------------ Setup
 
 export function renderNote(text: string, context: RenderContext): string {
@@ -221,6 +234,7 @@ export function renderNote(text: string, context: RenderContext): string {
       ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')))
       : null) ??
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
+    chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
