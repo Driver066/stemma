@@ -17,10 +17,27 @@ export interface DocsEntry {
   path: string
 }
 
+/** The language a set is written in. */
+export type DocsLanguage = 'en' | 'zh'
+
+/** The language of the documentation that fits an interface language such as `zh-CN`. */
+export function docsLanguageFor(locale: string): DocsLanguage {
+  return locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
+/** A part of a set that can be opened on its own: cppreference's C++ and C references. */
+export interface DocsEntrance {
+  part: 'cpp' | 'c'
+  path: string
+}
+
 export interface InstalledDocs {
   version: string
+  language: DocsLanguage
   /** The page a set opens at. */
   start: string
+  /** Its parts' own start pages, when it has parts. */
+  entrances: DocsEntrance[]
   /** Bytes on disk. */
   size: number
   entries: number

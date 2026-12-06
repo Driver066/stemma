@@ -151,3 +151,35 @@ test('keeps the chosen profile when Chinese is only in front matter or comments'
   const tex = await fs.readFile(path.join(workspace, 'notes', 'hw2.tex'), 'utf8')
   expect(tex).toContain('with the export profile "Article".')
 })
+
+test('exports a note to LaTeX and builds the PDF beside it', async () => {
+  test.setTimeout(240_000)
+  await fs.writeFile(path.join(workspace, 'notes', 'hw3.md'), '# Problem 3\n\n$E = mc^2$\n')
+  await treeItem('notes').click()
+  await treeItem('hw3.md').click()
+  await expect(editor('notes/hw3.md').locator('.cm-content')).toContainText('Problem 3')
+  if (buildTool) {
+    await page.evaluate((texTool) => window.stemma.settings.update({ texTool }), buildTool)
+    await expect.poll(async () => (await storedSettings()).texTool).toBe(buildTool)
+  } else {
+    // A build tool that is not there: the build says so in the panel below.
+    await page.evaluate(() => window.stemma.settings.update({ texTool: 'latexmk', texCommand: 'no-such-latexmk' }))
+    await expect.poll(async () => (await storedSettings()).texCommand).toBe('no-such-latexmk')
+  }
+
+  await menuCommand('export-tex-build')
+  await expect(page.locator('.app-toast')).toHaveText('Exported hw3.tex. Building the PDF…')
+  expect(await fs.readFile(path.join(workspace, 'notes', 'hw3.tex'), 'utf8')).toContain('\\section{Problem 3}')
+  // The LaTeX is built, not opened.
+  await expect(editor('notes/hw3.tex')).toHaveCount(0)
+  if (!buildTool) {
+    await expect(page.getByText('Could not find no-such-latexmk to build LaTeX.')).toBeVisible({ timeout: 30_000 })
+    return
+  }
+  // The PDF opens beside the note.
+  await expect(page.locator('.pdf-panel[data-path="notes/hw3.pdf"] .textLayer').first()).toContainText('Problem', {
+    timeout: 180_000
+  })
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await expect(editor('notes/hw3.md')).toBeVisible()
+})

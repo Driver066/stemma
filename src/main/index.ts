@@ -38,7 +38,7 @@ import { scanFunctions } from './functionIndex'
 import { toolChoices } from './toolChoices'
 import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs } from './docs'
 import type { DocsHost } from './docs'
-import { DOCS_IDS } from '../shared/docs'
+import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
 import { listFiles, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
@@ -236,6 +236,7 @@ function followLocale(): void {
 function docsHost(): DocsHost {
   return {
     root: path.join(app.getPath('userData'), 'docs'),
+    language: () => docsLanguageFor(locale),
     python: async () => (await findTools(settings)).python.path,
     fetch: (url, signal) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` }, signal }),
     send: (event) => mainWindow?.webContents.send(IPC.docsEvent, event)
@@ -479,8 +480,8 @@ function registerIpc(): void {
     throw new Error('Unknown documentation.')
   }
   ipcMain.handle(IPC.docsList, () => listDocs(docsHost()))
-  ipcMain.handle(IPC.docsInstall, (_event, id: unknown) => {
-    void installDocs(docsHost(), asDocsId(id))
+  ipcMain.handle(IPC.docsInstall, (_event, id: unknown, language: unknown) => {
+    void installDocs(docsHost(), asDocsId(id), undefined, language === 'en' || language === 'zh' ? language : undefined)
   })
   ipcMain.handle(IPC.docsInstallFromFile, async (event, id: unknown) => {
     const which = asDocsId(id)
@@ -1005,6 +1006,10 @@ function buildMenu(): Menu {
         {
           label: t('menu.exportTex'),
           click: () => sendMenuCommand('export-tex')
+        },
+        {
+          label: t('menu.exportTexBuild'),
+          click: () => sendMenuCommand('export-tex-build')
         },
         {
           label: t('menu.fileHistory'),

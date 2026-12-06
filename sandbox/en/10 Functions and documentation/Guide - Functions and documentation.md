@@ -15,5 +15,7 @@ Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxyge
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:
 
 - The first time, it downloads the Python documentation for the version of the Python in Settings > Run, and cppreference for C and C++; after that, they are searched and read without a connection.
+- With the interface in Chinese, both are downloaded in Chinese when there is a Chinese version, and in English otherwise. A set in another language than the interface's offers to swap itself for the interface's.
+- cppreference opens at either of its two references: Open C++ and Open C.
 - Names from installed Python packages, such as `numpy.linspace`, are looked up from their own docstrings, with nothing to download.
 - With the cursor on a name in code, Documentation in the Python or C++ menu of the menu bar looks it up.

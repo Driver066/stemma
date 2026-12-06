@@ -46,6 +46,9 @@ const listeners = new Set<() => void>()
 /** The document each file was built as, so that saving it builds the right one again. */
 const rootOfFile = new Map<string, string>()
 
+/** Files whose next PDF opens beside another tab, such as the note a LaTeX file was exported from. */
+const pdfBeside = new Map<string, string>()
+
 function set(next: BuildState): void {
   state = next
   for (const listener of [...listeners]) listener()
@@ -116,8 +119,10 @@ window.stemma.tex.onEvent((event) => {
   set(reduce(state, event))
   if (event.kind !== 'end') return
   const byHand = event.manual
+  const beside = pdfBeside.get(event.file)
+  if (byHand) pdfBeside.delete(event.file)
   // A build started by a save leaves the tabs alone: an open PDF follows by itself.
-  if (event.pdf && byHand) openPathBeside(event.pdf, event.file)
+  if (event.pdf && byHand) openPathBeside(event.pdf, beside ?? event.file)
   // A build that was asked for shows what went wrong; one started by a
   // save marks the lines in the editor and says no more.
   if (byHand && (buildFailed(event) || errorsOf(event) > 0)) {
@@ -127,10 +132,13 @@ window.stemma.tex.onEvent((event) => {
 
 /**
  * Builds the document that `path` belongs to, after saving what is open,
- * since the build reads the files from disk.
+ * since the build reads the files from disk. With `beside`, the PDF opens
+ * beside that file's tab rather than the document's.
  */
-export async function buildTex(path: string, options: { auto?: boolean } = {}): Promise<void> {
+export async function buildTex(path: string, options: { auto?: boolean; beside?: string } = {}): Promise<void> {
   if (!isTexFile(path)) return
+  if (options.beside !== undefined) pdfBeside.set(path, options.beside)
+  else if (!options.auto) pdfBeside.delete(path)
   starting++
   startedRoots.add(rootOfFile.get(path) ?? path)
   try {
@@ -197,6 +205,7 @@ export function stopBuild(root: string): void {
 export function resetBuilds(): void {
   for (const build of state.builds.values()) if (build.running) stopBuild(build.root)
   rootOfFile.clear()
+  pdfBeside.clear()
   deferred.clear()
   set({ builds: new Map(), latest: null })
 }
