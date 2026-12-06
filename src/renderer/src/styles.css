@@ -2799,6 +2799,16 @@ button.link-preview-title:hover { color: var(--accent); }
   user-select: text;
 }
 
+/* pdf.js sizes its pages for the browser's own box model: each page has a
+   9px border on top of the width it sets. With this app's border-box, the
+   picture of the page shrank inside that border while the layers of links,
+   text and marks kept the full size, so a link's box or a found word sat
+   off its place, more so further down the page. pdf.js's own rules that
+   want border-box still win, as :where() weighs nothing. */
+:where(.pdf-container) * {
+  box-sizing: content-box;
+}
+
 /* ---- Notebooks ----------------------------------------------------------- */
 
 .notebook-panel {
