@@ -9,7 +9,7 @@ import { findMarkdownLinks, findWikiLinks, isImage, isNote, resolveMarkdownAddre
 import { previewRange } from '../../../shared/notePreview'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
-import { fileOpens } from '../fileOps'
+import { fileOpens, openPath } from '../fileOps'
 import { t } from '../i18n'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
@@ -201,13 +201,10 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       const number = notes?.numbers.get(label)
       const title = t('preview.footnote', { number: number === undefined ? label : String(number) })
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
-      return footnotePreview(
-        view,
-        title,
-        { from: definition.textFrom, to: definition.to },
-        definition.text,
-        () => void goToDefinition(view, label)
-      )
+      // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
+      const line = state.doc.lineAt(definition.textFrom).number
+      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => openPath(from, { line })
+      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {
       const number = state.field(footnoteField, false)?.inlineNumbers.get(node.from)
@@ -227,8 +224,10 @@ class PreviewBox {
   editor: EditorView | null = null
   /** True once the box's editor was clicked: the box then stays until it is closed. */
   editing = false
-  /** Stops following the note and saves what is left to save. */
-  private finish: () => Promise<void> = () => Promise.resolve()
+  /** The saver of the note, if the box saves it itself because no tab has it open. */
+  private saver: DocumentSaver | null = null
+  /** Stops following the note, or stops saving it. */
+  private finish: () => void = () => undefined
 
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
@@ -248,7 +247,9 @@ class PreviewBox {
       const open = preview.open
       title.addEventListener('click', () => {
         // What was typed in the preview is saved before the note opens in a tab.
-        void closeFrom(0).then(open)
+        void closeFrom(0).then((closed) => {
+          if (closed) open()
+        })
       })
     }
     const body = document.createElement('div')
@@ -333,7 +334,7 @@ class PreviewBox {
     if (source) {
       // The note is open in a tab or another preview: changes there show here.
       const stop = source.follow?.((changes, before, after) => applyChange(editor, changes, before, after))
-      this.finish = async () => stop?.()
+      this.finish = () => stop?.()
       return true
     }
 
@@ -354,7 +355,8 @@ class PreviewBox {
       const text = editor.state.doc
       const latest = await window.stemma.fs.read(opened.path).catch(() => null)
       if (!latest || latest.mtimeMs === basis || saver.currentState !== 'saved' || editor.state.doc !== text) return
-      replaceText(editor, latest.content)
+      // The whole note, the hidden part too.
+      replaceText(editor, latest.content, true)
       saver.reloaded(latest.mtimeMs)
     }
     const opened: OpenDocument = {
@@ -364,18 +366,19 @@ class PreviewBox {
       reveal: () => editor.focus(),
       runRequest: () => null,
       edit: (change) => {
+        // Such as links rewritten after a rename, anywhere in the note.
         const spec = change(editor.state)
-        if (spec) editor.dispatch(spec)
+        if (spec) editor.dispatch({ ...spec, filter: false })
       },
       text: () => editor.state.doc.toString(),
-      setText: (next) => replaceText(editor, next),
+      setText: (next) => replaceText(editor, next, true),
       follow: (listener) => followers.add(listener),
       mirror: (changes, before, after) => applyChange(editor, changes, before, after)
     }
     own = { document: opened, saver, followers }
+    this.saver = saver
     const unregister = registerDocument(opened)
-    this.finish = async () => {
-      await saver.flush().catch(() => undefined)
+    this.finish = () => {
       saver.dispose()
       unregister()
     }
@@ -396,22 +399,51 @@ class PreviewBox {
     })
   }
 
+  /** True if the box must stay: it is being edited, or has edits not yet saved. */
+  get busy(): boolean {
+    return this.editing || (this.saver?.isDirty ?? false)
+  }
+
+  /** Saves what was typed in the box. False if it could not be saved, and the box must stay. */
+  async save(): Promise<boolean> {
+    const saver = this.saver
+    if (!saver) return true
+    await saver.flush().catch(() => undefined)
+    return !saver.isDirty
+  }
+
+  /**
+   * A line under the text while the note cannot be saved, with what can
+   * be done: save it anyway or try again, or give up the edits.
+   */
   private showSaveState(state: string, problem: string | undefined): void {
     this.element.dataset.saveState = state
-    let line = this.element.querySelector<HTMLElement>('.link-preview-status')
-    const text =
-      state === 'conflict' ? t('preview.conflict') : state === 'error' ? t('preview.saveFailed', { message: problem ?? '' }) : ''
-    if (text === '') {
-      line?.remove()
-      return
+    this.element.querySelector('.link-preview-status')?.remove()
+    const saver = this.saver
+    if ((state !== 'conflict' && state !== 'error') || !saver) return
+    const line = document.createElement('div')
+    line.className = 'link-preview-status'
+    line.setAttribute('role', 'alert')
+    const text = document.createElement('span')
+    text.textContent = state === 'conflict' ? t('preview.conflict') : t('preview.saveFailed', { message: problem ?? '' })
+    const button = (label: string, action: () => void): HTMLButtonElement => {
+      const element = document.createElement('button')
+      element.type = 'button'
+      element.textContent = label
+      element.addEventListener('click', action)
+      return element
     }
-    if (!line) {
-      line = document.createElement('div')
-      line.className = 'link-preview-status'
-      line.setAttribute('role', 'alert')
-      this.element.append(line)
-    }
-    line.textContent = text
+    line.append(
+      text,
+      state === 'conflict'
+        ? button(t('editor.keepMine'), () => void saver.overwrite())
+        : button(t('editor.retry'), () => void saver.flush()),
+      button(t('preview.discard'), () => {
+        saver.discard()
+        void closeFrom(levelOfBox(this))
+      })
+    )
+    this.element.append(line)
   }
 
   /** Below the link, or above it if there is more room there. */
@@ -434,13 +466,12 @@ class PreviewBox {
     return target instanceof Node && this.element.contains(target)
   }
 
-  /** Takes the box away, after saving what was typed in it. */
-  close(): Promise<void> {
+  /** Takes the box away. What was typed in it must be saved first; see `save`. */
+  close(): void {
     this.element.remove()
-    const finished = this.finish()
+    this.finish()
     this.editor?.destroy()
     this.editor = null
-    return finished
   }
 }
 
@@ -470,21 +501,44 @@ function childOf(view: EditorView): PreviewBox | undefined {
   return box?.view === view ? box : undefined
 }
 
-/** Closes the boxes from `level` up, even those being edited. */
-async function closeFrom(level: number): Promise<void> {
-  const closing = stack.splice(Math.max(level, 0))
+/** Takes the box on top away. */
+function closeTop(): void {
+  stack.pop()?.close()
   if (pendingLevel !== null && pendingLevel >= stack.length) pendingLevel = null
-  // From the top down, so that a box is gone before the editor its link is in.
-  await Promise.all(closing.reverse().map((box) => box.close()))
 }
 
-/** Closes the boxes from `level` up that are not being edited, nor below one that is. */
-function closeIdleFrom(level: number): void {
-  let edited = -1
-  stack.forEach((box, index) => {
-    if (box.editing) edited = index
+/** The level of the highest box that must stay, or -1; see `PreviewBox.busy`. */
+function highestBusy(): number {
+  for (let level = stack.length - 1; level >= 0; level--) {
+    if (stack[level].busy) return level
+  }
+  return -1
+}
+
+let closing: Promise<boolean> = Promise.resolve(true)
+
+/**
+ * Closes the boxes from `level` up, even those being edited, once what was
+ * typed in them is saved. A box whose edits cannot be saved stays, with the
+ * boxes below it, and says why. Resolves to true if all of them closed.
+ */
+function closeFrom(level: number): Promise<boolean> {
+  closing = closing.then(async () => {
+    // From the top down, so that a box is gone before the editor its link is in.
+    while (stack.length > Math.max(level, 0)) {
+      const box = stack[stack.length - 1]
+      if (!(await box.save())) return false
+      if (stack[stack.length - 1] === box) closeTop()
+    }
+    return true
   })
-  void closeFrom(Math.max(level, edited + 1))
+  return closing
+}
+
+/** Closes the boxes from `level` up that are not busy, nor below one that is. */
+function closeIdleFrom(level: number): void {
+  const from = Math.max(level, highestBusy() + 1)
+  while (stack.length > from) closeTop()
 }
 
 /** Closes the boxes from `level` up in a moment, unless the mouse comes back. */
@@ -506,7 +560,9 @@ function keep(level: number): void {
 
 /** Shows a box at `level`, in place of any box there and above it. */
 function showBox(level: number, anchor: HTMLElement, view: EditorView, from: number, preview: Preview): void {
-  void closeFrom(level)
+  // A box being edited is not taken away by pointing at another link.
+  if (highestBusy() >= level) return
+  closeIdleFrom(level)
   const box = new PreviewBox(anchor, view, from, preview)
   stack.push(box)
   document.body.append(box.element)

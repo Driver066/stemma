@@ -207,6 +207,10 @@ test('edits a linked note in its preview, and previews links inside it', async (
   // A click in the second box edits the note there; the box stays while the mouse is away.
   await second.locator('.cm-line').first().click({ position: { x: 4, y: 8 } })
   await expect(second).toHaveClass(/editing/)
+  // Pointing at another link meanwhile leaves the box being edited alone.
+  await index.locator('.cm-wikilink').hover()
+  await page.waitForTimeout(700)
+  await expect(boxes).toHaveCount(2)
   await page.keyboard.press(modifier === 'Meta' ? 'Meta+ArrowLeft' : 'Home')
   await page.keyboard.type('Rest ')
   await page.mouse.move(5, 5)
@@ -257,4 +261,29 @@ test('edits a footnote in its preview', async () => {
   await page.keyboard.type(' (2nd ed.)')
   await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
   await expect.poll(() => readFile('HW.md'), { timeout: 5000 }).toBe('Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
+})
+
+test('keeps a preview whose edits cannot be saved until they are given up', async () => {
+  await write('Waves.md', 'Amplitude\n')
+  await write('Index.md', 'Read [[Waves]] first.\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+
+  await index.locator('.cm-wikilink').hover()
+  const preview = page.locator('.link-preview')
+  await preview.locator('.cm-line').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mine')
+  // Another program changes the note before the edit is saved.
+  await write('Waves.md', 'Amplitude theirs\n')
+  await expect(preview.locator('.link-preview-status')).toBeVisible({ timeout: 5000 })
+
+  // A click outside does not take the unsaved edit away.
+  await page.locator('.status-bar').click()
+  await expect(preview).toHaveCount(1)
+  await preview.getByRole('button', { name: 'Discard my edits' }).click()
+  await expect(preview).toHaveCount(0)
+  expect(await readFile('Waves.md')).toBe('Amplitude theirs\n')
 })

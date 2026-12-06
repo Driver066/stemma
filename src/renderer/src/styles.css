@@ -1297,11 +1297,26 @@ button.link-preview-title:hover { color: var(--accent); }
 .link-preview.editing { border-color: var(--accent); }
 .link-preview-status {
   flex: none;
-  padding: 5px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 14px;
   border-top: 1px solid var(--border);
   color: var(--danger);
   font-size: 12px;
 }
+.link-preview-status span { flex: 1 1 100%; }
+.link-preview-status button {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.link-preview-status button:hover { border-color: var(--accent); }
 
 .link-preview-body .callout {
   --callout-color: var(--icon-blue);
