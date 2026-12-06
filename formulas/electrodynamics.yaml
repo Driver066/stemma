@@ -161,8 +161,8 @@ formulas:
       P_{n}: Legendre polynomials | 勒让德多项式
       \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
     note:
-      en: Q_ij is traceless; some books (Griffiths) write the quadrupole term with Legendre polynomials instead, or leave out the 1/2 by defining Q without the 3.
-      zh: Q_ij 无迹；有的书（如 Griffiths）用勒让德多项式写四极项，也有的书把定义里的 3 去掉、式中不带 1/2。
+      en: Q_ij is traceless. Some books (Griffiths) write the quadrupole term with Legendre polynomials instead; others put the 1/2 into Q_ij, whose integrand is then (3x′ᵢx′ⱼ − r′²δᵢⱼ)/2.
+      zh: Q_ij 无迹。有的书（如 Griffiths）用勒让德多项式写四极项；也有的书把 1/2 并入 Q_ij，被积函数变成 (3x′ᵢx′ⱼ − r′²δᵢⱼ)/2。
 
   - id: conductors-and-capacitance
     name: { en: 'Conductors, capacitance and the force on a surface charge', zh: '导体、电容和面电荷受力' }
@@ -516,7 +516,7 @@ formulas:
     aliases: [frequency dependence of permittivity, 介电常数的频率依赖, plasma frequency, 等离子体频率, group velocity, 群速度, absorption coefficient, 吸收系数, anomalous dispersion, 反常色散]
     forms:
       - latex: \tilde{\varepsilon}_{r}(\omega) = 1 + \frac{N q^{2}}{m \varepsilon_{0}} \sum_{j} \frac{f_{j}}{\omega_{j}^{2} - \omega^{2} - i \gamma_{j} \omega}
-      - latex: \varepsilon_{r}(\omega) = 1 - \frac{\omega_{p}^{2}}{\omega^{2}}, \quad \omega_{p}^{2} = \frac{N q^{2}}{m \varepsilon_{0}}
+      - latex: \varepsilon_{r}(\omega) = 1 - \frac{\omega_{p}^{2}}{\omega^{2}}, \quad \omega_{p}^{2} = \frac{N_{e} q^{2}}{m \varepsilon_{0}}
         label: { en: free electrons, zh: 自由电子 }
       - latex: v_{p} = \frac{\omega}{k} = \frac{c}{n}, \quad v_{g} = \frac{d\omega}{dk}
         label: { en: phase and group velocity, zh: 相速度和群速度 }
@@ -525,7 +525,8 @@ formulas:
     symbols:
       \tilde{\varepsilon}_{r}: complex dielectric constant | 复相对介电常数 [1]
       \varepsilon_{r}: dielectric constant | 相对介电常数 [1]
-      N: electrons per unit volume | 单位体积电子数 [1/m^3]
+      N: molecules per unit volume | 单位体积分子数 [1/m^3]
+      N_{e}: free electrons per unit volume | 单位体积自由电子数 [1/m^3]
       q: electron charge | 电子电荷 [C]
       m: electron mass | 电子质量 [kg]
       f_{j}: electrons per molecule with frequency ω_j | 每个分子中频率为 ω_j 的电子数 [1]
@@ -559,8 +560,8 @@ formulas:
       \omega': integration variable | 积分变量 [rad/s]
       \mathcal{P}: principal value | 主值
     note:
-      en: They follow from causality alone; χ = ε/ε₀ − 1. Absorption at one frequency fixes the refraction at all others.
-      zh: 只由因果性推出；χ = ε/ε₀ − 1。某一频率的吸收决定了所有其他频率的折射。
+      en: They follow from causality alone; χ = ε/ε₀ − 1. The whole absorption spectrum, over all frequencies, fixes the refraction at each one.
+      zh: 只由因果性推出；χ = ε/ε₀ − 1。全部频率上的吸收谱一起决定每个频率的折射。
 
   - id: waveguides
     name: { en: Rectangular waveguide, zh: 矩形波导 }
