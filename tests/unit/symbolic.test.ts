@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
-import { positiveBefore, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
+import { complexAt, complexSymbols, positiveBefore, readPoint, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
 import type { MathItem } from '../../src/shared/check/steps'
 import type { SymbolicAnswer, SymbolicRequest, Tree } from '../../src/shared/symbolic'
 import { planSymbolic } from '../../src/shared/symbolicCommands'
@@ -36,6 +36,30 @@ describe('reading math for SymPy', () => {
     expect(positiveBefore(items, 20)).toEqual(['a'])
     expect(positiveBefore(items, 40)).toEqual(['a', 'x'])
     expect(positiveBefore(items, 12)).toEqual(['a'])
+  })
+
+  it('reads limits and residues, and the point they are at', () => {
+    const limit = side('\\lim_{z \\to 0} \\frac{\\sin z}{z}')
+    expect(limit).toMatchObject({ kind: 'limit', by: { kind: 'symbol', name: 'z' }, to: { kind: 'number', value: 0 } })
+    expect(readSymbolic('\\lim_{x \\to 0^{+}} \\frac{a}{x}').symbols).toEqual(['a'])
+    expect(side('\\lim_{x \\to 0^+} \\frac{1}{x}')).toMatchObject({ side: '+' })
+    expect(side('\\lim_{n \\to \\infty} \\frac{1}{n}')).toMatchObject({ to: { kind: 'infinity', sign: 1 } })
+    const residue = side('\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1}')
+    expect(residue).toMatchObject({ kind: 'residue', at: { kind: 'symbol', name: 'i' } })
+    expect(readPoint('-\\infty')).toEqual({ point: { kind: 'infinity', sign: -1 } })
+    expect(() => readPoint('1, 2')).toThrow()
+  })
+
+  it('takes z, w and ζ as complex where the math works with complex numbers', () => {
+    expect(complexSymbols(['x', 'z', 'z _ { 0 }', '\\zeta', 'w', 'u'])).toEqual(['z', 'z _ { 0 }', '\\zeta', 'w'])
+    const item = (latex: string, from: number, section: number): MathItem =>
+      ({ latex, from, section, outer: [0], given: false, ignored: false, display: false }) as MathItem
+    const items = [item('z \\in \\mathbb{C}', 0, 1), item('z^2', 10, 1), item('z^2', 20, 2), item('x_i = 2i', 30, 3), item('z^2', 40, 3)]
+    expect(complexAt(items, 10, 'z^2')).toBe(true)
+    expect(complexAt(items, 20, 'z^2')).toBe(false)
+    expect(complexAt(items, 20, 'e^{i z}')).toBe(true)
+    // i as an index is not the imaginary unit.
+    expect(complexAt(items, 40, 'z^2')).toBe(false)
   })
 
   it('shows symbols as they are written', () => {
@@ -91,6 +115,13 @@ describe('planning a symbolic command', () => {
     expect(textOf(eigen.write({ ok: true, eigen: [['1', 1, ['v']], ['3', 2, ['w']]] }, []))).toBe(
       '\\lambda_{1} = 1:\\ v;\\quad \\lambda_{2} = 3\\ (\\times 2):\\ w'
     )
+  })
+
+  it('asks for the variable and the point of a series', () => {
+    const series = plan('series', 'f(z) = \\frac{1}{z(z-1)}')
+    expect(series.asksPoint).toBe(true)
+    expect(series.choose).toEqual({ symbols: ['z'], chosen: ['z'], multiple: false })
+    expect(textOf(series.write({ ok: true, latex: '- \\frac{1}{z} - 1 + O\\left(z\\right)' }, ['z']))).toBe(' = - \\frac{1}{z} - 1 + O\\left(z\\right)')
   })
 
   it('takes the coordinates of a Lagrangian from the dots written', () => {
@@ -209,6 +240,27 @@ describe('working out with SymPy', () => {
     stopSymbolic()
     const answers = await Promise.all([1, 2, 3].map((n) => latex({ op: 'simplify', exprs: [side(`${n} + ${n}`)] })))
     expect(answers).toEqual(['2', '4', '6'])
+  }, 60_000)
+
+  it('works out limits, residues and series', async () => {
+    expect(await latex({ op: 'simplify', exprs: [side('\\lim_{z \\to 0} \\frac{\\sin z}{z}')], complex: ['z'] })).toBe('1')
+    expect(await latex({ op: 'simplify', exprs: [side('\\lim_{x \\to \\infty} \\left(1 + \\frac{1}{x}\\right)^x')] })).toBe('e')
+    expect(await latex({ op: 'simplify', exprs: [side('\\lim_{x \\to 0^{-}} \\frac{1}{x}')] })).toBe('-\\infty')
+    expect(await latex({ op: 'simplify', exprs: [side('\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1}')], complex: ['z'] })).toBe('- \\frac{i}{2}')
+    expect(await latex({ op: 'simplify', exprs: [side('\\operatorname{Res}_{z = 0} \\frac{e^z}{z^3}')], complex: ['z'] })).toBe('\\frac{1}{2}')
+    const series = (math: string, point: string): Promise<string> =>
+      latex({ op: 'series', exprs: [side(math)], vars: [symbolTree('z')], complex: ['z'], point: readPoint(point).point })
+    expect(await series('\\frac{1}{z(z-1)}', '0')).toBe('- \\frac{1}{z} - 1 - z - z^{2} + O\\left(z^{3}\\right)')
+    expect(await series('\\frac{1}{z(z-1)}', '1')).toBe(
+      '\\frac{1}{z - 1} - 1 + \\left(z - 1\\right) - \\left(z - 1\\right)^{2} + O\\left(\\left(z - 1\\right)^{3}\\right)'
+    )
+    expect(await series('z^2 + 1', '0')).toBe('1 + z^{2}')
+    expect(await series('\\frac{\\sin z}{z^3}', '0')).toBe('\\frac{1}{z^{2}} - \\frac{1}{6} + \\frac{z^{2}}{120} + O\\left(z^{3}\\right)')
+    // About infinity, in falling powers of z.
+    expect(await series('\\frac{1}{z^2 - z}', '\\infty')).toBe('\\frac{1}{z^{2}} + \\frac{1}{z^{3}} + \\frac{1}{z^{4}} + O\\left(\\frac{1}{z^{5}}\\right)')
+    // In complex analysis log is the natural logarithm.
+    expect(await latex({ op: 'simplify', exprs: [side('\\log e^2')], complex: ['z'] })).toBe('2')
+    expect(await ask({ op: 'simplify', exprs: [side('\\operatorname{Res}_{z = 0} e^{1/z}')], complex: ['z'] })).toMatchObject({ ok: false })
   }, 60_000)
 
   it('expands in series, in rising powers', async () => {

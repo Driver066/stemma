@@ -12,6 +12,10 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  *   the last side of what is written there, and write `= answer` after it.
  * - Differentiate and Integrate do so too, by a variable that is chosen,
  *   and write `\frac{d}{dx}(…) = answer` or `\int … dx = answer + C`.
+ * - Series does so too, by a variable and about a point that are chosen,
+ *   and writes `= ` the Taylor or Laurent series, `+ \cdots`. Limits and
+ *   residues need no command of their own: Simplify works out a
+ *   `\lim_{z \to a}` or `\operatorname{Res}_{z = a}` that is written.
  * - Solve takes every equation of the formula, for the unknowns chosen.
  * - Series Expansion writes `= ` the Taylor series about 0 in a chosen
  *   variable, to the third term that is not zero.
@@ -61,6 +65,10 @@ export interface Plan {
   exprs: Tree[]
   /** The symbols to choose from, and those chosen at first; null when nothing is to be chosen. */
   choose: { symbols: string[]; chosen: string[]; multiple: boolean } | null
+  /** Whether a point is asked for too, as the one a series is about. */
+  asksPoint?: boolean
+  /** The symbols of the math. */
+  symbols: string[]
   /** The variables sent, from those chosen. */
   vars(chosen: readonly string[]): Tree[]
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
@@ -107,22 +115,34 @@ function planExpression(command: 'simplify' | 'expand' | 'factor' | 'diff' | 'in
       op: command,
       exprs: read.sides,
       choose: null,
+      symbols: read.symbols,
       vars: () => [],
       write: (answer) => equals(tidyLatex(answer.latex ?? ''))
     }
   }
   const variable = likelyVariable(read.symbols)
+  if (command === 'series') {
+    return {
+      op: command,
+      exprs: read.sides,
+      choose: { symbols: read.symbols, chosen: variable ? [variable] : [], multiple: false },
+      asksPoint: true,
+      symbols: read.symbols,
+      vars: (chosen) => [symbolTree(chosen[0] ?? variable ?? 'x')],
+      write: (answer) => equals(tidyLatex(answer.latex ?? ''))
+    }
+  }
   // `f = …` or `f(x) = …`: the derivative is written of `f`.
   const named = found.statement.length > 1 && !found.open ? /^([a-zA-Z]|\\[a-zA-Z]+)(?:_\{[^{}]*\}|_\w)?(\([^()]*\))?$/.exec(found.statement[0]) : null
   return {
     op: command,
     exprs: read.sides,
     choose: read.symbols.length === 0 ? null : { symbols: read.symbols, chosen: variable ? [variable] : [], multiple: false },
+    symbols: read.symbols,
     vars: (chosen) => [symbolTree(chosen[0] ?? variable ?? 'x')],
     write: (answer, chosen) => {
       const by = symbolLatex(chosen[0] ?? variable ?? 'x')
       const result = tidyLatex(answer.latex ?? '')
-      if (command === 'series') return equals(result)
       if (command === 'diff') {
         let lead: string
         if (named && named[2]) lead = `${found.statement[0].replace(/\(/, "'(")}`
@@ -162,6 +182,7 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
     op: command,
     exprs: read.sides,
     choose: { symbols: coordinates, chosen: [...coordinates], multiple: true },
+    symbols: read.symbols,
     vars: () => [],
     // Those not chosen still move: their equations are left out, not their motion.
     coordinates: (chosen) => ({
@@ -215,6 +236,7 @@ function planSolve(whole: string): Plan | PlanError {
     op: 'solve',
     exprs: equations,
     choose: { symbols, chosen, multiple: true },
+    symbols,
     vars: (names) => names.map(symbolTree),
     write: (answer) => {
       const solutions = answer.solutions ?? []
@@ -239,6 +261,7 @@ function planMatrix(command: 'eigen' | 'charpoly', whole: string): Plan | PlanEr
     op: command,
     exprs: read.sides,
     choose: null,
+    symbols: read.symbols,
     vars: () => [symbolTree(lambda)],
     write: (answer) => {
       if (command === 'charpoly') {

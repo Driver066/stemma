@@ -67,6 +67,18 @@ describe('the math of a note', () => {
     expect(marked(doc).filter((line) => !line.startsWith('definition'))).toEqual(['unequal: 2u^2 \\frac{w}{w}'])
   })
 
+  it('marks what the complex analysis sample says, in both languages', () => {
+    for (const file of ['en/20 Upper-level math/Complex analysis notes.md', 'zh-CN/20 高年级数学/复分析笔记.md']) {
+      const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8')
+      expect(marked(doc), file).toEqual([
+        'unequal: 5 + 4i',
+        'unequal: \\bar z^2',
+        'unequal: \\operatorname{Log} z + \\operatorname{Log} w',
+        'branch: \\log z + \\log w'
+      ])
+    }
+  })
+
   it('marks and skips what the upper-level math sample says, in both languages', () => {
     setMathMacros('\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}\n\\newcommand{\\Z}{\\mathbb{Z}}')
     try {

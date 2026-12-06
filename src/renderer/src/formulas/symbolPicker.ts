@@ -8,8 +8,16 @@ export interface SymbolChoice {
   chosen: string[]
   /** Whether more than one can be chosen. */
   multiple: boolean
-  /** Called once, with the symbols chosen, or null when the choice is cancelled. */
-  done(chosen: string[] | null): void
+  /** A point asked for too, as written at first: the one a series is about. */
+  point?: string
+  /** Called once, with the symbols chosen and the point, or null when the choice is cancelled. */
+  done(chosen: string[] | null, point?: string): void
+}
+
+/** What was chosen: the symbols, and the point when one was asked for. */
+export interface Chosen {
+  symbols: string[]
+  point?: string
 }
 
 let current: SymbolChoice | null = null
@@ -21,17 +29,17 @@ function set(choice: SymbolChoice | null): void {
 }
 
 /** Asks for symbols; resolves with those chosen, or null when cancelled. */
-export function pickSymbols(choice: Omit<SymbolChoice, 'done'>): Promise<string[] | null> {
+export function pickSymbols(choice: Omit<SymbolChoice, 'done'>): Promise<Chosen | null> {
   current?.done(null)
   return new Promise((resolve) => {
     let settled = false
     set({
       ...choice,
-      done: (chosen) => {
+      done: (chosen, point) => {
         if (settled) return
         settled = true
         set(null)
-        resolve(chosen)
+        resolve(chosen ? { symbols: chosen, ...(point !== undefined ? { point } : {}) } : null)
       }
     })
   })

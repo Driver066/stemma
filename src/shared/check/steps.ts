@@ -4,6 +4,8 @@ import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
 import { expandMacros } from '../mathMacros'
+import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
+import type { Branch, Complex, ComplexContext } from './complex'
 import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
@@ -49,11 +51,14 @@ export interface MathItem {
   display: boolean
 }
 
+/** A value in an example: a number, a vector, or a complex number. */
+export type SampleValue = number | number[] | Complex
+
 /** The values a step was found wrong at. */
 export interface Sample {
-  values: [string, number | number[]][]
-  left: number | number[]
-  right: number | number[]
+  values: [string, SampleValue][]
+  left: SampleValue
+  right: SampleValue
 }
 
 export type Finding =
@@ -65,6 +70,8 @@ export type Finding =
   | { kind: 'not-implied'; from: number; to: number; sample: Sample | null }
   /** `symbol = …` that may be a definition, with the range of its `=`. */
   | { kind: 'definition'; from: number; to: number; symbol: string }
+  /** Complex math whose sides differ only by a choice of branch, as `\\log(zw) = \\log z + \\log w`. */
+  | { kind: 'branch'; from: number; to: number }
 
 /** Why a step was passed over, for saying so when the mouse is over it. */
 export type SkipReason =
@@ -74,7 +81,7 @@ export type SkipReason =
   | 'unreadable'
   /** The sides use different symbols that nothing earlier ties together. */
   | 'symbols'
-  /** It has the imaginary unit. */
+  /** It has `i` where it may be an index as well as the imaginary unit. */
   | 'complex'
 
 /** A step that was not checked, and why. */
@@ -95,6 +102,10 @@ interface Knowledge {
   forgotten: Set<string>
   /** A hash of the math all this was read from, for caching what steps are found to be. */
   context: number
+  /** Whether the section works with complex numbers: it has the imaginary unit or `\\mathbb{C}`. */
+  complex: boolean
+  /** The branch of `\\log`, `\\arg` and powers the section chose, as with `0 < \\arg z \\le 2\\pi`. */
+  branch: Branch | null
 }
 
 interface Equation {
@@ -129,6 +140,8 @@ interface Fact {
 
 const SAMPLES = 8
 const IMPLICATION_SAMPLES = 48
+/** Complex steps get more: a wrong one may hold in most of the plane. */
+const COMPLEX_SAMPLES = 16
 /** How many of the latest equations a step may lean on, and how many ways of solving them are tried. */
 const EQUATIONS = 12
 const MAX_CONSTRAINTS = 24
@@ -314,7 +327,13 @@ class Checker {
     this.exhausted = false
   }
 
-  private spend(): void {
+  /** A random number in [0, 1), from the same sequence as the checks'. */
+  random(): number {
+    return this.next()
+  }
+
+  /** Counts a working out against the budget; throws when it is spent. */
+  spend(): void {
     if (++this.work > BUDGET) {
       this.exhausted = true
       throw new Exhausted()
@@ -543,9 +562,10 @@ function sideTexts(...sides: Side[]): string[] {
  * What in a side cannot be checked with numbers, as the text written, or
  * null when nothing is. The user's own commands are written out first.
  */
-function outOfReachIn(written: string): string | null {
-  const text = expandMacros(written)
-  for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, LOG, OPERATOR, MATRIX]) {
+function outOfReachIn(written: string, complexMath = false): string | null {
+  // In complex math, a bar is a conjugate and \\log the natural logarithm.
+  const text = complexMath ? withConjugates(expandMacros(written)) : expandMacros(written)
+  for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, ...(complexMath ? [] : [LOG]), OPERATOR, MATRIX]) {
     const match = pattern.exec(text)
     if (match) return match[0].trim()
   }
@@ -731,9 +751,10 @@ function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): D
 }
 
 /** Checks one step: whether `left` and `right` are equal. */
-function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation) {
+function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
-  const reach = outOfReachIn(left.text) ?? outOfReachIn(right.text)
+  const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
+  const reach = outOfReachIn(left.text, complexMath) ?? outOfReachIn(right.text, complexMath)
   if (reach !== null) return skip('command', reach)
   // A symbol on its own that nothing gives a value to names what is on the other side, as `K_{max}`.
   // Such a step could only hold by chance.
@@ -746,6 +767,7 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     const rest = readSide(other.text, new Set(), () => {})
     if (!rest || !symbolsIn(rest).includes(alone.name)) return null
   }
+  if (complexMath) return checkComplexStep(checker, knowledge, left, right, relation)
   const applicable = new Set<string>()
   const note = (name: string): void => void applicable.add(name)
   if (readSide(left.text, new Set(), note) === null || readSide(right.text, new Set(), note) === null) {
@@ -850,6 +872,268 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   }
   if (!read) return skip('unreadable', unreadablePart(left.text) ?? unreadablePart(right.text))
   return undecided ? null : result
+}
+
+// ------------------------------------------------------------ Complex numbers
+
+/** `i` as a symbol of its own, as in `2i`, `iy` or `i\\sin`: the imaginary unit, unless it is an index. */
+const IMAGINARY = /(?<![\\a-zA-Z])i/
+/** Words in math, whose letters are not symbols. */
+const WORDS_IN_MATH = /\\(?:text|textrm|textnormal|mbox|mathrm|operatorname|label|tag)\s*\{[^{}]*\}/g
+/** `i` as an index: under a sum, in a subscript, or counted from a number. */
+const INDEX_I = /\\(?:sum|prod)\b|_\s*(?:i(?![a-zA-Z])|\{[^{}]*(?<![\\a-zA-Z])i(?![a-zA-Z])[^{}]*\})|(?<![\\a-zA-Z])i\s*=\s*\d/
+/** The letters complex numbers are named by: z, w, ζ, with a subscript or not. */
+const COMPLEX_NAME = /^(?:z|w|\\zeta)(?: _ .*)?$/
+const COMPLEX_LETTER = /(?<![\\a-zA-Z])[zw](?![a-zA-Z])|\\zeta\b/
+/** A bar or line over a complex number: its conjugate. */
+const CONJUGATE = /\\(?:overline|bar)\s*\{?\s*(?:[zw](?![a-zA-Z])|\\zeta\b)/
+/** `\operatorname{Log}`, `\operatorname{Arg}` and `\arg`, which are only written of complex numbers. */
+const PRINCIPAL_FUNCTION = /\\operatorname\s*\{\s*(?:Log|Arg)\s*\}|\\arg\b/
+/** `\mathbb{C}`, named in a section that works with complex numbers. */
+const COMPLEX_PLANE = /\\mathbb\s*\{?\s*C\b/
+
+/** Whether `text` has the imaginary unit, and not `i` as an index. */
+function imaginaryIn(text: string, knowledge: Knowledge): boolean {
+  const math = text.replace(WORDS_IN_MATH, ' ')
+  return IMAGINARY.test(math) && !INDEX_I.test(math) && !knowledge.facts.has('i')
+}
+
+/** Whether math is about complex numbers: it has `i`, a conjugate, or `z` in a section that works with complex numbers. */
+function isComplexMath(text: string, knowledge: Knowledge, whole = text): boolean {
+  const written = expandMacros(text)
+  const imaginary = imaginaryIn(written, knowledge) && !INDEX_I.test(expandMacros(whole))
+  const letter = COMPLEX_LETTER.test(written)
+  return imaginary || CONJUGATE.test(written) || (letter && (knowledge.complex || PRINCIPAL_FUNCTION.test(written)))
+}
+
+/**
+ * Whether math says it is about complex numbers: it names ℂ, has the
+ * imaginary unit, a conjugate, a residue, or a function only written of
+ * complex numbers. Symbolic math takes z, w and ζ as complex then.
+ */
+export function aboutComplexNumbers(latex: string): boolean {
+  const written = expandMacros(latex)
+  const math = written.replace(WORDS_IN_MATH, ' ')
+  return (
+    COMPLEX_PLANE.test(written) ||
+    (IMAGINARY.test(math) && !INDEX_I.test(written)) ||
+    CONJUGATE.test(written) ||
+    PRINCIPAL_FUNCTION.test(written) ||
+    /\\(?:operatorname|mathrm)\s*\{\s*Res\s*\}/.test(written)
+  )
+}
+
+/** `\bar z` written as `\overline{z}`, which the parser keeps as one name. */
+function withConjugates(text: string): string {
+  return text.replace(/\\bar(?![a-zA-Z])/g, '\\overline')
+}
+
+/** The symbol a name stands on: `z` for `\overline { z }`. */
+function underBar(name: string): string {
+  return conjugated(name) ?? name
+}
+
+/**
+ * The branch an assumption chooses, as where `\arg z` starts in
+ * `0 < \arg z \le 2\pi` or `\arg z \in (0, 2\pi]`; null when the math is not one.
+ */
+export function branchIn(latex: string): Branch | null {
+  const text = latex.trim().replace(/\\operatorname\s*\{\s*arg\s*\}/g, '\\arg')
+  const ARG = String.raw`\\arg\s*(?:\(\s*[a-z](?:_\{?\w+\}?)?\s*\)|\{?\s*[a-z](?:_\{?\w+\}?)?\s*\}?)?`
+  const LESS = String.raw`(?:<|\\le|\\leq|\\leqslant)`
+  const between = new RegExp(String.raw`^(.+?)${LESS}\s*${ARG}\s*${LESS}(.+)$`, 's').exec(text)
+  const interval = new RegExp(String.raw`^${ARG}\s*\\in\s*(?:\\left)?\s*[([](.*),(.*?)(?:\\right)?\s*[)\]]$`, 's').exec(text)
+  const bounds = between ?? interval
+  if (!bounds) return null
+  const [low, high] = [constant(bounds[1]), constant(bounds[2])]
+  if (low === null || high === null || Math.abs(high - low - 2 * Math.PI) > 1e-9) return null
+  return low
+}
+
+/** Steps that spread the angles of several complex numbers evenly over the ways they can combine. */
+const SPREAD = [0.7548776662, 0.569840291, 0.430159709, 0.3247179572]
+
+/**
+ * A complex number of size 0.4 to 2.6, kept away from the cut of the branch
+ * in use. The angle of the `k`-th number at the `index`-th point follows an
+ * even spread from `offset`, so that a few points meet each way the angles
+ * can add up, as past π.
+ */
+function complexSample(random: () => number, branch: Branch, index: number, k: number, offset: number): Complex {
+  const size = 0.4 + 2.2 * random()
+  const turn = (offset + index * SPREAD[k % SPREAD.length]) % 1
+  const angle = branch + 0.15 + (2 * Math.PI - 0.3) * turn
+  return complex(size * Math.cos(angle), size * Math.sin(angle))
+}
+
+/** Whether two complex values are equal within a relative tolerance; null when they cannot be compared. */
+function equalComplex(left: Complex, right: Complex, tol: number): boolean | null {
+  const scale = Math.max(modulus(left), modulus(right))
+  if (!Number.isFinite(scale) || scale > 1e12) return null
+  return modulus(subtract(left, right)) <= tol * scale + 1e-10
+}
+
+const showComplex = (value: Complex): SampleValue => (Math.abs(value.im) <= 1e-12 * Math.max(1, Math.abs(value.re)) ? value.re : { ...value })
+
+/**
+ * Checks a step of complex math: the sides worked out at random complex
+ * values of z, w and ζ, and real ones of the other symbols. Functions with
+ * many values are taken on one branch; sides that differ only by a choice
+ * of branch are told apart from wrong ones.
+ */
+function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation) {
+  const [leftText, rightText] = [withConjugates(left.text), withConjugates(right.text)]
+  // Names applied to brackets must be functions the section defines, as `f(z) = z^2`.
+  const applied = new Set<string>()
+  const note = (name: string): void => void applied.add(name)
+  if (readSide(leftText, new Set(), note) === null || readSide(rightText, new Set(), note) === null) applied.clear()
+  for (const name of applied) {
+    const fact = knowledge.facts.get(name)
+    if (fact?.param === undefined || imaginaryIn(name, knowledge)) return null
+  }
+  const l = readSide(leftText, applied)
+  const r = readSide(rightText, applied)
+  if (!l || !r) return skip('unreadable', unreadablePart(leftText) ?? unreadablePart(rightText))
+  const free = (expr: Expr): Set<string> => new Set([...freeSymbols(knowledge, expr)].map(underBar).filter((name) => name !== 'i'))
+  if (swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
+  if (relation === '\\approx' && free(l).size > 0 && free(r).size > 0) return null
+  const tol = tolerance([left.text, right.text], relation === '\\approx')
+  const branch = knowledge.branch ?? PRINCIPAL
+
+  /** The symbols to give values to, and the facts to work out from them, in order. */
+  const plan = (useFacts: boolean): { base: string[]; derived: string[] } => {
+    const base = new Set<string>()
+    const derived: string[] = []
+    const visiting = new Set<string>()
+    const visit = (written: string): void => {
+      const name = underBar(written)
+      if (name === 'i' || derived.includes(name) || base.has(name) || applied.has(name)) return
+      const fact = useFacts ? knowledge.facts.get(name) : undefined
+      if (!fact || fact.param !== undefined || visiting.has(name)) {
+        base.add(name)
+        return
+      }
+      visiting.add(name)
+      for (const inner of symbolsIn(fact.expr)) visit(inner)
+      visiting.delete(name)
+      derived.push(name)
+    }
+    for (const name of [...symbolsIn(l), ...symbolsIn(r)]) visit(name)
+    for (const name of applied) {
+      const fact = knowledge.facts.get(name) as Fact
+      for (const inner of symbolsIn(fact.expr)) if (inner !== fact.param) visit(inner)
+    }
+    return { base: [...base], derived }
+  }
+  const conjugatedNames = new Set([...symbolsIn(l), ...symbolsIn(r)].map(conjugated).filter((name): name is string => name !== null))
+  const isComplexName = (name: string): boolean => COMPLEX_NAME.test(name) || conjugatedNames.has(name)
+
+  type Outcome = { kind: 'holds' } | { kind: 'fails'; sample: Sample | null; branch: boolean } | { kind: 'unknown' }
+  const run = (useFacts: boolean): Outcome => {
+    const { base, derived } = plan(useFacts)
+    if (base.some(isVectorName)) return { kind: 'unknown' }
+    const realNames = base.filter((name) => !isComplexName(name))
+    const complexNames = base.filter(isComplexName)
+    const offsets = complexNames.map(() => checker.random())
+    let valid = 0
+    let failed = 0
+    let byBranch = true
+    let sample: Sample | null = null
+    for (let index = 0; index < COMPLEX_SAMPLES * 3 && valid < COMPLEX_SAMPLES; index++) {
+      const values = new Map<string, Complex>()
+      const real = sampleValues(realNames, () => checker.random(), knowledge.ranges, { kind: 'mixed' }, index)
+      for (const [name, value] of real) values.set(name, complex(value as number))
+      for (const [k, name] of complexNames.entries()) values.set(name, complexSample(() => checker.random(), branch, index, k, offsets[k]))
+      const context: ComplexContext = { branch, multivalued: false }
+      let at: [Complex, Complex]
+      try {
+        checker.spend()
+        for (const name of derived) values.set(name, evaluateComplex((knowledge.facts.get(name) as Fact).expr, values, context))
+        // Functions the section defines, as `f(z) = z^2`, are worked out when applied.
+        const withFunctions = (expr: Expr): Complex => evaluateComplex(applyFunctions(expr), values, context)
+        at = [withFunctions(l), withFunctions(r)]
+      } catch (error) {
+        if (error instanceof EvalError) continue
+        if (error instanceof Exhausted) return { kind: 'unknown' }
+        throw error
+      }
+      const same = equalComplex(at[0], at[1], tol)
+      if (same === null) continue
+      valid++
+      if (same) continue
+      failed++
+      if (!context.multivalued || !differByBranch(at[0], at[1], tol)) byBranch = false
+      sample ??= {
+        values: [...values].filter(([name]) => base.includes(name)).map(([name, value]) => [name, showComplex(value)]),
+        left: showComplex(at[0]),
+        right: showComplex(at[1])
+      }
+    }
+    if (valid < 2) return { kind: 'unknown' }
+    if (failed === 0) return { kind: 'holds' }
+    // Principal values go wrong in part of the plane only, as Log(zw) where the arguments add past π.
+    return failed >= 2 && failed * 8 >= valid ? { kind: 'fails', sample, branch: byBranch } : { kind: 'holds' }
+  }
+  /** `f(w)` for a function the section defines: its formula with `w` put in. */
+  const applyFunctions = (expr: Expr): Expr => {
+    if (expr.kind === 'apply') {
+      const fact = knowledge.facts.get(expr.fn) as Fact
+      return substitute(fact.expr, fact.param as string, applyFunctions(expr.argument))
+    }
+    return mapChildren(expr, applyFunctions)
+  }
+
+  const withFacts = plan(true).derived.length > 0 || applied.size > 0
+  let outcome: Outcome = { kind: 'unknown' }
+  for (const useFacts of withFacts ? [false, true] : [false]) {
+    if (!useFacts && applied.size > 0) continue
+    outcome = run(useFacts)
+    if (outcome.kind === 'holds') return outcome
+  }
+  if (outcome.kind !== 'fails') return null
+  // An equation written earlier, as `|z| = 1`, may be what the step leans on.
+  const inPlay = new Set([...plan(true).base, ...plan(false).base])
+  const leansOn = knowledge.equations.some((equation) => {
+    // An equation that only gives a symbol its value is a fact, already put in.
+    if (equation.left.kind === 'symbol') {
+      const fact = knowledge.facts.get(equation.left.name)
+      if (fact && fact.param === undefined && JSON.stringify(fact.expr) === JSON.stringify(equation.right)) return false
+    }
+    return [...symbolsIn(equation.left), ...symbolsIn(equation.right)].some((name) => inPlay.has(underBar(name)))
+  })
+  if (leansOn) return null
+  // A condition such as `f(0) = 0`, not working.
+  if (isCondition(l, r, knowledge) || isCondition(r, l, knowledge)) return null
+  return outcome.branch ? { kind: 'branch' as const } : { kind: 'fails' as const, sample: outcome.sample }
+}
+
+/** `expr` with `value` put in for the symbol `name`. */
+function substitute(expr: Expr, name: string, value: Expr): Expr {
+  if (expr.kind === 'symbol') return expr.name === name ? value : expr
+  return mapChildren(expr, (inner) => substitute(inner, name, value))
+}
+
+/** `expr` with `change` made to each expression directly in it. */
+function mapChildren(expr: Expr, change: (inner: Expr) => Expr): Expr {
+  switch (expr.kind) {
+    case 'add':
+    case 'subtract':
+    case 'divide':
+    case 'multiply':
+      return { ...expr, left: change(expr.left), right: change(expr.right) }
+    case 'power':
+      return { ...expr, base: change(expr.base), exponent: change(expr.exponent) }
+    case 'negate':
+    case 'factorial':
+      return { ...expr, operand: change(expr.operand) }
+    case 'call':
+    case 'apply':
+      return { ...expr, argument: change(expr.argument) }
+    case 'root':
+      return { ...expr, index: change(expr.index), radicand: change(expr.radicand) }
+    default:
+      return expr
+  }
 }
 
 function skip(reason: SkipReason, detail?: string): { kind: 'skipped'; reason: SkipReason; detail?: string } {
@@ -1164,7 +1448,7 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
 function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[]): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
-  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5 })
+  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null })
   /** Works out `compute` with random values of its own, or takes it from the cache. */
   const cached = <T>(key: string, compute: () => T): T => {
     if (cache.has(key)) return cache.get(key) as T
@@ -1189,7 +1473,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       const outer = [...(item.outer ?? [0])].reverse().find((id) => known.has(id) && id !== section)
       const from = outer === undefined ? undefined : known.get(outer)
       knowledge = from
-        ? { facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten), context: from.context }
+        ? { ...from, facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten) }
         : fresh()
       last = null
     }
@@ -1205,6 +1489,16 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
 
     const context = `${knowledge.context}\u0001${item.latex}\u0001`
     knowledge.context = hashOf((item.given ? 'given:' : '') + item.latex, knowledge.context)
+    const written = expandMacros(item.latex)
+    if (COMPLEX_PLANE.test(written) || (imaginaryIn(written, knowledge) && !INDEX_I.test(written))) knowledge.complex = true
+    // `0 < \\arg z \\le 2\\pi` chooses the branch of the logarithm and of powers.
+    const branch = branchIn(expandMacros(item.latex))
+    if (branch !== null) {
+      knowledge.branch = branch
+      knowledge.complex = true
+      last = null
+      continue
+    }
     const ranges = rangesIn(item.latex)
     if (ranges) {
       for (const [name, range] of ranges) {
@@ -1220,7 +1514,10 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       last = null
       continue
     }
-    const { statements, links } = splitMath(item.latex)
+    // In complex math a line over a number is its conjugate, which `splitMath` would see through as
+    // it does `\\underline`: it is written as a bar, which takes the same room.
+    const source = isComplexMath(item.latex, knowledge) ? item.latex.replace(/\\overline(?![a-zA-Z])/g, '\\bar     ') : item.latex
+    const { statements, links } = splitMath(source)
     const report = !item.given && !item.ignored
     for (let s = 0; s < statements.length; s++) {
       const statement = statements[s]
@@ -1247,7 +1544,8 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           }
         }
         // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
-        const reach = pairs.length === 0 ? null : statement.sides.map((side) => outOfReachIn(side.text)).find((found) => found !== null)
+        const complexMath = isComplexMath(statement.sides.map((side) => side.text).join(' '), knowledge, item.latex)
+        const reach = pairs.length === 0 ? null : statement.sides.map((side) => outOfReachIn(side.text, complexMath)).find((found) => found !== null)
         if (reach) {
           skipped?.push({ from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to, reason: 'command', detail: reach })
           pairs.length = 0
@@ -1255,7 +1553,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         for (const [p, { left, right, relation }] of pairs.entries()) {
           // The sides are in the key: whether a line goes on from the one before changes what is compared.
           const verdict = cached(`${context}${s}:${p}\u0001${left.text}\u0001${relation}\u0001${right.text}`, () =>
-            checkStep(checker, knowledge, left, right, relation)
+            checkStep(checker, knowledge, left, right, relation, item.latex)
           )
           if (!verdict) continue
           if (verdict.kind === 'skipped') {
@@ -1264,7 +1562,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
             skipped?.push({ ...range, reason: verdict.reason, ...(verdict.detail === undefined ? {} : { detail: verdict.detail }) })
             continue
           }
-          if (verdict.kind === 'fails') {
+          if (verdict.kind === 'branch') {
+            findings.push({ kind: 'branch', ...at(right) })
+          } else if (verdict.kind === 'fails') {
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', sides: [left.text, right.text] })
           } else if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {
             findings.push({ kind: 'negative', ...at(right), names: verdict.names, section: item.section })

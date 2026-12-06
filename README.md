@@ -54,14 +54,15 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 ![A step marked wrong in a derivation, with a note giving values at which the two sides differ](docs/images/en/checking.png)
 
 - Each `=` in a chain of working is checked at random values against what you defined earlier in the problem. A step that is wrong, or only right for positive values, is marked with an example.
+- Working with complex numbers is checked too, with Log and Arg held to their principal values; where log or a power differs only by a choice of branch, you get a hint instead of a mark.
 - Give the basic symbols units, as `[v] = \mathrm{m/s}`, and every equation and sum is checked for units too.
-- Simplify, expand, factor, differentiate, integrate, solve and work with matrices through SymPy, with exact results written back into the note.
+- Simplify, expand, factor, differentiate, integrate, solve, take limits, residues and Taylor or Laurent series, and work with matrices through SymPy, with exact results written back into the note.
 
 ### Plots from the math you write
 
 ![A plot of a damped oscillation and its envelope, with sliders for the parameters](docs/images/en/plotting.png)
 
-A `` ```plot `` block draws what you write in it, as you would write it in math: graphs, parametric and polar curves, equations in x and y, vector fields and points. Parameters get sliders, and the values you settle on are written back into the note. Exported PDFs include the plots.
+A `` ```plot `` block draws what you write in it, as you would write it in math: graphs, parametric and polar curves, equations in x and y, vector fields, points, and complex functions by domain coloring or the picture of a grid. Parameters get sliders, and the values you settle on are written back into the note. Exported PDFs include the plots.
 
 ### Chemistry in the same notes
 

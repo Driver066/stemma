@@ -100,6 +100,8 @@ const GREEK: Record<string, string> = {
 
 /** A symbol's name as plain text: `\theta` as θ, `v _ { 0 }` as v₀ or v_0. */
 export function plainName(name: string): string {
+  // The axes of complex functions: Re z, Im w.
+  if (/^(?:Re|Im) /.test(name)) return name.slice(0, 3) + plainName(name.slice(3))
   const SUBSCRIPT: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' }
   // Commands become letters before spaces go, so that `\Delta x` reads Δx and not Deltax.
   // A dot is a dot above, as in θ̇: `\\dot { \\theta }` reads θ̇.
@@ -176,6 +178,10 @@ export function sceneSvg(scene: Scene): string {
     `<svg xmlns="http://www.w3.org/2000/svg" class="plot-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" ` +
       `role="img" overflow="hidden" ${FONT} font-size="11">`
   )
+  // Pictures go under the grid and the axes.
+  for (const shape of scene.shapes) {
+    if (shape.kind === 'image') parts.push(`<image href="${shape.href}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`)
+  }
   // Grid.
   const grid = [...frame.grid.x.map((x) => `M${r(x)} 0V${h}`), ...frame.grid.y.map((y) => `M0 ${r(y)}H${w}`)].join('')
   parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
@@ -189,8 +195,9 @@ export function sceneSvg(scene: Scene): string {
   parts.push(`<g fill="currentColor" font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
 
   for (const shape of scene.shapes) {
+    if (shape.kind === 'image') continue
     if (shape.kind === 'path') {
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`)
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="${shape.thin ? 1.2 : 2.2}" stroke-linejoin="round" stroke-linecap="round"/>`)
     } else if (shape.kind === 'arrows') {
       const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
       if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)

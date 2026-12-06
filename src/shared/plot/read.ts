@@ -1,6 +1,8 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
+import { conjugated } from '../check/complex'
 import { compile, PlotError } from './compile'
+import { notComplex } from './domain'
 
 /**
  * Reads a ```plot block of a note: one thing to draw per line, written as
@@ -16,6 +18,8 @@ import { compile, PlotError } from './compile'
  *     0 \le a \le 5              the slider's range
  *     x \in [0, 50]              what is shown; also t \in …, \theta \in …
  *     y = \sqrt{x}, 0 \le x \le 4   a graph over part of the axis only
+ *     w = \frac{z - 1}{z + 1}   a complex function, by domain coloring
+ *     w = z^2, \text{grid}      the picture of a grid of lines in the z-plane
  *     \dot x = v, \dot v = -x    a phase portrait: arrows of the flow, and
  *     \ddot\theta = -\sin\theta   the path through each point of the block
  *
@@ -74,6 +78,11 @@ export type Item =
   | (Drawn & { kind: 'implicit'; expr: Expr })
   | (Drawn & { kind: 'field'; x: Expr; y: Expr })
   | (Drawn & { kind: 'point'; x: Expr; y: Expr; label: string | null })
+  /**
+   * A complex function `w = f(z)`: by domain coloring over the z-plane, or
+   * with `grid` the lines Re z = c and Im z = c as f takes them into the w-plane.
+   */
+  | (Drawn & { kind: 'complex'; expr: Expr; variable: string; style: 'color' | 'grid'; name: string })
   /** A system `\dot u = f(u, v)`, `\dot v = g(u, v)`: its arrows in the plane of u and v. */
   | (Drawn & { kind: 'flow'; variables: [string, string]; rates: [Expr, Expr] })
   /** The path of the flow through a point, as time goes on and back. */
@@ -227,6 +236,16 @@ function loneName(text: string): string | null {
   return match ? symbolName(match[1]) : null
 }
 
+/** `z \in \mathbb{C}`: the block's z is a complex number. */
+const COMPLEX_PLANE = /^z\s*\\in\s*\\mathbb\s*\{?\s*C\s*\}?$/
+/** `\text{grid}` after a complex function: the picture of a grid, not domain coloring. */
+const GRID = /^\\(?:text|mathrm)\s*\{\s*grid\s*\}$/
+
+/** Whether a symbol is the variable of a complex function, i, or its conjugate: none needs a value. */
+function complexSymbol(name: string, variable: string): boolean {
+  return name === variable || name === 'i' || conjugated(name) === variable
+}
+
 /** A number as written: the slider writes the same form back. */
 const NUMBER = /^-?\s*\d*\.?\d+$/
 
@@ -306,10 +325,12 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
 
   // Functions first: every line reads `f(…)` as calling them.
   const functionNames = new Set<string>()
+  let complexPlane = false
   for (const line of lines) {
     const [main] = pieces(withoutComment(line))
     const definition = main && definitionOf(main.text)
     if (definition) functionNames.add(definition.name)
+    if (main && COMPLEX_PLANE.test(main.text)) complexPlane = true
   }
 
   const pending: Pending[] = []
@@ -321,6 +342,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     const parts = pieces(text)
     if (parts.length === 0) return
     const [main, ...rest] = parts
+    if (COMPLEX_PLANE.test(main.text) && rest.length === 0) return
     try {
       const range = readRange(main.text, functionNames)
       if (range && rest.length === 0) {
@@ -410,7 +432,38 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         if (!range) throw new ParseError('restriction', rest[0].text)
         return { from: range.from, to: range.to, line, pi: range.pi }
       }
+      // `w = f(z)`, or `f(z) = …` with i in it or after `z \in \mathbb{C}`: a complex function.
       const definition = definitionOf(main.text)
+      const assigned0 = splitAssignment(main.text)
+      const complexLine = ((): { expr: Expr; name: string } | null => {
+        if (definition && definition.variable === 'z') {
+          const body = spec.functions.get(definition.name)!.body
+          const imaginary = symbolsIn(body).some((symbol) => symbol === 'i' || conjugated(symbol) === 'z')
+          return complexPlane || imaginary ? { expr: body, name: definition.name } : null
+        }
+        if (assigned0 && loneName(assigned0.left) === 'w') {
+          const expr = parseExpr(assigned0.right, functionNames)
+          return symbolsIn(expr).includes('z') || symbolsIn(expr).some((symbol) => conjugated(symbol) === 'z') ? { expr, name: 'w' } : null
+        }
+        return null
+      })()
+      if (complexLine) {
+        const unknown = symbolsIn(complexLine.expr).filter((symbol) => !values.has(symbol) && !complexSymbol(symbol, 'z'))
+        if (unknown.length > 0) {
+          problem(line, { kind: 'unknown', symbols: unknown })
+          continue
+        }
+        const not = notComplex(complexLine.expr)
+        if (not) {
+          problem(line, { kind: 'unreadable', near: not })
+          continue
+        }
+        const grid = rest.some((piece) => GRID.test(piece.text))
+        const other = rest.find((piece) => !GRID.test(piece.text))
+        if (other) throw new ParseError('restriction', other.text)
+        spec.items.push({ kind: 'complex', line, latex, expr: complexLine.expr, variable: 'z', style: grid ? 'grid' : 'color', name: complexLine.name })
+        continue
+      }
       if (definition) {
         const fn = spec.functions.get(definition.name)!
         const unknown = unknownIn(fn.body, new Set([fn.variable]))
@@ -556,6 +609,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   }
   // What reads but cannot be worked out, as an integral without limits.
   spec.items = spec.items.filter((item) => {
+    if (item.kind === 'complex') return true
     const parts = item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]
     try {
       for (const part of parts) compile(part, spec.functions)
@@ -569,7 +623,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   const used = new Set<string>()
   const pendingNames: string[] = []
   const use = (expr: Expr): void => void pendingNames.push(...symbolsIn(expr))
-  for (const item of spec.items) for (const part of item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]) use(part)
+  for (const item of spec.items) {
+    const parts = item.kind === 'graph' || item.kind === 'implicit' || item.kind === 'complex' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]
+    parts.forEach(use)
+  }
   for (const fn of spec.functions.values()) use(fn.body)
   for (const range of spec.ranges.values()) [range.from, range.to].forEach(use)
   for (const item of spec.items) if ('restrict' in item && item.restrict) [item.restrict.from, item.restrict.to].forEach(use)
