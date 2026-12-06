@@ -101,9 +101,10 @@ const GREEK: Record<string, string> = {
 /** A symbol's name as plain text: `\theta` as θ, `v _ { 0 }` as v₀ or v_0. */
 export function plainName(name: string): string {
   const SUBSCRIPT: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' }
-  const compact = name.replace(/\s+/g, '')
+  // Commands become letters before spaces go, so that `\Delta x` reads Δx and not Deltax.
+  const compact = name.replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word).replace(/\s+/g, '')
   const [body, sub] = compact.split('_')
-  const base = body.replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word).replace(/[{}]/g, '').replace(/^vec/, '')
+  const base = body.replace(/[{}]/g, '').replace(/^vec/, '')
   if (sub === undefined) return base
   const inner = sub.replace(/[{}]/g, '').replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word)
   return base + (/^\d+$/.test(inner) ? inner.split('').map((d) => SUBSCRIPT[d]).join('') : `_${inner}`)
