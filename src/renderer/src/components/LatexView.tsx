@@ -4,6 +4,7 @@ import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
 import { buildFailed, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
 import type { BuildView } from '../latex/builds'
+import { mainKeys, showKeys } from '../../../shared/shortcuts'
 
 /**
  * The LaTeX view of the panel below the editors: how the last build went,
@@ -11,7 +12,7 @@ import type { BuildView } from '../latex/builds'
  * tool printed.
  */
 
-const BUILD_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
+const BUILD_KEY = showKeys(mainKeys('tex-build', window.stemma.platform), window.stemma.platform)
 
 function statusOf(build: BuildView): { text: string; state: string } {
   if (build.running) return { text: t('tex.building'), state: 'running' }

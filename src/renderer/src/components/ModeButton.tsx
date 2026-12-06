@@ -11,10 +11,13 @@ import { isTexFile } from '../../../shared/latex'
 import { buildFailed, buildOf, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
 import { showInPdf } from '../latex/sync'
 import { statusOf } from '../editor/registry'
+import { keysOf, mainKeys, showKeys } from '../../../shared/shortcuts'
 
-const RUN_KEY = window.stemma.platform === 'darwin' ? '⌘↩' : 'Ctrl+Enter'
-const SYNC_KEY = window.stemma.platform === 'darwin' ? '⌥⌘J' : 'Ctrl+Alt+J'
-const CHECK_KEY = window.stemma.platform === 'darwin' ? '⇧⌘↩' : 'Ctrl+Shift+Enter'
+const platform = window.stemma.platform
+/** The keys of the editor, as the buttons name them. */
+const RUN_KEY = showKeys(keysOf('run', platform)[0], platform)
+const SYNC_KEY = showKeys(mainKeys('tex-sync', platform), platform)
+const CHECK_KEY = showKeys(keysOf('check', platform)[0], platform)
 
 /** The Run and Check buttons for a Python or C++ file in front. */
 function RunButtons({ path }: { path: string }) {

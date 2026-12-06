@@ -46,7 +46,7 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 
 ## Plotting a formula
 
-Put the cursor on a formula of the note and choose Edit > Plot Math (⌥⌘P): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an empty plot block.
+Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, in Markdown > Math, or on a right-click): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an empty plot block.
 
 ## Export
 

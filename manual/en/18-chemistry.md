@@ -86,9 +86,9 @@ PDF export draws embedded structures and SMILES blocks as they are in the note.
 
 ## Significant figures
 
-Edit > Significant Figures in This Note turns on counting significant figures for the note (it writes `sigfigs: true` in its front matter, so it stays on). Sig figs then shows in the status bar; click it to turn it off. It is off unless turned on, since physics and math courses do not count them.
+Markdown > Math > Significant Figures in This Note (also on a right-click on math) turns on counting significant figures for the note (it writes `sigfigs: true` in its front matter, so it stays on). Sig figs then shows in the status bar; click it to turn it off. It is off unless turned on, since physics and math courses do not count them.
 
-With it on, Evaluate Math rounds each result as chemistry courses do:
+With it on, Work Out Result rounds each result as chemistry courses do:
 
 - A number with a decimal point, or with a unit after it, is measured: `2.50` has three figures, `0.0040` two, `25\,\mathrm{mL}` two. A whole number without a unit, such as the 2 of `2\pi r`, is exact, and so are constants.
 - Products, quotients, powers and roots keep the fewest figures of what goes in; sums and differences keep the last decimal place they all have.
@@ -159,7 +159,7 @@ It shows the line with the uncertainties of its slope and intercept, R², the st
 
 ## Units
 
-Units in math know what chemistry writes: `g`, `L`, `mL`, `mol`, `mmol`, `M` (mol/L), `atm`, `Torr`, `mmHg`, `bar`, `kJ/mol`, `kcal`, `cm^{-1}`, `Da` and `u`, with the prefixes k, m, u (micro), n and others. So Evaluate Math and the [unit check](08-checking.md#units) work for chemistry problems too. `pH` is not taken for a unit.
+Units in math know what chemistry writes: `g`, `L`, `mL`, `mol`, `mmol`, `M` (mol/L), `atm`, `Torr`, `mmHg`, `bar`, `kJ/mol`, `kcal`, `cm^{-1}`, `Da` and `u`, with the prefixes k, m, u (micro), n and others. So Work Out Result and the [unit check](08-checking.md#units) work for chemistry problems too. `pH` is not taken for a unit.
 
 ## Export
 
