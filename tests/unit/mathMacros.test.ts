@@ -52,8 +52,12 @@ describe('reading the definitions', () => {
     const { macros } = parseMathMacros(DEFINITIONS)
     expect(katexMacros(macros)['\\Hom']).toBe('\\operatorname{Hom}')
     const preamble = preambleLines(macros)
-    expect(preamble).toContain('\\DeclareMathOperator{\\Hom}{Hom}')
-    expect(preamble).toContain('\\DeclareMathOperator*{\\argmax}{arg\\,max}')
+    expect(preamble).toContain('\\renewcommand{\\Hom}{\\operatorname{Hom}}')
+    expect(preamble).toContain('\\renewcommand{\\argmax}{\\operatorname*{arg\\,max}}')
+    // One LaTeX already has is made over, not declared again.
+    expect(preambleLines(parseMathMacros('\\renewcommand{\\Re}{\\operatorname{Re}}').macros)).toBe(
+      '\\providecommand{\\Re}{}\n\\renewcommand{\\Re}{\\operatorname{Re}}'
+    )
     expect(preamble).toContain('\\renewcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}')
   })
 })
@@ -65,6 +69,20 @@ describe('writing math out', () => {
     expect(expandMacros('\\pair{u}{v}')).toBe('\\langle u, v \\rangle')
     // A longer command that starts the same is another command.
     expect(expandMacros('\\Real + \\Hom')).toBe('\\Real + \\operatorname{Hom}')
+  })
+
+  it('keeps an argument’s tokens apart from the command before or after it', () => {
+    setMathMacros('\\newcommand{\\sine}[1]{\\sin#1}\n\\newcommand{\\twice}[1]{#1x}')
+    expect(expandMacros('\\sine{x}')).toBe('\\sin x')
+    expect(expandMacros('\\sine{h}x')).toBe('\\sin h x')
+    expect(expandMacros('\\twice{\\alpha}')).toBe('\\alpha x')
+    expect(parseRelation('\\sine{x}').sides[0]).toMatchObject({ kind: 'call', fn: 'sin' })
+  })
+
+  it('reads units in commands of the user’s own', () => {
+    setMathMacros('\\newcommand{\\kg}{\\mathrm{kg}}\n\\newcommand{\\R}{\\mathbb{R}}')
+    expect(parseRelation('2\\kg').sides[0]).toMatchObject({ kind: 'multiply', right: { kind: 'unit' } })
+    expect(() => parseRelation('\\R + 2\\,\\mathrm{kg}')).not.toThrow(/unit/)
   })
 
   it('stops on definitions that never end', () => {
@@ -110,8 +128,8 @@ describe('export to LaTeX', () => {
 
   it('writes the user’s commands into the preamble', () => {
     const tex = noteToTex('$\\Hom(V, W)$', DEFAULT_TEX_PROFILES[0], { ...context, macros: DEFINITIONS })
-    expect(tex).toContain('\\DeclareMathOperator{\\Hom}{Hom}')
-    expect(tex.indexOf('\\DeclareMathOperator{\\Hom}{Hom}')).toBeLessThan(tex.indexOf('\\begin{document}'))
+    expect(tex).toContain('\\renewcommand{\\Hom}{\\operatorname{Hom}}')
+    expect(tex.indexOf('\\renewcommand{\\Hom}')).toBeLessThan(tex.indexOf('\\begin{document}'))
   })
 
   it('leaves out commands the profile already defines', () => {

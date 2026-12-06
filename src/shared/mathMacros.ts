@@ -133,12 +133,15 @@ export function katexMacros(macros: readonly MathMacro[]): Record<string, string
   return out
 }
 
-/** The definitions as lines of a LaTeX preamble. */
+/**
+ * The definitions as lines of a LaTeX preamble. Each is made with
+ * `\renewcommand` after an empty `\providecommand`, so that one LaTeX
+ * already has, as `\Re`, is made over rather than an error; operators too,
+ * as `\operatorname{Hom}`, which amsmath gives.
+ */
 export function preambleLines(macros: readonly MathMacro[]): string {
   return macros
     .map((macro) => {
-      const operator = /^\\operatorname(\*?)\{(.*)\}$/s.exec(macro.body)
-      if (operator && macro.params === 0) return `\\DeclareMathOperator${operator[1]}{${macro.name}}{${operator[2]}}`
       return `\\providecommand{${macro.name}}{}\n\\renewcommand{${macro.name}}${macro.params > 0 ? `[${macro.params}]` : ''}{${macro.body}}`
     })
     .join('\n')
@@ -207,7 +210,13 @@ export function expandMacros(latex: string, macros: ReadonlyMap<string, MathMacr
         end = arg.end
       }
       if (args.length < macro.params) continue
-      const body = macro.body.replace(/#(\d)/g, (_, digit: string) => args[Number(digit) - 1] ?? '')
+      // An argument keeps its own tokens: `\sin#1` of `x` is `\sin x`, not `\sinx`.
+      const body = macro.body.replace(/#(\d)/g, (written: string, digit: string, offset: number) => {
+        const arg = args[Number(digit) - 1] ?? ''
+        const before = /\\[a-zA-Z]+$/.test(macro.body.slice(0, offset)) && /^[a-zA-Z]/.test(arg) ? ' ' : ''
+        const after = /\\[a-zA-Z]+$/.test(arg) && /^[a-zA-Z]/.test(macro.body.slice(offset + written.length)) ? ' ' : ''
+        return before + arg + after
+      })
       // A space keeps `\R x` from running together as `\mathbb{R}x`, which reads the same anyway.
       out += text.slice(index, match.index) + (/[a-zA-Z]$/.test(body) && /^[a-zA-Z]/.test(text.slice(end)) ? `${body} ` : body)
       index = end
