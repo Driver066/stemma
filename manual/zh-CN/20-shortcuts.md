@@ -79,3 +79,7 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+F | 在网页里查找 |
 | Cmd+R | 刷新 |
 | Cmd+[ / Cmd+]（Windows 也可以用 Alt+Left / Alt+Right） | 后退 / 前进 |
+
+## 结构编辑器
+
+鼠标停在原子或键上时可以用 ChemDraw 的快捷键画图：`o` 是 OH，`n` 是 NH₂，`1` 加一根键，`2` 加 C=O，`3` 加苯基，`w` 变楔形键，等等。完整的表在[化学](18-chemistry.md#chemdraw-快捷键)。

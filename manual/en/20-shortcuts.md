@@ -79,3 +79,7 @@ The Run menu names F5 and F6 as the file in front does: Run File and Check Synta
 | Cmd+F | Find in the page |
 | Cmd+R | Reload |
 | Cmd+[ / Cmd+] (Windows also Alt+Left / Alt+Right) | Back / forward |
+
+## Structure editor
+
+With the pointer on an atom or a bond, ChemDraw's hotkeys draw: `o` OH, `n` NH₂, `1` a bond, `2` C=O, `3` a phenyl, `w` a wedge, and more. See [Chemistry](18-chemistry.md#chemdraws-hotkeys) for the whole table.

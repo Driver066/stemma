@@ -11,6 +11,7 @@ import { t, useLocale } from '../i18n'
 import { readStructureFile } from './indigo'
 import { ElectronToolbar } from './ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from './electronLayer'
+import type { HotkeyLayer } from './hotkeyLayer'
 import { fromBase64, structureFormat } from './structureFiles'
 import { show3d } from './viewer3d'
 import type { StructureFormat } from './structureFiles'
@@ -63,6 +64,7 @@ export function StructurePanel({ params, api }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const kept = useRef<Electrons | null>(null)
   const layer = useRef<ElectronLayer | null>(null)
+  const hotkeys = useRef<HotkeyLayer | null>(null)
   const [electrons, setElectrons] = useState<ElectronSettings | null>(null)
   /** What ChemDraw drew that saving here would lose, until a way on is picked: nothing is saved meanwhile. */
   const [held, setHeld] = useState(false)
@@ -141,6 +143,7 @@ export function StructurePanel({ params, api }: Props) {
     })
     return () => {
       removeSaver()
+      hotkeys.current?.dispose()
       // What is not saved yet is saved when the tab closes.
       if (pending.current !== null) {
         clearTimeout(pending.current)
@@ -204,6 +207,12 @@ export function StructurePanel({ params, api }: Props) {
           layer.current?.dispose()
           layer.current = new ElectronLayer(ketcher, root.current, kept.current, changed, (settings) => setElectrons({ ...settings }))
           setElectrons({ ...layer.current.current })
+        })
+        // ChemDraw's keys over an atom or a bond.
+        void import('./hotkeyLayer').then(({ HotkeyLayer }) => {
+          if (!root.current || ketcherRef.current !== ketcher) return
+          hotkeys.current?.dispose()
+          hotkeys.current = new HotkeyLayer(ketcher, root.current)
         })
       })
     ketcher.eventBus.on('CUSTOM_BUTTON_PRESSED', (name: string) => {

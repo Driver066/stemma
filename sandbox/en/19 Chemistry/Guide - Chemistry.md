@@ -19,6 +19,7 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 6. If you have ChemDraw, copy a drawing there and paste it into a note: it is saved as a .cdx file where pasted pictures go, and drawn.
 7. Rest the mouse on the SN2 picture and click Edit. The strip at the bottom right of the editor has the electrons: turn Lone pairs off and on, add a δ+ with its tool, and drag a curved arrow from a lone pair of the oxygen to the carbon. Move the bromine: the arrows and the pairs go with it. Back in the note, the picture shows them too.
 8. Open [[Aspirin.mol]] and turn Lone pairs on: a molfile cannot keep them, and the strip offers to save a copy as .ket.
+9. Open [[Hotkey practice.ket]] for ChemDraw's hotkeys. Rest the pointer on the carbon at the right end and press `1`, `1`, `2`, `o`: the chain grows, then gets a C=O, then an OH, each key going on from the atom just drawn. Rest it on a bond and press `2` for a double bond or `a` to fuse a benzene, or on an atom and press `y` for a Boc. ⌘Z takes back each key. The Chemistry chapter of the manual has the whole table.
 
 ## Calculations
 

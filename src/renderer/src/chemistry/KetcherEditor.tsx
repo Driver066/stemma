@@ -4,6 +4,9 @@ import 'ketcher-react/dist/index.css'
 import { StandaloneStructServiceProvider } from 'ketcher-standalone/dist/binaryWasm'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
+import { patchKetcher } from './ketcherPatches'
+
+patchKetcher()
 
 /** The Ketcher editor, loaded the first time a structure is opened. */
 
