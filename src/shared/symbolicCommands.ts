@@ -281,7 +281,7 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | MatrixComman
   if (command === 'definite' && !found.open) {
     // `\int f\,dx`, with the bounds asked for: the integral of f by x, between them.
     const integral = indefiniteIntegral(text, tree)
-    if (integral) return planDefinite(integral.integrand, integral.variable, integral.integrand)
+    if (integral) return planDefinite(integral.integrand, integral.variable, integral.integrand, names)
   }
   // What is written as an integral or a derivative already is worked out, not integrated or differentiated again.
   // Only that: `x + \int_0^1 t\,dt` is still integrated by x.
@@ -315,7 +315,7 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | MatrixComman
   const named = found.statement.length > 1 && !found.open ? /^([a-zA-Z]|\\[a-zA-Z]+)(?:_\{[^{}]*\}|_\w)?(\([^()]*\))?$/.exec(found.statement[0]) : null
   // A sum is integrated in brackets: `\int (x^2 + 1)\,dx`.
   const integrand = named ? found.statement[0] : tree.kind === 'add' || tree.kind === 'subtract' ? `\\left(${found.text}\\right)` : found.text
-  if (command === 'definite') return planDefinite(found.text, variable, integrand)
+  if (command === 'definite') return planDefinite(found.text, variable, integrand, names)
   return {
     op: command,
     exprs: read.sides,
@@ -341,8 +341,8 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | MatrixComman
  * Definite Integral of `text`, by `variable` when it is one of its symbols, written as
  * `\int_a^b integrand\,dx`, with the bounds that are given.
  */
-function planDefinite(text: string, variable: string | null, integrand: string): Plan | PlanError {
-  const read = readSymbolic(text)
+function planDefinite(text: string, variable: string | null, integrand: string, names?: MatrixNames): Plan | PlanError {
+  const read = readSymbolic(text, names)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
   // The variable written, as t of `\int a\,dt`, though the integrand has no t; a constant is integrated by x, as it is usually meant.

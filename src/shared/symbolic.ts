@@ -161,7 +161,7 @@ export function isMatrixName(latex: string): boolean {
 
 /** `\det`, `\operatorname{tr}` and `\operatorname{rank}` of a matrix written out, or of one named, with no brackets. */
 const MATRIX_FUNCTION = new RegExp(
-  String.raw`\\(det|operatorname\s*\{\s*(?:tr|rank)\s*\}|mathrm\s*\{\s*(?:tr|rank)\s*\})\s*(\\Xi_\{99\d\d\}|${MATRIX_NAME})`,
+  String.raw`\\(det|operatorname\s*\{\s*(?:tr|rank)\s*\}|mathrm\s*\{\s*(?:tr|rank)\s*\})\s*(\\Xi_\{99\d\d\}|${MATRIX_NAME})(\s*\^\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`,
   'g'
 )
 
@@ -193,9 +193,17 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
     return `^{${PLACEHOLDER(matrices.length - 1)}}`
   })
   // `\det A`, `\det\begin{pmatrix}…\end{pmatrix}` and `\operatorname{tr} A` of a matrix written out or named; those in brackets are read already.
-  text = text.replace(MATRIX_FUNCTION, (_, fn: string, operand: string) => {
+  text = text.replace(MATRIX_FUNCTION, (_, fn: string, operand: string, power: string | undefined) => {
     const placed = /^\\Xi_\{(99\d\d)\}$/.exec(operand)
-    const of: Tree = placed ? (matrices[Number(placed[1]) - 9900] as Tree) : { kind: 'symbol', name: symbolName(operand) }
+    let of: Tree = placed ? (matrices[Number(placed[1]) - 9900] as Tree) : { kind: 'symbol', name: symbolName(operand) }
+    // `\operatorname{tr} A^{-1}` is the trace of A^{-1}, not (tr A)^{-1}.
+    if (power) {
+      const exponent = power.replace(/^\s*\^\s*/, '').replace(/^\{([\s\S]*)\}$/, '$1').trim()
+      const at = /^\\Xi_\{(99\d\d)\}$/.exec(exponent)
+      const read = at ? null : parseRelation(exponent)
+      if (read && (read.sides.length !== 1 || read.relations.length > 0)) throw new ParseError('power', power)
+      of = { kind: 'power', base: of, exponent: at ? (matrices[Number(at[1]) - 9900] as Tree) : (read!.sides[0] as Tree) }
+    }
     const kind = fn.startsWith('det') ? 'det' : /rank/.test(fn) ? 'rank' : 'trace'
     matrices.push(kind === 'det' ? { kind: 'det', operand: of } : { kind: 'matrixFn', fn: kind, operand: of })
     return ` ${PLACEHOLDER(matrices.length - 1)} `
@@ -206,13 +214,21 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
   // `f(x)` is f of x, or f times x: what the two readings disagree on is not sent.
   const asProducts = parseRelation(text, [], { functions: new Set() })
   if (JSON.stringify(asProducts.sides) !== JSON.stringify(sides)) throw new ParseError('function', text.trim())
+  // What a placeholder stands for, with those in it put back too, as `\det(A)` in a cell of a matrix.
+  const restore = (tree: Tree): Tree => {
+    if (tree.kind === 'symbol' && typeof tree.name === 'string' && isPlaceholder(tree.name)) {
+      const found = matrices[Number(/99\d\d/.exec(tree.name.replace(/\s+/g, ''))![0]) - 9900]
+      return found === undefined ? tree : restore(found)
+    }
+    return mapTrees(tree, restore)
+  }
   const swap = (expr: Expr): Tree => {
     if (expr.kind === 'symbol' && isPlaceholder(expr.name)) {
       const index = Number(/99\d\d/.exec(expr.name.replace(/\s+/g, ''))![0]) - 9900
       const matrix = matrices[index]
       // One from math around this, as an operand of \bmod: whoever read that puts it back.
       if (matrix === undefined) return expr as Tree
-      return named(matrix, names)
+      return named(restore(matrix), names)
     }
     if (expr.kind === 'symbol' && names?.has(expr.name)) return names.get(expr.name) as Tree
     const copy: Tree = { ...expr }
@@ -270,10 +286,15 @@ function onlyTransposes(tree: Tree): boolean {
 function named(tree: Tree, names: MatrixNames | undefined): Tree {
   if (!names || names.size === 0) return tree
   if (tree.kind === 'symbol' && typeof tree.name === 'string' && names.has(tree.name)) return names.get(tree.name) as Tree
+  return mapTrees(tree, (child) => named(child, names))
+}
+
+/** A copy of tree with `change` done to each tree in it, the cells of a matrix too. */
+function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
   const copy: Tree = { ...tree }
   for (const [key, value] of Object.entries(tree)) {
-    if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? named(cell, names) : cell)) : isTree(each) ? named(each, names) : each))
-    else if (isTree(value)) copy[key] = named(value, names)
+    if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell) : cell)) : isTree(each) ? change(each) : each))
+    else if (isTree(value)) copy[key] = change(value)
   }
   return copy
 }

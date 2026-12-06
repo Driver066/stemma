@@ -316,6 +316,9 @@ describe('named matrices', () => {
       remove: 1
     })
     expect(planSymbolic('inverse', 'x^2', 'x^2', names)).toEqual({ error: 'noMatrix' })
+    // Definite Integral keeps the named matrices.
+    const diagonal = matrixNames(['A = \\begin{pmatrix} x & 0 \\\\ 0 & x \\end{pmatrix}'])
+    expect(planSymbolic('definite', '\\operatorname{tr}(A)', '\\operatorname{tr}(A)', diagonal)).toMatchObject({ exprs: [{ kind: 'matrixFn', operand: { kind: 'matrix' } }] })
     // Eigenvalues of a named matrix.
     expect(planSymbolic('eigen', 'A', 'A', names)).toMatchObject({ exprs: [{ kind: 'matrix' }] })
   })
@@ -505,6 +508,10 @@ describe('working out with SymPy', () => {
     expect(await latex({ op: 'simplify', exprs: [named('\\det A + \\operatorname{tr} A + \\operatorname{rank}(B)')] })).toBe('9')
     expect(await latex({ op: 'simplify', exprs: [named('A - 3 I')] })).toBe('\\begin{pmatrix}-1 & 1\\\\1 & -1\\end{pmatrix}')
     expect(await latex({ op: 'simplify', exprs: [named('\\det(A - \\lambda I)')] })).toBe('\\lambda^{2} - 4 \\lambda + 3')
+    // A function of a power is of the power; a function in a cell of a matrix is worked out.
+    expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{tr} A^{-1}')] })).toBe('\\frac{4}{3}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{rank} A^2 + \\operatorname{tr} A^T')] })).toBe('6')
+    expect(await latex({ op: 'simplify', exprs: [named('\\begin{pmatrix} \\det(A) & 0 \\\\ 0 & 1 \\end{pmatrix}')] })).toBe('\\begin{pmatrix}3 & 0\\\\0 & 1\\end{pmatrix}')
     expect(await ask({ op: 'simplify', exprs: [named('A + 2')] })).toMatchObject({ ok: false, unsupported: 'shape' })
     expect(await ask({ op: 'simplify', exprs: [named('B A')] })).toMatchObject({ ok: false, unsupported: 'shape' })
     const general = side('\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}')
