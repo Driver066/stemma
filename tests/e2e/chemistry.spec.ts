@@ -124,7 +124,7 @@ test('counts significant figures in a note that turns them on', async () => {
   await expect.poll(() => readFile('chem.md')).not.toContain('sigfigs')
 })
 
-test('works out ICE tables, reagent tables and calibration curves in a note', async () => {
+test('works out ICE tables, reagent tables, calibration curves and TLC plates in a note', async () => {
   await openNote(
     [
       '```ice',
@@ -146,6 +146,14 @@ test('works out ICE tables, reagent tables and calibration curves in a note', as
       'unknown: 0.150',
       '```',
       '',
+      '```tlc',
+      'solvent: 3:1 hexanes/EtOAc',
+      'front: 5.0 cm',
+      'SM: 2.1',
+      'co: 2.1, 3.4',
+      'product: 3.4',
+      '```',
+      '',
       'last line',
       ''
     ].join('\n')
@@ -160,6 +168,9 @@ test('works out ICE tables, reagent tables and calibration curves in a note', as
   const curve = panel().locator('.cm-chem-block .chem-calibration')
   await expect(curve.locator('svg')).toBeVisible()
   await expect(curve).toContainText(/R2\s*=\s*0\.99/)
+  const tlc = panel().locator('.cm-chem-block .chem-tlc')
+  await expect(tlc.locator('svg ellipse')).toHaveCount(4)
+  await expect(tlc.locator('tbody tr').nth(1)).toContainText('0.68')
 
   // A click shows the block's source, and what it works out to stays below while it is edited.
   await ice.click()

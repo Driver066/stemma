@@ -5590,6 +5590,40 @@ button.link-preview-title:hover { color: var(--accent); }
   height: auto;
 }
 
+.chem-tlc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: flex-start;
+}
+
+.chem-tlc-plate {
+  margin: 0;
+}
+
+.chem-tlc-plate svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.chem-tlc-plate figcaption {
+  margin-top: 2px;
+  color: var(--text-muted, #666);
+  font-size: 12px;
+  text-align: center;
+  max-width: 260px;
+}
+
+.chem-tlc-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+
 .chem-calibration-plot figcaption {
   margin-top: 2px;
   color: var(--text-muted, #666);

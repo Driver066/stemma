@@ -20,15 +20,24 @@ import { elementByNumber, elementBySymbol, valenceElectrons } from './element'
  * in degrees, counted from the right, anticlockwise.
  */
 
-export type MarkKind = 'pair' | 'electron' | 'plus' | 'minus' | 'partial-plus' | 'partial-minus'
+export type MarkKind = 'pair' | 'electron' | 'plus' | 'minus' | 'partial-plus' | 'partial-minus' | OrbitalKind
 
-export const MARK_KINDS: readonly MarkKind[] = ['pair', 'electron', 'plus', 'minus', 'partial-plus', 'partial-minus']
+/** Orbitals drawn on an atom: an s, a p's two lobes, an sp³ hybrid's big lobe and small one. */
+export type OrbitalKind = 'orbital-s' | 'orbital-p' | 'orbital-sp3'
+
+export const ORBITAL_KINDS: readonly OrbitalKind[] = ['orbital-s', 'orbital-p', 'orbital-sp3']
+
+export const MARK_KINDS: readonly MarkKind[] = ['pair', 'electron', 'plus', 'minus', 'partial-plus', 'partial-minus', ...ORBITAL_KINDS]
+
+export function isOrbital(kind: MarkKind): kind is OrbitalKind {
+  return kind.startsWith('orbital-')
+}
 
 export interface Mark {
   kind: MarkKind
   /** Degrees, from the right, anticlockwise. */
   angle: number
-  /** From the atom's middle, in bond lengths. */
+  /** From the atom's middle, in bond lengths: for an orbital, how far it reaches, the end of its lobe or its radius. */
   distance: number
   /** A lone pair counted and placed by itself, rather than by hand. */
   auto?: boolean
@@ -280,6 +289,11 @@ const SYMBOL_MARKS: Record<number, MarkKind[]> = {
 
 /** The symbol ChemDraw draws each mark as. */
 const MARK_SYMBOLS: Partial<Record<MarkKind, number>> = { pair: 0, electron: 1, plus: 4, minus: 5 }
+/** ChemDraw's names for the orbitals, shaded as Stemma draws them. */
+const ORBITAL_TYPE: Partial<Record<MarkKind, string>> = { 'orbital-s': 'sShaded', 'orbital-p': 'pShaded', 'orbital-sp3': 'hybridPlus' }
+/** Back from ChemDraw's names, plain, shaded, filled or of the other phase. */
+const orbitalKind = (type: string): OrbitalKind | null =>
+  type.startsWith('s') ? 'orbital-s' : type.startsWith('p') ? 'orbital-p' : type.startsWith('hybrid') ? 'orbital-sp3' : null
 
 /** The caption of a partial charge. */
 const PARTIAL_TEXT: Partial<Record<MarkKind, string>> = { 'partial-plus': 'δ+', 'partial-minus': 'δ−' }
@@ -365,6 +379,22 @@ export function fromChemDraw(drawing: ChemDrawDrawing): { electrons: Electrons; 
     const node = nearest(point, 1.2 * bond)
     if (node >= 0) mark(node, point, [sign === '+' ? 'partial-plus' : 'partial-minus'], 1.2)
   }
+  for (const orbital of drawing.orbitals) {
+    const kind = orbitalKind(orbital.type)
+    const from: Point = [orbital.from[0], -orbital.from[1]]
+    const node = nearest(from, 0.5 * bond)
+    if (!kind || node < 0) continue
+    const tip: Point = [orbital.to[0], -orbital.to[1]]
+    const center = atoms[node].at
+    const atom = electrons.atoms[entry(node)]
+    atom.manual = true
+    atom.marks.push({
+      kind,
+      angle: roundTo(normal((Math.atan2(tip[1] - center[1], tip[0] - center[0]) * 180) / Math.PI), 1),
+      distance: roundTo(Math.min(1.5, Math.max(0.12, distanceTo(tip, node) / bond)), 3)
+    })
+    marks++
+  }
   const arcs: ChemDrawArc[] = []
   for (const arc of drawing.arcs) {
     const tail: Point = [arc.tail[0], -arc.tail[1]]
@@ -434,7 +464,7 @@ function chemDrawMarks(cdxml: string, electrons: Electrons): ChemDrawMarks {
   const { atoms, frame } = structureOf(drawing)
   const bond = frame.bond
   const matches = matchAtoms(electrons, atoms, frame)
-  const result: ChemDrawMarks = { symbols: [], texts: [], arcs: [] }
+  const result: ChemDrawMarks = { symbols: [], texts: [], arcs: [], orbitals: [] }
   /** Back to the page, from bond lengths with y up. */
   const page = (p: Point): Point => [p[0] * bond, -p[1] * bond]
   const placed: (PlacedAtom | null)[] = electrons.atoms.map((atom, i) => {
@@ -462,6 +492,8 @@ function chemDrawMarks(cdxml: string, electrons: Electrons): ChemDrawMarks {
       }
       const caption = PARTIAL_TEXT[item.kind]
       if (caption) result.texts.push({ text: caption, at: where })
+      const orbital = ORBITAL_TYPE[item.kind]
+      if (orbital) result.orbitals.push({ type: orbital, from: page(node.at), to: where })
     }
   })
   for (const arrow of electrons.arrows) {
@@ -511,6 +543,7 @@ function traces(drawing: ChemDrawDrawing): [string, number, number][] {
   for (const symbol of drawing.symbols) if (SYMBOL_MARKS[symbol.type]) items.push([`s${symbol.type}`, symbol.at])
   for (const text of drawing.texts) if (PARTIAL.test(text.text)) items.push([text.text.replace(/\s|−/g, (c) => (c === '−' ? '-' : '')), text.at])
   for (const arc of drawing.arcs) items.push(['tail', arc.tail], ['head', arc.head])
+  for (const orbital of drawing.orbitals) items.push([`o${orbital.type}`, orbital.to])
   return items.map(([kind, at]) => {
     let near: Point = [0, 0]
     let best = Infinity
@@ -643,6 +676,9 @@ export function freeAngles(taken: readonly number[], count: number): number[] {
 
 /** How far a mark sits from the atom's middle, for an atom with a label shown or a bare corner of the skeleton. */
 export function defaultDistance(kind: MarkKind, labelled: boolean): number {
+  if (kind === 'orbital-s') return 0.4
+  if (kind === 'orbital-p') return 0.75
+  if (kind === 'orbital-sp3') return 0.8
   if (kind === 'partial-plus' || kind === 'partial-minus') return labelled ? 0.55 : 0.4
   if (kind === 'plus' || kind === 'minus') return labelled ? 0.48 : 0.3
   return labelled ? 0.36 : 0.2
@@ -785,6 +821,37 @@ function fixed(value: number): string {
   return String(Math.round(value * 100) / 100)
 }
 
+/** A lobe from the nucleus at the origin out to `length` along x, `width` across at its widest: a teardrop. */
+function lobePath(length: number, width: number): string {
+  const f = (value: number): string => fixed(value)
+  return (
+    `M0 0C${f(length * 0.2)} ${f(width * 0.95)} ${f(length * 1.04)} ${f(width * 0.9)} ${f(length)} 0` +
+    `C${f(length * 1.04)} ${f(-width * 0.9)} ${f(length * 0.2)} ${f(-width * 0.95)} 0 0Z`
+  )
+}
+
+/**
+ * An orbital on the page, round the atom at `nucleus`, reaching out to `tip`: an s as a circle, a p as two lobes, the one
+ * toward the tip shaded for its phase, an sp³ hybrid as a big shaded lobe and a small one behind.
+ */
+function orbitalSvg(kind: OrbitalKind, nucleus: Point, tip: Point, scale: number, color: string): string {
+  const reach = Math.hypot(tip[0] - nucleus[0], tip[1] - nucleus[1])
+  const stroke = `stroke="${color}" stroke-width="${fixed(LINE * scale * 0.8)}"`
+  if (kind === 'orbital-s') {
+    return `<circle cx="${fixed(nucleus[0])}" cy="${fixed(nucleus[1])}" r="${fixed(reach)}" fill="${color}" fill-opacity="0.12" ${stroke}/>`
+  }
+  const degrees = (Math.atan2(tip[1] - nucleus[1], tip[0] - nucleus[0]) * 180) / Math.PI
+  const turn = `transform="translate(${fixed(nucleus[0])} ${fixed(nucleus[1])}) rotate(${fixed(degrees)})"`
+  const back = kind === 'orbital-p' ? reach : reach * 0.32
+  const width = reach * (kind === 'orbital-p' ? 0.36 : 0.42)
+  return (
+    `<g ${turn}>` +
+    `<path d="${lobePath(reach, width)}" fill="${color}" fill-opacity="0.3" ${stroke}/>` +
+    `<path d="${lobePath(back, kind === 'orbital-p' ? width : width * 0.45)}" transform="rotate(180)" fill="none" ${stroke}/>` +
+    `</g>`
+  )
+}
+
 /** The marks and arrows as SVG elements, drawn on the page by `options.place`. */
 export function electronsSvg(atoms: readonly (PlacedAtom | null)[], arrows: readonly MechanismArrow[], options: DrawOptions): string {
   const { place, scale } = options
@@ -828,6 +895,10 @@ export function electronsSvg(atoms: readonly (PlacedAtom | null)[], arrows: read
         let d = `M${fixed(x - s)} ${cy}H${fixed(x + s)}`
         if (mark.kind === 'plus') d += `M${cx} ${fixed(y - s)}V${fixed(y + s)}`
         shapes.push(`<path d="${d}" stroke="${color}" stroke-width="${stroke}" fill="none"/>`)
+      } else if (isOrbital(mark.kind)) {
+        // Taken hold of only by the handle at its end, so that the atoms and bonds under it can still be clicked.
+        const drawn = orbitalSvg(mark.kind, place(atom.at), place(center), scale, color)
+        shapes.push(options.interactive ? `<g pointer-events="none">${drawn}</g>` : drawn)
       } else {
         const [cx, cy] = at(center)
         const size = TEXT * scale
@@ -875,7 +946,12 @@ export function electronsExtent(
     points.push([p[0] - r, p[1] - r], [p[0] + r, p[1] + r])
   }
   for (const atom of atoms)
-    if (atom) for (const mark of atom.marks) reach(markPoint(atom, mark), mark.kind.startsWith('partial') ? TEXT * 0.8 : CIRCLE + LINE)
+    if (atom)
+      for (const mark of atom.marks) {
+        // An orbital reaches as far on every side of the nucleus as its lobe does, at most: a p's other lobe as far.
+        if (isOrbital(mark.kind)) reach(atom.at, mark.distance + LINE)
+        else reach(markPoint(atom, mark), mark.kind.startsWith('partial') ? TEXT * 0.8 : CIRCLE + LINE)
+      }
   for (const arrow of arrows) {
     const shape = arrowShape(atoms, arrow)
     if (!shape) continue

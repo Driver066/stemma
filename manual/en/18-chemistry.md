@@ -61,12 +61,13 @@ What Ketcher does not draw is on the strip at the bottom right of the editor:
 - **Lone pairs** shows the lone pairs of every atom, counted from its valence electrons, its charge, its bonds and its hydrogens: two on the oxygen of an alcohol, three on a halide, none on most carbons. The button beside it draws each pair as two dots or as a bar.
 - The lone pair tool adds a pair to the atom clicked, or takes away the pair clicked; the single electron tool adds one electron, for a radical or a Lewis symbol. Then the atom keeps the pairs as placed, and is no longer counted.
 - ⊕ and ⊖ add a circled charge, and δ+ and δ− a partial charge, to the atom clicked; click again to take it away. A circled charge counts as the atom's charge when none is set on the atom itself.
+- The s, p and sp³ tools draw an orbital on the atom clicked, for a picture of bonding: an s as a shaded sphere, a p as two lobes, an sp³ as one big lobe with its small back lobe. A p goes up first, and across if one is already up; an atom can have several p and sp³ orbitals. With no tool picked, drag the end of a lobe to turn it or make it longer, or the edge of an s to make it bigger.
 - The curved arrow draws an arrow for a mechanism: drag from a lone pair, a bond or an atom to an atom or a bond. The fishhook arrow is the same for one electron. Each end stays on what it was dragged from and to, so the arrows follow the atoms when they move.
 - With no tool picked, drag a pair, an electron or a charge to move it around its atom. Click an arrow to pick it and drag the dot in its middle to bend it. Delete takes away what is picked, the eraser what is clicked, and ⌘Z or Ctrl+Z takes back a change.
 
 They are saved in `.ket` and `.cdxml` files, and drawn in the note's picture and its PDF. A `.mol`, `.rxn`, `.sdf` or `.cdx` file cannot keep them: the strip says so, with a button that saves a copy as `.ket` (or `.cdxml` for a `.cdx`).
 
-A `.cdxml` file works both ways with ChemDraw. Lone pairs, electrons and charges drawn in ChemDraw, its curved arrows and its δ+ and δ− show up when the file opens here, ready to move or erase; Ketcher alone would leave them out. Saved here, they are written as ChemDraw's own symbols, arcs and captions, so ChemDraw shows them too; ChemDraw draws arcs of a quarter, a third, a half or three quarters of a turn only, so an arrow's bow may change a little there. Changed in ChemDraw and opened here again, the file shows what ChemDraw has.
+A `.cdxml` file works both ways with ChemDraw. Lone pairs, electrons and charges drawn in ChemDraw, its curved arrows, its δ+ and δ− and its s, p and hybrid orbitals show up when the file opens here, ready to move or erase; Ketcher alone would leave them out. Saved here, they are written as ChemDraw's own symbols, arcs and captions, so ChemDraw shows them too; ChemDraw draws arcs of a quarter, a third, a half or three quarters of a turn only, so an arrow's bow may change a little there. Changed in ChemDraw and opened here again, the file shows what ChemDraw has.
 
 A `.cdx` file cannot keep them. When one with ChemDraw's lone pairs or charges opens, the strip says so and nothing is saved until you choose: **Save a copy as .cdxml and edit that**, leaving the ChemDraw file as it was, or **Edit this file anyway**.
 
@@ -216,6 +217,23 @@ unknown: 0.150, 0.153, 0.149
 ````
 
 It shows the line with the uncertainties of its slope and intercept, R², the standard deviation about the line, a plot of the standards, the line and the unknowns, and each unknown's x with its standard uncertainty. Several measurements of one unknown on its line are averaged; name unknowns as `unknown A:`, `unknown B:`.
+
+## TLC plates
+
+A `tlc` code block draws a thin-layer chromatography plate and works out the Rf of each spot:
+
+````markdown
+```tlc
+solvent: 3:1 hexanes/EtOAc
+front: 5.0 cm
+SM: 2.1
+co: 2.1, 3.4
+product: 3.4, 1.0 faint
+stain: UV, then KMnO4
+```
+````
+
+`front` is how far the solvent ran from the line the lanes were spotted on, and each lane how far its spots ran, in the same unit. Without a front, the numbers are taken as Rf. Spots with the same Rf in different lanes are drawn in the same colour, as a co-spot shows them. Add `faint` to a spot for a pale one, or `streak` for one that tails. The Chemistry button of the format bar has TLC Plate.
 
 ## Units
 

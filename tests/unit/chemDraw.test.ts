@@ -145,6 +145,40 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     expect(back.electrons!.arrows[0].bend).toBeCloseTo(Math.tan(Math.PI / 6), 1)
   })
 
+  test('take orbitals to ChemDraw and back: an s round the atom, a p and an sp³ lobe the way they point', async () => {
+    const indigo = await load()
+    const { structure, electrons } = splitElectrons('sn2.cdxml', SN2)
+    electrons!.atoms[1].marks.push(
+      { kind: 'orbital-s', angle: 0, distance: 0.4 },
+      { kind: 'orbital-p', angle: 90, distance: 0.75 },
+      { kind: 'orbital-sp3', angle: 200, distance: 0.8 }
+    )
+    const written = indigo.convert(indigo.convert(structure, 'ket', new indigo.MapStringString()), 'cdxml', new indigo.MapStringString())
+    const text = joinElectrons('sn2.cdxml', written, electrons).replace(/<!-- stemma-electrons[\s\S]*?-->/, '')
+    const drawing = readCdxml(text)
+    expect(drawing.orbitals.map((orbital) => orbital.type)).toEqual(['sShaded', 'pShaded', 'hybridPlus'])
+    // As ChemDraw keeps them: the end of the lobe first, then the middle, here the carbon.
+    const box = /BoundingBox="([^"]+)" GraphicType="Orbital" OrbitalType="pShaded"/.exec(text)![1].split(' ').map(Number)
+    expect(box[3] - box[1]).toBeGreaterThan(5)
+    // Each from the carbon's middle.
+    const carbon = drawing.nodes.find((node) => node.element === 6)!
+    for (const orbital of drawing.orbitals) expect(orbital.from).toEqual(carbon.at.map((v) => Math.round(v * 100) / 100))
+    const back = splitElectrons('sn2.cdxml', text).electrons!
+    const methyl = back.atoms.find((atom) => atom.label === 'C')!
+    expect(
+      methyl.marks
+        .filter((mark) => mark.kind.startsWith('orbital'))
+        .map((mark) => [mark.kind, Math.round(mark.angle), Math.round(mark.distance * 100) / 100])
+    ).toEqual([
+      ['orbital-s', 0, 0.4],
+      ['orbital-p', 90, 0.75],
+      ['orbital-sp3', 200, 0.8]
+    ])
+    // Ketcher is not given them, and saving again writes one of each.
+    expect(splitElectrons('sn2.cdxml', text).structure).not.toContain('Orbital')
+    expect(readCdxml(joinElectrons('sn2.cdxml', text, back)).orbitals).toHaveLength(3)
+  })
+
   test('are read again from ChemDraw once it has changed them, not from Stemma’s note', () => {
     const { electrons } = splitElectrons('sn2.cdxml', SN2)
     const saved = joinElectrons('sn2.cdxml', SN2, electrons)

@@ -52,6 +52,20 @@ export interface ChemDrawArc {
   middle?: Point
 }
 
+/**
+ * An orbital of ChemDraw's: its kind, as ChemDraw names it, from the nucleus to the end of its lobe, or to the edge of
+ * an s orbital. ChemDraw's box holds the two the other way round: the end first, then the middle, about which it turns
+ * the orbital and round which it draws an s.
+ */
+export interface ChemDrawOrbital {
+  type: string
+  from: Point
+  to: Point
+}
+
+/** The orbitals Stemma draws, by ChemDraw's names: the plain ones and those shaded or filled. A plain s has no name. */
+export const ORBITAL_TYPES = /^(?:(s|p|hybridPlus|hybridMinus)(Shaded|Filled)?)?$/
+
 export interface ChemDrawDrawing {
   /** The atoms of the structure, not those inside an abbreviation. */
   nodes: ChemDrawNode[]
@@ -60,6 +74,7 @@ export interface ChemDrawDrawing {
   symbols: ChemDrawSymbol[]
   texts: ChemDrawText[]
   arcs: ChemDrawArc[]
+  orbitals: ChemDrawOrbital[]
   /** The bond length the file says it draws with, if it says. */
   bondLength?: number
 }
@@ -128,7 +143,7 @@ const TAG = /<(\/?)([A-Za-z][\w:-]*)([^>]*?)(\/?)>/g
 
 /** The structure of a .cdxml file, with the symbols, captions and curved arrows ChemDraw drew beside it. */
 export function readCdxml(text: string): ChemDrawDrawing {
-  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [] }
+  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [], orbitals: [] }
   const bondLength = Number(attributes(/<CDXML\b([^>]*)>/.exec(text)?.[1] ?? '').BondLength)
   if (bondLength > 0) drawing.bondLength = bondLength
   const stack: string[] = []
@@ -170,6 +185,9 @@ export function readCdxml(text: string): ChemDrawDrawing {
         drawing.symbols.push(found)
         if (!empty) symbol = found
       }
+    } else if (name === 'graphic' && values.GraphicType === 'Orbital' && ORBITAL_TYPES.test(values.OrbitalType ?? '')) {
+      const box = numbers(values.BoundingBox)
+      if (box.length >= 4) drawing.orbitals.push({ type: values.OrbitalType || 's', from: [box[2], box[3]], to: [box[0], box[1]] })
     } else if (name === 'represent' && symbol && values.object !== undefined) {
       // ChemDraw's tie of a symbol to its atom.
       symbol.node = Number(values.object)
@@ -303,6 +321,8 @@ export interface ChemDrawMarks {
   /** Symbols, each with a point on the way out from its atom, which ChemDraw turns it by, and the atom's id. */
   symbols: { type: number; from: Point; to: Point; node?: number }[]
   texts: ChemDrawText[]
+  /** Orbitals, from the nucleus to the end of the lobe or the edge, and ChemDraw's name for each. */
+  orbitals: ChemDrawOrbital[]
   /** Arcs round `center`, from `tail` to `head`, `sweep` degrees: positive anticlockwise on the page, as ChemDraw counts. */
   arcs: { tail: Point; head: Point; center: Point; radius: number; sweep: number; electrons: 1 | 2; barb: 'left' | 'right' }[]
 }
@@ -322,6 +342,7 @@ export function withoutMarks(text: string): string {
     const inNode = stack.includes('n')
     const ours =
       (name === 'graphic' && values.GraphicType === 'Symbol' && MARK_SYMBOLS.has(symbolType(values.SymbolType))) ||
+      (name === 'graphic' && values.GraphicType === 'Orbital' && ORBITAL_TYPES.test(values.OrbitalType ?? '')) ||
       (name === 'arrow' && values.AngularSize !== undefined) ||
       // The older arc ChemDraw keeps beside each curved arrow, for older versions of itself, which would stay with the arrow gone.
       (name === 'graphic' && values.GraphicType === 'Arc' && values.SupersededBy !== undefined) ||
@@ -343,7 +364,7 @@ export function withoutMarks(text: string): string {
 /** The text of a .cdxml file with these marks drawn in it as ChemDraw's own, in place of any it had. */
 export function withMarks(text: string, marks: ChemDrawMarks): string {
   const bare = withoutMarks(text)
-  if (marks.symbols.length + marks.texts.length + marks.arcs.length === 0) return bare
+  if (marks.symbols.length + marks.texts.length + marks.arcs.length + marks.orbitals.length === 0) return bare
   const end = bare.lastIndexOf('</page>')
   if (end < 0) return bare
   let id = Math.max(0, ...[...bare.matchAll(/\bid="(\d+)"/g)].map((match) => Number(match[1])))
@@ -357,6 +378,9 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
     const opening = `<graphic id="${next()}" BoundingBox="${point(from)} ${point(to)}" GraphicType="Symbol" SymbolType="${name(type)}"`
     // A lone pair or an electron tied to its atom moves with it in ChemDraw.
     lines.push(node !== undefined && type <= 1 ? `${opening}><represent object="${node}" attribute="Radical"/></graphic>` : `${opening}/>`)
+  }
+  for (const { type, from, to } of marks.orbitals) {
+    lines.push(`<graphic id="${next()}" BoundingBox="${point(to)} ${point(from)}" GraphicType="Orbital" OrbitalType="${type}"/>`)
   }
   for (const { text: caption, at } of marks.texts) {
     // Ten points high, about as wide: p is where its baseline starts.
@@ -412,7 +436,7 @@ function signed(view: DataView, at: number, size: number): number {
 export function readCdx(bytes: Uint8Array): ChemDrawDrawing | null {
   if (bytes.length < CDX_START || String.fromCharCode(...bytes.subarray(0, 8)) !== CDX_HEADER) return null
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [] }
+  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [], orbitals: [] }
   type Open = { tag: number; id: number; values: Map<number, [number, number]> }
   const stack: Open[] = []
   const byId = new Map<number, number>()
