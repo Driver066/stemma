@@ -257,6 +257,14 @@ test('takes the values of the section, or of the whole file when the settings sa
   await scope('This section')
 })
 
+test('works out math in a block whose closing dollars are not typed yet', async () => {
+  await openNote('$m = 2$\n\n$$\nm + 1 =')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2$\n\n$$\nm + 1 = 3')
+})
+
 test('checks an equation with units in a quote, and says why math cannot be worked out', async () => {
   const note = '$3\\,\\mathrm{furlong} =$\n\n> [!formula]\n> $$\n> 2\\,\\mathrm{s} = 2\\,\\mathrm{s}\n> $$'
   await openNote(note)

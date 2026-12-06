@@ -206,8 +206,10 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
+    // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
+    const joined = statement.relations.findIndex((relation) => !GIVING.has(relation))
     const sides = statement.sides
-      .slice(1)
+      .slice(1, joined === -1 ? undefined : joined + 1)
       .map((side) => readSide(side.text))
       .filter((side): side is Expr => side !== null)
       .reverse()
@@ -228,13 +230,20 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
 export function quantitiesIn(math: readonly string[]): Known {
   const values = new Map<string, number>()
   const units = new Map<string, Dimension>()
-  /** Units given alone, as `[m] = \mathrm{kg}`. */
-  const declared = new Map<string, Dimension>()
+  /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
+  const declared = new Map<string, { dimension: Dimension; scale: number }>()
   for (const latex of math) {
     const declaration = declarationIn(latex)
     if (declaration) {
+      const unit = readSide(declaration.unit)
+      let scale = 1
+      try {
+        if (unit) scale = Number(evaluate(unit, new Map()))
+      } catch {
+        // A unit the evaluator does not know is taken as it is.
+      }
       for (const name of declaration.names) {
-        declared.set(name, declaration.dimension)
+        declared.set(name, { dimension: declaration.dimension, scale: Number.isFinite(scale) && scale !== 0 ? scale : 1 })
         units.set(name, declaration.dimension)
       }
       continue
@@ -259,8 +268,11 @@ export function quantitiesIn(math: readonly string[]): Known {
             if (!(error instanceof DimensionError)) throw error
           }
         }
+        // A value without a unit is in the unit given alone, as `E = 2` after `[E] = \mathrm{eV}`.
+        const alone = declared.get(name)
+        if (alone && !hasUnit(side, units)) value *= alone.scale
         values.set(name, value)
-        dimension ??= declared.get(name) ?? null
+        dimension ??= alone?.dimension ?? null
         if (dimension) units.set(name, dimension)
         else units.delete(name)
         break

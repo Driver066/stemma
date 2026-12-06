@@ -24,13 +24,22 @@ export function scoped(items: readonly MathItem[], scope: ValueScope): MathItem[
   })
 }
 
+/** Where a place in a note is: its section, and the sections around it, as `MathItem` has them. */
+export interface Place {
+  section: number
+  outer?: readonly number[]
+}
+
 /**
- * The math before the formula at `pos` that it can use: of its section, and
+ * The math before `pos` that a formula there can use: of its section, and
  * of the sections around it, as `checkMath` carries what they know into it.
+ * The place is that of the last math at or before `pos`, unless `place`
+ * says where `pos` is, as for a plot block between formulas.
  */
-export function visibleBefore(items: readonly MathItem[], pos: number): MathItem[] {
-  const at = items.findLast((item) => item.from <= pos)
+export function visibleBefore(items: readonly MathItem[], pos: number, place?: Place): MathItem[] {
+  const at = place ?? items.findLast((item) => item.from <= pos)
   if (!at) return []
+  const end = place ? pos : (at as MathItem).from
   const sections = new Set([at.section, ...(at.outer ?? [0])])
-  return items.filter((item) => item.from < at.from && sections.has(item.section))
+  return items.filter((item) => item.from < end && sections.has(item.section))
 }

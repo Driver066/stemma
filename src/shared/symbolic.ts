@@ -1,6 +1,7 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
+import type { Place } from './check/scope'
 import type { Expr } from './formulas/expression'
 
 /**
@@ -204,9 +205,9 @@ export function tidyLatex(latex: string): string {
  * formula at `pos` can use; see `visibleBefore`. Pass the items as the
  * value scope reads them.
  */
-export function positiveBefore(items: readonly MathItem[], pos: number): string[] {
+export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
-  for (const item of visibleBefore(items, pos)) {
+  for (const item of visibleBefore(items, pos, place)) {
     const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
     const name = match ? symbolName(match[1]) : ''
     if (name && !names.includes(name)) names.push(name)

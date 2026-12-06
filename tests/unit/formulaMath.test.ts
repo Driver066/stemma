@@ -294,6 +294,11 @@ describe('calculate', () => {
     // A unit given alone, as the unit check reads it, goes with a plain number.
     const declared = quantitiesIn(['[m] = \\mathrm{kg}', 'm = 2', 'g = 9.8\\,\\mathrm{m/s^2}'])
     expect(evaluateMath('m g =', declared)).toMatchObject({ kind: 'value', text: ' 19.6\\,\\mathrm{N}' })
+    // Of a unit given alone, its size counts too: 2 eV is 3.2e-19 J.
+    expect(quantitiesIn(['[E] = \\mathrm{eV}', 'E = 2']).values.get('E')).toBeCloseTo(3.204e-19, 22)
+    // Only what an = joins to the symbol is its value.
+    expect(quantitiesIn(['x = 2 < 3']).values.get('x')).toBe(2)
+    expect(quantitiesIn(['x = 2 \\ne 3']).values.get('x')).toBe(2)
     // Units written in \\text still count.
     expect(quantitiesIn(['v = 3 \\text{ m/s}']).units.has('v')).toBe(true)
   })

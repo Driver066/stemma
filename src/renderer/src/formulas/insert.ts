@@ -6,7 +6,7 @@ import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
-import { mathItems } from '../editor/noteMath'
+import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
 import { insertExpansion } from '../editor/snippets/tabstops'
@@ -86,7 +86,9 @@ export function evaluateAtCursor(
     .split('\\\\')
     .pop()!
     .replace(/&/g, '')
-  const before = visibleBefore(scoped(mathItems(state), scope), math.from).map((item) => item.latex)
+  // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
+  const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
+  const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
   const result = evaluateMath(source, quantitiesIn(before))
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null }
   return {
