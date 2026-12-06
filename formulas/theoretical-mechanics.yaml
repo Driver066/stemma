@@ -162,7 +162,7 @@ formulas:
         label: { en: 'generating function F₂(q, P, t)', zh: '生成函数 F₂(q, P, t)' }
       - latex: p_{i} = \frac{\partial F_{1}}{\partial q_{i}}, \quad P_{i} = -\frac{\partial F_{1}}{\partial Q_{i}}
         label: { en: 'generating function F₁(q, Q, t)', zh: '生成函数 F₁(q, Q, t)' }
-      - latex: \{ Q_{i}, P_{j} \} = \delta_{ij}
+      - latex: \{ Q_{i}, Q_{j} \} = 0, \quad \{ P_{i}, P_{j} \} = 0, \quad \{ Q_{i}, P_{j} \} = \delta_{ij}
         label: { en: test of a canonical transformation, zh: 正则变换的判别 }
     symbols:
       q_{i}: old coordinates | 旧坐标
@@ -170,6 +170,7 @@ formulas:
       Q_{i}: new coordinates | 新坐标
       P_{i}: new momenta | 新动量
       P_{j}: new momenta | 新动量
+      Q_{j}: new coordinates | 新坐标
       F_{1}: generating function of q and Q | q、Q 的生成函数
       F_{2}: generating function of q and P | q、P 的生成函数
       H: old Hamiltonian | 旧哈密顿量

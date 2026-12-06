@@ -472,8 +472,8 @@ formulas:
     aliases: [transition amplitude, 跃迁振幅, two-level system, 二能级系统, Rabi, 拉比]
     forms:
       - latex: c_{b}^{(1)}(t) = -\frac{i}{\hbar} \int_{0}^{t} H'_{ba}(t') e^{i \omega_{0} t'}\, dt', \quad \omega_{0} = \frac{E_{b} - E_{a}}{\hbar}
-      - latex: P_{a \to b}(t) = \frac{\lvert V_{ab} \rvert^{2}}{\hbar^{2}} \frac{\sin^{2}\left( (\omega_{0} - \omega) t / 2 \right)}{(\omega_{0} - \omega)^{2}}
-        label: { en: sinusoidal perturbation, zh: 正弦微扰 }
+      - latex: H'_{ba} = V_{ba} \cos(\omega t) \implies P_{a \to b}(t) \approx \frac{\lvert V_{ab} \rvert^{2}}{\hbar^{2}} \frac{\sin^{2}\left( (\omega_{0} - \omega) t / 2 \right)}{(\omega_{0} - \omega)^{2}}
+        label: { en: 'sinusoidal perturbation, near resonance', zh: 正弦微扰（近共振） }
     symbols:
       c_{b}^{(1)}: first-order amplitude of b | b 的一阶振幅
       H'_{ba}: matrix element of the perturbation | 微扰矩阵元
@@ -483,8 +483,12 @@ formulas:
       E_{b}: upper energy | 高能级
       P_{a \to b}: chance of the transition | 跃迁概率
       V_{ab}: amplitude of the matrix element | 矩阵元振幅
+      V_{ba}: amplitude of the matrix element | 矩阵元振幅
       t: time | 时间
       \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+    note:
+      en: The sinusoidal form keeps only the term at ω₀ − ω (the rotating-wave approximation); it holds for ω near ω₀, where the term at ω₀ + ω is small.
+      zh: 正弦微扰的式子只保留 ω₀ − ω 项（旋转波近似），适用于 ω 接近 ω₀、ω₀ + ω 项很小的情形。
 
   - id: fermi-golden-rule
     name: { en: Fermi's golden rule, zh: 费米黄金规则 }
