@@ -534,10 +534,15 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   )
   if (!profile.standalone) return `${head.join('\n')}\n\n${body}\n`
   const options = profile.classOptions.trim()
+  let preamble = profile.preamble.trim()
+  // Chemistry written with mhchem needs its package, where the profile does not load it.
+  if (/\\(?:ce|pu)\s*\{/.test(body) && !/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bmhchem\b/.test(preamble)) {
+    preamble = `${preamble}\n\\usepackage[version=4]{mhchem}`.trim()
+  }
   return [
     head.join('\n'),
     `\\documentclass${options ? `[${options}]` : ''}{${profile.documentClass.trim() || 'article'}}`,
-    profile.preamble.trim(),
+    preamble,
     profile.title ? `\\title{${escapeTex(name)}}\n\\author{}\n\\date{}` : '',
     '\\begin{document}',
     profile.title ? '\\maketitle' : '',

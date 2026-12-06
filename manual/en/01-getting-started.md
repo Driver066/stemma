@@ -18,7 +18,7 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 | Where | What |
 | --- | --- |
 | Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the sidebar switch and the settings button |
-| Sidebar | Five icons at its top switch between Files, Outline, Links, Formulas and Functions. Cmd/Ctrl+B shows or hides it; drag its right edge to widen it |
+| Sidebar | Six icons at its top switch between Files, Outline, Links, Formulas, Chemistry and Functions. Cmd/Ctrl+B shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, whether the file is saved and Manual; on the right, the word count, the cursor's place and the kind of file |
@@ -33,4 +33,4 @@ File > Open Sandbox puts a set of samples in a temporary folder and opens it, on
 
 - Choose the interface language under Settings > General (follow the system, 中文 or English); it changes at once. This manual, the sandbox and the offline documentation follow the interface language.
 - Light, dark or following the system is under Settings > Appearance, with the text size and the note width.
-- Every setting is in [Settings](18-settings.md), and the keys are in [Keyboard shortcuts](19-shortcuts.md).
+- Every setting is in [Settings](19-settings.md), and the keys are in [Keyboard shortcuts](20-shortcuts.md).
