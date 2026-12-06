@@ -161,7 +161,7 @@ export class ElectronLayer {
         this.active = this.root.contains(event.target as Node)
         // A tool of Ketcher's, picked from its toolbars, puts this one down.
         const target = event.target as Element
-        if (this.settings.tool !== null && this.active && !area.contains(target) && !target.closest('.electron-toolbar')) this.setTool(null)
+        if (this.settings.tool !== null && this.active && !area.contains(target) && !target.closest('.electron-toolbar-wrap')) this.setTool(null)
       },
       true
     )

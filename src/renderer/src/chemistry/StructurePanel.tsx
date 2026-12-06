@@ -1,7 +1,7 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import type { Ketcher } from 'ketcher-core'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { joinElectrons, keepsElectrons, splitElectrons } from '../../../shared/chemistry/electrons'
+import { joinElectrons, keepsElectrons, splitCdx, splitElectrons } from '../../../shared/chemistry/electrons'
 import type { Electrons } from '../../../shared/chemistry/electrons'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
@@ -64,6 +64,10 @@ export function StructurePanel({ params, api }: Props) {
   const kept = useRef<Electrons | null>(null)
   const layer = useRef<ElectronLayer | null>(null)
   const [electrons, setElectrons] = useState<ElectronSettings | null>(null)
+  /** What ChemDraw drew that saving here would lose, until a way on is picked: nothing is saved meanwhile. */
+  const [held, setHeld] = useState<{ marks: boolean; arrows: boolean } | null>(null)
+  const holding = useRef(false)
+  const heldChanges = useRef(false)
 
   useEffect(() => {
     api.setTitle(baseName(path))
@@ -78,9 +82,15 @@ export function StructurePanel({ params, api }: Props) {
     Promise.all([window.stemma.fs.mtime(path), readStructureFile(path)]).then(
       ([mtimeMs, data]) => {
         if (!current) return
-        const split = format.binary ? { structure: data, electrons: null } : splitElectrons(path, data)
+        const split = format.binary ? (/\.cdx$/i.test(path) ? splitCdx(data) : { structure: data, electrons: null }) : splitElectrons(path, data)
         initial.current = split.structure
         kept.current = split.electrons
+        // A .cdx file keeps none of them; a .cdxml file all but the curved arrows, for ChemDraw.
+        const losing = split.chemDraw && (format.binary ? split.chemDraw : { marks: 0, arrows: split.chemDraw.arrows })
+        if (losing && (losing.marks > 0 || losing.arrows > 0)) {
+          holding.current = true
+          setHeld({ marks: losing.marks > 0, arrows: losing.arrows > 0 })
+        }
         mtime.current = mtimeMs ?? 0
         setState('ready')
       },
@@ -143,15 +153,26 @@ export function StructurePanel({ params, api }: Props) {
   /** A change to save, a moment after the last. */
   const changed = (): void => {
     if (loading.current) return
+    if (holding.current) {
+      heldChanges.current = true
+      return
+    }
     if (pending.current !== null) clearTimeout(pending.current)
     pending.current = setTimeout(() => void save(), SAVE_DELAY_MS)
   }
 
-  /** What is drawn, as a file that keeps the electrons too: CDXML for ChemDraw's CDX, otherwise KET. */
+  /** Saving here after all, with what it loses. */
+  const keepHere = (): void => {
+    holding.current = false
+    setHeld(null)
+    if (heldChanges.current) changed()
+  }
+
+  /** What is drawn, as a file that keeps the electrons too: CDXML for ChemDraw's files, otherwise KET. */
   const copyKeeping = async (): Promise<void> => {
     const ketcher = ketcherRef.current
     if (!ketcher) return
-    const extension = /\.cdx$/i.test(pathNow()) ? 'cdxml' : 'ket'
+    const extension = /\.cdx(ml)?$/i.test(pathNow()) ? 'cdxml' : 'ket'
     try {
       const target = await freePath(pathNow(), extension)
       const data = extension === 'cdxml' ? await ketcher.getCDXml() : await ketcher.getKet()
@@ -223,6 +244,18 @@ export function StructurePanel({ params, api }: Props) {
               onAuto={(on) => layer.current?.setAutoLonePairs(on)}
               onStyle={(style) => layer.current?.setStyle(style)}
               notKept={notKept}
+              held={
+                held && {
+                  text: t(/\.cdx$/i.test(pathNow()) ? 'electrons.chemDrawHeldCdx' : 'electrons.chemDrawHeldCdxml', {
+                    things: [held.marks && t('electrons.chemDrawMarks'), held.arrows && t('electrons.chemDrawArrows')]
+                      .filter(Boolean)
+                      .join(t('electrons.chemDrawAnd'))
+                  }),
+                  copyAs: 'cdxml',
+                  onCopy: () => void copyKeeping(),
+                  onKeep: keepHere
+                }
+              }
             />
           )}
         </Suspense>

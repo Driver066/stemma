@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >
+<CDXML BondLength="14.4">
+<page id="1">
+<fragment id="2">
+<n id="3" p="60 100"/>
+<n id="4" p="74.4 100" Element="8" Charge="-1"/>
+<b id="5" B="3" E="4"/>
+</fragment>
+<fragment id="6">
+<n id="7" p="110 100"/>
+<n id="8" p="124.4 100" Element="35"/>
+<b id="9" B="7" E="8"/>
+</fragment>
+<graphic id="10" BoundingBox="74.4 94.6 74.4 92.6" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="11" BoundingBox="74.4 105.4 74.4 107.4" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="12" BoundingBox="79.8 100 81.8 100" GraphicType="Symbol" SymbolType="LonePair"/>
+<arrow id="20" BoundingBox="74.4 85 108 96" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="108 96 0" Tail3D="74.4 94 0" Center3D="90.62 104.74 0" MajorAxisEnd3D="110.1 104.74 0" MinorAxisEnd3D="90.62 85.28 0"/>
+<arrow id="21" BoundingBox="117 102 125 106" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="180" Head3D="124.4 103 0" Tail3D="117.2 101.5 0" Center3D="120.8 102.25 0" MajorAxisEnd3D="124.5 102.25 0" MinorAxisEnd3D="120.8 105.9 0"/>
+</page>
+</CDXML>

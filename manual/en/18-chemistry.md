@@ -64,7 +64,9 @@ What Ketcher does not draw is on the strip at the bottom right of the editor:
 - The curved arrow draws an arrow for a mechanism: drag from a lone pair, a bond or an atom to an atom or a bond. The fishhook arrow is the same for one electron. Each end stays on what it was dragged from and to, so the arrows follow the atoms when they move.
 - With no tool picked, drag a pair, an electron or a charge to move it around its atom. Click an arrow to pick it and drag the dot in its middle to bend it. Delete takes away what is picked, the eraser what is clicked, and ⌘Z or Ctrl+Z takes back a change.
 
-They are saved in `.ket` and `.cdxml` files, and drawn in the note's picture and its PDF. A `.mol`, `.rxn`, `.sdf` or `.cdx` file cannot keep them: the strip says so, with a button that saves a copy as `.ket` (or `.cdxml` for a `.cdx`). ChemDraw opens a `.cdxml` kept this way, but does not show these marks.
+They are saved in `.ket` and `.cdxml` files, and drawn in the note's picture and its PDF. A `.mol`, `.rxn`, `.sdf` or `.cdx` file cannot keep them: the strip says so, with a button that saves a copy as `.ket` (or `.cdxml` for a `.cdx`). In a `.cdxml` file, lone pairs, single electrons and circled charges are also written as ChemDraw's own symbols, so ChemDraw shows them too; partial charges and curved arrows only Stemma shows.
+
+Lone pairs, electrons and charges drawn in ChemDraw, and its curved arrows, show up when its file opens here, ready to move or erase; Ketcher alone would leave them out. Where saving would lose some of them — any of them in a `.cdx` file, the curved arrows in a `.cdxml` file, which ChemDraw would no longer show — the strip says so and nothing is saved until you choose: **Save a copy as .cdxml and edit that**, leaving the ChemDraw file as it was, or **Edit this file anyway**.
 
 ### In a note
 

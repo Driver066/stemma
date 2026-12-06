@@ -1,7 +1,7 @@
 import IndigoWorker from 'indigo-worker?worker'
 import { workspaceFileUrl } from '../../../shared/api'
 import { drawElectrons, ketStructure, placeAtoms, withMarker } from '../../../shared/chemistry/electronPicture'
-import { hasElectrons, splitElectrons } from '../../../shared/chemistry/electrons'
+import { hasElectrons, splitCdx, splitElectrons } from '../../../shared/chemistry/electrons'
 import type { Electrons } from '../../../shared/chemistry/electrons'
 import { isBinaryStructure } from '../../../shared/links'
 import { t } from '../i18n'
@@ -109,8 +109,7 @@ export async function toKet(data: string): Promise<string> {
  * curved arrows kept in it drawn on; null when there is nothing drawn.
  */
 export async function structureFileSvg(path: string, text: string): Promise<string | null> {
-  if (isBinaryStructure(path)) return structureSvg(text)
-  const { structure, electrons } = splitElectrons(path, text)
+  const { structure, electrons } = /\.cdx$/i.test(path) ? splitCdx(text) : isBinaryStructure(path) ? { structure: text, electrons: null } : splitElectrons(path, text)
   if (!hasElectrons(electrons)) return structureSvg(structure)
   return withElectronsSvg(/\.ket$/i.test(path) ? structure : await toKet(structure), electrons)
 }

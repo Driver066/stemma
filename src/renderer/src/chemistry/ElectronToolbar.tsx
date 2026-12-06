@@ -103,12 +103,27 @@ export function ElectronToolbar(props: {
   onStyle(style: 'dots' | 'bar'): void
   /** What to say when the file cannot keep what is drawn, with a way to keep it. */
   notKept: { format: string; copyAs: string; onCopy(): void } | null
+  /** What to say when saving would lose what ChemDraw drew, until a way on is picked. */
+  held: { text: string; copyAs: string; onCopy(): void; onKeep(): void } | null
 }) {
   const { settings } = props
   const hint = settings.tool !== null ? t(TITLES[settings.tool]) : null
   return (
     <div className="electron-toolbar-wrap">
-      {props.notKept && (
+      {props.held && (
+        <div className="electron-note electron-held" role="alert">
+          {props.held.text}{' '}
+          <span className="electron-held-choices">
+            <button type="button" className="link-button" onClick={props.held.onCopy}>
+              {t('electrons.chemDrawCopy', { format: props.held.copyAs })}
+            </button>
+            <button type="button" className="link-button" onClick={props.held.onKeep}>
+              {t('electrons.chemDrawHere')}
+            </button>
+          </span>
+        </div>
+      )}
+      {props.notKept && !props.held && (
         <div className="electron-note" role="status">
           {t('electrons.notKept', { format: props.notKept.format })}{' '}
           <button type="button" className="link-button" onClick={props.notKept.onCopy}>

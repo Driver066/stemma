@@ -5185,6 +5185,11 @@ button.link-preview-title:hover { color: var(--accent); }
   background: #fff8e1;
 }
 
+.electron-held-choices {
+  display: inline-flex;
+  gap: 12px;
+}
+
 .electron-note button {
   border: none;
   background: none;

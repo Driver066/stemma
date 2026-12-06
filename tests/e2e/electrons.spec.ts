@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { readCdx } from '../../src/shared/chemistry/chemDraw'
 import { editor, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
@@ -25,6 +26,12 @@ const ETHANOL_KET = JSON.stringify({
 })
 
 const read = (name: string): Promise<string> => fs.readFile(path.join(workspace, name), 'utf8').catch(() => '')
+
+/** What a .cdxml file keeps in its note. */
+const keptInCdxml = async (name: string): Promise<{ arrows: unknown[] } | null> => {
+  const found = /<!-- stemma-electrons ([\s\S]*?) -->/.exec(await read(name))
+  return found ? JSON.parse(found[1]) : null
+}
 
 const kept = async (
   name: string
@@ -161,4 +168,91 @@ test('keeps them in a ChemDraw file, and draws them from it', async () => {
   await expect(image).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
   const svg = Buffer.from(((await image.getAttribute('src')) ?? '').replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString()
   expect(svg.match(/<circle/g)?.length).toBe(4)
+})
+
+/** Methoxide and methyl bromide as ChemDraw draws an SN2 step: the oxygen's lone pairs and charge as its symbols, and a curved arrow. */
+const CHEMDRAW_SN2 = `<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >
+<CDXML BondLength="14.4"><page id="1">
+<fragment id="2"><n id="3" p="100 100" Element="8"/></fragment>
+<fragment id="4">
+<n id="5" p="130 100"/><n id="6" p="144.4 100" Element="35"/>
+<b id="7" B="5" E="6"/>
+</fragment>
+<graphic id="10" BoundingBox="100 95 100 93" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="11" BoundingBox="95 100 93 100" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="12" BoundingBox="100 105 100 107" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="13" BoundingBox="104 96 106 94" GraphicType="Symbol" SymbolType="CircleMinus"/>
+<arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 86 0"/>
+</page></CDXML>
+`
+
+test('shows the lone pairs, charges and curved arrows ChemDraw drew, and saves only once told to', async () => {
+  await fs.writeFile(path.join(workspace, 'sn2.cdxml'), CHEMDRAW_SN2)
+  await treeItem('sn2.cdxml').click()
+  const panel = page.locator('.structure-panel')
+  const toolbar = panel.getByRole('toolbar', { name: 'Electrons and arrows' })
+  await expect(toolbar).toBeVisible({ timeout: 30_000 })
+  await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(4)
+  await expect(panel.locator('.stemma-electrons [data-arrow]')).toHaveCount(1)
+  const held = panel.getByRole('alert')
+  await expect(held).toContainText('curved arrows')
+
+  // A change is not saved yet.
+  await toolbar.getByRole('button', { name: /Partial positive charge/ }).click()
+  const bromine = await center(label('Br'))
+  await page.mouse.click(bromine.x, bromine.y)
+  await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(5)
+  await page.waitForTimeout(1500)
+  expect(await read('sn2.cdxml')).toBe(CHEMDRAW_SN2)
+
+  // Told to, it saves, with the symbols for ChemDraw and everything for Stemma.
+  await held.getByRole('button', { name: 'Edit this file anyway' }).click()
+  await expect(held).toHaveCount(0)
+  await expect.poll(() => read('sn2.cdxml'), { timeout: 10_000 }).toContain('<!-- stemma-electrons')
+  const saved = await read('sn2.cdxml')
+  expect(saved.match(/SymbolType="LonePair"/g)).toHaveLength(3)
+  expect(saved).toContain('SymbolType="CircleMinus"')
+  expect((await keptInCdxml('sn2.cdxml'))?.arrows).toHaveLength(1)
+})
+
+test('offers a copy of a .cdx file with ChemDraw’s lone pairs, which it cannot keep', async () => {
+  const indigo = await (
+    require('indigo-ketcher') as () => Promise<{
+      MapStringString: new () => unknown
+      convert(data: string, format: string, options: unknown): string
+    }>
+  )()
+  const bytes = Buffer.from(indigo.convert(CHEMDRAW_SN2, 'cdx', new indigo.MapStringString()), 'base64')
+  // Indigo leaves the symbols out: a lone pair put back above the oxygen, as ChemDraw writes it.
+  const graphic = Buffer.alloc(40)
+  let at = 0
+  const u16 = (value: number): void => void (at = graphic.writeUInt16LE(value, at))
+  const i32 = (value: number): void => void (at = graphic.writeInt32LE(Math.round(value * 65536), at))
+  u16(0x8007)
+  at = graphic.writeUInt32LE(999, at)
+  for (const [tag, value] of [
+    [0x0a00, 7],
+    [0x0a07, 0]
+  ]) {
+    u16(tag)
+    u16(2)
+    u16(value)
+  }
+  u16(0x0204)
+  u16(16)
+  // The oxygen is where Indigo put it: find it as the reader does.
+  const oxygen = readCdx(bytes)!.nodes[0].at
+  for (const value of [oxygen[1] - 5, oxygen[0], oxygen[1] - 7, oxygen[0]]) i32(value)
+  u16(0)
+  const fragment = bytes.indexOf(Buffer.from([0x03, 0x80])) + 6
+  await fs.writeFile(path.join(workspace, 'sn2.cdx'), Buffer.concat([bytes.subarray(0, fragment), graphic, bytes.subarray(fragment)]))
+
+  await treeItem('sn2.cdx').click()
+  const panel = page.locator('.structure-panel')
+  await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(1, { timeout: 30_000 })
+  const held = panel.getByRole('alert')
+  await expect(held).toContainText('lone pairs')
+  await held.getByRole('button', { name: 'Save a copy as .cdxml and edit that' }).click()
+  await expect.poll(() => read('sn2.cdxml'), { timeout: 15_000 }).toContain('SymbolType="LonePair"')
 })

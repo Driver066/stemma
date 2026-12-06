@@ -1,4 +1,6 @@
-import { elementBySymbol, valenceElectrons } from './element'
+import { readCdx, readCdxml, withoutArcs, withSymbols } from './chemDraw'
+import type { ChemDrawArc, ChemDrawDrawing } from './chemDraw'
+import { elementByNumber, elementBySymbol, valenceElectrons } from './element'
 
 /**
  * What Ketcher and Indigo do not draw, drawn over a structure: lone pairs,
@@ -145,11 +147,26 @@ export function parseElectrons(value: unknown): Electrons | null {
   return electrons
 }
 
+/** What was read from ChemDraw's own drawing rather than kept by Stemma: how many marks and arrows. */
+export interface FromChemDraw {
+  marks: number
+  arrows: number
+}
+
+export interface SplitStructure {
+  structure: string
+  electrons: Electrons | null
+  /** Set when the electrons are ChemDraw's own symbols and curved arrows. */
+  chemDraw?: FromChemDraw
+}
+
 /**
  * A structure file's text without its electrons, as Ketcher and Indigo
- * take it, and the electrons; null when it keeps none.
+ * take it, and the electrons; null when it keeps none. A ChemDraw file
+ * Stemma has not saved gives the lone pairs, charges and curved arrows
+ * ChemDraw drew in it, which Ketcher would leave out.
  */
-export function splitElectrons(path: string, text: string): { structure: string; electrons: Electrons | null } {
+export function splitElectrons(path: string, text: string): SplitStructure {
   if (isFormat(path, 'ket')) {
     if (!text.includes('"stemma"')) return { structure: text, electrons: null }
     try {
@@ -163,7 +180,11 @@ export function splitElectrons(path: string, text: string): { structure: string;
   }
   if (isFormat(path, 'cdxml')) {
     const found = COMMENT.exec(text)
-    if (!found) return { structure: text, electrons: null }
+    if (!found) {
+      const read = fromChemDraw(readCdxml(text))
+      if (!read) return { structure: text, electrons: null }
+      return { structure: withoutArcs(text, read.arcs), electrons: read.electrons, chemDraw: { marks: read.marks, arrows: read.arcs.length } }
+    }
     let electrons: Electrons | null = null
     try {
       electrons = parseElectrons(JSON.parse(found[1]))
@@ -173,6 +194,19 @@ export function splitElectrons(path: string, text: string): { structure: string;
     return { structure: text.replace(COMMENT, ''), electrons }
   }
   return { structure: text, electrons: null }
+}
+
+/** A .cdx file, as base64, with the lone pairs and charges ChemDraw drew in it, which it cannot keep any others of. */
+export function splitCdx(base64: string): SplitStructure {
+  let bytes: Uint8Array
+  try {
+    bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  } catch {
+    return { structure: base64, electrons: null }
+  }
+  const drawing = readCdx(bytes)
+  const read = drawing && fromChemDraw(drawing)
+  return read ? { structure: base64, electrons: read.electrons, chemDraw: { marks: read.marks, arrows: read.arcs.length } } : { structure: base64, electrons: null }
 }
 
 /** A structure file's text with these electrons kept in it, or without any when there are none. */
@@ -189,12 +223,180 @@ export function joinElectrons(path: string, structure: string, electrons: Electr
     }
   }
   if (isFormat(path, 'cdxml')) {
-    const bare = structure.replace(COMMENT, '')
+    // The lone pairs, electrons and circled charges go in as ChemDraw's own symbols too, for ChemDraw to show.
+    const bare = withSymbols(structure.replace(COMMENT, ''), keep ? chemDrawSymbols(structure, electrons) : [])
     if (!keep) return bare
     // A comment may not hold `--`, which JSON never writes.
     return `${bare.replace(/\s*$/, '')}\n<!-- stemma-electrons ${JSON.stringify(rounded(electrons))} -->\n`
   }
   return structure
+}
+
+// ---------------------------------------------------------------------------
+// ChemDraw's own
+// ---------------------------------------------------------------------------
+
+/** The marks each of ChemDraw's symbols stands for, by its SymbolType. */
+const SYMBOL_MARKS: Record<number, MarkKind[]> = {
+  0: ['pair'],
+  13: ['pair'],
+  1: ['electron'],
+  2: ['electron', 'plus'],
+  3: ['electron', 'minus'],
+  4: ['plus'],
+  5: ['minus'],
+  8: ['plus'],
+  9: ['minus']
+}
+
+/** The symbol ChemDraw draws each mark as; δ+ and δ− it has none for. */
+const MARK_SYMBOLS: Partial<Record<MarkKind, number>> = { pair: 0, electron: 1, plus: 4, minus: 5 }
+
+/** ChemDraw's usual bond length, in points. */
+const CHEMDRAW_BOND = 14.4
+
+function structureOf(drawing: ChemDrawDrawing): { atoms: StructureAtom[]; frame: Electrons['frame'] } {
+  const atoms = drawing.nodes.map((node) => ({ at: [node.at[0], -node.at[1]] as Point, label: elementByNumber(node.element)?.symbol ?? '' }))
+  const frame = frameOf(
+    atoms.map((atom) => atom.at),
+    drawing.bonds
+  )
+  if (drawing.bonds.length === 0) frame.bond = drawing.bondLength ?? CHEMDRAW_BOND
+  return { atoms, frame }
+}
+
+/**
+ * ChemDraw's lone pairs, electrons and charges as marks of the atoms they
+ * are beside, and its curved arrows as arrows between what they start and
+ * end at; null when it drew none. A charge set on the atom itself as well
+ * is left to Ketcher, which shows it.
+ */
+export function fromChemDraw(drawing: ChemDrawDrawing): { electrons: Electrons; marks: number; arcs: ChemDrawArc[] } | null {
+  const { atoms, frame } = structureOf(drawing)
+  const bond = frame.bond
+  const electrons: Electrons = { ...emptyElectrons(), frame }
+  const index = new Map<number, number>()
+  const entry = (node: number): number => {
+    let at = index.get(node)
+    if (at === undefined) {
+      at = electrons.atoms.length
+      index.set(node, at)
+      electrons.atoms.push({ at: atoms[node].at, ...(atoms[node].label ? { label: atoms[node].label } : {}), marks: [] })
+    }
+    return at
+  }
+  const nearest = (point: Point, within: number): { node: number; distance: number } | null => {
+    let found: { node: number; distance: number } | null = null
+    drawing.nodes.forEach((node, i) => {
+      if (!node.plain) return
+      const distance = length([point[0] - atoms[i].at[0], point[1] - atoms[i].at[1]])
+      if (distance <= within && (!found || distance < found.distance)) found = { node: i, distance }
+    })
+    return found
+  }
+  const round = (value: number, places: number): number => Math.round(value * 10 ** places) / 10 ** places
+  let marks = 0
+  for (const symbol of drawing.symbols) {
+    const kinds = SYMBOL_MARKS[symbol.type]
+    if (!kinds) continue
+    const point: Point = [symbol.at[0], -symbol.at[1]]
+    const near = nearest(point, 0.9 * bond)
+    if (!near) continue
+    const node = drawing.nodes[near.node]
+    const shown = kinds.filter((kind) => !(kind === 'plus' && node.charge > 0) && !(kind === 'minus' && node.charge < 0))
+    if (shown.length === 0) continue
+    const center = atoms[near.node].at
+    const angle = normal((Math.atan2(point[1] - center[1], point[0] - center[0]) * 180) / Math.PI)
+    const distance = Math.min(0.9, Math.max(0.15, near.distance / bond))
+    const atom = electrons.atoms[entry(near.node)]
+    atom.manual = true
+    if (symbol.type === 13) electrons.style = 'bar'
+    // A radical ion's electron and sign side by side.
+    shown.forEach((kind, i) => {
+      atom.marks.push({ kind, angle: round(shown.length > 1 ? normal(angle + (i === 0 ? -16 : 16)) : angle, 1), distance: round(distance, 3) })
+      marks++
+    })
+  }
+  const arcs: ChemDrawArc[] = []
+  for (const arc of drawing.arcs) {
+    const tail: Point = [arc.tail[0], -arc.tail[1]]
+    const head: Point = [arc.head[0], -arc.head[1]]
+    const from = anchorNear(tail, true)
+    const to = anchorNear(head, false)
+    if (!from || !to || JSON.stringify(from) === JSON.stringify(to)) continue
+    electrons.arrows.push({ from, to, electrons: arc.electrons, bend: round(bendThrough(tail, head, arcMiddle(arc)), 3) })
+    arcs.push(arc)
+  }
+  return marks > 0 || arcs.length > 0 ? { electrons, marks, arcs } : null
+
+  /** The lone pair or electron, bond or atom an end of an arrow is at, whichever is nearest for how near each must be. */
+  function anchorNear(point: Point, start: boolean): Anchor | null {
+    let best: { anchor: () => Anchor; score: number } | null = null
+    const consider = (distance: number, within: number, anchor: () => Anchor): void => {
+      const score = distance / (within * bond)
+      if (score <= 1 && (!best || score < best.score)) best = { anchor, score }
+    }
+    if (start)
+      for (const [node, at] of index) {
+        electrons.atoms[at].marks.forEach((mark, m) => {
+          if (mark.kind !== 'pair' && mark.kind !== 'electron') return
+          const where = add(atoms[node].at, direction(mark.angle), mark.distance * bond)
+          consider(length([point[0] - where[0], point[1] - where[1]]), 0.3, () => ({ mark: [at, m] }))
+        })
+      }
+    drawing.bonds.forEach(([a, b]) => {
+      const middle: Point = [(atoms[a].at[0] + atoms[b].at[0]) / 2, (atoms[a].at[1] + atoms[b].at[1]) / 2]
+      consider(length([point[0] - middle[0], point[1] - middle[1]]), start ? 0.3 : 0.4, () => ({ bond: [entry(a), entry(b)] }))
+    })
+    drawing.nodes.forEach((node, i) => {
+      if (node.plain) consider(length([point[0] - atoms[i].at[0], point[1] - atoms[i].at[1]]), start ? 0.5 : 0.75, () => ({ atom: entry(i) }))
+    })
+    const found = best as { anchor: () => Anchor } | null
+    return found ? found.anchor() : null
+  }
+
+  /** The point halfway round an arc, on the side its box is. */
+  function arcMiddle(arc: ChemDrawArc): Point {
+    const center: Point = [arc.center[0], -arc.center[1]]
+    const tail: Point = [arc.tail[0], -arc.tail[1]]
+    const head: Point = [arc.head[0], -arc.head[1]]
+    const radius = length([tail[0] - center[0], tail[1] - center[1]])
+    const chord: Point = [(tail[0] + head[0]) / 2, (tail[1] + head[1]) / 2]
+    let toward: Point = [chord[0] - center[0], chord[1] - center[1]]
+    if (length(toward) < 1e-6 * radius) toward = [-(head[1] - tail[1]), head[0] - tail[0]]
+    const u = unit(toward)
+    const candidates: Point[] = [add(center, u, radius), add(center, u, -radius)]
+    if (arc.box) {
+      const middle: Point = [(arc.box[0] + arc.box[2]) / 2, -(arc.box[1] + arc.box[3]) / 2]
+      const away = candidates.map((p) => length([p[0] - middle[0], p[1] - middle[1]]))
+      if (Math.abs(away[0] - away[1]) > 0.05 * radius) return away[0] < away[1] ? candidates[0] : candidates[1]
+    }
+    // Round the short way under a half turn, the long way over; a half turn bows away from the structure.
+    if (arc.angle < 179) return candidates[0]
+    if (arc.angle > 181) return candidates[1]
+    const away = candidates.map((p) => length([p[0] - frame.center[0], p[1] - frame.center[1]]))
+    return away[0] >= away[1] ? candidates[0] : candidates[1]
+  }
+}
+
+/** The lone pairs, electrons and circled charges as ChemDraw's symbols, placed by the atoms of a .cdxml file as written. */
+function chemDrawSymbols(cdxml: string, electrons: Electrons): { type: number; at: Point; toward: Point }[] {
+  const drawing = readCdxml(cdxml)
+  const { atoms, frame } = structureOf(drawing)
+  const matches = matchAtoms(electrons, atoms, frame)
+  const symbols: { type: number; at: Point; toward: Point }[] = []
+  electrons.atoms.forEach((atom, i) => {
+    const node = matches[i]
+    if (node < 0) return
+    for (const mark of atom.marks) {
+      const type = MARK_SYMBOLS[mark.kind]
+      if (type === undefined) continue
+      const [dx, dy] = direction(mark.angle)
+      const at: Point = [drawing.nodes[node].at[0] + dx * mark.distance * frame.bond, drawing.nodes[node].at[1] - dy * mark.distance * frame.bond]
+      symbols.push({ type, at, toward: [at[0] + dx * 2, at[1] - dy * 2] })
+    }
+  })
+  return symbols
 }
 
 /** With as many decimals as a drawing needs. */
