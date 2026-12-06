@@ -1,0 +1,184 @@
+{
+  "ket_version": "2.0.0",
+  "root": {
+    "nodes": [
+      {
+        "$ref": "mol0"
+      },
+      {
+        "$ref": "mol1"
+      }
+    ],
+    "connections": [],
+    "templates": []
+  },
+  "mol0": {
+    "type": "molecule",
+    "atoms": [
+      {
+        "label": "O",
+        "location": [
+          10.204289550781251,
+          -8.08125,
+          0
+        ],
+        "charge": -1
+      }
+    ],
+    "stereoFlagPosition": {
+      "x": 10.204289550781251,
+      "y": 7.081250000000001,
+      "z": 0
+    }
+  },
+  "mol1": {
+    "type": "molecule",
+    "atoms": [
+      {
+        "label": "C",
+        "location": [
+          12.40428955078125,
+          -8.08125,
+          0
+        ]
+      },
+      {
+        "label": "Br",
+        "location": [
+          13.40428955078125,
+          -8.08125,
+          0
+        ]
+      }
+    ],
+    "bonds": [
+      {
+        "type": 1,
+        "atoms": [
+          0,
+          1
+        ]
+      }
+    ],
+    "stereoFlagPosition": {
+      "x": 13.40428955078125,
+      "y": 7.081250000000001,
+      "z": 0
+    }
+  },
+  "stemma": {
+    "electrons": {
+      "version": 1,
+      "autoLonePairs": true,
+      "style": "dots",
+      "frame": {
+        "center": [
+          12.0043,
+          -8.0812
+        ],
+        "bond": 1
+      },
+      "atoms": [
+        {
+          "at": [
+            10.2043,
+            -8.0812
+          ],
+          "label": "O",
+          "marks": [
+            {
+              "kind": "pair",
+              "angle": 92.5,
+              "distance": 0.36
+            },
+            {
+              "kind": "pair",
+              "angle": 276.7,
+              "distance": 0.36
+            },
+            {
+              "kind": "pair",
+              "angle": 338.3,
+              "distance": 0.36
+            }
+          ],
+          "manual": true
+        },
+        {
+          "at": [
+            12.4043,
+            -8.0812
+          ],
+          "label": "C",
+          "marks": [
+            {
+              "kind": "partial-plus",
+              "angle": 72.5,
+              "distance": 0.55
+            }
+          ]
+        },
+        {
+          "at": [
+            13.4043,
+            -8.0812
+          ],
+          "label": "Br",
+          "marks": [
+            {
+              "kind": "pair",
+              "angle": 112.5,
+              "distance": 0.36,
+              "auto": true
+            },
+            {
+              "kind": "pair",
+              "angle": 255,
+              "distance": 0.36,
+              "auto": true
+            },
+            {
+              "kind": "pair",
+              "angle": 330,
+              "distance": 0.36,
+              "auto": true
+            },
+            {
+              "kind": "partial-minus",
+              "angle": 45,
+              "distance": 0.55
+            }
+          ]
+        }
+      ],
+      "arrows": [
+        {
+          "from": {
+            "mark": [
+              0,
+              2
+            ]
+          },
+          "to": {
+            "atom": 1
+          },
+          "electrons": 2,
+          "bend": -0.4
+        },
+        {
+          "from": {
+            "bond": [
+              1,
+              2
+            ]
+          },
+          "to": {
+            "atom": 2
+          },
+          "electrons": 2,
+          "bend": 1.2
+        }
+      ]
+    }
+  }
+}

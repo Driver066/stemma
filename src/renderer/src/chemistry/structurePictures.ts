@@ -10,7 +10,7 @@ import { readStructureFile, structurePicture } from './indigo'
 
 /** The picture of a structure file, as it is in this version of the file. */
 export function filePicture(path: string, version: number): Promise<string | null> {
-  return structurePicture(`file:${path}@${version}`, () => readStructureFile(path, version))
+  return structurePicture(`file:${path}@${version}`, () => readStructureFile(path, version), path)
 }
 
 export function smilesPicture(smiles: string): Promise<string | null> {

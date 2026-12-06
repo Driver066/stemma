@@ -50,6 +50,8 @@ interface Sample {
   chemistryFile: string
   structuresFile: string
   structuresNote: string
+  mechanismFile: string
+  mechanismNote: string
   calculationsFile: string
   calculationsNote: string
   code: string
@@ -160,6 +162,18 @@ const SAMPLES: Record<Locale, Sample> = {
       'CC(=O)OC1=CC=CC=C1C(=O)O aspirin',
       'OC(=O)C1=CC=CC=C1O salicylic acid',
       '```',
+      ''
+    ].join('\n'),
+    mechanismFile: 'SN2.md',
+    mechanismNote: [
+      '## Mechanism',
+      '',
+      'Hydroxide attacks the carbon from the back as bromide leaves, in one step:',
+      '',
+      '![[SN2.ket|420]]',
+      '',
+      '- The carbon is inverted, like an umbrella in the wind.',
+      '- Rate $= k[\\ce{CH3Br}][\\ce{OH-}]$',
       ''
     ].join('\n'),
     calculationsFile: 'Lab 6 - Esterification.md',
@@ -329,6 +343,18 @@ const SAMPLES: Record<Locale, Sample> = {
       '```',
       ''
     ].join('\n'),
+    mechanismFile: '亲核取代.md',
+    mechanismNote: [
+      '## 机理',
+      '',
+      '氢氧根从背面进攻碳，溴离子同时离去，一步完成：',
+      '',
+      '![[SN2.ket|420]]',
+      '',
+      '- 碳的构型翻转，像伞被风吹翻。',
+      '- 速率 $= k[\\ce{CH3Br}][\\ce{OH-}]$',
+      ''
+    ].join('\n'),
     calculationsFile: '实验 6 酯化.md',
     calculationsNote: [
       '---',
@@ -485,6 +511,8 @@ async function start(locale: Locale, theme: 'light' | 'dark' = 'light', settings
   await write(sample.chemistryFile, sample.chemistryNote)
   await write(sample.structuresFile, sample.structuresNote)
   await write(sample.calculationsFile, sample.calculationsNote)
+  await write(sample.mechanismFile, sample.mechanismNote)
+  await fs.copyFile(path.join(ROOT, 'sandbox', 'en', '19 Chemistry', 'SN2.ket'), path.join(workspace, 'SN2.ket'))
   await fs.copyFile(path.join(ROOT, 'sandbox', 'en', '19 Chemistry', 'Aspirin.mol'), path.join(workspace, 'aspirin.mol'))
   await write('code/projectile.py', sample.code)
   const picture = (await fs.readFile(path.join(__dirname, 'trajectory-dark.png'))).toString('base64')
@@ -693,6 +721,28 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await expect(structure.getByText('OH').first()).toBeVisible({ timeout: 30_000 })
       await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'structures')
+    })
+
+    test('chemistry-electrons', async () => {
+      await start(locale)
+      await openFile(sample.mechanismFile)
+      const panel = editor(sample.mechanismFile)
+      await cursorAtEnd(sample.mechanismFile)
+      const embed = panel.locator('.cm-embed-structure')
+      await expect(embed.locator('img')).toHaveAttribute('src', /^data:/, { timeout: 30_000 })
+      await embed.hover()
+      await embed.getByRole('button', { name: t('structure.edit') }).click()
+      const structure = page.locator('.structure-panel[data-path="SN2.ket"]')
+      await expect(structure.getByRole('toolbar', { name: t('electrons.toolbar') })).toBeVisible({ timeout: 30_000 })
+      await expect(structure.locator('.stemma-electrons [data-arrow]')).toHaveCount(2)
+      // Closer, so that the lone pairs can be seen.
+      const canvas = (await structure.locator('[data-canvasmode="molecules-mode"]').boundingBox())!
+      await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
+      await page.keyboard.down('Control')
+      for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100)
+      await page.keyboard.up('Control')
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'chemistry-electrons')
     })
 
     test('chemistry-calculations', async () => {

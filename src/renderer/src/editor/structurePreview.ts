@@ -3,6 +3,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { splitElectrons } from '../../../shared/chemistry/electrons'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { baseName } from '../../../shared/paths'
 import { filePicture, showPicture, smilesPicture } from '../chemistry/structurePictures'
@@ -37,7 +38,7 @@ function button(label: string, action: () => void): HTMLButtonElement {
 
 function view3d(source: { smiles: string } | { path: string }, title: string): void {
   void Promise.all([import('../chemistry/viewer3d'), import('../chemistry/indigo')]).then(async ([{ show3d }, { readStructureFile }]) => {
-    show3d('smiles' in source ? source : { data: await readStructureFile(source.path) }, title)
+    show3d('smiles' in source ? source : { data: splitElectrons(source.path, await readStructureFile(source.path)).structure }, title)
   })
 }
 

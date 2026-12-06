@@ -5085,6 +5085,130 @@ button.link-preview-title:hover { color: var(--accent); }
   padding: 24px;
 }
 
+/* The electron tools, over Ketcher's canvas and in its own light colours. */
+.structure-panel > .electron-toolbar-wrap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 360px);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.electron-toolbar,
+.electron-hint,
+.electron-note {
+  pointer-events: auto;
+  background: #fff;
+  color: #333;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+}
+
+.electron-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+}
+
+.electron-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #333;
+  font: inherit;
+  cursor: pointer;
+}
+
+.electron-toolbar button:hover {
+  background: #e1e5ea;
+}
+
+.electron-toolbar button[aria-pressed='true'] {
+  background: #167782;
+  color: #fff;
+}
+
+.electron-toolbar .electron-auto[aria-pressed='true'] {
+  background: none;
+  color: #333;
+}
+
+.electron-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #888;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.electron-auto[aria-pressed='true'] .electron-check {
+  background: #167782;
+  border-color: #167782;
+  color: #fff;
+}
+
+.electron-separator {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: #ddd;
+}
+
+.electron-hint,
+.electron-note {
+  padding: 5px 8px;
+  max-width: 420px;
+  line-height: 1.4;
+}
+
+.electron-note {
+  background: #fff8e1;
+}
+
+.electron-note button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #167782;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.structure-panel.electron-tool-on .Canvas-module_canvas,
+.structure-panel.electron-tool-on [class*='canvas'] svg {
+  cursor: crosshair !important;
+}
+
+.stemma-electrons [data-mark],
+.stemma-electrons [data-arrow] {
+  cursor: grab;
+}
+
+.stemma-electrons .stemma-electron-bend {
+  cursor: move;
+}
+
 .viewer3d {
   position: fixed;
   inset: 0;
