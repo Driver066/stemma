@@ -1,0 +1,283 @@
+# Data analysis for the lab courses: reporting a measurement, propagating
+# uncertainties, fitting a straight line and judging a fit, at the level of
+# Taylor's "An Introduction to Error Analysis" or Hughes and Hase. The
+# distributions themselves and the statistics behind them are in
+# probability-statistics.yaml.
+id: data-analysis
+name: { en: Data Analysis and Uncertainty, zh: 数据处理和不确定度 }
+formulas:
+  - id: mean-and-standard-deviation
+    name: { en: Mean and standard deviation of repeated measurements, zh: 多次测量的平均值和标准差 }
+    aliases: [average, 平均, sample standard deviation, 样本标准差, spread, 离散程度]
+    forms:
+      - latex: \bar{x} = \frac{1}{N} \sum_{i=1}^{N} x_{i}
+      - latex: \sigma_{x} = \sqrt{\frac{1}{N - 1} \sum_{i=1}^{N} (x_{i} - \bar{x})^{2}}
+        label: { en: uncertainty of one measurement, zh: 单次测量的不确定度 }
+    symbols:
+      \bar{x}: mean | 平均值
+      x_{i}: the measurements | 各次测量值
+      N: number of measurements | 测量次数
+      \sigma_{x}: standard deviation | 标准差
+    note:
+      en: About 68% of further measurements should fall within σ of the mean, when the errors are random and Gaussian.
+      zh: 误差随机且服从高斯分布时，再测一次大约有 68% 的可能落在平均值 ±σ 以内。
+
+  - id: standard-error
+    name: { en: Standard deviation of the mean, zh: 平均值的标准差 }
+    aliases: [standard error, 标准误差, SDOM, best estimate, 最佳估计]
+    forms:
+      - latex: \sigma_{\bar{x}} = \frac{\sigma_{x}}{\sqrt{N}}
+      - latex: x = \bar{x} \pm \sigma_{\bar{x}}
+        label: { en: reporting the result, zh: 报告结果 }
+      - latex: \sigma_{\sigma} = \frac{\sigma_{x}}{\sqrt{2 (N - 1)}}
+        label: { en: uncertainty of the standard deviation, zh: 标准差本身的不确定度 }
+    symbols:
+      \sigma_{\bar{x}}: uncertainty of the mean | 平均值的不确定度
+      \sigma_{x}: standard deviation of the measurements | 测量值的标准差
+      \sigma_{\sigma}: uncertainty of the standard deviation | 标准差的不确定度
+      \bar{x}: mean | 平均值
+      x: the quantity | 被测量
+      N: number of measurements | 测量次数
+    note:
+      en: The last formula is why uncertainties are quoted to one or two significant figures.
+      zh: 最后一式说明了为什么不确定度只保留一到两位有效数字。
+
+  - id: reading-uncertainty
+    name: { en: Uncertainty from a scale or a digital reading, zh: 刻度和数字读数的不确定度 }
+    aliases: [resolution, 分辨率, least count, 最小分度, uniform distribution, 均匀分布, rounding, 舍入]
+    forms:
+      - latex: \sigma = \frac{\Delta}{\sqrt{12}}
+        label: { en: rounded to steps of Δ, zh: 按 Δ 舍入 }
+      - latex: \sigma = \frac{\Delta}{2}
+        label: { en: half the smallest division, zh: 最小分度的一半 }
+    symbols:
+      \sigma: standard uncertainty | 标准不确定度
+      \Delta: smallest step of the scale or the last digit | 最小分度或最后一位的步长
+    note:
+      en: Δ/√12 is the standard deviation of a uniform distribution of width Δ; half a division is the more cautious habit of many lab manuals.
+      zh: Δ/√12 是宽度为 Δ 的均匀分布的标准差；取半个分度是许多实验讲义更保守的习惯。
+
+  - id: error-propagation
+    name: { en: Propagation of uncertainties, zh: 不确定度传递 }
+    aliases: [error propagation, 误差传递, 误差传播, independent errors, 独立误差, quadrature, 方和根]
+    forms:
+      - latex: \sigma_{q} = \sqrt{\left( \frac{\partial q}{\partial x} \sigma_{x} \right)^{2} + \left( \frac{\partial q}{\partial y} \sigma_{y} \right)^{2} + \cdots}
+        label: { en: independent errors, zh: 误差相互独立 }
+      - latex: \sigma_{q} = \left\lvert \frac{d q}{d x} \right\rvert \sigma_{x}
+        label: { en: one variable, zh: 单个变量 }
+      - latex: \sigma_{q}^{2} = \left( \frac{\partial q}{\partial x} \right)^{2} \sigma_{x}^{2} + \left( \frac{\partial q}{\partial y} \right)^{2} \sigma_{y}^{2} + 2 \frac{\partial q}{\partial x} \frac{\partial q}{\partial y} \sigma_{x y}
+        label: { en: correlated errors, zh: 误差相关 }
+    symbols:
+      q: computed quantity q(x, y, …) | 计算得到的量 q(x, y, …)
+      x: a measured quantity | 测量量
+      y: another measured quantity | 另一测量量
+      \sigma_{q}: uncertainty of q | q 的不确定度
+      \sigma_{x}: uncertainty of x | x 的不确定度
+      \sigma_{y}: uncertainty of y | y 的不确定度
+      \sigma_{x y}: covariance of x and y | x 与 y 的协方差
+    note:
+      en: Valid when the uncertainties are small enough for q to be nearly linear over them.
+      zh: 不确定度足够小、q 在这个范围内近似线性时才成立。
+
+  - id: propagation-rules
+    name: { en: 'Propagation for sums, products and powers', zh: '和、积、幂的不确定度传递' }
+    aliases: [relative uncertainty, 相对不确定度, fractional uncertainty, 相对误差, sum in quadrature, 方和根]
+    forms:
+      - latex: q = x \pm y \implies \sigma_{q} = \sqrt{\sigma_{x}^{2} + \sigma_{y}^{2}}
+        label: { en: sum or difference, zh: 和或差 }
+      - latex: q = \frac{x y}{z} \implies \frac{\sigma_{q}}{\lvert q \rvert} = \sqrt{\left( \frac{\sigma_{x}}{x} \right)^{2} + \left( \frac{\sigma_{y}}{y} \right)^{2} + \left( \frac{\sigma_{z}}{z} \right)^{2}}
+        label: { en: product or quotient, zh: 积或商 }
+      - latex: q = x^{n} \implies \frac{\sigma_{q}}{\lvert q \rvert} = \lvert n \rvert \frac{\sigma_{x}}{\lvert x \rvert}
+        label: { en: power, zh: 幂 }
+      - latex: q = B x \implies \sigma_{q} = \lvert B \rvert \sigma_{x}
+        label: { en: exact factor, zh: 精确系数 }
+    symbols:
+      q: result | 结果
+      x: measured quantity | 测量量
+      y: measured quantity | 测量量
+      z: measured quantity | 测量量
+      n: exact exponent | 精确指数
+      B: exact number | 精确数
+      \sigma_{q}: uncertainty of the result | 结果的不确定度
+      \sigma_{x}: uncertainty of x | x 的不确定度
+      \sigma_{y}: uncertainty of y | y 的不确定度
+      \sigma_{z}: uncertainty of z | z 的不确定度
+    note:
+      en: For independent errors. Measuring x once and using it twice (as x·x) is not independent; write x² instead.
+      zh: 适用于相互独立的误差。同一个 x 用两次（如 x·x）并不独立，应写成 x²。
+
+  - id: weighted-mean
+    name: { en: Weighted mean, zh: 加权平均 }
+    aliases: [combining measurements, 合并测量, inverse-variance weighting, 方差倒数加权]
+    forms:
+      - latex: \bar{x}_{w} = \frac{\sum_{i} w_{i} x_{i}}{\sum_{i} w_{i}}, \quad w_{i} = \frac{1}{\sigma_{i}^{2}}
+      - latex: \sigma_{\bar{x}_{w}} = \frac{1}{\sqrt{\sum_{i} w_{i}}}
+        label: { en: its uncertainty, zh: 其不确定度 }
+    symbols:
+      \bar{x}_{w}: weighted mean | 加权平均值
+      x_{i}: separate results | 各个结果
+      \sigma_{i}: their uncertainties | 各自的不确定度
+      w_{i}: weights | 权重
+      \sigma_{\bar{x}_{w}}: uncertainty of the weighted mean | 加权平均值的不确定度
+    note:
+      en: Only for results that agree within their uncertainties; check that first.
+      zh: 只适用于在不确定度内彼此相符的结果，先检验这一点。
+
+  - id: discrepancy
+    name: { en: Comparing two results, zh: 两个结果的比较 }
+    aliases: [discrepancy, 偏差, significance, 显著性, agreement, 吻合, t value, t 值, number of sigma]
+    forms:
+      - latex: t = \frac{\lvert a - b \rvert}{\sqrt{\sigma_{a}^{2} + \sigma_{b}^{2}}}
+      - latex: t = \frac{\lvert a - a_{0} \rvert}{\sigma_{a}}
+        label: { en: against an accepted value, zh: 与公认值比较 }
+      - latex: \text{percent error} = \frac{\lvert a - a_{0} \rvert}{\lvert a_{0} \rvert} \times 100\%
+        label: { en: percent error, zh: 百分误差 }
+    symbols:
+      t: discrepancy in standard deviations | 以标准差计的偏差
+      a: one result | 一个结果
+      b: another result | 另一个结果
+      a_{0}: accepted value | 公认值
+      \sigma_{a}: uncertainty of a | a 的不确定度
+      \sigma_{b}: uncertainty of b | b 的不确定度
+    note:
+      en: For Gaussian errors, t > 2 happens by chance about 5% of the time and t > 3 about 0.3%; a common rule calls t > 2 a significant disagreement.
+      zh: 误差服从高斯分布时，t > 2 偶然出现的概率约 5%，t > 3 约 0.3%；常用的规则把 t > 2 算作显著不符。
+
+  - id: gaussian-coverage
+    name: { en: Gaussian confidence levels, zh: 高斯分布的置信水平 }
+    aliases: [68-95-99.7, normal distribution, 正态分布, FWHM, 半高全宽, error function, 误差函数]
+    forms:
+      - latex: P(\lvert x - \mu \rvert < t \sigma) = \operatorname{erf}\left( \frac{t}{\sqrt{2}} \right)
+      - latex: P(\lvert x - \mu \rvert < \sigma) \approx 68.3\%, \quad P(< 2 \sigma) \approx 95.4\%, \quad P(< 3 \sigma) \approx 99.7\%
+        label: { en: 'one, two and three sigma', zh: '一、二、三倍标准差' }
+      - latex: \mathrm{FWHM} = 2 \sqrt{2 \ln 2}\, \sigma \approx 2.355 \sigma
+        label: { en: full width at half maximum, zh: 半高全宽 }
+    symbols:
+      x: measurement | 测量值
+      \mu: true value | 真值
+      \sigma: standard deviation | 标准差
+      t: number of standard deviations | 标准差的倍数
+
+  - id: counting-statistics
+    name: { en: Counting statistics, zh: 计数统计 }
+    aliases: [Poisson, 泊松, square root of N, 根号 N, radioactive decay, 放射性衰变, count rate, 计数率, background, 本底]
+    forms:
+      - latex: \sigma_{N} = \sqrt{N}
+      - latex: R = \frac{N}{T}, \quad \sigma_{R} = \frac{\sqrt{N}}{T}
+        label: { en: a rate, zh: 计数率 }
+      - latex: R_{s} = \frac{N}{T} - \frac{N_{b}}{T_{b}}, \quad \sigma_{R_{s}} = \sqrt{\frac{N}{T^{2}} + \frac{N_{b}}{T_{b}^{2}}}
+        label: { en: subtracting a background, zh: 扣除本底 }
+    symbols:
+      N: number of counts | 计数
+      \sigma_{N}: its uncertainty | 计数的不确定度
+      R: count rate | 计数率 [1/s]
+      \sigma_{R}: uncertainty of the rate | 计数率的不确定度 [1/s]
+      T: counting time | 计数时间 [s]
+      R_{s}: signal rate | 信号计数率 [1/s]
+      \sigma_{R_{s}}: its uncertainty | 其不确定度 [1/s]
+      N_{b}: background counts | 本底计数
+      T_{b}: background counting time | 本底计数时间 [s]
+    note:
+      en: Counts of independent random events follow a Poisson distribution, whose variance equals its mean.
+      zh: 独立随机事件的计数服从泊松分布，方差等于平均值。
+
+  - id: least-squares-line
+    name: { en: Least-squares straight line, zh: 最小二乘直线拟合 }
+    aliases: [linear fit, 线性拟合, linear regression, 线性回归, slope and intercept, 斜率和截距]
+    forms:
+      - latex: y = A + B x
+      - latex: \Delta = N \sum x_{i}^{2} - \left( \sum x_{i} \right)^{2}, \quad A = \frac{\sum x_{i}^{2} \sum y_{i} - \sum x_{i} \sum x_{i} y_{i}}{\Delta}, \quad B = \frac{N \sum x_{i} y_{i} - \sum x_{i} \sum y_{i}}{\Delta}
+        label: { en: intercept and slope, zh: 截距和斜率 }
+      - latex: \sigma_{y} = \sqrt{\frac{1}{N - 2} \sum (y_{i} - A - B x_{i})^{2}}, \quad \sigma_{A} = \sigma_{y} \sqrt{\frac{\sum x_{i}^{2}}{\Delta}}, \quad \sigma_{B} = \sigma_{y} \sqrt{\frac{N}{\Delta}}
+        label: { en: their uncertainties, zh: 其不确定度 }
+    symbols:
+      A: intercept | 截距
+      B: slope | 斜率
+      x_{i}: values of x, taken as exact | x 的取值（视为精确）
+      y_{i}: measured values of y | y 的测量值
+      N: number of points | 数据点数
+      \Delta: denominator | 分母
+      \sigma_{y}: scatter of the points about the line | 数据点相对直线的离散程度
+      \sigma_{A}: uncertainty of the intercept | 截距的不确定度
+      \sigma_{B}: uncertainty of the slope | 斜率的不确定度
+      x: independent variable | 自变量
+      y: dependent variable | 因变量
+    note:
+      en: When the points have different uncertainties, use the weighted fit. N − 2 because two parameters were fitted.
+      zh: 数据点不确定度不同时用加权拟合。用 N − 2 是因为拟合了两个参数。
+
+  - id: weighted-least-squares
+    name: { en: Weighted straight-line fit, zh: 加权直线拟合 }
+    aliases: [weighted fit, 加权拟合, error bars, 误差棒]
+    forms:
+      - latex: w_{i} = \frac{1}{\sigma_{i}^{2}}, \quad \Delta = \sum w_{i} \sum w_{i} x_{i}^{2} - \left( \sum w_{i} x_{i} \right)^{2}
+      - latex: A = \frac{\sum w_{i} x_{i}^{2} \sum w_{i} y_{i} - \sum w_{i} x_{i} \sum w_{i} x_{i} y_{i}}{\Delta}, \quad B = \frac{\sum w_{i} \sum w_{i} x_{i} y_{i} - \sum w_{i} x_{i} \sum w_{i} y_{i}}{\Delta}
+        label: { en: intercept and slope, zh: 截距和斜率 }
+      - latex: \sigma_{A} = \sqrt{\frac{\sum w_{i} x_{i}^{2}}{\Delta}}, \quad \sigma_{B} = \sqrt{\frac{\sum w_{i}}{\Delta}}
+        label: { en: their uncertainties, zh: 其不确定度 }
+    symbols:
+      w_{i}: weights | 权重
+      \sigma_{i}: uncertainty of each y | 每个 y 的不确定度
+      x_{i}: values of x | x 的取值
+      y_{i}: measured values of y | y 的测量值
+      \Delta: denominator | 分母
+      A: intercept | 截距
+      B: slope | 斜率
+      \sigma_{A}: uncertainty of the intercept | 截距的不确定度
+      \sigma_{B}: uncertainty of the slope | 斜率的不确定度
+    note:
+      en: The uncertainties here come from the error bars alone; check with χ² that the scatter agrees with them.
+      zh: 这里的不确定度只来自误差棒，要用 χ² 检查数据的离散是否与之相符。
+
+  - id: line-through-origin
+    name: { en: Fitting a line through the origin, zh: 过原点的直线拟合 }
+    aliases: [proportional fit, 正比拟合, y = Bx]
+    forms:
+      - latex: y = B x, \quad B = \frac{\sum x_{i} y_{i}}{\sum x_{i}^{2}}, \quad \sigma_{B} = \frac{\sigma_{y}}{\sqrt{\sum x_{i}^{2}}}
+      - latex: \sigma_{y} = \sqrt{\frac{1}{N - 1} \sum (y_{i} - B x_{i})^{2}}
+        label: { en: scatter about the line, zh: 相对直线的离散 }
+    symbols:
+      B: slope | 斜率
+      \sigma_{B}: uncertainty of the slope | 斜率的不确定度
+      x_{i}: values of x | x 的取值
+      y_{i}: measured values of y | y 的测量值
+      \sigma_{y}: scatter of the points | 数据点的离散程度
+      N: number of points | 数据点数
+      x: independent variable | 自变量
+      y: dependent variable | 因变量
+
+  - id: chi-square-fit
+    name: { en: Chi-square of a fit, zh: 拟合的卡方 }
+    aliases: [goodness of fit, 拟合优度, reduced chi-square, 约化卡方, degrees of freedom, 自由度]
+    forms:
+      - latex: \chi^{2} = \sum_{i=1}^{N} \left( \frac{y_{i} - f(x_{i})}{\sigma_{i}} \right)^{2}
+      - latex: \chi^{2}_{\nu} = \frac{\chi^{2}}{\nu}, \quad \nu = N - c
+        label: { en: reduced chi-square, zh: 约化卡方 }
+    symbols:
+      \chi^{2}: chi-square | 卡方
+      \chi^{2}_{\nu}: reduced chi-square | 约化卡方
+      y_{i}: measured values | 测量值
+      f: fitted function | 拟合函数
+      x_{i}: values of x | x 的取值
+      \sigma_{i}: uncertainties of the y values | y 值的不确定度
+      \nu: degrees of freedom | 自由度
+      N: number of points | 数据点数
+      c: number of fitted parameters | 拟合参数个数
+    note:
+      en: χ²_ν near 1 means the fit and the error bars agree; much larger suggests a wrong model or underestimated errors, much smaller suggests overestimated errors.
+      zh: χ²_ν 接近 1 说明拟合与误差棒相符；远大于 1 说明模型不对或误差估小了，远小于 1 说明误差估大了。
+
+  - id: correlation-coefficient
+    name: { en: Linear correlation coefficient, zh: 线性相关系数 }
+    aliases: [Pearson r, 皮尔逊相关系数, R squared, 决定系数]
+    forms:
+      - latex: r = \frac{\sum (x_{i} - \bar{x})(y_{i} - \bar{y})}{\sqrt{\sum (x_{i} - \bar{x})^{2} \sum (y_{i} - \bar{y})^{2}}}
+    symbols:
+      r: correlation coefficient | 相关系数
+      x_{i}: values of x | x 的取值
+      y_{i}: values of y | y 的取值
+      \bar{x}: mean of x | x 的平均值
+      \bar{y}: mean of y | y 的平均值
+    note:
+      en: r near ±1 says the points lie close to a line, not that the line is the right model; look at the residuals.
+      zh: r 接近 ±1 只说明数据点接近一条直线，不说明直线就是正确的模型；要看残差。

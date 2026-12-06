@@ -245,7 +245,7 @@ formulas:
     forms:
       - latex: m_{1} \vec{v}_{1i} + m_{2} \vec{v}_{2i} = m_{1} \vec{v}_{1f} + m_{2} \vec{v}_{2f}
       - latex: v_{1f} = \frac{m_{1} - m_{2}}{m_{1} + m_{2}} v_{1i}, \quad v_{2f} = \frac{2 m_{1}}{m_{1} + m_{2}} v_{1i}
-        label: { en: elastic, target at rest, zh: 弹性碰撞，靶静止 }
+        label: { en: 'elastic, target at rest', zh: '弹性碰撞，靶静止' }
     symbols:
       m_{1}: first mass | 第一个质量 [kg]
       m_{2}: second mass | 第二个质量 [kg]
@@ -443,7 +443,7 @@ formulas:
       - latex: \omega = \sqrt{\frac{k}{m}}, \quad T = \frac{2\pi}{\omega}
         label: { en: mass on a spring, zh: 弹簧振子 }
       - latex: \omega = \sqrt{\frac{g}{L}}
-        label: { en: simple pendulum, small swings, zh: 单摆小角度 }
+        label: { en: 'simple pendulum, small swings', zh: '单摆小角度' }
       - latex: E = \frac{1}{2} k A^{2}
         label: { en: energy, zh: 能量 }
       - latex: A = \sqrt{x_{0}^{2} + \left( \frac{v_{0}}{\omega} \right)^{2}}
@@ -583,7 +583,7 @@ formulas:
       - latex: \frac{\vec{p} c^{2}}{E} = \vec{v}
         label: { en: velocity, zh: 速度 }
       - latex: E = p c
-        label: { en: light, which has no mass, zh: 光（没有质量） }
+        label: { en: 'light, which has no mass', zh: '光（没有质量）' }
       - latex: M c^{2} = \sqrt{E_{\text{tot}}^{2} - p_{\text{tot}}^{2} c^{2}}
         label: { en: mass of a system, zh: 系统的质量 }
     symbols:

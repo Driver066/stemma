@@ -109,7 +109,7 @@ formulas:
     forms:
       - latex: \det\left( K - \omega^{2} M \right) = 0
       - latex: \omega_{1} = \sqrt{\frac{k}{m}}, \quad \omega_{2} = \sqrt{\frac{k + 2 \kappa}{m}}
-        label: { en: two masses, three springs, zh: 两质量三弹簧 }
+        label: { en: 'two masses, three springs', zh: '两质量三弹簧' }
     symbols:
       K: stiffness matrix | 刚度矩阵
       M: mass matrix | 质量矩阵

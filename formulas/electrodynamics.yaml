@@ -1,0 +1,604 @@
+# Electrodynamics, PHYSICS 5400H and 5401H: the topics of a course at the level
+# of Griffiths' "Introduction to Electrodynamics", in SI units. The formulas
+# that read differently in Gaussian units have an entry of their own, without
+# units, at the end.
+id: electrodynamics
+name: { en: Electrodynamics, zh: 电动力学 }
+formulas:
+  - id: vector-identities
+    name: { en: Vector calculus identities, zh: 矢量分析恒等式 }
+    aliases: [product rules, 乘积法则, curl of curl, 旋度的旋度]
+    forms:
+      - latex: \nabla \cdot (\nabla \times \vec{A}) = 0, \quad \nabla \times (\nabla f) = 0
+      - latex: \nabla \times (\nabla \times \vec{A}) = \nabla (\nabla \cdot \vec{A}) - \nabla^{2} \vec{A}
+      - latex: \nabla \cdot (\vec{A} \times \vec{B}) = \vec{B} \cdot (\nabla \times \vec{A}) - \vec{A} \cdot (\nabla \times \vec{B})
+      - latex: \nabla \times (f \vec{A}) = f (\nabla \times \vec{A}) - \vec{A} \times \nabla f
+    symbols:
+      \vec{A}: a vector field | 矢量场
+      \vec{B}: another vector field | 另一矢量场
+      f: a scalar field | 标量场
+
+  - id: dirac-delta-3d
+    name: { en: Three-dimensional delta function, zh: 三维 δ 函数 }
+    aliases: [divergence of r hat over r squared, point charge density, 点电荷密度]
+    forms:
+      - latex: \nabla \cdot \frac{\hat{r}}{r^{2}} = 4 \pi \delta^{3}(\vec{r})
+      - latex: \nabla^{2} \frac{1}{r} = -4 \pi \delta^{3}(\vec{r})
+      - latex: \int f(\vec{r})\, \delta^{3}(\vec{r} - \vec{a})\, d\tau = f(\vec{a})
+    symbols:
+      r: distance from the origin | 到原点距离
+      \vec{a}: the point picked out | 选出的点
+      f: a function | 函数
+
+  - id: helmholtz-theorem
+    name: { en: Helmholtz theorem, zh: 亥姆霍兹定理 }
+    aliases: [potentials of a field, 场的势]
+    latex: \vec{F} = -\nabla V + \nabla \times \vec{A}, \quad V = \frac{1}{4\pi} \int \frac{\nabla' \cdot \vec{F}}{\lvert \vec{r} - \vec{r}' \rvert}\, d\tau', \quad \vec{A} = \frac{1}{4\pi} \int \frac{\nabla' \times \vec{F}}{\lvert \vec{r} - \vec{r}' \rvert}\, d\tau'
+    symbols:
+      \vec{F}: field that goes to zero far away | 远处趋于零的场
+      V: scalar potential | 标势
+      \vec{A}: vector potential | 矢势
+    note:
+      en: A field is fixed by its divergence and its curl, when it falls off faster than 1/r².
+      zh: 场在远处比 1/r² 衰减得快时，由它的散度和旋度唯一确定。
+
+  - id: electric-field-of-charges
+    name: { en: Field of a charge distribution, zh: 电荷分布的电场 }
+    aliases: [Coulomb integral, 库仑积分, separation vector, 间隔矢量]
+    forms:
+      - latex: \vec{E}(\vec{r}) = \frac{1}{4 \pi \varepsilon_{0}} \int \frac{\rho(\vec{r}')}{\mathscr{r}^{2}}\, \hat{\mathscr{r}}\, d\tau'
+      - latex: V(\vec{r}) = \frac{1}{4 \pi \varepsilon_{0}} \int \frac{\rho(\vec{r}')}{\mathscr{r}}\, d\tau'
+      - latex: \vec{E} = -\nabla V
+    symbols:
+      \vec{E}: electric field | 电场 [V/m]
+      V: electric potential | 电势 [V]
+      \rho: charge density | 电荷密度 [C/m^3]
+      \mathscr{r}: distance from source to field point | 源点到场点距离 [m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+    note:
+      en: Griffiths writes the separation vector r − r′ as a script r.
+      zh: Griffiths 把间隔矢量 r − r′ 写成手写体 r。
+
+  - id: poisson-equation
+    name: { en: Poisson's and Laplace's equations, zh: 泊松方程和拉普拉斯方程 }
+    forms:
+      - latex: \nabla^{2} V = -\frac{\rho}{\varepsilon_{0}}
+      - latex: \nabla^{2} V = 0
+        label: { en: where there is no charge, zh: 无电荷处 }
+    symbols:
+      V: electric potential | 电势 [V]
+      \rho: charge density | 电荷密度 [C/m^3]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: boundary-conditions-electrostatics
+    name: { en: Boundary conditions on E, zh: 电场的边界条件 }
+    aliases: [surface charge, 面电荷, discontinuity, 跃变]
+    forms:
+      - latex: E^{\perp}_{\text{above}} - E^{\perp}_{\text{below}} = \frac{\sigma}{\varepsilon_{0}}
+      - latex: \vec{E}^{\parallel}_{\text{above}} = \vec{E}^{\parallel}_{\text{below}}
+      - latex: \frac{\partial V_{\text{above}}}{\partial n} - \frac{\partial V_{\text{below}}}{\partial n} = -\frac{\sigma}{\varepsilon_{0}}
+    symbols:
+      E^{\perp}_{\text{above}}: normal field above the surface | 面上方的法向场 [V/m]
+      E^{\perp}_{\text{below}}: normal field below the surface | 面下方的法向场 [V/m]
+      \vec{E}^{\parallel}_{\text{above}}: tangential field above | 上方切向场 [V/m]
+      \vec{E}^{\parallel}_{\text{below}}: tangential field below | 下方切向场 [V/m]
+      V_{\text{above}}: potential above | 上方电势 [V]
+      V_{\text{below}}: potential below | 下方电势 [V]
+      n: distance along the normal | 沿法向距离 [m]
+      \sigma: surface charge density | 面电荷密度 [C/m^2]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: electrostatic-energy
+    name: { en: Energy of a charge distribution, zh: 电荷分布的静电能 }
+    forms:
+      - latex: W = \frac{1}{2} \sum_{i} q_{i} V(\vec{r}_{i})
+      - latex: W = \frac{1}{2} \int \rho V\, d\tau
+      - latex: W = \frac{\varepsilon_{0}}{2} \int E^{2}\, d\tau
+    symbols:
+      W: energy stored | 储存的能量 [J]
+      q_{i}: point charges | 点电荷 [C]
+      \rho: charge density | 电荷密度 [C/m^3]
+      V: potential | 电势 [V]
+      E: electric field | 电场 [V/m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: method-of-images
+    name: { en: Image charge for a grounded plane and sphere, zh: 接地平面和球的镜像电荷 }
+    aliases: [images, 镜像法]
+    forms:
+      - latex: q' = -q
+        label: { en: 'plane, at the mirror point', zh: '平面，在镜像点' }
+      - latex: q' = -\frac{R}{a} q, \quad b = \frac{R^{2}}{a}
+        label: { en: 'sphere of radius R, charge at distance a', zh: '半径 R 的球，电荷距球心 a' }
+    symbols:
+      q: real charge | 真实电荷 [C]
+      q': image charge | 镜像电荷 [C]
+      R: radius of the sphere | 球半径 [m]
+      a: distance of q from the center | q 到球心距离 [m]
+      b: distance of q' from the center | q' 到球心距离 [m]
+
+  - id: separation-of-variables-laplace
+    name: { en: Laplace's equation by separation of variables, zh: 分离变量解拉普拉斯方程 }
+    aliases: [Legendre, 勒让德, spherical solutions, 球坐标解, Cartesian solutions, 直角坐标解]
+    forms:
+      - latex: V(x, y) = \sum_{n} \left( A_{n} e^{k_{n} x} + B_{n} e^{-k_{n} x} \right) \sin(k_{n} y)
+        label: { en: Cartesian, zh: 直角坐标 }
+      - latex: V(r, \theta) = \sum_{l=0}^{\infty} \left( A_{l} r^{l} + \frac{B_{l}}{r^{l+1}} \right) P_{l}(\cos\theta)
+        label: { en: 'spherical, azimuthal symmetry', zh: '球坐标，轴对称' }
+    symbols:
+      A_{n}: coefficients | 系数
+      B_{n}: coefficients | 系数
+      k_{n}: separation constants | 分离常数
+      A_{l}: coefficients of r^l | r^l 的系数
+      B_{l}: coefficients of r^-(l+1) | r^-(l+1) 的系数
+      P_{l}: Legendre polynomials | 勒让德多项式
+
+  - id: multipole-expansion
+    name: { en: Multipole expansion, zh: 多极展开 }
+    aliases: [dipole moment, 偶极矩, monopole, 单极]
+    forms:
+      - latex: V(\vec{r}) = \frac{1}{4 \pi \varepsilon_{0}} \sum_{n=0}^{\infty} \frac{1}{r^{n+1}} \int (r')^{n} P_{n}(\cos\alpha) \rho(\vec{r}')\, d\tau'
+      - latex: V_{\text{dip}} = \frac{1}{4 \pi \varepsilon_{0}} \frac{\vec{p} \cdot \hat{r}}{r^{2}}, \quad \vec{p} = \int \vec{r}' \rho(\vec{r}')\, d\tau'
+        label: { en: dipole term, zh: 偶极项 }
+      - latex: \vec{E}_{\text{dip}} = \frac{1}{4 \pi \varepsilon_{0}} \frac{3 (\vec{p} \cdot \hat{r}) \hat{r} - \vec{p}}{r^{3}}
+        label: { en: dipole field, zh: 偶极场 }
+    symbols:
+      V: potential | 电势 [V]
+      V_{\text{dip}}: dipole potential | 偶极势 [V]
+      \vec{E}_{\text{dip}}: dipole field | 偶极场 [V/m]
+      \vec{p}: dipole moment | 偶极矩 [C*m]
+      r: distance to the field point | 到场点距离 [m]
+      \alpha: angle between r and r' | r 与 r' 的夹角 [rad]
+      \rho: charge density | 电荷密度 [C/m^3]
+      P_{n}: Legendre polynomials | 勒让德多项式
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: polarization
+    name: { en: Polarization and bound charge, zh: 极化和束缚电荷 }
+    aliases: [dielectric, 电介质, bound charge, 束缚电荷]
+    forms:
+      - latex: \sigma_{b} = \vec{P} \cdot \hat{n}, \quad \rho_{b} = -\nabla \cdot \vec{P}
+      - latex: \vec{D} = \varepsilon_{0} \vec{E} + \vec{P}, \quad \nabla \cdot \vec{D} = \rho_{f}
+      - latex: \vec{P} = \varepsilon_{0} \chi_{e} \vec{E}, \quad \vec{D} = \varepsilon \vec{E}, \quad \varepsilon = \varepsilon_{0} (1 + \chi_{e})
+        label: { en: linear dielectric, zh: 线性介质 }
+    symbols:
+      \vec{P}: polarization | 极化强度 [C/m^2]
+      \sigma_{b}: bound surface charge | 束缚面电荷 [C/m^2]
+      \rho_{b}: bound volume charge | 束缚体电荷 [C/m^3]
+      \vec{D}: electric displacement | 电位移 [C/m^2]
+      \vec{E}: electric field | 电场 [V/m]
+      \rho_{f}: free charge density | 自由电荷密度 [C/m^3]
+      \chi_{e}: electric susceptibility | 电极化率 [1]
+      \varepsilon: permittivity | 介电常数 [C^2/(N*m^2)]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: lorentz-force-law
+    name: { en: Lorentz force, zh: 洛伦兹力 }
+    forms:
+      - latex: \vec{F} = q \left( \vec{E} + \vec{v} \times \vec{B} \right)
+      - latex: \vec{F} = \int (\rho \vec{E} + \vec{J} \times \vec{B})\, d\tau
+        label: { en: on a distribution, zh: 作用于分布 }
+    symbols:
+      \vec{F}: force | 力 [N]
+      q: charge | 电荷 [C]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{v}: velocity | 速度 [m/s]
+      \vec{B}: magnetic field | 磁场 [T]
+      \rho: charge density | 电荷密度 [C/m^3]
+      \vec{J}: current density | 电流密度 [A/m^2]
+
+  - id: biot-savart-general
+    name: { en: Biot–Savart law for currents, zh: 电流的毕奥–萨伐尔定律 }
+    aliases: [magnetostatics, 静磁学]
+    forms:
+      - latex: \vec{B}(\vec{r}) = \frac{\mu_{0}}{4 \pi} \int \frac{\vec{J}(\vec{r}') \times \hat{\mathscr{r}}}{\mathscr{r}^{2}}\, d\tau'
+      - latex: \nabla \cdot \vec{B} = 0, \quad \nabla \times \vec{B} = \mu_{0} \vec{J}
+    symbols:
+      \vec{B}: magnetic field | 磁场 [T]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      \mathscr{r}: distance from source to field point | 源点到场点距离 [m]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: vector-potential
+    name: { en: Magnetic vector potential, zh: 磁矢势 }
+    aliases: [Coulomb gauge, 库仑规范]
+    forms:
+      - latex: \vec{B} = \nabla \times \vec{A}, \quad \nabla \cdot \vec{A} = 0
+      - latex: \nabla^{2} \vec{A} = -\mu_{0} \vec{J}
+      - latex: \vec{A}(\vec{r}) = \frac{\mu_{0}}{4 \pi} \int \frac{\vec{J}(\vec{r}')}{\mathscr{r}}\, d\tau'
+      - latex: \vec{A}_{\text{dip}} = \frac{\mu_{0}}{4 \pi} \frac{\vec{m} \times \hat{r}}{r^{2}}, \quad \vec{m} = I \int d\vec{a}
+        label: { en: magnetic dipole, zh: 磁偶极子 }
+    symbols:
+      \vec{A}: vector potential | 矢势 [T*m]
+      \vec{A}_{\text{dip}}: dipole vector potential | 偶极矢势 [T*m]
+      \vec{B}: magnetic field | 磁场 [T]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      \mathscr{r}: distance from source to field point | 源点到场点距离 [m]
+      \vec{m}: magnetic dipole moment | 磁偶极矩 [A*m^2]
+      I: current | 电流 [A]
+      r: distance | 距离 [m]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: magnetization
+    name: { en: Magnetization and bound current, zh: 磁化和束缚电流 }
+    aliases: [H field, H 场, susceptibility, 磁化率]
+    forms:
+      - latex: \vec{J}_{b} = \nabla \times \vec{M}, \quad \vec{K}_{b} = \vec{M} \times \hat{n}
+      - latex: \vec{H} = \frac{\vec{B}}{\mu_{0}} - \vec{M}, \quad \nabla \times \vec{H} = \vec{J}_{f}
+      - latex: \vec{M} = \chi_{m} \vec{H}, \quad \vec{B} = \mu \vec{H}, \quad \mu = \mu_{0} (1 + \chi_{m})
+        label: { en: linear medium, zh: 线性介质 }
+    symbols:
+      \vec{M}: magnetization | 磁化强度 [A/m]
+      \vec{J}_{b}: bound volume current | 束缚体电流 [A/m^2]
+      \vec{K}_{b}: bound surface current | 束缚面电流 [A/m]
+      \vec{H}: H field | 磁场强度 [A/m]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \vec{J}_{f}: free current density | 自由电流密度 [A/m^2]
+      \chi_{m}: magnetic susceptibility | 磁化率 [1]
+      \mu: permeability | 磁导率 [T*m/A]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: maxwell-in-matter
+    name: { en: Maxwell's equations in matter, zh: 介质中的麦克斯韦方程组 }
+    forms:
+      - latex: \nabla \cdot \vec{D} = \rho_{f}, \quad \nabla \cdot \vec{B} = 0
+      - latex: \nabla \times \vec{E} = -\frac{\partial \vec{B}}{\partial t}, \quad \nabla \times \vec{H} = \vec{J}_{f} + \frac{\partial \vec{D}}{\partial t}
+    symbols:
+      \vec{D}: electric displacement | 电位移 [C/m^2]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \vec{H}: H field | 磁场强度 [A/m]
+      \rho_{f}: free charge density | 自由电荷密度 [C/m^3]
+      \vec{J}_{f}: free current density | 自由电流密度 [A/m^2]
+      t: time | 时间 [s]
+
+  - id: continuity-equation
+    name: { en: Conservation of charge, zh: 电荷守恒 }
+    aliases: [continuity equation, 连续性方程]
+    latex: \nabla \cdot \vec{J} = -\frac{\partial \rho}{\partial t}
+    symbols:
+      \vec{J}: current density | 电流密度 [A/m^2]
+      \rho: charge density | 电荷密度 [C/m^3]
+      t: time | 时间 [s]
+
+  - id: emf-and-inductance
+    name: { en: Motional emf and mutual inductance, zh: 动生电动势和互感 }
+    aliases: [Neumann formula, 诺依曼公式, flux rule, 磁通法则]
+    forms:
+      - latex: \mathcal{E} = -\frac{d\Phi}{dt}
+      - latex: M_{21} = \frac{\mu_{0}}{4 \pi} \oint \oint \frac{d\vec{l}_{1} \cdot d\vec{l}_{2}}{\mathscr{r}}
+        label: { en: Neumann formula, zh: 诺依曼公式 }
+      - latex: W = \frac{1}{2} L I^{2} = \frac{1}{2 \mu_{0}} \int B^{2}\, d\tau
+        label: { en: energy in the field, zh: 场的能量 }
+    symbols:
+      \mathcal{E}: emf | 电动势 [V]
+      \Phi: magnetic flux | 磁通量 [Wb]
+      t: time | 时间 [s]
+      M_{21}: mutual inductance | 互感 [H]
+      \mathscr{r}: distance between the line elements | 线元间距离 [m]
+      W: energy | 能量 [J]
+      L: self-inductance | 自感 [H]
+      I: current | 电流 [A]
+      B: magnetic field | 磁场 [T]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: poynting-theorem
+    name: { en: Poynting's theorem, zh: 坡印廷定理 }
+    aliases: [energy conservation, 能量守恒, energy density, 能量密度]
+    forms:
+      - latex: u = \frac{1}{2} \left( \varepsilon_{0} E^{2} + \frac{1}{\mu_{0}} B^{2} \right), \quad \vec{S} = \frac{1}{\mu_{0}} \vec{E} \times \vec{B}
+      - latex: \frac{\partial u}{\partial t} = -\nabla \cdot \vec{S} - \vec{J} \cdot \vec{E}
+    symbols:
+      u: energy density | 能量密度 [J/m^3]
+      \vec{S}: Poynting vector | 坡印廷矢量 [W/m^2]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁场 [T]
+      E: field strength | 电场大小 [V/m]
+      B: magnetic field strength | 磁场大小 [T]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      t: time | 时间 [s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: maxwell-stress-tensor
+    name: { en: Maxwell stress tensor and field momentum, zh: 麦克斯韦应力张量和场动量 }
+    aliases: [momentum density, 动量密度]
+    forms:
+      - latex: T_{ij} = \varepsilon_{0} \left( E_{i} E_{j} - \frac{1}{2} \delta_{ij} E^{2} \right) + \frac{1}{\mu_{0}} \left( B_{i} B_{j} - \frac{1}{2} \delta_{ij} B^{2} \right)
+      - latex: \vec{g} = \mu_{0} \varepsilon_{0} \vec{S}
+        label: { en: momentum per volume, zh: 单位体积动量 }
+      - latex: \vec{F} = \oint \overleftrightarrow{T} \cdot d\vec{a} - \mu_{0} \varepsilon_{0} \frac{d}{dt} \int \vec{S}\, d\tau
+        label: { en: force on the charges inside, zh: 作用在内部电荷上的力 }
+    symbols:
+      T_{ij}: stress tensor | 应力张量 [N/m^2]
+      E_{i}: field components | 电场分量 [V/m]
+      B_{i}: magnetic field components | 磁场分量 [T]
+      \vec{g}: momentum density | 动量密度 [N*s/m^3]
+      \vec{S}: Poynting vector | 坡印廷矢量 [W/m^2]
+      \vec{F}: force | 力 [N]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: plane-waves
+    name: { en: Plane waves in vacuum, zh: 真空中的平面波 }
+    aliases: [wave equation, 波动方程, monochromatic, 单色波]
+    forms:
+      - latex: \nabla^{2} \vec{E} = \mu_{0} \varepsilon_{0} \frac{\partial^{2} \vec{E}}{\partial t^{2}}
+      - latex: \tilde{\vec{E}} = \tilde{E}_{0} e^{i (\vec{k} \cdot \vec{r} - \omega t)} \hat{n}, \quad \tilde{\vec{B}} = \frac{1}{c} \hat{k} \times \tilde{\vec{E}}
+      - latex: \langle u \rangle = \frac{1}{2} \varepsilon_{0} E_{0}^{2}, \quad I = \frac{1}{2} c \varepsilon_{0} E_{0}^{2}
+        label: { en: averages, zh: 平均值 }
+    symbols:
+      \vec{E}: electric field | 电场 [V/m]
+      \tilde{\vec{E}}: complex electric field | 复电场
+      \tilde{\vec{B}}: complex magnetic field | 复磁场
+      \tilde{E}_{0}: complex amplitude | 复振幅
+      E_{0}: amplitude | 振幅 [V/m]
+      \vec{k}: wave vector | 波矢
+      \omega: angular frequency | 角频率
+      \hat{n}: polarization | 偏振方向
+      \langle u \rangle: average energy density | 平均能量密度 [J/m^3]
+      I: intensity | 强度 [W/m^2]
+      c: speed of light | 光速 = 299792458 [m/s]
+      t: time | 时间 [s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: fresnel-normal-incidence
+    name: { en: Reflection and transmission at normal incidence, zh: 垂直入射的反射和透射 }
+    aliases: [Fresnel, 菲涅耳, reflection coefficient, 反射系数]
+    forms:
+      - latex: R = \left( \frac{n_{1} - n_{2}}{n_{1} + n_{2}} \right)^{2}, \quad T = \frac{4 n_{1} n_{2}}{(n_{1} + n_{2})^{2}}
+      - latex: R + T = 1
+    symbols:
+      R: reflected share of the intensity | 反射率 [1]
+      T: transmitted share | 透射率 [1]
+      n_{1}: index of the first medium | 第一介质折射率 [1]
+      n_{2}: index of the second medium | 第二介质折射率 [1]
+
+  - id: fresnel-equations
+    name: { en: Fresnel equations, zh: 菲涅耳公式 }
+    aliases: [Brewster angle, 布儒斯特角, oblique incidence, 斜入射]
+    forms:
+      - latex: \frac{E_{0R}}{E_{0I}} = \frac{\alpha - \beta}{\alpha + \beta}, \quad \frac{E_{0T}}{E_{0I}} = \frac{2}{\alpha + \beta}, \quad \alpha = \frac{\cos\theta_{T}}{\cos\theta_{I}}, \quad \beta = \frac{\mu_{1} n_{2}}{\mu_{2} n_{1}}
+        label: { en: polarized in the plane of incidence, zh: 在入射面内偏振 }
+      - latex: \tan\theta_{B} = \frac{n_{2}}{n_{1}}
+        label: { en: Brewster's angle, zh: 布儒斯特角 }
+    symbols:
+      E_{0I}: incident amplitude | 入射振幅 [V/m]
+      E_{0R}: reflected amplitude | 反射振幅 [V/m]
+      E_{0T}: transmitted amplitude | 透射振幅 [V/m]
+      \theta_{I}: angle of incidence | 入射角 [rad]
+      \theta_{T}: angle of transmission | 折射角 [rad]
+      \theta_{B}: Brewster's angle | 布儒斯特角 [rad]
+      \mu_{1}: permeability of medium 1 | 介质 1 磁导率
+      \mu_{2}: permeability of medium 2 | 介质 2 磁导率
+      n_{1}: index of medium 1 | 介质 1 折射率 [1]
+      n_{2}: index of medium 2 | 介质 2 折射率 [1]
+      \alpha: ratio of cosines | 余弦比 [1]
+      \beta: ratio of impedances | 阻抗比 [1]
+    note:
+      en: For linear media with μ₁ ≈ μ₂ ≈ μ₀, β = n₂/n₁; at Brewster's angle α = β and nothing is reflected.
+      zh: 线性介质 μ₁ ≈ μ₂ ≈ μ₀ 时 β = n₂/n₁；在布儒斯特角 α = β，没有反射。
+
+  - id: waves-in-conductors
+    name: { en: Waves in conductors, zh: 导体中的电磁波 }
+    aliases: [skin depth, 趋肤深度, attenuation, 衰减]
+    forms:
+      - latex: \tilde{k} = k + i \kappa, \quad \tilde{k}^{2} = \mu \varepsilon \omega^{2} + i \mu \sigma \omega
+      - latex: d = \frac{1}{\kappa} \approx \sqrt{\frac{2}{\mu \sigma \omega}}
+        label: { en: 'skin depth, good conductor', zh: '趋肤深度（良导体）' }
+    symbols:
+      \tilde{k}: complex wave number | 复波数 [1/m]
+      k: wave number | 波数 [1/m]
+      \kappa: attenuation | 衰减系数 [1/m]
+      \mu: permeability | 磁导率 [T*m/A]
+      \varepsilon: permittivity | 介电常数 [C^2/(N*m^2)]
+      \sigma: conductivity | 电导率 [1/(Ohm*m)]
+      \omega: angular frequency | 角频率 [rad/s]
+      d: skin depth | 趋肤深度 [m]
+
+  - id: waveguides
+    name: { en: Rectangular waveguide, zh: 矩形波导 }
+    aliases: [TE modes, TE 模, cutoff frequency, 截止频率]
+    forms:
+      - latex: \omega_{mn} = c \pi \sqrt{\left( \frac{m}{a} \right)^{2} + \left( \frac{n}{b} \right)^{2}}
+        label: { en: cutoff of the TE_mn mode, zh: TE_mn 模的截止频率 }
+      - latex: k = \frac{1}{c} \sqrt{\omega^{2} - \omega_{mn}^{2}}, \quad v_{g} = c \sqrt{1 - \frac{\omega_{mn}^{2}}{\omega^{2}}}
+    symbols:
+      \omega_{mn}: cutoff frequency | 截止角频率 [rad/s]
+      \omega: angular frequency | 角频率 [rad/s]
+      m: mode number across a | a 方向模数 [1]
+      n: mode number across b | b 方向模数 [1]
+      a: width | 宽 [m]
+      b: height | 高 [m]
+      k: wave number along the guide | 沿波导波数 [1/m]
+      v_{g}: group velocity | 群速度 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: potentials-and-gauges
+    name: { en: Potentials and gauge transformations, zh: 势和规范变换 }
+    aliases: [Lorenz gauge, 洛伦茨规范, gauge invariance, 规范不变性]
+    forms:
+      - latex: \vec{E} = -\nabla V - \frac{\partial \vec{A}}{\partial t}, \quad \vec{B} = \nabla \times \vec{A}
+      - latex: \vec{A}' = \vec{A} + \nabla \lambda, \quad V' = V - \frac{\partial \lambda}{\partial t}
+        label: { en: gauge transformation, zh: 规范变换 }
+      - latex: \nabla \cdot \vec{A} = -\mu_{0} \varepsilon_{0} \frac{\partial V}{\partial t}
+        label: { en: Lorenz gauge, zh: 洛伦茨规范 }
+      - latex: \Box^{2} V = -\frac{\rho}{\varepsilon_{0}}, \quad \Box^{2} \vec{A} = -\mu_{0} \vec{J}
+        label: { en: in the Lorenz gauge, zh: 洛伦茨规范下 }
+    symbols:
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁场 [T]
+      V: scalar potential | 标势 [V]
+      \vec{A}: vector potential | 矢势 [T*m]
+      \lambda: gauge function | 规范函数
+      \rho: charge density | 电荷密度 [C/m^3]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      t: time | 时间 [s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+    note:
+      en: □² = ∇² − μ₀ε₀ ∂²/∂t² is the d'Alembertian.
+      zh: □² = ∇² − μ₀ε₀ ∂²/∂t² 是达朗贝尔算符。
+
+  - id: retarded-potentials
+    name: { en: Retarded potentials, zh: 推迟势 }
+    aliases: [retarded time, 推迟时间, Jefimenko, 杰菲缅科]
+    forms:
+      - latex: V(\vec{r}, t) = \frac{1}{4 \pi \varepsilon_{0}} \int \frac{\rho(\vec{r}', t_{r})}{\mathscr{r}}\, d\tau', \quad \vec{A}(\vec{r}, t) = \frac{\mu_{0}}{4 \pi} \int \frac{\vec{J}(\vec{r}', t_{r})}{\mathscr{r}}\, d\tau'
+      - latex: t_{r} = t - \frac{\mathscr{r}}{c}
+        label: { en: retarded time, zh: 推迟时间 }
+    symbols:
+      V: scalar potential | 标势 [V]
+      \vec{A}: vector potential | 矢势 [T*m]
+      \rho: charge density | 电荷密度 [C/m^3]
+      \vec{J}: current density | 电流密度 [A/m^2]
+      t: time | 时间 [s]
+      t_{r}: retarded time | 推迟时间 [s]
+      \mathscr{r}: distance from source to field point | 源点到场点距离 [m]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: lienard-wiechert
+    name: { en: Liénard–Wiechert potentials, zh: 李纳–维谢尔势 }
+    aliases: [moving point charge, 运动点电荷]
+    latex: V(\vec{r}, t) = \frac{1}{4 \pi \varepsilon_{0}} \frac{q c}{\mathscr{r} c - \vec{\mathscr{r}} \cdot \vec{v}}, \quad \vec{A}(\vec{r}, t) = \frac{\vec{v}}{c^{2}} V(\vec{r}, t)
+    symbols:
+      V: scalar potential | 标势 [V]
+      \vec{A}: vector potential | 矢势 [T*m]
+      q: charge | 电荷 [C]
+      \vec{\mathscr{r}}: separation from the retarded position | 到推迟位置的间隔 [m]
+      \mathscr{r}: its length | 其长度 [m]
+      \vec{v}: velocity at the retarded time | 推迟时刻的速度 [m/s]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: larmor-formula
+    name: { en: Larmor formula, zh: 拉莫尔公式 }
+    aliases: [radiated power, 辐射功率, Liénard, 李纳]
+    forms:
+      - latex: P = \frac{\mu_{0} q^{2} a^{2}}{6 \pi c}
+      - latex: P = \frac{\mu_{0} q^{2} \gamma^{6}}{6 \pi c} \left( a^{2} - \left\lvert \frac{\vec{v} \times \vec{a}}{c} \right\rvert^{2} \right)
+        label: { en: 'Liénard, any speed', zh: '李纳公式（任意速度）' }
+    symbols:
+      P: power radiated | 辐射功率 [W]
+      q: charge | 电荷 [C]
+      a: acceleration | 加速度 [m/s^2]
+      \vec{a}: acceleration | 加速度 [m/s^2]
+      \vec{v}: velocity | 速度 [m/s]
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: dipole-radiation
+    name: { en: Electric and magnetic dipole radiation, zh: 电偶极和磁偶极辐射 }
+    forms:
+      - latex: \langle P \rangle = \frac{\mu_{0} p_{0}^{2} \omega^{4}}{12 \pi c}
+        label: { en: oscillating electric dipole, zh: 振荡电偶极子 }
+      - latex: \langle P \rangle = \frac{\mu_{0} m_{0}^{2} \omega^{4}}{12 \pi c^{3}}
+        label: { en: oscillating magnetic dipole, zh: 振荡磁偶极子 }
+      - latex: \langle S \rangle \propto \frac{\sin^{2}\theta}{r^{2}}
+        label: { en: pattern, zh: 角分布 }
+    symbols:
+      \langle P \rangle: average power | 平均功率 [W]
+      p_{0}: dipole moment amplitude | 电偶极矩振幅 [C*m]
+      m_{0}: magnetic moment amplitude | 磁矩振幅 [A*m^2]
+      \omega: angular frequency | 角频率 [rad/s]
+      \langle S \rangle: average intensity | 平均强度
+      \theta: angle from the dipole's axis | 与偶极轴夹角
+      r: distance | 距离
+      c: speed of light | 光速 = 299792458 [m/s]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: field-tensor
+    name: { en: Field tensor and relativistic electrodynamics, zh: 场张量和相对论电动力学 }
+    aliases: [four-potential, 四维势, covariant Maxwell, 协变麦克斯韦方程]
+    forms:
+      - latex: F^{\mu\nu} = \partial^{\mu} A^{\nu} - \partial^{\nu} A^{\mu}, \quad A^{\mu} = \left( \frac{V}{c}, \vec{A} \right)
+      - latex: \partial_{\nu} F^{\mu\nu} = \mu_{0} J^{\mu}, \quad J^{\mu} = (c \rho, \vec{J})
+      - latex: K^{\mu} = q \eta_{\nu} F^{\mu\nu}
+        label: { en: Minkowski force, zh: 闵可夫斯基力 }
+      - latex: E^{2} - c^{2} B^{2}, \quad \vec{E} \cdot \vec{B}
+        label: { en: invariants, zh: 不变量 }
+    symbols:
+      F^{\mu\nu}: field tensor | 场张量
+      A^{\mu}: four-potential | 四维势
+      J^{\mu}: four-current | 四维电流
+      K^{\mu}: Minkowski force | 闵可夫斯基力
+      \eta_{\nu}: proper velocity | 固有速度
+      V: scalar potential | 标势
+      \vec{A}: vector potential | 矢势
+      \rho: charge density | 电荷密度
+      \vec{J}: current density | 电流密度
+      q: charge | 电荷
+      E: electric field | 电场
+      B: magnetic field | 磁场
+      \vec{E}: electric field | 电场
+      \vec{B}: magnetic field | 磁场
+      c: speed of light | 光速 = 299792458
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6
+
+  - id: field-transformation
+    name: { en: Transformation of the fields, zh: 电磁场的变换 }
+    aliases: [moving frame, 运动参考系, boost, 推进]
+    latex: \vec{E}'_{\parallel} = \vec{E}_{\parallel}, \quad \vec{B}'_{\parallel} = \vec{B}_{\parallel}, \quad \vec{E}'_{\perp} = \gamma \left( \vec{E}_{\perp} + \vec{v} \times \vec{B} \right), \quad \vec{B}'_{\perp} = \gamma \left( \vec{B}_{\perp} - \frac{1}{c^{2}} \vec{v} \times \vec{E} \right)
+    symbols:
+      \vec{E}'_{\parallel}: field along v, in the moving frame | 运动系中沿 v 的电场 [V/m]
+      \vec{E}_{\parallel}: field along v | 沿 v 的电场 [V/m]
+      \vec{B}'_{\parallel}: magnetic field along v, moving frame | 运动系中沿 v 的磁场 [T]
+      \vec{B}_{\parallel}: magnetic field along v | 沿 v 的磁场 [T]
+      \vec{E}'_{\perp}: field across v, moving frame | 运动系中垂直 v 的电场 [V/m]
+      \vec{E}_{\perp}: field across v | 垂直 v 的电场 [V/m]
+      \vec{B}'_{\perp}: magnetic field across v, moving frame | 运动系中垂直 v 的磁场 [T]
+      \vec{B}_{\perp}: magnetic field across v | 垂直 v 的磁场 [T]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁场 [T]
+      \vec{v}: velocity of the moving frame | 运动系速度 [m/s]
+      \gamma: Lorentz factor | 洛伦兹因子 [1]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: maxwell-gaussian
+    name: { en: Maxwell's equations in Gaussian units, zh: 高斯单位制的麦克斯韦方程组 }
+    aliases: [Gaussian units, 高斯单位, cgs]
+    forms:
+      - latex: \nabla \cdot \vec{E} = 4 \pi \rho, \quad \nabla \cdot \vec{B} = 0
+      - latex: \nabla \times \vec{E} = -\frac{1}{c} \frac{\partial \vec{B}}{\partial t}, \quad \nabla \times \vec{B} = \frac{4 \pi}{c} \vec{J} + \frac{1}{c} \frac{\partial \vec{E}}{\partial t}
+    symbols:
+      \vec{E}: electric field | 电场
+      \vec{B}: magnetic field | 磁场
+      \rho: charge density | 电荷密度
+      \vec{J}: current density | 电流密度
+      c: speed of light | 光速
+      t: time | 时间
+    note:
+      en: "To go from SI: ε₀ → 1/(4π), μ₀ → 4π/c², B → B/c."
+      zh: "由 SI 换成高斯单位：ε₀ → 1/(4π)，μ₀ → 4π/c²，B → B/c。"
+
+  - id: gaussian-forces-and-energy
+    name: { en: 'Force, energy and Poynting vector in Gaussian units', zh: '高斯单位制的力、能量和坡印廷矢量' }
+    aliases: [Gaussian units, 高斯单位, cgs]
+    forms:
+      - latex: \vec{F} = q \left( \vec{E} + \frac{\vec{v}}{c} \times \vec{B} \right)
+      - latex: F = \frac{q_{1} q_{2}}{r^{2}}
+        label: { en: Coulomb's law, zh: 库仑定律 }
+      - latex: u = \frac{1}{8 \pi} \left( E^{2} + B^{2} \right), \quad \vec{S} = \frac{c}{4 \pi} \vec{E} \times \vec{B}
+      - latex: P = \frac{2 q^{2} a^{2}}{3 c^{3}}
+        label: { en: Larmor formula, zh: 拉莫尔公式 }
+    symbols:
+      \vec{F}: force | 力
+      F: force | 力
+      q: charge | 电荷
+      q_{1}: one charge | 电荷一
+      q_{2}: other charge | 电荷二
+      r: distance | 距离
+      \vec{E}: electric field | 电场
+      \vec{B}: magnetic field | 磁场
+      E: electric field strength | 电场大小
+      B: magnetic field strength | 磁场大小
+      \vec{v}: velocity | 速度
+      u: energy density | 能量密度
+      \vec{S}: Poynting vector | 坡印廷矢量
+      P: power radiated | 辐射功率
+      a: acceleration | 加速度
+      c: speed of light | 光速

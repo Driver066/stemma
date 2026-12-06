@@ -43,7 +43,7 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 
 ![The formula sidebar with the projectile range formula, its symbols and units, and a calculation of R = 40.77 m](docs/images/en/formulas.png)
 
-- Over 300 formulas from calculus I to III, linear algebra and differential equations, analysis, university physics (mechanics, heat, waves, electricity and magnetism) and intermediate mechanics, each with the meaning and unit of every symbol and its other forms. Search by name, by the formula itself, or in Chinese and by pinyin initials.
+- Over 400 formulas from calculus I to III, linear algebra and differential equations, analysis, university physics (mechanics, heat, waves, electricity and magnetism), intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods and lab data analysis, each with the meaning and unit of every symbol and its other forms. Search by name, by the formula itself, or in Chinese and by pinyin initials.
 - Click to insert, then Tab through the symbols and type your own letters or values.
 - Fill in all symbols but one and Stemma works out the last, checking the units on the way, and writes the working into your note.
 - Mark a formula in your own notes with a `> [!formula]` callout and it joins your personal library.
