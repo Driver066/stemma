@@ -131,7 +131,7 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     ])
     const back = splitElectrons('sn2.cdxml', text.replace(/<!-- stemma-electrons[\s\S]*?-->/, ''))
     expect(back.chemDraw).toEqual({ marks: 5, arrows: 2 })
-    const marks = (atoms: typeof electrons.atoms): string[][] =>
+    const marks = (atoms: NonNullable<typeof electrons>['atoms']): string[][] =>
       atoms.map((atom) => atom.marks.map((mark) => `${atom.label} ${mark.kind} ${Math.round(mark.angle / 5) * 5}`)).filter((list) => list.length > 0)
     expect(marks(back.electrons!.atoms)).toEqual(marks(electrons!.atoms))
     const ends = (all: NonNullable<typeof electrons>): string[] =>
