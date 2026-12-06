@@ -119,6 +119,7 @@ describe('drawing a plot', () => {
     expect(plainName('\\theta')).toBe('θ')
     expect(plainName('v _ { 0 }')).toBe('v₀')
     expect(plainName('x _ { max }')).toBe('x_max')
+    expect(plainName('\\Delta x')).toBe('Δx')
   })
 
   it('gives a lone point room around it, and never counts ticks without end', () => {

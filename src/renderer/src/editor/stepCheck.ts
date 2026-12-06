@@ -10,6 +10,7 @@ import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
 import type { Dimension } from '../../../shared/formulas/units'
 import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
+import { plainName } from '../../../shared/plot/svg'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
 import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
@@ -34,7 +35,7 @@ function shortValue(value: number | number[]): string {
 }
 
 function valuesText(sample: Sample): string {
-  return sample.values.map(([name, value]) => `${name} = ${shortValue(value)}`).join(', ')
+  return sample.values.map(([name, value]) => `${plainName(name)} = ${shortValue(value)}`).join(', ')
 }
 
 /** Inserts `text` after the math that holds `pos`, or on the line before a block of math. */
@@ -175,14 +176,14 @@ export function diagnosticOf(finding: Finding): Diagnostic {
       return {
         ...base,
         severity: 'warning',
-        message: t(finding.names.length > 1 ? 'steps.negative.many' : 'steps.negative', { names: finding.names.join(', ') }),
+        message: t(finding.names.length > 1 ? 'steps.negative.many' : 'steps.negative', { names: finding.names.map(plainName).join(', ') }),
         actions: [positiveAction(finding.names), ignoreAction()]
       }
     case 'definition':
       return {
         ...base,
         severity: 'hint',
-        message: t('steps.definition', { symbol: finding.symbol }),
+        message: t('steps.definition', { symbol: plainName(finding.symbol) }),
         actions: [definitionAction()]
       }
   }
@@ -210,7 +211,7 @@ export function unitDiagnosticOf(finding: UnitFinding): Diagnostic {
       return {
         ...base,
         severity: 'warning',
-        message: t('units.changed', { symbol: finding.symbol, before: unitText(finding.before), after: unitText(finding.after) }),
+        message: t('units.changed', { symbol: plainName(finding.symbol), before: unitText(finding.before), after: unitText(finding.after) }),
         actions: [ignoreAction()]
       }
   }
