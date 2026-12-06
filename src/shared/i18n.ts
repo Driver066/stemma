@@ -264,6 +264,7 @@ const en = {
   'menu.goToFile': 'Go to File…',
   'menu.exportPdf': 'Export to PDF…',
   'menu.exportTex': 'Export to LaTeX',
+  'menu.exportTexBuild': 'Export to LaTeX and Build PDF',
   'menu.fileHistory': 'File History…',
   'menu.insertTemplate': 'Insert Template…',
   'menu.outline': 'Outline',
@@ -830,6 +831,7 @@ const en = {
   'pdfDialog.rendering': 'Laying out…',
   'pdfDialog.previewFailed': 'No preview: {reason}',
   'exportTex.onlyNotes': 'Only notes can be exported to LaTeX. Open a Markdown note first.',
+  'exportTex.building': 'Exported {file}. Building the PDF…',
   'exportTex.doneWithCjk':
     'Exported {file} with the profile “{profile}”: the note has Chinese, Japanese or Korean text, which “{chosen}” cannot show. The default profile is in Settings › LaTeX.',
   'exportTex.noCjk':
@@ -1270,6 +1272,7 @@ const zhCN: Record<MessageKey, string> = {
   'menu.goToFile': '转到文件…',
   'menu.exportPdf': '导出为 PDF…',
   'menu.exportTex': '导出为 LaTeX',
+  'menu.exportTexBuild': '导出为 LaTeX 并编译 PDF',
   'menu.fileHistory': '文件历史…',
   'menu.insertTemplate': '插入模板…',
   'menu.outline': '大纲',
@@ -1828,6 +1831,7 @@ const zhCN: Record<MessageKey, string> = {
   'pdfDialog.rendering': '排版中…',
   'pdfDialog.previewFailed': '无法预览：{reason}',
   'exportTex.onlyNotes': '只有笔记能导出为 LaTeX，请先打开一篇 Markdown 笔记。',
+  'exportTex.building': '已导出 {file}，正在编译 PDF…',
   'exportTex.doneWithCjk': '已用“{profile}”方案导出 {file}：笔记里有中文，“{chosen}”方案排不出中文。默认方案可在 设置 › LaTeX 里改。',
   'exportTex.noCjk': '笔记里有中文，但“{profile}”方案排不出中文，PDF 里会缺字。可在 设置 › LaTeX 里加一个载入 ctex 或 xeCJK 的方案。',
   'exportTex.exists': '已经有 {file}，而且不是导出生成的，所以没有覆盖。请先改名或移走它，再导出。',

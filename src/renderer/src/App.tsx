@@ -366,6 +366,9 @@ export function App() {
           case 'export-tex':
             void exportTex(workspaceRef.current?.activeFile() ?? null)
             break
+          case 'export-tex-build':
+            void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
+            break
           case 'insert-template': {
             const path = workspaceRef.current?.activeFile() ?? null
             if (path && fileKind(path) === 'markdown') setTemplating(path)

@@ -8,14 +8,19 @@ import { describeError } from '../errors'
 import { notices, openPathBeside, toasts } from '../fileOps'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
+import { buildTex } from './builds'
 
 /**
  * File > Export to LaTeX: writes the open note as a `.tex` file beside it,
  * by the export profile chosen in the settings, and opens that file beside
  * the note, ready to build. A file of that name that an export did not
  * make is left alone.
+ *
+ * With `build`, as File > Export to LaTeX and Build PDF does, the LaTeX is
+ * built straight away instead of opened: the PDF opens beside the note, and
+ * a build that goes wrong shows its problems in the panel below.
  */
-export async function exportTex(path: string | null): Promise<void> {
+export async function exportTex(path: string | null, { build = false }: { build?: boolean } = {}): Promise<void> {
   if (path === null || !isNote(path)) {
     notices.publish(t('exportTex.onlyNotes'))
     return
@@ -64,12 +69,13 @@ export async function exportTex(path: string | null): Promise<void> {
       notices.publish(t('exportTex.exists', { file: baseName(target) }))
       return
     }
-    openPathBeside(target, path)
+    if (!build) openPathBeside(target, path)
     toasts.publish(
       switched
         ? t('exportTex.doneWithCjk', { file: baseName(target), profile: profile.name, chosen: chosen.name })
-        : t('export.done', { file: baseName(target) })
+        : t(build ? 'exportTex.building' : 'export.done', { file: baseName(target) })
     )
+    if (build) await buildTex(target, { beside: path })
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
   }
