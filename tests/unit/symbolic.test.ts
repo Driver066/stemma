@@ -117,6 +117,8 @@ describe('planning a symbolic command', () => {
     expect(written.choose?.chosen).toEqual(['t'])
     expect(written.exprs[0]).toEqual(side('t e^{-t}'))
     expect(textOf(written.write({ ok: true, latex: '1' }, ['t'], ['0', '\\infty']))).toBe(',\\quad \\int_{0}^{\\infty} t e^{-t}\\,dt = 1')
+    // By the variable written, though the integrand has none of it.
+    expect(plan('definite', '\\int a\\,dt').choose).toEqual({ symbols: ['t', 'a'], chosen: ['t'], multiple: false })
   })
 
   it('works out what is written as an integral or a derivative instead of taking it again', () => {
@@ -129,8 +131,16 @@ describe('planning a symbolic command', () => {
     expect(textOf(plan('integrate', '\\int_0^1 x^x\\,dx').write({ ok: true, latex: '0.7834305107', approx: true }, []))).toBe(' \\approx 0.7834305107')
     // With no bounds, the constant.
     expect(textOf(plan('integrate', '\\int x \\cos x\\,dx').write({ ok: true, latex: 'x \\sin x + \\cos x' }, []))).toBe(' = x \\sin x + \\cos x + C')
-    // After `=`, only the answer.
+    // After `=`, only the answer; a decimal worked out numerically takes the place of the `=` with \approx.
     expect(textOf(plan('integrate', '\\int_0^1 x\\,dx =').write({ ok: true, latex: '\\frac{1}{2}' }, []))).toBe(' \\frac{1}{2}')
+    expect(plan('integrate', '\\int_0^1 x^x\\,dx = ').write({ ok: true, latex: '0.7834305107', approx: true }, [])).toEqual({
+      text: ' \\approx 0.7834305107',
+      where: 'cursor',
+      remove: 3
+    })
+    // Math that only has an integral or a derivative in it is still integrated or differentiated.
+    expect(plan('integrate', 'x + \\int_0^1 t\\,dt').choose?.chosen).toEqual(['x'])
+    expect(plan('diff', 'x + \\frac{d}{dx}\\left(x^2\\right)').op).toBe('diff')
     const derivative = plan('diff', '\\frac{d}{dx}\\left(x^3\\right)')
     expect(derivative.op).toBe('simplify')
     expect(derivative.choose).toBeNull()

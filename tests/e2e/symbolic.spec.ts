@@ -181,3 +181,18 @@ test('works on what is selected in a formula, and writes after it what is part o
   await command('symbolic-expand')
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$y = (a + b)^2 + c \\quad\\Rightarrow\\quad (a + b)^2 = a^{2} + 2 a b + b^{2}$')
 })
+
+test('writes after the formula what is worked out of the last part of a side', async () => {
+  await openNote('Work\n\n$c + (a + b)^2$')
+  await page.keyboard.press('ArrowLeft')
+  for (let step = 0; step < 9; step++) await page.keyboard.press('Shift+ArrowLeft')
+  await command('symbolic-expand')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$c + (a + b)^2 \\quad\\Rightarrow\\quad (a + b)^2 = a^{2} + 2 a b + b^{2}$')
+})
+
+test('puts \\approx in place of the = before an integral worked out numerically', async () => {
+  await openNote('Work\n\n$\\int_0^1 x^x\\,dx =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-integrate')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/^Work\n\n\$\\int_0\^1 x\^x\\,dx \\approx 0\.78343051\d*\$$/)
+})

@@ -86,6 +86,8 @@ export interface Writing {
   where: 'cursor' | 'after'
   /** Written this many characters before the cursor, as before a `\pmod{n}` the line ends with. */
   back?: number
+  /** This many characters before where it is written are taken out first, as an `=` the line ends with. */
+  remove?: number
   /** More to write after the formula, each a formula of its own. */
   more?: string[]
 }
@@ -177,7 +179,12 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
   const read = readSymbolic(text)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
-  const equals = (answer: string, approx = false): Writing => ({ text: (found.open ? ' ' : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' })
+  // After an `=` the line ends with, an answer worked out numerically takes its place with `\approx`.
+  const trailingEquals = /\s*=\s*$/.exec(before)
+  const equals = (answer: string, approx = false): Writing =>
+    found.open && approx && trailingEquals
+      ? { text: ` \\approx ${answer}`, where: 'cursor', remove: trailingEquals[0].length }
+      : { text: (found.open ? ' ' : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   if (modular) {
     const modulus = modulusOf(modular)
     const tail = MOD_AT_END.exec(before)
@@ -248,7 +255,8 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
     if (integral) return planDefinite(integral.integrand, integral.variable, integral.integrand)
   }
   // What is written as an integral or a derivative already is worked out, not integrated or differentiated again.
-  if ((command === 'integrate' || command === 'definite') && hasKind(tree, 'integral')) {
+  // Only that: `x + \int_0^1 t\,dt` is still integrated by x.
+  if ((command === 'integrate' || command === 'definite') && tree.kind === 'integral') {
     const constant = hasIndefinite(tree)
     return {
       op: 'integrate',
@@ -259,7 +267,7 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
       write: (answer) => equals(tidyLatex(answer.latex ?? '') + (constant && !answer.approx ? ' + C' : ''), answer.approx)
     }
   }
-  if (command === 'diff' && hasKind(tree, 'derivative')) {
+  if (command === 'diff' && tree.kind === 'derivative') {
     return { op: 'simplify', exprs: read.sides, choose: null, symbols: read.symbols, vars: () => [], write: (answer) => equals(tidyLatex(answer.latex ?? '')) }
   }
   const variable = likelyVariable(read.symbols)
@@ -308,8 +316,9 @@ function planDefinite(text: string, variable: string | null, integrand: string):
   const read = readSymbolic(text)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
-  // A constant is integrated by x, as it is usually meant.
-  const symbols = read.symbols.length > 0 ? read.symbols : ['x']
+  // The variable written, as t of `\int a\,dt`, though the integrand has no t; a constant is integrated by x, as it is usually meant.
+  const named = variable !== null && !read.symbols.includes(variable) ? [variable, ...read.symbols] : read.symbols
+  const symbols = named.length > 0 ? named : ['x']
   const first = variable !== null && symbols.includes(variable) ? variable : likelyVariable(symbols)
   return {
     op: 'integrate',

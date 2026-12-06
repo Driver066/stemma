@@ -529,10 +529,14 @@ export function exactInput(expr: Expr, unknowns: readonly string[] = []): boolea
   return exact(expr)
 }
 
-/** A fraction with a denominator of at most 1000 that `value` is, as far as it was worked out; null when there is none. */
+/**
+ * A fraction with a denominator of at most 1000 that `value` is, to nearly all the digits
+ * it was worked out to; null when there is none, as for 1/10000000000.
+ */
 export function fractionOf(value: number): { numerator: number; denominator: number } | null {
+  if (value === 0) return { numerator: 0, denominator: 1 }
   if (!Number.isFinite(value) || Math.abs(value) >= 1e12) return null
-  const tolerance = 1e-9 * Math.max(1, Math.abs(value))
+  const tolerance = 1e-11 * Math.abs(value)
   // The convergents of its continued fraction.
   let [p0, q0, p1, q1] = [0, 1, 1, 0]
   let rest = Math.abs(value)

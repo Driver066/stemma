@@ -280,6 +280,10 @@ describe('calculate', () => {
     expect(evaluateMath('0.5 + \\frac{1}{3}', none)).toMatchObject({ text: ' = 0.8333' })
     expect(evaluateMath('5\\,\\mathrm{m} / 3', none)).toMatchObject({ text: ' = 1.667\\,\\mathrm{m}' })
     expect(evaluateMath('m / 3', new Map([['m', 2]]))).toMatchObject({ text: ' = 0.6667' })
+    // Only a fraction that is the value to its last digits: not 0 for 10^{-10}, nor 333333333 for 10^9/3.
+    expect(evaluateMath('1/10000000000', none)).toMatchObject({ text: ' = 1 \\times 10^{-10}' })
+    expect(evaluateMath('1000000000/3', none)).toMatchObject({ text: ' = \\frac{1000000000}{3}' })
+    expect(evaluateMath('3 - 3', none)).toMatchObject({ text: ' = 0' })
   })
 
   it('works with units written in the math and given in the note', () => {

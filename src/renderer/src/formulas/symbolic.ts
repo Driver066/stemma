@@ -88,9 +88,10 @@ function planMessage(error: PlanError): string {
 function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
   if (writing.where === 'cursor') {
     const at = target.pos - (writing.back ?? 0)
+    const from = at - (writing.remove ?? 0)
     return {
-      changes: { from: at, insert: writing.text },
-      selection: EditorSelection.cursor(at + writing.text.length),
+      changes: { from, to: at, insert: writing.text },
+      selection: EditorSelection.cursor(from + writing.text.length),
       scrollIntoView: true,
       userEvent: 'input.symbolic'
     }
@@ -120,14 +121,20 @@ function writeChange(state: EditorState, target: Target, writing: Writing): Tran
   }
 }
 
+/** What begins or ends a side: a relation, a separator, or the formula's end. */
+const SIDE_ENDS = String.raw`=|\\approx|\\equiv|<|>|\\(?:le|ge|leq|geq|ne|neq|Rightarrow|implies|q?quad)(?![a-zA-Z])|,|;|\\\\|&`
+
 /**
- * What is written for a selection that is part of a side, as `(a + b)^2` of `(a + b)^2 + c`:
- * after the formula, with what was selected, since after the selection it would say what is not so.
+ * What is written for a selection that is part of a side, as `(a + b)^2` of `(a + b)^2 + c`
+ * or of `c + (a + b)^2`: after the formula, with what was selected, since after the selection
+ * it would say what is not so.
  */
 function afterSelection(writing: Writing, target: Target): Writing {
-  if (writing.where !== 'cursor' || writing.back) return writing
+  if (writing.where !== 'cursor' || writing.back || writing.remove) return writing
   const rest = target.whole.slice(target.before.length)
-  if (/^\s*(?:$|=|\\approx|\\equiv|,|;|\\q?quad|\\\\|&|\\(?:Rightarrow|implies)(?![a-zA-Z]))/.test(rest)) return writing
+  const ahead = target.before.slice(0, target.before.length - (target.selected ?? '').length)
+  const wholeSide = new RegExp(String.raw`^\s*(?:$|${SIDE_ENDS})`).test(rest) && new RegExp(String.raw`(?:^|${SIDE_ENDS})\s*$`).test(ahead)
+  if (wholeSide) return writing
   const text = writing.text.replace(/^,\\quad\s*/, '')
   return { text: /^\s*(?:=|\\approx|\\equiv)/.test(text) ? `${(target.selected ?? '').trim()}${text}` : text, where: 'after' }
 }
