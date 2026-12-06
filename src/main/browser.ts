@@ -471,16 +471,33 @@ async function confirmInstall(name: string, window: BrowserWindow | undefined): 
 
 /** The browser's user agent: Chrome's, without the app's and Electron's names, which some sites turn away. */
 function userAgent(): string {
-  return app.userAgentFallback
-    .replace(/\sElectron\/\S+/i, '')
-    .replace(new RegExp(`\\s${app.getName()}/\\S+`, 'i'), '')
+  return honestUserAgent().replace(/\sElectron\/\S+/i, '')
 }
+
+/**
+ * The user agent that Google's sign-in pages are given: Electron's own,
+ * without only the app's name. Google turns away a browser that says it is
+ * Chrome but is not (its sign-in page then says the browser "may not be
+ * secure"), and lets Electron in when it says what it is.
+ */
+function honestUserAgent(): string {
+  return app.userAgentFallback.replace(new RegExp(`\\s${app.getName()}/\\S+`, 'i'), '')
+}
+
+/** The addresses of Google's sign-in pages, as webRequest filters. */
+const GOOGLE_SIGN_IN_URLS = ['https://accounts.google.com/*', 'https://accounts.youtube.com/*']
 
 /** Sets up the browser's session, ad blocker and extensions. Call once the app is ready. */
 export function setUpBrowser(browserHost: BrowserHost): void {
   host = browserHost
   browserSession = session.fromPartition(BROWSER_PARTITION)
   browserSession.setUserAgent(userAgent())
+  // Google's sign-in pages are told the truth in the requests' headers, which
+  // is what Google checks; see honestUserAgent. Their scripts still see the
+  // session's user agent, and Google lets that through.
+  browserSession.webRequest.onBeforeSendHeaders({ urls: GOOGLE_SIGN_IN_URLS }, (details, callback) => {
+    callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': honestUserAgent() } })
+  })
 
   // Pages may go full screen and write to the clipboard; anything else, such
   // as the camera or notifications, they are not given.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { homePage, isBrowsable, storeExtensionId, toAddress } from '../../src/shared/browser'
+import { googleSignInRejected, homePage, isBrowsable, storeExtensionId, toAddress } from '../../src/shared/browser'
 
 describe('toAddress', () => {
   it('keeps addresses with a scheme', () => {
@@ -47,5 +47,21 @@ describe('storeExtensionId', () => {
     expect(storeExtensionId(`https://chromewebstore.google.com/detail/ublock-origin-lite/${id}`)).toBe(id)
     expect(storeExtensionId(`https://chromewebstore.google.com/detail/${id}?hl=zh-CN`)).toBe(id)
     expect(storeExtensionId('https://example.com/')).toBeNull()
+  })
+})
+
+describe('Google sign-in', () => {
+  it('sends a turned-away sign-in to the system browser, going on to the same page', () => {
+    const rejected =
+      'https://accounts.google.com/v3/signin/rejected?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F&flowName=GlifWebSignIn'
+    expect(googleSignInRejected(rejected)).toBe(
+      'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F'
+    )
+    expect(googleSignInRejected('https://accounts.google.com/signin/rejected')).toBe('https://accounts.google.com/ServiceLogin')
+    expect(googleSignInRejected('https://accounts.google.com/v3/signin/rejected?continue=javascript:alert(1)')).toBe(
+      'https://accounts.google.com/ServiceLogin'
+    )
+    expect(googleSignInRejected('https://accounts.google.com/v3/signin/identifier')).toBeNull()
+    expect(googleSignInRejected('not a url')).toBeNull()
   })
 })

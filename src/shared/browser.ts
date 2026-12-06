@@ -72,6 +72,25 @@ export function toAddress(input: string, engine: SearchEngine): string {
 }
 
 /**
+ * Where to sign in to Google in the system browser, when Google has turned
+ * the built-in browser away at `url`: its sign-in page, going on to the page
+ * that asked for it. Null when `url` is not Google turning a browser away.
+ */
+export function googleSignInRejected(url: string): string | null {
+  let page: URL
+  try {
+    page = new URL(url)
+  } catch {
+    return null
+  }
+  if (page.hostname !== 'accounts.google.com' || !/\/signin\/rejected\b/.test(page.pathname)) return null
+  const next = page.searchParams.get('continue')
+  const target = new URL('https://accounts.google.com/ServiceLogin')
+  if (next && /^https:\/\//i.test(next)) target.searchParams.set('continue', next)
+  return target.toString()
+}
+
+/**
  * The Chrome Web Store id of an extension, from the id itself or from the
  * address of its page in the store, or null if there is none.
  */

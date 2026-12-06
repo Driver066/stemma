@@ -52,3 +52,32 @@ test('installs an extension from the Chrome Web Store and shows its button', asy
   await page.getByRole('button', { name: 'Remove Dark Reader' }).click()
   await expect(page.getByText('No extensions are installed.')).toBeVisible()
 })
+
+test('Google’s sign-in pages are told the browser is Electron; other sites see Chrome', async () => {
+  // Google turns away a browser that says it is Chrome but is not.
+  await app.evaluate(({ session }) => {
+    const sent: Record<string, string> = {}
+    ;(globalThis as { sentAgents?: Record<string, string> }).sentAgents = sent
+    session.fromPartition('persist:stemma-browser').webRequest.onSendHeaders((details) => {
+      if (details.resourceType === 'mainFrame') sent[new URL(details.url).hostname] = details.requestHeaders['User-Agent'] ?? ''
+    })
+  })
+  const sent = (host: string): Promise<string | null> =>
+    app.evaluate((_electron, host) => (globalThis as { sentAgents?: Record<string, string> }).sentAgents?.[host] ?? null, host)
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-browser-tab')
+    })
+    await expect.poll(() => sent('www.google.com'), { timeout: 30_000 }).toMatch(/Chrome\//)
+    expect(await sent('www.google.com')).not.toMatch(/Electron|Stemma/i)
+
+    const bar = page.locator('.browser-panel').last().getByRole('textbox', { name: 'Address' })
+    await bar.click()
+    await bar.fill('https://accounts.google.com/v3/signin/identifier?hl=en')
+    await bar.press('Enter')
+    await expect.poll(() => sent('accounts.google.com'), { timeout: 30_000 }).toMatch(/Chrome\/.* Electron\//)
+    expect(await sent('accounts.google.com')).not.toMatch(/Stemma/i)
+  } finally {
+    await app.evaluate(({ session }) => session.fromPartition('persist:stemma-browser').webRequest.onSendHeaders(null))
+  }
+})
