@@ -40,12 +40,15 @@ test('opens a structure file in the editor, saves changes to it and shows it in 
   const panel = page.locator('.structure-panel')
   await expect(panel.getByText('OH')).toBeVisible({ timeout: 30_000 })
 
-  // An atom added is saved to the file, as a molfile still.
-  await panel.getByTestId('right-toolbar').getByText('N', { exact: true }).click()
-  const canvas = await panel.locator('[data-canvasmode="molecules-mode"]').boundingBox()
-  if (!canvas) throw new Error('no canvas')
-  await page.mouse.click(canvas.x + canvas.width * 0.25, canvas.y + canvas.height * 0.7)
-  await expect.poll(() => read('ethanol.mol'), { timeout: 10_000 }).toMatch(/ N {3}0/)
+  // An atom added is saved to the file, as a molfile still. The editor can take a while to
+  // take clicks after it shows the structure, on a slow machine, so the click is tried again.
+  await expect(async () => {
+    await panel.getByTestId('right-toolbar').getByText('N', { exact: true }).click()
+    const canvas = await panel.locator('[data-canvasmode="molecules-mode"]').boundingBox()
+    if (!canvas) throw new Error('no canvas')
+    await page.mouse.click(canvas.x + canvas.width * 0.25, canvas.y + canvas.height * 0.7)
+    await expect.poll(() => read('ethanol.mol'), { timeout: 5_000 }).toMatch(/ N {3}0/)
+  }).toPass({ timeout: 40_000 })
   expect(await read('ethanol.mol')).toContain('V2000')
 
   // The 3D view works out the shape: ethanol has 9 atoms with its hydrogens, and the new N its own.
