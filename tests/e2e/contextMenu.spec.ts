@@ -130,11 +130,20 @@ test('a right-click on a name in Python offers its documentation', async () => {
 
 test('a right-click beside the text of a note switches between readable and full width', async () => {
   await open('note.md', 'Some text\n')
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 800))
+  // Room beside the readable text, also on a small CI screen: a wide window without the sidebar.
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window.setSize(1400, 800)
+    window.webContents.send('menu:command', 'toggle-sidebar')
+  })
   const scroller = editor('note.md').locator('.cm-scroller')
-  const content = await editor('note.md').locator('.cm-content').boundingBox()
-  const outer = await scroller.boundingBox()
-  expect(content && outer && content.x - outer.x > 40).toBe(true)
+  await expect
+    .poll(async () => {
+      const content = await editor('note.md').locator('.cm-content').boundingBox()
+      const outer = await scroller.boundingBox()
+      return content && outer ? content.x - outer.x : 0
+    })
+    .toBeGreaterThan(40)
 
   const beside = { x: 10, y: 40 }
   const menu = await rightClick(scroller, ['Full Width'], beside)
