@@ -50,6 +50,13 @@ const FRONT = /^\s*(?:front|solvent front|前沿|溶剂前沿)\s*[:：]\s*(.*)$/
 const LANE = /^\s*([^:：]+?)\s*[:：]\s*(.*)$/
 const FAINT = /\b(?:faint|weak|light)\b|浅|弱/i
 const STREAK = /\b(?:streak|streaking|smear|tail|tailing)\b|拖尾/i
+/** A number, as `front` takes it too. */
+const NUMBER = '([0-9]*\\.?[0-9]+(?:e[-+]?\\d+)?)'
+/** A spot: its distance or Rf, and nothing after it but what it looks like, as `faint` or `(streak)`. */
+const SPOT = new RegExp(
+  `^\\s*(?:rf\\s*=?\\s*)?${NUMBER}\\s*(?:[a-zµμ]{0,2}\\b)?((?:[\\s()（）]*(?:faint|weak|light|streak|streaking|smear|tail|tailing|浅|弱|拖尾))*)[\\s()（）]*$`,
+  'i'
+)
 /** Within this of each other, two spots are taken to be the same compound. */
 const SAME = 0.03
 
@@ -89,9 +96,9 @@ export function readTlc(source: string): TlcResult {
     const spots: { distance: number; faint: boolean; streak: boolean }[] = []
     for (const part of found[2].split(/[,，;；]/)) {
       if (part.trim() === '') continue
-      const number = /^\s*(?:rf\s*=?\s*)?([0-9]*\.?[0-9]+)/i.exec(part)
-      if (!number) return { kind: 'problem', problem: 'bad-line', line, text: text.trim() }
-      spots.push({ distance: Number(number[1]), faint: FAINT.test(part), streak: STREAK.test(part) })
+      const spot = SPOT.exec(part)
+      if (!spot) return { kind: 'problem', problem: 'bad-line', line, text: text.trim() }
+      spots.push({ distance: Number(spot[1]), faint: FAINT.test(spot[2]), streak: STREAK.test(spot[2]) })
     }
     lanes.push({ name: found[1].trim(), spots, line })
   }

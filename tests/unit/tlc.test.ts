@@ -45,6 +45,17 @@ describe('A TLC plate', () => {
     expect(readTlc('front: 4 cm\nA: 4.5')).toMatchObject({ kind: 'problem', problem: 'past-front', line: 1 })
     expect(readTlc('front: far\nA: 1')).toMatchObject({ kind: 'problem', problem: 'bad-front' })
     expect(readTlc('A: high')).toMatchObject({ kind: 'problem', problem: 'bad-line' })
+    // A spot is read whole: two numbers with no comma, or words that say nothing of the spot, are not taken.
+    expect(readTlc('A: 0.3 0.7')).toMatchObject({ kind: 'problem', problem: 'bad-line' })
+    expect(readTlc('A: 0.3 maybe')).toMatchObject({ kind: 'problem', problem: 'bad-line' })
+    const read = readTlc('front: 5 cm\nA: 1e-1, 2.1 cm (faint), Rf = 0.5 streak, 1.0 浅 拖尾')
+    if (read.kind !== 'plate') throw new Error(read.problem)
+    expect(read.plate.lanes[0].spots.map((spot) => [spot.distance, spot.faint, spot.streak])).toEqual([
+      [0.1, false, false],
+      [2.1, true, false],
+      [0.5, false, true],
+      [1, true, true]
+    ])
     expect(readTlc('solvent: hexanes')).toMatchObject({ kind: 'problem', problem: 'no-lanes' })
   })
 })

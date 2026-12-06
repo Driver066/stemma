@@ -946,7 +946,12 @@ export function electronsExtent(
     points.push([p[0] - r, p[1] - r], [p[0] + r, p[1] + r])
   }
   for (const atom of atoms)
-    if (atom) for (const mark of atom.marks) reach(markPoint(atom, mark), mark.kind.startsWith('partial') ? TEXT * 0.8 : CIRCLE + LINE)
+    if (atom)
+      for (const mark of atom.marks) {
+        // An orbital reaches as far on every side of the nucleus as its lobe does, at most: a p's other lobe as far.
+        if (isOrbital(mark.kind)) reach(atom.at, mark.distance + LINE)
+        else reach(markPoint(atom, mark), mark.kind.startsWith('partial') ? TEXT * 0.8 : CIRCLE + LINE)
+      }
   for (const arrow of arrows) {
     const shape = arrowShape(atoms, arrow)
     if (!shape) continue

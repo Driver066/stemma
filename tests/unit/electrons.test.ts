@@ -214,3 +214,12 @@ describe('pictures', () => {
     expect((dots[0][1] + dots[1][1]) / 2).toBeCloseTo(oy, 0)
   })
 })
+
+describe('orbitals', () => {
+  test('are made room for whole in a picture, a p’s lower lobe as its upper', () => {
+    const atom: PlacedAtom = { at: [0, 0], labelled: true, marks: [{ kind: 'orbital-p', angle: 90, distance: 0.75 }] }
+    const extent = electronsExtent([atom], [])!
+    expect(extent.y0).toBeLessThan(-0.74)
+    expect(extent.y1).toBeGreaterThan(0.74)
+  })
+})
