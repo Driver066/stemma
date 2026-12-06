@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -89,4 +89,87 @@ test('writes chemistry from the format bar and with cee', async () => {
   await panel().locator('.format-bar').getByRole('button', { name: 'Chemistry' }).click()
   await page.keyboard.type('Zn^2+ + Cu')
   await expect.poll(() => readFile('chem.md')).toBe('one $\\ce{Zn + Cu^2+ -> Zn^2+ + Cu}$\n\nlast line\n')
+})
+
+async function menuCommand(command: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, name) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', name)
+  }, command)
+}
+
+const saved = async (): Promise<string | null> => {
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  return readFile('chem.md')
+}
+
+test('counts significant figures in a note that turns them on', async () => {
+  const body = 'Given $m = 12.0\\,\\mathrm{g}$ and $M = 24.31\\,\\mathrm{g/mol}$.\n\n$n = \\frac{m}{M} =$'
+  await fs.writeFile(path.join(workspace, 'chem.md'), body)
+  await treeItem('chem.md').click()
+  await panel().locator('.cm-content').click()
+  await expect(page.locator('.status-sigfigs')).toHaveCount(0)
+  await menuCommand('toggle-sigfigs')
+  await expect(page.locator('.status-sigfigs')).toBeVisible()
+  expect(await saved()).toBe(`---\nsigfigs: true\n---\n${body}`)
+
+  // Inside the last formula, before its closing dollar.
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('ArrowLeft')
+  await menuCommand('evaluate-math')
+  await expect.poll(() => readFile('chem.md')).toContain('$n = \\frac{m}{M} = 0.494\\,\\mathrm{mol}$')
+
+  // The status bar turns it off again.
+  await page.locator('.status-sigfigs').click()
+  await expect(page.locator('.status-sigfigs')).toHaveCount(0)
+  await expect.poll(() => readFile('chem.md')).not.toContain('sigfigs')
+})
+
+test('works out ICE tables, reagent tables and calibration curves in a note', async () => {
+  await openNote(
+    [
+      '```ice',
+      'HA(aq) <=> H+(aq) + A-(aq)',
+      'I: 0.10, 0, 0',
+      'Ka = 1.8e-5',
+      '```',
+      '',
+      '```reagents',
+      'benzoic acid | C7H6O2 | 1.22 g | 1 equiv',
+      'methanol | CH3OH | 3 equiv | d 0.792',
+      'product: methyl benzoate | C8H8O2 | 1.05 g',
+      '```',
+      '',
+      '```calibration',
+      '0, 0.002',
+      '1.0, 0.101',
+      '2.0, 0.198',
+      'unknown: 0.150',
+      '```',
+      '',
+      'last line',
+      ''
+    ].join('\n')
+  )
+  const ice = panel().locator('.cm-chem-block .chem-ice')
+  await expect(ice.locator('.chem-ice-table tbody tr')).toHaveCount(3)
+  await expect(ice).toContainText(/pH\s*=\s*2\.88/)
+  const reagents = panel().locator('.cm-chem-block .chem-reagents')
+  await expect(reagents.locator('tbody tr')).toHaveCount(3)
+  await expect(reagents.locator('.chem-worked').first()).toBeVisible()
+  await expect(reagents).toContainText('77.2 %')
+  const curve = panel().locator('.cm-chem-block .chem-calibration')
+  await expect(curve.locator('svg')).toBeVisible()
+  await expect(curve).toContainText(/R2\s*=\s*0\.99/)
+
+  // A click shows the block's source, and what it works out to stays below while it is edited.
+  await ice.click()
+  await expect(panel().getByText('Ka = 1.8e-5')).toBeVisible()
+  await expect(panel().locator('.cm-chem-block-below .chem-ice')).toBeVisible()
+  // From the reaction to the constant: Ka ten times larger lowers the pH.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('4')
+  await expect(panel().locator('.cm-chem-block-below .chem-ice')).toContainText(/pH\s*=\s*2\.38/)
 })

@@ -83,7 +83,7 @@ export function ManualView({ onClose }: { onClose?(): void }) {
   const index = chapters.indexOf(chapter)
   const headings = useMemo(() => chapterHeadings(chapter), [chapter])
   const html = useMemo(
-    () => renderNote(chapter.text, { notePath: '', files: [], calloutLook, calloutTitle: defaultTitle }),
+    () => renderNote(chapter.text, { notePath: '', files: [], calloutLook, calloutTitle: defaultTitle, translate: t }),
     [chapter]
   )
   const hits = useMemo(() => searchManual(chapters, query), [chapters, query])

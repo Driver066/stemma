@@ -18,6 +18,10 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `quantum-mechanics.yaml` | Quantum mechanics (5500H, 5501H): postulates, uncertainty, the oscillator and hydrogen, angular momentum and spin, identical particles, perturbation theory, scattering |
 | `math-methods.yaml` | Mathematical methods of physics: Fourier analysis, special functions, curvilinear coordinates, Green's functions, index notation |
 | `data-analysis.yaml` | Data analysis for the labs: reporting a measurement, propagating uncertainties, weighted means, straight-line fits, χ² |
+| `general-chemistry-1.yaml` | General Chemistry I: the mole, solutions, gases, thermochemistry, atomic structure, bonding |
+| `general-chemistry-2.yaml` | General Chemistry II: solutions, kinetics, equilibrium, acids and bases, solubility, thermodynamics, electrochemistry, nuclear chemistry |
+| `analytical-chemistry.yaml` | Analytical chemistry: statistics, propagation of uncertainty, calibration, Beer's law, titration, activity, chromatography |
+| `physical-chemistry.yaml` | Physical chemistry: thermodynamics, statistical thermodynamics, kinetics, quantum chemistry and spectroscopy |
 
 ## Writing a pack
 
@@ -54,7 +58,7 @@ formulas:
 
 - **Text** in both languages is `{ en: ..., zh: ... }`; a plain string serves both.
 - **Formulas** are LaTeX math without dollars, written with `\vec` for vectors. Stemma switches to `\mathbf` and `\boldsymbol` when the vector notation setting asks for bold.
-- **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the SI unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`, built from the SI base units and N, J, eV, W, Pa, Hz, C, V, F, Ohm, T, Wb, H and rad; `[1]` marks a quantity without a unit. The calculator in the sidebar uses the units to show the unit of a result and to check that both sides of an equation agree. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
+- **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`, built from the SI base units and N, J, eV, W, Pa, Hz, C, V, F, Ohm, T, Wb, H and rad, and the units chemistry uses, such as g, L, atm, M and kJ; `[1]` marks a quantity without a unit. The calculator in the sidebar uses the units to show the unit of a result and to check that both sides of an equation agree. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
 - **Quoting**: a formula that starts with `[`, `{`, `|` or `'` must be put in single quotes, as `'[T]_{\mathcal{B}} = P^{-1} A P'`. Inside single quotes, write `'` as `''`.
 
 `npm test` checks every pack: that it reads, that each formula typesets with KaTeX in both vector notations, that each symbol appears in a formula, that units are written as above, and that both sides of every equation it can read have the same unit.

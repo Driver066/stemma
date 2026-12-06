@@ -55,3 +55,25 @@ test('plots the formula at the cursor', async () => {
   )
   await expect(panel().locator('.cm-plot svg')).toHaveCount(1)
 })
+
+test('uses the values the note gave before a plot, and draws plots in callouts', async () => {
+  await openNote('# Fall\n\n$g = 9.8$\n\n```plot\ny = g x^2 / 2\n```\n\n> [!note]\n> ```plot\n> y = k x\n> ```\n\nlast line')
+  const plots = panel().locator('.cm-plot')
+  await expect(plots).toHaveCount(2)
+  await expect(plots.nth(0).locator('.cm-plot-from-note')).toContainText('Values from the note:')
+  await expect(plots.nth(0).locator('input[type=range]')).toHaveCount(0)
+  // The one in the callout is drawn there, and a slider added for it goes inside the callout.
+  await expect(plots.nth(1).locator('.cm-plot-problem')).toContainText('k has no value.')
+  await plots.nth(1).getByRole('button', { name: 'Add a slider for k' }).dispatchEvent('mousedown')
+  await expect.poll(() => readFile('work.md')).toContain('> ```plot\n> y = k x\n> k = 1\n> ```')
+  await expect(panel().locator('.cm-plot svg')).toHaveCount(2)
+})
+
+test('plots a formula with sliders only for what the note gave no value', async () => {
+  await openNote('Work\n\n$g = 9.8$\n\n$$\nv = v_0 - g t\n$$\n\nlast line')
+  await panel().locator('.cm-math-display').first().click()
+  await command('plot-math')
+  await expect.poll(() => readFile('work.md')).toBe(
+    'Work\n\n$g = 9.8$\n\n$$\nv = v_0 - g t\n$$\n\n```plot\nv = v_0 - g t\nv_{0} = 1\nt \\in [0, 10]\n```\n\nlast line'
+  )
+})

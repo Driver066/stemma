@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
+import { chemDrawOnClipboard } from './chemdraw'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -298,6 +299,8 @@ function registerIpc(): void {
   ipcMain.on(IPC.settingsGet, (event) => {
     event.returnValue = settings
   })
+
+  ipcMain.handle(IPC.chemDrawClipboard, () => chemDrawOnClipboard())
 
   const storeSettings = createSettingsWriter(settingsFile())
   ipcMain.handle(IPC.settingsUpdate, async (_event, change: unknown) => {
@@ -1037,6 +1040,10 @@ function buildMenu(): Menu {
           label: t('menu.evaluateMath'),
           accelerator: 'CmdOrCtrl+Shift+E',
           click: () => sendMenuCommand('evaluate-math')
+        },
+        {
+          label: t('menu.sigfigs'),
+          click: () => sendMenuCommand('toggle-sigfigs')
         },
         {
           label: t('menu.symbolic'),

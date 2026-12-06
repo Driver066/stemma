@@ -1,14 +1,17 @@
 import { isNote } from '../../../shared/links'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
-import { isExported, noteToTex, typesetsCjk } from '../../../shared/texExport'
+import { isExported, noteToTex, plotSources, typesetsCjk } from '../../../shared/texExport'
+import type { TexProfile } from '../../../shared/texProfiles'
 import { handlesCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices, openPathBeside, toasts } from '../fileOps'
 import { t } from '../i18n'
+import { notePlotValues, valuesInOrder } from '../print/plotValues'
 import { getSettings } from '../settings'
 import { buildTex } from './builds'
+import { writePlotPictures } from './plotPictures'
 
 /**
  * File > Export to LaTeX: writes the open note as a `.tex` file beside it,
@@ -50,16 +53,33 @@ export async function exportTex(path: string | null, { build = false }: { build?
     }
     // A note in Chinese would come out without it: a profile that can show it is used instead.
     // Only what the LaTeX puts on the page counts, not front matter, comments or the names of pictures.
-    const options = { notePath: path, files, calloutTitle: defaultTitle }
+    // Plots use the values the note gives before them, as the editor draws them.
+    const blocks = await notePlotValues(note.content, settings.valueScope)
+    let pictures: (string | null)[] | null = null
+    const convert = async (using: TexProfile): Promise<string> => {
+      if (using.plots === 'picture' && pictures === null) {
+        const lookup = valuesInOrder(blocks)
+        const sources = plotSources(note.content).map((source) => ({ source, known: lookup(source) }))
+        pictures = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem, existing?.content ?? null)
+      }
+      const made = pictures
+      return noteToTex(note.content, using, {
+        notePath: path,
+        files,
+        calloutTitle: defaultTitle,
+        plotValues: valuesInOrder(blocks),
+        plotPicture: (index) => made?.[index] ?? null
+      })
+    }
     let profile = chosen
     let switched = false
-    let tex = noteToTex(note.content, chosen, options)
+    let tex = await convert(chosen)
     if (!handlesCjk(chosen) && typesetsCjk(tex)) {
       const other = settings.texExportProfiles.find((candidate) => candidate.standalone && handlesCjk(candidate))
       if (other) {
         profile = other
         switched = true
-        tex = noteToTex(note.content, other, options)
+        tex = await convert(other)
       } else {
         notices.publish(t('exportTex.noCjk', { profile: chosen.name }))
       }

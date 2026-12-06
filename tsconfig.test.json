@@ -20,6 +20,7 @@
   },
   "include": [
     "tests/**/*",
-    "src/shared/**/*"
+    "src/shared/**/*",
+    "src/renderer/src/ketcher.d.ts"
   ]
 }

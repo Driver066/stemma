@@ -24,7 +24,7 @@ import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { CellEditor } from './CellEditor'
 import type { CellKeys } from './CellEditor'
-import { renderMarkdown } from './markdown'
+import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
 
 /** Edits are saved this long after the last change, as in other files. */
@@ -836,6 +836,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   {rendered ? (
                     <div
                       className="nb-markdown"
+                      ref={drawStructures}
                       onDoubleClick={() => focusCell(cell.id, true, 'end')}
                       dangerouslySetInnerHTML={{ __html: markdownHtml.get(cell.id) ?? '' }}
                     />

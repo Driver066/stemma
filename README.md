@@ -71,6 +71,25 @@ A `` ```plot `` block draws what you write in it, as you would write it in math:
 - Point at a formula to see its molar mass and what share of it each element makes.
 - A periodic table in the sidebar and in a tab of its own: atomic weight, electronegativity, electron configuration, ground term and oxidation states of each element, searchable in English or Chinese, and the molar mass of any formula you type.
 
+### Structures, drawn and turned in 3D
+
+![A note on the synthesis of aspirin, with a reaction and structures drawn from SMILES and a molfile, and the structure editor open beside it](docs/images/en/structures.png)
+
+- Draw structures and reactions in Ketcher, the structure editor, beside your notes: bonds and wedges, charges and radicals, reaction and mechanism arrows, R/S labels. It opens and saves `.ket`, `.mol`, `.rxn`, `.sdf`, and ChemDraw's `.cdxml` and `.cdx`.
+- Embed a structure file in a note with `![[aspirin.mol]]`, or write SMILES in a `` ```smiles `` block, one structure on each line. Both are drawn in the note and in exported PDFs.
+- See any molecule in 3D: its shape is worked out from bond lengths and angles and a force field, to turn with the mouse.
+- Paste from ChemDraw: the drawing is saved as a `.cdx` file and embedded.
+
+### Chemistry homework, worked out
+
+![A lab note with a reagent table filled in from equivalents, and an ICE table solved for the pH of acetic acid](docs/images/en/chemistry-calculations.png)
+
+- Turn on significant figures for a note, and Evaluate Math keeps them as chemistry courses count them, logarithms and pH included. Values written with `\pm` carry their uncertainty through. Results stay in grams and litres.
+- A `` ```reagents `` block is the reagent table of a lab notebook: give the formulas, one amount and the equivalents, and the molar masses, mmol, masses, volumes and yield are worked out.
+- An `` ```ice `` block solves an equilibrium exactly, with its I, C and E rows, x and the pH.
+- A `` ```calibration `` block fits standards to a line and reads unknowns off it, with their uncertainties and a plot.
+- Formula packs for general chemistry 1 and 2, analytical chemistry and physical chemistry.
+
 ### Run code next to your notes
 
 ![A Python file run from the editor, with its output in the panel below](docs/images/en/code.png)

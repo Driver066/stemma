@@ -3,7 +3,7 @@ import katex from '../katex'
 import { memo, useMemo } from 'react'
 import type { NotebookOutput } from '../../../shared/notebook'
 import { joinText, stripAnsi, terminalText } from '../../../shared/notebook'
-import { renderMarkdown } from './markdown'
+import { drawStructures, renderMarkdown } from './markdown'
 
 /**
  * The outputs of a code cell, shown as Jupyter shows them: text as the
@@ -59,7 +59,7 @@ function Data({ data }: { data: Bundle }) {
   }, [data, mime])
   if (!mime) return null
   if (html !== null) {
-    return <div className={`nb-output-data nb-${mime.replace('/', '-')}`} dangerouslySetInnerHTML={{ __html: html }} />
+    return <div ref={drawStructures} className={`nb-output-data nb-${mime.replace('/', '-')}`} dangerouslySetInnerHTML={{ __html: html }} />
   }
   if (mime === 'image/svg+xml') {
     const svg = textOf(data[mime])

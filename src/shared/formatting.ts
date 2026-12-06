@@ -38,6 +38,8 @@ export type FormatAction =
    * in its own `\ce{}`, which in the text of a note goes between dollars.
    */
   | { kind: 'chem'; template: string; selected?: string }
+  /** Starts a new structure file, embedded where the cursor is and opened beside to draw in. */
+  | { kind: 'structure' }
 
 export type LineStyle =
   | 'paragraph'
@@ -357,12 +359,42 @@ add('chem.precipitate', 'Precipitate ↓', '沉淀 ↓', chem(' v'), 'v')
 add('chem.double', 'Double Bond', '双键', chem('='), '=')
 add('chem.triple', 'Triple Bond', '三键', chem('#'), '#')
 add('chem.delta', 'Heat Δ', '加热 Δ', chem('\\Delta'), '\\Delta')
+add('chem.structure', 'Draw a Structure…', '画结构式…', { kind: 'structure' }, '⌬')
+add('chem.smiles', 'SMILES Block', 'SMILES 代码块', { kind: 'block', template: '```smiles\n${1:CCO} ${2:ethanol}\n```\n$0' }, '```smiles')
+add(
+  'chem.ice',
+  'ICE Table',
+  'ICE 表',
+  { kind: 'block', template: '```ice\n${1:HA(aq) <=> H+(aq) + A-(aq)}\nI: ${2:0.10, 0, 0}\n${3:Ka} = ${4:1.8e-5}\n```\n$0' },
+  '```ice'
+)
+add(
+  'chem.reagents',
+  'Reagent Table',
+  '试剂表',
+  { kind: 'block', template: '```reagents\n${1:benzoic acid} | ${2:C7H6O2} | ${3:1.22 g} | ${4:1 equiv}\n$5\n```\n$0' },
+  '```reagents'
+)
+add(
+  'chem.calibration',
+  'Calibration Curve',
+  '标准曲线',
+  { kind: 'block', template: '```calibration\nx: ${1:concentration (mg/L)}\ny: ${2:absorbance}\n${3:0, 0.002}\n$4\nunknown: $5\n```\n$0' },
+  '```calibration'
+)
 
 export const CHEMISTRY_ENTRIES: (string | null)[] = [
   'chem.ce', 'chem.pu', null,
   'chem.arrow', 'chem.equilibrium', 'chem.arrowOver', 'chem.arrowOverUnder', 'chem.resonance', null,
   'chem.charge', 'chem.hydrate', 'chem.aq', 'chem.s', 'chem.l', 'chem.g', 'chem.gas', 'chem.precipitate', null,
   'chem.double', 'chem.triple', 'chem.delta'
+]
+
+/** In a note, chemistry also has drawn structures. */
+export const NOTE_CHEMISTRY_ENTRIES: (string | null)[] = [
+  ...CHEMISTRY_ENTRIES, null,
+  'chem.structure', 'chem.smiles', null,
+  'chem.ice', 'chem.reagents', 'chem.calibration'
 ]
 
 /** Symbols that go in as a command and a space. */
@@ -522,7 +554,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'separator' },
   { kind: 'button', entry: 'md.inlineMath', icon: { text: '$', style: 'serif' } },
   { kind: 'button', entry: 'md.blockMath', icon: { text: '$$', style: 'serif' } },
-  ...MATH_BAR
+  ...MATH_BAR.map((item) => (item.kind === 'choose' && item.entries === CHEMISTRY_ENTRIES ? { ...item, entries: NOTE_CHEMISTRY_ENTRIES } : item))
 ]
 
 export const LATEX_BAR: BarItem[] = [

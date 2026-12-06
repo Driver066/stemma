@@ -227,3 +227,50 @@ html.print-page #root {
   border: none;
   margin: 0;
 }
+
+/* A ```smiles block: its structures side by side, each with its name. */
+.print-note .smiles-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5em 2em;
+  margin: 0.6em 0;
+  break-inside: avoid;
+}
+
+.print-note .smiles-figure {
+  margin: 0;
+  text-align: center;
+}
+
+.print-note .smiles-figure figcaption {
+  font-size: 0.9em;
+}
+
+/* ```ice, ```reagents and ```calibration blocks: in ink, kept on one page. */
+.print-note .chem-block {
+  margin: 0.6em 0;
+  font-family: inherit;
+  font-size: 0.95em;
+  break-inside: avoid;
+}
+
+.print-note .chem-table th,
+.print-note .chem-table td {
+  border-color: #bbb;
+}
+
+.print-note .chem-table thead th,
+.print-note .chem-ice-table tbody th {
+  background: #f2f2f2;
+}
+
+.print-note .chem-ice-value,
+.print-note .chem-table td.chem-worked {
+  color: #1d5fb0;
+}
+
+.print-note .chem-calibration-plot {
+  max-width: 12cm;
+  color: #333;
+}

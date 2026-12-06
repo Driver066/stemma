@@ -5065,3 +5065,288 @@ button.link-preview-title:hover { color: var(--accent); }
 .manual-content .plot-legend-param {
   color: var(--text-muted);
 }
+
+/* ------------------------------------------------------------------ */
+/* Structure editor                                                    */
+/* ------------------------------------------------------------------ */
+
+.structure-panel {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.structure-panel > div {
+  height: 100%;
+}
+
+.structure-message {
+  padding: 24px;
+}
+
+.viewer3d {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 35%);
+}
+
+.viewer3d-box {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 90vw);
+  height: min(620px, 85vh);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+  overflow: hidden;
+}
+
+.viewer3d-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.viewer3d-title {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer3d-styles {
+  display: flex;
+  gap: 4px;
+}
+
+.viewer3d-styles button,
+.viewer3d-close {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.viewer3d-styles button[aria-checked='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.viewer3d-close {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.viewer3d-stage {
+  position: relative;
+  flex: 1;
+}
+
+.viewer3d-status {
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+.viewer3d-hint {
+  margin: 0;
+  padding: 6px 14px 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Structures drawn in notes: black on white, so turned light in the dark theme. */
+.cm-embed-structure img,
+.cm-smiles-figure img,
+.structure-picture {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+:root[data-theme='dark'] .cm-embed-structure img,
+:root[data-theme='dark'] .cm-smiles-figure img,
+:root[data-theme='dark']:not(.print-page) .structure-picture {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+.cm-structure-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.cm-embed-structure:hover .cm-structure-tools,
+.cm-smiles-figure:hover .cm-structure-tools {
+  opacity: 1;
+}
+
+.cm-structure-button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: 12px var(--font-ui, inherit);
+  cursor: pointer;
+}
+
+.cm-structure-button:hover {
+  background: var(--hover);
+}
+
+.cm-smiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin: 6px 0 10px;
+  font-family: var(--font-ui, inherit);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cm-smiles-below {
+  cursor: default;
+}
+
+.cm-smiles-figure {
+  position: relative;
+  margin: 0;
+  text-align: center;
+}
+
+.cm-smiles-figure figcaption {
+  color: var(--text-muted);
+}
+
+.structure-note {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.smiles-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+}
+
+.smiles-figure {
+  margin: 0;
+  text-align: center;
+}
+
+/* ```ice, ```reagents and ```calibration blocks, worked out. */
+.cm-chem-block {
+  margin: 6px 0 10px;
+  /* In line with the text, which .cm-line pads. */
+  padding: 0 24px;
+  overflow-x: auto;
+  cursor: pointer;
+}
+
+.cm-chem-block-below {
+  cursor: default;
+}
+
+.chem-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-family: var(--font-ui, inherit);
+  font-size: 13px;
+}
+
+.chem-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chem-table th,
+.chem-table td {
+  padding: 3px 12px;
+  border: 1px solid var(--border, #ddd);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.chem-table thead th,
+.chem-ice-table tbody th {
+  background: var(--hover, rgba(0, 0, 0, 0.04));
+  font-weight: 600;
+}
+
+.chem-reagents-table td:first-child {
+  text-align: left;
+}
+
+.chem-ice-value {
+  color: var(--accent, #2f7fe0);
+  font-size: 0.92em;
+}
+
+.chem-table td.chem-worked {
+  color: var(--accent, #2f7fe0);
+}
+
+.chem-table tr.chem-product td {
+  border-top: 2px solid var(--border-strong, #bbb);
+}
+
+.chem-table tr.chem-reference td:first-child {
+  font-weight: 600;
+}
+
+.chem-result {
+  line-height: 1.6;
+}
+
+.chem-block-note,
+.chem-muted {
+  color: var(--text-muted, #666);
+}
+
+.chem-block-note {
+  font-size: 12px;
+}
+
+.chem-block-problem {
+  color: var(--text-faint, #888);
+  font-style: italic;
+}
+
+.chem-calibration-plot {
+  margin: 0;
+  max-width: 100%;
+}
+
+.chem-calibration-plot svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.chem-calibration-plot figcaption {
+  margin-top: 2px;
+  color: var(--text-muted, #666);
+  font-size: 12px;
+  text-align: center;
+}

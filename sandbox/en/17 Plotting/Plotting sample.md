@@ -61,9 +61,28 @@ A damped oscillator:
 (2, 0)
 ```
 
+## Values from the note
+
+$g = 9.8$, $m = 2$
+
+The block below uses $g = 9.8$ and $m = 2$ from this section: no sliders for them, and their values are listed under the picture.
+
+```plot
+E = m g h
+h \in [0, 10]
+```
+
+> [!example] In a callout
+> Plots are drawn inside callouts and lists too.
+> ```plot
+> y = g x^2 / 2
+> ```
+
 ## Plot a formula
 
-Put the cursor on the formula below and press ⌥⌘P:
+$g = 9.8$
+
+Put the cursor on the formula below and press ⌥⌘P: the block it adds has a slider for $v_0$ only, since this section gives $g$.
 
 $$
 v = v_0 - g t

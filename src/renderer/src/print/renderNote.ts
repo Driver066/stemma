@@ -2,15 +2,19 @@ import katex from '../katex'
 import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
+import { createTranslator } from '../../../shared/i18n'
+import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
-import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
+import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { isPlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
-import { sceneSvg } from '../../../shared/plot/svg'
+import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -31,6 +35,13 @@ export interface RenderContext {
   calloutTitle(kind: string): string
   /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
   attachment?(name: string): string | null
+  /**
+   * The values the note gives before a ```plot block, by the block's source
+   * (asked once for each block, in order), for the block to use.
+   */
+  plotValues?(source: string): ReadonlyMap<string, number>
+  /** Words in the interface language, for what chemistry blocks work out; English when not given. */
+  translate?: Translate
 }
 
 const escape = (text: string): string =>
@@ -44,6 +55,28 @@ function imageTag(url: string, alt: string, sizeText: string | null): string {
   const size = imageSize(sizeText)
   const style = size ? ` style="width:${size.width}px${size.height ? `;height:${size.height}px` : ''}"` : ''
   return `<img src="${escape(url)}" alt="${escape(alt)}"${style}>`
+}
+
+/**
+ * A structure file's picture, drawn by fillStructures once the HTML is on
+ * the page, since Indigo draws it in a worker.
+ */
+function structureTag(path: string, alt: string, sizeText: string | null): string {
+  const size = imageSize(sizeText)
+  const style = size ? ` style="width:${size.width}px"` : ''
+  return `<img class="structure-picture" data-structure-file="${escape(path)}" alt="${escape(alt)}"${style}>`
+}
+
+/** A ```smiles block as its pictures, drawn by fillStructures as structure files are. */
+export function smilesFigure(source: string): string {
+  const figures = readSmilesBlock(source).map(
+    (line) =>
+      `<figure class="smiles-figure"><img class="structure-picture" data-smiles="${escape(line.smiles)}" alt="${escape(line.name || line.smiles)}">` +
+      (line.name ? `<figcaption>${escape(line.name)}</figcaption>` : '') +
+      '</figure>'
+  )
+  return `<div class="smiles-block">${figures.join('')}</div>
+`
 }
 
 // --------------------------------------------------------------- Callouts
@@ -153,21 +186,33 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
 
 // ------------------------------------------------------------------ Plots
 
-/** A ```plot block as its picture, with a legend when it draws more than one thing. */
-export function plotFigure(source: string): string | null {
-  const spec = readPlot(source)
+/**
+ * A ```plot block as its picture, with a legend when it draws more than one
+ * thing or uses values: its sliders' and those `known` from the note.
+ */
+export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map()): string | null {
+  const spec = readPlot(source, known)
   // A block with nothing to draw stays its text.
   if (spec.items.length === 0) return null
   const scene = buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.params.length > 0
+    spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
-        spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${param.value}`, false)}</span>`).join('') +
+        spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
+        spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${valueTex(value)}`, false)}</span>`).join('') +
         `</figcaption>`
       : ''
   return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
 }
+
+/** A ```ice, ```reagents or ```calibration block as what it works out to. */
+function chemFigure(info: string, source: string, translate: Translate): string | null {
+  const kind = chemBlockKind(info)
+  return kind ? `${chemBlockHtml(kind, source.replace(/\n$/, ''), translate)}\n` : null
+}
+
+const english = createTranslator('en')
 
 // ------------------------------------------------------------------ Setup
 
@@ -179,7 +224,12 @@ export function renderNote(text: string, context: RenderContext): string {
 
   const defaultFence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, index, options, env, self) =>
-    (isPlotFence(tokens[index].info) ? plotFigure(tokens[index].content) : null) ?? defaultFence(tokens, index, options, env, self)
+    (isPlotFence(tokens[index].info)
+      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')))
+      : null) ??
+    (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
+    chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
+    defaultFence(tokens, index, options, env, self)
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
   md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`
@@ -194,6 +244,10 @@ export function renderNote(text: string, context: RenderContext): string {
     if (path !== null && isImage(path)) {
       const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
       return imageTag(workspaceFileUrl(path), alt, link.alias)
+    }
+    if (path !== null && isStructureFile(path)) {
+      const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
+      return structureTag(path, alt, link.alias)
     }
     return `<span class="internal-link">${escape(link.alias || link.target)}</span>`
   }
@@ -218,6 +272,7 @@ export function renderNote(text: string, context: RenderContext): string {
     if (/^https?:\/\//i.test(src)) return imageTag(src, shownAlt, size ? alt : null)
     const path = resolveMarkdownAddress(src, context.notePath, context.files)
     if (path === null) return defaultImage(tokens, index, options, env, self)
+    if (isStructureFile(path)) return structureTag(path, shownAlt, size ? alt : null)
     return imageTag(workspaceFileUrl(path), shownAlt, size ? alt : null)
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.
