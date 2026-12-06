@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { Settings } from '../../src/shared/settings'
 import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
@@ -182,4 +183,56 @@ test('exports a note to LaTeX and builds the PDF beside it', async () => {
   })
   await expect(page.locator('.dv-groupview')).toHaveCount(2)
   await expect(editor('notes/hw3.md')).toBeVisible()
+})
+
+/** A PDF of one empty page. */
+const EMPTY_PDF = [
+  '%PDF-1.4',
+  '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+  '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+  '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj',
+  'trailer << /Root 1 0 R >>',
+  '%%EOF',
+  ''
+].join('\n')
+
+test('opens the PDF beside the note when a failed build had another queued behind it', async () => {
+  // The stand-in for latexmk is a script, which Windows does not run by itself.
+  test.skip(process.platform === 'win32')
+  // It fails slowly the first time, without a PDF, and writes one the second.
+  const tools = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-fake-tex-'))
+  const fake = path.join(tools, 'fake-latexmk')
+  await fs.writeFile(
+    fake,
+    [
+      '#!/usr/bin/env node',
+      "const fs = require('fs'), path = require('path')",
+      "if (process.argv.includes('--version')) { console.log('Latexmk, fake'); process.exit(0) }",
+      `const count = path.join(${JSON.stringify(tools)}, 'count')`,
+      "const runs = fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) + 1 : 1",
+      'fs.writeFileSync(count, String(runs))',
+      "if (runs === 1) setTimeout(() => process.exit(1), 2000)",
+      'else {',
+      "  const outDir = process.argv.find((arg) => arg.startsWith('-outdir=')).slice('-outdir='.length)",
+      "  const file = process.argv[process.argv.length - 1].replace(/\\.tex$/, '.pdf')",
+      `  fs.writeFileSync(path.join(outDir, file), ${JSON.stringify(EMPTY_PDF)})`,
+      '}',
+      ''
+    ].join('\n'),
+    { mode: 0o755 }
+  )
+  await page.evaluate((texCommand) => window.stemma.settings.update({ texTool: 'latexmk', texCommand }), fake)
+  await expect.poll(async () => (await storedSettings()).texCommand).toBe(fake)
+
+  await fs.writeFile(path.join(workspace, 'notes', 'hw4.md'), '# Problem 4\n')
+  await treeItem('notes').click()
+  await treeItem('hw4.md').click()
+  await expect(editor('notes/hw4.md').locator('.cm-content')).toContainText('Problem 4')
+  await menuCommand('export-tex-build')
+  await expect.poll(() => fs.readFile(path.join(tools, 'count'), 'utf8').catch(() => '')).toBe('1')
+  // Asked again while the first build runs: this one waits for it.
+  await menuCommand('export-tex-build')
+  await expect(page.locator('.pdf-panel[data-path="notes/hw4.pdf"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await expect(editor('notes/hw4.md')).toBeVisible()
 })

@@ -119,10 +119,13 @@ window.stemma.tex.onEvent((event) => {
   set(reduce(state, event))
   if (event.kind !== 'end') return
   const byHand = event.manual
-  const beside = pdfBeside.get(event.file)
-  if (byHand) pdfBeside.delete(event.file)
   // A build started by a save leaves the tabs alone: an open PDF follows by itself.
-  if (event.pdf && byHand) openPathBeside(event.pdf, beside ?? event.file)
+  if (event.pdf && byHand) {
+    // Kept until a PDF opens: a build that fails may have another of the same file queued behind it.
+    const beside = pdfBeside.get(event.file)
+    pdfBeside.delete(event.file)
+    openPathBeside(event.pdf, beside ?? event.file)
+  }
   // A build that was asked for shows what went wrong; one started by a
   // save marks the lines in the editor and says no more.
   if (byHand && (buildFailed(event) || errorsOf(event) > 0)) {
