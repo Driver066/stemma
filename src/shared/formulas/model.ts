@@ -44,14 +44,28 @@ export type FormulaSource =
   /** A callout in a note of the open folder. `line` counts from 1. */
   | { kind: 'note'; path: string; line: number }
 
+/**
+ * Kinds of entry that state something in words and math, rather than give
+ * a formula to fill in: a theorem with its conditions, or a definition.
+ * They go into a note as a callout of that kind.
+ */
+export const STATEMENT_KINDS = ['theorem', 'lemma', 'proposition', 'corollary', 'definition'] as const
+export type StatementKind = (typeof STATEMENT_KINDS)[number]
+
 export interface Formula {
   /** Unique within the library. */
   id: string
   name: Localized
   /** Other names to find it by, in any language. */
   aliases: string[]
-  /** The first is the one put into a note by default. Never empty. */
+  /**
+   * The first is the one put into a note by default. Never empty for a
+   * formula; a theorem or definition may have none, only its statement.
+   */
   forms: FormulaForm[]
+  /** For a theorem or a definition: which, and what it says, as Markdown with `$math$`. */
+  kind?: StatementKind
+  statement?: Localized
   symbols: FormulaSymbol[]
   /** When it holds, or anything else worth knowing. */
   note?: Localized

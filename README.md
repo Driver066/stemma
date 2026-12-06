@@ -38,15 +38,16 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 - Math between `$…$` and `$$…$$` is typeset in place, and its source comes back when the cursor reaches it, with a live preview above while you edit.
 - Snippets in the style of Obsidian's LaTeX Suite: `mk` starts a formula, `1/` becomes a fraction, `sr` becomes a square, and Tab moves on. Bring your own snippets from LaTeX Suite's `data.json`, or write new ones in the settings.
 - LaTeX commands are suggested as you type, and the source is colored by its parts so you can see which brace closes what.
+- Define your own commands once in the settings, as `\newcommand{\R}{\mathbb{R}}` or `\DeclareMathOperator{\Hom}{Hom}`, and use them in every note.
 
 ### A formula library you can fill in
 
 ![The formula sidebar with the projectile range formula, its symbols and units, and a calculation of R = 40.77 m](docs/images/en/formulas.png)
 
-- Over 400 formulas from calculus I to III, linear algebra and differential equations, analysis, university physics (mechanics, heat, waves, electricity and magnetism), intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods and lab data analysis, each with the meaning and unit of every symbol and its other forms. Search by name, by the formula itself, or in Chinese and by pinyin initials.
+- Over 600 formulas and theorems from calculus I to III, linear algebra and differential equations, analysis, complex analysis, abstract algebra, probability and statistics, university physics (mechanics, heat, waves, electricity and magnetism), intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods and lab data analysis, each with the meaning and unit of every symbol and its other forms. Search by name, by the formula itself, or in Chinese and by pinyin initials.
 - Click to insert, then Tab through the symbols and type your own letters or values.
 - Fill in all symbols but one and Stemma works out the last, checking the units on the way, and writes the working into your note.
-- Mark a formula in your own notes with a `> [!formula]` callout and it joins your personal library.
+- Mark a formula in your own notes with a `> [!formula]` callout, or a theorem with `> [!theorem]`, and it joins your personal library.
 
 ### It checks your working
 

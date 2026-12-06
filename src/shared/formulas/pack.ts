@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 import type { Formula, FormulaForm, FormulaPack, FormulaSymbol, Localized } from './model'
-import { same } from './model'
+import { same, STATEMENT_KINDS } from './model'
+import type { StatementKind } from './model'
 
 /**
  * Reads a formula pack, a YAML file such as `formulas/mechanics.yaml`:
@@ -18,7 +19,9 @@ import { same } from './model'
  *           g: gravitational acceleration | 重力加速度 = 9.81 [m/s^2]
  *
  * A formula has `latex` for one way of writing it or `forms` for several,
- * each with a `latex` and an optional `label`. A symbol's text is its
+ * each with a `latex` and an optional `label`. A theorem or a definition
+ * has a `kind` and a `statement` in words and `$math$`, and may have
+ * forms too. A symbol's text is its
  * meaning in English and Chinese, then for a constant `= value`, then the
  * unit in brackets. Any text can be a plain string, which serves both
  * languages. See formulas/README.md.
@@ -112,7 +115,13 @@ function formulaOf(raw: unknown, pack: string, where: string): Formula {
       : raw.latex !== undefined
         ? [{ latex: text(raw.latex, `${where}.latex`) }]
         : []
-  if (forms.length === 0) throw new PackError(`${where}: needs latex or forms`)
+  const kind = raw.kind === undefined ? undefined : text(raw.kind, `${where}.kind`)
+  if (kind !== undefined && !(STATEMENT_KINDS as readonly string[]).includes(kind)) {
+    throw new PackError(`${where}.kind: one of ${STATEMENT_KINDS.join(', ')}`)
+  }
+  const statement = raw.statement === undefined ? undefined : localized(raw.statement, `${where}.statement`)
+  if ((kind === undefined) !== (statement === undefined)) throw new PackError(`${where}: a theorem or definition needs both kind and statement`)
+  if (forms.length === 0 && !statement) throw new PackError(`${where}: needs latex or forms`)
   const formula: Formula = {
     id: `${pack}/${id}`,
     name: localized(raw.name, `${where}.name`),
@@ -122,6 +131,10 @@ function formulaOf(raw: unknown, pack: string, where: string): Formula {
     source: { kind: 'builtin', pack }
   }
   if (raw.note !== undefined) formula.note = localized(raw.note, `${where}.note`)
+  if (kind && statement) {
+    formula.kind = kind as StatementKind
+    formula.statement = statement
+  }
   return formula
 }
 

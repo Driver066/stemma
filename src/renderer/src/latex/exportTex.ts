@@ -68,7 +68,8 @@ export async function exportTex(path: string | null, { build = false }: { build?
         files,
         calloutTitle: defaultTitle,
         plotValues: valuesInOrder(blocks),
-        plotPicture: (index) => made?.[index] ?? null
+        plotPicture: (index) => made?.[index] ?? null,
+        macros: settings.mathMacros
       })
     }
     let profile = chosen

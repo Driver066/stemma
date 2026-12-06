@@ -1,0 +1,461 @@
+# Complex analysis, following the topics of MATH 5522H (Honors Complex
+# Analysis) and MATH 4552: complex numbers and their roots, analytic
+# functions and the Cauchy–Riemann equations, the elementary functions and
+# their branches, contour integrals, Cauchy's theorem and integral formula,
+# power and Laurent series, singularities and residues, real integrals by
+# residues, the argument principle and Rouché's theorem, the maximum
+# modulus principle and Schwarz's lemma, Möbius transformations and
+# conformal maps, and the Poisson integral.
+id: complex-analysis
+name: { en: Complex Analysis, zh: 复分析 }
+formulas:
+  - id: polar-form
+    name: { en: Polar form and Euler's formula, zh: 极坐标形式和欧拉公式 }
+    aliases: [Euler formula, 欧拉公式, modulus, 模, argument, 辐角, exponential form, 指数形式]
+    forms:
+      - latex: 'z = x + iy = r e^{i\theta} = r(\cos\theta + i\sin\theta)'
+      - latex: 'r = |z| = \sqrt{x^{2} + y^{2}}'
+        label: { en: modulus, zh: 模 }
+      - latex: '\overline{z} = x - iy, \qquad z\overline{z} = |z|^{2}'
+        label: { en: conjugate, zh: 共轭 }
+    symbols:
+      z: complex number | 复数
+      x: real part | 实部
+      y: imaginary part | 虚部
+      r: modulus | 模
+      \theta: an argument | 辐角
+    note:
+      en: The argument is defined up to a multiple of 2π; Arg z, the principal value, lies in (−π, π].
+      zh: 辐角只确定到 2π 的整数倍；主值 Arg z 取在 (−π, π] 内。
+
+  - id: de-moivre
+    name: { en: De Moivre's formula, zh: 棣莫弗公式 }
+    aliases: [powers, 乘方]
+    latex: '(\cos\theta + i\sin\theta)^{n} = \cos n\theta + i\sin n\theta'
+    symbols:
+      \theta: angle | 角
+      n: integer | 整数
+
+  - id: nth-roots
+    name: { en: n-th roots, zh: n 次方根 }
+    aliases: [roots of unity, 单位根, root, 开方]
+    forms:
+      - latex: 'z^{1/n} = r^{1/n} e^{i(\theta + 2\pi k)/n}, \qquad k = 0, 1, \ldots, n - 1'
+      - latex: '\omega_{k} = e^{2\pi i k/n}, \qquad \sum_{k=0}^{n-1} \omega_{k} = 0 \quad (n \ge 2)'
+        label: { en: roots of unity, zh: 单位根 }
+    symbols:
+      z: nonzero complex number | 非零复数
+      r: modulus of z | z 的模
+      \theta: an argument of z | z 的辐角
+      n: positive integer | 正整数
+      k: which root | 第几个根
+
+  - id: cauchy-riemann
+    name: { en: Cauchy–Riemann equations, zh: 柯西–黎曼方程 }
+    aliases: [CR equations, CR 方程, analytic, 解析, holomorphic, 全纯, complex differentiable, 复可微]
+    forms:
+      - latex: '\frac{\partial u}{\partial x} = \frac{\partial v}{\partial y}, \qquad \frac{\partial u}{\partial y} = -\frac{\partial v}{\partial x}'
+      - latex: 'f''(z) = \frac{\partial u}{\partial x} + i\frac{\partial v}{\partial x}'
+        label: { en: the derivative, zh: 导数 }
+      - latex: '\frac{\partial u}{\partial r} = \frac{1}{r}\frac{\partial v}{\partial \theta}, \qquad \frac{\partial v}{\partial r} = -\frac{1}{r}\frac{\partial u}{\partial \theta}'
+        label: { en: polar form, zh: 极坐标形式 }
+    symbols:
+      f: f = u + iv | f = u + iv
+      u: real part of f | f 的实部
+      v: imaginary part of f | f 的虚部
+      x: real part of z | z 的实部
+      y: imaginary part of z | z 的虚部
+      r: modulus of z | z 的模
+      \theta: argument of z | z 的辐角
+    note:
+      en: If u and v have continuous first partial derivatives that satisfy these equations near a point, f is analytic there.
+      zh: 若 u、v 在某点附近有连续一阶偏导数且满足这两个方程，则 f 在该点解析。
+
+  - id: harmonic
+    name: { en: Harmonic functions, zh: 调和函数 }
+    aliases: [Laplace equation, 拉普拉斯方程, harmonic conjugate, 调和共轭]
+    latex: '\frac{\partial^{2} u}{\partial x^{2}} + \frac{\partial^{2} u}{\partial y^{2}} = 0'
+    symbols:
+      u: real or imaginary part of an analytic function | 解析函数的实部或虚部
+      x: real part of z | z 的实部
+      y: imaginary part of z | z 的虚部
+    note:
+      en: The real and imaginary parts of an analytic function are harmonic; v is a harmonic conjugate of u when u + iv is analytic.
+      zh: 解析函数的实部和虚部都是调和函数；u + iv 解析时称 v 为 u 的调和共轭。
+
+  - id: complex-exponential
+    name: { en: Exponential and trigonometric functions, zh: 指数函数和三角函数 }
+    aliases: [exp, e^z, sine, cosine, 正弦, 余弦, sinh, cosh]
+    forms:
+      - latex: 'e^{z} = e^{x}(\cos y + i\sin y), \qquad |e^{z}| = e^{x}'
+      - latex: '\cos z = \frac{e^{iz} + e^{-iz}}{2}, \qquad \sin z = \frac{e^{iz} - e^{-iz}}{2i}'
+        label: { en: cosine and sine, zh: 余弦和正弦 }
+      - latex: '\cosh z = \cos(iz), \qquad \sinh z = -i\sin(iz)'
+        label: { en: hyperbolic functions, zh: 双曲函数 }
+    symbols:
+      z: z = x + iy | z = x + iy
+      x: real part | 实部
+      y: imaginary part | 虚部
+    note:
+      en: e^z has period 2πi; sin z and cos z are not bounded on the plane.
+      zh: e^z 以 2πi 为周期；sin z 和 cos z 在整个平面上无界。
+
+  - id: complex-logarithm
+    name: { en: Logarithm and its branches, zh: 对数和分支 }
+    aliases: [log, Log, principal value, 主值, branch cut, 割线, 支割线, branch, 分支]
+    forms:
+      - latex: '\log z = \ln|z| + i\arg z = \ln|z| + i(\operatorname{Arg} z + 2\pi k)'
+      - latex: '\operatorname{Log} z = \ln|z| + i\operatorname{Arg} z, \qquad -\pi < \operatorname{Arg} z \le \pi'
+        label: { en: principal value, zh: 主值 }
+      - latex: '\frac{d}{dz}\operatorname{Log} z = \frac{1}{z}'
+        label: { en: off the cut, zh: 割线外 }
+    symbols:
+      z: nonzero complex number | 非零复数
+      k: integer | 整数
+    note:
+      en: Log is analytic off the cut along the negative real axis. Log(z₁z₂) = Log z₁ + Log z₂ can fail; it holds up to a multiple of 2πi.
+      zh: Log 在去掉负实轴（割线）的平面上解析。Log(z₁z₂) = Log z₁ + Log z₂ 不一定成立，只在相差 2πi 的整数倍意义下成立。
+
+  - id: complex-powers
+    name: { en: Complex powers, zh: 复数幂 }
+    aliases: [z^c, principal power, 主值幂]
+    forms:
+      - latex: 'z^{c} = e^{c\log z}'
+      - latex: 'z^{c} = e^{c\operatorname{Log} z}'
+        label: { en: principal value, zh: 主值 }
+    symbols:
+      z: nonzero complex number | 非零复数
+      c: complex exponent | 复指数
+    note:
+      en: z^c has one value when c is an integer, n values when c = m/n in lowest terms, and infinitely many otherwise.
+      zh: c 为整数时 z^c 只有一个值；c = m/n（既约）时有 n 个值；否则有无穷多个。
+
+  - id: contour-integral
+    name: { en: Contour integral, zh: 围道积分 }
+    aliases: [line integral, 线积分, path integral, 路径积分, ML inequality, ML 不等式, estimate, 估计]
+    forms:
+      - latex: '\int_{\gamma} f(z)\, dz = \int_{a}^{b} f(\gamma(t))\, \gamma''(t)\, dt'
+      - latex: '\left| \int_{\gamma} f(z)\, dz \right| \le M L'
+        label: { en: ML estimate, zh: ML 估计 }
+    symbols:
+      \gamma: smooth path from a to b | 从 a 到 b 的光滑路径
+      f: continuous function on the path | 路径上的连续函数
+      t: parameter | 参数
+      a: start of the parameter | 参数起点
+      b: end of the parameter | 参数终点
+      M: bound for |f| on the path | 路径上 |f| 的上界
+      L: length of the path | 路径长度
+
+  - id: fundamental-theorem-contour
+    name: { en: Integrals of derivatives, zh: 原函数与积分 }
+    aliases: [antiderivative, 原函数, primitive, 路径无关, path independence]
+    latex: '\int_{\gamma} F''(z)\, dz = F(z_{1}) - F(z_{0})'
+    symbols:
+      F: analytic function on an open set containing the path | 包含路径的开集上的解析函数
+      \gamma: path from z_0 to z_1 | 从 z_0 到 z_1 的路径
+      z_{0}: start of the path | 起点
+      z_{1}: end of the path | 终点
+    note:
+      en: So the integral of a function with an antiderivative around a closed path is 0, and 1/z has none on ℂ∖{0}.
+      zh: 因此有原函数的函数沿闭路径积分为 0；1/z 在 ℂ∖{0} 上没有原函数。
+
+  - id: cauchy-theorem
+    name: { en: Cauchy's theorem, zh: 柯西定理 }
+    aliases: [Cauchy-Goursat, 柯西–古尔萨定理, 柯西积分定理, closed curve, 闭曲线]
+    kind: theorem
+    statement:
+      en: 'If $f$ is analytic on a simply connected open set $D$ and $\gamma$ is a closed path in $D$, then $\oint_{\gamma} f(z)\, dz = 0$.'
+      zh: '若 $f$ 在单连通开集 $D$ 上解析，$\gamma$ 是 $D$ 中的闭路径，则 $\oint_{\gamma} f(z)\, dz = 0$。'
+    latex: '\oint_{\gamma} f(z)\, dz = 0'
+    symbols:
+      f: analytic function | 解析函数
+      \gamma: closed path | 闭路径
+
+  - id: cauchy-integral-formula
+    name: { en: Cauchy's integral formula, zh: 柯西积分公式 }
+    aliases: [integral formula, 积分公式, derivatives, 高阶导数公式]
+    forms:
+      - latex: 'f(z_{0}) = \frac{1}{2\pi i} \oint_{\gamma} \frac{f(z)}{z - z_{0}}\, dz'
+      - latex: 'f^{(n)}(z_{0}) = \frac{n!}{2\pi i} \oint_{\gamma} \frac{f(z)}{(z - z_{0})^{n+1}}\, dz'
+        label: { en: derivatives, zh: 高阶导数 }
+    symbols:
+      f: analytic function inside and on the path | 路径内及路径上解析的函数
+      z_{0}: point inside the path | 路径内的点
+      \gamma: simple closed path, counterclockwise | 逆时针简单闭路径
+      n: order of the derivative | 导数阶数
+    note:
+      en: An analytic function has derivatives of every order, all analytic.
+      zh: 解析函数有任意阶导数，而且都解析。
+
+  - id: cauchy-estimates
+    name: { en: Cauchy's estimates, zh: 柯西估计 }
+    aliases: [Cauchy inequality, 柯西不等式]
+    latex: '|f^{(n)}(z_{0})| \le \frac{n!\, M}{R^{n}}'
+    symbols:
+      f: analytic on the closed disc |z − z_0| ≤ R | 在闭圆盘 |z − z_0| ≤ R 上解析
+      z_{0}: center of the disc | 圆心
+      R: radius | 半径
+      M: bound for |f| on the circle | 圆周上 |f| 的上界
+      n: order of the derivative | 导数阶数
+
+  - id: liouville
+    name: { en: Liouville's theorem, zh: 刘维尔定理 }
+    aliases: [entire, 整函数, bounded, 有界]
+    kind: theorem
+    statement:
+      en: 'A bounded entire function is constant.'
+      zh: '有界的整函数是常数。'
+
+  - id: fundamental-theorem-algebra
+    name: { en: Fundamental theorem of algebra, zh: 代数基本定理 }
+    aliases: [polynomial roots, 多项式的根]
+    kind: theorem
+    statement:
+      en: 'A polynomial of degree $n \ge 1$ with complex coefficients has a root in $\mathbb{C}$, and so has exactly $n$ roots counted with multiplicity.'
+      zh: '复系数 $n \ge 1$ 次多项式在 $\mathbb{C}$ 中有根，因而计重数恰有 $n$ 个根。'
+
+  - id: morera
+    name: { en: Morera's theorem, zh: 莫雷拉定理 }
+    aliases: [converse of Cauchy, 柯西定理的逆]
+    kind: theorem
+    statement:
+      en: 'If $f$ is continuous on an open set $D$ and $\oint_{\gamma} f(z)\, dz = 0$ for every closed triangle $\gamma$ in $D$, then $f$ is analytic on $D$.'
+      zh: '若 $f$ 在开集 $D$ 上连续，且对 $D$ 中每个闭三角形 $\gamma$ 都有 $\oint_{\gamma} f(z)\, dz = 0$，则 $f$ 在 $D$ 上解析。'
+
+  - id: mean-value-property
+    name: { en: Mean value property, zh: 平均值性质 }
+    aliases: [Gauss mean value, 高斯平均值定理]
+    latex: 'f(z_{0}) = \frac{1}{2\pi} \int_{0}^{2\pi} f(z_{0} + r e^{i\theta})\, d\theta'
+    symbols:
+      f: analytic (or harmonic) on the closed disc | 在闭圆盘上解析（或调和）
+      z_{0}: center | 圆心
+      r: radius | 半径
+      \theta: angle | 角
+
+  - id: maximum-modulus
+    name: { en: Maximum modulus principle, zh: 最大模原理 }
+    aliases: [maximum principle, 最大值原理, 最大模]
+    kind: theorem
+    statement:
+      en: 'If $f$ is analytic on a connected open set $D$ and $|f|$ has a local maximum in $D$, then $f$ is constant. On a bounded region, $|f|$ takes its maximum on the boundary.'
+      zh: '若 $f$ 在连通开集 $D$ 上解析且 $|f|$ 在 $D$ 内取得局部最大值，则 $f$ 为常数。在有界区域上，$|f|$ 的最大值在边界上取到。'
+
+  - id: schwarz-lemma
+    name: { en: Schwarz's lemma, zh: 施瓦茨引理 }
+    aliases: [Schwarz lemma, unit disc, 单位圆盘]
+    kind: lemma
+    statement:
+      en: 'If $f$ is analytic on the unit disc, $|f(z)| \le 1$ and $f(0) = 0$, then $|f(z)| \le |z|$ and $|f''(0)| \le 1$. Equality at one point $z \ne 0$, or $|f''(0)| = 1$, makes $f(z) = e^{i\theta} z$.'
+      zh: '若 $f$ 在单位圆盘上解析，$|f(z)| \le 1$ 且 $f(0) = 0$，则 $|f(z)| \le |z|$，$|f''(0)| \le 1$。若某个 $z \ne 0$ 处取等号或 $|f''(0)| = 1$，则 $f(z) = e^{i\theta} z$。'
+    latex: '|f(z)| \le |z|, \qquad |f''(0)| \le 1'
+    symbols:
+      f: analytic self-map of the unit disc fixing 0 | 单位圆盘到自身、固定 0 的解析映射
+      z: point of the disc | 圆盘中的点
+
+  - id: power-series
+    name: { en: Power series and radius of convergence, zh: 幂级数和收敛半径 }
+    aliases: [radius of convergence, 收敛半径, Cauchy–Hadamard, 柯西–阿达马, ratio test, 比值判别法]
+    forms:
+      - latex: '\sum_{n=0}^{\infty} a_{n} (z - z_{0})^{n}, \qquad \frac{1}{R} = \limsup_{n \to \infty} |a_{n}|^{1/n}'
+      - latex: 'R = \lim_{n \to \infty} \left| \frac{a_{n}}{a_{n+1}} \right|'
+        label: { en: when the limit exists, zh: 极限存在时 }
+    symbols:
+      a_{n}: coefficients | 系数
+      z_{0}: center | 中心
+      R: radius of convergence | 收敛半径
+      n: index | 下标
+    note:
+      en: The series converges absolutely for |z − z₀| < R and diverges for |z − z₀| > R; inside, it can be differentiated term by term.
+      zh: '|z − z₀| < R 时绝对收敛，|z − z₀| > R 时发散；在收敛圆内可以逐项求导。'
+
+  - id: taylor-series-complex
+    name: { en: Taylor series, zh: 泰勒级数 }
+    aliases: [Taylor expansion, 泰勒展开]
+    latex: 'f(z) = \sum_{n=0}^{\infty} \frac{f^{(n)}(z_{0})}{n!} (z - z_{0})^{n}'
+    symbols:
+      f: analytic on the disc |z − z_0| < R | 在圆盘 |z − z_0| < R 上解析
+      z_{0}: center | 中心
+      n: index | 下标
+    note:
+      en: The series converges on the largest open disc about z₀ on which f is analytic.
+      zh: 级数在以 z₀ 为中心、f 在其中解析的最大开圆盘上收敛。
+
+  - id: laurent-series
+    name: { en: Laurent series, zh: 洛朗级数 }
+    aliases: [Laurent expansion, 洛朗展开, principal part, 主部, annulus, 圆环]
+    forms:
+      - latex: 'f(z) = \sum_{n=-\infty}^{\infty} c_{n} (z - z_{0})^{n}'
+      - latex: 'c_{n} = \frac{1}{2\pi i} \oint_{|z - z_{0}| = \rho} \frac{f(z)}{(z - z_{0})^{n+1}}\, dz'
+        label: { en: coefficients, zh: 系数 }
+    symbols:
+      f: analytic on the annulus r < |z − z_0| < R | 在圆环 r < |z − z_0| < R 上解析
+      z_{0}: center | 中心
+      c_{n}: coefficients | 系数
+      n: index | 下标
+      \rho: any radius between r and R | r 与 R 之间的任一半径
+    note:
+      en: The terms with negative n are the principal part.
+      zh: n 为负的项是主部。
+
+  - id: singularities
+    name: { en: Isolated singularities, zh: 孤立奇点 }
+    aliases: [removable, 可去奇点, pole, 极点, essential, 本性奇点, Riemann removable singularity, 黎曼可去奇点定理]
+    kind: definition
+    statement:
+      en: 'An isolated singularity $z_{0}$ of $f$ is removable if the Laurent series has no negative powers (as when $f$ is bounded near $z_{0}$), a pole of order $m$ if the lowest power is $(z - z_{0})^{-m}$ (then $|f(z)| \to \infty$), and essential if there are infinitely many negative powers.'
+      zh: '$f$ 的孤立奇点 $z_{0}$：洛朗级数没有负幂项则为可去奇点（例如 $f$ 在 $z_{0}$ 附近有界）；最低次项为 $(z - z_{0})^{-m}$ 则为 $m$ 阶极点（此时 $|f(z)| \to \infty$）；有无穷多个负幂项则为本性奇点。'
+
+  - id: casorati-weierstrass
+    name: { en: Casorati–Weierstrass theorem, zh: 卡索拉蒂–魏尔斯特拉斯定理 }
+    aliases: [essential singularity, 本性奇点, Picard, 皮卡]
+    kind: theorem
+    statement:
+      en: 'Near an essential singularity, $f$ comes arbitrarily close to every complex number: $f(\{0 < |z - z_{0}| < \varepsilon\})$ is dense in $\mathbb{C}$ for every $\varepsilon > 0$.'
+      zh: '在本性奇点附近，$f$ 的值可以任意接近每个复数：对每个 $\varepsilon > 0$，$f(\{0 < |z - z_{0}| < \varepsilon\})$ 在 $\mathbb{C}$ 中稠密。'
+
+  - id: residue
+    name: { en: Residues, zh: 留数 }
+    aliases: [residue, Res, 留数计算, simple pole, 单极点]
+    forms:
+      - latex: '\operatorname{Res}_{z = z_{0}} f = c_{-1} = \frac{1}{2\pi i} \oint_{\gamma} f(z)\, dz'
+      - latex: '\operatorname{Res}_{z = z_{0}} f = \lim_{z \to z_{0}} (z - z_{0}) f(z)'
+        label: { en: simple pole, zh: 单极点 }
+      - latex: '\operatorname{Res}_{z = z_{0}} \frac{p}{q} = \frac{p(z_{0})}{q''(z_{0})}'
+        label: { en: simple zero of q, zh: q 的单零点 }
+      - latex: '\operatorname{Res}_{z = z_{0}} f = \frac{1}{(m-1)!} \lim_{z \to z_{0}} \frac{d^{m-1}}{dz^{m-1}} \left[ (z - z_{0})^{m} f(z) \right]'
+        label: { en: pole of order m, zh: m 阶极点 }
+    symbols:
+      f: function with an isolated singularity at z_0 | 在 z_0 有孤立奇点的函数
+      z_{0}: the singularity | 奇点
+      c_{-1}: coefficient of 1/(z − z_0) in the Laurent series | 洛朗级数中 1/(z − z_0) 的系数
+      \gamma: small circle about z_0, counterclockwise | 绕 z_0 的逆时针小圆
+      p: analytic, p(z_0) ≠ 0 | 解析，p(z_0) ≠ 0
+      q: analytic, with a simple zero at z_0 | 解析，在 z_0 有单零点
+      m: order of the pole | 极点阶数
+
+  - id: residue-theorem
+    name: { en: Residue theorem, zh: 留数定理 }
+    aliases: [residues, 留数, Cauchy residue theorem, 柯西留数定理]
+    latex: '\oint_{\gamma} f(z)\, dz = 2\pi i \sum_{k=1}^{n} \operatorname{Res}_{z = z_{k}} f'
+    symbols:
+      f: analytic inside and on γ except at z_1, …, z_n | 在 γ 内及 γ 上除 z_1, …, z_n 外解析
+      \gamma: simple closed path, counterclockwise | 逆时针简单闭路径
+      z_{k}: singularities inside γ | γ 内的奇点
+      n: number of singularities | 奇点个数
+
+  - id: real-integrals-by-residues
+    name: { en: Real integrals by residues, zh: 用留数算实积分 }
+    aliases: [improper integral, 反常积分, trigonometric integral, 三角积分, Jordan lemma, 若尔当引理, principal value, 主值积分]
+    forms:
+      - latex: '\int_{0}^{2\pi} R(\cos\theta, \sin\theta)\, d\theta = \oint_{|z| = 1} R\left( \frac{z + z^{-1}}{2}, \frac{z - z^{-1}}{2i} \right) \frac{dz}{iz}'
+        label: { en: around the unit circle, zh: 沿单位圆 }
+      - latex: '\int_{-\infty}^{\infty} \frac{P(x)}{Q(x)}\, dx = 2\pi i \sum_{\operatorname{Im} z_{k} > 0} \operatorname{Res}_{z = z_{k}} \frac{P}{Q}'
+        label: { en: 'rational functions, deg Q ≥ deg P + 2', zh: '有理函数，deg Q ≥ deg P + 2' }
+      - latex: '\int_{-\infty}^{\infty} \frac{P(x)}{Q(x)} e^{iax}\, dx = 2\pi i \sum_{\operatorname{Im} z_{k} > 0} \operatorname{Res}_{z = z_{k}} \frac{P(z)}{Q(z)} e^{iaz}'
+        label: { en: 'Fourier type, a > 0, deg Q ≥ deg P + 1', zh: '傅里叶型，a > 0，deg Q ≥ deg P + 1' }
+    symbols:
+      R: rational function of two variables | 二元有理函数
+      \theta: angle | 角
+      P: polynomial | 多项式
+      Q: polynomial with no real zeros | 没有实零点的多项式
+      z_{k}: zeros of Q | Q 的零点
+      a: positive number | 正数
+    note:
+      en: For the last form, Jordan's lemma makes the integral over the large half circle tend to 0. Take real or imaginary parts for cos ax and sin ax.
+      zh: 最后一种由若尔当引理，大半圆上的积分趋于 0。取实部或虚部得到 cos ax、sin ax 的积分。
+
+  - id: argument-principle
+    name: { en: Argument principle, zh: 辐角原理 }
+    aliases: [zeros and poles, 零点和极点, winding number, 环绕数]
+    forms:
+      - latex: '\frac{1}{2\pi i} \oint_{\gamma} \frac{f''(z)}{f(z)}\, dz = N - P'
+      - latex: 'n(\gamma, a) = \frac{1}{2\pi i} \oint_{\gamma} \frac{dz}{z - a}'
+        label: { en: winding number, zh: 环绕数 }
+    symbols:
+      f: meromorphic inside and on γ, no zeros or poles on γ | γ 内及 γ 上亚纯，γ 上无零点和极点
+      \gamma: simple closed path, counterclockwise | 逆时针简单闭路径
+      N: zeros inside γ, with multiplicity | γ 内零点个数（计重数）
+      P: poles inside γ, with order | γ 内极点个数（计阶数）
+      a: point not on γ | 不在 γ 上的点
+
+  - id: rouche
+    name: { en: Rouché's theorem, zh: 儒歇定理 }
+    aliases: [Rouche, 鲁歇, counting zeros, 数零点]
+    kind: theorem
+    statement:
+      en: 'If $f$ and $g$ are analytic inside and on a simple closed path $\gamma$ and $|g(z)| < |f(z)|$ on $\gamma$, then $f$ and $f + g$ have the same number of zeros inside $\gamma$.'
+      zh: '若 $f$、$g$ 在简单闭路径 $\gamma$ 内及其上解析，且在 $\gamma$ 上 $|g(z)| < |f(z)|$，则 $f$ 与 $f + g$ 在 $\gamma$ 内的零点个数相同。'
+
+  - id: identity-theorem
+    name: { en: Identity theorem, zh: 唯一性定理 }
+    aliases: [uniqueness, 唯一性, isolated zeros, 零点孤立, analytic continuation, 解析延拓]
+    kind: theorem
+    statement:
+      en: 'If $f$ and $g$ are analytic on a connected open set $D$ and agree on a set with a limit point in $D$, then $f = g$ on $D$. The zeros of an analytic $f \not\equiv 0$ are isolated.'
+      zh: '若 $f$、$g$ 在连通开集 $D$ 上解析，且在一个在 $D$ 中有极限点的集合上相等，则在 $D$ 上 $f = g$。解析函数 $f \not\equiv 0$ 的零点是孤立的。'
+
+  - id: mobius
+    name: { en: Möbius transformations, zh: 默比乌斯变换 }
+    aliases: [Mobius, 莫比乌斯变换, linear fractional, 分式线性变换, cross ratio, 交比, bilinear, 双线性变换]
+    forms:
+      - latex: 'T(z) = \frac{az + b}{cz + d}, \qquad ad - bc \ne 0'
+      - latex: '(z, z_{1}, z_{2}, z_{3}) = \frac{(z - z_{1})(z_{2} - z_{3})}{(z - z_{3})(z_{2} - z_{1})}'
+        label: { en: cross ratio, zh: 交比 }
+    symbols:
+      a: coefficient | 系数
+      b: coefficient | 系数
+      c: coefficient | 系数
+      d: coefficient | 系数
+      z_{1}: sent to 0 | 映到 0
+      z_{2}: sent to 1 | 映到 1
+      z_{3}: sent to ∞ | 映到 ∞
+    note:
+      en: Möbius transformations map circles and lines to circles and lines, and preserve the cross ratio; one is fixed by where it sends three points.
+      zh: 默比乌斯变换把圆和直线映成圆和直线，保持交比；三个点的像确定唯一的变换。
+
+  - id: disc-automorphisms
+    name: { en: Automorphisms of the unit disc, zh: 单位圆盘的自同构 }
+    aliases: [Blaschke factor, 布拉施克因子, disc automorphism, 圆盘自同构]
+    latex: '\varphi(z) = e^{i\theta} \frac{z - a}{1 - \overline{a} z}, \qquad |a| < 1'
+    symbols:
+      a: point sent to 0 | 映到 0 的点
+      \theta: rotation angle | 旋转角
+    note:
+      en: These are all the one-to-one analytic maps of the unit disc onto itself.
+      zh: 单位圆盘到自身的一一解析映射全是这种形式。
+
+  - id: conformal
+    name: { en: Conformal maps, zh: 共形映射 }
+    aliases: [conformal, 保角, angle preserving, 保角映射, Riemann mapping theorem, 黎曼映射定理]
+    kind: theorem
+    statement:
+      en: 'An analytic $f$ with $f''(z_{0}) \ne 0$ is conformal at $z_{0}$: it keeps the angles between curves and their orientation. (Riemann mapping theorem) Every simply connected open set other than $\mathbb{C}$ is mapped one-to-one and conformally onto the unit disc.'
+      zh: '解析函数 $f$ 在 $f''(z_{0}) \ne 0$ 处是共形的：保持曲线间的夹角和方向。（黎曼映射定理）除 $\mathbb{C}$ 外的每个单连通开集都能被一一共形地映到单位圆盘上。'
+
+  - id: poisson-integral
+    name: { en: Poisson integral formula, zh: 泊松积分公式 }
+    aliases: [Poisson kernel, 泊松核, Dirichlet problem, 狄利克雷问题]
+    forms:
+      - latex: 'u(r e^{i\theta}) = \frac{1}{2\pi} \int_{0}^{2\pi} \frac{1 - r^{2}}{1 - 2r\cos(\theta - t) + r^{2}} u(e^{it})\, dt'
+    symbols:
+      u: harmonic on the unit disc, continuous up to the circle | 单位圆盘上调和、到边界连续
+      r: radius, 0 ≤ r < 1 | 半径，0 ≤ r < 1
+      \theta: angle of the point | 点的角
+      t: angle on the circle | 圆周上的角
+    note:
+      en: Given continuous values on the circle, the formula gives the harmonic function inside that takes them (the Dirichlet problem).
+      zh: 给定圆周上的连续边值，此公式给出取这些边值的圆内调和函数（狄利克雷问题）。
+
+  - id: gamma-function-complex
+    name: { en: Gamma function, zh: 伽马函数 }
+    aliases: [Gamma, Γ, reflection formula, 余元公式]
+    forms:
+      - latex: '\Gamma(z) = \int_{0}^{\infty} t^{z-1} e^{-t}\, dt, \qquad \operatorname{Re} z > 0'
+      - latex: '\Gamma(z + 1) = z\Gamma(z), \qquad \Gamma(z)\Gamma(1 - z) = \frac{\pi}{\sin \pi z}'
+        label: { en: recursion and reflection, zh: 递推和余元公式 }
+    symbols:
+      z: complex variable | 复变量
+      t: variable of integration | 积分变量
+    note:
+      en: Γ extends to a meromorphic function on ℂ with simple poles at 0, −1, −2, … and no zeros.
+      zh: Γ 延拓为 ℂ 上的亚纯函数，在 0, −1, −2, … 有单极点，没有零点。

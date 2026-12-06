@@ -10,6 +10,7 @@ import { sceneTikz } from './plot/tikz'
 import { symbolLatex } from './symbolic'
 import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
+import { parseMathMacros, preambleLines } from './mathMacros'
 import type { TexProfile } from './texProfiles'
 
 /**
@@ -84,6 +85,8 @@ export interface TexExportContext {
   files: readonly string[]
   /** The title of a callout that does not give one. */
   calloutTitle(kind: string): string
+  /** The user's own math commands from the settings, as written there; see mathMacros.ts. */
+  macros?: string
   /** The values the note gives before a ```plot block, by the block's source, asked once for each block in order. */
   plotValues?(source: string): ReadonlyMap<string, number>
   /**
@@ -623,6 +626,13 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   if (body.includes('\\textcolor[HTML]') && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
   if (body.includes('\\begin{tikzpicture}') && !loads('tikz')) add('\\usepackage{tikz}')
   if (body.includes('\\includegraphics') && !loads('graphicx')) add('\\usepackage{graphicx}')
+  // Commutative diagrams written with `\begin{CD}` need amscd.
+  if (/\\begin\s*\{CD\}/.test(body) && !loads('amscd')) add('\\usepackage{amscd}')
+  // The user's own commands, where the profile does not define them itself.
+  const macros = parseMathMacros(context.macros ?? '').macros.filter(
+    (macro) => !new RegExp(`\\\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator\\*?|def)\\s*\\{?\\${macro.name}(?![a-zA-Z])`).test(preamble)
+  )
+  if (macros.length > 0) preamble = `${preamble}\n% Your own math commands, from Stemma's settings.\n${preambleLines(macros)}`.trim()
   return [
     head.join('\n'),
     `\\documentclass${options ? `[${options}]` : ''}{${profile.documentClass.trim() || 'article'}}`,

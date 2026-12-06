@@ -27,6 +27,10 @@ Besides Obsidian's own note, abstract, info, todo, tip, success, question, warni
 | `formula` | Formulas of your own, see [the formula library](07-formulas.md#your-own-formulas) |
 | `given` | What a problem gives, see [Checking working](08-checking.md#givens-and-definitions) |
 
+A `proof` callout ends with ∎ at the right of its last line, as in a LaTeX proof, unless it already ends with one (`$\blacksquare$`, `$\square$`, `\qed` or ∎).
+
+Theorems, lemmas, propositions, corollaries and definitions also go into [the formula library](07-formulas.md#theorems-and-definitions), under My notes.
+
 Under Callouts in Settings > Editor you can add kinds of your own, with a color and an icon; the settings of Obsidian's Callout Manager plugin are read too when the vault has them.
 
 ## Export

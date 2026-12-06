@@ -30,6 +30,7 @@ describe('normalizeSettings', () => {
       matchColor: '#ffcc00',
       mathSnippets: false,
       checkSteps: false,
+      mathMacros: '\\DeclareMathOperator{\\Hom}{Hom}',
       checkUnits: false,
       valueScope: 'file',
       checkChemistry: false,

@@ -191,6 +191,21 @@ html.print-page #root {
   margin-bottom: 0.2em;
 }
 
+/* A proof ends with ∎ at the right of its last line. */
+.print-note .callout-qed {
+  position: relative;
+  padding-right: 2em;
+}
+
+.print-note .callout-qed::after {
+  content: '■';
+  font-family: KaTeX_AMS, serif;
+  font-size: 0.8em;
+  position: absolute;
+  right: 0.7em;
+  bottom: 0.55em;
+}
+
 /* The front matter, when the export prints it. */
 .print-note .print-properties {
   margin: 0 0 1.2em;

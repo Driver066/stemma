@@ -140,6 +140,9 @@ export function readSymbolic(latex: string): SymbolicMath {
     }
   }
   swapped.forEach(walk)
+  // `\operatorname{foo}(x)` is a symbol to the step check, but SymPy would lose that it depends on x.
+  const opaque = symbols.find((name) => name.startsWith('\\operatorname'))
+  if (opaque) throw new ParseError('unknown function', opaque.replace(/\s+/g, ' ').split(' ')[0])
   return { sides: swapped, relations, symbols }
 }
 

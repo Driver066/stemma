@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   calloutKinds,
+  endsWithQed,
   calloutsFromCalloutManager,
   colorFromRgb,
   iconForLucide,
@@ -50,5 +51,14 @@ describe('kinds of callout', () => {
     const kinds = calloutKinds([{ id: 'theorem', color: '#111111', icon: 'book' }], [{ id: 'theorem', color: 'red', icon: 'star' }])
     expect(kinds.get('theorem')).toEqual({ color: 'red', icon: 'star' })
     expect(kinds.get('note')).toEqual({ color: 'blue', icon: 'pencil' })
+  })
+
+  it('sees a proof that already ends with its own mark', () => {
+    expect(endsWithQed('> So $x = 1$. $\\blacksquare$')).toBe(true)
+    expect(endsWithQed('> which proves it. ∎\n> ')).toBe(true)
+    expect(endsWithQed('> $$\n> x = 1 \\qquad \\square\n> $$')).toBe(true)
+    expect(endsWithQed('> \\qed')).toBe(true)
+    expect(endsWithQed('> So $x = 1$.')).toBe(false)
+    expect(endsWithQed('> $\\square$ is a square, and so on.')).toBe(false)
   })
 })
