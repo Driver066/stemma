@@ -12,6 +12,7 @@ import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
+import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
 import { isPlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
@@ -233,6 +234,7 @@ export function renderNote(text: string, context: RenderContext): string {
     (isPlotFence(tokens[index].info)
       ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')))
       : null) ??
+    (isDiagramFence(tokens[index].info) ? `<figure class="diagram-figure">${diagramHtml(readDiagram(tokens[index].content), (latex) => tex(latex, false))}</figure>\n` : null) ??
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
     chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)

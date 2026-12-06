@@ -7,6 +7,7 @@ import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
 import { getSettings } from '../settings'
 import './print.css'
+import { layoutDiagrams } from '../diagramLayout'
 import { fillStructures } from '../chemistry/structurePictures'
 import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
@@ -71,6 +72,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
         const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 15000))
         await Promise.race([Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined))), giveUp])
         await document.fonts.ready
+        // Arrows of diagrams go where the math they join was laid out.
+        if (note) layoutDiagrams(note)
         window.stemma.pdf.ready()
       } catch (cause) {
         const reason = describeError(cause)

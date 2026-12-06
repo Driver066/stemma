@@ -11,6 +11,7 @@ import { symbolLatex } from './symbolic'
 import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
 import { parseMathMacros, preambleLines } from './mathMacros'
+import { isDiagramFence } from './diagram'
 import type { TexProfile } from './texProfiles'
 
 /**
@@ -184,6 +185,8 @@ class Writer {
       case 'blockquote_open':
         return this.quote(tokens, index, close)
       case 'fence':
+        // A commutative diagram goes as it is written, for the tikz-cd package.
+        if (isDiagramFence(token.info)) return this.diagram(token.content)
         if (isPlotFence(token.info)) {
           const plot = this.plot(token.content.replace(/\n$/, ''), this.plots++)
           if (plot !== null) return plot
@@ -284,6 +287,12 @@ class Writer {
     }
     const heading = title || escapeTex(this.context.calloutTitle(kind))
     return `\\begin{quote}\n\\textbf{${heading}}\\par\n${body}\n\\end{quote}`
+  }
+
+  private diagram(content: string): string {
+    const source = content.trim()
+    const body = /^\\begin\s*\{tikzcd\}/.test(source) ? source : `\\begin{tikzcd}\n${source}\n\\end{tikzcd}`
+    return `\\[\n${body}\n\\]`
   }
 
   private code(content: string, language: string): string {
@@ -628,6 +637,8 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   if (body.includes('\\includegraphics') && !loads('graphicx')) add('\\usepackage{graphicx}')
   // Commutative diagrams written with `\begin{CD}` need amscd.
   if (/\\begin\s*\{CD\}/.test(body) && !loads('amscd')) add('\\usepackage{amscd}')
+  // Diagrams from ```tikzcd blocks need tikz-cd.
+  if (/\\begin\s*\{tikzcd\}/.test(body) && !loads('tikz-cd')) add('\\usepackage{tikz-cd}')
   // The user's own commands, where the profile does not define them itself.
   const macros = parseMathMacros(context.macros ?? '').macros.filter(
     (macro) => !new RegExp(`\\\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator\\*?|def)\\s*\\{?\\${macro.name}(?![a-zA-Z])`).test(preamble)

@@ -64,3 +64,16 @@ Snippet 是边打字边展开的缩写，用法和 Obsidian 的 LaTeX Suite 插�
 之后所有笔记里的 `$\abs{z}$`、`$\Hom(V, W)$` 都能正常显示。支持 `\newcommand`、`\renewcommand`、`\providecommand`、`\def` 和 `\DeclareMathOperator`（加 `*` 时上下标写在下面），最多九个参数；读不懂的行会在输入框下面用红字列出。[核对推导](08-checking.md)、[符号计算](09-symbolic.md)和计算器都按命令代表的内容来算，[导出 LaTeX](14-latex.md#把笔记导出为-latex) 时会写进导言区。
 
 `\operatorname{…}` 里，Stemma 算式子时认识 Re、Im、Arg、arg、Log、ln、exp 和 sgn；不认识的名字当作一个未知函数，所以两边写法相同的步骤照样能核对。
+
+## 交换图
+
+```` ```tikzcd ```` 块是交换图，写法和 tikz-cd 宏包一样，就地画出来：
+
+````
+```tikzcd
+A \arrow[r, "f"] \arrow[d, "g"'] & B \arrow[d, "h"] \\
+C \arrow[r, "k"'] & D
+```
+````
+
+用 `&` 分格、`\\` 分行。`\arrow[r]`（或 `\ar[r]`、`\rar`）用字母指方向：`r`、`l`、`u`、`d`，斜方向写 `dr` 这样。标签写在引号里；加 `'` 放到另一侧，`description` 放在箭头上。箭头可以是 `hook`、`two heads`、`tail`、`mapsto`、`dashed`、`dotted`、`equal`、`Rightarrow`、`bend left` 或 `bend right`（`=30` 指定角度），以及 `shift left` 或 `shift right`；`phantom` 不画箭头只放标签，比如拉回的角标。`row sep` 和 `column sep` 调间距。点图打开源码；编辑时图画在下面，看不懂的写法用红字列出。打印和导出 PDF 时照图输出，导出 LaTeX 时写成 `\begin{tikzcd}`。

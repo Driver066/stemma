@@ -5133,6 +5133,56 @@ button.link-preview-title:hover { color: var(--accent); }
   padding-bottom: 0;
 }
 
+/* ---- Commutative diagrams (```tikzcd), in notes and in print ---------- */
+
+.diagram {
+  position: relative;
+  display: inline-block;
+  /* Room for arrows that bend out of the grid, and their labels. */
+  padding: 16px 18px;
+}
+
+.diagram-grid {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.diagram-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0.6em;
+  min-height: 1.2em;
+}
+
+.diagram-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 0.78em;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 1px;
+}
+
+.diagram-label-on {
+  background: var(--surface);
+}
+
+.diagram-arrows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.diagram-figure {
+  margin: 0.8em 0;
+  text-align: center;
+}
+
 /* ------------------------------------------------------------------ */
 /* Structure editor                                                    */
 /* ------------------------------------------------------------------ */

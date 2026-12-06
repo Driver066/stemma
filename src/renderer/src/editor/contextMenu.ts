@@ -7,7 +7,7 @@ import { CALLOUT_TYPES, formatEntry, labelIn } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
-import { SYMBOLIC_COMMANDS } from '../../../shared/languageMenu'
+import { SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
 import { accelerator, keysOf, toAccelerator } from '../../../shared/shortcuts'
 import { TABLE_CHANGES } from '../../../shared/tableFormat'
 import type { TableChange } from '../../../shared/tableFormat'
@@ -205,8 +205,9 @@ function symbolic(menu: Menu): void {
   for (const name of SYMBOLIC_COMMANDS) {
     if (name === null) menu.separator()
     else {
-      const id = `symbolic-${name}` as MenuCommand
-      menu.item(t(`menu.symbolic.${name}` as MessageKey), command(id), name === 'simplify' ? { accelerator: keys(id) } : {})
+      const entry = symbolicEntry(name)
+      const id = entry.command as MenuCommand
+      menu.item(t(entry.label), command(id), name === 'simplify' ? { accelerator: keys(id) } : {})
     }
   }
 }

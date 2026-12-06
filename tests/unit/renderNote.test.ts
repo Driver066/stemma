@@ -46,6 +46,13 @@ describe('rendering a note for print', () => {
     expect(html).not.toContain('<blockquote>')
   })
 
+  it('draws commutative diagrams as grids of math, for their arrows to be laid out', () => {
+    const html = renderNote('```tikzcd\nA \\arrow[r, "f"] & B\n```', context)
+    expect(html).toContain('<figure class="diagram-figure"><div class="diagram" data-arrows=')
+    expect(html).toContain('data-label="0,0"')
+    expect(html).not.toContain('\\arrow')
+  })
+
   it('shows task lists as boxes and code as written', () => {
     const html = render('- [ ] todo\n- [x] done\n\n```py\nprint("$x$ [[y]]")\n```\n')
     expect(html).toContain('<li class="task"><input type="checkbox" disabled> todo</li>')

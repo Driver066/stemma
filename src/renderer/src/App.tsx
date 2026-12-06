@@ -51,6 +51,7 @@ import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
+import { cayleyAtCursor } from './formulas/cayley'
 import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs } from './browser/tabs'
@@ -496,12 +497,23 @@ export function App() {
         case 'symbolic-solve':
         case 'symbolic-eigen':
         case 'symbolic-charpoly':
-        case 'symbolic-series':
         case 'symbolic-lagrange':
-        case 'symbolic-hamilton': {
+        case 'symbolic-hamilton':
+        case 'symbolic-minpoly':
+        case 'symbolic-galois': {
           const path = workspaceRef.current?.activeFile()
           if (!path) break
           void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
+          break
+        }
+        case 'cayley-table': {
+          const path = workspaceRef.current?.activeFile()
+          if (!path || fileKind(path) !== 'markdown') break
+          editDocument(path, (state) => {
+            const { change, problem } = cayleyAtCursor(state)
+            if (problem) setNotice(t(`cayley.${problem}`))
+            return change
+          })
           break
         }
         case 'plot-math': {

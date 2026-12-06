@@ -34,6 +34,11 @@ Working with complex numbers is checked by putting complex numbers in:
 - A Given can choose a branch: `0 < \arg z \le 2\pi`, or `\arg z \in (0, 2\pi]`. Then $\log$, $\arg$ and powers are worked out on it and held to it.
 
 
+## Permutations and modular arithmetic
+
+- Permutations in cycle notation, as $(1\,2\,3)(1\,2) = (1\,3)$, are checked as permutations, composed right to left; $\operatorname{sgn}$, $\operatorname{ord}$ and powers such as $(1\,2\,3)^{-1}$ are worked out too. A wrong step says what each side is.
+- Math that works modulo n, with `\pmod`, `\bmod`, $\mathbb{Z}/n$, $\mathbb{Z}_n$ or $\mathbb{F}_p$ anywhere in it, is skipped, since $3 + 5 = 1$ there is right.
+
 A step that numbers cannot be put into is skipped: one with derivatives Stemma cannot work out, sums, limits, a function it does not know, or two sides in different symbols that nothing earlier relates. Rest the mouse on such math to see why it was skipped.
 
 ## Givens and definitions

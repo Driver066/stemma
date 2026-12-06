@@ -81,6 +81,45 @@ test('works out a residue', async () => {
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1} = - \\frac{i}{2}$')
 })
 
+test('factors modulo a prime', async () => {
+  await openNote('Work\n\n$x^4 + 1 \\pmod{3}$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-factor')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$x^4 + 1 \\equiv \\left(x^{2} + x + 2\\right) \\left(x^{2} + 2 x + 2\\right) \\pmod{3}$')
+})
+
+test('solves congruences by the Chinese remainder theorem', async () => {
+  await openNote('Work\n\n$$\nx \\equiv 2 \\pmod{3}, \\quad x \\equiv 3 \\pmod{5}\n$$\n\nlast line')
+  await panel().locator('.cm-math-display').first().click()
+  await command('symbolic-solve')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$$\nx \\equiv 2 \\pmod{3}, \\quad x \\equiv 3 \\pmod{5}\n$$\n\n$$\n\\Rightarrow\\quad x \\equiv 8 \\pmod{15}\n$$\n\nlast line')
+})
+
+test('finds the Galois group of a polynomial', async () => {
+  await openNote('Work\n\n$x^4 - 2$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-galois')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$x^4 - 2,\\quad \\operatorname{Gal}\\left(x^4 - 2\\right) \\cong D_{8},\\quad \\left|\\operatorname{Gal}\\left(x^4 - 2\\right)\\right| = 8$')
+})
+
+test('writes the Cayley table of a group below its formula', async () => {
+  await openNote('Work\n\n$G = \\mathbb{Z}_3$\n\nlast line')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await command('cayley-table')
+  await expect
+    .poll(() => readFile('work.md'))
+    .toBe('Work\n\n$G = \\mathbb{Z}_3$\n\n| $+$ | $0$ | $1$ | $2$ |\n| --- | --- | --- | --- |\n| $0$ | $0$ | $1$ | $2$ |\n| $1$ | $1$ | $2$ | $0$ |\n| $2$ | $2$ | $0$ | $1$ |\n\nlast line')
+})
+
 test('writes the equations of motion and the Hamiltonian of a Lagrangian', async () => {
   const lagrangian = 'Pendulum\n\n$$\nL = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta\n$$'
   const last = '\n\nlast line'
