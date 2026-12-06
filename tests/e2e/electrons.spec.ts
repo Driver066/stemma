@@ -179,10 +179,10 @@ const CHEMDRAW_SN2 = `<?xml version="1.0" encoding="UTF-8" ?>
 <n id="5" p="130 100"/><n id="6" p="144.4 100" Element="35"/>
 <b id="7" B="5" E="6"/>
 </fragment>
-<graphic id="10" BoundingBox="100 95 100 93" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="11" BoundingBox="95 100 93 100" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="12" BoundingBox="100 105 100 107" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="13" BoundingBox="104 96 106 94" GraphicType="Symbol" SymbolType="CircleMinus"/>
+<graphic id="10" BoundingBox="98.8 95 101.2 95" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="11" BoundingBox="95 98.8 95 101.2" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="12" BoundingBox="98.8 105 101.2 105" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="13" BoundingBox="103 93 107 97" GraphicType="Symbol" SymbolType="CircleMinus"/>
 <arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="-120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"/>
 </page></CDXML>
 `

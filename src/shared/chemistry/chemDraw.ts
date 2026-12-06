@@ -163,10 +163,12 @@ export function readCdxml(text: string): ChemDrawDrawing {
     } else if (name === 'b' && !inNode) {
       bonds.push([Number(values.B), Number(values.E)])
     } else if (name === 'graphic' && values.GraphicType === 'Symbol') {
-      const [x, y] = numbers(values.BoundingBox)
+      // ChemDraw draws a symbol across its box: a lone pair's two dots at its two corners. So the box's middle is where it is.
+      const box = numbers(values.BoundingBox)
       const type = symbolType(values.SymbolType)
-      if (x !== undefined && y !== undefined && type >= 0) {
-        const found: ChemDrawSymbol = { type, at: [x, y] }
+      if (box.length >= 2 && type >= 0) {
+        const at: Point = box.length >= 4 ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [box[0], box[1]]
+        const found: ChemDrawSymbol = { type, at }
         drawing.symbols.push(found)
         if (!empty) symbol = found
       }
@@ -312,7 +314,7 @@ export function onPage(text: string): string {
 /** What Stemma writes into a .cdxml file for ChemDraw to show. */
 export interface ChemDrawMarks {
   /** Symbols, each with a point on the way out from its atom, which ChemDraw turns it by, and the atom's id. */
-  symbols: { type: number; at: Point; toward: Point; node?: number }[]
+  symbols: { type: number; from: Point; to: Point; node?: number }[]
   texts: ChemDrawText[]
   /** Arcs round `center`, from `tail` to `head`, `sweep` degrees: positive anticlockwise on the page, as ChemDraw counts. */
   arcs: { tail: Point; head: Point; center: Point; radius: number; sweep: number; electrons: 1 | 2; barb: 'left' | 'right' }[]
@@ -362,8 +364,8 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
   const point = (p: Point): string => `${round(p[0])} ${round(p[1])}`
   const font = /<font\b[^>]*\bid="(\d+)"/.exec(bare)?.[1]
   const lines: string[] = []
-  for (const { type, at, toward, node } of marks.symbols) {
-    const opening = `<graphic id="${next()}" BoundingBox="${point(at)} ${point(toward)}" GraphicType="Symbol" SymbolType="${name(type)}"`
+  for (const { type, from, to, node } of marks.symbols) {
+    const opening = `<graphic id="${next()}" BoundingBox="${point(from)} ${point(to)}" GraphicType="Symbol" SymbolType="${name(type)}"`
     // A lone pair or an electron tied to its atom moves with it in ChemDraw.
     lines.push(node !== undefined && type <= 1 ? `${opening}><represent object="${node}" attribute="Radical"/></graphic>` : `${opening}/>`)
   }

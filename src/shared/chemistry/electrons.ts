@@ -449,9 +449,15 @@ function chemDrawMarks(cdxml: string, electrons: Electrons): ChemDrawMarks {
       const where = page(markPoint(node, item))
       const type = MARK_SYMBOLS[item.kind]
       if (type !== undefined) {
-        // ChemDraw's handle, a third of a bond out from the middle: its size, and which way it faces.
-        const out = page(add(markPoint(node, item), direction(item.angle), 0.35))
-        result.symbols.push({ type, at: where, toward: out, node: drawing.nodes[matches[i]].id })
+        // ChemDraw draws a symbol across its box, a lone pair's dots at two corners: so a pair's box runs across the way it
+        // faces, as far as its dots are apart here, and the others' are their size.
+        const middle = markPoint(node, item)
+        const across = direction(item.angle + 90)
+        const [from, to] =
+          item.kind === 'pair'
+            ? [add(middle, across, -PAIR_SPREAD), add(middle, across, PAIR_SPREAD)]
+            : ([add(middle, [1, 1], item.kind === 'electron' ? -DOT : -CIRCLE), add(middle, [1, 1], item.kind === 'electron' ? DOT : CIRCLE)] as Point[])
+        result.symbols.push({ type, from: page(from), to: page(to), node: drawing.nodes[matches[i]].id })
       }
       const caption = PARTIAL_TEXT[item.kind]
       if (caption) result.texts.push({ text: caption, at: where })
