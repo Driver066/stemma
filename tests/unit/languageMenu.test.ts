@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatEntry } from '../../src/shared/formatting'
 import { createTranslator } from '../../src/shared/i18n'
-import { cppStandard, languageMenu, MENU_LANGUAGES, withCppStandard } from '../../src/shared/languageMenu'
+import { cppStandard, languageMenu, MENU_LANGUAGES, runLabels, withCppStandard } from '../../src/shared/languageMenu'
 import type { MenuInput, MenuSpec } from '../../src/shared/languageMenu'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
@@ -60,6 +60,33 @@ describe('language menus', () => {
     expect(items(note?.items ?? []).find((item) => item.command === 'lang:mode:source')?.checked).toBe(true)
     const cpp = languageMenu(input({ context: { language: 'cpp', mode: null } }))
     expect(items(cpp?.items ?? []).find((item) => item.command === 'lang:std:c++17')?.checked).toBe(true)
+  })
+
+  it('gathers the math of a note in one place, with the keys the Edit menu answers', () => {
+    const menu = languageMenu(input({ context: { language: 'markdown', mode: 'live' } }))
+    const math = menu?.items.find((spec) => spec.kind === 'submenu' && spec.label === '公式')
+    const commands = items(math?.kind === 'submenu' ? math.items : []).map((item) => item.command)
+    expect(commands).toEqual(expect.arrayContaining(['lang:insert:math.frac', 'evaluate-math', 'toggle-sigfigs', 'symbolic-simplify', 'plot-math', 'formulas']))
+    const evaluate = items(menu?.items ?? []).find((item) => item.command === 'evaluate-math')
+    expect(evaluate).toMatchObject({ label: '算出结果', accelerator: 'Shift+CmdOrCtrl+E', shownOnly: true })
+  })
+
+  it('names the keys of bold and italic, which the editor answers', () => {
+    const mac = languageMenu(input({ context: { language: 'markdown', mode: 'live' } }))
+    expect(items(mac?.items ?? []).find((item) => item.command === 'lang:insert:md.bold')?.label).toMatch(/\(⌘B\)$/)
+    const windows = languageMenu(input({ context: { language: 'latex', mode: null }, platform: 'win32' }))
+    expect(items(windows?.items ?? []).find((item) => item.command === 'lang:insert:tex.italic')).toMatchObject({
+      accelerator: 'CmdOrCtrl+I',
+      shownOnly: true
+    })
+  })
+
+  it('names F5 and F6 as the language does', () => {
+    const t = createTranslator('zh-CN')
+    expect(t(runLabels('cpp').run)).toBe('编译并运行')
+    expect(t(runLabels('python').check)).toBe('检查语法')
+    expect(t(runLabels('markdown').run)).toBe('运行这个代码块')
+    expect(t(runLabels(null).run)).toBe('运行代码')
   })
 
   it('only shows keys that the editor answers itself', () => {

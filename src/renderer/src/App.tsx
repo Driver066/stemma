@@ -248,7 +248,8 @@ export function App() {
   // Set when the formula library is asked for, to focus its search once it shows.
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
-  const [searching, setSearching] = useState(false)
+  /** The search box, if open: by name and text, or only the text of the files. */
+  const [searching, setSearching] = useState<'all' | 'contents' | null>(null)
   // The note the PDF export dialog is open for.
   const [exporting, setExporting] = useState<string | null>(null)
   /** The note a template is being picked for. */
@@ -408,10 +409,14 @@ export function App() {
         case 'file-history':
           if (workspaceRef.current) setHistoryOf(workspaceRef.current.activeFile() ?? null)
           break
+        case 'show-files':
         case 'show-outline':
         case 'show-links':
+        case 'show-formulas':
+        case 'show-chemistry':
+        case 'show-functions':
           setSidebarVisible(true)
-          showSidebarView(command === 'show-outline' ? 'outline' : 'links')
+          showSidebarView(command.slice('show-'.length) as SidebarView)
           break
         case 'save': {
           const path = workspaceRef.current?.activeFile()
@@ -425,7 +430,10 @@ export function App() {
           workspaceRef.current?.openSettings()
           break
         case 'quick-open':
-          setSearching(true)
+          setSearching('all')
+          break
+        case 'search-contents':
+          setSearching('contents')
           break
         case 'run':
         case 'check':
@@ -499,7 +507,10 @@ export function App() {
         case 'plot-math': {
           const path = workspaceRef.current?.activeFile()
           // A plot block belongs in a note, never in code.
-          if (!path || fileKind(path) !== 'markdown') break
+          if (!path || fileKind(path) !== 'markdown') {
+            if (workspaceRef.current) setNotice(t('plot.notNote'))
+            break
+          }
           editDocument(path, (state) => {
             const { change, problem } = plotAtCursor(state)
             if (problem) setNotice(t('plot.nothing'))
@@ -569,13 +580,14 @@ export function App() {
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
-        onSearch={workspace ? () => setSearching(true) : undefined}
+        onSearch={workspace ? () => setSearching('all') : undefined}
       />
       {workspace && searching && (
         <QuickOpen
           // Results belong to one folder; a new folder starts a new search.
-          key={workspace.root}
-          onClose={() => setSearching(false)}
+          key={`${workspace.root}\n${searching}`}
+          contents={searching === 'contents'}
+          onClose={() => setSearching(null)}
           onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
           onOpenSettings={() => workspaceRef.current?.openSettings()}
         />

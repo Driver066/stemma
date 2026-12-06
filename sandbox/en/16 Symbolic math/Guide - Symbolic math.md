@@ -1,4 +1,4 @@
-Edit > Symbolic Math works math out exactly with SymPy: it simplifies, expands and factors, differentiates and integrates, expands in series, solves equations and systems, finds the determinant, inverse and eigenvalues of matrices, and works out the equations of motion and Hamiltonian of a Lagrangian. Answers are exact fractions and roots, written back into the note.
+Symbolic Math (Edit, or Markdown > Math) works math out exactly with SymPy: it simplifies, expands and factors, differentiates and integrates, expands in series, solves equations and systems, finds the determinant, inverse and eigenvalues of matrices, and works out the equations of motion and Hamiltonian of a Lagrangian. Answers are exact fractions and roots, written back into the note.
 
 ## Install SymPy first
 

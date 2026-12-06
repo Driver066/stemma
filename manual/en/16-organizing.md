@@ -9,6 +9,8 @@ Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
 - Leave out folders… keeps folders out of search (also Leave out of search under Settings > Editor).
 - Before you type, it lists the files you opened last.
 
+Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names.
+
 To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#find-and-replace).
 
 ## Outline

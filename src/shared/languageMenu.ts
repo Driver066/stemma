@@ -1,6 +1,7 @@
 import { CALLOUT_TYPES, CHEMISTRY_ENTRIES, NOTE_CHEMISTRY_ENTRIES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
 import type { MessageKey, Translate } from './i18n'
 import { EDITING_MODES } from './settings'
+import { accelerator, mainKeys, showKeys } from './shortcuts'
 import type { EditingMode, Settings } from './settings'
 
 /**
@@ -73,16 +74,74 @@ function item(command: string, label: string, extra: Partial<Extract<MenuSpec, {
   return { kind: 'item', command, label, ...extra }
 }
 
-const MAC_KEYS: Record<string, string> = { 'CmdOrCtrl+/': '⌘/', 'CmdOrCtrl+Enter': '⌘↩', 'CmdOrCtrl+Alt+J': '⌥⌘J' }
-
 /**
- * An item whose keys the editor answers itself, while it has the focus. On
- * macOS a menu always takes its keys, also from other fields, so there the
- * keys are only named in the label.
+ * An item whose keys, the shortcut `keys` of `shared/shortcuts.ts`, the
+ * editor answers itself while it has the focus. On macOS a menu always
+ * takes its keys, also from other fields, so there the keys are only named
+ * in the label.
  */
-function editorItem(command: string, label: string, accelerator: string, platform: string): MenuSpec {
-  if (platform === 'darwin') return item(command, `${label}  (${MAC_KEYS[accelerator] ?? accelerator})`)
-  return item(command, label, { accelerator, shownOnly: true })
+function editorItem(command: string, label: string, keys: string, platform: string): MenuSpec {
+  if (platform === 'darwin') return item(command, `${label}  (${showKeys(mainKeys(keys, platform), platform)})`)
+  return item(command, label, { accelerator: accelerator(keys, platform), shownOnly: true })
+}
+
+/** An item whose keys another menu answers already, and that only shows them. */
+function shownItem(command: string, label: string, keys: string, platform: string): MenuSpec {
+  return item(command, label, { accelerator: accelerator(keys, platform), shownOnly: true })
+}
+
+/** What F5 and F6 do for the file in front, named as its own menu names them. */
+export function runLabels(language: MenuLanguage | null): { run: MessageKey; check: MessageKey } {
+  switch (language) {
+    case 'python':
+      return { run: 'langMenu.run', check: 'langMenu.python.check' }
+    case 'cpp':
+      return { run: 'langMenu.cpp.run', check: 'langMenu.cpp.check' }
+    case 'markdown':
+      return { run: 'editorMenu.runBlock', check: 'run.checkBlock' }
+    case 'latex':
+      return { run: 'langMenu.tex.build', check: 'menu.checkCode' }
+    default:
+      return { run: 'menu.runCode', check: 'menu.checkCode' }
+  }
+}
+
+/** The aids that the editor gives keys of their own, by the shortcut that names the keys. */
+const KEYED_AIDS: Record<string, string> = { 'md.bold': 'bold', 'md.italic': 'italic', 'tex.bold': 'bold', 'tex.italic': 'italic' }
+
+/** Items that insert aids, with the keys of those that have them. */
+function withKeys(specs: MenuSpec[], platform: string): MenuSpec[] {
+  return specs.map((spec) => {
+    if (spec.kind !== 'item') return spec
+    const keys = KEYED_AIDS[spec.command.slice('lang:insert:'.length)]
+    return keys ? editorItem(spec.command, spec.label, keys, platform) : spec
+  })
+}
+
+/** The commands of symbolic math, as the Edit menu and the context menu list them. */
+export const SYMBOLIC_COMMANDS: (string | null)[] = [
+  'simplify',
+  'expand',
+  'factor',
+  null,
+  'diff',
+  'integrate',
+  'series',
+  'solve',
+  null,
+  'eigen',
+  'charpoly',
+  null,
+  'lagrange',
+  'hamilton'
+]
+
+function symbolicItems(t: Translate, platform: string): MenuSpec[] {
+  return SYMBOLIC_COMMANDS.map((name) => {
+    if (name === null) return SEPARATOR
+    const label = t(`menu.symbolic.${name}` as MessageKey)
+    return name === 'simplify' ? shownItem('symbolic-simplify', label, 'symbolic-simplify', platform) : item(`symbolic-${name}`, label)
+  })
 }
 
 /** The aids with these ids, as items that insert them. */
@@ -109,6 +168,7 @@ export function withCppStandard(flags: string, standard: string): string {
 export const CPP_STANDARDS = ['c++11', 'c++14', 'c++17', 'c++20', 'c++23'] as const
 
 function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): MenuSpec[] {
+  const labels = runLabels('python')
   const chosen = settings.pythonPath.trim()
   const interpreters: MenuSpec[] = [
     item('lang:python:', t('langMenu.python.auto'), { type: 'radio', checked: chosen === '' }),
@@ -126,21 +186,21 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
     item('settings', t('langMenu.python.choose'))
   ]
   return [
-    item('run', t('langMenu.run'), { accelerator: 'F5', shownOnly: true }),
+    shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
     item('lang:python-interactive', t('langMenu.python.interactive')),
     item('lang:run-selection', t('langMenu.python.runSelection')),
     item('lang:pytest', t('langMenu.python.pytest')),
-    item('check', t('langMenu.python.check'), { accelerator: 'F6', shownOnly: true }),
-    item('stop-run', t('langMenu.stop'), { accelerator: 'Shift+F5', shownOnly: true }),
+    shownItem('check', t(labels.check), 'check', platform),
+    shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
     SEPARATOR,
     { kind: 'submenu', label: t('langMenu.python.interpreter'), items: interpreters },
     item('lang:python-repl', t('langMenu.python.repl')),
     item('lang:pip-install', t('langMenu.python.pip')),
     SEPARATOR,
     item('lang:format', t('langMenu.format.python')),
-    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(PYTHON_TEMPLATES, locale) },
     SEPARATOR,
     {
@@ -157,14 +217,15 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
 }
 
 function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
+  const labels = runLabels('cpp')
   const standard = cppStandard(settings.cppFlags)
   return [
-    item('run', t('langMenu.cpp.run'), { accelerator: 'F5', shownOnly: true }),
+    shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
     item('lang:run-sanitize', t('langMenu.cpp.sanitize')),
-    item('check', t('langMenu.cpp.check'), { accelerator: 'F6', shownOnly: true }),
-    item('stop-run', t('langMenu.stop'), { accelerator: 'Shift+F5', shownOnly: true }),
+    shownItem('check', t(labels.check), 'check', platform),
+    shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
     SEPARATOR,
     {
       kind: 'submenu',
@@ -176,7 +237,7 @@ function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
     item('settings', t('langMenu.cpp.compiler')),
     SEPARATOR,
     item('lang:format', t('langMenu.format.cpp')),
-    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     item('lang:switch-header', t('langMenu.cpp.switchHeader')),
     { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(CPP_TEMPLATES, locale) },
     SEPARATOR,
@@ -194,12 +255,11 @@ function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
 }
 
 function markdownMenu({ t, locale, settings, context, platform }: MenuInput): MenuSpec[] {
-  const mod = platform === 'darwin' ? 'Cmd' : 'Ctrl'
   return [
     {
       kind: 'submenu',
       label: t('langMenu.md.format'),
-      items: inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale)
+      items: withKeys(inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale), platform)
     },
     {
       kind: 'submenu',
@@ -209,7 +269,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
         ...[1, 2, 3, 4, 5, 6].map((level) => {
           const entry = formatEntry(`md.h${level}`)
           return item(`lang:insert:md.h${level}`, entry ? describeEntry(entry, locale) : `H${level}`, {
-            accelerator: `${mod}+Alt+${level}`
+            accelerator: accelerator('heading', platform, level)
           })
         })
       ]
@@ -256,10 +316,20 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     {
       kind: 'submenu',
       label: t('langMenu.math'),
-      items: inserts(
-        ['md.inlineMath', 'md.blockMath', null, 'math.frac', 'math.sqrt', 'math.sum', 'math.int', 'math.lim', 'math.deriv', 'math.partial', null, 'math.pmatrix', 'math.cases', 'math.aligned'],
-        locale
-      )
+      items: [
+        ...inserts(
+          ['md.inlineMath', 'md.blockMath', null, 'math.frac', 'math.sqrt', 'math.sum', 'math.int', 'math.lim', 'math.deriv', 'math.partial', null, 'math.pmatrix', 'math.cases', 'math.aligned'],
+          locale
+        ),
+        SEPARATOR,
+        // Working with math the note has, the same items as in the Edit menu, which answers their keys.
+        shownItem('evaluate-math', t('menu.evaluateMath'), 'evaluate-math', platform),
+        item('toggle-sigfigs', t('menu.sigfigs')),
+        { kind: 'submenu', label: t('menu.symbolic'), items: symbolicItems(t, platform) },
+        shownItem('plot-math', t('menu.plotMath'), 'plot-math', platform),
+        SEPARATOR,
+        shownItem('formulas', t('menu.formulas'), 'formulas', platform)
+      ]
     },
     { kind: 'submenu', label: t('langMenu.chemistry'), items: inserts(NOTE_CHEMISTRY_ENTRIES, locale) },
     item('insert-template', t('menu.insertTemplate')),
@@ -298,7 +368,7 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
     ['tectonic', 'Tectonic']
   ]
   return [
-    editorItem('run', t('langMenu.tex.build'), 'CmdOrCtrl+Enter', platform),
+    editorItem('run', t('langMenu.tex.build'), 'tex-build', platform),
     {
       kind: 'submenu',
       label: t('langMenu.tex.engine'),
@@ -306,13 +376,13 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
     },
     item('lang:tex-build-on-save', t('langMenu.tex.buildOnSave'), { type: 'checkbox', checked: settings.texBuildOnSave }),
     item('lang:tex-stop', t('langMenu.tex.stop')),
-    editorItem('lang:tex-sync', t('langMenu.tex.sync'), 'CmdOrCtrl+Alt+J', platform),
+    editorItem('lang:tex-sync', t('langMenu.tex.sync'), 'tex-sync', platform),
     item('lang:tex-log', t('langMenu.tex.log')),
     SEPARATOR,
     {
       kind: 'submenu',
       label: t('langMenu.tex.text'),
-      items: inserts(['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono', 'tex.smallcaps', null, 'tex.footnote', 'tex.href', 'tex.newline', 'tex.newpage'], locale)
+      items: withKeys(inserts(['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono', 'tex.smallcaps', null, 'tex.footnote', 'tex.href', 'tex.newline', 'tex.newpage'], locale), platform)
     },
     {
       kind: 'submenu',
@@ -346,7 +416,7 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
       label: t('langMenu.tex.templates'),
       items: inserts(['tex.template.article', 'tex.template.ctex', 'tex.template.homework', 'tex.template.beamer'], locale)
     },
-    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'CmdOrCtrl+/', platform),
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar }),
     SEPARATOR,
     {

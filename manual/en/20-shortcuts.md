@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lists them as your system writes them.
+On Windows, read Ctrl for Cmd and Alt for Opt; where Windows uses other keys, the table says so. Settings > Keyboard shortcuts lists them as your system writes them.
 
 ## Files and the window
 
@@ -8,10 +8,14 @@ On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lis
 | --- | --- |
 | Cmd+N | New file |
 | Cmd+O | Open a folder |
-| Cmd+P | Go to a file, search |
+| Cmd+P | Go to a file, search names and text |
+| Cmd+Shift+F | Search the text of all files |
 | Cmd+S | Save |
 | Cmd+, | Settings |
-| Cmd+B | Show or hide the sidebar |
+| Cmd+\\ | Show or hide the sidebar |
+| Ctrl+Cmd+1–6 (Windows: Ctrl+Shift+1–6) | Sidebar: files, outline, links, formulas, chemistry, functions |
+| Cmd+Shift+M | Search the formula library |
+| Cmd+Shift+D | Offline documentation |
 | Cmd+T | New browser tab |
 | F1 | This manual |
 
@@ -21,6 +25,9 @@ On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lis
 | --- | --- |
 | Cmd+F | Find and replace in the file in front |
 | Cmd+Z / Cmd+Shift+Z | Undo / redo |
+| Cmd+B / Cmd+I | Bold / italic, in notes and in LaTeX |
+| Cmd+Opt+1–6 | Heading 1 to 6 in a note |
+| Cmd+/ | Comment or uncomment, in code and LaTeX |
 | Cmd+Opt+[ (Windows: Ctrl+Shift+[) | Fold code |
 | Tab / Shift+Tab | Next / previous blank of a snippet or a formula; next / previous table cell |
 
@@ -28,11 +35,11 @@ On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lis
 
 | Keys | Do |
 | --- | --- |
-| Cmd+Shift+M | Formula library |
-| Cmd+Shift+E | Work out the math before the cursor |
+| Cmd+Shift+E | Work Out Result: the math before the cursor |
 | Cmd+Opt+E | Simplify (symbolic math) |
 | Cmd+Opt+P | Plot math |
 | Tab / Enter / Shift+Enter in a matrix | Next cell / new row / out of the environment |
+| `U` `O` `B` `C` `S` over a selection in math | Wrap it: brace under, brace over, text under, cancel, square root |
 
 ## Running
 
@@ -44,7 +51,8 @@ On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lis
 | Cmd+J | Show or hide the output panel |
 | Ctrl+\` | Show or hide the terminal |
 | Ctrl+Shift+\` | New terminal |
-| Cmd+Shift+D | Offline documentation |
+
+The Run menu names F5 and F6 as the file in front does: Run File and Check Syntax for Python, Compile and Run and Check for Errors for C++, Run Code Block for a note, Build PDF for LaTeX.
 
 ## LaTeX
 
@@ -70,4 +78,4 @@ On Windows, read Ctrl for Cmd and Alt for Opt. Settings > Keyboard shortcuts lis
 | Cmd+L | Address bar |
 | Cmd+F | Find in the page |
 | Cmd+R | Reload |
-| Cmd+[ / Cmd+] | Back / forward |
+| Cmd+[ / Cmd+] (Windows also Alt+Left / Alt+Right) | Back / forward |

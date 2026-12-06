@@ -111,6 +111,8 @@ export type MenuCommand =
   | 'new-file'
   | 'settings'
   | 'quick-open'
+  /** The search box, searching only the text of the files. */
+  | 'search-contents'
   | 'run'
   | 'check'
   | 'stop-run'
@@ -148,8 +150,12 @@ export type MenuCommand =
   | 'new-browser-tab'
   | 'insert-template'
   | 'file-history'
+  | 'show-files'
   | 'show-outline'
   | 'show-links'
+  | 'show-formulas'
+  | 'show-chemistry'
+  | 'show-functions'
   /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
   | `lang:${string}`
 
