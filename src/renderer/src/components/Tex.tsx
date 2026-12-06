@@ -1,4 +1,4 @@
-import katex from 'katex'
+import katex from '../katex'
 import 'katex/dist/katex.min.css'
 
 /** Typeset math by source, so that showing it again is quick. */

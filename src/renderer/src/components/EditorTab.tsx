@@ -50,7 +50,7 @@ export function EditorTab({
   const unsaved = status !== undefined && status.saveState !== 'saved'
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
-  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'manual' ? t('manual.title') : title
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'manual' ? t('manual.title') : api.id === 'periodic-table' ? t('chem.periodicTable') : title
 
   return (
     <div
@@ -62,7 +62,7 @@ export function EditorTab({
         if (event.button === 1) api.close()
       }}
     >
-      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : <GearIcon />}
+      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : <GearIcon />}
       <span className="editor-tab-name">{name}</span>
       <button
         type="button"
@@ -112,6 +112,15 @@ export function HelpIcon({ size = 16 }: { size?: number }) {
       <circle cx="8" cy="8" r="6" />
       <path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.6.4-1.3.8-1.3 1.7" />
       <circle cx="8" cy="11.4" r=".35" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** A flask, for the periodic table. */
+function FlaskIcon() {
+  return (
+    <svg className="gear-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 2.5h4M6.8 2.5v4L3.2 12.6c-.4.7.1 1.4.9 1.4h7.8c.8 0 1.3-.7.9-1.4L9.2 6.5v-4M4.6 10h6.8" />
     </svg>
   )
 }

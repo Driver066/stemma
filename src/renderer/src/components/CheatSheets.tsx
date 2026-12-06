@@ -1,4 +1,4 @@
-import katex from 'katex'
+import katex from '../katex'
 import 'katex/dist/katex.min.css'
 import { useMemo, useState } from 'react'
 import type { MessageKey } from '../../../shared/i18n'

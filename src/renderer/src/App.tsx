@@ -6,6 +6,7 @@ import { isNote } from '../../shared/links'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
+import { ChemistryPanel } from './components/ChemistryPanel'
 import { FormulaPanel } from './components/FormulaPanel'
 import { FunctionPanel } from './components/FunctionPanel'
 import { resetFunctions } from './functions'
@@ -52,6 +53,7 @@ import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs } from './browser/tabs'
 import { ManualView } from './components/ManualView'
+import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
 import type { ManualRequest } from './manual/manual'
 
@@ -98,24 +100,25 @@ function describeResult(result: MathResult): string | null {
 }
 
 
-type SidebarView = 'files' | 'outline' | 'links' | 'formulas' | 'functions'
+type SidebarView = 'files' | 'outline' | 'links' | 'formulas' | 'chemistry' | 'functions'
 
 const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
 
 function savedSidebarView(): SidebarView {
   const saved = localStorage.getItem(SIDEBAR_VIEW_KEY)
-  return saved === 'formulas' || saved === 'functions' || saved === 'outline' || saved === 'links' ? saved : 'files'
+  return saved === 'formulas' || saved === 'chemistry' || saved === 'functions' || saved === 'outline' || saved === 'links' ? saved : 'files'
 }
 
 const SIDEBAR_VIEWS: {
   view: SidebarView
-  label: 'tree.title' | 'outline.title' | 'links.title' | 'formulas.title' | 'functions.title'
+  label: 'tree.title' | 'outline.title' | 'links.title' | 'formulas.title' | 'chem.title' | 'functions.title'
   icon: string
 }[] = [
   { view: 'files', label: 'tree.title', icon: 'M2 3.5h4l1.5 1.5H14v7.5H2z' },
   { view: 'outline', label: 'outline.title', icon: 'M2.5 4h11M5 8h8.5M7.5 12h6' },
   { view: 'links', label: 'links.title', icon: 'M7 9a2.8 2.8 0 004 0l2-2a2.8 2.8 0 00-4-4l-.8.8M9 7a2.8 2.8 0 00-4 0l-2 2a2.8 2.8 0 004 4l.8-.8' },
   { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' },
+  { view: 'chemistry', label: 'chem.title', icon: 'M6 2.5h4M6.8 2.5v4L3.2 12.6c-.4.7.1 1.4.9 1.4h7.8c.8 0 1.3-.7.9-1.4L9.2 6.5v-4M4.6 10h6.8' },
   { view: 'functions', label: 'functions.title', icon: 'M6 2.5C4.5 2.5 4.5 3.5 4.5 5v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5V11c0 1.5 0 2.5 1.5 2.5M10 2.5c1.5 0 1.5 1 1.5 2.5v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5V11c0 1.5 0 2.5-1.5 2.5' }
 ]
 
@@ -212,6 +215,7 @@ export function App() {
   const [activePath, setActivePath] = useState<string | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
+    followActiveFile(path)
     setActivePath(path)
     setActiveTabId(tabId)
     noteOpened(path)
@@ -645,6 +649,9 @@ export function App() {
                   activePath={activePath}
                   onOpenFile={(path, line) => workspaceRef.current?.openFile(path, { line })}
                 />
+              </div>
+              <div className="sidebar-view" hidden={sidebarView !== 'chemistry'}>
+                <ChemistryPanel activePath={activePath} onOpenTable={() => workspaceRef.current?.openPeriodicTable()} />
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'functions'}>
                 <FunctionPanel

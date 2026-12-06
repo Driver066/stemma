@@ -30,6 +30,7 @@ describe('normalizeSettings', () => {
       matchColor: '#ffcc00',
       mathSnippets: false,
       checkSteps: false,
+      checkChemistry: false,
       codeCompletion: false,
       builtInSnippets: false,
       autoFraction: false,

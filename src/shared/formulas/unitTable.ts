@@ -67,7 +67,7 @@ export function parseUnitValue(text: string): UnitValue {
       index += name[0].length
       if (name[0] === '1') value = { dimension: DIMENSIONLESS, factor: 1 }
       else {
-        const known = UNITS.get(name[0])
+        const known = lookUp(name[0])
         if (!known) throw new UnitError(`unit ${text}: unknown unit ${name[0]}`)
         value = known
       }
@@ -112,3 +112,57 @@ define('Ohm', 'V/A')
 define('T', 'N/(A*m)')
 define('Wb', 'T*m^2')
 define('H', 'Wb/A')
+
+// Units that chemistry, and much else, writes.
+define('g', 'kg', 1e-3)
+define('L', 'm^3', 1e-3)
+define('min', 's', 60)
+define('h', 's', 3600)
+define('atm', 'Pa', 101325)
+define('bar', 'Pa', 1e5)
+define('Torr', 'Pa', 101325 / 760)
+define('mmHg', 'Pa', 133.322387415)
+define('cal', 'J', 4.184)
+define('M', 'mol/L')
+define('Da', 'kg', 1.66053906892e-27)
+define('u', 'kg', 1.66053906892e-27)
+define('amu', 'kg', 1.66053906892e-27)
+
+/** SI prefixes, written in plain letters: `u` stands for micro. */
+const PREFIXES = new Map<string, number>([
+  ['T', 1e12],
+  ['G', 1e9],
+  ['M', 1e6],
+  ['k', 1e3],
+  ['d', 1e-1],
+  ['c', 1e-2],
+  ['m', 1e-3],
+  ['u', 1e-6],
+  ['n', 1e-9],
+  ['p', 1e-12],
+  ['f', 1e-15]
+])
+
+/**
+ * The units that take a prefix. Left out are those whose prefixed names
+ * are more often something else: `pH` is not a picohenry, nor `dV` a
+ * decivolt. Deci and centi go only on litres and metres.
+ */
+const PREFIXED = new Set(['m', 'g', 's', 'L', 'mol', 'J', 'eV', 'Pa', 'Hz', 'W', 'V', 'A', 'C', 'F', 'N', 'cal', 'M', 'Da', 'bar', 'Ohm'])
+const SMALL_ONLY: Record<string, readonly string[]> = { d: ['L', 'm'], c: ['m', 'L'] }
+
+/**
+ * A unit by its name, or by a prefix and the name of a unit, as `kJ`,
+ * `mL`, `mmol`, `nm` or `kPa`. A name of its own wins: `min` is minutes.
+ */
+function lookUp(name: string): UnitValue | undefined {
+  const known = UNITS.get(name)
+  if (known) return known
+  const prefix = name[0]
+  const rest = name.slice(1)
+  const factor = PREFIXES.get(prefix)
+  const unit = UNITS.get(rest)
+  if (factor === undefined || !unit || !PREFIXED.has(rest)) return undefined
+  if (SMALL_ONLY[prefix] && !SMALL_ONLY[prefix].includes(rest)) return undefined
+  return { dimension: unit.dimension, factor: unit.factor * factor }
+}

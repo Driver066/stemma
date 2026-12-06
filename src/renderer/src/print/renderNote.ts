@@ -1,4 +1,4 @@
-import katex from 'katex'
+import katex from '../katex'
 import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'

@@ -1,0 +1,16 @@
+Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them. In `\ce{}`, digits become subscripts by themselves, `->` is a reaction arrow, and the math snippets stay out of the way. The Chemistry chapter of the manual has it all.
+
+## Try it
+
+1. Open [[Chemistry sample]]. The equations of its first section are not balanced and have a yellow wavy underline. Rest the mouse on one to see which atoms differ, then click Balance.
+2. Rest the mouse on any formula, such as $\ce{CuSO4*5H2O}$, to see its molar mass and each element's share. Over the rest of an equation, it shows the molar mass of every species.
+3. Type `cee` in an empty formula to get `\ce{}`, then type `Fe^3+ + e- -> Fe^2+`. In the text, `cee` gives `$\ce{}$` at once.
+4. Click the Chemistry button of the format bar on the right (the one showing H₂O) and try arrows, charges, states and precipitates.
+5. Click the flask icon at the top of the sidebar for Chemistry. Click elements of the periodic table to see what is known of them; search for `iron`, `26`, `Na` or `C6H12O6`; click Insert Atomic Weight to put one into the note.
+6. Click Open the Full Table for a large periodic table in a tab.
+
+## What is not checked
+
+- Organic steps, with reagents over the arrow and a compound of two or more carbons, are usually not balanced, so they are not checked.
+- Formulas with placeholders such as `R` or `n`, and chains like `A -> B -> C`: what it cannot read, it does not mark.
+- To leave one equation alone, click Ignore on its mark. To turn the check off: Settings > Formula library > Check chemical equations.

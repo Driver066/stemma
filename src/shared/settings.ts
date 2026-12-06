@@ -111,6 +111,8 @@ export interface Settings {
   mathSnippets: boolean
   /** Whether the working in the math of a note is checked step by step, and steps that look wrong are marked. */
   checkSteps: boolean
+  /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
+  checkChemistry: boolean
   /**
    * Whether suggestions show while typing: names in Python and C++ code and
    * LaTeX commands in math.
@@ -204,6 +206,7 @@ export const DEFAULT_SETTINGS: Settings = {
   matchColor: null,
   mathSnippets: true,
   checkSteps: true,
+  checkChemistry: true,
   codeCompletion: true,
   builtInSnippets: true,
   autoFraction: true,
@@ -298,6 +301,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           : base.matchColor,
     mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
     checkSteps: typeof input.checkSteps === 'boolean' ? input.checkSteps : base.checkSteps,
+    checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     builtInSnippets:
