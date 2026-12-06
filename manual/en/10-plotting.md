@@ -1,0 +1,64 @@
+# Plotting
+
+A ` ```plot ` code block in a note draws graphs: one thing to draw on each line, written as math in notes is, only without `$`. With the cursor outside the block it shows the plot; with the cursor in it, the math is above and the plot below follows it.
+
+````
+```plot
+y = \sin x
+y = a \cos x
+a = 1, \quad 0 \le a \le 3
+x \in [-2\pi, 2\pi]
+```
+````
+
+It draws this (a still picture here; in a note it has its slider):
+
+```plot
+y = \sin x
+y = a \cos x
+a = 1, \quad 0 \le a \le 3
+x \in [-2\pi, 2\pi]
+```
+
+## What it draws
+
+| Written | Draws |
+| --- | --- |
+| `y = x^{10} e^{-x}` | A graph; `f(x) = …` works too |
+| `x(t) = A e^{-\gamma t}\cos(\omega t)` | x against t, with t across |
+| `x = y^2` | x as a function of y |
+| `r = 1 + \cos\theta` | A polar curve |
+| `(\cos 3t, \sin 2t)` | A parametric curve in t |
+| `x^2 + y^2 = 4` | An equation in x and y (implicit) |
+| `\vec F = (-y, x)` | A vector field |
+| `P = (1, 2)` | A point, labeled P |
+
+What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
+
+## Ranges
+
+- `x \in [0, 50]` or `0 \le x \le 50` sets the range across; `y \in [-1, 1]` the range up. Without a range up, one is chosen that avoids running off to infinity.
+- Parametric and polar curves go over $[0, 2\pi]$ unless, for example, `t \in [0, 10]` says otherwise.
+- To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
+- When a range has `\pi` in it, the ticks are π/2, π and so on.
+
+## Parameters and sliders
+
+- A line `a = 1` puts a slider for a below the plot; the plot follows it, and the new value is written back into the block when you let go.
+- `0 \le a \le 5` sets the slider's range, also on the same line: `a = 1, \quad 0 \le a \le 5`.
+- ▶ beside a slider moves the parameter through its range; press it again to stop.
+- A symbol without a value gets an Add a slider button beside the red note.
+
+## Looking around
+
+- Drag to move the plot; pinch on a trackpad, or scroll with Cmd/Ctrl held, to zoom. ⟲ at the top left goes back to the ranges in the block. Moving and zooming do not change the note.
+- With the mouse on the plot, its coordinates show at the bottom right.
+- Double-click the plot, or click Edit at its top right, to put the cursor in the block.
+
+## Plotting math from a note
+
+With the cursor on math in a note, Edit > Plot Math (Cmd/Ctrl+Opt/Alt+P) adds a plot block for it below, with sliders for symbols that have no value. With the cursor elsewhere it inserts an empty plot block.
+
+## Export
+
+Exported to PDF, a plot block is printed as its picture, with what it draws and the values of its parameters below.

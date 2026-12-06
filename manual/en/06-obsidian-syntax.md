@@ -1,0 +1,24 @@
+# Obsidian syntax
+
+Stemma reads what Obsidian vaults commonly use, the same way in the editor and in exported PDF and LaTeX.
+
+| Written | Does |
+| --- | --- |
+| `==highlight==` | A highlight |
+| `%%comment%%` | Seen only while editing, left out of exports |
+| `[^1]` and below it `[^1]: text` | A footnote, shown as a raised number; click it to go to the footnote |
+| `^[inline footnote]` | A footnote written in the text |
+| `#tag` | A tag; typing `#` offers the tags already in the vault |
+| `^block-id` | A block id, so that `[[note#^block-id]]` can link to the block |
+| `- [ ] to do`, `- [x] done` | Task lists |
+| `<u>underline</u>`, `<br>`, `<sup>`, `<sub>`, `<span style>` | The usual formatting HTML |
+| `【【` | Two `【` typed with a Chinese input method become `[[` |
+
+## Page breaks
+
+Exported to PDF, a line with only `\newpage` always starts a new page, and the export dialog can also break pages at `---` rules. See [PDF](15-pdf.md#exporting-a-note-to-pdf).
+
+## Where Stemma differs from Obsidian
+
+- In a table, the bar in `$|x|$` and in `[[note|alias]]` does not split the cell (Obsidian gets this wrong).
+- There are more kinds of callout, see [Callouts](04-callouts.md#kinds).

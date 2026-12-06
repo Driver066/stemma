@@ -138,6 +138,7 @@ export type MenuCommand =
   | 'docs-lookup'
   /** Opens the documentation of the language of the file in front. */
   | 'docs-open'
+  | 'open-manual'
   | 'new-browser-tab'
   | 'insert-template'
   | 'file-history'

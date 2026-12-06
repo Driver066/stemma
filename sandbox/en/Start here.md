@@ -9,6 +9,8 @@ This is a **temporary folder** of guides and samples for Stemma's features. Chan
 
 Each folder is named for the feature its files let you try. Open a folder, read its Guide, then follow the steps in it with the sample files. Click files in the tree on the left, or press Cmd/Ctrl+P to find them by name.
 
+Outside the sandbox, Manual at the left of the status bar (or F1) explains every feature, and can be searched.
+
 - [[Guide - Editing modes and live preview|01 Editing modes and live preview]]: the four editing modes, live preview, the title you can edit, the format bar, properties, the word count
 - [[Guide - Math and snippets|02 Math and snippets]]: typeset math, the preview and colors while you type it, LaTeX Suite style snippets, Tab stops
 - [[Guide - Callouts|03 Callouts]]: kinds of callout, folding, callouts in callouts, code and math in callouts

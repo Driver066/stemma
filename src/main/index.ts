@@ -1132,6 +1132,18 @@ function buildMenu(): Menu {
         { role: 'minimize', label: t('menu.minimize') },
         { role: 'zoom', label: t('menu.zoomWindow') }
       ]
+    },
+    {
+      // The help role gives macOS's search of the menus a place.
+      role: 'help',
+      label: t('menu.help'),
+      submenu: [
+        {
+          label: t('menu.manual'),
+          accelerator: 'F1',
+          click: () => sendMenuCommand('open-manual')
+        }
+      ]
     }
   ]
   return Menu.buildFromTemplate(template)

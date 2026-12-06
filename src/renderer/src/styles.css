@@ -4429,3 +4429,275 @@ button.link-preview-title:hover { color: var(--accent); }
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* ---- Manual ------------------------------------------------------------- */
+
+.status-manual {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-manual:hover {
+  background: var(--hover);
+}
+
+.status-manual .gear-icon {
+  flex: none;
+}
+
+.manual-panel {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+}
+
+/* In place of the welcome page, while no folder is open. */
+.manual-standalone {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.manual-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 250px;
+  min-height: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.manual-back {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.manual-back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.manual-search {
+  flex: none;
+  width: 100%;
+}
+
+.manual-toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-toc-chapter,
+.manual-toc-section {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.manual-toc-chapter:hover,
+.manual-toc-section:hover {
+  background: var(--hover);
+}
+
+.manual-toc-chapter[aria-current='page'] {
+  background: var(--active);
+  font-weight: 600;
+}
+
+.manual-toc-sections {
+  margin: 2px 0 4px 10px !important;
+  padding-left: 6px !important;
+  border-left: 1px solid var(--border);
+}
+
+.manual-toc-section {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.manual-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.manual-hit:hover {
+  background: var(--hover);
+}
+
+.manual-hit[aria-selected='true'] {
+  background: var(--active);
+}
+
+.manual-hit-place {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.manual-hit-snippet {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.manual-hit mark,
+.manual-mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--icon-orange) 35%, transparent);
+  color: inherit;
+}
+
+.manual-view {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.manual-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px 28px 40px;
+}
+
+.manual-title {
+  margin: 0 0 0.6em;
+  font-family: var(--font-prose);
+  font-size: 1.9em;
+  line-height: 1.25;
+}
+
+.manual-content {
+  padding: 0;
+}
+
+.manual-content h2 {
+  margin: 1.4em 0 0.5em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.35em;
+}
+
+.manual-content h3 {
+  margin: 1.2em 0 0.4em;
+  font-size: 1.1em;
+}
+
+.manual-content a {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.manual-content a:hover {
+  text-decoration: underline;
+}
+
+.manual-content table {
+  margin: 0.6em 0;
+}
+
+.manual-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2.5em;
+  padding-top: 1em;
+  border-top: 1px solid var(--border);
+}
+
+.manual-pager-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.manual-pager-link:hover {
+  background: var(--hover);
+}
+
+.manual-pager-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* A plot block, drawn as the PDF export draws it. */
+.manual-content figure.plot {
+  margin: 0.8em auto;
+  max-width: 520px;
+}
+
+.manual-content figure.plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.manual-content .plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2em 1.2em;
+  margin-top: 0.4em;
+  font-size: 0.9em;
+}
+
+.manual-content .plot-legend-item::before {
+  content: '';
+  display: inline-block;
+  width: 1.1em;
+  height: 3px;
+  margin-right: 0.4em;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: var(--plot-color);
+}
+
+.manual-content .plot-legend-param {
+  color: var(--text-muted);
+}
