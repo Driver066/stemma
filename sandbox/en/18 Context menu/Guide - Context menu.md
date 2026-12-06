@@ -8,7 +8,7 @@ A right-click outside the selection first moves the cursor to where you clicked,
 2. The selection stays. Right-click again: the first item is now Remove Bold.
 3. Select the line with "mixed formatting", right-click > Clear Formatting: the `**`, `*`, `==` and `` ` `` marks go, and the `*` in the math stays.
 4. Right-click a line > Paragraph turns it into a heading, list, task or quote; Insert has links, footnotes, tables, callouts, a divider, code and math blocks, and templates.
-5. Right-click a formula: Evaluate Math and Symbolic Math appear, the same as in the Edit menu, acting on that formula.
+5. Right-click a formula: Work Out Result, Significant Figures in This Note, Symbolic Math and Plot Math appear, the same as in Markdown > Math, acting on that formula.
 6. Right-click a cell of the table: a Table submenu inserts, deletes and moves rows and columns, or aligns them.
 7. Right-click `linspace` in the Python code block: Run Code Block and Look Up "np.linspace".
 8. Right-click a wiki link: Open Link.

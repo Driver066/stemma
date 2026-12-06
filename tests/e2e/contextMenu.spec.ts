@@ -115,7 +115,7 @@ test('the context menu of a note makes a heading and works out math', async () =
   // A right-click on a formula offers to work it out.
   const math = editor('note.md').locator('.cm-line', { hasText: 'is three' }).locator('.katex-html').first()
   const menu = await rightClick(math)
-  expect(labels(menu)).toEqual(expect.arrayContaining(['Evaluate Math', 'Symbolic Math']))
+  expect(labels(menu)).toEqual(expect.arrayContaining(['Work Out Result', 'Symbolic Math', 'Plot Math']))
 })
 
 test('a right-click on a name in Python offers its documentation', async () => {

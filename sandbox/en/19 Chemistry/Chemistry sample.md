@@ -28,7 +28,7 @@ With placeholders: $\ce{R-OH + HBr -> R-Br + H2O}$
 
 Rest the mouse on these formulas for their molar masses: $\ce{H2O}$, $\ce{NaCl}$, $\ce{CuSO4*5H2O}$, $\ce{C6H12O6}$, $\ce{[Fe(CN)6]^3-}$.
 
-Units know how chemistry writes them. Put the cursor at the end of this formula and choose Edit > Evaluate Math (⇧⌘E):
+Units know how chemistry writes them. Put the cursor at the end of this formula and choose Edit > Work Out Result (⇧⌘E):
 
 $$
 n = \frac{9.0\,\mathrm{g}}{18.015\,\mathrm{g/mol}} =

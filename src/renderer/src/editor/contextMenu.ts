@@ -7,6 +7,8 @@ import { CALLOUT_TYPES, formatEntry, labelIn } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
+import { SYMBOLIC_COMMANDS } from '../../../shared/languageMenu'
+import { accelerator, keysOf, toAccelerator } from '../../../shared/shortcuts'
 import { TABLE_CHANGES } from '../../../shared/tableFormat'
 import type { TableChange } from '../../../shared/tableFormat'
 import { getLocale, t } from '../i18n'
@@ -39,7 +41,12 @@ export interface EditorMenuTarget {
   beside: boolean
 }
 
-const isMac = window.stemma.platform === 'darwin'
+const platform = window.stemma.platform
+
+/** The keys of a shortcut of `shared/shortcuts.ts`, shown beside an item. */
+function keys(id: string): string {
+  return accelerator(id, platform)
+}
 
 /** A menu being put together, with what each of its items does. */
 class Menu {
@@ -130,7 +137,10 @@ function noteFormats(menu: Menu, view: EditorView): void {
   for (const style of NOTE_STYLES) {
     const label = entryLabel(style.id)
     const on = selected && isWrapped(state, style.before, style.after)
-    menu.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => toggleWrap(now, style.before, style.after)))
+    const shortcut = style.id === 'md.bold' ? 'bold' : style.id === 'md.italic' ? 'italic' : null
+    menu.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => toggleWrap(now, style.before, style.after)), {
+      accelerator: shortcut ? keys(shortcut) : undefined
+    })
   }
   const commented = selected && isWrapped(state, '%%', '%%')
   menu.item(
@@ -192,20 +202,13 @@ function tableChanges(menu: Menu, view: EditorView): void {
 }
 
 function symbolic(menu: Menu): void {
-  menu.item(t('menu.symbolic.simplify'), command('symbolic-simplify'), { accelerator: 'CmdOrCtrl+Alt+E' })
-  menu.item(t('menu.symbolic.expand'), command('symbolic-expand'))
-  menu.item(t('menu.symbolic.factor'), command('symbolic-factor'))
-  menu.separator()
-  menu.item(t('menu.symbolic.diff'), command('symbolic-diff'))
-  menu.item(t('menu.symbolic.integrate'), command('symbolic-integrate'))
-  menu.item(t('menu.symbolic.series'), command('symbolic-series'))
-  menu.item(t('menu.symbolic.solve'), command('symbolic-solve'))
-  menu.separator()
-  menu.item(t('menu.symbolic.eigen'), command('symbolic-eigen'))
-  menu.item(t('menu.symbolic.charpoly'), command('symbolic-charpoly'))
-  menu.separator()
-  menu.item(t('menu.symbolic.lagrange'), command('symbolic-lagrange'))
-  menu.item(t('menu.symbolic.hamilton'), command('symbolic-hamilton'))
+  for (const name of SYMBOLIC_COMMANDS) {
+    if (name === null) menu.separator()
+    else {
+      const id = `symbolic-${name}` as MenuCommand
+      menu.item(t(`menu.symbolic.${name}` as MessageKey), command(id), name === 'simplify' ? { accelerator: keys(id) } : {})
+    }
+  }
 }
 
 /** What fits the place clicked in a note: a link, math, a code block, a table. */
@@ -217,16 +220,17 @@ function noteContext(menu: Menu, view: EditorView): void {
 
   const context = contextAt(state, head)
   if (context.math) {
-    menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: 'CmdOrCtrl+Shift+E' })
+    menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: keys('evaluate-math') })
     menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
       checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
     })
     menu.submenu(t('menu.symbolic'), symbolic)
+    menu.item(t('menu.plotMath'), command('plot-math'), { accelerator: keys('plot-math') })
   }
 
   const block = context.mode === 'code' ? codeBlockAt(state, head) : null
   if (block) {
-    if (block.language) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: isMac ? 'Cmd+Enter' : 'Ctrl+Enter' })
+    if (block.language) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
     const language = block.language === 'python' ? 'python' : block.language === 'cpp' || block.language === 'c' ? 'cpp' : null
     if (language) {
       const name = docsNameAt(state, language)
@@ -272,9 +276,9 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   if (kind === 'python') {
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
   }
-  menu.item(t('editorMenu.runFile'), command('run'), { accelerator: 'F5' })
+  menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })
   menu.separator()
-  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: 'CmdOrCtrl+/' })
+  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
   menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('lang:format'))
   if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
   menu.separator()
@@ -285,14 +289,14 @@ function latexMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view } = target
   const name = docsNameAt(view.state, 'latex')
   if (name) menu.item(t('editorMenu.texdoc', { name: shortName(name) }), command('docs-lookup'))
-  menu.item(t('langMenu.tex.build'), command('run'), { accelerator: 'CmdOrCtrl+Enter' })
-  menu.item(t('langMenu.tex.sync'), command('lang:tex-sync'), { accelerator: 'CmdOrCtrl+Alt+J' })
+  menu.item(t('langMenu.tex.build'), command('run'), { accelerator: keys('tex-build') })
+  menu.item(t('langMenu.tex.sync'), command('lang:tex-sync'), { accelerator: keys('tex-sync') })
   menu.separator()
   const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'latex'))
   const texts = ['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono']
   if (!view.state.selection.main.empty) for (const id of texts) menu.item(entryLabel(id), apply(id))
   else menu.submenu(t('editorMenu.format'), (inner) => texts.forEach((id) => inner.item(entryLabel(id), apply(id))))
-  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: 'CmdOrCtrl+/' })
+  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
   menu.separator()
   clipboard(menu, view)
   menu.separator()

@@ -1,6 +1,6 @@
 ## The formula library
 
-Cmd/Ctrl+Shift+M (View > Formula Library) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate mechanics, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
+Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate mechanics, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
 
 > [!example] Try it
 > 1. Search for `kinetic`, `F=ma` or `Gauss`. You can also search by the formula itself.
@@ -15,9 +15,9 @@ Mark a formula in any note with `> [!formula] Name`, and it shows in the library
 
 Open a formula in the library to fill in its symbols with values, units allowed, and work out the one left; you are told when the units do not fit. The working can then go into the note.
 
-## Working out math in a note: Cmd/Ctrl+Shift+E
+## Work Out Result: Cmd/Ctrl+Shift+E
 
-Edit > Evaluate Math works out the math before the cursor, with the values the note gave symbols earlier:
+Work Out Result (Cmd/Ctrl+Shift+E, in Edit and in Markdown > Math) works out the math before the cursor, with the values the note gave symbols earlier:
 
 1. Open [[Calculation practice]] and put the cursor after the `=` of `$U = m g h =$` (before the closing `$`).
 2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor.

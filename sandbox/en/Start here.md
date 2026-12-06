@@ -36,7 +36,8 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 | Shortcut | What it does |
 | --- | --- |
 | Cmd/Ctrl+P | Go to a file by name |
-| Cmd/Ctrl+B | Show or hide the sidebar |
+| Cmd/Ctrl+\\ | Show or hide the sidebar |
+| Cmd/Ctrl+Shift+F | Search the text of all files |
 | Cmd/Ctrl+, | Settings |
 | Cmd/Ctrl+Shift+M | Formula library |
 | Cmd/Ctrl+Shift+D | Offline documentation |

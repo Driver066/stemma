@@ -84,7 +84,7 @@ A `` ```plot `` block draws what you write in it, as you would write it in math:
 
 ![A lab note with a reagent table filled in from equivalents, and an ICE table solved for the pH of acetic acid](docs/images/en/chemistry-calculations.png)
 
-- Turn on significant figures for a note, and Evaluate Math keeps them as chemistry courses count them, logarithms and pH included. Values written with `\pm` carry their uncertainty through. Results stay in grams and litres.
+- Turn on significant figures for a note, and Work Out Result keeps them as chemistry courses count them, logarithms and pH included. Values written with `\pm` carry their uncertainty through. Results stay in grams and litres.
 - A `` ```reagents `` block is the reagent table of a lab notebook: give the formulas, one amount and the equivalents, and the molar masses, mmol, masses, volumes and yield are worked out.
 - An `` ```ice `` block solves an equilibrium exactly, with its I, C and E rows, x and the pH.
 - A `` ```calibration `` block fits standards to a line and reads unknowns off it, with their uncertainties and a plot.

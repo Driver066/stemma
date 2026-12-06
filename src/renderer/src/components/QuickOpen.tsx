@@ -15,6 +15,8 @@ interface QuickOpenProps {
   onOpenFile(path: string, target?: RevealTarget): void
   /** Opens the settings where folders are left out of search. */
   onOpenSettings?(): void
+  /** Searches only the text of the files, not their names. */
+  contents?: boolean
 }
 
 /** The kind of file picked last, kept while the app runs. */
@@ -32,7 +34,7 @@ const FILE_LIMIT = 12
  * The search box that drops down from the title bar. It finds files by
  * name or path and lines of text inside files, and opens what is chosen.
  */
-export function QuickOpen({ onClose, onOpenFile, onOpenSettings }: QuickOpenProps) {
+export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = false }: QuickOpenProps) {
   useLocale()
   const [query, setQuery] = useState('')
   const [kind, setKindState] = useState<SearchKind>(lastKind)
@@ -106,16 +108,15 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings }: QuickOpenProp
   const textKey = `${kind}\n${excludeKey}\n${needle}`
 
   const results = useMemo((): Result[] => {
-    const matched = (needle === '' ? startingFiles(files, kind) : rankFiles(files, query, FILE_LIMIT)).map(
-      (path): Result => ({ kind: 'file', path })
-    )
+    const named = contents ? [] : needle === '' ? startingFiles(files, kind) : rankFiles(files, query, FILE_LIMIT)
+    const matched = named.map((path): Result => ({ kind: 'file', path }))
     // Lines found for an earlier query are not shown under a different one.
     const lines =
       needle.length >= MIN_TEXT_QUERY && text.query === textKey
         ? text.matches.map((match): Result => ({ kind: 'text', match }))
         : []
     return [...matched, ...lines]
-  }, [files, kind, query, needle, text, textKey])
+  }, [files, kind, query, needle, text, textKey, contents])
   const searching = needle.length >= MIN_TEXT_QUERY && text.query !== textKey
 
   useEffect(() => setActive(0), [query, kind])
@@ -134,13 +135,15 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings }: QuickOpenProp
   }
 
   const firstText = results.findIndex((result) => result.kind === 'text')
+  const placeholder = t(contents ? 'quickOpen.contentsPlaceholder' : 'quickOpen.placeholder')
 
   return (
     <div className="quick-open-layer" onMouseDown={onClose}>
       <div
         className="quick-open"
         role="dialog"
-        aria-label={t('quickOpen.placeholder')}
+        aria-label={placeholder}
+        data-contents={contents || undefined}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <input
@@ -150,8 +153,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings }: QuickOpenProp
           aria-expanded="true"
           aria-controls="quick-open-results"
           aria-activedescendant={results.length > 0 ? `quick-open-${active}` : undefined}
-          aria-label={t('quickOpen.placeholder')}
-          placeholder={t('quickOpen.placeholder')}
+          aria-label={placeholder}
+          placeholder={placeholder}
           spellCheck={false}
           autoFocus
           value={query}
@@ -247,7 +250,9 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings }: QuickOpenProp
             </div>
           ))}
           {results.length === 0 && !searching && (
-            <div className="quick-open-empty">{t('quickOpen.noResults')}</div>
+            <div className="quick-open-empty">
+              {contents && needle.length < MIN_TEXT_QUERY ? t('quickOpen.typeMore') : t('quickOpen.noResults')}
+            </div>
           )}
           {firstText !== -1 && text.truncated && (
             <div className="quick-open-empty">{t('quickOpen.more')}</div>

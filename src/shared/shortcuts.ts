@@ -1,0 +1,191 @@
+import type { MessageKey } from './i18n'
+
+/**
+ * Every keyboard shortcut of the app, in one table: the menu bar takes its
+ * keys from here, the settings list them from here, and a test checks that
+ * the manual names each one. A new shortcut is added here first.
+ *
+ * Keys are written as words: `Mod` is Cmd on a Mac and Ctrl elsewhere,
+ * `Ctrl` is Control everywhere, `Alt` is Option on a Mac. A range such as
+ * `1–6` stands for each of the digits.
+ */
+
+export type Key = string
+
+export type ShortcutGroup = 'files' | 'editing' | 'math' | 'running' | 'latex' | 'notebooks' | 'browser'
+
+export const SHORTCUT_GROUPS: { group: ShortcutGroup; label: MessageKey }[] = [
+  { group: 'files', label: 'shortcuts.group.files' },
+  { group: 'editing', label: 'shortcuts.group.editing' },
+  { group: 'math', label: 'shortcuts.math' },
+  { group: 'running', label: 'menu.run' },
+  { group: 'latex', label: 'tex.title' },
+  { group: 'notebooks', label: 'shortcuts.group.notebooks' },
+  { group: 'browser', label: 'settings.browser' }
+]
+
+export interface Shortcut {
+  id: string
+  group: ShortcutGroup
+  label: MessageKey
+  /** Each way to press it, as shown. */
+  keys: Key[][]
+  /** The ways a Mac presses it, where they differ. */
+  mac?: Key[][]
+  /**
+   * Who answers the keys: the menu bar, wherever the focus is ('app'), the
+   * editor while it has the focus ('editor'), or a part of the window of
+   * its own, such as a notebook or the browser ('other').
+   */
+  where: 'app' | 'editor' | 'other'
+  /** For a shortcut the menu bar answers: which of the ways it takes, by index. */
+  menu?: number
+}
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  // Files and the window
+  { id: 'new-file', group: 'files', label: 'menu.newFile', keys: [['Mod', 'N']], where: 'app', menu: 0 },
+  { id: 'open-folder', group: 'files', label: 'menu.openFolder', keys: [['Mod', 'O']], where: 'app', menu: 0 },
+  { id: 'quick-open', group: 'files', label: 'menu.goToFile', keys: [['Mod', 'P']], where: 'app', menu: 0 },
+  { id: 'search-contents', group: 'files', label: 'menu.searchContents', keys: [['Shift', 'Mod', 'F']], where: 'app', menu: 0 },
+  { id: 'save', group: 'files', label: 'menu.save', keys: [['Mod', 'S']], where: 'app', menu: 0 },
+  { id: 'settings', group: 'files', label: 'menu.settings', keys: [['Mod', ',']], where: 'app', menu: 0 },
+  { id: 'toggle-sidebar', group: 'files', label: 'menu.toggleSidebar', keys: [['Mod', '\\']], where: 'app', menu: 0 },
+  {
+    id: 'sidebar-panel',
+    group: 'files',
+    label: 'shortcuts.sidebarPanels',
+    keys: [['Ctrl', 'Shift', '1–6']],
+    // Shift and a digit make another character on a Mac, which its menus would not match.
+    mac: [['Ctrl', 'Mod', '1–6']],
+    where: 'app',
+    menu: 0
+  },
+  { id: 'formulas', group: 'files', label: 'menu.searchFormulas', keys: [['Shift', 'Mod', 'M']], where: 'app', menu: 0 },
+  { id: 'docs-open', group: 'files', label: 'menu.docs', keys: [['Shift', 'Mod', 'D']], where: 'app', menu: 0 },
+  { id: 'new-browser-tab', group: 'files', label: 'menu.newBrowserTab', keys: [['Mod', 'T']], where: 'app', menu: 0 },
+  { id: 'open-manual', group: 'files', label: 'menu.manual', keys: [['F1']], where: 'app', menu: 0 },
+
+  // Editing
+  { id: 'find', group: 'editing', label: 'shortcuts.find', keys: [['Mod', 'F']], where: 'editor' },
+  { id: 'undo', group: 'editing', label: 'menu.undo', keys: [['Mod', 'Z']], where: 'editor' },
+  { id: 'redo', group: 'editing', label: 'menu.redo', keys: [['Shift', 'Mod', 'Z']], where: 'editor' },
+  { id: 'bold', group: 'editing', label: 'shortcuts.bold', keys: [['Mod', 'B']], where: 'editor' },
+  { id: 'italic', group: 'editing', label: 'shortcuts.italic', keys: [['Mod', 'I']], where: 'editor' },
+  { id: 'heading', group: 'editing', label: 'shortcuts.heading', keys: [['Alt', 'Mod', '1–6']], where: 'app', menu: 0 },
+  { id: 'toggle-comment', group: 'editing', label: 'shortcuts.comment', keys: [['Mod', '/']], where: 'editor' },
+  { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
+
+  // Math
+  { id: 'evaluate-math', group: 'math', label: 'menu.evaluateMath', keys: [['Shift', 'Mod', 'E']], where: 'app', menu: 0 },
+  { id: 'symbolic-simplify', group: 'math', label: 'shortcuts.simplify', keys: [['Alt', 'Mod', 'E']], where: 'app', menu: 0 },
+  { id: 'plot-math', group: 'math', label: 'menu.plotMath', keys: [['Alt', 'Mod', 'P']], where: 'app', menu: 0 },
+  { id: 'next-stop', group: 'math', label: 'shortcuts.nextStop', keys: [['Tab']], where: 'editor' },
+  { id: 'previous-stop', group: 'math', label: 'shortcuts.previousStop', keys: [['Shift', 'Tab']], where: 'editor' },
+  { id: 'next-cell', group: 'math', label: 'shortcuts.nextCell', keys: [['Tab']], where: 'editor' },
+  { id: 'next-row', group: 'math', label: 'shortcuts.nextRow', keys: [['Enter']], where: 'editor' },
+  { id: 'leave-environment', group: 'math', label: 'shortcuts.leaveEnvironment', keys: [['Shift', 'Enter']], where: 'editor' },
+  { id: 'wrap', group: 'math', label: 'shortcuts.wrap', keys: [['U'], ['O'], ['B'], ['C'], ['S']], where: 'other' },
+
+  // Running
+  { id: 'run', group: 'running', label: 'menu.runCode', keys: [['Mod', 'Enter'], ['F5']], where: 'editor', menu: 1 },
+  { id: 'check', group: 'running', label: 'menu.checkCode', keys: [['Shift', 'Mod', 'Enter'], ['F6']], where: 'editor', menu: 1 },
+  { id: 'stop-run', group: 'running', label: 'menu.stopRun', keys: [['Shift', 'F5']], where: 'app', menu: 0 },
+  { id: 'toggle-output', group: 'running', label: 'menu.toggleOutput', keys: [['Mod', 'J']], where: 'app', menu: 0 },
+  { id: 'toggle-terminal', group: 'running', label: 'menu.toggleTerminal', keys: [['Ctrl', '`']], where: 'app', menu: 0 },
+  { id: 'new-terminal', group: 'running', label: 'menu.newTerminal', keys: [['Ctrl', 'Shift', '`']], where: 'app', menu: 0 },
+
+  // LaTeX
+  { id: 'tex-build', group: 'latex', label: 'tex.build', keys: [['Mod', 'Enter']], where: 'editor' },
+  { id: 'tex-sync', group: 'latex', label: 'tex.showInPdf', keys: [['Alt', 'Mod', 'J']], where: 'editor' },
+  { id: 'tex-source', group: 'latex', label: 'tex.showSource', keys: [['Mod', 'Click']], where: 'other' },
+
+  // Notebooks
+  { id: 'cell-run-next', group: 'notebooks', label: 'shortcuts.cell.runNext', keys: [['Shift', 'Enter']], where: 'other' },
+  { id: 'cell-run', group: 'notebooks', label: 'shortcuts.cell.run', keys: [['Mod', 'Enter']], where: 'other' },
+  { id: 'cell-run-insert', group: 'notebooks', label: 'shortcuts.cell.runInsert', keys: [['Alt', 'Enter']], where: 'other' },
+  { id: 'cell-command', group: 'notebooks', label: 'shortcuts.cell.command', keys: [['Esc']], where: 'other' },
+  { id: 'cell-above', group: 'notebooks', label: 'shortcuts.cell.above', keys: [['A']], where: 'other' },
+  { id: 'cell-below', group: 'notebooks', label: 'shortcuts.cell.below', keys: [['B']], where: 'other' },
+  { id: 'cell-markdown', group: 'notebooks', label: 'shortcuts.cell.markdown', keys: [['M']], where: 'other' },
+  { id: 'cell-code', group: 'notebooks', label: 'shortcuts.cell.code', keys: [['Y']], where: 'other' },
+  { id: 'cell-delete', group: 'notebooks', label: 'shortcuts.cell.delete', keys: [['DD']], where: 'other' },
+
+  // Browser
+  { id: 'browser-address', group: 'browser', label: 'browser.address', keys: [['Mod', 'L']], where: 'other' },
+  { id: 'browser-find', group: 'browser', label: 'browser.find', keys: [['Mod', 'F']], where: 'other' },
+  { id: 'browser-reload', group: 'browser', label: 'browser.reload', keys: [['Mod', 'R']], where: 'other' },
+  { id: 'browser-back', group: 'browser', label: 'browser.back', keys: [['Mod', '['], ['Alt', 'Left']], mac: [['Mod', '[']], where: 'other' },
+  { id: 'browser-forward', group: 'browser', label: 'browser.forward', keys: [['Mod', ']'], ['Alt', 'Right']], mac: [['Mod', ']']], where: 'other' }
+]
+
+const BY_ID = new Map(SHORTCUTS.map((shortcut) => [shortcut.id, shortcut]))
+
+export function shortcut(id: string): Shortcut {
+  const found = BY_ID.get(id)
+  if (!found) throw new Error(`No shortcut ${id}`)
+  return found
+}
+
+/** The ways to press a shortcut on this platform. */
+export function keysOf(id: string | Shortcut, platform: string): Key[][] {
+  const found = typeof id === 'string' ? shortcut(id) : id
+  return platform === 'darwin' && found.mac ? found.mac : found.keys
+}
+
+/** The way the menu bar answers, or else the first way. */
+export function mainKeys(id: string | Shortcut, platform: string): Key[] {
+  const found = typeof id === 'string' ? shortcut(id) : id
+  return keysOf(found, platform)[found.menu ?? 0]
+}
+
+const ACCELERATOR_NAMES: Record<string, string> = { Mod: 'CmdOrCtrl', Esc: 'Escape' }
+
+/** Keys as Electron writes an accelerator: CmdOrCtrl+Shift+E. A range takes the digit given. */
+export function toAccelerator(keys: readonly Key[], digit?: number): string {
+  return keys.map((key) => (digit !== undefined && /^\d–\d$/.test(key) ? String(digit) : (ACCELERATOR_NAMES[key] ?? key))).join('+')
+}
+
+/** The accelerator of a shortcut on this platform, for a menu. */
+export function accelerator(id: string, platform: string, digit?: number): string {
+  return toAccelerator(mainKeys(id, platform), digit)
+}
+
+const MAC_SYMBOLS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Shift: '⇧', Alt: '⌥', Enter: '↩', Tab: '⇥', Esc: '⎋' }
+
+/**
+ * A key combination as the platform writes it: ⇧⌘↩ on a Mac, Ctrl+Shift+Enter
+ * elsewhere. `click` names a click of the mouse in the interface language.
+ */
+export function showKeys(given: readonly Key[], platform: string, click = 'Click'): string {
+  const keys = given.map((key) => (key === 'Click' ? click : key))
+  if (platform === 'darwin') {
+    // A Mac lists modifiers in the order Control, Option, Shift, Command.
+    const order = ['Ctrl', 'Alt', 'Shift', 'Mod']
+    const modifiers = keys.filter((key) => order.includes(key)).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    const rest = keys.filter((key) => !order.includes(key))
+    return [...modifiers, ...rest].map((key) => MAC_SYMBOLS[key] ?? key).join('')
+  }
+  // Elsewhere the order is Ctrl, Alt, Shift.
+  const order = ['Mod', 'Ctrl', 'Alt', 'Shift']
+  const rank = (key: Key): number => (order.includes(key) ? order.indexOf(key) : order.length)
+  return [...keys]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((key) => (key === 'Mod' ? 'Ctrl' : key))
+    .join('+')
+}
+
+/**
+ * Keys as the manual writes them, in words: Cmd+Opt+E for a Mac, and for
+ * Windows, where it differs, Ctrl+Shift+[. A backtick is escaped, as it is
+ * in Markdown tables.
+ */
+export function manualKeys(keys: readonly Key[], mac: boolean): string {
+  const names: Record<string, string> = mac ? { Mod: 'Cmd', Alt: 'Opt', Click: 'click' } : { Mod: 'Ctrl', Click: 'click' }
+  const order = mac ? ['Ctrl', 'Mod', 'Alt', 'Shift'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
+  const rank = (key: Key): number => (order.includes(key) ? order.indexOf(key) : order.length)
+  return [...keys]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((key) => names[key] ?? (key === '`' ? '\\`' : key))
+    .join('+')
+}

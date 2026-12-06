@@ -14,6 +14,7 @@ Open a Python, C or C++ file and press the run button in its tab bar, or Cmd/Ctr
 - When a program reads from the keyboard, type in the output panel and press Enter.
 - File names and line numbers in error messages can be clicked to go to that line.
 - C programs are linked with the math library.
+- The Run menu names the two keys as the file in front does: Run File and Check Syntax for Python, Compile and Run and Check for Errors for C++, Run Code Block in a note.
 
 ## Code blocks in notes
 

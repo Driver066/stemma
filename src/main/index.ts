@@ -6,14 +6,15 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
-import { languageMenu, MENU_LANGUAGES } from '../shared/languageMenu'
+import { languageMenu, MENU_LANGUAGES, runLabels } from '../shared/languageMenu'
+import { accelerator } from '../shared/shortcuts'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
-import type { Locale, Translate } from '../shared/i18n'
+import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
@@ -860,6 +861,16 @@ function asString(value: unknown): string {
 // Menu
 // ---------------------------------------------------------------------------
 
+/** The panels of the sidebar, in the order the sidebar shows them. */
+const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
+  ['show-files', 'menu.showFiles'],
+  ['show-outline', 'menu.outline'],
+  ['show-links', 'menu.links'],
+  ['show-formulas', 'menu.showFormulas'],
+  ['show-chemistry', 'menu.showChemistry'],
+  ['show-functions', 'menu.showFunctions']
+]
+
 function sendMenuCommand(command: MenuCommand): void {
   mainWindow?.webContents.send(IPC.menuCommand, command)
 }
@@ -943,10 +954,15 @@ function menuTemplate(items: MenuSpec[]): MenuItemConstructorOptions[] {
   })
 }
 
+/** The keys of a shortcut, from the table of shortcuts, for this computer. */
+function keys(id: string, digit?: number): string {
+  return accelerator(id, process.platform, digit)
+}
+
 function buildMenu(): Menu {
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
-    accelerator: 'CmdOrCtrl+,',
+    accelerator: keys('settings'),
     click: () => sendMenuCommand('settings')
   }
   const name = app.name
@@ -974,12 +990,12 @@ function buildMenu(): Menu {
       submenu: [
         {
           label: t('menu.newFile'),
-          accelerator: 'CmdOrCtrl+N',
+          accelerator: keys('new-file'),
           click: () => sendMenuCommand('new-file')
         },
         {
           label: t('menu.openFolder'),
-          accelerator: 'CmdOrCtrl+O',
+          accelerator: keys('open-folder'),
           click: () => sendMenuCommand('open-folder')
         },
         {
@@ -988,18 +1004,23 @@ function buildMenu(): Menu {
         },
         {
           label: t('menu.goToFile'),
-          accelerator: 'CmdOrCtrl+P',
+          accelerator: keys('quick-open'),
           click: () => sendMenuCommand('quick-open')
         },
         {
+          label: t('menu.searchContents'),
+          accelerator: keys('search-contents'),
+          click: () => sendMenuCommand('search-contents')
+        },
+        {
           label: t('menu.newBrowserTab'),
-          accelerator: 'CmdOrCtrl+T',
+          accelerator: keys('new-browser-tab'),
           click: () => sendMenuCommand('new-browser-tab')
         },
         { type: 'separator' },
         {
           label: t('menu.save'),
-          accelerator: 'CmdOrCtrl+S',
+          accelerator: keys('save'),
           click: () => sendMenuCommand('save')
         },
         {
@@ -1038,17 +1059,13 @@ function buildMenu(): Menu {
         { type: 'separator' },
         {
           label: t('menu.evaluateMath'),
-          accelerator: 'CmdOrCtrl+Shift+E',
+          accelerator: keys('evaluate-math'),
           click: () => sendMenuCommand('evaluate-math')
-        },
-        {
-          label: t('menu.sigfigs'),
-          click: () => sendMenuCommand('toggle-sigfigs')
         },
         {
           label: t('menu.symbolic'),
           submenu: [
-            { label: t('menu.symbolic.simplify'), accelerator: 'CmdOrCtrl+Alt+E', click: () => sendMenuCommand('symbolic-simplify') },
+            { label: t('menu.symbolic.simplify'), accelerator: keys('symbolic-simplify'), click: () => sendMenuCommand('symbolic-simplify') },
             { label: t('menu.symbolic.expand'), click: () => sendMenuCommand('symbolic-expand') },
             { label: t('menu.symbolic.factor'), click: () => sendMenuCommand('symbolic-factor') },
             { type: 'separator' },
@@ -1066,7 +1083,7 @@ function buildMenu(): Menu {
         },
         {
           label: t('menu.plotMath'),
-          accelerator: 'CmdOrCtrl+Alt+P',
+          accelerator: keys('plot-math'),
           click: () => sendMenuCommand('plot-math')
         },
         {
@@ -1080,25 +1097,26 @@ function buildMenu(): Menu {
       submenu: [
         {
           label: t('menu.toggleSidebar'),
-          accelerator: 'CmdOrCtrl+B',
+          accelerator: keys('toggle-sidebar'),
           click: () => sendMenuCommand('toggle-sidebar')
         },
+        { type: 'separator' },
+        ...SIDEBAR_PANELS.map(
+          ([command, label], index): MenuItemConstructorOptions => ({
+            label: t(label),
+            accelerator: keys('sidebar-panel', index + 1),
+            click: () => sendMenuCommand(command)
+          })
+        ),
         {
-          label: t('menu.outline'),
-          click: () => sendMenuCommand('show-outline')
-        },
-        {
-          label: t('menu.links'),
-          click: () => sendMenuCommand('show-links')
-        },
-        {
-          label: t('menu.formulas'),
-          accelerator: 'CmdOrCtrl+Shift+M',
+          label: t('menu.searchFormulas'),
+          accelerator: keys('formulas'),
           click: () => sendMenuCommand('formulas')
         },
+        { type: 'separator' },
         {
           label: t('menu.docs'),
-          accelerator: 'CmdOrCtrl+Shift+D',
+          accelerator: keys('docs-open'),
           click: () => sendMenuCommand('docs-open')
         },
         { type: 'separator' },
@@ -1124,24 +1142,24 @@ function buildMenu(): Menu {
       label: t('menu.run'),
       submenu: [
         {
-          label: t('menu.runCode'),
-          accelerator: 'F5',
+          label: t(runLabels(menuContext.language).run),
+          accelerator: keys('run'),
           click: () => sendMenuCommand('run')
         },
         {
-          label: t('menu.checkCode'),
-          accelerator: 'F6',
+          label: t(runLabels(menuContext.language).check),
+          accelerator: keys('check'),
           click: () => sendMenuCommand('check')
         },
         {
           label: t('menu.stopRun'),
-          accelerator: 'Shift+F5',
+          accelerator: keys('stop-run'),
           click: () => sendMenuCommand('stop-run')
         },
         { type: 'separator' },
         {
           label: t('menu.toggleOutput'),
-          accelerator: 'CmdOrCtrl+J',
+          accelerator: keys('toggle-output'),
           click: () => sendMenuCommand('toggle-output')
         }
       ]
@@ -1151,12 +1169,12 @@ function buildMenu(): Menu {
       submenu: [
         {
           label: t('menu.newTerminal'),
-          accelerator: 'Ctrl+Shift+`',
+          accelerator: keys('new-terminal'),
           click: () => sendMenuCommand('new-terminal')
         },
         {
           label: t('menu.toggleTerminal'),
-          accelerator: 'Ctrl+`',
+          accelerator: keys('toggle-terminal'),
           click: () => sendMenuCommand('toggle-terminal')
         }
       ]
@@ -1177,7 +1195,7 @@ function buildMenu(): Menu {
       submenu: [
         {
           label: t('menu.manual'),
-          accelerator: 'F1',
+          accelerator: keys('open-manual'),
           click: () => sendMenuCommand('open-manual')
         }
       ]

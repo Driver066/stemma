@@ -2,7 +2,7 @@
 
 ## The formula library
 
-Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
+Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sidebar, ready to search; View > Formulas only shows it. In a note, Markdown > Math has it too. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
 
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.
@@ -26,9 +26,9 @@ The library says which note it comes from; click that to go there.
 
 Open a formula in the library to give its symbols values (with units if you like) and work out the one that is left. Units that do not fit are pointed out. The working can then be inserted into the note.
 
-## Working out math in a note
+## Work Out Result
 
-Edit > Evaluate Math (Cmd/Ctrl+Shift+E) works out the math before the cursor, with the values the note gave its symbols earlier:
+Work Out Result (Cmd/Ctrl+Shift+E, in the Edit menu, in Markdown > Math and on a right-click on math) works out the math before the cursor, with the values the note gave its symbols earlier:
 
 1. Earlier the note says `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m}$`.
 2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
