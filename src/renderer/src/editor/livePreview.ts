@@ -171,7 +171,8 @@ function frameDom(frame: Frame, content: HTMLElement): HTMLElement {
 /** Puts the cursor at `pos` when the block is pressed, so that its source shows. */
 function editOnPress(view: EditorView, element: HTMLElement, pos: (event: MouseEvent) => number): void {
   element.addEventListener('mousedown', (event) => {
-    if (event.button !== 0) return
+    // A right-click also goes to the place, for the menu that follows.
+    if (event.button !== 0 && event.button !== 2) return
     // Links in a table still work as links.
     if ((event.target as HTMLElement).closest('a')) return
     event.preventDefault()

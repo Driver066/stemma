@@ -1,0 +1,399 @@
+import { EditorSelection } from '@codemirror/state'
+import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import type { Extension } from '@codemirror/state'
+import type { ContextMenuItem, ContextMenuRole, MenuCommand } from '../../../shared/api'
+import { CALLOUT_TYPES, formatEntry, labelIn } from '../../../shared/formatting'
+import type { MessageKey } from '../../../shared/i18n'
+import { EDITING_MODES } from '../../../shared/settings'
+import type { NoteWidth } from '../../../shared/settings'
+import { TABLE_CHANGES } from '../../../shared/tableFormat'
+import type { TableChange } from '../../../shared/tableFormat'
+import { getLocale, t } from '../i18n'
+import { docsNameAt, lookUpName } from '../languageCommands'
+import { pageCommands } from '../pageCommands'
+import { getSettings, updateSettings } from '../settings'
+import { codeBlockAt } from './codeRun'
+import { applyFormatById, clearFormatting, isWrapped, toggleWrap } from './formatting'
+import { isProse } from './languages'
+import type { FileKind } from './languages'
+import { modeOf, setMode } from './modes'
+import { contextAt } from './snippets/context'
+import { inTableRow, tableEdit } from './tableCommands'
+import { followLinkAt, linkNodeAt } from './wikiLinks'
+
+/**
+ * The menu of a right-click in the editor, in the manner of Obsidian's: what
+ * fits the place clicked (a link, math, a code block, a table, a name in
+ * code), the formatting of the selection, then Cut, Copy and Paste. A
+ * right-click beside the text of a note offers how wide the text is.
+ */
+
+export interface EditorMenuTarget {
+  view: EditorView
+  kind: FileKind
+  /** The editor's tab, whose editing mode the menu can switch. */
+  tabId: string
+  /** Whether the click was beside the text, in the margin or the line numbers. */
+  beside: boolean
+}
+
+const isMac = window.stemma.platform === 'darwin'
+
+/** A menu being put together, with what each of its items does. */
+class Menu {
+  readonly items: ContextMenuItem[] = []
+  private readonly actions: Map<string, () => void>
+  constructor(actions?: Map<string, () => void>) {
+    this.actions = actions ?? new Map()
+  }
+
+  item(label: string, action: () => void, extra: { enabled?: boolean; checked?: boolean; radio?: boolean; accelerator?: string } = {}): this {
+    const id = String(this.actions.size + 1)
+    this.actions.set(id, action)
+    this.items.push({ id, label, ...extra })
+    return this
+  }
+
+  role(role: ContextMenuRole, label: MessageKey, enabled = true): this {
+    this.items.push({ role, label: t(label), enabled })
+    return this
+  }
+
+  submenu(label: string, fill: (menu: Menu) => void): this {
+    const inner = new Menu(this.actions)
+    fill(inner)
+    if (inner.items.length > 0) this.items.push({ label, items: inner.items })
+    return this
+  }
+
+  /** A separator, unless the menu is empty so far or already ends with one. */
+  separator(): this {
+    const last = this.items[this.items.length - 1]
+    if (last && !('type' in last)) this.items.push({ type: 'separator' })
+    return this
+  }
+
+  done(): ContextMenuItem[] {
+    while (this.items.length > 0 && 'type' in this.items[this.items.length - 1]) this.items.pop()
+    return this.items
+  }
+
+  run(id: string | null): void {
+    if (id !== null) this.actions.get(id)?.()
+  }
+}
+
+function command(name: MenuCommand): () => void {
+  return () => pageCommands.publish(name)
+}
+
+function edit(view: EditorView, change: (state: EditorState) => TransactionSpec | null): () => void {
+  return () => {
+    const spec = change(view.state)
+    if (spec) view.dispatch(spec)
+    view.focus()
+  }
+}
+
+function entryLabel(id: string): string {
+  const entry = formatEntry(id)
+  return entry ? labelIn(entry.label, getLocale()) : id
+}
+
+/** Names longer than this are cut short in a menu. */
+const SHOWN_NAME = 36
+
+function shortName(name: string): string {
+  return name.length > SHOWN_NAME ? `${name.slice(0, SHOWN_NAME - 1)}…` : name
+}
+
+// ---------------------------------------------------------------------------
+// Notes
+// ---------------------------------------------------------------------------
+
+/** The inline styles of a note, with the marks they are written with. */
+const NOTE_STYLES: { id: string; before: string; after: string }[] = [
+  { id: 'md.bold', before: '**', after: '**' },
+  { id: 'md.italic', before: '*', after: '*' },
+  { id: 'md.strike', before: '~~', after: '~~' },
+  { id: 'md.highlight', before: '==', after: '==' },
+  { id: 'md.code', before: '`', after: '`' },
+  { id: 'md.inlineMath', before: '$', after: '$' }
+]
+
+/** Bold, italic and the rest, named "Remove bold" where the selection already is. */
+function noteFormats(menu: Menu, view: EditorView): void {
+  const { state } = view
+  const selected = !state.selection.main.empty
+  for (const style of NOTE_STYLES) {
+    const label = entryLabel(style.id)
+    const on = selected && isWrapped(state, style.before, style.after)
+    menu.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => toggleWrap(now, style.before, style.after)))
+  }
+  const commented = selected && isWrapped(state, '%%', '%%')
+  menu.item(
+    commented ? t('editorMenu.remove', { style: t('editorMenu.comment') }) : t('editorMenu.comment'),
+    edit(view, (now) => toggleWrap(now, '%%', '%%'))
+  )
+  menu.separator()
+  menu.item(t('editorMenu.clearFormatting'), edit(view, clearFormatting), { enabled: selected })
+}
+
+function paragraphs(menu: Menu, view: EditorView): void {
+  const kind: FileKind = 'markdown'
+  const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, kind))
+  menu.item(entryLabel('md.paragraph'), apply('md.paragraph'))
+  for (let level = 1; level <= 6; level++) menu.item(entryLabel(`md.h${level}`), apply(`md.h${level}`))
+  menu.separator()
+  for (const id of ['md.bullet', 'md.ordered', 'md.task', 'md.quote']) menu.item(entryLabel(id), apply(id))
+}
+
+function inserts(menu: Menu, view: EditorView): void {
+  const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'markdown'))
+  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote']) menu.item(entryLabel(id), apply(id))
+  menu.separator()
+  for (const id of ['md.table', 'md.hr', 'md.codeblock', 'md.blockMath']) menu.item(entryLabel(id), apply(id))
+  menu.submenu('Callout', (callouts) => {
+    for (const { type, label } of CALLOUT_TYPES) callouts.item(labelIn(label, getLocale()), apply(`md.callout.${type}`))
+  })
+  menu.separator()
+  menu.item(t('menu.insertTemplate'), command('insert-template'))
+}
+
+function tableChanges(menu: Menu, view: EditorView): void {
+  const groups: (TableChange | null)[] = [
+    'format',
+    null,
+    'insert-row-above',
+    'insert-row-below',
+    'delete-row',
+    'move-row-up',
+    'move-row-down',
+    null,
+    'insert-column-left',
+    'insert-column-right',
+    'delete-column',
+    'move-column-left',
+    'move-column-right',
+    null,
+    'align-left',
+    'align-center',
+    'align-right',
+    'align-none'
+  ]
+  for (const change of groups) {
+    if (change === null) menu.separator()
+    else if ((TABLE_CHANGES as readonly string[]).includes(change)) {
+      menu.item(t(`langMenu.md.table.${change}` as MessageKey), edit(view, (state) => tableEdit(state, change)))
+    }
+  }
+}
+
+function symbolic(menu: Menu): void {
+  menu.item(t('menu.symbolic.simplify'), command('symbolic-simplify'), { accelerator: 'CmdOrCtrl+Alt+E' })
+  menu.item(t('menu.symbolic.expand'), command('symbolic-expand'))
+  menu.item(t('menu.symbolic.factor'), command('symbolic-factor'))
+  menu.separator()
+  menu.item(t('menu.symbolic.diff'), command('symbolic-diff'))
+  menu.item(t('menu.symbolic.integrate'), command('symbolic-integrate'))
+  menu.item(t('menu.symbolic.solve'), command('symbolic-solve'))
+  menu.separator()
+  menu.item(t('menu.symbolic.eigen'), command('symbolic-eigen'))
+  menu.item(t('menu.symbolic.charpoly'), command('symbolic-charpoly'))
+}
+
+/** What fits the place clicked in a note: a link, math, a code block, a table. */
+function noteContext(menu: Menu, view: EditorView): void {
+  const { state } = view
+  const head = state.selection.main.head
+  const link = linkNodeAt(view, head)
+  if (link) menu.item(t('editorMenu.openLink'), () => followLinkAt(view, link.from, link.to))
+
+  const context = contextAt(state, head)
+  if (context.math) {
+    menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: 'CmdOrCtrl+Shift+E' })
+    menu.submenu(t('menu.symbolic'), symbolic)
+  }
+
+  const block = context.mode === 'code' ? codeBlockAt(state, head) : null
+  if (block) {
+    if (block.language) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: isMac ? 'Cmd+Enter' : 'Ctrl+Enter' })
+    const language = block.language === 'python' ? 'python' : block.language === 'cpp' || block.language === 'c' ? 'cpp' : null
+    if (language) {
+      const name = docsNameAt(state, language)
+      if (name) {
+        const docsLanguage = block.language === 'c' ? 'c' : language
+        menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, docsLanguage, block.code))
+      }
+    }
+  }
+
+  if (!block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
+}
+
+function noteMenu(menu: Menu, target: EditorMenuTarget): void {
+  const { view } = target
+  noteContext(menu, view)
+  menu.separator()
+  const selected = !view.state.selection.main.empty
+  // With text selected, its styles are at hand, as the selection is what they are for.
+  if (selected) noteFormats(menu, view)
+  else menu.submenu(t('editorMenu.format'), (inner) => noteFormats(inner, view))
+  menu.separator()
+  menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
+  menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
+  menu.separator()
+  clipboard(menu, view)
+  menu.separator()
+  menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
+}
+
+// ---------------------------------------------------------------------------
+// Code and LaTeX
+// ---------------------------------------------------------------------------
+
+function codeMenu(menu: Menu, target: EditorMenuTarget): void {
+  const { view, kind } = target
+  const { state } = view
+  const language = kind === 'python' ? 'python' : 'cpp'
+  const name = docsNameAt(state, language)
+  if (name) {
+    menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
+  }
+  if (kind === 'python') {
+    menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
+  }
+  menu.item(t('editorMenu.runFile'), command('run'), { accelerator: 'F5' })
+  menu.separator()
+  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: 'CmdOrCtrl+/' })
+  menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('lang:format'))
+  if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
+  menu.separator()
+  clipboard(menu, view)
+}
+
+function latexMenu(menu: Menu, target: EditorMenuTarget): void {
+  const { view } = target
+  const name = docsNameAt(view.state, 'latex')
+  if (name) menu.item(t('editorMenu.texdoc', { name: shortName(name) }), command('docs-lookup'))
+  menu.item(t('langMenu.tex.build'), command('run'), { accelerator: 'CmdOrCtrl+Enter' })
+  menu.item(t('langMenu.tex.sync'), command('lang:tex-sync'), { accelerator: 'CmdOrCtrl+Alt+J' })
+  menu.separator()
+  const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'latex'))
+  const texts = ['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono']
+  if (!view.state.selection.main.empty) for (const id of texts) menu.item(entryLabel(id), apply(id))
+  else menu.submenu(t('editorMenu.format'), (inner) => texts.forEach((id) => inner.item(entryLabel(id), apply(id))))
+  menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: 'CmdOrCtrl+/' })
+  menu.separator()
+  clipboard(menu, view)
+  menu.separator()
+  menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
+}
+
+function clipboard(menu: Menu, view: EditorView): void {
+  const selected = view.state.selection.ranges.some((range) => !range.empty)
+  menu.role('cut', 'menu.cut', selected)
+  menu.role('copy', 'menu.copy', selected)
+  menu.role('paste', 'menu.paste')
+  menu.separator()
+  menu.role('selectAll', 'menu.selectAll')
+}
+
+// ---------------------------------------------------------------------------
+// How the text is shown
+// ---------------------------------------------------------------------------
+
+/** Where the width a note had before Readable was chosen is kept, to go back to it. */
+const OTHER_WIDTH_KEY = 'stemma.otherNoteWidth'
+
+/** The width that is not Readable: the one last set, or the full width. */
+function otherWidth(current: NoteWidth): number {
+  if (typeof current === 'number') {
+    localStorage.setItem(OTHER_WIDTH_KEY, String(current))
+    return current
+  }
+  const kept = Number(localStorage.getItem(OTHER_WIDTH_KEY))
+  return Number.isFinite(kept) && kept >= 40 && kept <= 100 ? kept : 100
+}
+
+/** The two widths to switch between: Readable, and the other one. */
+function widths(menu: Menu): void {
+  const current = getSettings().noteWidth
+  const other = otherWidth(current)
+  menu.item(t('editorMenu.readableWidth'), () => void updateSettings({ noteWidth: 'readable' }), {
+    radio: true,
+    checked: current === 'readable'
+  })
+  menu.item(
+    other >= 100 ? t('editorMenu.fullWidth') : t('editorMenu.percentWidth', { percent: String(other) }),
+    () => void updateSettings({ noteWidth: other }),
+    { radio: true, checked: current !== 'readable' }
+  )
+}
+
+function viewChoices(menu: Menu, target: EditorMenuTarget): void {
+  const settings = getSettings()
+  if (isProse(target.kind)) {
+    widths(menu)
+    menu.separator()
+  }
+  if (target.kind === 'markdown') {
+    const mode = modeOf(target.tabId)
+    menu.submenu(t('langMenu.md.mode'), (inner) => {
+      for (const choice of EDITING_MODES) {
+        inner.item(t(`mode.${choice}`), () => setMode(target.tabId, choice), { radio: true, checked: mode === choice })
+      }
+    })
+    menu.item(t('editorMenu.lineNumbers'), () => void updateSettings({ noteLineNumbers: !settings.noteLineNumbers }), {
+      checked: settings.noteLineNumbers
+    })
+  }
+  if (target.kind === 'markdown' || target.kind === 'latex') {
+    menu.item(t('langMenu.formatBar'), () => void updateSettings({ formatBar: !settings.formatBar }), {
+      checked: settings.formatBar
+    })
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Showing it
+// ---------------------------------------------------------------------------
+
+/** The menu for a right-click in the editor, with what its items do. */
+export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]; choose(id: string | null): void } {
+  const menu = new Menu()
+  if (target.beside && isProse(target.kind)) viewChoices(menu, target)
+  else if (target.kind === 'markdown') noteMenu(menu, target)
+  else if (target.kind === 'python' || target.kind === 'cpp') codeMenu(menu, target)
+  else if (target.kind === 'latex') latexMenu(menu, target)
+  else clipboard(menu, target.view)
+  return { items: menu.done(), choose: (id) => menu.run(id) }
+}
+
+/** Shows the menu for a right-click in the editor and carries out the item chosen. */
+export async function showEditorMenu(target: EditorMenuTarget): Promise<void> {
+  const { items, choose } = editorMenu(target)
+  if (items.length === 0) return
+  choose(await window.stemma.showContextMenu(items))
+}
+
+/**
+ * A right-click on the text puts the cursor where it was clicked, unless it
+ * was in the selection, so that the menu acts on the place clicked. The
+ * browser's own way, which selects a word on macOS, is kept from happening.
+ */
+export const rightClickPlacesCursor: Extension = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    if (event.button !== 2 || (event.target as HTMLElement | null)?.closest('input, textarea, select')) return false
+    // A table or formula shown typeset has already put the cursor at the place in its source.
+    if (event.defaultPrevented) return true
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+    event.preventDefault()
+    if (pos !== null && !view.state.selection.ranges.some((range) => range.from <= pos && pos <= range.to)) {
+      view.dispatch({ selection: EditorSelection.cursor(pos), userEvent: 'select.pointer' })
+    }
+    view.focus()
+    return true
+  }
+})

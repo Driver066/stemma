@@ -130,6 +130,81 @@ function wrap(state: EditorState, before: string, after: string): TransactionSpe
   return { ...spec, userEvent: 'input.format' }
 }
 
+/** Puts `before` and `after` around the selection, or takes them away: see `wrap`. */
+export function toggleWrap(state: EditorState, before: string, after: string): TransactionSpec {
+  return wrap(state, before, after)
+}
+
+/**
+ * Whether every selected stretch already has `before` and `after` around
+ * it, or at its own ends, so that the aid would take them away.
+ */
+export function isWrapped(state: EditorState, before: string, after: string): boolean {
+  return state.selection.ranges.every((range) => {
+    if (range.empty) return false
+    if (markerBefore(state, range.from, before) && markerAfter(state, range.to, after)) return true
+    const text = state.sliceDoc(range.from, range.to)
+    return (
+      text.length >= before.length + after.length &&
+      text.startsWith(before) &&
+      text.endsWith(after) &&
+      !longerRun(text.slice(before.length), before) &&
+      !longerRun([...text.slice(0, text.length - after.length)].reverse().join(''), after)
+    )
+  })
+}
+
+/** The marks of Markdown's inline styles, longest first. */
+const INLINE_MARKS = ['**', '__', '~~', '==', '*', '_', '`']
+
+/**
+ * Takes the inline styles off the selection: the marks around it and the
+ * pairs of marks inside it, as Obsidian's Clear formatting does.
+ */
+export function clearFormatting(state: EditorState): TransactionSpec | null {
+  if (state.selection.ranges.every((range) => range.empty)) return null
+  const spec = state.changeByRange((range: SelectionRange) => {
+    if (range.empty) return { range }
+    let from = range.from
+    let to = range.to
+    // Marks just outside the selection, as live preview hides them.
+    for (let found = true; found; ) {
+      found = false
+      for (const mark of INLINE_MARKS) {
+        if (markerBefore(state, from, mark) && markerAfter(state, to, mark)) {
+          from -= mark.length
+          to += mark.length
+          found = true
+          break
+        }
+      }
+    }
+    // Math keeps its stars and underscores.
+    const text = state
+      .sliceDoc(from, to)
+      .split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/)
+      .map((part, index) => (index % 2 === 1 ? part : unstyled(part)))
+      .join('')
+    return {
+      changes: { from, to, insert: text },
+      range: EditorSelection.range(from, from + text.length)
+    }
+  })
+  return { ...spec, userEvent: 'input.format' }
+}
+
+/** Text without the pairs of style marks in it. */
+function unstyled(text: string): string {
+  for (let before = ''; before !== text; ) {
+    before = text
+    text = text
+      .replace(/(\*\*|__|~~|==)(?=\S)([\s\S]*?\S)\1/g, '$2')
+      .replace(/(?<![*\w])([*_])(?=\S)([^*_\n]*?\S)\1(?![*\w])/g, '$2')
+      .replace(/`([^`\n]+)`/g, '$1')
+  }
+  return text
+}
+
 // ---------------------------------------------------------------------------
 // Whole lines
 // ---------------------------------------------------------------------------

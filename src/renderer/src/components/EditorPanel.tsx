@@ -27,6 +27,7 @@ import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
+import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
 import { attachments } from '../editor/attachments'
 import { isTexFile } from '../../../shared/latex'
 import { buildAfterSave, buildTex } from '../latex/builds'
@@ -80,6 +81,7 @@ function baseExtensions(): Extension[] {
     closeBrackets(),
     highlightSelectionMatches(),
     findBar(),
+    rightClickPlacesCursor,
     remeasureOnResize,
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
@@ -563,6 +565,18 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const applyFormat = useCallback((id: string) => {
     documentRef.current?.edit((state) => applyFormatById(state, id, kindRef.current))
   }, [])
+  /** The editor's own menu for a right-click on the text or beside it. */
+  const openMenu = (event: React.MouseEvent<HTMLDivElement>): void => {
+    const view = viewRef.current
+    const target = event.target as HTMLElement
+    // Fields, the find bar and tooltips keep the system's menu.
+    if (!view || event.defaultPrevented || target.closest('input, textarea, select, .cm-panels, .cm-tooltip')) return
+    event.preventDefault()
+    const beside = !view.contentDOM.contains(target)
+    if (beside) view.focus()
+    void showEditorMenu({ view, kind: kindRef.current, tabId: api.id, beside })
+  }
+
   const kind = fileKind(path)
   const barKind = kind === 'markdown' || kind === 'latex' ? kind : null
 
@@ -600,7 +614,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         </div>
       )}
       <div className="editor-body" hidden={load.kind === 'failed'}>
-        <div className="editor-host" ref={host} />
+        <div className="editor-host" ref={host} onContextMenu={openMenu} />
         {barKind && showFormatBar && load.kind === 'ready' && <FormatBar kind={barKind} onApply={applyFormat} />}
       </div>
     </div>
