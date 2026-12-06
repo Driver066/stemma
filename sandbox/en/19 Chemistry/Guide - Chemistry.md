@@ -18,6 +18,17 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 5. In a note, click the Chemistry button of the format bar, then Draw a Structure…: a new structure file is made, embedded where the cursor is and opened in the editor.
 6. If you have ChemDraw, copy a drawing there and paste it into a note: it is saved as a .cdx file where pasted pictures go, and drawn.
 
+## Calculations
+
+1. Open [[Calculations]]. It has `sigfigs: true` in its front matter, so Sig figs shows in the status bar and Evaluate Math keeps significant figures there.
+2. Put the cursor after each `=` of its first section and press Cmd/Ctrl+Shift+E: $n$ comes out as 0.494 mol, the pH with two decimal places, and $w/v$ with its uncertainty, in grams per litre.
+3. Click Sig figs in the status bar to turn it off, and evaluate again to see all the digits. Edit > Significant Figures in This Note turns it back on.
+4. The `ice` blocks are solved for equilibrium: the I, C and E rows, x, and the pH. Click one to change the starting amount or the constant, and watch the table follow.
+5. The `reagents` block works out how much of each reagent to use, and the yield. Change the mass of benzoic acid and the rest follows.
+6. The `calibration` block fits a line to the standards and reads the unknowns off it, with their uncertainties.
+7. In the format bar's Chemistry button, ICE Table, Reagent Table and Calibration Curve insert empty blocks to fill in. The formula library has packs for general, analytical and physical chemistry.
+8. The template Chemistry lab template, in 13 Organizing notes/Templates, turns significant figures on for the notes made from it.
+
 ## What is not checked
 
 - Organic steps, with reagents over the arrow and a compound of two or more carbons, are usually not balanced, so they are not checked.

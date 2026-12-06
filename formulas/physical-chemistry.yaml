@@ -1,0 +1,456 @@
+# Physical chemistry: thermodynamics and equilibrium, statistical
+# thermodynamics, kinetics and transport, and quantum chemistry and
+# spectroscopy, as in a year of physical chemistry.
+id: physical-chemistry
+name: { en: Physical Chemistry, zh: 物理化学 }
+formulas:
+  - id: compressibility
+    name: { en: Compressibility factor, zh: 压缩因子 }
+    aliases: [real gas, 实际气体, virial, 维里方程]
+    forms:
+      - latex: Z = \frac{P V_{m}}{R T}
+      - latex: Z = 1 + \frac{B}{V_{m}} + \frac{C}{V_{m}^{2}}
+        label: { en: virial expansion, zh: 维里展开 }
+    symbols:
+      Z: compressibility factor | 压缩因子 [1]
+      P: pressure | 压强 [Pa]
+      V_{m}: molar volume | 摩尔体积 [m^3/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      B: second virial coefficient | 第二维里系数 [m^3/mol]
+      C: third virial coefficient | 第三维里系数 [m^6/mol^2]
+
+  - id: reversible-work
+    name: { en: Work of an ideal gas, zh: 理想气体的功 }
+    aliases: [isothermal, 等温, reversible expansion, 可逆膨胀]
+    forms:
+      - latex: w = -\int_{V_{1}}^{V_{2}} P \, dV
+      - latex: w = -n R T \ln\frac{V_{2}}{V_{1}}
+        label: { en: reversible and isothermal, zh: 等温可逆 }
+    symbols:
+      w: work done on the gas | 外界对气体做的功 [J]
+      P: pressure | 压强 [Pa]
+      V: volume | 体积 [m^3]
+      n: amount of gas | 物质的量 [mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      V_{1}: volume before | 初态体积 [m^3]
+      V_{2}: volume after | 末态体积 [m^3]
+
+  - id: heat-capacities
+    name: { en: Heat capacities, zh: 热容 }
+    aliases: [Cp, Cv, enthalpy, 焓, internal energy, 内能]
+    forms:
+      - latex: C_{V} = \left(\frac{\partial U}{\partial T}\right)_{V}
+      - latex: C_{P} = \left(\frac{\partial H}{\partial T}\right)_{P}
+      - latex: C_{P,m} - C_{V,m} = R
+        label: { en: ideal gas, zh: 理想气体 }
+      - latex: H = U + P V
+        label: { en: enthalpy, zh: 焓 }
+    symbols:
+      C_{V}: heat capacity at constant volume | 定容热容 [J/K]
+      C_{P}: heat capacity at constant pressure | 定压热容 [J/K]
+      U: internal energy | 内能 [J]
+      H: enthalpy | 焓 [J]
+      T: temperature | 热力学温度 [K]
+      P: pressure | 压强 [Pa]
+      V: volume | 体积 [m^3]
+      C_{P,m}: molar heat capacity at constant pressure | 定压摩尔热容 [J/(mol*K)]
+      C_{V,m}: molar heat capacity at constant volume | 定容摩尔热容 [J/(mol*K)]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+
+  - id: adiabatic
+    name: { en: Reversible adiabatic change, zh: 可逆绝热过程 }
+    aliases: [adiabat, 绝热, heat capacity ratio, 热容比]
+    forms:
+      - latex: P_{1} V_{1}^{\gamma} = P_{2} V_{2}^{\gamma}
+      - latex: T_{1} V_{1}^{\gamma - 1} = T_{2} V_{2}^{\gamma - 1}
+      - latex: \gamma = \frac{C_{P,m}}{C_{V,m}}
+    symbols:
+      P_{1}: pressure before | 初态压强 [Pa]
+      V_{1}: volume before | 初态体积 [1]
+      P_{2}: pressure after | 末态压强 [Pa]
+      V_{2}: volume after | 末态体积 [1]
+      T_{1}: temperature before | 初态温度 [K]
+      T_{2}: temperature after | 末态温度 [K]
+      \gamma: heat capacity ratio | 热容比 [1]
+      C_{P,m}: molar heat capacity at constant pressure | 定压摩尔热容 [J/(mol*K)]
+      C_{V,m}: molar heat capacity at constant volume | 定容摩尔热容 [J/(mol*K)]
+
+  - id: entropy-changes
+    name: { en: Entropy changes, zh: 熵变 }
+    aliases: [Clausius, 克劳修斯, second law, 热力学第二定律]
+    forms:
+      - latex: dS = \frac{\delta q_{\mathrm{rev}}}{T}
+      - latex: \Delta S = n R \ln\frac{V_{2}}{V_{1}}
+        label: { en: isothermal ideal gas, zh: 理想气体等温 }
+      - latex: \Delta S = n C_{P,m} \ln\frac{T_{2}}{T_{1}}
+        label: { en: heating at constant pressure, zh: 等压升温 }
+      - latex: \Delta S = \frac{\Delta H_{\mathrm{trs}}}{T_{\mathrm{trs}}}
+        label: { en: phase transition, zh: 相变 }
+    symbols:
+      S: entropy | 熵 [J/K]
+      q_{\mathrm{rev}}: heat along a reversible path | 可逆过程的热 [J]
+      T: temperature | 热力学温度 [K]
+      \Delta S: change in entropy | 熵变 [J/K]
+      n: amount | 物质的量 [mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      V_{1}: volume before | 初态体积 [m^3]
+      V_{2}: volume after | 末态体积 [m^3]
+      C_{P,m}: molar heat capacity at constant pressure | 定压摩尔热容 [J/(mol*K)]
+      T_{1}: temperature before | 初态温度 [K]
+      T_{2}: temperature after | 末态温度 [K]
+      \Delta H_{\mathrm{trs}}: enthalpy of the transition | 相变焓 [J]
+      T_{\mathrm{trs}}: temperature of the transition | 相变温度 [K]
+
+  - id: fundamental-equations
+    name: { en: Fundamental equations of thermodynamics, zh: 热力学基本方程 }
+    aliases: [Helmholtz, 亥姆霍兹, Gibbs, 吉布斯, Legendre, 热力学函数]
+    forms:
+      - latex: dU = T \, dS - P \, dV
+      - latex: dH = T \, dS + V \, dP
+      - latex: dA = -S \, dT - P \, dV
+      - latex: dG = -S \, dT + V \, dP
+      - latex: A = U - T S, \quad G = H - T S
+        label: { en: Helmholtz and Gibbs energies, zh: 亥姆霍兹和吉布斯自由能 }
+    symbols:
+      U: internal energy | 内能 [J]
+      H: enthalpy | 焓 [J]
+      A: Helmholtz energy | 亥姆霍兹自由能 [J]
+      G: Gibbs energy | 吉布斯自由能 [J]
+      T: temperature | 热力学温度 [K]
+      S: entropy | 熵 [J/K]
+      P: pressure | 压强 [Pa]
+      V: volume | 体积 [m^3]
+
+  - id: maxwell-relations
+    name: { en: Maxwell relations, zh: 麦克斯韦关系式 }
+    aliases: [partial derivatives, 偏导数]
+    forms:
+      - latex: \left(\frac{\partial T}{\partial V}\right)_{S} = -\left(\frac{\partial P}{\partial S}\right)_{V}
+      - latex: \left(\frac{\partial T}{\partial P}\right)_{S} = \left(\frac{\partial V}{\partial S}\right)_{P}
+      - latex: \left(\frac{\partial S}{\partial V}\right)_{T} = \left(\frac{\partial P}{\partial T}\right)_{V}
+      - latex: \left(\frac{\partial S}{\partial P}\right)_{T} = -\left(\frac{\partial V}{\partial T}\right)_{P}
+    symbols:
+      T: temperature | 热力学温度 [K]
+      V: volume | 体积 [m^3]
+      S: entropy | 熵 [J/K]
+      P: pressure | 压强 [Pa]
+
+  - id: gibbs-helmholtz
+    name: { en: Gibbs–Helmholtz equation, zh: 吉布斯-亥姆霍兹方程 }
+    aliases: [temperature dependence of G, G 随温度变化]
+    latex: \left(\frac{\partial (G/T)}{\partial T}\right)_{P} = -\frac{H}{T^{2}}
+    symbols:
+      G: Gibbs energy | 吉布斯自由能 [J]
+      T: temperature | 热力学温度 [K]
+      H: enthalpy | 焓 [J]
+
+  - id: chemical-potential
+    name: { en: Chemical potential, zh: 化学势 }
+    aliases: [partial molar Gibbs energy, 偏摩尔吉布斯自由能, fugacity, 逸度, ideal solution, 理想溶液]
+    forms:
+      - latex: \mu = \mu^{\circ} + R T \ln\frac{P}{P^{\circ}}
+        label: { en: ideal gas, zh: 理想气体 }
+      - latex: \mu_{A} = \mu_{A}^{*} + R T \ln x_{A}
+        label: { en: ideal solution, zh: 理想溶液 }
+    symbols:
+      \mu: chemical potential | 化学势 [J/mol]
+      \mu^{\circ}: standard chemical potential | 标准化学势 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      P: pressure | 压强 [Pa]
+      P^{\circ}: standard pressure | 标准压强 = 1e5 [Pa]
+      \mu_{A}: chemical potential of A | A 的化学势 [J/mol]
+      \mu_{A}^{*}: chemical potential of pure A | 纯 A 的化学势 [J/mol]
+      x_{A}: mole fraction of A | A 的摩尔分数 [1]
+
+  - id: van-t-hoff
+    name: { en: Van 't Hoff equation, zh: 范特霍夫方程 }
+    aliases: [equilibrium and temperature, 平衡常数与温度]
+    forms:
+      - latex: \Delta_{r} G^{\circ} = -R T \ln K
+      - latex: \ln\frac{K_{2}}{K_{1}} = -\frac{\Delta_{r} H^{\circ}}{R}\left(\frac{1}{T_{2}} - \frac{1}{T_{1}}\right)
+        label: { en: at two temperatures, zh: 两个温度 }
+    symbols:
+      \Delta_{r} G^{\circ}: standard Gibbs energy of reaction | 标准摩尔反应吉布斯自由能 [J/mol]
+      \Delta_{r} H^{\circ}: standard enthalpy of reaction | 标准摩尔反应焓 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      K: equilibrium constant | 平衡常数 [1]
+      K_{1}: constant at T₁ | T₁ 时的平衡常数 [1]
+      K_{2}: constant at T₂ | T₂ 时的平衡常数 [1]
+      T_{1}: temperature 1 | 温度 1 [K]
+      T_{2}: temperature 2 | 温度 2 [K]
+
+  - id: clapeyron
+    name: { en: Clapeyron equation, zh: 克拉珀龙方程 }
+    aliases: [phase boundary, 相界线, phase diagram, 相图]
+    latex: \frac{dP}{dT} = \frac{\Delta_{\mathrm{trs}} H}{T \Delta_{\mathrm{trs}} V}
+    symbols:
+      P: pressure | 压强 [Pa]
+      T: temperature | 热力学温度 [K]
+      \Delta_{\mathrm{trs}} H: molar enthalpy of the transition | 摩尔相变焓 [J/mol]
+      \Delta_{\mathrm{trs}} V: molar volume change of the transition | 摩尔相变体积变化 [m^3/mol]
+
+  - id: phase-rule
+    name: { en: Gibbs phase rule, zh: 相律 }
+    aliases: [degrees of freedom, 自由度]
+    latex: F = C - P + 2
+    symbols:
+      F: degrees of freedom | 自由度 [1]
+      C: number of components | 组分数 [1]
+      P: number of phases | 相数 [1]
+
+  - id: debye-huckel-limiting
+    name: { en: Debye–Hückel limiting law, zh: 德拜-休克尔极限定律 }
+    aliases: [activity coefficient, 活度系数, ionic strength, 离子强度]
+    latex: \log \gamma_{\pm} = -0.509 \, |z_{+} z_{-}| \sqrt{I}
+    symbols:
+      \gamma_{\pm}: mean activity coefficient | 平均活度系数
+      z_{+}: charge of the cation | 阳离子电荷数
+      z_{-}: charge of the anion | 阴离子电荷数
+      I: ionic strength in mol/kg | 离子强度（mol/kg）
+    note:
+      en: In water at 25 °C, for dilute solutions.
+      zh: 25 °C 水溶液，稀溶液适用。
+
+  - id: boltzmann-distribution
+    name: { en: Boltzmann distribution, zh: 玻尔兹曼分布 }
+    aliases: [partition function, 配分函数, population, 布居]
+    forms:
+      - latex: \frac{N_{i}}{N} = \frac{g_{i} e^{-\varepsilon_{i}/(k_{B} T)}}{q}
+      - latex: q = \sum_{i} g_{i} e^{-\varepsilon_{i}/(k_{B} T)}
+        label: { en: partition function, zh: 配分函数 }
+    symbols:
+      N_{i}: molecules in level i | 第 i 能级的分子数
+      N: all molecules | 总分子数
+      g_{i}: degeneracy of level i | 第 i 能级的简并度
+      \varepsilon_{i}: energy of level i | 第 i 能级的能量
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23
+      T: temperature | 热力学温度
+      q: molecular partition function | 分子配分函数
+
+  - id: thermodynamics-from-q
+    name: { en: Thermodynamic functions from the partition function, zh: 由配分函数求热力学函数 }
+    aliases: [statistical thermodynamics, 统计热力学, canonical, 正则系综]
+    forms:
+      - latex: U - U(0) = -\left(\frac{\partial \ln Q}{\partial \beta}\right)_{V}
+      - latex: S = k_{B} \ln Q + \frac{U - U(0)}{T}
+      - latex: A - A(0) = -k_{B} T \ln Q
+      - latex: Q = \frac{q^{N}}{N!}
+        label: { en: indistinguishable molecules, zh: 不可区分的分子 }
+    symbols:
+      U: internal energy | 内能
+      Q: canonical partition function | 正则配分函数
+      \beta: 1/(k_B T) | 1/(k_B T)
+      S: entropy | 熵
+      k_{B}: Boltzmann constant | 玻尔兹曼常量
+      T: temperature | 热力学温度
+      A: Helmholtz energy | 亥姆霍兹自由能
+      q: molecular partition function | 分子配分函数
+      N: number of molecules | 分子数
+
+  - id: translational-partition-function
+    name: { en: Translational partition function, zh: 平动配分函数 }
+    aliases: [thermal wavelength, 热波长, de Broglie]
+    forms:
+      - latex: q_{\mathrm{trans}} = \frac{V}{\Lambda^{3}}
+      - latex: \Lambda = \frac{h}{\sqrt{2 \pi m k_{B} T}}
+        label: { en: thermal wavelength, zh: 热波长 }
+    symbols:
+      q_{\mathrm{trans}}: translational partition function | 平动配分函数 [1]
+      V: volume | 体积 [m^3]
+      \Lambda: thermal wavelength | 热波长 [m]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      m: mass of a molecule | 分子质量 [kg]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      T: temperature | 热力学温度 [K]
+
+  - id: kinetic-theory
+    name: { en: Kinetic theory of gases, zh: 气体分子运动论 }
+    aliases: [mean speed, 平均速率, mean free path, 平均自由程, collision frequency, 碰撞频率]
+    forms:
+      - latex: \bar{c} = \sqrt{\frac{8 R T}{\pi M}}
+        label: { en: mean speed, zh: 平均速率 }
+      - latex: \lambda = \frac{k_{B} T}{\sqrt{2} \sigma P}
+        label: { en: mean free path, zh: 平均自由程 }
+    symbols:
+      \bar{c}: mean speed | 平均速率 [m/s]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      M: molar mass | 摩尔质量 [kg/mol]
+      \lambda: mean free path | 平均自由程 [m]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      \sigma: collision cross-section | 碰撞截面 [m^2]
+      P: pressure | 压强 [Pa]
+
+  - id: diffusion
+    name: { en: Diffusion, zh: 扩散 }
+    aliases: [Fick, 菲克定律, random walk, 无规行走, Einstein–Smoluchowski]
+    forms:
+      - latex: J = -D \frac{dc}{dx}
+        label: { en: Fick's first law, zh: 菲克第一定律 }
+      - latex: \langle x^{2} \rangle = 2 D t
+        label: { en: in one dimension, zh: 一维 }
+    symbols:
+      J: flux | 通量 [mol/(m^2*s)]
+      D: diffusion coefficient | 扩散系数 [m^2/s]
+      c: concentration | 浓度 [mol/m^3]
+      x: position | 位置 [m]
+      t: time | 时间 [s]
+
+  - id: eyring
+    name: { en: Eyring equation, zh: 艾林方程 }
+    aliases: [transition state theory, 过渡态理论, activated complex, 活化络合物]
+    latex: k = \frac{k_{B} T}{h} e^{-\Delta^{\ddagger} G/(R T)}
+    symbols:
+      k: rate constant | 速率常数 [1/s]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      T: temperature | 热力学温度 [K]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      \Delta^{\ddagger} G: Gibbs energy of activation | 活化吉布斯自由能 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+
+  - id: steady-state
+    name: { en: Michaelis–Menten kinetics, zh: 米氏动力学 }
+    aliases: [enzyme, 酶, steady-state approximation, 稳态近似, Lineweaver–Burk]
+    forms:
+      - latex: v = \frac{v_{\max} [\mathrm{S}]}{K_{M} + [\mathrm{S}]}
+      - latex: \frac{1}{v} = \frac{K_{M}}{v_{\max}} \frac{1}{[\mathrm{S}]} + \frac{1}{v_{\max}}
+        label: { en: Lineweaver–Burk, zh: 双倒数作图 }
+    symbols:
+      v: rate | 反应速率 [mol/(L*s)]
+      v_{\max}: largest rate | 最大速率 [mol/(L*s)]
+      '[\mathrm{S}]': substrate concentration | 底物浓度 [mol/L]
+      K_{M}: Michaelis constant | 米氏常数 [mol/L]
+
+  - id: schrodinger
+    name: { en: Schrödinger equation, zh: 薛定谔方程 }
+    aliases: [Hamiltonian, 哈密顿算符, wavefunction, 波函数, eigenvalue, 本征值]
+    forms:
+      - latex: \hat{H} \psi = E \psi
+      - latex: -\frac{\hbar^{2}}{2 m} \frac{d^{2} \psi}{dx^{2}} + V(x) \psi = E \psi
+        label: { en: one dimension, zh: 一维 }
+    symbols:
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \psi: wavefunction | 波函数
+      E: energy | 能量
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+      m: mass | 质量
+      V: potential energy | 势能
+
+  - id: expectation-value
+    name: { en: Expectation value and normalization, zh: 期望值和归一化 }
+    aliases: [average value, 平均值, operator, 算符, normalization, 归一化]
+    forms:
+      - latex: \langle A \rangle = \int \psi^{*} \hat{A} \psi \, d\tau
+      - latex: \int \psi^{*} \psi \, d\tau = 1
+        label: { en: normalized, zh: 归一化 }
+      - latex: '[\hat{x}, \hat{p}] = i \hbar'
+        label: { en: commutator, zh: 对易子 }
+    symbols:
+      A: observable | 可观测量
+      \psi: wavefunction | 波函数
+      \hat{A}: its operator | 对应的算符
+      \tau: all coordinates | 全部坐标
+      \hat{x}: position operator | 位置算符
+      \hat{p}: momentum operator | 动量算符
+      \hbar: reduced Planck constant | 约化普朗克常量
+
+  - id: particle-in-a-box
+    name: { en: Particle in a box, zh: 一维势箱 }
+    aliases: [infinite square well, 无限深方势阱, conjugated polyene, 共轭多烯]
+    forms:
+      - latex: E_{n} = \frac{n^{2} h^{2}}{8 m L^{2}}
+      - latex: \psi_{n}(x) = \sqrt{\frac{2}{L}} \sin\frac{n \pi x}{L}
+        label: { en: wavefunctions, zh: 波函数 }
+    symbols:
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      n: quantum number, 1, 2, 3, … | 量子数，1、2、3… [1]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      m: mass | 质量 [kg]
+      L: length of the box | 势箱长度 [m]
+      \psi_{n}: wavefunction | 波函数
+      x: position | 位置
+
+  - id: harmonic-oscillator
+    name: { en: Harmonic oscillator, zh: 谐振子 }
+    aliases: [vibration, 振动, IR, 红外, reduced mass, 折合质量]
+    forms:
+      - latex: E_{v} = \left(v + \frac{1}{2}\right) h \nu
+      - latex: \nu = \frac{1}{2\pi} \sqrt{\frac{k}{\mu}}
+        label: { en: frequency, zh: 频率 }
+      - latex: \tilde{\nu} = \frac{1}{2\pi c} \sqrt{\frac{k}{\mu}}
+        label: { en: wavenumber, zh: 波数 }
+      - latex: \mu = \frac{m_{1} m_{2}}{m_{1} + m_{2}}
+        label: { en: reduced mass, zh: 折合质量 }
+    symbols:
+      E_{v}: energy of level v | 振动能级 v 的能量 [J]
+      v: vibrational quantum number | 振动量子数 [1]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      \nu: frequency | 频率 [1/s]
+      k: force constant | 力常数 [N/m]
+      \mu: reduced mass | 折合质量 [kg]
+      \tilde{\nu}: wavenumber | 波数 [1/m]
+      c: speed of light | 光速 = 2.99792458e8 [m/s]
+      m_{1}: mass of atom 1 | 原子 1 的质量 [kg]
+      m_{2}: mass of atom 2 | 原子 2 的质量 [kg]
+
+  - id: rigid-rotor
+    name: { en: Rigid rotor, zh: 刚性转子 }
+    aliases: [rotation, 转动, microwave, 微波, rotational constant, 转动常数, moment of inertia, 转动惯量]
+    forms:
+      - latex: E_{J} = \frac{\hbar^{2}}{2 I} J(J + 1)
+      - latex: I = \mu r^{2}
+        label: { en: diatomic, zh: 双原子分子 }
+      - latex: \tilde{B} = \frac{h}{8 \pi^{2} c I}
+        label: { en: rotational constant, zh: 转动常数 }
+    symbols:
+      E_{J}: energy of level J | 转动能级 J 的能量 [J]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      I: moment of inertia | 转动惯量 [kg*m^2]
+      J: rotational quantum number | 转动量子数 [1]
+      \mu: reduced mass | 折合质量 [kg]
+      r: bond length | 键长 [m]
+      \tilde{B}: rotational constant | 转动常数 [1/m]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      c: speed of light | 光速 = 2.99792458e8 [m/s]
+    note:
+      en: Transitions go J → J + 1, at 2B̃(J + 1).
+      zh: 跃迁 J → J + 1，谱线在 2B̃(J + 1)。
+
+  - id: hydrogen-atom
+    name: { en: Hydrogen-like atom, zh: 类氢原子 }
+    aliases: [atomic orbitals, 原子轨道, quantum numbers, 量子数, Bohr radius, 玻尔半径]
+    forms:
+      - latex: E_{n} = -\frac{Z^{2} \mu e^{4}}{8 \varepsilon_{0}^{2} h^{2} n^{2}}
+      - latex: a_{0} = \frac{4 \pi \varepsilon_{0} \hbar^{2}}{m_{e} e^{2}}
+        label: { en: Bohr radius, zh: 玻尔半径 }
+    symbols:
+      E_{n}: energy of level n | 第 n 能级的能量 [J]
+      Z: nuclear charge | 核电荷数 [1]
+      \mu: reduced mass of electron and nucleus | 电子与核的折合质量 [kg]
+      e: elementary charge | 元电荷 = 1.602176634e-19 [C]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常量 = 8.8541878128e-12 [C^2/(N*m^2)]
+      h: Planck constant | 普朗克常量 = 6.62607015e-34 [J*s]
+      n: principal quantum number | 主量子数 [1]
+      a_{0}: Bohr radius | 玻尔半径 [m]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      m_{e}: mass of the electron | 电子质量 = 9.1093837015e-31 [kg]
+
+  - id: variational-principle
+    name: { en: Variation principle, zh: 变分原理 }
+    aliases: [trial function, 试探函数, linear combination, 线性组合, Hückel, 休克尔]
+    forms:
+      - latex: E_{\mathrm{trial}} = \frac{\int \phi^{*} \hat{H} \phi \, d\tau}{\int \phi^{*} \phi \, d\tau} \ge E_{0}
+      - latex: \det(H_{ij} - E S_{ij}) = 0
+        label: { en: secular determinant, zh: 久期行列式 }
+    symbols:
+      E_{\mathrm{trial}}: energy of the trial function | 试探函数的能量
+      \phi: trial function | 试探函数
+      \hat{H}: Hamiltonian | 哈密顿算符
+      E_{0}: true ground-state energy | 真实基态能量
+      H_{ij}: Hamiltonian matrix element | 哈密顿矩阵元
+      E: energy | 能量
+      S_{ij}: overlap integral | 重叠积分

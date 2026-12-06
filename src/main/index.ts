@@ -1042,6 +1042,10 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('evaluate-math')
         },
         {
+          label: t('menu.sigfigs'),
+          click: () => sendMenuCommand('toggle-sigfigs')
+        },
+        {
           label: t('menu.symbolic'),
           submenu: [
             { label: t('menu.symbolic.simplify'), accelerator: 'CmdOrCtrl+Alt+E', click: () => sendMenuCommand('symbolic-simplify') },

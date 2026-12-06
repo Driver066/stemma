@@ -11,6 +11,7 @@ import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
+import { t } from '../i18n'
 
 /**
  * More of a note shown as it reads in live preview, as Obsidian shows it:
@@ -215,7 +216,8 @@ class TableWidget extends WidgetType {
       notePath: this.note,
       files: workspaceFiles(),
       calloutLook,
-      calloutTitle: defaultTitle
+      calloutTitle: defaultTitle,
+      translate: t
     })
     void fillStructures(holder, fileVersion).then(() => view.requestMeasure())
     editOnPress(view, holder, (event) => {

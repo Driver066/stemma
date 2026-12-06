@@ -80,6 +80,16 @@ A `` ```plot `` block draws what you write in it, as you would write it in math:
 - See any molecule in 3D: its shape is worked out from bond lengths and angles and a force field, to turn with the mouse.
 - Paste from ChemDraw: the drawing is saved as a `.cdx` file and embedded.
 
+### Chemistry homework, worked out
+
+![A lab note with a reagent table filled in from equivalents, and an ICE table solved for the pH of acetic acid](docs/images/en/chemistry-calculations.png)
+
+- Turn on significant figures for a note, and Evaluate Math keeps them as chemistry courses count them, logarithms and pH included. Values written with `\pm` carry their uncertainty through. Results stay in grams and litres.
+- A `` ```reagents `` block is the reagent table of a lab notebook: give the formulas, one amount and the equivalents, and the molar masses, mmol, masses, volumes and yield are worked out.
+- An `` ```ice `` block solves an equilibrium exactly, with its I, C and E rows, x and the pH.
+- A `` ```calibration `` block fits standards to a line and reads unknowns off it, with their uncertainties and a plot.
+- Formula packs for general chemistry 1 and 2, analytical chemistry and physical chemistry.
+
 ### Run code next to your notes
 
 ![A Python file run from the editor, with its output in the panel below](docs/images/en/code.png)

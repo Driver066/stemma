@@ -20,6 +20,7 @@ import type { FileKind } from './languages'
 import { modeOf, setMode } from './modes'
 import { contextAt } from './snippets/context'
 import { inTableRow, tableEdit } from './tableCommands'
+import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { followLinkAt, linkNodeAt } from './wikiLinks'
 
 /**
@@ -217,6 +218,9 @@ function noteContext(menu: Menu, view: EditorView): void {
   const context = contextAt(state, head)
   if (context.math) {
     menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: 'CmdOrCtrl+Shift+E' })
+    menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
+      checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
+    })
     menu.submenu(t('menu.symbolic'), symbolic)
   }
 

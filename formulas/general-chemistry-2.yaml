@@ -1,0 +1,356 @@
+# General Chemistry II: intermolecular forces and solutions, kinetics,
+# equilibrium, acids and bases, solubility, thermodynamics, electrochemistry
+# and nuclear chemistry, as in the second semester of most general chemistry
+# courses. Concentrations in brackets are in mol/L, taken without their unit
+# where they go into an equilibrium constant or a logarithm.
+id: general-chemistry-2
+name: { en: General Chemistry II, zh: 普通化学二 }
+formulas:
+  - id: clausius-clapeyron
+    name: { en: Clausius–Clapeyron equation, zh: 克劳修斯-克拉珀龙方程 }
+    aliases: [vapor pressure, 蒸气压, heat of vaporization, 汽化热]
+    latex: \ln\frac{P_{2}}{P_{1}} = -\frac{\Delta H_{\mathrm{vap}}}{R}\left(\frac{1}{T_{2}} - \frac{1}{T_{1}}\right)
+    symbols:
+      P_{1}: vapor pressure at T₁ | T₁ 时的蒸气压 [atm]
+      P_{2}: vapor pressure at T₂ | T₂ 时的蒸气压 [atm]
+      \Delta H_{\mathrm{vap}}: enthalpy of vaporization | 摩尔汽化焓 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T_{1}: temperature 1 | 温度 1 [K]
+      T_{2}: temperature 2 | 温度 2 [K]
+
+  - id: molality
+    name: { en: Molality and mole fraction, zh: 质量摩尔浓度和摩尔分数 }
+    aliases: [molal, 质量摩尔浓度, mole fraction, 摩尔分数]
+    forms:
+      - latex: b = \frac{n_{\mathrm{solute}}}{m_{\mathrm{solvent}}}
+      - latex: x_{A} = \frac{n_{A}}{n_{\mathrm{total}}}
+        label: { en: mole fraction, zh: 摩尔分数 }
+    symbols:
+      b: molality | 质量摩尔浓度 [mol/kg]
+      n_{\mathrm{solute}}: amount of solute | 溶质的物质的量 [mol]
+      m_{\mathrm{solvent}}: mass of solvent | 溶剂质量 [kg]
+      x_{A}: mole fraction of A | A 的摩尔分数 [1]
+      n_{A}: amount of A | A 的物质的量 [mol]
+      n_{\mathrm{total}}: total amount | 总物质的量 [mol]
+    note:
+      en: Molality is often written m; here b, so as not to mix it with mass.
+      zh: 质量摩尔浓度常写作 m，这里用 b，免得和质量混淆。
+
+  - id: raoult
+    name: { en: Raoult's law, zh: 拉乌尔定律 }
+    aliases: [vapor pressure lowering, 蒸气压下降]
+    latex: P_{A} = x_{A} P^{\circ}_{A}
+    symbols:
+      P_{A}: vapor pressure of A over the solution | 溶液上方 A 的蒸气压 [atm]
+      x_{A}: mole fraction of A | A 的摩尔分数 [1]
+      P^{\circ}_{A}: vapor pressure of pure A | 纯 A 的蒸气压 [atm]
+
+  - id: henry
+    name: { en: Henry's law, zh: 亨利定律 }
+    aliases: [gas solubility, 气体溶解度]
+    latex: S_{g} = k_{H} P_{g}
+    symbols:
+      S_{g}: solubility of the gas | 气体的溶解度 [mol/L]
+      k_{H}: Henry's law constant | 亨利常数 [mol/(L*atm)]
+      P_{g}: partial pressure of the gas | 气体分压 [atm]
+
+  - id: colligative
+    name: { en: Boiling point elevation and freezing point depression, zh: 沸点升高和凝固点降低 }
+    aliases: [colligative properties, 依数性, van 't Hoff factor, 范特霍夫因子]
+    forms:
+      - latex: \Delta T_{b} = i K_{b} b
+        label: { en: boiling point rises, zh: 沸点升高 }
+      - latex: \Delta T_{f} = i K_{f} b
+        label: { en: freezing point falls, zh: 凝固点降低 }
+    symbols:
+      \Delta T_{b}: rise in boiling point | 沸点升高值 [K]
+      \Delta T_{f}: fall in freezing point | 凝固点降低值 [K]
+      i: van 't Hoff factor | 范特霍夫因子 [1]
+      K_{b}: boiling point constant | 沸点升高常数 [K*kg/mol]
+      K_{f}: freezing point constant | 凝固点降低常数 [K*kg/mol]
+      b: molality | 质量摩尔浓度 [mol/kg]
+    note:
+      en: For water, K_b = 0.512 and K_f = 1.86 °C·kg/mol.
+      zh: 水的 K_b = 0.512，K_f = 1.86 °C·kg/mol。
+
+  - id: osmotic-pressure
+    name: { en: Osmotic pressure, zh: 渗透压 }
+    aliases: [osmosis, 渗透]
+    latex: \Pi = i c R T
+    symbols:
+      \Pi: osmotic pressure | 渗透压 [atm]
+      i: van 't Hoff factor | 范特霍夫因子 [1]
+      c: molarity | 物质的量浓度 [mol/L]
+      R: gas constant | 摩尔气体常数 = 0.082057 [L*atm/(mol*K)]
+      T: temperature | 热力学温度 [K]
+
+  - id: rate-law
+    name: { en: Rate law, zh: 速率方程 }
+    aliases: [rate constant, 速率常数, reaction order, 反应级数]
+    latex: \text{rate} = k [\mathrm{A}]^{m} [\mathrm{B}]^{n}
+    symbols:
+      k: rate constant | 速率常数
+      '[\mathrm{A}]': concentration of A | A 的浓度
+      '[\mathrm{B}]': concentration of B | B 的浓度
+      m: order in A | 对 A 的级数
+      n: order in B | 对 B 的级数
+    note:
+      en: The orders come from experiment, not from the coefficients of the overall equation.
+      zh: 级数由实验确定，不由总反应方程式的系数决定。
+
+  - id: zero-order
+    name: { en: Zero-order reaction, zh: 零级反应 }
+    aliases: [integrated rate law, 积分速率方程]
+    forms:
+      - latex: '[\mathrm{A}]_{t} = -k t + [\mathrm{A}]_{0}'
+      - latex: t_{1/2} = \frac{[\mathrm{A}]_{0}}{2 k}
+        label: { en: half-life, zh: 半衰期 }
+    symbols:
+      '[\mathrm{A}]_{t}': concentration at time t | t 时刻的浓度 [mol/L]
+      '[\mathrm{A}]_{0}': concentration at the start | 初始浓度 [mol/L]
+      k: rate constant | 速率常数 [mol/(L*s)]
+      t: time | 时间 [s]
+      t_{1/2}: half-life | 半衰期 [s]
+
+  - id: first-order
+    name: { en: First-order reaction, zh: 一级反应 }
+    aliases: [integrated rate law, 积分速率方程, half-life, 半衰期]
+    forms:
+      - latex: \ln [\mathrm{A}]_{t} = -k t + \ln [\mathrm{A}]_{0}
+      - latex: t_{1/2} = \frac{\ln 2}{k}
+        label: { en: half-life, zh: 半衰期 }
+    symbols:
+      '[\mathrm{A}]_{t}': concentration at time t | t 时刻的浓度
+      '[\mathrm{A}]_{0}': concentration at the start | 初始浓度
+      k: rate constant | 速率常数 [1/s]
+      t: time | 时间 [s]
+      t_{1/2}: half-life | 半衰期 [s]
+
+  - id: second-order
+    name: { en: Second-order reaction, zh: 二级反应 }
+    aliases: [integrated rate law, 积分速率方程]
+    forms:
+      - latex: \frac{1}{[\mathrm{A}]_{t}} = k t + \frac{1}{[\mathrm{A}]_{0}}
+      - latex: t_{1/2} = \frac{1}{k [\mathrm{A}]_{0}}
+        label: { en: half-life, zh: 半衰期 }
+    symbols:
+      '[\mathrm{A}]_{t}': concentration at time t | t 时刻的浓度 [mol/L]
+      '[\mathrm{A}]_{0}': concentration at the start | 初始浓度 [mol/L]
+      k: rate constant | 速率常数 [L/(mol*s)]
+      t: time | 时间 [s]
+      t_{1/2}: half-life | 半衰期 [s]
+
+  - id: arrhenius
+    name: { en: Arrhenius equation, zh: 阿伦尼乌斯方程 }
+    aliases: [activation energy, 活化能, temperature dependence, 温度对速率的影响]
+    forms:
+      - latex: k = A e^{-E_{a}/(R T)}
+      - latex: \ln\frac{k_{2}}{k_{1}} = \frac{E_{a}}{R}\left(\frac{1}{T_{1}} - \frac{1}{T_{2}}\right)
+        label: { en: at two temperatures, zh: 两个温度 }
+    symbols:
+      k: rate constant | 速率常数 [1/s]
+      A: frequency factor | 指前因子 [1/s]
+      E_{a}: activation energy | 活化能 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      k_{1}: rate constant at T₁ | T₁ 时的速率常数 [1/s]
+      k_{2}: rate constant at T₂ | T₂ 时的速率常数 [1/s]
+      T_{1}: temperature 1 | 温度 1 [K]
+      T_{2}: temperature 2 | 温度 2 [K]
+
+  - id: equilibrium-constant
+    name: { en: Equilibrium constant, zh: 平衡常数 }
+    aliases: [law of mass action, 质量作用定律, Kc, Kp, reaction quotient, 反应商]
+    forms:
+      - latex: K_{c} = \frac{[\mathrm{C}]^{c} [\mathrm{D}]^{d}}{[\mathrm{A}]^{a} [\mathrm{B}]^{b}}
+        label: { en: for aA + bB ⇌ cC + dD, zh: 对 aA + bB ⇌ cC + dD }
+      - latex: K_{p} = K_{c} (R T)^{\Delta n}
+        label: { en: in pressures, zh: 用分压表示 }
+    symbols:
+      K_{c}: equilibrium constant in concentrations | 浓度平衡常数
+      K_{p}: equilibrium constant in pressures | 压力平衡常数
+      R: gas constant | 摩尔气体常数 = 0.082057
+      T: temperature in K | 热力学温度（K）
+      \Delta n: moles of gas, products minus reactants | 气体产物与反应物的计量数之差
+    note:
+      en: Pure solids and liquids are left out. Q is written the same way with concentrations that are not at equilibrium; Q < K goes forward.
+      zh: 纯固体和纯液体不写入。反应商 Q 写法相同，用非平衡浓度；Q < K 时正向进行。
+
+  - id: ph
+    name: { en: pH and pOH, zh: pH 和 pOH }
+    aliases: [acidity, 酸度, pH scale, 水的离子积, Kw]
+    forms:
+      - latex: \mathrm{pH} = -\log [\mathrm{H^{+}}]
+      - latex: \mathrm{pOH} = -\log [\mathrm{OH^{-}}]
+      - latex: \mathrm{pH} + \mathrm{pOH} = 14.00
+        label: { en: at 25 °C, zh: 25 °C 时 }
+      - latex: K_{w} = [\mathrm{H^{+}}][\mathrm{OH^{-}}] = 1.0 \times 10^{-14}
+        label: { en: at 25 °C, zh: 25 °C 时 }
+    symbols:
+      '[\mathrm{H^{+}}]': concentration of H⁺ in mol/L | H⁺ 浓度（mol/L）
+      '[\mathrm{OH^{-}}]': concentration of OH⁻ in mol/L | OH⁻ 浓度（mol/L）
+      K_{w}: ion product of water | 水的离子积
+
+  - id: ka-kb
+    name: { en: Acid and base dissociation constants, zh: 酸碱解离常数 }
+    aliases: [Ka, Kb, pKa, 电离常数, weak acid, 弱酸, conjugate, 共轭]
+    forms:
+      - latex: K_{a} = \frac{[\mathrm{H^{+}}][\mathrm{A^{-}}]}{[\mathrm{HA}]}
+      - latex: K_{a} K_{b} = K_{w}
+        label: { en: conjugate pair, zh: 共轭酸碱对 }
+      - latex: \mathrm{p}K_{a} = -\log K_{a}
+    symbols:
+      K_{a}: acid dissociation constant | 酸解离常数
+      K_{b}: base dissociation constant of the conjugate base | 共轭碱的碱解离常数
+      K_{w}: ion product of water | 水的离子积 = 1.0e-14
+      '[\mathrm{H^{+}}]': concentration of H⁺ | H⁺ 浓度
+      '[\mathrm{A^{-}}]': concentration of the conjugate base | 共轭碱浓度
+      '[\mathrm{HA}]': concentration of the acid | 酸的浓度
+    note:
+      en: For a weak acid with Ka small against its concentration c, [H⁺] ≈ √(Ka c). An ICE table works it out in full.
+      zh: 弱酸的 Ka 相对浓度 c 很小时，[H⁺] ≈ √(Ka c)。用 ICE 表可以完整算出。
+
+  - id: henderson-hasselbalch
+    name: { en: Henderson–Hasselbalch equation, zh: 亨德森-哈塞尔巴尔赫方程 }
+    aliases: [buffer, 缓冲溶液, 缓冲方程]
+    latex: \mathrm{pH} = \mathrm{p}K_{a} + \log\frac{[\mathrm{A^{-}}]}{[\mathrm{HA}]}
+    symbols:
+      '[\mathrm{A^{-}}]': concentration of the conjugate base | 共轭碱浓度
+      '[\mathrm{HA}]': concentration of the weak acid | 弱酸浓度
+
+  - id: percent-ionization
+    name: { en: Percent ionization, zh: 电离度 }
+    aliases: [degree of dissociation, 解离度]
+    latex: \text{ionized} = \frac{[\mathrm{H^{+}}]_{\mathrm{eq}}}{[\mathrm{HA}]_{0}} \times 100\%
+    symbols:
+      '[\mathrm{H^{+}}]_{\mathrm{eq}}': concentration of H⁺ at equilibrium | 平衡时 H⁺ 浓度 [mol/L]
+      '[\mathrm{HA}]_{0}': concentration of the acid put in | 酸的起始浓度 [mol/L]
+
+  - id: solubility-product
+    name: { en: Solubility product, zh: 溶度积 }
+    aliases: [Ksp, molar solubility, 摩尔溶解度, precipitation, 沉淀]
+    forms:
+      - latex: K_{sp} = [\mathrm{M}^{n+}]^{x} [\mathrm{X}^{m-}]^{y}
+        label: { en: for MₓXᵧ, zh: 对 MₓXᵧ }
+      - latex: K_{sp} = s^{2}
+        label: { en: 1:1 salt, zh: 1:1 型盐 }
+      - latex: K_{sp} = 4 s^{3}
+        label: { en: 1:2 salt such as CaF₂, zh: 1:2 型盐，如 CaF₂ }
+    symbols:
+      K_{sp}: solubility product | 溶度积
+      s: molar solubility | 摩尔溶解度
+      '[\mathrm{M}^{n+}]': concentration of the cation | 阳离子浓度
+      '[\mathrm{X}^{m-}]': concentration of the anion | 阴离子浓度
+    note:
+      en: A precipitate forms when Q > Ksp.
+      zh: Q > Ksp 时生成沉淀。
+
+  - id: gibbs-energy
+    name: { en: Gibbs free energy, zh: 吉布斯自由能 }
+    aliases: [spontaneity, 自发性, free energy, 自由能]
+    forms:
+      - latex: \Delta G = \Delta H - T \Delta S
+      - latex: \Delta G = \Delta G^{\circ} + R T \ln Q
+        label: { en: away from standard conditions, zh: 非标准状态 }
+      - latex: \Delta G^{\circ} = -R T \ln K
+        label: { en: and the equilibrium constant, zh: 与平衡常数 }
+    symbols:
+      \Delta G: change in Gibbs energy | 吉布斯自由能变 [J/mol]
+      \Delta H: change in enthalpy | 焓变 [J/mol]
+      T: temperature | 热力学温度 [K]
+      \Delta S: change in entropy | 熵变 [J/(mol*K)]
+      \Delta G^{\circ}: standard change in Gibbs energy | 标准吉布斯自由能变 [J/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      Q: reaction quotient | 反应商 [1]
+      K: equilibrium constant | 平衡常数 [1]
+    note:
+      en: Watch the units — ΔH is usually in kJ and ΔS in J.
+      zh: 注意单位：ΔH 常用 kJ，ΔS 常用 J。
+
+  - id: entropy-boltzmann
+    name: { en: Entropy and microstates, zh: 熵和微观状态数 }
+    aliases: [Boltzmann, 玻尔兹曼, second law, 热力学第二定律]
+    forms:
+      - latex: S = k_{B} \ln W
+      - latex: \Delta S_{\mathrm{surr}} = -\frac{\Delta H_{\mathrm{sys}}}{T}
+        label: { en: surroundings, zh: 环境 }
+    symbols:
+      S: entropy | 熵 [J/K]
+      k_{B}: Boltzmann constant | 玻尔兹曼常量 = 1.380649e-23 [J/K]
+      W: number of microstates | 微观状态数 [1]
+      \Delta S_{\mathrm{surr}}: entropy change of the surroundings | 环境的熵变 [J/K]
+      \Delta H_{\mathrm{sys}}: enthalpy change of the system | 系统的焓变 [J]
+      T: temperature | 热力学温度 [K]
+
+  - id: cell-potential
+    name: { en: Cell potential, zh: 电池电动势 }
+    aliases: [standard reduction potential, 标准电极电势, emf, galvanic cell, 原电池]
+    forms:
+      - latex: E^{\circ}_{\mathrm{cell}} = E^{\circ}_{\mathrm{cathode}} - E^{\circ}_{\mathrm{anode}}
+      - latex: \Delta G^{\circ} = -n F E^{\circ}_{\mathrm{cell}}
+        label: { en: and free energy, zh: 与自由能 }
+      - latex: E^{\circ}_{\mathrm{cell}} = \frac{R T}{n F} \ln K
+        label: { en: and the equilibrium constant, zh: 与平衡常数 }
+    symbols:
+      E^{\circ}_{\mathrm{cell}}: standard cell potential | 标准电池电动势 [V]
+      E^{\circ}_{\mathrm{cathode}}: standard reduction potential of the cathode | 阴极标准还原电势 [V]
+      E^{\circ}_{\mathrm{anode}}: standard reduction potential of the anode | 阳极标准还原电势 [V]
+      \Delta G^{\circ}: standard change in Gibbs energy | 标准吉布斯自由能变 [J/mol]
+      n: moles of electrons transferred | 转移电子的物质的量 [1]
+      F: Faraday constant | 法拉第常数 = 96485 [C/mol]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      K: equilibrium constant | 平衡常数 [1]
+
+  - id: nernst
+    name: { en: Nernst equation, zh: 能斯特方程 }
+    aliases: [concentration cell, 浓差电池, nonstandard potential]
+    forms:
+      - latex: E = E^{\circ} - \frac{R T}{n F} \ln Q
+      - latex: E = E^{\circ} - \frac{0.0592\,\mathrm{V}}{n} \log Q
+        label: { en: at 25 °C, zh: 25 °C 时 }
+    symbols:
+      E: cell potential | 电池电动势 [V]
+      E^{\circ}: standard cell potential | 标准电动势 [V]
+      R: gas constant | 摩尔气体常数 = 8.314 [J/(mol*K)]
+      T: temperature | 热力学温度 [K]
+      n: moles of electrons transferred | 转移电子数 [1]
+      F: Faraday constant | 法拉第常数 = 96485 [C/mol]
+      Q: reaction quotient | 反应商 [1]
+
+  - id: electrolysis
+    name: { en: Electrolysis, zh: 电解 }
+    aliases: [Faraday's law, 法拉第电解定律, charge, 电量, current, 电流]
+    forms:
+      - latex: Q = I t
+      - latex: n_{e} = \frac{I t}{F}
+        label: { en: moles of electrons, zh: 电子的物质的量 }
+    symbols:
+      Q: charge | 电量 [C]
+      I: current | 电流 [A]
+      t: time | 时间 [s]
+      n_{e}: moles of electrons | 电子的物质的量 [mol]
+      F: Faraday constant | 法拉第常数 = 96485 [C/mol]
+
+  - id: radioactive-decay
+    name: { en: Radioactive decay, zh: 放射性衰变 }
+    aliases: [half-life, 半衰期, nuclear, 核化学, carbon dating, 碳定年]
+    forms:
+      - latex: \ln\frac{N_{t}}{N_{0}} = -k t
+      - latex: t_{1/2} = \frac{0.693}{k}
+        label: { en: half-life, zh: 半衰期 }
+    symbols:
+      N_{t}: amount left at time t | t 时刻剩余量 [1]
+      N_{0}: amount at the start | 初始量 [1]
+      k: decay constant | 衰变常数 [1/s]
+      t: time | 时间 [s]
+      t_{1/2}: half-life | 半衰期 [s]
+
+  - id: mass-defect
+    name: { en: Mass defect and binding energy, zh: 质量亏损和结合能 }
+    aliases: [E=mc2, 质能方程, nuclear binding energy, 核结合能]
+    latex: \Delta E = \Delta m \, c^{2}
+    symbols:
+      \Delta E: energy given out | 放出的能量 [J]
+      \Delta m: mass lost | 质量亏损 [kg]
+      c: speed of light | 光速 = 2.99792458e8 [m/s]

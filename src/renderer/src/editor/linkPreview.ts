@@ -82,7 +82,7 @@ const escape = (text: string): string =>
 const message = (text: string): string => `<p class="link-preview-note">${escape(text)}</p>`
 
 function render(text: string, path: string): string {
-  return renderNote(text, { notePath: path, files: workspaceFiles(), calloutLook, calloutTitle: defaultTitle })
+  return renderNote(text, { notePath: path, files: workspaceFiles(), calloutLook, calloutTitle: defaultTitle, translate: t })
 }
 
 // ---------------------------------------------------------------- Editor

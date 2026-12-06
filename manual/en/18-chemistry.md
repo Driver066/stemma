@@ -84,6 +84,79 @@ Copy a drawing in ChemDraw and paste it into a note: it is saved as a `.cdx` fil
 
 PDF export draws embedded structures and SMILES blocks as they are in the note.
 
+## Significant figures
+
+Edit > Significant Figures in This Note turns on counting significant figures for the note (it writes `sigfigs: true` in its front matter, so it stays on). Sig figs then shows in the status bar; click it to turn it off. It is off unless turned on, since physics and math courses do not count them.
+
+With it on, Evaluate Math rounds each result as chemistry courses do:
+
+- A number with a decimal point, or with a unit after it, is measured: `2.50` has three figures, `0.0040` two, `25\,\mathrm{mL}` two. A whole number without a unit, such as the 2 of `2\pi r`, is exact, and so are constants.
+- Products, quotients, powers and roots keep the fewest figures of what goes in; sums and differences keep the last decimal place they all have.
+- A logarithm keeps as many decimal places as its argument has figures, so `-\log(1.8 \times 10^{-5})` gives `4.74`; `10^{-4.74}` gives two figures back.
+- Zeros that only hold the place are not written as figures: 3000 to two figures is `3.0 \times 10^{3}`.
+
+### Uncertainty
+
+A value written with `\pm`, as `$m = 2.50 \pm 0.02\,\mathrm{g}$`, carries its uncertainty: results worked out from it get theirs by propagating the uncertainties (first order, added in quadrature), and are written as `(100.0 \pm 0.8)\,\mathrm{g/L}`, the uncertainty to one figure, or two when it starts with 1.
+
+### Result units
+
+A result is given in the units the note wrote its values in, where they fit: grams and litres stay grams and litres, rather than kilograms and cubic metres. Named units such as J and N keep their names.
+
+## Formula packs
+
+The formula library has four packs for chemistry: General Chemistry 1 (stoichiometry, gases, thermochemistry, atoms and bonding), General Chemistry 2 (solutions, kinetics, equilibrium, acids and bases, thermodynamics, electrochemistry, nuclear), Analytical Chemistry (statistics, calibration, titrations, activity, spectroscopy, chromatography) and Physical Chemistry (thermodynamics, kinetics, statistical mechanics, quantum chemistry).
+
+## ICE tables
+
+An `ice` code block sets up an equilibrium and solves it. Write the reaction, the starting amounts on a line beginning `I:`, and the constant:
+
+````markdown
+```ice
+HA(aq) <=> H+(aq) + A-(aq)
+I: 0.10, 0, 0
+Ka = 1.8e-5
+```
+````
+
+It shows the I, C and E rows, the constant written out in x, x itself, and the pH and pOH when H⁺, H₃O⁺ or OH⁻ is in the table. The equation is solved exactly, not by taking x as small; a line under the table says whether the 5 % rule would have held. Solids, liquids and water, marked `(s)` or `(l)`, are left out of the constant and need no starting amount. The constant can be K, Kc, Kp, Ka, Kb, Ksp or Kw, written `1.8e-5` or `1.8 \times 10^{-5}`. Results keep the fewest significant figures of what was given.
+
+## Reagent tables
+
+A `reagents` code block is the reagent table of a lab notebook: write a reagent on each line, its cells split by `|`, and the rest is worked out.
+
+````markdown
+```reagents
+benzoic acid | C7H6O2 | 1.22 g | 1 equiv
+methanol | CH3OH | 3 equiv | d 0.792
+sulfuric acid | H2SO4 | 0.10 mL | d 1.84 | cat.
+product: methyl benzoate | C8H8O2 | 1.05 g
+```
+````
+
+- The first cell is the name; `product:` in front marks what is made.
+- The other cells can come in any order: a formula (its molar mass is worked out) or a molar mass (`122.12 g/mol`, `MW 122.12`); a mass (`g`, `mg`); an amount (`mmol`, `mol`); a volume (`mL`, `µL`); equivalents (`1.5 equiv`, `1.5 eq`); a density (`d 0.792`, `0.792 g/mL`); a concentration (`2.0 M`); a purity (`98%`). Anything else, such as `cat.` or `solvent`, is kept as a note.
+- The first reagent whose amount can be worked out sets the scale. The others get their mmol, mass and volume from their equivalents, or their equivalents from what was weighed out. Values worked out are shown in color.
+- The product's theoretical yield is one equivalent (or as many as written), and when its mass is given, the yield in percent.
+
+## Calibration curves
+
+A `calibration` code block fits a straight line to standards by least squares and reads unknowns off it:
+
+````markdown
+```calibration
+x: concentration (mg/L)
+y: absorbance
+0, 0.002
+1.0, 0.101
+2.0, 0.198
+4.0, 0.405
+unknown: 0.150, 0.153, 0.149
+```
+````
+
+It shows the line with the uncertainties of its slope and intercept, R², the standard deviation about the line, a plot of the standards, the line and the unknowns, and each unknown's x with its standard uncertainty. Several measurements of one unknown on its line are averaged; name unknowns as `unknown A:`, `unknown B:`.
+
 ## Units
 
 Units in math know what chemistry writes: `g`, `L`, `mL`, `mol`, `mmol`, `M` (mol/L), `atm`, `Torr`, `mmHg`, `bar`, `kJ/mol`, `kcal`, `cm^{-1}`, `Da` and `u`, with the prefixes k, m, u (micro), n and others. So Evaluate Math and the [unit check](08-checking.md#units) work for chemistry problems too. `pH` is not taken for a unit.

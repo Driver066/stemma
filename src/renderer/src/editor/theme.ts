@@ -11,6 +11,7 @@ import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { plotPreview } from './plotPreview'
 import { smilesPreview } from './structurePreview'
+import { chemBlockPreview } from './chemBlockPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
 import { obsidianMarkup } from './obsidianMarkup'
 import { wikiLinks } from './wikiLinks'
@@ -237,6 +238,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathPreview,
         plotPreview,
         smilesPreview,
+        chemBlockPreview,
         callouts(true),
         livePreview(true),
         hideMarkers,
@@ -253,6 +255,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathPreview,
         plotPreview,
         smilesPreview,
+        chemBlockPreview,
         callouts(false),
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),
