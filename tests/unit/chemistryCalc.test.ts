@@ -34,6 +34,7 @@ describe('significant figures', () => {
     const given = ['m = 12.0\\,\\mathrm{g}', 'M = 24.0\\,\\mathrm{g/mol}', 'V = 0.250\\,\\mathrm{L}']
     expect(sig('\\frac{m}{M} =', given)).toBe('0.500\\,\\mathrm{mol}')
     expect(sig('12.11 + 18.0 + 1.013 =')).toBe('31.1')
+    expect(sig('m = 100.0 + 0.01')).toBe('100.0')
     expect(sig('-\\log(1.8 \\times 10^{-5}) =')).toBe('4.74')
     expect(sig('\\mathrm{pH} = -\\log(1.8 \\times 10^{-5}) =')).toBe('4.74')
     expect(sig('10^{-4.74} =')).toBe('1.8 \\times 10^{-5}')

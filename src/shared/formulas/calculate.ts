@@ -638,9 +638,15 @@ export function evaluateMath(
         values,
         new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
       )
-      const figures = options.significant
-        ? Math.min(...sides.map((side) => leastFigures(side, note.significance ?? new Map())))
-        : undefined
+      // An unknown alone on one side, as `m = 100.0 + 0.01`, keeps what the other side works out to, by the
+      // rules of its operations; elsewhere the fewest figures of what goes in.
+      const counted = note.significance ?? new Map<string, Significance>()
+      const alone = sides.length === 2 ? sides.findIndex((side) => side.kind === 'symbol' && side.name === unknown) : -1
+      const figures = !options.significant
+        ? undefined
+        : alone >= 0
+          ? significanceOf(sides[1 - alone], values, counted).figures
+          : Math.min(...sides.map((side) => leastFigures(side, counted)))
       const result = resultLatex(value, unit, { figures, uncertainty: spread, written })
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
