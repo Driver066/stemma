@@ -64,3 +64,16 @@ Write the commands you use in every course once, under Your Own Math Commands in
 Then `$\abs{z}$` and `$\Hom(V, W)$` typeset in every note. `\newcommand`, `\renewcommand`, `\providecommand`, `\def` and `\DeclareMathOperator` (with `*` for limits below) are read, with up to nine arguments; a line that cannot be read is shown in red under the box. [Checking working](08-checking.md), [Symbolic math](09-symbolic.md) and the calculator see what the commands stand for, and [an export to LaTeX](14-latex.md#exporting-a-note-to-latex) writes them in its preamble.
 
 Of `\operatorname{…}`, Stemma knows Re, Im, Arg, arg, Log, ln, exp and sgn when it works math out; a name it does not know stands for an unknown function, so that the same thing written on both sides of a step still checks.
+
+## Commutative diagrams
+
+A ```` ```tikzcd ```` block is a commutative diagram, written as for the tikz-cd package and drawn in place:
+
+````
+```tikzcd
+A \arrow[r, "f"] \arrow[d, "g"'] & B \arrow[d, "h"] \\
+C \arrow[r, "k"'] & D
+```
+````
+
+Cells are split by `&` and rows by `\\`. `\arrow[r]` (or `\ar[r]`, `\rar`) points by letters: `r`, `l`, `u`, `d`, and `dr` and the like for diagonals. Labels are in quotes; `'` puts one on the other side, and `description` on the arrow. Arrows can be `hook`, `two heads`, `tail`, `mapsto`, `dashed`, `dotted`, `equal`, `Rightarrow`, `bend left` or `bend right` (with `=30` for an angle), and `shift left` or `shift right`; `phantom` draws no arrow and only its label, as for a pullback corner. `row sep` and `column sep` space it out. Clicking the diagram opens its source; while it is edited the drawing shows below, with anything it cannot read listed in red. It is printed and exported to PDF as drawn, and to LaTeX as `\begin{tikzcd}`.

@@ -4,6 +4,7 @@ import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
 import { expandMacros } from '../mathMacros'
+import { permutationValue, permutationValueLatex, samePermutationValue } from '../groups'
 import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
 import type { Branch, Complex, ComplexContext } from './complex'
 import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
@@ -63,7 +64,7 @@ export interface Sample {
 
 export type Finding =
   /** The two sides of a step are not equal. */
-  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean; sides?: [string, string] }
+  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean; sides?: [string, string]; worked?: [string, string] }
   /** A step holds for positive values only: `names` taking a negative value breaks it. */
   | { kind: 'negative'; from: number; to: number; names: string[]; section: number }
   /** What follows `\Rightarrow` does not follow from what comes before. */
@@ -147,6 +148,10 @@ const EQUATIONS = 12
 const MAX_CONSTRAINTS = 24
 
 /** Sides that hold what numbers cannot stand in for: series cut short, limits and the like. */
+/** A permutation in cycle notation, as `(1\\,2\\,3)` or `(1~2)`: numbers apart without commas. */
+const CYCLE = /\(\s*\d+(?:\s*(?:\\[,;: ]|~|\s)\s*\d+)+\s*\)/
+/** Arithmetic modulo n or in a finite field, said anywhere in the math. */
+const MODULAR = /\\[pb]?mod(?![a-zA-Z])|\\(?:mathrm|text|operatorname)\s*\{\s*\(?\s*mod\b|\\mathbb\s*\{\s*[ZF]\s*\}\s*(?:\/|_\s*\{?\s*(?:\d|[a-z](?![a-zA-Z])))/
 const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|mathcal|mathbb|mathfrak|mathsf|infty|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|dddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
 
 /** An operator written with its limits under it, as `\\operatorname*{argmax}`. */
@@ -1548,6 +1553,24 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
             if (alone?.kind === 'symbol') continue
             pairs.push({ left: statement.sides[i], right: statement.sides[i + 1], relation: statement.relations[i] })
           }
+        }
+        // Permutations in cycle notation are worked out as permutations, composed right to left.
+        if (pairs.length > 0 && statement.sides.some((side) => CYCLE.test(side.text))) {
+          for (const { left, right, relation } of pairs) {
+            const [a, b] = [permutationValue(left.text), permutationValue(right.text)]
+            if (relation !== '=' || !a || !b) {
+              skipped?.push({ from: item.from + left.from, to: item.from + right.to, reason: 'command', detail: CYCLE.exec(statement.sides.map((side) => side.text).join(' '))?.[0] ?? '' })
+            } else if (!samePermutationValue(a, b)) {
+              findings.push({ kind: 'unequal', ...at(right), sample: null, approx: false, sides: [left.text, right.text], worked: [permutationValueLatex(a), permutationValueLatex(b)] })
+            }
+          }
+          pairs.length = 0
+        }
+        // Arithmetic modulo n, as `3 + 5 = 1 \text{ in } \mathbb{Z}/7`, is not that of numbers.
+        const modular = pairs.length === 0 ? null : MODULAR.exec(item.latex)
+        if (modular) {
+          skipped?.push({ from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to, reason: 'command', detail: modular[0] })
+          pairs.length = 0
         }
         // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
         const complexMath = isComplexMath(statement.sides.map((side) => side.text).join(' '), knowledge, item.latex)

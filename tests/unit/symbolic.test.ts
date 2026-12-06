@@ -117,6 +117,38 @@ describe('planning a symbolic command', () => {
     )
   })
 
+  it('works modulo n, in F_p, and on congruences', () => {
+    const power = plan('simplify', '2^{100} \\pmod{13}')
+    expect(power.modulus).toBe(13)
+    expect(power.write({ ok: true, latex: '9' }, [])).toEqual({ text: ' \\equiv 9', where: 'cursor', back: 10 })
+    const field = plan('factor', 'x^4 + 1 \\in \\mathbb{F}_2[x]')
+    expect(field.modulus).toBe(2)
+    expect(textOf(field.write({ ok: true, latex: '(x + 1)^{4}' }, []))).toBe(',\\quad x^4 + 1 = (x + 1)^{4}')
+    expect(plan('factor', 'x^2 + 1 \\ (\\mathrm{mod}\\ 5)').modulus).toBe(5)
+    const crt = plan('solve', 'x \\equiv 2 \\pmod{3}, \\quad x \\equiv 3 \\pmod 5')
+    expect(crt.op).toBe('congruence')
+    expect(crt.exprs.map((each) => each.modulus)).toEqual([3, 5])
+    expect(crt.choose?.chosen).toEqual(['x'])
+    const cases = plan('solve', '\\begin{cases} x \\equiv 1 \\pmod{4} \\\\ x \\equiv 2 \\pmod{5} \\end{cases}')
+    expect(cases.exprs).toHaveLength(2)
+    // `(\text{mod}\ 7)` is a modulus too, not words to leave out.
+    const text = plan('solve', 'x \\equiv 2 \\pmod{5},\\quad x \\equiv 3 \\ (\\text{mod}\\ 7)')
+    expect(text.exprs.map((each) => each.modulus)).toEqual([5, 7])
+  })
+
+  it('names the minimal polynomial and the Galois group', () => {
+    expect(textOf(plan('minpoly', '\\alpha = \\sqrt{2} + \\sqrt{3}').write({ ok: true, latex: 'x^{4} - 10 x^{2} + 1' }, []))).toBe(
+      ',\\quad m_{\\alpha}(x) = x^{4} - 10 x^{2} + 1'
+    )
+    expect(planSymbolic('minpoly', 'x + 1', 'x + 1')).toEqual({ error: 'notNumber' })
+    // i is a number.
+    expect(plan('minpoly', '\\sqrt{2} + i').op).toBe('minpoly')
+    expect(textOf(plan('galois', 'f(x) = x^4 - 2').write({ ok: true, latex: 'D_{8}', order: 8 }, []))).toBe(
+      ',\\quad \\operatorname{Gal}(f) \\cong D_{8},\\quad \\left|\\operatorname{Gal}(f)\\right| = 8'
+    )
+    expect(planSymbolic('galois', 'x^2 + y', 'x^2 + y')).toEqual({ error: 'notPolynomial' })
+  })
+
   it('asks for the variable and the point of a series', () => {
     const series = plan('series', 'f(z) = \\frac{1}{z(z-1)}')
     expect(series.asksPoint).toBe(true)
@@ -265,6 +297,35 @@ describe('working out with SymPy', () => {
     // Also with no complex symbol in the math.
     expect(await latex({ op: 'simplify', exprs: [side('\\log e^2')], complex: [] })).toBe('2')
     expect(await ask({ op: 'simplify', exprs: [side('\\operatorname{Res}_{z = 0} e^{1/z}')], complex: ['z'] })).toMatchObject({ ok: false })
+  }, 60_000)
+
+  it('works out number theory and algebra', async () => {
+    expect(await latex({ op: 'simplify', exprs: [side('3^{-1} \\bmod 7')] })).toBe('5')
+    expect(await latex({ op: 'simplify', exprs: [side('2^{1000000} \\bmod 13')] })).toBe('3')
+    expect(await latex({ op: 'simplify', exprs: [side('(17 + 5 \\cdot 3) \\bmod 6')] })).toBe('2')
+    expect(await latex({ op: 'simplify', exprs: [side('x^5 \\bmod (x^2 + 1)')] })).toBe('x')
+    expect(await latex({ op: 'simplify', exprs: [side('\\gcd(12, 18) + \\operatorname{lcm}(4, 6) + \\varphi(12)')] })).toBe('22')
+    expect(await latex({ op: 'simplify', exprs: [side('\\gcd(x^2 - 1, x^2 + 2x + 1)')] })).toBe('x + 1')
+    expect(await latex({ op: 'factor', exprs: [side('x^4 + 1')], modulus: 2 })).toBe('\\left(x + 1\\right)^{4}')
+    expect(await latex({ op: 'factor', exprs: [side('x^4 + 1')], modulus: 3 })).toBe('\\left(x^{2} + x + 2\\right) \\left(x^{2} + 2 x + 2\\right)')
+    expect(await latex({ op: 'expand', exprs: [side('(x + 1)^3')], modulus: 3 })).toBe('x^{3} + 1')
+    expect(await latex({ op: 'simplify', exprs: [side('2^{100}')], modulus: 13 })).toBe('3')
+    expect(await latex({ op: 'minpoly', exprs: [side('\\sqrt{2} + \\sqrt{3}')], vars: [symbolTree('x')] })).toBe('x^{4} - 10 x^{2} + 1')
+    expect(await latex({ op: 'minpoly', exprs: [side('\\sqrt{2} + i')], vars: [symbolTree('x')] })).toBe('x^{4} - 2 x^{2} + 9')
+    // A \gcd in what \bmod takes.
+    expect(await latex({ op: 'simplify', exprs: [side('\\gcd(12, 18) + 1 \\bmod 5')] })).toBe('2')
+    expect(await ask({ op: 'galois', exprs: [side('x^4 - 2')], vars: [symbolTree('x')] })).toMatchObject({ ok: true, latex: 'D_{8}', order: 8 })
+    expect(await ask({ op: 'galois', exprs: [side('x^5 - x - 1')], vars: [symbolTree('x')] })).toMatchObject({ ok: true, latex: 'S_{5}', order: 120 })
+    expect(await ask({ op: 'galois', exprs: [side('x^4 - 4')], vars: [symbolTree('x')] })).toMatchObject({ ok: false, unsupported: 'reducible' })
+    const congruences = (...lines: [string, string, number][]): SymbolicRequest => ({
+      op: 'congruence',
+      exprs: lines.map(([left, right, modulus]) => ({ kind: 'congruence', left: side(left), right: side(right), modulus })),
+      vars: [symbolTree('x')]
+    })
+    expect(await latex(congruences(['x', '2', 3], ['x', '3', 5], ['x', '2', 7]))).toBe('x \\equiv 23 \\pmod{105}')
+    expect(await latex(congruences(['3x', '2', 7]))).toBe('x \\equiv 3 \\pmod{7}')
+    expect(await latex(congruences(['x^2', '1', 8]))).toBe('x \\equiv 1, 3, 5, 7 \\pmod{8}')
+    expect(await ask(congruences(['2x', '1', 4]))).toEqual({ ok: true, solutions: [] })
   }, 60_000)
 
   it('expands in series, in rising powers', async () => {

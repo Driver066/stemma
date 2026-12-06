@@ -133,14 +133,25 @@ export const SYMBOLIC_COMMANDS: (string | null)[] = [
   'charpoly',
   null,
   'lagrange',
-  'hamilton'
+  'hamilton',
+  null,
+  'minpoly',
+  'galois',
+  'cayley'
 ]
+
+/** The command and the label's key of an entry of SYMBOLIC_COMMANDS: the Cayley table needs no SymPy, and has its own. */
+export function symbolicEntry(name: string): { command: string; label: MessageKey } {
+  if (name === 'cayley') return { command: 'cayley-table', label: 'menu.cayleyTable' }
+  return { command: `symbolic-${name}`, label: `menu.symbolic.${name}` as MessageKey }
+}
 
 function symbolicItems(t: Translate, platform: string): MenuSpec[] {
   return SYMBOLIC_COMMANDS.map((name) => {
     if (name === null) return SEPARATOR
-    const label = t(`menu.symbolic.${name}` as MessageKey)
-    return name === 'simplify' ? shownItem('symbolic-simplify', label, 'symbolic-simplify', platform) : item(`symbolic-${name}`, label)
+    const entry = symbolicEntry(name)
+    const label = t(entry.label)
+    return name === 'simplify' ? shownItem('symbolic-simplify', label, 'symbolic-simplify', platform) : item(entry.command, label)
   })
 }
 

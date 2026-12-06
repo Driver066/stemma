@@ -25,6 +25,9 @@ export type SymbolicOp =
   | 'lagrange'
   | 'hamilton'
   | 'equal'
+  | 'congruence'
+  | 'minpoly'
+  | 'galois'
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -41,6 +44,8 @@ export interface SymbolicRequest {
   complex?: string[]
   /** The point a series is taken about. */
   point?: Tree
+  /** Work modulo this number: in F_p for a prime p. */
+  modulus?: number
   /**
    * The generalized coordinates of a Lagrangian: each with its dot, its two dots, and any other spelling of its dot
    * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time.
@@ -60,6 +65,8 @@ export type SymbolicAnswer =
       eigen?: [string, number, string[]][]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null
+      /** The order of a Galois group, whose name is `latex`. */
+      order?: number
       /** Equations of motion, each its two sides in LaTeX: Lagrange's, or Hamilton's. */
       equations?: [string, string][]
       /** The momentum of each coordinate, and what it is, in LaTeX. */
@@ -108,6 +115,7 @@ export function readSymbolic(latex: string): SymbolicMath {
     matrices.push(kind === 'vmatrix' || kind === 'Vmatrix' ? { kind: 'det', operand: matrix } : matrix)
     return ` ${PLACEHOLDER(matrices.length - 1)} `
   })
+  text = numberTheory(text, matrices)
   // `\det A` and `\det(A)` of a matrix written out.
   const determinants = new Set<number>()
   text = text.replace(/\\det\s*(?:\\left\s*)?\(?\s*\\Xi_\{(99\d\d)\}\s*(?:\\right\s*)?\)?/g, (_, number: string) => {
@@ -123,6 +131,8 @@ export function readSymbolic(latex: string): SymbolicMath {
     if (expr.kind === 'symbol' && isPlaceholder(expr.name)) {
       const index = Number(/99\d\d/.exec(expr.name.replace(/\s+/g, ''))![0]) - 9900
       const matrix = matrices[index]
+      // One from math around this, as an operand of \bmod: whoever read that puts it back.
+      if (matrix === undefined) return expr as Tree
       return determinants.has(index) ? { kind: 'det', operand: matrix } : matrix
     }
     const copy: Tree = { ...expr }
@@ -141,9 +151,13 @@ export function readSymbolic(latex: string): SymbolicMath {
         Object.values(value).forEach(walk)
         return
       }
+      if (value.kind === 'mod' || value.kind === 'numberTheory') {
+        Object.values(value).forEach(walk)
+        return
+      }
       for (const name of symbolsIn(value as Expr)) if (!symbols.includes(name)) symbols.push(name)
-      // What symbolsIn does not see: matrices inside.
-      if (hasMatrix(value)) Object.values(value).forEach(walk)
+      // What symbolsIn does not see: matrices and the like inside.
+      if (hasMatrix(value) || hasKind(value, PLACED)) Object.values(value).forEach(walk)
     }
   }
   swapped.forEach(walk)
@@ -151,6 +165,168 @@ export function readSymbolic(latex: string): SymbolicMath {
   const opaque = symbols.find((name) => name.startsWith('\\operatorname'))
   if (opaque) throw new ParseError('unknown function', opaque.replace(/\s+/g, ' ').split(' ')[0])
   return { sides: swapped, relations, symbols }
+}
+
+/** What is read apart and stands in the math as a placeholder, as matrices do. */
+const PLACED = new Set(['mod', 'numberTheory'])
+
+function hasKind(tree: Tree, kinds: ReadonlySet<string>): boolean {
+  if (kinds.has(tree.kind)) return true
+  return Object.values(tree).some((value) =>
+    Array.isArray(value) ? value.some((each) => isTree(each) && hasKind(each, kinds)) : isTree(value) && hasKind(value, kinds)
+  )
+}
+
+/** The functions of number theory, and what each is called in SymPy. */
+const NUMBER_THEORY: [RegExp, string][] = [
+  [/^\\gcd(?![a-zA-Z])/, 'gcd'],
+  [/^\\(?:operatorname|mathrm)\s*\{\s*(?:lcm|lcd)\s*\}/, 'lcm'],
+  [/^\\(?:operatorname|mathrm)\s*\{\s*gcd\s*\}/, 'gcd']
+]
+/** Euler's φ: only of a number, for φ is as often an angle. */
+const TOTIENT = /^\\(?:varphi|phi)\s*(?:\\left\s*)?\(\s*(\d+)\s*(?:\\right\s*)?\)/
+/** Where a relation, or something that ends an expression, is at the top level. */
+const BOUNDARY = /^(?:=|<|>|,|;|\\(?:le|ge|leq|geq|ne|neq|equiv|approx|quad|qquad|pmod)(?![a-zA-Z]))/
+
+/** Where the bracket that opens at `open` closes, or -1; `\right)` closes `\left(`. */
+function closingParen(text: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    const char = text[i]
+    if (char === '(' || char === '{' || char === '[') depth++
+    else if ((char === ')' || char === '}' || char === ']') && --depth === 0) return i
+  }
+  return -1
+}
+
+/** Splits at commas outside brackets. */
+function topLevelParts(text: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === '(' || char === '{' || char === '[') depth++
+    else if (char === ')' || char === '}' || char === ']') depth--
+    else if (char === ',' && depth === 0) {
+      parts.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(text.slice(start))
+  return parts
+}
+
+/** One expression, with what `placed` holds put back for its placeholders, as a \gcd before \bmod. */
+function oneSide(text: string, placed: readonly Tree[] = []): Tree {
+  const read = readSymbolic(text)
+  if (read.sides.length !== 1 || read.relations.length > 0) throw new ParseError('expression', text.trim())
+  const restore = (tree: Tree): Tree => {
+    if (tree.kind === 'symbol' && typeof tree.name === 'string' && isPlaceholder(tree.name)) {
+      const found = placed[Number(/99\d\d/.exec(tree.name.replace(/\s+/g, ''))![0]) - 9900]
+      if (!found) throw new ParseError('expression', text.trim())
+      return found
+    }
+    const copy: Tree = { ...tree }
+    for (const [key, value] of Object.entries(tree)) {
+      if (Array.isArray(value)) copy[key] = value.map((each) => (isTree(each) ? restore(each) : each))
+      else if (isTree(value)) copy[key] = restore(value)
+    }
+    return copy
+  }
+  return restore(read.sides[0])
+}
+
+/**
+ * `\gcd(a, b)`, `\operatorname{lcm}(a, b)`, `\varphi(12)` and `a \bmod n`
+ * in `text` put in `placed` and replaced by placeholders, as matrices are.
+ */
+function numberTheory(text: string, placed: Tree[]): string {
+  let out = ''
+  let i = 0
+  while (i < text.length) {
+    const rest = text.slice(i)
+    const totient = TOTIENT.exec(rest)
+    if (totient) {
+      placed.push({ kind: 'numberTheory', fn: 'totient', args: [{ kind: 'number', value: Number(totient[1]) }] })
+      out += ` ${PLACEHOLDER(placed.length - 1)} `
+      i += totient[0].length
+      continue
+    }
+    const named = NUMBER_THEORY.map(([pattern, fn]) => [pattern.exec(rest), fn] as const).find(([match]) => match)
+    if (named) {
+      const [match, fn] = named
+      let at = i + (match as RegExpExecArray)[0].length
+      const left = /^\s*(?:\\left\s*)?/.exec(text.slice(at))![0]
+      at += left.length
+      if (text[at] !== '(') throw new ParseError(fn, (match as RegExpExecArray)[0])
+      const close = closingParen(text, at)
+      if (close === -1) throw new ParseError(fn, (match as RegExpExecArray)[0])
+      const inside = text.slice(at + 1, close).replace(/\\right\s*$/, '')
+      const args = topLevelParts(inside).map((part) => oneSide(part))
+      if (args.length < 2) throw new ParseError(fn, text.slice(i, close + 1))
+      placed.push({ kind: 'numberTheory', fn, args })
+      out += ` ${PLACEHOLDER(placed.length - 1)} `
+      i = close + 1
+      continue
+    }
+    out += text[i]
+    i++
+  }
+  return modulo(out, placed)
+}
+
+/** `a \bmod n`, each at the top level, put in `placed`: `a` back to a relation, `n` on to one. */
+function modulo(text: string, placed: Tree[]): string {
+  for (;;) {
+    const at = topLevelIndex(text, /^\\bmod(?![a-zA-Z])/)
+    if (at === -1) return text
+    const start = boundaryBefore(text, at)
+    const end = boundaryAfter(text, at + '\\bmod'.length)
+    const of = text.slice(start, at)
+    const by = text.slice(at + '\\bmod'.length, end)
+    if (of.trim() === '' || by.trim() === '') throw new ParseError('mod', '\\bmod')
+    placed.push({ kind: 'mod', of: oneSide(of, placed), by: oneSide(by, placed) })
+    text = `${text.slice(0, start)} ${PLACEHOLDER(placed.length - 1)} ${text.slice(end)}`
+  }
+}
+
+/** Where `pattern` first matches at the top level of `text`, or -1. */
+function topLevelIndex(text: string, pattern: RegExp): number {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === '(' || char === '{' || char === '[') depth++
+    else if (char === ')' || char === '}' || char === ']') depth--
+    else if (depth === 0 && pattern.test(text.slice(i))) return i
+  }
+  return -1
+}
+
+function boundaryBefore(text: string, at: number): number {
+  let depth = 0
+  for (let i = at - 1; i >= 0; i--) {
+    const char = text[i]
+    if (char === ')' || char === '}' || char === ']') depth++
+    else if (char === '(' || char === '{' || char === '[') {
+      if (depth === 0) return i + 1
+      depth--
+    } else if (depth === 0 && BOUNDARY.test(text.slice(i))) return i + (BOUNDARY.exec(text.slice(i)) as RegExpExecArray)[0].length
+  }
+  return 0
+}
+
+function boundaryAfter(text: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < text.length; i++) {
+    const char = text[i]
+    if (char === '(' || char === '{' || char === '[') depth++
+    else if (char === ')' || char === '}' || char === ']') {
+      if (depth === 0) return i
+      depth--
+    } else if (depth === 0 && BOUNDARY.test(text.slice(i))) return i
+  }
+  return text.length
 }
 
 /** `\lim_{` before `z \to a}` and what it is the limit of; `a` may be `0^{+}` or `\infty`. */

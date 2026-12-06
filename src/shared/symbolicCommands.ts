@@ -20,6 +20,12 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  * - Series Expansion writes `= ` the Taylor series about 0 in a chosen
  *   variable, to the third term that is not zero.
  * - Eigenvalues and Characteristic Polynomial take the matrix of the formula.
+ * - Modulo n: Simplify, Expand and Factor of an expression followed by
+ *   `\pmod{n}` work modulo n and write `\equiv answer` before it; of one
+ *   `\in \mathbb{F}_p[x]`, in F_p. Solve of congruences `… \equiv … \pmod{n}`
+ *   gives the residues that make them all hold, by the Chinese remainder theorem.
+ * - Minimal Polynomial takes an algebraic number, Galois Group a polynomial
+ *   over ℚ of degree at most 6.
  * - Equations of Motion and Hamiltonian take the Lagrangian of the formula,
  *   the last side with a dot, the coordinates being the symbols whose dots are written:
  *   Lagrange's equations solved for the accelerations, or the momenta, the
@@ -30,7 +36,20 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  * it is shown on its own.
  */
 
-export type SymbolicCommand = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'series' | 'solve' | 'eigen' | 'charpoly' | 'lagrange' | 'hamilton'
+export type SymbolicCommand =
+  | 'simplify'
+  | 'expand'
+  | 'factor'
+  | 'diff'
+  | 'integrate'
+  | 'series'
+  | 'solve'
+  | 'eigen'
+  | 'charpoly'
+  | 'minpoly'
+  | 'galois'
+  | 'lagrange'
+  | 'hamilton'
 
 export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'simplify',
@@ -42,13 +61,15 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'solve',
   'eigen',
   'charpoly',
+  'minpoly',
+  'galois',
   'lagrange',
   'hamilton'
 ]
 
 /** Why a command cannot be done: the key of its message, and what could not be read. */
 export interface PlanError {
-  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units'
+  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units' | 'notNumber' | 'notPolynomial'
   near?: string
 }
 
@@ -56,6 +77,8 @@ export interface PlanError {
 export interface Writing {
   text: string
   where: 'cursor' | 'after'
+  /** Written this many characters before the cursor, as before a `\pmod{n}` the line ends with. */
+  back?: number
   /** More to write after the formula, each a formula of its own. */
   more?: string[]
 }
@@ -69,6 +92,8 @@ export interface Plan {
   asksPoint?: boolean
   /** The symbols of the math. */
   symbols: string[]
+  /** The number to work modulo. */
+  modulus?: number
   /** The variables sent, from those chosen. */
   vars(chosen: readonly string[]): Tree[]
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
@@ -93,23 +118,110 @@ export function planSymbolic(command: SymbolicCommand, before: string, whole: st
   }
 }
 
+/** `\pmod{n}`, `(\mathrm{mod}\ n)` or `\mod n`, as a pattern to put in others: n is the first group that is there. */
+const MOD = String.raw`(?:\\pmod\s*\{?\s*(\d+)\s*\}?|\(\s*(?:\\(?:mathrm|operatorname|text)\s*\{\s*mod\s*\}|\\bmod|\\mod)\s*(?:\\[,;: ]|~|\s)*\{?\s*(\d+)\s*\}?\s*\)|\\mod\s*\{?\s*(\d+)\s*\}?)`
+/** A line that ends with what it is taken modulo. */
+const MOD_AT_END = new RegExp(String.raw`(?:\\[,;:! ]|~|\s)*${MOD}\s*$`)
+/** A ring of polynomials over F_p, as `\mathbb{F}_2[x]` or `(\mathbb{Z}/3\mathbb{Z})[x]`. */
+const POLYNOMIAL_RING =
+  /^(?:\\mathbb\s*\{\s*[FZ]\s*\}\s*_\s*\{?\s*(\d+)\s*\}?|\(?\s*\\mathbb\s*\{\s*Z\s*\}\s*\/\s*(\d+)\s*(?:\\mathbb\s*\{\s*Z\s*\})?\s*\)?)\s*\[\s*[a-zA-Z]\s*\]\s*[.,]?$/
+
+const modulusOf = (match: RegExpExecArray): number => Number(match.slice(1).find((group) => group !== undefined))
+
 /** The expression before the cursor: the last side, or the one before a relation the line ends with. */
-function lastExpression(before: string): { text: string; open: boolean; statement: string[] } | null {
+function lastExpression(before: string): { text: string; open: boolean; statement: string[]; ring?: number } | null {
   const trailing = /(?:=|\\approx)\s*$/.test(before)
   const { statements } = splitMath(trailing ? before.replace(/(?:=|\\approx)\s*$/, '') : before)
   const statement = statements.at(-1)
   const side = statement?.sides.at(-1)
   if (!statement || !side || side.text.trim() === '') return null
+  // `x^4 + 1 \in \mathbb{F}_2[x]`: the polynomial, in F_2.
+  const ring = POLYNOMIAL_RING.exec(side.text.trim())
+  if (ring && statement.sides.length > 1 && !trailing) {
+    const sides = statement.sides.slice(0, -1)
+    return { text: (sides.at(-1) as { text: string }).text.trim(), open: false, statement: sides.map((each) => each.text.trim()), ring: modulusOf(ring) }
+  }
   return { text: side.text.trim(), open: trailing, statement: statement.sides.map((each) => each.text.trim()) }
 }
 
-function planExpression(command: 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'series', before: string): Plan | PlanError {
+/** The congruences of a formula, as `x \equiv 2 \pmod{3}`, one a line or between commas. */
+function readCongruences(whole: string): { left: string; right: string; modulus: number }[] {
+  const lines = whole
+    .replace(/\\text\s*\{(?!\s*mod\s*\})[^{}]*\}|\\begin\{\w+\*?\}|\\end\{\w+\*?\}|\\\\|\\q?quad|&|;/g, '\n')
+    .split(/\n|,(?![^(]*\))/)
+  const found: { left: string; right: string; modulus: number }[] = []
+  for (const line of lines) {
+    const match = new RegExp(String.raw`^(.*?)\\equiv(.*?)(?:\\[,;:! ]|~|\s)*${MOD}\s*[.,]?\s*$`).exec(line.trim())
+    if (!match) continue
+    found.push({ left: match[1].trim(), right: match[2].trim(), modulus: Number(match.slice(3).find((group) => group !== undefined)) })
+  }
+  return found
+}
+
+function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'charpoly' | 'lagrange' | 'hamilton'>, before: string): Plan | PlanError {
   const found = lastExpression(before)
   if (!found) return { error: 'nothing' }
-  const read = readSymbolic(found.text)
-  if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
+  // `2^{100} \pmod{13}`: the expression, worked out modulo 13.
+  const modular = command === 'simplify' || command === 'expand' || command === 'factor' ? MOD_AT_END.exec(found.text) : null
+  const text = modular ? found.text.slice(0, modular.index).trim() : found.text
+  if (text === '') return { error: 'nothing' }
+  const read = readSymbolic(text)
+  if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
   const equals = (answer: string): Writing => ({ text: (found.open ? ' ' : ' = ') + answer, where: 'cursor' })
+  if (modular) {
+    const modulus = modulusOf(modular)
+    const tail = MOD_AT_END.exec(before)
+    return {
+      op: command as 'simplify' | 'expand' | 'factor',
+      exprs: read.sides,
+      choose: null,
+      symbols: read.symbols,
+      modulus,
+      vars: () => [],
+      write: (answer) => ({ text: ` \\equiv ${tidyLatex(answer.latex ?? '')}`, where: 'cursor', back: tail ? before.length - tail.index : 0 })
+    }
+  }
+  if (found.ring !== undefined && (command === 'simplify' || command === 'expand' || command === 'factor')) {
+    return {
+      op: command,
+      exprs: read.sides,
+      choose: null,
+      symbols: read.symbols,
+      modulus: found.ring,
+      vars: () => [],
+      write: (answer) => ({ text: `,\\quad ${found.text} = ${tidyLatex(answer.latex ?? '')}`, where: 'cursor' })
+    }
+  }
+  if (command === 'minpoly') {
+    // i is the imaginary unit here, as SymPy takes it.
+    if (read.symbols.some((name) => name !== 'i')) return { error: 'notNumber' }
+    const name = found.statement.length > 1 && !found.open && /^(?:[a-zA-Z]|\\[a-zA-Z]+)$/.test(found.statement[0]) ? found.statement[0] : null
+    return {
+      op: 'minpoly',
+      exprs: read.sides,
+      choose: null,
+      symbols: [],
+      vars: () => [symbolTree('x')],
+      write: (answer) => ({ text: `,\\quad m${name ? `_{${name}}` : ''}(x) = ${tidyLatex(answer.latex ?? '')}`, where: 'cursor' })
+    }
+  }
+  if (command === 'galois') {
+    if (read.symbols.length !== 1) return { error: 'notPolynomial' }
+    const named = found.statement.length > 1 && !found.open ? /^([a-zA-Z])(?:\([a-zA-Z]\))?$/.exec(found.statement[0]) : null
+    const group = named ? `\\operatorname{Gal}(${named[1]})` : `\\operatorname{Gal}\\left(${text}\\right)`
+    return {
+      op: 'galois',
+      exprs: read.sides,
+      choose: null,
+      symbols: read.symbols,
+      vars: () => [symbolTree(read.symbols[0])],
+      write: (answer) => ({
+        text: `,\\quad ${group} \\cong ${answer.latex ?? ''},\\quad \\left|${group}\\right| = ${answer.order ?? '?'}`,
+        where: 'cursor'
+      })
+    }
+  }
   if (command === 'simplify' || command === 'expand' || command === 'factor') {
     return {
       op: command,
@@ -214,6 +326,8 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
 }
 
 function planSolve(whole: string): Plan | PlanError {
+  const congruences = readCongruences(whole)
+  if (congruences.length > 0) return planCongruences(congruences)
   const equations: Tree[] = []
   const symbols: string[] = []
   for (const statement of splitMath(whole).statements) {
@@ -246,6 +360,28 @@ function planSolve(whole: string): Plan | PlanError {
         .join('\\quad\\text{or}\\quad ')
       return { text, where: 'after' }
     }
+  }
+}
+
+function planCongruences(congruences: { left: string; right: string; modulus: number }[]): Plan | PlanError {
+  const exprs: Tree[] = []
+  const symbols: string[] = []
+  for (const { left, right, modulus } of congruences) {
+    const [a, b] = [readSymbolic(left), readSymbolic(right)]
+    if (a.sides.length !== 1 || b.sides.length !== 1) return { error: 'unreadable', near: a.sides.length !== 1 ? left : right }
+    if (!Number.isInteger(modulus) || modulus < 1) return { error: 'unreadable', near: String(modulus) }
+    exprs.push({ kind: 'congruence', left: a.sides[0], right: b.sides[0], modulus })
+    for (const name of [...a.symbols, ...b.symbols]) if (!symbols.includes(name)) symbols.push(name)
+  }
+  if (symbols.length === 0) return { error: 'noEquation' }
+  const variable = likelyVariable(symbols)
+  return {
+    op: 'congruence',
+    exprs,
+    choose: { symbols, chosen: symbols.length === 1 ? [...symbols] : variable ? [variable] : [], multiple: false },
+    symbols,
+    vars: (names) => names.slice(0, 1).map(symbolTree),
+    write: (answer) => (answer.latex ? { text: tidyLatex(answer.latex), where: 'after' } : { error: 'noSolution' })
   }
 }
 

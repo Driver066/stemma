@@ -54,9 +54,10 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 ![A step marked wrong in a derivation, with a note giving values at which the two sides differ](docs/images/en/checking.png)
 
 - Each `=` in a chain of working is checked at random values against what you defined earlier in the problem. A step that is wrong, or only right for positive values, is marked with an example.
-- Working with complex numbers is checked too, with Log and Arg held to their principal values; where log or a power differs only by a choice of branch, you get a hint instead of a mark.
+- Working with complex numbers is checked too, with Log and Arg held to their principal values; where log or a power differs only by a choice of branch, you get a hint instead of a mark. Permutations in cycle notation are checked as permutations.
 - Give the basic symbols units, as `[v] = \mathrm{m/s}`, and every equation and sum is checked for units too.
 - Simplify, expand, factor, differentiate, integrate, solve, take limits, residues and Taylor or Laurent series, and work with matrices through SymPy, with exact results written back into the note.
+- For abstract algebra: arithmetic modulo n, congruences by the Chinese remainder theorem, factoring over finite fields, minimal polynomials and Galois groups, and the Cayley table of $S_n$, $D_{2n}$, $Q_8$, $(\mathbb{Z}/n)^\times$ and other small groups. A `` ```tikzcd `` block draws a commutative diagram in place and exports to LaTeX as tikz-cd.
 
 ### Plots from the math you write
 

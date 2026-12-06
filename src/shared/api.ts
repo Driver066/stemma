@@ -137,9 +137,12 @@ export type MenuCommand =
   | 'symbolic-solve'
   | 'symbolic-eigen'
   | 'symbolic-charpoly'
-  | 'symbolic-series'
   | 'symbolic-lagrange'
   | 'symbolic-hamilton'
+  | 'symbolic-minpoly'
+  | 'symbolic-galois'
+  /** The Cayley table of the group named by the math at the cursor. */
+  | 'cayley-table'
   /** A ```plot block that draws the math at the cursor. */
   | 'plot-math'
   /** Shows the documentation of the name at the cursor. */

@@ -158,6 +158,11 @@ function positiveAction(names: readonly string[]): Action {
   }
 }
 
+/** A permutation as `(1\\,3)` is written, for a message: `(1 3)`. */
+function plainPermutation(latex: string): string {
+  return latex.replace(/\\,/g, ' ')
+}
+
 /** Two sentences, with a space between them unless the first ends with a full-width stop. */
 function sentences(first: string, second: string): string {
   if (!second) return first
@@ -172,7 +177,9 @@ export function diagnosticOf(finding: Finding): Diagnostic {
       const head = t(finding.approx ? 'steps.unequal.approx' : 'steps.unequal')
       const sample = finding.sample
         ? t('steps.sample', { values: valuesText(finding.sample), left: shortValue(finding.sample.left), right: shortValue(finding.sample.right) })
-        : ''
+        : finding.worked
+          ? t('steps.permutation', { left: plainPermutation(finding.worked[0]), right: plainPermutation(finding.worked[1]) })
+          : ''
       return { ...base, severity: 'error', message: sentences(head, sample), actions: [ignoreAction()] }
     }
     case 'not-implied': {

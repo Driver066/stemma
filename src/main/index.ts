@@ -1078,7 +1078,11 @@ function buildMenu(): Menu {
             { label: t('menu.symbolic.charpoly'), click: () => sendMenuCommand('symbolic-charpoly') },
             { type: 'separator' },
             { label: t('menu.symbolic.lagrange'), click: () => sendMenuCommand('symbolic-lagrange') },
-            { label: t('menu.symbolic.hamilton'), click: () => sendMenuCommand('symbolic-hamilton') }
+            { label: t('menu.symbolic.hamilton'), click: () => sendMenuCommand('symbolic-hamilton') },
+            { type: 'separator' },
+            { label: t('menu.symbolic.minpoly'), click: () => sendMenuCommand('symbolic-minpoly') },
+            { label: t('menu.symbolic.galois'), click: () => sendMenuCommand('symbolic-galois') },
+            { label: t('menu.cayleyTable'), click: () => sendMenuCommand('cayley-table') }
           ]
         },
         {

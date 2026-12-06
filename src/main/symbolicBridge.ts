@@ -20,7 +20,10 @@
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
 export const SYMBOLIC_BRIDGE = String.raw`
-import json, re, sys
+import json, re, sys, warnings
+from functools import reduce
+
+warnings.filterwarnings("ignore")
 
 def send(message):
     sys.stdout.write(json.dumps(message, ensure_ascii=False) + "\n")
@@ -143,6 +146,13 @@ class Builder:
                 return sp.residue(self.build(node["of"]), self.build(node["by"]), self.build(node["at"]))
             except NotImplementedError:
                 raise Unsupported("residue")
+        if kind == "mod":
+            return self.modulo(node["of"], node["by"])
+        if kind == "numberTheory":
+            args = [self.build(each) for each in node["args"]]
+            if node["fn"] == "totient":
+                return sp.totient(args[0])
+            return reduce(sp.gcd if node["fn"] == "gcd" else sp.lcm, args)
         if kind == "root":
             radicand, index = self.build(node["radicand"]), self.build(node["index"])
             # An odd root of a negative number is the real one, as the rest of Stemma takes it.
@@ -168,11 +178,153 @@ class Builder:
             return operand.det()
         raise Unsupported(kind)
 
+    def modulo(self, of_node, by_node):
+        by = self.build(by_node)
+        if by.free_symbols:
+            # A polynomial modulo another: the remainder.
+            of = self.build(of_node)
+            gens = sorted(of.free_symbols | by.free_symbols, key=str)
+            return sp.rem(of, by, *gens)
+        if not (by.is_Integer and by > 0):
+            raise Unsupported("mod")
+        n = int(by)
+        whole = residue(of_node, n)
+        if whole is not None:
+            return sp.Integer(whole)
+        return reduced(self.build(of_node), n)
+
     def latex(self, value):
         if self.decimals:
             value = value.evalf(12)
         return sp.latex(value, symbol_names=self.names, ln_notation=True, inv_trig_style="full",
                         mat_str="pmatrix", mat_delim="", full_prec=False)
+
+def residue(node, n):
+    """An integer expression worked out modulo n without working it out whole, as 2^{10^9} is; None when it is not one."""
+    kind = node["kind"]
+    if kind == "number":
+        value = node["value"]
+        if isinstance(value, float) and not value.is_integer():
+            return None
+        return int(value) % n
+    if kind == "negate":
+        inner = residue(node["operand"], n)
+        return None if inner is None else (-inner) % n
+    if kind in ("add", "subtract", "multiply"):
+        left, right = residue(node["left"], n), residue(node["right"], n)
+        if left is None or right is None:
+            return None
+        return (left + right if kind == "add" else left - right if kind == "subtract" else left * right) % n
+    if kind == "divide":
+        left, right = residue(node["left"], n), residue(node["right"], n)
+        if left is None or right is None:
+            return None
+        return left * inverse(right, n) % n
+    if kind == "power":
+        base = residue(node["base"], n)
+        exponent = node["exponent"]
+        sign = 1
+        if exponent["kind"] == "negate":
+            sign, exponent = -1, exponent["operand"]
+        if base is None or exponent["kind"] != "number" or not float(exponent["value"]).is_integer():
+            return None
+        power = pow(base, int(exponent["value"]), n)
+        return power if sign > 0 else inverse(power, n)
+    return None
+
+def inverse(a, n):
+    try:
+        return pow(a, -1, n)
+    except ValueError:
+        raise Unsupported("no-inverse")
+
+def reduced(value, n):
+    """A polynomial with its coefficients modulo n, each from 0 to n - 1."""
+    value = sp.expand(value)
+    gens = sorted(value.free_symbols, key=str)
+    if not gens:
+        # A number, as one a gcd gave: its residue.
+        if value.is_Rational:
+            return sp.Integer(int(value.p) * inverse(int(value.q) % n, n) % n)
+        raise Unsupported("mod")
+    poly = sp.Poly(value, *gens)
+    if not all(coefficient.is_Integer for coefficient in poly.coeffs()):
+        raise Unsupported("mod")
+    return sp.Poly.from_dict({monomial: int(coefficient) % n for monomial, coefficient in poly.terms()}, *gens).as_expr()
+
+def over_field(value, p, op):
+    """Simplify, Expand or Factor in F_p, or modulo n."""
+    value = sp.expand(value)
+    if not value.free_symbols:
+        number = sp.nsimplify(value)
+        if not number.is_Rational:
+            raise Unsupported("mod")
+        return sp.Integer(int(number.p) * inverse(int(number.q) % p, p) % p)
+    if op != "factor":
+        return reduced(value, p)
+    if not sp.isprime(p):
+        raise Unsupported("field")
+    gens = sorted(value.free_symbols, key=str)
+    if len(gens) != 1:
+        raise Unsupported("field")
+    poly = sp.Poly(value, gens[0], domain=sp.GF(p, symmetric=False))
+    lead, factors = poly.factor_list()
+    result = sp.Integer(int(lead) % p)
+    for factor, power in factors:
+        result = result * sp.Pow(sp.Poly(factor.as_expr(), gens[0], domain=sp.GF(p, symmetric=False)).as_expr(), power, evaluate=False)
+    return result
+
+GALOIS_NAMES = {
+    "S1": ("1", 1), "S2": ("C_{2}", 2), "A3": ("C_{3}", 3), "S3": ("S_{3}", 6),
+    "C4": ("C_{4}", 4), "V": ("V_{4}", 4), "D4": ("D_{8}", 8), "A4": ("A_{4}", 12), "S4": ("S_{4}", 24),
+    "C5": ("C_{5}", 5), "D5": ("D_{10}", 10), "M20": ("F_{20}", 20), "A5": ("A_{5}", 60), "S5": ("S_{5}", 120),
+    "C6": ("C_{6}", 6), "D6": ("D_{12}", 12), "G18": (r"S_{3} \times C_{3}", 18), "A4 x C2": (r"A_{4} \times C_{2}", 24),
+    "S4-": ("S_{4}", 24), "S4+": ("S_{4}", 24), "G36-": (r"S_{3} \times S_{3}", 36), "G36+": (r"C_{3}^{2} \rtimes C_{4}", 36),
+    "S4 x C2": (r"S_{4} \times C_{2}", 48), "PSL2(F5)": ("A_{5}", 60), "G72": (r"C_{3}^{2} \rtimes D_{8}", 72),
+    "PGL2(F5)": ("S_{5}", 120), "A6": ("A_{6}", 360), "S6": ("S_{6}", 720),
+}
+
+def galois(value, variable):
+    poly = sp.Poly(value, variable, domain=sp.QQ)
+    degree = poly.degree()
+    if degree < 1:
+        raise Unsupported("galois")
+    if degree > 6:
+        raise Unsupported("galois-degree")
+    if not poly.is_irreducible:
+        raise Unsupported("reducible")
+    if degree == 1:
+        return "1", 1
+    from sympy.polys.numberfields.galoisgroups import galois_group
+    group, _ = galois_group(poly, by_name=True)
+    name = group.value
+    if name in GALOIS_NAMES:
+        return GALOIS_NAMES[name]
+    return name, int(group.get_perm_group().order())
+
+def congruences(builder, exprs, variable):
+    """The x that make every congruence hold, as residues modulo one number."""
+    found = [(0, 1)]
+    from sympy.ntheory.modular import solve_congruence
+    for each in exprs:
+        n = each["modulus"]
+        difference = sp.expand(builder.build(each["left"]) - builder.build(each["right"]))
+        if difference.free_symbols - {variable}:
+            raise Unsupported("congruence")
+        poly = sp.Poly(difference, variable)
+        if not all(coefficient.is_Integer for coefficient in poly.coeffs()) or n > 100000:
+            raise Unsupported("congruence")
+        roots = [r for r in range(n) if int(poly.eval(r)) % n == 0]
+        joined = set()
+        for residue_, modulus in found:
+            for root in roots:
+                both = solve_congruence((residue_, modulus), (root, n))
+                if both is not None:
+                    joined.add((int(both[0]), int(both[1])))
+        if len(joined) > 200:
+            raise Unsupported("congruence")
+        found = sorted(joined)
+    return found
 
 def worked(value):
     value = value.doit()
@@ -337,6 +489,13 @@ def handle(request):
         for solution in found:
             solutions.append([[builder.latex(name), builder.latex(simplified(solution[name]))] for name in variables if name in solution])
         return {"solutions": solutions}
+    if op == "congruence":
+        found = congruences(builder, exprs, variables[0])
+        if not found:
+            return {"solutions": []}
+        modulus = found[0][1]
+        residues = ", ".join(str(r) for r, _ in found)
+        return {"latex": builder.latex(variables[0]) + r" \equiv " + residues + r" \pmod{" + str(modulus) + "}"}
     value = builder.build(exprs[0])
     if op == "equal":
         other = builder.build(exprs[1])
@@ -372,6 +531,21 @@ def handle(request):
             raise Unsupported("matrix")
         point = builder.build(request["point"]) if request.get("point") else sp.Integer(0)
         return {"latex": series(builder, value, variables[0], point)}
+    modulus = request.get("modulus")
+    if modulus and op in ("simplify", "expand", "factor"):
+        if isinstance(value, sp.MatrixBase):
+            raise Unsupported("mod")
+        return {"latex": builder.latex(over_field(value, int(modulus), op))}
+    if op == "minpoly":
+        if value.free_symbols:
+            raise Unsupported("minpoly")
+        try:
+            return {"latex": builder.latex(sp.minimal_polynomial(value, variables[0]))}
+        except Exception:
+            raise Unsupported("minpoly")
+    if op == "galois":
+        name, order = galois(value, variables[0])
+        return {"latex": name, "order": order}
     if op == "simplify":
         return {"latex": builder.latex(simplified(value))}
     if op == "expand":

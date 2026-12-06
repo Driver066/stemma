@@ -10,6 +10,7 @@ import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
 import { plotPreview } from './plotPreview'
+import { diagramPreview } from './diagramPreview'
 import { smilesPreview } from './structurePreview'
 import { chemBlockPreview } from './chemBlockPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
@@ -237,6 +238,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         plotPreview,
+        diagramPreview,
         smilesPreview,
         chemBlockPreview,
         callouts(true),
@@ -254,6 +256,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         mathHighlight,
         mathPreview,
         plotPreview,
+        diagramPreview,
         smilesPreview,
         chemBlockPreview,
         callouts(false),

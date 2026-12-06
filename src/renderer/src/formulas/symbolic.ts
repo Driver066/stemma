@@ -26,6 +26,18 @@ const PICK_TITLES: Partial<Record<SymbolicCommand, MessageKey>> = {
   hamilton: 'symbolic.pick.coordinates'
 }
 
+/** What to say when SymPy cannot do an algebra command. */
+const ALGEBRA_MESSAGES: Record<string, MessageKey> = {
+  minpoly: 'symbolic.noMinpoly',
+  galois: 'symbolic.noGalois',
+  'galois-degree': 'symbolic.galoisDegree',
+  reducible: 'symbolic.reducible',
+  congruence: 'symbolic.noCongruence',
+  mod: 'symbolic.noMod',
+  field: 'symbolic.noField',
+  'no-inverse': 'symbolic.noInverse'
+}
+
 /** Where the command was given: the formula, and the cursor in it. */
 interface Target {
   math: MathRange
@@ -57,15 +69,20 @@ function planMessage(error: PlanError): string {
       return t('symbolic.noVelocity')
     case 'units':
       return t('symbolic.units')
+    case 'notNumber':
+      return t('symbolic.notNumber')
+    case 'notPolynomial':
+      return t('symbolic.notPolynomial')
   }
 }
 
 /** The change that writes `writing` for the formula at `target`. */
 function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
   if (writing.where === 'cursor') {
+    const at = target.pos - (writing.back ?? 0)
     return {
-      changes: { from: target.pos, insert: writing.text },
-      selection: EditorSelection.cursor(target.pos + writing.text.length),
+      changes: { from: at, insert: writing.text },
+      selection: EditorSelection.cursor(at + writing.text.length),
       scrollIntoView: true,
       userEvent: 'input.symbolic'
     }
@@ -140,6 +157,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   }
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars(chosen), positive }
   if (complex) request.complex = complexSymbols(plan.symbols).filter((name) => !positive.includes(name))
+  if (plan.modulus !== undefined) request.modulus = plan.modulus
   if (plan.asksPoint) {
     try {
       const { point } = readPoint(pointText)
@@ -165,6 +183,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     else if (answer.unsupported === 'limit') notify(t('symbolic.noLimit'))
     else if (answer.unsupported === 'residue' || answer.unsupported === 'series') notify(t('symbolic.noSeries'))
     else if (answer.unsupported === 'legendre') notify(t('symbolic.noLegendre'))
+    else if (answer.unsupported && answer.unsupported in ALGEBRA_MESSAGES) notify(t(ALGEBRA_MESSAGES[answer.unsupported]))
     else if (answer.unsupported) notify(t('symbolic.unsupported', { what: answer.unsupported }))
     else notify(t('symbolic.failed', { error: answer.error ?? '' }))
     return
