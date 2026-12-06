@@ -6,18 +6,21 @@ import {
   attachmentName,
   freePath,
   isImage,
+  isStructureFile,
   markdownAddressFor,
   pastedImageName,
+  structureName,
   wikiTargetFor
 } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
-import { diskChanges, notices } from '../fileOps'
+import { diskChanges, notices, openPathBeside } from '../fileOps'
 import { t } from '../i18n'
 import { refreshFiles, workspaceFiles } from '../links/fileIndex'
 import { vaultConfig } from '../links/obsidianConfig'
 import type { VaultConfig } from '../links/obsidianConfig'
 import { notePath } from './notePath'
+import { drawStructure } from './structureRequest'
 
 /**
  * Pictures and other files pasted or dropped into a note are saved in the
@@ -40,7 +43,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
 
 /** How a link to `path` is written in the note at `from`, embedded or not. */
 function linkTo(path: string, from: string, config: VaultConfig): string {
-  const embed = isImage(path) || /\.pdf$/i.test(path)
+  const embed = isImage(path) || isStructureFile(path) || /\.pdf$/i.test(path)
   if (config.useMarkdownLinks) {
     // A plain link needs text of its own, or live preview would show nothing.
     const label = embed ? '' : baseName(path).replace(/[[\]]/g, '')
@@ -151,6 +154,13 @@ function onPaste(event: ClipboardEvent, view: EditorView): boolean {
   const id = holdPlace(view, main.from, main.to)
   void (async () => {
     const config = await vaultConfig()
+    // ChemDraw puts a picture on the clipboard with its drawing: the drawing is kept instead.
+    const drawing = await window.stemma.chemDrawClipboard().catch(() => null)
+    if (drawing !== null) {
+      const data = Uint8Array.from(atob(drawing), (char) => char.charCodeAt(0))
+      insertLinks(view, await saveFiles([{ name: structureName(now, 'cdx'), data }], from, config), config, id)
+      return
+    }
     // A copied picture file keeps its name; a screenshot gets a dated one.
     const files = await Promise.all(
       pictures.map((file) =>
@@ -186,8 +196,29 @@ function onDrop(event: DragEvent, view: EditorView): boolean {
   return true
 }
 
+/** A structure with nothing in it yet, in Ketcher's own format. */
+const EMPTY_STRUCTURE = '{"root":{"nodes":[]}}\n'
+
+function startStructure(view: EditorView): void {
+  const from = view.state.facet(notePath)()
+  const { main } = view.state.selection
+  const id = holdPlace(view, main.from, main.to)
+  void (async () => {
+    const config = await vaultConfig()
+    const data = new TextEncoder().encode(EMPTY_STRUCTURE)
+    const saved = await saveFiles([{ name: structureName(new Date(), 'ket'), data }], from, config)
+    insertLinks(view, saved, config, id)
+    if (saved[0]) openPathBeside(saved[0], from)
+  })()
+}
+
 /** Pasting and dropping files into a note. */
-export const attachments: Extension = [places, EditorView.domEventHandlers({
+export const attachments: Extension = [places, EditorView.updateListener.of((update) => {
+  for (const transaction of update.transactions) {
+    // After this update: a new one may not start inside it.
+    if (transaction.effects.some((effect) => effect.is(drawStructure))) setTimeout(() => startStructure(update.view))
+  }
+}), EditorView.domEventHandlers({
   paste: onPaste,
   drop: onDrop,
   dragover(event) {

@@ -9,6 +9,15 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 5. Click the flask icon at the top of the sidebar for Chemistry. Click elements of the periodic table to see what is known of them; search for `iron`, `26`, `Na` or `C6H12O6`; click Insert Atomic Weight to put one into the note.
 6. Click Open the Full Table for a large periodic table in a tab.
 
+## Structures
+
+1. Open [[Structures]]. Aspirin, caffeine (a ChemDraw file) and a reaction are drawn in the note, and each line of the SMILES block has a picture.
+2. Rest the mouse on aspirin and click Edit. The structure editor opens beside the note. Add an atom or a bond: the file is saved as you draw, and the picture in the note follows.
+3. Click 3D, on a picture or in the editor's toolbar (the cube), to turn the molecule in three dimensions. Esc closes it.
+4. Click [[Caffeine.cdxml]]: ChemDraw files open in the editor too, and are saved as ChemDraw files.
+5. In a note, click the Chemistry button of the format bar, then Draw a Structure…: a new structure file is made, embedded where the cursor is and opened in the editor.
+6. If you have ChemDraw, copy a drawing there and paste it into a note: it is saved as a .cdx file where pasted pictures go, and drawn.
+
 ## What is not checked
 
 - Organic steps, with reagents over the arrow and a compound of two or more carbons, are usually not balanced, so they are not checked.

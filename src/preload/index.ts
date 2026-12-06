@@ -58,6 +58,7 @@ const api: StemmaApi = {
     return () => ipcRenderer.removeListener(IPC.fsChanged, handler)
   },
   showContextMenu: (items) => ipcRenderer.invoke(IPC.contextMenu, items),
+  chemDrawClipboard: () => ipcRenderer.invoke(IPC.chemDrawClipboard),
   settings: {
     initial: ipcRenderer.sendSync(IPC.settingsGet) as Settings,
     update: (change) => ipcRenderer.invoke(IPC.settingsUpdate, change),

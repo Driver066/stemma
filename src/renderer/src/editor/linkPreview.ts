@@ -13,6 +13,7 @@ import { fileOpens, openPath } from '../fileOps'
 import { t } from '../i18n'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
+import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { getSettings } from '../settings'
 import { calloutLook, defaultTitle } from './callouts'
@@ -265,6 +266,7 @@ class PreviewBox {
     this.element = box
     if (preview.note && this.showNote(body, preview.note)) return
     body.innerHTML = preview.html ?? message(t('preview.notFound'))
+    void fillStructures(body, fileVersion)
     // Pictures change the box's size once they load.
     for (const image of body.querySelectorAll('img')) image.addEventListener('load', () => this.place())
   }
