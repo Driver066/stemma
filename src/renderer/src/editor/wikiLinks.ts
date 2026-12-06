@@ -17,6 +17,7 @@ import {
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { notePath } from './notePath'
+import { selectionTouches } from './reading'
 
 /**
  * Links between notes in the editor. Wiki links are shown as links, dimmer
@@ -123,7 +124,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
   const files = workspaceFiles()
   const decorations: Range<Decoration>[] = []
   const touched = (start: number, end: number): boolean =>
-    state.selection.ranges.some((range) => range.from <= end && range.to >= start)
+    selectionTouches(state, start, end)
   /** A picture in place of `start`–`end`, or after it while its source shows. */
   const showImage = (
     url: string,

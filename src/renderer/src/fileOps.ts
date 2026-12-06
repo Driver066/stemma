@@ -45,13 +45,18 @@ export function bindTabs(getTabs: () => TabsHandle | null): void {
 
 /** Opens a file beside another; see `TabsHandle.openBeside`. */
 export function openPathBeside(path: string, beside: string): void {
+  fileOpens.publish(path)
   tabs()?.openBeside(path, beside)
 }
 
 /** Opens a file in a tab; see `TabsHandle.openFile`. */
 export function openPath(path: string, target?: RevealTarget, awayFrom?: string): void {
+  fileOpens.publish(path)
   tabs()?.openFile(path, target, awayFrom)
 }
+
+/** Files about to be opened in a tab, as when a link is followed. */
+export const fileOpens = createChannel<string>()
 
 /** Messages for the notice bar at the top of the window. */
 export const notices = createChannel<string>()

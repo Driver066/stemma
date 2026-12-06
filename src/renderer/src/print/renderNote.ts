@@ -7,6 +7,11 @@ import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '.
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
+import { isPlotFence } from '../../../shared/plot/messages'
+import { readPlot } from '../../../shared/plot/read'
+import { buildScene } from '../../../shared/plot/scene'
+import { sceneSvg } from '../../../shared/plot/svg'
+import { symbolLatex } from '../../../shared/symbolic'
 
 /**
  * A note as HTML, for printing and export to PDF: Markdown as Obsidian
@@ -146,6 +151,24 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
   md.renderer.rules.footnote_anchor = () => ''
 }
 
+// ------------------------------------------------------------------ Plots
+
+/** A ```plot block as its picture, with a legend when it draws more than one thing. */
+export function plotFigure(source: string): string | null {
+  const spec = readPlot(source)
+  // A block with nothing to draw stays its text.
+  if (spec.items.length === 0) return null
+  const scene = buildScene(spec)
+  const legend =
+    spec.items.length > 1 || spec.params.length > 0
+      ? `<figcaption class="plot-legend">` +
+        scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
+        spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${param.value}`, false)}</span>`).join('') +
+        `</figcaption>`
+      : ''
+  return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
+}
+
 // ------------------------------------------------------------------ Setup
 
 export function renderNote(text: string, context: RenderContext): string {
@@ -154,6 +177,9 @@ export function renderNote(text: string, context: RenderContext): string {
   md.core.ruler.push('task_lists', taskLists)
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
 
+  const defaultFence = md.renderer.rules.fence!
+  md.renderer.rules.fence = (tokens, index, options, env, self) =>
+    (isPlotFence(tokens[index].info) ? plotFigure(tokens[index].content) : null) ?? defaultFence(tokens, index, options, env, self)
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
   md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`

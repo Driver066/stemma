@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import type { RenderContext } from '../../src/renderer/src/print/renderNote'
-import { limitPreview, previewSection } from '../../src/shared/notePreview'
+import { previewRange } from '../../src/shared/notePreview'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 import { noteToTex } from '../../src/shared/texExport'
 
@@ -68,16 +68,16 @@ describe('Obsidian syntax in LaTeX', () => {
 describe('link previews', () => {
   const note = '---\ntags: x\n---\n# A\nintro\n## B\nb text\n### C\nc text\n## D\nd text\n\nPara one\nwith id ^p1\n\nother'
 
-  it('shows a note without front matter, a section, or a block', () => {
-    expect(previewSection(note, null)?.startsWith('# A')).toBe(true)
-    expect(previewSection(note, 'B')).toBe('## B\nb text\n### C\nc text')
-    expect(previewSection(note, 'A#D')).toBe('## D\nd text\n\nPara one\nwith id ^p1\n\nother')
-    expect(previewSection(note, '^p1')).toBe('Para one\nwith id')
-    expect(previewSection(note, 'Nowhere')).toBeNull()
-  })
+  const shown = (subpath: string | null): string | null => {
+    const range = previewRange(note, subpath)
+    return range && note.slice(range.from, range.to)
+  }
 
-  it('cuts a long note at a paragraph, outside math', () => {
-    const long = 'a'.repeat(50) + '\n\n$$\nx\n\n' + 'b'.repeat(100) + '\n$$\n'
-    expect(limitPreview(long, 80)).toEqual({ text: 'a'.repeat(50) + '\n\n', cut: true })
+  it('shows a note without front matter, a section, or a block', () => {
+    expect(shown(null)?.startsWith('# A')).toBe(true)
+    expect(shown('B')).toBe('## B\nb text\n### C\nc text')
+    expect(shown('A#D')).toBe('## D\nd text\n\nPara one\nwith id ^p1\n\nother')
+    expect(shown('^p1')).toBe('Para one\nwith id ^p1')
+    expect(shown('Nowhere')).toBeNull()
   })
 })

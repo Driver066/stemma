@@ -9,6 +9,7 @@ import 'katex/dist/katex.min.css'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
 import { STEP_MARK } from './noteMath'
+import { isReading, selectionTouches } from './reading'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
 
@@ -155,7 +156,7 @@ function flaggedSteps(state: EditorState): { from: number; to: number; message: 
 }
 
 function build(state: EditorState): DecorationSet {
-  const { doc, selection } = state
+  const { doc } = state
   const decorations: Range<Decoration>[] = []
   const flagged = flaggedSteps(state)
   const flagOf = (from: number, to: number): Flag | null => {
@@ -168,7 +169,7 @@ function build(state: EditorState): DecorationSet {
   }
   // True if a cursor or selection is inside the range or touches either end.
   const touched = (from: number, to: number): boolean =>
-    selection.ranges.some((range) => range.from <= to && range.to >= from)
+    selectionTouches(state, from, to)
 
   syntaxTree(state).iterate({
     enter(ref) {
@@ -269,7 +270,7 @@ interface InlineEdit {
 
 function inlineEditAt(state: EditorState): InlineEdit | null {
   const { main } = state.selection
-  if (state.selection.ranges.length !== 1) return null
+  if (state.selection.ranges.length !== 1 || isReading(state)) return null
   let node = syntaxTree(state).resolveInner(main.head, -1)
   for (let at: typeof node | null = node; at; at = at.parent) {
     if (at.name === 'InlineMath') {
