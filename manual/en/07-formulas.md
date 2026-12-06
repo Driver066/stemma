@@ -2,7 +2,7 @@
 
 ## The formula library
 
-Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sidebar, ready to search; View > Formulas only shows it. In a note, Markdown > Math has it too. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
+Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sidebar, ready to search; View > Formulas only shows it. In a note, Markdown > Math has it too. It has the formulas of calculus, university physics, classical and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods, lab data analysis, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
 
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.

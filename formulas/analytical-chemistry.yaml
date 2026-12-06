@@ -95,9 +95,9 @@ formulas:
     aliases: [propagation of error, 不确定度传递, absolute uncertainty, 绝对误差, relative uncertainty, 相对误差]
     forms:
       - latex: e_{y} = \sqrt{e_{1}^{2} + e_{2}^{2}}
-        label: { en: sums and differences, absolute, zh: 加减法，绝对不确定度 }
+        label: { en: 'sums and differences, absolute', zh: '加减法，绝对不确定度' }
       - latex: \frac{e_{y}}{y} = \sqrt{\left(\frac{e_{1}}{x_{1}}\right)^{2} + \left(\frac{e_{2}}{x_{2}}\right)^{2}}
-        label: { en: products and quotients, relative, zh: 乘除法，相对不确定度 }
+        label: { en: 'products and quotients, relative', zh: '乘除法，相对不确定度' }
       - latex: e_{y} = \frac{1}{\ln 10} \frac{e_{x}}{x}
         label: { en: y = log x, zh: y = log x }
       - latex: \frac{e_{y}}{y} = \ln 10 \, e_{x}
@@ -223,7 +223,7 @@ formulas:
       - latex: \mathcal{A} = [\mathrm{C}] \gamma
         label: { en: activity, zh: 活度 }
       - latex: \log \gamma = \frac{-0.51 z^{2} \sqrt{\mu}}{1 + \alpha \sqrt{\mu}/305}
-        label: { en: extended Debye–Hückel, 25 °C, zh: 扩展德拜-休克尔公式，25 °C }
+        label: { en: 'extended Debye–Hückel, 25 °C', zh: '扩展德拜-休克尔公式，25 °C' }
     symbols:
       \mu: ionic strength in mol/L | 离子强度（mol/L）
       c_{i}: concentration of ion i | 离子 i 的浓度
@@ -268,7 +268,7 @@ formulas:
       - latex: R_{s} = \frac{\Delta t_{r}}{w_{\mathrm{av}}}
         label: { en: resolution, zh: 分离度 }
       - latex: N = \frac{16 t_{r}^{2}}{w^{2}}
-        label: { en: plates, from the width at the base, zh: 塔板数，由峰底宽 }
+        label: { en: 'plates, from the width at the base', zh: '塔板数，由峰底宽' }
       - latex: H = \frac{L}{N}
         label: { en: plate height, zh: 塔板高度 }
       - latex: H = A + \frac{B}{u} + C u
