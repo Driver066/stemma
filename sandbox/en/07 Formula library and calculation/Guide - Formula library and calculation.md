@@ -1,9 +1,9 @@
 ## The formula library
 
-Cmd/Ctrl+Shift+M (View > Formula Library) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate mechanics, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
+Cmd/Ctrl+Shift+M (View > Formula Library) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods, lab data analysis, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
 
 > [!example] Try it
-> 1. Search for `kinetic`, `F=ma` or `Gauss`. You can also search by the formula itself.
+> 1. Search for `kinetic`, `F=ma` or `Gauss`, or for `error propagation` and `hydrogen` in the upper-level packs. You can also search by the formula itself.
 > 2. Click a formula to insert it into [[Calculation practice]]. Each of its symbols is a Tab stop: type to replace it, and every copy of the symbol changes together.
 > 3. Switch vectors to bold under Settings > Math and insert it again to see the difference.
 

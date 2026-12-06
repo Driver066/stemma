@@ -1,0 +1,560 @@
+# Quantum mechanics, PHYSICS 5500H and 5501H: the topics of a course at the
+# level of Griffiths' "Introduction to Quantum Mechanics" and the start of
+# Sakurai's, in Dirac notation where it is usual. The first ideas (photons,
+# de Broglie, the particle in a box) are in University Physics II.
+id: quantum-mechanics
+name: { en: Quantum Mechanics, zh: 量子力学 }
+formulas:
+  - id: time-dependent-schrodinger
+    name: { en: Time-dependent Schrödinger equation, zh: 含时薛定谔方程 }
+    aliases: [schrodinger, 薛定谔, stationary states, 定态, separation of variables, 分离变量]
+    forms:
+      - latex: i \hbar \frac{\partial \Psi}{\partial t} = -\frac{\hbar^{2}}{2 m} \frac{\partial^{2} \Psi}{\partial x^{2}} + V \Psi
+      - latex: i \hbar \frac{d}{dt} \lvert \Psi \rangle = \hat{H} \lvert \Psi \rangle
+        label: { en: Dirac notation, zh: 狄拉克记号 }
+      - latex: \Psi(x, t) = \sum_{n} c_{n} \psi_{n}(x) e^{-i E_{n} t / \hbar}
+        label: { en: by stationary states, zh: 按定态展开 }
+    symbols:
+      \Psi: wave function | 波函数
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \psi_{n}: stationary states | 定态
+      c_{n}: coefficients | 系数
+      E_{n}: allowed energies | 能级
+      V: potential energy | 势能
+      m: mass | 质量
+      x: position | 位置
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: probability-current
+    name: { en: Probability current, zh: 概率流 }
+    aliases: [continuity, 连续性方程]
+    forms:
+      - latex: J = \frac{i \hbar}{2 m} \left( \Psi \frac{\partial \Psi^{*}}{\partial x} - \Psi^{*} \frac{\partial \Psi}{\partial x} \right)
+      - latex: \frac{\partial \lvert \Psi \rvert^{2}}{\partial t} = -\frac{\partial J}{\partial x}
+    symbols:
+      J: probability current | 概率流
+      \Psi: wave function | 波函数
+      m: mass | 质量
+      x: position | 位置
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: expectation-values
+    name: { en: Expectation values, zh: 期望值 }
+    aliases: [average, 平均值, standard deviation, 标准差, uncertainty, 不确定度]
+    forms:
+      - latex: \langle Q \rangle = \langle \Psi \vert \hat{Q} \vert \Psi \rangle = \int \Psi^{*} \hat{Q} \Psi\, dx
+      - latex: \langle \hat{p} \rangle = \int \Psi^{*} \left( -i \hbar \frac{\partial}{\partial x} \right) \Psi\, dx
+      - latex: \sigma_{Q}^{2} = \langle Q^{2} \rangle - \langle Q \rangle^{2}
+    symbols:
+      \langle Q \rangle: expectation value | 期望值
+      \hat{Q}: observable | 可观测量算符
+      \Psi: wave function | 波函数
+      \hat{p}: momentum | 动量算符
+      \sigma_{Q}: standard deviation | 标准差
+      x: position | 位置
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: ehrenfest-theorem
+    name: { en: Ehrenfest's theorem, zh: 埃伦菲斯特定理 }
+    aliases: [time evolution of expectation values, 期望值的演化]
+    forms:
+      - latex: \frac{d \langle Q \rangle}{dt} = \frac{i}{\hbar} \langle [\hat{H}, \hat{Q}] \rangle + \left\langle \frac{\partial \hat{Q}}{\partial t} \right\rangle
+      - latex: \frac{d \langle p \rangle}{dt} = \left\langle -\frac{\partial V}{\partial x} \right\rangle, \quad \frac{d \langle x \rangle}{dt} = \frac{\langle p \rangle}{m}
+    symbols:
+      \langle Q \rangle: expectation value | 期望值
+      \hat{Q}: observable | 可观测量算符
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \langle p \rangle: average momentum | 平均动量
+      \langle x \rangle: average position | 平均位置
+      V: potential energy | 势能
+      m: mass | 质量
+      x: position | 位置
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: canonical-commutator
+    name: { en: Canonical commutation relation, zh: 正则对易关系 }
+    aliases: [commutator, 对易子, x p commutator]
+    forms:
+      - latex: '[\hat{x}, \hat{p}] = i \hbar'
+      - latex: '[\hat{A}, \hat{B} \hat{C}] = [\hat{A}, \hat{B}] \hat{C} + \hat{B} [\hat{A}, \hat{C}]'
+        label: { en: product rule, zh: 乘积法则 }
+      - latex: '[\hat{x}, f(\hat{p})] = i \hbar f''(\hat{p}), \quad [f(\hat{x}), \hat{p}] = i \hbar f''(\hat{x})'
+    symbols:
+      \hat{x}: position | 位置算符
+      \hat{p}: momentum | 动量算符
+      \hat{A}: an operator | 算符
+      \hat{B}: an operator | 算符
+      \hat{C}: an operator | 算符
+      f: a function | 函数
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: generalized-uncertainty
+    name: { en: Generalized uncertainty principle, zh: 广义不确定性原理 }
+    aliases: [Robertson, 罗伯逊, energy-time, 能量时间]
+    forms:
+      - latex: \sigma_{A}^{2} \sigma_{B}^{2} \ge \left( \frac{1}{2 i} \langle [\hat{A}, \hat{B}] \rangle \right)^{2}
+      - latex: \sigma_{x} \sigma_{p} \ge \frac{\hbar}{2}
+      - latex: \Delta t\, \Delta E \ge \frac{\hbar}{2}
+        label: { en: energy and time, zh: 能量与时间 }
+    symbols:
+      \sigma_{A}: spread of A | A 的标准差
+      \sigma_{B}: spread of B | B 的标准差
+      \hat{A}: observable | 可观测量
+      \hat{B}: observable | 可观测量
+      \sigma_{x}: spread of position | 位置标准差 [m]
+      \sigma_{p}: spread of momentum | 动量标准差 [kg*m/s]
+      \Delta t: time for an expectation value to change by a standard deviation | 期望值变化一个标准差的时间 [s]
+      \Delta E: spread of energy | 能量标准差 [J]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+
+  - id: infinite-square-well
+    name: { en: Infinite square well, zh: 无限深方势阱 }
+    aliases: [particle in a box, 箱中粒子]
+    forms:
+      - latex: \psi_{n}(x) = \sqrt{\frac{2}{a}} \sin\left( \frac{n \pi x}{a} \right)
+      - latex: E_{n} = \frac{n^{2} \pi^{2} \hbar^{2}}{2 m a^{2}}
+    symbols:
+      \psi_{n}: stationary states | 定态
+      E_{n}: energies | 能级 [J]
+      n: quantum number, 1, 2, 3, … | 量子数 1, 2, 3, … [1]
+      a: width of the well | 势阱宽度 [m]
+      x: position | 位置 [m]
+      m: mass | 质量 [kg]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+
+  - id: harmonic-oscillator-ladder
+    name: { en: Harmonic oscillator by ladder operators, zh: 谐振子与升降算符 }
+    aliases: [raising and lowering, 升降算符, creation, 产生算符, annihilation, 湮灭算符, number operator, 粒子数算符]
+    forms:
+      - latex: \hat{a}_{\pm} = \frac{1}{\sqrt{2 \hbar m \omega}} \left( \mp i \hat{p} + m \omega \hat{x} \right), \quad [\hat{a}_{-}, \hat{a}_{+}] = 1
+      - latex: \hat{H} = \hbar \omega \left( \hat{a}_{+} \hat{a}_{-} + \frac{1}{2} \right), \quad E_{n} = \left( n + \frac{1}{2} \right) \hbar \omega
+      - latex: \hat{a}_{+} \psi_{n} = \sqrt{n + 1}\, \psi_{n+1}, \quad \hat{a}_{-} \psi_{n} = \sqrt{n}\, \psi_{n-1}
+      - latex: \psi_{0}(x) = \left( \frac{m \omega}{\pi \hbar} \right)^{1/4} e^{-m \omega x^{2} / (2 \hbar)}
+        label: { en: ground state, zh: 基态 }
+    symbols:
+      \hat{a}_{+}: raising operator | 升算符
+      \hat{a}_{-}: lowering operator | 降算符
+      \hat{a}_{\pm}: ladder operators | 升降算符
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \hat{x}: position | 位置算符
+      \hat{p}: momentum | 动量算符
+      E_{n}: energies | 能级
+      n: quantum number, 0, 1, 2, … | 量子数 0, 1, 2, …
+      \psi_{n}: stationary states | 定态
+      \psi_{0}: ground state | 基态
+      x: position | 位置
+      m: mass | 质量
+      \omega: angular frequency | 角频率
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: free-particle
+    name: { en: Free particle and wave packets, zh: 自由粒子和波包 }
+    aliases: [Fourier, 傅里叶, momentum space, 动量空间, group velocity, 群速度]
+    forms:
+      - latex: \Psi(x, t) = \frac{1}{\sqrt{2 \pi}} \int_{-\infty}^{\infty} \phi(k) e^{i (k x - \hbar k^{2} t / (2 m))}\, dk
+      - latex: \phi(k) = \frac{1}{\sqrt{2 \pi}} \int_{-\infty}^{\infty} \Psi(x, 0) e^{-i k x}\, dx
+      - latex: v_{g} = \frac{d\omega}{dk} = \frac{\hbar k}{m} = 2 v_{p}
+    symbols:
+      \Psi: wave function | 波函数
+      \phi: amplitude of each wave number | 各波数的振幅
+      k: wave number | 波数
+      x: position | 位置
+      t: time | 时间
+      m: mass | 质量
+      \omega: angular frequency | 角频率
+      v_{g}: group velocity | 群速度
+      v_{p}: phase velocity | 相速度
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: delta-potential
+    name: { en: Delta-function well, zh: δ 势阱 }
+    aliases: [bound state, 束缚态, scattering, 散射]
+    forms:
+      - latex: V(x) = -\alpha \delta(x)
+      - latex: \psi(x) = \frac{\sqrt{m \alpha}}{\hbar} e^{-m \alpha \lvert x \rvert / \hbar^{2}}, \quad E = -\frac{m \alpha^{2}}{2 \hbar^{2}}
+        label: { en: the one bound state, zh: 唯一束缚态 }
+      - latex: T = \frac{1}{1 + \frac{m \alpha^{2}}{2 \hbar^{2} E}}
+        label: { en: transmission, zh: 透射系数 }
+    symbols:
+      V: potential | 势
+      \alpha: strength | 强度
+      \psi: bound state | 束缚态
+      E: energy | 能量
+      T: chance of passing | 透射概率
+      m: mass | 质量
+      x: position | 位置
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: tunneling
+    name: { en: Tunneling through a barrier, zh: 势垒隧穿 }
+    aliases: [WKB, barrier, 势垒, Gamow, 伽莫夫]
+    forms:
+      - latex: T \approx e^{-2 \gamma}, \quad \gamma = \frac{1}{\hbar} \int_{x_{1}}^{x_{2}} \sqrt{2 m (V(x) - E)}\, dx
+        label: { en: WKB, zh: WKB 近似 }
+      - latex: T \approx 16 \frac{E}{V_{0}} \left( 1 - \frac{E}{V_{0}} \right) e^{-2 \kappa a}, \quad \kappa = \frac{\sqrt{2 m (V_{0} - E)}}{\hbar}
+        label: { en: 'square barrier, thick', zh: '方势垒（厚）' }
+    symbols:
+      T: chance of passing | 透射概率
+      \gamma: decay exponent | 衰减指数
+      x_{1}: where the barrier begins | 势垒起点
+      x_{2}: where it ends | 势垒终点
+      V: potential | 势
+      V_{0}: height of the barrier | 势垒高度
+      E: energy | 能量
+      \kappa: decay constant | 衰减常数
+      a: width of the barrier | 势垒宽度
+      m: mass | 质量
+      x: position | 位置
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: wkb-quantization
+    name: { en: WKB approximation, zh: WKB 近似 }
+    aliases: [semiclassical, 半经典, Bohr-Sommerfeld, 玻尔–索末菲]
+    forms:
+      - latex: \psi(x) \approx \frac{C}{\sqrt{p(x)}} e^{\pm \frac{i}{\hbar} \int p(x)\, dx}, \quad p(x) = \sqrt{2 m (E - V(x))}
+      - latex: \int_{x_{1}}^{x_{2}} p(x)\, dx = \left( n - \frac{1}{2} \right) \pi \hbar
+        label: { en: between two smooth turning points, zh: 两个光滑转折点之间 }
+    symbols:
+      \psi: wave function | 波函数
+      C: constant | 常数
+      p: classical momentum | 经典动量
+      E: energy | 能量
+      V: potential | 势
+      m: mass | 质量
+      n: quantum number | 量子数
+      x: position | 位置
+      x_{1}: turning point | 转折点
+      x_{2}: turning point | 转折点
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: dirac-notation
+    name: { en: Dirac notation and completeness, zh: 狄拉克记号和完备性 }
+    aliases: [bra ket, 左矢 右矢, resolution of the identity, 单位分解, inner product, 内积]
+    forms:
+      - latex: \sum_{n} \lvert n \rangle \langle n \rvert = 1, \quad \int \lvert x \rangle \langle x \rvert\, dx = 1
+      - latex: \Psi(x) = \langle x \vert \Psi \rangle, \quad \langle x \vert p \rangle = \frac{1}{\sqrt{2 \pi \hbar}} e^{i p x / \hbar}
+      - latex: \langle \alpha \vert \beta \rangle = \langle \beta \vert \alpha \rangle^{*}
+    symbols:
+      \Psi: state | 态
+      x: position | 位置
+      p: momentum | 动量
+      \alpha: a state | 态
+      \beta: a state | 态
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: hermitian-operators
+    name: { en: Hermitian operators and measurement, zh: 厄米算符和测量 }
+    aliases: [observable, 可观测量, eigenvalues, 本征值, Born rule, 玻恩规则, collapse, 坍缩]
+    forms:
+      - latex: \langle f \vert \hat{Q} g \rangle = \langle \hat{Q} f \vert g \rangle
+      - latex: \hat{Q} \lvert q_{n} \rangle = q_{n} \lvert q_{n} \rangle, \quad P(q_{n}) = \lvert \langle q_{n} \vert \Psi \rangle \rvert^{2}
+    symbols:
+      \hat{Q}: observable | 可观测量
+      f: a state | 态
+      g: a state | 态
+      q_{n}: eigenvalues | 本征值
+      P: chance of measuring it | 测得的概率
+      \Psi: state | 态
+
+  - id: hydrogen-atom
+    name: { en: Hydrogen atom, zh: 氢原子 }
+    aliases: [Bohr radius, 玻尔半径, Rydberg, 里德伯, radial equation, 径向方程]
+    forms:
+      - latex: E_{n} = -\frac{m_{e}}{2 \hbar^{2}} \left( \frac{e^{2}}{4 \pi \varepsilon_{0}} \right)^{2} \frac{1}{n^{2}}
+      - latex: a_{0} = \frac{4 \pi \varepsilon_{0} \hbar^{2}}{m_{e} e^{2}}
+        label: { en: Bohr radius, zh: 玻尔半径 }
+      - latex: \psi_{n l m}(r, \theta, \phi) = R_{n l}(r) Y_{l}^{m}(\theta, \phi), \quad \psi_{100} = \frac{1}{\sqrt{\pi a^{3}}} e^{-r / a}
+    symbols:
+      E_{n}: energy levels | 能级 [J]
+      n: principal quantum number | 主量子数 [1]
+      m_{e}: electron mass | 电子质量 = 9.1093837015e-31 [kg]
+      e: elementary charge | 元电荷 = 1.602176634e-19 [C]
+      a_{0}: Bohr radius | 玻尔半径 = 5.29177210903e-11 [m]
+      a: Bohr radius | 玻尔半径
+      \psi_{n l m}: stationary states | 定态
+      \psi_{100}: ground state | 基态
+      R_{n l}: radial functions | 径向函数
+      Y_{l}^{m}: spherical harmonics | 球谐函数
+      r: distance from the nucleus | 到核距离
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: radial-equation
+    name: { en: Radial equation, zh: 径向方程 }
+    aliases: [effective potential, 有效势, centrifugal term, 离心项, central potential, 中心势]
+    latex: -\frac{\hbar^{2}}{2 m} \frac{d^{2} u}{dr^{2}} + \left( V + \frac{\hbar^{2}}{2 m} \frac{l (l + 1)}{r^{2}} \right) u = E u, \quad u(r) = r R(r)
+    symbols:
+      u: r times the radial function | r 乘径向函数
+      R: radial function | 径向函数
+      V: potential | 势
+      E: energy | 能量
+      l: angular momentum number | 角量子数
+      r: distance from the center | 到中心距离
+      m: mass | 质量
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: orbital-angular-momentum
+    name: { en: Angular momentum, zh: 角动量 }
+    aliases: [L squared, L 平方, eigenvalues, 本征值, commutation, 对易关系]
+    forms:
+      - latex: '[\hat{L}_{x}, \hat{L}_{y}] = i \hbar \hat{L}_{z}, \quad [\hat{L}^{2}, \hat{L}_{z}] = 0'
+      - latex: \hat{L}^{2} \lvert l\, m \rangle = \hbar^{2} l (l + 1) \lvert l\, m \rangle, \quad \hat{L}_{z} \lvert l\, m \rangle = \hbar m \lvert l\, m \rangle
+      - latex: \hat{L}_{\pm} \lvert l\, m \rangle = \hbar \sqrt{l (l + 1) - m (m \pm 1)}\, \lvert l\, m \pm 1 \rangle
+        label: { en: ladder operators, zh: 升降算符 }
+    symbols:
+      \hat{L}_{x}: x component | x 分量
+      \hat{L}_{y}: y component | y 分量
+      \hat{L}_{z}: z component | z 分量
+      \hat{L}^{2}: square of the angular momentum | 角动量平方
+      \hat{L}_{\pm}: ladder operators | 升降算符
+      l: angular momentum number | 角量子数
+      m: magnetic number, −l … l | 磁量子数 −l … l
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: spherical-harmonics-low
+    name: { en: First spherical harmonics, zh: 低阶球谐函数 }
+    forms:
+      - latex: Y_{0}^{0} = \frac{1}{\sqrt{4 \pi}}, \quad Y_{1}^{0} = \sqrt{\frac{3}{4 \pi}} \cos\theta, \quad Y_{1}^{\pm 1} = \mp \sqrt{\frac{3}{8 \pi}} \sin\theta\, e^{\pm i \phi}
+      - latex: \int Y_{l}^{m *} Y_{l'}^{m'} \sin\theta\, d\theta\, d\phi = \delta_{l l'} \delta_{m m'}
+        label: { en: orthonormal, zh: 正交归一 }
+    symbols:
+      Y_{0}^{0}: l = 0 | l = 0
+      Y_{1}^{0}: l = 1, m = 0 | l = 1，m = 0
+      Y_{1}^{\pm 1}: l = 1, m = ±1 | l = 1，m = ±1
+      \theta: polar angle | 极角
+      \phi: azimuth | 方位角
+
+  - id: spin-one-half
+    name: { en: Spin ½ and Pauli matrices, zh: 自旋 ½ 和泡利矩阵 }
+    aliases: [Pauli, 泡利, spinor, 旋量, Stern-Gerlach, 施特恩–格拉赫]
+    forms:
+      - latex: \hat{S} = \frac{\hbar}{2} \vec{\sigma}, \quad \sigma_{x} = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}, \quad \sigma_{y} = \begin{pmatrix} 0 & -i \\ i & 0 \end{pmatrix}, \quad \sigma_{z} = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}
+      - latex: \sigma_{i} \sigma_{j} = \delta_{ij} + i \epsilon_{ijk} \sigma_{k}
+      - latex: \chi_{+}^{(x)} = \frac{1}{\sqrt{2}} \begin{pmatrix} 1 \\ 1 \end{pmatrix}, \quad \chi_{-}^{(x)} = \frac{1}{\sqrt{2}} \begin{pmatrix} 1 \\ -1 \end{pmatrix}
+        label: { en: eigenspinors of S_x, zh: S_x 的本征旋量 }
+    symbols:
+      \hat{S}: spin | 自旋
+      \vec{\sigma}: Pauli matrices | 泡利矩阵
+      \sigma_{x}: Pauli x | 泡利 x
+      \sigma_{y}: Pauli y | 泡利 y
+      \sigma_{z}: Pauli z | 泡利 z
+      \sigma_{i}: Pauli matrices | 泡利矩阵
+      \epsilon_{ijk}: Levi-Civita symbol | 列维-奇维塔符号
+      \chi_{+}^{(x)}: spin up along x | 沿 x 向上
+      \chi_{-}^{(x)}: spin down along x | 沿 x 向下
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: larmor-precession
+    name: { en: Spin in a magnetic field, zh: 磁场中的自旋 }
+    aliases: [Larmor precession, 拉莫尔进动, gyromagnetic ratio, 旋磁比]
+    forms:
+      - latex: \hat{H} = -\gamma \vec{B} \cdot \hat{S}, \quad \vec{\mu} = \gamma \vec{S}
+      - latex: \omega = \gamma B_{0}
+        label: { en: precession frequency, zh: 进动频率 }
+    symbols:
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \gamma: gyromagnetic ratio | 旋磁比 [C/kg]
+      \vec{B}: magnetic field | 磁场
+      B_{0}: field strength | 磁场大小 [T]
+      \hat{S}: spin | 自旋
+      \vec{S}: spin | 自旋
+      \vec{\mu}: magnetic moment | 磁矩
+      \omega: angular frequency of precession | 进动角频率 [rad/s]
+
+  - id: addition-of-angular-momenta
+    name: { en: Addition of angular momenta, zh: 角动量耦合 }
+    aliases: [Clebsch-Gordan, CG 系数, singlet, 单态, triplet, 三重态]
+    forms:
+      - latex: s = s_{1} + s_{2},\ s_{1} + s_{2} - 1,\ \ldots,\ \lvert s_{1} - s_{2} \rvert
+      - latex: \lvert s\, m \rangle = \sum_{m_{1} + m_{2} = m} C^{s_{1} s_{2} s}_{m_{1} m_{2} m} \lvert s_{1}\, m_{1} \rangle \lvert s_{2}\, m_{2} \rangle
+      - latex: \lvert 0\, 0 \rangle = \frac{1}{\sqrt{2}} \left( \uparrow\downarrow - \downarrow\uparrow \right), \quad \lvert 1\, 0 \rangle = \frac{1}{\sqrt{2}} \left( \uparrow\downarrow + \downarrow\uparrow \right)
+        label: { en: two spins ½, zh: 两个自旋 ½ }
+    symbols:
+      s: total | 总角动量量子数
+      s_{1}: first | 第一个
+      s_{2}: second | 第二个
+      m: total z component | 总 z 分量
+      m_{1}: first z component | 第一个的 z 分量
+      m_{2}: second z component | 第二个的 z 分量
+      C^{s_{1} s_{2} s}_{m_{1} m_{2} m}: Clebsch–Gordan coefficients | CG 系数
+
+  - id: identical-particles
+    name: { en: Identical particles, zh: 全同粒子 }
+    aliases: [bosons, 玻色子, fermions, 费米子, Pauli exclusion, 泡利不相容, exchange, 交换]
+    forms:
+      - latex: \psi(\vec{r}_{1}, \vec{r}_{2}) = A \left( \psi_{a}(\vec{r}_{1}) \psi_{b}(\vec{r}_{2}) \pm \psi_{b}(\vec{r}_{1}) \psi_{a}(\vec{r}_{2}) \right)
+      - latex: \langle (x_{1} - x_{2})^{2} \rangle_{\pm} = \langle x^{2} \rangle_{a} + \langle x^{2} \rangle_{b} - 2 \langle x \rangle_{a} \langle x \rangle_{b} \mp 2 \lvert \langle x \rangle_{ab} \rvert^{2}
+        label: { en: exchange force, zh: 交换力 }
+    symbols:
+      \psi: two-particle state | 两粒子态
+      \psi_{a}: one-particle state a | 单粒子态 a
+      \psi_{b}: one-particle state b | 单粒子态 b
+      A: normalization | 归一化常数
+    note:
+      en: + for bosons, − for fermions.
+      zh: 玻色子取 +，费米子取 −。
+
+  - id: nondegenerate-perturbation
+    name: { en: Nondegenerate perturbation theory, zh: 非简并微扰论 }
+    aliases: [first order, 一阶修正, second order, 二阶修正]
+    forms:
+      - latex: E_{n}^{(1)} = \langle \psi_{n}^{0} \vert H' \vert \psi_{n}^{0} \rangle
+      - latex: E_{n}^{(2)} = \sum_{m \ne n} \frac{\lvert \langle \psi_{m}^{0} \vert H' \vert \psi_{n}^{0} \rangle \rvert^{2}}{E_{n}^{0} - E_{m}^{0}}
+      - latex: \psi_{n}^{(1)} = \sum_{m \ne n} \frac{\langle \psi_{m}^{0} \vert H' \vert \psi_{n}^{0} \rangle}{E_{n}^{0} - E_{m}^{0}} \psi_{m}^{0}
+    symbols:
+      E_{n}^{(1)}: first-order correction | 一阶修正
+      E_{n}^{(2)}: second-order correction | 二阶修正
+      \psi_{n}^{(1)}: first-order correction to the state | 态的一阶修正
+      \psi_{n}^{0}: unperturbed states | 未微扰态
+      \psi_{m}^{0}: unperturbed states | 未微扰态
+      E_{n}^{0}: unperturbed energies | 未微扰能级
+      E_{m}^{0}: unperturbed energies | 未微扰能级
+      H': perturbation | 微扰
+
+  - id: degenerate-perturbation
+    name: { en: Degenerate perturbation theory, zh: 简并微扰论 }
+    aliases: [good states, 好态]
+    latex: E_{\pm}^{(1)} = \frac{1}{2} \left( W_{aa} + W_{bb} \pm \sqrt{(W_{aa} - W_{bb})^{2} + 4 \lvert W_{ab} \rvert^{2}} \right), \quad W_{ij} = \langle \psi_{i}^{0} \vert H' \vert \psi_{j}^{0} \rangle
+    symbols:
+      E_{\pm}^{(1)}: first-order corrections | 一阶修正
+      W_{aa}: matrix element | 矩阵元
+      W_{bb}: matrix element | 矩阵元
+      W_{ab}: matrix element | 矩阵元
+      W_{ij}: matrix of the perturbation | 微扰矩阵
+      \psi_{i}^{0}: degenerate states | 简并态
+      \psi_{j}^{0}: degenerate states | 简并态
+      H': perturbation | 微扰
+    note:
+      en: For two degenerate states; in general, diagonalize W within the degenerate subspace.
+      zh: 两个简并态的情形；一般在简并子空间里对角化 W。
+
+  - id: fine-structure
+    name: { en: Fine structure and Zeeman effect, zh: 精细结构和塞曼效应 }
+    aliases: [spin-orbit, 自旋轨道耦合, fine structure constant, 精细结构常数, Lande g, 朗德因子]
+    forms:
+      - latex: E_{n j}^{1} = \frac{(E_{n})^{2}}{2 m c^{2}} \left( 3 - \frac{4 n}{j + 1/2} \right)
+        label: { en: fine structure of hydrogen, zh: 氢原子精细结构 }
+      - latex: \alpha = \frac{e^{2}}{4 \pi \varepsilon_{0} \hbar c} \approx \frac{1}{137.036}
+      - latex: E_{Z}^{1} = \mu_{B} g_{J} B_{\text{ext}} m_{j}, \quad g_{J} = 1 + \frac{j (j + 1) - l (l + 1) + 3/4}{2 j (j + 1)}
+        label: { en: weak-field Zeeman, zh: 弱场塞曼效应 }
+    symbols:
+      E_{n j}^{1}: fine-structure correction | 精细结构修正
+      E_{n}: Bohr energies | 玻尔能级
+      n: principal number | 主量子数
+      j: total angular momentum number | 总角量子数
+      l: orbital number | 轨道角量子数
+      m_{j}: z component of j | j 的 z 分量
+      \alpha: fine-structure constant | 精细结构常数 [1]
+      E_{Z}^{1}: Zeeman shift | 塞曼移动
+      \mu_{B}: Bohr magneton | 玻尔磁子 = 9.2740100783e-24
+      g_{J}: Landé g-factor | 朗德因子
+      B_{\text{ext}}: external field | 外磁场
+      m: electron mass | 电子质量
+      e: elementary charge | 元电荷 = 1.602176634e-19 [C]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34 [J*s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: variational-principle
+    name: { en: Variational principle, zh: 变分原理 }
+    aliases: [ground state bound, 基态上界]
+    latex: E_{\text{gs}} \le \langle \psi \vert \hat{H} \vert \psi \rangle
+    symbols:
+      E_{\text{gs}}: ground-state energy | 基态能量
+      \psi: any normalized state | 任意归一化态
+      \hat{H}: Hamiltonian | 哈密顿算符
+
+  - id: time-dependent-perturbation
+    name: { en: Time-dependent perturbation theory, zh: 含时微扰论 }
+    aliases: [transition amplitude, 跃迁振幅, two-level system, 二能级系统, Rabi, 拉比]
+    forms:
+      - latex: c_{b}^{(1)}(t) = -\frac{i}{\hbar} \int_{0}^{t} H'_{ba}(t') e^{i \omega_{0} t'}\, dt', \quad \omega_{0} = \frac{E_{b} - E_{a}}{\hbar}
+      - latex: P_{a \to b}(t) = \frac{\lvert V_{ab} \rvert^{2}}{\hbar^{2}} \frac{\sin^{2}\left( (\omega_{0} - \omega) t / 2 \right)}{(\omega_{0} - \omega)^{2}}
+        label: { en: sinusoidal perturbation, zh: 正弦微扰 }
+    symbols:
+      c_{b}^{(1)}: first-order amplitude of b | b 的一阶振幅
+      H'_{ba}: matrix element of the perturbation | 微扰矩阵元
+      \omega_{0}: transition frequency | 跃迁频率
+      \omega: driving frequency | 驱动频率
+      E_{a}: lower energy | 低能级
+      E_{b}: upper energy | 高能级
+      P_{a \to b}: chance of the transition | 跃迁概率
+      V_{ab}: amplitude of the matrix element | 矩阵元振幅
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: fermi-golden-rule
+    name: { en: Fermi's golden rule, zh: 费米黄金规则 }
+    aliases: [transition rate, 跃迁速率, spontaneous emission, 自发辐射, Einstein A, 爱因斯坦系数]
+    forms:
+      - latex: R_{i \to f} = \frac{2 \pi}{\hbar} \lvert \langle f \vert H' \vert i \rangle \rvert^{2} \rho(E_{f})
+      - latex: A = \frac{\omega^{3} \lvert \vec{\wp} \rvert^{2}}{3 \pi \varepsilon_{0} \hbar c^{3}}
+        label: { en: spontaneous emission rate, zh: 自发辐射速率 }
+    symbols:
+      R_{i \to f}: rate of transitions | 跃迁速率
+      H': perturbation | 微扰
+      \rho: density of final states | 末态密度
+      E_{f}: final energy | 末态能量
+      A: spontaneous emission rate | 自发辐射速率
+      \omega: frequency of the photon | 光子频率
+      \vec{\wp}: transition dipole moment | 跃迁偶极矩
+      c: speed of light | 光速 = 299792458
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: scattering
+    name: { en: Scattering, zh: 散射 }
+    aliases: [cross section, 截面, Born approximation, 玻恩近似, partial waves, 分波]
+    forms:
+      - latex: \frac{d\sigma}{d\Omega} = \lvert f(\theta) \rvert^{2}
+      - latex: f(\theta) \approx -\frac{2 m}{\hbar^{2} \kappa} \int_{0}^{\infty} r V(r) \sin(\kappa r)\, dr, \quad \kappa = 2 k \sin\frac{\theta}{2}
+        label: { en: 'Born approximation, central potential', zh: '玻恩近似（中心势）' }
+      - latex: f(\theta) = \frac{1}{k} \sum_{l=0}^{\infty} (2 l + 1) e^{i \delta_{l}} \sin\delta_{l}\, P_{l}(\cos\theta)
+        label: { en: partial waves, zh: 分波法 }
+    symbols:
+      \sigma: cross section | 截面
+      \Omega: solid angle | 立体角
+      f: scattering amplitude | 散射振幅
+      \theta: scattering angle | 散射角
+      \kappa: momentum transfer | 动量转移
+      k: wave number | 波数
+      V: potential | 势
+      r: distance | 距离
+      m: mass | 质量
+      \delta_{l}: phase shifts | 相移
+      P_{l}: Legendre polynomials | 勒让德多项式
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: density-matrix
+    name: { en: Density matrix, zh: 密度矩阵 }
+    aliases: [mixed state, 混合态, von Neumann, 冯·诺依曼]
+    forms:
+      - latex: \hat{\rho} = \sum_{k} p_{k} \lvert \psi_{k} \rangle \langle \psi_{k} \rvert, \quad \langle Q \rangle = \operatorname{Tr}(\hat{\rho} \hat{Q})
+      - latex: i \hbar \frac{d \hat{\rho}}{dt} = [\hat{H}, \hat{\rho}]
+    symbols:
+      \hat{\rho}: density operator | 密度算符
+      p_{k}: chance of each state | 各态概率
+      \psi_{k}: pure states | 纯态
+      \langle Q \rangle: expectation value | 期望值
+      \hat{Q}: observable | 可观测量
+      \hat{H}: Hamiltonian | 哈密顿算符
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34
+
+  - id: heisenberg-picture
+    name: { en: Heisenberg picture, zh: 海森堡绘景 }
+    aliases: [time evolution operator, 时间演化算符, unitary, 幺正]
+    forms:
+      - latex: \hat{U}(t) = e^{-i \hat{H} t / \hbar}, \quad \lvert \Psi(t) \rangle = \hat{U}(t) \lvert \Psi(0) \rangle
+      - latex: \hat{Q}_{H}(t) = \hat{U}^{\dagger} \hat{Q} \hat{U}, \quad \frac{d \hat{Q}_{H}}{dt} = \frac{i}{\hbar} [\hat{H}, \hat{Q}_{H}]
+    symbols:
+      \hat{U}: time evolution | 时间演化算符
+      \hat{H}: Hamiltonian | 哈密顿算符
+      \Psi: state | 态
+      \hat{Q}: observable, Schrödinger picture | 可观测量（薛定谔绘景）
+      \hat{Q}_{H}: observable, Heisenberg picture | 可观测量（海森堡绘景）
+      t: time | 时间
+      \hbar: reduced Planck constant | 约化普朗克常量 = 1.054571817e-34

@@ -13,6 +13,11 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `analysis-1.yaml` | Analysis I: completeness, limits, continuity, derivatives, the Riemann integral, series, uniform convergence |
 | `analysis-2.yaml` | Analysis II: several-variable derivatives, inverse and implicit function theorems, multiple integrals, change of variables, differential forms, Green, Stokes and divergence theorems |
 | `linear-algebra-ode.yaml` | Linear algebra and differential equations: vector spaces, duality, inner products, spectral theorem, Jordan form, linear systems, Green's functions, power series solutions |
+| `theoretical-mechanics.yaml` | Theoretical mechanics (5300): variational calculus, constraints, Noether's theorem, Poisson brackets, canonical transformations, Hamilton–Jacobi, small oscillations, rigid bodies |
+| `electrodynamics.yaml` | Electrodynamics (5400H, 5401H): electrostatics, multipoles, magnetostatics, fields in matter, Maxwell's equations, potentials and gauges, radiation, waveguides, relativistic electrodynamics, Gaussian units |
+| `quantum-mechanics.yaml` | Quantum mechanics (5500H, 5501H): postulates, uncertainty, the oscillator and hydrogen, angular momentum and spin, identical particles, perturbation theory, scattering |
+| `math-methods.yaml` | Mathematical methods of physics: Fourier analysis, special functions, curvilinear coordinates, Green's functions, index notation |
+| `data-analysis.yaml` | Data analysis for the labs: reporting a measurement, propagating uncertainties, weighted means, straight-line fits, χ² |
 
 ## Writing a pack
 

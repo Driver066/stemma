@@ -115,7 +115,7 @@ formulas:
       k: power | 幂次
 
   - id: inner-product
-    name: { en: Inner product, norm and angle, zh: 内积、范数和夹角 }
+    name: { en: 'Inner product, norm and angle', zh: '内积、范数和夹角' }
     aliases: [Cauchy-Schwarz, 柯西-施瓦茨不等式, triangle inequality, 三角不等式]
     forms:
       - latex: \lVert \vec{u} \rVert = \sqrt{\langle \vec{u}, \vec{u} \rangle}
@@ -291,7 +291,7 @@ formulas:
       - latex: \vec{x}(t) = c_{1} e^{\lambda_{1} t} \vec{v}_{1} + c_{2} e^{\lambda_{2} t} \vec{v}_{2}
         label: { en: two distinct eigenvalues, zh: 两个不同特征值 }
       - latex: \vec{x}(t) = c_{1} e^{\lambda t} \vec{v} + c_{2} e^{\lambda t} (t \vec{v} + \vec{w}), \quad (A - \lambda I) \vec{w} = \vec{v}
-        label: { en: repeated eigenvalue, one eigenvector, zh: 重特征值只有一个特征向量 }
+        label: { en: 'repeated eigenvalue, one eigenvector', zh: '重特征值只有一个特征向量' }
     symbols:
       \vec{x}: unknown vector | 未知向量函数
       A: constant matrix | 常数矩阵
@@ -331,7 +331,7 @@ formulas:
       - latex: \mathcal{L}\{e^{a t} f(t)\} = F(s - a)
         label: { en: shift in s, zh: s 平移 }
       - latex: \mathcal{L}\{u_{c}(t) f(t - c)\} = e^{-c s} F(s)
-        label: { en: shift in t, step function, zh: t 平移（阶跃函数） }
+        label: { en: 'shift in t, step function', zh: 't 平移（阶跃函数）' }
     symbols:
       f: function of t | 关于 t 的函数
       F: its transform | 像函数
@@ -418,7 +418,7 @@ formulas:
       - latex: \langle u, v \rangle = \frac{1}{4} \left( \lVert u + v \rVert^{2} - \lVert u - v \rVert^{2} \right)
         label: { en: real polarization, zh: 实空间的极化恒等式 }
       - latex: \langle u, v \rangle = \frac{1}{4} \sum_{k=0}^{3} i^{k} \lVert u + i^{k} v \rVert^{2}
-        label: { en: complex, linear in the first slot, zh: 复空间（对第一个变量线性） }
+        label: { en: 'complex, linear in the first slot', zh: '复空间（对第一个变量线性）' }
     symbols:
       u: vector | 向量
       v: vector | 向量
@@ -443,7 +443,7 @@ formulas:
       V: inner product space | 内积空间
 
   - id: operator-kinds
-    name: { en: Self-adjoint, normal, unitary and positive operators, zh: 自伴、正规、酉和正算子 }
+    name: { en: 'Self-adjoint, normal, unitary and positive operators', zh: '自伴、正规、酉和正算子' }
     aliases: [normal, 正规, unitary, 酉, orthogonal, 正交, positive, 正定, isometry, 等距]
     forms:
       - latex: T = T^{*}
@@ -451,7 +451,7 @@ formulas:
       - latex: T T^{*} = T^{*} T
         label: { en: normal, zh: 正规 }
       - latex: T^{*} T = I
-        label: { en: unitary, an isometry, zh: 酉（等距） }
+        label: { en: 'unitary, an isometry', zh: '酉（等距）' }
       - latex: T = T^{*},\ \langle T v, v \rangle \ge 0
         label: { en: positive, zh: 正算子 }
     symbols:
@@ -465,9 +465,9 @@ formulas:
     aliases: [spectral, 谱, unitary diagonalization, 酉对角化, orthogonal diagonalization]
     forms:
       - latex: A = U D U^{*}, \quad U^{*} U = I
-        label: { en: complex, A normal, zh: 复数域，A 正规 }
+        label: { en: 'complex, A normal', zh: '复数域，A 正规' }
       - latex: A = Q D Q^{T}, \quad Q^{T} Q = I
-        label: { en: real, A symmetric, zh: 实数域，A 对称 }
+        label: { en: 'real, A symmetric', zh: '实数域，A 对称' }
     symbols:
       A: normal or symmetric matrix | 正规或对称矩阵
       U: unitary matrix of eigenvectors | 由特征向量组成的酉矩阵
@@ -476,17 +476,17 @@ formulas:
       I: identity | 单位阵
 
   - id: matrix-decompositions
-    name: { en: Schur, QR, singular value and polar decompositions, zh: 舒尔、QR、奇异值和极分解 }
+    name: { en: 'Schur, QR, singular value and polar decompositions', zh: '舒尔、QR、奇异值和极分解' }
     aliases: [Schur, 舒尔分解, QR, SVD, 奇异值分解, singular values, 奇异值, polar, 极分解]
     forms:
       - latex: A = U T U^{*}
-        label: { en: Schur, T upper triangular, zh: 舒尔分解，T 上三角 }
+        label: { en: 'Schur, T upper triangular', zh: '舒尔分解，T 上三角' }
       - latex: A = Q R
-        label: { en: QR, R upper triangular, zh: QR 分解，R 上三角 }
+        label: { en: 'QR, R upper triangular', zh: 'QR 分解，R 上三角' }
       - latex: A = U \Sigma V^{*}, \quad \sigma_{i} = \sqrt{\lambda_{i}(A^{*} A)}
         label: { en: singular value decomposition, zh: 奇异值分解 }
       - latex: A = W \sqrt{A^{*} A}
-        label: { en: polar decomposition, W unitary, zh: 极分解，W 为酉阵 }
+        label: { en: 'polar decomposition, W unitary', zh: '极分解，W 为酉阵' }
     symbols:
       A: matrix | 矩阵
       U: unitary matrix | 酉矩阵
@@ -588,7 +588,7 @@ formulas:
       - latex: \det \bigl( x_{i}^{\,j-1} \bigr) = \prod_{i < j} (x_{j} - x_{i})
         label: { en: Vandermonde, zh: 范德蒙德行列式 }
       - latex: \lvert \det A \rvert \le \prod_{j} \lVert a_{j} \rVert
-        label: { en: Hadamard's inequality, a_j the columns, zh: 阿达马不等式（a_j 为列向量） }
+        label: { en: 'Hadamard''s inequality, a_j the columns', zh: '阿达马不等式（a_j 为列向量）' }
       - latex: \det \begin{pmatrix} A & B \\ 0 & D \end{pmatrix} = \det A \det D
         label: { en: block triangular, zh: 分块三角 }
       - latex: \lambda_{k} = \sum_{j=0}^{n-1} c_{j} \omega^{j k}, \quad \omega = e^{2\pi i / n}
@@ -719,7 +719,7 @@ formulas:
     forms:
       - latex: y' = q_{0}(t) + q_{1}(t) y + q_{2}(t) y^{2}
       - latex: y = y_{p} + \frac{1}{v}
-        label: { en: from one solution, a linear equation for v, zh: 已知一个特解，v 满足线性方程 }
+        label: { en: 'from one solution, a linear equation for v', zh: '已知一个特解，v 满足线性方程' }
     symbols:
       y: unknown | 未知函数
       t: variable | 自变量
@@ -770,7 +770,7 @@ formulas:
       zh: 两根相差整数时，第二个解可能带 log x 项。
 
   - id: special-equations
-    name: { en: Airy, Bessel, Legendre and Laguerre equations, zh: 艾里、贝塞尔、勒让德和拉盖尔方程 }
+    name: { en: 'Airy, Bessel, Legendre and Laguerre equations', zh: '艾里、贝塞尔、勒让德和拉盖尔方程' }
     aliases: [Bessel function, 贝塞尔函数, Legendre polynomial, 勒让德多项式, Rodrigues, 罗德里格斯公式, Airy, Laguerre]
     forms:
       - latex: y'' - x y = 0
@@ -778,7 +778,7 @@ formulas:
       - latex: x^{2} y'' + x y' + (x^{2} - \nu^{2}) y = 0, \quad J_{\nu}(x) = \sum_{m=0}^{\infty} \frac{(-1)^{m}}{m!\, \Gamma(m + \nu + 1)} \left( \frac{x}{2} \right)^{2 m + \nu}
         label: { en: Bessel, zh: 贝塞尔方程 }
       - latex: (1 - x^{2}) y'' - 2 x y' + n (n + 1) y = 0, \quad P_{n}(x) = \frac{1}{2^{n} n!} \frac{d^{n}}{dx^{n}} (x^{2} - 1)^{n}
-        label: { en: Legendre, Rodrigues formula, zh: 勒让德方程与罗德里格斯公式 }
+        label: { en: 'Legendre, Rodrigues formula', zh: '勒让德方程与罗德里格斯公式' }
       - latex: x y'' + (1 - x) y' + n y = 0, \quad L_{n}(x) = \frac{e^{x}}{n!} \frac{d^{n}}{dx^{n}} \left( x^{n} e^{-x} \right)
         label: { en: Laguerre, zh: 拉盖尔方程 }
     symbols:
