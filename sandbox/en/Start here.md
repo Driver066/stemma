@@ -29,6 +29,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Symbolic math|16 Symbolic math]]: simplify, differentiate, integrate, solve and matrices with SymPy
 - [[Guide - Plotting|17 Plotting]]: plot blocks that draw graphs, curves, equations and vector fields, with sliders for parameters
 - [[Guide - Context menu|18 Context menu]]: bold or unbold a selection, look up documentation, work out math and edit tables from a right-click, and switch the text width beside the text
+- [[Guide - Chemistry|19 Chemistry]]: chemical formulas and equations (mhchem), the balance check and balancing, molar masses, the periodic table
 
 ## Shortcuts that work everywhere
 

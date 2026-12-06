@@ -572,3 +572,23 @@ describe('the other typing aids of LaTeX Suite', () => {
     expect(onEnter(editor('$$\\begin{pmatrix}a|\\end{pmatrix}$$'), false, none)).toBeNull()
   })
 })
+
+describe('chemistry', () => {
+  it('leaves the chemistry in \\ce{} alone', () => {
+    // A digit stays a count of atoms, and -> stays mhchem's arrow.
+    expect(type(editor('$\\ce{|}$'), 'H2 + O2 -> H2O').doc.toString()).toBe('$\\ce{H2 + O2 -> H2O}$')
+    expect(type(editor('$\\pu{|}$'), '25 mL').doc.toString()).toBe('$\\pu{25 mL}$')
+    // No fraction is made of 1/2 in front of a formula.
+    expect(type(editor('$\\ce{|}$'), '1/2 O2').doc.toString()).toBe('$\\ce{1/2 O2}$')
+  })
+
+  it('goes on with the math after \\ce{}', () => {
+    expect(type(editor('$\\ce{H2O} |$'), 'x2').doc.toString()).toBe('$\\ce{H2O} x_{2}$')
+  })
+
+  it('writes \\ce{} with cee', () => {
+    expect(type(editor('$|$'), 'cee').doc.toString()).toBe('$\\ce{}$')
+    expect(type(editor('Water is |'), 'cee').doc.toString()).toBe('Water is $\\ce{}$')
+    expect(type(editor('$|$'), 'pu').doc.toString()).toBe('$\\pu{}$')
+  })
+})

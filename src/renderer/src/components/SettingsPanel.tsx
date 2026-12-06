@@ -470,6 +470,13 @@ function MathSettings() {
             onChange={(checkUnits) => void updateSettings({ checkUnits })}
           />
         </Setting>
+        <Setting label={t('settings.checkChemistry')} hint={t('settings.checkChemistry.hint')}>
+          <Switch
+            label={t('settings.checkChemistry')}
+            checked={settings.checkChemistry}
+            onChange={(checkChemistry) => void updateSettings({ checkChemistry })}
+          />
+        </Setting>
         <Setting label={t('settings.valueScope')} hint={t('settings.valueScope.hint')}>
           <div className="settings-segmented" role="radiogroup" aria-label={t('settings.valueScope')}>
             {VALUE_SCOPES.map((scope) => (

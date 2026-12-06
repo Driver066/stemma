@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify'
-import katex from 'katex'
+import katex from '../katex'
 import { memo, useMemo } from 'react'
 import type { NotebookOutput } from '../../../shared/notebook'
 import { joinText, stripAnsi, terminalText } from '../../../shared/notebook'

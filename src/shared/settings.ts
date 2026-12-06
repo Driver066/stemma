@@ -121,6 +121,8 @@ export interface Settings {
    * cursor, the step and unit checks and symbolic math all follow it.
    */
   valueScope: ValueScope
+  /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
+  checkChemistry: boolean
   /**
    * Whether suggestions show while typing: names in Python and C++ code and
    * LaTeX commands in math.
@@ -216,6 +218,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkSteps: true,
   checkUnits: true,
   valueScope: 'section',
+  checkChemistry: true,
   codeCompletion: true,
   builtInSnippets: true,
   autoFraction: true,
@@ -313,6 +316,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     // The step check's switch turned the unit check off too before it had its own.
     checkUnits: flag(input.checkUnits, input.checkSteps === false ? false : base.checkUnits),
     valueScope: oneOf(VALUE_SCOPES, input.valueScope, base.valueScope),
+    checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     builtInSnippets:

@@ -1,4 +1,4 @@
-import { CALLOUT_TYPES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
+import { CALLOUT_TYPES, CHEMISTRY_ENTRIES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
 import type { MessageKey, Translate } from './i18n'
 import { EDITING_MODES } from './settings'
 import type { EditingMode, Settings } from './settings'
@@ -261,6 +261,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
         locale
       )
     },
+    { kind: 'submenu', label: t('langMenu.chemistry'), items: inserts(CHEMISTRY_ENTRIES, locale) },
     item('insert-template', t('menu.insertTemplate')),
     SEPARATOR,
     {
@@ -334,6 +335,7 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
         locale
       )
     },
+    { kind: 'submenu', label: t('langMenu.chemistry'), items: inserts(CHEMISTRY_ENTRIES, locale) },
     {
       kind: 'submenu',
       label: t('langMenu.tex.references'),

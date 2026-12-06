@@ -2,9 +2,9 @@ import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, Prec } from '@codemirror/state'
 import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
-import { contextAt } from './context'
+import { contextAt, openCommands } from './context'
 import type { EditContext } from './context'
-import { DEFAULT_SNIPPETS } from './defaults'
+import { CHEMISTRY_COMMANDS, DEFAULT_SNIPPETS } from './defaults'
 import { LATEX_COMMANDS } from './latexCommands'
 import {
   autoFraction,
@@ -193,7 +193,14 @@ export function onType(
   }
 
   const { math } = context
-  if (math && isMath(context) && text === '/' && aids.autoFraction) {
+  // In \ce{} a slash is part of the chemistry, as in `1/2 O2`.
+  if (
+    math &&
+    isMath(context) &&
+    text === '/' &&
+    aids.autoFraction &&
+    !openCommands(scopeOf(state, pos, context)).some((name) => CHEMISTRY_COMMANDS.includes(name))
+  ) {
     const fraction = autoFraction(state.sliceDoc(math.from, pos))
     if (fraction) {
       return [

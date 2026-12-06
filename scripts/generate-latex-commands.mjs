@@ -10,6 +10,9 @@ const source = readFileSync(root + 'node_modules/katex/dist/katex.mjs', 'utf8')
 // Every command appears in KaTeX's source as a quoted string such as "\\frac".
 const names = new Set()
 for (const match of source.matchAll(/["'`]\\\\([a-zA-Z]{2,})["'`]/g)) names.add(match[1])
+// The chemistry of mhchem, which the app loads with KaTeX: \ce, \pu and \tripledash.
+const mhchem = readFileSync(root + 'node_modules/katex/dist/contrib/mhchem.mjs', 'utf8')
+for (const match of mhchem.matchAll(/__defineMacro\(["']\\\\([a-zA-Z]{2,})["']/g)) names.add(match[1])
 const sorted = [...names].sort()
 
 const lines = []

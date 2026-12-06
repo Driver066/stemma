@@ -5,7 +5,7 @@ import { formatEntry } from '../../../shared/formatting'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
 import { withLinePrefix } from '../../../shared/formulas/latex'
 import type { FileKind } from './languages'
-import { contextAt } from './snippets/context'
+import { contextAt, openCommands } from './snippets/context'
 import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
@@ -41,6 +41,8 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
       return insertMath(state, action.template, action.selected, kind)
     case 'callout':
       return callout(state, action.type, kind)
+    case 'chem':
+      return insertChemistry(state, action.template, action.selected, kind)
   }
 }
 
@@ -422,6 +424,33 @@ function insertMath(
     }
   }
   return insertExpansion(state, from, to, withLinePrefix(result, prefix))
+}
+
+/**
+ * Inserts chemistry: as it is where the cursor is inside `\ce{}` or
+ * `\pu{}`, and elsewhere in a `\ce{}` of its own, as math.
+ */
+function insertChemistry(
+  state: EditorState,
+  template: string,
+  selected: string | undefined,
+  kind: FileKind
+): TransactionSpec {
+  const { from } = state.selection.main
+  const context = contextAt(state, from)
+  const inside =
+    kind === 'markdown'
+      ? context.math !== null && openCommands(state.sliceDoc(context.math.from, from)).some((name) => name === 'ce' || name === 'pu')
+      : openCommands(state.sliceDoc(Math.max(0, from - 2000), from)).some((name) => name === 'ce' || name === 'pu')
+  if (inside) return insert(state, template, selected, kind, false)
+  // Its own \ce{}, with a place before what it writes and one after: \ce{$1 -> $2}.
+  let last = 0
+  const shifted = template.replace(/\$(\d+)|\$\{(\d+)/g, (_whole, bare?: string, braced?: string) => {
+    const number = Number(bare ?? braced) + 1
+    last = Math.max(last, number)
+    return bare !== undefined ? `$${number}` : `\${${number}`
+  })
+  return insertMath(state, `\\ce{$1${shifted}$${Math.max(last, 1) + 1}}$0`, undefined, kind)
 }
 
 /** Makes the selected lines the body of a callout, or starts an empty one. */

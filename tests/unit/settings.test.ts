@@ -32,6 +32,7 @@ describe('normalizeSettings', () => {
       checkSteps: false,
       checkUnits: false,
       valueScope: 'file',
+      checkChemistry: false,
       codeCompletion: false,
       builtInSnippets: false,
       autoFraction: false,

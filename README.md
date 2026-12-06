@@ -62,6 +62,15 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 
 A `` ```plot `` block draws what you write in it, as you would write it in math: graphs, parametric and polar curves, equations in x and y, vector fields and points. Parameters get sliders, and the values you settle on are written back into the note. Exported PDFs include the plots.
 
+### Chemistry in the same notes
+
+![An unbalanced equation marked in a chemistry note, with the counts of each atom and a Balance button, and the periodic table in the sidebar](docs/images/en/chemistry.png)
+
+- Write reactions and quantities with mhchem: `\ce{2H2 + O2 -> 2H2O}` and `\pu{9.0 g}`. Type `cee` for one, or pick arrows, charges, states and hydrates from the format bar.
+- An equation that does not keep its atoms or charge is marked, with the count of each side and a fix that balances it.
+- Point at a formula to see its molar mass and what share of it each element makes.
+- A periodic table in the sidebar and in a tab of its own: atomic weight, electronegativity, electron configuration, ground term and oxidation states of each element, searchable in English or Chinese, and the molar mass of any formula you type.
+
 ### Run code next to your notes
 
 ![A Python file run from the editor, with its output in the panel below](docs/images/en/code.png)

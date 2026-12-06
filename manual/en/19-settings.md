@@ -7,7 +7,7 @@ Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a t
 | General | The interface language |
 | Editor | The default editing mode; the title above a note, line numbers in notes, updating links when a file moves, folders left out of search, the format bar, link previews; the word count, lining up tables, the templates folder, file history; completions while typing and how library completion is doing (pyright, clangd); callout kinds of your own |
 | Appearance | Light or dark; text size, note width (readable, full or a percentage); the highlight color for matching text |
-| Math | Math snippets on or off, Stemma's snippets, your snippets, importing from LaTeX Suite, the list of snippets; checking steps and units, and which earlier values math uses (this section or the whole file); how vectors are written |
+| Math | Math snippets on or off, Stemma's snippets, your snippets, importing from LaTeX Suite, the list of snippets; checking steps, units and chemical equations, and which earlier values math uses (this section or the whole file); how vectors are written |
 | Run | Python, the C compiler, the C++ compiler and their flags |
 | LaTeX | The build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
 | Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions |

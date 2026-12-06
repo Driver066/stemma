@@ -9,8 +9,8 @@ import type { SnippetDefinition } from './snippet'
  * (https://github.com/artisticat1/obsidian-latex-suite, MIT License,
  * copyright (c) 2022 artisticat1; see THIRD-PARTY-NOTICES.md), so that
  * typing habits carry over. Left out are the snippets for commands that
- * KaTeX does not typeset (chemistry, units, \cancelto) and the ones that
- * only pair brackets, which the editor does by itself.
+ * KaTeX does not typeset (\cancelto) and the ones that only pair brackets,
+ * which the editor does by itself.
  */
 
 const GREEK = new RegExp(`^(?:${SNIPPET_VARIABLES.GREEK})$`)
@@ -22,7 +22,7 @@ const GREEK = new RegExp(`^(?:${SNIPPET_VARIABLES.GREEK})$`)
  */
 export const EMPTY_FORMULA = '□'
 
-export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
+const MATH_SNIPPETS: SnippetDefinition[] = [
   // Math mode
   { trigger: 'mk', replacement: `$\${0:${EMPTY_FORMULA}}$`, options: 'tA' },
   {
@@ -358,4 +358,28 @@ export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
     description: 'Identity matrix',
     example: 'iden3'
   }
+]
+
+/**
+ * The commands of mhchem, whose braces hold chemistry rather than math:
+ * `\ce{H2O}`, where a digit is a count of atoms and `->` an arrow, and
+ * `\pu{25 mL}`. The math snippets do not expand inside them, or `H2`
+ * would become `H_{2}` and `->` would become `\to`.
+ */
+export const CHEMISTRY_COMMANDS = ['ce', 'pu']
+
+/** Chemistry, with the triggers of LaTeX Suite. */
+const CHEMISTRY_SNIPPETS: SnippetDefinition[] = [
+  { trigger: 'cee', replacement: '\\ce{$0}$1', options: 'mA', description: 'Chemical formula or equation' },
+  { trigger: 'pu', replacement: '\\pu{$0}$1', options: 'mA', description: 'Physical unit (mhchem)' },
+  // In the text of a note the formula comes with its dollars.
+  { trigger: 'cee', replacement: '$\\ce{$0}$$1', options: 'tAw', description: 'Chemical formula or equation' }
+]
+
+export const DEFAULT_SNIPPETS: SnippetDefinition[] = [
+  ...MATH_SNIPPETS.map((snippet) => ({
+    ...snippet,
+    excludedMacros: [...(snippet.excludedMacros ?? []), ...CHEMISTRY_COMMANDS]
+  })),
+  ...CHEMISTRY_SNIPPETS.map((snippet) => ({ ...snippet, excludedMacros: CHEMISTRY_COMMANDS }))
 ]

@@ -41,7 +41,7 @@ function valuesText(sample: Sample): string {
 }
 
 /** Inserts `text` after the math that holds `pos`, or on the line before a block of math. */
-function ignoreAction(): Action {
+export function ignoreAction(): Action {
   return {
     name: t('steps.ignore'),
     apply(view, from) {

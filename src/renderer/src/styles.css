@@ -695,9 +695,343 @@ body.resizing-sidebar * {
   display: none;
 }
 
+/* ---- Chemistry ----------------------------------------------------------- */
+
+:root {
+  --chem-alkali-metal: rgba(236, 112, 99, 0.3);
+  --chem-alkaline-earth-metal: rgba(240, 168, 70, 0.32);
+  --chem-transition-metal: rgba(232, 196, 92, 0.3);
+  --chem-post-transition-metal: rgba(130, 180, 120, 0.3);
+  --chem-metalloid: rgba(90, 170, 160, 0.3);
+  --chem-nonmetal: rgba(95, 150, 225, 0.28);
+  --chem-halogen: rgba(130, 120, 220, 0.3);
+  --chem-noble-gas: rgba(190, 120, 210, 0.3);
+  --chem-lanthanide: rgba(220, 130, 170, 0.28);
+  --chem-actinide: rgba(200, 140, 120, 0.3);
+}
+
+:root[data-theme='dark'] {
+  --chem-alkali-metal: rgba(236, 112, 99, 0.3);
+  --chem-alkaline-earth-metal: rgba(240, 168, 70, 0.28);
+  --chem-transition-metal: rgba(232, 196, 92, 0.22);
+  --chem-post-transition-metal: rgba(130, 190, 120, 0.25);
+  --chem-metalloid: rgba(90, 180, 170, 0.26);
+  --chem-nonmetal: rgba(110, 160, 235, 0.26);
+  --chem-halogen: rgba(150, 140, 235, 0.28);
+  --chem-noble-gas: rgba(200, 130, 220, 0.28);
+  --chem-lanthanide: rgba(230, 140, 180, 0.24);
+  --chem-actinide: rgba(210, 150, 130, 0.26);
+}
+
+[data-category='alkali-metal'] { --chem-color: var(--chem-alkali-metal); }
+[data-category='alkaline-earth-metal'] { --chem-color: var(--chem-alkaline-earth-metal); }
+[data-category='transition-metal'] { --chem-color: var(--chem-transition-metal); }
+[data-category='post-transition-metal'] { --chem-color: var(--chem-post-transition-metal); }
+[data-category='metalloid'] { --chem-color: var(--chem-metalloid); }
+[data-category='nonmetal'] { --chem-color: var(--chem-nonmetal); }
+[data-category='halogen'] { --chem-color: var(--chem-halogen); }
+[data-category='noble-gas'] { --chem-color: var(--chem-noble-gas); }
+[data-category='lanthanide'] { --chem-color: var(--chem-lanthanide); }
+[data-category='actinide'] { --chem-color: var(--chem-actinide); }
+
+.chem-header .chem-open-table {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.chem-header .chem-open-table:hover {
+  background: var(--hover);
+}
+
+.periodic-grid-frame {
+  container-type: inline-size;
+  padding: 0 2px 10px;
+}
+
+.periodic-grid {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto) 0.5em repeat(2, auto);
+  gap: max(1px, 0.25cqw);
+}
+
+.periodic-cell,
+.periodic-gap {
+  aspect-ratio: 1 / 1.08;
+  border-radius: max(2px, 0.5cqw);
+  background: var(--chem-color);
+}
+
+.periodic-gap {
+  opacity: 0.5;
+}
+
+.periodic-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.periodic-cell:hover {
+  border-color: var(--border-strong);
+}
+
+.periodic-cell[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.periodic-cell[data-dim] {
+  opacity: 0.25;
+}
+
+.periodic-symbol {
+  font-size: max(6px, 2.3cqw);
+  font-weight: 600;
+}
+
+/* Numbers and masses show once the cells are big enough to read them. */
+.periodic-number,
+.periodic-mass {
+  display: none;
+  color: var(--text-muted);
+  font-size: 1.05cqw;
+}
+
+@container (min-width: 560px) {
+  .periodic-number,
+  .periodic-mass {
+    display: block;
+  }
+
+  .periodic-symbol {
+    margin: 0.3cqw 0;
+    font-size: 1.9cqw;
+  }
+}
+
+.element-details,
+.molar-mass {
+  margin: 0 2px 12px;
+  padding: 10px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.element-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.element-symbol {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--chem-color);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.element-names {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.element-names span {
+  color: var(--text-muted);
+}
+
+.element-number {
+  font-size: 11px;
+}
+
+.element-facts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.element-facts th {
+  padding: 3px 8px 3px 0;
+  color: var(--text-muted);
+  font-weight: normal;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.element-facts td {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.chem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chem-actions button {
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.chem-actions button:hover {
+  background: var(--hover);
+}
+
+.molar-mass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.molar-mass-value {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.molar-mass-parts td {
+  font-variant-numeric: tabular-nums;
+}
+
+.chem-empty {
+  margin: 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.periodic-page {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  padding: 16px;
+  overflow: auto;
+  background: var(--surface);
+}
+
+.periodic-page-main {
+  flex: 1;
+  min-width: 420px;
+}
+
+.periodic-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.periodic-page-bar .chem-search {
+  width: 280px;
+}
+
+.periodic-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.periodic-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--chem-color);
+  vertical-align: -1px;
+}
+
+.periodic-page-side {
+  flex: none;
+  width: 300px;
+}
+
+.periodic-page-side .element-details,
+.periodic-page-side .molar-mass {
+  margin: 0;
+}
+
+/* Pointing at a formula in \ce{} */
+.cm-chem-card {
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+
+.cm-chem-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.cm-chem-composition {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-chem-composition td {
+  padding: 1px 12px 1px 0;
+}
+
+.cm-chem-status {
+  margin-top: 4px;
+  color: var(--danger);
+}
+
+.cm-chem-status.cm-chem-ok {
+  color: var(--text-muted);
+}
+
 /* ---- Formula library ---------------------------------------------------- */
 
-.formula-panel {
+.formula-panel,
+.chemistry-panel {
   display: flex;
   flex-direction: column;
   min-height: 100%;

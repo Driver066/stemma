@@ -33,6 +33,11 @@ export type FormatAction =
   | { kind: 'math'; template: string; selected?: string }
   /** Makes the selected lines a callout of this type, or starts one. */
   | { kind: 'callout'; type: string }
+  /**
+   * Inserts chemistry: as it is inside `\ce{}` or `\pu{}`, and elsewhere
+   * in its own `\ce{}`, which in the text of a note goes between dollars.
+   */
+  | { kind: 'chem'; template: string; selected?: string }
 
 export type LineStyle =
   | 'paragraph'
@@ -330,6 +335,36 @@ add('math.vmatrix', 'Determinant', '行列式', matrix('vmatrix'), 'vmatrix')
 add('math.cases', 'Cases', '分段函数', math('\\begin{cases}\n$1, & $2 \\\\\n$3, & $4\n\\end{cases}$0'), 'cases')
 add('math.aligned', 'Aligned Lines', '多行对齐', math('\\begin{aligned}\n$1 &= $2 \\\\\n&= $3\n\\end{aligned}$0'), 'aligned')
 
+// Chemistry, written with mhchem.
+function chem(template: string, selected?: string): FormatAction {
+  return { kind: 'chem', template, selected }
+}
+add('chem.ce', 'Chemical Formula or Equation', '化学式或方程式', math('\\ce{$1}$0', '\\ce{${VISUAL}}$0'), '\\ce{H2O}')
+add('chem.pu', 'Quantity with Unit', '数值和单位', math('\\pu{${1:25} ${2:mL}}$0'), '\\pu{25 mL}')
+add('chem.arrow', 'Reaction Arrow', '反应箭头', chem(' -> '), '->')
+add('chem.equilibrium', 'Equilibrium Arrows', '可逆箭头', chem(' <=> '), '<=>')
+add('chem.arrowOver', 'Arrow with Conditions', '带条件的箭头', chem(' ->[${1:\\Delta}] '), '->[\\Delta]')
+add('chem.arrowOverUnder', 'Arrow with Conditions Above and Below', '上下都有条件的箭头', chem(' ->[$1][$2] '), '->[above][below]')
+add('chem.resonance', 'Resonance Arrow', '共振箭头', chem(' <-> '), '<->')
+add('chem.charge', 'Charge', '电荷', chem('^{${1:2+}}'), '^{2+}')
+add('chem.hydrate', 'Hydrate Dot', '结晶水的点', chem('*${1:5}H2O'), 'CuSO4*5H2O')
+add('chem.aq', 'Aqueous (aq)', '水溶液 (aq)', chem('(aq)'), '(aq)')
+add('chem.s', 'Solid (s)', '固体 (s)', chem('(s)'), '(s)')
+add('chem.l', 'Liquid (l)', '液体 (l)', chem('(l)'), '(l)')
+add('chem.g', 'Gas (g)', '气体 (g)', chem('(g)'), '(g)')
+add('chem.gas', 'Gas Given Off ↑', '气体生成 ↑', chem(' ^'), '^')
+add('chem.precipitate', 'Precipitate ↓', '沉淀 ↓', chem(' v'), 'v')
+add('chem.double', 'Double Bond', '双键', chem('='), '=')
+add('chem.triple', 'Triple Bond', '三键', chem('#'), '#')
+add('chem.delta', 'Heat Δ', '加热 Δ', chem('\\Delta'), '\\Delta')
+
+export const CHEMISTRY_ENTRIES: (string | null)[] = [
+  'chem.ce', 'chem.pu', null,
+  'chem.arrow', 'chem.equilibrium', 'chem.arrowOver', 'chem.arrowOverUnder', 'chem.resonance', null,
+  'chem.charge', 'chem.hydrate', 'chem.aq', 'chem.s', 'chem.l', 'chem.g', 'chem.gas', 'chem.precipitate', null,
+  'chem.double', 'chem.triple', 'chem.delta'
+]
+
 /** Symbols that go in as a command and a space. */
 const GREEK: [string, string][] = [
   ['α', 'alpha'], ['β', 'beta'], ['γ', 'gamma'], ['δ', 'delta'], ['ε', 'varepsilon'], ['ζ', 'zeta'],
@@ -445,7 +480,8 @@ const MATH_BAR: BarItem[] = [
     label: { en: 'Matrices and Cases', zh: '矩阵与分段' },
     icon: { math: '\\left(\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}\\right)' },
     entries: ['math.pmatrix', 'math.bmatrix', 'math.vmatrix', 'math.cases', 'math.aligned']
-  }
+  },
+  { kind: 'choose', label: { en: 'Chemistry', zh: '化学' }, icon: { math: '\\ce{H2O}' }, entries: CHEMISTRY_ENTRIES }
 ]
 
 export const MARKDOWN_BAR: BarItem[] = [

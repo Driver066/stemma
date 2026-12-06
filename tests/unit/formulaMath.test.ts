@@ -275,7 +275,9 @@ describe('calculate', () => {
       left: '\\mathrm{s}',
       right: '\\mathrm{m}'
     })
-    expect(evaluateMath('2\\,\\mathrm{km} =', new Map())).toEqual({ kind: 'failure', reason: 'unreadable', near: 'km', unknownUnit: true })
+    expect(evaluateMath('2\\,\\mathrm{furlong} =', new Map())).toEqual({ kind: 'failure', reason: 'unreadable', near: 'furlong', unknownUnit: true })
+    // Prefixes go on the units that take them.
+    expect(evaluateMath('2\\,\\mathrm{km} =', new Map())).toMatchObject({ kind: 'value', value: 2000 })
     expect(evaluateMath('\\det A =', new Map())).toMatchObject({ kind: 'failure', reason: 'unreadable', near: '\\det' })
     expect(plainText('2.998 \\times 10^{8}\\,\\mathrm{kg\\cdot m^{2}/s}')).toBe('2.998×10⁸ kg·m²/s')
   })

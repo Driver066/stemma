@@ -46,6 +46,8 @@ interface Sample {
   snippetsFile: string
   plotNote: string
   plotFile: string
+  chemistryNote: string
+  chemistryFile: string
   code: string
   notebook: (picture: string) => string
 }
@@ -115,6 +117,27 @@ const SAMPLES: Record<Locale, Sample> = {
     calculusNote: '# Double integrals\n\n$$\\iint_R x y \\, dA$$\n',
     snippetsFile: 'Scratch.md',
     snippetsNote: 'Kinetic energy: ',
+    chemistryFile: 'Chem 1210 - HW 4.md',
+    chemistryNote: [
+      '## 1. Balance the equations',
+      '',
+      'Propane burns in air: $\\ce{C3H8 + O2 -> CO2 + H2O}$',
+      '',
+      'Permanganate oxidizes iron(II):',
+      '',
+      '$$',
+      '\\ce{MnO4- + 5Fe^2+ + 8H+ -> Mn^2+ + 5Fe^3+ + 4H2O}',
+      '$$',
+      '',
+      '## 2. Moles of water',
+      '',
+      '$$',
+      'n = \\frac{m}{M(\\ce{H2O})} = \\frac{\\pu{9.0 g}}{\\pu{18.015 g/mol}} = \\pu{0.50 mol}',
+      '$$',
+      '',
+      'The Haber process: $\\ce{N2(g) + 3H2(g) <=> 2NH3(g)}$, $\\Delta H = \\pu{-92 kJ/mol}$',
+      ''
+    ].join('\n'),
     plotFile: 'Damping.md',
     plotNote: [
       '## A damped spring',
@@ -217,6 +240,27 @@ const SAMPLES: Record<Locale, Sample> = {
     calculusNote: '# 二重积分\n\n$$\\iint_R x y \\, dA$$\n',
     snippetsFile: '草稿.md',
     snippetsNote: '动能：',
+    chemistryFile: '化学第 4 章作业.md',
+    chemistryNote: [
+      '## 1. 配平下列方程式',
+      '',
+      '丙烷燃烧：$\\ce{C3H8 + O2 -> CO2 + H2O}$',
+      '',
+      '高锰酸根氧化亚铁离子：',
+      '',
+      '$$',
+      '\\ce{MnO4- + 5Fe^2+ + 8H+ -> Mn^2+ + 5Fe^3+ + 4H2O}',
+      '$$',
+      '',
+      '## 2. 水的物质的量',
+      '',
+      '$$',
+      'n = \\frac{m}{M(\\ce{H2O})} = \\frac{\\pu{9.0 g}}{\\pu{18.015 g/mol}} = \\pu{0.50 mol}',
+      '$$',
+      '',
+      '合成氨：$\\ce{N2(g) + 3H2(g) <=> 2NH3(g)}$，$\\Delta H = \\pu{-92 kJ/mol}$',
+      ''
+    ].join('\n'),
     plotFile: '阻尼振动.md',
     plotNote: [
       '## 阻尼弹簧振子',
@@ -346,6 +390,7 @@ async function start(locale: Locale, theme: 'light' | 'dark' = 'light', settings
   await write(`${sample.calculus}/${sample.calculusFile}`, sample.calculusNote)
   await write(sample.snippetsFile, sample.snippetsNote)
   await write(sample.plotFile, sample.plotNote)
+  await write(sample.chemistryFile, sample.chemistryNote)
   await write('code/projectile.py', sample.code)
   const picture = (await fs.readFile(path.join(__dirname, 'trajectory-dark.png'))).toString('base64')
   await write('code/lab3.ipynb', sample.notebook(picture))
@@ -520,6 +565,23 @@ for (const locale of ['en', 'zh-CN'] as const) {
       // Without the mouse over the plot, which shows where it points.
       await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'plotting', await region(panel, panel.locator('.cm-plot').first()))
+    })
+
+    test('chemistry', async () => {
+      await start(locale)
+      await openFile(sample.chemistryFile)
+      const panel = editor(sample.chemistryFile)
+      await cursorAtEnd(sample.chemistryFile)
+      await page.getByRole('tab', { name: t('chem.title'), exact: true }).click()
+      await page.locator('.chemistry-panel .chem-search').fill('Fe')
+      // The unbalanced equation, with the cursor in it so that its source shows.
+      await expect(panel.locator('.cm-math-flagged')).toHaveCount(1, { timeout: 20_000 })
+      await panel.locator('.cm-math-flagged').click()
+      const mark = panel.locator('.cm-lintRange-warning').first()
+      await expect(mark).toBeVisible()
+      await mark.hover()
+      await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
+      await shoot(locale, 'chemistry')
     })
 
     test('code', async () => {
