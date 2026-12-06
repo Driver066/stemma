@@ -4308,6 +4308,7 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .dialog-button[data-primary='true']:hover:enabled {
+  background: var(--accent);
   filter: brightness(1.08);
 }
 
