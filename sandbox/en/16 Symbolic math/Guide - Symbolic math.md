@@ -37,14 +37,19 @@ Series Expansion… asks for the variable and the point, 0 unless you write anot
 
 ## Matrices
 
-Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1}$) and transposed ($A^T$); `vmatrix` or `\det` gives the determinant. With the cursor in a formula with a matrix, choose Eigenvalues and Eigenvectors, or Characteristic Polynomial.
+Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1}$) and transposed ($A^T$ or $A^\top$); `vmatrix` or `\det` gives the determinant. Once $A = \begin{pmatrix}…\end{pmatrix}$ is written, $A$ is that matrix in what comes after. Symbolic Math › Matrix has Inverse, Transpose, Determinant, Rank, Trace, Reduced Row Echelon Form, Kernel, Image, Eigenvalues, Characteristic Polynomial, Diagonalize and Matrix Exponential, for the matrix before the cursor.
+
+10. At the end of $A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$ in [[Symbolic math sample]], choose Matrix › Inverse: $A^{-1} = \frac{1}{3}\begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix}$ is written after it. Try Diagonalize and Matrix Exponential too.
+11. The sample has $A^{-1} =$ on a line of its own: with the cursor after the `=`, Simplify uses the $A$ named above, not $\frac{1}{A}$.
+12. At the end of $B = \begin{pmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{pmatrix}$, choose Reduced Row Echelon Form and Kernel: $\ker B = \operatorname{span}\left\{\begin{pmatrix} 1 \\ -2 \\ 1 \end{pmatrix}\right\}$.
+13. At the end of $N = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$, choose Diagonalize: $N$ cannot be diagonalized, and its Jordan form $N = PJP^{-1}$ is written.
 
 ## Lagrangians
 
 Write a Lagrangian with dots for the velocities. With the cursor in it, Equations of Motion from L writes Lagrange's equations solved for the accelerations, and Hamiltonian from L writes the momenta, $H$ and Hamilton's equations. The coordinates are the symbols whose dots are written.
 
-10. In the pendulum of [[Symbolic math sample]], choose Equations of Motion from L: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.
-11. In the orbit, choose Hamiltonian from L and keep both $r$ and $\phi$: $\dot p_\phi = 0$ says the angular momentum is conserved.
+14. In the pendulum of [[Symbolic math sample]], choose Equations of Motion from L: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.
+15. In the orbit, choose Hamiltonian from L and keep both $r$ and $\phi$: $\dot p_\phi = 0$ says the angular momentum is conserved.
 
 ## What symbols are taken to be
 

@@ -130,8 +130,7 @@ export const SYMBOLIC_COMMANDS: (string | null)[] = [
   'series',
   'solve',
   null,
-  'eigen',
-  'charpoly',
+  'matrix',
   null,
   'lagrange',
   'hamilton',
@@ -139,6 +138,24 @@ export const SYMBOLIC_COMMANDS: (string | null)[] = [
   'minpoly',
   'galois',
   'cayley'
+]
+
+/** The matrix commands, in the submenu that the entry `matrix` of SYMBOLIC_COMMANDS stands for. */
+export const MATRIX_MENU: (string | null)[] = [
+  'inverse',
+  'transpose',
+  'det',
+  'rank',
+  'trace',
+  null,
+  'rref',
+  'nullspace',
+  'columnspace',
+  null,
+  'eigen',
+  'charpoly',
+  'diagonalize',
+  'exp'
 ]
 
 /** The command and the label's key of an entry of SYMBOLIC_COMMANDS: the Cayley table needs no SymPy, and has its own. */
@@ -150,6 +167,10 @@ export function symbolicEntry(name: string): { command: string; label: MessageKe
 function symbolicItems(t: Translate, platform: string): MenuSpec[] {
   return SYMBOLIC_COMMANDS.map((name) => {
     if (name === null) return SEPARATOR
+    if (name === 'matrix') {
+      const items = MATRIX_MENU.map((each) => (each === null ? SEPARATOR : item(symbolicEntry(each).command, t(symbolicEntry(each).label))))
+      return { kind: 'submenu', label: t('menu.symbolic.matrix'), items } satisfies MenuSpec
+    }
     const entry = symbolicEntry(name)
     const label = t(entry.label)
     return name === 'simplify' ? shownItem('symbolic-simplify', label, 'symbolic-simplify', platform) : item(entry.command, label)

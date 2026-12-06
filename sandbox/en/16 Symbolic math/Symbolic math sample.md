@@ -69,3 +69,15 @@ $$
 $$
 \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}^{-1}
 $$
+
+$$
+A^{-1} =
+$$
+
+$$
+B = \begin{pmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{pmatrix}
+$$
+
+$$
+N = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}
+$$

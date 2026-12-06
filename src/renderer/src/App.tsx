@@ -498,6 +498,16 @@ export function App() {
         case 'symbolic-solve':
         case 'symbolic-eigen':
         case 'symbolic-charpoly':
+        case 'symbolic-inverse':
+        case 'symbolic-transpose':
+        case 'symbolic-det':
+        case 'symbolic-rank':
+        case 'symbolic-trace':
+        case 'symbolic-rref':
+        case 'symbolic-nullspace':
+        case 'symbolic-columnspace':
+        case 'symbolic-diagonalize':
+        case 'symbolic-exp':
         case 'symbolic-lagrange':
         case 'symbolic-hamilton':
         case 'symbolic-minpoly':

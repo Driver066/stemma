@@ -1,8 +1,8 @@
 import { dottedNames, undotted } from './check/derivatives'
 import { splitMath } from './check/structure'
-import { ParseError } from './formulas/expression'
-import { hasMatrix, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
-import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
+import { ParseError, symbolName } from './formulas/expression'
+import { isMatrixName, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
+import type { MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
 
 /**
  * The symbolic commands of the Edit menu: what each asks SymPy about the
@@ -25,6 +25,14 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  * - Series Expansion writes `= ` the Taylor series about 0 in a chosen
  *   variable, to the third term that is not zero.
  * - Eigenvalues and Characteristic Polynomial take the matrix of the formula.
+ * - The matrix commands (Inverse, Transpose, Determinant, Rank, Trace,
+ *   Reduced Row Echelon Form, Kernel, Image, Diagonalize, e^{tA}) take the
+ *   matrix before the cursor, written out or named before, as A of
+ *   `A = \begin{pmatrix}…\end{pmatrix}`, and write `,\quad A^{-1} = answer`
+ *   after it; else the matrix of the formula, and write after the formula.
+ *   Eigenvalues and Characteristic Polynomial find their matrix so too.
+ * - A matrix named before stands for its name everywhere: Simplify of
+ *   `A^{-1}`, `A^T B` or `\det A` works out that matrix's.
  * - Modulo n: Simplify, Expand and Factor of an expression followed by
  *   `\pmod{n}` work modulo n and write `\equiv answer` before it; of one
  *   `\in \mathbb{F}_p[x]`, in F_p. Solve of congruences `… \equiv … \pmod{n}`
@@ -56,6 +64,26 @@ export type SymbolicCommand =
   | 'galois'
   | 'lagrange'
   | 'hamilton'
+  | MatrixCommand
+
+/** The commands that work on a matrix. */
+export const MATRIX_COMMANDS = [
+  'eigen',
+  'charpoly',
+  'inverse',
+  'transpose',
+  'det',
+  'rank',
+  'trace',
+  'rref',
+  'nullspace',
+  'columnspace',
+  'diagonalize',
+  'exp'
+] as const
+export type MatrixCommand = (typeof MATRIX_COMMANDS)[number]
+
+const isMatrixCommand = (command: SymbolicCommand): command is MatrixCommand => (MATRIX_COMMANDS as readonly string[]).includes(command)
 
 export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'simplify',
@@ -66,8 +94,7 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'definite',
   'series',
   'solve',
-  'eigen',
-  'charpoly',
+  ...MATRIX_COMMANDS,
   'minpoly',
   'galois',
   'lagrange',
@@ -115,14 +142,15 @@ export interface Plan {
 
 /**
  * Plans `command` on math: `before`, what is written before the cursor on its
- * line, and `whole`, all of the formula.
+ * line, and `whole`, all of the formula. `names` are the matrices named in
+ * the math before it (see `matrixNames`), the formula's own before the cursor too.
  */
-export function planSymbolic(command: SymbolicCommand, before: string, whole: string): Plan | PlanError {
+export function planSymbolic(command: SymbolicCommand, before: string, whole: string, names?: MatrixNames): Plan | PlanError {
   try {
     if (command === 'solve') return planSolve(whole)
-    if (command === 'eigen' || command === 'charpoly') return planMatrix(command, whole)
+    if (isMatrixCommand(command)) return planMatrix(command, before, whole, names)
     if (command === 'lagrange' || command === 'hamilton') return planMechanics(command, whole)
-    return planExpression(command, before)
+    return planExpression(command, before, names)
   } catch (error) {
     if (error instanceof ParseError) return { error: error.unknownUnit || /^unit/.test(error.message) ? 'units' : 'unreadable', near: error.near }
     throw error
@@ -169,22 +197,23 @@ function readCongruences(whole: string): { left: string; right: string; modulus:
   return found
 }
 
-function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'charpoly' | 'lagrange' | 'hamilton'>, before: string): Plan | PlanError {
+function planExpression(command: Exclude<SymbolicCommand, 'solve' | MatrixCommand | 'lagrange' | 'hamilton'>, before: string, names?: MatrixNames): Plan | PlanError {
   const found = lastExpression(before)
   if (!found) return { error: 'nothing' }
   // `2^{100} \pmod{13}`: the expression, worked out modulo 13.
   const modular = command === 'simplify' || command === 'expand' || command === 'factor' ? MOD_AT_END.exec(found.text) : null
   const text = modular ? found.text.slice(0, modular.index).trim() : found.text
   if (text === '') return { error: 'nothing' }
-  const read = readSymbolic(text)
+  const read = readSymbolic(text, names)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
   // After an `=` the line ends with, an answer worked out numerically takes its place with `\approx`.
+  // After `= ` with its space, the answer goes straight after it.
   const trailingEquals = /\s*=\s*$/.exec(before)
   const equals = (answer: string, approx = false): Writing =>
     found.open && approx && trailingEquals
       ? { text: ` \\approx ${answer}`, where: 'cursor', remove: trailingEquals[0].length }
-      : { text: (found.open ? ' ' : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
+      : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   if (modular) {
     const modulus = modulusOf(modular)
     const tail = MOD_AT_END.exec(before)
@@ -469,35 +498,146 @@ function planCongruences(congruences: { left: string; right: string; modulus: nu
   }
 }
 
-function planMatrix(command: 'eigen' | 'charpoly', whole: string): Plan | PlanError {
+/** The matrix a matrix command works on: as it is read, and how it is written in the answer. */
+interface FoundMatrix {
+  tree: Tree
+  symbols: string[]
+  /** Its name, as A, when it has one. */
+  name: string | null
+  /** How it is written as an operand: its name, the matrix written out, or what it is in brackets. */
+  shown: string
+  /** Whether it is the expression before the cursor, and the answer goes after it. */
+  atCursor: boolean
+  /** The relation the line ends with, which is taken out. */
+  remove?: number
+}
+
+/** Whether `latex` is one matrix written out, as `\begin{pmatrix}…\end{pmatrix}`. */
+const ONE_MATRIX = /^\\begin\{([pbBvV]?matrix)\}[\s\S]*\\end\{\1\}$/
+
+/**
+ * The matrix of a matrix command: the expression before the cursor when it is
+ * a matrix, written out or named before (see `matrixNames`); else the first
+ * written out in the formula.
+ */
+function findMatrix(before: string, whole: string, names?: MatrixNames): FoundMatrix | PlanError {
+  const found = lastExpression(before)
+  if (found) {
+    try {
+      const read = readSymbolic(found.text, names)
+      if (read.sides.length === 1 && isMatrixValued(read.sides[0])) {
+        const own = names?.has(symbolName(found.text)) ? found.text : null
+        const named = !own && found.statement.length > 1 && !found.open && isMatrixName(found.statement[0]) ? found.statement[0] : null
+        const name = own ?? named
+        const trailing = found.open ? /(?:=|\\approx)\s*$/.exec(before) : null
+        return {
+          tree: read.sides[0],
+          symbols: read.symbols,
+          name,
+          shown: name ?? (ONE_MATRIX.test(found.text) ? found.text : `\\left(${found.text}\\right)`),
+          atCursor: true,
+          ...(trailing ? { remove: trailing[0].length } : {})
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error
+    }
+  }
   const statement = splitMath(whole).statements.find((each) => each.sides.some((side) => /\\begin\{[pbB]?matrix\}/.test(side.text)))
   if (!statement) return { error: 'noMatrix' }
   const index = statement.sides.findIndex((side) => /\\begin\{[pbB]?matrix\}/.test(side.text))
-  const read = readSymbolic(statement.sides[index].text.trim())
-  if (read.sides.length !== 1 || !hasMatrix(read.sides[0])) return { error: 'noMatrix' }
-  const name = index > 0 ? statement.sides[0].text.trim() : null
-  const lambda = '\\lambda'
+  const text = statement.sides[index].text.trim()
+  const read = readSymbolic(text, names)
+  if (read.sides.length !== 1 || !isMatrixValued(read.sides[0])) return { error: 'noMatrix' }
+  const first = statement.sides[0].text.trim()
+  const name = index > 0 && isMatrixName(first) ? first : null
+  return {
+    tree: read.sides[0],
+    symbols: read.symbols,
+    name,
+    shown: name ?? (ONE_MATRIX.test(text) ? text : `\\left(${text}\\right)`),
+    atCursor: false
+  }
+}
+
+/** Whether tree is a matrix, not a number made of one, as a determinant. */
+function isMatrixValued(tree: Tree): boolean {
+  if (tree.kind === 'matrix') return true
+  if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
+  if (tree.kind === 'multiply' && (tree.op === 'dot' || tree.op === 'cross')) return tree.op === 'cross'
+  return children(tree).some(isMatrixValued)
+}
+
+/** How a function of a matrix is written: `\ker A`, `\operatorname{rank}(A)`, `\ker\begin{pmatrix}…\end{pmatrix}`. */
+function applied(fn: string, matrix: FoundMatrix, brackets = false): string {
+  if (matrix.name) return brackets ? `${fn}(${matrix.name})` : `${fn} ${matrix.name}`
+  return `${fn}${matrix.shown}`
+}
+
+function planMatrix(command: MatrixCommand, before: string, whole: string, names?: MatrixNames): Plan | PlanError {
+  const matrix = findMatrix(before, whole, names)
+  if ('error' in matrix) return matrix
+  const written = (lead: string): Writing =>
+    command !== 'eigen' && command !== 'charpoly' && matrix.atCursor
+      ? { text: `,\\quad ${lead}`, where: 'cursor', ...(matrix.remove ? { remove: matrix.remove } : {}) }
+      : { text: lead, where: 'after' }
   return {
     op: command,
-    exprs: read.sides,
+    exprs: [matrix.tree],
     choose: null,
-    symbols: read.symbols,
-    vars: () => [symbolTree(lambda)],
+    symbols: matrix.symbols,
+    vars: () => (command === 'eigen' || command === 'charpoly' ? [symbolTree('\\lambda')] : []),
     write: (answer) => {
-      if (command === 'charpoly') {
-        const of = name && /^[A-Z]$/.test(name) ? `\\det(\\lambda I - ${name})` : 'p(\\lambda)'
-        return { text: `${of} = ${tidyLatex(answer.latex ?? '')}`, where: 'after' }
+      const result = tidyLatex(answer.latex ?? '')
+      const { name, shown } = matrix
+      switch (command) {
+        case 'charpoly': {
+          const of = name && /^[A-Z]$/.test(name) ? `\\det(\\lambda I - ${name})` : 'p(\\lambda)'
+          return written(`${of} = ${result}`)
+        }
+        case 'eigen': {
+          const eigen = answer.eigen ?? []
+          return written(
+            eigen
+              .map(([value, multiplicity, vectors], at) => {
+                const number = eigen.length > 1 ? `_{${at + 1}}` : ''
+                const times = multiplicity > 1 ? `\\ (\\times ${multiplicity})` : ''
+                const listed = vectors.map((vector) => tidyLatex(vector)).join(',\\ ')
+                return `\\lambda${number} = ${tidyLatex(value)}${times}:\\ ${listed}`
+              })
+              .join(';\\quad ')
+          )
+        }
+        case 'inverse':
+          return written(`${shown}^{-1} = ${result}`)
+        case 'transpose':
+          return written(`${shown}^{T} = ${result}`)
+        case 'det': {
+          const one = !name && ONE_MATRIX.exec(shown)
+          const lead = one ? shown.replace(/^\\begin\{[pbBvV]?matrix\}/, '\\begin{vmatrix}').replace(/\\end\{[pbBvV]?matrix\}$/, '\\end{vmatrix}') : applied('\\det', matrix)
+          return written(`${lead} = ${result}`)
+        }
+        case 'rank':
+          return written(`${applied('\\operatorname{rank}', matrix, true)} = ${result}`)
+        case 'trace':
+          return written(`${applied('\\operatorname{tr}', matrix)} = ${result}`)
+        case 'rref':
+          return written(`${applied('\\operatorname{rref}', matrix, true)} = ${result}`)
+        case 'nullspace':
+        case 'columnspace': {
+          const vectors = answer.vectors ?? []
+          const space = vectors.length === 0 ? '\\left\\{\\mathbf{0}\\right\\}' : `\\operatorname{span}\\left\\{${vectors.map(tidyLatex).join(',\\ ')}\\right\\}`
+          return written(`${applied(command === 'nullspace' ? '\\ker' : '\\operatorname{im}', matrix)} = ${space}`)
+        }
+        case 'diagonalize': {
+          const similar = answer.similar
+          if (!similar) return { error: 'noSolution' }
+          const middle = similar.jordan ? 'J' : 'D'
+          return written(`${shown} = P${middle}P^{-1},\\quad P = ${tidyLatex(similar.p)},\\quad ${middle} = ${tidyLatex(similar.d)}`)
+        }
+        case 'exp':
+          return written(`e^{t${name ?? shown}} = ${result}`)
       }
-      const eigen = answer.eigen ?? []
-      const text = eigen
-        .map(([value, multiplicity, vectors], at) => {
-          const number = eigen.length > 1 ? `_{${at + 1}}` : ''
-          const times = multiplicity > 1 ? `\\ (\\times ${multiplicity})` : ''
-          const shown = vectors.map((vector) => tidyLatex(vector)).join(',\\ ')
-          return `\\lambda${number} = ${tidyLatex(value)}${times}:\\ ${shown}`
-        })
-        .join(';\\quad ')
-      return { text, where: 'after' }
     }
   }
 }

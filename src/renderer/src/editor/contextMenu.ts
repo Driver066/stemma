@@ -7,7 +7,7 @@ import { CALLOUT_TYPES, formatEntry, labelIn } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
-import { SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
+import { MATRIX_MENU, SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
 import { accelerator, keysOf, toAccelerator } from '../../../shared/shortcuts'
 import { TABLE_CHANGES } from '../../../shared/tableFormat'
 import type { TableChange } from '../../../shared/tableFormat'
@@ -204,10 +204,21 @@ function tableChanges(menu: Menu, view: EditorView): void {
 function symbolic(menu: Menu): void {
   for (const name of SYMBOLIC_COMMANDS) {
     if (name === null) menu.separator()
+    else if (name === 'matrix') menu.submenu(t('menu.symbolic.matrix'), matrixCommands)
     else {
       const entry = symbolicEntry(name)
       const id = entry.command as MenuCommand
       menu.item(t(entry.label), command(id), name === 'simplify' ? { accelerator: keys(id) } : {})
+    }
+  }
+}
+
+function matrixCommands(menu: Menu): void {
+  for (const name of MATRIX_MENU) {
+    if (name === null) menu.separator()
+    else {
+      const entry = symbolicEntry(name)
+      menu.item(t(entry.label), command(entry.command as MenuCommand))
     }
   }
 }
