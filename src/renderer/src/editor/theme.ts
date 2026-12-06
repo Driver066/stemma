@@ -9,6 +9,7 @@ import { mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
+import { plotPreview } from './plotPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
 import { obsidianMarkup } from './obsidianMarkup'
 import { wikiLinks } from './wikiLinks'
@@ -231,6 +232,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         codeBlocks,
         mathHighlight,
         mathPreview,
+        plotPreview,
         callouts(true),
         livePreview(true),
         hideMarkers,
@@ -245,6 +247,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         codeBlocks,
         mathHighlight,
         mathPreview,
+        plotPreview,
         callouts(false),
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),

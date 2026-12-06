@@ -1,0 +1,46 @@
+Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on each line, written as math is written in the note, only without the `$`. With the cursor elsewhere the block shows as its picture; with the cursor in it, the lines show above and the picture follows them below.
+
+## What it draws
+
+| Write | To draw |
+| --- | --- |
+| `y = x^{10} e^{-x}` | a graph; `f(x) = …` works too |
+| `x(t) = A e^{-\gamma t}\cos(\omega t)` | x against t, with t across |
+| `x = y^2` | x as a function of y |
+| `r = 1 + \cos\theta` | a polar curve |
+| `(\cos 3t, \sin 2t)` | a curve by its parameter t |
+| `x^2 + y^2 = 4` | an equation in x and y |
+| `\vec F = (-y, x)` | a vector field |
+| `P = (1, 2)` | a point, labelled P |
+
+`%` starts a comment. A line that cannot be read or drawn is named in red below the picture, with what it lacks; the other lines are still drawn.
+
+## Ranges
+
+- `x \in [0, 50]` or `0 \le x \le 50` sets what the horizontal axis shows; `y \in [-1, 1]` the vertical one. Without a range for y, one is chosen, leaving out where a graph shoots off to infinity as $1/x$ does.
+- Curves by a parameter take $t \in [0, 2\pi]$, polar curves $\theta \in [0, 2\pi]$, unless you write `t \in [0, 10]`.
+- To draw part of a graph, add a comma and a range: `y = \sqrt{x}, \quad 0 \le x \le 4`.
+- When a range is written with `\pi`, the ticks are π/2, π and so on.
+
+## Parameters and sliders
+
+1. Write a line `a = 1` and a slider for a shows below the picture. The picture follows the slider as you drag it, and the new value is written into the block when you let go.
+2. Set the slider's range with `0 \le a \le 5`, or on the same line: `a = 1, \quad 0 \le a \le 5`.
+3. Press ▶ beside a slider to sweep the parameter through its range; press again to stop.
+4. When a symbol has no value, an "Add a slider for k" button shows beside the red text: it adds `k = 1`.
+
+## Looking around
+
+- Drag the picture to move it; pinch on a trackpad (or scroll with ⌘ held) to zoom. ⟲ at the top goes back to the ranges written in the block. Moving and zooming never change the note.
+- With the pointer over the picture, its coordinates show at the bottom right.
+- Double-click the picture, or press Edit at its top right, to edit the block.
+
+## Plotting a formula
+
+Put the cursor on a formula of the note and choose Edit > Plot Math (⌥⌘P): a plot block that draws it appears below, with sliders for the symbols that have no value. Away from math, it inserts an empty plot block.
+
+## Export
+
+When a note is exported to PDF, each plot block is printed as its picture, with what it draws and the values of its parameters below.
+
+Try them in [[Plotting sample]].

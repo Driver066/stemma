@@ -1,0 +1,39 @@
+import { EditorSelection } from '@codemirror/state'
+import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { plotSourceFromMath } from '../../../shared/plot/fromMath'
+import { contextAt } from '../editor/snippets/context'
+
+/**
+ * Plot Math: below the formula at the cursor, a ```plot block that draws
+ * it; away from math, a block to fill in. Null, with why, when the formula
+ * has nothing to draw.
+ */
+export function plotAtCursor(state: EditorState): { change: TransactionSpec | null; problem: 'nothing' | null } {
+  const pos = state.selection.main.head
+  const math = contextAt(state, pos).math
+  if (!math) {
+    const line = state.doc.lineAt(pos)
+    const before = line.text.trim() === '' ? '' : '\n\n'
+    const start = '```plot\n'
+    const body = 'y = \\sin x'
+    const text = `${before}${start}${body}\n\`\`\`\n`
+    const at = line.text.trim() === '' ? line.from : line.to
+    return {
+      change: {
+        changes: { from: at, to: line.text.trim() === '' ? line.to : at, insert: text },
+        selection: EditorSelection.cursor(at + before.length + start.length + body.length),
+        scrollIntoView: true,
+        userEvent: 'input.plot'
+      },
+      problem: null
+    }
+  }
+  const whole = state.sliceDoc(math.from, math.to).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n')
+  const source = plotSourceFromMath(whole)
+  if (source === null) return { change: null, problem: 'nothing' }
+  const line = state.doc.lineAt(math.display ? math.outerTo : pos)
+  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null
+  const after = next && next.text.trim() !== '' ? '\n' : ''
+  const text = `\n\n\`\`\`plot\n${source}\n\`\`\`${after}`
+  return { change: { changes: { from: line.to, insert: text }, scrollIntoView: true, userEvent: 'input.plot' }, problem: null }
+}

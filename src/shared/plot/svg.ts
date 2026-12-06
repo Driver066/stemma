@@ -1,0 +1,186 @@
+import type { Scene } from './scene'
+
+/**
+ * A scene as SVG: a light grid, the axes with their numbers and names, and
+ * what is drawn. Lines and text of the frame are in `currentColor`, so the
+ * picture takes the color of the text around it, on a dark page too.
+ */
+
+export interface Tick {
+  value: number
+  label: string
+}
+
+const SUPERSCRIPT: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
+
+/** The step between ticks: 1, 2 or 5 times a power of ten, near `span / count`. */
+function niceStep(span: number, count: number): number {
+  const raw = span / Math.max(1, count)
+  const power = Math.pow(10, Math.floor(Math.log10(raw)))
+  for (const step of [1, 2, 5]) if (step * power >= raw) return step * power
+  return 10 * power
+}
+
+/** A number for a tick, with as many decimals as the step needs, and powers of ten for very large or small ones. */
+export function tickLabel(value: number, step: number): string {
+  if (Math.abs(value) < step * 1e-6) return '0'
+  const size = Math.abs(value)
+  if (size >= 1e5 || size < 1e-3) {
+    const exponent = Math.floor(Math.log10(size))
+    let mantissa = value / Math.pow(10, exponent)
+    mantissa = Math.round(mantissa * 100) / 100
+    const power = String(exponent)
+      .split('')
+      .map((char) => SUPERSCRIPT[char] ?? char)
+      .join('')
+    return `${mantissa === 1 ? '' : mantissa === -1 ? '−' : String(mantissa).replace('-', '−') + '×'}10${power}`
+  }
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
+  return value.toFixed(decimals).replace('-', '−')
+}
+
+/** π/2, 3π/4, −π and the like. */
+function piLabel(multiple: number, denominator: number): string {
+  const numerator = Math.round(multiple * denominator)
+  if (numerator === 0) return '0'
+  const divisor = gcd(Math.abs(numerator), denominator)
+  const [n, d] = [numerator / divisor, denominator / divisor]
+  const sign = n < 0 ? '−' : ''
+  const top = Math.abs(n) === 1 ? 'π' : `${Math.abs(n)}π`
+  return sign + (d === 1 ? top : `${top}/${d}`)
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b)
+}
+
+export function ticks(from: number, to: number, count: number, pi = false): Tick[] {
+  const span = to - from
+  if (!(span > 0)) return []
+  const out: Tick[] = []
+  if (pi) {
+    const raw = span / Math.max(1, count) / Math.PI
+    const steps: [number, number][] = [
+      [1, 12],
+      [1, 6],
+      [1, 4],
+      [1, 2],
+      [1, 1],
+      [2, 1],
+      [5, 1],
+      [10, 1]
+    ]
+    const [n, d] = steps.find(([a, b]) => a / b >= raw) ?? steps[steps.length - 1]
+    if (raw <= 20) {
+      const step = (n / d) * Math.PI
+      for (let k = Math.ceil(from / step - 1e-9); k * step <= to + 1e-9; k++) out.push({ value: k * step, label: piLabel((k * n) / d, d) })
+      return out
+    }
+  }
+  const step = niceStep(span, count)
+  for (let k = Math.ceil(from / step - 1e-9); k * step <= to + step * 1e-9; k++) {
+    const value = k * step
+    out.push({ value, label: tickLabel(value, step) })
+  }
+  return out
+}
+
+const GREEK: Record<string, string> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'ϑ',
+  iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ',
+  phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π',
+  Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
+}
+
+/** A symbol's name as plain text: `\theta` as θ, `v _ { 0 }` as v₀ or v_0. */
+export function plainName(name: string): string {
+  const SUBSCRIPT: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' }
+  const compact = name.replace(/\s+/g, '')
+  const [body, sub] = compact.split('_')
+  const base = body.replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word).replace(/[{}]/g, '').replace(/^vec/, '')
+  if (sub === undefined) return base
+  const inner = sub.replace(/[{}]/g, '').replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word)
+  return base + (/^\d+$/.test(inner) ? inner.split('').map((d) => SUBSCRIPT[d]).join('') : `_${inner}`)
+}
+
+const escape = (text: string): string => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] as string)
+
+const FONT = `font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"`
+const NAME_FONT = `font-family="'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif" font-style="italic"`
+
+export function sceneSvg(scene: Scene): string {
+  const { width: w, height: h, view } = scene
+  const px = (x: number): number => ((x - view.x0) / (view.x1 - view.x0)) * w
+  const py = (y: number): number => h - ((y - view.y0) / (view.y1 - view.y0)) * h
+  const xTicks = ticks(view.x0, view.x1, Math.round(w / 80), scene.piX)
+  const yTicks = ticks(view.y0, view.y1, Math.round(h / 55), scene.piY)
+  const r = (value: number): number => Math.round(value * 10) / 10
+
+  // The axes cross at 0 when 0 is shown; else they run along the edges.
+  const xAxisAt = view.y0 <= 0 && view.y1 >= 0 ? py(0) : null
+  const yAxisAt = view.x0 <= 0 && view.x1 >= 0 ? px(0) : null
+  const parts: string[] = []
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" class="plot-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" ` +
+      `role="img" overflow="hidden" ${FONT} font-size="11">`
+  )
+  // Grid.
+  const grid = [
+    ...xTicks.map((tick) => `M${r(px(tick.value))} 0V${h}`),
+    ...yTicks.map((tick) => `M0 ${r(py(tick.value))}H${w}`)
+  ].join('')
+  parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
+  // Axes.
+  const axes = [xAxisAt !== null ? `M0 ${r(xAxisAt)}H${w}` : '', yAxisAt !== null ? `M${r(yAxisAt)} 0V${h}` : ''].join('')
+  if (axes) parts.push(`<path d="${axes}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1" fill="none"/>`)
+  parts.push(`<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="currentColor" stroke-opacity="0.2"/>`)
+
+  // Numbers: under the x axis and left of the y axis, or along the bottom and left edges.
+  const labels: string[] = []
+  const xLabelY = Math.min(h - 4, Math.max(14, (xAxisAt ?? h) + 14))
+  const nearRight = xAxisAt !== null && xAxisAt + 14 > h - 4
+  for (const tick of xTicks) {
+    const x = px(tick.value)
+    // Room at the ends, and for the axis's name at the right.
+    if (x < 8 || x > w - 22) continue
+    if (tick.label === '0' && yAxisAt !== null) continue
+    labels.push(`<text x="${r(x)}" y="${r(nearRight ? xAxisAt! - 5 : xLabelY)}" text-anchor="middle">${escape(tick.label)}</text>`)
+  }
+  const leftOfAxis = yAxisAt !== null && yAxisAt > 40
+  for (const tick of yTicks) {
+    const y = py(tick.value)
+    if (y < 24 || y > h - 8) continue
+    if (tick.label === '0' && xAxisAt !== null) continue
+    const x = yAxisAt === null ? 5 : leftOfAxis ? yAxisAt - 5 : yAxisAt + 5
+    const anchor = yAxisAt !== null && leftOfAxis ? 'end' : 'start'
+    labels.push(`<text x="${r(x)}" y="${r(y + 4)}" text-anchor="${anchor}">${escape(tick.label)}</text>`)
+  }
+  if (xAxisAt !== null && yAxisAt !== null) {
+    labels.push(`<text x="${r(yAxisAt - 5)}" y="${r(Math.min(h - 4, xAxisAt + 14))}" text-anchor="end">0</text>`)
+  }
+  parts.push(`<g fill="currentColor" fill-opacity="0.7">${labels.join('')}</g>`)
+  // Axis names, at the ends.
+  const names: string[] = []
+  names.push(`<text x="${w - 6}" y="${r(Math.max(14, (xAxisAt ?? h) - 6))}" text-anchor="end">${escape(plainName(scene.horizontal))}</text>`)
+  names.push(`<text x="${r((yAxisAt ?? 0) + 7)}" y="15" text-anchor="start">${escape(plainName(scene.vertical))}</text>`)
+  parts.push(`<g fill="currentColor" font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
+
+  for (const shape of scene.shapes) {
+    if (shape.kind === 'path') {
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`)
+    } else if (shape.kind === 'arrows') {
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>`)
+    } else {
+      parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" fill="${shape.color}"/>`)
+      if (shape.label) {
+        const right = shape.x < w - 40
+        parts.push(
+          `<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(shape.y - 7)}" text-anchor="${right ? 'start' : 'end'}" ` +
+            `fill="${shape.color}" font-size="14" ${NAME_FONT}>${escape(plainName(shape.label))}</text>`
+        )
+      }
+    }
+  }
+  parts.push('</svg>')
+  return parts.join('')
+}

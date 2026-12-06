@@ -1023,6 +1023,11 @@ function buildMenu(): Menu {
           ]
         },
         {
+          label: t('menu.plotMath'),
+          accelerator: 'CmdOrCtrl+Alt+P',
+          click: () => sendMenuCommand('plot-math')
+        },
+        {
           label: t('menu.insertTemplate'),
           click: () => sendMenuCommand('insert-template')
         }

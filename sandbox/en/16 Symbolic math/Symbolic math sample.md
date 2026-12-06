@@ -1,5 +1,3 @@
-# Symbolic math sample
-
 ## Simplify
 
 $\cosh^2 x - \sinh^2 x$

@@ -46,6 +46,7 @@ import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { SymbolPicker } from './components/SymbolPicker'
+import { plotAtCursor } from './formulas/plot'
 import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs } from './browser/tabs'
@@ -445,6 +446,16 @@ export function App() {
             const path = workspaceRef.current?.activeFile()
             if (!path) break
             void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
+            break
+          }
+          case 'plot-math': {
+            const path = workspaceRef.current?.activeFile()
+            if (!path) break
+            editDocument(path, (state) => {
+              const { change, problem } = plotAtCursor(state)
+              if (problem) setNotice(t('plot.nothing'))
+              return change
+            })
             break
           }
           case 'docs-open': {
