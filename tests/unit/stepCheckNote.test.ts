@@ -69,7 +69,7 @@ describe('the math of a note', () => {
 
   it('marks what the complex analysis sample says, in both languages', () => {
     for (const file of ['en/20 Upper-level math/Complex analysis notes.md', 'zh-CN/20 高年级数学/复分析笔记.md']) {
-      const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8')
+      const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
       expect(marked(doc), file).toEqual([
         'unequal: 5 + 4i',
         'unequal: \\bar z^2',
