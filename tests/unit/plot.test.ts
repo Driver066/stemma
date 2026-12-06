@@ -107,6 +107,46 @@ describe('working out what a plot shows', () => {
   })
 })
 
+describe('drawing a phase portrait', () => {
+  it('reads a system of rates, or one second derivative, and starts a path at each point', () => {
+    const damped = readPlot('\\dot x = v\n\\dot v = -x - \\gamma v\n\\gamma = 0.3\n(2, 0)')
+    expect(damped.problems).toEqual([])
+    expect(damped.items.map((item) => item.kind)).toEqual(['flow', 'orbit'])
+    expect(damped.items[0]).toMatchObject({ variables: ['x', 'v'], latex: '\\dot x = v,\\quad \\dot v = -x - \\gamma v' })
+    const pendulum = readPlot('\\ddot\\theta = -\\sin\\theta\nA = (1, 0)')
+    expect(pendulum.items[0]).toMatchObject({ kind: 'flow', variables: ['\\theta', '\\dot { \\theta }'] })
+    expect(pendulum.items[1]).toMatchObject({ kind: 'orbit', label: 'A' })
+    // A symbol without a value is named on its line; three rates are not a plane.
+    expect(readPlot('\\dot x = v + k\n\\dot v = -x').problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['k'] } }])
+    expect(readPlot('\\dot x = y\n\\dot y = z\n\\dot z = x').problems.map((found) => found.problem.kind)).toEqual(['unsupported', 'unsupported', 'unsupported'])
+  })
+
+  it('follows a path round a closed orbit, and shows the plane it is in', () => {
+    const scene = buildScene(readPlot('\\ddot x = -4 x\n(1, 0)'))
+    expect([scene.horizontal, scene.vertical]).toEqual(['x', '\\dot { x }'])
+    // The orbit is the ellipse x² + (ẋ/2)² = 1: the view holds it, with a little room.
+    expect(scene.view.x0).toBeCloseTo(-1.2, 1)
+    expect(scene.view.x1).toBeCloseTo(1.2, 1)
+    expect(scene.view.y1).toBeCloseTo(2.4, 1)
+    expect(scene.shapes.map((shape) => shape.kind)).toEqual(['arrows', 'path', 'arrows', 'point'])
+    expect(plainName('\\dot { \\theta }')).toBe('θ\u0307')
+  })
+
+  it('keeps a fast oscillation stable when fitting the view', () => {
+    const scene = buildScene(readPlot('\\ddot x = -1000000 x\n(1, 0)'))
+    expect(scene.view.x0).toBeCloseTo(-1.2, 1)
+    expect(scene.view.x1).toBeCloseTo(1.2, 1)
+    expect(scene.view.y1).toBeCloseTo(1200, -1)
+  })
+
+  it('follows a driven system over the time written, without arrows of the flow', () => {
+    const scene = buildScene(readPlot('\\ddot x = -x + \\cos(1.2 t)\n(0, 0)\nt \\in [0, 40]'))
+    expect(scene.shapes.map((shape) => shape.kind)).toEqual(['path', 'arrows', 'point'])
+    // Beats: the amplitude grows well past the start.
+    expect(scene.view.x1).toBeGreaterThan(3)
+  })
+})
+
 describe('drawing a plot', () => {
   it('puts ticks at round numbers, or at multiples of π', () => {
     expect(ticks(0, 10, 5).map((tick) => tick.label)).toEqual(['0', '2', '4', '6', '8', '10'])

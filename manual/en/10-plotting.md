@@ -1,6 +1,6 @@
 # Plotting
 
-A ` ```plot ` code block in a note draws graphs: one thing to draw on each line, written as math in notes is, only without `$`. With the cursor outside the block it shows the plot; with the cursor in it, the math is above and the plot below follows it.
+A ` ```plot ` code block in a note draws graphs: one thing to draw on each line, written as math in notes is, only without `$`. With the cursor outside the block it shows the plot; with the cursor in it, the math is above and the plot below follows it. Plot blocks are drawn inside callouts, quotes and lists too.
 
 ````
 ```plot
@@ -32,6 +32,7 @@ x \in [-2\pi, 2\pi]
 | `x^2 + y^2 = 4` | An equation in x and y (implicit) |
 | `\vec F = (-y, x)` | A vector field |
 | `P = (1, 2)` | A point, labeled P |
+| `\ddot\theta = -\sin\theta` | A phase portrait; also `\dot x = v` with `\dot v = -x` |
 
 What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
 
@@ -42,12 +43,17 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 - To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range has `\pi` in it, the ticks are π/2, π and so on.
 
+## Phase portraits
+
+Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v = -x - \gamma v` in the plane of x and v, or one line `\ddot\theta = -\frac{g}{l}\sin\theta` in the plane of θ and θ̇. Faint arrows show which way the flow goes. Each point of the block, as `A = (1, 0)`, is where a path starts: it is followed forward and back in time, with an arrow for the way it goes. `t \in [0, 40]` follows it forward over that time only, as for a driven oscillator, whose rates have t in them and so get no arrows.
+
 ## Parameters and sliders
 
 - A line `a = 1` puts a slider for a below the plot; the plot follows it, and the new value is written back into the block when you let go.
 - `0 \le a \le 5` sets the slider's range, also on the same line: `a = 1, \quad 0 \le a \le 5`.
 - ▶ beside a slider moves the parameter through its range; press it again to stop.
 - A symbol without a value gets an Add a slider button beside the red note.
+- A symbol the note gave a value earlier, as `$g = 9.8$`, uses that value and gets no slider; the values taken from the note are listed under the plot. Which earlier values count follows Settings > Math > Checking > Values to use: those of the block's own section (the default) or of the whole file. A value written in the block wins.
 
 ## Looking around
 
@@ -57,8 +63,10 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 
 ## Plotting math from a note
 
-With the cursor on math in a note, Edit > Plot Math (Cmd/Ctrl+Opt/Alt+P) adds a plot block for it below, with sliders for symbols that have no value. With the cursor elsewhere it inserts an empty plot block.
+With the cursor on math in a note, Edit > Plot Math (Cmd/Ctrl+Opt/Alt+P) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an empty plot block.
 
 ## Export
 
-Exported to PDF, a plot block is printed as its picture, with what it draws and the values of its parameters below.
+Exported to PDF, a plot block is printed as its picture, with what it draws, the values of its parameters and those taken from the note below.
+
+Exported to LaTeX, a plot block goes in as a picture (PNG, saved beside the `.tex` file as `name-plot-1.png` and on) or as a TikZ drawing in the LaTeX itself, whose numbers and names are set in the document's fonts. Choose under Settings > LaTeX > the export profile > Plots.

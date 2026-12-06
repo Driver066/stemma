@@ -5,7 +5,9 @@ import { splitExtension, baseName } from '../../../shared/paths'
 import { calloutLook, defaultTitle } from '../editor/callouts'
 import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
+import { getSettings } from '../settings'
 import './print.css'
+import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
 
 /** The fonts of the text, by the choice in the export dialog. KaTeX keeps its own. */
@@ -31,11 +33,13 @@ export function PrintView({ path, options }: { path: string; options: string | n
         // The vault's own kinds of callout, as the editor shows them.
         await loadCalloutKinds()
         const [file, files] = await Promise.all([window.stemma.fs.read(path), window.stemma.fs.files()])
+        const plotValues = valuesInOrder(await notePlotValues(file.content, getSettings().valueScope))
         const html = renderNote(file.content, {
           notePath: path,
           files,
           calloutLook,
-          calloutTitle: defaultTitle
+          calloutTitle: defaultTitle,
+          plotValues
         })
         const stem = splitExtension(baseName(path)).stem
         // The PDF's title in its document properties.

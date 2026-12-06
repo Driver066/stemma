@@ -9,14 +9,20 @@ import { readPlot } from '../../../shared/plot/read'
 import type { Param, PlotSpec } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
-import { plainName, sceneSvg } from '../../../shared/plot/svg'
+import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
+import type { ValueScope } from '../../../shared/check/scope'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
+import { getSettings } from '../settings'
+import { frameAt } from './callouts'
+import { stripper } from './codeRun'
+import { noteValuesAt } from './noteMath'
 
 /**
- * Draws the ```plot blocks of a note in place: the picture replaces the
- * block while the cursor is elsewhere, and shows below its lines while they
- * are edited. Sliders change the parameters: the picture follows as one is
+ * Draws the ```plot blocks of a note in place, also in quotes, callouts and
+ * lists: the picture replaces the block while the cursor is elsewhere, and
+ * shows below its lines while they are edited. Values the note gave earlier,
+ * as `$g = 9.8$`, are used as they are, as Values to use says. Sliders change the parameters: the picture follows as one is
  * dragged, and the new value is written into the block when it is let go.
  * Dragging the picture moves it, pinching or ⌘-scrolling zooms; neither
  * changes the note.
@@ -26,13 +32,22 @@ interface Block {
   /** From the opening fence to the end of the closing one. */
   from: number
   to: number
-  /** Where each line of the block's source starts in the note. */
+  /** From the start of the fence's line to the end of the closing fence's: what the picture replaces. */
+  lineFrom: number
+  lineTo: number
+  /** Where each line of the block's source starts in the note, after any quote marks or indentation. */
   lineStarts: number[]
   source: string
   closed: boolean
+  /** What a quote or a list puts before a new line of the block, as `> `. */
+  prefix: string
+  /** The values the note gave earlier that the block can use, as `$g = 9.8$`. */
+  known: Map<string, number>
+  /** The box of the quote or callout the block is in, which the picture continues. */
+  frame: { className: string; style: string } | null
 }
 
-function plotBlocks(state: EditorState): Block[] {
+export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
   const blocks: Block[] = []
   const { doc } = state
   syntaxTree(state).iterate({
@@ -41,19 +56,36 @@ function plotBlocks(state: EditorState): Block[] {
       const info = node.node.getChild('CodeInfo')
       if (!info || !isPlotFence(doc.sliceString(info.from, info.to))) return false
       const first = doc.lineAt(node.from)
-      // Only blocks of their own, not in a quote or a list.
-      if (first.from !== node.from) return false
+      // In a quote or a list, the lines lose what the quote or list puts before them, as code blocks do.
+      const strip = stripper(doc.sliceString(first.from, node.from))
       const marks = node.node.getChildren('CodeMark')
       const closed = marks.length >= 2
-      const last = closed ? doc.lineAt(node.to).number - 1 : doc.lineAt(node.to).number
+      const end = doc.lineAt(node.to)
+      const last = closed ? end.number - 1 : end.number
       const lineStarts: number[] = []
       const lines: string[] = []
+      let prefix = ''
       for (let number = first.number + 1; number <= last; number++) {
         const line = doc.line(number)
-        lineStarts.push(line.from)
-        lines.push(line.text)
+        const text = strip(line.text)
+        prefix = line.text.slice(0, line.text.length - text.length)
+        lineStarts.push(line.from + line.text.length - text.length)
+        lines.push(text)
       }
-      blocks.push({ from: node.from, to: node.to, lineStarts, source: lines.join('\n'), closed })
+      if (lines.length === 0) prefix = strip(end.text) === end.text ? '' : end.text.slice(0, end.text.length - strip(end.text).length)
+      const inQuote = first.from !== node.from && /^[ \t]*>/.test(first.text)
+      blocks.push({
+        from: node.from,
+        to: node.to,
+        lineFrom: first.from,
+        lineTo: end.to,
+        lineStarts,
+        source: lines.join('\n'),
+        closed,
+        prefix,
+        known: noteValuesAt(state, node.from, scope),
+        frame: inQuote ? frameAt(state, end.from + Math.min(1, end.length)) : null
+      })
       return false
     }
   })
@@ -124,19 +156,35 @@ class PlotWidget extends WidgetType {
   }
 
   eq(other: PlotWidget): boolean {
-    return other.block.source === this.block.source && other.preview === this.preview && other.block.from === this.block.from
+    return (
+      other.block.source === this.block.source &&
+      other.preview === this.preview &&
+      other.block.from === this.block.from &&
+      sameValues(other.block.known, this.block.known) &&
+      other.block.frame?.className === this.block.frame?.className &&
+      other.block.frame?.style === this.block.frame?.style
+    )
   }
 
   toDOM(view: EditorView): HTMLElement {
     const root = document.createElement('div')
     root.className = 'cm-plot' + (this.preview ? ' cm-plot-preview' : '')
     this.fill(root, view)
-    return root
+    const { frame } = this.block
+    if (!frame) return root
+    // In a quote or a callout the picture continues its box.
+    const wrap = document.createElement('div')
+    wrap.className = frame.className
+    wrap.setAttribute('style', frame.style)
+    wrap.append(root)
+    return wrap
   }
 
   updateDOM(dom: HTMLElement, view: EditorView): boolean {
-    if (dom.classList.contains('cm-plot-preview') !== this.preview) return false
-    this.fill(dom, view)
+    const root = this.block.frame ? (dom.firstElementChild as HTMLElement | null) : dom
+    if (!root || !root.classList.contains('cm-plot') || root.classList.contains('cm-plot-preview') !== this.preview) return false
+    if (this.block.frame && (dom.className !== this.block.frame.className || dom.getAttribute('style') !== this.block.frame.style)) return false
+    this.fill(root, view)
     return true
   }
 
@@ -146,7 +194,7 @@ class PlotWidget extends WidgetType {
 
   private fill(root: HTMLElement, view: EditorView): void {
     root.replaceChildren()
-    const spec = readPlot(this.block.source)
+    const spec = readPlot(this.block.source, this.block.known)
     const values: Record<string, number> = {}
     const key = placeKey(this.block.source, spec)
     const remembered = placesOf(view)
@@ -342,6 +390,17 @@ class PlotWidget extends WidgetType {
       }
       box.append(legend)
     }
+    if (spec.fromNote.length > 0) {
+      const values = document.createElement('div')
+      values.className = 'cm-plot-from-note'
+      values.append(t('plot.fromNote'))
+      for (const { name, value } of spec.fromNote) {
+        const item = document.createElement('span')
+        item.innerHTML = tex(`${symbolLatex(name)} = ${valueTex(value)}`)
+        values.append(' ', item)
+      }
+      box.append(values)
+    }
     if (spec.items.length === 0 && scene.problems.length === 0) {
       const hint = document.createElement('div')
       hint.className = 'cm-plot-hint'
@@ -362,7 +421,7 @@ class PlotWidget extends WidgetType {
             event.preventDefault()
             const lastStart = this.block.lineStarts[this.block.lineStarts.length - 1]
             const at = lastStart === undefined ? view.state.doc.lineAt(this.block.from).to : view.state.doc.lineAt(lastStart).to
-            view.dispatch({ changes: { from: at, insert: `\n${symbolLatex(symbol)} = 1` }, userEvent: 'input.plot' })
+            view.dispatch({ changes: { from: at, insert: `\n${this.block.prefix}${symbolLatex(symbol)} = 1` }, userEvent: 'input.plot' })
           })
           row.append(' ', add)
         }
@@ -371,6 +430,12 @@ class PlotWidget extends WidgetType {
     }
     return box.childElementCount > 0 ? box : null
   }
+}
+
+function sameValues(one: ReadonlyMap<string, number>, other: ReadonlyMap<string, number>): boolean {
+  if (one.size !== other.size) return false
+  for (const [name, value] of one) if (other.get(name) !== value) return false
+  return true
 }
 
 function short(value: number): string {
@@ -383,11 +448,11 @@ function short(value: number): string {
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
   const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
-  for (const block of plotBlocks(state)) {
-    if (touched(block.from, block.to) || !block.closed) {
-      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true), block: true, side: 1 }).range(block.to))
+  for (const block of plotBlocks(state, getSettings().valueScope)) {
+    if (touched(block.lineFrom, block.lineTo) || !block.closed) {
+      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true), block: true, side: 1 }).range(block.lineTo))
     } else {
-      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false), block: true }).range(block.from, block.to))
+      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false), block: true }).range(block.lineFrom, block.lineTo))
     }
   }
   return Decoration.set(decorations, true)
@@ -396,7 +461,11 @@ function build(state: EditorState): DecorationSet {
 const plotField = StateField.define<DecorationSet>({
   create: build,
   update(value, transaction) {
-    return transaction.docChanged || transaction.selection || syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+    // A change of settings, as of the values to use, comes as a reconfiguration.
+    return transaction.docChanged ||
+      transaction.selection ||
+      transaction.reconfigured ||
+      syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
       ? build(transaction.state)
       : value
   },
@@ -458,6 +527,7 @@ export const plotPreview: Extension = [
     },
     '.cm-plot-problem': { color: 'var(--danger)' },
     '.cm-plot-hint': { color: 'var(--text-muted)' },
+    '.cm-plot-from-note': { color: 'var(--text-muted)' },
     '.cm-plot-add': {
       border: '1px solid var(--border)',
       borderRadius: '5px',
