@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, test } from 'vitest'
-import { readCdx, readCdxml } from '../../src/shared/chemistry/chemDraw'
-import { frameOf, joinElectrons, matchAtoms, splitCdx, splitElectrons } from '../../src/shared/chemistry/electrons'
+import { onPage, readCdx, readCdxml } from '../../src/shared/chemistry/chemDraw'
+import { emptyElectrons, frameOf, joinElectrons, matchAtoms, splitCdx, splitElectrons } from '../../src/shared/chemistry/electrons'
 import { ketStructure } from '../../src/shared/chemistry/electronPicture'
 
 const require = createRequire(import.meta.url)
@@ -19,13 +20,13 @@ const SN2 = `<?xml version="1.0" encoding="UTF-8" ?>
 <n id="5" p="130 100"/><n id="6" p="144.4 100" Element="35"/>
 <b id="7" B="5" E="6"/>
 </fragment>
-<graphic id="10" BoundingBox="100 95 100 93" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="11" BoundingBox="95 100 93 100" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="12" BoundingBox="100 105 100 107" GraphicType="Symbol" SymbolType="LonePair"/>
-<graphic id="13" BoundingBox="104 96 106 94" GraphicType="Symbol" SymbolType="CircleMinus"/>
+<graphic id="10" BoundingBox="98.8 95 101.2 95" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="11" BoundingBox="95 98.8 95 101.2" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="12" BoundingBox="98.8 105 101.2 105" GraphicType="Symbol" SymbolType="LonePair"/>
+<graphic id="13" BoundingBox="103 93 107 97" GraphicType="Symbol" SymbolType="CircleMinus"/>
 <graphic id="14" BoundingBox="137.2 104 137.2 106" GraphicType="Symbol" SymbolType="Dagger"/>
-<arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"/>
-<arrow id="21" BoundingBox="137 100 150 108" ArrowheadHead="HalfLeft" ArrowheadType="Solid" AngularSize="-180" Head3D="146 103 0" Tail3D="137.2 102 0" Center3D="141.6 102.5 0" MajorAxisEnd3D="146 102.5 0" MinorAxisEnd3D="141.6 107 0"/>
+<arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="-120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"/>
+<arrow id="21" BoundingBox="137 100 150 108" ArrowheadHead="HalfLeft" ArrowheadType="Solid" AngularSize="180" Head3D="146 103 0" Tail3D="137.2 102 0" Center3D="141.6 102.5 0" MajorAxisEnd3D="146 102.5 0" MinorAxisEnd3D="141.6 107 0"/>
 <arrow id="22" BoundingBox="160 100 200 100" ArrowheadHead="Full" ArrowheadType="Solid" Head3D="200 100 0" Tail3D="160 100 0"/>
 </page></CDXML>
 `
@@ -157,15 +158,15 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
 
   test('read an arrow drawn with its head at the tail end, and a lone pair tied to its atom', () => {
     const reversed = SN2.replace(
-      'ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"',
-      'ArrowheadHead="None" ArrowheadTail="Full" ArrowheadType="Solid" AngularSize="-120" Head3D="100 93 0" Tail3D="126 97 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"'
+      'ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="-120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"',
+      'ArrowheadHead="None" ArrowheadTail="Full" ArrowheadType="Solid" AngularSize="120" Head3D="100 93 0" Tail3D="126 97 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"'
     )
     const arrow = splitElectrons('sn2.cdxml', reversed).electrons!.arrows[0]
     expect(arrow.from).toEqual({ mark: [0, 0] })
     expect(arrow.bend).toBeGreaterThan(0.2)
     // A pair far from the oxygen but tied to it.
     const tied = SN2.replace(
-      '<graphic id="10" BoundingBox="100 95 100 93" GraphicType="Symbol" SymbolType="LonePair"/>',
+      '<graphic id="10" BoundingBox="98.8 95 101.2 95" GraphicType="Symbol" SymbolType="LonePair"/>',
       '<graphic id="10" BoundingBox="100 80 100 78" GraphicType="Symbol" SymbolType="LonePair"><represent object="3" attribute="Radical"/></graphic>'
     )
     expect(splitElectrons('sn2.cdxml', tied).electrons!.atoms[0].marks).toHaveLength(4)
@@ -205,5 +206,85 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     expect(split.chemDraw).toEqual({ marks: 1, arrows: 0 })
     expect(split.electrons!.atoms[0].marks.map((mark) => [mark.kind, Math.round(mark.angle)])).toEqual([['pair', 90]])
     expect(splitCdx(base64).electrons).toBeNull()
+  })
+
+  test('read an arc as ChemDraw draws it: to its head, from as far back as it turns, anticlockwise when positive', () => {
+    // An arc Stemma once wrote the wrong way round, as ChemDraw showed it: bowing down to the right of its center.
+    const arc = readCdxml(
+      '<CDXML><page><arrow ArrowheadHead="Full" AngularSize="120" Head3D="49.07 -1.46 0" Tail3D="15.17 -6.05 0" Center3D="30.8 6.03 0"/></page></CDXML>'
+    ).arcs[0]
+    expect(arc.middle![0]).toBeGreaterThan(40)
+    expect(arc.middle![1]).toBeGreaterThan(6.03)
+  })
+
+  test('read an arc of an ellipse on the ellipse, not on a circle through its head', () => {
+    const arc = readCdxml(
+      '<CDXML><page><arrow ArrowheadHead="Full" AngularSize="90" Head3D="20 0 0" Tail3D="0 -10 0" Center3D="0 0 0" MajorAxisEnd3D="20 0 0" MinorAxisEnd3D="0 -10 0"/></page></CDXML>'
+    ).arcs[0]
+    expect(arc.middle![0]).toBeCloseTo(20 * Math.SQRT1_2)
+    expect(arc.middle![1]).toBeCloseTo(10 * Math.SQRT1_2)
+  })
+
+  test('come back the same from a file ChemDraw saved, without the older arcs it keeps beside its arrows', async () => {
+    // Stemma's own test file, opened in ChemDraw 26 and saved again: its note gone, its symbols moved into the fragment.
+    const saved = readFileSync(new URL('../fixtures/chemdraw-saved.cdxml', import.meta.url), 'utf8')
+    const split = splitElectrons('saved.cdxml', saved)
+    expect(split.chemDraw).toEqual({ marks: 5, arrows: 2 })
+    const [oxygen, carbon, bromine] = split.electrons!.atoms
+    expect(oxygen.marks.map((mark) => [mark.kind, Math.round(mark.angle)])).toEqual([
+      ['pair', 90],
+      ['pair', 270],
+      ['pair', 0]
+    ])
+    expect(carbon.marks.map((mark) => mark.kind)).toEqual(['partial-plus'])
+    expect(bromine.marks.map((mark) => mark.kind)).toEqual(['partial-minus'])
+    expect(split.electrons!.arrows.map((arrow) => [arrow.from, arrow.to, arrow.electrons, Math.round(arrow.bend * 100) / 100])).toEqual([
+      [{ mark: [0, 0] }, { atom: 1 }, 2, 0.58],
+      [{ bond: [1, 2] }, { atom: 2 }, 1, -1]
+    ])
+    // Ketcher is given none of it: not the captions, which it would show as well, nor ChemDraw's older arcs.
+    for (const gone of ['AngularSize', 'δ+', 'LonePair']) expect(split.structure).not.toContain(gone)
+    // Saved again, once each.
+    const indigo = await load()
+    const written = indigo.convert(indigo.convert(split.structure, 'ket', new indigo.MapStringString()), 'cdxml', new indigo.MapStringString())
+    const again = joinElectrons('saved.cdxml', written, split.electrons)
+    expect(again.match(/SymbolType="LonePair"/g)).toHaveLength(3)
+    expect(again.match(/AngularSize/g)).toHaveLength(2)
+    expect(again).not.toContain('GraphicType="Arc"')
+    expect(again.match(/>δ[+−]<\/s>/g)).toHaveLength(2)
+  })
+
+  test('are written onto the page, not about the origin where Indigo puts what Ketcher draws', async () => {
+    const indigo = await load()
+    // As Ketcher hands it over: about the origin, y going up.
+    const ket = JSON.stringify({
+      root: { nodes: [{ $ref: 'mol0' }] },
+      mol0: {
+        type: 'molecule',
+        atoms: [
+          { label: 'C', location: [0, 0, 0] },
+          { label: 'O', location: [1, 0, 0] }
+        ],
+        bonds: [{ type: 1, atoms: [0, 1] }]
+      }
+    })
+    const written = indigo.convert(ket, 'cdxml', new indigo.MapStringString())
+    expect(Math.min(...readCdxml(written).nodes.map((node) => node.at[0]))).toBeLessThan(1)
+    const electrons = {
+      ...emptyElectrons(),
+      frame: { center: [0.5, 0] as [number, number], bond: 1 },
+      atoms: [{ at: [1, 0] as [number, number], label: 'O', marks: [{ kind: 'pair' as const, angle: 90, distance: 0.36 }] }]
+    }
+    const text = joinElectrons('a.cdxml', written, electrons)
+    const drawing = readCdxml(text)
+    const points = [...drawing.nodes, ...drawing.symbols].map((item) => item.at)
+    expect(Math.min(...points.map((at) => at[0]))).toBeGreaterThanOrEqual(36)
+    expect(Math.min(...points.map((at) => at[1]))).toBeGreaterThanOrEqual(36)
+    // The pair still above the oxygen.
+    const oxygen = drawing.nodes.find((node) => node.element === 8)!
+    expect(drawing.symbols[0].at[1]).toBeLessThan(oxygen.at[1])
+    // Saved again, it stays where it is; without marks, it is moved all the same.
+    expect(onPage(text)).toBe(text)
+    expect(Math.min(...readCdxml(joinElectrons('a.cdxml', written, null)).nodes.map((node) => node.at[0]))).toBe(36)
   })
 })

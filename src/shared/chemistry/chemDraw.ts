@@ -50,8 +50,6 @@ export interface ChemDrawArc {
   box?: [number, number, number, number]
   /** The point halfway round it, when its axes say which way it goes. */
   middle?: Point
-  /** Where it is in the text, to take it out of what Ketcher reads. */
-  span?: [number, number]
 }
 
 export interface ChemDrawDrawing {
@@ -163,10 +161,12 @@ export function readCdxml(text: string): ChemDrawDrawing {
     } else if (name === 'b' && !inNode) {
       bonds.push([Number(values.B), Number(values.E)])
     } else if (name === 'graphic' && values.GraphicType === 'Symbol') {
-      const [x, y] = numbers(values.BoundingBox)
+      // ChemDraw draws a symbol across its box: a lone pair's two dots at its two corners. So the box's middle is where it is.
+      const box = numbers(values.BoundingBox)
       const type = symbolType(values.SymbolType)
-      if (x !== undefined && y !== undefined && type >= 0) {
-        const found: ChemDrawSymbol = { type, at: [x, y] }
+      if (box.length >= 2 && type >= 0) {
+        const at: Point = box.length >= 4 ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [box[0], box[1]]
+        const found: ChemDrawSymbol = { type, at }
         drawing.symbols.push(found)
         if (!empty) symbol = found
       }
@@ -183,7 +183,7 @@ export function readCdxml(text: string): ChemDrawDrawing {
       if (caption && at) drawing.texts.push({ text: caption, at })
     } else if (name === 'arrow' && values.AngularSize !== undefined) {
       const arc = arcOf(values)
-      if (arc) drawing.arcs.push({ ...arc, span: [tag.index, spanEnd(text, tag.index, whole, !!empty, 'arrow')] })
+      if (arc) drawing.arcs.push(arc)
     }
     if (!empty) stack.push(name)
   }
@@ -223,44 +223,87 @@ function arcOf(values: Record<string, string>): ChemDrawArc | null {
     electrons: /^Half/i.test(kind) ? 1 : 2
   }
   if (box.length === 4) arc.box = [box[0], box[1], box[2], box[3]]
-  // Round the ellipse its axes make, from the start, as far as it sweeps: halfway is half as far.
-  const major = numbers(values.MajorAxisEnd3D)
-  const minor = numbers(values.MinorAxisEnd3D)
-  if (major.length >= 2 && minor.length >= 2) {
-    const a: Point = [major[0] - center[0], major[1] - center[1]]
-    const b: Point = [minor[0] - center[0], minor[1] - center[1]]
-    const start = !atHead && atTail ? head : tail
-    // The start's angle round the ellipse, from its axes.
-    const det = a[0] * b[1] - a[1] * b[0]
-    if (Math.abs(det) > 1e-9) {
-      const dx = start[0] - center[0]
-      const dy = start[1] - center[1]
-      const cos = (dx * b[1] - dy * b[0]) / det
-      const sin = (a[0] * dy - a[1] * dx) / det
-      const t = Math.atan2(sin, cos) + ((sweep / 2) * Math.PI) / 180
-      arc.middle = [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
-    }
-  }
+  // ChemDraw draws the arc to Head3D from where it is AngularSize degrees back round Center3D, anticlockwise on the page when
+  // positive: halfway is half as far back. As ChemDraw shows it, whatever Tail3D says. The arc lies on the ellipse through
+  // the two axis ends, so the angle is the ellipse's own: point = center + cos t · major + sin t · minor.
+  const end = numbers(values.Head3D)
+  arc.middle = ellipseMiddle(center, end, numbers(values.MajorAxisEnd3D), numbers(values.MinorAxisEnd3D), sweep)
   return arc
 }
 
-/** The text of a .cdxml file without these curved arrows, which Indigo would draw straight. */
-export function withoutArcs(text: string, arcs: readonly ChemDrawArc[]): string {
-  const spans = arcs
-    .map((arc) => arc.span)
-    .filter((span): span is [number, number] => span !== undefined)
-    .sort((a, b) => b[0] - a[0])
-  let result = text
-  for (const [start, end] of spans) result = result.slice(0, start) + result.slice(end)
-  return result
+/** Halfway along an arc of the ellipse round center that ends at end and turns sweep degrees, anticlockwise on the page when
+ * positive. Without usable axes it is a circle. */
+function ellipseMiddle(center: number[], end: number[], major: number[], minor: number[], sweep: number): Point {
+  const d: Point = [end[0] - center[0], end[1] - center[1]]
+  let a: Point = major.length >= 2 ? [major[0] - center[0], major[1] - center[1]] : [0, 0]
+  let b: Point = minor.length >= 2 ? [minor[0] - center[0], minor[1] - center[1]] : [0, 0]
+  let cross = a[0] * b[1] - a[1] * b[0]
+  if (Math.abs(cross) < 1e-9) {
+    // A circle through the end, with t counted anticlockwise on the page (y down).
+    const radius = Math.hypot(d[0], d[1])
+    a = [radius, 0]
+    b = [0, -radius]
+    cross = -radius * radius
+  }
+  // The end's own angle on the ellipse: solve d = cos t · a + sin t · b.
+  const cos = (d[0] * b[1] - d[1] * b[0]) / cross
+  const sin = (a[0] * d[1] - a[1] * d[0]) / cross
+  // With y down, t goes anticlockwise on the page when a × b < 0; otherwise the other way round.
+  const turn = (((sweep / 2) * Math.PI) / 180) * (cross < 0 ? 1 : -1)
+  const t = Math.atan2(sin, cos) - turn
+  return [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
+}
+
+/** The attributes that place things on a .cdxml page: points, boxes and arrows' 3D points, whose z stays. */
+const PLACES = /\b(p|BoundingBox|CurvePoints|Head3D|Tail3D|Center3D|MajorAxisEnd3D|MinorAxisEnd3D)="([^"]*)"/g
+
+/** How far in from the page's corner a drawing goes, in points: half an inch. */
+const MARGIN = 36
+
+/**
+ * The text of a .cdxml file with its drawing moved to the page's top left
+ * corner, a margin in: Indigo writes it about the origin, half off the page
+ * ChemDraw shows.
+ */
+export function onPage(text: string): string {
+  let left = Infinity
+  let top = Infinity
+  const each = (name: string, value: string, use: (x: number, y: number) => void): void => {
+    const values = numbers(value)
+    const stride = name.endsWith('3D') ? 3 : 2
+    for (let i = 0; i + 1 < values.length; i += stride) use(values[i], values[i + 1])
+  }
+  for (const tag of text.matchAll(TAG)) {
+    if (tag[1] || tag[2] === 'page' || tag[2] === 'CDXML') continue
+    for (const [, name, value] of tag[3].matchAll(PLACES))
+      each(name, value, (x, y) => {
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+      })
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(top)) return text
+  const dx = MARGIN - left
+  const dy = MARGIN - top
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return text
+  const round = (value: number): string => String(Math.round(value * 100) / 100)
+  return text.replace(TAG, (whole: string, closing: string, name: string) =>
+    closing || name === 'CDXML'
+      ? whole
+      : whole.replace(PLACES, (_: string, attribute: string, value: string) => {
+          const values = numbers(value)
+          const stride = attribute.endsWith('3D') ? 3 : 2
+          const moved = values.map((v, i) => (i % stride === 0 ? v + dx : i % stride === 1 ? v + dy : v))
+          return `${attribute}="${moved.map(round).join(' ')}"`
+        })
+  )
 }
 
 /** What Stemma writes into a .cdxml file for ChemDraw to show. */
 export interface ChemDrawMarks {
   /** Symbols, each with a point on the way out from its atom, which ChemDraw turns it by, and the atom's id. */
-  symbols: { type: number; at: Point; toward: Point; node?: number }[]
+  symbols: { type: number; from: Point; to: Point; node?: number }[]
   texts: ChemDrawText[]
-  /** Arcs round `center`, from `tail`, `sweep` degrees: positive clockwise on the page. */
+  /** Arcs round `center`, from `tail` to `head`, `sweep` degrees: positive anticlockwise on the page, as ChemDraw counts. */
   arcs: { tail: Point; head: Point; center: Point; radius: number; sweep: number; electrons: 1 | 2; barb: 'left' | 'right' }[]
 }
 
@@ -280,6 +323,8 @@ export function withoutMarks(text: string): string {
     const ours =
       (name === 'graphic' && values.GraphicType === 'Symbol' && MARK_SYMBOLS.has(symbolType(values.SymbolType))) ||
       (name === 'arrow' && values.AngularSize !== undefined) ||
+      // The older arc ChemDraw keeps beside each curved arrow, for older versions of itself, which would stay with the arrow gone.
+      (name === 'graphic' && values.GraphicType === 'Arc' && values.SupersededBy !== undefined) ||
       (name === 't' && !inNode && !empty && PARTIAL.test(decode(text.slice(tag.index + whole.length, text.indexOf('</t>', tag.index)))))
     if (ours) {
       // With the line it is on, when it is alone on it.
@@ -308,8 +353,8 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
   const point = (p: Point): string => `${round(p[0])} ${round(p[1])}`
   const font = /<font\b[^>]*\bid="(\d+)"/.exec(bare)?.[1]
   const lines: string[] = []
-  for (const { type, at, toward, node } of marks.symbols) {
-    const opening = `<graphic id="${next()}" BoundingBox="${point(at)} ${point(toward)}" GraphicType="Symbol" SymbolType="${name(type)}"`
+  for (const { type, from, to, node } of marks.symbols) {
+    const opening = `<graphic id="${next()}" BoundingBox="${point(from)} ${point(to)}" GraphicType="Symbol" SymbolType="${name(type)}"`
     // A lone pair or an electron tied to its atom moves with it in ChemDraw.
     lines.push(node !== undefined && type <= 1 ? `${opening}><represent object="${node}" attribute="Radical"/></graphic>` : `${opening}/>`)
   }
@@ -326,7 +371,7 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
     lines.push(
       `<arrow id="${next()}" BoundingBox="${box}" FillType="None" ArrowheadHead="${head}" ArrowheadType="Solid" HeadSize="1000" ArrowheadCenterSize="875" ArrowheadWidth="250"` +
         ` AngularSize="${round(arc.sweep)}" Head3D="${point(arc.head)} 0" Tail3D="${point(arc.tail)} 0" Center3D="${point(arc.center)} 0"` +
-        ` MajorAxisEnd3D="${point([arc.center[0] + arc.radius, arc.center[1]])} 0" MinorAxisEnd3D="${point([arc.center[0], arc.center[1] + arc.radius])} 0"/>`
+        ` MajorAxisEnd3D="${point([arc.center[0] + arc.radius, arc.center[1]])} 0" MinorAxisEnd3D="${point([arc.center[0], arc.center[1] - arc.radius])} 0"/>`
     )
   }
   // Indented as the page's other children are.
