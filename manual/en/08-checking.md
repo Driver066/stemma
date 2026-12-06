@@ -12,6 +12,10 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - An orange mark means the step holds only sometimes, as $\sqrt{x^2} = x$ holds only for positive $x$. Click Assume positive to add $x > 0$ to the problem's givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 
+## What is not checked
+
+A step that numbers cannot be put into is skipped: one with derivatives Stemma cannot work out, sums, limits, a function it does not know, or two sides in different symbols that nothing earlier relates. Rest the mouse on such math to see why it was skipped. Math with the imaginary unit $i$ is not checked yet.
+
 ## Givens and definitions
 
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.

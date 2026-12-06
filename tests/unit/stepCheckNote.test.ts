@@ -1,10 +1,14 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
 import { mathItems } from '../../src/renderer/src/editor/noteMath'
 import { checkMath } from '../../src/shared/check/steps'
+import type { Skipped } from '../../src/shared/check/steps'
+import { setMathMacros } from '../../src/shared/mathMacros'
 
 function stateOf(doc: string): EditorState {
   return EditorState.create({ doc, extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }) })
@@ -61,5 +65,20 @@ describe('the math of a note', () => {
     ].join('\n')
     // In problem 2, w is not the w of problem 1.
     expect(marked(doc).filter((line) => !line.startsWith('definition'))).toEqual(['unequal: 2u^2 \\frac{w}{w}'])
+  })
+
+  it('marks and skips what the upper-level math sample says, in both languages', () => {
+    setMathMacros('\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}\n\\newcommand{\\Z}{\\mathbb{Z}}')
+    try {
+      for (const file of ['en/20 Upper-level math/Group theory notes.md', 'zh-CN/20 高年级数学/群论笔记.md']) {
+        const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8')
+        const skipped: Skipped[] = []
+        const findings = checkMath(mathItems(stateOf(doc)), new Map(), skipped)
+        expect(findings.map((finding) => `${finding.kind}: ${doc.slice(finding.from, finding.to)}`), file).toEqual(['unequal: 3\\operatorname{Re}(z)'])
+        expect(skipped.map((skip) => `${skip.reason}: ${doc.slice(skip.from, skip.to)}`), file).toEqual(['symbols: \\operatorname{ord}(g) + 1 = 3'])
+      }
+    } finally {
+      setMathMacros('')
+    }
   })
 })

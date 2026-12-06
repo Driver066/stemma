@@ -269,3 +269,15 @@ export function calloutCssColor(color: CalloutColor): string {
   if (color.startsWith('#')) return color
   return color === 'gray' ? 'var(--text-muted)' : `var(--icon-${color})`
 }
+
+/** Kinds of callout that end with a ∎, as a proof does in LaTeX. */
+export const QED_KINDS: ReadonlySet<string> = new Set(['proof'])
+
+/**
+ * True if the text of a proof already ends with its own mark, as `$\blacksquare$`,
+ * `\qed` or `∎`, so that no second one is drawn.
+ */
+export function endsWithQed(text: string): boolean {
+  const end = text.replace(/[\s>$]+$/, '')
+  return /(?:\\(?:blacksquare|square|qed|qedsymbol|qedhere|Box|hfill\s*\\blacksquare)|[∎□■◻◼])$/.test(end)
+}

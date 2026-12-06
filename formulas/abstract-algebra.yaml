@@ -1,0 +1,420 @@
+# Abstract algebra, following the topics of MATH 5590H and 5591H (Honors
+# Abstract Algebra I and II): groups, subgroups and cosets, homomorphisms
+# and the isomorphism theorems, group actions and the class equation, the
+# Sylow theorems, finite abelian groups, rings and ideals, the Chinese
+# remainder theorem, polynomial rings and irreducibility, modules over a
+# principal ideal domain, field extensions, finite fields, and Galois
+# theory.
+id: abstract-algebra
+name: { en: Abstract Algebra, zh: 抽象代数 }
+formulas:
+  - id: group-axioms
+    name: { en: Group, zh: 群 }
+    aliases: [group axioms, 群公理, identity, 单位元, inverse, 逆元]
+    kind: definition
+    statement:
+      en: 'A group is a set $G$ with an operation that is associative, has an identity $e$ with $eg = ge = g$, and gives each $g$ an inverse $g^{-1}$ with $g g^{-1} = g^{-1} g = e$. It is abelian if $gh = hg$ for all $g, h$.'
+      zh: '群是带有一个运算的集合 $G$：运算满足结合律，有单位元 $e$ 使 $eg = ge = g$，每个 $g$ 有逆元 $g^{-1}$ 使 $g g^{-1} = g^{-1} g = e$。若对所有 $g, h$ 有 $gh = hg$，称为阿贝尔群。'
+
+  - id: subgroup-test
+    name: { en: Subgroup test, zh: 子群判别法 }
+    aliases: [subgroup criterion, 子群判定]
+    kind: proposition
+    statement:
+      en: 'A nonempty subset $H$ of a group $G$ is a subgroup if and only if $x y^{-1} \in H$ for all $x, y \in H$. A finite nonempty subset is a subgroup if it is closed under the operation.'
+      zh: '群 $G$ 的非空子集 $H$ 是子群，当且仅当对所有 $x, y \in H$ 有 $x y^{-1} \in H$。有限非空子集只要对运算封闭就是子群。'
+
+  - id: order-of-power
+    name: { en: Order of a power, zh: 幂的阶 }
+    aliases: [order of an element, 元素的阶, cyclic group, 循环群]
+    forms:
+      - latex: '|g^{k}| = \frac{n}{\gcd(n, k)}'
+      - latex: '\varphi(n) = \#\{\, k : 1 \le k \le n,\ \gcd(n, k) = 1 \,\}'
+        label: { en: number of generators of Z/n, zh: Z/n 的生成元个数 }
+    symbols:
+      g: element of order n | 阶为 n 的元素
+      n: order of g | g 的阶
+      k: exponent | 指数
+      \varphi: Euler's phi function | 欧拉函数
+    note:
+      en: A cyclic group of order n has exactly one subgroup of each order d dividing n, and φ(n) generators.
+      zh: n 阶循环群对每个整除 n 的 d 恰有一个 d 阶子群，生成元有 φ(n) 个。
+
+  - id: lagrange
+    name: { en: Lagrange's theorem, zh: 拉格朗日定理 }
+    aliases: [index, 指数, cosets, 陪集]
+    kind: theorem
+    statement:
+      en: 'If $H$ is a subgroup of a finite group $G$, then $|H|$ divides $|G|$, and the number of left cosets of $H$ is $[G : H] = |G| / |H|$. In particular the order of every element divides $|G|$.'
+      zh: '若 $H$ 是有限群 $G$ 的子群，则 $|H|$ 整除 $|G|$，$H$ 的左陪集个数为 $[G : H] = |G| / |H|$。特别地，每个元素的阶整除 $|G|$。'
+    latex: '|G| = [G : H]\, |H|'
+    symbols:
+      G: finite group | 有限群
+      H: subgroup | 子群
+
+  - id: product-formula
+    name: { en: Order of a product of subgroups, zh: 子群乘积的阶 }
+    aliases: [HK, product of subgroups]
+    latex: '|HK| = \frac{|H|\, |K|}{|H \cap K|}'
+    symbols:
+      H: subgroup | 子群
+      K: subgroup | 子群
+    note:
+      en: HK is a subgroup exactly when HK = KH, for instance when one of them is normal.
+      zh: HK 是子群当且仅当 HK = KH，例如其中一个是正规子群时。
+
+  - id: normal-subgroup
+    name: { en: Normal subgroup and quotient group, zh: 正规子群和商群 }
+    aliases: [quotient, 商群, normal, 正规]
+    kind: definition
+    statement:
+      en: 'A subgroup $N$ of $G$ is normal, $N \trianglelefteq G$, if $g N g^{-1} = N$ for every $g \in G$. Then the cosets form the quotient group $G/N$ with $(aN)(bN) = (ab)N$, of order $[G : N]$.'
+      zh: '若对每个 $g \in G$ 有 $g N g^{-1} = N$，称子群 $N$ 正规，记 $N \trianglelefteq G$。此时陪集构成商群 $G/N$，$(aN)(bN) = (ab)N$，阶为 $[G : N]$。'
+
+  - id: first-isomorphism
+    name: { en: First isomorphism theorem, zh: 第一同构定理 }
+    aliases: [homomorphism theorem, 同态基本定理, kernel, 核, image, 像]
+    kind: theorem
+    statement:
+      en: 'If $\varphi : G \to H$ is a homomorphism, then $\ker \varphi$ is a normal subgroup of $G$ and $G / \ker\varphi \cong \varphi(G)$. The same holds for rings, with an ideal for the kernel, and for modules.'
+      zh: '若 $\varphi : G \to H$ 是同态，则 $\ker \varphi$ 是 $G$ 的正规子群，且 $G / \ker\varphi \cong \varphi(G)$。环（核是理想）和模也一样。'
+    latex: 'G / \ker\varphi \cong \operatorname{im}\varphi'
+    symbols:
+      G: group | 群
+      \varphi: homomorphism | 同态
+
+  - id: second-isomorphism
+    name: { en: Second isomorphism theorem, zh: 第二同构定理 }
+    aliases: [diamond isomorphism, 菱形同构]
+    kind: theorem
+    statement:
+      en: 'If $H \le G$ and $N \trianglelefteq G$, then $HN$ is a subgroup, $H \cap N \trianglelefteq H$, and $HN / N \cong H / (H \cap N)$.'
+      zh: '若 $H \le G$，$N \trianglelefteq G$，则 $HN$ 是子群，$H \cap N \trianglelefteq H$，且 $HN / N \cong H / (H \cap N)$。'
+    latex: 'HN / N \cong H / (H \cap N)'
+    symbols:
+      H: subgroup | 子群
+      N: normal subgroup | 正规子群
+
+  - id: third-isomorphism
+    name: { en: Third isomorphism and correspondence theorems, zh: 第三同构定理和对应定理 }
+    aliases: [correspondence theorem, lattice theorem, 对应定理]
+    kind: theorem
+    statement:
+      en: 'If $N \le K$ are normal subgroups of $G$, then $(G/N) / (K/N) \cong G/K$. Subgroups of $G/N$ correspond one-to-one to subgroups of $G$ containing $N$, keeping inclusion, indices and normality.'
+      zh: '若 $N \le K$ 都是 $G$ 的正规子群，则 $(G/N) / (K/N) \cong G/K$。$G/N$ 的子群与 $G$ 中包含 $N$ 的子群一一对应，保持包含关系、指数和正规性。'
+    latex: '(G/N) / (K/N) \cong G/K'
+    symbols:
+      G: group | 群
+      N: normal subgroup | 正规子群
+      K: normal subgroup containing N | 包含 N 的正规子群
+
+  - id: orbit-stabilizer
+    name: { en: Orbit–stabilizer theorem, zh: 轨道–稳定子定理 }
+    aliases: [group action, 群作用, orbit, 轨道, stabilizer, 稳定子]
+    latex: '|G \cdot x| = [G : G_{x}] = \frac{|G|}{|G_{x}|}'
+    symbols:
+      G: finite group acting on a set | 作用在集合上的有限群
+      x: point of the set | 集合中的点
+      G_{x}: stabilizer of x | x 的稳定子
+    note:
+      en: The orbits partition the set. For conjugation, the orbit of x is its conjugacy class and the stabilizer its centralizer.
+      zh: 轨道构成集合的划分。对于共轭作用，x 的轨道是共轭类，稳定子是中心化子。
+
+  - id: burnside
+    name: { en: Burnside's lemma, zh: 伯恩赛德引理 }
+    aliases: [counting orbits, 轨道计数, Cauchy–Frobenius]
+    kind: lemma
+    statement:
+      en: 'The number of orbits of a finite group $G$ acting on a finite set $X$ is the average number of fixed points.'
+      zh: '有限群 $G$ 作用在有限集 $X$ 上的轨道数等于不动点个数的平均值。'
+    latex: '|X / G| = \frac{1}{|G|} \sum_{g \in G} |X^{g}|'
+    symbols:
+      G: finite group | 有限群
+      X: finite set | 有限集
+      X^{g}: points fixed by g | g 的不动点
+
+  - id: class-equation
+    name: { en: Class equation, zh: 类方程 }
+    aliases: [conjugacy classes, 共轭类, center, 中心, p-group]
+    latex: '|G| = |Z(G)| + \sum_{i=1}^{r} [G : C_{G}(g_{i})]'
+    symbols:
+      G: finite group | 有限群
+      Z(G): center | 中心
+      C_{G}(g_{i}): centralizer of a representative g_i of each class with more than one element | 每个多于一个元素的共轭类的代表元 g_i 的中心化子
+    note:
+      en: Each index is greater than 1 and divides |G|. So a nontrivial p-group has a nontrivial center, and a group of order p² is abelian.
+      zh: 每个指数都大于 1 且整除 |G|。因此非平凡 p 群的中心非平凡，p² 阶群是阿贝尔群。
+
+  - id: cauchy-group
+    name: { en: Cauchy's theorem for groups, zh: 柯西定理（群论） }
+    aliases: [element of order p, p 阶元]
+    kind: theorem
+    statement:
+      en: 'If a prime $p$ divides $|G|$, then $G$ has an element of order $p$.'
+      zh: '若素数 $p$ 整除 $|G|$，则 $G$ 中有 $p$ 阶元素。'
+
+  - id: sylow
+    name: { en: Sylow theorems, zh: 西罗定理 }
+    aliases: [Sylow p-subgroup, 西罗子群, Sylow]
+    kind: theorem
+    statement:
+      en: 'Let $|G| = p^{a} m$ with $p \nmid m$. Sylow $p$-subgroups, of order $p^{a}$, exist; any two are conjugate, and every $p$-subgroup lies in one; their number $n_{p}$ satisfies $n_{p} \equiv 1 \pmod{p}$ and $n_{p} \mid m$. A Sylow $p$-subgroup is normal exactly when $n_{p} = 1$.'
+      zh: '设 $|G| = p^{a} m$，$p \nmid m$。$p^{a}$ 阶的西罗 $p$ 子群存在；任意两个共轭，每个 $p$ 子群都含于某个西罗 $p$ 子群；其个数 $n_{p}$ 满足 $n_{p} \equiv 1 \pmod{p}$ 且 $n_{p} \mid m$。西罗 $p$ 子群正规当且仅当 $n_{p} = 1$。'
+    forms:
+      - latex: 'n_{p} \equiv 1 \pmod{p}, \qquad n_{p} \mid m, \qquad n_{p} = [G : N_{G}(P)]'
+    symbols:
+      n_{p}: number of Sylow p-subgroups | 西罗 p 子群的个数
+      p: prime | 素数
+      m: part of the order prime to p | 阶中与 p 互素的部分
+      G: finite group | 有限群
+      P: a Sylow p-subgroup | 一个西罗 p 子群
+
+  - id: symmetric-group
+    name: { en: Symmetric group and sign, zh: 对称群和符号 }
+    aliases: [permutation, 置换, cycle, 轮换, transposition, 对换, alternating group, 交错群, parity, 奇偶性]
+    forms:
+      - latex: '|S_{n}| = n!, \qquad |A_{n}| = \frac{n!}{2}'
+      - latex: '\operatorname{sgn}(\sigma) = (-1)^{n - c}'
+        label: { en: 'c = number of cycles, fixed points included', zh: c 是轮换个数（含不动点） }
+      - latex: '\sigma (a_{1}\ a_{2}\ \cdots\ a_{k}) \sigma^{-1} = (\sigma(a_{1})\ \sigma(a_{2})\ \cdots\ \sigma(a_{k}))'
+        label: { en: conjugating a cycle, zh: 共轭一个轮换 }
+    symbols:
+      S_{n}: symmetric group | 对称群
+      A_{n}: alternating group | 交错群
+      \sigma: permutation | 置换
+      n: number of letters | 元素个数
+      c: number of cycles | 轮换个数
+    note:
+      en: The order of a permutation is the lcm of its cycle lengths. Two permutations are conjugate exactly when they have the same cycle type. A_n is simple for n ≥ 5.
+      zh: 置换的阶是各轮换长度的最小公倍数。两个置换共轭当且仅当轮换型相同。n ≥ 5 时 A_n 是单群。
+
+  - id: dihedral-group
+    name: { en: Dihedral group, zh: 二面体群 }
+    aliases: [symmetries of a polygon, 正多边形的对称]
+    latex: 'D_{2n} = \langle r, s \mid r^{n} = s^{2} = 1,\ s r s^{-1} = r^{-1} \rangle'
+    symbols:
+      D_{2n}: symmetries of a regular n-gon, of order 2n | 正 n 边形的对称群，阶为 2n
+      r: rotation by 2π/n | 转 2π/n 的旋转
+      s: a reflection | 一个反射
+      n: number of sides | 边数
+
+  - id: finite-abelian-groups
+    name: { en: Finite abelian groups, zh: 有限阿贝尔群的结构 }
+    aliases: [fundamental theorem of finite abelian groups, 有限阿贝尔群基本定理, invariant factors, 不变因子, elementary divisors, 初等因子]
+    kind: theorem
+    statement:
+      en: 'A finite abelian group is a product of cyclic groups $\mathbb{Z}/n_{1} \times \cdots \times \mathbb{Z}/n_{k}$ with $n_{1} \mid n_{2} \mid \cdots \mid n_{k}$ (invariant factors), and also a product of cyclic groups of prime power order (elementary divisors); both lists are unique.'
+      zh: '有限阿贝尔群是循环群的积 $\mathbb{Z}/n_{1} \times \cdots \times \mathbb{Z}/n_{k}$，其中 $n_{1} \mid n_{2} \mid \cdots \mid n_{k}$（不变因子），也是素数幂阶循环群的积（初等因子）；两种分解都唯一。'
+    latex: '\mathbb{Z}/mn \cong \mathbb{Z}/m \times \mathbb{Z}/n \quad \text{when } \gcd(m, n) = 1'
+    symbols:
+      m: integer prime to n | 与 n 互素的整数
+      n: integer | 整数
+
+  - id: chinese-remainder
+    name: { en: Chinese remainder theorem, zh: 中国剩余定理 }
+    aliases: [CRT, 孙子定理, coprime ideals, 互素理想]
+    kind: theorem
+    statement:
+      en: 'If the ideals $I_{1}, \dots, I_{k}$ of a commutative ring $R$ are pairwise comaximal ($I_{i} + I_{j} = R$), then $R / (I_{1} \cap \cdots \cap I_{k}) \cong R/I_{1} \times \cdots \times R/I_{k}$. For integers: congruences modulo pairwise coprime $n_{i}$ have one common solution modulo their product.'
+      zh: '若交换环 $R$ 的理想 $I_{1}, \dots, I_{k}$ 两两互素（$I_{i} + I_{j} = R$），则 $R / (I_{1} \cap \cdots \cap I_{k}) \cong R/I_{1} \times \cdots \times R/I_{k}$。对整数：模两两互素的 $n_{i}$ 的同余方程组模它们的乘积有唯一解。'
+    latex: 'x = \sum_{i=1}^{k} a_{i} N_{i} M_{i}, \qquad N_{i} = \frac{N}{n_{i}}, \quad N_{i} M_{i} \equiv 1 \pmod{n_{i}}'
+    symbols:
+      x: common solution modulo N | 模 N 的公共解
+      a_{i}: remainder modulo n_i | 模 n_i 的余数
+      n_{i}: pairwise coprime moduli | 两两互素的模
+      N: product of the moduli | 模的乘积
+      N_{i}: product of the other moduli | 其余模的乘积
+      M_{i}: inverse of N_i modulo n_i | N_i 模 n_i 的逆
+      k: number of congruences | 同余式个数
+
+  - id: euler-fermat
+    name: { en: Euler's and Fermat's theorems, zh: 欧拉定理和费马小定理 }
+    aliases: [Fermat's little theorem, 费马小定理, Euler phi, 欧拉函数, totient]
+    forms:
+      - latex: 'a^{\varphi(n)} \equiv 1 \pmod{n} \quad \text{when } \gcd(a, n) = 1'
+      - latex: 'a^{p} \equiv a \pmod{p}'
+        label: { en: 'Fermat, p prime', zh: 费马，p 为素数 }
+      - latex: '\varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right)'
+    symbols:
+      a: integer | 整数
+      n: modulus | 模
+      p: prime | 素数
+      \varphi: Euler's phi function | 欧拉函数
+    note:
+      en: Both are Lagrange's theorem in the group of units (Z/n)^×, of order φ(n).
+      zh: 两者都是拉格朗日定理用在单位群 (Z/n)^× 上，该群的阶为 φ(n)。
+
+  - id: ideals
+    name: { en: Prime and maximal ideals, zh: 素理想和极大理想 }
+    aliases: [ideal, 理想, quotient ring, 商环, integral domain, 整环, field, 域]
+    kind: theorem
+    statement:
+      en: 'In a commutative ring $R$ with $1$, an ideal $P$ is prime exactly when $R/P$ is an integral domain, and an ideal $M$ is maximal exactly when $R/M$ is a field. So every maximal ideal is prime.'
+      zh: '在有 $1$ 的交换环 $R$ 中，理想 $P$ 是素理想当且仅当 $R/P$ 是整环，理想 $M$ 是极大理想当且仅当 $R/M$ 是域。因此极大理想都是素理想。'
+
+  - id: ring-hierarchy
+    name: { en: Euclidean domains, PIDs and UFDs, zh: 欧几里得整环、主理想整环和唯一分解整环 }
+    aliases: [PID, UFD, ED, 主理想整环, 唯一分解整环, 欧氏整环]
+    kind: theorem
+    statement:
+      en: 'Fields $\subset$ Euclidean domains $\subset$ PIDs $\subset$ UFDs $\subset$ integral domains. In a PID, nonzero prime ideals are maximal and irreducibles are prime. If $R$ is a UFD, so is $R[x]$ (Gauss).'
+      zh: '域 $\subset$ 欧几里得整环 $\subset$ 主理想整环 $\subset$ 唯一分解整环 $\subset$ 整环。在主理想整环中，非零素理想是极大理想，不可约元是素元。若 $R$ 是唯一分解整环，则 $R[x]$ 也是（高斯）。'
+
+  - id: division-algorithm
+    name: { en: Division algorithm for polynomials, zh: 多项式带余除法 }
+    aliases: [polynomial division, 多项式除法, remainder theorem, 余数定理]
+    latex: 'f(x) = q(x)\, g(x) + r(x), \qquad r = 0 \text{ or } \deg r < \deg g'
+    symbols:
+      f: dividend | 被除式
+      g: nonzero divisor over a field | 域上的非零除式
+      q: quotient | 商
+      r: remainder | 余式
+    note:
+      en: So F[x] is a Euclidean domain. a is a root of f exactly when (x − a) divides f, and f of degree n has at most n roots in a field.
+      zh: 因此 F[x] 是欧几里得整环。a 是 f 的根当且仅当 (x − a) 整除 f；域上 n 次多项式至多有 n 个根。
+
+  - id: rational-root
+    name: { en: Rational root test, zh: 有理根判别法 }
+    aliases: [rational roots, 有理根]
+    kind: proposition
+    statement:
+      en: 'If $p/q$ in lowest terms is a root of $a_{n} x^{n} + \cdots + a_{0} \in \mathbb{Z}[x]$, then $p \mid a_{0}$ and $q \mid a_{n}$.'
+      zh: '若既约分数 $p/q$ 是 $a_{n} x^{n} + \cdots + a_{0} \in \mathbb{Z}[x]$ 的根，则 $p \mid a_{0}$ 且 $q \mid a_{n}$。'
+
+  - id: gauss-lemma
+    name: { en: Gauss's lemma, zh: 高斯引理 }
+    aliases: [primitive polynomial, 本原多项式]
+    kind: lemma
+    statement:
+      en: 'If a polynomial in $\mathbb{Z}[x]$ factors in $\mathbb{Q}[x]$, it factors in $\mathbb{Z}[x]$ into factors of the same degrees. The product of primitive polynomials is primitive.'
+      zh: '若 $\mathbb{Z}[x]$ 中的多项式在 $\mathbb{Q}[x]$ 中可分解，则它在 $\mathbb{Z}[x]$ 中也能分解成同样次数的因式。本原多项式的乘积是本原的。'
+
+  - id: eisenstein
+    name: { en: Eisenstein's criterion, zh: 艾森斯坦判别法 }
+    aliases: [irreducibility, 不可约性, irreducible, 不可约]
+    kind: theorem
+    statement:
+      en: 'If $f = a_{n} x^{n} + \cdots + a_{0} \in \mathbb{Z}[x]$ and a prime $p$ divides $a_{0}, \dots, a_{n-1}$, does not divide $a_{n}$, and $p^{2} \nmid a_{0}$, then $f$ is irreducible over $\mathbb{Q}$. It may help to substitute $x + 1$ for $x$ first, as for $x^{p-1} + \cdots + x + 1$; reducing modulo a prime not dividing $a_{n}$ is another test.'
+      zh: '若 $f = a_{n} x^{n} + \cdots + a_{0} \in \mathbb{Z}[x]$，素数 $p$ 整除 $a_{0}, \dots, a_{n-1}$，不整除 $a_{n}$，且 $p^{2} \nmid a_{0}$，则 $f$ 在 $\mathbb{Q}$ 上不可约。可以先把 $x$ 换成 $x + 1$，如 $x^{p-1} + \cdots + x + 1$；模一个不整除 $a_{n}$ 的素数约化是另一种判别法。'
+
+  - id: pid-modules
+    name: { en: Modules over a PID, zh: 主理想整环上的模 }
+    aliases: [structure theorem, 结构定理, rational canonical form, 有理标准形, Smith normal form, 史密斯标准形]
+    kind: theorem
+    statement:
+      en: 'A finitely generated module over a PID $R$ is $R^{r} \oplus R/(a_{1}) \oplus \cdots \oplus R/(a_{k})$ with $a_{1} \mid \cdots \mid a_{k}$, unique up to units. For $R = F[x]$ acting through a linear map, this gives the rational canonical form, and over an algebraically closed field the Jordan form.'
+      zh: '主理想整环 $R$ 上的有限生成模是 $R^{r} \oplus R/(a_{1}) \oplus \cdots \oplus R/(a_{k})$，其中 $a_{1} \mid \cdots \mid a_{k}$，在相差单位的意义下唯一。取 $R = F[x]$ 经线性映射作用，得到有理标准形；在代数闭域上得到若尔当标准形。'
+
+  - id: tower-law
+    name: { en: Tower law, zh: 次数的塔定理 }
+    aliases: [degree of an extension, 扩张次数, field extension, 域扩张]
+    latex: '[L : K] = [L : M]\, [M : K]'
+    symbols:
+      K: base field | 基域
+      M: intermediate field | 中间域
+      L: top field | 顶域
+    note:
+      en: 'For finite extensions K ⊆ M ⊆ L. So the degree of an element of L over K divides [L : K].'
+      zh: '对有限扩张 K ⊆ M ⊆ L 成立。因此 L 中元素在 K 上的次数整除 [L : K]。'
+
+  - id: simple-extension
+    name: { en: Simple algebraic extension, zh: 单代数扩张 }
+    aliases: [minimal polynomial, 极小多项式, adjoining a root, 添加一个根]
+    latex: 'K(\alpha) \cong K[x] / (m_{\alpha}(x)), \qquad [K(\alpha) : K] = \deg m_{\alpha}'
+    symbols:
+      K: field | 域
+      \alpha: algebraic element | 代数元
+      m_{\alpha}: minimal polynomial of α over K | α 在 K 上的极小多项式
+    note:
+      en: m_α is the monic irreducible polynomial with root α; 1, α, …, α^(d−1) is a basis of K(α) over K.
+      zh: m_α 是以 α 为根的首一不可约多项式；1, α, …, α^(d−1) 是 K(α) 在 K 上的基。
+
+  - id: splitting-field
+    name: { en: Splitting fields and separability, zh: 分裂域和可分性 }
+    aliases: [splitting field, 分裂域, separable, 可分, normal extension, 正规扩张, derivative test]
+    kind: theorem
+    statement:
+      en: 'Every polynomial over $K$ has a splitting field, unique up to isomorphism, of degree at most $n!$. A polynomial $f$ has a repeated root exactly when $\gcd(f, f'') \ne 1$; over a field of characteristic $0$ or a finite field, every irreducible polynomial is separable.'
+      zh: '$K$ 上每个多项式都有分裂域，在同构意义下唯一，次数至多 $n!$。多项式 $f$ 有重根当且仅当 $\gcd(f, f'') \ne 1$；在特征 $0$ 的域或有限域上，不可约多项式都是可分的。'
+
+  - id: finite-fields
+    name: { en: Finite fields, zh: 有限域 }
+    aliases: [Galois field, 伽罗瓦域, GF, Frobenius, 弗罗贝尼乌斯]
+    forms:
+      - latex: '|\mathbb{F}_{q}| = q = p^{n}, \qquad \mathbb{F}_{q} = \{\text{roots of } x^{q} - x\}'
+      - latex: '\mathbb{F}_{p^{m}} \subseteq \mathbb{F}_{p^{n}} \iff m \mid n'
+        label: { en: subfields, zh: 子域 }
+      - latex: '\operatorname{Gal}(\mathbb{F}_{p^{n}} / \mathbb{F}_{p}) = \langle \sigma \rangle \cong \mathbb{Z}/n, \qquad \sigma(a) = a^{p}'
+        label: { en: Frobenius, zh: 弗罗贝尼乌斯 }
+    symbols:
+      q: number of elements | 元素个数
+      p: characteristic, a prime | 特征，素数
+      n: degree over F_p | 在 F_p 上的次数
+      m: degree of a subfield | 子域的次数
+      \sigma: Frobenius automorphism | 弗罗贝尼乌斯自同构
+    note:
+      en: For each prime power there is exactly one field of that size, and its multiplicative group is cyclic.
+      zh: 对每个素数幂恰有一个该大小的域，其乘法群是循环群。
+
+  - id: cyclotomic
+    name: { en: Cyclotomic polynomials, zh: 分圆多项式 }
+    aliases: [roots of unity, 单位根, cyclotomic field, 分圆域]
+    forms:
+      - latex: 'x^{n} - 1 = \prod_{d \mid n} \Phi_{d}(x)'
+      - latex: '[\mathbb{Q}(\zeta_{n}) : \mathbb{Q}] = \varphi(n), \qquad \operatorname{Gal}(\mathbb{Q}(\zeta_{n}) / \mathbb{Q}) \cong (\mathbb{Z}/n)^{\times}'
+    symbols:
+      \Phi_{d}: d-th cyclotomic polynomial | 第 d 个分圆多项式
+      n: order of the roots of unity | 单位根的阶
+      x: variable | 变量
+      \zeta_{n}: primitive n-th root of unity | n 次本原单位根
+      \varphi: Euler's phi function | 欧拉函数
+    note:
+      en: Φ_n has integer coefficients, degree φ(n), and is irreducible over Q; Φ_p(x) = x^(p−1) + ⋯ + x + 1.
+      zh: Φ_n 是整系数的，次数为 φ(n)，在 Q 上不可约；Φ_p(x) = x^(p−1) + ⋯ + x + 1。
+
+  - id: galois-extension
+    name: { en: Galois extension, zh: 伽罗瓦扩张 }
+    aliases: [Galois group, 伽罗瓦群, automorphism group, 自同构群]
+    kind: definition
+    statement:
+      en: 'A finite extension $L/K$ is Galois if $|\operatorname{Aut}(L/K)| = [L : K]$; equivalently, $L$ is the splitting field of a separable polynomial over $K$. Its Galois group is $\operatorname{Gal}(L/K) = \operatorname{Aut}(L/K)$, which permutes the roots of each polynomial over $K$.'
+      zh: '若 $|\operatorname{Aut}(L/K)| = [L : K]$，称有限扩张 $L/K$ 为伽罗瓦扩张；等价地，$L$ 是 $K$ 上某个可分多项式的分裂域。其伽罗瓦群 $\operatorname{Gal}(L/K) = \operatorname{Aut}(L/K)$ 置换 $K$ 上每个多项式的根。'
+
+  - id: galois-correspondence
+    name: { en: Fundamental theorem of Galois theory, zh: 伽罗瓦基本定理 }
+    aliases: [Galois correspondence, 伽罗瓦对应, fixed field, 固定域]
+    kind: theorem
+    statement:
+      en: 'For a Galois extension $L/K$ with group $G$, $H \mapsto L^{H}$ is an inclusion-reversing bijection from subgroups of $G$ to fields between $K$ and $L$, with $[L : L^{H}] = |H|$. $L^{H}/K$ is Galois exactly when $H \trianglelefteq G$, and then $\operatorname{Gal}(L^{H}/K) \cong G/H$.'
+      zh: '对群为 $G$ 的伽罗瓦扩张 $L/K$，$H \mapsto L^{H}$ 是从 $G$ 的子群到 $K$ 与 $L$ 之间的域的反包含双射，且 $[L : L^{H}] = |H|$。$L^{H}/K$ 是伽罗瓦扩张当且仅当 $H \trianglelefteq G$，此时 $\operatorname{Gal}(L^{H}/K) \cong G/H$。'
+    latex: '[L : L^{H}] = |H|, \qquad [L^{H} : K] = [G : H]'
+    symbols:
+      L: Galois extension of K | K 的伽罗瓦扩张
+      K: base field | 基域
+      H: subgroup of the Galois group | 伽罗瓦群的子群
+      G: Galois group | 伽罗瓦群
+
+  - id: solvability-by-radicals
+    name: { en: Solvability by radicals, zh: 根式可解 }
+    aliases: [solvable group, 可解群, quintic, 五次方程, Abel–Ruffini]
+    kind: theorem
+    statement:
+      en: 'Over a field of characteristic $0$, a polynomial is solvable by radicals exactly when its Galois group is solvable. The general polynomial of degree $n \ge 5$ has group $S_{n}$, which is not solvable, so there is no formula in radicals.'
+      zh: '在特征 $0$ 的域上，多项式根式可解当且仅当其伽罗瓦群可解。$n \ge 5$ 次一般多项式的伽罗瓦群是 $S_{n}$，不可解，因此没有根式求根公式。'
+
+  - id: discriminant
+    name: { en: Discriminant, zh: 判别式 }
+    aliases: [cubic, 三次, A_n, Galois group of a cubic, 三次多项式的伽罗瓦群]
+    forms:
+      - latex: '\Delta = \prod_{i < j} (r_{i} - r_{j})^{2}'
+      - latex: '\Delta = -4p^{3} - 27q^{2}'
+        label: { en: 'for x³ + px + q', zh: '对 x³ + px + q' }
+    symbols:
+      \Delta: discriminant | 判别式
+      r_{i}: roots | 根
+      r_{j}: roots | 根
+      p: coefficient of x | x 的系数
+      q: constant term | 常数项
+    note:
+      en: The Galois group lies in A_n exactly when Δ is a square in the base field. An irreducible cubic has group A_3 if Δ is a square, S_3 otherwise.
+      zh: 伽罗瓦群含于 A_n 当且仅当 Δ 是基域中的平方。不可约三次多项式在 Δ 是平方时伽罗瓦群为 A_3，否则为 S_3。

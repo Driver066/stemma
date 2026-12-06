@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react'
+import { setMathMacros } from '../../shared/mathMacros'
 import type { Settings } from '../../shared/settings'
 
 /** The user's settings, kept in step with the main process, which stores them. */
 let current: Settings = window.stemma.settings.initial
 const listeners = new Set<() => void>()
+// The user's own math commands are read with the settings, before any math is.
+setMathMacros(current.mathMacros)
 
 function replace(next: Settings): void {
   current = next
+  setMathMacros(next.mathMacros)
   for (const listener of [...listeners]) listener()
 }
 

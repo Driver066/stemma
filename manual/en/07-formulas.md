@@ -2,7 +2,7 @@
 
 ## The formula library
 
-Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
+Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra, complex analysis, abstract algebra, probability and statistics and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
 
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.
@@ -21,6 +21,17 @@ Mark a formula in any note with a `formula` callout, and it shows in the library
 ```
 
 The library says which note it comes from; click that to go there.
+
+## Theorems and definitions
+
+The library also holds theorems, lemmas and definitions, such as Cauchy's integral formula, the Sylow theorems or the central limit theorem, marked with their kind. Their statement is shown in the list; click one to insert it as a `> [!theorem]` callout (with the cursor in math, its formula goes in instead).
+
+`theorem`, `lemma`, `proposition`, `corollary` and `definition` callouts in your notes show in the library under My notes too. The title is the name; with no title, or one like "Theorem 2", the first line of the statement is.
+
+```
+> [!theorem] Lagrange
+> If $H$ is a subgroup of a finite group $G$, then $|H|$ divides $|G|$.
+```
 
 ## The calculator
 

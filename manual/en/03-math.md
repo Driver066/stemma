@@ -49,3 +49,18 @@ Under Settings > Math you can:
 ## Definitions in math
 
 `:=` means a definition. It shows as ≔, also in exported PDF and LaTeX, and [Checking working](08-checking.md) reads it.
+
+## Your own commands
+
+Write the commands you use in every course once, under Your Own Math Commands in Settings > Math, as you would in a LaTeX preamble:
+
+```
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\DeclareMathOperator{\Hom}{Hom}
+\DeclareMathOperator*{\argmax}{arg\,max}
+```
+
+Then `$\abs{z}$` and `$\Hom(V, W)$` typeset in every note. `\newcommand`, `\renewcommand`, `\providecommand`, `\def` and `\DeclareMathOperator` (with `*` for limits below) are read, with up to nine arguments; a line that cannot be read is shown in red under the box. [Checking working](08-checking.md), [Symbolic math](09-symbolic.md) and the calculator see what the commands stand for, and [an export to LaTeX](14-latex.md#exporting-a-note-to-latex) writes them in its preamble.
+
+Of `\operatorname{…}`, Stemma knows Re, Im, Arg, arg, Log, ln, exp and sgn when it works math out; a name it does not know stands for an unknown function, so that the same thing written on both sides of a step still checks.

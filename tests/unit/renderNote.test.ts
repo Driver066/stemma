@@ -89,4 +89,10 @@ describe('review cases', () => {
     expect(withPictures).not.toContain('attachment:gone.png')
     expect(render('![a plot](attachment:plot.png)')).not.toContain('<img')
   })
+
+  it('ends a proof with ∎ unless it has one', () => {
+    expect(render('> [!proof]\n> Clear.')).toContain('class="callout callout-blue callout-qed"')
+    expect(render('> [!proof]\n> Clear. $\\blacksquare$')).not.toContain('callout-qed')
+    expect(render('> [!theorem] T\n> True.')).not.toContain('callout-qed')
+  })
 })

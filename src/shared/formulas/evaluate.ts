@@ -44,6 +44,13 @@ function call(fn: string, x: number): number {
     case 'log': return Math.log10(x)
     case 'exp': return Math.exp(x)
     case 'abs': return Math.abs(x)
+    // On real numbers: the real part is the number, and the argument 0 or π.
+    case 're': return x
+    case 'im': return 0
+    case 'sgn': return Math.sign(x)
+    case 'arg':
+      if (x === 0) throw new EvalError('the argument of 0')
+      return x > 0 ? 0 : Math.PI
   }
   throw new EvalError(`unknown function ${fn}`)
 }

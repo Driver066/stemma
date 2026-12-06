@@ -27,6 +27,10 @@ Callout 的写法和 Obsidian 一样：引用的第一行写 `> [!种类] 标题
 | `formula` | 标记自己的公式，见[公式库](07-formulas.md#自己的公式) |
 | `given` | 推导的已知条件，见[核对推导](08-checking.md#已知和定义) |
 
+`proof` callout 的最后一行右边会自动加上 ∎，和 LaTeX 的证明环境一样；已经以 `$\blacksquare$`、`$\square$`、`\qed` 或 ∎ 结尾的不再重复加。
+
+定理、引理、命题、推论和定义也会收进[公式库](07-formulas.md#定理和定义)的「我的笔记」。
+
 在「设置 > 编辑器」的 Callout 部分可以加自己的种类，选颜色和图标；库里有 Obsidian Callout Manager 插件的设置时也会读进来。
 
 ## 导出

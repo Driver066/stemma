@@ -111,6 +111,13 @@ export interface Settings {
   mathSnippets: boolean
   /** Whether the working in the math of a note is checked step by step, and steps that look wrong are marked. */
   checkSteps: boolean
+  /**
+   * The user's own math commands, written as in a LaTeX preamble with
+   * `\newcommand` and `\DeclareMathOperator`. Notes typeset them, the
+   * step check reads what they stand for, and an export to LaTeX writes
+   * them in its preamble.
+   */
+  mathMacros: string
   /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
   checkChemistry: boolean
   /**
@@ -206,6 +213,7 @@ export const DEFAULT_SETTINGS: Settings = {
   matchColor: null,
   mathSnippets: true,
   checkSteps: true,
+  mathMacros: '',
   checkChemistry: true,
   codeCompletion: true,
   builtInSnippets: true,
@@ -301,6 +309,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           : base.matchColor,
     mathSnippets: typeof input.mathSnippets === 'boolean' ? input.mathSnippets : base.mathSnippets,
     checkSteps: typeof input.checkSteps === 'boolean' ? input.checkSteps : base.checkSteps,
+    mathMacros:
+      typeof input.mathMacros === 'string' && input.mathMacros.length <= 20_000 ? input.mathMacros : base.mathMacros,
     checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,

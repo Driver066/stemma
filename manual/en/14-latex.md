@@ -24,3 +24,5 @@ Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. 
 - File > Export to LaTeX and Build PDF builds it straight away and opens the PDF beside the note; problems are listed in the panel below.
 
 Export profiles are edited under Settings > LaTeX: the document class, the preamble, the engine, the command for each heading level, heading numbers, how display math and code blocks are written, and the environment each kind of callout becomes. Stemma comes with an English article profile and a Chinese one with ctex and XeLaTeX; a note with Chinese in it switches to the Chinese profile when the chosen one cannot typeset Chinese.
+
+[Your own math commands](03-math.md#your-own-commands) are written into the preamble, after the profile's, unless the profile already defines them; `amscd` is added when a note has a `CD` diagram.

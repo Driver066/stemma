@@ -146,7 +146,9 @@ export function dimensionOf(expr: Expr, units: UnitTable): Maybe {
     }
     case 'call': {
       const argument = dimensionOf(expr.argument, units)
-      if (expr.fn === 'abs') return argument
+      if (expr.fn === 'abs' || expr.fn === 're' || expr.fn === 'im') return argument
+      // The sign and the argument of a quantity are numbers, whatever its unit.
+      if (expr.fn === 'sgn' || expr.fn === 'arg') return DIMENSIONLESS
       mustBeDimensionless(argument, `the argument of ${expr.fn}`)
       return DIMENSIONLESS
     }
@@ -273,7 +275,8 @@ function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Co
     }
     case 'call': {
       const argument = of(expr.argument)
-      if (expr.fn === 'abs') return argument
+      if (expr.fn === 'abs' || expr.fn === 're' || expr.fn === 'im') return argument
+      if (expr.fn === 'sgn' || expr.fn === 'arg') return NONE
       same(argument, NONE)
       return NONE
     }

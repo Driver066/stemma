@@ -1,7 +1,8 @@
 import { CalloutSettings } from './CalloutSettings'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
+import { parseMathMacros } from '../../../shared/mathMacros'
 import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
 import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
 import type { CodeStyle, DisplayMathStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
@@ -453,6 +454,7 @@ function MathSettings() {
             />
           </Setting>
         ))}
+        <MacroSetting value={settings.mathMacros} />
       </Group>
       <Group title={t('settings.group.formulas')}>
         <Setting label={t('settings.checkSteps')} hint={t('settings.checkSteps.hint')}>
@@ -1043,5 +1045,28 @@ export function Setting({ label, hint, stacked, children }: SettingProps) {
       </div>
       <div className="settings-control">{children}</div>
     </div>
+  )
+}
+
+/** The user's own math commands, written as in a LaTeX preamble, with what could not be read. */
+function MacroSetting({ value }: { value: string }) {
+  const errors = useMemo(() => parseMathMacros(value).errors, [value])
+  return (
+    <Setting label={t('settings.mathMacros')} hint={t('settings.mathMacros.hint')} stacked>
+      <textarea
+        className="settings-textarea"
+        aria-label={t('settings.mathMacros')}
+        value={value}
+        rows={5}
+        placeholder={'\\DeclareMathOperator{\\Hom}{Hom}\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}'}
+        spellCheck={false}
+        onChange={(event) => void updateSettings({ mathMacros: event.target.value })}
+      />
+      {errors.length > 0 && (
+        <p className="settings-macro-errors" role="status">
+          {t('settings.mathMacros.errors', { lines: errors.join('  ·  ') })}
+        </p>
+      )}
+    </Setting>
   )
 }

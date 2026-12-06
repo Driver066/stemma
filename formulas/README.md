@@ -13,6 +13,9 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `analysis-1.yaml` | Analysis I: completeness, limits, continuity, derivatives, the Riemann integral, series, uniform convergence |
 | `analysis-2.yaml` | Analysis II: several-variable derivatives, inverse and implicit function theorems, multiple integrals, change of variables, differential forms, Green, Stokes and divergence theorems |
 | `linear-algebra-ode.yaml` | Linear algebra and differential equations: vector spaces, duality, inner products, spectral theorem, Jordan form, linear systems, Green's functions, power series solutions |
+| `complex-analysis.yaml` | Complex analysis: analytic functions, branches, contour integrals, Cauchy's theorem and formula, Laurent series, residues, the argument principle, conformal maps |
+| `abstract-algebra.yaml` | Abstract algebra: groups, isomorphism theorems, group actions, Sylow theorems, rings and ideals, irreducibility, modules over a PID, field extensions, finite fields, Galois theory |
+| `probability-statistics.yaml` | Probability and statistics: probability rules, distributions, expectation, limit theorems, estimation, confidence intervals, hypothesis tests, regression |
 
 ## Writing a pack
 
@@ -50,6 +53,18 @@ formulas:
 - **Text** in both languages is `{ en: ..., zh: ... }`; a plain string serves both.
 - **Formulas** are LaTeX math without dollars, written with `\vec` for vectors. Stemma switches to `\mathbf` and `\boldsymbol` when the vector notation setting asks for bold.
 - **Symbols** map the symbol, written as in the formula, to `meaning | 含义`, then `= value` for a constant, then the SI unit in brackets. Units use `*`, `/` and `^`, as `kg*m/s^2`, built from the SI base units and N, J, eV, W, Pa, Hz, C, V, F, Ohm, T, Wb, H and rad; `[1]` marks a quantity without a unit. The calculator in the sidebar uses the units to show the unit of a result and to check that both sides of an equation agree. When a formula is inserted, each symbol becomes a stop that Tab visits and typing replaces, and every copy of a symbol changes together.
+- **Theorems** and other statements in words take `kind` (`theorem`, `lemma`, `proposition`, `corollary` or `definition`) and a `statement` with math between dollars. A formula is optional for them:
+
+  ```yaml
+  - id: liouville
+    name: { en: Liouville's theorem, zh: 刘维尔定理 }
+    kind: theorem
+    statement:
+      en: 'A bounded entire function is constant.'
+      zh: '有界的整函数是常数。'
+  ```
+
+  Clicking one in the library inserts it as a `> [!theorem]` callout; with the cursor inside math, its formula is inserted instead.
 - **Quoting**: a formula that starts with `[`, `{`, `|` or `'` must be put in single quotes, as `'[T]_{\mathcal{B}} = P^{-1} A P'`. Inside single quotes, write `'` as `''`.
 
 `npm test` checks every pack: that it reads, that each formula typesets with KaTeX in both vector notations, that each symbol appears in a formula, that units are written as above, and that both sides of every equation it can read have the same unit.
@@ -69,3 +84,10 @@ Mark a formula in any note of the open folder with a `formula` callout. Obsidian
 ```
 
 The title is the name. Each `$$...$$` is a way of writing it (when there is none, the math in the other lines is used). A list item that starts with math names a symbol, with an optional unit in brackets. Any other line is a note.
+
+Theorems, lemmas, propositions, corollaries and definitions are listed the same way, from `[!theorem]`, `[!lemma]`, `[!proposition]`, `[!corollary]` and `[!definition]` callouts. The text of the callout is the statement, and its title is the name; with no title, or a bare one as "Theorem 2", the first line of the statement is.
+
+```markdown
+> [!theorem] Lagrange
+> If $H$ is a subgroup of a finite group $G$, then $|H|$ divides $|G|$.
+```

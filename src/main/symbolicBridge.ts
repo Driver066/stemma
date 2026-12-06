@@ -39,6 +39,7 @@ FUNCTIONS = {
     "arcsin": sp.asin, "arccos": sp.acos, "arctan": sp.atan,
     "sinh": sp.sinh, "cosh": sp.cosh, "tanh": sp.tanh,
     "ln": sp.log, "log": lambda x: sp.log(x, 10), "exp": sp.exp, "abs": sp.Abs,
+    "re": sp.re, "im": sp.im, "arg": sp.arg, "sgn": sp.sign,
 }
 
 def tidy(name):

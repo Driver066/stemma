@@ -5,7 +5,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import type { MessageKey } from '../../../shared/i18n'
-import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, calloutCssColor, calloutKinds } from '../../../shared/calloutTypes'
+import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, QED_KINDS, calloutCssColor, calloutKinds, endsWithQed } from '../../../shared/calloutTypes'
 import type { CalloutColor, CalloutIcon, CalloutKind, CustomCallout } from '../../../shared/calloutTypes'
 import { t, translate } from '../i18n'
 import { isReading, selectionTouches } from './reading'
@@ -366,6 +366,8 @@ interface Box {
   lastShown: number
   /** True if what closes the box is drawn below its last line. */
   openEnd: boolean
+  /** True if it is a proof that should end with ∎: it has none of its own. */
+  qed: boolean
 }
 
 /**
@@ -431,7 +433,9 @@ function boxOf(state: EditorState, node: SyntaxNode, depth: number): Box | null 
   else if (foldedEnd !== null) lastShown = foldedEnd
   else if (math && previewedBelow(state, math)) openEnd = true
   else if (math) lastShown = doc.lineAt(math.from).number
-  return { from: node.from, callout, kind: kindOf(callout.kind), depth, start, end, lastShown, openEnd }
+  const qed =
+    QED_KINDS.has(callout.kind) && !folded && foldedEnd === null && !endsWithQed(doc.sliceString(first.to, node.to))
+  return { from: node.from, callout, kind: kindOf(callout.kind), depth, start, end, lastShown, openEnd, qed }
 }
 
 /** The callouts that hold `pos`, outermost first. */
@@ -530,6 +534,10 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
     const classes = ['cm-callout', colorClass(outer.kind.color)]
     if (number === outer.start) classes.push('cm-callout-title')
     if (ends(outer)) classes.push('cm-callout-last')
+    // The ∎ of a proof, at the right of its last line, inside the innermost box that ends here.
+    const proof = [...holding].reverse().find((box) => box.qed && ends(box) && number !== box.start)
+    if (proof) classes.push('cm-callout-qed')
+    const qedRight = proof && proof !== outer ? `--qed-right: calc(${holding.indexOf(proof)} * ${NEST_RIGHT} + 8px)` : ''
     const attributes: Record<string, string> = {}
     const own = ownColor(outer.kind.color)
     if (inner.length > 0) {
@@ -546,7 +554,7 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
       }
       if (inner.some((box) => number === box.start)) classes.push('cm-callout-inner-open')
       if (inner.some(ends)) classes.push('cm-callout-inner-close')
-      attributes.style = own ? `${own}; ${style}` : style
+      attributes.style = [own, style, qedRight].filter(Boolean).join('; ')
     } else if (own) {
       attributes.style = own
     }
@@ -621,6 +629,17 @@ const theme = EditorView.baseTheme({
   },
   '.cm-line.cm-callout-last': { paddingBottom: '4px', borderRadius: '0 0 6px 6px' },
   '.cm-line.cm-callout-title.cm-callout-last': { borderRadius: '6px' },
+  '.cm-line.cm-callout-qed::after': {
+    // \blacksquare, as amssymb draws it.
+    content: '"■"',
+    position: 'absolute',
+    right: 'var(--qed-right, 10px)',
+    bottom: '6px',
+    color: 'var(--text)',
+    fontFamily: 'KaTeX_AMS, serif',
+    fontSize: '0.8em',
+    fontWeight: 'normal'
+  },
   // A callout inside another: its title and the room above and below its box.
   '.cm-line.cm-callout-inner-title': {
     '--quote-color': 'var(--callout-title-color)',

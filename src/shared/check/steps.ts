@@ -3,6 +3,7 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
+import { expandMacros } from '../mathMacros'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import type { Range, Signs } from './sampling'
 import { splitMath } from './structure'
@@ -59,6 +60,25 @@ export type Finding =
   /** `symbol = …` that may be a definition, with the range of its `=`. */
   | { kind: 'definition'; from: number; to: number; symbol: string }
 
+/** Why a step was passed over, for saying so when the mouse is over it. */
+export type SkipReason =
+  /** Something numbers cannot stand in for, as `\\lim` or `y'`: `detail` is what was written. */
+  | 'command'
+  /** The math could not be read as arithmetic: `detail` is where, when known. */
+  | 'unreadable'
+  /** The sides use different symbols that nothing earlier ties together. */
+  | 'symbols'
+  /** It has the imaginary unit. */
+  | 'complex'
+
+/** A step that was not checked, and why. */
+export interface Skipped {
+  from: number
+  to: number
+  reason: SkipReason
+  detail?: string
+}
+
 /** What the working of a section knows. */
 interface Knowledge {
   facts: Map<string, Fact>
@@ -103,7 +123,10 @@ const EQUATIONS = 12
 const MAX_CONSTRAINTS = 24
 
 /** Sides that hold what numbers cannot stand in for: series cut short, limits and the like. */
-const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|operatorname|mathcal|mathbb|mathfrak|mathsf|infty|partial|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|hbar|dot|ddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
+const OUT_OF_REACH = /\\(cdots|ldots|dots|vdots|ddots|lim|limsup|liminf|sup|inf|max|min|det|mathcal|mathbb|mathfrak|mathsf|infty|partial|prod|cancelto|langle|rangle|lVert|rVert|Vert|top|otimes|oplus|wedge|nabla|prime|binom|pmod|bmod|mid|circ|dagger|ast|star|bar|tilde|check|mathring|hbar|dot|ddot|lvert|rvert)\b|\\begin\{[pbvBV]?matrix\}|\\\||\^\{?\*|\^\{?T\}?(?![a-zA-Z])/
+
+/** An operator written with its limits under it, as `\\operatorname*{argmax}`. */
+const STARRED_OPERATOR = /\\operatorname\s*\*/
 
 /**
  * Derivatives written with primes, as `y''` or `f'(0)`, and partial
@@ -482,11 +505,25 @@ function sideTexts(...sides: Side[]): string[] {
   return sides.map((side) => side.text)
 }
 
+/**
+ * What in a side cannot be checked with numbers, as the text written, or
+ * null when nothing is. The user's own commands are written out first.
+ */
+function outOfReachIn(written: string): string | null {
+  const text = expandMacros(written)
+  for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, LOG, OPERATOR, MATRIX]) {
+    const match = pattern.exec(text)
+    if (match) return match[0].trim()
+  }
+  const bracket = BRACKET.exec(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))
+  if (bracket) return bracket[0]
+  if (text.includes('\\int')) return null
+  return DIFFERENTIAL.exec(text)?.[0] ?? null
+}
+
 /** Whether a side holds what cannot be checked with numbers. */
 function outOfReach(text: string): boolean {
-  if (OUT_OF_REACH.test(text) || DERIVATIVE.test(text) || ZERO_VECTOR.test(text) || CROSS.test(text) || AMBIGUOUS_SLASH.test(text) || LOG.test(text) || OPERATOR.test(text) || MATRIX.test(text)) return true
-  if (BRACKET.test(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))) return true
-  return !text.includes('\\int') && DIFFERENTIAL.test(text)
+  return outOfReachIn(text) !== null
 }
 
 function plainValue(value: Value): number | number[] {
@@ -568,7 +605,8 @@ function inEquations(name: string, knowledge: Knowledge): boolean {
 /** Checks one step: whether `left` and `right` are equal. */
 function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
-  if (outOfReach(left.text) || outOfReach(right.text)) return null
+  const reach = outOfReachIn(left.text) ?? outOfReachIn(right.text)
+  if (reach !== null) return skip('command', reach)
   // A symbol on its own that nothing gives a value to names what is on the other side, as `K_{max}`.
   // Such a step could only hold by chance.
   for (const [side, other] of [
@@ -593,7 +631,7 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   if (plainLeft && plainRight) {
     const before = freeSymbols(knowledge, plainLeft)
     const after = freeSymbols(knowledge, plainRight)
-    if (swapsSymbols(knowledge, before, after)) return null
+    if (swapsSymbols(knowledge, before, after)) return skip('symbols')
     // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
     const primed = (name: string): boolean => name.endsWith("'") && knowledge.facts.has(name.replace(/[\s']+$/, ''))
     if ([...symbolsIn(plainLeft), ...symbolsIn(plainRight)].some(primed)) return null
@@ -604,10 +642,12 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   let result: ReturnType<Checker['judge']> = { kind: 'unknown' }
   /** Whether some way of reading the step could not be told: then it is not marked. */
   let undecided = false
+  let read = false
   for (const functions of readings([...applicable])) {
     const l = readSide(left.text, functions)
     const r = readSide(right.text, functions)
     if (!l || !r) continue
+    read = true
     const symbols = [...new Set([...symbolsIn(l), ...symbolsIn(r)])]
     // A name cannot be a function and a number at once, as m in `m(u \ln\frac{M}{m})`.
     if (symbols.some((name) => functions.has(name))) {
@@ -620,7 +660,7 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
       continue
     }
     // The imaginary unit: complex values are not checked yet.
-    if (symbols.includes('i')) return null
+    if (symbols.includes('i')) return skip('complex')
     const trial: Trial = {
       symbols,
       functions,
@@ -653,7 +693,23 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     }
     if (result.kind === 'unknown' || (result.kind === 'fails' && verdict.kind === 'negative')) result = verdict
   }
+  if (!read) return skip('unreadable', unreadablePart(left.text) ?? unreadablePart(right.text))
   return undecided ? null : result
+}
+
+function skip(reason: SkipReason, detail?: string): { kind: 'skipped'; reason: SkipReason; detail?: string } {
+  return detail === undefined ? { kind: 'skipped', reason } : { kind: 'skipped', reason, detail }
+}
+
+/** The part of a side that stops it from being read, as the parser says, or undefined. */
+function unreadablePart(text: string): string | undefined {
+  try {
+    parseRelation(text, [], { functions: new Set() })
+    return undefined
+  } catch (error) {
+    if (error instanceof ParseError) return error.near?.trim() || undefined
+    throw error
+  }
 }
 
 /** The two ends of a statement that is an equation, `first = last`, or an inequality, with the relation. */
@@ -929,20 +985,20 @@ function hashOf(text: string, seed = 0x811c9dc5): number {
 export type StepCache = Map<string, unknown>
 
 /** Checks the working of a note's math, in order. */
-export function checkMath(items: readonly MathItem[], cache: StepCache = new Map()): Finding[] {
+export function checkMath(items: readonly MathItem[], cache: StepCache = new Map(), skipped?: Skipped[]): Finding[] {
   // Math that cannot be worked out at a point throws, often many thousand
   // times; without stack traces that costs next to nothing.
   const errors = Error as ErrorConstructor & { stackTraceLimit?: number }
   const limit = errors.stackTraceLimit
   errors.stackTraceLimit = 0
   try {
-    return checkItems(items, cache)
+    return checkItems(items, cache, skipped)
   } finally {
     errors.stackTraceLimit = limit
   }
 }
 
-function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
+function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[]): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
   const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5 })
@@ -1026,13 +1082,23 @@ function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
           }
         }
         // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
-        if (statement.sides.some((side) => outOfReach(side.text))) pairs.length = 0
+        const reach = pairs.length === 0 ? null : statement.sides.map((side) => outOfReachIn(side.text)).find((found) => found !== null)
+        if (reach) {
+          skipped?.push({ from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to, reason: 'command', detail: reach })
+          pairs.length = 0
+        }
         for (const [p, { left, right, relation }] of pairs.entries()) {
           // The sides are in the key: whether a line goes on from the one before changes what is compared.
           const verdict = cached(`${context}${s}:${p}\u0001${left.text}\u0001${relation}\u0001${right.text}`, () =>
             checkStep(checker, knowledge, left, right, relation)
           )
           if (!verdict) continue
+          if (verdict.kind === 'skipped') {
+            // A side carried over from the math before is not in this one: the mark goes on the right side.
+            const range = left.from <= right.from && statement.sides.includes(left) ? { from: item.from + left.from, to: item.from + right.to } : at(right)
+            skipped?.push({ ...range, reason: verdict.reason, ...(verdict.detail === undefined ? {} : { detail: verdict.detail }) })
+            continue
+          }
           if (verdict.kind === 'fails') {
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', sides: [left.text, right.text] })
           } else if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {

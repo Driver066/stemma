@@ -57,6 +57,10 @@ export function indexFormulas(
     for (const form of formula.forms) {
       add(plainMath(form.latex), WEIGHTS.math)
     }
+    // What a theorem or definition says: words in it find it, below its name.
+    if (formula.statement) {
+      for (const statement of new Set([formula.statement.en, formula.statement.zh])) add(plainMath(statement.replace(/\$/g, ' ')), WEIGHTS.symbol)
+    }
     for (const symbol of formula.symbols) {
       for (const meaning of new Set([symbol.meaning.en, symbol.meaning.zh])) add(meaning, WEIGHTS.symbol)
     }

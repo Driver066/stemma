@@ -1,10 +1,11 @@
 import { syntaxTree } from '@codemirror/language'
-import { forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
-import { StateField } from '@codemirror/state'
+import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
+import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
-import { Decoration, EditorView, showTooltip, WidgetType } from '@codemirror/view'
+import { Decoration, EditorView, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import katex from '../katex'
+import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
@@ -29,7 +30,8 @@ const rendered = new Map<string, string>()
 const CACHE_LIMIT = 500
 
 function render(tex: string, display: boolean): string {
-  const key = (display ? 'D' : 'I') + tex
+  // The user's own commands change how math is typeset.
+  const key = `${macrosVersion()}${display ? 'D' : 'I'}${tex}`
   let html = rendered.get(key)
   if (html === undefined) {
     html = katex.renderToString(typesetDefinitions(tex), {
@@ -65,7 +67,9 @@ class MathWidget extends WidgetType {
      * For a block indented into a list item, its indentation: the formula
      * is shown that far in, as part of the item.
      */
-    private readonly indent = ''
+    private readonly indent = '',
+    /** The version of the user's commands it was typeset with. */
+    private readonly macros = macrosVersion()
   ) {
     super()
   }
@@ -73,6 +77,7 @@ class MathWidget extends WidgetType {
   eq(other: MathWidget): boolean {
     return (
       other.tex === this.tex &&
+      other.macros === this.macros &&
       other.display === this.display &&
       other.block === this.block &&
       other.preview === this.preview &&
@@ -337,15 +342,35 @@ const mathField = StateField.define<DecorationSet>({
     return transaction.docChanged ||
       transaction.selection ||
       syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
-      transaction.effects.some((effect) => effect.is(setDiagnosticsEffect))
+      transaction.effects.some((effect) => effect.is(setDiagnosticsEffect) || effect.is(macrosChanged))
       ? build(transaction.state)
       : value
   },
   provide: (field) => EditorView.decorations.from(field)
 })
 
+/** Says that the user's own commands changed, so that formulas are typeset again. */
+export const macrosChanged = StateEffect.define<null>()
+
+/** The editors that show math, for typesetting it again when the user's commands change. */
+const mathViews = new Set<EditorView>()
+
+const trackMathViews = ViewPlugin.define((view) => {
+  mathViews.add(view)
+  return { destroy: () => mathViews.delete(view) }
+})
+
+/** Typesets the math of every open editor again, and checks its working again. */
+export function retypesetMath(): void {
+  for (const view of mathViews) {
+    view.dispatch({ effects: macrosChanged.of(null) })
+    forceLinting(view)
+  }
+}
+
 export const mathPreview: Extension = [
   mathField,
+  trackMathViews,
   inlinePreviewField,
   EditorView.baseTheme({
     '.cm-tooltip.cm-math-tooltip': {

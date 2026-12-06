@@ -2,6 +2,7 @@ import katex from '../katex'
 import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
+import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import type { WikiLink } from '../../../shared/links'
@@ -80,6 +81,11 @@ function callouts(context: RenderContext) {
           tokens[close].tag = 'div'
           break
         }
+      }
+      // A proof ends with ∎ unless it already has one.
+      if (QED_KINDS.has(kind) && open.map) {
+        const source = state.src.split('\n').slice(open.map[0], open.map[1]).join('\n')
+        if (!endsWithQed(source)) open.attrJoin('class', 'callout-qed')
       }
       const heading = new state.Token('html_block', '', 0)
       heading.content =

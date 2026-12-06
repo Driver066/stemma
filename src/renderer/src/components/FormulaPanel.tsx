@@ -1,9 +1,11 @@
 import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { pick } from '../../../shared/formulas/model'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
+import { applyNotation } from '../../../shared/formulas/latex'
 import { searchFormulas } from '../../../shared/formulas/search'
 import { editDocument } from '../editor/registry'
-import { formText, insertFormula, insertLatex } from '../formulas/insert'
+import { formText, insertFormula, insertLatex, insertStatement } from '../formulas/insert'
+import { contextAt } from '../editor/snippets/context'
 import { FormulaCalculator } from './FormulaCalculator'
 import { Tex } from './Tex'
 import { PACKS, useLibrary } from '../formulas/library'
@@ -85,13 +87,52 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
-  const insert = (formula: Formula, form: FormulaForm = formula.forms[0]): void => {
-    const notation: VectorNotation = vectorNotation
+  /** Puts a theorem or definition into the note as a callout of its kind, or copies it. */
+  const insertStatementOf = (formula: Formula): void => {
+    if (!formula.kind || !formula.statement) return
+    const kind = formula.kind
+    const statement = pick(formula.statement, locale)
+    const name = pick(formula.name, locale)
+    const inserted =
+      activePath !== null && isNote(activePath) && editDocument(activePath, (state) => insertStatement(state, kind, name, statement, vectorNotation))
+    if (!inserted) {
+      void navigator.clipboard.writeText([`> [!${kind}] ${name}`, ...statement.split('\n').map((line) => `> ${line}`)].join('\n'))
+      setNotice(t('formulas.copied'))
+    }
+  }
+
+  /**
+   * Puts a formula into the note. A theorem or definition goes in as a
+   * callout, unless the cursor is in math and it has a formula to put there.
+   */
+  const insert = (formula: Formula): void => {
+    const form = formula.forms[0]
+    if (formula.statement) {
+      const inMath = (): boolean => {
+        let math = false
+        if (activePath !== null) {
+          editDocument(activePath, (state) => {
+            math = contextAt(state, state.selection.main.from).mode !== 'text'
+            return null
+          })
+        }
+        return math
+      }
+      if (!form || !inMath()) {
+        insertStatementOf(formula)
+        return
+      }
+    }
+    if (form) insertForm(formula, form)
+  }
+
+  /** Puts one way of writing a formula or a theorem into the note as math. */
+  const insertForm = (formula: Formula, form: FormulaForm): void => {
     const inserted =
       activePath !== null &&
-      editDocument(activePath, (state) => insertFormula(state, formula, form, notation, isNote(activePath)))
+      editDocument(activePath, (state) => insertFormula(state, formula, form, vectorNotation, isNote(activePath)))
     if (!inserted) {
-      void navigator.clipboard.writeText(formText(form, notation))
+      void navigator.clipboard.writeText(formText(form, vectorNotation))
       setNotice(t('formulas.copied'))
     }
   }
@@ -216,18 +257,24 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
                 </button>
               </div>
               <div className="formula-meta">
+                {formula.kind && <span className="formula-kind">{t(`callout.${formula.kind}`)}</span>}
                 {other !== name && <span>{other}</span>}
                 <span>{packName(formula)}</span>
               </div>
               <div className="formula-preview">
-                <Tex latex={formText(formula.forms[0], vectorNotation)} />
+                {formula.forms[0] ? (
+                  <Tex latex={formText(formula.forms[0], vectorNotation)} />
+                ) : (
+                  formula.statement && <StatementText className="formula-statement-short" text={pick(formula.statement, locale)} />
+                )}
               </div>
               {expanded && (
                 <FormulaDetails
                   formula={formula}
                   locale={locale}
                   notation={vectorNotation}
-                  onInsert={(form) => insert(formula, form)}
+                  onInsert={(form) => insertForm(formula, form)}
+                  onInsertStatement={() => insertStatementOf(formula)}
                   onInsertLatex={insertMath}
                   onOpenFile={onOpenFile}
                 />
@@ -268,6 +315,7 @@ function FormulaDetails(props: {
   locale: string
   notation: VectorNotation
   onInsert(form: FormulaForm): void
+  onInsertStatement(): void
   onInsertLatex(latex: string): void
   onOpenFile(path: string, line: number): void
 }) {
@@ -275,6 +323,14 @@ function FormulaDetails(props: {
   const [calculating, setCalculating] = useState(false)
   return (
     <div className="formula-details" onClick={(event) => event.stopPropagation()}>
+      {formula.kind && formula.statement && (
+        <>
+          <StatementText className="formula-statement" text={applyNotation(pick(formula.statement, locale), notation)} />
+          <button type="button" className="formula-calc-toggle" onClick={props.onInsertStatement}>
+            {t('formulas.insertStatement', { kind: t(`callout.${formula.kind}`) })}
+          </button>
+        </>
+      )}
       {formula.forms.length > 1 && <h4>{t('formulas.forms')}</h4>}
       <ul className="formula-forms">
         {formula.forms.map((form, index) => (
@@ -316,15 +372,17 @@ function FormulaDetails(props: {
         </>
       )}
       {formula.note && <p className="formula-note">{pick(formula.note, locale)}</p>}
-      <button
-        type="button"
-        className="formula-calc-toggle"
-        aria-expanded={calculating}
-        onClick={() => setCalculating(!calculating)}
-      >
-        {t('formulas.calculate')}
-      </button>
-      {calculating && (
+      {formula.forms.length > 0 && (
+        <button
+          type="button"
+          className="formula-calc-toggle"
+          aria-expanded={calculating}
+          onClick={() => setCalculating(!calculating)}
+        >
+          {t('formulas.calculate')}
+        </button>
+      )}
+      {calculating && formula.forms.length > 0 && (
         <FormulaCalculator
           formula={formula}
           locale={locale}
@@ -348,6 +406,24 @@ function FormulaDetails(props: {
         >
           {t('formulas.openNote')}
         </button>
+      )}
+    </div>
+  )
+}
+
+/** A theorem's or a definition's statement: its words, with `$math$` and `$$math$$` typeset. */
+function StatementText({ text, className }: { text: string; className: string }) {
+  const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g)
+  return (
+    <div className={className}>
+      {parts.map((part, index) =>
+        part.startsWith('$$') ? (
+          <Tex key={index} latex={part.slice(2, -2).trim()} display />
+        ) : part.startsWith('$') && part.length > 1 ? (
+          <Tex key={index} latex={part.slice(1, -1)} />
+        ) : (
+          <span key={index}>{part.replace(/\*\*([^*]+)\*\*/g, '$1')}</span>
+        )
       )}
     </div>
   )

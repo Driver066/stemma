@@ -50,7 +50,7 @@ export async function exportTex(path: string | null, { build = false }: { build?
     }
     // A note in Chinese would come out without it: a profile that can show it is used instead.
     // Only what the LaTeX puts on the page counts, not front matter, comments or the names of pictures.
-    const options = { notePath: path, files, calloutTitle: defaultTitle }
+    const options = { notePath: path, files, calloutTitle: defaultTitle, macros: settings.mathMacros }
     let profile = chosen
     let switched = false
     let tex = noteToTex(note.content, chosen, options)
