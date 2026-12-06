@@ -149,7 +149,8 @@ const api: StemmaApi = {
     }
   },
   formulas: {
-    scan: () => ipcRenderer.invoke(IPC.formulasScan)
+    scan: () => ipcRenderer.invoke(IPC.formulasScan),
+    symbolic: (request) => ipcRenderer.invoke(IPC.formulasSymbolic, request)
   },
   functions: {
     scan: () => ipcRenderer.invoke(IPC.functionsScan)

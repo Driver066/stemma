@@ -61,6 +61,8 @@ import { DEFAULT_HISTORY, FileHistory } from './history'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
+import { stopSymbolic, symbolic } from './symbolic'
+import type { SymbolicRequest } from '../shared/symbolic'
 import {
   createBinaryFile,
   createEntry,
@@ -461,6 +463,8 @@ function registerIpc(): void {
       return searchText(requireWorkspace(), asString(query), () => run !== searchRun, { exclude, kind })
     })
   )
+
+  ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
 
   let formulaScan = 0
   ipcMain.handle(IPC.formulasScan, () =>
@@ -1004,6 +1008,21 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('evaluate-math')
         },
         {
+          label: t('menu.symbolic'),
+          submenu: [
+            { label: t('menu.symbolic.simplify'), accelerator: 'CmdOrCtrl+Alt+E', click: () => sendMenuCommand('symbolic-simplify') },
+            { label: t('menu.symbolic.expand'), click: () => sendMenuCommand('symbolic-expand') },
+            { label: t('menu.symbolic.factor'), click: () => sendMenuCommand('symbolic-factor') },
+            { type: 'separator' },
+            { label: t('menu.symbolic.diff'), click: () => sendMenuCommand('symbolic-diff') },
+            { label: t('menu.symbolic.integrate'), click: () => sendMenuCommand('symbolic-integrate') },
+            { label: t('menu.symbolic.solve'), click: () => sendMenuCommand('symbolic-solve') },
+            { type: 'separator' },
+            { label: t('menu.symbolic.eigen'), click: () => sendMenuCommand('symbolic-eigen') },
+            { label: t('menu.symbolic.charpoly'), click: () => sendMenuCommand('symbolic-charpoly') }
+          ]
+        },
+        {
           label: t('menu.insertTemplate'),
           click: () => sendMenuCommand('insert-template')
         }
@@ -1346,6 +1365,7 @@ app.on('will-quit', () => {
   stopWatching?.()
   stopAllRuns()
   stopAllKernels()
+  stopSymbolic()
   stopAllTexBuilds()
   killAllTerminals()
   stopServers()

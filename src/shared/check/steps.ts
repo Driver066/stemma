@@ -51,7 +51,7 @@ export interface Sample {
 
 export type Finding =
   /** The two sides of a step are not equal. */
-  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean }
+  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean; sides?: [string, string] }
   /** A step holds for positive values only: `names` taking a negative value breaks it. */
   | { kind: 'negative'; from: number; to: number; names: string[]; section: number }
   /** What follows `\Rightarrow` does not follow from what comes before. */
@@ -1034,7 +1034,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache): Finding[] {
           )
           if (!verdict) continue
           if (verdict.kind === 'fails') {
-            findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx' })
+            findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', sides: [left.text, right.text] })
           } else if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {
             findings.push({ kind: 'negative', ...at(right), names: verdict.names, section: item.section })
           }

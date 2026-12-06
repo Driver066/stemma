@@ -27,6 +27,8 @@ It marks two sides with different units, things of different units added togethe
 
 5. Look at Problem 2 of [[Homework sample]]: $E = \frac12 mv^2 + mg$ is marked, since J and N cannot be added.
 
+With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly by SymPy before it is marked unequal, and one it proves right is not marked.
+
 ## Turning it off
 
 Settings > Formulas > **Check the working step by step** turns off both the step and the unit checks.

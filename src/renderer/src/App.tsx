@@ -45,6 +45,9 @@ import { updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
+import { SymbolPicker } from './components/SymbolPicker'
+import { runSymbolic } from './formulas/symbolic'
+import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs } from './browser/tabs'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
@@ -431,6 +434,19 @@ export function App() {
             })
             break
           }
+          case 'symbolic-simplify':
+          case 'symbolic-expand':
+          case 'symbolic-factor':
+          case 'symbolic-diff':
+          case 'symbolic-integrate':
+          case 'symbolic-solve':
+          case 'symbolic-eigen':
+          case 'symbolic-charpoly': {
+            const path = workspaceRef.current?.activeFile()
+            if (!path) break
+            void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
+            break
+          }
           case 'docs-open': {
             // The documentation of the language in front, or the panel as it is.
             const path = workspaceRef.current?.activeFile() ?? null
@@ -613,6 +629,7 @@ export function App() {
       )}
       {workspace && <StatusBar activePath={activePath} />}
       <CommandPromptDialog />
+      <SymbolPicker />
     </div>
   )
 }

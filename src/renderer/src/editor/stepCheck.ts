@@ -10,6 +10,8 @@ import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
 import type { Dimension } from '../../../shared/formulas/units'
 import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
+import { readSymbolic } from '../../../shared/symbolic'
+import { symbolName } from '../../../shared/formulas/expression'
 import { t } from '../i18n'
 import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
@@ -239,11 +241,62 @@ function moved(checked: Checked, items: readonly MathItem[]): Finding[] {
 const cache: StepCache = new Map()
 const CACHE_LIMIT = 20000
 
+/**
+ * Whether SymPy finds the two sides of a step equal: true, false, or null
+ * when it cannot tell or cannot be asked. A step it finds equal is not
+ * marked, whatever the numbers said.
+ */
+const exact = new Map<string, boolean | null>()
+/** When SymPy was last found missing: it is not asked again for a while. */
+let missingSince = 0
+const MISSING_WAIT_MS = 5 * 60_000
+/** How long a check waits for SymPy before it shows the marks; the answer counts the next time. */
+const EXACT_WAIT_MS = 2500
+
+function exactKey(sides: [string, string], positive: readonly string[]): string {
+  return `${sides[0]}\u0001${sides[1]}\u0001${positive.join(',')}`
+}
+
+async function askExact(sides: [string, string], positive: string[], key: string): Promise<void> {
+  if (exact.has(key)) return
+  exact.set(key, null)
+  let exprs
+  try {
+    exprs = sides.map((side) => readSymbolic(side.trim()).sides)
+  } catch {
+    return
+  }
+  if (exprs.some((each) => each.length !== 1)) return
+  const answer = await window.stemma.formulas.symbolic({ op: 'equal', exprs: [exprs[0][0], exprs[1][0]], positive })
+  if (answer.ok) exact.set(key, answer.equal ?? null)
+  else if (answer.missing || answer.noPython !== undefined) missingSince = Date.now()
+}
+
+/** Symbols the math says are positive, as `$x > 0$`. */
+function positiveIn(items: readonly MathItem[]): string[] {
+  const names: string[] = []
+  for (const item of items) {
+    const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
+    if (match) names.push(symbolName(match[1]))
+  }
+  return names
+}
+
+/** Leaves out the steps that SymPy finds equal, asking it about those it was not asked about yet. */
+async function confirmed(findings: Finding[], items: readonly MathItem[]): Promise<Finding[]> {
+  const unequal = findings.filter((finding): finding is Extract<Finding, { kind: 'unequal' }> => finding.kind === 'unequal' && !finding.approx && finding.sides !== undefined)
+  if (unequal.length === 0 || Date.now() - missingSince < MISSING_WAIT_MS || !window.stemma?.formulas?.symbolic) return findings
+  const positive = positiveIn(items)
+  const asked = unequal.map((finding) => askExact(finding.sides!, positive, exactKey(finding.sides!, positive)))
+  await Promise.race([Promise.all(asked), new Promise((resolve) => setTimeout(resolve, EXACT_WAIT_MS))])
+  return findings.filter((finding) => !(finding.kind === 'unequal' && finding.sides && exact.get(exactKey(finding.sides, positive)) === true))
+}
+
 /** The step marks for notes, while `enabled()` says so. */
 export function stepCheck(enabled: () => boolean): Extension {
   let last: Checked | null = null
   return linter(
-    (view) => {
+    async (view) => {
       if (!enabled()) return []
       const items = mathItems(view.state)
       const key = keyOf(items)
@@ -256,7 +309,8 @@ export function stepCheck(enabled: () => boolean): Extension {
       }
       last = { key, items, findings }
       // Units are quick to check: they are checked every time.
-      return [...findings.map(diagnosticOf), ...checkUnits(items).map(unitDiagnosticOf)]
+      const units = checkUnits(items).map(unitDiagnosticOf)
+      return [...(await confirmed(findings, items)).map(diagnosticOf), ...units]
     },
     { delay: 600 }
   )
