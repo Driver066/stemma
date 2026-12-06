@@ -216,6 +216,14 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     expect(arc.middle![1]).toBeGreaterThan(6.03)
   })
 
+  test('read an arc of an ellipse on the ellipse, not on a circle through its head', () => {
+    const arc = readCdxml(
+      '<CDXML><page><arrow ArrowheadHead="Full" AngularSize="90" Head3D="20 0 0" Tail3D="0 -10 0" Center3D="0 0 0" MajorAxisEnd3D="20 0 0" MinorAxisEnd3D="0 -10 0"/></page></CDXML>'
+    ).arcs[0]
+    expect(arc.middle![0]).toBeCloseTo(20 * Math.SQRT1_2)
+    expect(arc.middle![1]).toBeCloseTo(10 * Math.SQRT1_2)
+  })
+
   test('are written onto the page, not about the origin where Indigo puts what Ketcher draws', async () => {
     const indigo = await load()
     // As Ketcher hands it over: about the origin, y going up.

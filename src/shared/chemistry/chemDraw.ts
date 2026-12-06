@@ -224,12 +224,34 @@ function arcOf(values: Record<string, string>): ChemDrawArc | null {
   }
   if (box.length === 4) arc.box = [box[0], box[1], box[2], box[3]]
   // ChemDraw draws the arc to Head3D from where it is AngularSize degrees back round Center3D, anticlockwise on the page when
-  // positive: halfway is half as far back. As ChemDraw shows it, whatever Tail3D says.
+  // positive: halfway is half as far back. As ChemDraw shows it, whatever Tail3D says. The arc lies on the ellipse through
+  // the two axis ends, so the angle is the ellipse's own: point = center + cos t · major + sin t · minor.
   const end = numbers(values.Head3D)
-  const radius = Math.hypot(end[0] - center[0], end[1] - center[1])
-  const at = Math.atan2(-(end[1] - center[1]), end[0] - center[0]) - ((sweep / 2) * Math.PI) / 180
-  arc.middle = [center[0] + radius * Math.cos(at), center[1] - radius * Math.sin(at)]
+  arc.middle = ellipseMiddle(center, end, numbers(values.MajorAxisEnd3D), numbers(values.MinorAxisEnd3D), sweep)
   return arc
+}
+
+/** Halfway along an arc of the ellipse round center that ends at end and turns sweep degrees, anticlockwise on the page when
+ * positive. Without usable axes it is a circle. */
+function ellipseMiddle(center: number[], end: number[], major: number[], minor: number[], sweep: number): Point {
+  const d: Point = [end[0] - center[0], end[1] - center[1]]
+  let a: Point = major.length >= 2 ? [major[0] - center[0], major[1] - center[1]] : [0, 0]
+  let b: Point = minor.length >= 2 ? [minor[0] - center[0], minor[1] - center[1]] : [0, 0]
+  let cross = a[0] * b[1] - a[1] * b[0]
+  if (Math.abs(cross) < 1e-9) {
+    // A circle through the end, with t counted anticlockwise on the page (y down).
+    const radius = Math.hypot(d[0], d[1])
+    a = [radius, 0]
+    b = [0, -radius]
+    cross = -radius * radius
+  }
+  // The end's own angle on the ellipse: solve d = cos t · a + sin t · b.
+  const cos = (d[0] * b[1] - d[1] * b[0]) / cross
+  const sin = (a[0] * d[1] - a[1] * d[0]) / cross
+  // With y down, t goes anticlockwise on the page when a × b < 0; otherwise the other way round.
+  const turn = (((sweep / 2) * Math.PI) / 180) * (cross < 0 ? 1 : -1)
+  const t = Math.atan2(sin, cos) - turn
+  return [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
 }
 
 /** The text of a .cdxml file without these curved arrows, which Indigo would draw straight. */
