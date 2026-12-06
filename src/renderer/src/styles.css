@@ -3803,6 +3803,15 @@ button.link-preview-title:hover { color: var(--accent); }
   line-height: 1.45;
 }
 
+.pdf-export-hint code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  background: var(--hover);
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+  overflow-wrap: anywhere;
+}
+
 .pdf-export-preview {
   flex: none;
   display: flex;

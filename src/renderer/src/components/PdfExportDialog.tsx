@@ -236,7 +236,7 @@ export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogPro
               <Check name="ruleBreaks" checked={choices.ruleBreaks} onChange={(ruleBreaks) => change({ ruleBreaks })}>
                 {t('pdfDialog.ruleBreaks')}
               </Check>
-              <p className="pdf-export-hint muted">{t('pdfDialog.breakHint')}</p>
+              <Hint text={t('pdfDialog.breakHint')} />
             </Group>
 
             <Group title={t('pdfDialog.css')}>
@@ -274,6 +274,15 @@ export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogPro
 
 function round(value: number): string {
   return String(Math.round(value * 10) / 10)
+}
+
+/** A hint whose `quoted` parts show as code. */
+function Hint({ text }: { text: string }) {
+  return (
+    <p className="pdf-export-hint muted">
+      {text.split('`').map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part))}
+    </p>
+  )
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
