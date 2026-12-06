@@ -333,6 +333,11 @@ describe('named matrices', () => {
     // A^T is a transpose though a matrix is named T.
     const withT = matrixNames([A, 'T = \\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}'])
     expect(readSymbolic('A^{\\top} T', withT).sides[0]).toMatchObject({ kind: 'multiply', left: { kind: 'power', exponent: { kind: 'symbol', name: 'T' } }, right: { kind: 'matrix' } })
+    // Named a number after: no longer a matrix; a decomposition keeps it one.
+    expect(matrixNames([A, 'A = 3']).has('A')).toBe(false)
+    expect(matrixNames([A, 'A = PDP^{-1}']).has('A')).toBe(true)
+    // Conjugates in the cells of a matrix.
+    expect(readSymbolic('\\begin{pmatrix} z^* & 0 \\\\ 0 & w^{\\dagger} \\end{pmatrix}').symbols).toEqual(['z', 'w'])
     // Eigenvalues of a named matrix.
     expect(planSymbolic('eigen', 'A', 'A', names)).toMatchObject({ exprs: [{ kind: 'matrix' }] })
   })

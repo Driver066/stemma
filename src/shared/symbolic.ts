@@ -170,7 +170,14 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
   const around = limitOrResidue(latex, names)
   if (around) return around
   const matrices: Tree[] = []
-  let text = bracketedFunctions(latex, matrices, names).replace(MATRIX, (_, kind: string, body: string) => {
+  // Transposes and conjugates first, so that those in the cells of a matrix are read too.
+  let text = bracketedFunctions(latex, matrices, names)
+    .replace(TRANSPOSE, '^{T}')
+    .replace(ADJOINT, () => {
+      matrices.push({ kind: 'symbol', name: DAGGER })
+      return `^{${PLACEHOLDER(matrices.length - 1)}}`
+    })
+  text = text.replace(MATRIX, (_, kind: string, body: string) => {
     const rows = body
       .split(/\\\\/)
       .map((row) => row.trim())
@@ -186,11 +193,6 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
   text = text.replace(/\\infty(?![a-zA-Z])/g, () => {
     matrices.push({ kind: 'infinity', sign: 1 })
     return ` {${PLACEHOLDER(matrices.length - 1)}} `
-  })
-  text = text.replace(TRANSPOSE, '^{T}')
-  text = text.replace(ADJOINT, () => {
-    matrices.push({ kind: 'symbol', name: DAGGER })
-    return `^{${PLACEHOLDER(matrices.length - 1)}}`
   })
   // `\det A`, `\det\begin{pmatrix}…\end{pmatrix}` and `\operatorname{tr} A` of a matrix written out or named; those in brackets are read already.
   text = text.replace(MATRIX_FUNCTION, (_, fn: string, operand: string, power: string | undefined) => {
@@ -323,8 +325,14 @@ export function matrixNames(texts: readonly string[]): Map<string, Tree> {
       for (const side of statement.sides.slice(1)) {
         try {
           const read = readSymbolic(side.text.trim(), found)
-          if (read.sides.length === 1 && read.relations.length === 0 && hasMatrix(read.sides[0])) {
+          if (read.sides.length !== 1 || read.relations.length > 0) continue
+          if (hasMatrix(read.sides[0])) {
             found.set(symbolName(name), read.sides[0])
+            break
+          }
+          // `A = 3` names a number now; `A = PDP^{-1}` may still be a matrix, of matrices not named here.
+          if (!read.symbols.some((each) => /^(?:[A-Z]|\\mathbf)/.test(each))) {
+            found.delete(symbolName(name))
             break
           }
         } catch (error) {
