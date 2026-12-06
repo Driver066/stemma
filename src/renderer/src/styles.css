@@ -3314,6 +3314,17 @@ button.link-preview-title:hover { color: var(--accent); }
   border-color: var(--accent);
 }
 
+/*
+ * pdf.js sizes a page for a content box, as it does the layers over it. With
+ * the app's border boxes the page's border ate into it, so the canvas, and
+ * the pen's strokes drawn on it, came out smaller than the layers: a stroke
+ * sat up and to the left of its mark's frame, and selectable text drifted
+ * off the text shown.
+ */
+.pdf-panel .pdfViewer .page {
+  box-sizing: content-box;
+}
+
 /* While a marking tool is picked, the page takes the pen rather than selecting. */
 .pdf-panel[data-tool='ink'] .pdf-container {
   cursor: crosshair;
