@@ -1,0 +1,51 @@
+# Math and snippets
+
+## Writing math
+
+`$...$` is inline math and `$$...$$` is display math on lines of its own, both typeset by KaTeX.
+
+- In Live Preview, math shows its source while the cursor is in it and the typeset result when the cursor leaves.
+- With the cursor in inline math, a typeset preview floats above it; when editing display math in a callout, the preview is below.
+- The source of math is colored by its structure: commands, brackets, sub- and superscripts and numbers each have a color, so unmatched brackets stand out.
+- Typing `\` in math offers LaTeX commands; commands such as `\frac` come with their braces and Tab stops.
+- Display math indented under a list item is shown indented with the item.
+
+## Snippets
+
+Snippets are abbreviations that expand as you type, as in Obsidian's LaTeX Suite plugin. Some common ones:
+
+| Where | Type | Get |
+| --- | --- | --- |
+| Text | `mk` | Inline math `$□$`, with the box selected: type to replace it |
+| Text, on a line of its own | `dm` | Display math |
+| Math | `sr` / `cb` | `^{2}` / `^{3}` |
+| Math | `//` | `\frac{}{}`; Tab goes from the numerator to the denominator |
+| Math | `a/` | The `a` before it as the numerator: `\frac{a}{}` |
+| Math | `@a`, `@b`, `@t` | `\alpha`, `\beta`, `\theta` |
+| Math | `xvec`, `xhat`, `xdot` | `\vec{x}`, `\hat{x}`, `\dot{x}` |
+| Math | `sq` | `\sqrt{}` |
+| Math | `->`, `=>`, `xx`, `ooo` | `\to`, `\implies`, `\times`, `\infty` |
+| Math | `RR`, `NN`, `ZZ` | `\mathbb{R}` and so on |
+| Display math | `pmat`, `cases`, `align` | Matrices, cases, aligned equations |
+
+Every snippet is in the list under Settings > Math, which you can search.
+
+## Tab stops
+
+- Tab: on to the next blank of a snippet, or out of the brackets and the math.
+- Shift+Tab: back to the blank before.
+- In matrices and aligned environments: Tab to the next cell, Enter for a new row, Shift+Enter out of the environment.
+- With part of the math selected, typing a character such as `/` or `(` wraps the selection.
+
+## Your own snippets
+
+Under Settings > Math you can:
+
+- write snippets of your own, in LaTeX Suite's format, with regular expressions and replacement functions;
+- import them from Obsidian LaTeX Suite's `data.json`, with its switches (automatic fractions, automatic big brackets and so on);
+- turn off Use the snippets that come with Stemma, to use only your own;
+- turn off Use math snippets, to expand none.
+
+## Definitions in math
+
+`:=` means a definition. It shows as ≔, also in exported PDF and LaTeX, and [Checking working](08-checking.md) reads it.

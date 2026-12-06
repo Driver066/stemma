@@ -1,0 +1,26 @@
+# LaTeX
+
+## 编译 .tex
+
+打开 `.tex` 文件，按 Cmd/Ctrl+Enter 或点标签栏的编译按钮。PDF 在右边分栏打开；之后每次保存都会自动重新编译，PDF 停在原来的位置。
+
+- 电脑上要装 LaTeX：latexmk（随 MacTeX、TeX Live 安装）或 Tectonic（`brew install tectonic`）。用哪个在「设置 > LaTeX」里选。
+- 文件开头写 `% !TeX program = xelatex` 指定引擎，`% !TeX root = main.tex` 指定主文件。
+- 错误和警告标在对应的行上，下方面板的「LaTeX」里列出全部。
+- 菜单栏的 LaTeX 菜单里有引擎、常用环境、文档模板和文档。
+- 「设置 > LaTeX」里可以关掉「保存时重新编译」。
+
+> [!info] 文件名
+> 用 pdfLaTeX 时，`.tex` 文件名最好只用英文字母和数字。中文文档用 XeLaTeX 和 ctex。
+
+## SyncTeX 双向跳转
+
+- 源码到 PDF：光标放在某一行，按 Cmd/Ctrl+Opt/Alt+J，或点编译按钮旁边的按钮，PDF 里标出对应的位置。
+- PDF 到源码：在 PDF 上按住 Cmd/Ctrl 点一处，跳回源码里对应的那一行。
+
+## 把笔记导出为 LaTeX
+
+- 「文件 > 导出为 LaTeX」：在笔记旁边生成同名的 `.tex` 并打开，可以接着改、接着编译。
+- 「文件 > 导出为 LaTeX 并编译 PDF」：导出后马上编译，PDF 在笔记旁边打开；出错时下方面板列出问题。
+
+「设置 > LaTeX」里可以编辑导出方案：文档类、导言区、引擎、每级标题用什么命令、标题编号、块公式和代码块怎么写、每种 callout 变成什么环境。自带英文 article 和用 ctex + XeLaTeX 的中文方案两个；笔记里有中文而方案不支持中文时，自动换成中文方案。

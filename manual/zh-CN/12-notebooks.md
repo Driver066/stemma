@@ -1,0 +1,32 @@
+# Notebook
+
+`.ipynb` 文件以单元格的形式打开，在 Jupyter 内核里运行，保存的格式和 Jupyter 写的一样。
+
+> [!warning] 需要 ipykernel
+> 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。
+
+## 运行
+
+- Shift+Enter 运行当前单元格并跳到下一格；Cmd/Ctrl+Enter 运行后留在原处；Opt/Alt+Enter 运行后在下面加一格。
+- 工具栏有「全部运行」「中断」「重启」「清除输出」，还有加代码格、加 Markdown 格、上移、下移、删除。重启会清空内核里的变量。
+- 有 `input()` 的单元格会在下方出现输入框。
+- 输出可以是文字、图片、表格、HTML 和 Markdown。
+
+## 内核
+
+点工具栏上的内核名，可以给这个笔记本换一个已安装的内核（写进笔记本里），或者换一个 Python（只记在这台电脑上）。
+
+## 按键
+
+和 Jupyter 一样：Esc 进入命令模式，回车回到编辑。
+
+| 命令模式下 | 作用 |
+| --- | --- |
+| `A` / `B` | 在上方 / 下方加一格 |
+| `M` / `Y` | 改成 Markdown / 代码 |
+| `DD` | 删除这一格 |
+| `II` | 中断内核 |
+| `00` | 重启内核 |
+| 上下方向键 | 换到上一格 / 下一格 |
+
+Markdown 单元格和笔记一样排版公式和 callout。

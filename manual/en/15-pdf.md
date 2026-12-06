@@ -1,0 +1,33 @@
+# PDF
+
+## Reading PDFs
+
+Click a PDF in the file tree to open it in a tab.
+
+- Cmd/Ctrl+F searches its text.
+- Type a page number in the toolbar to go there; the toolbar zooms too.
+- Web links in the PDF open in the built-in browser; links inside the document (such as its contents) go to their page.
+- Drag the PDF's tab beside a note to write on the left and read on the right.
+
+## Marking PDFs
+
+The toolbar has a highlighter and a pen:
+
+- Drag the highlighter over text to highlight it; draw freely with the pen.
+- Marks are saved in the PDF file, so other PDF readers show them too.
+- Select a mark and press the bin to delete it.
+
+## Exporting a note to PDF
+
+Open a note and choose File > Export to PDF…. The dialog shows the pages as you change its options:
+
+- paper size, orientation, scale and margins;
+- font, text size and line spacing, and CSS of your own;
+- headers and footers: `{title}` the file name, `{page}` the page, `{pages}` the number of pages, `{date}` the date, split into left, middle and right by `|`;
+- new pages at `---` rules (a line with only `\newpage` always starts one);
+- PDF bookmarks from the headings;
+- whether the file name is the title, and whether the properties show below it.
+
+The options are remembered for next time. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
+
+For a PDF typeset by LaTeX, use [Export to LaTeX and Build PDF](14-latex.md#exporting-a-note-to-latex).

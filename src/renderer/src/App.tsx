@@ -51,6 +51,9 @@ import { plotAtCursor } from './formulas/plot'
 import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs } from './browser/tabs'
+import { ManualView } from './components/ManualView'
+import { requestChapter } from './manual/manual'
+import type { ManualRequest } from './manual/manual'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -239,6 +242,14 @@ export function App() {
   /** File History, open on the file in front (or none): undefined while closed. */
   const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
   const closeExport = useCallback(() => setExporting(null), [])
+  /** Whether the manual shows in place of the welcome page, while no folder is open. */
+  const [manualAlone, setManualAlone] = useState(false)
+  /** Opens the manual: in a tab, or without a folder in place of the welcome page. */
+  const openManual = useCallback((request?: ManualRequest) => {
+    if (request) requestChapter(request)
+    if (workspaceRef.current) workspaceRef.current.openManual()
+    else setManualAlone(true)
+  }, [])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
@@ -334,6 +345,11 @@ export function App() {
     },
     []
   )
+
+  // A folder opened from the manual's page leaves the page.
+  useEffect(() => {
+    if (workspace) setManualAlone(false)
+  }, [workspace])
 
   // The sandbox opens on its guide to itself, once the folder's tabs are there.
   useEffect(() => {
@@ -462,6 +478,9 @@ export function App() {
           })
           break
         }
+        case 'open-manual':
+          openManual()
+          break
         case 'docs-open': {
           // The documentation of the language in front, or the panel as it is.
           const path = workspaceRef.current?.activeFile() ?? null
@@ -492,7 +511,7 @@ export function App() {
     // The menu bar's commands, and the same commands from the editor's context menu.
     const stops = [window.stemma.onMenuCommand(handle), pageCommands.subscribe(handle)]
     return () => stops.forEach((stop) => stop())
-  }, [openFolder, showSidebarView])
+  }, [openFolder, showSidebarView, openManual])
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
 
@@ -568,7 +587,12 @@ export function App() {
           {toast}
         </div>
       )}
-      {ready && !workspace && (
+      {ready && !workspace && manualAlone && (
+        <main className="manual-standalone">
+          <ManualView onClose={() => setManualAlone(false)} />
+        </main>
+      )}
+      {ready && !workspace && !manualAlone && (
         <main className="welcome">
           <h1>Stemma</h1>
           <p className="muted">{t('welcome.tagline')}</p>
@@ -644,7 +668,7 @@ export function App() {
           </main>
         </div>
       )}
-      {workspace && <StatusBar activePath={activePath} />}
+      <StatusBar activePath={workspace ? activePath : null} onOpenManual={() => openManual()} />
       <CommandPromptDialog />
       <SymbolPicker />
     </div>

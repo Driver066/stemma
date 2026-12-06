@@ -10,6 +10,8 @@ Stemma is a local-first editor for math, physics, and programming coursework. It
 
 File > Open Sandbox opens a temporary folder of samples, with a folder for each feature, such as math and snippets, callouts, running code or LaTeX, and in each a guide to what to try and files to try it on. It comes in English and in Chinese, after the language of the interface, and is deleted, with everything changed in it, when you leave it, open another folder or quit. The samples are in [sandbox/](sandbox/README.md).
 
+To look something up without leaving your own folder, Manual at the left of the status bar (or Help > Stemma Manual, F1) opens the manual in a tab: a chapter for each part of the app, which can be searched, in the language of the interface. It works before a folder is open too. Its chapters are in [manual/](manual/README.md).
+
 ## Why
 
 Two things slow down STEM work again and again:
