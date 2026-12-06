@@ -10,14 +10,17 @@ export interface SymbolChoice {
   multiple: boolean
   /** A point asked for too, as written at first: the one a series is about. */
   point?: string
-  /** Called once, with the symbols chosen and the point, or null when the choice is cancelled. */
-  done(chosen: string[] | null, point?: string): void
+  /** The bounds of a definite integral asked for too, as written at first. */
+  bounds?: [string, string]
+  /** Called once, with the symbols chosen, the point and the bounds, or null when the choice is cancelled. */
+  done(chosen: string[] | null, point?: string, bounds?: [string, string]): void
 }
 
-/** What was chosen: the symbols, and the point when one was asked for. */
+/** What was chosen: the symbols, and the point or the bounds when they were asked for. */
 export interface Chosen {
   symbols: string[]
   point?: string
+  bounds?: [string, string]
 }
 
 let current: SymbolChoice | null = null
@@ -35,11 +38,11 @@ export function pickSymbols(choice: Omit<SymbolChoice, 'done'>): Promise<Chosen 
     let settled = false
     set({
       ...choice,
-      done: (chosen, point) => {
+      done: (chosen, point, bounds) => {
         if (settled) return
         settled = true
         set(null)
-        resolve(chosen ? { symbols: chosen, ...(point !== undefined ? { point } : {}) } : null)
+        resolve(chosen ? { symbols: chosen, ...(point !== undefined ? { point } : {}), ...(bounds !== undefined ? { bounds } : {}) } : null)
       }
     })
   })

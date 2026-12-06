@@ -99,6 +99,58 @@ describe('planning a symbolic command', () => {
     expect(textOf(plan('integrate', 'x e^x').write({ ok: true, latex: 'e^{x}' }, ['x']))).toBe(',\\quad \\int x e^x\\,dx = e^{x} + C')
   })
 
+  it('asks for the bounds of a definite integral and writes them', () => {
+    const definite = plan('definite', 'x^2 + 1')
+    expect(definite.op).toBe('integrate')
+    expect(definite.asksBounds).toBe(true)
+    expect(definite.choose).toEqual({ symbols: ['x'], chosen: ['x'], multiple: false })
+    expect(textOf(definite.write({ ok: true, latex: '\\frac{4}{3}' }, ['x'], ['0', '1']))).toBe(',\\quad \\int_{0}^{1} \\left(x^2 + 1\\right)\\,dx = \\frac{4}{3}')
+    // With no closed form, the decimal SymPy works out.
+    expect(textOf(plan('definite', 'x^x').write({ ok: true, latex: '0.7834305107', approx: true }, ['x'], ['0', '1']))).toBe(
+      ',\\quad \\int_{0}^{1} x^x\\,dx \\approx 0.7834305107'
+    )
+    expect(textOf(plan('definite', 'f(t) = t^2').write({ ok: true, latex: '9' }, ['t'], ['0', '3']))).toBe(',\\quad \\int_{0}^{3} f(t)\\,dt = 9')
+    // A constant is integrated by x.
+    expect(plan('definite', '5').choose).toEqual({ symbols: ['x'], chosen: ['x'], multiple: false })
+    // An integral written with no bounds: its integrand and variable, between the bounds given.
+    const written = plan('definite', '\\int t e^{-t}\\, dt')
+    expect(written.choose?.chosen).toEqual(['t'])
+    expect(written.exprs[0]).toEqual(side('t e^{-t}'))
+    expect(textOf(written.write({ ok: true, latex: '1' }, ['t'], ['0', '\\infty']))).toBe(',\\quad \\int_{0}^{\\infty} t e^{-t}\\,dt = 1')
+    // By the variable written, though the integrand has none of it.
+    expect(plan('definite', '\\int a\\,dt').choose).toEqual({ symbols: ['t', 'a'], chosen: ['t'], multiple: false })
+  })
+
+  it('works out what is written as an integral or a derivative instead of taking it again', () => {
+    const definite = plan('integrate', 'A = \\int_0^1 x^2\\, dx')
+    expect(definite.op).toBe('integrate')
+    expect(definite.choose).toBeNull()
+    expect(definite.vars([])).toEqual([])
+    expect(definite.write({ ok: true, latex: '\\frac{1}{3}' }, [])).toEqual({ text: ' = \\frac{1}{3}', where: 'cursor' })
+    expect(textOf(plan('definite', '\\int_0^\\infty e^{-x^2}\\,dx').write({ ok: true, latex: '\\frac{\\sqrt{\\pi}}{2}' }, []))).toBe(' = \\frac{\\sqrt{\\pi}}{2}')
+    expect(textOf(plan('integrate', '\\int_0^1 x^x\\,dx').write({ ok: true, latex: '0.7834305107', approx: true }, []))).toBe(' \\approx 0.7834305107')
+    // With no bounds, the constant.
+    expect(textOf(plan('integrate', '\\int x \\cos x\\,dx').write({ ok: true, latex: 'x \\sin x + \\cos x' }, []))).toBe(' = x \\sin x + \\cos x + C')
+    // After `=`, only the answer; a decimal worked out numerically takes the place of the `=` with \approx.
+    expect(textOf(plan('integrate', '\\int_0^1 x\\,dx =').write({ ok: true, latex: '\\frac{1}{2}' }, []))).toBe(' \\frac{1}{2}')
+    expect(plan('integrate', '\\int_0^1 x^x\\,dx = ').write({ ok: true, latex: '0.7834305107', approx: true }, [])).toEqual({
+      text: ' \\approx 0.7834305107',
+      where: 'cursor',
+      remove: 3
+    })
+    // Math that only has an integral or a derivative in it is still integrated or differentiated.
+    expect(plan('integrate', 'x + \\int_0^1 t\\,dt').choose?.chosen).toEqual(['x'])
+    expect(plan('diff', 'x + \\frac{d}{dx}\\left(x^2\\right)').op).toBe('diff')
+    const derivative = plan('diff', '\\frac{d}{dx}\\left(x^3\\right)')
+    expect(derivative.op).toBe('simplify')
+    expect(derivative.choose).toBeNull()
+    expect(textOf(derivative.write({ ok: true, latex: '3 x^{2}' }, []))).toBe(' = 3 x^{2}')
+  })
+
+  it('integrates a sum in brackets', () => {
+    expect(textOf(plan('integrate', 'x^2 + 1').write({ ok: true, latex: 'x' }, ['x']))).toBe(',\\quad \\int \\left(x^2 + 1\\right)\\,dx = x + C')
+  })
+
   it('solves every equation of the formula, for the unknowns chosen', () => {
     const solve = plan('solve', '', 'T - m g = m a, \\quad M g - T = M a')
     expect(solve.exprs).toHaveLength(2)
@@ -235,6 +287,25 @@ describe('working out with SymPy', () => {
     expect(await latex({ op: 'simplify', exprs: [side('\\sqrt[3]{-8}')] })).toBe('-2')
     // Decimals in, decimals out.
     expect(await latex({ op: 'simplify', exprs: [side('\\frac12 \\cdot 9.8 \\cdot 2^2')] })).toBe('19.6')
+  }, 60_000)
+
+  it('works out definite and improper integrals, numerically when there is no closed form', async () => {
+    const x = symbolTree('x')
+    expect(await latex({ op: 'integrate', exprs: [side('x^2 + 1')], vars: [x], lower: side('0'), upper: side('1') })).toBe('\\frac{4}{3}')
+    expect(await latex({ op: 'integrate', exprs: [side('e^{-x}')], vars: [x], lower: side('0'), upper: { kind: 'infinity', sign: 1 } })).toBe('1')
+    expect(await latex({ op: 'integrate', exprs: [side('\\sin x')], vars: [x], lower: side('0'), upper: side('\\pi') })).toBe('2')
+    // The integrals written are worked out.
+    expect(await latex({ op: 'integrate', exprs: [side('\\int_0^1 x^2\\, dx')] })).toBe('\\frac{1}{3}')
+    expect(await latex({ op: 'integrate', exprs: [side('\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx')] })).toBe('\\sqrt{\\pi}')
+    expect(await latex({ op: 'integrate', exprs: [side('\\int x\\cos x\\,dx')] })).toBe('x \\sin x + \\cos x')
+    // x^x has no closed form: its value.
+    const numeric = await ask({ op: 'integrate', exprs: [side('x^x')], vars: [x], lower: side('0'), upper: side('1') })
+    expect(numeric).toMatchObject({ ok: true, approx: true })
+    expect(Number((numeric as { latex: string }).latex)).toBeCloseTo(0.7834305107, 9)
+    const written = await ask({ op: 'integrate', exprs: [side('\\int_0^1 x^x\\,dx')] })
+    expect(written).toMatchObject({ ok: true, approx: true })
+    // With a symbol left, no number: SymPy cannot.
+    expect(await ask({ op: 'integrate', exprs: [side('x^{a x}')], vars: [x], lower: side('0'), upper: side('1') })).toMatchObject({ ok: false, unsupported: 'integral' })
   }, 60_000)
 
   it('solves equations and systems', async () => {

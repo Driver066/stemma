@@ -23,5 +23,6 @@ Work Out Result (Cmd/Ctrl+Shift+E, in Edit and in Markdown > Math) works out the
 2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. At the end of an equation, it checks whether both sides are equal and their units agree.
 4. See the last two sections of [[Calculation practice]]: a unit given alone as `$[M] = \mathrm{kg}$`, a chain, a `:=` definition and a `\approx` value all count as values. By default only the values of the same section and of what comes before the first heading are used; Values to use under Settings > Math can make it the whole file. The step check and symbolic math take values the same way.
+5. See "Exact or decimal" in [[Calculation practice]]: math of whole numbers and fractions gives an exact fraction after `=`, as $\frac{11}{3}$, and the decimal after `\approx`, $3.667$. With decimals, units or symbols given values, the answer is always a decimal.
 
-It understands numbers, symbols, quantities with units such as `9.8\,\mathrm{m/s^2}`, + − × ÷, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers.
+It understands numbers, symbols, quantities with units such as `9.8\,\mathrm{m/s^2}`, + − × ÷, fractions, roots, powers, the usual functions and definite integrals. Math with derivatives, indefinite integrals or sums cannot be worked out with numbers.

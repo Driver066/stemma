@@ -44,6 +44,9 @@ export interface SymbolicRequest {
   complex?: string[]
   /** The point a series is taken about. */
   point?: Tree
+  /** The bounds of a definite integral. */
+  lower?: Tree
+  upper?: Tree
   /** Work modulo this number: in F_p for a prime p. */
   modulus?: number
   /**
@@ -65,6 +68,8 @@ export type SymbolicAnswer =
       eigen?: [string, number, string[]][]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null
+      /** Whether `latex` is a decimal worked out numerically, as of an integral with no closed form. */
+      approx?: boolean
       /** The order of a Galois group, whose name is `latex`. */
       order?: number
       /** Equations of motion, each its two sides in LaTeX: Lagrange's, or Hamilton's. */
@@ -116,6 +121,11 @@ export function readSymbolic(latex: string): SymbolicMath {
     return ` ${PLACEHOLDER(matrices.length - 1)} `
   })
   text = numberTheory(text, matrices)
+  // `\infty`, as the limit of an improper integral `\int_0^\infty`: the parser does not read it.
+  text = text.replace(/\\infty(?![a-zA-Z])/g, () => {
+    matrices.push({ kind: 'infinity', sign: 1 })
+    return ` {${PLACEHOLDER(matrices.length - 1)}} `
+  })
   // `\det A` and `\det(A)` of a matrix written out.
   const determinants = new Set<number>()
   text = text.replace(/\\det\s*(?:\\left\s*)?\(?\s*\\Xi_\{(99\d\d)\}\s*(?:\\right\s*)?\)?/g, (_, number: string) => {

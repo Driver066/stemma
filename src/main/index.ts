@@ -1071,6 +1071,7 @@ function buildMenu(): Menu {
             { type: 'separator' },
             { label: t('menu.symbolic.diff'), click: () => sendMenuCommand('symbolic-diff') },
             { label: t('menu.symbolic.integrate'), click: () => sendMenuCommand('symbolic-integrate') },
+            { label: t('menu.symbolic.definite'), click: () => sendMenuCommand('symbolic-definite') },
             { label: t('menu.symbolic.series'), click: () => sendMenuCommand('symbolic-series') },
             { label: t('menu.symbolic.solve'), click: () => sendMenuCommand('symbolic-solve') },
             { type: 'separator' },

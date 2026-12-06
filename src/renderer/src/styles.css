@@ -4855,6 +4855,20 @@ button.link-preview-title:hover { color: var(--accent); }
   outline-offset: -1px;
 }
 
+.symbol-picker-bounds {
+  display: flex;
+  gap: 12px;
+}
+
+.symbol-picker-bounds .symbol-picker-point {
+  flex: 1;
+  min-width: 0;
+}
+
+.symbol-picker-bounds input {
+  min-width: 0;
+}
+
 /* ---- Manual ------------------------------------------------------------- */
 
 .status-manual {

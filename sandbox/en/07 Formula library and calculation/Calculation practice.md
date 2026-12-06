@@ -44,3 +44,10 @@ The $M$ of the section above cannot be used in this one: Values to use under Set
 
 $M k =$
 
+## Exact or decimal
+
+With whole numbers and fractions only, `=` gives an exact fraction and `\approx` the decimal. Put the cursor at the end of each line below and press Cmd/Ctrl+Shift+E:
+
+$\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =$
+
+$\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx \approx$

@@ -45,11 +45,13 @@ Work Out Result (Cmd/Ctrl+Shift+E, in the Edit menu, in Markdown > Math and on a
 2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. With the cursor at the end of a whole equation, it checks that both sides are equal and that their units agree.
 
+Exact or decimal: math of whole numbers and fractions only (no decimals, no units and no symbols given values earlier) gives an exact fraction, so `\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =` gives $\frac{11}{3}$; end it with `\approx` instead for the decimal, $3.667$. With decimals, units or symbols given values, the result is always a decimal, to four significant figures. What is not a fraction, as $\sqrt{2}$ or $\pi$, is given as a decimal too: Simplify in [Symbolic math](09-symbolic.md) keeps roots and $\pi$ exact.
+
 Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
 
 Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule.
 
-It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
+It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions and definite integrals. Math with derivatives, indefinite integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
 
 ## See also
 

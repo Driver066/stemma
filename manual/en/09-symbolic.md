@@ -10,11 +10,12 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 
 | Command | Keys | Does |
 | --- | --- | --- |
-| Simplify | Cmd/Ctrl+Opt/Alt+E | Simplifies, and works out derivatives and integrals written out |
+| Simplify | Cmd/Ctrl+Opt/Alt+E | Simplifies, and works out derivatives, integrals and limits written out |
 | Expand | | Multiplies out products and powers |
 | Factor | | Splits into factors |
 | Differentiate… | | Asks for the variable; with one variable it just works it out |
 | Integrate… | | Asks for the variable; indefinite integrals get $+ C$ |
+| Definite Integral… | | Asks for the variable and the bounds (as `0`, `\pi` or `\infty`) and writes $\int_a^b \dots\,dx = …$; with no closed form, the value as a decimal after $\approx$ |
 | Series Expansion… | | Asks for the variable and the point, as `0`, `1`, `i` or `\infty`; writes the Taylor or Laurent series there in powers of $z - a$, to the third term that is not zero, with $O(\dots)$ |
 | Solve… | | Solves every equation in the math together; pick the unknowns in the window and press Enter |
 | Eigenvalues and Eigenvectors | | Of the matrix in the math at the cursor |
@@ -29,6 +30,8 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 
 - Simplify, Expand and Factor: with the cursor after the math, the result follows as `= …`; when an `=` is already there, only the result is added.
 - After $y = …$ or $f(x) = …$, a derivative is written as $\frac{dy}{dx} = …$ or $f'(x) = …$.
+- Math written as an integral or a derivative already, as `\int_0^1 x^2\,dx` or `\frac{d}{dx}(x^3)`, is worked out by Integrate, Definite Integral and Differentiate, not taken again. Definite Integral of an indefinite integral `\int f\,dx` asks only for the bounds.
+- With part of a formula selected, a command works on the selection alone: Solve solves the equations selected. When the selection is part of a side, as $(a+b)^2$ of $(a+b)^2 + c$, the result goes after the formula, not in the middle of it.
 - Solve: for display math the results go in new math below; for inline math they follow in the same math after $\Rightarrow$.
 - Math with decimals gets decimal results; with only whole numbers and fractions, results are exact fractions and roots.
 

@@ -21,6 +21,7 @@ const PICK_TITLES: Partial<Record<SymbolicCommand, MessageKey>> = {
   solve: 'symbolic.pick.solve',
   diff: 'symbolic.pick.diff',
   integrate: 'symbolic.pick.integrate',
+  definite: 'symbolic.pick.definite',
   series: 'symbolic.pick.series',
   lagrange: 'symbolic.pick.coordinates',
   hamilton: 'symbolic.pick.coordinates'
@@ -45,14 +46,21 @@ interface Target {
   /** The text from the formula's start to the cursor, and all of it. */
   before: string
   whole: string
+  /** What is selected in the formula, when something is: the command works on that alone. */
+  selected?: string
 }
 
 function targetOf(state: EditorState): Target | null {
-  const pos = state.selection.main.head
-  const math = contextAt(state, pos).math
+  const { head, from, to, empty } = state.selection.main
+  const math = contextAt(state, head).math ?? (empty ? null : contextAt(state, head === from ? to : from).math)
   if (!math) return null
   const unquote = (text: string): string => text.replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n')
-  return { math, pos, before: unquote(state.sliceDoc(math.from, pos)), whole: unquote(state.sliceDoc(math.from, math.to)) }
+  const whole = unquote(state.sliceDoc(math.from, math.to))
+  // A selection in the formula: the answer is written after it.
+  const selected = !empty && from >= math.from && to <= math.to ? unquote(state.sliceDoc(from, to)) : ''
+  if (selected.trim() !== '') return { math, pos: to, before: unquote(state.sliceDoc(math.from, to)), whole, selected }
+  if (head < math.from || head > math.to) return null
+  return { math, pos: head, before: unquote(state.sliceDoc(math.from, head)), whole }
 }
 
 function planMessage(error: PlanError): string {
@@ -80,9 +88,10 @@ function planMessage(error: PlanError): string {
 function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
   if (writing.where === 'cursor') {
     const at = target.pos - (writing.back ?? 0)
+    const from = at - (writing.remove ?? 0)
     return {
-      changes: { from: at, insert: writing.text },
-      selection: EditorSelection.cursor(at + writing.text.length),
+      changes: { from, to: at, insert: writing.text },
+      selection: EditorSelection.cursor(from + writing.text.length),
       scrollIntoView: true,
       userEvent: 'input.symbolic'
     }
@@ -112,6 +121,24 @@ function writeChange(state: EditorState, target: Target, writing: Writing): Tran
   }
 }
 
+/** What begins or ends a side: a relation, a separator, or the formula's end. */
+const SIDE_ENDS = String.raw`=|\\approx|\\equiv|<|>|\\(?:le|ge|leq|geq|ne|neq|Rightarrow|implies|q?quad)(?![a-zA-Z])|,|;|\\\\|&`
+
+/**
+ * What is written for a selection that is part of a side, as `(a + b)^2` of `(a + b)^2 + c`
+ * or of `c + (a + b)^2`: after the formula, with what was selected, since after the selection
+ * it would say what is not so.
+ */
+function afterSelection(writing: Writing, target: Target): Writing {
+  if (writing.where !== 'cursor' || writing.back || writing.remove) return writing
+  const rest = target.whole.slice(target.before.length)
+  const ahead = target.before.slice(0, target.before.length - (target.selected ?? '').length)
+  const wholeSide = new RegExp(String.raw`^\s*(?:$|${SIDE_ENDS})`).test(rest) && new RegExp(String.raw`(?:^|${SIDE_ENDS})\s*$`).test(ahead)
+  if (wholeSide) return writing
+  const text = writing.text.replace(/^,\\quad\s*/, '')
+  return { text: /^\s*(?:=|\\approx|\\equiv)/.test(text) ? `${(target.selected ?? '').trim()}${text}` : text, where: 'after' }
+}
+
 /**
  * Does a symbolic command on the math at the cursor of the note at `path`:
  * asks for a variable when one is to be chosen, asks SymPy, and writes the
@@ -136,24 +163,28 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     notify(t('symbolic.notInMath'))
     return
   }
-  const plan: Plan | PlanError = planSymbolic(command, found.before, found.whole)
+  // What is selected is the expression, or the equations, the command works on.
+  const plan: Plan | PlanError = found.selected !== undefined ? planSymbolic(command, found.selected, found.selected) : planSymbolic(command, found.before, found.whole)
   if ('error' in plan) {
     notify(planMessage(plan))
     return
   }
   let chosen = plan.choose?.chosen ?? []
   let pointText = '0'
-  if (plan.choose && (plan.choose.symbols.length > 1 || chosen.length === 0 || plan.asksPoint)) {
+  let bounds: [string, string] | undefined
+  if (plan.choose && (plan.choose.symbols.length > 1 || chosen.length === 0 || plan.asksPoint || plan.asksBounds)) {
     const picked = await pickSymbols({
       title: t(PICK_TITLES[command] ?? 'symbolic.pick.integrate'),
       symbols: plan.choose.symbols,
       chosen,
       multiple: plan.choose.multiple,
-      ...(plan.asksPoint ? { point: '0' } : {})
+      ...(plan.asksPoint ? { point: '0' } : {}),
+      ...(plan.asksBounds ? { bounds: ['', ''] as [string, string] } : {})
     })
     if (!picked || picked.symbols.length === 0) return
     chosen = picked.symbols
     pointText = picked.point ?? '0'
+    bounds = picked.bounds
   }
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars(chosen), positive }
   if (complex) request.complex = complexSymbols(plan.symbols).filter((name) => !positive.includes(name))
@@ -166,6 +197,18 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       if (!(error instanceof ParseError)) throw error
       notify(t('symbolic.unreadableNear', { near: pointText }))
       return
+    }
+  }
+  if (plan.asksBounds) {
+    if (!bounds) return
+    for (const [index, text] of bounds.entries()) {
+      try {
+        request[index === 0 ? 'lower' : 'upper'] = readPoint(text).point
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+        notify(t('symbolic.unreadableNear', { near: text }))
+        return
+      }
     }
   }
   notify(t('symbolic.working'))
@@ -188,15 +231,16 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     else notify(t('symbolic.failed', { error: answer.error ?? '' }))
     return
   }
-  const writing = plan.write(answer, chosen)
-  if ('error' in writing) {
+  const written = plan.write(answer, chosen, bounds)
+  if ('error' in written) {
     notify(t('symbolic.noSolution'))
     return
   }
+  const writing = found.selected !== undefined ? afterSelection(written, found) : written
   const changed = !editDocument(path, (state) => {
     const now = targetOf(state)
     // The note may have changed while SymPy worked.
-    if (!now || now.whole !== found.whole || now.pos !== found.pos || now.math.from !== found.math.from) {
+    if (!now || now.whole !== found.whole || now.pos !== found.pos || now.math.from !== found.math.from || now.selected !== found.selected) {
       notify(t('symbolic.changed'))
       return null
     }

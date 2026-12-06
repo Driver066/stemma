@@ -149,3 +149,50 @@ test('expands the math before the cursor in series', async () => {
   await picker.getByRole('button', { name: 'Work Out' }).click()
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\cos x = 1 - \\frac{x^{2}}{2} + \\frac{x^{4}}{24} + O\\left(x^{5}\\right)$')
 })
+
+test('works out a definite integral between the bounds given', async () => {
+  await openNote('Work\n\n$x^2 + 1$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-definite')
+  const picker = page.locator('.symbol-picker')
+  await expect(picker).toBeVisible()
+  // The variable is chosen already: the lower bound has the focus.
+  await page.keyboard.type('0')
+  await picker.getByRole('textbox', { name: 'To' }).fill('3')
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$x^2 + 1,\\quad \\int_{0}^{3} \\left(x^2 + 1\\right)\\,dx = 12$')
+})
+
+test('works out an integral that is written instead of integrating it again', async () => {
+  await openNote('Work\n\n$\\int_0^\\infty e^{-x}\\, dx$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-integrate')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\int_0^\\infty e^{-x}\\, dx = 1$')
+})
+
+test('works on what is selected in a formula, and writes after it what is part of a side', async () => {
+  await openNote('Work\n\n$y = (a + b)^2 + c$')
+  await page.keyboard.press('ArrowLeft')
+  // Select (a + b)^2, from its end back to its start.
+  for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowLeft')
+  for (let step = 0; step < 9; step++) await page.keyboard.press('Shift+ArrowLeft')
+  await command('symbolic-expand')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$y = (a + b)^2 + c \\quad\\Rightarrow\\quad (a + b)^2 = a^{2} + 2 a b + b^{2}$')
+})
+
+test('writes after the formula what is worked out of the last part of a side', async () => {
+  await openNote('Work\n\n$c + (a + b)^2$')
+  await page.keyboard.press('ArrowLeft')
+  for (let step = 0; step < 9; step++) await page.keyboard.press('Shift+ArrowLeft')
+  await command('symbolic-expand')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$c + (a + b)^2 \\quad\\Rightarrow\\quad (a + b)^2 = a^{2} + 2 a b + b^{2}$')
+})
+
+test('puts \\approx in place of the = before an integral worked out numerically', async () => {
+  await openNote('Work\n\n$\\int_0^1 x^x\\,dx =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-integrate')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/^Work\n\n\$\\int_0\^1 x\^x\\,dx \\approx 0\.78343051\d*\$$/)
+})

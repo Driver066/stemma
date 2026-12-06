@@ -15,17 +15,31 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
   useLocale()
   const [chosen, setChosen] = useState<string[]>(choice.chosen)
   const [point, setPoint] = useState(choice.point ?? '')
+  const [bounds, setBounds] = useState<[string, string]>(choice.bounds ?? ['', ''])
   const form = useRef<HTMLFormElement>(null)
   const asksPoint = choice.point !== undefined
-  // With a point to give too, a click chooses a symbol and Enter goes.
-  const goesAtOnce = !choice.multiple && !asksPoint
+  const asksBounds = choice.bounds !== undefined
+  const boundsGiven = !asksBounds || (bounds[0].trim() !== '' && bounds[1].trim() !== '')
+  // With a point or bounds to give too, a click chooses a symbol and Enter goes.
+  const goesAtOnce = !choice.multiple && !asksPoint && !asksBounds
   const finish = (names: string[]): void => {
     const picked = choice.symbols.filter((name) => names.includes(name))
-    if (asksPoint) choice.done(picked, point.trim() || '0')
+    if (asksBounds) {
+      if (!boundsGiven) {
+        form.current?.querySelector<HTMLInputElement>('.symbol-picker-bound input:placeholder-shown')?.focus()
+        return
+      }
+      choice.done(picked, undefined, [bounds[0].trim(), bounds[1].trim()])
+    } else if (asksPoint) choice.done(picked, point.trim() || '0')
     else choice.done(picked)
   }
 
   useEffect(() => {
+    // The lower bound takes the focus when there are bounds to give and the variable is known.
+    if (asksBounds && choice.chosen.length > 0) {
+      form.current?.querySelector<HTMLInputElement>('.symbol-picker-bound input')?.focus()
+      return
+    }
     // The first chosen symbol, or the first, takes the focus, so that Enter goes at once.
     const buttons = form.current?.querySelectorAll<HTMLButtonElement>('.symbol-picker-symbol')
     const first = [...(buttons ?? [])].find((button) => button.getAttribute('aria-pressed') === 'true') ?? buttons?.[0]
@@ -57,7 +71,10 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
             event.preventDefault()
             // With one to choose, Enter on a symbol chooses it.
             const name = (event.target as HTMLElement).dataset.symbol
-            if (!choice.multiple && name !== undefined) finish([name])
+            if (!choice.multiple && name !== undefined) {
+              setChosen([name])
+              finish([name])
+            }
             else form.current?.requestSubmit()
           }
         }}
@@ -93,12 +110,42 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
             />
           </label>
         )}
+        {asksBounds && (
+          <div className="symbol-picker-bounds">
+            {(['lower', 'upper'] as const).map((which, index) => (
+              <label key={which} className="symbol-picker-point symbol-picker-bound">
+                <span>{t(`symbolic.pick.${which}`)}</span>
+                <input
+                  type="text"
+                  value={bounds[index]}
+                  placeholder={index === 0 ? 'a' : 'b'}
+                  spellCheck={false}
+                  aria-label={t(`symbolic.pick.${which}`)}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setBounds((before) => (index === 0 ? [value, before[1]] : [before[0], value]))
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <div className="command-prompt-footer">
-          <span className="settings-hint">{t(choice.multiple ? 'symbolic.pick.hintMany' : asksPoint ? 'symbolic.pick.hintPoint' : 'symbolic.pick.hintOne')}</span>
+          <span className="settings-hint">
+            {t(
+              choice.multiple
+                ? 'symbolic.pick.hintMany'
+                : asksBounds
+                  ? 'symbolic.pick.hintBounds'
+                  : asksPoint
+                    ? 'symbolic.pick.hintPoint'
+                    : 'symbolic.pick.hintOne'
+            )}
+          </span>
           <button type="button" onClick={() => choice.done(null)}>
             {t('dialog.cancel')}
           </button>
-          <button type="submit" className="primary-button" disabled={chosen.length === 0}>
+          <button type="submit" className="primary-button" disabled={chosen.length === 0 || !boundsGiven}>
             {t('symbolic.pick.go')}
           </button>
         </div>

@@ -493,6 +493,7 @@ export function App() {
         case 'symbolic-factor':
         case 'symbolic-diff':
         case 'symbolic-integrate':
+        case 'symbolic-definite':
         case 'symbolic-series':
         case 'symbolic-solve':
         case 'symbolic-eigen':
