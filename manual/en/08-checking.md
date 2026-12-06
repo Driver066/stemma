@@ -12,6 +12,17 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - An orange mark means the step holds only sometimes, as $\sqrt{x^2} = x$ holds only for positive $x$. Click Assume positive to add $x > 0$ to the problem's givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 
+## Derivatives
+
+Derivatives in a step are worked out before it is checked, so Lagrangian and Hamiltonian working can be checked too:
+
+- `\frac{d}{dx}`, `\frac{d^2 y}{dt^2}` and partial derivatives `\frac{\partial L}{\partial \theta}`, taken of what the section wrote earlier, as `L = …`.
+- Dots are time derivatives: `\dot x`, `\ddot x`. Under `\frac{\partial}{\partial \dot\theta}`, $\theta$ and $\dot\theta$ count as separate variables; under `\frac{d}{dt}`, the derivative of $\theta$ is $\dot\theta$.
+- Coordinate unit vectors such as $\hat r$, $\hat\theta$, $\hat\phi$ are taken at right angles to each other.
+- A derivative is skipped when the note does not say enough to work it out, such as a function nothing defines or a unit vector that turns.
+
+Also read: `\hbar`, `\sin^{-1}` as arcsin, and units written as words, as `6.00\ \text{cm}`.
+
 ## Givens and definitions
 
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.

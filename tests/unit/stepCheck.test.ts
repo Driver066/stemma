@@ -313,3 +313,88 @@ describe('homework written by hand, typed in as it was written', () => {
     expect(checkMath(inline, cache)).toEqual(checkMath(inline))
   })
 })
+
+describe('physics working with derivatives, dots and units', () => {
+  const pendulum = ['L = \\frac12 m l^2 \\dot\\theta^2 + m g l\\cos\\theta']
+
+  it('works out partial and time derivatives in Lagrangian mechanics', () => {
+    expect(
+      marked(
+        items(
+          ...pendulum,
+          '\\frac{\\partial L}{\\partial \\dot\\theta} = m l^2 \\dot\\theta, \\qquad \\frac{\\partial L}{\\partial \\theta} = -m g l \\sin\\theta',
+          '\\frac{d}{dt}\\left(\\frac{\\partial L}{\\partial \\dot\\theta}\\right) = \\frac{d}{dt}\\left(m l^2\\dot\\theta\\right) = m l^2 \\ddot\\theta',
+          'T = \\frac12 (m_1 + m_2)\\dot x^2, \\quad V = -m_1 g x - m_2 g (l - x)',
+          'L_2 = T - V',
+          '\\frac{\\partial L_2}{\\partial x} = m_1 g - m_2 g',
+          '\\frac{d}{dt}\\left(m r^2 \\dot\\phi\\right) = 2 m r \\dot r \\dot\\phi + m r^2 \\ddot\\phi',
+          'E = \\frac12 m\\dot x^2 + \\frac12 k x^2',
+          '\\frac{dE}{dt} = m\\dot x\\ddot x + k x\\dot x = \\dot x(m\\ddot x + kx)',
+          'y = A\\cos(\\omega t)',
+          '\\frac{d^2y}{dt^2} = -A\\omega^2\\cos(\\omega t) = -\\omega^2 y'
+        )
+      ).filter((line) => !line.startsWith('definition'))
+    ).toEqual([])
+  })
+
+  const slips: string[][] = [
+    [...pendulum, '\\frac{\\partial L}{\\partial \\theta} = m g l \\sin\\theta'],
+    [...pendulum, '\\frac{\\partial L}{\\partial \\dot\\theta} = \\frac12 m l^2 \\dot\\theta'],
+    ['\\frac{d}{dt}\\left(m r^2 \\dot\\phi\\right) = m r \\dot r \\dot\\phi + m r^2 \\ddot\\phi'],
+    ['y = A\\cos(\\omega t)', '\\frac{d^2y}{dt^2} = -A\\omega\\cos(\\omega t)'],
+    ['E = \\frac12 m\\dot x^2 + \\frac12 k x^2', '\\frac{dE}{dt} = m\\dot x\\ddot x + k x'],
+    // Edison's polar coordinates, with a θ̇ too many.
+    [
+      '\\hat{\\boldsymbol{\\theta}} = -\\sin \\theta  \\hat{\\mathbf{x}} + \\cos \\theta  \\hat{\\mathbf{y}}',
+      '\\dot{\\hat{\\boldsymbol{\\theta}}} = -\\cos \\theta \\dot{\\theta} \\hat{\\mathbf{x}} - \\sin \\theta \\dot{\\theta} \\hat{\\mathbf{y}} = \\dot{\\theta}(-\\cos \\theta \\dot{\\theta}\\hat{\\mathbf{x}} - \\sin \\theta \\dot{\\theta} \\hat{\\mathbf{y}})'
+    ],
+    ['x = 6.00\\times10^{-3}\\ \\text{m} = 6.00\\ \\text{cm}'],
+    ['r = \\frac{1\\,\\mathrm{m}}{1\\,\\mathrm{cm}} = 10'],
+    ['\\theta = \\sin^{-1}(0.500) = \\frac{\\pi}{3}']
+  ]
+  for (const latex of slips) {
+    it(`marks the slip in ${latex.at(-1)}`, () => {
+      expect(checkMath(items(...latex)).filter((finding) => finding.kind !== 'definition')).toHaveLength(1)
+    })
+  }
+
+  it('takes what the section defined into derivatives, and keeps a velocity apart from its coordinate', () => {
+    expect(marked(items('\\ddot x = \\dot x', '\\frac{d}{dt}(t\\dot x + t^2) = \\dot x + t\\dot x + 2t'))).toEqual([])
+    expect(
+      marked(items('\\dot x = \\omega x', 'L = \\frac12 m\\dot x^2 + \\frac12 m\\omega^2 x^2', '\\frac{\\partial L}{\\partial x} = m\\omega^2 x')).filter(
+        (line) => !line.startsWith('definition')
+      )
+    ).toEqual([])
+  })
+
+  it('reads units written as words, and coordinate unit vectors at right angles', () => {
+    expect(
+      marked(
+        items(
+          '\\Delta y = \\frac{(6.00\\times10^{-7})(2.50)}{2.50\\times10^{-4}} = 6.00\\times10^{-3}\\ \\text{m} = 6.00\\ \\text{mm}',
+          'hf = (4.136\\times10^{-15}\\ \\text{eV s})(8.0\\times10^{13}\\ \\text{s}^{-1}) \\approx 0.331\\ \\text{eV}',
+          '\\hbar\\omega = \\frac{h}{2\\pi}\\omega = h f_0 \\cdot \\frac{\\omega}{2\\pi f_0}',
+          '\\theta_0 = \\sin^{-1}(0.5) = \\frac{\\pi}{6}',
+          '\\mathbf{v} = \\dot{r} \\hat{\\mathbf{r}} + r \\dot{\\theta} \\hat{\\boldsymbol{\\theta}}',
+          'v = |\\mathbf{v}| = \\sqrt{ \\left( \\dot{r} \\right) ^{2} + r^{2}\\left( \\dot{\\theta} \\right)^{2} }'
+        )
+      ).filter((line) => !line.startsWith('definition'))
+    ).toEqual([])
+  })
+
+  // What says too little to work a derivative out: each must be left alone.
+  const notSteps: [string, string[]][] = [
+    ['a unit vector that turns', ['\\frac{d}{dt}\\left(r \\hat r\\right) = \\dot r\\hat r + r\\dot\\theta\\hat\\theta']],
+    ['energies nothing gives', ['\\frac{\\partial}{\\partial q}(T - V) = -mg']],
+    ['an implicit derivative', ['\\frac{d}{dx}(x^2 + y^2) = 2x + 2y\\frac{dy}{dx}']],
+    ['a derivative named in words', ['\\frac{d}{dt}\\left(\\frac12 m v^2\\right) = m v a']],
+    ['a function of time written with brackets', ['\\frac{d}{dt} x(t)^2 = 2x(t)\\, v']],
+    ['a dot that means a derivative by x', ['\\dot y = 2x', '\\frac{d}{dx}(2\\dot y) = 2']],
+    ['a number with its unit in the head of the writer', ['E_2 = -\\frac{13.6}{4} = -3.40\\ \\text{eV}', '\\lambda = \\frac{1240}{0.331} \\approx 3.75\\times10^3\\ \\text{nm}']]
+  ]
+  for (const [name, latex] of notSteps) {
+    it(`leaves alone ${name}`, () => {
+      expect(marked(items(...latex)).filter((line) => !line.startsWith('definition'))).toEqual([])
+    })
+  }
+})
