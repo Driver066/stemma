@@ -56,3 +56,16 @@ y: absorbance
 unknown A: 0.150, 0.153, 0.149
 unknown B: 0.262
 ```
+
+## Column fractions by TLC
+
+```tlc
+solvent: 4:1 hexanes/EtOAc
+front: 4.5 cm
+crude: 3.6, 2.0, 0.4 streak
+co: 3.6, 2.0
+F12: 3.6
+F18: 3.6, 2.0 faint
+F25: 2.0
+stain: UV, then anisaldehyde
+```

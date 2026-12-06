@@ -8,18 +8,21 @@ import { calibrationScene, readCalibration } from '../../../shared/chemistry/cal
 import type { CalibrationFit } from '../../../shared/chemistry/calibration'
 import { formatSignificant, formatUncertain } from '../../../shared/formulas/significance'
 import { sceneSvg } from '../../../shared/plot/svg'
+import { readTlc, TLC_COLORS, tlcSvg } from '../../../shared/chemistry/tlc'
+import type { TlcPlate } from '../../../shared/chemistry/tlc'
 
 /**
  * The worked-out chemistry blocks of a note, as HTML, for the editor and
  * for print alike: a ```ice table solved for equilibrium, a ```reagents
- * table filled in, a ```calibration curve fitted and drawn.
+ * table filled in, a ```calibration curve fitted and drawn, a ```tlc plate
+ * drawn with the Rf of its spots.
  */
 
-export type ChemBlockKind = 'ice' | 'reagents' | 'calibration'
+export type ChemBlockKind = 'ice' | 'reagents' | 'calibration' | 'tlc'
 
 export function chemBlockKind(info: string): ChemBlockKind | null {
   const word = info.trim().split(/[\s{]/)[0].toLowerCase()
-  return word === 'ice' || word === 'reagents' || word === 'calibration' ? word : null
+  return word === 'ice' || word === 'reagents' || word === 'calibration' || word === 'tlc' ? word : null
 }
 
 const escape = (text: string): string =>
@@ -56,7 +59,8 @@ let t: Translate = (key) => key
 /** A block as HTML, its words in the language `translate` gives. */
 export function chemBlockHtml(kind: ChemBlockKind, source: string, translate: Translate): string {
   t = translate
-  const html = kind === 'ice' ? iceHtml(source) : kind === 'reagents' ? reagentsHtml(source) : calibrationHtml(source)
+  const html =
+    kind === 'ice' ? iceHtml(source) : kind === 'reagents' ? reagentsHtml(source) : kind === 'calibration' ? calibrationHtml(source) : tlcHtml(source)
   return `<div class="chem-block chem-${kind}">${html}</div>`
 }
 
@@ -331,4 +335,46 @@ function calibrationHtml(source: string): string {
   if (result.problem === 'too-few') return problem(t('calibration.tooFew'))
   if (result.problem === 'same-x') return problem(t('calibration.sameX'))
   return problem(t('calibration.badLine', { text: result.text ?? '' }))
+}
+
+// ---------------------------------------------------------------------------
+// TLC
+// ---------------------------------------------------------------------------
+
+function tlcPlate(plate: TlcPlate): string {
+  const svg = tlcSvg(plate, { origin: t('tlc.origin'), front: t('tlc.front') })
+  const caption = [
+    plate.solvent && `${escape(t('tlc.solvent'))}: ${escape(plate.solvent)}`,
+    plate.stain && `${escape(t('tlc.stain'))}: ${escape(plate.stain)}`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const rows = plate.lanes
+    .map((lane) => {
+      const spots = [...lane.spots]
+        .sort((a, b) => b.rf - a.rf)
+        .map((spot) => {
+          const swatch = `<span class="chem-tlc-swatch" style="background:${TLC_COLORS[spot.group % TLC_COLORS.length]}"></span>`
+          const notes = [spot.faint && t('tlc.faint'), spot.streak && t('tlc.streak')].filter(Boolean).join(', ')
+          return `${swatch}${spot.rf.toFixed(2)}${notes ? ` <span class="chem-muted">(${escape(notes)})</span>` : ''}`
+        })
+        .join('&emsp;')
+      return `<tr><td>${escape(lane.name)}</td><td>${spots || '<span class="chem-muted">—</span>'}</td></tr>`
+    })
+    .join('')
+  return [
+    `<figure class="chem-tlc-plate">${svg}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`,
+    `<table class="chem-table chem-tlc-table"><thead><tr><th>${escape(t('tlc.lane'))}</th><th>R<sub>f</sub></th></tr></thead><tbody>${rows}</tbody></table>`,
+    plate.front === null ? `<div class="chem-block-note">${escape(t('tlc.noFront'))}</div>` : ''
+  ].join('')
+}
+
+function tlcHtml(source: string): string {
+  if (source.trim() === '') return problem(t('tlc.hint'))
+  const result = readTlc(source)
+  if (result.kind === 'plate') return `<div class="chem-tlc-row">${tlcPlate(result.plate)}</div>`
+  if (result.problem === 'no-lanes') return problem(t('tlc.hint'))
+  if (result.problem === 'past-front') return problem(t('tlc.pastFront', { text: result.text ?? '' }))
+  if (result.problem === 'bad-front') return problem(t('tlc.badFront', { text: result.text ?? '' }))
+  return problem(t('tlc.badLine', { text: result.text ?? '' }))
 }

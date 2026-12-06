@@ -63,6 +63,24 @@ const ICONS: Record<Exclude<ElectronTool, null>, ReactNode> = {
       </text>
     </Glyph>
   ),
+  'orbital-s': (
+    <Glyph>
+      <circle cx="12" cy="12" r="7" {...STROKE} fill="currentColor" fillOpacity={0.15} />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+    </Glyph>
+  ),
+  'orbital-p': (
+    <Glyph>
+      <path d="M12 12C9 9 8.5 3 12 2.5 15.5 3 15 9 12 12Z" {...STROKE} fill="currentColor" fillOpacity={0.35} />
+      <path d="M12 12C9 15 8.5 21 12 21.5 15.5 21 15 15 12 12Z" {...STROKE} />
+    </Glyph>
+  ),
+  'orbital-sp3': (
+    <Glyph>
+      <path d="M8 14C11 9 17 5 20 7 22 10 18 14 8 14Z" {...STROKE} fill="currentColor" fillOpacity={0.35} />
+      <path d="M8 14C6.5 15.5 3.5 16.5 3.5 15 3.5 13.5 6.5 13.5 8 14Z" {...STROKE} />
+    </Glyph>
+  ),
   'arrow-2': (
     <Glyph>
       <path d="M4 18C5 8 15 5 19 11" {...STROKE} />
@@ -89,12 +107,30 @@ const TITLES: Record<Exclude<ElectronTool, null>, MessageKey> = {
   minus: 'electrons.minus',
   'partial-plus': 'electrons.partialPlus',
   'partial-minus': 'electrons.partialMinus',
+  'orbital-s': 'electrons.orbitalS',
+  'orbital-p': 'electrons.orbitalP',
+  'orbital-sp3': 'electrons.orbitalSp3',
   'arrow-2': 'electrons.arrow2',
   'arrow-1': 'electrons.arrow1',
   erase: 'electrons.erase'
 }
 
-const TOOLS: Exclude<ElectronTool, null>[] = ['pair', 'electron', 'plus', 'minus', 'partial-plus', 'partial-minus', 'arrow-2', 'arrow-1', 'erase']
+const TOOLS: (Exclude<ElectronTool, null> | null)[] = [
+  'pair',
+  'electron',
+  'plus',
+  'minus',
+  'partial-plus',
+  'partial-minus',
+  null,
+  'orbital-s',
+  'orbital-p',
+  'orbital-sp3',
+  null,
+  'arrow-2',
+  'arrow-1',
+  'erase'
+]
 
 export function ElectronToolbar(props: {
   settings: ElectronSettings
@@ -165,20 +201,24 @@ export function ElectronToolbar(props: {
           </Glyph>
         </button>
         <span className="electron-separator" />
-        {TOOLS.map((tool) => (
-          <button
-            key={tool}
-            type="button"
-            className="electron-tool"
-            data-tool={tool}
-            aria-pressed={settings.tool === tool}
-            title={t(TITLES[tool])}
-            aria-label={t(TITLES[tool])}
-            onClick={() => props.onTool(settings.tool === tool ? null : tool)}
-          >
-            {ICONS[tool]}
-          </button>
-        ))}
+        {TOOLS.map((tool, i) =>
+          tool === null ? (
+            <span key={`separator-${i}`} className="electron-separator" />
+          ) : (
+            <button
+              key={tool}
+              type="button"
+              className="electron-tool"
+              data-tool={tool}
+              aria-pressed={settings.tool === tool}
+              title={t(TITLES[tool])}
+              aria-label={t(TITLES[tool])}
+              onClick={() => props.onTool(settings.tool === tool ? null : tool)}
+            >
+              {ICONS[tool]}
+            </button>
+          )
+        )}
       </div>
     </div>
   )

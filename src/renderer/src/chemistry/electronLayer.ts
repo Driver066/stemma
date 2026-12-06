@@ -510,7 +510,10 @@ export class ElectronLayer {
       if (at >= 0) this.dropMark(id, this.marksOf(id).indexOf(state.marks[at]))
     }
     const taken = [...this.takenAngles(id), ...this.marksOf(id).map((mark) => mark.angle)]
-    const [angle] = freeAngles(taken, 1)
+    let [angle] = freeAngles(taken, 1)
+    // A p orbital stands upright, out of the plane of the drawing as it is drawn; a second one lies across it.
+    if (kind === 'orbital-p')
+      angle = this.marksOf(id).some((mark) => mark.kind === 'orbital-p' && Math.abs(Math.sin((mark.angle * Math.PI) / 180)) > 0.7) ? 0 : 90
     state.marks.push({ kind, angle, distance: defaultDistance(kind, this.labelled(id)) })
     this.changed()
   }
@@ -664,7 +667,8 @@ export class ElectronLayer {
       const item = mark ? { atom: mark[0] } : this.itemAt(event)
       if (!item || !('atom' in item)) return
       const has = this.marksOf(item.atom).findIndex((one) => one.kind === tool)
-      if (has >= 0 && tool !== 'pair' && tool !== 'electron') {
+      // An atom has as many pairs, electrons, p and hybrid orbitals as are added; one of each charge and one s.
+      if (has >= 0 && tool !== 'pair' && tool !== 'electron' && tool !== 'orbital-p' && tool !== 'orbital-sp3') {
         this.record()
         this.dropMark(item.atom, has)
         this.changed()

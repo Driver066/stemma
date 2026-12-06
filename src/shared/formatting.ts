@@ -382,6 +382,13 @@ add(
   { kind: 'block', template: '```calibration\nx: ${1:concentration (mg/L)}\ny: ${2:absorbance}\n${3:0, 0.002}\n$4\nunknown: $5\n```\n$0' },
   '```calibration'
 )
+add(
+  'chem.tlc',
+  'TLC Plate',
+  'TLC 薄层板',
+  { kind: 'block', template: '```tlc\nsolvent: ${1:3:1 hexanes/EtOAc}\nfront: ${2:5.0 cm}\n${3:SM}: ${4:2.1}\nco: ${5:2.1, 3.4}\n${6:product}: ${7:3.4}\n```\n$0' },
+  '```tlc'
+)
 
 export const CHEMISTRY_ENTRIES: (string | null)[] = [
   'chem.ce', 'chem.pu', null,
@@ -394,7 +401,7 @@ export const CHEMISTRY_ENTRIES: (string | null)[] = [
 export const NOTE_CHEMISTRY_ENTRIES: (string | null)[] = [
   ...CHEMISTRY_ENTRIES, null,
   'chem.structure', 'chem.smiles', null,
-  'chem.ice', 'chem.reagents', 'chem.calibration'
+  'chem.ice', 'chem.reagents', 'chem.calibration', 'chem.tlc'
 ]
 
 /** Symbols that go in as a command and a space. */

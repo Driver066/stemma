@@ -251,3 +251,31 @@ test('offers a copy of a .cdx file with ChemDraw’s lone pairs, which it cannot
   await held.getByRole('button', { name: 'Save a copy as .cdxml and edit that' }).click()
   await expect.poll(() => read('sn2.cdxml'), { timeout: 15_000 }).toContain('SymbolType="LonePair"')
 })
+
+test('draws s, p and sp³ orbitals on an atom, a second p across the first', async () => {
+  await fs.writeFile(path.join(workspace, 'orbitals.ket'), ETHANOL_KET)
+  await treeItem('orbitals.ket').click()
+  const panel = page.locator('.structure-panel')
+  await expect(panel.getByText('OH')).toBeVisible({ timeout: 30_000 })
+  const toolbar = panel.getByRole('toolbar', { name: 'Electrons and arrows' })
+  const oxygen = await center(label('O'))
+  const orbitals = async (): Promise<[string, number][] | undefined> =>
+    (await kept('orbitals.ket'))?.atoms[0]?.marks.map((mark) => [mark.kind, Math.round((mark as unknown as { angle: number }).angle)])
+
+  await toolbar.getByRole('button', { name: /^p orbital/ }).click()
+  await page.mouse.click(oxygen.x, oxygen.y)
+  await page.mouse.click(oxygen.x, oxygen.y)
+  await toolbar.getByRole('button', { name: /^s orbital/ }).click()
+  await page.mouse.click(oxygen.x, oxygen.y)
+  await toolbar.getByRole('button', { name: /^sp³ hybrid orbital/ }).click()
+  await page.mouse.click(oxygen.x, oxygen.y)
+  await expect
+    .poll(async () => (await orbitals())?.map(([kind]) => kind), { timeout: 10_000 })
+    .toEqual(['orbital-p', 'orbital-p', 'orbital-s', 'orbital-sp3'])
+  expect((await orbitals())?.slice(0, 2)).toEqual([
+    ['orbital-p', 90],
+    ['orbital-p', 0]
+  ])
+  // Drawn as lobes and a sphere, under the atoms.
+  await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(4)
+})

@@ -20,6 +20,7 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 7. Rest the mouse on the SN2 picture and click Edit. The strip at the bottom right of the editor has the electrons: turn Lone pairs off and on, add a δ+ with its tool, and drag a curved arrow from a lone pair of the oxygen to the carbon. Move the bromine: the arrows and the pairs go with it. Back in the note, the picture shows them too.
 8. Open [[Aspirin.mol]] and turn Lone pairs on: a molfile cannot keep them, and the strip offers to save a copy as .ket.
 9. Open [[Hotkey practice.ket]] for ChemDraw's hotkeys. Rest the pointer on the carbon at the right end and press `1`, `1`, `2`, `o`: the chain grows, then gets a C=O, then an OH, each key going on from the atom just drawn. Rest it on a bond and press `2` for a double bond or `a` to fuse a benzene, or on an atom and press `y` for a Boc. ⌘Z takes back each key. The Chemistry chapter of the manual has the whole table.
+10. In the same file, pick the p tool on the strip and click the carbon and the oxygen of the C=O you drew: each gets an upright p orbital, the two halves of its π bond. Drag the end of a lobe to turn it. The s and sp³ tools draw the others, and ChemDraw shows them too in a `.cdxml` file.
 
 ## Calculations
 
@@ -29,8 +30,9 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 4. The `ice` blocks are solved for equilibrium: the I, C and E rows, x, and the pH. Click one to change the starting amount or the constant, and watch the table follow.
 5. The `reagents` block works out how much of each reagent to use, and the yield. Change the mass of benzoic acid and the rest follows.
 6. The `calibration` block fits a line to the standards and reads the unknowns off it, with their uncertainties.
-7. In the format bar's Chemistry button, ICE Table, Reagent Table and Calibration Curve insert empty blocks to fill in. The formula library has packs for general, analytical and physical chemistry.
-8. The template Chemistry lab template, in 13 Organizing notes/Templates, turns significant figures on for the notes made from it.
+7. The `tlc` block draws the plate of a column's fractions and gives each spot's Rf; spots of the same compound share a colour. Change a distance and the plate follows.
+8. In the format bar's Chemistry button, ICE Table, Reagent Table, Calibration Curve and TLC Plate insert empty blocks to fill in. The formula library has packs for general, analytical and physical chemistry.
+9. The template Chemistry lab template, in 13 Organizing notes/Templates, turns significant figures on for the notes made from it.
 
 ## What is not checked
 
