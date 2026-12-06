@@ -361,6 +361,27 @@ add('chem.triple', 'Triple Bond', '三键', chem('#'), '#')
 add('chem.delta', 'Heat Δ', '加热 Δ', chem('\\Delta'), '\\Delta')
 add('chem.structure', 'Draw a Structure…', '画结构式…', { kind: 'structure' }, '⌬')
 add('chem.smiles', 'SMILES Block', 'SMILES 代码块', { kind: 'block', template: '```smiles\n${1:CCO} ${2:ethanol}\n```\n$0' }, '```smiles')
+add(
+  'chem.ice',
+  'ICE Table',
+  'ICE 表',
+  { kind: 'block', template: '```ice\n${1:HA(aq) <=> H+(aq) + A-(aq)}\nI: ${2:0.10, 0, 0}\n${3:Ka} = ${4:1.8e-5}\n```\n$0' },
+  '```ice'
+)
+add(
+  'chem.reagents',
+  'Reagent Table',
+  '试剂表',
+  { kind: 'block', template: '```reagents\n${1:benzoic acid} | ${2:C7H6O2} | ${3:1.22 g} | ${4:1 equiv}\n$5\n```\n$0' },
+  '```reagents'
+)
+add(
+  'chem.calibration',
+  'Calibration Curve',
+  '标准曲线',
+  { kind: 'block', template: '```calibration\nx: ${1:concentration (mg/L)}\ny: ${2:absorbance}\n${3:0, 0.002}\n$4\nunknown: $5\n```\n$0' },
+  '```calibration'
+)
 
 export const CHEMISTRY_ENTRIES: (string | null)[] = [
   'chem.ce', 'chem.pu', null,
@@ -370,7 +391,11 @@ export const CHEMISTRY_ENTRIES: (string | null)[] = [
 ]
 
 /** In a note, chemistry also has drawn structures. */
-export const NOTE_CHEMISTRY_ENTRIES: (string | null)[] = [...CHEMISTRY_ENTRIES, null, 'chem.structure', 'chem.smiles']
+export const NOTE_CHEMISTRY_ENTRIES: (string | null)[] = [
+  ...CHEMISTRY_ENTRIES, null,
+  'chem.structure', 'chem.smiles', null,
+  'chem.ice', 'chem.reagents', 'chem.calibration'
+]
 
 /** Symbols that go in as a command and a space. */
 const GREEK: [string, string][] = [

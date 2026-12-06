@@ -50,6 +50,8 @@ interface Sample {
   chemistryFile: string
   structuresFile: string
   structuresNote: string
+  calculationsFile: string
+  calculationsNote: string
   code: string
   notebook: (picture: string) => string
 }
@@ -157,6 +159,30 @@ const SAMPLES: Record<Locale, Sample> = {
       '```smiles',
       'CC(=O)OC1=CC=CC=C1C(=O)O aspirin',
       'OC(=O)C1=CC=CC=C1O salicylic acid',
+      '```',
+      ''
+    ].join('\n'),
+    calculationsFile: 'Lab 6 - Esterification.md',
+    calculationsNote: [
+      '---',
+      'sigfigs: true',
+      '---',
+      '',
+      '## Reagents',
+      '',
+      '```reagents',
+      'benzoic acid | C7H6O2 | 1.22 g | 1 equiv',
+      'methanol | CH3OH | 10 equiv | d 0.792',
+      'sulfuric acid | H2SO4 | 0.10 mL | d 1.84 | cat.',
+      'product: methyl benzoate | C8H8O2 | 1.05 g',
+      '```',
+      '',
+      '## Prelab: acetic acid',
+      '',
+      '```ice',
+      'CH3COOH(aq) <=> H+(aq) + CH3COO-(aq)',
+      'I: 0.10, 0, 0',
+      'Ka = 1.8e-5',
       '```',
       ''
     ].join('\n'),
@@ -303,6 +329,30 @@ const SAMPLES: Record<Locale, Sample> = {
       '```',
       ''
     ].join('\n'),
+    calculationsFile: '实验 6 酯化.md',
+    calculationsNote: [
+      '---',
+      'sigfigs: true',
+      '---',
+      '',
+      '## 试剂',
+      '',
+      '```reagents',
+      '苯甲酸 | C7H6O2 | 1.22 g | 1 equiv',
+      '甲醇 | CH3OH | 10 equiv | d 0.792',
+      '浓硫酸 | H2SO4 | 0.10 mL | d 1.84 | cat.',
+      '产物：苯甲酸甲酯 | C8H8O2 | 1.05 g',
+      '```',
+      '',
+      '## 预习：醋酸',
+      '',
+      '```ice',
+      'CH3COOH(aq) <=> H+(aq) + CH3COO-(aq)',
+      'I: 0.10, 0, 0',
+      'Ka = 1.8e-5',
+      '```',
+      ''
+    ].join('\n'),
     plotFile: '阻尼振动.md',
     plotNote: [
       '## 阻尼弹簧振子',
@@ -434,6 +484,7 @@ async function start(locale: Locale, theme: 'light' | 'dark' = 'light', settings
   await write(sample.plotFile, sample.plotNote)
   await write(sample.chemistryFile, sample.chemistryNote)
   await write(sample.structuresFile, sample.structuresNote)
+  await write(sample.calculationsFile, sample.calculationsNote)
   await fs.copyFile(path.join(ROOT, 'sandbox', 'en', '19 Chemistry', 'Aspirin.mol'), path.join(workspace, 'aspirin.mol'))
   await write('code/projectile.py', sample.code)
   const picture = (await fs.readFile(path.join(__dirname, 'trajectory-dark.png'))).toString('base64')
@@ -642,6 +693,17 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await expect(structure.getByText('OH').first()).toBeVisible({ timeout: 30_000 })
       await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'structures')
+    })
+
+    test('chemistry-calculations', async () => {
+      await start(locale)
+      await openFile(sample.calculationsFile)
+      const panel = editor(sample.calculationsFile)
+      await cursorAtEnd(sample.calculationsFile)
+      await expect(panel.locator('.chem-reagents-table')).toBeVisible({ timeout: 20_000 })
+      await expect(panel.locator('.chem-ice-table')).toBeVisible()
+      await expect(page.locator('.status-sigfigs')).toBeVisible()
+      await shoot(locale, 'chemistry-calculations')
     })
 
     test('code', async () => {

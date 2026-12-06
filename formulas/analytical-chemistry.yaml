@@ -1,0 +1,290 @@
+# Quantitative analysis: statistics of measurements and their errors,
+# calibration, spectrophotometry, titrations and equilibria with activity,
+# and chromatography, as in a first course in analytical chemistry.
+id: analytical-chemistry
+name: { en: Analytical Chemistry, zh: 分析化学 }
+formulas:
+  - id: mean-and-standard-deviation
+    name: { en: Mean and standard deviation, zh: 平均值和标准偏差 }
+    aliases: [average, 平均, standard deviation, 标准差, sample, 样本]
+    forms:
+      - latex: \bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_{i}
+      - latex: s = \sqrt{\frac{\sum_{i=1}^{n} (x_{i} - \bar{x})^{2}}{n - 1}}
+        label: { en: standard deviation, zh: 标准偏差 }
+    symbols:
+      \bar{x}: mean | 平均值
+      n: number of measurements | 测量次数 [1]
+      x_{i}: a measurement | 第 i 次测量值
+      s: standard deviation | 标准偏差
+
+  - id: relative-standard-deviation
+    name: { en: Relative standard deviation, zh: 相对标准偏差 }
+    aliases: [RSD, coefficient of variation, 变异系数, precision, 精密度]
+    latex: \mathrm{RSD} = \frac{s}{\bar{x}} \times 100\%
+    symbols:
+      s: standard deviation | 标准偏差 [1]
+      \bar{x}: mean | 平均值 [1]
+
+  - id: confidence-interval
+    name: { en: Confidence interval, zh: 置信区间 }
+    aliases: [Student's t, t 分布, uncertainty of the mean, 平均值的不确定度]
+    latex: \mu = \bar{x} \pm \frac{t s}{\sqrt{n}}
+    symbols:
+      \mu: true value | 真值
+      \bar{x}: mean | 平均值
+      t: Student's t for n − 1 degrees of freedom | 自由度 n − 1 的 t 值
+      s: standard deviation | 标准偏差
+      n: number of measurements | 测量次数
+    note:
+      en: For 95 % confidence, t is 4.303, 3.182, 2.776 and 2.571 with 2, 3, 4 and 5 degrees of freedom.
+      zh: 95 % 置信度时，自由度 2、3、4、5 的 t 值为 4.303、3.182、2.776、2.571。
+
+  - id: t-test
+    name: { en: t tests, zh: t 检验 }
+    aliases: [comparison of means, 平均值比较, significance test, 显著性检验, pooled standard deviation, 合并标准偏差]
+    forms:
+      - latex: t = \frac{|\bar{x} - \mu|}{s} \sqrt{n}
+        label: { en: against a known value, zh: 与已知值比较 }
+      - latex: t = \frac{|\bar{x}_{1} - \bar{x}_{2}|}{s_{p}} \sqrt{\frac{n_{1} n_{2}}{n_{1} + n_{2}}}
+        label: { en: two means, zh: 两组平均值 }
+      - latex: s_{p} = \sqrt{\frac{s_{1}^{2}(n_{1} - 1) + s_{2}^{2}(n_{2} - 1)}{n_{1} + n_{2} - 2}}
+        label: { en: pooled standard deviation, zh: 合并标准偏差 }
+    symbols:
+      t: t statistic | t 统计量 [1]
+      \bar{x}: mean | 平均值 [1]
+      \mu: known value | 已知值 [1]
+      s: standard deviation | 标准偏差 [1]
+      n: number of measurements | 测量次数 [1]
+      \bar{x}_{1}: mean of set 1 | 第 1 组平均值 [1]
+      \bar{x}_{2}: mean of set 2 | 第 2 组平均值 [1]
+      s_{p}: pooled standard deviation | 合并标准偏差 [1]
+      s_{1}: standard deviation of set 1 | 第 1 组标准偏差 [1]
+      s_{2}: standard deviation of set 2 | 第 2 组标准偏差 [1]
+      n_{1}: measurements in set 1 | 第 1 组测量次数 [1]
+      n_{2}: measurements in set 2 | 第 2 组测量次数 [1]
+    note:
+      en: The difference is significant when t is larger than the table value.
+      zh: t 大于表中临界值时差异显著。
+
+  - id: f-test
+    name: { en: F test, zh: F 检验 }
+    aliases: [variance, 方差, precision comparison]
+    latex: F = \frac{s_{1}^{2}}{s_{2}^{2}}
+    symbols:
+      F: F statistic, the larger variance on top | F 统计量，大方差在分子 [1]
+      s_{1}: larger standard deviation | 较大的标准偏差 [1]
+      s_{2}: smaller standard deviation | 较小的标准偏差 [1]
+
+  - id: outlier-tests
+    name: { en: Outlier tests, zh: 可疑值检验 }
+    aliases: [Grubbs, 格鲁布斯, Q test, Q 检验, Dixon, 狄克逊]
+    forms:
+      - latex: G = \frac{|x_{q} - \bar{x}|}{s}
+        label: { en: Grubbs, zh: 格鲁布斯检验 }
+      - latex: Q = \frac{\text{gap}}{\text{range}}
+        label: { en: Dixon's Q, zh: 狄克逊 Q 检验 }
+    symbols:
+      G: Grubbs statistic | 格鲁布斯统计量 [1]
+      x_{q}: questionable value | 可疑值 [1]
+      \bar{x}: mean, with it | 平均值（含可疑值） [1]
+      s: standard deviation, with it | 标准偏差（含可疑值） [1]
+      Q: Q statistic | Q 统计量
+
+  - id: error-propagation
+    name: { en: Propagation of uncertainty, zh: 误差传递 }
+    aliases: [propagation of error, 不确定度传递, absolute uncertainty, 绝对误差, relative uncertainty, 相对误差]
+    forms:
+      - latex: e_{y} = \sqrt{e_{1}^{2} + e_{2}^{2}}
+        label: { en: sums and differences, absolute, zh: 加减法，绝对不确定度 }
+      - latex: \frac{e_{y}}{y} = \sqrt{\left(\frac{e_{1}}{x_{1}}\right)^{2} + \left(\frac{e_{2}}{x_{2}}\right)^{2}}
+        label: { en: products and quotients, relative, zh: 乘除法，相对不确定度 }
+      - latex: e_{y} = \frac{1}{\ln 10} \frac{e_{x}}{x}
+        label: { en: y = log x, zh: y = log x }
+      - latex: \frac{e_{y}}{y} = \ln 10 \, e_{x}
+        label: { en: y = 10^x, zh: y = 10^x }
+    symbols:
+      e_{y}: uncertainty of the result | 结果的不确定度 [1]
+      y: result | 结果 [1]
+      e_{1}: uncertainty of x₁ | x₁ 的不确定度 [1]
+      e_{2}: uncertainty of x₂ | x₂ 的不确定度 [1]
+      x_{1}: first value | 第一个量 [1]
+      x_{2}: second value | 第二个量 [1]
+      e_{x}: uncertainty of x | x 的不确定度 [1]
+      x: value | 量 [1]
+    note:
+      en: Stemma does this by itself for values written with ±, as $m = 2.50 \pm 0.02\,\mathrm{g}$.
+      zh: 用 ± 写的值（如 $m = 2.50 \pm 0.02\,\mathrm{g}$），Stemma 计算时会自动传递误差。
+
+  - id: least-squares
+    name: { en: Method of least squares, zh: 最小二乘法 }
+    aliases: [linear regression, 线性回归, calibration curve, 标准曲线, slope, 斜率, intercept, 截距]
+    forms:
+      - latex: m = \frac{n \sum x_{i} y_{i} - \sum x_{i} \sum y_{i}}{n \sum x_{i}^{2} - \left(\sum x_{i}\right)^{2}}
+      - latex: b = \frac{\sum x_{i}^{2} \sum y_{i} - \sum x_{i} y_{i} \sum x_{i}}{n \sum x_{i}^{2} - \left(\sum x_{i}\right)^{2}}
+        label: { en: intercept, zh: 截距 }
+    symbols:
+      m: slope | 斜率
+      b: intercept | 截距
+      n: number of points | 数据点数
+      x_{i}: x of a point | 数据点的 x
+      y_{i}: y of a point | 数据点的 y
+    note:
+      en: A calibration block draws the line and works out the unknown for you.
+      zh: calibration 代码块会画出直线并算出未知样的浓度。
+
+  - id: calibration-uncertainty
+    name: { en: Uncertainty of a value read from a calibration line, zh: 由标准曲线求得值的不确定度 }
+    aliases: [calibration curve, 标准曲线, standard deviation of x]
+    latex: s_{x} = \frac{s_{y}}{|m|} \sqrt{\frac{1}{k} + \frac{1}{n} + \frac{(\bar{y}_{u} - \bar{y})^{2}}{m^{2} \sum (x_{i} - \bar{x})^{2}}}
+    symbols:
+      s_{x}: standard deviation of the unknown | 未知样的标准偏差
+      s_{y}: standard deviation of y about the line | y 对直线的标准偏差
+      m: slope | 斜率
+      k: replicate measurements of the unknown | 未知样的平行测定次数
+      n: number of calibration points | 标准点数
+      \bar{y}_{u}: mean signal of the unknown | 未知样的平均信号
+      \bar{y}: mean y of the calibration points | 标准点 y 的平均值
+      x_{i}: x of a calibration point | 标准点的 x
+      \bar{x}: mean x of the calibration points | 标准点 x 的平均值
+
+  - id: detection-limit
+    name: { en: Detection and quantitation limits, zh: 检出限和定量限 }
+    aliases: [LOD, LOQ, limit of detection, 检出限]
+    forms:
+      - latex: c_{\mathrm{LOD}} = \frac{3 s}{m}
+      - latex: c_{\mathrm{LOQ}} = \frac{10 s}{m}
+        label: { en: quantitation limit, zh: 定量限 }
+    symbols:
+      c_{\mathrm{LOD}}: detection limit | 检出限 [mol/L]
+      c_{\mathrm{LOQ}}: quantitation limit | 定量限 [mol/L]
+      s: standard deviation of a low-concentration sample | 低浓度样品的标准偏差 [1]
+      m: slope of the calibration line | 标准曲线斜率 [L/mol]
+
+  - id: beer-lambert
+    name: { en: Beer's law, zh: 朗伯-比尔定律 }
+    aliases: [Beer-Lambert, absorbance, 吸光度, transmittance, 透光率, spectrophotometry, 分光光度法]
+    forms:
+      - latex: A = \varepsilon b c
+      - latex: A = -\log T
+        label: { en: from transmittance, zh: 由透光率 }
+      - latex: T = \frac{P}{P_{0}}
+        label: { en: transmittance, zh: 透光率 }
+    symbols:
+      A: absorbance | 吸光度 [1]
+      \varepsilon: molar absorptivity | 摩尔吸光系数 [L/(mol*cm)]
+      b: path length | 光程 [cm]
+      c: concentration | 浓度 [mol/L]
+      T: transmittance | 透光率 [1]
+      P: power passing through | 透过的光功率 [W]
+      P_{0}: power going in | 入射光功率 [W]
+
+  - id: standard-addition
+    name: { en: Standard addition, zh: 标准加入法 }
+    aliases: [spike, 加标, matrix effect, 基体效应]
+    latex: \frac{[\mathrm{X}]_{i}}{[\mathrm{S}]_{f} + [\mathrm{X}]_{f}} = \frac{I_{X}}{I_{S+X}}
+    symbols:
+      '[\mathrm{X}]_{i}': analyte concentration in the sample | 样品中待测物的浓度 [mol/L]
+      '[\mathrm{S}]_{f}': concentration of standard after mixing | 混合后标准物的浓度 [mol/L]
+      '[\mathrm{X}]_{f}': analyte concentration after mixing | 混合后待测物的浓度 [mol/L]
+      I_{X}: signal of the sample | 样品的信号 [1]
+      I_{S+X}: signal after the addition | 加标后的信号 [1]
+
+  - id: internal-standard
+    name: { en: Internal standard, zh: 内标法 }
+    aliases: [response factor, 响应因子]
+    latex: \frac{A_{X}}{[\mathrm{X}]} = F \frac{A_{S}}{[\mathrm{S}]}
+    symbols:
+      A_{X}: signal of the analyte | 待测物信号 [1]
+      '[\mathrm{X}]': analyte concentration | 待测物浓度 [mol/L]
+      F: response factor | 响应因子 [1]
+      A_{S}: signal of the standard | 内标信号 [1]
+      '[\mathrm{S}]': concentration of the standard | 内标浓度 [mol/L]
+
+  - id: titration
+    name: { en: Titration, zh: 滴定 }
+    aliases: [equivalence point, 化学计量点, end point, 终点, titrant, 滴定剂]
+    latex: c_{T} V_{T} = \frac{a}{t} c_{A} V_{A}
+    symbols:
+      c_{T}: concentration of the titrant | 滴定剂浓度 [mol/L]
+      V_{T}: volume of titrant at the equivalence point | 化学计量点时滴定剂体积 [mL]
+      a: coefficient of the titrant | 滴定剂的计量数 [1]
+      t: coefficient of the analyte | 被测物的计量数 [1]
+      c_{A}: concentration of the analyte | 被测物浓度 [mol/L]
+      V_{A}: volume of the analyte | 被测物体积 [mL]
+    note:
+      en: For aT + tA → products. For 1:1, c_T V_T = c_A V_A.
+      zh: 对 aT + tA → 产物。1:1 时 c_T V_T = c_A V_A。
+
+  - id: ionic-strength
+    name: { en: Ionic strength and activity, zh: 离子强度和活度 }
+    aliases: [activity coefficient, 活度系数, Debye–Hückel, 德拜-休克尔]
+    forms:
+      - latex: \mu = \frac{1}{2} \sum c_{i} z_{i}^{2}
+      - latex: \mathcal{A} = [\mathrm{C}] \gamma
+        label: { en: activity, zh: 活度 }
+      - latex: \log \gamma = \frac{-0.51 z^{2} \sqrt{\mu}}{1 + \alpha \sqrt{\mu}/305}
+        label: { en: extended Debye–Hückel, 25 °C, zh: 扩展德拜-休克尔公式，25 °C }
+    symbols:
+      \mu: ionic strength in mol/L | 离子强度（mol/L）
+      c_{i}: concentration of ion i | 离子 i 的浓度
+      z_{i}: charge of ion i | 离子 i 的电荷数
+      \mathcal{A}: activity | 活度
+      '[\mathrm{C}]': concentration | 浓度
+      \gamma: activity coefficient | 活度系数
+      z: charge of the ion | 离子电荷数
+      \alpha: ion size in pm | 离子大小（pm）
+
+  - id: diprotic-fractions
+    name: { en: Fractions of a diprotic acid, zh: 二元弱酸的分布分数 }
+    aliases: [alpha, 分布分数, speciation, 型体分布]
+    forms:
+      - latex: \alpha_{H_{2}A} = \frac{[\mathrm{H^{+}}]^{2}}{[\mathrm{H^{+}}]^{2} + [\mathrm{H^{+}}] K_{1} + K_{1} K_{2}}
+      - latex: \alpha_{HA^{-}} = \frac{[\mathrm{H^{+}}] K_{1}}{[\mathrm{H^{+}}]^{2} + [\mathrm{H^{+}}] K_{1} + K_{1} K_{2}}
+      - latex: \alpha_{A^{2-}} = \frac{K_{1} K_{2}}{[\mathrm{H^{+}}]^{2} + [\mathrm{H^{+}}] K_{1} + K_{1} K_{2}}
+    symbols:
+      \alpha_{H_{2}A}: fraction as H₂A | H₂A 的分布分数
+      \alpha_{HA^{-}}: fraction as HA⁻ | HA⁻ 的分布分数
+      \alpha_{A^{2-}}: fraction as A²⁻ | A²⁻ 的分布分数
+      '[\mathrm{H^{+}}]': concentration of H⁺ | H⁺ 浓度
+      K_{1}: first acid constant | 一级解离常数
+      K_{2}: second acid constant | 二级解离常数
+
+  - id: electrode-potential
+    name: { en: Ion-selective electrode, zh: 离子选择电极 }
+    aliases: [pH meter, pH 计, potentiometry, 电位分析]
+    latex: E = \text{constant} + \beta \frac{0.05916\,\mathrm{V}}{n} \log \mathcal{A}
+    symbols:
+      E: potential | 电位 [V]
+      \beta: electromotive efficiency, near 1 | 电极响应斜率因子，接近 1 [1]
+      n: charge of the ion | 离子电荷数 [1]
+      \mathcal{A}: activity of the ion outside | 外部溶液中离子的活度 [1]
+
+  - id: chromatography
+    name: { en: Chromatography, zh: 色谱 }
+    aliases: [retention, 保留, resolution, 分离度, plates, 塔板数, van Deemter, 范第姆特]
+    forms:
+      - latex: k = \frac{t_{r} - t_{m}}{t_{m}}
+        label: { en: retention factor, zh: 保留因子 }
+      - latex: R_{s} = \frac{\Delta t_{r}}{w_{\mathrm{av}}}
+        label: { en: resolution, zh: 分离度 }
+      - latex: N = \frac{16 t_{r}^{2}}{w^{2}}
+        label: { en: plates, from the width at the base, zh: 塔板数，由峰底宽 }
+      - latex: H = \frac{L}{N}
+        label: { en: plate height, zh: 塔板高度 }
+      - latex: H = A + \frac{B}{u} + C u
+        label: { en: van Deemter, zh: 范第姆特方程 }
+    symbols:
+      k: retention factor | 保留因子 [1]
+      t_{r}: retention time | 保留时间 [s]
+      t_{m}: time of an unretained compound | 死时间 [s]
+      R_{s}: resolution | 分离度 [1]
+      \Delta t_{r}: difference of retention times | 保留时间之差 [s]
+      w_{\mathrm{av}}: average width at the base | 平均峰底宽 [s]
+      N: number of plates | 理论塔板数 [1]
+      w: width at the base | 峰底宽 [s]
+      H: plate height | 塔板高度 [m]
+      L: length of the column | 柱长 [m]
+      A: multiple paths term | 涡流扩散项 [m]
+      B: longitudinal diffusion term | 纵向扩散项 [m^2/s]
+      C: mass transfer term | 传质阻力项 [s]
+      u: flow rate | 流速 [m/s]

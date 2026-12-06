@@ -2,11 +2,13 @@ import { evaluate, EvalError, isVector, solveFor } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
-import { checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, sameDimension, unitOfSymbol } from './units'
+import { BASE, checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, parseUnit, sameDimension, unitOfSymbol } from './units'
 import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
 import { splitMath } from '../check/structure'
+import { formatSignificant, formatUncertain, leastFigures, significanceOf } from './significance'
+import type { Significance } from './significance'
 
 /**
  * Putting numbers into formulas: reading a typed value, writing a result
@@ -169,6 +171,82 @@ export interface Assignment {
 export interface Known {
   values: Map<string, number>
   units: Map<string, Dimension>
+  /** Significant figures of the values, for notes that count them. */
+  significance?: Map<string, Significance>
+  /** Uncertainties of values written with `\pm`, in SI units. */
+  uncertainty?: Map<string, number>
+  /** The units each value was written with: results worked out from it are given in them where they fit. */
+  writtenAs?: Map<string, WrittenUnit[]>
+}
+
+/** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
+export interface WrittenUnit {
+  latex: string
+  factor: number
+  dimension: Dimension
+}
+
+/** The units written in an expression, as a whole where several stand together: `\mathrm{g}/\mathrm{mol}`. */
+export function writtenUnits(expr: Expr, found: WrittenUnit[] = []): WrittenUnit[] {
+  const whole = unitGroup(expr)
+  if (whole) {
+    found.push(whole)
+    return found
+  }
+  for (const part of Object.values(expr)) {
+    if (typeof part === 'object' && part !== null && 'kind' in part) writtenUnits(part as Expr, found)
+  }
+  return found
+}
+
+function poweredUnit(base: Expr, power: number): WrittenUnit | null {
+  const inner = unitGroup(base)
+  if (!inner) return null
+  return { latex: `${inner.latex}^{${power}}`, factor: inner.factor ** power, dimension: inner.dimension.map((value) => value * power) }
+}
+
+/** An expression made of units alone, as one unit; null otherwise. */
+function unitGroup(expr: Expr): WrittenUnit | null {
+  if (expr.kind === 'unit') {
+    return { latex: `\\mathrm{${expr.latex ?? expr.text}}`, factor: expr.factor, dimension: expr.dimension }
+  }
+  if (expr.kind === 'multiply' || expr.kind === 'divide') {
+    const left = unitGroup(expr.left)
+    const right = unitGroup(expr.right)
+    if (!left || !right) return null
+    const power = expr.kind === 'multiply' ? 1 : -1
+    return {
+      latex: `${left.latex}${expr.kind === 'multiply' ? '\\,' : '/'}${right.latex}`,
+      factor: left.factor * right.factor ** power,
+      dimension: left.dimension.map((value, i) => value + power * right.dimension[i])
+    }
+  }
+  if (expr.kind === 'power' && expr.exponent.kind === 'number') return poweredUnit(expr.base, expr.exponent.value)
+  if (expr.kind === 'power' && expr.exponent.kind === 'negate' && expr.exponent.operand.kind === 'number') {
+    return poweredUnit(expr.base, -expr.exponent.operand.value)
+  }
+  return null
+}
+
+const UNIT_AT_END =
+  /(?:\\[,;:!]|\\\s|\s)*\\(?:mathrm|text)\s*\{(?:[^{}]|\{[^{}]*\})*\}(?:\s*\/\s*\\(?:mathrm|text)\s*\{(?:[^{}]|\{[^{}]*\})*\})*\s*$/
+
+/**
+ * Splits `x = 2.50 \pm 0.02\,\mathrm{g}` or `x = (2.50 \pm 0.02)\,\mathrm{g}`
+ * into the value, `x = 2.50\,\mathrm{g}`, and the uncertainty,
+ * `0.02\,\mathrm{g}`. Null without `\pm`.
+ */
+export function splitUncertainty(latex: string): { value: string; uncertainty: string } | null {
+  const match = /^([^=]*=)(.*)$/s.exec(latex)
+  if (!match || !match[2].includes('\\pm')) return null
+  let right = match[2].trim()
+  const unit = UNIT_AT_END.exec(right)
+  const unitText = unit ? unit[0] : ''
+  if (unit) right = right.slice(0, unit.index).trim()
+  right = right.replace(/^\\left\s*\(\s*(.*?)\s*\\right\s*\)$/s, '$1').replace(/^\(\s*(.*?)\s*\)$/s, '$1')
+  const parts = right.split('\\pm')
+  if (parts.length !== 2) return null
+  return { value: `${match[1]} ${parts[0].trim()}${unitText}`, uncertainty: `${parts[1].trim()}${unitText}` }
 }
 
 /** Relations that give a symbol the value on their other side. */
@@ -225,15 +303,19 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
  * Of a chain, the last side that can be worked out counts. Units can also
  * be given alone, as `$[m] = \mathrm{kg}$`: a value without a unit then
  * takes that unit. Values are kept in SI units, with the unit they were
- * given. Later values win.
+ * given. Later values win. A value written with `\pm` keeps its
+ * uncertainty, and every value its significant figures.
  */
 export function quantitiesIn(math: readonly string[]): Known {
   const values = new Map<string, number>()
   const units = new Map<string, Dimension>()
+  const significance = new Map<string, Significance>()
+  const uncertainty = new Map<string, number>()
+  const writtenAs = new Map<string, WrittenUnit[]>()
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
-  for (const latex of math) {
-    const declaration = declarationIn(latex)
+  for (const whole of math) {
+    const declaration = declarationIn(whole)
     if (declaration) {
       const unit = readSide(declaration.unit)
       let scale = 1
@@ -248,6 +330,9 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
       continue
     }
+    // A value with its uncertainty, as `m = 2.50 \pm 0.02\,\mathrm{g}`.
+    const split = splitUncertainty(whole)
+    const latex = split ? split.value : whole
     for (const { name, sides } of givenIn(latex)) {
       for (const side of sides) {
         let value: number
@@ -268,10 +353,17 @@ export function quantitiesIn(math: readonly string[]): Known {
             if (!(error instanceof DimensionError)) throw error
           }
         }
+        significance.set(name, significanceOf(side, values, significance))
+        // Units of the values it was worked out from count as its own: `m = n M` with M in g/mol is in grams.
+        writtenAs.set(name, [...symbolsIn(side).flatMap((used) => writtenAs.get(used) ?? []), ...writtenUnits(side)])
+        const spread = split ? uncertaintyOf(split.uncertainty, values) : propagate(side, values, uncertainty)
         // A value without a unit is in the unit given alone, as `E = 2` after `[E] = \mathrm{eV}`.
         const alone = declared.get(name)
         if (alone && !hasUnit(side, units)) value *= alone.scale
         values.set(name, value)
+        // Worked out from values with an uncertainty, a value has one too.
+        if (spread > 0) uncertainty.set(name, spread)
+        else uncertainty.delete(name)
         dimension ??= alone?.dimension ?? null
         if (dimension) units.set(name, dimension)
         else units.delete(name)
@@ -279,7 +371,46 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
     }
   }
-  return { values, units }
+  return { values, units, significance, uncertainty, writtenAs }
+}
+
+/** The size of an uncertainty as written, `0.02\,\mathrm{g}`, in SI units; 0 when it cannot be read. */
+function uncertaintyOf(latex: string, values: ReadonlyMap<string, number>): number {
+  try {
+    const spread = Math.abs(evaluate(parseFormula(latex)[0], values))
+    return Number.isFinite(spread) ? spread : 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * The uncertainty of a value worked out from values with uncertainties, to
+ * first order, taking them as independent: the square root of the sum of
+ * the squares of each one's effect. `f` works the value out from the values
+ * of the symbols, or is an expression.
+ */
+export function propagate(
+  f: Expr | ((values: ReadonlyMap<string, number>) => number),
+  values: ReadonlyMap<string, number>,
+  uncertainty: ReadonlyMap<string, number>
+): number {
+  const at = typeof f === 'function' ? f : (given: ReadonlyMap<string, number>) => evaluate(f, given)
+  const names = typeof f === 'function' ? [...uncertainty.keys()] : symbolsIn(f).filter((name) => uncertainty.has(name))
+  let total = 0
+  for (const name of names) {
+    const value = values.get(name)
+    const spread = uncertainty.get(name)
+    if (value === undefined || !spread) continue
+    const step = Math.max(Math.abs(value) * 1e-6, spread * 1e-3)
+    try {
+      const slope = (at(new Map(values).set(name, value + step)) - at(new Map(values).set(name, value - step))) / (2 * step)
+      if (Number.isFinite(slope)) total += (slope * spread) ** 2
+    } catch {
+      // Outside what the formula takes on one side: this one is left out.
+    }
+  }
+  return Math.sqrt(total)
 }
 
 /** Whether an expression has a unit written in it, or a symbol whose unit is known. */
@@ -332,9 +463,56 @@ export function plainText(latex: string): string {
     .trim()
 }
 
-/** A number with its unit as LaTeX, as `2\,\mathrm{s}`; no unit when it has none or it is not known. */
-function quantityLatex(value: number, dimension: Dimension | null): string {
-  return formatNumber(value) + (dimension ? dimensionUnitLatex(dimension) : '')
+/** Units with a name that have kilograms in them, which a result keeps rather than writing grams. */
+const NAMED_WITH_MASS = ['N', 'J', 'W', 'Pa', 'C', 'V', 'F', 'Ohm', 'T', 'Wb', 'H']
+
+/**
+ * The unit to give a result of this dimension in, from the units it was
+ * worked out from (`written`, the last first): one of those with exactly
+ * this dimension; else base units, with grams in place of kilograms and
+ * litres in place of cubic metres where those were written; else SI units.
+ * `factor` is its size in SI units.
+ */
+export function displayUnit(dimension: Dimension | null, written: readonly WrittenUnit[]): { latex: string; factor: number } {
+  if (!dimension || dimension.every((power) => Math.abs(power) < 1e-9)) return { latex: '', factor: 1 }
+  for (let i = written.length - 1; i >= 0; i--) {
+    if (sameDimension(written[i].dimension, dimension)) return { latex: `\\,${written[i].latex}`, factor: written[i].factor }
+  }
+  if (NAMED_WITH_MASS.some((name) => sameDimension(parseUnit(name), dimension))) return { latex: dimensionUnitLatex(dimension), factor: 1 }
+  const names = written.map((unit) => unit.latex.replace(/\\mathrm/g, ' '))
+  const grams = dimension[0] !== 0 && names.some((name) => /(?:^|[^a-zA-Z])[munpkμ]?g(?![a-zA-Z])/.test(name) && !/(?:^|[^a-zA-Z])kg(?![a-zA-Z])/.test(name))
+  const litres = dimension[1] !== 0 && dimension[1] % 3 === 0 && names.some((name) => /(?:^|[^a-zA-Z])[munμd]?L(?![a-zA-Z])/.test(name))
+  if (!grams && !litres) return { latex: dimensionUnitLatex(dimension), factor: 1 }
+  const parts: [string, number][] = [
+    [grams ? 'g' : 'kg', dimension[0]],
+    [litres ? 'L' : 'm', litres ? dimension[1] / 3 : dimension[1]],
+    ...BASE.slice(2).map((name, i): [string, number] => [name, dimension[i + 2]])
+  ]
+  const power = (name: string, p: number): string => name + (p === 1 ? '' : `^{${Number(p.toFixed(6))}}`)
+  const above = parts.filter(([, p]) => p > 0).map(([name, p]) => power(name, p))
+  const below = parts.filter(([, p]) => p < 0).map(([name, p]) => power(name, -p))
+  const top = above.length > 0 ? above.join('\\cdot ') : '1'
+  const body = below.length === 0 ? top : `${top}/${below.length > 1 ? `(${below.join('\\cdot ')})` : below[0]}`
+  return { latex: `\\,\\mathrm{${body}}`, factor: (grams ? 1e-3 ** dimension[0] : 1) * (litres ? 1e-3 ** (dimension[1] / 3) : 1) }
+}
+
+/** How to write a result: with its significant figures, or with its uncertainty, in the units of the note. */
+export interface Presentation {
+  figures?: number
+  uncertainty?: number
+  written?: readonly WrittenUnit[]
+}
+
+/** A result as LaTeX, in the unit it is best given in, with its figures or its uncertainty. */
+export function resultLatex(value: number, dimension: Dimension | null, how: Presentation = {}): string {
+  const unit = displayUnit(dimension, how.written ?? [])
+  const shown = value / unit.factor
+  if (how.uncertainty && how.uncertainty > 0) {
+    const { text, grouped } = formatUncertain(shown, how.uncertainty / unit.factor)
+    return unit.latex && !grouped ? `\\left(${text}\\right)${unit.latex}` : text + unit.latex
+  }
+  const number = how.figures !== undefined && Number.isFinite(how.figures) ? formatSignificant(shown, how.figures) : formatNumber(shown)
+  return number + unit.latex
 }
 
 /**
@@ -379,9 +557,17 @@ function failureOf(error: unknown): MathResult {
  * - An equation with every symbol known is checked: whether its sides are
  *   equal, and whether their units agree. Nothing is inserted.
  */
-export function evaluateMath(source: string, known: Known | ReadonlyMap<string, number>): MathResult {
-  const { values, units } =
-    known instanceof Map ? { values: known as ReadonlyMap<string, number>, units: new Map<string, Dimension>() } : (known as Known)
+export function evaluateMath(
+  source: string,
+  known: Known | ReadonlyMap<string, number>,
+  options: { significant?: boolean } = {}
+): MathResult {
+  const note: Known =
+    known instanceof Map ? { values: known as Map<string, number>, units: new Map<string, Dimension>() } : (known as Known)
+  const { values, units } = note
+  const uncertainty = note.uncertainty ?? new Map<string, number>()
+  const figuresOf = (expr: Expr): number | undefined =>
+    options.significant ? significanceOf(expr, values, note.significance ?? new Map()).figures : undefined
   const trimmed = source.trimEnd()
   const open = /(?:=|\\approx)$/.test(trimmed)
   const body = open ? trimmed.replace(/(?:=|\\approx)$/, '') : trimmed
@@ -390,15 +576,31 @@ export function evaluateMath(source: string, known: Known | ReadonlyMap<string, 
   try {
     ;({ sides, relations } = parseRelation(body))
   } catch (error) {
-    return failureOf(error)
+    // A name that is not math, as `\mathrm{pH} = -\log(…) =`: what is worked out is after the last equals sign.
+    const last = body.lastIndexOf('=')
+    if (!open || last < 0) return failureOf(error)
+    try {
+      ;({ sides, relations } = parseRelation(body.slice(last + 1)))
+    } catch {
+      return failureOf(error)
+    }
   }
   const equation = !open && sides.length >= 2 && relations.every((relation) => relation === '=')
+  // The units of the values used, then those written in this math, which come first.
+  const written = [
+    ...sides.flatMap((side) => symbolsIn(side)).flatMap((name) => note.writtenAs?.get(name) ?? []),
+    ...sides.flatMap((side) => writtenUnits(side))
+  ]
   try {
     if (!equation) {
       const expr = sides[sides.length - 1]
       const value = evaluate(expr, values)
       if (!Number.isFinite(value)) return { kind: 'failure', reason: 'not-a-number' }
-      const text = quantityLatex(value, dimensionOf(expr, units))
+      const text = resultLatex(value, dimensionOf(expr, units), {
+        figures: figuresOf(expr),
+        uncertainty: propagate(expr, values, uncertainty),
+        written
+      })
       return { kind: 'value', value, text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}` }
     }
 
@@ -412,7 +614,19 @@ export function evaluateMath(source: string, known: Known | ReadonlyMap<string, 
       const unit = unitOfUnknown(sides, unknown, units)
       const value = solveFor(sides, unknown, values)
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
-      const result = quantityLatex(value, unit)
+      const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
+      const spread = propagate(
+        (given) => {
+          const solved = solveFor(sides, unknown, given)
+          return typeof solved === 'number' ? solved : NaN
+        },
+        values,
+        new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
+      )
+      const figures = options.significant
+        ? Math.min(...sides.map((side) => leastFigures(side, note.significance ?? new Map())))
+        : undefined
+      const result = resultLatex(value, unit, { figures, uncertainty: spread, written })
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
       const text =
@@ -437,7 +651,7 @@ export function evaluateMath(source: string, known: Known | ReadonlyMap<string, 
     return {
       kind: 'check',
       equal,
-      sides: sideValues.map((value, i) => quantityLatex(value, dimensions[i])),
+      sides: sideValues.map((value, i) => resultLatex(value, dimensions[i], { written })),
       units: check.kind
     }
   } catch (error) {

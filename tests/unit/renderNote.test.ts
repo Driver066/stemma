@@ -89,4 +89,11 @@ describe('review cases', () => {
     expect(withPictures).not.toContain('attachment:gone.png')
     expect(render('![a plot](attachment:plot.png)')).not.toContain('<img')
   })
+
+  it('works out chemistry blocks for print', () => {
+    const html = render('```ice\nHA(aq) <=> H+(aq) + A-(aq)\nI: 0.10, 0, 0\nKa = 1.8e-5\n```\n\n```reagents\nNaOH | 2.00 g | 1 equiv\n```')
+    expect(html).toContain('chem-ice-table')
+    expect(html).toContain('chem-reagents-table')
+    expect(html).not.toContain('<code')
+  })
 })
