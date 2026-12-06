@@ -62,6 +62,21 @@ describe('formula packs', () => {
         }
       })
 
+      it('has statements whose math typesets, and Chinese ones in Chinese', () => {
+        for (const formula of pack.formulas) {
+          if (!formula.statement) continue
+          for (const text of [formula.statement.en, formula.statement.zh]) {
+            for (const match of text.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g)) {
+              const latex = match[1] ?? match[2]
+              expect(() => render(latex), `${formula.id}: ${latex}`).not.toThrow()
+            }
+            // Dollars come in pairs.
+            expect(text.replace(/\$\$/g, '').split('$').length % 2, `${formula.id}: unpaired $`).toBe(1)
+          }
+          expect(formula.statement.zh, formula.id).toMatch(/\p{Script=Han}/u)
+        }
+      })
+
       it('has symbols that are written in its formulas', () => {
         for (const formula of pack.formulas) {
           const symbols = formula.symbols.map((symbol) => symbol.latex)

@@ -30,6 +30,7 @@ import { bindTabs, notices, toasts } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { followCalloutSettings, loadCalloutKinds } from './editor/calloutSources'
+import { retypesetMath } from './editor/mathPreview'
 import { LinksPanel } from './components/LinksPanel'
 import { OutlinePanel } from './components/OutlinePanel'
 import { HistoryDialog } from './components/HistoryDialog'
@@ -206,6 +207,14 @@ export function App() {
     followCalloutSettings()
     if (workspace?.root) void loadCalloutKinds()
   }, [workspace?.root])
+  // The user's own math commands: formulas are typeset again when they change.
+  const { mathMacros } = useSettings()
+  const typesetMacros = useRef(mathMacros)
+  useEffect(() => {
+    if (typesetMacros.current === mathMacros) return
+    typesetMacros.current = mathMacros
+    retypesetMath()
+  }, [mathMacros])
   useEffect(() => {
     bindDocsOpener(workspace ? () => workspaceRef.current?.openDocs() : null)
     return () => bindDocsOpener(null)

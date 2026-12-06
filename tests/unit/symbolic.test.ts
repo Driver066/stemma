@@ -25,6 +25,8 @@ describe('reading math for SymPy', () => {
     expect(() => readSymbolic('f(x)')).toThrow()
     expect(() => readSymbolic('f(2x)')).toThrow()
     expect(readSymbolic('m(g + a)').sides[0].kind).toBe('multiply')
+    // An operator Stemma does not know would lose what it depends on.
+    expect(() => readSymbolic('x + \\operatorname{foo}(x)')).toThrow()
   })
 
   it('takes positive only what the section, or a heading above it, says is', () => {

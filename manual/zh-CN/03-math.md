@@ -49,3 +49,18 @@ Snippet 是边打字边展开的缩写，用法和 Obsidian 的 LaTeX Suite 插�
 ## 公式里的定义
 
 `:=` 表示定义，显示成 ≔，导出 PDF 和 LaTeX 时也一样。它在[核对推导](08-checking.md)里也有用。
+
+## 自己的命令
+
+每门课都要用的命令，在「设置 > 公式」的「自定义数学命令」里写一次，写法和 LaTeX 导言区一样：
+
+```
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\DeclareMathOperator{\Hom}{Hom}
+\DeclareMathOperator*{\argmax}{arg\,max}
+```
+
+之后所有笔记里的 `$\abs{z}$`、`$\Hom(V, W)$` 都能正常显示。支持 `\newcommand`、`\renewcommand`、`\providecommand`、`\def` 和 `\DeclareMathOperator`（加 `*` 时上下标写在下面），最多九个参数；读不懂的行会在输入框下面用红字列出。[核对推导](08-checking.md)、[符号计算](09-symbolic.md)和计算器都按命令代表的内容来算，[导出 LaTeX](14-latex.md#把笔记导出为-latex) 时会写进导言区。
+
+`\operatorname{…}` 里，Stemma 算式子时认识 Re、Im、Arg、arg、Log、ln、exp 和 sgn；不认识的名字当作一个未知函数，所以两边写法相同的步骤照样能核对。

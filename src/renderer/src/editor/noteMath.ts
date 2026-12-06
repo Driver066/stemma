@@ -1,10 +1,14 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { StateEffect } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { Place, ValueScope } from '../../../shared/check/scope'
 import type { MathItem } from '../../../shared/check/steps'
 import { quantitiesIn } from '../../../shared/formulas/calculate'
+
+/** Says that the user's own commands changed, so that formulas are typeset and checked again. */
+export const macrosChanged = StateEffect.define<null>()
 
 /**
  * The math of a note as the step check reads it: each formula with the

@@ -7,15 +7,16 @@ import type { SyntaxNode } from '@lezer/common'
 import { scoped } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
 import { checkMath } from '../../../shared/check/steps'
-import type { Finding, MathItem, Sample, StepCache } from '../../../shared/check/steps'
+import type { Finding, MathItem, Sample, Skipped, StepCache } from '../../../shared/check/steps'
 import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
 import type { Dimension } from '../../../shared/formulas/units'
 import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
 import { plainName } from '../../../shared/plot/svg'
+import { macrosVersion } from '../../../shared/mathMacros'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
-import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
+import { calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
 /**
  * Marks the steps of a note's working that look wrong, as found by
@@ -191,6 +192,23 @@ export function diagnosticOf(finding: Finding): Diagnostic {
   }
 }
 
+/** The class of the notes that say why a step was not checked: shown on hover only, with no underline. */
+export const SKIPPED_MARK = 'cm-step-skipped'
+
+/** Why a step was not checked, as a note shown while the mouse is over it. */
+export function skippedDiagnosticOf(skipped: Skipped): Diagnostic {
+  const what = skipped.detail ?? ''
+  const message =
+    skipped.reason === 'command'
+      ? t('steps.skipped.command', { what })
+      : skipped.reason === 'unreadable'
+        ? what
+          ? t('steps.skipped.unreadableAt', { what })
+          : t('steps.skipped.unreadable')
+        : t(skipped.reason === 'symbols' ? 'steps.skipped.symbols' : 'steps.skipped.complex')
+  return { from: skipped.from, to: skipped.to, severity: 'info', source: t('steps.source'), markClass: SKIPPED_MARK, message }
+}
+
 function unitText(dimension: Dimension): string {
   return sameDimension(dimension, DIMENSIONLESS) ? t('units.none') : unitLabel(dimension)
 }
@@ -224,6 +242,7 @@ interface Checked {
   key: string
   items: MathItem[]
   findings: Finding[]
+  skipped: Skipped[]
 }
 
 function keyOf(items: readonly MathItem[]): string {
@@ -231,8 +250,8 @@ function keyOf(items: readonly MathItem[]): string {
 }
 
 /** Findings of `checked` moved to where the same math is now. */
-function moved(checked: Checked, items: readonly MathItem[]): Finding[] {
-  return checked.findings.map((finding) => {
+function moved<T extends { from: number; to: number }>(checked: Checked, list: readonly T[], items: readonly MathItem[]): T[] {
+  return list.map((finding) => {
     const index = checked.items.findLastIndex((item) => item.from <= finding.from)
     const shift = index < 0 ? 0 : items[index].from - checked.items[index].from
     return { ...finding, from: finding.from + shift, to: finding.to + shift }
@@ -242,6 +261,8 @@ function moved(checked: Checked, items: readonly MathItem[]): Finding[] {
 /** What steps were found to be, kept for every note: an edit checks again only what it changed. */
 const cache: StepCache = new Map()
 const CACHE_LIMIT = 20000
+/** The version of the user's commands the cache was filled with. */
+let cacheMacros = -1
 
 /**
  * Whether SymPy finds the two sides of a step equal: true, false, or null
@@ -314,17 +335,28 @@ export function stepCheck(options: () => StepCheckOptions): Extension {
       // Units are quick to check: they are checked every time.
       const unitMarks = units ? checkUnits(items).map(unitDiagnosticOf) : []
       if (!steps) return unitMarks
-      const key = keyOf(items)
+      // The user's own commands change what math reads as.
+      const key = `${macrosVersion()}\u0001${keyOf(items)}`
       let findings: Finding[]
+      let skipped: Skipped[] = []
       if (last && last.key === key) {
-        findings = moved(last, items)
+        findings = moved(last, last.findings, items)
+        skipped = moved(last, last.skipped, items)
       } else {
-        if (cache.size > CACHE_LIMIT) cache.clear()
-        findings = checkMath(items, cache)
+        if (cache.size > CACHE_LIMIT || cacheMacros !== macrosVersion()) cache.clear()
+        cacheMacros = macrosVersion()
+        findings = checkMath(items, cache, skipped)
       }
-      last = { key, items, findings }
-      return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks]
+      last = { key, items, findings, skipped }
+      // A step that was passed over says why, where no mark says more.
+      const marked = (from: number, to: number): boolean => findings.some((finding) => finding.from < to && from < finding.to)
+      const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)
+      return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks, ...notes]
     },
-    { delay: 600 }
+    {
+      delay: 600,
+      // forceLinting does nothing unless a check is due: changed commands make one due.
+      needsRefresh: (update) => update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(macrosChanged)))
+    }
   )
 }

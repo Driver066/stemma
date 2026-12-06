@@ -285,3 +285,26 @@ test('checks an equation with units in a quote, and says why math cannot be work
   await expect(page.locator('.app-notice')).toContainText('The unit “furlong” is not known')
   expect(await saved()).toBe(note)
 })
+
+test('inserts a theorem as a callout and lists the theorems of notes', async () => {
+  await openNote('Notes\n\n')
+  await showLibrary()
+  await search().fill('liouville')
+  const liouville = result('complex-analysis/liouville')
+  await expect(liouville.locator('.formula-kind')).toHaveText('Theorem')
+  await expect(liouville.locator('.formula-statement-short')).toContainText('A bounded entire function is constant.')
+  await liouville.click()
+  await liouville.getByRole('button', { name: 'Insert as a Theorem callout' }).click()
+  expect(await saved()).toBe("Notes\n\n> [!theorem] Liouville's theorem\n> A bounded entire function is constant.")
+
+  await fs.writeFile(
+    path.join(workspace, 'notes', 'groups.md'),
+    ['> [!theorem] Lagrange', '> If $H \\le G$, then $|H|$ divides $|G|$.', '', '> [!definition]', '> A group is abelian if $gh = hg$.'].join('\n')
+  )
+  // The theorem just inserted into work.md is one of them.
+  await library().getByRole('combobox').selectOption({ label: 'My notes (3)' })
+  await search().fill('')
+  await expect(library().locator('.formula-item')).toHaveCount(3)
+  await expect(result('note:notes/groups.md:1')).toContainText('Lagrange')
+  await expect(result('note:notes/groups.md:4')).toContainText('A group is abelian')
+})

@@ -23,6 +23,10 @@ Derivatives in a step are worked out before it is checked, so Lagrangian and Ham
 
 Also read: `\hbar`, `\sin^{-1}` as arcsin, and units written as words, as `6.00\ \text{cm}`.
 
+## What is not checked
+
+A step that numbers cannot be put into is skipped: one with derivatives Stemma cannot work out, sums, limits, a function it does not know, or two sides in different symbols that nothing earlier relates. Rest the mouse on such math to see why it was skipped. Math with the imaginary unit $i$ is not checked yet.
+
 ## Givens and definitions
 
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.

@@ -313,3 +313,17 @@ test('shows the formula being edited in a callout below its source', async () =>
   await page.keyboard.type(' + y')
   await expect(preview).toContainText('y')
 })
+
+test('ends a proof with ∎ unless it has one', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'proofs.md'),
+    ['> [!proof]', '> Clear.', '', '> [!proof]', '> Also clear. $\\blacksquare$', '', '> [!theorem]', '> True.', '', 'last line'].join('\n')
+  )
+  await treeItem('proofs.md').click()
+  const note = editor('proofs.md')
+  await note.getByText('last line').click()
+  const qed = note.locator('.cm-line.cm-callout-qed')
+  await expect(qed).toHaveCount(1)
+  await expect(qed).toHaveText('Clear.')
+  expect(await qed.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('"■"')
+})

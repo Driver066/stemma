@@ -5,8 +5,9 @@ import type { Formula } from '../shared/formulas/model'
 import { listFiles, SEARCH_LIMITS } from './search'
 
 /**
- * Finds the user's own formulas: the `[!formula]` callouts in the Markdown
- * notes of the workspace. Resolves to nothing if `isCancelled` turns true.
+ * Finds the user's own formulas, theorems and definitions: the `[!formula]`,
+ * `[!theorem]`, `[!definition]` and similar callouts in the Markdown notes
+ * of the workspace. Resolves to nothing if `isCancelled` turns true.
  */
 export async function scanFormulas(
   root: string,

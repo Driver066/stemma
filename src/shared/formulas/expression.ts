@@ -1,4 +1,5 @@
 import { canonicalize, tokenize } from './latex'
+import { expandMacros } from '../mathMacros'
 import { parseUnitValue, UnitError } from './unitTable'
 import type { Dimension } from './unitTable'
 import type { Token } from './latex'
@@ -63,7 +64,15 @@ export const FUNCTIONS = [
   'ln',
   'log',
   'exp',
-  'abs'
+  'abs',
+  /** The real part, `\\operatorname{Re}` or `\\Re`. */
+  're',
+  /** The imaginary part, `\\operatorname{Im}` or `\\Im`. */
+  'im',
+  /** The principal argument, in (−π, π]: `\\arg`, `\\operatorname{Arg}`. */
+  'arg',
+  /** The sign, −1, 0 or 1: `\\operatorname{sgn}`. */
+  'sgn'
 ] as const
 export type FunctionName = (typeof FUNCTIONS)[number]
 
@@ -146,6 +155,21 @@ const RELATIONS = new Set(['=', '\\approx', '\\equiv', '<', '>', '\\le', '\\leq'
 const INTEGRALS = new Set(['\\int', '\\iint', '\\iiint', '\\oint', '\\oiint'])
 const ELLIPSES = new Set(['\\cdots', '\\dots', '\\ldots'])
 
+/** The names of `\\operatorname{…}` that are functions numbers can stand in for. */
+const OPERATORS = new Map<string, FunctionName>([
+  ['Re', 're'],
+  ['Im', 'im'],
+  ['re', 're'],
+  ['im', 'im'],
+  ['Arg', 'arg'],
+  ['arg', 'arg'],
+  ['Log', 'ln'],
+  ['ln', 'ln'],
+  ['sgn', 'sgn'],
+  ['sign', 'sgn'],
+  ['exp', 'exp']
+])
+
 /** How the parser reads what it may read in more than one way. */
 export interface ParseOptions {
   /**
@@ -163,17 +187,21 @@ export interface ParseOptions {
 class Parser {
   private index = 0
   private readonly tokens: Token[]
+  /** The math with the user's own commands written out: what the tokens' places are in. */
+  private readonly source: string
   /** The bars that close the absolute values the parser is inside, innermost last. */
   private readonly bars: string[] = []
 
   constructor(
-    private readonly latex: string,
+    latex: string,
     /** The symbols the formula declares, as token texts, longest first. */
     private readonly symbols: readonly string[][],
     private readonly options: ParseOptions = {}
   ) {
     // Arguments without braces get braces, so that `x^2` and `x^{2}` read alike.
-    this.tokens = canonicalize(tokenize(latex)).filter((token) => !IGNORED.has(token.text))
+    // The user's own commands from the settings are written out first.
+    this.source = expandMacros(latex)
+    this.tokens = canonicalize(tokenize(this.source)).filter((token) => !IGNORED.has(token.text))
   }
 
   private peek(offset = 0): string | undefined {
@@ -300,7 +328,7 @@ class Parser {
       GREEK.has(name) ||
       ACCENTS.has(token) ||
       (FUNCTIONS as readonly string[]).includes(name) ||
-      ['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'partial', 'mathrm', 'text', 'sum', 'nabla'].includes(name) ||
+      ['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'partial', 'mathrm', 'text', 'sum', 'nabla', 'operatorname', 'Re', 'Im'].includes(name) ||
       INTEGRALS.has(token)
     )
   }
@@ -461,9 +489,11 @@ class Parser {
       this.next()
       return this.call(fn as FunctionName)
     }
-    if (token === '\\operatorname' && this.peek(1) === '{') {
-      throw new ParseError(`unknown function`, this.latex.slice(this.tokens[this.index].from, this.tokens[this.index + 2]?.to ?? this.latex.length).trim())
+    if (token === '\\Re' || token === '\\Im') {
+      this.next()
+      return this.call(token === '\\Re' ? 're' : 'im')
     }
+    if (token === '\\operatorname' && this.peek(1) === '{') return this.operator()
     return this.symbol()
   }
 
@@ -479,7 +509,7 @@ class Parser {
       else if (text === '}' && --depth === 0) break
     }
     if (close >= this.tokens.length) throw new ParseError('unexpected end')
-    const written = this.latex.slice(open.to, this.tokens[close].from)
+    const written = this.source.slice(open.to, this.tokens[close].from)
     this.index = close + 1
     const text = unitText(written)
     if (text === 'e') return { kind: 'constant', name: 'e' }
@@ -490,6 +520,34 @@ class Parser {
       if (error instanceof UnitError) throw new ParseError(error.message, written.trim(), true)
       throw error
     }
+  }
+
+  /**
+   * `\\operatorname{name}` and what it applies to. The operators of a
+   * course that numbers can stand in for are functions, as `\\operatorname{Re}`;
+   * any other, as `\\operatorname{ord}(g)`, is a symbol of its own for each
+   * argument, so that a step that writes it the same way on both sides can
+   * still be checked, and one that needs to know what it does is not.
+   */
+  private operator(): Expr {
+    this.next()
+    this.expect('{')
+    let name = ''
+    while (this.peek() !== undefined && this.peek() !== '}') name += this.next()
+    this.expect('}')
+    const known = OPERATORS.get(name)
+    if (known) return this.call(known)
+    // `\\operatorname{Id}` on its own, as in `S + \\operatorname{Id}`, is a map, not a number.
+    if (!this.startsFactor(this.peek())) {
+      throw new ParseError('unknown function', `\\operatorname{${name}}`)
+    }
+    const from = this.index
+    this.power()
+    const argument = this.tokens
+      .slice(from, this.index)
+      .map((token) => token.text)
+      .join(' ')
+    return { kind: 'symbol', name: `\\operatorname{${name}} ${argument}`.trim() }
   }
 
   /** A function and its argument: in brackets, or the factors that follow. */

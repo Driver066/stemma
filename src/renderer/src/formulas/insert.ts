@@ -6,7 +6,7 @@ import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
-import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
+import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
@@ -63,6 +63,31 @@ export function insertLatex(
   }
   const expansion = formulaExpansion(latex, symbols, before, after)
   return insertExpansion(state, from, to, withLinePrefix(expansion, prefix))
+}
+
+/**
+ * Puts a theorem or a definition into a note as a callout of its kind,
+ * with its name as the title, on lines of its own below the cursor's line
+ * unless that line is empty. Lines keep the quote marks of the line it
+ * goes in, so that it can go inside another callout.
+ */
+export function insertStatement(state: EditorState, kind: StatementKind, name: string, statement: string, notation: VectorNotation): TransactionSpec {
+  const { from } = state.selection.main
+  const line = state.doc.lineAt(from)
+  const prefix = /^[ \t]*(?:>[ \t]?)*/.exec(line.text)?.[0] ?? ''
+  const empty = line.text.slice(prefix.length).trim() === ''
+  const body = applyNotation(statement, notation)
+    .split('\n')
+    .map((text) => `${prefix}> ${text}`.trimEnd())
+  const block = [`${prefix}> [!${kind}] ${name}`, ...body].join('\n')
+  const insert = empty ? block : `\n${prefix}\n${block}`
+  const at = empty ? line.from : line.to
+  return {
+    changes: { from: at, to: line.to, insert },
+    selection: EditorSelection.cursor(at + insert.length),
+    scrollIntoView: true,
+    userEvent: 'input.formula'
+  }
 }
 
 /**
