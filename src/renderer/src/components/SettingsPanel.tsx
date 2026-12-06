@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
-import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
-import type { CodeStyle, DisplayMathStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
+import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, PLOT_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
+import type { CodeStyle, DisplayMathStyle, PlotStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
 import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
 import type { RunLanguage, RunTools, ToolChoice, ToolInfo } from '../../../shared/run'
 import {
@@ -981,6 +981,19 @@ function TexExportSettings() {
           {CODE_STYLES.map((choice) => (
             <option key={choice} value={choice}>
               {choice}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texExport.plots')} hint={t('settings.texExport.plots.hint')}>
+        <select
+          aria-label={t('settings.texExport.plots')}
+          value={profile.plots}
+          onChange={(event) => change({ plots: event.target.value as PlotStyle })}
+        >
+          {PLOT_STYLES.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`settings.texExport.plots.${choice}`)}
             </option>
           ))}
         </select>

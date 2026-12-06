@@ -15,5 +15,5 @@ Open `example.tex` and press Cmd/Ctrl+Enter to build it. The PDF opens in a spli
 
 Open [[Export practice]] and choose File > Export to LaTeX: a `.tex` of the same name is written beside it and opened, ready to build. To do both at once, choose File > Export to LaTeX and Build PDF: the `.tex` is built straight away with the LaTeX on your computer and the PDF opens beside the note; if the build goes wrong, the panel below lists the problems.
 
-- Export profiles are edited under Settings > LaTeX: the class, the preamble, the engine, the command for each level of heading, how display math and code blocks are written, and the environment each kind of callout becomes.
+- Export profiles are edited under Settings > LaTeX: the class, the preamble, the engine, the command for each level of heading, how display math, code blocks and plots are written (a picture beside the `.tex` or TikZ), and the environment each kind of callout becomes.
 - Two come with the app: an English article, and a Chinese one with ctex and XeLaTeX. A note with Chinese text in it switches to the Chinese one when the profile chosen cannot set Chinese.

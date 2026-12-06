@@ -9,6 +9,10 @@ export type DisplayMathStyle = (typeof DISPLAY_MATH_STYLES)[number]
 export const CODE_STYLES = ['verbatim', 'lstlisting', 'minted'] as const
 export type CodeStyle = (typeof CODE_STYLES)[number]
 
+/** How a ```plot block goes into the LaTeX: as a picture beside the file, or drawn with TikZ. */
+export const PLOT_STYLES = ['picture', 'tikz'] as const
+export type PlotStyle = (typeof PLOT_STYLES)[number]
+
 export const TEX_PROGRAMS = ['', 'pdflatex', 'xelatex', 'lualatex'] as const
 export type TexProgram = (typeof TEX_PROGRAMS)[number]
 
@@ -31,6 +35,7 @@ export interface TexProfile {
   numbered: boolean
   displayMath: DisplayMathStyle
   code: CodeStyle
+  plots: PlotStyle
   /** Line breaks inside a paragraph are kept as `\\`, as Obsidian shows them, or joined. */
   keepLineBreaks: boolean
   /** The width of a picture that gives none, such as `0.8\linewidth`. */
@@ -118,6 +123,7 @@ export const DEFAULT_TEX_PROFILES: readonly TexProfile[] = [
     numbered: true,
     displayMath: 'brackets',
     code: 'lstlisting',
+    plots: 'picture',
     keepLineBreaks: true,
     imageWidth: '0.8\\linewidth',
     callouts: CALLOUTS
@@ -135,6 +141,7 @@ export const DEFAULT_TEX_PROFILES: readonly TexProfile[] = [
     numbered: true,
     displayMath: 'brackets',
     code: 'lstlisting',
+    plots: 'picture',
     keepLineBreaks: true,
     imageWidth: '0.8\\linewidth',
     callouts: CALLOUTS
@@ -165,6 +172,7 @@ export function normalizeTexProfile(raw: unknown, base: TexProfile = DEFAULT_TEX
     numbered: flag(input.numbered, base.numbered),
     displayMath: oneOf(DISPLAY_MATH_STYLES, input.displayMath, base.displayMath),
     code: oneOf(CODE_STYLES, input.code, base.code),
+    plots: oneOf(PLOT_STYLES, input.plots, base.plots),
     keepLineBreaks: flag(input.keepLineBreaks, base.keepLineBreaks),
     imageWidth: text(input.imageWidth, base.imageWidth),
     callouts: text(input.callouts, base.callouts)

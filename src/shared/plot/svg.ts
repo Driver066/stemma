@@ -115,35 +115,29 @@ const escape = (text: string): string => text.replace(/[&<>"]/g, (char) => ({ '&
 const FONT = `font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"`
 const NAME_FONT = `font-family="'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif" font-style="italic"`
 
-export function sceneSvg(scene: Scene): string {
+/** Where the frame of a picture goes: grid, axes, numbers and the axes' names, in the picture's units. */
+export interface Frame {
+  grid: { x: number[]; y: number[] }
+  /** Where the axes cross the picture, or null where 0 is not shown. */
+  xAxisAt: number | null
+  yAxisAt: number | null
+  /** The numbers of the ticks. */
+  labels: { x: number; y: number; anchor: 'start' | 'middle' | 'end'; text: string }[]
+  /** The axes' names, as the variables are written. */
+  names: { x: number; y: number; anchor: 'start' | 'end'; name: string }[]
+}
+
+export function frameOf(scene: Scene): Frame {
   const { width: w, height: h, view } = scene
   const px = (x: number): number => ((x - view.x0) / (view.x1 - view.x0)) * w
   const py = (y: number): number => h - ((y - view.y0) / (view.y1 - view.y0)) * h
   const xTicks = ticks(view.x0, view.x1, Math.round(w / 80), scene.piX)
   const yTicks = ticks(view.y0, view.y1, Math.round(h / 55), scene.piY)
-  const r = (value: number): number => Math.round(value * 10) / 10
-
   // The axes cross at 0 when 0 is shown; else they run along the edges.
   const xAxisAt = view.y0 <= 0 && view.y1 >= 0 ? py(0) : null
   const yAxisAt = view.x0 <= 0 && view.x1 >= 0 ? px(0) : null
-  const parts: string[] = []
-  parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" class="plot-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" ` +
-      `role="img" overflow="hidden" ${FONT} font-size="11">`
-  )
-  // Grid.
-  const grid = [
-    ...xTicks.map((tick) => `M${r(px(tick.value))} 0V${h}`),
-    ...yTicks.map((tick) => `M0 ${r(py(tick.value))}H${w}`)
-  ].join('')
-  parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
-  // Axes.
-  const axes = [xAxisAt !== null ? `M0 ${r(xAxisAt)}H${w}` : '', yAxisAt !== null ? `M${r(yAxisAt)} 0V${h}` : ''].join('')
-  if (axes) parts.push(`<path d="${axes}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1" fill="none"/>`)
-  parts.push(`<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="currentColor" stroke-opacity="0.2"/>`)
-
   // Numbers: under the x axis and left of the y axis, or along the bottom and left edges.
-  const labels: string[] = []
+  const labels: Frame['labels'] = []
   const xLabelY = Math.min(h - 4, Math.max(14, (xAxisAt ?? h) + 14))
   const nearRight = xAxisAt !== null && xAxisAt + 14 > h - 4
   for (const tick of xTicks) {
@@ -151,7 +145,7 @@ export function sceneSvg(scene: Scene): string {
     // Room at the ends, and for the axis's name at the right.
     if (x < 8 || x > w - 22) continue
     if (tick.label === '0' && yAxisAt !== null) continue
-    labels.push(`<text x="${r(x)}" y="${r(nearRight ? xAxisAt! - 5 : xLabelY)}" text-anchor="middle">${escape(tick.label)}</text>`)
+    labels.push({ x, y: nearRight ? xAxisAt! - 5 : xLabelY, anchor: 'middle', text: tick.label })
   }
   const leftOfAxis = yAxisAt !== null && yAxisAt > 40
   for (const tick of yTicks) {
@@ -159,17 +153,37 @@ export function sceneSvg(scene: Scene): string {
     if (y < 24 || y > h - 8) continue
     if (tick.label === '0' && xAxisAt !== null) continue
     const x = yAxisAt === null ? 5 : leftOfAxis ? yAxisAt - 5 : yAxisAt + 5
-    const anchor = yAxisAt !== null && leftOfAxis ? 'end' : 'start'
-    labels.push(`<text x="${r(x)}" y="${r(y + 4)}" text-anchor="${anchor}">${escape(tick.label)}</text>`)
+    labels.push({ x, y: y + 4, anchor: yAxisAt !== null && leftOfAxis ? 'end' : 'start', text: tick.label })
   }
-  if (xAxisAt !== null && yAxisAt !== null) {
-    labels.push(`<text x="${r(yAxisAt - 5)}" y="${r(Math.min(h - 4, xAxisAt + 14))}" text-anchor="end">0</text>`)
-  }
-  parts.push(`<g fill="currentColor" fill-opacity="0.7">${labels.join('')}</g>`)
+  if (xAxisAt !== null && yAxisAt !== null) labels.push({ x: yAxisAt - 5, y: Math.min(h - 4, xAxisAt + 14), anchor: 'end', text: '0' })
   // Axis names, at the ends.
-  const names: string[] = []
-  names.push(`<text x="${w - 6}" y="${r(Math.max(14, (xAxisAt ?? h) - 6))}" text-anchor="end">${escape(plainName(scene.horizontal))}</text>`)
-  names.push(`<text x="${r((yAxisAt ?? 0) + 7)}" y="15" text-anchor="start">${escape(plainName(scene.vertical))}</text>`)
+  const names: Frame['names'] = [
+    { x: w - 6, y: Math.max(14, (xAxisAt ?? h) - 6), anchor: 'end', name: scene.horizontal },
+    { x: (yAxisAt ?? 0) + 7, y: 15, anchor: 'start', name: scene.vertical }
+  ]
+  return { grid: { x: xTicks.map((tick) => px(tick.value)), y: yTicks.map((tick) => py(tick.value)) }, xAxisAt, yAxisAt, labels, names }
+}
+
+export function sceneSvg(scene: Scene): string {
+  const { width: w, height: h } = scene
+  const frame = frameOf(scene)
+  const { xAxisAt, yAxisAt } = frame
+  const r = (value: number): number => Math.round(value * 10) / 10
+  const parts: string[] = []
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" class="plot-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" ` +
+      `role="img" overflow="hidden" ${FONT} font-size="11">`
+  )
+  // Grid.
+  const grid = [...frame.grid.x.map((x) => `M${r(x)} 0V${h}`), ...frame.grid.y.map((y) => `M0 ${r(y)}H${w}`)].join('')
+  parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
+  // Axes.
+  const axes = [xAxisAt !== null ? `M0 ${r(xAxisAt)}H${w}` : '', yAxisAt !== null ? `M${r(yAxisAt)} 0V${h}` : ''].join('')
+  if (axes) parts.push(`<path d="${axes}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1" fill="none"/>`)
+  parts.push(`<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="currentColor" stroke-opacity="0.2"/>`)
+  const labels = frame.labels.map((label) => `<text x="${r(label.x)}" y="${r(label.y)}" text-anchor="${label.anchor}">${escape(label.text)}</text>`)
+  parts.push(`<g fill="currentColor" fill-opacity="0.7">${labels.join('')}</g>`)
+  const names = frame.names.map((name) => `<text x="${r(name.x)}" y="${r(name.y)}" text-anchor="${name.anchor}">${escape(plainName(name.name))}</text>`)
   parts.push(`<g fill="currentColor" font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
 
   for (const shape of scene.shapes) {

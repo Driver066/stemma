@@ -83,6 +83,8 @@ export interface PlotSpec {
   params: Param[]
   /** Symbols given a value that is worked out from others, as `k = 2a`. */
   constants: Map<string, Expr>
+  /** Values the note gave earlier, as `$g = 9.8$`, that the block uses: fixed, with no slider. */
+  fromNote: { name: string; value: number }[]
   functions: Map<string, PlotFunction>
   ranges: Map<string, Range>
   problems: LineProblem[]
@@ -244,8 +246,8 @@ interface Pending {
   rest: Piece[]
 }
 
-export function readPlot(source: string): PlotSpec {
-  const spec: PlotSpec = { items: [], params: [], constants: new Map(), functions: new Map(), ranges: new Map(), problems: [] }
+export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
+  const spec: PlotSpec = { items: [], params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
   const problem = (line: number, found: PlotProblem): void => {
     spec.problems.push({ line, problem: found })
@@ -301,6 +303,14 @@ export function readPlot(source: string): PlotSpec {
 
   // A value is one whose symbols all have values: found until nothing more is.
   const values = new Set<string>()
+  // The note's values, unless the block gives the symbol its own or draws against it.
+  const noteValues = new Map<string, number>()
+  for (const [name, value] of known) {
+    if (assigned.has(name) || spec.functions.has(name) || spec.ranges.has(name) || AXES.has(name) || name === 't' || name === THETA) continue
+    if (!Number.isFinite(value)) continue
+    noteValues.set(name, value)
+    values.add(name)
+  }
   for (let changed = true; changed; ) {
     changed = false
     for (const [name, { expr }] of assigned) {
@@ -476,6 +486,27 @@ export function readPlot(source: string): PlotSpec {
       return false
     }
   })
+  // The note's values the block uses, as constants.
+  const used = new Set<string>()
+  const pendingNames: string[] = []
+  const use = (expr: Expr): void => void pendingNames.push(...symbolsIn(expr))
+  for (const item of spec.items) for (const part of item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : [item.x, item.y]) use(part)
+  for (const fn of spec.functions.values()) use(fn.body)
+  for (const range of spec.ranges.values()) [range.from, range.to].forEach(use)
+  for (const item of spec.items) if ('restrict' in item && item.restrict) [item.restrict.from, item.restrict.to].forEach(use)
+  for (const expr of spec.constants.values()) use(expr)
+  while (pendingNames.length > 0) {
+    const name = pendingNames.pop() as string
+    if (used.has(name)) continue
+    used.add(name)
+    const constant = spec.constants.get(name)
+    if (constant) use(constant)
+  }
+  for (const [name, value] of noteValues) {
+    if (!used.has(name)) continue
+    spec.constants.set(name, { kind: 'number', value })
+    spec.fromNote.push({ name, value })
+  }
   for (const range of spec.ranges.values()) {
     const [from, to] = [constantValue(range.from), constantValue(range.to)]
     if (from !== null && to !== null && to <= from) problem(range.line, { kind: 'range' })

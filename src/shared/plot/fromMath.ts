@@ -6,9 +6,10 @@ import { readPlot } from './read'
  * The lines of a ```plot block that draws a formula of the note: each
  * equation as its first side equal to its last, an expression as y = it,
  * a range such as 0 \le x \le 5 as it is, and a slider for each symbol that
- * has no value. Null when there is nothing in it to draw.
+ * has no value, here or in `known`, the values the note gave earlier. Null
+ * when there is nothing in it to draw.
  */
-export function plotSourceFromMath(math: string): string | null {
+export function plotSourceFromMath(math: string, known: ReadonlyMap<string, number> = new Map()): string | null {
   const lines: string[] = []
   for (const statement of splitMath(math).statements) {
     if (statement.continues) continue
@@ -24,14 +25,14 @@ export function plotSourceFromMath(math: string): string | null {
     }
   }
   if (lines.length === 0) return null
-  let spec = readPlot(lines.join('\n'))
+  let spec = readPlot(lines.join('\n'), known)
   const missing: string[] = []
   for (const { problem } of spec.problems) {
     if (problem.kind === 'unknown') for (const symbol of problem.symbols) if (!missing.includes(symbol)) missing.push(symbol)
   }
   if (missing.length > 0) {
     lines.push(...missing.map((symbol) => `${symbolLatex(symbol)} = 1`))
-    spec = readPlot(lines.join('\n'))
+    spec = readPlot(lines.join('\n'), known)
   }
   if (spec.items.length === 0) return null
   // Time starts at 0.

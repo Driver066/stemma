@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { escapeTex, isExported, noteToTex, texFileName } from '../../src/shared/texExport'
+import { escapeTex, isExported, noteToTex, plotSources, texFileName } from '../../src/shared/texExport'
+import { tickTex } from '../../src/shared/plot/tikz'
 import { DEFAULT_TEX_PROFILES, calloutEnvironments } from '../../src/shared/texProfiles'
 import type { TexProfile } from '../../src/shared/texProfiles'
 
@@ -161,5 +162,47 @@ describe('handlesCjk', () => {
     expect(typesetsCjk(tex('See ![[中文笔记]].\n'))).toBe(true)
     expect(typesetsCjk(tex('See [笔记](notes.md).\n'))).toBe(true)
     expect(typesetsCjk(tex('Plain words.\n'))).toBe(false)
+  })
+})
+
+describe('plots and := in the LaTeX', () => {
+  const note = '$g = 9.8$\n\n```plot\ny = g x\n```\n\n> [!note]\n> ```plot\n> y = \\sin x\n> ```\n\n```plot\nnothing here\n```\n'
+
+  it('writes := as \\coloneqq, with mathtools or a stand-in for it', () => {
+    expect(convert('Let $f := 2$.\n\n$$\nx:=1\n$$\n')).toBe(
+      '\\providecommand{\\coloneqq}{\\mathrel{\\mathop:}=}\nLet $f \\coloneqq 2$.\n\n\\[\nx\\coloneqq 1\n\\]'
+    )
+    expect(noteToTex('$f := 2$\n', article, context)).toContain('\\usepackage{mathtools}')
+    expect(noteToTex('$f = 2$\n', article, context)).not.toContain('mathtools')
+  })
+
+  it('lists the plot blocks in the order the export meets them, in quotes too', () => {
+    expect(plotSources(note)).toEqual(['y = g x', 'y = \\sin x', 'nothing here'])
+  })
+
+  it('draws plots with TikZ, with the values the note gave them', () => {
+    const tex = noteToTex(note, { ...article, plots: 'tikz' }, { ...context, plotValues: () => new Map([['g', 9.8]]) })
+    expect(tex.match(/\\begin\{tikzpicture\}/g)).toHaveLength(2)
+    expect(tex).toContain('\\usepackage{tikz}')
+    expect(tex).toContain('$g = 9.8$')
+    // A block with nothing to draw stays code.
+    expect(tex).toContain('\\begin{lstlisting}\nnothing here\n\\end{lstlisting}')
+  })
+
+  it('puts in the pictures made of plots, or their code where there are none', () => {
+    const values = { plotValues: () => new Map([['g', 9.8]]) }
+    const named = noteToTex(note, article, { ...context, ...values, plotPicture: (index) => `kinematics-plot-${index + 1}.png` })
+    expect(named).toContain('\\includegraphics[width=0.8\\linewidth]{kinematics-plot-1.png}')
+    expect(named).toContain('\\includegraphics[width=0.8\\linewidth]{kinematics-plot-2.png}')
+    expect(noteToTex(note, article, { ...context, ...values })).toContain('\\begin{lstlisting}\ny = g x\n\\end{lstlisting}')
+  })
+})
+
+describe('a tick as math', () => {
+  it('writes minus signs, π and powers of ten for LaTeX', () => {
+    expect(tickTex('−π/2')).toBe('$-\\pi/2$')
+    expect(tickTex('3π/4')).toBe('$3\\pi/4$')
+    expect(tickTex('2×10⁻³')).toBe('$2\\times 10^{-3}$')
+    expect(tickTex('−1.5')).toBe('$-1.5$')
   })
 })

@@ -31,6 +31,11 @@ export interface RenderContext {
   calloutTitle(kind: string): string
   /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
   attachment?(name: string): string | null
+  /**
+   * The values the note gives before a ```plot block, by the block's source
+   * (asked once for each block, in order), for the block to use.
+   */
+  plotValues?(source: string): ReadonlyMap<string, number>
 }
 
 const escape = (text: string): string =>
@@ -153,17 +158,21 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
 
 // ------------------------------------------------------------------ Plots
 
-/** A ```plot block as its picture, with a legend when it draws more than one thing. */
-export function plotFigure(source: string): string | null {
-  const spec = readPlot(source)
+/**
+ * A ```plot block as its picture, with a legend when it draws more than one
+ * thing or uses values: its sliders' and those `known` from the note.
+ */
+export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map()): string | null {
+  const spec = readPlot(source, known)
   // A block with nothing to draw stays its text.
   if (spec.items.length === 0) return null
   const scene = buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.params.length > 0
+    spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${param.value}`, false)}</span>`).join('') +
+        spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${Number(value.toPrecision(6))}`, false)}</span>`).join('') +
         `</figcaption>`
       : ''
   return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
@@ -179,7 +188,9 @@ export function renderNote(text: string, context: RenderContext): string {
 
   const defaultFence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, index, options, env, self) =>
-    (isPlotFence(tokens[index].info) ? plotFigure(tokens[index].content) : null) ?? defaultFence(tokens, index, options, env, self)
+    (isPlotFence(tokens[index].info)
+      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')))
+      : null) ?? defaultFence(tokens, index, options, env, self)
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
   md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`

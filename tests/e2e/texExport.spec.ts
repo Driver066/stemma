@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { Settings } from '../../src/shared/settings'
+import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
@@ -89,6 +90,27 @@ test('exports a note to LaTeX beside it, ready to build', async () => {
     timeout: 180_000
   })
   await expect(page.locator('.tex-status')).toHaveCount(0)
+})
+
+test('exports plots as pictures beside the LaTeX, or as TikZ', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'fall.md'), '$g = 9.8$ and $v := 2$\n\n```plot\ny = g x^2 / 2\n```\n')
+  await treeItem('notes').click()
+  await treeItem('fall.md').click()
+  await menuCommand('export-tex')
+  await expect(page.locator('.app-toast')).toHaveText('Exported fall.tex.')
+  const tex = await fs.readFile(path.join(workspace, 'notes', 'fall.tex'), 'utf8')
+  expect(tex).toContain('\\includegraphics[width=0.8\\linewidth]{fall-plot-1.png}')
+  expect(tex).toContain('$g = 9.8$')
+  expect(tex).toContain('$v \\coloneqq 2$')
+  expect(tex).toContain('\\usepackage{mathtools}')
+  const picture = await fs.readFile(path.join(workspace, 'notes', 'fall-plot-1.png'))
+  expect(picture.subarray(1, 4).toString()).toBe('PNG')
+
+  const profiles = DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile, plots: 'tikz' as const }))
+  await page.evaluate((texExportProfiles) => window.stemma.settings.update({ texExportProfiles }), profiles)
+  await expect.poll(async () => ((await storedSettings()).texExportProfiles as { plots?: string }[] | undefined)?.[0]?.plots).toBe('tikz')
+  await menuCommand('export-tex')
+  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'fall.tex'), 'utf8')).toContain('\\begin{tikzpicture}')
 })
 
 test('leaves alone a LaTeX file that an export did not make', async () => {
