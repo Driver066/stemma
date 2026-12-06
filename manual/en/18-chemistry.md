@@ -46,6 +46,44 @@ The flask icon at the top of the sidebar is Chemistry:
 - The buttons put an element's symbol, weight or configuration into the note being edited.
 - Open the Full Table opens a large periodic table in a tab.
 
+## Structures
+
+Structure files open in the structure editor, Ketcher: `.ket` (Ketcher's own), `.mol` and `.sdf` (molfiles), `.rxn` (reactions), and `.cdxml` and `.cdx` (ChemDraw). Click one in the file tree. The editor saves to the file as you draw, in the file's own format, so a ChemDraw file stays a ChemDraw file.
+
+- The left toolbar has bonds (single, double, triple, wedges and hashes), chains, charges, reaction arrows and plus signs. Rings are in the bottom toolbar, and elements in the right one; its periodic table button has the rest.
+- The arrow button of the left toolbar opens all the arrows: equilibrium, retrosynthesis, and curved ones for mechanisms. Radicals, isotopes and charges are in the properties of an atom: double-click it.
+- Undo, redo and zoom are in the top toolbar. Its structure tools hold Layout, Clean Up, Aromatize and Calculate CIP, which marks stereocenters R or S. The cube shows the structure in 3D.
+
+### In a note
+
+Embed a structure file as a picture: `![[aspirin.mol]]`, or `![[aspirin.mol|200]]` for a width of 200 pixels. Rest the mouse on the picture for its buttons: Edit opens the file in the editor beside the note, and 3D shows it in three dimensions. The picture follows changes to the file.
+
+The Chemistry button of the format bar has Draw a Structure…, which makes a new `Structure <date>.ket` where pasted pictures go, embeds it at the cursor and opens it in the editor.
+
+### SMILES
+
+A `smiles` code block draws a structure for each line. A name after the SMILES goes under the picture; lines starting with `#` are left out; `>>` writes a reaction.
+
+````markdown
+```smiles
+CCO ethanol
+C[C@H](N)C(=O)O L-alanine
+CC(=O)O.OCC>>CC(=O)OCC.O esterification
+```
+````
+
+Click the pictures to edit the block. A line that cannot be read says so.
+
+### 3D
+
+The 3D button works out the molecule's shape, with its hydrogens: bond lengths and angles from crystal structures, then a force field (MMFF94). Drag to turn it, scroll to zoom, and choose Ball and stick, Sticks or Space-filling. Esc closes it. Reactions have no 3D.
+
+### From ChemDraw
+
+Copy a drawing in ChemDraw and paste it into a note: it is saved as a `.cdx` file where pasted pictures go, embedded, and drawn. Edit opens it in the structure editor.
+
+PDF export draws embedded structures and SMILES blocks as they are in the note.
+
 ## Units
 
 Units in math know what chemistry writes: `g`, `L`, `mL`, `mol`, `mmol`, `M` (mol/L), `atm`, `Torr`, `mmHg`, `bar`, `kJ/mol`, `kcal`, `cm^{-1}`, `Da` and `u`, with the prefixes k, m, u (micro), n and others. So Evaluate Math and the [unit check](08-checking.md#units) work for chemistry problems too. `pH` is not taken for a unit.

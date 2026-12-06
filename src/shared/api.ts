@@ -230,6 +230,11 @@ export interface StemmaApi {
   onFilesChanged(listener: (paths: string[]) => void): () => void
   /** Shows a native context menu at the pointer. Resolves to the chosen id, or null. */
   showContextMenu(items: ContextMenuItem[]): Promise<string | null>
+  /**
+   * A drawing that ChemDraw put on the clipboard, as its binary CDX in
+   * base64, or null if the clipboard holds none.
+   */
+  chemDrawClipboard(): Promise<string | null>
   settings: {
     /** The settings as they were when the window loaded. */
     initial: Settings
@@ -471,6 +476,7 @@ export const IPC = {
   snippetsCheck: 'snippets:check',
   snippetsImport: 'snippets:import',
   snippetsCall: 'snippets:call',
+  chemDrawClipboard: 'clipboard:chemdraw',
   snippetsChanged: 'snippets:changed',
   terminalCreate: 'terminal:create',
   terminalWrite: 'terminal:write',

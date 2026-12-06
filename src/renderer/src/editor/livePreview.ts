@@ -5,7 +5,8 @@ import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { cellBars } from '../../../shared/tableRows'
-import { workspaceFiles } from '../links/fileIndex'
+import { fileVersion, workspaceFiles } from '../links/fileIndex'
+import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { notePath } from './notePath'
@@ -216,6 +217,7 @@ class TableWidget extends WidgetType {
       calloutLook,
       calloutTitle: defaultTitle
     })
+    void fillStructures(holder, fileVersion).then(() => view.requestMeasure())
     editOnPress(view, holder, (event) => {
       const row = (event.target as HTMLElement).closest('tr')
       const rows = [...holder.querySelectorAll('tr')]

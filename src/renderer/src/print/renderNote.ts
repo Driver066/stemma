@@ -3,7 +3,8 @@ import { parse } from 'yaml'
 import type { StateBlock, StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
-import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
@@ -44,6 +45,28 @@ function imageTag(url: string, alt: string, sizeText: string | null): string {
   const size = imageSize(sizeText)
   const style = size ? ` style="width:${size.width}px${size.height ? `;height:${size.height}px` : ''}"` : ''
   return `<img src="${escape(url)}" alt="${escape(alt)}"${style}>`
+}
+
+/**
+ * A structure file's picture, drawn by fillStructures once the HTML is on
+ * the page, since Indigo draws it in a worker.
+ */
+function structureTag(path: string, alt: string, sizeText: string | null): string {
+  const size = imageSize(sizeText)
+  const style = size ? ` style="width:${size.width}px"` : ''
+  return `<img class="structure-picture" data-structure-file="${escape(path)}" alt="${escape(alt)}"${style}>`
+}
+
+/** A ```smiles block as its pictures, drawn by fillStructures as structure files are. */
+export function smilesFigure(source: string): string {
+  const figures = readSmilesBlock(source).map(
+    (line) =>
+      `<figure class="smiles-figure"><img class="structure-picture" data-smiles="${escape(line.smiles)}" alt="${escape(line.name || line.smiles)}">` +
+      (line.name ? `<figcaption>${escape(line.name)}</figcaption>` : '') +
+      '</figure>'
+  )
+  return `<div class="smiles-block">${figures.join('')}</div>
+`
 }
 
 // --------------------------------------------------------------- Callouts
@@ -179,7 +202,9 @@ export function renderNote(text: string, context: RenderContext): string {
 
   const defaultFence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, index, options, env, self) =>
-    (isPlotFence(tokens[index].info) ? plotFigure(tokens[index].content) : null) ?? defaultFence(tokens, index, options, env, self)
+    (isPlotFence(tokens[index].info) ? plotFigure(tokens[index].content) : null) ??
+    (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
+    defaultFence(tokens, index, options, env, self)
   md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
   md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`
@@ -194,6 +219,10 @@ export function renderNote(text: string, context: RenderContext): string {
     if (path !== null && isImage(path)) {
       const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
       return imageTag(workspaceFileUrl(path), alt, link.alias)
+    }
+    if (path !== null && isStructureFile(path)) {
+      const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
+      return structureTag(path, alt, link.alias)
     }
     return `<span class="internal-link">${escape(link.alias || link.target)}</span>`
   }
@@ -218,6 +247,7 @@ export function renderNote(text: string, context: RenderContext): string {
     if (/^https?:\/\//i.test(src)) return imageTag(src, shownAlt, size ? alt : null)
     const path = resolveMarkdownAddress(src, context.notePath, context.files)
     if (path === null) return defaultImage(tokens, index, options, env, self)
+    if (isStructureFile(path)) return structureTag(path, shownAlt, size ? alt : null)
     return imageTag(workspaceFileUrl(path), shownAlt, size ? alt : null)
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.

@@ -38,6 +38,8 @@ export type FormatAction =
    * in its own `\ce{}`, which in the text of a note goes between dollars.
    */
   | { kind: 'chem'; template: string; selected?: string }
+  /** Starts a new structure file, embedded where the cursor is and opened beside to draw in. */
+  | { kind: 'structure' }
 
 export type LineStyle =
   | 'paragraph'
@@ -357,6 +359,8 @@ add('chem.precipitate', 'Precipitate ↓', '沉淀 ↓', chem(' v'), 'v')
 add('chem.double', 'Double Bond', '双键', chem('='), '=')
 add('chem.triple', 'Triple Bond', '三键', chem('#'), '#')
 add('chem.delta', 'Heat Δ', '加热 Δ', chem('\\Delta'), '\\Delta')
+add('chem.structure', 'Draw a Structure…', '画结构式…', { kind: 'structure' }, '⌬')
+add('chem.smiles', 'SMILES Block', 'SMILES 代码块', { kind: 'block', template: '```smiles\n${1:CCO} ${2:ethanol}\n```\n$0' }, '```smiles')
 
 export const CHEMISTRY_ENTRIES: (string | null)[] = [
   'chem.ce', 'chem.pu', null,
@@ -364,6 +368,9 @@ export const CHEMISTRY_ENTRIES: (string | null)[] = [
   'chem.charge', 'chem.hydrate', 'chem.aq', 'chem.s', 'chem.l', 'chem.g', 'chem.gas', 'chem.precipitate', null,
   'chem.double', 'chem.triple', 'chem.delta'
 ]
+
+/** In a note, chemistry also has drawn structures. */
+export const NOTE_CHEMISTRY_ENTRIES: (string | null)[] = [...CHEMISTRY_ENTRIES, null, 'chem.structure', 'chem.smiles']
 
 /** Symbols that go in as a command and a space. */
 const GREEK: [string, string][] = [
@@ -522,7 +529,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'separator' },
   { kind: 'button', entry: 'md.inlineMath', icon: { text: '$', style: 'serif' } },
   { kind: 'button', entry: 'md.blockMath', icon: { text: '$$', style: 'serif' } },
-  ...MATH_BAR
+  ...MATH_BAR.map((item) => (item.kind === 'choose' && item.entries === CHEMISTRY_ENTRIES ? { ...item, entries: NOTE_CHEMISTRY_ENTRIES } : item))
 ]
 
 export const LATEX_BAR: BarItem[] = [

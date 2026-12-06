@@ -135,6 +135,16 @@ export function isImage(path: string): boolean {
   return /\.(png|jpe?g|gif|svg|webp|bmp|avif|ico)$/i.test(path)
 }
 
+/** Whether a file holds a chemical structure that the structure editor opens and notes draw. */
+export function isStructureFile(path: string): boolean {
+  return /\.(ket|mol|rxn|sdf|cdxml|cdx)$/i.test(path)
+}
+
+/** Whether a structure file is bytes rather than text: ChemDraw's CDX. */
+export function isBinaryStructure(path: string): boolean {
+  return /\.cdx$/i.test(path)
+}
+
 /**
  * The size written with an embedded picture, as Obsidian writes it:
  * `![[a.png|300]]`, `![[a.png|300x200]]` or `![alt|300](a.png)`.
@@ -410,7 +420,7 @@ export function freePath(folder: string, name: string, files: readonly string[])
 }
 
 /** The name Obsidian gives a pasted picture, such as `Pasted image 20261205143000.png`. */
-export function pastedImageName(date: Date, extension: string): string {
+export function pastedImageName(date: Date, extension: string, prefix = 'Pasted image'): string {
   const two = (value: number): string => String(value).padStart(2, '0')
   const stamp =
     String(date.getFullYear()) +
@@ -419,5 +429,10 @@ export function pastedImageName(date: Date, extension: string): string {
     two(date.getHours()) +
     two(date.getMinutes()) +
     two(date.getSeconds())
-  return `Pasted image ${stamp}.${extension}`
+  return `${prefix} ${stamp}.${extension}`
+}
+
+/** The name of a new or pasted structure, such as `Structure 20261205143000.ket`. */
+export function structureName(date: Date, extension: string): string {
+  return pastedImageName(date, extension, 'Structure')
 }
