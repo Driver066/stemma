@@ -3,6 +3,7 @@ import type { Range } from '@codemirror/state'
 import { Decoration, ViewPlugin } from '@codemirror/view'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { selectionTouches } from './reading'
 
 /**
  * Hides Markdown markers such as `**`, `#` and the address of a link while
@@ -33,7 +34,7 @@ function build(view: EditorView): DecorationSet {
   const decorations: Range<Decoration>[] = []
   // True if a cursor or selection is inside the range or touches either end.
   const touched = (from: number, to: number): boolean =>
-    state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+    selectionTouches(state, from, to)
   const hideRange = (from: number, to: number): void => {
     // A view plugin may not replace line breaks, so what spans several lines,
     // such as a link address written on a line of its own, is hidden line by

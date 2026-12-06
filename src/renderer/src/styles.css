@@ -1285,6 +1285,39 @@ button.link-preview-title:hover { color: var(--accent); }
 .link-preview-body .footnotes { font-size: 0.9em; color: var(--text-muted); }
 .link-preview-note { color: var(--text-faint); font-style: italic; }
 
+/* A note in a preview shows in an editor, at the width of the box. */
+.link-preview {
+  --link-preview-height: min(340px, calc(100vh - 60px));
+  --note-width: 100%;
+  --editor-font-size: 14px;
+}
+.link-preview-body.link-preview-editor { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 2.6em; }
+.link-preview-editor .cm-editor { flex: 1 1 auto; min-height: 0; background: transparent; }
+.link-preview-editor .cm-editor:not(.cm-focused) .cm-content { cursor: text; }
+.link-preview.editing { border-color: var(--accent); }
+.link-preview-status {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--danger);
+  font-size: 12px;
+}
+.link-preview-status span { flex: 1 1 100%; }
+.link-preview-status button {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.link-preview-status button:hover { border-color: var(--accent); }
+
 .link-preview-body .callout {
   --callout-color: var(--icon-blue);
   margin: 0.6em 0;

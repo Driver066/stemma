@@ -8,6 +8,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, calloutCssColor, calloutKinds } from '../../../shared/calloutTypes'
 import type { CalloutColor, CalloutIcon, CalloutKind, CustomCallout } from '../../../shared/calloutTypes'
 import { t, translate } from '../i18n'
+import { isReading, selectionTouches } from './reading'
 
 /**
  * Callouts, written as in Obsidian: a quote whose first line names a kind.
@@ -216,9 +217,11 @@ function updateFolds(state: EditorState, previous: Folds | null, toggles: number
   // The cursor never hides in a folded callout: going there opens it.
   for (const callout of all) {
     if (!folded.has(callout.from)) continue
-    const inside = state.selection.ranges.some(
-      (range) => range.to > callout.titleEnd && range.from <= callout.to && range.head > callout.titleEnd
-    )
+    const inside =
+      !isReading(state) &&
+      state.selection.ranges.some(
+        (range) => range.to > callout.titleEnd && range.from <= callout.to && range.head > callout.titleEnd
+      )
     if (inside) folded.delete(callout.from)
   }
   const list = [...folded].sort((a, b) => a - b)
@@ -389,7 +392,7 @@ function closingFormula(state: EditorState, node: SyntaxNode): SyntaxNode | null
  * last line.
  */
 function previewedBelow(state: EditorState, math: SyntaxNode): boolean {
-  const edited = state.selection.ranges.some((range) => range.from <= math.to && range.to >= math.from)
+  const edited = selectionTouches(state, math.from, math.to)
   if (!edited || state.doc.lineAt(math.to).to !== math.to) return false
   const marks = math.getChildren('MathMark')
   return /[^\s>]/.test(state.doc.sliceString(marks[0].to, marks[1].from))
@@ -565,9 +568,7 @@ function build(view: EditorView, hideMarks: boolean): DecorationSet {
       )
     }
     // With the cursor elsewhere, the icon stands in for "[!kind]".
-    const touched = state.selection.ranges.some(
-      (range) => range.from <= first.to && range.to >= first.from
-    )
+    const touched = selectionTouches(state, first.from, first.to)
     if (hideMarks && !touched) {
       const title = callout.title === '' ? defaultTitle(callout.kind) : ''
       decorations.push(

@@ -1,29 +1,44 @@
 import { syntaxTree } from '@codemirror/language'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
-import { EditorView, ViewPlugin } from '@codemirror/view'
+import { EditorView, keymap, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
 import { findMarkdownLinks, findWikiLinks, isImage, isNote, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
-import { limitPreview, previewSection } from '../../../shared/notePreview'
+import { previewRange } from '../../../shared/notePreview'
+import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
+import { fileOpens, openPath } from '../fileOps'
 import { t } from '../i18n'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { renderNote } from '../print/renderNote'
 import { getSettings } from '../settings'
 import { calloutLook, defaultTitle } from './callouts'
+import { applyChange, Followers, mirrored, replaceText } from './docSync'
+import { detectLineBreak } from './lineBreaks'
 import { notePath } from './notePath'
 import { footnoteField, goToDefinition } from './obsidianMarkup'
-import { documentText } from './registry'
+import { showOnly } from './previewEditor'
+import { isReading, readingField, setReading } from './reading'
+import { documentAt, registerDocument } from './registry'
+import type { OpenDocument } from './registry'
+import { DocumentSaver } from './saver'
 
 /**
  * A preview of what a link leads to, shown in a small floating box while
  * the mouse is over the link: the note (or the section or block the link
  * names), a picture, or the text of a footnote. By default it shows while
  * Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; the settings can
- * make it show on hover alone, or never. The box can be scrolled, and a
- * click on its title follows the link.
+ * make it show on hover alone, or never. A click on its title follows the
+ * link.
+ *
+ * A note or footnote shows in an editor, as it looks in live preview. A
+ * click in it starts editing at that place, as in Obsidian: the box then
+ * stays until a click elsewhere or Escape, and what is typed is saved to
+ * the note, or made in the note's tab if it is open. Links in a preview
+ * have previews of their own, which open as another box on top, and so on.
  */
 
 const isMac = /Mac/.test(navigator.platform)
@@ -32,14 +47,31 @@ const isMac = /Mac/.test(navigator.platform)
 const ANCHORS =
   '.cm-wikilink, .cm-filelink, .cm-footnote-ref, .cm-footnote-widget-ref, .cm-footnote-widget-inline, .cm-inline-footnote'
 
+/** What a click follows instead of starting to edit. */
+const FOLLOWED = `${ANCHORS}, .cm-link, a`
+
 /** How long the mouse rests on a link before its preview shows, and how long the preview lingers. */
 const SHOW_DELAY = { hover: 450, key: 60 }
 const HIDE_DELAY = 300
 
+/** Edits in a preview are saved this long after the last keystroke, as in a tab. */
+const AUTOSAVE_DELAY_MS = 1200
+
+/** A part of a note to show in an editor. */
+interface NotePart {
+  path: string
+  /** The note as it is on disk, if no editor has it open. */
+  disk: { text: string; mtimeMs: number } | null
+  /** The part to show of the note's text, or null if the note has no such part. */
+  range: (text: string) => PreviewRange | null
+  extensions: Extension
+}
+
 interface Preview {
   title: string
-  /** The rendered body, as HTML that renderNote made, or plain text. */
-  html: string
+  /** The body: a note in an editor, or HTML that renderNote made, or a message. */
+  note?: NotePart
+  html?: string
   open: (() => void) | null
 }
 
@@ -52,10 +84,40 @@ function render(text: string, path: string): string {
   return renderNote(text, { notePath: path, files: workspaceFiles(), calloutLook, calloutTitle: defaultTitle })
 }
 
-/** The text of a note, from its open editor if it has one. */
-async function noteText(path: string): Promise<string | null> {
-  return documentText(path) ?? window.stemma.fs.read(path).then((file) => file.content, () => null)
+// ---------------------------------------------------------------- Editor
+
+let editorFactory: (() => Promise<Extension>) | null = null
+
+/**
+ * Sets how the editor in a preview is made: the extensions of a note's
+ * editor. The note's editor sets it, so that this file need not know it.
+ */
+export function setPreviewEditor(factory: () => Promise<Extension>): void {
+  editorFactory = factory
 }
+
+/** The open document of the note at `path` that a preview can follow. */
+function followable(path: string): OpenDocument | null {
+  const document = documentAt(path)
+  return document?.follow && document.mirror ? document : null
+}
+
+/** A part of the note at `path`, from its open editor or from disk. */
+async function notePart(path: string, range: NotePart['range']): Promise<NotePart | null> {
+  if (!editorFactory) return null
+  const [extensions, disk] = await Promise.all([
+    editorFactory(),
+    followable(path)
+      ? null
+      : window.stemma.fs.read(path).then(
+          (file) => ({ text: file.content, mtimeMs: file.mtimeMs }),
+          () => null
+        )
+  ])
+  return { path, disk, range, extensions }
+}
+
+// --------------------------------------------------------------- Previews
 
 async function filePreview(path: string | null, target: string, subpath: string | null, open: () => void): Promise<Preview> {
   const shown = subpath ? `${target} › ${subpath.replace(/^#+/, '')}` : target
@@ -66,12 +128,8 @@ async function filePreview(path: string | null, target: string, subpath: string 
     return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
   }
   if (!isNote(path)) return { title: baseName(path), html: message(t('preview.file')), open }
-  const text = await noteText(path)
-  const section = text === null ? null : previewSection(text, subpath)
-  if (section === null) return { title, html: message(t('preview.notFound')), open }
-  if (section.trim() === '') return { title, html: message(t('preview.empty')), open }
-  const { text: shownText, cut } = limitPreview(section)
-  return { title, html: render(shownText, path) + (cut ? message(t('preview.cut')) : ''), open }
+  const note = await notePart(path, (text) => previewRange(text, subpath))
+  return note ? { title, note, open } : { title, html: message(t('preview.notFound')), open }
 }
 
 function decoded(text: string): string {
@@ -91,6 +149,22 @@ function nodeAt(view: EditorView, pos: number): SyntaxNode | null {
     }
   }
   return null
+}
+
+/**
+ * A footnote's text, shown in an editor of the note it is in when that note
+ * is open, which it is when its footnote is pointed at; else as HTML.
+ */
+async function footnotePreview(
+  view: EditorView,
+  title: string,
+  range: PreviewRange,
+  text: string,
+  open: (() => void) | null
+): Promise<Preview> {
+  const from = view.state.facet(notePath)()
+  const note = followable(from) ? await notePart(from, () => range) : null
+  return note ? { title, note, open } : { title, html: render(text, from), open }
 }
 
 /** What the link at `element` leads to, or null if it leads nowhere that can be shown. */
@@ -127,11 +201,15 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       const number = notes?.numbers.get(label)
       const title = t('preview.footnote', { number: number === undefined ? label : String(number) })
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
-      return { title, html: render(definition.text, from), open: () => void goToDefinition(view, label) }
+      // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
+      const line = state.doc.lineAt(definition.textFrom).number
+      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => openPath(from, { line })
+      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {
       const number = state.field(footnoteField, false)?.inlineNumbers.get(node.from)
-      return { title: t('preview.footnote', { number: String(number ?? '*') }), html: render(text.slice(2, -1), from), open: null }
+      const title = t('preview.footnote', { number: String(number ?? '*') })
+      return footnotePreview(view, title, { from: node.from + 2, to: node.to - 1 }, text.slice(2, -1), null)
     }
   }
   return null
@@ -139,31 +217,26 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
 
 // ------------------------------------------------------------------- Box
 
-/** The one preview box of the window. */
+/** One preview box. Boxes stack: a link in a box opens the next one. */
 class PreviewBox {
-  private element: HTMLElement | null = null
-  private hideTimer: ReturnType<typeof setTimeout> | undefined
-  /** The element of the link the box belongs to. The editor may draw it anew. */
-  anchor: HTMLElement | null = null
-  /** The editor and the place in it of the link the box belongs to. */
-  view: EditorView | null = null
-  from = -1
+  readonly element: HTMLElement
+  /** The editor inside the box, if it shows a note. */
+  editor: EditorView | null = null
+  /** True once the box's editor was clicked: the box then stays until it is closed. */
+  editing = false
+  /** The saver of the note, if the box saves it itself because no tab has it open. */
+  private saver: DocumentSaver | null = null
+  /** Stops following the note, or stops saving it. */
+  private finish: () => void = () => undefined
 
-  get shown(): boolean {
-    return this.element !== null
-  }
-
-  /** True if the box shows the link at `from` in `view`. */
-  isFor(view: EditorView, from: number): boolean {
-    return this.shown && this.view === view && this.from === from
-  }
-
-  show(anchor: HTMLElement, view: EditorView, from: number, preview: Preview): void {
-    this.cancelHide()
-    this.element?.remove()
-    this.anchor = anchor
-    this.view = view
-    this.from = from
+  constructor(
+    /** The element of the link the box belongs to. The editor may draw it anew. */
+    public anchor: HTMLElement,
+    /** The editor the link is in, and where in it the link starts. */
+    readonly view: EditorView,
+    public from: number,
+    preview: Preview
+  ) {
     const box = document.createElement('div')
     box.className = 'link-preview'
     box.setAttribute('role', 'tooltip')
@@ -173,28 +246,211 @@ class PreviewBox {
     if (preview.open) {
       const open = preview.open
       title.addEventListener('click', () => {
-        this.hide()
-        open()
+        // What was typed in the preview is saved before the note opens in a tab.
+        void closeFrom(0).then((closed) => {
+          if (closed) open()
+        })
       })
     }
     const body = document.createElement('div')
     body.className = 'link-preview-body'
-    body.innerHTML = preview.html
     box.append(title, body)
-    box.addEventListener('mouseenter', () => this.cancelHide())
-    box.addEventListener('mouseleave', () => this.hideSoon())
-    document.body.append(box)
+    box.addEventListener('mouseenter', () => keep(levelOfBox(this)))
+    box.addEventListener('mouseleave', (event) => {
+      const level = levelOfBox(this)
+      const into = levelOf(event.relatedTarget)
+      if (into > level) return
+      hideSoon(into + 1)
+    })
     this.element = box
-    this.place()
+    if (preview.note && this.showNote(body, preview.note)) return
+    body.innerHTML = preview.html ?? message(t('preview.notFound'))
     // Pictures change the box's size once they load.
     for (const image of body.querySelectorAll('img')) image.addEventListener('load', () => this.place())
   }
 
+  /** Shows a part of a note in an editor. False if the note can no longer be read. */
+  private showNote(body: HTMLElement, note: NotePart): boolean {
+    const source = followable(note.path)
+    const raw = source ? source.text() : note.disk?.text
+    if (raw === undefined) return false
+    const text = raw.replace(/\r\n?/g, '\n')
+    const range = note.range(text)
+    if (range === null) return false
+    body.classList.add('link-preview-editor')
+
+    const editable = new Compartment()
+    let own: { document: OpenDocument; saver: DocumentSaver; followers: Followers } | null = null
+    const path = (): string => own?.document.path ?? note.path
+    const editor = new EditorView({
+      parent: body,
+      state: EditorState.create({
+        doc: text,
+        selection: { anchor: range.from },
+        extensions: [
+          note.extensions,
+          notePath.of(path),
+          // Over the note's own decorations, such as its front matter's table.
+          Prec.highest(showOnly(range)),
+          readingField.init(() => true),
+          editable.of(EditorView.editable.of(false)),
+          Prec.highest(previewTheme),
+          // Before anything else that handles the press, such as a link or a formula.
+          Prec.highest(
+            EditorView.domEventHandlers({
+              mousedown: (event, view) => {
+                if (!isReading(view.state) || event.button !== 0) return false
+                if ((event.target as HTMLElement | null)?.closest(FOLLOWED)) return false
+                this.startEditing(editable)
+                // The click itself puts the cursor where it was made.
+                return false
+              }
+            })
+          ),
+          keymap.of([
+            {
+              key: 'Escape',
+              run: () => {
+                void closeFrom(levelOfBox(this))
+                return true
+              }
+            }
+          ]),
+          EditorView.updateListener.of((update) => {
+            if (update.geometryChanged && !this.editing) this.place()
+            if (!update.docChanged) return
+            if (own) {
+              own.saver.markChanged()
+              own.followers.notify(update)
+            } else if (source && !update.transactions.some((transaction) => transaction.annotation(mirrored))) {
+              source.mirror?.(update.changes, update.startState.doc, update.state.doc)
+            }
+          })
+        ]
+      })
+    })
+    this.editor = editor
+
+    if (source) {
+      // The note is open in a tab or another preview: changes there show here.
+      const stop = source.follow?.((changes, before, after) => applyChange(editor, changes, before, after))
+      this.finish = () => stop?.()
+      return true
+    }
+
+    // Nobody has the note open: the preview saves it, as a tab would.
+    const disk = note.disk as NonNullable<NotePart['disk']>
+    const lineBreak = detectLineBreak(disk.text)
+    const followers = new Followers()
+    const saver = new DocumentSaver({
+      getContent: () => editor.state.doc.sliceString(0, undefined, lineBreak),
+      write: (content, expectedMtimeMs) => window.stemma.fs.write(opened.path, content, expectedMtimeMs),
+      mtimeMs: disk.mtimeMs,
+      delayMs: AUTOSAVE_DELAY_MS,
+      onStateChange: (state, problem) => this.showSaveState(state, problem)
+    })
+    const syncWithDisk = async (): Promise<void> => {
+      if (saver.currentState !== 'saved') return
+      const basis = saver.diskMtimeMs
+      const text = editor.state.doc
+      const latest = await window.stemma.fs.read(opened.path).catch(() => null)
+      if (!latest || latest.mtimeMs === basis || saver.currentState !== 'saved' || editor.state.doc !== text) return
+      // The whole note, the hidden part too.
+      replaceText(editor, latest.content, true)
+      saver.reloaded(latest.mtimeMs)
+    }
+    const opened: OpenDocument = {
+      path: note.path,
+      saver,
+      syncWithDisk: () => void syncWithDisk(),
+      reveal: () => editor.focus(),
+      runRequest: () => null,
+      edit: (change) => {
+        // Such as links rewritten after a rename, anywhere in the note.
+        const spec = change(editor.state)
+        if (spec) editor.dispatch({ ...spec, filter: false })
+      },
+      text: () => editor.state.doc.toString(),
+      setText: (next) => replaceText(editor, next, true),
+      follow: (listener) => followers.add(listener),
+      mirror: (changes, before, after) => applyChange(editor, changes, before, after)
+    }
+    own = { document: opened, saver, followers }
+    this.saver = saver
+    const unregister = registerDocument(opened)
+    this.finish = () => {
+      saver.dispose()
+      unregister()
+    }
+    return true
+  }
+
+  /** Lets the box's editor be edited, from the click that starts it. */
+  private startEditing(editable: Compartment): void {
+    const editor = this.editor
+    if (!editor || this.editing) return
+    this.editing = true
+    this.element.classList.add('editing')
+    keep(levelOfBox(this))
+    editor.dispatch({
+      effects: [setReading.of(false), editable.reconfigure(EditorView.editable.of(true))],
+      // Makes live preview look at the cursor again.
+      selection: editor.state.selection
+    })
+  }
+
+  /** True if the box must stay: it is being edited, or has edits not yet saved. */
+  get busy(): boolean {
+    return this.editing || (this.saver?.isDirty ?? false)
+  }
+
+  /** Saves what was typed in the box. False if it could not be saved, and the box must stay. */
+  async save(): Promise<boolean> {
+    const saver = this.saver
+    if (!saver) return true
+    await saver.flush().catch(() => undefined)
+    return !saver.isDirty
+  }
+
+  /**
+   * A line under the text while the note cannot be saved, with what can
+   * be done: save it anyway or try again, or give up the edits.
+   */
+  private showSaveState(state: string, problem: string | undefined): void {
+    this.element.dataset.saveState = state
+    this.element.querySelector('.link-preview-status')?.remove()
+    const saver = this.saver
+    if ((state !== 'conflict' && state !== 'error') || !saver) return
+    const line = document.createElement('div')
+    line.className = 'link-preview-status'
+    line.setAttribute('role', 'alert')
+    const text = document.createElement('span')
+    text.textContent = state === 'conflict' ? t('preview.conflict') : t('preview.saveFailed', { message: problem ?? '' })
+    const button = (label: string, action: () => void): HTMLButtonElement => {
+      const element = document.createElement('button')
+      element.type = 'button'
+      element.textContent = label
+      element.addEventListener('click', action)
+      return element
+    }
+    line.append(
+      text,
+      state === 'conflict'
+        ? button(t('editor.keepMine'), () => void saver.overwrite())
+        : button(t('editor.retry'), () => void saver.flush()),
+      button(t('preview.discard'), () => {
+        saver.discard()
+        void closeFrom(levelOfBox(this))
+      })
+    )
+    this.element.append(line)
+  }
+
   /** Below the link, or above it if there is more room there. */
-  private place(): void {
+  place(): void {
     const box = this.element
     const anchor = this.anchor
-    if (!box || !anchor?.isConnected) return
+    if (!anchor.isConnected || !box.isConnected) return
     const rect = anchor.getBoundingClientRect()
     const margin = 8
     const width = box.offsetWidth
@@ -207,33 +463,136 @@ class PreviewBox {
   }
 
   contains(target: EventTarget | null): boolean {
-    return target instanceof Node && this.element !== null && this.element.contains(target)
+    return target instanceof Node && this.element.contains(target)
   }
 
-  hideSoon(): void {
-    this.cancelHide()
-    this.hideTimer = setTimeout(() => this.hide(), HIDE_DELAY)
-  }
-
-  cancelHide(): void {
-    clearTimeout(this.hideTimer)
-  }
-
-  hide(): void {
-    this.cancelHide()
-    this.element?.remove()
-    this.element = null
-    this.anchor = null
-    this.view = null
-    this.from = -1
+  /** Takes the box away. What was typed in it must be saved first; see `save`. */
+  close(): void {
+    this.element.remove()
+    this.finish()
+    this.editor?.destroy()
+    this.editor = null
   }
 }
 
-const box = new PreviewBox()
+// ----------------------------------------------------------------- Stack
+
+/** The boxes shown, from the one over the text to the one on top. */
+const stack: PreviewBox[] = []
+/** The lowest level of box to close once the mouse has been away a moment, or null. */
+let pendingLevel: number | null = null
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+function levelOfBox(box: PreviewBox): number {
+  return stack.indexOf(box)
+}
+
+/** The level of the box that holds `target`, or -1 if it is in no box. */
+function levelOf(target: EventTarget | null | undefined): number {
+  for (let level = stack.length - 1; level >= 0; level--) {
+    if (stack[level].contains(target ?? null)) return level
+  }
+  return -1
+}
+
+/** The box above the editor `view` that belongs to a link in it. */
+function childOf(view: EditorView): PreviewBox | undefined {
+  const box = stack[levelOf(view.dom) + 1]
+  return box?.view === view ? box : undefined
+}
+
+/** Takes the box on top away. */
+function closeTop(): void {
+  stack.pop()?.close()
+  if (pendingLevel !== null && pendingLevel >= stack.length) pendingLevel = null
+}
+
+/** The level of the highest box that must stay, or -1; see `PreviewBox.busy`. */
+function highestBusy(): number {
+  for (let level = stack.length - 1; level >= 0; level--) {
+    if (stack[level].busy) return level
+  }
+  return -1
+}
+
+let closing: Promise<boolean> = Promise.resolve(true)
+
+/**
+ * Closes the boxes from `level` up, even those being edited, once what was
+ * typed in them is saved. A box whose edits cannot be saved stays, with the
+ * boxes below it, and says why. Resolves to true if all of them closed.
+ */
+function closeFrom(level: number): Promise<boolean> {
+  closing = closing.then(async () => {
+    // From the top down, so that a box is gone before the editor its link is in.
+    while (stack.length > Math.max(level, 0)) {
+      const box = stack[stack.length - 1]
+      if (!(await box.save())) return false
+      if (stack[stack.length - 1] === box) closeTop()
+    }
+    return true
+  })
+  return closing
+}
+
+/** Closes the boxes from `level` up that are not busy, nor below one that is. */
+function closeIdleFrom(level: number): void {
+  const from = Math.max(level, highestBusy() + 1)
+  while (stack.length > from) closeTop()
+}
+
+/** Closes the boxes from `level` up in a moment, unless the mouse comes back. */
+function hideSoon(level: number): void {
+  if (level >= stack.length) return
+  pendingLevel = pendingLevel === null ? level : Math.min(pendingLevel, level)
+  clearTimeout(hideTimer)
+  hideTimer = setTimeout(() => {
+    const from = pendingLevel
+    pendingLevel = null
+    if (from !== null) closeIdleFrom(from)
+  }, HIDE_DELAY)
+}
+
+/** Keeps the box at `level` and those below it, if they were to close. */
+function keep(level: number): void {
+  if (pendingLevel !== null && pendingLevel <= level) pendingLevel = level + 1
+}
+
+/** Shows a box at `level`, in place of any box there and above it. */
+function showBox(level: number, anchor: HTMLElement, view: EditorView, from: number, preview: Preview): void {
+  // A box being edited is not taken away by pointing at another link.
+  if (highestBusy() >= level) return
+  closeIdleFrom(level)
+  const box = new PreviewBox(anchor, view, from, preview)
+  stack.push(box)
+  document.body.append(box.element)
+  box.place()
+}
+
+// A press outside the boxes closes them; a press in one closes those above it.
+document.addEventListener(
+  'mousedown',
+  (event) => {
+    if (stack.length > 0) void closeFrom(levelOf(event.target) + 1)
+  },
+  true
+)
+
+// Following a link, from a box or anywhere else, closes them all.
+fileOpens.subscribe(() => {
+  if (stack.length > 0) void closeFrom(0)
+})
 
 // ----------------------------------------------------------------- Plugin
 
 const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean => (isMac ? event.metaKey : event.ctrlKey)
+
+/** How the editor in a box differs from one in a tab. */
+const previewTheme = EditorView.theme({
+  '&': { height: 'auto', maxHeight: 'var(--link-preview-height)' },
+  '.cm-content': { padding: '8px 0 12px', flexBasis: '100%', maxWidth: 'none' },
+  '.cm-line': { padding: '0 14px' }
+})
 
 export const linkPreview: Extension = ViewPlugin.fromClass(
   class {
@@ -256,6 +615,11 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       window.addEventListener('keydown', this.onKey, true)
     }
 
+    /** The level that a preview of a link in this editor goes at. */
+    get level(): number {
+      return levelOf(this.view.dom) + 1
+    }
+
     /** The element of the link under the mouse now. */
     anchorAtMouse(): HTMLElement | null {
       if (!this.mouse) return null
@@ -273,16 +637,17 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       this.mouse = { x: event.clientX, y: event.clientY }
       const anchor = (event.target as HTMLElement | null)?.closest<HTMLElement>(ANCHORS) ?? null
       const from = this.linkFrom(anchor)
+      const child = childOf(this.view)
       if (from !== this.hovered) {
         this.hovered = from
         clearTimeout(this.showTimer)
         this.showTimer = undefined
-        if (box.shown && !box.isFor(this.view, from)) box.hideSoon()
+        if (child && child.from !== from) hideSoon(this.level)
       }
       if (from === -1 || !anchor) return
-      if (box.isFor(this.view, from)) {
-        box.anchor = anchor
-        box.cancelHide()
+      if (child?.from === from) {
+        child.anchor = anchor
+        keep(this.level)
         return
       }
       const mode = getSettings().linkPreview
@@ -297,22 +662,24 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       this.hovered = -1
       clearTimeout(this.showTimer)
       this.showTimer = undefined
-      if (!box.contains(event.relatedTarget)) box.hideSoon()
+      // Into the preview of a link here, or one above it, keeps it.
+      if (levelOf(event.relatedTarget) < this.level) hideSoon(this.level)
     }
 
     onScroll = (): void => {
-      if (box.shown) box.hide()
+      if (childOf(this.view)) closeIdleFrom(this.level)
     }
 
     onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && box.shown) {
-        box.hide()
+      // In a box's editor, Escape is the editor's own.
+      if (event.key === 'Escape' && stack.length > 0 && levelOf(event.target) === -1) {
+        void closeFrom(0)
         return
       }
       // Pressing the key while the mouse rests on a link shows its preview.
       const key = isMac ? 'Meta' : 'Control'
       if (event.key !== key || this.hovered === -1 || getSettings().linkPreview !== 'modifier') return
-      if (!box.isFor(this.view, this.hovered)) this.show()
+      if (childOf(this.view)?.from !== this.hovered) this.show()
     }
 
     /** Shows the preview of the link under the mouse. */
@@ -329,14 +696,21 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
           // Still over the same link, perhaps drawn anew meanwhile.
           const now = this.anchorAtMouse()
           if (!now || this.linkFrom(now) !== from) return
-          box.show(now, this.view, from, preview)
+          showBox(this.level, now, this.view, from, preview)
         },
         () => undefined
       )
     }
 
     update(update: ViewUpdate): void {
-      if (update.docChanged && box.view === this.view) box.hide()
+      const child = childOf(this.view)
+      if (!child || !update.docChanged) return
+      // A change that came from a preview keeps the previews; the link only moves.
+      if (update.transactions.some((transaction) => transaction.annotation(mirrored))) {
+        child.from = update.changes.mapPos(child.from)
+      } else {
+        closeIdleFrom(this.level)
+      }
     }
 
     destroy(): void {
@@ -345,7 +719,8 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       this.view.dom.removeEventListener('mouseleave', this.onLeave)
       this.view.scrollDOM.removeEventListener('scroll', this.onScroll)
       window.removeEventListener('keydown', this.onKey, true)
-      if (box.view === this.view) box.hide()
+      const own = stack.findIndex((box) => box.view === this.view)
+      if (own !== -1) void closeFrom(own)
     }
   }
 )
