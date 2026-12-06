@@ -119,13 +119,35 @@ const fileUrl = (path: string): string => workspaceFileUrl(path, fileVersion(pat
 const fileLinkMark = Decoration.mark({ class: 'cm-filelink' })
 const fileLinkMarkRendered = Decoration.mark({ class: 'cm-filelink cm-link-rendered' })
 
-/** A web page's address as the browser takes it, or null if `written` is not one. */
+/** A web page's address written as a bare URL, or null if `written` is not one. */
 export function webAddress(written: string): string | null {
   const address = written.trim()
   if (/^https?:\/\/\S+$/i.test(address)) return address
   // A bare `www.example.com`, which GitHub-flavored Markdown makes a link.
   if (/^www\.\S+$/i.test(address)) return `https://${address}`
   return null
+}
+
+/** Turns `&amp;`, `&#38;` and the like into the characters they stand for. */
+function decodeReference(reference: string): string {
+  const element = document.createElement('textarea')
+  element.innerHTML = reference
+  return element.value
+}
+
+/**
+ * The web page that the destination of `[text](destination)` names, or
+ * null if it names something else, such as a file of the workspace. Its
+ * backslash escapes and character references are decoded, as Markdown does.
+ */
+export function webDestination(written: string): string | null {
+  let address = written.trim()
+  if (address.startsWith('<') && address.endsWith('>')) address = address.slice(1, -1)
+  address = address.replace(
+    /\\([!-/:-@[-`{-~])|&(?:#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});/gi,
+    (match, escaped) => (escaped === undefined ? decodeReference(match) : escaped)
+  )
+  return /^https?:\/\/[^\n]+$/i.test(address) ? address : null
 }
 
 function webLinkMark(url: string, rendered: boolean): Decoration {
@@ -137,14 +159,18 @@ function webLinkMark(url: string, rendered: boolean): Decoration {
 
 /** The address of a link to a web page in `node`, which is a Link, an Autolink or a bare URL. */
 function webLinkUrl(state: EditorState, node: SyntaxNode): string | null {
+  const text = (target: SyntaxNode): string => state.doc.sliceString(target.from, target.to)
   if (node.name === 'URL') {
     // The address of a Markdown link or `<…>` is part of that link.
     const parent = node.parent?.name
     if (parent === 'Link' || parent === 'Autolink' || parent === 'Image') return null
-    return webAddress(state.doc.sliceString(node.from, node.to))
+    return webAddress(text(node))
   }
   const url = node.getChild('URL')
-  return url ? webAddress(state.doc.sliceString(url.from, url.to)) : null
+  if (!url) return null
+  // `<https://…>` is taken as written; only a bare address may leave out `https://`.
+  if (node.name === 'Autolink') return /^https?:\/\//i.test(text(url)) ? text(url) : null
+  return webDestination(text(url))
 }
 
 function build(view: EditorView, { hideMarks, images }: LinkOptions): DecorationSet {

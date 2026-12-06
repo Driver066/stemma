@@ -79,9 +79,11 @@ test('shows web links as links, also in a callout, and opens them in the browser
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   try {
+    await write('www.example.md', 'A note\n')
     await write(
       'Index.md',
       `Plain [docs](${origin}/plain) and <${origin}/bare>.\n\n` +
+        `[Search](${origin}/find?a=1&amp;b=\\*) and the note [www](www.example.md).\n\n` +
         `> [!example] Try it\n> 1. Links:\n>    - [In a callout](${origin}/callout)\n\n` +
         `> A quote with [a link](${origin}/quote).\n\nLast line\n`
     )
@@ -90,7 +92,9 @@ test('shows web links as links, also in a callout, and opens them in the browser
     await index.locator('.cm-line').last().click()
 
     const links = index.locator('.cm-weblink')
-    await expect(links).toHaveText(['docs', `${origin}/bare`, 'In a callout', 'a link'])
+    await expect(links).toHaveText(['docs', `${origin}/bare`, 'Search', 'In a callout', 'a link'])
+    // A destination without `https://` is still a file of the workspace.
+    await expect(index.locator('.cm-filelink')).toHaveText('www')
     // Inside a quote or a callout, a link has the same color as anywhere else.
     const color = (text: string) =>
       links.filter({ hasText: text }).evaluate((element) => getComputedStyle(element).color)
@@ -101,6 +105,11 @@ test('shows web links as links, also in a callout, and opens them in the browser
     // A click opens the page in a tab of the browser.
     await links.filter({ hasText: 'In a callout' }).click()
     await expect(page.locator(`.browser-panel[data-url="${origin}/callout"]`)).toHaveCount(1)
+    // Escapes and character references in the address are decoded, as Markdown does.
+    await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+    await index.locator('.cm-line').last().click()
+    await links.filter({ hasText: 'Search' }).click()
+    await expect(page.locator(`.browser-panel[data-url="${origin}/find?a=1&b=*"]`)).toHaveCount(1)
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }
