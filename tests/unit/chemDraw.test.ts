@@ -156,7 +156,10 @@ describe('ChemDraw’s own lone pairs, charges and arrows', () => {
     const written = indigo.convert(indigo.convert(structure, 'ket', new indigo.MapStringString()), 'cdxml', new indigo.MapStringString())
     const text = joinElectrons('sn2.cdxml', written, electrons).replace(/<!-- stemma-electrons[\s\S]*?-->/, '')
     const drawing = readCdxml(text)
-    expect(drawing.orbitals.map((orbital) => orbital.type)).toEqual(['sShaded', 'pShaded', 'hybridPlusShaded'])
+    expect(drawing.orbitals.map((orbital) => orbital.type)).toEqual(['sShaded', 'pShaded', 'hybridPlus'])
+    // As ChemDraw keeps them: the end of the lobe first, then the middle, here the carbon.
+    const box = /BoundingBox="([^"]+)" GraphicType="Orbital" OrbitalType="pShaded"/.exec(text)![1].split(' ').map(Number)
+    expect(box[3] - box[1]).toBeGreaterThan(5)
     // Each from the carbon's middle.
     const carbon = drawing.nodes.find((node) => node.element === 6)!
     for (const orbital of drawing.orbitals) expect(orbital.from).toEqual(carbon.at.map((v) => Math.round(v * 100) / 100))

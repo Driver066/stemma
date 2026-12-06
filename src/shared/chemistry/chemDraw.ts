@@ -53,8 +53,9 @@ export interface ChemDrawArc {
 }
 
 /**
- * An orbital of ChemDraw's: its kind, as ChemDraw names it, and its box, from the nucleus to the end of its lobe, or to
- * the edge of an s orbital.
+ * An orbital of ChemDraw's: its kind, as ChemDraw names it, from the nucleus to the end of its lobe, or to the edge of
+ * an s orbital. ChemDraw's box holds the two the other way round: the end first, then the middle, about which it turns
+ * the orbital and round which it draws an s.
  */
 export interface ChemDrawOrbital {
   type: string
@@ -62,8 +63,8 @@ export interface ChemDrawOrbital {
   to: Point
 }
 
-/** The orbitals Stemma draws, by ChemDraw's names: the plain ones and those shaded or filled. */
-export const ORBITAL_TYPES = /^(s|p|hybridPlus|hybridMinus)(Shaded|Filled)?$/
+/** The orbitals Stemma draws, by ChemDraw's names: the plain ones and those shaded or filled. A plain s has no name. */
+export const ORBITAL_TYPES = /^(?:(s|p|hybridPlus|hybridMinus)(Shaded|Filled)?)?$/
 
 export interface ChemDrawDrawing {
   /** The atoms of the structure, not those inside an abbreviation. */
@@ -186,7 +187,7 @@ export function readCdxml(text: string): ChemDrawDrawing {
       }
     } else if (name === 'graphic' && values.GraphicType === 'Orbital' && ORBITAL_TYPES.test(values.OrbitalType ?? '')) {
       const box = numbers(values.BoundingBox)
-      if (box.length >= 4) drawing.orbitals.push({ type: values.OrbitalType, from: [box[0], box[1]], to: [box[2], box[3]] })
+      if (box.length >= 4) drawing.orbitals.push({ type: values.OrbitalType || 's', from: [box[2], box[3]], to: [box[0], box[1]] })
     } else if (name === 'represent' && symbol && values.object !== undefined) {
       // ChemDraw's tie of a symbol to its atom.
       symbol.node = Number(values.object)
@@ -379,7 +380,7 @@ export function withMarks(text: string, marks: ChemDrawMarks): string {
     lines.push(node !== undefined && type <= 1 ? `${opening}><represent object="${node}" attribute="Radical"/></graphic>` : `${opening}/>`)
   }
   for (const { type, from, to } of marks.orbitals) {
-    lines.push(`<graphic id="${next()}" BoundingBox="${point(from)} ${point(to)}" GraphicType="Orbital" OrbitalType="${type}"/>`)
+    lines.push(`<graphic id="${next()}" BoundingBox="${point(to)} ${point(from)}" GraphicType="Orbital" OrbitalType="${type}"/>`)
   }
   for (const { text: caption, at } of marks.texts) {
     // Ten points high, about as wide: p is where its baseline starts.

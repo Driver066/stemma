@@ -290,7 +290,7 @@ const SYMBOL_MARKS: Record<number, MarkKind[]> = {
 /** The symbol ChemDraw draws each mark as. */
 const MARK_SYMBOLS: Partial<Record<MarkKind, number>> = { pair: 0, electron: 1, plus: 4, minus: 5 }
 /** ChemDraw's names for the orbitals, shaded as Stemma draws them. */
-const ORBITAL_TYPE: Partial<Record<MarkKind, string>> = { 'orbital-s': 'sShaded', 'orbital-p': 'pShaded', 'orbital-sp3': 'hybridPlusShaded' }
+const ORBITAL_TYPE: Partial<Record<MarkKind, string>> = { 'orbital-s': 'sShaded', 'orbital-p': 'pShaded', 'orbital-sp3': 'hybridPlus' }
 /** Back from ChemDraw's names, plain, shaded, filled or of the other phase. */
 const orbitalKind = (type: string): OrbitalKind | null =>
   type.startsWith('s') ? 'orbital-s' : type.startsWith('p') ? 'orbital-p' : type.startsWith('hybrid') ? 'orbital-sp3' : null
