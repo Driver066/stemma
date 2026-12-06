@@ -154,6 +154,14 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
   return text
 }
 
+/** Whether tree is a matrix, not a number made of one, as a determinant. */
+export function isMatrixValued(tree: Tree): boolean {
+  if (tree.kind === 'matrix') return true
+  if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
+  if (tree.kind === 'multiply' && (tree.op === 'dot' || tree.op === 'cross')) return tree.op === 'cross'
+  return Object.values(tree).some((value) => (Array.isArray(value) ? value.some((each) => isTree(each) && isMatrixValued(each)) : isTree(value) && isMatrixValued(value)))
+}
+
 /** Whether `latex` is what a matrix can be called, as `A` or `\mathbf{A}`. */
 export function isMatrixName(latex: string): boolean {
   return new RegExp(`^${MATRIX_NAME}$`).test(latex.trim())
@@ -177,7 +185,24 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
       matrices.push({ kind: 'symbol', name: DAGGER })
       return `^{${PLACEHOLDER(matrices.length - 1)}}`
     })
-  text = text.replace(MATRIX, (_, kind: string, body: string) => {
+  // `\det A`, `\det\begin{pmatrix}…\end{pmatrix}` and `\operatorname{tr} A` of a matrix written out or named; those in brackets are read already.
+  const functions = (written: string): string => written.replace(MATRIX_FUNCTION, (_, fn: string, operand: string, power: string | undefined) => {
+    const placed = /^\\Xi_\{(99\d\d)\}$/.exec(operand)
+    let of: Tree = placed ? (matrices[Number(placed[1]) - 9900] as Tree) : { kind: 'symbol', name: symbolName(operand) }
+    // `\operatorname{tr} A^{-1}` is the trace of A^{-1}, not (tr A)^{-1}.
+    if (power) {
+      const exponent = power.replace(/^\s*\^\s*/, '').replace(/^\{([\s\S]*)\}$/, '$1').trim()
+      const at = /^\\Xi_\{(99\d\d)\}$/.exec(exponent)
+      const read = at ? null : parseRelation(exponent)
+      if (read && (read.sides.length !== 1 || read.relations.length > 0)) throw new ParseError('power', power)
+      of = { kind: 'power', base: of, exponent: at ? (matrices[Number(at[1]) - 9900] as Tree) : (read!.sides[0] as Tree) }
+    }
+    const kind = fn.startsWith('det') ? 'det' : /rank/.test(fn) ? 'rank' : 'trace'
+    matrices.push(kind === 'det' ? { kind: 'det', operand: of } : { kind: 'matrixFn', fn: kind, operand: of })
+    return ` ${PLACEHOLDER(matrices.length - 1)} `
+  })
+  // Those of a matrix named, in the cells of a matrix too; those of one written out, once it is read.
+  text = functions(text).replace(MATRIX, (_, kind: string, body: string) => {
     const rows = body
       .split(/\\\\/)
       .map((row) => row.trim())
@@ -194,22 +219,7 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
     matrices.push({ kind: 'infinity', sign: 1 })
     return ` {${PLACEHOLDER(matrices.length - 1)}} `
   })
-  // `\det A`, `\det\begin{pmatrix}…\end{pmatrix}` and `\operatorname{tr} A` of a matrix written out or named; those in brackets are read already.
-  text = text.replace(MATRIX_FUNCTION, (_, fn: string, operand: string, power: string | undefined) => {
-    const placed = /^\\Xi_\{(99\d\d)\}$/.exec(operand)
-    let of: Tree = placed ? (matrices[Number(placed[1]) - 9900] as Tree) : { kind: 'symbol', name: symbolName(operand) }
-    // `\operatorname{tr} A^{-1}` is the trace of A^{-1}, not (tr A)^{-1}.
-    if (power) {
-      const exponent = power.replace(/^\s*\^\s*/, '').replace(/^\{([\s\S]*)\}$/, '$1').trim()
-      const at = /^\\Xi_\{(99\d\d)\}$/.exec(exponent)
-      const read = at ? null : parseRelation(exponent)
-      if (read && (read.sides.length !== 1 || read.relations.length > 0)) throw new ParseError('power', power)
-      of = { kind: 'power', base: of, exponent: at ? (matrices[Number(at[1]) - 9900] as Tree) : (read!.sides[0] as Tree) }
-    }
-    const kind = fn.startsWith('det') ? 'det' : /rank/.test(fn) ? 'rank' : 'trace'
-    matrices.push(kind === 'det' ? { kind: 'det', operand: of } : { kind: 'matrixFn', fn: kind, operand: of })
-    return ` ${PLACEHOLDER(matrices.length - 1)} `
-  })
+  text = functions(text)
   if (/\\det(?![a-zA-Z])/.test(text)) throw new ParseError('det', '\\det')
   if (/\\(?:operatorname|mathrm)\s*\{\s*(?:tr|rank)\s*\}/.test(text)) throw new ParseError('matrix', 'tr')
   const { sides, relations } = parseRelation(text)
@@ -314,11 +324,14 @@ function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
  * `A = \begin{pmatrix}…\end{pmatrix}`, or `C = AB` of matrices named before
  * it: by the parser's name of each, the last that is given for it.
  */
-export function matrixNames(texts: readonly string[]): Map<string, Tree> {
+export function matrixNames(texts: readonly string[], exceptLast = false): Map<string, Tree> {
   const found = new Map<string, Tree>()
-  for (const text of texts) {
+  for (const [index, text] of texts.entries()) {
     if (!/\\begin\{[pbBvV]?matrix\}/.test(text) && found.size === 0) continue
-    for (const statement of splitMath(text).statements) {
+    const statements = splitMath(text).statements
+    // The statement being worked on, whose own definition is not applied to itself again.
+    if (exceptLast && index === texts.length - 1) statements.pop()
+    for (const statement of statements) {
       if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
       const name = statement.sides[0].text.trim()
       if (!isMatrixName(name)) continue
@@ -326,11 +339,11 @@ export function matrixNames(texts: readonly string[]): Map<string, Tree> {
         try {
           const read = readSymbolic(side.text.trim(), found)
           if (read.sides.length !== 1 || read.relations.length > 0) continue
-          if (hasMatrix(read.sides[0])) {
+          if (isMatrixValued(read.sides[0])) {
             found.set(symbolName(name), read.sides[0])
             break
           }
-          // `A = 3` names a number now; `A = PDP^{-1}` may still be a matrix, of matrices not named here.
+          // `A = 3` or `A = \\det B` names a number now; `A = PDP^{-1}` may still be a matrix, of matrices not named here.
           if (!read.symbols.some((each) => /^(?:[A-Z]|\\mathbf)/.test(each))) {
             found.delete(symbolName(name))
             break

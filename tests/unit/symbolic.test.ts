@@ -336,6 +336,17 @@ describe('named matrices', () => {
     // Named a number after: no longer a matrix; a decomposition keeps it one.
     expect(matrixNames([A, 'A = 3']).has('A')).toBe(false)
     expect(matrixNames([A, 'A = PDP^{-1}']).has('A')).toBe(true)
+    // A number made of a matrix names no matrix, so Solve still has x = \\det A.
+    expect(matrixNames([A, 'x = \\det A']).has('x')).toBe(false)
+    const solveDet = planSymbolic('solve', '', 'x = \\det A', matrixNames([A, 'x = \\det A'], true)) as Plan
+    expect(solveDet.exprs).toHaveLength(1)
+    // The statement worked on is not applied to itself: A = 2A doubles the A before it once.
+    expect(matrixNames([A, 'A = 2 A'], true).get('A')).toMatchObject({ kind: 'matrix' })
+    // \\det and \\operatorname{tr} of a named matrix in a cell.
+    expect(readSymbolic('\\begin{pmatrix} \\det A & 0 \\\\ 0 & \\operatorname{tr} A \\end{pmatrix}', names).sides[0]).toMatchObject({
+      kind: 'matrix',
+      rows: [[{ kind: 'det', operand: { kind: 'matrix' } }, { kind: 'number' }], [{ kind: 'number' }, { kind: 'matrixFn', fn: 'trace' }]]
+    })
     // Conjugates in the cells of a matrix.
     expect(readSymbolic('\\begin{pmatrix} z^* & 0 \\\\ 0 & w^{\\dagger} \\end{pmatrix}').symbols).toEqual(['z', 'w'])
     // Eigenvalues of a named matrix.

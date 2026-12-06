@@ -1,7 +1,7 @@
 import { dottedNames, undotted } from './check/derivatives'
 import { splitMath } from './check/structure'
 import { ParseError, symbolName } from './formulas/expression'
-import { isMatrixName, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
+import { isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
 import type { MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
 
 /**
@@ -568,14 +568,6 @@ function findMatrix(before: string, whole: string, names?: MatrixNames): FoundMa
     shown: name ?? (ONE_MATRIX.test(text) ? text : `\\left(${text}\\right)`),
     atCursor: false
   }
-}
-
-/** Whether tree is a matrix, not a number made of one, as a determinant. */
-function isMatrixValued(tree: Tree): boolean {
-  if (tree.kind === 'matrix') return true
-  if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
-  if (tree.kind === 'multiply' && (tree.op === 'dot' || tree.op === 'cross')) return tree.op === 'cross'
-  return children(tree).some(isMatrixValued)
 }
 
 /** How a function of a matrix is written: `\ker A`, `\operatorname{rank}(A)`, `\ker\begin{pmatrix}…\end{pmatrix}`. */

@@ -164,7 +164,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       complex = complexAt(items, target.math.from, target.whole, place)
       // The matrices named before, as A of `A = \begin{pmatrix}…`, in the formula too.
       const ahead = target.selected !== undefined ? target.before.slice(0, target.before.length - target.selected.length) : target.before
-      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), ahead])
+      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), ahead], target.selected === undefined)
     }
     return null
   })
