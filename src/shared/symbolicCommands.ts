@@ -63,8 +63,8 @@ export interface Plan {
   choose: { symbols: string[]; chosen: string[]; multiple: boolean } | null
   /** The variables sent, from those chosen. */
   vars(chosen: readonly string[]): Tree[]
-  /** The coordinates sent, each with its dot and two dots, from those chosen. */
-  coordinates?(chosen: readonly string[]): Tree[][]
+  /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
+  coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number }
   /** How the answer is written; a key of the message when there is nothing to write. */
   write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[]): Writing | { error: 'noSolution' }
 }
@@ -144,23 +144,30 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
   const read = readSymbolic(text)
   if (read.sides.length !== 1) return { error: 'unreadable', near: text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
-  // The coordinates: what has a dot written, as `\theta` of `\dot\theta`, in the order they appear.
-  const coordinates: string[] = []
+  // The coordinates: what has a dot written, as `\theta` of `\dot\theta`, in the order they appear, each with
+  // its dot as written: `\dot{x_1}` and `\dot x_1` are both the velocity of `x_1`.
+  const velocities = new Map<string, string[]>()
   for (const name of read.symbols) {
     const coordinate = undotted(name)
-    if (coordinate !== null && undotted(coordinate) === null && !coordinates.includes(coordinate)) coordinates.push(coordinate)
+    if (coordinate === null || undotted(coordinate) !== null) continue
+    velocities.set(coordinate, [...(velocities.get(coordinate) ?? []), name])
   }
+  const coordinates = [...velocities.keys()]
   if (coordinates.length === 0) return { error: 'noVelocity' }
-  const triple = (name: string): Tree[] => {
-    const velocity = dottedNames(name)[0]
-    return [name, velocity, dottedNames(velocity)[0]].map(symbolTree)
+  const moving = (name: string): Tree[] => {
+    const [velocity, ...others] = velocities.get(name)!
+    return [name, velocity, dottedNames(velocity)[0], ...others].map(symbolTree)
   }
   return {
     op: command,
     exprs: read.sides,
     choose: { symbols: coordinates, chosen: [...coordinates], multiple: true },
     vars: () => [],
-    coordinates: (chosen) => chosen.map(triple),
+    // Those not chosen still move: their equations are left out, not their motion.
+    coordinates: (chosen) => ({
+      all: [...chosen, ...coordinates.filter((name) => !chosen.includes(name))].map(moving),
+      wanted: chosen.length
+    }),
     write: (answer, chosen) => {
       const pairs = answer.equations ?? []
       if (pairs.length === 0) return { error: 'noSolution' }

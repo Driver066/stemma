@@ -94,7 +94,20 @@ describe('planning a symbolic command', () => {
   it('takes the coordinates of a Lagrangian from the dots written', () => {
     const lagrange = plan('lagrange', '', 'L = \\frac12 m(\\dot r^2 + r^2\\dot\\phi^2) + \\frac{k}{r}')
     expect(lagrange.choose).toEqual({ symbols: ['r', '\\phi'], chosen: ['r', '\\phi'], multiple: true })
-    expect(lagrange.coordinates?.(['r'])).toEqual([[symbolTree('r'), symbolTree('\\dot { r }'), symbolTree('\\ddot { r }')]])
+    // Those not chosen still move; only the chosen are wanted.
+    expect(lagrange.coordinates?.(['\\phi'])).toEqual({
+      all: [
+        [symbolTree('\\phi'), symbolTree('\\dot { \\phi }'), symbolTree('\\ddot { \\phi }')],
+        [symbolTree('r'), symbolTree('\\dot { r }'), symbolTree('\\ddot { r }')]
+      ],
+      wanted: 1
+    })
+    // The dot as it is written: over the subscript, or beside it, or both.
+    const subscript = plan('lagrange', '', 'L = \\frac12 m\\dot{x_1}^2 + \\frac12 m\\dot x_1^2 - \\frac12 k x_1^2')
+    expect(subscript.choose?.symbols).toEqual(['x _ { 1 }'])
+    expect(subscript.coordinates?.(['x _ { 1 }']).all).toEqual([
+      ['x _ { 1 }', '\\dot { x _ { 1 } }', '\\ddot { x _ { 1 } }', '\\dot { x } _ { 1 }'].map(symbolTree)
+    ])
     expect(lagrange.write({ ok: true, equations: [['\\ddot{r}', 'a'], ['\\ddot{\\phi}', 'b']] }, ['r', '\\phi'])).toEqual({
       text: '\\ddot{r} = a,\\quad \\ddot{\\phi} = b',
       where: 'after'
@@ -222,6 +235,16 @@ describe('working out with SymPy', () => {
     expect(hamilton.latex).toBe('- \\frac{k}{r} + \\frac{p_{\\phi}^{2}}{2 m r^{2}} + \\frac{p_{r}^{2}}{2 m}')
     // The angle is cyclic: its momentum is conserved.
     expect(hamilton.equations?.at(-1)).toEqual(['\\dot{p}_{\\phi}', '0'])
+    // The angle's equation alone: the radius still moves.
+    const angle = await ask({ op: 'lagrange', exprs: [polar], coordinates: coordinates('\\phi', 'r'), wanted: 1 })
+    expect(angle.ok && angle.equations?.map(([left, right]) => `${left} = ${tidyLatex(right)}`)).toEqual(['\\ddot{\\phi} = - \\frac{2 \\dot{\\phi} \\dot{r}}{r}'])
+    // Two spellings of one velocity are one velocity.
+    const spelled = await ask({
+      op: 'lagrange',
+      exprs: [side('\\frac12 m\\dot{x_1}^2 - \\frac12 k x_1^2')],
+      coordinates: [['x _ { 1 }', '\\dot { x } _ { 1 }', '\\ddot { x } _ { 1 }', '\\dot { x _ { 1 } }'].map(symbolTree)]
+    })
+    expect(spelled.ok && spelled.equations?.[0][1]).toBe('- \\frac{k x_{1}}{m}')
     // A driven oscillator: time written in L stays time.
     const driven = await ask({ op: 'lagrange', exprs: [side('\\frac12 m\\dot x^2 - \\frac12 k x^2 + F x\\cos(\\omega t)')], coordinates: coordinates('x') })
     expect(driven.ok && driven.equations?.[0][0]).toBe('\\ddot{x}')

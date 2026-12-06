@@ -696,6 +696,8 @@ function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Fra
 /** How long a path is followed each way when the block gives no `t \\in [a, b]`. */
 const ORBIT_TIME = 20
 const ORBIT_STEPS = 20_000
+/** How far the rates may turn within one step, as a share of their size. */
+const TURN_PER_STEP = 0.1
 
 type Flow = { variables: [string, string]; rates: [import('../formulas/expression').Expr, import('../formulas/expression').Expr]; fx: Compiled; fy: Compiled }
 
@@ -722,12 +724,21 @@ function orbitPoints(flow: Flow, x: number, y: number, env: Env, time: [number, 
     const points: [number, number][] = [[x, y]]
     let p: [number, number] = [x, y]
     let t = t0
+    // The step is also kept short enough that the rates turn little within it, so a fast oscillation stays stable.
+    let most = Infinity
     for (let i = 0; i < ORBIT_STEPS && direction * (t1 - t) > 1e-12; i++) {
-      const dt = direction * Math.min(Math.abs(t1 - t), step(p[0], p[1]))
+      const dt = direction * Math.min(Math.abs(t1 - t), step(p[0], p[1]), most)
       const k1 = rate(t, p)
       const k2 = rate(t + dt / 2, [p[0] + (dt / 2) * k1[0], p[1] + (dt / 2) * k1[1]])
       const k3 = rate(t + dt / 2, [p[0] + (dt / 2) * k2[0], p[1] + (dt / 2) * k2[1]])
       const k4 = rate(t + dt, [p[0] + dt * k3[0], p[1] + dt * k3[1]])
+      const turn = Math.hypot(k4[0] - k1[0], k4[1] - k1[1]) / (Math.hypot(...k1) + Math.hypot(...k4) || 1)
+      if (turn > TURN_PER_STEP && Math.abs(dt) > 1e-12 * Math.max(1, Math.abs(t))) {
+        most = Math.abs(dt) / 2
+        i--
+        continue
+      }
+      if (turn < TURN_PER_STEP / 4) most *= 1.5
       p = [p[0] + (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), p[1] + (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])]
       t += dt
       if (!finite(p[0]) || !finite(p[1]) || Math.abs(p[0]) > 1e9 || Math.abs(p[1]) > 1e9) break

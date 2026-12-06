@@ -125,7 +125,15 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     chosen = picked
   }
   notify(t('symbolic.working'))
-  const answer = await window.stemma.formulas.symbolic({ op: plan.op, exprs: plan.exprs, vars: plan.vars(chosen), coordinates: plan.coordinates?.(chosen), positive })
+  const moving = plan.coordinates?.(chosen)
+  const answer = await window.stemma.formulas.symbolic({
+    op: plan.op,
+    exprs: plan.exprs,
+    vars: plan.vars(chosen),
+    coordinates: moving?.all,
+    wanted: moving?.wanted,
+    positive
+  })
   if (!answer.ok) {
     if (answer.noPython !== undefined) notify(t('symbolic.noPython', { command: answer.noPython }))
     else if (answer.missing) notify(t('symbolic.missing', { python: answer.python ?? 'python3' }))

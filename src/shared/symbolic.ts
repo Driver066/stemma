@@ -34,8 +34,13 @@ export interface SymbolicRequest {
   order?: number
   /** Symbols known to be positive; the others are real. */
   positive?: string[]
-  /** The generalized coordinates of a Lagrangian: each with its dot and its two dots. */
+  /**
+   * The generalized coordinates of a Lagrangian: each with its dot, its two dots, and any other spelling of its dot
+   * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time.
+   */
   coordinates?: Tree[][]
+  /** How many of the coordinates, from the first, the equations are wanted for. */
+  wanted?: number
 }
 
 export type SymbolicAnswer =

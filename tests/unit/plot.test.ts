@@ -132,6 +132,13 @@ describe('drawing a phase portrait', () => {
     expect(plainName('\\dot { \\theta }')).toBe('θ\u0307')
   })
 
+  it('keeps a fast oscillation stable when fitting the view', () => {
+    const scene = buildScene(readPlot('\\ddot x = -1000000 x\n(1, 0)'))
+    expect(scene.view.x0).toBeCloseTo(-1.2, 1)
+    expect(scene.view.x1).toBeCloseTo(1.2, 1)
+    expect(scene.view.y1).toBeCloseTo(1200, -1)
+  })
+
   it('follows a driven system over the time written, without arrows of the flow', () => {
     const scene = buildScene(readPlot('\\ddot x = -x + \\cos(1.2 t)\n(0, 0)\nt \\in [0, 40]'))
     expect(scene.shapes.map((shape) => shape.kind)).toEqual(['path', 'arrows', 'point'])

@@ -9,7 +9,8 @@
  *        | "solve" | "eigen" | "charpoly" | "equal" | "series" | "lagrange"
  *        | "hamilton",
  *       "exprs": [...], "vars": [...], "order": 1, "positive": ["x"],
- *       "coordinates": [[q, q dot, q double dot], ...]}
+ *       "coordinates": [[q, q dot, q double dot, other spellings of q dot], ...],
+ *       "wanted": 1}  the equations of the first coordinates only
  * Out: {"type": "started", "version": "1.13.3"}  once SymPy is loaded
  *      {"type": "fail", "missing": true, "message": "..."}  without SymPy
  *      {"id": 1, "ok": true, ...}: "latex" for most, "solutions" for solve,
@@ -186,24 +187,31 @@ def series_latex(builder, value, variable):
     shown.append(builder.latex(found - found.removeO()))
     return re.sub(r"\+ -\s*", "- ", " + ".join(shown))
 
-def coordinates_of(builder, request):
+def coordinates_of(builder, value, request):
+    # Each coordinate with its dot and two dots, the Lagrangian with every spelling of a dot made the same,
+    # and how many coordinates, from the first, the equations are wanted for.
     found = []
+    spellings = {}
     for each in request.get("coordinates", []):
-        found.append(tuple(builder.build(part) for part in each))
+        parts = [builder.build(part) for part in each]
+        found.append(tuple(parts[:3]))
+        for other in parts[3:]:
+            spellings[other] = parts[1]
     if not found:
         raise Unsupported("coordinates")
-    return found
+    wanted = request.get("wanted") or len(found)
+    return found, value.subs(spellings, simultaneous=True), max(1, min(wanted, len(found)))
 
 def lagrange(builder, value, request):
     time = builder.symbol("t")
-    coordinates = coordinates_of(builder, request)
+    coordinates, value, wanted = coordinates_of(builder, value, request)
     paths = [sp.Function("q_%d" % index, real=True)(time) for index in range(len(coordinates))]
     onto = {}
     for (q, velocity, _), path in zip(coordinates, paths):
         onto[q] = path
         onto[velocity] = path.diff(time)
     moving = value.subs(onto, simultaneous=True)
-    equations = [sp.diff(sp.diff(moving, path.diff(time)), time) - sp.diff(moving, path) for path in paths]
+    equations = [sp.diff(sp.diff(moving, path.diff(time)), time) - sp.diff(moving, path) for path in paths[:wanted]]
     def back(expression):
         for (_, _, acceleration), path in zip(coordinates, paths):
             expression = expression.subs(path.diff(time, 2), acceleration)
@@ -213,14 +221,15 @@ def lagrange(builder, value, request):
             expression = expression.subs(path, q)
         return expression
     equations = [back(each) for each in equations]
-    accelerations = [acceleration for _, _, acceleration in coordinates]
+    accelerations = [acceleration for _, _, acceleration in coordinates[:wanted]]
     solved = sp.solve(equations, accelerations, dict=True)
     if len(solved) == 1 and all(each in solved[0] for each in accelerations):
         return {"equations": [[builder.latex(each), builder.latex(neat(solved[0][each]))] for each in accelerations]}
     return {"equations": [[builder.latex(neat(each)), "0"] for each in equations]}
 
 def hamilton(builder, value, request):
-    coordinates = coordinates_of(builder, request)
+    # H needs every velocity turned into a momentum; the equations are of the wanted coordinates.
+    coordinates, value, wanted = coordinates_of(builder, value, request)
     momenta = []
     for q, _, _ in coordinates:
         text = "p_{" + builder.names[q] + "}"
@@ -234,9 +243,9 @@ def hamilton(builder, value, request):
     velocity_of = solved[0]
     hamiltonian = neat(sum(p * velocity_of[velocity] for p, velocity in zip(momenta, velocities)) - value.subs(velocity_of, simultaneous=True))
     equations = []
-    for p, velocity in zip(momenta, velocities):
+    for p, velocity in zip(momenta[:wanted], velocities):
         equations.append([builder.latex(velocity), builder.latex(neat(sp.diff(hamiltonian, p)))])
-    for p, (q, _, _) in zip(momenta, coordinates):
+    for p, (q, _, _) in zip(momenta[:wanted], coordinates):
         equations.append(["\\dot{p}_{" + builder.names[q] + "}", builder.latex(neat(-sp.diff(hamiltonian, q)))])
     return {
         "momenta": [[builder.latex(p), builder.latex(neat(sp.diff(value, velocity)))] for p, velocity in zip(momenta, velocities)],
