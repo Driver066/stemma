@@ -62,6 +62,8 @@ class Builder:
     def __init__(self, positive, complex_names=None):
         self.positive = set(positive or [])
         self.complex = set(complex_names or [])
+        # Complex analysis, even with no complex symbol in the math, as \log(e^2).
+        self.complex_mode = complex_names is not None
         self.symbols = {}
         self.names = {}
         self.keys = set()
@@ -128,7 +130,7 @@ class Builder:
             return -self.build(node["operand"])
         if kind == "call":
             # In complex analysis log is the natural logarithm.
-            if node["fn"] == "log" and self.complex:
+            if node["fn"] == "log" and self.complex_mode:
                 return sp.log(self.build(node["argument"]))
             return FUNCTIONS[node["fn"]](self.build(node["argument"]))
         if kind == "infinity":
@@ -208,6 +210,9 @@ def series(builder, value, variable, point):
                 raise Unsupported("series")
             powers[int(power)] = powers.get(int(power), 0) + coefficient
         powers = {power: sp.simplify(coefficient) for power, coefficient in powers.items()}
+        # At -oo, t is -1/z: t^k is (-1)^k / z^k.
+        if point == -sp.oo:
+            powers = {power: coefficient * sp.Integer(-1) ** power for power, coefficient in powers.items()}
         powers = {power: coefficient for power, coefficient in powers.items() if coefficient != 0}
         if len(powers) >= 3 or not found.has(sp.Order):
             break

@@ -256,10 +256,14 @@ describe('working out with SymPy', () => {
     )
     expect(await series('z^2 + 1', '0')).toBe('1 + z^{2}')
     expect(await series('\\frac{\\sin z}{z^3}', '0')).toBe('\\frac{1}{z^{2}} - \\frac{1}{6} + \\frac{z^{2}}{120} + O\\left(z^{3}\\right)')
+    // About -∞ the odd powers keep their sign.
+    expect(await series('\\frac{1}{z} + z', '-\\infty')).toBe('z + \\frac{1}{z}')
     // About infinity, in falling powers of z.
     expect(await series('\\frac{1}{z^2 - z}', '\\infty')).toBe('\\frac{1}{z^{2}} + \\frac{1}{z^{3}} + \\frac{1}{z^{4}} + O\\left(\\frac{1}{z^{5}}\\right)')
     // In complex analysis log is the natural logarithm.
     expect(await latex({ op: 'simplify', exprs: [side('\\log e^2')], complex: ['z'] })).toBe('2')
+    // Also with no complex symbol in the math.
+    expect(await latex({ op: 'simplify', exprs: [side('\\log e^2')], complex: [] })).toBe('2')
     expect(await ask({ op: 'simplify', exprs: [side('\\operatorname{Res}_{z = 0} e^{1/z}')], complex: ['z'] })).toMatchObject({ ok: false })
   }, 60_000)
 

@@ -1,4 +1,4 @@
-import { compileComplex, complex } from '../check/complex'
+import { CONJUGATE, compileComplex, complex, conjugated } from '../check/complex'
 import type { Complex } from '../check/complex'
 import type { Expr } from '../formulas/expression'
 import type { Env } from './compile'
@@ -27,7 +27,12 @@ function inline(expr: Expr, functions: ReadonlyMap<string, PlotFunction>, depth 
 }
 
 function substitute(expr: Expr, name: string, by: Expr): Expr {
-  if (expr.kind === 'symbol') return expr.name === name ? by : expr
+  if (expr.kind === 'symbol') {
+    if (expr.name === name) return by
+    // `\overline{z}` with z put in: the conjugate of all of what is put in.
+    if (conjugated(expr.name) === name) return { kind: 'call', fn: CONJUGATE, argument: by }
+    return expr
+  }
   return mapChildren(expr, (child) => substitute(child, name, by))
 }
 

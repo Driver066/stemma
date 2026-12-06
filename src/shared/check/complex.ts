@@ -1,5 +1,5 @@
 import { EvalError } from '../formulas/evaluate'
-import type { Expr } from '../formulas/expression'
+import type { Expr, FunctionName } from '../formulas/expression'
 
 /**
  * Working out math with complex numbers, for checking the working of
@@ -105,7 +105,17 @@ export interface ComplexContext {
   branch: Branch
   /** Set when a function with many values was worked out on one branch it did not choose. */
   multivalued: boolean
+  /** Which of them: logarithms and arguments, whose branches differ by adding 2πik or 2πk. */
+  logs?: boolean
+  /** Powers, whose branches differ by a factor that is a root of unity. */
+  powers?: boolean
 }
+
+/**
+ * The conjugate of what it is applied to, as a function no LaTeX names: put
+ * in for `\overline{z}` when z is replaced by more than a symbol.
+ */
+export const CONJUGATE = 'conj' as FunctionName
 
 /** The symbol a bar or line over it conjugates, as `z` for `\overline { z }`. */
 export function conjugated(name: string): string | null {
@@ -153,6 +163,7 @@ export function evaluateComplex(expr: Expr, values: ReadonlyMap<string, Complex>
         throw new EvalError('0 to a power that is not positive')
       }
       context.multivalued = true
+      context.powers = true
       return exp(multiply(exponent, log(base, context.branch)))
     }
     case 'root': {
@@ -190,11 +201,13 @@ export function evaluateComplex(expr: Expr, values: ReadonlyMap<string, Complex>
         case 'Arg': return complex(argument(x, PRINCIPAL))
         case 'ln':
         case 'log':
-          context.multivalued ||= context.branch === PRINCIPAL
+          if (context.branch === PRINCIPAL) context.multivalued = context.logs = true
           return log(x, context.branch)
         case 'arg':
-          context.multivalued ||= context.branch === PRINCIPAL
+          if (context.branch === PRINCIPAL) context.multivalued = context.logs = true
           return complex(argument(x, context.branch))
+        case CONJUGATE:
+          return conjugate(x)
       }
       throw new EvalError(`${expr.fn} of a complex number`)
     }
@@ -206,16 +219,17 @@ export function evaluateComplex(expr: Expr, values: ReadonlyMap<string, Complex>
 /**
  * Whether `left` and `right` may differ only by a choice of branch: by
  * 2πik, as logarithms do, by 2πk, as arguments do, or by a factor that is
- * a root of unity, as powers do.
+ * a root of unity, as powers do. `kinds` says which of these the math
+ * worked out could have: a sign error in `\log z = -\log z` is no branch.
  */
-export function differByBranch(left: Complex, right: Complex, tol: number): boolean {
+export function differByBranch(left: Complex, right: Complex, tol: number, kinds: { logs?: boolean; powers?: boolean } = { logs: true, powers: true }): boolean {
   const near = (x: number): boolean => Math.abs(x - Math.round(x)) <= Math.max(tol, 1e-7) * Math.max(1, Math.abs(x))
   const difference = subtract(left, right)
   const size = Math.max(modulus(left), modulus(right), 1)
   const turns = (x: number): boolean => near(x / (2 * Math.PI)) && Math.round(x / (2 * Math.PI)) !== 0
-  if (Math.abs(difference.re) <= tol * size && turns(difference.im)) return true
-  if (Math.abs(difference.im) <= tol * size && turns(difference.re)) return true
-  if (modulus(right) === 0) return false
+  if (kinds.logs && Math.abs(difference.re) <= tol * size && turns(difference.im)) return true
+  if (kinds.logs && Math.abs(difference.im) <= tol * size && turns(difference.re)) return true
+  if (!kinds.powers || modulus(right) === 0) return false
   const ratio = divide(left, right)
   if (Math.abs(modulus(ratio) - 1) > tol * 10) return false
   // e^{2πi p/q} for a small q.
@@ -243,7 +257,8 @@ const COMPLEX_CALLS: Record<string, (x: Complex) => Complex> = {
   ln: (x) => log(x, PRINCIPAL),
   log: (x) => log(x, PRINCIPAL),
   Arg: (x) => complex(argument(x, PRINCIPAL)),
-  arg: (x) => complex(argument(x, PRINCIPAL))
+  arg: (x) => complex(argument(x, PRINCIPAL)),
+  [CONJUGATE]: conjugate
 }
 
 /**

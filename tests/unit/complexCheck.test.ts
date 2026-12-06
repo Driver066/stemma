@@ -61,6 +61,8 @@ describe('complex numbers', () => {
     expect(marked(['> z, w \\in \\mathbb{C}', 'S = \\sqrt{z w} = \\sqrt{z}\\sqrt{w}'])).toEqual(['unequal: \\sqrt{z}\\sqrt{w}'])
     expect(marked(['> z, w \\in \\mathbb{C}', 'L = \\log(z^{2}) = 2\\log z + 2\\pi i'])).toEqual(['branch: 2\\log z + 2\\pi i'])
     expect(marked(['> z, w \\in \\mathbb{C}', 'E = e^{\\log z} = z'])).toEqual([])
+    // Logarithms differ by adding 2πik, not by a factor: a sign is wrong.
+    expect(marked(['> z \\in \\mathbb{C}', 'A = \\log z = -\\log z'])).toEqual(['unequal: -\\log z'])
   })
 
   it('takes the branch a Given chooses', () => {
@@ -74,6 +76,16 @@ describe('complex numbers', () => {
     expect(marked(['z = x + iy', 'A = |z|^{2} = x^{2} - y^{2}'])).toEqual(['unequal: x^{2} - y^{2}'])
     expect(marked(['f(z) = z^{2} + 1', 'B = f(1 + i) = 1 + 2i'])).toEqual([])
     expect(marked(['f(z) = z^{2} + 1', 'B = f(1 + i) = 2i'])).toEqual(['unequal: 2i'])
+    // A function made of another is left alone.
+    expect(marked(['f(z) = z^{2} + 1', 'g(z) = f(z) + 1', 'B = g(1 + i) = 2 + 2i'])).toEqual([])
+  })
+
+  it('takes a real range the note gives for a complex name, and leaves complex findings to itself', () => {
+    expect(marked(['> z \\in \\mathbb{C}', '> 1 \\le z \\le 2', 'A = \\sqrt{z^{2}} = z'])).toEqual([])
+    const items: MathItem[] = [{ latex: 'z \\in \\mathbb{C}', from: 0, section: 0, given: true, ignored: false, display: true }]
+    items.push({ latex: 'A = \\operatorname{Re}(z) = z', from: 20, section: 0, given: false, ignored: false, display: true })
+    // SymPy would take z as real and call the sides equal: it is not asked.
+    expect(checkMath(items, new Map()).find((finding) => finding.kind === 'unequal')).not.toHaveProperty('sides')
   })
 
   it('leaves alone what leans on an equation or a function it does not know', () => {

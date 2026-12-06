@@ -990,6 +990,9 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   for (const name of applied) {
     const fact = knowledge.facts.get(name)
     if (fact?.param === undefined || imaginaryIn(name, knowledge)) return null
+    // A function defined by another, as `g(z) = f(z) + 1`, was read with f as a number: leave it alone.
+    const usesFunction = [...symbolsIn(fact.expr)].some((symbol) => symbol !== fact.param && knowledge.facts.get(underBar(symbol))?.param !== undefined)
+    if (usesFunction) return null
   }
   const l = readSide(leftText, applied)
   const r = readSide(rightText, applied)
@@ -1032,8 +1035,10 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   const run = (useFacts: boolean): Outcome => {
     const { base, derived } = plan(useFacts)
     if (base.some(isVectorName)) return { kind: 'unknown' }
-    const realNames = base.filter((name) => !isComplexName(name))
-    const complexNames = base.filter(isComplexName)
+    // A name the note gives a real range, as `z \in [1, 2]`, is real there, whatever its letter.
+    const isComplexHere = (name: string): boolean => isComplexName(name) && !knowledge.ranges.has(name)
+    const realNames = base.filter((name) => !isComplexHere(name))
+    const complexNames = base.filter(isComplexHere)
     const offsets = complexNames.map(() => checker.random())
     let valid = 0
     let failed = 0
@@ -1062,7 +1067,7 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
       valid++
       if (same) continue
       failed++
-      if (!context.multivalued || !differByBranch(at[0], at[1], tol)) byBranch = false
+      if (!context.multivalued || !differByBranch(at[0], at[1], tol, context)) byBranch = false
       sample ??= {
         values: [...values].filter(([name]) => base.includes(name)).map(([name, value]) => [name, showComplex(value)]),
         left: showComplex(at[0]),
@@ -1104,7 +1109,8 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   if (leansOn) return null
   // A condition such as `f(0) = 0`, not working.
   if (isCondition(l, r, knowledge) || isCondition(r, l, knowledge)) return null
-  return outcome.branch ? { kind: 'branch' as const } : { kind: 'fails' as const, sample: outcome.sample }
+  // Complex: SymPy's exact check, which takes symbols as real, is not asked to overrule it.
+  return outcome.branch ? { kind: 'branch' as const } : { kind: 'fails' as const, sample: outcome.sample, complex: true }
 }
 
 /** `expr` with `value` put in for the symbol `name`. */
@@ -1565,7 +1571,8 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           if (verdict.kind === 'branch') {
             findings.push({ kind: 'branch', ...at(right) })
           } else if (verdict.kind === 'fails') {
-            findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', sides: [left.text, right.text] })
+            const sides: [string, string] | undefined = 'complex' in verdict && verdict.complex ? undefined : [left.text, right.text]
+            findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', ...(sides ? { sides } : {}) })
           } else if (verdict.kind === 'negative' && !verdict.names.every((name) => INDEX.has(name))) {
             findings.push({ kind: 'negative', ...at(right), names: verdict.names, section: item.section })
           }

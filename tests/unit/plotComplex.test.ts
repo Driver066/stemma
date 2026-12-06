@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorOf } from '../../src/shared/plot/domain'
+import { colorOf, complexFunction } from '../../src/shared/plot/domain'
 import { readPlot } from '../../src/shared/plot/read'
 import { buildScene } from '../../src/shared/plot/scene'
 import { sceneSvg } from '../../src/shared/plot/svg'
@@ -19,6 +19,15 @@ describe('plots of complex functions', () => {
   it('says what is missing or cannot take complex numbers', () => {
     expect(readPlot('w = z^2 + c').problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['c'] } }])
     expect(readPlot('w = \\arcsin z').problems).toEqual([{ line: 0, problem: { kind: 'unreadable', near: '\\arcsin' } }])
+  })
+
+  it('puts what a function is applied to under its conjugate bar', () => {
+    const spec = readPlot('z \\in \\mathbb{C}\nf(z) = \\overline{z}\nw = f(z + 1)')
+    const item = spec.items.find((each) => each.kind === 'complex' && each.expr.kind === 'apply')
+    if (item?.kind !== 'complex') throw new Error('no complex function read')
+    const value = complexFunction(item.expr, item.variable, spec.functions, {})({ re: 2, im: 3 })
+    expect(value.re).toBeCloseTo(3)
+    expect(value.im).toBeCloseTo(-3)
   })
 
   it('colors by argument and size', () => {
