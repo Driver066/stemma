@@ -60,7 +60,7 @@ export function DocsPanel() {
   }, [])
 
   // Searching follows typing, and a set that has just been installed.
-  const installedKey = installed.map((source) => `${source.id}:${source.installed?.version}`).join(',')
+  const installedKey = installed.map((source) => `${source.id}:${source.installed?.version}:${source.installed?.language}`).join(',')
   useEffect(() => {
     let current = true
     const wanted = query.trim()
