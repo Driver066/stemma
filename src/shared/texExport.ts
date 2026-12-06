@@ -2,6 +2,12 @@ import type { Token } from 'markdown-it'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
 import type { WikiLink } from './links'
 import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
+import { isPlotFence } from './plot/messages'
+import { readPlot } from './plot/read'
+import { buildScene } from './plot/scene'
+import { valueTex } from './plot/svg'
+import { sceneTikz } from './plot/tikz'
+import { symbolLatex } from './symbolic'
 import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
 import type { TexProfile } from './texProfiles'
@@ -78,7 +84,41 @@ export interface TexExportContext {
   files: readonly string[]
   /** The title of a callout that does not give one. */
   calloutTitle(kind: string): string
+  /** The values the note gives before a ```plot block, by the block's source, asked once for each block in order. */
+  plotValues?(source: string): ReadonlyMap<string, number>
+  /**
+   * The picture made of the note's `index`th ```plot block, counted from 0
+   * as `plotSources` lists them: its path from the LaTeX file. Null, or no
+   * function, leaves the block as code where the profile wants pictures.
+   */
+  plotPicture?(index: number): string | null
 }
+
+/**
+ * The name of the picture of a note's `index`th ```plot block, counted from
+ * 0, beside its LaTeX: the LaTeX file's name, without what TeX cannot read
+ * in a file name. `copy` numbers another name, where that one is taken.
+ */
+export function plotPictureName(stem: string, index: number, copy = 0): string {
+  return `${stem.replace(/[%#{}\\^]/g, '_')}-plot-${index + 1}${copy > 0 ? `-${copy + 1}` : ''}.png`
+}
+
+/** The sources of a note's ```plot blocks, in the order the export meets them. */
+export function plotSources(text: string): string[] {
+  const sources: string[] = []
+  for (const token of noteParser().parse(withoutHidden(text), {})) {
+    if (token.type === 'fence' && isPlotFence(token.info)) sources.push(token.content.replace(/\n$/, ''))
+  }
+  return sources
+}
+
+/** `:=` as the `\coloneqq` of mathtools, which the editor shows it as. */
+function mathTex(math: string): string {
+  return math.replace(/:=\s*/g, (found) => `\\coloneqq${found.length > 2 ? found.slice(2) : ' '}`)
+}
+
+/** A color such as #2f7fe0 for xcolor's HTML model. */
+const htmlColor = (hex: string): string => hex.slice(1).toUpperCase()
 
 /** The path of a workspace file as seen from a folder of the workspace. */
 function relativePath(fromDir: string, to: string): string {
@@ -100,6 +140,8 @@ class Writer {
   env: Record<string, unknown> = {}
   /** The text of each footnote, by its number less one: the inline tokens of its paragraphs. */
   private readonly footnotes = new Map<number, Token[][]>()
+  /** How many ```plot blocks have been met. */
+  private plots = 0
 
   constructor(
     private readonly profile: TexProfile,
@@ -139,6 +181,11 @@ class Writer {
       case 'blockquote_open':
         return this.quote(tokens, index, close)
       case 'fence':
+        if (isPlotFence(token.info)) {
+          const plot = this.plot(token.content.replace(/\n$/, ''), this.plots++)
+          if (plot !== null) return plot
+        }
+        return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
       case 'code_block':
         return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
       case 'math_block':
@@ -251,7 +298,36 @@ class Writer {
     }
   }
 
-  private displayMath(content: string): string {
+  /**
+   * A ```plot block as a picture or a TikZ drawing, centred, with a legend
+   * when it draws more than one thing or uses values, as the PDF has it.
+   * Null where it has nothing to draw or no picture was made of it.
+   */
+  private plot(source: string, index: number): string | null {
+    const spec = readPlot(source, this.context.plotValues?.(source) ?? new Map())
+    if (spec.items.length === 0) return null
+    const scene = buildScene(spec)
+    let picture: string
+    if (this.profile.plots === 'tikz') picture = sceneTikz(scene)
+    else {
+      const file = this.context.plotPicture?.(index)
+      if (!file) return null
+      picture = `\\includegraphics[width=${this.profile.imageWidth.trim() || '\\linewidth'}]{${texFileName(file)}}`
+    }
+    const entries: string[] = []
+    if (spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0) {
+      for (const entry of scene.legend) {
+        entries.push(`\\textcolor[HTML]{${htmlColor(entry.color)}}{\\rule[0.5ex]{1.2em}{1.2pt}}~$${mathTex(entry.latex)}$`)
+      }
+      for (const param of spec.params) entries.push(`$${symbolLatex(param.name)} = ${valueTex(param.value)}$`)
+      for (const { name, value } of spec.fromNote) entries.push(`$${symbolLatex(name)} = ${valueTex(value)}$`)
+    }
+    const legend = entries.length > 0 ? `\n\n{\\small ${entries.join('\\quad\n')}}` : ''
+    return `\\begin{center}\n${picture}${legend}\n\\end{center}`
+  }
+
+  private displayMath(raw: string): string {
+    const content = mathTex(raw)
     const math = content.trim()
     if (OWN_ENVIRONMENT.test(math)) return math
     switch (this.profile.displayMath) {
@@ -319,7 +395,7 @@ class Writer {
           out += `\\texttt{${escapeTex(token.content)}}`
           break
         case 'math_inline':
-          out += `$${token.content}$`
+          out += `$${mathTex(token.content)}$`
           break
         case 'math_display':
           out += `\n${this.displayMath(token.content)}\n`
@@ -525,6 +601,8 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   let body = writer.blocks(tokens, 0, tokens.length)
   // `\hl` comes from the soul package, where the profile loads it; otherwise the text stays plain.
   if (body.includes('\\hl{')) body = `\\providecommand{\\hl}[1]{#1}\n${body}`
+  // A body for another file loads no packages: `:=` gets a stand-in, where that file has no mathtools.
+  if (!profile.standalone && body.includes('\\coloneqq')) body = `\\providecommand{\\coloneqq}{\\mathrel{\\mathop:}=}\n${body}`
   const name = baseName(context.notePath).replace(/\.md$/i, '')
   const head: string[] = []
   if (profile.program) head.push(`% !TeX program = ${profile.program}`)
@@ -536,9 +614,15 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   const options = profile.classOptions.trim()
   let preamble = profile.preamble.trim()
   // Chemistry written with mhchem needs its package, where the profile does not load it.
-  if (/\\(?:ce|pu)\s*\{/.test(body) && !/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bmhchem\b/.test(preamble)) {
-    preamble = `${preamble}\n\\usepackage[version=4]{mhchem}`.trim()
-  }
+  const loads = (name: string): boolean =>
+    new RegExp(String.raw`\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\b${name}\b`).test(preamble)
+  const add = (line: string): void => void (preamble = `${preamble}\n${line}`.trim())
+  if (/\\(?:ce|pu)\s*\{/.test(body) && !loads('mhchem')) add('\\usepackage[version=4]{mhchem}')
+  // What `:=`, plots and their legends use, where the profile does not load it.
+  if (body.includes('\\coloneqq') && !loads('mathtools')) add('\\usepackage{mathtools}')
+  if (body.includes('\\textcolor[HTML]') && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
+  if (body.includes('\\begin{tikzpicture}') && !loads('tikz')) add('\\usepackage{tikz}')
+  if (body.includes('\\includegraphics') && !loads('graphicx')) add('\\usepackage{graphicx}')
   return [
     head.join('\n'),
     `\\documentclass${options ? `[${options}]` : ''}{${profile.documentClass.trim() || 'article'}}`,

@@ -1,6 +1,6 @@
 # Symbolic math
 
-Edit > Symbolic Math works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, solve equations and systems, and the determinant, inverse and eigenvalues of matrices. Results are exact fractions and roots, written back into the note.
+Edit > Symbolic Math works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, expand in series, solve equations and systems, the determinant, inverse and eigenvalues of matrices, and the equations of motion and Hamiltonian of a Lagrangian. Results are exact fractions and roots, written back into the note.
 
 ## Install SymPy first
 
@@ -15,9 +15,12 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 | Factor | | Splits into factors |
 | Differentiate… | | Asks for the variable; with one variable it just works it out |
 | Integrate… | | Asks for the variable; indefinite integrals get $+ C$ |
+| Series Expansion… | | Taylor series about 0 in the variable chosen, to the third term that is not zero, with $O(\dots)$ |
 | Solve… | | Solves every equation in the math together; pick the unknowns in the window and press Enter |
 | Eigenvalues and Eigenvectors | | Of the matrix in the math at the cursor |
 | Characteristic Polynomial | | Of the matrix in the math at the cursor |
+| Equations of Motion from L… | | Lagrange's equations, solved for the accelerations $\ddot q$ |
+| Hamiltonian from L… | | The momenta $p_q$, the Hamiltonian $H$ and Hamilton's equations |
 
 ## Where results go
 
@@ -30,6 +33,13 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 
 Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1}$) and transposed ($A^T$); `vmatrix` or `\det` gives the determinant.
 
+## Lagrangians
+
+Write the Lagrangian with dots for the velocities, as $L = \frac12 m l^2\dot\theta^2 + m g l\cos\theta$. The coordinates are the symbols whose dots are written; with more than one, the window lets you choose. Time written in $L$, as in $\cos(\omega t)$, stays time.
+
+- Equations of Motion from L writes $\ddot\theta = -\frac{g \sin\theta}{l}$ in new math below.
+- Hamiltonian from L writes $p_\theta = m l^2\dot\theta$ and $H$, and below them Hamilton's equations, as $\dot p_\theta = -\frac{\partial H}{\partial\theta} = \dots$. A cyclic coordinate gets $\dot p = 0$.
+
 ## What symbols are taken to be
 
-Every symbol is taken to be real. A symbol after $x > 0$ is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$.
+Every symbol is taken to be real. A symbol after $x > 0$ (in the values the formula can use, as Values to use under Settings > Math says) is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$.

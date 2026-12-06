@@ -2,7 +2,7 @@ Stemma checks your working as you write it: steps whose two sides are not equal 
 
 ## Step by step
 
-In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What the same section (under the same heading) wrote earlier as `x = …` is put in, so later working can use earlier results.
+In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` (or `x := …`, or a number as `x \approx 9.8`) is put in, so later working can use earlier results. By default that is what the same section wrote, with what the headings above it and the lines before the first heading wrote; Values to use under Settings > Math can make it the whole file.
 
 1. Open [[Homework sample]]. Problem 1 has three marks: a bar on the left of a block of math, a wavy line under inline math.
 2. In the source, put the cursor on a marked step and hover over the wavy line: it says why, with values where the two sides differ.
@@ -27,8 +27,16 @@ It marks two sides with different units, things of different units added togethe
 
 5. Look at Problem 2 of [[Homework sample]]: $E = \frac12 mv^2 + mg$ is marked, since J and N cannot be added.
 
+## Derivatives
+
+Derivatives are worked out before a step is checked: partial derivatives of a Lagrangian, `\frac{d}{dt}` of what the section wrote earlier, with dots as time derivatives.
+
+6. Look at Problem 3 of [[Homework sample]]: the pendulum's $\partial L/\partial\dot\theta$ and $\frac{d}{dt}(ml^2\dot\theta)$ are not marked, and $\partial L/\partial\theta = mgl\sin\theta$ is, since it has lost its minus sign.
+
+A derivative is skipped when the note does not say enough to work it out, such as a function nothing defines.
+
 With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly by SymPy before it is marked unequal, and one it proves right is not marked.
 
 ## Turning it off
 
-Settings > Formulas > **Check the working step by step** turns off both the step and the unit checks.
+Under Settings > Math > Checking, **Check the working step by step** and **Check units** turn the two checks off one by one. **Values to use** there is shared with working out math (Cmd/Ctrl+Shift+E) and symbolic math.

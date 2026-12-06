@@ -46,6 +46,15 @@ describe('evaluate', () => {
     expect(value('\\frac{v_0^2 \\sin 2\\theta}{g}', { 'v_{0}': 10, '\\theta': Math.PI / 4, g: 9.81 })).toBeCloseTo(100 / 9.81)
   })
 
+  it('reads \\sin^{-1} as arcsin, as courses write it', () => {
+    expect(value('\\sin^{-1}(0.5)')).toBeCloseTo(Math.PI / 6)
+    expect(value('\\cos^{-1} 0')).toBeCloseTo(Math.PI / 2)
+    expect(value('\\tan^{-1}\\left(\\frac{y}{x}\\right)', { x: 1, y: 1 })).toBeCloseTo(Math.PI / 4)
+    expect(value('\\sin^{2} x', { x: 0.5 })).toBeCloseTo(Math.sin(0.5) ** 2)
+    // Whether the argument of `\\tan^{-1}\\gamma b` is γ or γb is not clear.
+    expect(() => value('\\tan^{-1}\\gamma b', { '\\gamma': 1, b: 2 })).toThrow()
+  })
+
   it('does not hang on a huge factorial', () => {
     expect(value('171!')).toBe(Infinity)
     expect(value('(10^{20})!')).toBe(Infinity)
@@ -280,6 +289,27 @@ describe('calculate', () => {
     expect(evaluateMath('2\\,\\mathrm{km} =', new Map())).toMatchObject({ kind: 'value', value: 2000 })
     expect(evaluateMath('\\det A =', new Map())).toMatchObject({ kind: 'failure', reason: 'unreadable', near: '\\det' })
     expect(plainText('2.998 \\times 10^{8}\\,\\mathrm{kg\\cdot m^{2}/s}')).toBe('2.998×10⁸ kg·m²/s')
+  })
+
+  it('takes values written the ways the step check reads them', () => {
+    // Chains count by the last side that can be worked out.
+    expect(quantitiesIn(['m = 2\\,\\mathrm{kg} = 2000\\,\\mathrm{g}']).values.get('m')).toBe(2)
+    expect(quantitiesIn(['a = 2', 'v = a t = 2 \\cdot 3 = 6']).values.get('v')).toBe(6)
+    // Definitions however they are written, and values given as approximately so.
+    for (const latex of ['k := 2', 'k \\coloneqq 2', 'k \\equiv 2', 'k \\approx 2']) expect(quantitiesIn([latex]).values.get('k')).toBe(2)
+    // Several in one formula.
+    const both = quantitiesIn(['m = 2\\,\\mathrm{kg}, \\quad g = 9.8\\,\\mathrm{m/s^2}'])
+    expect(evaluateMath('m g =', both)).toMatchObject({ kind: 'value', text: ' 19.6\\,\\mathrm{N}' })
+    // A unit given alone, as the unit check reads it, goes with a plain number.
+    const declared = quantitiesIn(['[m] = \\mathrm{kg}', 'm = 2', 'g = 9.8\\,\\mathrm{m/s^2}'])
+    expect(evaluateMath('m g =', declared)).toMatchObject({ kind: 'value', text: ' 19.6\\,\\mathrm{N}' })
+    // Of a unit given alone, its size counts too: 2 eV is 3.2e-19 J.
+    expect(quantitiesIn(['[E] = \\mathrm{eV}', 'E = 2']).values.get('E')).toBeCloseTo(3.204e-19, 22)
+    // Only what an = joins to the symbol is its value.
+    expect(quantitiesIn(['x = 2 < 3']).values.get('x')).toBe(2)
+    expect(quantitiesIn(['x = 2 \\ne 3']).values.get('x')).toBe(2)
+    // Units written in \\text still count.
+    expect(quantitiesIn(['v = 3 \\text{ m/s}']).units.has('v')).toBe(true)
   })
 
   it('checks an equation with nothing left to work out', () => {

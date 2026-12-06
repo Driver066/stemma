@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
-import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
-import type { CodeStyle, DisplayMathStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
+import { CODE_STYLES, DEFAULT_TEX_PROFILES, DISPLAY_MATH_STYLES, PLOT_STYLES, TEX_PROGRAMS } from '../../../shared/texProfiles'
+import type { CodeStyle, DisplayMathStyle, PlotStyle, TexProfile, TexProgram } from '../../../shared/texProfiles'
 import type { TexEngine, TexTool, TexToolInfo } from '../../../shared/latex'
 import type { RunLanguage, RunTools, ToolChoice, ToolInfo } from '../../../shared/run'
 import {
@@ -17,6 +17,7 @@ import {
   LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
   THEME_CHOICES,
+  VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
 import type { LanguageChoice, LinkPreview, NoteWidth, Settings, ThemeChoice } from '../../../shared/settings'
@@ -454,12 +455,19 @@ function MathSettings() {
           </Setting>
         ))}
       </Group>
-      <Group title={t('settings.group.formulas')}>
+      <Group title={t('settings.group.checks')}>
         <Setting label={t('settings.checkSteps')} hint={t('settings.checkSteps.hint')}>
           <Switch
             label={t('settings.checkSteps')}
             checked={settings.checkSteps}
             onChange={(checkSteps) => void updateSettings({ checkSteps })}
+          />
+        </Setting>
+        <Setting label={t('settings.checkUnits')} hint={t('settings.checkUnits.hint')}>
+          <Switch
+            label={t('settings.checkUnits')}
+            checked={settings.checkUnits}
+            onChange={(checkUnits) => void updateSettings({ checkUnits })}
           />
         </Setting>
         <Setting label={t('settings.checkChemistry')} hint={t('settings.checkChemistry.hint')}>
@@ -469,6 +477,23 @@ function MathSettings() {
             onChange={(checkChemistry) => void updateSettings({ checkChemistry })}
           />
         </Setting>
+        <Setting label={t('settings.valueScope')} hint={t('settings.valueScope.hint')}>
+          <div className="settings-segmented" role="radiogroup" aria-label={t('settings.valueScope')}>
+            {VALUE_SCOPES.map((scope) => (
+              <label key={scope} data-checked={settings.valueScope === scope}>
+                <input
+                  type="radio"
+                  name="value-scope"
+                  checked={settings.valueScope === scope}
+                  onChange={() => void updateSettings({ valueScope: scope })}
+                />
+                {t(`settings.valueScope.${scope}`)}
+              </label>
+            ))}
+          </div>
+        </Setting>
+      </Group>
+      <Group title={t('settings.group.formulas')}>
         <Setting label={t('settings.vectorNotation')} hint={t('settings.vectorNotation.hint')}>
           <div className="settings-segmented" role="radiogroup" aria-label={t('settings.vectorNotation')}>
             {VECTOR_NOTATIONS.map((notation) => (
@@ -956,6 +981,19 @@ function TexExportSettings() {
           {CODE_STYLES.map((choice) => (
             <option key={choice} value={choice}>
               {choice}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.texExport.plots')} hint={t('settings.texExport.plots.hint')}>
+        <select
+          aria-label={t('settings.texExport.plots')}
+          value={profile.plots}
+          onChange={(event) => change({ plots: event.target.value as PlotStyle })}
+        >
+          {PLOT_STYLES.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`settings.texExport.plots.${choice}`)}
             </option>
           ))}
         </select>

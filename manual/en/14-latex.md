@@ -22,5 +22,6 @@ Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. 
 
 - File > Export to LaTeX writes a `.tex` file of the same name beside the note and opens it, to change and build.
 - File > Export to LaTeX and Build PDF builds it straight away and opens the PDF beside the note; problems are listed in the panel below.
+- Plot blocks use the values the note gives before them, as in the note, and `:=` is written as `\coloneqq` (with the mathtools package), as the editor shows it.
 
-Export profiles are edited under Settings > LaTeX: the document class, the preamble, the engine, the command for each heading level, heading numbers, how display math and code blocks are written, and the environment each kind of callout becomes. Stemma comes with an English article profile and a Chinese one with ctex and XeLaTeX; a note with Chinese in it switches to the Chinese profile when the chosen one cannot typeset Chinese.
+Export profiles are edited under Settings > LaTeX: the document class, the preamble, the engine, the command for each heading level, heading numbers, how display math, code blocks and plots are written (plots as pictures beside the file or as TikZ), and the environment each kind of callout becomes. Stemma comes with an English article profile and a Chinese one with ctex and XeLaTeX; a note with Chinese in it switches to the Chinese profile when the chosen one cannot typeset Chinese.

@@ -22,4 +22,4 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 
 - Organic steps, with reagents over the arrow and a compound of two or more carbons, are usually not balanced, so they are not checked.
 - Formulas with placeholders such as `R` or `n`, and chains like `A -> B -> C`: what it cannot read, it does not mark.
-- To leave one equation alone, click Ignore on its mark. To turn the check off: Settings > Formula library > Check chemical equations.
+- To leave one equation alone, click Ignore on its mark. To turn the check off: Settings > Checking > Check chemical equations.

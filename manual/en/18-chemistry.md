@@ -28,7 +28,7 @@ An equation in `\ce{}` is checked for the number of each atom and the total char
 - Click Ignore to write `%%nocheck%%` after the math, so that it is not checked again.
 - What it cannot read is left alone: formulas with placeholders such as `R` or `n`, and chains of steps like `A -> B -> C`.
 - Organic steps, written with reagents over the arrow and a compound of two or more carbons, are usually not balanced, and are not checked.
-- Settings > Formula library > Check chemical equations turns it off.
+- Settings > Checking > Check chemical equations turns it off.
 
 ## Molar mass
 

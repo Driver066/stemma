@@ -37,6 +37,15 @@ def roots(a, b, c):
     return (-b + d) / (2 * a), (-b - d) / (2 * a)
 ```
 
+## Plots
+
+With $a := 2$ given here, the plot below uses it. Settings > LaTeX > Plots chooses whether it goes into the LaTeX as a picture beside the file or as TikZ.
+
+```plot
+y = a \sin x
+x \in [-2\pi, 2\pi]
+```
+
 ## Footnotes and highlights
 
 The ==discriminant== decides how many roots there are[^1].

@@ -1,4 +1,4 @@
-Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on each line, written as math is written in the note, only without the `$`. With the cursor elsewhere the block shows as its picture; with the cursor in it, the lines show above and the picture follows them below.
+Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on each line, written as math is written in the note, only without the `$`. With the cursor elsewhere the block shows as its picture; with the cursor in it, the lines show above and the picture follows them below. Blocks in callouts, quotes and lists are drawn too.
 
 ## What it draws
 
@@ -12,6 +12,7 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 | `x^2 + y^2 = 4` | an equation in x and y |
 | `\vec F = (-y, x)` | a vector field |
 | `P = (1, 2)` | a point, labelled P |
+| `\ddot\theta = -\sin\theta` | a phase portrait, with a path through each point |
 
 `%` starts a comment. A line that cannot be read or drawn is named in red below the picture, with what it lacks; the other lines are still drawn.
 
@@ -28,6 +29,14 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 2. Set the slider's range with `0 \le a \le 5`, or on the same line: `a = 1, \quad 0 \le a \le 5`.
 3. Press ▶ beside a slider to sweep the parameter through its range; press again to stop.
 4. When a symbol has no value, an "Add a slider for k" button shows beside the red text: it adds `k = 1`.
+5. A symbol the note gave a value earlier, as `$g = 9.8$`, takes that value and gets no slider; the values taken are listed under the picture. Which earlier values count is set in Settings > Math > Checking > Values to use (this section, or the whole file).
+
+## Phase portraits
+
+Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta = -\sin\theta`, and the block draws the phase plane: faint arrows for the flow, and the path through each point of the block, with an arrow for the way it goes.
+
+5. In [[Plotting sample]], the pendulum's paths are a swing, one close to the top, and one that goes over the top.
+6. Drag the slider of γ in the damped oscillator: at 0 the spiral closes into an ellipse.
 
 ## Looking around
 
@@ -37,10 +46,10 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 
 ## Plotting a formula
 
-Put the cursor on a formula of the note and choose Edit > Plot Math (⌥⌘P): a plot block that draws it appears below, with sliders for the symbols that have no value. Away from math, it inserts an empty plot block.
+Put the cursor on a formula of the note and choose Edit > Plot Math (⌥⌘P): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an empty plot block.
 
 ## Export
 
-When a note is exported to PDF, each plot block is printed as its picture, with what it draws and the values of its parameters below.
+When a note is exported to PDF, each plot block is printed as its picture, with what it draws and the values it uses below. Exported to LaTeX, it becomes a PNG beside the `.tex` file or a TikZ drawing: choose under Settings > LaTeX > Plots.
 
 Try them in [[Plotting sample]].

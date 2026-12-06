@@ -32,7 +32,7 @@ const UNITS = ['[m] = [M] = \\mathrm{kg}', '[v] = [u] = \\mathrm{m/s}', '[g] = \
 
 describe('declaring units', () => {
   it('reads units written out, as dimensions, or as none', () => {
-    expect(declarationIn('[m] = [M] = \\mathrm{kg}')).toEqual({ names: ['m', 'M'], dimension: parseUnit('kg') })
+    expect(declarationIn('[m] = [M] = \\mathrm{kg}')).toEqual({ names: ['m', 'M'], dimension: parseUnit('kg'), unit: '\\mathrm{kg}' })
     expect(declarationIn('[v] = LT^{-1}')?.dimension).toEqual(parseUnit('m/s'))
     expect(declarationIn('[E] = \\frac{ML^2}{T^2}')?.dimension).toEqual(parseUnit('J'))
     expect(declarationIn('[F] = \\mathrm{N}')?.dimension).toEqual(parseUnit('N'))

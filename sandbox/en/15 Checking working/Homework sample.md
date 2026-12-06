@@ -41,3 +41,27 @@ $$
 $$
 E = \frac12 m v^2 + mg
 $$
+
+## Problem 3
+
+A pendulum of length $l$, with the angle $\theta$ from the vertical:
+
+$$
+L = \frac12 m l^2 \dot\theta^2 + m g l \cos\theta
+$$
+
+These two derivatives are right:
+
+$$
+\frac{\partial L}{\partial \dot\theta} = m l^2 \dot\theta
+$$
+
+$$
+\frac{d}{dt}\left(m l^2 \dot\theta\right) = m l^2 \ddot\theta
+$$
+
+This one has lost its minus sign:
+
+$$
+\frac{\partial L}{\partial \theta} = m g l \sin\theta
+$$

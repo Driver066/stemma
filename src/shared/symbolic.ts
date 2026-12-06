@@ -1,5 +1,7 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import type { MathItem } from './check/steps'
+import { visibleBefore } from './check/scope'
+import type { Place } from './check/scope'
 import type { Expr } from './formulas/expression'
 
 /**
@@ -9,7 +11,19 @@ import type { Expr } from './formulas/expression'
  * (`pmatrix`, `bmatrix`, …) and determinants (`vmatrix`, `\det`) added.
  */
 
-export type SymbolicOp = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'solve' | 'eigen' | 'charpoly' | 'equal'
+export type SymbolicOp =
+  | 'simplify'
+  | 'expand'
+  | 'factor'
+  | 'diff'
+  | 'integrate'
+  | 'series'
+  | 'solve'
+  | 'eigen'
+  | 'charpoly'
+  | 'lagrange'
+  | 'hamilton'
+  | 'equal'
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -22,6 +36,13 @@ export interface SymbolicRequest {
   order?: number
   /** Symbols known to be positive; the others are real. */
   positive?: string[]
+  /**
+   * The generalized coordinates of a Lagrangian: each with its dot, its two dots, and any other spelling of its dot
+   * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time.
+   */
+  coordinates?: Tree[][]
+  /** How many of the coordinates, from the first, the equations are wanted for. */
+  wanted?: number
 }
 
 export type SymbolicAnswer =
@@ -34,6 +55,10 @@ export type SymbolicAnswer =
       eigen?: [string, number, string[]][]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null
+      /** Equations of motion, each its two sides in LaTeX: Lagrange's, or Hamilton's. */
+      equations?: [string, string][]
+      /** The momentum of each coordinate, and what it is, in LaTeX. */
+      momenta?: [string, string][]
     }
   | {
       ok: false
@@ -199,18 +224,13 @@ export function tidyLatex(latex: string): string {
 }
 
 /**
- * The symbols said to be positive, as `$x > 0$`, before `pos` in the
- * section of the math there or in the headings above it, as the step checks
- * take what a section knows.
+ * The symbols said to be positive, as `$x > 0$`, in the math that the
+ * formula at `pos` can use; see `visibleBefore`. Pass the items as the
+ * value scope reads them.
  */
-export function positiveBefore(items: readonly MathItem[], pos: number): string[] {
-  const at = items.findLast((item) => item.from <= pos)
-  if (!at) return []
-  const sections = new Set([at.section, ...(at.outer ?? [0])])
+export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
-  for (const item of items) {
-    if (item.from >= at.from) break
-    if (!sections.has(item.section)) continue
+  for (const item of visibleBefore(items, pos, place)) {
     const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
     const name = match ? symbolName(match[1]) : ''
     if (name && !names.includes(name)) names.push(name)

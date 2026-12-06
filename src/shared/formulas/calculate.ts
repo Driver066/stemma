@@ -5,6 +5,8 @@ import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from '
 import { checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, sameDimension, unitOfSymbol } from './units'
 import type { Dimension } from './units'
 import { findSymbols } from './latex'
+import { declarationIn } from '../check/units'
+import { splitMath } from '../check/structure'
 
 /**
  * Putting numbers into formulas: reading a typed value, writing a result
@@ -169,45 +171,113 @@ export interface Known {
   units: Map<string, Dimension>
 }
 
+/** Relations that give a symbol the value on their other side. */
+const GIVING = new Set(['=', ':=', '\\approx'])
+
+/** Reads one side of a relation alone; null when it does not read. */
+function readSide(text: string): Expr | null {
+  try {
+    const { sides, relations } = parseRelation(text)
+    return relations.length === 0 && sides.length === 1 ? sides[0] : null
+  } catch {
+    return null
+  }
+}
+
 /**
- * The values given to symbols in math such as `$m = 2$` or
- * `$g = 9.81\,\mathrm{m/s^2}$`: one symbol, then what it equals, which
- * may use units and symbols given before. Values are kept in SI units,
- * with the unit they were given. Later values win.
+ * What a piece of math gives symbols: a symbol, then what it is, as
+ * `m = 2\,\mathrm{kg}`, `k := 2a`, `g \approx 9.8` or a chain such as
+ * `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, with what follows the symbol
+ * from the last side back. Several can share the math, as in
+ * `m = 2, \quad g = 9.8`.
+ */
+function givenIn(latex: string): { name: string; sides: Expr[] }[] {
+  // The math as one relation, which reads units written in \text too.
+  try {
+    const { sides, relations } = parseRelation(latex.replace(/\\(?:coloneqq|equiv)(?![a-zA-Z])/g, ':='))
+    if (sides.length >= 2 && sides[0].kind === 'symbol' && relations.every((relation) => GIVING.has(relation))) {
+      return [{ name: sides[0].name, sides: sides.slice(1).reverse() }]
+    }
+  } catch {
+    // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
+  }
+  const given: { name: string; sides: Expr[] }[] = []
+  for (const statement of splitMath(latex).statements) {
+    if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
+    const symbol = readSide(statement.sides[0].text)
+    if (symbol?.kind !== 'symbol') continue
+    // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
+    const joined = statement.relations.findIndex((relation) => !GIVING.has(relation))
+    const sides = statement.sides
+      .slice(1, joined === -1 ? undefined : joined + 1)
+      .map((side) => readSide(side.text))
+      .filter((side): side is Expr => side !== null)
+      .reverse()
+    if (sides.length > 0) given.push({ name: symbol.name, sides })
+  }
+  return given
+}
+
+/**
+ * The values given to symbols in math such as `$m = 2$`,
+ * `$g = 9.81\,\mathrm{m/s^2}$`, `$k := 2a$` or `$g \approx 9.8$`: one
+ * symbol, then what it is, which may use units and symbols given before.
+ * Of a chain, the last side that can be worked out counts. Units can also
+ * be given alone, as `$[m] = \mathrm{kg}$`: a value without a unit then
+ * takes that unit. Values are kept in SI units, with the unit they were
+ * given. Later values win.
  */
 export function quantitiesIn(math: readonly string[]): Known {
   const values = new Map<string, number>()
   const units = new Map<string, Dimension>()
+  /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
+  const declared = new Map<string, { dimension: Dimension; scale: number }>()
   for (const latex of math) {
-    let parsed: { sides: Expr[]; relations: string[] }
-    try {
-      parsed = parseRelation(latex)
-    } catch {
-      continue
-    }
-    const { sides, relations } = parsed
-    if (sides.length !== 2 || relations[0] !== '=' || sides[0].kind !== 'symbol') continue
-    const name = sides[0].name
-    try {
-      const value = evaluate(sides[1], values)
-      if (!Number.isFinite(value)) continue
-      values.set(name, value)
-    } catch {
-      // Not a number yet: it uses a symbol without a value.
-      continue
-    }
-    // The unit comes from the units before this one, as the value does: `t = 2t` keeps t's unit.
-    // A plain number, as in `m = 2`, says nothing about the unit.
-    let dimension: Dimension | null = null
-    if (hasUnit(sides[1], units)) {
+    const declaration = declarationIn(latex)
+    if (declaration) {
+      const unit = readSide(declaration.unit)
+      let scale = 1
       try {
-        dimension = dimensionOf(sides[1], units)
-      } catch (error) {
-        if (!(error instanceof DimensionError)) throw error
+        if (unit) scale = Number(evaluate(unit, new Map()))
+      } catch {
+        // A unit the evaluator does not know is taken as it is.
+      }
+      for (const name of declaration.names) {
+        declared.set(name, { dimension: declaration.dimension, scale: Number.isFinite(scale) && scale !== 0 ? scale : 1 })
+        units.set(name, declaration.dimension)
+      }
+      continue
+    }
+    for (const { name, sides } of givenIn(latex)) {
+      for (const side of sides) {
+        let value: number
+        try {
+          value = evaluate(side, values)
+        } catch {
+          // Not a number yet: it uses a symbol without a value.
+          continue
+        }
+        if (!Number.isFinite(value)) continue
+        // The unit comes from the units before this one, as the value does: `t = 2t` keeps t's unit.
+        // A plain number, as in `m = 2`, says nothing about the unit unless it was given alone.
+        let dimension: Dimension | null = null
+        if (hasUnit(side, units)) {
+          try {
+            dimension = dimensionOf(side, units)
+          } catch (error) {
+            if (!(error instanceof DimensionError)) throw error
+          }
+        }
+        // A value without a unit is in the unit given alone, as `E = 2` after `[E] = \mathrm{eV}`.
+        const alone = declared.get(name)
+        if (alone && !hasUnit(side, units)) value *= alone.scale
+        values.set(name, value)
+        dimension ??= alone?.dimension ?? null
+        if (dimension) units.set(name, dimension)
+        else units.delete(name)
+        break
       }
     }
-    if (dimension) units.set(name, dimension)
-    else units.delete(name)
   }
   return { values, units }
 }

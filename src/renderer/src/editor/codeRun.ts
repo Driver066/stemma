@@ -29,7 +29,7 @@ export interface CodeBlock {
 }
 
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
-function stripper(prefix: string): (line: string) => string {
+export function stripper(prefix: string): (line: string) => string {
   const quotes = (prefix.match(/>/g) ?? []).length
   // The lines of a block in a list item are indented to the item's text,
   // which starts after the marker: as wide as all of the prefix after the quotes.

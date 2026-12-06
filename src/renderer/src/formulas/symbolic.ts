@@ -2,14 +2,26 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
 import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/symbolicCommands'
+import { scoped } from '../../../shared/check/scope'
 import { positiveBefore } from '../../../shared/symbolic'
-import { mathItems } from '../editor/noteMath'
+import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
+import type { MessageKey } from '../../../shared/i18n'
+import { getSettings } from '../settings'
 import { pickSymbols } from './symbolPicker'
+
+const PICK_TITLES: Partial<Record<SymbolicCommand, MessageKey>> = {
+  solve: 'symbolic.pick.solve',
+  diff: 'symbolic.pick.diff',
+  integrate: 'symbolic.pick.integrate',
+  series: 'symbolic.pick.series',
+  lagrange: 'symbolic.pick.coordinates',
+  hamilton: 'symbolic.pick.coordinates'
+}
 
 /** Where the command was given: the formula, and the cursor in it. */
 interface Target {
@@ -38,6 +50,8 @@ function planMessage(error: PlanError): string {
       return t('symbolic.noEquation')
     case 'noMatrix':
       return t('symbolic.noMatrix')
+    case 'noVelocity':
+      return t('symbolic.noVelocity')
     case 'units':
       return t('symbolic.units')
   }
@@ -55,7 +69,7 @@ function writeChange(state: EditorState, target: Target, writing: Writing): Tran
   }
   const { math } = target
   if (!math.display || !math.closed) {
-    const text = ` \\quad\\Rightarrow\\quad ${writing.text}`
+    const text = ` \\quad\\Rightarrow\\quad ${[writing.text, ...(writing.more ?? [])].join(',\\quad ')}`
     return {
       changes: { from: math.to, insert: text },
       selection: EditorSelection.cursor(math.to + text.length),
@@ -66,6 +80,7 @@ function writeChange(state: EditorState, target: Target, writing: Writing): Tran
   // A formula of its own, below; in a quote, with the quote's marks.
   const prefix = linePrefix(state, math.outerTo)
   const lines = ['', '', '$$', `\\Rightarrow\\quad ${writing.text}`, '$$']
+  for (const more of writing.more ?? []) lines.push('', '$$', more, '$$')
   const text = lines.join('\n' + prefix)
   const line = state.doc.lineAt(math.outerTo)
   const at = line.to
@@ -87,7 +102,11 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let positive: string[] = []
   editDocument(path, (state) => {
     target = targetOf(state)
-    if (target) positive = positiveBefore(mathItems(state), target.math.from)
+    if (target) {
+      const scope = getSettings().valueScope
+      const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
+      positive = positiveBefore(scoped(mathItems(state), scope), target.math.from, place)
+    }
     return null
   })
   const found = target as Target | null
@@ -103,7 +122,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let chosen = plan.choose?.chosen ?? []
   if (plan.choose && (plan.choose.symbols.length > 1 || chosen.length === 0)) {
     const picked = await pickSymbols({
-      title: t(command === 'solve' ? 'symbolic.pick.solve' : command === 'diff' ? 'symbolic.pick.diff' : 'symbolic.pick.integrate'),
+      title: t(PICK_TITLES[command] ?? 'symbolic.pick.integrate'),
       symbols: plan.choose.symbols,
       chosen,
       multiple: plan.choose.multiple
@@ -112,12 +131,21 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     chosen = picked
   }
   notify(t('symbolic.working'))
-  const answer = await window.stemma.formulas.symbolic({ op: plan.op, exprs: plan.exprs, vars: plan.vars(chosen), positive })
+  const moving = plan.coordinates?.(chosen)
+  const answer = await window.stemma.formulas.symbolic({
+    op: plan.op,
+    exprs: plan.exprs,
+    vars: plan.vars(chosen),
+    coordinates: moving?.all,
+    wanted: moving?.wanted,
+    positive
+  })
   if (!answer.ok) {
     if (answer.noPython !== undefined) notify(t('symbolic.noPython', { command: answer.noPython }))
     else if (answer.missing) notify(t('symbolic.missing', { python: answer.python ?? 'python3' }))
     else if (answer.timeout) notify(t('symbolic.timeout'))
     else if (answer.unsupported === 'integral') notify(t('symbolic.noIntegral'))
+    else if (answer.unsupported === 'legendre') notify(t('symbolic.noLegendre'))
     else if (answer.unsupported) notify(t('symbolic.unsupported', { what: answer.unsupported }))
     else notify(t('symbolic.failed', { error: answer.error ?? '' }))
     return
