@@ -247,7 +247,8 @@ export function readDiagram(source: string): Diagram {
   }
   const rows: string[][] = []
   const arrows: DiagramArrow[] = []
-  splitTop(text, '\\\\').forEach((rowText, row) => {
+  const rowTexts = splitTop(text, '\\\\')
+  rowTexts.forEach((rowText, row) => {
     const cells: string[] = []
     splitTop(rowText, '&').forEach((cellText, column) => {
       let math = ''
@@ -273,8 +274,8 @@ export function readDiagram(source: string): Diagram {
       math += cellText.slice(index)
       cells.push(math.trim())
     })
-    // A row that is only a line break at the end is no row.
-    if (cells.length === 1 && cells[0] === '' && row > 0 && !arrows.some((arrow) => arrow.from[0] === row)) return
+    // A row that is only a line break at the end is no row; an empty one between others is.
+    if (row === rowTexts.length - 1 && row > 0 && cells.length === 1 && cells[0] === '' && !arrows.some((arrow) => arrow.from[0] === row)) return
     rows.push(cells)
   })
   const width = Math.max(1, ...rows.map((cells) => cells.length))

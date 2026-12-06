@@ -243,6 +243,18 @@ function direct(g: FiniteGroup, h: FiniteGroup): FiniteGroup {
   }
 }
 
+/** How many units there are modulo n, φ(n): the order of (ℤ/n)^×, not n. */
+function unitCount(n: number): number {
+  if (n > 100000) return Infinity
+  let count = 0
+  for (let k = 1; k <= n; k++) {
+    let [a, b] = [k, n]
+    while (b !== 0) [a, b] = [b, a % b]
+    if (a === 1) count++
+  }
+  return count
+}
+
 function readOne(name: string): FiniteGroup {
   const text = name.replace(/\\left|\\right/g, '').replace(/\s+/g, ' ')
   const number = (match: RegExpExecArray, at: number): number => Number(match[at] ?? match[at + 1])
@@ -254,11 +266,11 @@ function readOne(name: string): FiniteGroup {
   if ((match = new RegExp(String.raw`^\(\s*${Z}\s*/\s*(\d+)\s*(?:${Z})?\s*\)\s*${TIMES}$`).exec(text)) ||
       (match = new RegExp(String.raw`^${Z}\s*${SUB}\s*${TIMES}$`).exec(text))) {
     const n = match[2] !== undefined && !/\//.test(text) ? number(match, 1) : Number(match[1])
-    return sized(() => units(name, n), n)
+    return sized(() => units(name, n), unitCount(n))
   }
   if ((match = /^U\s*\(\s*(\d+)\s*\)$/.exec(text))) {
     const n = Number(match[1])
-    return sized(() => units(name, n), n)
+    return sized(() => units(name, n), unitCount(n))
   }
   if ((match = new RegExp(String.raw`^${Z}\s*/\s*(\d+)\s*(?:${Z})?$`).exec(text))) {
     const n = Number(match[1])

@@ -243,6 +243,9 @@ def reduced(value, n):
     value = sp.expand(value)
     gens = sorted(value.free_symbols, key=str)
     if not gens:
+        # A number, as one a gcd gave: its residue.
+        if value.is_Rational:
+            return sp.Integer(int(value.p) * inverse(int(value.q) % n, n) % n)
         raise Unsupported("mod")
     poly = sp.Poly(value, *gens)
     if not all(coefficient.is_Integer for coefficient in poly.coeffs()):

@@ -131,6 +131,8 @@ export function readSymbolic(latex: string): SymbolicMath {
     if (expr.kind === 'symbol' && isPlaceholder(expr.name)) {
       const index = Number(/99\d\d/.exec(expr.name.replace(/\s+/g, ''))![0]) - 9900
       const matrix = matrices[index]
+      // One from math around this, as an operand of \bmod: whoever read that puts it back.
+      if (matrix === undefined) return expr as Tree
       return determinants.has(index) ? { kind: 'det', operand: matrix } : matrix
     }
     const copy: Tree = { ...expr }
@@ -215,10 +217,24 @@ function topLevelParts(text: string): string[] {
   return parts
 }
 
-function oneSide(text: string): Tree {
+/** One expression, with what `placed` holds put back for its placeholders, as a \gcd before \bmod. */
+function oneSide(text: string, placed: readonly Tree[] = []): Tree {
   const read = readSymbolic(text)
   if (read.sides.length !== 1 || read.relations.length > 0) throw new ParseError('expression', text.trim())
-  return read.sides[0]
+  const restore = (tree: Tree): Tree => {
+    if (tree.kind === 'symbol' && typeof tree.name === 'string' && isPlaceholder(tree.name)) {
+      const found = placed[Number(/99\d\d/.exec(tree.name.replace(/\s+/g, ''))![0]) - 9900]
+      if (!found) throw new ParseError('expression', text.trim())
+      return found
+    }
+    const copy: Tree = { ...tree }
+    for (const [key, value] of Object.entries(tree)) {
+      if (Array.isArray(value)) copy[key] = value.map((each) => (isTree(each) ? restore(each) : each))
+      else if (isTree(value)) copy[key] = restore(value)
+    }
+    return copy
+  }
+  return restore(read.sides[0])
 }
 
 /**
@@ -247,7 +263,7 @@ function numberTheory(text: string, placed: Tree[]): string {
       const close = closingParen(text, at)
       if (close === -1) throw new ParseError(fn, (match as RegExpExecArray)[0])
       const inside = text.slice(at + 1, close).replace(/\\right\s*$/, '')
-      const args = topLevelParts(inside).map(oneSide)
+      const args = topLevelParts(inside).map((part) => oneSide(part))
       if (args.length < 2) throw new ParseError(fn, text.slice(i, close + 1))
       placed.push({ kind: 'numberTheory', fn, args })
       out += ` ${PLACEHOLDER(placed.length - 1)} `
@@ -270,7 +286,7 @@ function modulo(text: string, placed: Tree[]): string {
     const of = text.slice(start, at)
     const by = text.slice(at + '\\bmod'.length, end)
     if (of.trim() === '' || by.trim() === '') throw new ParseError('mod', '\\bmod')
-    placed.push({ kind: 'mod', of: oneSide(of), by: oneSide(by) })
+    placed.push({ kind: 'mod', of: oneSide(of, placed), by: oneSide(by, placed) })
     text = `${text.slice(0, start)} ${PLACEHOLDER(placed.length - 1)} ${text.slice(end)}`
   }
 }

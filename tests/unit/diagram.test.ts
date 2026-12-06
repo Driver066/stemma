@@ -18,6 +18,10 @@ describe('commutative diagrams', () => {
       [[1, 0], [1, 1], [['k', true]]]
     ])
     expect(diagram.arrows[3].tail).toBe('hook')
+    // An empty row between others stays, and an arrow may cross it.
+    const across = readDiagram('A \\arrow[dd, "f"] \\\\ \\\\ B')
+    expect(across.rows).toEqual([['A'], [''], ['B']])
+    expect(across.arrows.map((arrow) => arrow.to)).toEqual([[2, 0]])
   })
 
   it('reads the styles diagrams use', () => {

@@ -131,6 +131,9 @@ describe('planning a symbolic command', () => {
     expect(crt.choose?.chosen).toEqual(['x'])
     const cases = plan('solve', '\\begin{cases} x \\equiv 1 \\pmod{4} \\\\ x \\equiv 2 \\pmod{5} \\end{cases}')
     expect(cases.exprs).toHaveLength(2)
+    // `(\text{mod}\ 7)` is a modulus too, not words to leave out.
+    const text = plan('solve', 'x \\equiv 2 \\pmod{5},\\quad x \\equiv 3 \\ (\\text{mod}\\ 7)')
+    expect(text.exprs.map((each) => each.modulus)).toEqual([5, 7])
   })
 
   it('names the minimal polynomial and the Galois group', () => {
@@ -138,6 +141,8 @@ describe('planning a symbolic command', () => {
       ',\\quad m_{\\alpha}(x) = x^{4} - 10 x^{2} + 1'
     )
     expect(planSymbolic('minpoly', 'x + 1', 'x + 1')).toEqual({ error: 'notNumber' })
+    // i is a number.
+    expect(plan('minpoly', '\\sqrt{2} + i').op).toBe('minpoly')
     expect(textOf(plan('galois', 'f(x) = x^4 - 2').write({ ok: true, latex: 'D_{8}', order: 8 }, []))).toBe(
       ',\\quad \\operatorname{Gal}(f) \\cong D_{8},\\quad \\left|\\operatorname{Gal}(f)\\right| = 8'
     )
@@ -306,6 +311,9 @@ describe('working out with SymPy', () => {
     expect(await latex({ op: 'expand', exprs: [side('(x + 1)^3')], modulus: 3 })).toBe('x^{3} + 1')
     expect(await latex({ op: 'simplify', exprs: [side('2^{100}')], modulus: 13 })).toBe('3')
     expect(await latex({ op: 'minpoly', exprs: [side('\\sqrt{2} + \\sqrt{3}')], vars: [symbolTree('x')] })).toBe('x^{4} - 10 x^{2} + 1')
+    expect(await latex({ op: 'minpoly', exprs: [side('\\sqrt{2} + i')], vars: [symbolTree('x')] })).toBe('x^{4} - 2 x^{2} + 9')
+    // A \gcd in what \bmod takes.
+    expect(await latex({ op: 'simplify', exprs: [side('\\gcd(12, 18) + 1 \\bmod 5')] })).toBe('2')
     expect(await ask({ op: 'galois', exprs: [side('x^4 - 2')], vars: [symbolTree('x')] })).toMatchObject({ ok: true, latex: 'D_{8}', order: 8 })
     expect(await ask({ op: 'galois', exprs: [side('x^5 - x - 1')], vars: [symbolTree('x')] })).toMatchObject({ ok: true, latex: 'S_{5}', order: 120 })
     expect(await ask({ op: 'galois', exprs: [side('x^4 - 4')], vars: [symbolTree('x')] })).toMatchObject({ ok: false, unsupported: 'reducible' })

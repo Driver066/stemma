@@ -147,11 +147,11 @@ function lastExpression(before: string): { text: string; open: boolean; statemen
 /** The congruences of a formula, as `x \equiv 2 \pmod{3}`, one a line or between commas. */
 function readCongruences(whole: string): { left: string; right: string; modulus: number }[] {
   const lines = whole
-    .replace(/\\text\s*\{[^{}]*\}|\\begin\{\w+\*?\}|\\end\{\w+\*?\}|\\\\|\\q?quad|&|;/g, '\n')
+    .replace(/\\text\s*\{(?!\s*mod\s*\})[^{}]*\}|\\begin\{\w+\*?\}|\\end\{\w+\*?\}|\\\\|\\q?quad|&|;/g, '\n')
     .split(/\n|,(?![^(]*\))/)
   const found: { left: string; right: string; modulus: number }[] = []
   for (const line of lines) {
-    const match = new RegExp(String.raw`^(.*?)\\equiv(.*?)${MOD}\s*[.,]?\s*$`).exec(line.trim())
+    const match = new RegExp(String.raw`^(.*?)\\equiv(.*?)(?:\\[,;:! ]|~|\s)*${MOD}\s*[.,]?\s*$`).exec(line.trim())
     if (!match) continue
     found.push({ left: match[1].trim(), right: match[2].trim(), modulus: Number(match.slice(3).find((group) => group !== undefined)) })
   }
@@ -194,7 +194,8 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
     }
   }
   if (command === 'minpoly') {
-    if (read.symbols.length > 0) return { error: 'notNumber' }
+    // i is the imaginary unit here, as SymPy takes it.
+    if (read.symbols.some((name) => name !== 'i')) return { error: 'notNumber' }
     const name = found.statement.length > 1 && !found.open && /^(?:[a-zA-Z]|\\[a-zA-Z]+)$/.test(found.statement[0]) ? found.statement[0] : null
     return {
       op: 'minpoly',

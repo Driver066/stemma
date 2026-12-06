@@ -39,7 +39,7 @@ describe('readGroup', () => {
     const orders: [string, number][] = [
       ['S_3', 6], ['S_4', 24], ['A_4', 12], ['D_8', 8], ['D_{10}', 10], ['D_5', 10], ['Q_8', 8], ['V_4', 4], ['V', 4],
       ['\\mathbb{Z}/6\\mathbb{Z}', 6], ['\\mathbb{Z}_{12}', 12], ['C_5', 5], ['(\\mathbb{Z}/8\\mathbb{Z})^\\times', 4],
-      ['\\mathbb{Z}_{9}^{\\times}', 6], ['U(15)', 8], ['\\langle (1\\,2\\,3), (1\\,2) \\rangle', 6], ['\\langle (1\\,2\\,3\\,4) \\rangle', 4]
+      ['\\mathbb{Z}_{9}^{\\times}', 6], ['U(15)', 8], ['U(30)', 8], ['U(35)', 24], ['(\\mathbb{Z}/30\\mathbb{Z})^\\times', 8], ['\\langle (1\\,2\\,3), (1\\,2) \\rangle', 6], ['\\langle (1\\,2\\,3\\,4) \\rangle', 4]
     ]
     for (const [latex, order] of orders) {
       const group = readGroup(latex)
