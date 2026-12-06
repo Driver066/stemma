@@ -1,4 +1,4 @@
-Turn this note into a `.tex` file with File > Export to LaTeX, or into a PDF with File > Export to PDF…, and compare the two.
+Turn this note into a `.tex` file with File > Export to LaTeX (Export to LaTeX and Build PDF builds it too), or into a PDF with File > Export to PDF…, and compare the two.
 
 ## Math
 

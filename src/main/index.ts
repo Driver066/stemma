@@ -982,6 +982,10 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('export-tex')
         },
         {
+          label: t('menu.exportTexBuild'),
+          click: () => sendMenuCommand('export-tex-build')
+        },
+        {
           label: t('menu.fileHistory'),
           click: () => sendMenuCommand('file-history')
         },

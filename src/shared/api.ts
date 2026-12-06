@@ -120,6 +120,8 @@ export type MenuCommand =
   | 'formulas'
   | 'export-pdf'
   | 'export-tex'
+  /** Exports the note to LaTeX, then builds the PDF. */
+  | 'export-tex-build'
   | 'evaluate-math'
   /** Symbolic math with SymPy on the math at the cursor. */
   | 'symbolic-simplify'
