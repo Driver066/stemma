@@ -130,6 +130,19 @@ test('follows links in a PDF, opens web links in the browser, and goes to a type
   const links = viewer.locator('.page[data-page-number="1"] .annotationLayer a')
   await expect(links).toHaveCount(2)
 
+  // The picture of the page and the layers over it, links and text, are the
+  // same size, so a link's box sits on its words.
+  const first = viewer.locator('.page[data-page-number="1"]')
+  await expect(first.locator('.textLayer')).toBeAttached()
+  const box = (selector: string) =>
+    first.locator(selector).evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return [x, y, width, height].map(Math.round)
+    })
+  const canvas = await box('.canvasWrapper canvas')
+  expect(await box('.annotationLayer')).toEqual(canvas)
+  expect(await box('.textLayer')).toEqual(canvas)
+
   // A link inside the PDF goes to its page.
   await links.first().click()
   await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
