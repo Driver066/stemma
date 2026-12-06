@@ -2,7 +2,16 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0 and 0.6.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1 and 0.6.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.6.2: Symbolic math and plots
+
+- **Symbolic math:** Edit > Symbolic Math works math out exactly with SymPy: Simplify (⌥⌘E, also derivatives and integrals written in the math), Expand, Factor, Differentiate, Integrate, Solve (a system, for the unknowns you pick), matrix products, inverses, transposes and determinants, Eigenvalues and Eigenvectors, and Characteristic Polynomial. The answer is written into the note. With SymPy installed, the step check also asks it before marking a step as wrong. It uses the Python of the settings; without SymPy, a notice says how to install it.
+- **Plots:** a ` ```plot ` block draws graphs, curves in t or θ, parametric curves, equations in x and y, vector fields and points, written as the note's math is written. Parameters get sliders, and the picture can be dragged and zoomed. Edit > Plot Math (⌥⌘P) adds a block that draws the formula at the cursor. Plots print in PDF export.
+- **Editing in link previews:** a click in a link or footnote preview edits that note there, saved like a tab, and a link inside a preview opens another preview on top.
+- **Offline documentation in Chinese:** with the interface in Chinese, the Python and cppreference documentation downloads in Chinese where there is a Chinese version. cppreference has Open C++ and Open C.
+- **Google sign-in in the built-in browser:** Google's sign-in pages are no longer turned away. If Google still refuses, a bar offers to sign in in the system browser.
+- **Sandbox:** new folders 16 (symbolic math) and 17 (plotting).
 
 ## 0.6.1: Checking units
 
