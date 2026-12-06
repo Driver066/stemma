@@ -9,7 +9,7 @@ import { readPlot } from '../../../shared/plot/read'
 import type { Param, PlotSpec } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
-import { plainName, sceneSvg } from '../../../shared/plot/svg'
+import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
 import type { ValueScope } from '../../../shared/check/scope'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
@@ -45,11 +45,6 @@ interface Block {
   known: Map<string, number>
   /** The box of the quote or callout the block is in, which the picture continues. */
   frame: { className: string; style: string } | null
-}
-
-/** A value the note gave, as the legend shows it: six significant figures at most. */
-export function shownValue(value: number): string {
-  return String(Number(value.toPrecision(6)))
 }
 
 export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
@@ -401,7 +396,7 @@ class PlotWidget extends WidgetType {
       values.append(t('plot.fromNote'))
       for (const { name, value } of spec.fromNote) {
         const item = document.createElement('span')
-        item.innerHTML = tex(`${symbolLatex(name)} = ${shownValue(value)}`)
+        item.innerHTML = tex(`${symbolLatex(name)} = ${valueTex(value)}`)
         values.append(' ', item)
       }
       box.append(values)

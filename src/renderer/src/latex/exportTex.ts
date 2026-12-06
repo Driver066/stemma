@@ -60,7 +60,7 @@ export async function exportTex(path: string | null, { build = false }: { build?
       if (using.plots === 'picture' && pictures === null) {
         const lookup = valuesInOrder(blocks)
         const sources = plotSources(note.content).map((source) => ({ source, known: lookup(source) }))
-        pictures = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem)
+        pictures = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem, existing?.content ?? null)
       }
       const made = pictures
       return noteToTex(note.content, using, {

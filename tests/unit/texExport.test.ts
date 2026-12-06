@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { escapeTex, isExported, noteToTex, plotSources, texFileName } from '../../src/shared/texExport'
+import { escapeTex, isExported, noteToTex, plotPictureName, plotSources, texFileName } from '../../src/shared/texExport'
+import { valueTex } from '../../src/shared/plot/svg'
 import { tickTex } from '../../src/shared/plot/tikz'
 import { DEFAULT_TEX_PROFILES, calloutEnvironments } from '../../src/shared/texProfiles'
 import type { TexProfile } from '../../src/shared/texProfiles'
@@ -195,6 +196,22 @@ describe('plots and := in the LaTeX', () => {
     expect(named).toContain('\\includegraphics[width=0.8\\linewidth]{kinematics-plot-1.png}')
     expect(named).toContain('\\includegraphics[width=0.8\\linewidth]{kinematics-plot-2.png}')
     expect(noteToTex(note, article, { ...context, ...values })).toContain('\\begin{lstlisting}\ny = g x\n\\end{lstlisting}')
+  })
+})
+
+describe('the pictures of plots', () => {
+  it('are named after the LaTeX file, without what TeX cannot read in a name', () => {
+    expect(plotPictureName('fall', 0)).toBe('fall-plot-1.png')
+    expect(plotPictureName('100% {done}', 1)).toBe('100_ _done_-plot-2.png')
+    expect(plotPictureName('fall', 0, 1)).toBe('fall-plot-1-2.png')
+  })
+
+  it('show values in the legend as math, with powers of ten', () => {
+    expect(valueTex(9.8)).toBe('9.8')
+    expect(valueTex(1e-8)).toBe('10^{-8}')
+    expect(valueTex(-2.5e12)).toBe('-2.5 \\times 10^{12}')
+    const tex = noteToTex('```plot\ny = k x\n```\n', { ...article, plots: 'tikz' }, { ...context, plotValues: () => new Map([['k', 1e-8]]) })
+    expect(tex).toContain('$k = 10^{-8}$')
   })
 })
 

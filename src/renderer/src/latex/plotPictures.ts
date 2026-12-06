@@ -1,4 +1,5 @@
 import { joinPath } from '../../../shared/paths'
+import { plotPictureName } from '../../../shared/texExport'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
 import { sceneSvg } from '../../../shared/plot/svg'
@@ -27,12 +28,15 @@ async function svgToPng(svg: string, width: number, height: number): Promise<Uin
 /**
  * The pictures of a note's ```plot blocks for its LaTeX, written beside
  * the `.tex` file as `<name>-plot-1.png` and on: for each block, in order,
- * its file name, or null for one with nothing to draw.
+ * its file name, or null for one with nothing to draw. A picture that the
+ * LaTeX of an earlier export (`previous`) put in is replaced; any other
+ * file of that name is left alone, and the picture takes another name.
  */
 export async function writePlotPictures(
   blocks: readonly { source: string; known: ReadonlyMap<string, number> }[],
   folder: string,
-  stem: string
+  stem: string,
+  previous: string | null
 ): Promise<(string | null)[]> {
   const names: (string | null)[] = []
   for (const [index, { source, known }] of blocks.entries()) {
@@ -42,12 +46,18 @@ export async function writePlotPictures(
       continue
     }
     const scene = buildScene(spec)
-    const name = `${stem}-plot-${index + 1}.png`
-    const path = joinPath(folder, name)
     const bytes = await svgToPng(sceneSvg(scene), scene.width, scene.height)
-    // A picture from an earlier export is replaced.
-    const written = await window.stemma.fs.writeBinary(path, bytes, (await window.stemma.fs.mtime(path)) ?? undefined)
-    names.push(written.ok ? name : null)
+    let written: string | null = null
+    for (let copy = 0; copy < 100 && written === null; copy++) {
+      const name = plotPictureName(stem, index, copy)
+      const path = joinPath(folder, name)
+      const mtime = await window.stemma.fs.mtime(path)
+      if (mtime !== null && !previous?.includes(`{${name}}`)) continue
+      const result = await window.stemma.fs.writeBinary(path, bytes, mtime ?? undefined)
+      if (!result.ok) break
+      written = name
+    }
+    names.push(written)
   }
   return names
 }

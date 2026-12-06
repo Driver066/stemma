@@ -5,6 +5,7 @@ import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 import { isPlotFence } from './plot/messages'
 import { readPlot } from './plot/read'
 import { buildScene } from './plot/scene'
+import { valueTex } from './plot/svg'
 import { sceneTikz } from './plot/tikz'
 import { symbolLatex } from './symbolic'
 import { baseName, parentDir } from './paths'
@@ -91,6 +92,15 @@ export interface TexExportContext {
    * function, leaves the block as code where the profile wants pictures.
    */
   plotPicture?(index: number): string | null
+}
+
+/**
+ * The name of the picture of a note's `index`th ```plot block, counted from
+ * 0, beside its LaTeX: the LaTeX file's name, without what TeX cannot read
+ * in a file name. `copy` numbers another name, where that one is taken.
+ */
+export function plotPictureName(stem: string, index: number, copy = 0): string {
+  return `${stem.replace(/[%#{}\\^]/g, '_')}-plot-${index + 1}${copy > 0 ? `-${copy + 1}` : ''}.png`
 }
 
 /** The sources of a note's ```plot blocks, in the order the export meets them. */
@@ -309,8 +319,8 @@ class Writer {
       for (const entry of scene.legend) {
         entries.push(`\\textcolor[HTML]{${htmlColor(entry.color)}}{\\rule[0.5ex]{1.2em}{1.2pt}}~$${mathTex(entry.latex)}$`)
       }
-      for (const param of spec.params) entries.push(`$${symbolLatex(param.name)} = ${param.value}$`)
-      for (const { name, value } of spec.fromNote) entries.push(`$${symbolLatex(name)} = ${Number(value.toPrecision(6))}$`)
+      for (const param of spec.params) entries.push(`$${symbolLatex(param.name)} = ${valueTex(param.value)}$`)
+      for (const { name, value } of spec.fromNote) entries.push(`$${symbolLatex(name)} = ${valueTex(value)}$`)
     }
     const legend = entries.length > 0 ? `\n\n{\\small ${entries.join('\\quad\n')}}` : ''
     return `\\begin{center}\n${picture}${legend}\n\\end{center}`

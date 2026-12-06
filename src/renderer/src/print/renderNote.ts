@@ -10,7 +10,7 @@ import type { FormatTag } from '../../../shared/noteMarkdown'
 import { isPlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
-import { sceneSvg } from '../../../shared/plot/svg'
+import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -171,8 +171,8 @@ export function plotFigure(source: string, known: ReadonlyMap<string, number> = 
     spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
-        spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${param.value}`, false)}</span>`).join('') +
-        spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${Number(value.toPrecision(6))}`, false)}</span>`).join('') +
+        spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
+        spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${valueTex(value)}`, false)}</span>`).join('') +
         `</figcaption>`
       : ''
   return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`

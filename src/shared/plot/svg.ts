@@ -205,3 +205,13 @@ export function sceneSvg(scene: Scene): string {
   parts.push('</svg>')
   return parts.join('')
 }
+
+/** A value as math, to six significant figures, and very large or small ones with a power of ten: 1e-8 as 10^{-8}. */
+export function valueTex(value: number): string {
+  const rounded = Number(value.toPrecision(6))
+  const size = Math.abs(rounded)
+  if (!Number.isFinite(rounded) || size === 0 || (size >= 1e-4 && size < 1e6)) return String(rounded)
+  const [mantissa, exponent] = rounded.toExponential().split('e')
+  const power = `10^{${Number(exponent)}}`
+  return mantissa === '1' ? power : mantissa === '-1' ? `-${power}` : `${mantissa} \\times ${power}`
+}
