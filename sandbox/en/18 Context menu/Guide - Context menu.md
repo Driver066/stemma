@@ -1,0 +1,30 @@
+Right-click in the editor and the menu offers what fits the place you clicked, much like Obsidian's: first what belongs to the spot (a link, math, a code block, a table, a name in code), then formatting, then Cut, Copy and Paste.
+
+A right-click outside the selection first moves the cursor to where you clicked, so the menu acts there; a right-click inside the selection keeps it.
+
+## In a note
+
+1. Open [[Context menu practice]], select "these words" and right-click: Bold, Italic, Strikethrough, Highlight, Inline Code, Inline Math, Comment and Clear Formatting are right there. Choose Bold.
+2. The selection stays. Right-click again: the first item is now Remove Bold.
+3. Select the line with "mixed formatting", right-click > Clear Formatting: the `**`, `*`, `==` and `` ` `` marks go, and the `*` in the math stays.
+4. Right-click a line > Paragraph turns it into a heading, list, task or quote; Insert has links, footnotes, tables, callouts, a divider, code and math blocks, and templates.
+5. Right-click a formula: Evaluate Math and Symbolic Math appear, the same as in the Edit menu, acting on that formula.
+6. Right-click a cell of the table: a Table submenu inserts, deletes and moves rows and columns, or aligns them.
+7. Right-click `linspace` in the Python code block: Run Code Block and Look Up "np.linspace".
+8. Right-click a wiki link: Open Link.
+
+## Beside the text
+
+With the text width at Readable, there is space on both sides of the text. Right-click there to switch between Readable Line Length and the other width (the percentage you last used, or Full Width), to change the editing mode, and to show line numbers or the format bar.
+
+At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
+
+## In code files
+
+Open [[menu_demo.py]] and right-click `linspace` in `np.linspace`:
+
+- Look Up "np.linspace" opens the offline documentation straight away, without going through the Python menu. Aliases become the real module name (`np` → `numpy`). You can also select a name first and right-click it.
+- Run Line in Python (Run Selection in Python with a selection) sends the code to Python in the terminal.
+- Run File, Toggle Comment and Format File are there too; C++ files also have Switch Header/Source.
+
+In a LaTeX file the menu has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.

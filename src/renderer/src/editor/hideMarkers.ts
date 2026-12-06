@@ -75,6 +75,12 @@ function build(view: EditorView): DecorationSet {
             hideRange(marks[0].from, marks[0].to)
             hideRange(marks[1].from, to)
           }
+        } else if (name === 'Autolink') {
+          // <https://…>: keep only the address.
+          if (touched(from, to)) return
+          for (const child of children(ref.node)) {
+            if (child.name === 'LinkMark') hideRange(child.from, child.to)
+          }
         } else if (/^ATXHeading[1-6]$/.test(name)) {
           const line = state.doc.lineAt(from)
           if (touched(line.from, line.to)) return

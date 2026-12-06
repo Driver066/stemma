@@ -19,7 +19,7 @@ Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
 - With a Chinese interface the Chinese versions are downloaded when there are any. When the installed language is not the interface's, a button offers the other.
 - cppreference has two ways in, Open C++ and Open C.
 - Libraries installed in Python, such as `numpy.linspace`, are read from their own docstrings, with nothing to download.
-- With the cursor on a name in code, Documentation in the Python or C++ menu looks it up.
+- Right-click a name in code and choose Look Up, or put the cursor on it and use Documentation in the Python or C++ menu.
 
 ## This manual
 

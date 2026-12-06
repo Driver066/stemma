@@ -26,6 +26,24 @@ The narrow bar to the right of a note has buttons for formatting, math, Greek le
 
 While a note is in front, the menu bar has a Markdown menu (clicking Markdown in the status bar opens it too): heading levels, lists, quotes, callouts, code blocks, tables, math and the editing modes.
 
+## The context menu
+
+Right-click in the editor and the menu offers what fits the place you clicked: first what belongs to the spot (a link, math, a code block, a table, a name in code), then formatting, then Cut, Copy and Paste. A right-click outside the selection first moves the cursor there; a right-click inside the selection keeps it.
+
+| Right-click on | Adds |
+| --- | --- |
+| Selected text | Bold, Italic, Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
+| A line of text | Paragraph turns it into a heading, list, task or quote; Insert adds links, footnotes, tables, callouts, a divider, code and math blocks, templates |
+| Math | Evaluate Math, Symbolic Math |
+| A table cell | Table: insert, delete and move rows and columns, align them |
+| A code block | Run Code Block; on a name, Look Up |
+| A wiki link | Open Link |
+| The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |
+
+At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
+
+In Python and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
+
 ## Tables
 
 Tables show as a grid in Live Preview, and as their source while the cursor is in them.

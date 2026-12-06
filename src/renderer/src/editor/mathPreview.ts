@@ -122,8 +122,9 @@ class MathWidget extends WidgetType {
     if (this.flag) node.title = this.flag.message
     if (!this.preview) {
       // A press on a formula puts the cursor into its source.
+      // A right-click too, so that the menu that follows offers what fits math.
       node.addEventListener('mousedown', (event) => {
-        if (event.button !== 0) return
+        if (event.button !== 0 && event.button !== 2) return
         event.preventDefault()
         const position = view.posAtDOM(node)
         view.dispatch({ selection: { anchor: position + this.indent.length + (this.display ? 2 : 1) } })

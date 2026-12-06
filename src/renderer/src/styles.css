@@ -2832,6 +2832,16 @@ button.link-preview-title:hover { color: var(--accent); }
   user-select: text;
 }
 
+/* pdf.js sizes its pages for the browser's own box model: each page has a
+   9px border on top of the width it sets. With this app's border-box, the
+   picture of the page shrank inside that border while the layers of links,
+   text and marks kept the full size, so a link's box or a found word sat
+   off its place, more so further down the page. Only the page goes back:
+   pdf.js's marking tools are drawn for the app's border-box. */
+.pdf-panel .pdfViewer .page {
+  box-sizing: content-box;
+}
+
 /* ---- Notebooks ----------------------------------------------------------- */
 
 .notebook-panel {
@@ -3302,6 +3312,17 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .pdf-page-input:focus {
   border-color: var(--accent);
+}
+
+/*
+ * pdf.js sizes a page for a content box, as it does the layers over it. With
+ * the app's border boxes the page's border ate into it, so the canvas, and
+ * the pen's strokes drawn on it, came out smaller than the layers: a stroke
+ * sat up and to the left of its mark's frame, and selectable text drifted
+ * off the text shown.
+ */
+.pdf-panel .pdfViewer .page {
+  box-sizing: content-box;
 }
 
 /* While a marking tool is picked, the page takes the pen rather than selecting. */
@@ -3834,6 +3855,15 @@ button.link-preview-title:hover { color: var(--accent); }
   margin: 4px 0 6px;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.pdf-export-hint code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  background: var(--hover);
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+  overflow-wrap: anywhere;
 }
 
 .pdf-export-preview {

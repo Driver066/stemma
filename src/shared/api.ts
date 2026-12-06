@@ -154,9 +154,18 @@ export type FormatResult =
 
 export type EntryKind = 'file' | 'dir'
 
-/** One line of a context menu. The chosen item's `id` is returned. */
+/** What the system does for a context menu item of its own, such as Paste. */
+export type ContextMenuRole = 'cut' | 'copy' | 'paste' | 'selectAll'
+
+/**
+ * One line of a context menu. The chosen item's `id` is returned; an item
+ * with a `role` is carried out by the system and returns nothing. An
+ * `accelerator` is only shown: the keys already belong to someone else.
+ */
 export type ContextMenuItem =
-  | { id: string; label: string; enabled?: boolean; checked?: boolean }
+  | { id: string; label: string; enabled?: boolean; checked?: boolean; radio?: boolean; accelerator?: string }
+  | { role: ContextMenuRole; label: string; enabled?: boolean; accelerator?: string }
+  | { label: string; items: ContextMenuItem[]; enabled?: boolean }
   | { type: 'separator' }
 
 export interface StemmaApi {

@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language'
 import { StateEffect } from '@codemirror/state'
-import type { Extension, Range } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
@@ -24,7 +24,9 @@ import { selectionTouches } from './reading'
  * when the note they name does not exist. In live preview their brackets
  * are hidden while the cursor is elsewhere, and a click follows them; in
  * every mode Cmd-click (Ctrl-click on Windows and Linux) does. Markdown
- * links to files of the workspace are followed the same way.
+ * links to files of the workspace are followed the same way, and so are
+ * links to web pages (`[text](https://…)`, `<https://…>` and bare
+ * addresses), which open in the browser.
  *
  * In the live modes, embedded pictures (`![[a.png]]`, `![](a.png)`) are
  * shown: in place of their source in live preview while the cursor is
@@ -118,6 +120,60 @@ const fileUrl = (path: string): string => workspaceFileUrl(path, fileVersion(pat
 const fileLinkMark = Decoration.mark({ class: 'cm-filelink' })
 const fileLinkMarkRendered = Decoration.mark({ class: 'cm-filelink cm-link-rendered' })
 
+/** A web page's address written as a bare URL, or null if `written` is not one. */
+export function webAddress(written: string): string | null {
+  const address = written.trim()
+  if (/^https?:\/\/\S+$/i.test(address)) return address
+  // A bare `www.example.com`, which GitHub-flavored Markdown makes a link.
+  if (/^www\.\S+$/i.test(address)) return `https://${address}`
+  return null
+}
+
+/** Turns `&amp;`, `&#38;` and the like into the characters they stand for. */
+function decodeReference(reference: string): string {
+  const element = document.createElement('textarea')
+  element.innerHTML = reference
+  return element.value
+}
+
+/**
+ * The web page that the destination of `[text](destination)` names, or
+ * null if it names something else, such as a file of the workspace. Its
+ * backslash escapes and character references are decoded, as Markdown does.
+ */
+export function webDestination(written: string): string | null {
+  let address = written.trim()
+  if (address.startsWith('<') && address.endsWith('>')) address = address.slice(1, -1)
+  address = address.replace(
+    /\\([!-/:-@[-`{-~])|&(?:#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});/gi,
+    (match, escaped) => (escaped === undefined ? decodeReference(match) : escaped)
+  )
+  return /^https?:\/\/[^\n]+$/i.test(address) ? address : null
+}
+
+function webLinkMark(url: string, rendered: boolean): Decoration {
+  return Decoration.mark({
+    class: rendered ? 'cm-weblink cm-link-rendered' : 'cm-weblink',
+    attributes: { 'data-url': url }
+  })
+}
+
+/** The address of a link to a web page in `node`, which is a Link, an Autolink or a bare URL. */
+function webLinkUrl(state: EditorState, node: SyntaxNode): string | null {
+  const text = (target: SyntaxNode): string => state.doc.sliceString(target.from, target.to)
+  if (node.name === 'URL') {
+    // The address of a Markdown link or `<…>` is part of that link.
+    const parent = node.parent?.name
+    if (parent === 'Link' || parent === 'Autolink' || parent === 'Image') return null
+    return webAddress(text(node))
+  }
+  const url = node.getChild('URL')
+  if (!url) return null
+  // `<https://…>` is taken as written; only a bare address may leave out `https://`.
+  if (node.name === 'Autolink') return /^https?:\/\//i.test(text(url)) ? text(url) : null
+  return webDestination(text(url))
+}
+
 function build(view: EditorView, { hideMarks, images }: LinkOptions): DecorationSet {
   const { state } = view
   const from = state.facet(notePath)()
@@ -182,6 +238,15 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
           }
           return false
         }
+        if (ref.name === 'Link' || ref.name === 'Autolink' || ref.name === 'URL') {
+          const url = webLinkUrl(state, ref.node)
+          if (url !== null) {
+            const rendered = hideMarks && !touched(ref.from, ref.to)
+            decorations.push(webLinkMark(url, rendered).range(ref.from, ref.to))
+            return false
+          }
+          if (ref.name !== 'Link') return undefined
+        }
         if (ref.name === 'Link' || ref.name === 'Image') {
           const text = state.doc.sliceString(ref.from, ref.to)
           const rendered = hideMarks && !touched(ref.from, ref.to)
@@ -212,7 +277,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
 }
 
 /** The wiki link or Markdown link node at `pos`, if there is one. */
-function linkNodeAt(view: EditorView, pos: number): SyntaxNode | null {
+export function linkNodeAt(view: EditorView, pos: number): SyntaxNode | null {
   for (const side of [1, -1] as const) {
     for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
       if (node.name === 'WikiLink' || node.name === 'Embed' || node.name === 'Link' || node.name === 'Image') {
@@ -246,11 +311,20 @@ function clickHandler(hideMarks: boolean): Extension {
   return EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0 || event.shiftKey || event.altKey) return false
-      const element = (event.target as HTMLElement | null)?.closest('.cm-wikilink, .cm-filelink')
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '.cm-wikilink, .cm-filelink, .cm-weblink'
+      )
       if (!element) return false
       const withKey = isMac ? event.metaKey : event.ctrlKey
       const rendered = hideMarks && element.closest('.cm-link-rendered') !== null
       if (!withKey && !rendered) return false
+      const web = element.closest<HTMLElement>('.cm-weblink')?.dataset.url
+      if (web) {
+        // The app's window sends it to a tab of the browser, or to the system's browser.
+        window.open(web)
+        event.preventDefault()
+        return true
+      }
       const pos = view.posAtDOM(element)
       const node = linkNodeAt(view, pos)
       if (!node || !followLinkAt(view, node.from, node.to)) return false
@@ -261,7 +335,10 @@ function clickHandler(hideMarks: boolean): Extension {
 }
 
 const theme = EditorView.baseTheme({
-  '.cm-wikilink, .cm-wikilink span, .cm-filelink, .cm-filelink span': { color: 'var(--accent)' },
+  // Also inside quotes and callouts, whose own color would otherwise win.
+  '.cm-wikilink, .cm-wikilink span, .cm-filelink, .cm-filelink span, .cm-weblink, .cm-weblink span': {
+    color: 'var(--accent)'
+  },
   '.cm-wikilink-missing, .cm-wikilink-missing span': { opacity: '0.65' },
   '.cm-link-rendered': { cursor: 'pointer' },
   '.cm-link-rendered:hover': { textDecoration: 'underline' },

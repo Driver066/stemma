@@ -1,0 +1,170 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type { Locator } from '@playwright/test'
+import { app, editor, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+/** A native menu as a test sees it: each item's label, and those of its submenu. */
+interface Shown {
+  label: string
+  checked?: boolean
+  enabled: boolean
+  items?: Shown[]
+}
+
+/**
+ * Right-clicks `target` and returns the menu that comes up. With `choose`,
+ * the item at that path of labels is clicked, such as ['Paragraph', 'Heading 1'];
+ * without, the menu is closed.
+ */
+async function rightClick(target: Locator, choose: string[] = [], position?: { x: number; y: number }): Promise<Shown[]> {
+  await app.evaluate(({ Menu }, path) => {
+    const original = Menu.prototype.popup
+    const describe = (menu: Electron.Menu): unknown[] =>
+      menu.items
+        .filter((item) => item.type !== 'separator')
+        .map((item) => ({
+          label: item.label,
+          enabled: item.enabled,
+          ...(item.type === 'checkbox' || item.type === 'radio' ? { checked: item.checked } : {}),
+          ...(item.submenu ? { items: describe(item.submenu) } : {})
+        }))
+    Menu.prototype.popup = function (options) {
+      Menu.prototype.popup = original
+      ;(globalThis as { shownMenu?: unknown }).shownMenu = describe(this)
+      let items = this.items
+      let item: Electron.MenuItem | undefined
+      for (const label of path) {
+        item = items.find((candidate) => candidate.label === label)
+        items = item?.submenu?.items ?? []
+      }
+      if (item && path.length > 0) item.click()
+      else options?.callback?.()
+    }
+    ;(globalThis as { shownMenu?: unknown }).shownMenu = undefined
+  }, choose)
+  await target.click({ button: 'right', position })
+  let shown: Shown[] | undefined
+  await expect
+    .poll(async () => {
+      shown = await app.evaluate(() => (globalThis as { shownMenu?: Shown[] }).shownMenu)
+      return shown !== undefined
+    })
+    .toBe(true)
+  return shown ?? []
+}
+
+const labels = (menu: Shown[]): string[] => menu.map((item) => item.label)
+
+async function open(name: string, content: string): Promise<void> {
+  await fs.writeFile(path.join(workspace, name), content)
+  await treeItem(name).click()
+  await expect(editor(name).locator('.cm-content')).toBeVisible()
+}
+
+/** Where the `index`th character of `text` is in `line`, relative to the line. */
+async function pointAt(line: Locator, text: string, index = 1): Promise<{ x: number; y: number }> {
+  const point = await line.evaluate(
+    (node, { wanted, at }) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+        const found = current.textContent?.indexOf(wanted) ?? -1
+        if (found < 0) continue
+        const range = document.createRange()
+        range.setStart(current, found + at)
+        range.setEnd(current, found + at + 1)
+        const rect = range.getBoundingClientRect()
+        const own = node.getBoundingClientRect()
+        return { x: rect.x - own.x + rect.width / 2, y: rect.y - own.y + rect.height / 2 }
+      }
+      return null
+    },
+    { wanted: text, at: index }
+  )
+  if (!point) throw new Error(`No ${text} in the line`)
+  return point
+}
+
+test('a selection in a note is made bold and back from the context menu', async () => {
+  await open('note.md', 'one word two\n')
+  const line = editor('note.md').locator('.cm-line', { hasText: 'two' })
+  await line.click()
+  await page.keyboard.press('Home')
+  for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowRight')
+  for (let index = 0; index < 4; index++) await page.keyboard.press('Shift+ArrowRight')
+  const inWord = await pointAt(line, 'word')
+
+  const first = await rightClick(line, ['Bold'], inWord)
+  expect(labels(first)).toEqual(expect.arrayContaining(['Bold', 'Italic', 'Clear Formatting', 'Paragraph', 'Insert', 'Cut', 'Copy', 'Paste']))
+  await expect.poll(() => readFile('note.md')).toBe('one **word** two\n')
+
+  // The selection stays on the word, which is now bold.
+  const second = await rightClick(line, ['Remove Bold'], await pointAt(line, 'word'))
+  expect(labels(second)).toContain('Remove Bold')
+  await expect.poll(() => readFile('note.md')).toBe('one word two\n')
+})
+
+test('the context menu of a note makes a heading and works out math', async () => {
+  await open('note.md', 'Title line\n\n$1+2$ is three\n')
+  const title = editor('note.md').locator('.cm-line', { hasText: 'Title line' })
+  await rightClick(title, ['Paragraph', 'Heading 2'])
+  await expect.poll(() => readFile('note.md')).toBe('## Title line\n\n$1+2$ is three\n')
+
+  // A right-click on a formula offers to work it out.
+  const math = editor('note.md').locator('.cm-line', { hasText: 'is three' }).locator('.katex-html').first()
+  const menu = await rightClick(math)
+  expect(labels(menu)).toEqual(expect.arrayContaining(['Evaluate Math', 'Symbolic Math']))
+})
+
+test('a right-click on a name in Python offers its documentation', async () => {
+  await open('plot.py', 'import numpy as np\nxs = np.linspace(0, 1, 5)\n')
+  const line = editor('plot.py').locator('.cm-line', { hasText: 'linspace' })
+  const text = await pointAt(line, 'linspace', 2)
+  const menu = await rightClick(line, [], text)
+  expect(labels(menu)).toEqual(
+    expect.arrayContaining(['Look Up “np.linspace”', 'Run Line in Python', 'Run File', 'Toggle Comment', 'Cut', 'Copy', 'Paste'])
+  )
+})
+
+test('a right-click beside the text of a note switches between readable and full width', async () => {
+  await open('note.md', 'Some text\n')
+  // Room beside the readable text, also on a small CI screen: a wide window without the sidebar.
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window.setSize(1400, 800)
+    window.webContents.send('menu:command', 'toggle-sidebar')
+  })
+  const scroller = editor('note.md').locator('.cm-scroller')
+  await expect
+    .poll(async () => {
+      const content = await editor('note.md').locator('.cm-content').boundingBox()
+      const outer = await scroller.boundingBox()
+      return content && outer ? content.x - outer.x : 0
+    })
+    .toBeGreaterThan(40)
+
+  const beside = { x: 10, y: 40 }
+  const menu = await rightClick(scroller, ['Full Width'], beside)
+  expect(menu.find((item) => item.label === 'Readable Line Length')?.checked).toBe(true)
+  expect(labels(menu)).not.toContain('Cut')
+  await expect.poll(async () => (await storedSettings()).noteWidth).toBe(100)
+
+  // At full width there is nothing beside the text, so the View submenu of the text's menu has the same choices.
+  const again = await rightClick(editor('note.md').locator('.cm-line', { hasText: 'Some text' }), ['View', 'Readable Line Length'])
+  const view = again.find((item) => item.label === 'View')?.items ?? []
+  expect(view.find((item) => item.label === 'Full Width')?.checked).toBe(true)
+  await expect.poll(async () => (await storedSettings()).noteWidth).toBe('readable')
+})
+
+test("the note's title keeps the system's editing menu", async () => {
+  await open('note.md', 'Some text\n')
+  const title = editor('note.md').locator('.cm-inline-title')
+  await title.click()
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+A`)
+  const menu = await rightClick(title)
+  expect(labels(menu)).toContain('Copy')
+  expect(labels(menu)).not.toContain('Paragraph')
+  expect(menu.find((item) => item.label === 'Copy')?.enabled).toBe(true)
+})
