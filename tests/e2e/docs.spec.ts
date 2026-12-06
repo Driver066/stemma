@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, page, useWorkspace } from './harness'
-import { pythonDocsZip } from '../zipFiles'
+import { app, base, launch, page, useWorkspace } from './harness'
+import { cppreferenceZip, pythonDocsZip } from '../zipFiles'
 
 useWorkspace()
 
@@ -54,6 +54,40 @@ test('installs the Python documentation from a zip, finds a name and shows its p
   await python.getByRole('button', { name: 'Remove' }).click()
   await expect(python.getByRole('button', { name: 'Download' })).toBeVisible()
   await expect(fs.stat(path.join(base, 'user-data', 'docs', 'python'))).rejects.toThrow()
+})
+
+test('opens the C++ and the C reference of cppreference each at its own start', async () => {
+  await openDocs()
+  const cpp = docs().locator('.docs-source[data-source="cpp"]')
+  const zip = path.join(base, 'html-book-20250209.zip')
+  await fs.writeFile(zip, cppreferenceZip())
+  await pickNextFile(zip)
+  await cpp.getByRole('button', { name: 'From a zip file…' }).click()
+  await expect(cpp).toContainText('Version html-book-20250209 · English', { timeout: 15000 })
+  // In English there is nothing to swap it for.
+  await expect(cpp.getByRole('button', { name: 'Download in English' })).toHaveCount(0)
+
+  const frame = page.frameLocator('.docs-frame')
+  await cpp.getByRole('button', { name: 'Open C++' }).click()
+  await expect(frame.locator('h1')).toHaveText('C++ reference')
+  await cpp.getByRole('button', { name: 'Open C', exact: true }).click()
+  await expect(frame.locator('h1')).toHaveText('C reference')
+
+  await cpp.getByRole('button', { name: 'Remove' }).click()
+  await expect(cpp.getByRole('button', { name: 'Download' })).toBeVisible()
+})
+
+test('offers the Chinese version of a set in English when the interface is in Chinese', async () => {
+  await app.close()
+  await launch('zh-CN')
+  await openDocs()
+  const python = docs().locator('.docs-source[data-source="python"]')
+  const zip = path.join(base, 'python-3.14.6-docs-html.zip')
+  await fs.writeFile(zip, pythonDocsZip('3.14.6'))
+  await pickNextFile(zip)
+  await python.getByRole('button', { name: '从 zip 文件安装…' }).click()
+  await expect(python).toContainText('版本 3.14.6 · 英文', { timeout: 15000 })
+  await expect(python.getByRole('button', { name: '换成中文版' })).toBeVisible()
 })
 
 test('looks up a name in the installed Python packages', async () => {

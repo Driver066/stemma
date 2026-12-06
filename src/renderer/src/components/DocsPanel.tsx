@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { FILE_SCHEME } from '../../../shared/api'
+import { docsLanguageFor } from '../../../shared/docs'
 import type { DocsHit, DocsId, DocsSource, PackageDoc } from '../../../shared/docs'
 import { docsRequests, markStarting, reloadDocs, takePendingRequest, useDocsSources } from '../docs/docs'
 import type { DocsRequest } from '../docs/docs'
-import { t, useLocale } from '../i18n'
+import { getLocale, t, useLocale } from '../i18n'
 import { DocBody } from './DocBody'
 
 /**
@@ -162,7 +163,7 @@ export function DocsPanel() {
               key={source.id}
               source={source}
               title={sourceTitle(source.id)}
-              onOpen={() => source.installed && setShown({ kind: 'page', id: source.id, path: source.installed.start })}
+              onOpen={(page) => setShown({ kind: 'page', id: source.id, path: page })}
             />
           ))}
         </section>
@@ -205,8 +206,10 @@ export function DocsPanel() {
   )
 }
 
-function Source({ source, title, onOpen }: { source: DocsSource; title: string; onOpen(): void }) {
+function Source({ source, title, onOpen }: { source: DocsSource; title: string; onOpen(page: string): void }) {
   const { id, installed, progress, error } = source
+  // A set in another language than the interface's can be swapped for the interface's.
+  const wanted = docsLanguageFor(getLocale())
   return (
     <div className="docs-source" data-source={id}>
       <div className="docs-source-title">{title}</div>
@@ -231,13 +234,40 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
         </>
       ) : installed ? (
         <div className="docs-source-actions">
-          <span className="docs-hit-kind">{t('docs.installed', { version: installed.version, size: megabytes(installed.size) })}</span>
-          <button type="button" className="settings-button" onClick={onOpen}>
-            {t('docs.open')}
-          </button>
+          <span className="docs-hit-kind">
+            {t('docs.installed', {
+              version: installed.version,
+              language: t(installed.language === 'zh' ? 'docs.language.zh' : 'docs.language.en'),
+              size: megabytes(installed.size)
+            })}
+          </span>
+          {installed.entrances.length > 0 ? (
+            // cppreference holds two references, each opened at its own start.
+            installed.entrances.map((entrance) => (
+              <button key={entrance.part} type="button" className="settings-button" onClick={() => onOpen(entrance.path)}>
+                {t(entrance.part === 'cpp' ? 'docs.openCpp' : 'docs.openC')}
+              </button>
+            ))
+          ) : (
+            <button type="button" className="settings-button" onClick={() => onOpen(installed.start)}>
+              {t('docs.open')}
+            </button>
+          )}
           <button type="button" className="settings-button" onClick={() => void window.stemma.docs.remove(id).then(reloadDocs)}>
             {t('docs.remove')}
           </button>
+          {installed.language !== wanted && (
+            <button
+              type="button"
+              className="settings-button"
+              onClick={() => {
+                markStarting(id)
+                void window.stemma.docs.install(id, wanted)
+              }}
+            >
+              {t('docs.switchLanguage')}
+            </button>
+          )}
         </div>
       ) : (
         <div className="docs-source-actions">

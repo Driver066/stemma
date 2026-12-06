@@ -11,7 +11,7 @@ import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { SymbolicAnswer, SymbolicRequest } from './symbolic'
 import type { FunctionEntry } from './functions'
-import type { DocsEvent, DocsHit, DocsId, DocsSource, PackageDoc } from './docs'
+import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelSpecInfo, KernelStart } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
@@ -335,8 +335,11 @@ export interface StemmaApi {
   docs: {
     /** The documentation sets, whether each is on the computer, and any download under way. */
     list(): Promise<DocsSource[]>
-    /** Downloads a set; how it goes arrives as events. */
-    install(id: DocsId): Promise<void>
+    /**
+     * Downloads a set; how it goes arrives as events. In `language` only, when
+     * given; otherwise in the interface's language if there is one, else in English.
+     */
+    install(id: DocsId, language?: DocsLanguage): Promise<void>
     /** Asks for a zip of a set that was downloaded by hand, and unpacks it. Resolves to false if none was picked. */
     installFromFile(id: DocsId): Promise<boolean>
     stop(id: DocsId): Promise<void>

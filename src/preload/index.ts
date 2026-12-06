@@ -157,7 +157,7 @@ const api: StemmaApi = {
   },
   docs: {
     list: () => ipcRenderer.invoke(IPC.docsList),
-    install: (id) => ipcRenderer.invoke(IPC.docsInstall, id),
+    install: (id, language) => ipcRenderer.invoke(IPC.docsInstall, id, language),
     installFromFile: (id) => ipcRenderer.invoke(IPC.docsInstallFromFile, id),
     stop: (id) => ipcRenderer.invoke(IPC.docsStop, id),
     remove: (id) => ipcRenderer.invoke(IPC.docsRemove, id),
