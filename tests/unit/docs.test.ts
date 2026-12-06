@@ -4,9 +4,9 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cppreferenceNames, parseInventory, searchDocs } from '../../src/shared/docs'
 import type { DocsEvent } from '../../src/shared/docs'
-import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs, unzip } from '../../src/main/docs'
+import { CPPREFERENCE_ZH_ZIP, docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs, unzip } from '../../src/main/docs'
 import type { DocsHost } from '../../src/main/docs'
-import { cppreferenceZip, pythonDocsZip, zipFiles } from '../zipFiles'
+import { cppreferenceZhZip, cppreferenceZip, pythonDocsZip, zipFiles } from '../zipFiles'
 
 describe('reading the indexes', () => {
   it('reads a Sphinx inventory, keeping Python names and page titles', () => {
@@ -63,6 +63,7 @@ describe('installing documentation', () => {
     responses = new Map()
     host = {
       root: path.join(base, 'docs'),
+      language: () => 'en',
       python: async () => null,
       fetch: async (url) => responses.get(url) ?? new Response('missing', { status: 404 }),
       send: (event) => events.push(event)
@@ -80,7 +81,7 @@ describe('installing documentation', () => {
     await installDocs(host, 'python')
     expect(events.at(-1)).toEqual({ id: 'python', kind: 'done' })
     const [python, cpp] = await listDocs(host)
-    expect(python.installed).toMatchObject({ version: '3.13', start: 'index.html', entries: 4 })
+    expect(python.installed).toMatchObject({ version: '3.13', language: 'en', start: 'index.html', entrances: [], entries: 4 })
     expect(cpp.installed).toBeNull()
     expect((await searchAllDocs(host, 'sqrt')).map((hit) => [hit.id, hit.name, hit.path])).toEqual([
       ['python', 'math.sqrt', 'library/math.html#math.sqrt']
@@ -94,7 +95,17 @@ describe('installing documentation', () => {
     await installDocs(host, 'cpp', file)
     expect(events.at(-1)).toEqual({ id: 'cpp', kind: 'done' })
     const cpp = (await listDocs(host))[1]
-    expect(cpp.installed).toMatchObject({ version: 'html-book-20250101', start: 'en/index.html', entries: 7 })
+    expect(cpp.installed).toMatchObject({
+      version: 'html-book-20250101',
+      language: 'en',
+      start: 'en/index.html',
+      // The C++ and C references open each at its own start, not at whichever page comes first.
+      entrances: [
+        { part: 'cpp', path: 'en/cpp.html' },
+        { part: 'c', path: 'en/c.html' }
+      ],
+      entries: 9
+    })
     expect((await searchAllDocs(host, 'sqrt', 'cpp')).map((hit) => [hit.name, hit.kind, hit.path])).toEqual([
       ['sqrt', 'C', 'en/c/numeric/math/sqrt.html'],
       ['sqrtf', 'C', 'en/c/numeric/math/sqrt.html'],
@@ -104,6 +115,58 @@ describe('installing documentation', () => {
     await removeDocs(host, 'cpp')
     expect((await listDocs(host))[1].installed).toBeNull()
     expect(await searchAllDocs(host, 'vector')).toEqual([])
+  })
+
+  it('downloads the Python documentation in Chinese when the interface is in Chinese', async () => {
+    host.language = () => 'zh'
+    host.python = async () => process.execPath
+    const english = pythonDocsZip('3.13')
+    const chinese = pythonDocsZip('3.13', 'zh-CN')
+    responses.set('https://docs.python.org/3.13/archives/python-3.13-docs-html.zip', new Response(new Uint8Array(english)))
+    responses.set('https://docs.python.org/zh-cn/3.13/archives/python-3.13-docs-html.zip', new Response(new Uint8Array(chinese)))
+    await installDocs(host, 'python')
+    expect(events.at(-1)).toEqual({ id: 'python', kind: 'done' })
+    expect((await listDocs(host))[0].installed).toMatchObject({ version: '3.13', language: 'zh' })
+
+    // A set from before languages were told apart says its language from its pages.
+    const manifest = path.join(host.root, 'python', 'manifest.json')
+    const { language: _language, ...older } = JSON.parse(await fs.readFile(manifest, 'utf8')) as Record<string, unknown>
+    await fs.writeFile(manifest, JSON.stringify(older))
+    expect((await listDocs(host))[0].installed?.language).toBe('zh')
+  })
+
+  it('falls back to English without a translation, and asked for Chinese only, keeps what is there', async () => {
+    host.language = () => 'zh'
+    host.python = async () => process.execPath
+    responses.set('https://docs.python.org/3.13/archives/python-3.13-docs-html.zip', new Response(new Uint8Array(pythonDocsZip('3.13'))))
+    await installDocs(host, 'python')
+    expect((await listDocs(host))[0].installed).toMatchObject({ version: '3.13', language: 'en' })
+
+    await installDocs(host, 'python', undefined, 'zh')
+    expect(events.at(-1)).toMatchObject({ id: 'python', kind: 'failed', message: expect.stringContaining('no Chinese version') })
+    const [python] = await listDocs(host)
+    expect(python.installed).toMatchObject({ language: 'en' })
+    expect(python.error).toMatch(/no Chinese version/)
+  })
+
+  it('downloads the Chinese cppreference from its mirror, with its C++ and C references', async () => {
+    host.language = () => 'zh'
+    responses.set(CPPREFERENCE_ZH_ZIP, new Response(new Uint8Array(cppreferenceZhZip())))
+    await installDocs(host, 'cpp')
+    expect(events.at(-1)).toEqual({ id: 'cpp', kind: 'done' })
+    const cpp = (await listDocs(host))[1]
+    expect(cpp.installed).toMatchObject({
+      version: '20260502',
+      language: 'zh',
+      start: 'zh/index.html',
+      entrances: [
+        { part: 'cpp', path: 'zh/cpp.html' },
+        { part: 'c', path: 'zh/c.html' }
+      ]
+    })
+    expect((await searchAllDocs(host, 'vector')).map((hit) => [hit.name, hit.kind, hit.path])).toEqual([
+      ['std::vector', 'C++', 'zh/cpp/container/vector.html']
+    ])
   })
 
   it('stops a download that has stalled, and fails one whose stream breaks', async () => {
