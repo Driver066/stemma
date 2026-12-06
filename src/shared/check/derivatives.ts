@@ -112,7 +112,7 @@ function times(a: Expr, b: Expr, op?: 'dot' | 'cross'): Expr {
 const number = (value: number): Expr => ({ kind: 'number', value })
 
 /** The facts of the section put into `expr`, but not into the symbol derivatives are taken by. */
-function expand(expr: Expr, context: DerivativeContext, by: string, seen: ReadonlySet<string> = new Set()): Expr {
+function expand(expr: Expr, context: DerivativeContext, by: By, seen: ReadonlySet<string> = new Set()): Expr {
   const inner = (e: Expr): Expr => expand(e, context, by, seen)
   switch (expr.kind) {
     case 'symbol': {
@@ -121,7 +121,9 @@ function expand(expr: Expr, context: DerivativeContext, by: string, seen: Readon
       // A function of the section, as `F(t) = …`, is not put in.
       if (fact.param !== undefined) throw new UnknownDerivative()
       // `x = l\sin\theta` and then a derivative by x: what is held fixed is not said.
-      if (expr.name === by) throw new UnknownDerivative()
+      if (expr.name === by.name) throw new UnknownDerivative()
+      // A partial derivative holds a coordinate and its velocity apart: `\dot x = \omega x` must not join them.
+      if (by.partial && (dotted(expr.name) || dottedNames(expr.name).some((name) => context.names.has(name)))) throw new UnknownDerivative()
       if (seen.has(expr.name)) throw new UnknownDerivative()
       return expand(fact.expr, context, by, new Set([...seen, expr.name]))
     }
@@ -335,7 +337,7 @@ export function resolveDerivatives(expr: Expr, context: DerivativeContext, funct
       if (!by.partial && by.name !== 't' && symbolsIn(written).some((name) => name !== by.name && (dotted(name) || dottedNames(name).some((n) => context.names.has(n))))) {
         throw new UnknownDerivative()
       }
-      let result = expand(written, context, by.name)
+      let result = expand(written, context, by)
       // A symbol whose derivative is taken on its own and has no dot written is a function nothing gives.
       if (result.kind === 'symbol' && result.name !== by.name && (by.partial || by.name !== 't' || dottedNames(result.name).every((n) => !context.names.has(n)))) {
         throw new UnknownDerivative()

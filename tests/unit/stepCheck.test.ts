@@ -349,6 +349,7 @@ describe('physics working with derivatives, dots and units', () => {
       '\\dot{\\hat{\\boldsymbol{\\theta}}} = -\\cos \\theta \\dot{\\theta} \\hat{\\mathbf{x}} - \\sin \\theta \\dot{\\theta} \\hat{\\mathbf{y}} = \\dot{\\theta}(-\\cos \\theta \\dot{\\theta}\\hat{\\mathbf{x}} - \\sin \\theta \\dot{\\theta} \\hat{\\mathbf{y}})'
     ],
     ['x = 6.00\\times10^{-3}\\ \\text{m} = 6.00\\ \\text{cm}'],
+    ['r = \\frac{1\\,\\mathrm{m}}{1\\,\\mathrm{cm}} = 10'],
     ['\\theta = \\sin^{-1}(0.500) = \\frac{\\pi}{3}']
   ]
   for (const latex of slips) {
@@ -356,6 +357,15 @@ describe('physics working with derivatives, dots and units', () => {
       expect(checkMath(items(...latex)).filter((finding) => finding.kind !== 'definition')).toHaveLength(1)
     })
   }
+
+  it('takes what the section defined into derivatives, and keeps a velocity apart from its coordinate', () => {
+    expect(marked(items('\\ddot x = \\dot x', '\\frac{d}{dt}(t\\dot x + t^2) = \\dot x + t\\dot x + 2t'))).toEqual([])
+    expect(
+      marked(items('\\dot x = \\omega x', 'L = \\frac12 m\\dot x^2 + \\frac12 m\\omega^2 x^2', '\\frac{\\partial L}{\\partial x} = m\\omega^2 x')).filter(
+        (line) => !line.startsWith('definition')
+      )
+    ).toEqual([])
+  })
 
   it('reads units written as words, and coordinate unit vectors at right angles', () => {
     expect(

@@ -8,6 +8,8 @@ import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import type { Range, Signs } from './sampling'
 import { splitMath } from './structure'
+import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
+import type { Dimension } from '../formulas/unitTable'
 import type { Relation, Side, Statement } from './structure'
 
 /**
@@ -572,15 +574,63 @@ function inEquations(name: string, knowledge: Knowledge): boolean {
   return knowledge.equations.some((equation) => symbolsIn(equation.left).includes(name) || symbolsIn(equation.right).includes(name))
 }
 
-/** Whether an expression has a unit written in it, or in the facts it stands on, as `E_2 = -3.40\ \text{eV}`. */
-function carriesUnits(expr: Expr, knowledge: Knowledge, seen: Set<string> = new Set()): boolean {
+/**
+ * Whether an expression has units: a unit written in it, or in the facts it
+ * stands on, as `E_2 = -3.40\ \text{eV}`, that does not cancel, as it does in
+ * `\frac{1\,\mathrm{m}}{1\,\mathrm{cm}}`.
+ */
+function carriesUnits(expr: Expr, knowledge: Knowledge): boolean {
+  if (!writesUnits(expr, knowledge, new Set())) return false
+  const dimension = dimensionOf(expr, knowledge, new Set())
+  return dimension === null || !sameDimension(dimension, DIMENSIONLESS)
+}
+
+function writesUnits(expr: Expr, knowledge: Knowledge, seen: Set<string>): boolean {
   if (JSON.stringify(expr).includes('"kind":"unit"')) return true
   return symbolsIn(expr).some((name) => {
     const fact = knowledge.facts.get(name)
     if (!fact || seen.has(name)) return false
     seen.add(name)
-    return carriesUnits(fact.expr, knowledge, seen)
+    return writesUnits(fact.expr, knowledge, seen)
   })
+}
+
+/** The dimension of what is written, a symbol without units being a number; null when it cannot be told. */
+function dimensionOf(expr: Expr, knowledge: Knowledge, seen: ReadonlySet<string>): Dimension | null {
+  const of = (e: Expr): Dimension | null => dimensionOf(e, knowledge, seen)
+  switch (expr.kind) {
+    case 'unit':
+      return expr.dimension
+    case 'number':
+    case 'constant':
+      return DIMENSIONLESS
+    case 'symbol': {
+      const fact = knowledge.facts.get(expr.name)
+      if (!fact) return DIMENSIONLESS
+      if (seen.has(expr.name)) return null
+      return dimensionOf(fact.expr, knowledge, new Set([...seen, expr.name]))
+    }
+    case 'negate':
+      return of(expr.operand)
+    case 'add':
+    case 'subtract': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      return left && right && sameDimension(left, right) ? left : null
+    }
+    case 'multiply':
+    case 'divide': {
+      const [left, right] = [of(expr.left), of(expr.right)]
+      return left && right ? times(left, right, expr.kind === 'divide' ? -1 : 1) : null
+    }
+    case 'power': {
+      const base = of(expr.base)
+      if (!base) return null
+      if (sameDimension(base, DIMENSIONLESS)) return of(expr.exponent) && DIMENSIONLESS
+      return expr.exponent.kind === 'number' ? scale(base, expr.exponent.value) : null
+    }
+    default:
+      return null
+  }
 }
 
 /** A variable written in brackets after a symbol, as `t` in `x(t)`: what the symbol is a function of. */
@@ -589,7 +639,11 @@ const VARIABLE = /(?:[a-zA-Z}]|\\[a-zA-Z]+)\s*(?:\\left\s*)?\(\s*([a-zA-Z]|\\[a-
 /** What working out the derivatives of a step needs to know: the facts, and the symbols written. */
 function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): DerivativeContext {
   const names = namesIn(...sides)
-  for (const fact of knowledge.facts.values()) for (const name of symbolsIn(fact.expr)) names.add(name)
+  // What the section defined counts as written, as `\ddot x` after `\ddot x = -\omega^2 x`.
+  for (const [name, fact] of knowledge.facts) {
+    names.add(name)
+    for (const each of symbolsIn(fact.expr)) names.add(each)
+  }
   const variables = new Set([...text.matchAll(VARIABLE)].map((match) => match[1]))
   return { facts: knowledge.facts, names, variables }
 }
