@@ -28,7 +28,14 @@ export interface Species {
   charge: number
   /** Whether it is an electron, `e-`. */
   electron: boolean
+  /**
+   * Whether an atom in it is a written isotope, as `^{14}C`: its molar mass
+   * is not that of the elements, and a nuclear reaction does not keep them.
+   */
+  isotope: boolean
 }
+
+const ISOTOPE = /\^\{?\d+\}?(?:_\{?\d+\}?)?(?=[A-Z])/
 
 /** States written after a formula: `(aq)`, `(s)`, `_{(l)}`. */
 const STATE = /(?:_?\{?\((?:aq|s|l|g|cr|sln|ads|am|soln)\)\}?)$/
@@ -105,7 +112,7 @@ function readGroup(reader: Reader, close: string | null): Map<string, number> | 
       continue
     }
     // An isotope's mass and number in front of its atom: ^{14}C, ^{235}_{92}U.
-    const isotope = /^\^\{?\d+\}?(?:_\{?\d+\}?)?(?=[A-Z])/.exec(reader.text.slice(reader.index))
+    const isotope = new RegExp(`^${ISOTOPE.source}`).exec(reader.text.slice(reader.index))
     if (isotope) {
       reader.index += isotope[0].length
       continue
@@ -187,12 +194,12 @@ export function parseSpecies(written: string, offset = 0): Species | null {
     coefficientTo: from + (count ? count[1].length + count[2].length : 0)
   }
   if (body === 'e' && charged.charge === -1) {
-    return { ...base, atoms: new Map(), charge: -1, electron: true }
+    return { ...base, atoms: new Map(), charge: -1, electron: true, isotope: false }
   }
   if (body === '' || /\s/.test(body)) return null
   const atoms = atomsOf(body)
   if (!atoms) return null
-  return { ...base, atoms, charge: charged.charge, electron: false }
+  return { ...base, atoms, charge: charged.charge, electron: false, isotope: ISOTOPE.test(body) }
 }
 
 /** The molar mass of atoms, in g/mol. */

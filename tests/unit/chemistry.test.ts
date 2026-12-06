@@ -120,6 +120,12 @@ describe('formulas', () => {
     expect(parts[1].fraction).toBeCloseTo(0.888, 3)
     expect(hillFormula(atomsOf('CH3CH2OH')!)).toBe('C2H6O')
   })
+
+  it('knows a written isotope, whose mass is not the element\'s', () => {
+    expect(parseSpecies('^{14}C')?.isotope).toBe(true)
+    expect(parseSpecies('^{235}_{92}U')?.isotope).toBe(true)
+    expect(parseSpecies('CO2')?.isotope).toBe(false)
+  })
 })
 
 describe('reactions', () => {
@@ -198,6 +204,18 @@ describe('the check of a note', () => {
     expect(checkReaction('A -> B -> C')).toBeNull()
     expect(checkReaction('R-OH + HBr -> R-Br')).toBeNull()
     expect(checkChemistry([item('\\pu{25 mL}')])).toEqual([])
+    // A nuclear reaction does not keep its elements.
+    expect(checkReaction('^{238}_{92}U -> ^{234}_{90}Th + ^{4}_{2}He')).toBeNull()
+  })
+
+  it('balances by changing the counts alone, so a quote around the reaction stays', () => {
+    // The note's math, as it is checked, has spaces where the quote's > are.
+    const finding = checkReaction('2 Al + O2\n  -> Al2O3')!
+    expect(finding.edits).toEqual([
+      { from: 0, to: 2, insert: '4 ' },
+      { from: 7, to: 7, insert: '3' },
+      { from: 15, to: 15, insert: '2' }
+    ])
   })
 })
 
@@ -226,5 +244,8 @@ describe('typesetting and export', () => {
     const tex = noteToTex('Water: $\\ce{H2O}$', DEFAULT_TEX_PROFILES[0], context)
     expect(tex).toContain('\\usepackage[version=4]{mhchem}')
     expect(noteToTex('No chemistry: $x$', DEFAULT_TEX_PROFILES[0], context)).not.toContain('mhchem')
+    // A profile that loads it among other packages keeps its own load.
+    const grouped = { ...DEFAULT_TEX_PROFILES[0], preamble: '\\usepackage{amsmath,mhchem}' }
+    expect(noteToTex('Water: $\\ce{H2O}$', grouped, context)).not.toContain('[version=4]{mhchem}')
   })
 })

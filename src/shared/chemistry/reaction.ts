@@ -219,13 +219,32 @@ export function balance(left: readonly Species[], right: readonly Species[]): bi
 
 /** The text of a `\ce{}` with the counts of a step set to `counts`: none is written for 1. */
 export function withCounts(text: string, species: readonly Species[], counts: readonly bigint[]): string {
-  const order = species.map((one, index) => ({ one, count: counts[index] })).sort((a, b) => b.one.from - a.one.from)
   let result = text
-  for (const { one, count } of order) {
-    // A space written after the old count stays after the new one.
-    const space = /\s*$/.exec(text.slice(one.coefficientFrom, one.coefficientTo))?.[0] ?? ''
-    const written = count === 1n ? '' : String(count) + space
-    result = result.slice(0, one.coefficientFrom) + written + result.slice(one.coefficientTo)
+  for (const edit of [...countEdits(text, species, counts)].reverse()) {
+    result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to)
   }
   return result
+}
+
+export interface TextEdit {
+  from: number
+  to: number
+  insert: string
+}
+
+/**
+ * The changes to the counts alone that give `counts`, first to last. Only
+ * the counts change, so what lies between the formulas, such as the `>` of
+ * a quote that a reaction runs on into, is left as it is.
+ */
+export function countEdits(text: string, species: readonly Species[], counts: readonly bigint[]): TextEdit[] {
+  const edits: TextEdit[] = []
+  species.forEach((one, index) => {
+    // A space written after the old count stays after the new one.
+    const old = text.slice(one.coefficientFrom, one.coefficientTo)
+    const space = /\s*$/.exec(old)?.[0] ?? ''
+    const insert = counts[index] === 1n ? '' : String(counts[index]) + space
+    if (insert !== old) edits.push({ from: one.coefficientFrom, to: one.coefficientTo, insert })
+  })
+  return edits.sort((a, b) => a.from - b.from)
 }

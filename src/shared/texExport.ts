@@ -536,7 +536,7 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   const options = profile.classOptions.trim()
   let preamble = profile.preamble.trim()
   // Chemistry written with mhchem needs its package, where the profile does not load it.
-  if (/\\(?:ce|pu)\s*\{/.test(body) && !/\{mhchem\}/.test(preamble)) {
+  if (/\\(?:ce|pu)\s*\{/.test(body) && !/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bmhchem\b/.test(preamble)) {
     preamble = `${preamble}\n\\usepackage[version=4]{mhchem}`.trim()
   }
   return [

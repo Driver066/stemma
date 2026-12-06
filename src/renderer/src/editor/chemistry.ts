@@ -44,10 +44,11 @@ export function imbalanceMessage(finding: Pick<ChemFinding, 'imbalance'>): strin
 function balanceAction(finding: ChemFinding): Action {
   return {
     name: t('chem.balance'),
-    apply(view, from, to) {
-      // The text may have changed since: balance only what was checked.
-      if (finding.balanced === null) return
-      view.dispatch({ changes: { from, to, insert: finding.balanced }, userEvent: 'input' })
+    apply(view, from) {
+      // Only the counts change, from where the reaction now starts.
+      if (finding.edits === null) return
+      const changes = finding.edits.map((edit) => ({ from: from + edit.from, to: from + edit.to, insert: edit.insert }))
+      view.dispatch({ changes, userEvent: 'input' })
     }
   }
 }
@@ -60,7 +61,7 @@ export function chemDiagnosticOf(finding: ChemFinding): Diagnostic {
     source: t('chem.source'),
     markClass: STEP_MARK,
     message: imbalanceMessage(finding),
-    actions: finding.balanced === null ? [ignoreAction()] : [balanceAction(finding), ignoreAction()]
+    actions: finding.edits === null ? [ignoreAction()] : [balanceAction(finding), ignoreAction()]
   }
 }
 
@@ -95,7 +96,9 @@ function massLine(species: Species): string {
 }
 
 /** The card for one formula: its molar mass and each element's share. */
-function speciesCard(species: Species): HTMLElement {
+function speciesCard(species: Species): HTMLElement | null {
+  // The weights of the elements are not those of a written isotope.
+  if (species.isotope) return null
   const card = element('div', 'cm-chem-card')
   const head = element('div', 'cm-chem-head')
   head.append(element('span', 'cm-chem-formula', tex(`\\ce{${formulaOf(species)}}`)))
@@ -116,7 +119,7 @@ function speciesCard(species: Species): HTMLElement {
 /** The card for a reaction: the molar mass of each species, and whether it is balanced. */
 function reactionCard(text: string): HTMLElement | null {
   const reaction = parseReaction(text)
-  if (!reaction) return null
+  if (!reaction || reaction.sides.flat().some((species) => species.isotope)) return null
   const card = element('div', 'cm-chem-card')
   const table = element('table', 'cm-chem-composition')
   const seen = new Set<string>()

@@ -204,7 +204,7 @@ function formulaOf(query: string): Species | null {
   const text = query.trim()
   if (text === '' || elementBySymbol(text) || /^\d+$/.test(text)) return null
   const species = parseSpecies(text)
-  return species && !species.electron && species.atoms.size > 0 ? species : null
+  return species && !species.electron && !species.isotope && species.atoms.size > 0 ? species : null
 }
 
 function useChemistrySearch(): {
