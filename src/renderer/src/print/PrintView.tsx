@@ -7,6 +7,7 @@ import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
 import { getSettings } from '../settings'
 import './print.css'
+import { fillStructures } from '../chemistry/structurePictures'
 import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
 
@@ -60,6 +61,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
           style.textContent = choices.css
           document.head.append(style)
         }
+        // Structures are drawn in a worker, then waited for with the pictures.
+        if (note) await fillStructures(note)
         // Wait for the pictures and the math fonts, so that the PDF has them.
         const pictures = [...(note?.querySelectorAll('img') ?? [])]
         // A picture from the web may be slow to come, or never come.

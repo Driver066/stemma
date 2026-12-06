@@ -2,7 +2,7 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
-import { isImage } from '../../../shared/links'
+import { isImage, isStructureFile } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
@@ -21,8 +21,9 @@ import type { PdfReveal } from '../latex/sync'
 type ViewerProps = IDockviewPanelProps<{ path: string }>
 
 /** Whether a file opens in a viewer tab, and which. */
-export function viewerFor(path: string): 'image' | 'pdf' | 'notebook' | null {
+export function viewerFor(path: string): 'image' | 'pdf' | 'notebook' | 'structure' | null {
   if (isImage(path)) return 'image'
+  if (isStructureFile(path)) return 'structure'
   if (/\.pdf$/i.test(path)) return 'pdf'
   if (/\.ipynb$/i.test(path)) return 'notebook'
   return null

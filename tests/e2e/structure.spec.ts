@@ -1,0 +1,144 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, chooseFromNextMenu, editor, page, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+// The chemistry engine and the editor take a while to load the first time.
+test.setTimeout(90_000)
+
+const ETHANOL = `
+  Ketcher
+
+  3  2  0  0  0  0            999 V2000
+    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.8660    0.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7321    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+M  END
+`
+
+/** Ethanol as ChemDraw writes it, cut down to what matters. */
+const ETHANOL_CDXML = `<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >
+<CDXML><page id="1"><fragment id="2">
+<n id="3" p="100 100"/><n id="4" p="114.4 108.3"/><n id="5" p="128.8 100" Element="8"/>
+<b id="6" B="3" E="4"/><b id="7" B="4" E="5"/>
+</fragment></page></CDXML>
+`
+
+async function write(name: string, text: string): Promise<void> {
+  await fs.writeFile(path.join(workspace, name), text)
+}
+
+const read = (name: string): Promise<string> => fs.readFile(path.join(workspace, name), 'utf8').catch(() => '')
+
+test('opens a structure file in the editor, saves changes to it and shows it in 3D', async () => {
+  await write('ethanol.mol', ETHANOL)
+  await treeItem('ethanol.mol').click()
+  const panel = page.locator('.structure-panel')
+  await expect(panel.getByText('OH')).toBeVisible({ timeout: 30_000 })
+
+  // An atom added is saved to the file, as a molfile still. The editor can take a while to
+  // take clicks after it shows the structure, on a slow machine, so the click is tried again.
+  await expect(async () => {
+    await panel.getByTestId('right-toolbar').getByText('N', { exact: true }).click()
+    const canvas = await panel.locator('[data-canvasmode="molecules-mode"]').boundingBox()
+    if (!canvas) throw new Error('no canvas')
+    await page.mouse.click(canvas.x + canvas.width * 0.25, canvas.y + canvas.height * 0.7)
+    await expect.poll(() => read('ethanol.mol'), { timeout: 5_000 }).toMatch(/ N {3}0/)
+  }).toPass({ timeout: 40_000 })
+  expect(await read('ethanol.mol')).toContain('V2000')
+
+  // The 3D view works out the shape: ethanol has 9 atoms with its hydrogens, and the new N its own.
+  await page.getByTitle('View in 3D').click()
+  const dialog = page.locator('.viewer3d')
+  await expect(dialog).toHaveAttribute('data-atoms', /^\d+$/, { timeout: 30_000 })
+  expect(Number(await dialog.getAttribute('data-atoms'))).toBeGreaterThanOrEqual(9)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('draws embedded structure files and SMILES blocks in a note', async () => {
+  await write('ethanol.cdxml', ETHANOL_CDXML)
+  await write(
+    'chem.md',
+    '# Alcohols\n\n![[ethanol.cdxml]]\n\n```smiles\nCCO ethanol\nCC(C)O isopropanol\n```\n\nlast line\n'
+  )
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('last line').click()
+  await expect(note.locator('.cm-embed-structure img')).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
+  const figures = note.locator('.cm-smiles-figure')
+  await expect(figures).toHaveCount(2)
+  await expect(figures.nth(1)).toContainText('isopropanol')
+  await expect(figures.locator('img').first()).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
+
+  // Edit opens the file beside the note.
+  await note.locator('.cm-embed-structure').hover()
+  await note.locator('.cm-embed-structure').getByRole('button', { name: 'Edit' }).click()
+  await expect(page.locator('.structure-panel[data-path="ethanol.cdxml"]')).toBeVisible()
+
+  // A SMILES that cannot be read says so.
+  await note.getByText('last line').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('\n\n```smiles\nC1CC\n```')
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Home`)
+  await expect(note.getByText('Not a SMILES that can be read: C1CC')).toBeVisible({ timeout: 30_000 })
+})
+
+test('draws an embedded structure again when its file changes', async () => {
+  await write('ethanol.mol', ETHANOL)
+  await write('chem.md', '![[ethanol.mol]]\n\nlast line\n')
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('last line').click()
+  const picture = note.locator('.cm-embed-structure img')
+  await expect(picture).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
+  const before = await picture.getAttribute('src')
+  // The oxygen becomes a nitrogen.
+  await write('ethanol.mol', ETHANOL.replace(' O   0', ' N   0'))
+  await expect.poll(() => note.locator('.cm-embed-structure img').getAttribute('src'), { timeout: 15_000 }).not.toBe(before)
+})
+
+test('starts a new structure from the format bar', async () => {
+  await write('chem.md', 'Product:\n\nlast line\n')
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('Product:').click()
+  await page.keyboard.press('End')
+  await chooseFromNextMenu('Draw a Structure…    ⌬')
+  await note.locator('.format-bar').getByRole('button', { name: 'Chemistry' }).click()
+  await expect.poll(() => read('chem.md')).toMatch(/^Product:!\[\[Structure \d{14}\.ket\]\]\n/)
+  const name = /Structure \d{14}\.ket/.exec(await read('chem.md'))![0]
+  await expect(page.locator(`.structure-panel[data-path="${name}"]`)).toBeVisible()
+  await expect(note.locator('.structure-note')).toContainText('An empty structure')
+})
+
+test('pastes a ChemDraw drawing as a CDX file', async () => {
+  await write('chem.md', 'From ChemDraw:\n\nlast line\n')
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('From ChemDraw:').click()
+  await page.keyboard.press('End')
+  // What ChemDraw copies: its drawing, and a picture of it.
+  await app.evaluate(async ({ clipboard, ClipboardItem, nativeImage }, platform) => {
+    const format = platform === 'darwin' ? 'com.perkinelmer.chemdraw.cdx-clipboard' : 'ChemDraw Interchange Format'
+    const cdx = new Uint8Array([...'VjCD0100'].map((char) => char.charCodeAt(0)).concat([4, 3, 2, 1, 0, 0, 0, 0]))
+    const picture = nativeImage.createFromDataURL(
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    )
+    await clipboard.write([
+      new ClipboardItem({
+        [`electron application/osclipboard;format="${format}"`]: new Blob([cdx]),
+        'image/png': new Blob([new Uint8Array(picture.toPNG())], { type: 'image/png' })
+      })
+    ])
+  }, process.platform)
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+V`)
+  await expect.poll(() => read('chem.md')).toMatch(/^From ChemDraw:!\[\[Structure \d{14}\.cdx\]\]\n/)
+  const name = /Structure \d{14}\.cdx/.exec(await read('chem.md'))![0]
+  const saved = await fs.readFile(path.join(workspace, name))
+  expect(saved.subarray(0, 8).toString('latin1')).toBe('VjCD0100')
+})

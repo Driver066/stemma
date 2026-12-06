@@ -72,6 +72,15 @@ A `` ```plot `` block draws what you write in it, as you would write it in math:
 - Point at a formula to see its molar mass and what share of it each element makes.
 - A periodic table in the sidebar and in a tab of its own: atomic weight, electronegativity, electron configuration, ground term and oxidation states of each element, searchable in English or Chinese, and the molar mass of any formula you type.
 
+### Structures, drawn and turned in 3D
+
+![A note on the synthesis of aspirin, with a reaction and structures drawn from SMILES and a molfile, and the structure editor open beside it](docs/images/en/structures.png)
+
+- Draw structures and reactions in Ketcher, the structure editor, beside your notes: bonds and wedges, charges and radicals, reaction and mechanism arrows, R/S labels. It opens and saves `.ket`, `.mol`, `.rxn`, `.sdf`, and ChemDraw's `.cdxml` and `.cdx`.
+- Embed a structure file in a note with `![[aspirin.mol]]`, or write SMILES in a `` ```smiles `` block, one structure on each line. Both are drawn in the note and in exported PDFs.
+- See any molecule in 3D: its shape is worked out from bond lengths and angles and a force field, to turn with the mouse.
+- Paste from ChemDraw: the drawing is saved as a `.cdx` file and embedded.
+
 ### Run code next to your notes
 
 ![A Python file run from the editor, with its output in the panel below](docs/images/en/code.png)

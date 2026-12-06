@@ -10,12 +10,14 @@ import {
   findWikiLinks,
   imageSize,
   isImage,
+  isStructureFile,
   resolveMarkdownAddress,
   resolveWikiTarget,
   webImageAddress
 } from '../../../shared/links'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
+import { StructureEmbedWidget } from './structurePreview'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 
@@ -188,12 +190,16 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
     size: { width: number; height: number | null } | null,
     start: number,
     end: number,
-    inPlace: boolean
+    inPlace: boolean,
+    /** The path of a structure file, drawn rather than loaded as a picture. */
+    structure: string | null = null
   ): void => {
     // A view plugin may not replace a line break, so a picture whose source
     // goes over two lines is shown after it.
     if (inPlace && state.doc.lineAt(start).number !== state.doc.lineAt(end).number) inPlace = false
-    const widget = new ImageWidget(url, alt, size, !inPlace)
+    const widget = structure !== null
+      ? new StructureEmbedWidget(structure, fileVersion(structure), size?.width ?? null, !inPlace)
+      : new ImageWidget(url, alt, size, !inPlace)
     decorations.push(
       inPlace ? Decoration.replace({ widget }).range(start, end) : Decoration.widget({ widget, side: 1 }).range(end)
     )
@@ -211,9 +217,10 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
           const resolved = resolveWikiTarget(link.target, from, files)
           const missing = resolved === null
           const rendered = hideMarks && !touched(ref.from, ref.to)
-          if (images && link.embed && resolved !== null && isImage(resolved)) {
+          if (images && link.embed && resolved !== null && (isImage(resolved) || isStructureFile(resolved))) {
             const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
-            showImage(fileUrl(resolved), alt, imageSize(link.alias), ref.from, ref.to, rendered)
+            const structure = isStructureFile(resolved) ? resolved : null
+            showImage(fileUrl(resolved), alt, imageSize(link.alias), ref.from, ref.to, rendered, structure)
             if (rendered) return false
           }
           decorations.push(linkMark(missing, rendered).range(ref.from, ref.to))
@@ -262,8 +269,8 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
           const [link] = findMarkdownLinks(text)
           const resolved = link ? resolveMarkdownAddress(link.address, from, files) : null
           if (resolved === null) return false
-          if (images && ref.name === 'Image' && isImage(resolved)) {
-            showImage(fileUrl(resolved), alt, size, ref.from, ref.to, rendered)
+          if (images && ref.name === 'Image' && (isImage(resolved) || isStructureFile(resolved))) {
+            showImage(fileUrl(resolved), alt, size, ref.from, ref.to, rendered, isStructureFile(resolved) ? resolved : null)
             if (rendered) return false
           }
           decorations.push((rendered ? fileLinkMarkRendered : fileLinkMark).range(ref.from, ref.to))
@@ -345,7 +352,9 @@ const theme = EditorView.baseTheme({
   '.cm-wikilink-separator': { color: 'var(--text-faint)' },
   '.cm-embed-image img': { maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '4px' },
   '.cm-embed-image-below': { display: 'block', margin: '4px 0' },
-  '.cm-embed-broken': { color: 'var(--text-faint)', fontStyle: 'italic' }
+  '.cm-embed-broken': { color: 'var(--text-faint)', fontStyle: 'italic' },
+  '.cm-embed-structure': { position: 'relative', display: 'inline-block', verticalAlign: 'bottom' },
+  '.cm-embed-structure img': { display: 'block', maxWidth: '100%' }
 })
 
 /** Wiki links, file links and embedded pictures in a note. */

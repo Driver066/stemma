@@ -9,6 +9,7 @@ import { contextAt, openCommands } from './snippets/context'
 import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
+import { drawStructure } from './structureRequest'
 import type { Expansion } from './snippets/template'
 
 /**
@@ -43,6 +44,9 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
       return callout(state, action.type, kind)
     case 'chem':
       return insertChemistry(state, action.template, action.selected, kind)
+    case 'structure':
+      // Notes only: the file is made and embedded once the change is made.
+      return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
   }
 }
 

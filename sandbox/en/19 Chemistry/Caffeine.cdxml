@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd">
+<CDXML BondLength="30.000000" LabelFont="3" CaptionFont="4">
+    <fonttable id="1">
+        <font id="2" charset="utf-8" name="Arial"/>
+        <font id="3" charset="utf-8" name="Times New Roman"/>
+    </fonttable>
+    <colortable>
+        <color r="1" g="1" b="1"/>
+        <color r="0" g="0" b="0"/>
+        <color r="1" g="0" b="0"/>
+        <color r="1" g="1" b="0"/>
+        <color r="0" g="1" b="0"/>
+        <color r="0" g="1" b="1"/>
+        <color r="0" g="0" b="1"/>
+        <color r="1" g="0" b="1"/>
+        <color r="0.5" g="0.5" b="0.5"/>
+    </colortable>
+    <page HeightPages="1" WidthPages="1" BoundingBox="-51.638767 51.961525 90.000008 -51.961536">
+        <fragment id="4">
+            <n id="5" p="0.000000 65.798149"/>
+            <n id="6" Element="7" NumHydrogens="0" p="22.294334 45.724213">
+                <t p="22.294334 45.724213" LabelJustification="Left">
+                    <s font="3" size="10" face="96">N</s>
+                </t>
+            </n>
+            <n id="7" p="19.158504 15.888501"/>
+            <n id="8" Element="7" NumHydrogens="0" p="46.564873 3.686414">
+                <t p="46.564873 3.686414" LabelJustification="Left">
+                    <s font="3" size="10" face="96">N</s>
+                </t>
+            </n>
+            <n id="9" p="66.638771 25.980776"/>
+            <n id="10" p="51.638767 51.961536"/>
+            <n id="11" p="66.638771 77.942299"/>
+            <n id="12" Element="8" NumHydrogens="0" p="51.638767 103.923058">
+                <t p="51.638767 103.923058" LabelJustification="Left">
+                    <s font="3" size="10" face="96">O</s>
+                </t>
+            </n>
+            <n id="13" Element="7" NumHydrogens="0" p="96.638771 77.942299">
+                <t p="96.638771 77.942299" LabelJustification="Left">
+                    <s font="3" size="10" face="96">N</s>
+                </t>
+            </n>
+            <n id="14" p="111.638763 103.923065"/>
+            <n id="15" p="111.638779 51.961533"/>
+            <n id="16" Element="8" NumHydrogens="0" p="141.638779 51.961529">
+                <t p="141.638779 51.961529" LabelJustification="Left">
+                    <s font="3" size="10" face="96">O</s>
+                </t>
+            </n>
+            <n id="17" Element="7" NumHydrogens="0" p="96.638779 25.980766">
+                <t p="96.638779 25.980766" LabelJustification="Left">
+                    <s font="3" size="10" face="96">N</s>
+                </t>
+            </n>
+            <n id="18" p="111.638771 -0.000000"/>
+            <b id="19" B="5" E="6"/>
+            <b id="20" B="6" E="7"/>
+            <b id="21" B="7" E="8" Order="2"/>
+            <b id="22" B="8" E="9"/>
+            <b id="23" B="9" E="10" Order="2"/>
+            <b id="24" B="10" E="6"/>
+            <b id="25" B="10" E="11"/>
+            <b id="26" B="11" E="12" Order="2"/>
+            <b id="27" B="11" E="13"/>
+            <b id="28" B="13" E="14"/>
+            <b id="29" B="13" E="15"/>
+            <b id="30" B="15" E="16" Order="2"/>
+            <b id="31" B="15" E="17"/>
+            <b id="32" B="17" E="9"/>
+            <b id="33" B="17" E="18"/>
+        </fragment>
+    </page>
+</CDXML>

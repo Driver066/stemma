@@ -17,6 +17,7 @@ import { DocsPanel } from './DocsPanel'
 import { BrowserPanel } from './BrowserPanel'
 import { ManualPanel } from './ManualView'
 import { PeriodicTablePanel } from './ChemistryPanel'
+import { StructurePanel } from '../chemistry/StructurePanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
@@ -49,7 +50,8 @@ const components = {
   notebook: NotebookPanel,
   browser: BrowserPanel,
   manual: ManualPanel,
-  periodic: PeriodicTablePanel
+  periodic: PeriodicTablePanel,
+  structure: StructurePanel
 }
 
 /** Also known to EditorTab, which names the tab. */
