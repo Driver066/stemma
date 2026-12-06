@@ -142,10 +142,10 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
                     : 'symbolic.pick.hintOne'
             )}
           </span>
-          <button type="button" onClick={() => choice.done(null)}>
+          <button type="button" className="dialog-button" onClick={() => choice.done(null)}>
             {t('dialog.cancel')}
           </button>
-          <button type="submit" className="primary-button" disabled={chosen.length === 0 || !boundsGiven}>
+          <button type="submit" className="dialog-button" data-primary="true" disabled={chosen.length === 0 || !boundsGiven}>
             {t('symbolic.pick.go')}
           </button>
         </div>

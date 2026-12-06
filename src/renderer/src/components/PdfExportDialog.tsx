@@ -255,15 +255,15 @@ export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogPro
           <span className="pdf-export-spacer" />
           <button
             type="button"
-            className="pdf-export-button"
+            className="dialog-button"
             onClick={() => setChoices({ ...DEFAULT_PDF_EXPORT, customMargins: { ...DEFAULT_PDF_EXPORT.customMargins } })}
           >
             {t('pdfDialog.reset')}
           </button>
-          <button type="button" className="pdf-export-button" onClick={onCancel}>
+          <button type="button" className="dialog-button" onClick={onCancel}>
             {t('pdfDialog.cancel')}
           </button>
-          <button type="button" className="pdf-export-button" data-primary="true" onClick={() => onExport(choices)}>
+          <button type="button" className="dialog-button" data-primary="true" onClick={() => onExport(choices)}>
             {t('pdfDialog.export')}
           </button>
         </footer>
