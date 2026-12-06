@@ -1,7 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
-import { readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
+import { positiveBefore, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
+import type { MathItem } from '../../src/shared/check/steps'
 import type { SymbolicAnswer, SymbolicRequest } from '../../src/shared/symbolic'
 import { planSymbolic } from '../../src/shared/symbolicCommands'
 import type { Plan, SymbolicCommand } from '../../src/shared/symbolicCommands'
@@ -17,6 +19,21 @@ describe('reading math for SymPy', () => {
     expect(side('\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}').kind).toBe('det')
     expect(side('\\det\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}').kind).toBe('det')
     expect(() => readSymbolic('\\begin{pmatrix} 1 & 2 \\\\ 3 \\end{pmatrix}')).toThrow()
+  })
+
+  it('does not read f(x), which may be f of x or f times x', () => {
+    expect(() => readSymbolic('f(x)')).toThrow()
+    expect(() => readSymbolic('f(2x)')).toThrow()
+    expect(readSymbolic('m(g + a)').sides[0].kind).toBe('multiply')
+  })
+
+  it('takes positive only what the section, or a heading above it, says is', () => {
+    const item = (latex: string, from: number, section: number, outer: number[] = [0]): MathItem =>
+      ({ latex, from, section, outer, given: false, ignored: false, display: false }) as MathItem
+    const items = [item('a > 0', 0, 0, []), item('x > 0', 10, 1), item('y = 1', 20, 2), item('x > 0', 30, 2), item('z = 1', 40, 2)]
+    expect(positiveBefore(items, 20)).toEqual(['a'])
+    expect(positiveBefore(items, 40)).toEqual(['a', 'x'])
+    expect(positiveBefore(items, 12)).toEqual(['a'])
   })
 
   it('shows symbols as they are written', () => {
@@ -82,9 +99,25 @@ describe('planning a symbolic command', () => {
   })
 })
 
+/**
+ * A Python with SymPy, by its full path: the one this test runs beside,
+ * which the Python found from a login shell (as on a Mac with Homebrew) may not be.
+ */
+function sympyPython(): string {
+  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      return execFileSync(command, ['-c', 'import sympy, sys; print(sys.executable)'], { encoding: 'utf8', timeout: 30000 }).trim()
+    } catch {
+      // Not this one.
+    }
+  }
+  throw new Error('These tests need a Python with SymPy: python -m pip install sympy')
+}
+
 describe('working out with SymPy', () => {
   afterAll(() => stopSymbolic())
-  const ask = (request: SymbolicRequest): Promise<SymbolicAnswer> => symbolic(request, DEFAULT_SETTINGS)
+  const settings = { ...DEFAULT_SETTINGS, pythonPath: sympyPython() }
+  const ask = (request: SymbolicRequest): Promise<SymbolicAnswer> => symbolic(request, settings)
   const latex = async (request: SymbolicRequest): Promise<string> => {
     const answer = await ask(request)
     if (!answer.ok) throw new Error(JSON.stringify(answer))
@@ -99,6 +132,8 @@ describe('working out with SymPy', () => {
     expect(await latex({ op: 'factor', exprs: [side('x^2 - 5x + 6')] })).toBe('\\left(x - 3\\right) \\left(x - 2\\right)')
     expect(await latex({ op: 'diff', exprs: [side('x_1^2')], vars: [symbolTree('x _ { 1 }')] })).toBe('2 x_{1}')
     expect(await latex({ op: 'integrate', exprs: [side('x e^x')], vars: [symbolTree('x')] })).toBe('\\left(x - 1\\right) e^{x}')
+    // An odd root of a negative number is real, as Stemma takes it elsewhere.
+    expect(await latex({ op: 'simplify', exprs: [side('\\sqrt[3]{-8}')] })).toBe('-2')
     // Decimals in, decimals out.
     expect(await latex({ op: 'simplify', exprs: [side('\\frac12 \\cdot 9.8 \\cdot 2^2')] })).toBe('19.6')
   }, 60_000)
@@ -132,6 +167,12 @@ describe('working out with SymPy', () => {
     expect(await ask({ op: 'equal', exprs: [side('\\sqrt{x^2}'), side('x')], positive: ['x'] })).toEqual({ ok: true, equal: true })
     expect(await ask({ op: 'equal', exprs: [side('\\sqrt{x^2}'), side('x')] })).toEqual({ ok: true, equal: null })
     expect(await ask({ op: 'equal', exprs: [side('2 + 2'), side('5')] })).toEqual({ ok: true, equal: false })
+  }, 60_000)
+
+  it('starts one program for requests that come at once', async () => {
+    stopSymbolic()
+    const answers = await Promise.all([1, 2, 3].map((n) => latex({ op: 'simplify', exprs: [side(`${n} + ${n}`)] })))
+    expect(answers).toEqual(['2', '4', '6'])
   }, 60_000)
 
   it('says what it cannot do', async () => {

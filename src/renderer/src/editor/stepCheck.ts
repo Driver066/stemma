@@ -10,8 +10,7 @@ import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
 import type { Dimension } from '../../../shared/formulas/units'
 import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
-import { readSymbolic } from '../../../shared/symbolic'
-import { symbolName } from '../../../shared/formulas/expression'
+import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
 import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
@@ -257,39 +256,41 @@ function exactKey(sides: [string, string], positive: readonly string[]): string 
   return `${sides[0]}\u0001${sides[1]}\u0001${positive.join(',')}`
 }
 
+/** Questions to SymPy still waiting for an answer. */
+const asking = new Set<string>()
+
 async function askExact(sides: [string, string], positive: string[], key: string): Promise<void> {
-  if (exact.has(key)) return
-  exact.set(key, null)
+  if (exact.has(key) || asking.has(key)) return
   let exprs
   try {
     exprs = sides.map((side) => readSymbolic(side.trim()).sides)
   } catch {
+    exact.set(key, null)
     return
   }
-  if (exprs.some((each) => each.length !== 1)) return
-  const answer = await window.stemma.formulas.symbolic({ op: 'equal', exprs: [exprs[0][0], exprs[1][0]], positive })
-  if (answer.ok) exact.set(key, answer.equal ?? null)
-  else if (answer.missing || answer.noPython !== undefined) missingSince = Date.now()
-}
-
-/** Symbols the math says are positive, as `$x > 0$`. */
-function positiveIn(items: readonly MathItem[]): string[] {
-  const names: string[] = []
-  for (const item of items) {
-    const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
-    if (match) names.push(symbolName(match[1]))
+  if (exprs.some((each) => each.length !== 1)) {
+    exact.set(key, null)
+    return
   }
-  return names
+  asking.add(key)
+  try {
+    const answer = await window.stemma.formulas.symbolic({ op: 'equal', exprs: [exprs[0][0], exprs[1][0]], positive })
+    // Only an answer is kept: a SymPy installed later, or one that took too long, is asked again.
+    if (answer.ok) exact.set(key, answer.equal ?? null)
+    else if (answer.missing || answer.noPython !== undefined) missingSince = Date.now()
+  } finally {
+    asking.delete(key)
+  }
 }
 
 /** Leaves out the steps that SymPy finds equal, asking it about those it was not asked about yet. */
 async function confirmed(findings: Finding[], items: readonly MathItem[]): Promise<Finding[]> {
   const unequal = findings.filter((finding): finding is Extract<Finding, { kind: 'unequal' }> => finding.kind === 'unequal' && !finding.approx && finding.sides !== undefined)
   if (unequal.length === 0 || Date.now() - missingSince < MISSING_WAIT_MS || !window.stemma?.formulas?.symbolic) return findings
-  const positive = positiveIn(items)
-  const asked = unequal.map((finding) => askExact(finding.sides!, positive, exactKey(finding.sides!, positive)))
+  const keys = new Map(unequal.map((finding) => [finding, exactKey(finding.sides!, positiveBefore(items, finding.from))]))
+  const asked = unequal.map((finding) => askExact(finding.sides!, positiveBefore(items, finding.from), keys.get(finding)!))
   await Promise.race([Promise.all(asked), new Promise((resolve) => setTimeout(resolve, EXACT_WAIT_MS))])
-  return findings.filter((finding) => !(finding.kind === 'unequal' && finding.sides && exact.get(exactKey(finding.sides, positive)) === true))
+  return findings.filter((finding) => !(finding.kind === 'unequal' && exact.get(keys.get(finding) ?? '') === true))
 }
 
 /** The step marks for notes, while `enabled()` says so. */

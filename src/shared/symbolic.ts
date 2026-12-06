@@ -1,4 +1,5 @@
-import { ParseError, parseRelation, symbolsIn } from './formulas/expression'
+import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
+import type { MathItem } from './check/steps'
 import type { Expr } from './formulas/expression'
 
 /**
@@ -83,6 +84,9 @@ export function readSymbolic(latex: string): SymbolicMath {
   })
   if (/\\det(?![a-zA-Z])/.test(text)) throw new ParseError('det', '\\det')
   const { sides, relations } = parseRelation(text)
+  // `f(x)` is f of x, or f times x: what the two readings disagree on is not sent.
+  const asProducts = parseRelation(text, [], { functions: new Set() })
+  if (JSON.stringify(asProducts.sides) !== JSON.stringify(sides)) throw new ParseError('function', text.trim())
   const swap = (expr: Expr): Tree => {
     if (expr.kind === 'symbol' && isPlaceholder(expr.name)) {
       const index = Number(/99\d\d/.exec(expr.name.replace(/\s+/g, ''))![0]) - 9900
@@ -192,4 +196,24 @@ export function tidyLatex(latex: string): string {
     call.lastIndex = end
   }
   return (out + latex.slice(index)).replace(/ \\right\)/g, '\\right)')
+}
+
+/**
+ * The symbols said to be positive, as `$x > 0$`, before `pos` in the
+ * section of the math there or in the headings above it, as the step checks
+ * take what a section knows.
+ */
+export function positiveBefore(items: readonly MathItem[], pos: number): string[] {
+  const at = items.findLast((item) => item.from <= pos)
+  if (!at) return []
+  const sections = new Set([at.section, ...(at.outer ?? [0])])
+  const names: string[] = []
+  for (const item of items) {
+    if (item.from >= at.from) break
+    if (!sections.has(item.section)) continue
+    const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
+    const name = match ? symbolName(match[1]) : ''
+    if (name && !names.includes(name)) names.push(name)
+  }
+  return names
 }

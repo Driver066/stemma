@@ -25,6 +25,8 @@ interface Bridge {
 }
 
 let bridge: Bridge | null = null
+/** A bridge being started, which requests that come meanwhile share. */
+let starting: Promise<Bridge> | null = null
 let nextId = 1
 
 function start(python: string, env: NodeJS.ProcessEnv): Bridge {
@@ -82,8 +84,17 @@ export async function symbolic(request: SymbolicRequest, settings: Settings): Pr
   const { python } = await findTools(settings)
   if (!python.path) return { ok: false, noPython: python.command }
   if (bridge && bridge.python !== python.path) stopSymbolic()
-  if (!bridge) bridge = start(python.path, await environment())
-  const current = bridge
+  if (!bridge) {
+    const path = python.path
+    starting ??= environment().then((env) => {
+      starting = null
+      bridge = start(path, env)
+      return bridge
+    })
+    await starting
+  }
+  const current = bridge as Bridge | null
+  if (!current) return { ok: false, error: 'stopped' }
   const failure = await current.ready
   if (failure) {
     // Tried afresh next time: SymPy may have been installed meanwhile.

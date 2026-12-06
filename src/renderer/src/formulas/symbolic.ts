@@ -2,7 +2,8 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
 import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/symbolicCommands'
-import { symbolName } from '../../../shared/formulas/expression'
+import { positiveBefore } from '../../../shared/symbolic'
+import { mathItems } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
@@ -25,16 +26,6 @@ function targetOf(state: EditorState): Target | null {
   if (!math) return null
   const unquote = (text: string): string => text.replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n')
   return { math, pos, before: unquote(state.sliceDoc(math.from, pos)), whole: unquote(state.sliceDoc(math.from, math.to)) }
-}
-
-/** The symbols said to be positive earlier in the note, as `$x > 0$`. */
-function positiveBefore(state: EditorState, pos: number): string[] {
-  const names: string[] = []
-  for (const match of state.sliceDoc(0, pos).matchAll(/\$\s*([^$<>=]+?)\s*>\s*0\s*\$/g)) {
-    const name = symbolName(match[1])
-    if (name && !names.includes(name)) names.push(name)
-  }
-  return names
 }
 
 function planMessage(error: PlanError): string {
@@ -96,7 +87,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let positive: string[] = []
   editDocument(path, (state) => {
     target = targetOf(state)
-    if (target) positive = positiveBefore(state, target.math.from)
+    if (target) positive = positiveBefore(mathItems(state), target.math.from)
     return null
   })
   const found = target as Target | null

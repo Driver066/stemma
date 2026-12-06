@@ -106,7 +106,11 @@ class Builder:
         if kind == "call":
             return FUNCTIONS[node["fn"]](self.build(node["argument"]))
         if kind == "root":
-            return sp.root(self.build(node["radicand"]), self.build(node["index"]))
+            radicand, index = self.build(node["radicand"]), self.build(node["index"])
+            # An odd root of a negative number is the real one, as the rest of Stemma takes it.
+            if index.is_Integer and index % 2 == 1 and radicand.is_negative:
+                return -sp.root(-radicand, index)
+            return sp.root(radicand, index)
         if kind == "factorial":
             return sp.factorial(self.build(node["operand"]))
         if kind == "derivative":
