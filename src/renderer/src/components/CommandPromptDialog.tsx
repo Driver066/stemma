@@ -59,10 +59,10 @@ function PromptBox({ prompt }: { prompt: CommandPrompt }) {
         />
         <div className="command-prompt-footer">
           <span className="settings-hint">{prompt.hint}</span>
-          <button type="button" onClick={closePrompt}>
+          <button type="button" className="dialog-button" onClick={closePrompt}>
             {t('dialog.cancel')}
           </button>
-          <button type="submit" className="primary-button">
+          <button type="submit" className="dialog-button" data-primary="true">
             {t('langMenu.prompt.run')}
           </button>
         </div>

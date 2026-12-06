@@ -221,18 +221,18 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
           <span className="pdf-export-spacer" />
           <button
             type="button"
-            className="pdf-export-button"
+            className="dialog-button"
             disabled={text === null}
             onClick={() => text !== null && void navigator.clipboard.writeText(text).then(() => toasts.publish(t('history.copied')))}
           >
             {t('history.copy')}
           </button>
-          <button type="button" className="pdf-export-button" onClick={onClose}>
+          <button type="button" className="dialog-button" onClick={onClose}>
             {t('history.close')}
           </button>
           <button
             type="button"
-            className="pdf-export-button"
+            className="dialog-button"
             data-primary="true"
             disabled={text === null || (counts !== null && counts.added === 0 && counts.removed === 0)}
             onClick={() => void restore()}

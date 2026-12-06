@@ -3860,7 +3860,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .command-prompt-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1000;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -4284,7 +4284,9 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: 1;
 }
 
-.pdf-export-button {
+/* The buttons at the foot of a dialog: the same size in every dialog, the
+   main action filled with the accent colour. */
+.dialog-button {
   padding: 6px 14px;
   border: 1px solid var(--border-strong);
   border-radius: 7px;
@@ -4294,19 +4296,30 @@ button.link-preview-title:hover { color: var(--accent); }
   cursor: pointer;
 }
 
-.pdf-export-button:hover {
+.dialog-button:hover:enabled {
   background: var(--hover);
 }
 
-.pdf-export-button[data-primary='true'] {
+.dialog-button[data-primary='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
   font-weight: 500;
 }
 
-.pdf-export-button[data-primary='true']:hover {
+.dialog-button[data-primary='true']:hover:enabled {
+  background: var(--accent);
   filter: brightness(1.08);
+}
+
+.dialog-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dialog-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* ---- File history ------------------------------------------------------ */
@@ -4447,11 +4460,6 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .history-hint {
   font-size: 12px;
-}
-
-.pdf-export-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* ---- Documentation ------------------------------------------------------ */
