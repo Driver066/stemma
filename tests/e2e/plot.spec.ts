@@ -56,6 +56,18 @@ test('plots the formula at the cursor', async () => {
   await expect(panel().locator('.cm-plot svg')).toHaveCount(1)
 })
 
+test('colors the plane by a complex function, and draws where it takes a grid', async () => {
+  await openNote('Plot\n\n```plot\nw = \\frac{z - 1}{z + 1}\n```\n\n```plot\nw = z^2, \\quad \\text{grid}\n```\n\nlast line')
+  const plots = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  await expect(plots).toHaveCount(2)
+  const picture = plots.first().locator('svg image')
+  await expect(picture).toHaveAttribute('href', /^data:image\/png;base64,/)
+  // The picture loads: it has a size of its own.
+  await expect.poll(() => picture.evaluate((image: SVGImageElement) => image.getBBox().width)).toBeGreaterThan(100)
+  await expect(plots.nth(1).locator('svg path[stroke-width="1.2"]')).toHaveCount(2)
+  await expect(plots.nth(1).locator('svg text', { hasText: 'Re w' })).toHaveCount(1)
+})
+
 test('uses the values the note gave before a plot, and draws plots in callouts', async () => {
   await openNote('# Fall\n\n$g = 9.8$\n\n```plot\ny = g x^2 / 2\n```\n\n> [!note]\n> ```plot\n> y = k x\n> ```\n\nlast line')
   const plots = panel().locator('.cm-plot')

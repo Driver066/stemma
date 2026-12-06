@@ -32,6 +32,8 @@ x \in [-2\pi, 2\pi]
 | `x^2 + y^2 = 4` | An equation in x and y (implicit) |
 | `\vec F = (-y, x)` | A vector field |
 | `P = (1, 2)` | A point, labeled P |
+| `w = \frac{z - 1}{z + 1}` | A complex function, by domain coloring |
+| `w = z^2, \quad \text{grid}` | Where a complex function takes a grid |
 | `\ddot\theta = -\sin\theta` | A phase portrait; also `\dot x = v` with `\dot v = -x` |
 
 What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
@@ -42,6 +44,14 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 - Parametric and polar curves go over $[0, 2\pi]$ unless, for example, `t \in [0, 10]` says otherwise.
 - To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range has `\pi` in it, the ticks are π/2, π and so on.
+
+## Complex functions
+
+`w = f(z)`, or `f(z) = …` with $i$ in it or after a line `z \in \mathbb{C}`, is a complex function:
+
+- Domain coloring colors each point $z$ by $f(z)$: the hue is its argument, red where it is a positive number, then yellow, green, cyan, blue and magenta going around. It is dark near 0 and light near ∞, with faint rings where $|f(z)|$ doubles. A zero shows as a dark point with every color around it, a pole as a light one; how many times the colors go around is the order.
+- With `\text{grid}` after it, the plot shows where $f$ takes the lines $\operatorname{Re} z = c$ (blue) and $\operatorname{Im} z = c$ (red). The grid is of the square $[-1, 1]^2$, or of the ranges written for x and y, as `x \in [-1, 1]` and `y \in [-\pi, \pi]`.
+- $\log$, $\arg$ and powers such as $z^{1/2}$ are on their principal branch, so their cut along the negative real axis shows.
 
 ## Phase portraits
 

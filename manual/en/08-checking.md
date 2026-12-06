@@ -23,9 +23,18 @@ Derivatives in a step are worked out before it is checked, so Lagrangian and Ham
 
 Also read: `\hbar`, `\sin^{-1}` as arcsin, and units written as words, as `6.00\ \text{cm}`.
 
-## What is not checked
+## Complex numbers
 
-A step that numbers cannot be put into is skipped: one with derivatives Stemma cannot work out, sums, limits, a function it does not know, or two sides in different symbols that nothing earlier relates. Rest the mouse on such math to see why it was skipped. Math with the imaginary unit $i$ is not checked yet.
+Working with complex numbers is checked by putting complex numbers in:
+
+- A step is complex when it has the imaginary unit $i$, a conjugate $\bar z$ or $\overline{z}$, $\operatorname{Log}$, $\operatorname{Arg}$ or $\arg$, or $z$, $w$ or $\zeta$ after a Given that says $z \in \mathbb{C}$. Then $z$, $w$ and $\zeta$ are complex and other letters real.
+- $i$ under a sum, in a subscript or in $i = 1$ is an index: such a step is skipped.
+- $\operatorname{Log}$, $\operatorname{Arg}$ and $\sqrt{\ }$ are principal values, with the argument in $(-\pi, \pi]$, and are held to it: $\operatorname{Log}(zw) = \operatorname{Log} z + \operatorname{Log} w$ is marked.
+- $\log$, $\arg$ and powers such as $z^{1/2}$ have many values. When the two sides differ only by a choice of branch, by $2\pi i k$ or a root of unity, the step gets a gray hint instead of a mark.
+- A Given can choose a branch: `0 < \arg z \le 2\pi`, or `\arg z \in (0, 2\pi]`. Then $\log$, $\arg$ and powers are worked out on it and held to it.
+
+
+A step that numbers cannot be put into is skipped: one with derivatives Stemma cannot work out, sums, limits, a function it does not know, or two sides in different symbols that nothing earlier relates. Rest the mouse on such math to see why it was skipped.
 
 ## Givens and definitions
 

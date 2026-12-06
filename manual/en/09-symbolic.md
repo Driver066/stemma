@@ -1,6 +1,6 @@
 # Symbolic math
 
-Edit > Symbolic Math works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, expand in series, solve equations and systems, the determinant, inverse and eigenvalues of matrices, and the equations of motion and Hamiltonian of a Lagrangian. Results are exact fractions and roots, written back into the note.
+Edit > Symbolic Math works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, series, limits and residues, solve equations and systems, the determinant, inverse and eigenvalues of matrices, and the equations of motion and Hamiltonian of a Lagrangian. Results are exact fractions and roots, written back into the note.
 
 ## Install SymPy first
 
@@ -15,7 +15,7 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 | Factor | | Splits into factors |
 | Differentiate… | | Asks for the variable; with one variable it just works it out |
 | Integrate… | | Asks for the variable; indefinite integrals get $+ C$ |
-| Series Expansion… | | Taylor series about 0 in the variable chosen, to the third term that is not zero, with $O(\dots)$ |
+| Series Expansion… | | Asks for the variable and the point, as `0`, `1`, `i` or `\infty`; writes the Taylor or Laurent series there in powers of $z - a$, to the third term that is not zero, with $O(\dots)$ |
 | Solve… | | Solves every equation in the math together; pick the unknowns in the window and press Enter |
 | Eigenvalues and Eigenvectors | | Of the matrix in the math at the cursor |
 | Characteristic Polynomial | | Of the matrix in the math at the cursor |
@@ -28,6 +28,14 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 - After $y = …$ or $f(x) = …$, a derivative is written as $\frac{dy}{dx} = …$ or $f'(x) = …$.
 - Solve: for display math the results go in new math below; for inline math they follow in the same math after $\Rightarrow$.
 - Math with decimals gets decimal results; with only whole numbers and fractions, results are exact fractions and roots.
+
+## Limits and residues
+
+Simplify works out a limit or a residue that is written:
+
+- `\lim_{z \to 0} \frac{\sin z}{z}` gives $= 1$; `\lim_{x \to 0^{+}}` and `0^{-}` are one-sided, and `\infty` can be the point.
+- `\operatorname{Res}_{z = i} \frac{1}{z^2 + 1}` gives $= -\frac{i}{2}$.
+- At an essential singularity, as of $e^{1/z}$ at 0, SymPy may find no residue or series; Stemma says so.
 
 ## Matrices
 
@@ -42,4 +50,4 @@ Write the Lagrangian with dots for the velocities, as $L = \frac12 m l^2\dot\the
 
 ## What symbols are taken to be
 
-Every symbol is taken to be real. A symbol after $x > 0$ (in the values the formula can use, as Values to use under Settings > Math says) is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$.
+Every symbol is taken to be real. A symbol after $x > 0$ (in the values the formula can use, as Values to use under Settings > Math says) is taken to be positive, so $\sqrt{x^2}$ simplifies to $x$. In math about complex numbers (with $i$, a conjugate, a residue, $\operatorname{Log}$, or after $z \in \mathbb{C}$), $z$, $w$ and $\zeta$ are complex and $\log$ is the natural logarithm.

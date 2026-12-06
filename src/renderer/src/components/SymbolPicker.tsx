@@ -14,7 +14,16 @@ export function SymbolPicker() {
 function PickerBox({ choice }: { choice: SymbolChoice }) {
   useLocale()
   const [chosen, setChosen] = useState<string[]>(choice.chosen)
+  const [point, setPoint] = useState(choice.point ?? '')
   const form = useRef<HTMLFormElement>(null)
+  const asksPoint = choice.point !== undefined
+  // With a point to give too, a click chooses a symbol and Enter goes.
+  const goesAtOnce = !choice.multiple && !asksPoint
+  const finish = (names: string[]): void => {
+    const picked = choice.symbols.filter((name) => names.includes(name))
+    if (asksPoint) choice.done(picked, point.trim() || '0')
+    else choice.done(picked)
+  }
 
   useEffect(() => {
     // The first chosen symbol, or the first, takes the focus, so that Enter goes at once.
@@ -38,7 +47,7 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
         onMouseDown={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault()
-          if (chosen.length > 0) choice.done(choice.symbols.filter((name) => chosen.includes(name)))
+          if (chosen.length > 0) finish(chosen)
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -48,7 +57,7 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
             event.preventDefault()
             // With one to choose, Enter on a symbol chooses it.
             const name = (event.target as HTMLElement).dataset.symbol
-            if (!choice.multiple && name !== undefined) choice.done([name])
+            if (!choice.multiple && name !== undefined) finish([name])
             else form.current?.requestSubmit()
           }
         }}
@@ -64,16 +73,28 @@ function PickerBox({ choice }: { choice: SymbolChoice }) {
               aria-pressed={chosen.includes(name)}
               aria-label={symbolLatex(name)}
               onClick={() => {
-                if (choice.multiple) toggle(name)
-                else choice.done([name])
+                if (goesAtOnce) choice.done([name])
+                else toggle(name)
               }}
             >
               <Tex latex={symbolLatex(name)} />
             </button>
           ))}
         </div>
+        {asksPoint && (
+          <label className="symbol-picker-point">
+            <span>{t('symbolic.pick.point')}</span>
+            <input
+              type="text"
+              value={point}
+              spellCheck={false}
+              aria-label={t('symbolic.pick.point')}
+              onChange={(event) => setPoint(event.target.value)}
+            />
+          </label>
+        )}
         <div className="command-prompt-footer">
-          <span className="settings-hint">{t(choice.multiple ? 'symbolic.pick.hintMany' : 'symbolic.pick.hintOne')}</span>
+          <span className="settings-hint">{t(choice.multiple ? 'symbolic.pick.hintMany' : asksPoint ? 'symbolic.pick.hintPoint' : 'symbolic.pick.hintOne')}</span>
           <button type="button" onClick={() => choice.done(null)}>
             {t('dialog.cancel')}
           </button>

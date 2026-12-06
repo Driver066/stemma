@@ -9,7 +9,7 @@ import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
-import { macrosChanged, STEP_MARK } from './noteMath'
+import { BRANCH_MARK, macrosChanged, STEP_MARK } from './noteMath'
 import { isReading, selectionTouches } from './reading'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
@@ -84,7 +84,7 @@ class MathWidget extends WidgetType {
       other.frame?.className === this.frame?.className &&
       other.frame?.style === this.frame?.style &&
       other.flag?.message === this.flag?.message &&
-      other.flag?.warning === this.flag?.warning &&
+      other.flag?.level === this.flag?.level &&
       other.indent === this.indent
     )
   }
@@ -121,7 +121,7 @@ class MathWidget extends WidgetType {
       this.display ? 'cm-math-display' : 'cm-math-inline',
       this.preview ? 'cm-math-preview' : '',
       this.flag ? 'cm-math-flagged' : '',
-      this.flag?.warning ? 'cm-math-flagged-warning' : ''
+      this.flag && this.flag.level !== 'error' ? `cm-math-flagged-${this.flag.level}` : ''
     ].join(' ')
     node.innerHTML = render(this.tex, this.display)
     if (this.flag) node.title = this.flag.message
@@ -147,18 +147,23 @@ class MathWidget extends WidgetType {
 /** What a step check found in a formula: its messages, and whether they are only warnings. */
 interface Flag {
   message: string
-  warning: boolean
+  level: Level
 }
 
-/** The steps marked wrong, or as holding only for positive values, as ranges with their messages. */
-function flaggedSteps(state: EditorState): { from: number; to: number; message: string; warning: boolean }[] {
-  const flagged: { from: number; to: number; message: string; warning: boolean }[] = []
+/** The steps marked wrong, as holding only for positive values, or as differing by a branch, as ranges with their messages. */
+function flaggedSteps(state: EditorState): { from: number; to: number; message: string; level: Level }[] {
+  const flagged: { from: number; to: number; message: string; level: Level }[] = []
   forEachDiagnostic(state, (diagnostic, from, to) => {
+    if (diagnostic.markClass === BRANCH_MARK) flagged.push({ from, to, message: diagnostic.message, level: 'hint' })
     if (diagnostic.markClass !== STEP_MARK || (diagnostic.severity !== 'error' && diagnostic.severity !== 'warning')) return
-    flagged.push({ from, to, message: diagnostic.message, warning: diagnostic.severity === 'warning' })
+    flagged.push({ from, to, message: diagnostic.message, level: diagnostic.severity })
   })
   return flagged
 }
+
+/** How bad what is flagged is: the worst of the steps in a formula. */
+type Level = 'error' | 'warning' | 'hint'
+const LEVELS: readonly Level[] = ['hint', 'warning', 'error']
 
 function build(state: EditorState): DecorationSet {
   const { doc } = state
@@ -169,7 +174,7 @@ function build(state: EditorState): DecorationSet {
     if (inside.length === 0) return null
     return {
       message: [...new Set(inside.map((step) => step.message))].join('\n'),
-      warning: inside.every((step) => step.warning)
+      level: inside.map((step) => step.level).reduce((worst, level) => (LEVELS.indexOf(level) > LEVELS.indexOf(worst) ? level : worst))
     }
   }
   // True if a cursor or selection is inside the range or touches either end.
@@ -422,6 +427,12 @@ export const mathPreview: Extension = [
     '.cm-math-flagged-warning': { textDecorationColor: 'var(--icon-orange)' },
     'div.cm-math-flagged-warning, span.cm-math-display.cm-math-flagged-warning': {
       boxShadow: 'inset 3px 0 0 var(--icon-orange)'
+    },
+    // Sides that differ only by a choice of branch: a hint, not a mistake.
+    '.cm-math-flagged-hint': { textDecoration: 'underline dotted var(--text-muted)' },
+    'div.cm-math-flagged-hint, span.cm-math-display.cm-math-flagged-hint': {
+      textDecoration: 'none',
+      boxShadow: 'inset 2px 0 0 var(--text-muted)'
     },
     '.cm-math .katex-error': { color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: '0.85em' },
     '.cm-math-source, .cm-math-source span': {

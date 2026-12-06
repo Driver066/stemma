@@ -45,13 +45,15 @@ const CALLS: Record<string, (x: number) => number> = {
   cosh: Math.cosh,
   tanh: Math.tanh,
   ln: Math.log,
+  Log: Math.log,
   log: Math.log10,
   exp: Math.exp,
   abs: Math.abs,
   re: (x) => x,
   im: () => 0,
   sgn: Math.sign,
-  arg: (x) => (x > 0 ? 0 : x < 0 ? Math.PI : NaN)
+  arg: (x) => (x > 0 ? 0 : x < 0 ? Math.PI : NaN),
+  Arg: (x) => (x > 0 ? 0 : x < 0 ? Math.PI : NaN)
 }
 
 /** p/q for an exponent written as a fraction of whole numbers, so that x^{1/3} is real for x < 0. */

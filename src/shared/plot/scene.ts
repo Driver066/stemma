@@ -1,5 +1,8 @@
+import { complex } from '../check/complex'
 import { compile, PlotError } from './compile'
 import type { Compiled, Env } from './compile'
+import { complexFunction, domainColoring, gridValues } from './domain'
+import type { ComplexFunction } from './domain'
 import type { Item, LineProblem, PlotSpec } from './read'
 
 /**
@@ -16,7 +19,10 @@ export interface PlotView {
 }
 
 export type Shape =
-  | { kind: 'path'; d: string; color: string; item: number }
+  /** `thin` for the many lines of a grid. */
+  | { kind: 'path'; d: string; color: string; item: number; thin?: boolean }
+  /** A picture over the whole plot, as domain coloring is. */
+  | { kind: 'image'; href: string; item: number }
   | { kind: 'arrows'; d: string; color: string; item: number; faint?: boolean }
   | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number }
 
@@ -165,8 +171,13 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const width = options.width ?? DEFAULT_WIDTH
   const problems = [...spec.problems]
   const compiled: Compiled2[] = []
+  const complexItems: { item: Extract<Item, { kind: 'complex' }>; index: number; fn: ComplexFunction }[] = []
   spec.items.forEach((item, index) => {
     const color = PLOT_COLORS[index % PLOT_COLORS.length]
+    if (item.kind === 'complex') {
+      complexItems.push({ item, index, fn: complexFunction(item.expr, item.variable, spec.functions, env) })
+      return
+    }
     try {
       if (item.kind === 'graph' || item.kind === 'implicit') compiled.push({ item, index, color, fx: compile(item.expr, spec.functions) })
       else if (item.kind === 'flow') compiled.push({ item, index, color, fx: compile(item.rates[0], spec.functions), fy: compile(item.rates[1], spec.functions) })
@@ -182,15 +193,15 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   // A phase portrait is drawn in the plane of its two variables.
   const flowEntry = compiled.find((entry) => entry.item.kind === 'flow')
   const flow = flowEntry && { ...(flowEntry.item as Extract<Item, { kind: 'flow' }>), fx: flowEntry.fx, fy: flowEntry.fy! }
-  const horizontal = flow?.variables[0] ?? first?.variable ?? 'x'
-  const vertical = flow?.variables[1] ?? (first && graphs.every((entry) => (entry.item as typeof first).name === first.name) ? first.name : 'y')
+  let horizontal = flow?.variables[0] ?? first?.variable ?? 'x'
+  let vertical = flow?.variables[1] ?? (first && graphs.every((entry) => (entry.item as typeof first).name === first.name) ? first.name : 'y')
   const time = rangeOf(spec, 't', env)
   const orbit = (entry: Compiled2, step: (x: number, y: number) => number): [number, number][][] =>
     flow ? orbitPoints(flow, entry.fx(env), entry.fy!(env), env, time, step) : []
   const xRange = rangeOf(spec, horizontal, env) ?? (horizontal !== 'x' ? rangeOf(spec, 'x', env) : null)
   const yRange = rangeOf(spec, vertical, env) ?? (vertical !== 'y' ? rangeOf(spec, 'y', env) : null)
-  const piX = (spec.ranges.get(horizontal) ?? spec.ranges.get('x'))?.pi ?? false
-  const piY = (spec.ranges.get(vertical) ?? spec.ranges.get('y'))?.pi ?? false
+  let piX = (spec.ranges.get(horizontal) ?? spec.ranges.get('x'))?.pi ?? false
+  let piY = (spec.ranges.get(vertical) ?? spec.ranges.get('y'))?.pi ?? false
 
   const curveRange = (entry: Compiled2): [number, number] => {
     const item = entry.item as Extract<Item, { kind: 'curve' }>
@@ -198,11 +209,62 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     return restrict ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
   }
 
+  // Complex functions: domain coloring shows the z-plane, a grid the w-plane it is taken to.
+  const colored = complexItems.some((entry) => entry.item.style === 'color')
+  /** The part of the z-plane whose grid is drawn: as written for x and y, or the square around 0. */
+  const source = { re: xRange ?? ([-1, 1] as [number, number]), im: yRange ?? ([-1, 1] as [number, number]) }
+  if (complexItems.length > 0) {
+    const name = colored ? 'z' : complexItems[0].item.name
+    horizontal = `Re ${name}`
+    vertical = `Im ${name}`
+    // The ranges written are of z; a grid is shown in the w-plane.
+    if (!colored) piX = piY = false
+  }
+
   let view: PlotView
   let height: number
   if (options.view && options.height) {
     view = options.view
     height = options.height
+  } else if (complexItems.length > 0) {
+    let xs: [number, number]
+    let ys: [number, number]
+    if (colored) {
+      xs = xRange ?? (yRange ? [-(yRange[1] - yRange[0]) / 2, (yRange[1] - yRange[0]) / 2] : [-2, 2])
+      ys = yRange ?? [-(xs[1] - xs[0]) / 2, (xs[1] - xs[0]) / 2]
+    } else {
+      // Where the grid is taken, leaving out what runs off to infinity.
+      const re: number[] = []
+      const im: number[] = []
+      for (const entry of complexItems) {
+        for (let i = 0; i <= 40; i++) {
+          for (let j = 0; j <= 40; j++) {
+            const z = complex(source.re[0] + ((source.re[1] - source.re[0]) * i) / 40, source.im[0] + ((source.im[1] - source.im[0]) * j) / 40)
+            const w = entry.fn(z)
+            if (finite(w.re) && finite(w.im)) {
+              re.push(w.re)
+              im.push(w.im)
+            }
+          }
+        }
+      }
+      const spread = (values: number[]): [number, number] => {
+        if (values.length === 0) return [-2, 2]
+        values.sort((a, b) => a - b)
+        const at = (q: number): number => values[Math.round(q * (values.length - 1))]
+        return padded([at(0.02), at(0.98)], 0.08)
+      }
+      xs = spread(re)
+      ys = spread(im)
+      // Each axis to the same scale, so that right angles show as right angles.
+      const [cx, cy] = [(xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2]
+      const span = Math.max(xs[1] - xs[0], (ys[1] - ys[0]) / 1.2)
+      xs = [cx - span / 2, cx + span / 2]
+      ys = [cy - Math.max(ys[1] - ys[0], span * 0.5) / 2, cy + Math.max(ys[1] - ys[0], span * 0.5) / 2]
+    }
+    view = { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] }
+    const ratio = Math.min(1.2, Math.max(0.4, (ys[1] - ys[0]) / (xs[1] - xs[0])))
+    height = Math.round(width * ratio)
   } else {
     // What there is to show, besides graphs.
     const box = new Box()
@@ -313,6 +375,35 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const frame = { width, height }
 
   const shapes: Shape[] = []
+  for (const { item, index, fn } of complexItems) {
+    if (item.style === 'color') {
+      const columns = Math.max(60, Math.round(width / 2.5))
+      const rows = Math.max(20, Math.round((columns * height) / width))
+      shapes.push({ kind: 'image', href: domainColoring(fn, view, columns, rows), item: index })
+      continue
+    }
+    // The lines Re z = c, then Im z = c, as f takes them.
+    const lines = (along: 'im' | 're'): string => {
+      const [a, b] = source[along]
+      const across = along === 'im' ? source.re : source.im
+      return gridValues(across[0], across[1])
+        .map((c) =>
+          trace(
+            (s) => {
+              const w = fn(along === 'im' ? complex(c, s) : complex(s, c))
+              return [px(w.re), py(w.im)]
+            },
+            a,
+            b,
+            200,
+            frame
+          )
+        )
+        .join('')
+    }
+    shapes.push({ kind: 'path', d: lines('im'), color: PLOT_COLORS[0], item: index, thin: true })
+    shapes.push({ kind: 'path', d: lines('re'), color: PLOT_COLORS[1], item: index, thin: true })
+  }
   for (const entry of compiled) {
     const { item, color, index } = entry
     if (item.kind === 'graph') {
@@ -369,7 +460,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       const x = entry.fx(env)
       const y = entry.fy!(env)
       if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
-    } else {
+    } else if (item.kind === 'point') {
       const x = entry.fx(env)
       const y = entry.fy!(env)
       if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
@@ -385,7 +476,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     piX,
     piY,
     shapes,
-    legend: compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+    legend: [
+      ...complexItems.map((entry) => ({ latex: entry.item.latex, color: PLOT_COLORS[entry.index % PLOT_COLORS.length], line: entry.item.line })),
+      ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line }))
+    ].sort((a, b) => a.line - b.line),
     problems
   }
 }

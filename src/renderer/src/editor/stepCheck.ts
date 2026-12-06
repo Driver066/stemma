@@ -7,7 +7,7 @@ import type { SyntaxNode } from '@lezer/common'
 import { scoped } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
 import { checkMath } from '../../../shared/check/steps'
-import type { Finding, MathItem, Sample, Skipped, StepCache } from '../../../shared/check/steps'
+import type { Finding, MathItem, Sample, SampleValue, Skipped, StepCache } from '../../../shared/check/steps'
 import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
 import type { Dimension } from '../../../shared/formulas/units'
@@ -16,7 +16,7 @@ import { plainName } from '../../../shared/plot/svg'
 import { macrosVersion } from '../../../shared/mathMacros'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
-import { calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
+import { BRANCH_MARK, calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
 /**
  * Marks the steps of a note's working that look wrong, as found by
@@ -33,8 +33,12 @@ function shortNumber(value: number): string {
   return text.includes('e') ? text.replace(/\.?0+e/, 'e') : text.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 }
 
-function shortValue(value: number | number[]): string {
-  return Array.isArray(value) ? `(${value.map(shortNumber).join(', ')})` : shortNumber(value)
+function shortValue(value: SampleValue): string {
+  if (Array.isArray(value)) return `(${value.map(shortNumber).join(', ')})`
+  if (typeof value === 'number') return shortNumber(value)
+  // A complex number, as 1.2 − 0.5i.
+  if (value.re === 0) return `${shortNumber(value.im)}i`
+  return `${shortNumber(value.re)} ${value.im < 0 ? '−' : '+'} ${shortNumber(Math.abs(value.im))}i`
 }
 
 function valuesText(sample: Sample): string {
@@ -189,6 +193,8 @@ export function diagnosticOf(finding: Finding): Diagnostic {
         message: t('steps.definition', { symbol: plainName(finding.symbol) }),
         actions: [definitionAction()]
       }
+    case 'branch':
+      return { ...base, markClass: BRANCH_MARK, severity: 'hint', message: t('steps.branch'), actions: [ignoreAction()] }
   }
 }
 

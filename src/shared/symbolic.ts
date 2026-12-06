@@ -1,4 +1,5 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
+import { aboutComplexNumbers } from './check/steps'
 import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
 import type { Place } from './check/scope'
@@ -34,8 +35,12 @@ export interface SymbolicRequest {
   /** The variable to differentiate or integrate by, the unknowns to solve for, the variable of a characteristic polynomial. */
   vars?: Tree[]
   order?: number
-  /** Symbols known to be positive; the others are real. */
+  /** Symbols known to be positive; the others are real, but for those in `complex`. */
   positive?: string[]
+  /** Symbols that are complex numbers, as z in complex analysis. */
+  complex?: string[]
+  /** The point a series is taken about. */
+  point?: Tree
   /**
    * The generalized coordinates of a Lagrangian: each with its dot, its two dots, and any other spelling of its dot
    * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time.
@@ -89,6 +94,8 @@ const isPlaceholder = (name: string): boolean => /^\\Xi_\{99\d\d\}$/.test(name.r
 
 /** Reads LaTeX math, matrices too. Throws a ParseError for what it does not understand. */
 export function readSymbolic(latex: string): SymbolicMath {
+  const around = limitOrResidue(latex)
+  if (around) return around
   const matrices: Tree[] = []
   let text = latex.replace(MATRIX, (_, kind: string, body: string) => {
     const rows = body
@@ -144,6 +151,78 @@ export function readSymbolic(latex: string): SymbolicMath {
   const opaque = symbols.find((name) => name.startsWith('\\operatorname'))
   if (opaque) throw new ParseError('unknown function', opaque.replace(/\s+/g, ' ').split(' ')[0])
   return { sides: swapped, relations, symbols }
+}
+
+/** `\lim_{` before `z \to a}` and what it is the limit of; `a` may be `0^{+}` or `\infty`. */
+const LIMIT = /^\s*\\lim\s*(?:\\limits\s*)?_\s*\{/
+/** `\operatorname{Res}_{` before `z = a}` and what it is the residue of. */
+const RESIDUE = /^\s*\\(?:operatorname\s*\*?|mathrm)\s*\{\s*Res\s*\}\s*(?:\\limits\s*)?_\s*\{/
+
+/** Where the group that opens at `open` closes, or -1. */
+function closing(text: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return i
+  }
+  return -1
+}
+
+/** A point to take a limit or a series at: a number or expression, or ±∞; a side for one-sided limits. */
+export function readPoint(text: string): { point: Tree; side?: '+' | '-' } {
+  let written = text.trim()
+  let side: '+' | '-' | undefined
+  const sided = /\^\s*\{?\s*([+-])\s*\}?\s*$/.exec(written)
+  if (sided) {
+    side = sided[1] as '+' | '-'
+    written = written.slice(0, sided.index).trim()
+  }
+  const infinity = /^([+-]?)\s*\\infty$/.exec(written)
+  if (infinity) return { point: { kind: 'infinity', sign: infinity[1] === '-' ? -1 : 1 }, ...(side ? { side } : {}) }
+  const read = readSymbolic(written)
+  if (read.sides.length !== 1) throw new ParseError('point', written)
+  return { point: read.sides[0], ...(side ? { side } : {}) }
+}
+
+/** `\lim_{z \to a} f` or `\operatorname{Res}_{z = a} f` read as one tree, or null when the math is neither. */
+function limitOrResidue(latex: string): SymbolicMath | null {
+  const limit = LIMIT.exec(latex)
+  const residue = limit ? null : RESIDUE.exec(latex)
+  const match = limit ?? residue
+  if (!match) return null
+  const open = match[0].length - 1
+  const close = closing(latex, open)
+  if (close === -1) throw new ParseError('limit', latex.trim())
+  const under = latex.slice(open + 1, close)
+  const split = limit ? /\\to(?![a-zA-Z])|\\rightarrow(?![a-zA-Z])/.exec(under) : /=/.exec(under)
+  if (!split) throw new ParseError('limit', under.trim())
+  const variable = parseRelation(under.slice(0, split.index).trim()).sides
+  if (variable.length !== 1 || variable[0].kind !== 'symbol') throw new ParseError('variable', under.slice(0, split.index).trim())
+  const { point, side } = readPoint(under.slice(split.index + split[0].length))
+  const rest = latex.slice(close + 1)
+  const of = readSymbolic(rest)
+  if (of.sides.length !== 1 || of.relations.length > 0) throw new ParseError('limit', rest.trim())
+  const name = variable[0].name
+  const by: Tree = { kind: 'symbol', name }
+  const tree: Tree = limit
+    ? { kind: 'limit', of: of.sides[0], by, to: point, ...(side ? { side } : {}) }
+    : { kind: 'residue', of: of.sides[0], by, at: point }
+  const symbols = of.symbols.filter((each) => each !== name)
+  return { sides: [tree], relations: [], symbols }
+}
+
+/** The symbols that are complex numbers in complex analysis: z, w and ζ, with a subscript or not. */
+export function complexSymbols(symbols: readonly string[]): string[] {
+  return symbols.filter((name) => /^(?:z|w|\\zeta)(?: _ .*)?$/.test(name))
+}
+
+/**
+ * Whether the math at `pos`, `whole`, works with complex numbers: it, or
+ * math it can use (see `visibleBefore`), names ℂ, has i, a conjugate, a
+ * residue, `\operatorname{Log}` or `\arg`.
+ */
+export function complexAt(items: readonly MathItem[], pos: number, whole: string, place?: Place): boolean {
+  return aboutComplexNumbers(whole) || visibleBefore(items, pos, place).some((item) => aboutComplexNumbers(item.latex))
 }
 
 function isExpr(value: unknown): value is Expr {

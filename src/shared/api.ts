@@ -131,6 +131,7 @@ export type MenuCommand =
   | 'symbolic-factor'
   | 'symbolic-diff'
   | 'symbolic-integrate'
+  | 'symbolic-series'
   | 'symbolic-solve'
   | 'symbolic-eigen'
   | 'symbolic-charpoly'
