@@ -31,7 +31,8 @@ export function plotAtCursor(state: EditorState): { change: TransactionSpec | nu
   const whole = state.sliceDoc(math.from, math.to).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n')
   const source = plotSourceFromMath(whole)
   if (source === null) return { change: null, problem: 'nothing' }
-  const line = state.doc.lineAt(math.display ? math.outerTo : pos)
+  // After the formula's closing dollars, which may be lines below the cursor.
+  const line = state.doc.lineAt(math.outerTo)
   const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null
   const after = next && next.text.trim() !== '' ? '\n' : ''
   const text = `\n\n\`\`\`plot\n${source}\n\`\`\`${after}`

@@ -46,6 +46,10 @@ describe('reading a plot block', () => {
     expect(spec.items).toHaveLength(1)
   })
 
+  it('keeps \\vec for a field that is the same everywhere', () => {
+    expect(kinds('\\vec F = (1, 0)\nG = (1, 0)\n\\vec E = (a, 0)\na = 1')).toEqual(['field', 'point', 'field'])
+  })
+
   it('recognizes ```plot fences', () => {
     expect(isPlotFence('plot')).toBe(true)
     expect(isPlotFence(' Plot {width=3}')).toBe(true)
@@ -115,6 +119,18 @@ describe('drawing a plot', () => {
     expect(plainName('\\theta')).toBe('θ')
     expect(plainName('v _ { 0 }')).toBe('v₀')
     expect(plainName('x _ { max }')).toBe('x_max')
+  })
+
+  it('gives a lone point room around it, and never counts ticks without end', () => {
+    const scene = buildScene(readPlot('P = (3000000, 3000000)'))
+    expect(scene.view.x1 - scene.view.x0).toBeGreaterThan(1)
+    expect(sceneSvg(scene)).toContain('<circle')
+    expect(ticks(1.5e16, 1.5e16 + 10, 5)).toEqual([])
+  })
+
+  it('takes odd roots of negative numbers in lowest terms', () => {
+    const shape = buildScene(readPlot('y = x^{2/6}\nx \\in [-8, -1]\ny \\in [-5, 0]')).shapes[0]
+    expect(shape.kind === 'path' && shape.d.length).toBeGreaterThan(20)
   })
 
   it('makes an SVG of the scene', () => {

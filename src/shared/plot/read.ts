@@ -389,10 +389,12 @@ export function readPlot(source: string): PlotSpec {
         const [first, second] = both.map((part) => parseExpr(part, functionNames))
         const free = [...new Set([...unknownIn(first, new Set()), ...unknownIn(second, new Set())])]
         const plane = free.filter((symbol) => symbol === 'x' || symbol === 'y')
-        if (free.length === 0) {
+        const field = assignment !== null && /\\vec/.test(assignment.left)
+        if (free.length === 0 && !field) {
           const label = leftName !== null && assignment ? assignment.left.trim().replace(/^\\vec\s*/, '') : null
           spec.items.push({ kind: 'point', line, latex, x: first, y: second, label })
         } else if (plane.length === free.length) {
+          // A field, uniform when it uses neither x nor y, as \vec F = (1, 0).
           spec.items.push({ kind: 'field', line, latex, x: first, y: second })
         } else if (free.length === 1) {
           spec.items.push({ kind: 'curve', line, latex, x: first, y: second, variable: free[0], polar: false, restrict: restriction() })

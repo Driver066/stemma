@@ -73,15 +73,21 @@ export function ticks(from: number, to: number, count: number, pi = false): Tick
     const [n, d] = steps.find(([a, b]) => a / b >= raw) ?? steps[steps.length - 1]
     if (raw <= 20) {
       const step = (n / d) * Math.PI
-      for (let k = Math.ceil(from / step - 1e-9); k * step <= to + 1e-9; k++) out.push({ value: k * step, label: piLabel((k * n) / d, d) })
+      for (const k of indices(from, to, step)) out.push({ value: k * step, label: piLabel((k * n) / d, d) })
       return out
     }
   }
   const step = niceStep(span, count)
-  for (let k = Math.ceil(from / step - 1e-9); k * step <= to + step * 1e-9; k++) {
-    const value = k * step
-    out.push({ value, label: tickLabel(value, step) })
-  }
+  for (const k of indices(from, to, step)) out.push({ value: k * step, label: tickLabel(k * step, step) })
+  return out
+}
+
+/** The multiples of `step` from `from` to `to`, at most a few hundred; none where a double cannot count them apart. */
+function indices(from: number, to: number, step: number): number[] {
+  const first = Math.ceil(from / step - 1e-9)
+  if (!Number.isFinite(first) || !(step > 0) || Math.abs(first) > 1e12) return []
+  const out: number[] = []
+  for (let i = 0; i < 400 && (first + i) * step <= to + step * 1e-9; i++) out.push(first + i)
   return out
 }
 

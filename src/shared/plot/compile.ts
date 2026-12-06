@@ -58,9 +58,18 @@ function fraction(expr: Expr): [number, number] | null {
   }
   if (expr.kind === 'number' && Number.isInteger(expr.value)) return [expr.value, 1]
   if (expr.kind === 'divide' && expr.left.kind === 'number' && expr.right.kind === 'number') {
-    if (Number.isInteger(expr.left.value) && Number.isInteger(expr.right.value) && expr.right.value !== 0) return [expr.left.value, expr.right.value]
+    const [p, q] = [expr.left.value, expr.right.value]
+    if (Number.isInteger(p) && Number.isInteger(q) && q !== 0) {
+      // In lowest terms: x^{2/6} is the cube root of x², real for x < 0.
+      const divisor = gcd(Math.abs(p), Math.abs(q))
+      return [(p / divisor) * Math.sign(q), Math.abs(q) / divisor]
+    }
   }
   return null
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b)
 }
 
 /** 5-point Gauss–Legendre on 24 pieces: smooth integrands come out exact enough to draw. */

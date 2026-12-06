@@ -258,8 +258,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       let xs = xRange
       let ys = yRange
       if (!xs && !ys) {
-        const wide = content ? Math.max(content.x1 - content.x0, 1e-9) * 1.2 : 20
-        const tall = content ? Math.max(content.y1 - content.y0, 1e-9) * 1.2 : 20 * GOLDEN
+        // A point alone, or points on a line, still get room around them.
+        const least = Math.max(2, Math.abs(center[0]) * 0.2, Math.abs(center[1]) * 0.2)
+        const wide = content ? Math.max(content.x1 - content.x0, least) * 1.2 : 20
+        const tall = content ? Math.max(content.y1 - content.y0, least * GOLDEN) * 1.2 : 20 * GOLDEN
         const ratio = Math.min(1, Math.max(0.5, tall / wide))
         const [spanX, spanY] = tall / wide > ratio ? [tall / ratio, tall] : [wide, wide * ratio]
         xs = [center[0] - spanX / 2, center[0] + spanX / 2]

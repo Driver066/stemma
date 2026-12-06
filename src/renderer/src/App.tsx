@@ -450,7 +450,8 @@ export function App() {
           }
           case 'plot-math': {
             const path = workspaceRef.current?.activeFile()
-            if (!path) break
+            // A plot block belongs in a note, never in code.
+            if (!path || fileKind(path) !== 'markdown') break
             editDocument(path, (state) => {
               const { change, problem } = plotAtCursor(state)
               if (problem) setNotice(t('plot.nothing'))

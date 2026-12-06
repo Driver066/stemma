@@ -88,12 +88,30 @@ function tex(latex: string): string {
 }
 
 /** What is kept of a picture while it is shown again: where it was moved and zoomed to. */
-const moved = new Map<string, { view: PlotView; height: number }>()
+type Place = { view: PlotView; height: number }
+const places = new WeakMap<EditorView, Map<string, Place>>()
 
-function remember(key: string, place: { view: PlotView; height: number }): void {
-  moved.delete(key)
-  moved.set(key, place)
-  if (moved.size > 50) moved.delete(moved.keys().next().value as string)
+/** The places of the pictures of one editor, so that another note's plots never take them. */
+function placesOf(view: EditorView): Map<string, Place> {
+  let found = places.get(view)
+  if (!found) places.set(view, (found = new Map()))
+  return found
+}
+
+/** A plot's source without the values of its sliders, which change while it stays where it was moved. */
+function placeKey(source: string, spec: PlotSpec): string {
+  const lines = source.split('\n')
+  for (const param of [...spec.params].sort((a, b) => b.valueFrom - a.valueFrom)) {
+    const line = lines[param.line]
+    if (line !== undefined) lines[param.line] = line.slice(0, param.valueFrom) + '#' + line.slice(param.valueTo)
+  }
+  return lines.join('\n')
+}
+
+function remember(remembered: Map<string, Place>, key: string, place: Place): void {
+  remembered.delete(key)
+  remembered.set(key, place)
+  if (remembered.size > 50) remembered.delete(remembered.keys().next().value as string)
 }
 
 class PlotWidget extends WidgetType {
@@ -130,8 +148,9 @@ class PlotWidget extends WidgetType {
     root.replaceChildren()
     const spec = readPlot(this.block.source)
     const values: Record<string, number> = {}
-    const key = this.block.source.replace(/-?\d*\.?\d+/g, '#')
-    let place = moved.get(key) ?? null
+    const key = placeKey(this.block.source, spec)
+    const remembered = placesOf(view)
+    let place = remembered.get(key) ?? null
 
     const figure = document.createElement('div')
     figure.className = 'cm-plot-figure'
@@ -174,7 +193,7 @@ class PlotWidget extends WidgetType {
       const dx = ((event.clientX - drag.x) * scale * (drag.view.x1 - drag.view.x0)) / scene.width
       const dy = ((event.clientY - drag.y) * scale * (drag.view.y1 - drag.view.y0)) / scene.height
       place = { view: { x0: drag.view.x0 - dx, x1: drag.view.x1 - dx, y0: drag.view.y0 + dy, y1: drag.view.y1 + dy }, height: scene.height }
-      remember(key, place)
+      remember(remembered, key, place)
       reset.hidden = false
       draw()
     })
@@ -204,7 +223,7 @@ class PlotWidget extends WidgetType {
           view: { x0: cx - (cx - v.x0) * factor, x1: cx + (v.x1 - cx) * factor, y0: cy - (cy - v.y0) * factor, y1: cy + (v.y1 - cy) * factor },
           height: scene.height
         }
-        remember(key, place)
+        remember(remembered, key, place)
         reset.hidden = false
         draw()
       },
@@ -212,7 +231,7 @@ class PlotWidget extends WidgetType {
     )
     reset.addEventListener('click', () => {
       place = null
-      moved.delete(key)
+      remembered.delete(key)
       reset.hidden = true
       draw()
     })
@@ -287,15 +306,17 @@ class PlotWidget extends WidgetType {
           return
         }
         play.textContent = '❚❚'
+        // Kept apart from the slider, which rounds to its step: small moves would be lost.
+        let value = values[param.name] ?? param.value
         let last = performance.now()
         const tick = (now: number): void => {
           if (!play.isConnected) return
           // A sweep of the range takes four seconds, then starts again.
-          let value = Number(input.value) + ((param.max - param.min) * (now - last)) / 4000
+          value += ((param.max - param.min) * (now - last)) / 4000
           if (value > param.max) value = param.min
           last = now
           input.value = String(value)
-          set(Number(input.value))
+          set(value)
           frame = requestAnimationFrame(tick)
         }
         frame = requestAnimationFrame(tick)
