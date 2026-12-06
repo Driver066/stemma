@@ -56,6 +56,11 @@ function fromPlace(value: number, place: number): Significance {
   return { figures: Math.max(1, magnitude(value) - place + 1), place }
 }
 
+/** A value's significance when it keeps so many figures. */
+export function withFigures(value: number, figures: number): Significance {
+  return fromFigures(value, figures)
+}
+
 function fromFigures(value: number, figures: number): Significance {
   if (figures === Infinity) return EXACT
   return { figures, place: magnitude(value) - figures + 1 }
@@ -194,7 +199,8 @@ export function formatUncertain(value: number, uncertainty: number): { text: str
   const exponent = magnitude(value === 0 ? uncertainty : value)
   const shift = exponent < -3 || exponent >= 6 ? exponent : 0
   const decimals = Math.max(0, shift - place)
-  const show = (number: number): string => (number / 10 ** shift).toFixed(decimals)
+  // Both are rounded to the uncertainty's last figure, which may be left of the point: 24800 ± 500.
+  const show = (number: number): string => ((Math.round(number / 10 ** place) * 10 ** place) / 10 ** shift).toFixed(decimals)
   const pair = `${show(value)} \\pm ${show(uncertainty)}`
   return shift === 0 ? { text: pair, grouped: false } : { text: `\\left(${pair}\\right) \\times 10^{${shift}}`, grouped: true }
 }

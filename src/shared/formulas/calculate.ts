@@ -7,7 +7,7 @@ import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
 import { splitMath } from '../check/structure'
-import { formatSignificant, formatUncertain, leastFigures, significanceOf } from './significance'
+import { formatSignificant, formatUncertain, leastFigures, significanceOf, withFigures } from './significance'
 import type { Significance } from './significance'
 
 /**
@@ -202,7 +202,9 @@ export function writtenUnits(expr: Expr, found: WrittenUnit[] = []): WrittenUnit
 function poweredUnit(base: Expr, power: number): WrittenUnit | null {
   const inner = unitGroup(base)
   if (!inner) return null
-  return { latex: `${inner.latex}^{${power}}`, factor: inner.factor ** power, dimension: inner.dimension.map((value) => value * power) }
+  // A compound unit is grouped, so that the power is of all of it: (g/mol)² and not g/mol².
+  const compound = base.kind === 'multiply' || base.kind === 'divide'
+  return { latex: compound ? `\\left(${inner.latex}\\right)^{${power}}` : `${inner.latex}^{${power}}`, factor: inner.factor ** power, dimension: inner.dimension.map((value) => value * power) }
 }
 
 /** An expression made of units alone, as one unit; null otherwise. */
@@ -243,10 +245,17 @@ export function splitUncertainty(latex: string): { value: string; uncertainty: s
   const unit = UNIT_AT_END.exec(right)
   const unitText = unit ? unit[0] : ''
   if (unit) right = right.slice(0, unit.index).trim()
+  // A power of ten shared by both, as `\left(1.23 \pm 0.04\right) \times 10^{-3}`, goes on each.
+  let power = ''
+  const shared = /^(\\left\s*\(.*\\right\s*\)|\(.*\))\s*(\\times|\\cdot)\s*(10\s*\^\s*(?:\{[^{}]*\}|-?\d))$/s.exec(right)
+  if (shared) {
+    right = shared[1]
+    power = ` ${shared[2]} ${shared[3]}`
+  }
   right = right.replace(/^\\left\s*\(\s*(.*?)\s*\\right\s*\)$/s, '$1').replace(/^\(\s*(.*?)\s*\)$/s, '$1')
   const parts = right.split('\\pm')
   if (parts.length !== 2) return null
-  return { value: `${match[1]} ${parts[0].trim()}${unitText}`, uncertainty: `${parts[1].trim()}${unitText}` }
+  return { value: `${match[1]} ${parts[0].trim()}${power}${unitText}`, uncertainty: `${parts[1].trim()}${power}${unitText}` }
 }
 
 /** Relations that give a symbol the value on their other side. */
@@ -353,13 +362,19 @@ export function quantitiesIn(math: readonly string[]): Known {
             if (!(error instanceof DimensionError)) throw error
           }
         }
-        significance.set(name, significanceOf(side, values, significance))
+        let counted = significanceOf(side, values, significance)
         // Units of the values it was worked out from count as its own: `m = n M` with M in g/mol is in grams.
         writtenAs.set(name, [...symbolsIn(side).flatMap((used) => writtenAs.get(used) ?? []), ...writtenUnits(side)])
-        const spread = split ? uncertaintyOf(split.uncertainty, values) : propagate(side, values, uncertainty)
+        let spread = split ? uncertaintyOf(split.uncertainty, values) : propagate(side, values, uncertainty)
         // A value without a unit is in the unit given alone, as `E = 2` after `[E] = \mathrm{eV}`.
         const alone = declared.get(name)
-        if (alone && !hasUnit(side, units)) value *= alone.scale
+        if (alone && !hasUnit(side, units)) {
+          // The uncertainty is in the same unit, and the last figure moves with the value.
+          value *= alone.scale
+          if (split) spread *= alone.scale
+          if (Number.isFinite(counted.figures)) counted = withFigures(value, counted.figures)
+        }
+        significance.set(name, counted)
         values.set(name, value)
         // Worked out from values with an uncertainty, a value has one too.
         if (spread > 0) uncertainty.set(name, spread)

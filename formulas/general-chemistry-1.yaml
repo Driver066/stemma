@@ -239,7 +239,7 @@ formulas:
     aliases: [Bohr model, 玻尔模型, Rydberg, 里德伯公式, emission spectrum, 发射光谱]
     forms:
       - latex: E_{n} = -\frac{R_{H}}{n^{2}}
-      - latex: \Delta E = R_{H}\left(\frac{1}{n_{i}^{2}} - \frac{1}{n_{f}^{2}}\right)
+      - latex: \Delta E = R_{H}\left(\frac{1}{n_{f}^{2}} - \frac{1}{n_{i}^{2}}\right)
         label: { en: energy given out, zh: 放出的能量 }
     symbols:
       E_{n}: energy of level n | 第 n 能级的能量 [J]

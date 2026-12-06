@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
+import { evaluateMath, quantitiesIn, splitUncertainty } from '../../src/shared/formulas/calculate'
 import { formatSignificant, formatUncertain, writtenSignificance } from '../../src/shared/formulas/significance'
 import { countsSignificantFigures, sigfigsChange } from '../../src/shared/chemistry/sigfigs'
 import { readIce, readAmount, reactionTerms } from '../../src/shared/chemistry/ice'
@@ -27,6 +27,7 @@ describe('significant figures', () => {
     expect(formatSignificant(1.8e-5, 2)).toBe('1.8 \\times 10^{-5}')
     expect(formatUncertain(2.4812, 0.0523).text).toBe('2.48 \\pm 0.05')
     expect(formatUncertain(2.4812, 0.0153).text).toBe('2.481 \\pm 0.015')
+    expect(formatUncertain(24812, 523).text).toBe('24800 \\pm 500')
   })
 
   test('keeps as many figures as chemistry courses count', () => {
@@ -40,6 +41,27 @@ describe('significant figures', () => {
 
   test('gives results in the units the note wrote, not kilograms', () => {
     expect(sig('m \\cdot 2 =', ['m = 1500\\,\\mathrm{g}'])).toBe('3.0 \\times 10^{3}\\,\\mathrm{g}')
+  })
+
+  test('keeps a compound unit together under a power', () => {
+    expect(sig('2 (\\mathrm{g}/\\mathrm{mol})^{2} =')).toBe('2\\,\\left(\\mathrm{g}/\\mathrm{mol}\\right)^{2}')
+  })
+
+  test('reads back an uncertainty written with a shared power of ten', () => {
+    expect(splitUncertainty('x = \\left(1.23 \\pm 0.04\\right) \\times 10^{-3}\\,\\mathrm{g}')).toEqual({
+      value: 'x = 1.23 \\times 10^{-3}\\,\\mathrm{g}',
+      uncertainty: '0.04 \\times 10^{-3}\\,\\mathrm{g}'
+    })
+    const known = quantitiesIn(['x = \\left(1.23 \\pm 0.04\\right) \\times 10^{-3}\\,\\mathrm{g}'])
+    expect(known.values.get('x')).toBeCloseTo(1.23e-6, 12)
+    expect(known.uncertainty?.get('x')).toBeCloseTo(4e-8, 12)
+  })
+
+  test('scales an uncertainty by a unit given alone', () => {
+    const known = quantitiesIn(['[x] = \\mathrm{g}', 'x = 2.50 \\pm 0.02'])
+    expect(known.values.get('x')).toBeCloseTo(0.0025, 9)
+    expect(known.uncertainty?.get('x')).toBeCloseTo(2e-5, 9)
+    expect(known.significance?.get('x')?.figures).toBe(3)
   })
 
   test('carries an uncertainty written with \\pm through', () => {
