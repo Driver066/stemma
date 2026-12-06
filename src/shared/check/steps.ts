@@ -120,6 +120,11 @@ const QUICK = { quick: true }
 interface Fact {
   expr: Expr
   param?: string
+  /**
+   * Given as `x \approx 9.8`: how closely the number holds, relative to it.
+   * Steps that use it hold only as closely.
+   */
+  approx?: number
 }
 
 const SAMPLES = 8
@@ -224,10 +229,30 @@ function writtenDigits(texts: readonly string[]): number | null {
   return fewest
 }
 
-function tolerance(texts: readonly string[], approx: boolean): number {
+/**
+ * How closely a step holds: as its numbers are written, or as an
+ * approximation, or as the approximate values it uses (`carried`, the
+ * loosest of them), which a power such as x^2 or x^3 makes looser.
+ */
+function tolerance(texts: readonly string[], approx: boolean, carried = 0): number {
   const digits = writtenDigits(texts)
   const written = digits === null ? 0 : 0.6 * 10 ** (1 - digits)
+  if (carried > 0) return Math.max(5e-3, 2 * written, 3 * carried)
   return approx ? Math.max(5e-3, 2 * written) : Math.max(1e-7, written)
+}
+
+/**
+ * How closely a number written as `9.8` or `300` holds, relative to it:
+ * half its last digit, with the zeros that end a whole number not counted.
+ * Of `9.8 \times 10^{3}`, the 9.8 tells.
+ */
+function precisionOf(text: string): number {
+  const match = /\d*\.\d+|\d+/.exec(text)
+  const value = match ? Number(match[0]) : 0
+  if (!match || !(value > 0)) return 5e-3
+  const [whole, decimals] = match[0].split('.')
+  const step = decimals !== undefined ? 10 ** -decimals.length : 10 ** (/0*$/.exec(whole)?.[0].length ?? 0)
+  return (0.5 * step) / value
 }
 
 function size(value: Value): number {
@@ -579,6 +604,26 @@ function freeSymbols(knowledge: Knowledge, ...exprs: Expr[]): Set<string> {
 }
 
 /**
+ * How closely the values given as `x \approx 9.8` that `exprs` use hold,
+ * themselves or through the facts they use: the loosest of them, or 0.
+ */
+function approximated(knowledge: Knowledge, ...exprs: Expr[]): number {
+  const seen = new Set<string>()
+  const pending = exprs.flatMap((expr) => symbolsIn(expr))
+  let loosest = 0
+  while (pending.length > 0) {
+    const name = pending.pop() as string
+    if (seen.has(name)) continue
+    seen.add(name)
+    const fact = knowledge.facts.get(name)
+    if (!fact || fact.param !== undefined) continue
+    if (fact.approx) loosest = Math.max(loosest, fact.approx)
+    pending.push(...symbolsIn(fact.expr))
+  }
+  return loosest
+}
+
+/**
  * Whether going from `before` to `after` brings in or drops symbols that no
  * earlier equation ties to the rest, as `z = br = r/a`: the step leans on
  * something the note says in words, and cannot be checked.
@@ -707,10 +752,12 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
     // It may still read with some symbols as functions.
     applicable.clear()
   }
-  const tol = tolerance(sideTexts(left, right), relation === '\\approx')
   // The sides as they read without functions: what each stands on.
   let plainLeft = readSide(left.text, new Set(), () => {})
   let plainRight = readSide(right.text, new Set(), () => {})
+  // As closely as its numbers are written, and the approximate values it uses hold.
+  const plain = [plainLeft, plainRight].filter((side): side is Expr => side !== null)
+  const tol = tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
   // Derivatives are worked out first: a step stands on what is left once they are.
   let resolve = (expr: Expr): Expr => expr
   if ((plainLeft && hasDerivative(plainLeft)) || (plainRight && hasDerivative(plainRight))) {
@@ -1024,7 +1071,8 @@ function symbolNames(text: string): string[] | null {
 function factOf(statement: Statement): { name: string; fact: Fact; definition: boolean } | null {
   if (statement.continues || statement.sides.length < 2) return null
   const relation = statement.relations[0]
-  if (relation !== '=' && relation !== ':=') return null
+  if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
+  const approx = relation === '\\approx'
   let candidate: string | null = null
   const lhs = readSide(statement.sides[0].text, new Set(), (name) => {
     candidate = name
@@ -1049,6 +1097,11 @@ function factOf(statement: Statement): { name: string; fact: Fact; definition: b
     if (!expr) continue
     if (param === undefined && symbolsIn(expr).includes(name)) continue
     if (param !== undefined && JSON.stringify(expr).includes(`"fn":${JSON.stringify(name)}`)) continue
+    // Only a number is taken from `\approx`: `\sin\theta \approx \theta` holds when something is small.
+    if (approx) {
+      if (param !== undefined || symbolsIn(expr).length > 0) return null
+      return { name, fact: { expr, approx: precisionOf(statement.sides[i].text) }, definition: false }
+    }
     return { name, fact: { expr, param }, definition: relation === ':=' }
   }
   return null

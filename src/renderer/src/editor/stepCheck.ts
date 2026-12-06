@@ -4,6 +4,8 @@ import type { Action, Diagnostic } from '@codemirror/lint'
 import type { EditorState, Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { scoped } from '../../../shared/check/scope'
+import type { ValueScope } from '../../../shared/check/scope'
 import { checkMath } from '../../../shared/check/steps'
 import type { Finding, MathItem, Sample, Skipped, StepCache } from '../../../shared/check/steps'
 import { checkUnits, unitLabel } from '../../../shared/check/units'
@@ -315,13 +317,24 @@ async function confirmed(findings: Finding[], items: readonly MathItem[]): Promi
   return findings.filter((finding) => !(finding.kind === 'unequal' && exact.get(keys.get(finding) ?? '') === true))
 }
 
-/** The step marks for notes, while `enabled()` says so. */
-export function stepCheck(enabled: () => boolean): Extension {
+/** What the checks do, read again each time they run. */
+export interface StepCheckOptions {
+  steps: boolean
+  units: boolean
+  scope: ValueScope
+}
+
+/** The step and unit marks for notes, as `options()` says. */
+export function stepCheck(options: () => StepCheckOptions): Extension {
   let last: Checked | null = null
   return linter(
     async (view) => {
-      if (!enabled()) return []
-      const items = mathItems(view.state)
+      const { steps, units, scope } = options()
+      if (!steps && !units) return []
+      const items = scoped(mathItems(view.state), scope)
+      // Units are quick to check: they are checked every time.
+      const unitMarks = units ? checkUnits(items).map(unitDiagnosticOf) : []
+      if (!steps) return unitMarks
       // The user's own commands change what math reads as.
       const key = `${macrosVersion()}\u0001${keyOf(items)}`
       let findings: Finding[]
@@ -335,12 +348,10 @@ export function stepCheck(enabled: () => boolean): Extension {
         findings = checkMath(items, cache, skipped)
       }
       last = { key, items, findings, skipped }
-      // Units are quick to check: they are checked every time.
-      const units = checkUnits(items).map(unitDiagnosticOf)
       // A step that was passed over says why, where no mark says more.
       const marked = (from: number, to: number): boolean => findings.some((finding) => finding.from < to && from < finding.to)
       const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)
-      return [...(await confirmed(findings, items)).map(diagnosticOf), ...units, ...notes]
+      return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks, ...notes]
     },
     { delay: 600 }
   )

@@ -45,6 +45,10 @@ Edit > Evaluate Math (Cmd/Ctrl+Shift+E) works out the math before the cursor, wi
 2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. With the cursor at the end of a whole equation, it checks that both sides are equal and that their units agree.
 
+Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
+
+Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule.
+
 It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
 
 ## See also

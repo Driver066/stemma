@@ -31,6 +31,8 @@ describe('normalizeSettings', () => {
       mathSnippets: false,
       checkSteps: false,
       mathMacros: '\\DeclareMathOperator{\\Hom}{Hom}',
+      checkUnits: false,
+      valueScope: 'file',
       checkChemistry: false,
       codeCompletion: false,
       builtInSnippets: false,
@@ -77,6 +79,18 @@ describe('normalizeSettings', () => {
     expect(settings.texExportProfiles[1].id).toBe('article')
     expect(settings.texExportProfile).toBe('a')
     expect(normalizeSettings({ texExportProfiles: [] }).texExportProfiles).toEqual(DEFAULT_TEX_PROFILES)
+  })
+
+  it('turns the unit check off with the step check for settings stored before it had its own switch', () => {
+    expect(normalizeSettings({ checkSteps: false }).checkUnits).toBe(false)
+    expect(normalizeSettings({ checkSteps: false, checkUnits: true }).checkUnits).toBe(true)
+    expect(normalizeSettings({}).checkUnits).toBe(true)
+  })
+
+  it('takes values from a section unless the whole file is chosen', () => {
+    expect(normalizeSettings({}).valueScope).toBe('section')
+    expect(normalizeSettings({ valueScope: 'file' }).valueScope).toBe('file')
+    expect(normalizeSettings({ valueScope: 'chapter' }).valueScope).toBe('section')
   })
 
   it('falls back to arrows for an unknown vector notation', () => {

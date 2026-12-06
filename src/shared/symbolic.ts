@@ -1,5 +1,7 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import type { MathItem } from './check/steps'
+import { visibleBefore } from './check/scope'
+import type { Place } from './check/scope'
 import type { Expr } from './formulas/expression'
 
 /**
@@ -202,18 +204,13 @@ export function tidyLatex(latex: string): string {
 }
 
 /**
- * The symbols said to be positive, as `$x > 0$`, before `pos` in the
- * section of the math there or in the headings above it, as the step checks
- * take what a section knows.
+ * The symbols said to be positive, as `$x > 0$`, in the math that the
+ * formula at `pos` can use; see `visibleBefore`. Pass the items as the
+ * value scope reads them.
  */
-export function positiveBefore(items: readonly MathItem[], pos: number): string[] {
-  const at = items.findLast((item) => item.from <= pos)
-  if (!at) return []
-  const sections = new Set([at.section, ...(at.outer ?? [0])])
+export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
-  for (const item of items) {
-    if (item.from >= at.from) break
-    if (!sections.has(item.section)) continue
+  for (const item of visibleBefore(items, pos, place)) {
     const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
     const name = match ? symbolName(match[1]) : ''
     if (name && !names.includes(name)) names.push(name)
