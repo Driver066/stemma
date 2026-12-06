@@ -2,7 +2,68 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1 and 0.6.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2 and 0.7.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.7.0: Chemistry, upper-level physics and math
+
+### Chemistry
+
+- **Formulas and equations:** `\ce{}` and `\pu{}` (mhchem) are typeset everywhere math is: the editor, previews, notebooks and PDF; LaTeX export adds the package. `cee` and `pu` snippets type them, and the format bar and the language menus have a Chemistry group (arrows, equilibrium, conditions over the arrow, charges, hydrates, states, precipitates, bonds).
+- **Balance check:** a reaction that does not keep its atoms or its charge is marked, with the count of each element on each side and a Balance action that fixes the coefficients.
+- **Molar masses and the periodic table:** resting the mouse on a formula shows its molar mass and each element's share. The Chemistry sidebar has a periodic table with what is known of each element, a search by name, number, symbol or formula, and Insert Atomic Weight; Open the Full Table shows a large one in a tab.
+- **Structure editor:** `.ket`, `.mol`, `.rxn`, `.sdf`, `.cdxml` and `.cdx` files open in Ketcher beside the note and are saved in their own format as you draw, so ChemDraw files stay ChemDraw files. Draw a Structure… in the format bar makes a new one where the cursor is.
+- **Structures in notes:** `![[aspirin.mol]]` and ` ```smiles ` blocks (one SMILES per line, with a name, reactions with `>>`) are drawn in the note, in previews, tables and PDF export, with Edit and 3D buttons. A 3D view turns the molecule with its hydrogens. A drawing copied from ChemDraw can be pasted into a note.
+- **Lone pairs, charges and mechanism arrows:** a strip in the structure editor shows each atom's lone pairs, counted from its electrons, and adds lone pairs, single electrons, ⊕ ⊖, δ+ δ− and curved arrows (full or fishhook) from a lone pair, a bond or an atom to an atom or a bond. They move with the atoms, are saved in `.ket` and `.cdxml` files and drawn in the note's picture.
+- **Orbitals:** the same strip draws s, p and sp³ orbitals on an atom, for pictures of bonding. Drag the end of a lobe to turn it.
+- **ChemDraw both ways:** in a `.cdxml` file, ChemDraw's own lone pairs, electrons, charges, δ captions, curved arrows and orbitals open here, and what is drawn here is written as ChemDraw's own symbols, so ChemDraw shows it. A saved file sits on ChemDraw's page. A `.cdx` file with ChemDraw's marks offers a `.cdxml` copy to edit.
+- **ChemDraw's hotkeys:** rest the pointer on an atom or a bond and press a key from ChemDraw's Hotkeys sheet: `o`, `n`, `b`, `l` and the rest write a label; `m`, `y`, `Q`, `P` and the rest an abbreviation (Me, Boc, Fmoc, Ph…); `1` grows a bond, `2` a carbonyl, `3` a phenyl, `6` a ring; `+` and `-` change the charge; over a bond, `2` and `3` set its order and `a` fuses a benzene. The pointer's hotspot goes on to what was drawn, so `1 1 2 o` grows a chain, then a carbonyl, then an OH. ⌘Z takes each key back.
+- **Significant figures:** a note with `sigfigs: true` (Markdown > Math > Significant Figures in This Note, or the status bar) rounds results as chemistry courses count: products to the fewest figures, sums to the last common decimal place, logarithms such as pH to as many decimals as their argument has figures.
+- **Uncertainty and units:** `m = 2.50 \pm 0.02\,\mathrm{g}` carries its uncertainty into results, and results keep the units their symbols were written in (g/L rather than kg/m³).
+- **ICE tables:** an ` ```ice ` block solves an equilibrium from the reaction, the starting amounts and the constant: the I, C and E rows, x, the pH and the 5 % rule.
+- **Reagent tables:** a ` ```reagents ` block works out molar masses, mmol, masses, volumes, the theoretical yield and the yield.
+- **Calibration curves:** a ` ```calibration ` block fits a line to the standards, with the uncertainties of slope and intercept, R², a plot, and the unknowns read off it.
+- **TLC plates:** a ` ```tlc ` block draws a plate from each lane's spot distances and the solvent front, gives each spot's Rf, and colours spots of the same Rf alike, so a co-spot shows which is which. Faint spots and streaks are drawn as such.
+- **Formula packs** for General Chemistry 1 and 2, Analytical Chemistry and Physical Chemistry, and a chemistry lab template with significant figures on.
+
+### Upper-level physics
+
+- **Step check for mechanics:** derivatives written in the working (`\frac{d}{dt}`, `\frac{\partial L}{\partial \dot\theta}`) are worked out before a step is compared, with dotted names as time derivatives. ħ, unit vectors (Cartesian, polar, cylindrical, spherical), `\sin^{-1}` and units written in words are read too. Run over real homework, it found two real slips and no false ones.
+- **Lagrangian mechanics in symbolic math:** Series Expansion, Equations of Motion from L (Lagrange's equations solved for the accelerations) and Hamiltonian from L (the momenta, H and Hamilton's equations).
+- **Phase portraits:** in a plot block, lines that give rates (`\dot x = v` and `\dot v = -x`, or one line `\ddot\theta = -\sin\theta`) draw the flow in the phase plane, with a path from each point given.
+- **Formula packs:** Theoretical Mechanics, Electrodynamics (checked against Griffiths and Zangwill, 46 entries, SI with Gaussian forms apart), Quantum Mechanics, Mathematical Methods and Lab Data Analysis.
+
+### Upper-level math
+
+- **Your own math commands:** Settings > Math takes `\newcommand`, `\DeclareMathOperator` and the like, as in a LaTeX preamble. They are typeset everywhere, read by the checks and SymPy, and written into exported LaTeX.
+- **Theorems and proofs:** formula packs can hold theorems, lemmas and definitions, inserted as `> [!theorem]` callouts; theorem callouts in your notes are listed in the library. Proofs end with ■. New packs: Complex Analysis, Abstract Algebra, and Probability and Statistics. `\operatorname` is read by the step check, and a skipped step says why on hover.
+- **Complex analysis:** steps with `i`, conjugates, Log and Arg, or `z \in \mathbb{C}` are checked at complex points; two sides that differ only by a branch get a grey hint instead of a red mark. SymPy works out limits, residues, and Taylor and Laurent series about a point. A plot block draws a complex function by domain coloring, with a grid if asked.
+- **Commutative diagrams:** a ` ```tikzcd ` block is drawn in the note and in PDFs, and kept as tikz-cd in LaTeX export.
+- **Groups:** Cayley Table writes the table of a group (S_n, A_n, D_2n, Q_8, ℤ/n, U(n), products, groups given by generators). Permutations in cycle notation are checked step by step.
+- **Number theory and fields:** Simplify, Expand and Factor work modulo n after `\pmod{n}` or over F_p; Solve on congruences uses the Chinese remainder theorem; gcd, lcm, φ(n) and `\bmod` are worked out. New Minimal Polynomial and Galois Group commands.
+
+### Symbolic math and results
+
+- **Definite integrals:** Edit > Symbolic Math > Definite Integral… asks for the variable and the limits (`\infty` too) and writes the value; when there is no closed form, it gives a number with `\approx`.
+- **Written integrals and derivatives** are worked out by Integrate and Differentiate, instead of being wrapped in another integral or derivative. With part of a formula selected, symbolic math works on that part only.
+- **Exact results:** Work Out Result gives an exact fraction when the math has only whole numbers and fractions. Ending the formula with `=` asks for the exact value, with `\approx` for a decimal; when only a decimal can be given, the `=` becomes `\approx`.
+
+### Features that work together
+
+- **One rule for earlier values:** Work Out Result, the step check, the unit check, SymPy and plots take the values written earlier in a note the same way. Settings > Math > Checking > Values to use picks this section or the whole file. Values with `\approx`, chains and several values in one formula count.
+- **Settings:** a Checking group turns the step check, the unit check and the chemical equation check on and off one by one.
+- **Plots** use the note's values (without sliders for them), are drawn inside callouts, quotes and lists, and are exported to LaTeX as pictures or as TikZ. `:=` is exported as `\coloneqq`.
+- **Shortcuts:** one table for every shortcut, listed whole in Settings. ⌘B and ⌘I make text bold and italic (the sidebar moves to ⌘\), ⇧⌘F searches in files, and ⌃⌘1–6 open the sidebar panels.
+- **Menus and names:** Markdown > Math gathers Work Out Result, Significant Figures, Symbolic Math, Plot Math and the Formula Library. Evaluate Math is now Work Out Result. The Run menu names F5 and F6 for the file in front.
+
+### Other
+
+- **Manual:** Manual in the status bar, Help > Stemma Manual or F1 opens a manual in English and Chinese, a chapter for each part of the app, with search.
+- **Context menu:** right-clicking in a note offers what fits the place: open a link, work out or plot math, run a code block, edit a table, and formatting for a selection.
+- **Export to LaTeX and Build PDF:** File > Export to LaTeX and Build PDF writes the `.tex` and builds it, opening the PDF beside the note.
+- **Web links** in callouts and quotes look like links and open on a click.
+- **Fixes:** link boxes, found words and pen strokes in the PDF viewer stay on their place. The PDF export dialog lists every page break mark.
+- **README** rewritten for people who use Stemma, with pictures.
+- **Sandbox:** new folders for the context menu (18), chemistry (19) and upper-level math (20), and new steps in the step check, plotting and symbolic math folders.
 
 ## 0.6.2: Symbolic math and plots
 
