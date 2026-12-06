@@ -8,7 +8,7 @@ import {
   indentUnit
 } from '@codemirror/language'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorState, Prec, Transaction } from '@codemirror/state'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
   drawSelection,
@@ -34,7 +34,8 @@ import { texDiagnostics } from '../latex/diagnostics'
 import { showInPdf } from '../latex/sync'
 import { calloutSuggestions } from '../editor/calloutCompletion'
 import { linkCompletion } from '../editor/linkCompletion'
-import { linkPreview } from '../editor/linkPreview'
+import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
+import { applyChange, Followers, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
 import type { CodeBlock } from '../editor/codeRun'
@@ -103,7 +104,8 @@ function kindExtensions(
   language: Extension,
   mode: EditingMode,
   title: Extension,
-  run: { note: Extension; file: Extension; tex: Extension }
+  run: { note: Extension; file: Extension; tex: Extension },
+  inPreview = false
 ): Extension[] {
   const prose = isProse(kind)
   const settings = getSettings()
@@ -118,11 +120,11 @@ function kindExtensions(
       ? [
           EditorView.lineWrapping,
           // LaTeX names its mistakes by line, so its files show the numbers.
-          (kind === 'markdown' && settings.noteLineNumbers) || kind === 'latex' ? numbered : []
+          (kind === 'markdown' && settings.noteLineNumbers && !inPreview) || kind === 'latex' ? numbered : []
         ]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
     // Notes show their name as a title above the text, as Obsidian does.
-    kind === 'markdown' && settings.inlineTitle ? title : [],
+    kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
@@ -132,37 +134,18 @@ function kindExtensions(
   ]
 }
 
+// The editor in a link preview is a note's editor without its tab: no title,
+// line numbers or running of code blocks, and always in live preview.
+setPreviewEditor(async () => {
+  const language = await languageSupport('markdown')
+  const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
+  const noRun = { note: [], file: [], tex: [] }
+  return [baseExtensions(), kindExtensions('markdown', language, mode, [], noRun, true)]
+})
+
 /** The title shown above a note: its file name without the extension. */
 function titleOf(path: string): string {
   return splitExtension(baseName(path)).stem
-}
-
-/**
- * Replaces the editor's text with `text`, changing only the part that
- * differs so that the cursor and the scroll position stay where they are.
- */
-function replaceText(view: EditorView, text: string): void {
-  const next = text.replace(/\r\n?/g, '\n')
-  const current = view.state.doc.toString()
-  if (current === next) return
-  const shorter = Math.min(current.length, next.length)
-  let start = 0
-  while (start < shorter && current.charCodeAt(start) === next.charCodeAt(start)) start++
-  let currentEnd = current.length
-  let nextEnd = next.length
-  while (
-    currentEnd > start &&
-    nextEnd > start &&
-    current.charCodeAt(currentEnd - 1) === next.charCodeAt(nextEnd - 1)
-  ) {
-    currentEnd--
-    nextEnd--
-  }
-  view.dispatch({
-    changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
-    // Not the user's edit, so Undo should not take it back.
-    annotations: Transaction.addToHistory.of(false)
-  })
 }
 
 export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
@@ -374,6 +357,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
 
         let view: EditorView
         let lastState: SaveState = 'saved'
+        const followers = new Followers()
         const saver = new DocumentSaver({
           getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
           write: (content, expectedMtimeMs) =>
@@ -447,7 +431,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             view.focus()
           },
           text: () => view.state.doc.toString(),
-          setText: (text) => replaceText(view, text)
+          setText: (text) => replaceText(view, text),
+          follow: (listener) => followers.add(listener),
+          mirror: (changes, before, after) => applyChange(view, changes, before, after)
         }
 
         view = new EditorView({
@@ -469,6 +455,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               notePath.of(() => openDocument.path),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) saver.markChanged()
+                followers.notify(update)
                 if (update.docChanged || update.selectionSet) {
                   const head = update.state.selection.main.head
                   const line = update.state.doc.lineAt(head)

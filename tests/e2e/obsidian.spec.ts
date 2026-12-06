@@ -141,10 +141,12 @@ test('previews a linked note while the key is held, or on hover', async () => {
   await expect(preview).toBeVisible()
   await page.keyboard.up(modifier)
   await expect(preview.locator('.link-preview-title')).toHaveText('Newton › Third law')
-  await expect(preview.locator('.link-preview-body h2')).toHaveText('Third law')
+  // The section shows as it looks in live preview, without its markers.
+  await expect(preview.locator('.cm-line').filter({ hasText: 'Third law' })).toHaveText('Third law')
   await expect(preview.locator('.link-preview-body .katex')).toHaveCount(1)
   await expect(preview).not.toContainText('Not shown')
   await expect(preview).not.toContainText('tags')
+  await expect(preview).not.toContainText('Intro')
 
   // The box stays while the mouse moves into it; its title opens the note.
   await preview.hover()
@@ -176,4 +178,83 @@ test('previews a footnote', async () => {
   await expect(preview.locator('.link-preview-title')).toHaveText('Footnote 1')
   await expect(preview).toContainText('Morin, p.298 with')
   await expect(preview.locator('.katex')).toHaveCount(1)
+})
+
+test('edits a linked note in its preview, and previews links inside it', async () => {
+  await write('Waves.md', '# Waves\n\nSee [[Energy]] too.\n')
+  await write('Energy.md', 'Energy is $E = mc^2$.\n')
+  await write('Index.md', 'Read [[Waves]] first.\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  const boxes = page.locator('.link-preview')
+
+  await index.locator('.cm-wikilink').hover()
+  const first = boxes.first()
+  await expect(first.locator('.link-preview-title')).toHaveText('Waves')
+  // Until it is clicked, the preview reads like the finished note.
+  await expect(first.locator('.cm-line').first()).toHaveText('Waves')
+  await expect(first).not.toHaveClass(/editing/)
+
+  // A link in the preview opens a second box on top of the first.
+  await first.locator('.cm-wikilink').hover()
+  await expect(boxes).toHaveCount(2)
+  const second = boxes.nth(1)
+  await expect(second.locator('.link-preview-title')).toHaveText('Energy')
+  await expect(second.locator('.katex')).toHaveCount(1)
+
+  // A click in the second box edits the note there; the box stays while the mouse is away.
+  await second.locator('.cm-line').first().click({ position: { x: 4, y: 8 } })
+  await expect(second).toHaveClass(/editing/)
+  await page.keyboard.press(modifier === 'Meta' ? 'Meta+ArrowLeft' : 'Home')
+  await page.keyboard.type('Rest ')
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(700)
+  await expect(second).toBeVisible()
+  await expect.poll(() => readFile('Energy.md'), { timeout: 5000 }).toBe('Rest Energy is $E = mc^2$.\n')
+
+  // Escape closes the box being edited, and a click outside closes the rest.
+  await page.keyboard.press('Escape')
+  await expect(boxes).toHaveCount(1)
+  await page.locator('.status-bar').click()
+  await expect(boxes).toHaveCount(0)
+})
+
+test('keeps a preview and the note open in a tab in step', async () => {
+  await write('Waves.md', '# Waves\n\nAmplitude\n')
+  await write('Index.md', 'Read [[Waves]] first.\n\nLast line\n')
+  await open('Waves.md')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+
+  await index.locator('.cm-wikilink').hover()
+  const preview = page.locator('.link-preview')
+  await preview.locator('.cm-line').filter({ hasText: 'Amplitude' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' and phase')
+  // The tab of the note has the change, and saves it.
+  await expect.poll(() => readFile('Waves.md'), { timeout: 5000 }).toBe('# Waves\n\nAmplitude and phase\n')
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await page.locator('.dv-tab', { hasText: 'Waves.md' }).click()
+  await expect(editor('Waves.md').locator('.cm-content')).toContainText('Amplitude and phase')
+})
+
+test('edits a footnote in its preview', async () => {
+  await write('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298\n')
+  await open('HW.md')
+  const note = editor('HW.md')
+  await note.locator('.cm-line').nth(1).click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await note.locator('.cm-footnote-widget-ref').hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.cm-content')).toHaveText('Morin, p.298')
+  await preview.locator('.cm-line').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' (2nd ed.)')
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  await expect.poll(() => readFile('HW.md'), { timeout: 5000 }).toBe('Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
 })

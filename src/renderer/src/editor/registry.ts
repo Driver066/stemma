@@ -1,6 +1,7 @@
-import type { EditorState, TransactionSpec } from '@codemirror/state'
+import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import type { RunAction, RunRequest } from '../../../shared/run'
+import type { ChangeListener } from './docSync'
 import type { DocumentSaver, SaveState } from './saver'
 
 /** A document that is open in an editor tab. */
@@ -27,6 +28,13 @@ export interface OpenDocument {
   text(): string
   /** Changes the text in the editor, keeping the cursor; it is saved as edits are. */
   setText(text: string): void
+  /**
+   * Calls `listener` after each change of the text, until the returned
+   * function is called. Only editors of text have it, not notebooks.
+   */
+  follow?(listener: ChangeListener): () => void
+  /** Makes a change that another editor of the same text made; see `applyChange`. */
+  mirror?(changes: ChangeSet, before: Text, after: Text): void
 }
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
@@ -57,6 +65,11 @@ const pendingReveals = new Map<string, RevealTarget>()
 
 function emit(): void {
   for (const listener of listeners) listener()
+}
+
+/** The open document at `path`, if there is one. */
+export function documentAt(path: string): OpenDocument | undefined {
+  return find(path)
 }
 
 function find(path: string): OpenDocument | undefined {

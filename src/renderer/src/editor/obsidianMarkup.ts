@@ -9,6 +9,7 @@ import type { Footnotes } from '../../../shared/footnotes'
 import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/inlineHtml'
 import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
+import { selectionTouches } from './reading'
 
 /**
  * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
@@ -126,7 +127,7 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
   const notes = state.field(footnoteField)
   const decorations: Range<Decoration>[] = []
   const touched = (from: number, to: number): boolean =>
-    state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+    selectionTouches(state, from, to)
   const lineTouched = (pos: number): boolean => {
     const line = state.doc.lineAt(pos)
     return touched(line.from, line.to)

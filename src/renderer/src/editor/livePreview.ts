@@ -9,6 +9,7 @@ import { workspaceFiles } from '../links/fileIndex'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { notePath } from './notePath'
+import { selectionTouches } from './reading'
 
 /**
  * More of a note shown as it reads in live preview, as Obsidian shows it:
@@ -25,7 +26,7 @@ type Frame = { className: string; style: string } | null
 
 /** True if a cursor or selection is inside the range or touches either end. */
 function touched(state: EditorState, from: number, to: number): boolean {
-  return state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+  return selectionTouches(state, from, to)
 }
 
 // ------------------------------------------------------------ Lists and rules
