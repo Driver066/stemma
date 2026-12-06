@@ -1,7 +1,8 @@
-# Electrodynamics, PHYSICS 5400H and 5401H: the topics of a course at the level
-# of Griffiths' "Introduction to Electrodynamics", in SI units. The formulas
-# that read differently in Gaussian units have an entry of their own, without
-# units, at the end.
+# Electrodynamics, PHYSICS 5400H and 5401H: the topics of Griffiths'
+# "Introduction to Electrodynamics", with the further ones of Zangwill's "Modern
+# Electrodynamics" (dispersion, scattering, transmission lines, radiation
+# reaction), in SI units. The formulas that read differently in Gaussian units
+# have an entry of their own, without units, at the end.
 id: electrodynamics
 name: { en: Electrodynamics, zh: 电动力学 }
 formulas:
@@ -142,8 +143,15 @@ formulas:
         label: { en: dipole term, zh: 偶极项 }
       - latex: \vec{E}_{\text{dip}} = \frac{1}{4 \pi \varepsilon_{0}} \frac{3 (\vec{p} \cdot \hat{r}) \hat{r} - \vec{p}}{r^{3}}
         label: { en: dipole field, zh: 偶极场 }
+      - latex: V_{\text{quad}} = \frac{1}{4 \pi \varepsilon_{0}} \frac{1}{2 r^{3}} \sum_{i, j} \hat{r}_{i} \hat{r}_{j} Q_{ij}, \quad Q_{ij} = \int \left( 3 x'_{i} x'_{j} - (r')^{2} \delta_{ij} \right) \rho(\vec{r}')\, d\tau'
+        label: { en: quadrupole term, zh: 四极项 }
     symbols:
       V: potential | 电势 [V]
+      V_{\text{quad}}: quadrupole potential | 四极势 [V]
+      Q_{ij}: quadrupole moment tensor | 四极矩张量 [C*m^2]
+      \hat{r}_{i}: components of the unit vector to the field point | 指向场点单位矢量的分量 [1]
+      x'_{i}: coordinates of the source | 源点坐标 [m]
+      \delta_{ij}: Kronecker delta | 克罗内克 δ [1]
       V_{\text{dip}}: dipole potential | 偶极势 [V]
       \vec{E}_{\text{dip}}: dipole field | 偶极场 [V/m]
       \vec{p}: dipole moment | 偶极矩 [C*m]
@@ -151,6 +159,35 @@ formulas:
       \alpha: angle between r and r' | r 与 r' 的夹角 [rad]
       \rho: charge density | 电荷密度 [C/m^3]
       P_{n}: Legendre polynomials | 勒让德多项式
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+    note:
+      en: Q_ij is traceless; some books (Griffiths) write the quadrupole term with Legendre polynomials instead, or leave out the 1/2 by defining Q without the 3.
+      zh: Q_ij 无迹；有的书（如 Griffiths）用勒让德多项式写四极项，也有的书把定义里的 3 去掉、式中不带 1/2。
+
+  - id: conductors-and-capacitance
+    name: { en: 'Conductors, capacitance and the force on a surface charge', zh: '导体、电容和面电荷受力' }
+    aliases: [capacitor, 电容器, electrostatic pressure, 静电压强, coefficients of capacitance, 电容系数]
+    forms:
+      - latex: \vec{f} = \frac{\sigma^{2}}{2 \varepsilon_{0}} \hat{n}, \quad P = \frac{\varepsilon_{0}}{2} E^{2}
+        label: { en: force per area on a conductor, zh: 导体表面单位面积受力 }
+      - latex: C = \frac{Q}{V}, \quad W = \frac{1}{2} C V^{2} = \frac{Q^{2}}{2 C}
+        label: { en: capacitance, zh: 电容 }
+      - latex: Q_{i} = \sum_{j} C_{ij} V_{j}, \quad W = \frac{1}{2} \sum_{i} Q_{i} V_{i}
+        label: { en: several conductors, zh: 多个导体 }
+    symbols:
+      \vec{f}: force per unit area | 单位面积受力 [N/m^2]
+      \sigma: surface charge density | 面电荷密度 [C/m^2]
+      \hat{n}: outward normal | 外法向
+      P: electrostatic pressure | 静电压强 [Pa]
+      E: field just outside | 表面外侧的场 [V/m]
+      C: capacitance | 电容 [F]
+      Q: charge | 电荷 [C]
+      V: potential difference | 电势差 [V]
+      W: energy | 能量 [J]
+      Q_{i}: charge on conductor i | 导体 i 的电荷 [C]
+      V_{j}: potential of conductor j | 导体 j 的电势 [V]
+      V_{i}: potential of conductor i | 导体 i 的电势 [V]
+      C_{ij}: coefficients of capacitance | 电容系数 [F]
       \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
 
   - id: polarization
@@ -171,6 +208,24 @@ formulas:
       \chi_{e}: electric susceptibility | 电极化率 [1]
       \varepsilon: permittivity | 介电常数 [C^2/(N*m^2)]
       \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+
+  - id: clausius-mossotti
+    name: { en: Clausius–Mossotti relation, zh: 克劳修斯–莫索提关系 }
+    aliases: [polarizability, 极化率, Lorentz–Lorenz, 洛伦兹–洛伦茨, local field, 局部场]
+    forms:
+      - latex: \vec{p} = \alpha \vec{E}
+        label: { en: induced dipole, zh: 感生偶极矩 }
+      - latex: \alpha = \frac{3 \varepsilon_{0}}{N} \frac{\varepsilon_{r} - 1}{\varepsilon_{r} + 2}
+    symbols:
+      \vec{p}: induced dipole moment | 感生偶极矩 [C*m]
+      \alpha: atomic polarizability | 原子极化率 [C^2*m/N]
+      \vec{E}: field at the atom | 原子处的场 [V/m]
+      N: atoms per unit volume | 单位体积原子数 [1/m^3]
+      \varepsilon_{r}: dielectric constant | 相对介电常数 [1]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+    note:
+      en: For a dense medium, the field polarizing each atom is the macroscopic field plus P/(3ε₀); in a dilute gas the correction is negligible and α ≈ ε₀χₑ/N.
+      zh: 稠密介质里使原子极化的场是宏观场加 P/(3ε₀)；稀薄气体里这一修正可忽略，α ≈ ε₀χₑ/N。
 
   - id: lorentz-force-law
     name: { en: Lorentz force, zh: 洛伦兹力 }
@@ -238,6 +293,28 @@ formulas:
       \mu: permeability | 磁导率 [T*m/A]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
 
+  - id: dipoles-in-fields
+    name: { en: Dipoles in external fields, zh: 外场中的偶极子 }
+    aliases: [torque on a dipole, 偶极子受力矩, dipole energy, 偶极子能量, magnetic dipole field, 磁偶极场]
+    forms:
+      - latex: \vec{N} = \vec{p} \times \vec{E}, \quad \vec{F} = (\vec{p} \cdot \nabla) \vec{E}, \quad U = -\vec{p} \cdot \vec{E}
+        label: { en: electric dipole, zh: 电偶极子 }
+      - latex: \vec{N} = \vec{m} \times \vec{B}, \quad \vec{F} = \nabla (\vec{m} \cdot \vec{B}), \quad U = -\vec{m} \cdot \vec{B}
+        label: { en: magnetic dipole, zh: 磁偶极子 }
+      - latex: \vec{B}_{\text{dip}} = \frac{\mu_{0}}{4 \pi} \frac{3 (\vec{m} \cdot \hat{r}) \hat{r} - \vec{m}}{r^{3}}
+        label: { en: field of a magnetic dipole, zh: 磁偶极子的场 }
+    symbols:
+      \vec{N}: torque | 力矩 [N*m]
+      \vec{F}: force | 力 [N]
+      U: energy | 能量 [J]
+      \vec{p}: electric dipole moment | 电偶极矩 [C*m]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{m}: magnetic dipole moment | 磁偶极矩 [A*m^2]
+      \vec{B}: magnetic field | 磁场 [T]
+      \vec{B}_{\text{dip}}: field of the dipole | 偶极子的磁场 [T]
+      r: distance | 距离 [m]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
   - id: maxwell-in-matter
     name: { en: Maxwell's equations in matter, zh: 介质中的麦克斯韦方程组 }
     forms:
@@ -251,6 +328,26 @@ formulas:
       \rho_{f}: free charge density | 自由电荷密度 [C/m^3]
       \vec{J}_{f}: free current density | 自由电流密度 [A/m^2]
       t: time | 时间 [s]
+
+  - id: energy-in-matter
+    name: { en: Field energy in linear matter, zh: 线性介质中的场能 }
+    aliases: [dielectric energy, 电介质能量, magnetic energy, 磁能]
+    forms:
+      - latex: W = \frac{1}{2} \int \vec{D} \cdot \vec{E}\, d\tau
+        label: { en: electric, zh: 电场 }
+      - latex: W = \frac{1}{2} \int \vec{B} \cdot \vec{H}\, d\tau = \frac{1}{2} \int \vec{A} \cdot \vec{J}_{f}\, d\tau
+        label: { en: magnetic, zh: 磁场 }
+    symbols:
+      W: energy | 能量 [J]
+      \vec{D}: electric displacement | 电位移 [C/m^2]
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁感应强度 [T]
+      \vec{H}: H field | 磁场强度 [A/m]
+      \vec{A}: vector potential | 矢势 [T*m]
+      \vec{J}_{f}: free current density | 自由电流密度 [A/m^2]
+    note:
+      en: The work done on the free charges and currents, for linear media; the integrals run over all space.
+      zh: 对自由电荷和电流做的功，适用于线性介质；积分遍及全空间。
 
   - id: continuity-equation
     name: { en: Conservation of charge, zh: 电荷守恒 }
@@ -343,6 +440,23 @@ formulas:
       \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
 
+  - id: radiation-pressure
+    name: { en: Momentum of light and radiation pressure, zh: 光的动量和辐射压 }
+    aliases: [momentum density, 动量密度, light pressure, 光压]
+    forms:
+      - latex: \vec{g} = \frac{\vec{S}}{c^{2}}
+        label: { en: momentum density, zh: 动量密度 }
+      - latex: P = \frac{I}{c}
+        label: { en: absorbed, zh: 完全吸收 }
+      - latex: P = \frac{2 I}{c}
+        label: { en: reflected, zh: 完全反射 }
+    symbols:
+      \vec{g}: momentum density | 动量密度 [kg/(m^2*s)]
+      \vec{S}: Poynting vector | 坡印廷矢量 [W/m^2]
+      P: radiation pressure at normal incidence | 正入射辐射压 [Pa]
+      I: intensity | 强度 [W/m^2]
+      c: speed of light | 光速 = 299792458 [m/s]
+
   - id: fresnel-normal-incidence
     name: { en: Reflection and transmission at normal incidence, zh: 垂直入射的反射和透射 }
     aliases: [Fresnel, 菲涅耳, reflection coefficient, 反射系数]
@@ -397,6 +511,57 @@ formulas:
       \omega: angular frequency | 角频率 [rad/s]
       d: skin depth | 趋肤深度 [m]
 
+  - id: dispersion
+    name: { en: Dispersion and the Lorentz oscillator model, zh: 色散和洛伦兹振子模型 }
+    aliases: [frequency dependence of permittivity, 介电常数的频率依赖, plasma frequency, 等离子体频率, group velocity, 群速度, absorption coefficient, 吸收系数, anomalous dispersion, 反常色散]
+    forms:
+      - latex: \tilde{\varepsilon}_{r}(\omega) = 1 + \frac{N q^{2}}{m \varepsilon_{0}} \sum_{j} \frac{f_{j}}{\omega_{j}^{2} - \omega^{2} - i \gamma_{j} \omega}
+      - latex: \varepsilon_{r}(\omega) = 1 - \frac{\omega_{p}^{2}}{\omega^{2}}, \quad \omega_{p}^{2} = \frac{N q^{2}}{m \varepsilon_{0}}
+        label: { en: free electrons, zh: 自由电子 }
+      - latex: v_{p} = \frac{\omega}{k} = \frac{c}{n}, \quad v_{g} = \frac{d\omega}{dk}
+        label: { en: phase and group velocity, zh: 相速度和群速度 }
+      - latex: I = I_{0} e^{-\alpha z}, \quad \alpha = 2 \kappa
+        label: { en: absorption, zh: 吸收 }
+    symbols:
+      \tilde{\varepsilon}_{r}: complex dielectric constant | 复相对介电常数 [1]
+      \varepsilon_{r}: dielectric constant | 相对介电常数 [1]
+      N: electrons per unit volume | 单位体积电子数 [1/m^3]
+      q: electron charge | 电子电荷 [C]
+      m: electron mass | 电子质量 [kg]
+      f_{j}: electrons per molecule with frequency ω_j | 每个分子中频率为 ω_j 的电子数 [1]
+      \omega_{j}: resonant frequencies | 共振频率 [rad/s]
+      \gamma_{j}: damping constants | 阻尼系数 [1/s]
+      \omega: angular frequency | 角频率 [rad/s]
+      \omega_{p}: plasma frequency | 等离子体频率 [rad/s]
+      v_{p}: phase velocity | 相速度 [m/s]
+      v_{g}: group velocity | 群速度 [m/s]
+      k: wave number | 波数 [1/m]
+      n: index of refraction | 折射率 [1]
+      I: intensity | 强度 [W/m^2]
+      I_{0}: intensity at z = 0 | z = 0 处强度 [W/m^2]
+      \alpha: absorption coefficient | 吸收系数 [1/m]
+      z: depth | 深度 [m]
+      \kappa: imaginary part of the wave number | 复波数虚部 [1/m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      c: speed of light | 光速 = 299792458 [m/s]
+    note:
+      en: In a plasma or a metal well above its resonances, waves with ω < ω_p are reflected.
+      zh: 在等离子体或远高于共振频率的金属中，ω < ω_p 的波被反射。
+
+  - id: kramers-kronig
+    name: { en: Kramers–Kronig relations, zh: 克拉默斯–克勒尼希关系 }
+    aliases: [causality, 因果性, dispersion relations, 色散关系]
+    latex: \chi'(\omega) = \frac{2}{\pi} \mathcal{P} \int_{0}^{\infty} \frac{\omega' \chi''(\omega')}{\omega'^{2} - \omega^{2}}\, d\omega', \quad \chi''(\omega) = -\frac{2 \omega}{\pi} \mathcal{P} \int_{0}^{\infty} \frac{\chi'(\omega')}{\omega'^{2} - \omega^{2}}\, d\omega'
+    symbols:
+      \chi': real part of the susceptibility | 极化率实部 [1]
+      \chi'': imaginary part of the susceptibility | 极化率虚部 [1]
+      \omega: angular frequency | 角频率 [rad/s]
+      \omega': integration variable | 积分变量 [rad/s]
+      \mathcal{P}: principal value | 主值
+    note:
+      en: They follow from causality alone; χ = ε/ε₀ − 1. Absorption at one frequency fixes the refraction at all others.
+      zh: 只由因果性推出；χ = ε/ε₀ − 1。某一频率的吸收决定了所有其他频率的折射。
+
   - id: waveguides
     name: { en: Rectangular waveguide, zh: 矩形波导 }
     aliases: [TE modes, TE 模, cutoff frequency, 截止频率]
@@ -404,6 +569,8 @@ formulas:
       - latex: \omega_{mn} = c \pi \sqrt{\left( \frac{m}{a} \right)^{2} + \left( \frac{n}{b} \right)^{2}}
         label: { en: cutoff of the TE_mn mode, zh: TE_mn 模的截止频率 }
       - latex: k = \frac{1}{c} \sqrt{\omega^{2} - \omega_{mn}^{2}}, \quad v_{g} = c \sqrt{1 - \frac{\omega_{mn}^{2}}{\omega^{2}}}
+      - latex: \omega_{mnp} = c \pi \sqrt{\left( \frac{m}{a} \right)^{2} + \left( \frac{n}{b} \right)^{2} + \left( \frac{p}{d} \right)^{2}}
+        label: { en: closed box cavity, zh: 封闭矩形谐振腔 }
     symbols:
       \omega_{mn}: cutoff frequency | 截止角频率 [rad/s]
       \omega: angular frequency | 角频率 [rad/s]
@@ -414,6 +581,29 @@ formulas:
       k: wave number along the guide | 沿波导波数 [1/m]
       v_{g}: group velocity | 群速度 [m/s]
       c: speed of light | 光速 = 299792458 [m/s]
+      \omega_{mnp}: resonant frequency of a box cavity | 矩形谐振腔的共振频率 [rad/s]
+      p: mode number along d | d 方向模数 [1]
+      d: length | 长 [m]
+
+  - id: transmission-lines
+    name: { en: Transmission lines, zh: 传输线 }
+    aliases: [coaxial cable, 同轴电缆, characteristic impedance, 特性阻抗, TEM]
+    forms:
+      - latex: v = \frac{1}{\sqrt{\mathcal{L} \mathcal{C}}}, \quad Z_{0} = \sqrt{\frac{\mathcal{L}}{\mathcal{C}}}
+      - latex: \mathcal{L} = \frac{\mu}{2 \pi} \ln\frac{b}{a}, \quad \mathcal{C} = \frac{2 \pi \varepsilon}{\ln(b / a)}
+        label: { en: coaxial cable, zh: 同轴电缆 }
+    symbols:
+      v: speed of the wave | 波速 [m/s]
+      Z_{0}: characteristic impedance | 特性阻抗 [Ohm]
+      \mathcal{L}: inductance per unit length | 单位长度电感 [H/m]
+      \mathcal{C}: capacitance per unit length | 单位长度电容 [F/m]
+      \mu: permeability between the conductors | 导体间磁导率 [T*m/A]
+      \varepsilon: permittivity between the conductors | 导体间介电常数 [C^2/(N*m^2)]
+      a: inner radius | 内半径 [m]
+      b: outer radius | 外半径 [m]
+    note:
+      en: The coaxial cable carries TEM waves at v = 1/√(εμ), with no cutoff.
+      zh: 同轴电缆传 TEM 波，速度 1/√(εμ)，没有截止频率。
 
   - id: potentials-and-gauges
     name: { en: Potentials and gauge transformations, zh: 势和规范变换 }
@@ -474,6 +664,25 @@ formulas:
       c: speed of light | 光速 = 299792458 [m/s]
       \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
 
+  - id: uniformly-moving-charge
+    name: { en: Field of a uniformly moving charge, zh: 匀速运动电荷的场 }
+    aliases: [moving point charge, 运动点电荷, Heaviside, 亥维赛]
+    latex: \vec{E} = \frac{q}{4 \pi \varepsilon_{0}} \frac{1 - v^{2} / c^{2}}{\left( 1 - v^{2} \sin^{2}\theta / c^{2} \right)^{3/2}} \frac{\hat{R}}{R^{2}}, \quad \vec{B} = \frac{1}{c^{2}} \vec{v} \times \vec{E}
+    symbols:
+      \vec{E}: electric field | 电场 [V/m]
+      \vec{B}: magnetic field | 磁场 [T]
+      q: charge | 电荷 [C]
+      \vec{v}: velocity of the charge | 电荷速度 [m/s]
+      v: speed | 速率 [m/s]
+      \theta: angle between R and v | R 与 v 的夹角 [rad]
+      \hat{R}: unit vector from the present position | 从电荷当前位置出发的单位矢量 [1]
+      R: distance from the present position | 到电荷当前位置的距离 [m]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      c: speed of light | 光速 = 299792458 [m/s]
+    note:
+      en: R is measured from where the charge is now, not from the retarded position; the field is squeezed toward the plane perpendicular to v.
+      zh: R 从电荷“现在”的位置量起，不是推迟位置；场向垂直于 v 的平面压缩。
+
   - id: larmor-formula
     name: { en: Larmor formula, zh: 拉莫尔公式 }
     aliases: [radiated power, 辐射功率, Liénard, 李纳]
@@ -490,6 +699,25 @@ formulas:
       \gamma: Lorentz factor | 洛伦兹因子 [1]
       c: speed of light | 光速 = 299792458 [m/s]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: abraham-lorentz
+    name: { en: Radiation reaction, zh: 辐射反作用 }
+    aliases: [Abraham–Lorentz formula, 亚伯拉罕–洛伦兹公式, self-force, 自力, runaway, 失控解]
+    forms:
+      - latex: \vec{F}_{\text{rad}} = \frac{\mu_{0} q^{2}}{6 \pi c} \dot{\vec{a}}
+      - latex: \tau = \frac{\mu_{0} q^{2}}{6 \pi m c}
+        label: { en: characteristic time, zh: 特征时间 }
+    symbols:
+      \vec{F}_{\text{rad}}: radiation reaction force | 辐射反作用力 [N]
+      q: charge | 电荷 [C]
+      m: mass | 质量 [kg]
+      \dot{\vec{a}}: rate of change of acceleration | 加速度的变化率 [m/s^3]
+      \tau: characteristic time, 6e-24 s for an electron | 特征时间，电子约 6e-24 s [s]
+      c: speed of light | 光速 = 299792458 [m/s]
+      \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+    note:
+      en: Averaged over a period it gives the energy lost by the Larmor formula; taken literally it has runaway solutions.
+      zh: 对一个周期平均时与拉莫尔公式的能量损失一致；按字面使用会有失控解。
 
   - id: dipole-radiation
     name: { en: Electric and magnetic dipole radiation, zh: 电偶极和磁偶极辐射 }
@@ -510,6 +738,38 @@ formulas:
       r: distance | 距离
       c: speed of light | 光速 = 299792458 [m/s]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
+
+  - id: scattering-cross-sections
+    name: { en: Thomson and Rayleigh scattering, zh: 汤姆孙散射和瑞利散射 }
+    aliases: [cross section, 截面, classical electron radius, 经典电子半径, blue sky, 天空为什么是蓝色]
+    forms:
+      - latex: \frac{d\sigma}{d\Omega} = r_{e}^{2} \frac{1 + \cos^{2}\theta}{2}, \quad \sigma_{T} = \frac{8 \pi}{3} r_{e}^{2}, \quad r_{e} = \frac{e^{2}}{4 \pi \varepsilon_{0} m_{e} c^{2}}
+        label: { en: 'free electron, unpolarized light', zh: '自由电子，非偏振光' }
+      - latex: \sigma = \sigma_{T} \frac{\omega^{4}}{(\omega_{0}^{2} - \omega^{2})^{2}} \approx \sigma_{T} \left( \frac{\omega}{\omega_{0}} \right)^{4}
+        label: { en: 'bound electron, ω ≪ ω₀', zh: 束缚电子，ω ≪ ω₀ }
+    symbols:
+      \sigma: cross section | 截面 [m^2]
+      \Omega: solid angle | 立体角 [1]
+      \sigma_{T}: Thomson cross section | 汤姆孙截面 [m^2]
+      r_{e}: classical electron radius | 经典电子半径 [m]
+      \theta: scattering angle | 散射角 [rad]
+      e: elementary charge | 元电荷 = 1.602176634e-19 [C]
+      m_{e}: electron mass | 电子质量 = 9.1093837015e-31 [kg]
+      \omega: angular frequency of the light | 光的角频率 [rad/s]
+      \omega_{0}: resonant frequency | 共振频率 [rad/s]
+      \varepsilon_{0}: vacuum permittivity | 真空介电常数 = 8.8541878128e-12 [C^2/(N*m^2)]
+      c: speed of light | 光速 = 299792458 [m/s]
+
+  - id: cherenkov-radiation
+    name: { en: Cherenkov radiation, zh: 切伦科夫辐射 }
+    aliases: [Čerenkov, 契伦科夫, shock wave of light, 光的激波]
+    latex: \cos\theta_{c} = \frac{c}{n v} = \frac{1}{n \beta}, \quad v > \frac{c}{n}
+    symbols:
+      \theta_{c}: angle of the emitted light to the velocity | 辐射光与速度的夹角 [rad]
+      n: index of refraction | 折射率 [1]
+      v: speed of the charge | 电荷速率 [m/s]
+      \beta: v/c | v/c [1]
+      c: speed of light | 光速 = 299792458 [m/s]
 
   - id: field-tensor
     name: { en: Field tensor and relativistic electrodynamics, zh: 场张量和相对论电动力学 }

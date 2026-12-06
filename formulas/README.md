@@ -17,7 +17,7 @@ The formula library in Stemma's sidebar is filled from the packs in this folder,
 | `abstract-algebra.yaml` | Abstract algebra: groups, isomorphism theorems, group actions, Sylow theorems, rings and ideals, irreducibility, modules over a PID, field extensions, finite fields, Galois theory |
 | `probability-statistics.yaml` | Probability and statistics: probability rules, distributions, expectation, limit theorems, estimation, confidence intervals, hypothesis tests, regression |
 | `theoretical-mechanics.yaml` | Theoretical mechanics (5300): variational calculus, constraints, Noether's theorem, Poisson brackets, canonical transformations, Hamilton–Jacobi, small oscillations, rigid bodies |
-| `electrodynamics.yaml` | Electrodynamics (5400H, 5401H): electrostatics, multipoles, magnetostatics, fields in matter, Maxwell's equations, potentials and gauges, radiation, waveguides, relativistic electrodynamics, Gaussian units |
+| `electrodynamics.yaml` | Electrodynamics (5400H, 5401H): electrostatics, multipoles, magnetostatics, fields in matter, Maxwell's equations, potentials and gauges, dispersion, waveguides and transmission lines, radiation and scattering, relativistic electrodynamics, Gaussian units |
 | `quantum-mechanics.yaml` | Quantum mechanics (5500H, 5501H): postulates, uncertainty, the oscillator and hydrogen, angular momentum and spin, identical particles, perturbation theory, scattering |
 | `math-methods.yaml` | Mathematical methods of physics: Fourier analysis, special functions, curvilinear coordinates, Green's functions, index notation |
 | `data-analysis.yaml` | Data analysis for the labs: reporting a measurement, propagating uncertainties, weighted means, straight-line fits, χ² |
