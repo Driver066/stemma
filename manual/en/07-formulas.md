@@ -1,0 +1,42 @@
+# Formula library and calculation
+
+## The formula library
+
+Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
+
+- Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
+- The list above can show only one course, or only your own formulas.
+- Click a formula to insert it at the cursor. Each symbol it brings is a Tab stop: type to replace it, and every place the symbol appears changes together; Tab goes to the next symbol.
+- Whether vectors are written with arrows or in bold is chosen under Vectors in Settings > Math.
+
+## Your own formulas
+
+Mark a formula in any note with a `formula` callout, and it shows in the library under My notes:
+
+```
+> [!formula] Period of a pendulum
+> $$T = 2\pi\sqrt{\frac{l}{g}}$$
+> - $l$: length, m
+> - $g$: gravitational acceleration, m/s²
+```
+
+The library says which note it comes from; click that to go there.
+
+## The calculator
+
+Open a formula in the library to give its symbols values (with units if you like) and work out the one that is left. Units that do not fit are pointed out. The working can then be inserted into the note.
+
+## Working out math in a note
+
+Edit > Evaluate Math (Cmd/Ctrl+Shift+E) works out the math before the cursor, with the values the note gave its symbols earlier:
+
+1. Earlier the note says `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m}$`.
+2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
+3. With the cursor at the end of a whole equation, it checks that both sides are equal and that their units agree.
+
+It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers and the usual functions. Math with derivatives, integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
+
+## See also
+
+- Mistakes in working pointed out as you write: [Checking working](08-checking.md).
+- Exact simplifying, derivatives, integrals and solving: [Symbolic math](09-symbolic.md).

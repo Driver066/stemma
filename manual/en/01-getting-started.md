@@ -1,0 +1,36 @@
+# Getting started
+
+Stemma is an editor for math, physics and programming homework: notes are Markdown with LaTeX math, and code runs where you write it. It reads and writes plain files in ordinary folders, so it can open an Obsidian vault as it is.
+
+> [!tip] This manual
+> Manual at the left end of the status bar opens this manual at any time, and so do Help > Stemma Manual and F1. The search box on the left searches every chapter. To try things out, use File > Open Sandbox: it has samples you can change and run for every feature.
+
+## Opening a folder
+
+Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.
+
+- An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
+- New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
+- In the file tree you can drag files and folders, and right-click to rename, delete or reveal them in Finder. When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
+
+## The window
+
+| Where | What |
+| --- | --- |
+| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the sidebar switch and the settings button |
+| Sidebar | Five icons at its top switch between Files, Outline, Links, Formulas and Functions. Cmd/Ctrl+B shows or hides it; drag its right edge to widen it |
+| Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
+| Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
+| Status bar | On the left, whether the file is saved and Manual; on the right, the word count, the cursor's place and the kind of file |
+
+Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
+
+## The sandbox
+
+File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then try it. The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. It uses your own settings, so settings you change there stay changed.
+
+## Language and appearance
+
+- Choose the interface language under Settings > General (follow the system, 中文 or English); it changes at once. This manual, the sandbox and the offline documentation follow the interface language.
+- Light, dark or following the system is under Settings > Appearance, with the text size and the note width.
+- Every setting is in [Settings](18-settings.md), and the keys are in [Keyboard shortcuts](19-shortcuts.md).

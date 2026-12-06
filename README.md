@@ -113,7 +113,7 @@ Stemma is not signed by a registered developer yet, so your system asks once bef
 
 1. **Open a folder** with File > Open Folder. Any folder of notes works, an Obsidian vault included.
 2. **Try the sandbox.** File > Open Sandbox opens a folder of samples with a short guide for each feature. It is thrown away when you leave it, so try anything.
-3. **Read the manual.** Help > Stemma Manual (F1), or the button at the left of the status bar, explains every feature and lists the shortcuts.
+3. **Read the manual.** Help > Stemma Manual (F1), or the button at the left of the status bar, explains every feature and lists the shortcuts. You can also read it here, in [manual/](manual/en/01-getting-started.md).
 
 Writing notes, math, formulas, plots and PDF export need nothing else. Some features use tools you may already have:
 

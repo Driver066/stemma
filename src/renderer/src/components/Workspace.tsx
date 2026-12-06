@@ -15,6 +15,7 @@ import { NotebookPanel, setNotebookWorkspace } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { DocsPanel } from './DocsPanel'
 import { BrowserPanel } from './BrowserPanel'
+import { ManualPanel } from './ManualView'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
@@ -23,6 +24,8 @@ export interface WorkspaceHandle extends TabsHandle {
   openSettings(): void
   /** Opens the documentation in a tab, or brings that tab to the front. */
   openDocs(): void
+  /** Opens the manual in a tab, or brings that tab to the front. */
+  openManual(): void
   /** Opens an address, or the home page, in a new browser tab. */
   openBrowser(url?: string, request?: string | null): void
 }
@@ -41,12 +44,14 @@ const components = {
   image: ImagePanel,
   pdf: PdfPanel,
   notebook: NotebookPanel,
-  browser: BrowserPanel
+  browser: BrowserPanel,
+  manual: ManualPanel
 }
 
 /** Also known to EditorTab, which names the tab. */
 const SETTINGS_TAB_ID = 'settings'
 const DOCS_TAB_ID = 'docs'
+const MANUAL_TAB_ID = 'manual'
 
 /** The path of the file a panel shows. */
 function pathOf(panel: { params?: unknown }): string | null {
@@ -148,6 +153,13 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         const existing = api.getPanel(DOCS_TAB_ID)
         if (existing) existing.api.setActive()
         else api.addPanel({ id: DOCS_TAB_ID, component: 'docs', title: t('docs.title') })
+      },
+      openManual() {
+        const api = apiRef.current
+        if (!api) return
+        const existing = api.getPanel(MANUAL_TAB_ID)
+        if (existing) existing.api.setActive()
+        else api.addPanel({ id: MANUAL_TAB_ID, component: 'manual', title: t('manual.title') })
       },
       openBrowser(url, request) {
         const api = apiRef.current

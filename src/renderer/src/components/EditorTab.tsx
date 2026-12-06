@@ -50,7 +50,7 @@ export function EditorTab({
   const unsaved = status !== undefined && status.saveState !== 'saved'
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
-  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : title
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'manual' ? t('manual.title') : title
 
   return (
     <div
@@ -62,7 +62,7 @@ export function EditorTab({
         if (event.button === 1) api.close()
       }}
     >
-      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : <GearIcon />}
+      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : <GearIcon />}
       <span className="editor-tab-name">{name}</span>
       <button
         type="button"
@@ -105,6 +105,17 @@ function removeOverflowRow(element: HTMLElement | null): void {
 }
 
 /** An open book, for the documentation. */
+/** A question mark in a circle, for the manual. */
+export function HelpIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg className="gear-icon" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.6.4-1.3.8-1.3 1.7" />
+      <circle cx="8" cy="11.4" r=".35" fill="currentColor" />
+    </svg>
+  )
+}
+
 function BookIcon() {
   return (
     <svg className="gear-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">

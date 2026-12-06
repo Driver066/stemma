@@ -1,0 +1,42 @@
+# Running code and terminals
+
+## Running with one key
+
+Open a Python, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
+
+| Keys | Do |
+| --- | --- |
+| Cmd/Ctrl+Enter or F5 | Run |
+| Cmd/Ctrl+Shift+Enter or F6 | Only check (compile or check the syntax), without running |
+| Shift+F5 | Stop |
+| Cmd/Ctrl+J | Show or hide the output panel |
+
+- When a program reads from the keyboard, type in the output panel and press Enter.
+- File names and line numbers in error messages can be clicked to go to that line.
+- C programs are linked with the math library.
+
+## Code blocks in notes
+
+` ```python `, ` ```c ` and ` ```cpp ` code blocks in notes have a run button at their top right, and Cmd/Ctrl+Enter runs the block the cursor is in. The output shows in the output panel.
+
+## Choosing Python and the compilers
+
+Settings > Run chooses which Python, which C and which C++ compiler to use, and their flags. conda and pyenv environments and the folder's own virtual environment (`.venv`) are listed; press Refresh if the list is out of date.
+
+While a Python or C++ file is in front, the menu bar has a Python or C++ menu (clicking the language in the status bar opens it too): change the interpreter or the C++ standard, format the code, insert common code, look things up in the documentation.
+
+## Completion and hover
+
+- Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.
+- C and C++ need clangd (on a Mac it comes with the Xcode command line tools: `xcode-select --install`).
+- Without a language server, built-in names, keywords and the file's own names are completed.
+- Turn off Suggest completions while typing under Settings > Editor if you do not want them.
+
+## Terminals
+
+Ctrl+\` opens a terminal below, in the open folder; Ctrl+Shift+\` opens another. You can have several, and programs and colors work as in the system's terminal.
+
+## See also
+
+- `.ipynb` notebooks: [Notebooks](12-notebooks.md).
+- The function list, usage cards and offline documentation: [Functions and documentation](13-functions-and-docs.md).

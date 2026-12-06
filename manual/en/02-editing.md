@@ -1,0 +1,67 @@
+# Editing notes
+
+Notes are `.md` files, written as in Obsidian.
+
+## Four editing modes
+
+The mode button at the top right of a note's tab bar switches that tab to another mode for now; which mode notes open in is chosen under Settings > Editor.
+
+1. **Live Preview**: formatted as you type; markers such as `**` and `#` hide when the cursor is elsewhere, and math and tables show typeset.
+2. **Live Preview with Markers**: formatted, with the markers always visible.
+3. **Source with Highlighting**: the raw text with syntax colors.
+4. **Plain Source**: the raw text with no styling.
+
+In Live Preview a click on a link follows it; in the other modes hold Cmd/Ctrl and click.
+
+## Title and properties
+
+- The big title above a note is its file name. Click into it and change it, and the file is renamed when you press Enter. To hide it, turn off Show the title above a note under Settings > Editor.
+- What is between the `---` lines at the start of a file is its properties (YAML), shown as a table in Live Preview.
+
+## The format bar
+
+The narrow bar to the right of a note has buttons for formatting, math, Greek letters, symbols and matrices. Select text and press Bold to make it bold; with the cursor in math, a Greek letter or a matrix goes into the math. `.tex` files have a set of buttons of their own. Turn off Show the format bar under Settings > Editor if you do not want it.
+
+## The Markdown menu
+
+While a note is in front, the menu bar has a Markdown menu (clicking Markdown in the status bar opens it too): heading levels, lists, quotes, callouts, code blocks, tables, math and the editing modes.
+
+## The context menu
+
+Right-click in the editor and the menu offers what fits the place you clicked: first what belongs to the spot (a link, math, a code block, a table, a name in code), then formatting, then Cut, Copy and Paste. A right-click outside the selection first moves the cursor there; a right-click inside the selection keeps it.
+
+| Right-click on | Adds |
+| --- | --- |
+| Selected text | Bold, Italic, Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
+| A line of text | Paragraph turns it into a heading, list, task or quote; Insert adds links, footnotes, tables, callouts, a divider, code and math blocks, templates |
+| Math | Evaluate Math, Symbolic Math |
+| A table cell | Table: insert, delete and move rows and columns, align them |
+| A code block | Run Code Block; on a name, Look Up |
+| A wiki link | Open Link |
+| The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |
+
+At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
+
+In Python and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
+
+## Tables
+
+Tables show as a grid in Live Preview, and as their source while the cursor is in them.
+
+- Tab moves to the next cell and lines up the columns; Shift+Tab goes back a cell.
+- Enter in the last row adds a row.
+- Markdown > Table adds, deletes and moves rows and columns, and aligns them.
+- The bar in `$|x|$` and in `[[note|alias]]` inside a table does not split the cell.
+- Turn off Line up tables under Settings > Editor if you do not want the columns lined up.
+
+## Find and replace
+
+Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search).
+
+## Saving
+
+Notes save themselves as you write; the left of the status bar says Saved or Saving…. When a file is changed somewhere else, Stemma reads it again, and if you changed it too it says Changed on disk. Earlier versions can be brought back from [File history](16-organizing.md#file-history).
+
+## Word count
+
+The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor.

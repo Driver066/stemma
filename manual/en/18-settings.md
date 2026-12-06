@@ -1,0 +1,18 @@
+# Settings
+
+Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab. Changes take effect at once and are saved on their own.
+
+| Section | Has |
+| --- | --- |
+| General | The interface language |
+| Editor | The default editing mode; the title above a note, line numbers in notes, updating links when a file moves, folders left out of search, the format bar, link previews; the word count, lining up tables, the templates folder, file history; completions while typing and how library completion is doing (pyright, clangd); callout kinds of your own |
+| Appearance | Light or dark; text size, note width (readable, full or a percentage); the highlight color for matching text |
+| Math | Math snippets on or off, Stemma's snippets, your snippets, importing from LaTeX Suite, the list of snippets; how vectors are written; checking working step by step |
+| Run | Python, the C compiler, the C++ compiler and their flags |
+| LaTeX | The build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
+| Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions |
+| Keyboard shortcuts | A list of the keys |
+
+## Where settings are kept
+
+Settings belong to this computer, not to a folder: another folder or the sandbox uses the same settings. A vault's own settings (where attachments go, the templates folder, Callout Manager) are read from its `.obsidian/` folder and never changed.

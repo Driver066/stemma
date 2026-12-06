@@ -1,0 +1,26 @@
+# LaTeX
+
+## Building .tex files
+
+Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. The PDF opens in a split to the right; after that every save builds it again, and the PDF stays where it was.
+
+- LaTeX must be installed: latexmk (which comes with MacTeX and TeX Live) or Tectonic (`brew install tectonic`). Choose which under Settings > LaTeX.
+- `% !TeX program = xelatex` at the top of a file chooses the engine, and `% !TeX root = main.tex` the main file.
+- Errors and warnings are marked on their lines, and the LaTeX view of the panel below lists them all.
+- The LaTeX menu in the menu bar has engines, common environments, document templates and documentation.
+- Turn off Build again on save under Settings > LaTeX if you would rather build by hand.
+
+> [!info] File names
+> With pdfLaTeX, `.tex` file names are best kept to English letters and digits. Chinese documents use XeLaTeX and ctex.
+
+## SyncTeX both ways
+
+- From the source to the PDF: with the cursor on a line, press Cmd/Ctrl+Opt/Alt+J, or the button beside the build button, and the place is marked in the PDF.
+- From the PDF to the source: hold Cmd/Ctrl and click in the PDF to go to that line of the source.
+
+## Exporting a note to LaTeX
+
+- File > Export to LaTeX writes a `.tex` file of the same name beside the note and opens it, to change and build.
+- File > Export to LaTeX and Build PDF builds it straight away and opens the PDF beside the note; problems are listed in the panel below.
+
+Export profiles are edited under Settings > LaTeX: the document class, the preamble, the engine, the command for each heading level, heading numbers, how display math and code blocks are written, and the environment each kind of callout becomes. Stemma comes with an English article profile and a Chinese one with ctex and XeLaTeX; a note with Chinese in it switches to the Chinese profile when the chosen one cannot typeset Chinese.

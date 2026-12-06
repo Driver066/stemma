@@ -7,10 +7,12 @@ import { useSettings } from '../settings'
 import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
+import { HelpIcon } from './EditorTab'
 
 /**
- * The strip at the bottom of the window. It says, for the document in the
- * active tab, whether it is saved, where the cursor is, and what kind of file it is.
+ * The strip at the bottom of the window. It opens the manual, and says, for
+ * the document in the active tab, whether it is saved, where the cursor is,
+ * and what kind of file it is.
  */
 /** The words of the note at `path`, counted again a moment after it changes; null for other files. */
 function useWordCount(path: string | null, enabled: boolean): Count | null {
@@ -41,7 +43,7 @@ function useWordCount(path: string | null, enabled: boolean): Count | null {
 
 const number = (value: number): string => value.toLocaleString()
 
-export function StatusBar({ activePath }: { activePath: string | null }) {
+export function StatusBar({ activePath, onOpenManual }: { activePath: string | null; onOpenManual(): void }) {
   useLocale()
   const status = useDocumentStatus(activePath)
   const { wordCount } = useSettings()
@@ -49,6 +51,11 @@ export function StatusBar({ activePath }: { activePath: string | null }) {
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   return (
     <footer className="status-bar">
+      {/* Always there, also before a folder is open. */}
+      <button type="button" className="status-manual" title={t('manual.openHint')} onClick={onOpenManual}>
+        <HelpIcon size={13} />
+        {t('manual.open')}
+      </button>
       {activePath !== null && status && (
         <>
           <span className="status-save" data-state={status.saveState} role="status">
