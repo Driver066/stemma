@@ -1,4 +1,4 @@
-Edit > Symbolic Math works math out exactly with SymPy: it simplifies, expands and factors, differentiates and integrates, solves equations and systems, and finds the determinant, inverse and eigenvalues of matrices. Answers are exact fractions and roots, written back into the note.
+Edit > Symbolic Math works math out exactly with SymPy: it simplifies, expands and factors, differentiates and integrates, expands in series, solves equations and systems, finds the determinant, inverse and eigenvalues of matrices, and works out the equations of motion and Hamiltonian of a Lagrangian. Answers are exact fractions and roots, written back into the note.
 
 ## Install SymPy first
 
@@ -23,9 +23,22 @@ With the cursor in the formula, choose Solve…: every equation of the formula i
 4. In the pulley system of [[Symbolic math sample]], choose Solve… and click $a$ and $T$: a formula below gives $T$ and $a$.
 5. For math inside a line, the answer goes in the same formula, after $\Rightarrow$.
 
+## Series
+
+Series Expansion… writes the Taylor series about 0, in the variable chosen, after the expression: $\cos x = 1 - \frac{x^{2}}{2} + \frac{x^{4}}{24} + O(x^{5})$. It goes to the third term that is not zero.
+
+6. Try it after $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$ in [[Symbolic math sample]], in $v$: the first term is the kinetic energy $\frac12 m v^2$.
+
 ## Matrices
 
 Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1}$) and transposed ($A^T$); `vmatrix` or `\det` gives the determinant. With the cursor in a formula with a matrix, choose Eigenvalues and Eigenvectors, or Characteristic Polynomial.
+
+## Lagrangians
+
+Write a Lagrangian with dots for the velocities. With the cursor in it, Equations of Motion from L writes Lagrange's equations solved for the accelerations, and Hamiltonian from L writes the momenta, $H$ and Hamilton's equations. The coordinates are the symbols whose dots are written.
+
+7. In the pendulum of [[Symbolic math sample]], choose Equations of Motion from L: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.
+8. In the orbit, choose Hamiltonian from L and keep both $r$ and $\phi$: $\dot p_\phi = 0$ says the angular momentum is conserved.
 
 ## What symbols are taken to be
 

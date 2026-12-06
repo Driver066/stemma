@@ -1,3 +1,4 @@
+import { dottedNames, undotted } from './check/derivatives'
 import { splitMath } from './check/structure'
 import { ParseError } from './formulas/expression'
 import { hasMatrix, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
@@ -12,20 +13,38 @@ import type { SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
  * - Differentiate and Integrate do so too, by a variable that is chosen,
  *   and write `\frac{d}{dx}(…) = answer` or `\int … dx = answer + C`.
  * - Solve takes every equation of the formula, for the unknowns chosen.
+ * - Series Expansion writes `= ` the Taylor series about 0 in a chosen
+ *   variable, to the third term that is not zero.
  * - Eigenvalues and Characteristic Polynomial take the matrix of the formula.
+ * - Equations of Motion and Hamiltonian take the Lagrangian of the formula,
+ *   the last side with a dot, the coordinates being the symbols whose dots are written:
+ *   Lagrange's equations solved for the accelerations, or the momenta, the
+ *   Hamiltonian and Hamilton's equations.
  *
  * What does not go after the cursor goes after the formula: in it after
  * `\Rightarrow` when it is in a line, in a formula of its own below it when
  * it is shown on its own.
  */
 
-export type SymbolicCommand = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'solve' | 'eigen' | 'charpoly'
+export type SymbolicCommand = 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'series' | 'solve' | 'eigen' | 'charpoly' | 'lagrange' | 'hamilton'
 
-export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = ['simplify', 'expand', 'factor', 'diff', 'integrate', 'solve', 'eigen', 'charpoly']
+export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
+  'simplify',
+  'expand',
+  'factor',
+  'diff',
+  'integrate',
+  'series',
+  'solve',
+  'eigen',
+  'charpoly',
+  'lagrange',
+  'hamilton'
+]
 
 /** Why a command cannot be done: the key of its message, and what could not be read. */
 export interface PlanError {
-  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'units'
+  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units'
   near?: string
 }
 
@@ -33,6 +52,8 @@ export interface PlanError {
 export interface Writing {
   text: string
   where: 'cursor' | 'after'
+  /** More to write after the formula, each a formula of its own. */
+  more?: string[]
 }
 
 export interface Plan {
@@ -42,6 +63,8 @@ export interface Plan {
   choose: { symbols: string[]; chosen: string[]; multiple: boolean } | null
   /** The variables sent, from those chosen. */
   vars(chosen: readonly string[]): Tree[]
+  /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
+  coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number }
   /** How the answer is written; a key of the message when there is nothing to write. */
   write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[]): Writing | { error: 'noSolution' }
 }
@@ -54,6 +77,7 @@ export function planSymbolic(command: SymbolicCommand, before: string, whole: st
   try {
     if (command === 'solve') return planSolve(whole)
     if (command === 'eigen' || command === 'charpoly') return planMatrix(command, whole)
+    if (command === 'lagrange' || command === 'hamilton') return planMechanics(command, whole)
     return planExpression(command, before)
   } catch (error) {
     if (error instanceof ParseError) return { error: error.unknownUnit || /^unit/.test(error.message) ? 'units' : 'unreadable', near: error.near }
@@ -71,7 +95,7 @@ function lastExpression(before: string): { text: string; open: boolean; statemen
   return { text: side.text.trim(), open: trailing, statement: statement.sides.map((each) => each.text.trim()) }
 }
 
-function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'charpoly'>, before: string): Plan | PlanError {
+function planExpression(command: 'simplify' | 'expand' | 'factor' | 'diff' | 'integrate' | 'series', before: string): Plan | PlanError {
   const found = lastExpression(before)
   if (!found) return { error: 'nothing' }
   const read = readSymbolic(found.text)
@@ -98,6 +122,7 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
     write: (answer, chosen) => {
       const by = symbolLatex(chosen[0] ?? variable ?? 'x')
       const result = tidyLatex(answer.latex ?? '')
+      if (command === 'series') return equals(result)
       if (command === 'diff') {
         let lead: string
         if (named && named[2]) lead = `${found.statement[0].replace(/\(/, "'(")}`
@@ -107,6 +132,62 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'eigen' | 'c
       }
       const integrand = named ? found.statement[0] : found.text
       return { text: `,\\quad \\int ${integrand}\\,d${by} = ${result} + C`, where: 'cursor' }
+    }
+  }
+}
+
+function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | PlanError {
+  // The Lagrangian: the last side of the last statement with a dot written, as in `L = T - V = \frac12 m\dot x^2 - …`.
+  const statements = splitMath(whole).statements.filter((statement) => /\\d?dot(?![a-zA-Z])/.test(statement.sides.at(-1)?.text ?? ''))
+  const text = statements.at(-1)?.sides.at(-1)?.text.trim()
+  if (!text) return /\S/.test(whole) ? { error: 'noVelocity' } : { error: 'nothing' }
+  const read = readSymbolic(text)
+  if (read.sides.length !== 1) return { error: 'unreadable', near: text }
+  if (hasUnit(read.sides[0])) return { error: 'units' }
+  // The coordinates: what has a dot written, as `\theta` of `\dot\theta`, in the order they appear, each with
+  // its dot as written: `\dot{x_1}` and `\dot x_1` are both the velocity of `x_1`.
+  const velocities = new Map<string, string[]>()
+  for (const name of read.symbols) {
+    const coordinate = undotted(name)
+    if (coordinate === null || undotted(coordinate) !== null) continue
+    velocities.set(coordinate, [...(velocities.get(coordinate) ?? []), name])
+  }
+  const coordinates = [...velocities.keys()]
+  if (coordinates.length === 0) return { error: 'noVelocity' }
+  const moving = (name: string): Tree[] => {
+    const [velocity, ...others] = velocities.get(name)!
+    return [name, velocity, dottedNames(velocity)[0], ...others].map(symbolTree)
+  }
+  return {
+    op: command,
+    exprs: read.sides,
+    choose: { symbols: coordinates, chosen: [...coordinates], multiple: true },
+    vars: () => [],
+    // Those not chosen still move: their equations are left out, not their motion.
+    coordinates: (chosen) => ({
+      all: [...chosen, ...coordinates.filter((name) => !chosen.includes(name))].map(moving),
+      wanted: chosen.length
+    }),
+    write: (answer, chosen) => {
+      const pairs = answer.equations ?? []
+      if (pairs.length === 0) return { error: 'noSolution' }
+      const shown = ([left, right]: [string, string]): string => `${tidyLatex(left)} = ${tidyLatex(right)}`
+      if (command === 'lagrange') return { text: pairs.map(shown).join(',\\quad '), where: 'after' }
+      const momenta = answer.momenta ?? []
+      // Hamilton's equations, with the derivatives of H they come from: q dot = ∂H/∂p, p dot = -∂H/∂q.
+      const half = pairs.length / 2
+      const hamilton = pairs.map(([left, right], index) => {
+        const of =
+          index < half
+            ? `\\frac{\\partial H}{\\partial ${tidyLatex(momenta[index]?.[0] ?? '')}}`
+            : `-\\frac{\\partial H}{\\partial ${symbolLatex(chosen[index - half] ?? '')}}`
+        return `${tidyLatex(left)} = ${of} = ${tidyLatex(right)}`
+      })
+      return {
+        text: [...momenta.map(shown), `H = ${tidyLatex(answer.latex ?? '')}`].join(',\\quad '),
+        where: 'after',
+        more: [hamilton.join(',\\quad ')]
+      }
     }
   }
 }

@@ -89,7 +89,8 @@ export function sceneTikz(scene: Scene): string {
     }
     const path = pathTikz(shape.d)
     if (!path) continue
-    lines.push(`    \\draw[color=${color(shape.color)}, line width=${shape.kind === 'path' ? '1.2pt' : '0.8pt'}] ${wrap(path)};`)
+    const faint = shape.kind === 'arrows' && shape.faint ? ', draw opacity=0.45' : ''
+    lines.push(`    \\draw[color=${color(shape.color)}${faint}, line width=${shape.kind === 'path' ? '1.2pt' : '0.8pt'}] ${wrap(path)};`)
   }
   lines.push('  \\end{scope}')
   lines.push('\\end{tikzpicture}')

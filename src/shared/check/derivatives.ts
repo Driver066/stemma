@@ -80,6 +80,13 @@ export function dottedNames(name: string): string[] {
   return names
 }
 
+/** The symbol a name with one dot is the time derivative of, as `x _ { 1 }` of `\\dot { x } _ { 1 }`; null for any other name. */
+export function undotted(name: string): string | null {
+  const { head, tail } = split(name)
+  if (head[0] !== '\\dot' || head.length < 4) return null
+  return [...head.slice(2, -1), ...tail].join(' ')
+}
+
 /** Whether a symbol is written with a dot. */
 function dotted(name: string): boolean {
   const { head } = split(name)

@@ -102,7 +102,9 @@ const GREEK: Record<string, string> = {
 export function plainName(name: string): string {
   const SUBSCRIPT: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' }
   // Commands become letters before spaces go, so that `\Delta x` reads Δx and not Deltax.
-  const compact = name.replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word).replace(/\s+/g, '')
+  // A dot is a dot above, as in θ̇: `\\dot { \\theta }` reads θ̇.
+  const dotted = name.replace(/\\(d?dot)\s*\{\s*([^{}]*?)\s*\}/g, (_, dot: string, inner: string) => `${inner}${dot === 'dot' ? '\u0307' : '\u0308'}`)
+  const compact = dotted.replace(/\\([A-Za-z]+)/g, (_, word: string) => GREEK[word] ?? word).replace(/\s+/g, '')
   const [body, sub] = compact.split('_')
   const base = body.replace(/[{}]/g, '').replace(/^vec/, '')
   if (sub === undefined) return base
@@ -190,7 +192,8 @@ export function sceneSvg(scene: Scene): string {
     if (shape.kind === 'path') {
       if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`)
     } else if (shape.kind === 'arrows') {
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>`)
+      const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else {
       parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" fill="${shape.color}"/>`)
       if (shape.label) {

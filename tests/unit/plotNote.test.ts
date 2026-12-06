@@ -37,6 +37,11 @@ describe('a plot block and the values of its note', () => {
     expect(spec.params.map((param) => [param.name, param.value])).toEqual([['a', 2]])
   })
 
+  it('leaves the variables of a phase portrait to run over the plane', () => {
+    const spec = readPlot('\\dot x = v\n\\dot v = -k x', new Map([['v', 3], ['k', 2]]))
+    expect(spec.fromNote).toEqual([{ name: 'k', value: 2 }])
+  })
+
   it('makes sliders only for what the note gave no value', () => {
     expect(plotSourceFromMath('v = v_0 - g t', new Map([['g', 9.8]]))).toBe('v = v_0 - g t\nv_{0} = 1\nt \\in [0, 10]')
   })

@@ -32,6 +32,7 @@ x \in [-2\pi, 2\pi]
 | `x^2 + y^2 = 4` | An equation in x and y (implicit) |
 | `\vec F = (-y, x)` | A vector field |
 | `P = (1, 2)` | A point, labeled P |
+| `\ddot\theta = -\sin\theta` | A phase portrait; also `\dot x = v` with `\dot v = -x` |
 
 What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
 
@@ -41,6 +42,10 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 - Parametric and polar curves go over $[0, 2\pi]$ unless, for example, `t \in [0, 10]` says otherwise.
 - To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range has `\pi` in it, the ticks are π/2, π and so on.
+
+## Phase portraits
+
+Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v = -x - \gamma v` in the plane of x and v, or one line `\ddot\theta = -\frac{g}{l}\sin\theta` in the plane of θ and θ̇. Faint arrows show which way the flow goes. Each point of the block, as `A = (1, 0)`, is where a path starts: it is followed forward and back in time, with an arrow for the way it goes. `t \in [0, 40]` follows it forward over that time only, as for a driven oscillator, whose rates have t in them and so get no arrows.
 
 ## Parameters and sliders
 

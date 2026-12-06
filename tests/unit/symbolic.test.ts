@@ -4,7 +4,7 @@ import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { positiveBefore, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
 import type { MathItem } from '../../src/shared/check/steps'
-import type { SymbolicAnswer, SymbolicRequest } from '../../src/shared/symbolic'
+import type { SymbolicAnswer, SymbolicRequest, Tree } from '../../src/shared/symbolic'
 import { planSymbolic } from '../../src/shared/symbolicCommands'
 import type { Plan, SymbolicCommand } from '../../src/shared/symbolicCommands'
 
@@ -91,7 +91,41 @@ describe('planning a symbolic command', () => {
     )
   })
 
+  it('takes the coordinates of a Lagrangian from the dots written', () => {
+    const lagrange = plan('lagrange', '', 'L = \\frac12 m(\\dot r^2 + r^2\\dot\\phi^2) + \\frac{k}{r}')
+    expect(lagrange.choose).toEqual({ symbols: ['r', '\\phi'], chosen: ['r', '\\phi'], multiple: true })
+    // Those not chosen still move; only the chosen are wanted.
+    expect(lagrange.coordinates?.(['\\phi'])).toEqual({
+      all: [
+        [symbolTree('\\phi'), symbolTree('\\dot { \\phi }'), symbolTree('\\ddot { \\phi }')],
+        [symbolTree('r'), symbolTree('\\dot { r }'), symbolTree('\\ddot { r }')]
+      ],
+      wanted: 1
+    })
+    // The dot as it is written: over the subscript, or beside it, or both.
+    const subscript = plan('lagrange', '', 'L = \\frac12 m\\dot{x_1}^2 + \\frac12 m\\dot x_1^2 - \\frac12 k x_1^2')
+    expect(subscript.choose?.symbols).toEqual(['x _ { 1 }'])
+    expect(subscript.coordinates?.(['x _ { 1 }']).all).toEqual([
+      ['x _ { 1 }', '\\dot { x _ { 1 } }', '\\ddot { x _ { 1 } }', '\\dot { x } _ { 1 }'].map(symbolTree)
+    ])
+    expect(lagrange.write({ ok: true, equations: [['\\ddot{r}', 'a'], ['\\ddot{\\phi}', 'b']] }, ['r', '\\phi'])).toEqual({
+      text: '\\ddot{r} = a,\\quad \\ddot{\\phi} = b',
+      where: 'after'
+    })
+    // A cyclic coordinate, whose dot alone is written, is one too.
+    expect(plan('lagrange', '', 'L = T - V = \\frac12 m \\dot x_1^2, \\quad V = 0').choose?.symbols).toEqual(['x _ { 1 }'])
+    const hamilton = plan('hamilton', '', 'L = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta')
+    expect(
+      hamilton.write({ ok: true, momenta: [['p_{\\theta}', 'P']], latex: 'H_0', equations: [['\\dot{\\theta}', 'u'], ['\\dot{p}_{\\theta}', 'v']] }, ['\\theta'])
+    ).toEqual({
+      text: 'p_{\\theta} = P,\\quad H = H_0',
+      where: 'after',
+      more: ['\\dot{\\theta} = \\frac{\\partial H}{\\partial p_{\\theta}} = u,\\quad \\dot{p}_{\\theta} = -\\frac{\\partial H}{\\partial \\theta} = v']
+    })
+  })
+
   it('says why it cannot', () => {
+    expect(planSymbolic('lagrange', '', 'L = \\frac12 m v^2 - m g h')).toEqual({ error: 'noVelocity' })
     expect(planSymbolic('simplify', '3\\,\\mathrm{m} + 2\\,\\mathrm{m}', '')).toEqual({ error: 'units' })
     expect(planSymbolic('solve', '', 'x + 1')).toEqual({ error: 'noEquation' })
     expect(planSymbolic('eigen', '', 'x + 1')).toEqual({ error: 'noMatrix' })
@@ -173,6 +207,48 @@ describe('working out with SymPy', () => {
     stopSymbolic()
     const answers = await Promise.all([1, 2, 3].map((n) => latex({ op: 'simplify', exprs: [side(`${n} + ${n}`)] })))
     expect(answers).toEqual(['2', '4', '6'])
+  }, 60_000)
+
+  it('expands in series, in rising powers', async () => {
+    expect(await latex({ op: 'series', exprs: [side('\\cos x')], vars: [symbolTree('x')] })).toBe('1 - \\frac{x^{2}}{2} + \\frac{x^{4}}{24} + O\\left(x^{5}\\right)')
+    expect(await latex({ op: 'series', exprs: [side('m c^2\\left(\\frac{1}{\\sqrt{1 - v^2/c^2}} - 1\\right)')], vars: [symbolTree('v')] })).toBe(
+      '\\frac{m v^{2}}{2} + \\frac{3 m v^{4}}{8 c^{2}} + \\frac{5 m v^{6}}{16 c^{4}} + O\\left(v^{7}\\right)'
+    )
+  }, 60_000)
+
+  it('writes the equations of motion and the Hamiltonian of a Lagrangian', async () => {
+    const coordinates = (...names: string[]): Tree[][] => names.map((name) => [name, `\\dot { ${name} }`, `\\ddot { ${name} }`].map(symbolTree))
+    const pendulum = side('\\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta')
+    expect(await ask({ op: 'lagrange', exprs: [pendulum], coordinates: coordinates('\\theta') })).toEqual({
+      ok: true,
+      equations: [['\\ddot{\\theta}', '- \\frac{g \\sin{\\left(\\theta \\right)}}{l}']]
+    })
+    const polar = side('\\frac12 m(\\dot r^2 + r^2\\dot\\phi^2) + \\frac{k}{r}')
+    const motion = await ask({ op: 'lagrange', exprs: [polar], coordinates: coordinates('r', '\\phi') })
+    expect(motion.ok && motion.equations?.map(([left, right]) => `${left} = ${tidyLatex(right)}`)).toEqual([
+      '\\ddot{r} = - \\frac{k}{m r^{2}} + r \\dot{\\phi}^{2}',
+      '\\ddot{\\phi} = - \\frac{2 \\dot{\\phi} \\dot{r}}{r}'
+    ])
+    const hamilton = await ask({ op: 'hamilton', exprs: [polar], coordinates: coordinates('r', '\\phi') })
+    if (!hamilton.ok) throw new Error(JSON.stringify(hamilton))
+    expect(hamilton.momenta).toEqual([['p_{r}', 'm \\dot{r}'], ['p_{\\phi}', 'm r^{2} \\dot{\\phi}']])
+    expect(hamilton.latex).toBe('- \\frac{k}{r} + \\frac{p_{\\phi}^{2}}{2 m r^{2}} + \\frac{p_{r}^{2}}{2 m}')
+    // The angle is cyclic: its momentum is conserved.
+    expect(hamilton.equations?.at(-1)).toEqual(['\\dot{p}_{\\phi}', '0'])
+    // The angle's equation alone: the radius still moves.
+    const angle = await ask({ op: 'lagrange', exprs: [polar], coordinates: coordinates('\\phi', 'r'), wanted: 1 })
+    expect(angle.ok && angle.equations?.map(([left, right]) => `${left} = ${tidyLatex(right)}`)).toEqual(['\\ddot{\\phi} = - \\frac{2 \\dot{\\phi} \\dot{r}}{r}'])
+    // Two spellings of one velocity are one velocity.
+    const spelled = await ask({
+      op: 'lagrange',
+      exprs: [side('\\frac12 m\\dot{x_1}^2 - \\frac12 k x_1^2')],
+      coordinates: [['x _ { 1 }', '\\dot { x } _ { 1 }', '\\ddot { x } _ { 1 }', '\\dot { x _ { 1 } }'].map(symbolTree)]
+    })
+    expect(spelled.ok && spelled.equations?.[0][1]).toBe('- \\frac{k x_{1}}{m}')
+    // A driven oscillator: time written in L stays time.
+    const driven = await ask({ op: 'lagrange', exprs: [side('\\frac12 m\\dot x^2 - \\frac12 k x^2 + F x\\cos(\\omega t)')], coordinates: coordinates('x') })
+    expect(driven.ok && driven.equations?.[0][0]).toBe('\\ddot{x}')
+    expect(driven.ok && driven.equations?.[0][1]).toContain('\\omega t')
   }, 60_000)
 
   it('says what it cannot do', async () => {

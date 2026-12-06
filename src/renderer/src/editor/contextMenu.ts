@@ -197,10 +197,14 @@ function symbolic(menu: Menu): void {
   menu.separator()
   menu.item(t('menu.symbolic.diff'), command('symbolic-diff'))
   menu.item(t('menu.symbolic.integrate'), command('symbolic-integrate'))
+  menu.item(t('menu.symbolic.series'), command('symbolic-series'))
   menu.item(t('menu.symbolic.solve'), command('symbolic-solve'))
   menu.separator()
   menu.item(t('menu.symbolic.eigen'), command('symbolic-eigen'))
   menu.item(t('menu.symbolic.charpoly'), command('symbolic-charpoly'))
+  menu.separator()
+  menu.item(t('menu.symbolic.lagrange'), command('symbolic-lagrange'))
+  menu.item(t('menu.symbolic.hamilton'), command('symbolic-hamilton'))
 }
 
 /** What fits the place clicked in a note: a link, math, a code block, a table. */

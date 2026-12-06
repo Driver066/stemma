@@ -40,6 +40,27 @@ x \in [-3, 3]
 y \in [-2, 2]
 ```
 
+## Phase portraits
+
+A pendulum: a swing, one close to the top, and one over the top.
+
+```plot
+\ddot\theta = -\sin\theta
+A = (1, 0)
+B = (3, 0)
+C = (-3, 2.2)
+\theta \in [-2\pi, 2\pi]
+```
+
+A damped oscillator:
+
+```plot
+\dot x = v
+\dot v = -x - \gamma v
+\gamma = 0.3, \quad 0 \le \gamma \le 1
+(2, 0)
+```
+
 ## Values from the note
 
 $g = 9.8$, $m = 2$
