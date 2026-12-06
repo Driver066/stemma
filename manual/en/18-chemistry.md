@@ -70,6 +70,50 @@ A `.cdxml` file works both ways with ChemDraw. Lone pairs, electrons and charges
 
 A `.cdx` file cannot keep them. When one with ChemDraw's lone pairs or charges opens, the strip says so and nothing is saved until you choose: **Save a copy as .cdxml and edit that**, leaving the ChemDraw file as it was, or **Edit this file anyway**.
 
+### ChemDraw's hotkeys
+
+The structure editor takes ChemDraw's hotkeys: rest the pointer on an atom or a bond and press a key. After a key, the next one goes to the atom just drawn (ChemDraw's hotspot, shown highlighted) until the mouse moves, so keys can follow one another: over an atom, `1 1 1` draws a chain of three. The arrow keys move the hotspot along a bond. ⌘Z or Ctrl+Z takes back each key. Over nothing, keys are Ketcher's own.
+
+Over an atom, a letter writes a label in its place:
+
+| Key | Label | Key | Label | Key | Label |
+| --- | --- | --- | --- | --- | --- |
+| `o` or `q` | OH | `O` | OMe | `n` or `w` | NH₂ |
+| `N` | NO₂ | `s` | SH | `S` | SiH₃ |
+| `p` | PH₂ | `P` | Ph | `f` | F |
+| `F` | CF₃ | `l` or `C` | Cl | `L` | Li |
+| `b` | Br | `B` | BH₂ | `h` | H |
+| `H` | Cbz | `y` | Boc | `Q` | Fmoc |
+| `m` | Me | `M` | MgBr | `c` | CH₃ |
+| `i` | I | `d` | D | `A` | Ac |
+| `e` | Et | `E` | CO₂Me | `+` / `-` | charge up / down |
+
+OMe, NO₂, Ph, CF₃, Cbz, Boc, Fmoc, Me, MgBr, Ac, Et and CO₂Me are drawn as abbreviations, which Ketcher can expand from the menu of a right-click.
+
+A number or another letter over an atom grows from it, the atom staying as it is. From the end of a chain, what grows zigzags on from it; from inside one, it is added to the atom:
+
+| Key | Grows | Key | Grows |
+| --- | --- | --- | --- |
+| `1` or `0` | a bond | `2` | C=O (and the chain on) |
+| `3` or `a` | a phenyl | `4` / `5` | a wedged / hashed methyl (and the chain on) |
+| `6` / `7` | a cyclohexyl / cyclopentyl | `v` / `u` | a cyclopropyl / cyclobutyl |
+| `8` | a double bond | `9` | a methyl (and the chain on) |
+| `z` | a triple bond | `Z` | an azide, N₃ |
+| `k` | a sulfonyl, SO₂ | | |
+
+The rings take the atom as one of their corners: a phenyl or a cycloalkyl on an end, a spiro ring inside a chain.
+
+Over a bond:
+
+| Key | Does | Key | Does |
+| --- | --- | --- | --- |
+| `1` / `2` / `3` | single / double / triple | `D` | aromatic |
+| `w` | wedge (again: turned round) | `h`, `W` or `H` | hash |
+| `y` | wavy | `a` | fuses a benzene |
+| `z` | fuses a cyclopentadiene | `v`, `4`–`8` | fuses a ring of 3, 4 to 8 |
+
+A fused ring goes on the side of the bond with fewer atoms, or else on the side the pointer is.
+
 ### In a note
 
 Embed a structure file as a picture: `![[aspirin.mol]]`, or `![[aspirin.mol|200]]` for a width of 200 pixels. Rest the mouse on the picture for its buttons: Edit opens the file in the editor beside the note, and 3D shows it in three dimensions. The picture follows changes to the file.
