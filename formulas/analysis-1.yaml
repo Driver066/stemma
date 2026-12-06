@@ -242,9 +242,9 @@ formulas:
     aliases: [FTC, Newton-Leibniz, 牛顿-莱布尼茨公式]
     forms:
       - latex: F(x) = \int_{a}^{x} f(t)\, dt \implies F'(c) = f(c)
-        label: { en: first, where f is continuous at c, zh: 第一基本定理（f 在 c 连续） }
+        label: { en: 'first, where f is continuous at c', zh: '第一基本定理（f 在 c 连续）' }
       - latex: \int_{a}^{b} f(t)\, dt = g(b) - g(a)
-        label: { en: second, when g' = f is integrable, zh: 第二基本定理（g' = f 可积） }
+        label: { en: 'second, when g'' = f is integrable', zh: '第二基本定理（g'' = f 可积）' }
     symbols:
       F: integral as a function of its upper end | 变上限积分
       f: integrable function | 可积函数
@@ -274,7 +274,7 @@ formulas:
     forms:
       - latex: f(x) = \sum_{k=0}^{n} \frac{f^{(k)}(a)}{k!} (x - a)^{k} + R_{n}(x)
       - latex: R_{n}(x) = \frac{f^{(n+1)}(t)}{(n+1)!} (x - a)^{n+1}
-        label: { en: Lagrange form, t between a and x, zh: 拉格朗日型，t 在 a 与 x 之间 }
+        label: { en: 'Lagrange form, t between a and x', zh: '拉格朗日型，t 在 a 与 x 之间' }
       - latex: R_{n}(x) = \int_{a}^{x} \frac{f^{(n+1)}(t)}{n!} (x - t)^{n}\, dt
         label: { en: integral form, zh: 积分型 }
     symbols:
@@ -292,7 +292,7 @@ formulas:
     forms:
       - latex: \lim_{n \to \infty} a_{n} = L \iff \forall \varepsilon > 0\ \exists N\ \forall n > N:\ \lvert a_{n} - L\rvert < \varepsilon
       - latex: \forall \varepsilon > 0\ \exists N\ \forall m, n > N:\ \lvert a_{m} - a_{n}\rvert < \varepsilon
-        label: { en: Cauchy sequence, which converges, zh: 柯西列（必收敛） }
+        label: { en: 'Cauchy sequence, which converges', zh: '柯西列（必收敛）' }
       - latex: (a_{n}) \text{ bounded} \implies \exists \text{ a convergent subsequence}
         label: { en: Bolzano-Weierstrass, zh: 波尔查诺-魏尔斯特拉斯定理 }
     symbols:

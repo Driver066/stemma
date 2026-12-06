@@ -88,9 +88,9 @@ formulas:
     forms:
       - latex: \frac{P_{1} V_{1}}{T_{1}} = \frac{P_{2} V_{2}}{T_{2}}
       - latex: P_{1} V_{1} = P_{2} V_{2}
-        label: { en: Boyle, at constant T, zh: 玻意耳定律，等温 }
+        label: { en: 'Boyle, at constant T', zh: '玻意耳定律，等温' }
       - latex: \frac{V_{1}}{T_{1}} = \frac{V_{2}}{T_{2}}
-        label: { en: Charles, at constant P, zh: 盖-吕萨克定律，等压 }
+        label: { en: 'Charles, at constant P', zh: '盖-吕萨克定律，等压' }
     symbols:
       P_{1}: pressure before | 初态压强 [atm]
       V_{1}: volume before | 初态体积 [L]
@@ -211,7 +211,7 @@ formulas:
       zh: 1 L·atm = 101.3 J。
 
   - id: photon-energy
-    name: { en: Energy, frequency and wavelength of light, zh: 光子能量、频率和波长 }
+    name: { en: 'Energy, frequency and wavelength of light', zh: '光子能量、频率和波长' }
     aliases: [Planck, 普朗克, photon, 光子, E=hν]
     forms:
       - latex: E = h \nu

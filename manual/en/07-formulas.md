@@ -2,7 +2,7 @@
 
 ## The formula library
 
-Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical mechanics, analysis, linear algebra, complex analysis, abstract algebra, probability and statistics and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
+Cmd/Ctrl+Shift+M (or View > Formula Library) opens the formula library in the sidebar. It has the formulas of calculus, university physics, classical and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods, lab data analysis, analysis, linear algebra, complex analysis, abstract algebra, probability and statistics and more, each with its name, other names, ways of writing it, what its symbols mean and their units.
 
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.

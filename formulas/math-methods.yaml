@@ -1,0 +1,329 @@
+# Mathematical methods of physics: what the upper-level courses (5300, 5400H,
+# 5500H) take for granted, at the level of Boas' "Mathematical Methods in the
+# Physical Sciences" or Arfken's: Fourier analysis, special functions,
+# operators in curvilinear coordinates, Green's functions, index notation.
+id: math-methods
+name: { en: Mathematical Methods of Physics, zh: 数学物理方法 }
+formulas:
+  - id: fourier-series
+    name: { en: Fourier series, zh: 傅里叶级数 }
+    aliases: [Fourier coefficients, 傅里叶系数, periodic function, 周期函数]
+    forms:
+      - latex: f(x) = \frac{a_{0}}{2} + \sum_{n=1}^{\infty} \left( a_{n} \cos\frac{n \pi x}{L} + b_{n} \sin\frac{n \pi x}{L} \right)
+      - latex: a_{n} = \frac{1}{L} \int_{-L}^{L} f(x) \cos\frac{n \pi x}{L}\, dx, \quad b_{n} = \frac{1}{L} \int_{-L}^{L} f(x) \sin\frac{n \pi x}{L}\, dx
+      - latex: f(x) = \sum_{n=-\infty}^{\infty} c_{n} e^{i n \pi x / L}, \quad c_{n} = \frac{1}{2 L} \int_{-L}^{L} f(x) e^{-i n \pi x / L}\, dx
+        label: { en: complex form, zh: 复数形式 }
+    symbols:
+      f: function of period 2L | 周期 2L 的函数
+      a_{0}: twice the average | 两倍平均值
+      a_{n}: cosine coefficients | 余弦系数
+      b_{n}: sine coefficients | 正弦系数
+      c_{n}: complex coefficients | 复系数
+      L: half the period | 半周期
+      x: variable | 变量
+
+  - id: parseval-fourier-series
+    name: { en: Parseval's theorem, zh: 帕塞瓦尔定理 }
+    aliases: [energy theorem, 能量定理, Plancherel, 普朗歇尔]
+    forms:
+      - latex: \frac{1}{2 L} \int_{-L}^{L} \lvert f(x) \rvert^{2}\, dx = \sum_{n=-\infty}^{\infty} \lvert c_{n} \rvert^{2}
+      - latex: \int_{-\infty}^{\infty} \lvert f(x) \rvert^{2}\, dx = \int_{-\infty}^{\infty} \lvert \tilde{f}(k) \rvert^{2}\, dk
+        label: { en: Fourier transform, zh: 傅里叶变换 }
+    symbols:
+      f: function | 函数
+      c_{n}: complex Fourier coefficients | 复傅里叶系数
+      \tilde{f}: Fourier transform | 傅里叶变换
+      L: half the period | 半周期
+      x: variable | 变量
+      k: wave number | 波数
+
+  - id: fourier-transform
+    name: { en: Fourier transform, zh: 傅里叶变换 }
+    aliases: [inverse transform, 逆变换, symmetric convention, 对称约定]
+    forms:
+      - latex: \tilde{f}(k) = \frac{1}{\sqrt{2 \pi}} \int_{-\infty}^{\infty} f(x) e^{-i k x}\, dx, \quad f(x) = \frac{1}{\sqrt{2 \pi}} \int_{-\infty}^{\infty} \tilde{f}(k) e^{i k x}\, dk
+      - latex: \widetilde{f'}(k) = i k \tilde{f}(k), \quad \widetilde{f(x - a)}(k) = e^{-i k a} \tilde{f}(k)
+        label: { en: derivative and shift, zh: 导数和平移 }
+      - latex: \widetilde{e^{-x^{2} / (2 \sigma^{2})}} = \sigma e^{-\sigma^{2} k^{2} / 2}
+        label: { en: a Gaussian, zh: 高斯函数 }
+    symbols:
+      f: function | 函数
+      \tilde{f}: its transform | 其变换
+      k: wave number | 波数
+      x: variable | 变量
+      a: shift | 平移量
+      \sigma: width | 宽度
+    note:
+      en: Other books put all of 1/(2π) on one side, or use e^{−2πiνx}.
+      zh: 有的书把 1/(2π) 全放在一边，或用 e^{−2πiνx}。
+
+  - id: convolution-theorem
+    name: { en: Convolution theorem, zh: 卷积定理 }
+    aliases: [convolution, 卷积]
+    latex: (f * g)(x) = \int_{-\infty}^{\infty} f(y) g(x - y)\, dy, \quad \widetilde{f * g} = \sqrt{2 \pi}\, \tilde{f} \tilde{g}
+    symbols:
+      f: function | 函数
+      g: function | 函数
+      \tilde{f}: transform of f | f 的变换
+      \tilde{g}: transform of g | g 的变换
+      x: variable | 变量
+      y: variable of integration | 积分变量
+
+  - id: dirac-delta
+    name: { en: Dirac delta function, zh: 狄拉克 δ 函数 }
+    aliases: [delta function, δ 函数, sifting, 筛选性质]
+    forms:
+      - latex: \int_{-\infty}^{\infty} f(x) \delta(x - a)\, dx = f(a)
+      - latex: \delta(g(x)) = \sum_{i} \frac{\delta(x - x_{i})}{\lvert g'(x_{i}) \rvert}
+        label: { en: x_i the zeros of g, zh: x_i 为 g 的零点 }
+      - latex: \delta(x) = \frac{1}{2 \pi} \int_{-\infty}^{\infty} e^{i k x}\, dk
+    symbols:
+      f: function | 函数
+      g: function | 函数
+      x_{i}: zeros of g | g 的零点
+      a: point | 点
+      x: variable | 变量
+      k: variable of integration | 积分变量
+
+  - id: gaussian-integrals
+    name: { en: Gaussian integrals, zh: 高斯积分 }
+    aliases: [normal integral, 正态积分, moments, 矩]
+    forms:
+      - latex: \int_{-\infty}^{\infty} e^{-a x^{2}}\, dx = \sqrt{\frac{\pi}{a}}
+      - latex: \int_{-\infty}^{\infty} x^{2} e^{-a x^{2}}\, dx = \frac{1}{2 a} \sqrt{\frac{\pi}{a}}
+      - latex: \int_{-\infty}^{\infty} e^{-a x^{2} + b x}\, dx = \sqrt{\frac{\pi}{a}}\, e^{b^{2} / (4 a)}
+      - latex: \int_{0}^{\infty} x^{n} e^{-a x}\, dx = \frac{n!}{a^{n+1}}
+    symbols:
+      a: positive constant | 正常数
+      b: constant | 常数
+      n: whole number | 非负整数
+      x: variable | 变量
+
+  - id: gamma-function
+    name: { en: Gamma function and Stirling's formula, zh: Γ 函数和斯特林公式 }
+    aliases: [factorial, 阶乘, Stirling, 斯特林, beta function, B 函数]
+    forms:
+      - latex: \Gamma(z) = \int_{0}^{\infty} t^{z-1} e^{-t}\, dt, \quad \Gamma(n + 1) = n!, \quad \Gamma\left( \frac{1}{2} \right) = \sqrt{\pi}
+      - latex: \ln n! \approx n \ln n - n, \quad n! \approx \sqrt{2 \pi n} \left( \frac{n}{e} \right)^{n}
+        label: { en: 'Stirling, large n', zh: '斯特林（n 大）' }
+      - latex: B(p, q) = \int_{0}^{1} t^{p-1} (1 - t)^{q-1}\, dt = \frac{\Gamma(p) \Gamma(q)}{\Gamma(p + q)}
+    symbols:
+      \Gamma: gamma function | Γ 函数
+      B: beta function | B 函数
+      z: argument | 自变量
+      n: whole number | 非负整数
+      p: argument | 自变量
+      q: argument | 自变量
+      t: variable of integration | 积分变量
+
+  - id: legendre-polynomials
+    name: { en: Legendre polynomials, zh: 勒让德多项式 }
+    aliases: [Rodrigues formula, 罗德里格斯公式, generating function, 生成函数]
+    forms:
+      - latex: (1 - x^{2}) y'' - 2 x y' + l (l + 1) y = 0
+      - latex: P_{l}(x) = \frac{1}{2^{l} l!} \frac{d^{l}}{dx^{l}} (x^{2} - 1)^{l}
+        label: { en: Rodrigues, zh: 罗德里格斯公式 }
+      - latex: P_{0} = 1, \quad P_{1} = x, \quad P_{2} = \frac{1}{2} (3 x^{2} - 1), \quad P_{3} = \frac{1}{2} (5 x^{3} - 3 x)
+      - latex: \frac{1}{\sqrt{1 - 2 x h + h^{2}}} = \sum_{l=0}^{\infty} h^{l} P_{l}(x), \quad \int_{-1}^{1} P_{l} P_{l'}\, dx = \frac{2}{2 l + 1} \delta_{l l'}
+    symbols:
+      P_{l}: Legendre polynomial | 勒让德多项式
+      P_{0}: degree 0 | 0 次
+      P_{1}: degree 1 | 1 次
+      P_{2}: degree 2 | 2 次
+      P_{3}: degree 3 | 3 次
+      y: solution | 解
+      l: degree | 次数
+      x: variable | 变量
+      h: variable of the generating function | 生成函数变量
+
+  - id: spherical-harmonics
+    name: { en: Spherical harmonics, zh: 球谐函数 }
+    aliases: [associated Legendre, 连带勒让德函数, addition theorem, 加法定理]
+    forms:
+      - latex: Y_{l}^{m}(\theta, \phi) = (-1)^{m} \sqrt{\frac{2 l + 1}{4 \pi} \frac{(l - m)!}{(l + m)!}}\, P_{l}^{m}(\cos\theta) e^{i m \phi}
+      - latex: P_{l}(\cos\gamma) = \frac{4 \pi}{2 l + 1} \sum_{m=-l}^{l} Y_{l}^{m *}(\theta', \phi') Y_{l}^{m}(\theta, \phi)
+        label: { en: addition theorem, zh: 加法定理 }
+      - latex: \nabla^{2} \left( r^{l} Y_{l}^{m} \right) = 0
+    symbols:
+      Y_{l}^{m}: spherical harmonic | 球谐函数
+      P_{l}^{m}: associated Legendre function | 连带勒让德函数
+      P_{l}: Legendre polynomial | 勒让德多项式
+      l: degree | 次数
+      m: order, −l … l | 阶 −l … l
+      \theta: polar angle | 极角
+      \phi: azimuth | 方位角
+      \gamma: angle between the two directions | 两方向夹角
+      r: distance | 距离
+    note:
+      en: The sign (−1)^m, the Condon–Shortley phase, is left out in some books.
+      zh: 符号 (−1)^m（Condon–Shortley 相位）有的书不写。
+
+  - id: bessel-functions
+    name: { en: Bessel functions, zh: 贝塞尔函数 }
+    aliases: [cylindrical, 柱函数, Neumann function, 诺伊曼函数, zeros, 零点]
+    forms:
+      - latex: x^{2} y'' + x y' + (x^{2} - \nu^{2}) y = 0, \quad y = A J_{\nu}(x) + B N_{\nu}(x)
+      - latex: J_{\nu}(x) = \sum_{k=0}^{\infty} \frac{(-1)^{k}}{k!\, \Gamma(k + \nu + 1)} \left( \frac{x}{2} \right)^{2 k + \nu}
+      - latex: J_{\nu}(x) \approx \sqrt{\frac{2}{\pi x}} \cos\left( x - \frac{\nu \pi}{2} - \frac{\pi}{4} \right)
+        label: { en: large x, zh: x 大 }
+      - latex: \int_{0}^{a} J_{\nu}\left( \frac{\alpha_{m} r}{a} \right) J_{\nu}\left( \frac{\alpha_{n} r}{a} \right) r\, dr = \frac{a^{2}}{2} J_{\nu+1}(\alpha_{n})^{2} \delta_{m n}
+        label: { en: 'orthogonality, α the zeros of J_ν', zh: '正交性，α 为 J_ν 的零点' }
+    symbols:
+      J_{\nu}: Bessel function | 贝塞尔函数
+      N_{\nu}: Neumann function | 诺伊曼函数
+      J_{\nu+1}: next Bessel function | 下一阶贝塞尔函数
+      y: solution | 解
+      \nu: order | 阶
+      x: variable | 变量
+      A: constant | 常数
+      B: constant | 常数
+      k: index of the sum | 求和指标
+      a: radius | 半径
+      r: radius | 半径
+      \alpha_{m}: zero of J_ν | J_ν 的零点
+      \alpha_{n}: zero of J_ν | J_ν 的零点
+
+  - id: spherical-bessel
+    name: { en: Spherical Bessel functions, zh: 球贝塞尔函数 }
+    aliases: [radial waves, 径向波]
+    forms:
+      - latex: j_{l}(x) = \sqrt{\frac{\pi}{2 x}} J_{l+1/2}(x)
+      - latex: j_{0}(x) = \frac{\sin x}{x}, \quad n_{0}(x) = -\frac{\cos x}{x}, \quad j_{1}(x) = \frac{\sin x}{x^{2}} - \frac{\cos x}{x}
+    symbols:
+      j_{l}: spherical Bessel function | 球贝塞尔函数
+      J_{l+1/2}: Bessel function of half-integer order | 半整数阶贝塞尔函数
+      j_{0}: order 0 | 0 阶
+      j_{1}: order 1 | 1 阶
+      n_{0}: spherical Neumann function of order 0 | 0 阶球诺伊曼函数
+      x: variable | 变量
+
+  - id: hermite-laguerre
+    name: { en: Hermite and Laguerre polynomials, zh: 埃尔米特和拉盖尔多项式 }
+    aliases: [harmonic oscillator, 谐振子, hydrogen, 氢原子]
+    forms:
+      - latex: H_{n}(x) = (-1)^{n} e^{x^{2}} \frac{d^{n}}{dx^{n}} e^{-x^{2}}, \quad H_{0} = 1, \quad H_{1} = 2 x, \quad H_{2} = 4 x^{2} - 2
+      - latex: L_{n}(x) = \frac{e^{x}}{n!} \frac{d^{n}}{dx^{n}} \left( x^{n} e^{-x} \right), \quad L_{0} = 1, \quad L_{1} = 1 - x
+    symbols:
+      H_{n}: Hermite polynomial | 埃尔米特多项式
+      H_{0}: degree 0 | 0 次
+      H_{1}: degree 1 | 1 次
+      H_{2}: degree 2 | 2 次
+      L_{n}: Laguerre polynomial | 拉盖尔多项式
+      L_{0}: degree 0 | 0 次
+      L_{1}: degree 1 | 1 次
+      n: degree | 次数
+      x: variable | 变量
+    note:
+      en: Hermite polynomials in the physicists' form; Laguerre without the n! some quantum books include.
+      zh: 埃尔米特多项式用物理学约定；有的量子力学书的拉盖尔多项式多一个 n!。
+
+  - id: spherical-operators
+    name: { en: 'Gradient, divergence, curl and Laplacian in spherical coordinates', zh: '球坐标下的梯度、散度、旋度和拉普拉斯算子' }
+    aliases: [spherical, 球坐标, del, nabla]
+    forms:
+      - latex: \nabla f = \frac{\partial f}{\partial r} \hat{r} + \frac{1}{r} \frac{\partial f}{\partial \theta} \hat{\theta} + \frac{1}{r \sin\theta} \frac{\partial f}{\partial \phi} \hat{\phi}
+      - latex: \nabla \cdot \vec{v} = \frac{1}{r^{2}} \frac{\partial (r^{2} v_{r})}{\partial r} + \frac{1}{r \sin\theta} \frac{\partial (\sin\theta\, v_{\theta})}{\partial \theta} + \frac{1}{r \sin\theta} \frac{\partial v_{\phi}}{\partial \phi}
+      - latex: \nabla^{2} f = \frac{1}{r^{2}} \frac{\partial}{\partial r} \left( r^{2} \frac{\partial f}{\partial r} \right) + \frac{1}{r^{2} \sin\theta} \frac{\partial}{\partial \theta} \left( \sin\theta \frac{\partial f}{\partial \theta} \right) + \frac{1}{r^{2} \sin^{2}\theta} \frac{\partial^{2} f}{\partial \phi^{2}}
+      - latex: (\nabla \times \vec{v})_{r} = \frac{1}{r \sin\theta} \left( \frac{\partial (\sin\theta\, v_{\phi})}{\partial \theta} - \frac{\partial v_{\theta}}{\partial \phi} \right)
+        label: { en: 'curl, r component', zh: '旋度 r 分量' }
+    symbols:
+      f: scalar function | 标量函数
+      \vec{v}: vector field | 矢量场
+      v_{r}: r component | r 分量
+      v_{\theta}: θ component | θ 分量
+      v_{\phi}: φ component | φ 分量
+      r: distance from the origin | 到原点距离
+      \theta: polar angle | 极角
+      \phi: azimuth | 方位角
+
+  - id: cylindrical-operators
+    name: { en: 'Gradient, divergence and Laplacian in cylindrical coordinates', zh: '柱坐标下的梯度、散度和拉普拉斯算子' }
+    aliases: [cylindrical, 柱坐标]
+    forms:
+      - latex: \nabla f = \frac{\partial f}{\partial s} \hat{s} + \frac{1}{s} \frac{\partial f}{\partial \phi} \hat{\phi} + \frac{\partial f}{\partial z} \hat{z}
+      - latex: \nabla \cdot \vec{v} = \frac{1}{s} \frac{\partial (s v_{s})}{\partial s} + \frac{1}{s} \frac{\partial v_{\phi}}{\partial \phi} + \frac{\partial v_{z}}{\partial z}
+      - latex: \nabla^{2} f = \frac{1}{s} \frac{\partial}{\partial s} \left( s \frac{\partial f}{\partial s} \right) + \frac{1}{s^{2}} \frac{\partial^{2} f}{\partial \phi^{2}} + \frac{\partial^{2} f}{\partial z^{2}}
+    symbols:
+      f: scalar function | 标量函数
+      \vec{v}: vector field | 矢量场
+      v_{s}: s component | s 分量
+      v_{\phi}: φ component | φ 分量
+      v_{z}: z component | z 分量
+      s: distance from the axis | 到轴距离
+      \phi: azimuth | 方位角
+      z: height | 高度
+
+  - id: index-notation
+    name: { en: Index notation and the Levi-Civita symbol, zh: 指标记号和列维-奇维塔符号 }
+    aliases: [Einstein summation, 爱因斯坦求和, epsilon delta identity, εδ 恒等式, Kronecker delta, 克罗内克 δ]
+    forms:
+      - latex: (\vec{A} \times \vec{B})_{i} = \epsilon_{ijk} A_{j} B_{k}
+      - latex: \epsilon_{ijk} \epsilon_{ilm} = \delta_{jl} \delta_{km} - \delta_{jm} \delta_{kl}
+      - latex: \epsilon_{ijk} \epsilon_{ijk} = 6, \quad \delta_{ii} = 3
+    symbols:
+      \epsilon_{ijk}: Levi-Civita symbol | 列维-奇维塔符号
+      \epsilon_{ilm}: Levi-Civita symbol | 列维-奇维塔符号
+      \delta_{jl}: Kronecker delta | 克罗内克 δ
+      \delta_{km}: Kronecker delta | 克罗内克 δ
+      \delta_{jm}: Kronecker delta | 克罗内克 δ
+      \delta_{kl}: Kronecker delta | 克罗内克 δ
+      \delta_{ii}: trace of δ | δ 的迹
+      \vec{A}: vector | 矢量
+      \vec{B}: vector | 矢量
+      A_{j}: components | 分量
+      B_{k}: components | 分量
+    note:
+      en: A repeated index is summed over.
+      zh: 重复指标表示求和。
+
+  - id: greens-functions-pde
+    name: { en: Green's functions of the Laplacian and Helmholtz operators, zh: 拉普拉斯和亥姆霍兹算子的格林函数 }
+    aliases: [Green function, 格林函数, point source, 点源]
+    forms:
+      - latex: \nabla^{2} G = \delta^{3}(\vec{r} - \vec{r}'), \quad G = -\frac{1}{4 \pi \lvert \vec{r} - \vec{r}' \rvert}
+      - latex: (\nabla^{2} + k^{2}) G = \delta^{3}(\vec{r} - \vec{r}'), \quad G = -\frac{e^{i k \lvert \vec{r} - \vec{r}' \rvert}}{4 \pi \lvert \vec{r} - \vec{r}' \rvert}
+        label: { en: outgoing waves, zh: 外行波 }
+      - latex: u(\vec{r}) = \int G(\vec{r}, \vec{r}') f(\vec{r}')\, d^{3} r'
+        label: { en: 'solution of L u = f', zh: '方程 L u = f 的解' }
+    symbols:
+      G: Green's function | 格林函数
+      k: wave number | 波数
+      u: solution | 解
+      f: source | 源
+
+  - id: wave-heat-equations
+    name: { en: Wave and heat equations, zh: 波动方程和热传导方程 }
+    aliases: [d'Alembert, 达朗贝尔, diffusion, 扩散, heat kernel, 热核]
+    forms:
+      - latex: u(x, t) = \frac{1}{2} \left( f(x - c t) + f(x + c t) \right) + \frac{1}{2 c} \int_{x - c t}^{x + c t} g(s)\, ds
+        label: { en: 'd''Alembert, u = f and ∂u/∂t = g at t = 0', zh: '达朗贝尔解，t = 0 时 u = f、∂u/∂t = g' }
+      - latex: \frac{\partial u}{\partial t} = D \frac{\partial^{2} u}{\partial x^{2}}, \quad u(x, t) = \frac{1}{\sqrt{4 \pi D t}} \int_{-\infty}^{\infty} e^{-(x - y)^{2} / (4 D t)} f(y)\, dy
+        label: { en: heat equation, zh: 热传导方程 }
+    symbols:
+      u: field | 场
+      f: starting shape | 初始形状
+      g: starting velocity | 初始速度
+      c: wave speed | 波速
+      D: diffusion constant | 扩散系数
+      x: position | 位置
+      y: position | 位置
+      s: variable of integration | 积分变量
+      t: time | 时间
+
+  - id: error-function
+    name: { en: Error function, zh: 误差函数 }
+    aliases: [erf, erfc]
+    latex: \operatorname{erf}(x) = \frac{2}{\sqrt{\pi}} \int_{0}^{x} e^{-t^{2}}\, dt, \quad \operatorname{erfc}(x) = 1 - \operatorname{erf}(x)
+    symbols:
+      x: variable | 变量
+      t: variable of integration | 积分变量
+
+  - id: method-of-steepest-descent
+    name: { en: Laplace's method, zh: 拉普拉斯方法 }
+    aliases: [saddle point, 鞍点法, steepest descent, 最速下降法]
+    latex: \int e^{\lambda f(x)}\, dx \approx \sqrt{\frac{2 \pi}{\lambda \lvert f''(x_{0}) \rvert}}\, e^{\lambda f(x_{0})}
+    symbols:
+      \lambda: large parameter | 大参数
+      f: function with its maximum at x₀ | 在 x₀ 取最大值的函数
+      x_{0}: where f is largest | f 的最大值点
+      x: variable | 变量

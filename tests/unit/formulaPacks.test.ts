@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import { applyNotation, findSymbols } from '../../src/shared/formulas/latex'
 import { parsePack } from '../../src/shared/formulas/pack'
 
@@ -23,6 +24,21 @@ describe('formula packs', () => {
   it('have ids that differ from each other and match their file names', () => {
     expect(new Set(packs.map((pack) => pack.id)).size).toBe(packs.length)
     for (const [index, pack] of packs.entries()) expect(`${pack.id}.yaml`).toBe(files[index])
+  })
+
+  it('write text in both languages as en and zh only', () => {
+    // `{ en: plane, at the mirror point, zh: … }` reads as three keys: a comma in a flow map needs quotes.
+    const strays: string[] = []
+    const walk = (value: unknown, file: string): void => {
+      if (Array.isArray(value)) value.forEach((each) => walk(each, file))
+      else if (value && typeof value === 'object') {
+        const keys = Object.keys(value)
+        if (keys.includes('en') && keys.some((key) => key !== 'en' && key !== 'zh')) strays.push(`${file}: ${JSON.stringify(value)}`)
+        Object.values(value).forEach((each) => walk(each, file))
+      }
+    }
+    for (const name of files) walk(parse(readFileSync(path.join(folder, name), 'utf8')), name)
+    expect(strays).toEqual([])
   })
 
   for (const pack of packs) {

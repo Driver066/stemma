@@ -564,7 +564,7 @@ formulas:
     name: { en: RL and LC circuits, zh: RL 和 LC 电路 }
     forms:
       - latex: I(t) = \frac{\mathcal{E}}{R} \left( 1 - e^{-R t / L} \right)
-        label: { en: RL, current rising, zh: RL 电流上升 }
+        label: { en: 'RL, current rising', zh: 'RL 电流上升' }
       - latex: \omega = \frac{1}{\sqrt{L C}}
         label: { en: LC oscillation, zh: LC 振荡 }
     symbols:
@@ -635,7 +635,7 @@ formulas:
       - latex: I = \frac{E_{\max}^{2}}{2 \mu_{0} c}
         label: { en: intensity, zh: 强度 }
       - latex: p_{\text{rad}} = \frac{I}{c}
-        label: { en: radiation pressure, absorbed, zh: 辐射压（全吸收） }
+        label: { en: 'radiation pressure, absorbed', zh: '辐射压（全吸收）' }
     symbols:
       c: speed of light | 光速 = 299792458 [m/s]
       \mu_{0}: vacuum permeability | 真空磁导率 = 1.25663706212e-6 [T*m/A]
@@ -748,7 +748,7 @@ formulas:
       - latex: d \sin\theta = \left( m + \frac{1}{2} \right) \lambda
         label: { en: dark fringes, zh: 暗纹 }
       - latex: y_{m} = \frac{m \lambda D}{d}
-        label: { en: bright fringes on a screen, small angles, zh: 屏上明纹位置（小角度） }
+        label: { en: 'bright fringes on a screen, small angles', zh: '屏上明纹位置（小角度）' }
     symbols:
       d: slit separation | 缝间距 [m]
       \theta: angle | 角度 [rad]
@@ -764,7 +764,7 @@ formulas:
       - latex: a \sin\theta = m \lambda
         label: { en: dark fringes, zh: 暗纹 }
       - latex: \sin\theta = 1.22 \frac{\lambda}{D}
-        label: { en: round opening, Rayleigh, zh: 圆孔，瑞利判据 }
+        label: { en: 'round opening, Rayleigh', zh: '圆孔，瑞利判据' }
     symbols:
       a: slit width | 缝宽 [m]
       \theta: angle | 角度 [rad]
