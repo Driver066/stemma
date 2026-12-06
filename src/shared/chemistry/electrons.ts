@@ -554,7 +554,8 @@ export function electronsExtent(
   for (const arrow of arrows) {
     const shape = arrowShape(atoms, arrow)
     if (!shape) continue
-    for (const p of [shape.start, shape.middle, shape.end, ...shape.head]) reach(p, LINE + 0.02)
+    // The curve stays within the triangle of its ends and control point.
+    for (const p of [shape.start, shape.control, shape.end, ...shape.head]) reach(p, LINE + 0.02)
   }
   if (points.length === 0) return null
   return {

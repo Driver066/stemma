@@ -363,7 +363,8 @@ export class ElectronLayer {
       const marks = this.marksOf(id)
       if (marks.length > 0 || this.atoms.get(id)?.manual) entry(id, marks)
     }
-    const exists = (anchor: LiveAnchor): boolean => this.anchorIds(anchor).every((id) => this.struct.atoms.has(id))
+    const exists = (anchor: LiveAnchor): boolean =>
+      this.anchorIds(anchor).every((id) => this.struct.atoms.has(id)) && (!('bond' in anchor) || this.bonded(anchor.bond[0], anchor.bond[1]))
     const anchor = (live: LiveAnchor): Anchor =>
       'atom' in live
         ? { atom: entry(live.atom) }
@@ -375,6 +376,12 @@ export class ElectronLayer {
       electrons.arrows.push({ from: anchor(arrow.from), to: anchor(arrow.to), electrons: arrow.electrons, bend: arrow.bend })
     }
     return electrons
+  }
+
+  /** Whether a bond joins two atoms: an arrow from a bond taken away is not drawn, until the bond is back. */
+  private bonded(a: number, b: number): boolean {
+    for (const bond of this.struct.bonds.values()) if ((bond.begin === a && bond.end === b) || (bond.begin === b && bond.end === a)) return true
+    return false
   }
 
   private anchorIds(anchor: LiveAnchor): number[] {
@@ -413,7 +420,10 @@ export class ElectronLayer {
     const anchor = (live: LiveAnchor): Anchor | null => {
       const at = (id: number): number => position.get(id) ?? -1
       if ('atom' in live) return at(live.atom) < 0 ? null : { atom: at(live.atom) }
-      if ('bond' in live) return at(live.bond[0]) < 0 || at(live.bond[1]) < 0 ? null : { bond: [at(live.bond[0]), at(live.bond[1])] }
+      if ('bond' in live)
+        return at(live.bond[0]) < 0 || at(live.bond[1]) < 0 || !this.bonded(live.bond[0], live.bond[1])
+          ? null
+          : { bond: [at(live.bond[0]), at(live.bond[1])] }
       return at(live.mark[0]) < 0 ? null : { mark: [at(live.mark[0]), live.mark[1]] }
     }
     const arrows: MechanismArrow[] = []
@@ -772,7 +782,7 @@ export class ElectronLayer {
         // An arrow from a lone pair holds it where it is.
         if ('mark' in drag.from) {
           const shown = this.marksOf(drag.from.mark[0])[drag.from.mark[1]]
-          if (shown?.auto) this.fix(drag.from.mark[0])
+          if (shown && !this.atoms.get(drag.from.mark[0])?.manual) this.fix(drag.from.mark[0])
         }
         const arrow: LiveArrow = { from: drag.from, to, electrons: drag.electrons, bend: DEFAULT_BEND }
         arrow.bend = this.outwardBend(arrow)

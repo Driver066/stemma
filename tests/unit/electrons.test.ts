@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   arrowShape,
   bendThrough,
+  electronsExtent,
   emptyElectrons,
   freeAngles,
   frameOf,
@@ -153,6 +154,16 @@ describe('curved arrows', () => {
     const fishhook = arrowShape(atoms, { from: { atom: 0 }, to: { atom: 1 }, electrons: 1, bend: 0.4 })!
     expect(fishhook.head).toHaveLength(3)
     expect(arrowShape(atoms, { from: { atom: 0 }, to: { atom: 7 }, electrons: 2, bend: 0 })).toBeNull()
+  })
+
+  test('are made room for in a picture, bow and all', () => {
+    const far: PlacedAtom[] = [
+      { at: [0, 0], marks: [], labelled: true },
+      { at: [4, 4], marks: [], labelled: true }
+    ]
+    const extent = electronsExtent(far, [{ from: { atom: 0 }, to: { atom: 1 }, electrons: 2, bend: 2 }])!
+    expect(extent.x0).toBeLessThan(-2.346)
+    expect(extent.y1).toBeGreaterThan(6.346)
   })
 
   test('take their bend from the point dragged', () => {
