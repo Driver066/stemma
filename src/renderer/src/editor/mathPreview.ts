@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language'
 import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
-import { StateEffect, StateField } from '@codemirror/state'
+import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
@@ -9,7 +9,7 @@ import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
-import { STEP_MARK } from './noteMath'
+import { macrosChanged, STEP_MARK } from './noteMath'
 import { isReading, selectionTouches } from './reading'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
@@ -349,8 +349,6 @@ const mathField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-/** Says that the user's own commands changed, so that formulas are typeset again. */
-export const macrosChanged = StateEffect.define<null>()
 
 /** The editors that show math, for typesetting it again when the user's commands change. */
 const mathViews = new Set<EditorView>()

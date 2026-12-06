@@ -24,6 +24,8 @@ test('typesets and checks math with commands of your own', async () => {
   // Unknown to KaTeX at first, so shown as written.
   const hom = panel().locator('.cm-math-inline .katex-html').first()
   await expect(hom).toContainText('\\Hom')
+  // The note is checked once before the commands are given: they must make it checked again.
+  await page.waitForTimeout(1500)
 
   await openSettings()
   const box = page.getByRole('textbox', { name: 'Your own math commands' })

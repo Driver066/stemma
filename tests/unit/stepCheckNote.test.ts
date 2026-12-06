@@ -71,7 +71,7 @@ describe('the math of a note', () => {
     setMathMacros('\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}\n\\newcommand{\\Z}{\\mathbb{Z}}')
     try {
       for (const file of ['en/20 Upper-level math/Group theory notes.md', 'zh-CN/20 高年级数学/群论笔记.md']) {
-        const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8')
+        const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
         const skipped: Skipped[] = []
         const findings = checkMath(mathItems(stateOf(doc)), new Map(), skipped)
         expect(findings.map((finding) => `${finding.kind}: ${doc.slice(finding.from, finding.to)}`), file).toEqual(['unequal: 3\\operatorname{Re}(z)'])

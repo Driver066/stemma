@@ -16,7 +16,7 @@ import { plainName } from '../../../shared/plot/svg'
 import { macrosVersion } from '../../../shared/mathMacros'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
-import { calloutKindOf, HEADING, IGNORE_MARK, mathItems, quotePrefix, STEP_MARK } from './noteMath'
+import { calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
 /**
  * Marks the steps of a note's working that look wrong, as found by
@@ -353,6 +353,10 @@ export function stepCheck(options: () => StepCheckOptions): Extension {
       const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)
       return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks, ...notes]
     },
-    { delay: 600 }
+    {
+      delay: 600,
+      // forceLinting does nothing unless a check is due: changed commands make one due.
+      needsRefresh: (update) => update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(macrosChanged)))
+    }
   )
 }
