@@ -183,11 +183,11 @@ const CHEMDRAW_SN2 = `<?xml version="1.0" encoding="UTF-8" ?>
 <graphic id="11" BoundingBox="95 100 93 100" GraphicType="Symbol" SymbolType="LonePair"/>
 <graphic id="12" BoundingBox="100 105 100 107" GraphicType="Symbol" SymbolType="LonePair"/>
 <graphic id="13" BoundingBox="104 96 106 94" GraphicType="Symbol" SymbolType="CircleMinus"/>
-<arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 86 0"/>
+<arrow id="20" BoundingBox="100 88 128 95" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" AngularSize="120" Head3D="126 97 0" Tail3D="100 93 0" Center3D="113 102 0" MajorAxisEnd3D="129 102 0" MinorAxisEnd3D="113 118 0"/>
 </page></CDXML>
 `
 
-test('shows the lone pairs, charges and curved arrows ChemDraw drew, and saves only once told to', async () => {
+test('shows the lone pairs, charges and curved arrows ChemDraw drew, and writes them back for ChemDraw', async () => {
   await fs.writeFile(path.join(workspace, 'sn2.cdxml'), CHEMDRAW_SN2)
   await treeItem('sn2.cdxml').click()
   const panel = page.locator('.structure-panel')
@@ -195,24 +195,19 @@ test('shows the lone pairs, charges and curved arrows ChemDraw drew, and saves o
   await expect(toolbar).toBeVisible({ timeout: 30_000 })
   await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(4)
   await expect(panel.locator('.stemma-electrons [data-arrow]')).toHaveCount(1)
-  const held = panel.getByRole('alert')
-  await expect(held).toContainText('curved arrows')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
 
-  // A change is not saved yet.
+  // A δ+ added, and saved: ChemDraw's symbols, its arrow as an arc again, and the δ+ as a caption.
   await toolbar.getByRole('button', { name: /Partial positive charge/ }).click()
   const bromine = await center(label('Br'))
   await page.mouse.click(bromine.x, bromine.y)
   await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(5)
-  await page.waitForTimeout(1500)
-  expect(await read('sn2.cdxml')).toBe(CHEMDRAW_SN2)
-
-  // Told to, it saves, with the symbols for ChemDraw and everything for Stemma.
-  await held.getByRole('button', { name: 'Edit this file anyway' }).click()
-  await expect(held).toHaveCount(0)
   await expect.poll(() => read('sn2.cdxml'), { timeout: 10_000 }).toContain('<!-- stemma-electrons')
   const saved = await read('sn2.cdxml')
   expect(saved.match(/SymbolType="LonePair"/g)).toHaveLength(3)
   expect(saved).toContain('SymbolType="CircleMinus"')
+  expect(saved.match(/AngularSize=/g)).toHaveLength(1)
+  expect(saved).toContain('>δ+</s>')
   expect((await keptInCdxml('sn2.cdxml'))?.arrows).toHaveLength(1)
 })
 

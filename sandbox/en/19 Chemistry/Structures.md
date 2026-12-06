@@ -18,7 +18,7 @@ The first step of an SN2 reaction: the hydroxide's lone pairs and the bromine's 
 
 ![[SN2.ket]]
 
-The same step drawn in ChemDraw, with its own lone-pair symbols and curved arrows: Stemma shows them as if drawn here. Edit opens it with a note, because saving would hide the curved arrows from ChemDraw.
+The same step drawn in ChemDraw, with its own lone-pair symbols and curved arrows: Stemma shows them as if drawn here, and writes them back for ChemDraw when it saves.
 
 ![[SN2 (ChemDraw).cdxml]]
 

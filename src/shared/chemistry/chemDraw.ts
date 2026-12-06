@@ -1,10 +1,11 @@
 /**
  * What ChemDraw draws beside a structure that Ketcher and Indigo leave out
  * when they read its files: its lone pairs, electrons and charges, which it
- * keeps as symbols of their own, not on the atoms, and its curved arrows,
- * which Indigo makes straight. Read here from .cdxml text and from .cdx
- * bytes, with the atoms and bonds they are drawn beside; turned into marks
- * and arrows in `electrons.ts`.
+ * keeps as symbols of their own, not on the atoms; partial charges, as
+ * captions; and its curved arrows, which Indigo makes straight. Read here
+ * from .cdxml text and from .cdx bytes, with the atoms and bonds they are
+ * drawn beside, and written into .cdxml text again; turned into marks and
+ * arrows, and back, in `electrons.ts`.
  *
  * Positions are ChemDraw's own: in points, with y down.
  */
@@ -26,9 +27,19 @@ export interface ChemDrawSymbol {
   type: number
   /** Its middle. */
   at: Point
+  /** The id of the atom ChemDraw ties it to, if any. */
+  node?: number
+}
+
+/** A caption, such as δ+. */
+export interface ChemDrawText {
+  text: string
+  /** Its middle. */
+  at: Point
 }
 
 export interface ChemDrawArc {
+  /** Where it starts and where its head is. */
   tail: Point
   head: Point
   center: Point
@@ -37,6 +48,8 @@ export interface ChemDrawArc {
   electrons: 1 | 2
   /** The box round it, left, top, right, bottom: on the side it bows to. */
   box?: [number, number, number, number]
+  /** The point halfway round it, when its axes say which way it goes. */
+  middle?: Point
   /** Where it is in the text, to take it out of what Ketcher reads. */
   span?: [number, number]
 }
@@ -47,6 +60,7 @@ export interface ChemDrawDrawing {
   /** Bonds between them, by index in `nodes`. */
   bonds: [number, number][]
   symbols: ChemDrawSymbol[]
+  texts: ChemDrawText[]
   arcs: ChemDrawArc[]
   /** The bond length the file says it draws with, if it says. */
   bondLength?: number
@@ -69,6 +83,12 @@ export const SYMBOL_TYPES: Record<string, number> = {
   Relative: 12,
   LonePairBar: 13
 }
+
+/** The symbols that stand for marks Stemma draws, which it writes in place of any a file had. */
+const MARK_SYMBOLS = new Set([0, 1, 2, 3, 4, 5, 8, 9, 13])
+
+/** A partial charge's caption. */
+export const PARTIAL = /^δ\s*([+\-−])$/
 
 function attributes(text: string): Record<string, string> {
   const found: Record<string, string> = {}
@@ -94,23 +114,40 @@ function plainNode(type: string | undefined): boolean {
   return type === undefined || type === 'Element' || type === 'Unspecified' || type === '0' || type === '1'
 }
 
-/** The structure of a .cdxml file, with the symbols and curved arrows ChemDraw drew beside it. */
+function decode(text: string): string {
+  return text
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number(decimal)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .trim()
+}
+
+const TAG = /<(\/?)([A-Za-z][\w:-]*)([^>]*?)(\/?)>/g
+
+/** The structure of a .cdxml file, with the symbols, captions and curved arrows ChemDraw drew beside it. */
 export function readCdxml(text: string): ChemDrawDrawing {
-  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], arcs: [] }
+  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [] }
   const bondLength = Number(attributes(/<CDXML\b([^>]*)>/.exec(text)?.[1] ?? '').BondLength)
   if (bondLength > 0) drawing.bondLength = bondLength
   const stack: string[] = []
   const byId = new Map<number, number>()
   const bonds: [number, number][] = []
-  for (const tag of text.matchAll(/<(\/?)([A-Za-z][\w:-]*)([^>]*?)(\/?)>/g)) {
+  let symbol: ChemDrawSymbol | null = null
+  for (const tag of text.matchAll(TAG)) {
     const [whole, closing, name, rest, empty] = tag
     if (closing) {
       const at = stack.lastIndexOf(name)
       if (at >= 0) stack.length = at
+      if (name === 'graphic') symbol = null
       continue
     }
     const values = attributes(rest)
-    if (name === 'n' && !stack.includes('n')) {
+    const inNode = stack.includes('n')
+    if (name === 'n' && !inNode) {
       const [x, y] = numbers(values.p)
       const id = Number(values.id)
       if (x !== undefined && y !== undefined) {
@@ -123,15 +160,30 @@ export function readCdxml(text: string): ChemDrawDrawing {
           plain: plainNode(values.NodeType)
         })
       }
-    } else if (name === 'b' && !stack.includes('n')) {
+    } else if (name === 'b' && !inNode) {
       bonds.push([Number(values.B), Number(values.E)])
     } else if (name === 'graphic' && values.GraphicType === 'Symbol') {
       const [x, y] = numbers(values.BoundingBox)
       const type = symbolType(values.SymbolType)
-      if (x !== undefined && y !== undefined && type >= 0) drawing.symbols.push({ type, at: [x, y] })
+      if (x !== undefined && y !== undefined && type >= 0) {
+        const found: ChemDrawSymbol = { type, at: [x, y] }
+        drawing.symbols.push(found)
+        if (!empty) symbol = found
+      }
+    } else if (name === 'represent' && symbol && values.object !== undefined) {
+      // ChemDraw's tie of a symbol to its atom.
+      symbol.node = Number(values.object)
+    } else if (name === 't' && !inNode && !empty) {
+      const close = text.indexOf('</t>', tag.index)
+      const caption = close < 0 ? '' : decode(text.slice(tag.index + whole.length, close))
+      const box = numbers(values.BoundingBox)
+      const [x, y] = numbers(values.p)
+      const at: Point | null =
+        box.length === 4 ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : x !== undefined && y !== undefined ? [x + 5, y - 3.5] : null
+      if (caption && at) drawing.texts.push({ text: caption, at })
     } else if (name === 'arrow' && values.AngularSize !== undefined) {
       const arc = arcOf(values)
-      if (arc) drawing.arcs.push({ ...arc, span: [tag.index, tag.index + whole.length] })
+      if (arc) drawing.arcs.push({ ...arc, span: [tag.index, spanEnd(text, tag.index, whole, !!empty, 'arrow')] })
     }
     if (!empty) stack.push(name)
   }
@@ -143,24 +195,53 @@ export function readCdxml(text: string): ChemDrawDrawing {
   return drawing
 }
 
+/** Where an element ends, its children and closing tag with it. */
+function spanEnd(text: string, start: number, opening: string, empty: boolean, name: string): number {
+  if (empty) return start + opening.length
+  const close = text.indexOf(`</${name}>`, start)
+  return close < 0 ? start + opening.length : close + name.length + 3
+}
+
 function arcOf(values: Record<string, string>): ChemDrawArc | null {
-  const head = numbers(values.Head3D)
-  const tail = numbers(values.Tail3D)
+  let head = numbers(values.Head3D)
+  let tail = numbers(values.Tail3D)
   const center = numbers(values.Center3D)
-  const angle = Math.abs(Number(values.AngularSize))
-  if (head.length < 2 || tail.length < 2 || center.length < 2 || !(angle > 0)) return null
-  // A curved arrow has a head at its head end; one with only a tail is drawn the other way.
-  const headKind = values.ArrowheadHead ?? (values.ArrowheadTail ? undefined : 'Full')
-  if (headKind === undefined || headKind === 'None') return null
+  const sweep = Number(values.AngularSize)
+  if (head.length < 2 || tail.length < 2 || center.length < 2 || !(Math.abs(sweep) > 0)) return null
+  const atHead = values.ArrowheadHead && values.ArrowheadHead !== 'None' ? values.ArrowheadHead : undefined
+  const atTail = values.ArrowheadTail && values.ArrowheadTail !== 'None' ? values.ArrowheadTail : undefined
+  // With its one head at the tail end, it goes the other way.
+  if (!atHead && atTail) [head, tail] = [tail, head]
+  const kind = atHead ?? atTail ?? (values.ArrowheadHead === undefined ? 'Full' : undefined)
+  if (!kind) return null
   const box = numbers(values.BoundingBox)
-  return {
-    ...(box.length === 4 ? { box: [box[0], box[1], box[2], box[3]] as [number, number, number, number] } : {}),
+  const arc: ChemDrawArc = {
     head: [head[0], head[1]],
     tail: [tail[0], tail[1]],
     center: [center[0], center[1]],
-    angle,
-    electrons: /^Half/i.test(headKind) ? 1 : 2
+    angle: Math.abs(sweep),
+    electrons: /^Half/i.test(kind) ? 1 : 2
   }
+  if (box.length === 4) arc.box = [box[0], box[1], box[2], box[3]]
+  // Round the ellipse its axes make, from the start, as far as it sweeps: halfway is half as far.
+  const major = numbers(values.MajorAxisEnd3D)
+  const minor = numbers(values.MinorAxisEnd3D)
+  if (major.length >= 2 && minor.length >= 2) {
+    const a: Point = [major[0] - center[0], major[1] - center[1]]
+    const b: Point = [minor[0] - center[0], minor[1] - center[1]]
+    const start = !atHead && atTail ? head : tail
+    // The start's angle round the ellipse, from its axes.
+    const det = a[0] * b[1] - a[1] * b[0]
+    if (Math.abs(det) > 1e-9) {
+      const dx = start[0] - center[0]
+      const dy = start[1] - center[1]
+      const cos = (dx * b[1] - dy * b[0]) / det
+      const sin = (a[0] * dy - a[1] * dx) / det
+      const t = Math.atan2(sin, cos) + ((sweep / 2) * Math.PI) / 180
+      arc.middle = [center[0] + Math.cos(t) * a[0] + Math.sin(t) * b[0], center[1] + Math.cos(t) * a[1] + Math.sin(t) * b[1]]
+    }
+  }
+  return arc
 }
 
 /** The text of a .cdxml file without these curved arrows, which Indigo would draw straight. */
@@ -174,26 +255,82 @@ export function withoutArcs(text: string, arcs: readonly ChemDrawArc[]): string 
   return result
 }
 
-/** The text of a .cdxml file with these symbols drawn in it, in place of any of the same kinds it had. */
-export function withSymbols(text: string, symbols: readonly { type: number; at: Point; toward: Point }[]): string {
-  const ours = new Set([0, 1, 2, 3, 4, 5, 8, 9, 13])
-  const bare = text.replace(/\s*<graphic\b[^>]*GraphicType="Symbol"[^>]*\/>/g, (element) => {
-    const type = symbolType(attributes(element).SymbolType)
-    return ours.has(type) ? '' : element
-  })
-  if (symbols.length === 0) return bare
+/** What Stemma writes into a .cdxml file for ChemDraw to show. */
+export interface ChemDrawMarks {
+  /** Symbols, each with a point on the way out from its atom, which ChemDraw turns it by, and the atom's id. */
+  symbols: { type: number; at: Point; toward: Point; node?: number }[]
+  texts: ChemDrawText[]
+  /** Arcs round `center`, from `tail`, `sweep` degrees: positive clockwise on the page. */
+  arcs: { tail: Point; head: Point; center: Point; radius: number; sweep: number; electrons: 1 | 2; barb: 'left' | 'right' }[]
+}
+
+/** Takes out what Stemma writes for ChemDraw: its symbols, partial charges and curved arrows. */
+export function withoutMarks(text: string): string {
+  const spans: [number, number][] = []
+  const stack: string[] = []
+  for (const tag of text.matchAll(TAG)) {
+    const [whole, closing, name, rest, empty] = tag
+    if (closing) {
+      const at = stack.lastIndexOf(name)
+      if (at >= 0) stack.length = at
+      continue
+    }
+    const values = attributes(rest)
+    const inNode = stack.includes('n')
+    const ours =
+      (name === 'graphic' && values.GraphicType === 'Symbol' && MARK_SYMBOLS.has(symbolType(values.SymbolType))) ||
+      (name === 'arrow' && values.AngularSize !== undefined) ||
+      (name === 't' && !inNode && !empty && PARTIAL.test(decode(text.slice(tag.index + whole.length, text.indexOf('</t>', tag.index)))))
+    if (ours) {
+      // With the line it is on, when it is alone on it.
+      let start = tag.index
+      while (start > 0 && (text[start - 1] === ' ' || text[start - 1] === '\t')) start--
+      if (start > 0 && text[start - 1] === '\n') start--
+      spans.push([start, spanEnd(text, tag.index, whole, !!empty, name)])
+    }
+    if (!empty) stack.push(name)
+  }
+  let result = text
+  for (const [start, end] of spans.sort((a, b) => b[0] - a[0])) if (end > start) result = result.slice(0, start) + result.slice(end)
+  return result
+}
+
+/** The text of a .cdxml file with these marks drawn in it as ChemDraw's own, in place of any it had. */
+export function withMarks(text: string, marks: ChemDrawMarks): string {
+  const bare = withoutMarks(text)
+  if (marks.symbols.length + marks.texts.length + marks.arcs.length === 0) return bare
   const end = bare.lastIndexOf('</page>')
   if (end < 0) return bare
   let id = Math.max(0, ...[...bare.matchAll(/\bid="(\d+)"/g)].map((match) => Number(match[1])))
+  const next = (): number => ++id
   const name = (type: number): string => Object.keys(SYMBOL_TYPES).find((key) => SYMBOL_TYPES[key] === type) ?? 'LonePair'
   const round = (value: number): string => String(Math.round(value * 100) / 100)
-  const lines = symbols.map(({ type, at, toward }) => {
-    id += 1
-    const box = [at[0], at[1], toward[0], toward[1]].map(round).join(' ')
-    return `<graphic id="${id}" BoundingBox="${box}" GraphicType="Symbol" SymbolType="${name(type)}"/>`
-  })
+  const point = (p: Point): string => `${round(p[0])} ${round(p[1])}`
+  const font = /<font\b[^>]*\bid="(\d+)"/.exec(bare)?.[1]
+  const lines: string[] = []
+  for (const { type, at, toward, node } of marks.symbols) {
+    const opening = `<graphic id="${next()}" BoundingBox="${point(at)} ${point(toward)}" GraphicType="Symbol" SymbolType="${name(type)}"`
+    // A lone pair or an electron tied to its atom moves with it in ChemDraw.
+    lines.push(node !== undefined && type <= 1 ? `${opening}><represent object="${node}" attribute="Radical"/></graphic>` : `${opening}/>`)
+  }
+  for (const { text: caption, at } of marks.texts) {
+    // Ten points high, about as wide: p is where its baseline starts.
+    const box = [at[0] - 5, at[1] - 5, at[0] + 5, at[1] + 3.5].map(round).join(' ')
+    lines.push(
+      `<t id="${next()}" p="${round(at[0] - 5)} ${round(at[1] + 3.5)}" BoundingBox="${box}" InterpretChemically="no"><s${font ? ` font="${font}"` : ''} size="10" face="0">${caption}</s></t>`
+    )
+  }
+  for (const arc of marks.arcs) {
+    const box = [arc.center[0] - arc.radius, arc.center[1] - arc.radius, arc.center[0] + arc.radius, arc.center[1] + arc.radius].map(round).join(' ')
+    const head = arc.electrons === 1 ? (arc.barb === 'left' ? 'HalfLeft' : 'HalfRight') : 'Full'
+    lines.push(
+      `<arrow id="${next()}" BoundingBox="${box}" FillType="None" ArrowheadHead="${head}" ArrowheadType="Solid" HeadSize="1000" ArrowheadCenterSize="875" ArrowheadWidth="250"` +
+        ` AngularSize="${round(arc.sweep)}" Head3D="${point(arc.head)} 0" Tail3D="${point(arc.tail)} 0" Center3D="${point(arc.center)} 0"` +
+        ` MajorAxisEnd3D="${point([arc.center[0] + arc.radius, arc.center[1]])} 0" MinorAxisEnd3D="${point([arc.center[0], arc.center[1] + arc.radius])} 0"/>`
+    )
+  }
   // Indented as the page's other children are.
-  const indent = /\n([ \t]*)<\/page>/.exec(bare.slice(end - 200))?.[1] ?? ''
+  const indent = /\n([ \t]*)<\/page>/.exec(bare.slice(Math.max(0, end - 200)))?.[1] ?? ''
   return `${bare.slice(0, end).replace(/\s*$/, '')}\n${indent}    ${lines.join(`\n${indent}    `)}\n${indent}${bare.slice(end)}`
 }
 
@@ -230,7 +367,7 @@ function signed(view: DataView, at: number, size: number): number {
 export function readCdx(bytes: Uint8Array): ChemDrawDrawing | null {
   if (bytes.length < CDX_START || String.fromCharCode(...bytes.subarray(0, 8)) !== CDX_HEADER) return null
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], arcs: [] }
+  const drawing: ChemDrawDrawing = { nodes: [], bonds: [], symbols: [], texts: [], arcs: [] }
   type Open = { tag: number; id: number; values: Map<number, [number, number]> }
   const stack: Open[] = []
   const byId = new Map<number, number>()

@@ -65,7 +65,7 @@ export function StructurePanel({ params, api }: Props) {
   const layer = useRef<ElectronLayer | null>(null)
   const [electrons, setElectrons] = useState<ElectronSettings | null>(null)
   /** What ChemDraw drew that saving here would lose, until a way on is picked: nothing is saved meanwhile. */
-  const [held, setHeld] = useState<{ marks: boolean; arrows: boolean } | null>(null)
+  const [held, setHeld] = useState(false)
   const holding = useRef(false)
   const heldChanges = useRef(false)
 
@@ -85,11 +85,10 @@ export function StructurePanel({ params, api }: Props) {
         const split = format.binary ? (/\.cdx$/i.test(path) ? splitCdx(data) : { structure: data, electrons: null }) : splitElectrons(path, data)
         initial.current = split.structure
         kept.current = split.electrons
-        // A .cdx file keeps none of them; a .cdxml file all but the curved arrows, for ChemDraw.
-        const losing = split.chemDraw && (format.binary ? split.chemDraw : { marks: 0, arrows: split.chemDraw.arrows })
-        if (losing && (losing.marks > 0 || losing.arrows > 0)) {
+        // A .cdx file cannot keep what ChemDraw drew beside its atoms, as a .cdxml file can.
+        if (format.binary && split.chemDraw) {
           holding.current = true
-          setHeld({ marks: losing.marks > 0, arrows: losing.arrows > 0 })
+          setHeld(true)
         }
         mtime.current = mtimeMs ?? 0
         setState('ready')
@@ -164,7 +163,7 @@ export function StructurePanel({ params, api }: Props) {
   /** Saving here after all, with what it loses. */
   const keepHere = (): void => {
     holding.current = false
-    setHeld(null)
+    setHeld(false)
     if (heldChanges.current) changed()
   }
 
@@ -244,18 +243,7 @@ export function StructurePanel({ params, api }: Props) {
               onAuto={(on) => layer.current?.setAutoLonePairs(on)}
               onStyle={(style) => layer.current?.setStyle(style)}
               notKept={notKept}
-              held={
-                held && {
-                  text: t(/\.cdx$/i.test(pathNow()) ? 'electrons.chemDrawHeldCdx' : 'electrons.chemDrawHeldCdxml', {
-                    things: [held.marks && t('electrons.chemDrawMarks'), held.arrows && t('electrons.chemDrawArrows')]
-                      .filter(Boolean)
-                      .join(t('electrons.chemDrawAnd'))
-                  }),
-                  copyAs: 'cdxml',
-                  onCopy: () => void copyKeeping(),
-                  onKeep: keepHere
-                }
-              }
+              held={held ? { text: t('electrons.chemDrawHeld'), copyAs: 'cdxml', onCopy: () => void copyKeeping(), onKeep: keepHere } : null}
             />
           )}
         </Suspense>
