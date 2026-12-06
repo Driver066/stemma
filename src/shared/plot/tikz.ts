@@ -87,6 +87,8 @@ export function sceneTikz(scene: Scene): string {
       }
       continue
     }
+    // A domain coloring is a picture, which TikZ does not draw.
+    if (shape.kind === 'image') continue
     const path = pathTikz(shape.d)
     if (!path) continue
     const faint = shape.kind === 'arrows' && shape.faint ? ', draw opacity=0.45' : ''

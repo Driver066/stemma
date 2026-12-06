@@ -4831,6 +4831,30 @@ button.link-preview-title:hover { color: var(--accent); }
   outline-offset: 1px;
 }
 
+.symbol-picker-point {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.symbol-picker-point input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--chrome);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.symbol-picker-point input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
 /* ---- Manual ------------------------------------------------------------- */
 
 .status-manual {

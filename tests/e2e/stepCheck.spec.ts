@@ -126,3 +126,34 @@ test('marks what adds things of different units', async () => {
   await mark.hover()
   await expect(page.locator('.cm-tooltip-lint')).toContainText('Things with different units are added here: J and N.')
 })
+
+test('checks working with complex numbers, and only hints where a branch is the difference', async () => {
+  const note = [
+    '> [!given]',
+    '> $z, w \\in \\mathbb{C}$',
+    '',
+    '$$',
+    'C = (2 + i)^2 = 4 + 4i + i^2 = 5 + 4i',
+    '$$',
+    '',
+    '$$',
+    'L_1 = \\operatorname{Log}(z w) = \\operatorname{Log} z + \\operatorname{Log} w',
+    '$$',
+    '',
+    '$$',
+    'L_2 = \\log(z w) = \\log z + \\log w',
+    '$$',
+    '',
+    'last line',
+    ''
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'complex.md'), note)
+  await treeItem('complex.md').click()
+  const panel = editor('complex.md')
+  await panel.getByText('last line').click()
+  await expect(panel.locator('.cm-math-flagged:not(.cm-math-flagged-hint)')).toHaveCount(2)
+  const hint = panel.locator('.cm-math-flagged-hint')
+  await expect(hint).toHaveCount(1)
+  await expect(hint).toContainText('log')
+  await expect(hint).toHaveAttribute('title', /choice of branch/)
+})

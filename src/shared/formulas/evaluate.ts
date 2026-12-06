@@ -40,7 +40,8 @@ function call(fn: string, x: number): number {
     case 'sinh': return Math.sinh(x)
     case 'cosh': return Math.cosh(x)
     case 'tanh': return Math.tanh(x)
-    case 'ln': return Math.log(x)
+    case 'ln':
+    case 'Log': return Math.log(x)
     case 'log': return Math.log10(x)
     case 'exp': return Math.exp(x)
     case 'abs': return Math.abs(x)
@@ -49,6 +50,7 @@ function call(fn: string, x: number): number {
     case 'im': return 0
     case 'sgn': return Math.sign(x)
     case 'arg':
+    case 'Arg':
       if (x === 0) throw new EvalError('the argument of 0')
       return x > 0 ? 0 : Math.PI
   }

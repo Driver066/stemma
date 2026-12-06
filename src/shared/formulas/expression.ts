@@ -69,8 +69,12 @@ export const FUNCTIONS = [
   're',
   /** The imaginary part, `\\operatorname{Im}` or `\\Im`. */
   'im',
-  /** The principal argument, in (−π, π]: `\\arg`, `\\operatorname{Arg}`. */
+  /** The argument, `\\arg`: one of many in complex math, the principal one with real numbers. */
   'arg',
+  /** The principal argument, in (−π, π]: `\\operatorname{Arg}`. */
+  'Arg',
+  /** The principal logarithm, `\\operatorname{Log}`: the natural one with real numbers. */
+  'Log',
   /** The sign, −1, 0 or 1: `\\operatorname{sgn}`. */
   'sgn'
 ] as const
@@ -161,9 +165,9 @@ const OPERATORS = new Map<string, FunctionName>([
   ['Im', 'im'],
   ['re', 're'],
   ['im', 'im'],
-  ['Arg', 'arg'],
+  ['Arg', 'Arg'],
   ['arg', 'arg'],
-  ['Log', 'ln'],
+  ['Log', 'Log'],
   ['ln', 'ln'],
   ['sgn', 'sgn'],
   ['sign', 'sgn'],

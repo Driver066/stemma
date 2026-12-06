@@ -115,11 +115,11 @@ describe('operators', () => {
     const steps = [
       'y = S^2 + 2S + \\operatorname{Id} = (S + \\operatorname{Id})^2',
       'y = \\lim_{x \\to 0} f = 2',
-      'y = e^{i\\theta} = \\cos\\theta + i\\sin\\theta',
+      'y = \\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',
       'y = \\langle u, v \\rangle = \\langle v, u \\rangle'
     ]
     for (const step of steps) expect(checkMath(items(step), new Map(), skipped)).toEqual([])
-    expect(skipped.map((note) => note.reason)).toEqual(expect.arrayContaining(['unreadable', 'complex', 'command']))
+    expect(skipped.map((note) => note.reason)).toEqual(expect.arrayContaining(['unreadable', 'command']))
   })
 })
 

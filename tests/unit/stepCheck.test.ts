@@ -127,8 +127,7 @@ describe('checking steps', () => {
         items(
           'S = \\sin x = x - \\frac{x^3}{3!} + \\cdots',
           '\\langle Mx, x \\rangle = \\sum_{j=1}^n \\lambda_j |c_j|^2',
-          'M v = (M + dm)(v + dv) + (-dm)(v - u) = Mv + M dv + v dm + u dm',
-          'e^{i\\theta} = \\cos\\theta + i\\sin\\theta = \\cos\\theta - i\\sin\\theta'
+          'M v = (M + dm)(v + dv) + (-dm)(v - u) = Mv + M dv + v dm + u dm'
         )
       )
     ).toEqual([])

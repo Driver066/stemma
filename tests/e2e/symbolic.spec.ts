@@ -59,6 +59,28 @@ test('solves the equations of a formula for the unknowns chosen', async () => {
   )
 })
 
+test('writes a Laurent series about the point given', async () => {
+  await openNote('Work\n\n$\\frac{1}{z(z - 1)}$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-series')
+  const picker = page.locator('.symbol-picker')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('textbox').fill('1')
+  await picker.getByRole('button', { name: 'Work Out' }).click()
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe(
+      'Work\n\n$\\frac{1}{z(z - 1)} = \\frac{1}{z - 1} - 1 + \\left(z - 1\\right) - \\left(z - 1\\right)^{2} + O\\left(\\left(z - 1\\right)^{3}\\right)$'
+    )
+})
+
+test('works out a residue', async () => {
+  await openNote('Work\n\n$\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1}$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-simplify')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1} = - \\frac{i}{2}$')
+})
+
 test('writes the equations of motion and the Hamiltonian of a Lagrangian', async () => {
   const lagrangian = 'Pendulum\n\n$$\nL = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta\n$$'
   const last = '\n\nlast line'
@@ -82,5 +104,9 @@ test('expands the math before the cursor in series', async () => {
   await openNote('Work\n\n$\\cos x$')
   await page.keyboard.press('ArrowLeft')
   await command('symbolic-series')
+  // The point is asked for, 0 unless another is written.
+  const picker = page.locator('.symbol-picker')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: 'Work Out' }).click()
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\cos x = 1 - \\frac{x^{2}}{2} + \\frac{x^{4}}{24} + O\\left(x^{5}\\right)$')
 })

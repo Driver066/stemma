@@ -25,7 +25,7 @@ With the cursor in the formula, choose Solve…: every equation of the formula i
 
 ## Series
 
-Series Expansion… writes the Taylor series about 0, in the variable chosen, after the expression: $\cos x = 1 - \frac{x^{2}}{2} + \frac{x^{4}}{24} + O(x^{5})$. It goes to the third term that is not zero.
+Series Expansion… asks for the variable and the point, 0 unless you write another, and writes the Taylor series there after the expression: $\cos x = 1 - \frac{x^{2}}{2} + \frac{x^{4}}{24} + O(x^{5})$. It goes to the third term that is not zero.
 
 6. Try it after $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$ in [[Symbolic math sample]], in $v$: the first term is the kinetic energy $\frac12 m v^2$.
 

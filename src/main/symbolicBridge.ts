@@ -44,7 +44,7 @@ FUNCTIONS = {
     "arcsin": sp.asin, "arccos": sp.acos, "arctan": sp.atan,
     "sinh": sp.sinh, "cosh": sp.cosh, "tanh": sp.tanh,
     "ln": sp.log, "log": lambda x: sp.log(x, 10), "exp": sp.exp, "abs": sp.Abs,
-    "re": sp.re, "im": sp.im, "arg": sp.arg, "sgn": sp.sign,
+    "re": sp.re, "im": sp.im, "arg": sp.arg, "Arg": sp.arg, "Log": sp.log, "sgn": sp.sign,
 }
 
 def tidy(name):
@@ -59,8 +59,11 @@ def sort_name(text):
     return re.sub(r"[\\{}\s]", "", text) or text
 
 class Builder:
-    def __init__(self, positive):
+    def __init__(self, positive, complex_names=None):
         self.positive = set(positive or [])
+        self.complex = set(complex_names or [])
+        # Complex analysis, even with no complex symbol in the math, as \log(e^2).
+        self.complex_mode = complex_names is not None
         self.symbols = {}
         self.names = {}
         self.keys = set()
@@ -78,6 +81,8 @@ class Builder:
             self.keys.add(key)
             if name in self.positive:
                 made = sp.Symbol(key, positive=True)
+            elif name in self.complex:
+                made = sp.Symbol(key)
             else:
                 made = sp.Symbol(key, real=True)
             self.symbols[name] = made
@@ -124,7 +129,20 @@ class Builder:
         if kind == "negate":
             return -self.build(node["operand"])
         if kind == "call":
+            # In complex analysis log is the natural logarithm.
+            if node["fn"] == "log" and self.complex_mode:
+                return sp.log(self.build(node["argument"]))
             return FUNCTIONS[node["fn"]](self.build(node["argument"]))
+        if kind == "infinity":
+            return sp.oo if node.get("sign", 1) > 0 else -sp.oo
+        if kind == "limit":
+            to = self.build(node["to"])
+            return sp.Limit(self.build(node["of"]), self.build(node["by"]), to, dir=node.get("side") or "+-")
+        if kind == "residue":
+            try:
+                return sp.residue(self.build(node["of"]), self.build(node["by"]), self.build(node["at"]))
+            except NotImplementedError:
+                raise Unsupported("residue")
         if kind == "root":
             radicand, index = self.build(node["radicand"]), self.build(node["index"])
             # An odd root of a negative number is the real one, as the rest of Stemma takes it.
@@ -160,7 +178,70 @@ def worked(value):
     value = value.doit()
     if value.has(sp.Integral):
         raise Unsupported("integral")
+    if value.has(sp.Limit):
+        raise Unsupported("limit")
     return value
+
+def series(builder, value, variable, point):
+    """
+    The Taylor or Laurent series of value about point, in rising powers of
+    (variable - point): enough terms to see its shape, three or as many as
+    there are up to the tenth power, then the order of what is left.
+    """
+    # Named after the variable, so that SymPy puts it where it would put the variable in a product.
+    step = sp.Symbol(variable.name + "~")
+    builder.names[step] = "@"
+    at_infinity = point in (sp.oo, -sp.oo)
+    name = builder.latex(variable)
+    if not at_infinity and point != 0:
+        shown = builder.latex(point)
+        name = name + (" + " + shown[1:] if shown.startswith("-") else " - " + shown)
+    around = name if at_infinity or point == 0 else r"\left(" + name + r"\right)"
+    # About infinity, in powers of 1/z: t is 1/z.
+    moved = value.subs(variable, 1 / step) if at_infinity else value.subs(variable, point + step)
+    if point == -sp.oo:
+        moved = value.subs(variable, -1 / step)
+    for order in range(3, 11):
+        found = sp.series(moved, step, 0, order)
+        powers = {}
+        for term in sp.Add.make_args(sp.expand(found.removeO())):
+            coefficient, power = term.as_coeff_exponent(step)
+            if coefficient.has(step) or not power.is_Integer:
+                raise Unsupported("series")
+            powers[int(power)] = powers.get(int(power), 0) + coefficient
+        powers = {power: sp.simplify(coefficient) for power, coefficient in powers.items()}
+        # At -oo, t is -1/z: t^k is (-1)^k / z^k.
+        if point == -sp.oo:
+            powers = {power: coefficient * sp.Integer(-1) ** power for power, coefficient in powers.items()}
+        powers = {power: coefficient for power, coefficient in powers.items() if coefficient != 0}
+        if len(powers) >= 3 or not found.has(sp.Order):
+            break
+    text = ""
+    for power in sorted(powers):
+        coefficient = powers[power]
+        negative = coefficient.could_extract_minus_sign()
+        if negative:
+            coefficient = -coefficient
+        if at_infinity:
+            latex = builder.latex(coefficient * sp.Symbol("@") ** (-power)).replace("@", name)
+        else:
+            latex = builder.latex(coefficient * step ** power)
+            latex = latex.replace("{@}", "{" + name + "}") if power == -1 else latex
+            latex = latex.replace("@", around)
+        if text:
+            text += (" - " if negative else " + ") + latex
+        else:
+            text = ("- " if negative else "") + latex
+    if not text:
+        text = "0"
+    if found.has(sp.Order):
+        rest = found.getO().expr
+        if at_infinity:
+            text += r" + O\left(" + builder.latex(rest.subs(step, 1 / sp.Symbol("@"))).replace("@", name) + r"\right)"
+        else:
+            text += r" + O\left(" + builder.latex(rest).replace("@", around) + r"\right)"
+    del builder.names[step]
+    return text
 
 def simplified(value):
     if isinstance(value, sp.MatrixBase):
@@ -172,21 +253,6 @@ def neat(value):
     value = sp.simplify(value)
     expanded = sp.expand(value)
     return expanded if sp.count_ops(expanded) <= sp.count_ops(value) else value
-
-def series_latex(builder, value, variable):
-    # Enough terms to see the shape: three, or as many as there are up to the tenth power.
-    for order in range(3, 11):
-        found = sp.series(value, variable, 0, order)
-        terms = sp.Add.make_args(found.removeO())
-        if len(terms) >= 3:
-            break
-    if found.removeO() == found:
-        return builder.latex(found)
-    # In rising powers, as a series is written.
-    terms = sorted(terms, key=lambda term: sp.degree(term, variable) if term.is_polynomial(variable) else 0)
-    shown = [builder.latex(term) for term in terms if term != 0]
-    shown.append(builder.latex(found - found.removeO()))
-    return re.sub(r"\+ -\s*", "- ", " + ".join(shown))
 
 def coordinates_of(builder, value, request):
     # Each coordinate with its dot and two dots, the Lagrangian with every spelling of a dot made the same,
@@ -255,7 +321,7 @@ def hamilton(builder, value, request):
     }
 
 def handle(request):
-    builder = Builder(request.get("positive"))
+    builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
     exprs = request.get("exprs", [])
     variables = [builder.build(each) for each in request.get("vars", [])]
@@ -304,7 +370,8 @@ def handle(request):
     if op == "series":
         if isinstance(value, sp.MatrixBase):
             raise Unsupported("matrix")
-        return {"latex": series_latex(builder, value, variables[0])}
+        point = builder.build(request["point"]) if request.get("point") else sp.Integer(0)
+        return {"latex": series(builder, value, variables[0], point)}
     if op == "simplify":
         return {"latex": builder.latex(simplified(value))}
     if op == "expand":

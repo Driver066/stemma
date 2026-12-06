@@ -27,6 +27,8 @@ export const IGNORE_MARK = '%%nocheck%%'
 
 /** The class of the step check's marks, for telling them from others. */
 export const STEP_MARK = 'cm-step-mark'
+/** The class of a step whose sides differ only by a choice of branch: a hint, shown on typeset math too. */
+export const BRANCH_MARK = 'cm-step-branch'
 
 export const HEADING = /^(ATXHeading\d|SetextHeading\d)$/
 const CODE = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'HTMLBlock', 'CommentBlock'])
