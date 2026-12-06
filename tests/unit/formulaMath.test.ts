@@ -46,6 +46,15 @@ describe('evaluate', () => {
     expect(value('\\frac{v_0^2 \\sin 2\\theta}{g}', { 'v_{0}': 10, '\\theta': Math.PI / 4, g: 9.81 })).toBeCloseTo(100 / 9.81)
   })
 
+  it('reads \\sin^{-1} as arcsin, as courses write it', () => {
+    expect(value('\\sin^{-1}(0.5)')).toBeCloseTo(Math.PI / 6)
+    expect(value('\\cos^{-1} 0')).toBeCloseTo(Math.PI / 2)
+    expect(value('\\tan^{-1}\\left(\\frac{y}{x}\\right)', { x: 1, y: 1 })).toBeCloseTo(Math.PI / 4)
+    expect(value('\\sin^{2} x', { x: 0.5 })).toBeCloseTo(Math.sin(0.5) ** 2)
+    // Whether the argument of `\\tan^{-1}\\gamma b` is γ or γb is not clear.
+    expect(() => value('\\tan^{-1}\\gamma b', { '\\gamma': 1, b: 2 })).toThrow()
+  })
+
   it('does not hang on a huge factorial', () => {
     expect(value('171!')).toBe(Infinity)
     expect(value('(10^{20})!')).toBe(Infinity)
