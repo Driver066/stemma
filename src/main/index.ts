@@ -1047,10 +1047,14 @@ function buildMenu(): Menu {
             { type: 'separator' },
             { label: t('menu.symbolic.diff'), click: () => sendMenuCommand('symbolic-diff') },
             { label: t('menu.symbolic.integrate'), click: () => sendMenuCommand('symbolic-integrate') },
+            { label: t('menu.symbolic.series'), click: () => sendMenuCommand('symbolic-series') },
             { label: t('menu.symbolic.solve'), click: () => sendMenuCommand('symbolic-solve') },
             { type: 'separator' },
             { label: t('menu.symbolic.eigen'), click: () => sendMenuCommand('symbolic-eigen') },
-            { label: t('menu.symbolic.charpoly'), click: () => sendMenuCommand('symbolic-charpoly') }
+            { label: t('menu.symbolic.charpoly'), click: () => sendMenuCommand('symbolic-charpoly') },
+            { type: 'separator' },
+            { label: t('menu.symbolic.lagrange'), click: () => sendMenuCommand('symbolic-lagrange') },
+            { label: t('menu.symbolic.hamilton'), click: () => sendMenuCommand('symbolic-hamilton') }
           ]
         },
         {

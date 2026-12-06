@@ -16,6 +16,8 @@ import { compile, PlotError } from './compile'
  *     0 \le a \le 5              the slider's range
  *     x \in [0, 50]              what is shown; also t \in …, \theta \in …
  *     y = \sqrt{x}, 0 \le x \le 4   a graph over part of the axis only
+ *     \dot x = v, \dot v = -x    a phase portrait: arrows of the flow, and
+ *     \ddot\theta = -\sin\theta   the path through each point of the block
  *
  * `%` starts a comment. What a line cannot be read as is reported for that
  * line, and the rest is still drawn.
@@ -72,6 +74,10 @@ export type Item =
   | (Drawn & { kind: 'implicit'; expr: Expr })
   | (Drawn & { kind: 'field'; x: Expr; y: Expr })
   | (Drawn & { kind: 'point'; x: Expr; y: Expr; label: string | null })
+  /** A system `\dot u = f(u, v)`, `\dot v = g(u, v)`: its arrows in the plane of u and v. */
+  | (Drawn & { kind: 'flow'; variables: [string, string]; rates: [Expr, Expr] })
+  /** The path of the flow through a point, as time goes on and back. */
+  | (Drawn & { kind: 'orbit'; x: Expr; y: Expr; label: string | null })
 
 export interface PlotFunction {
   variable: string
@@ -244,6 +250,47 @@ interface Pending {
   rest: Piece[]
 }
 
+/** `\dot { x } _ { 1 }` or `\ddot { \theta }`: what is differentiated, and how often; null for other names. */
+function dottedName(name: string): { base: string; order: 1 | 2 } | null {
+  const tokens = name.split(' ')
+  if ((tokens[0] !== '\\dot' && tokens[0] !== '\\ddot') || tokens[1] !== '{') return null
+  let depth = 0
+  for (let index = 1; index < tokens.length; index++) {
+    if (tokens[index] === '{') depth++
+    else if (tokens[index] === '}' && --depth === 0) {
+      const base = [...tokens.slice(2, index), ...tokens.slice(index + 1)].join(' ')
+      return base === '' ? null : { base, order: tokens[0] === '\\dot' ? 1 : 2 }
+    }
+  }
+  return null
+}
+
+interface Rate {
+  line: number
+  latex: string
+  name: string
+  base: string
+  order: 1 | 2
+  rate: Expr
+}
+
+/**
+ * The system of the lines that give a rate, as `\dot x = v` and `\dot v = -x`,
+ * or `\ddot x = -x`, which is `\dot x` and its rate: the plane's two
+ * variables and their rates.
+ */
+function systemOf(rates: readonly Rate[]): { variables: [string, string]; rates: [Expr, Expr] } | null {
+  const second = rates.filter((each) => each.order === 2)
+  if (second.length === 1 && rates.length === 1) {
+    const velocity = second[0].name.replace(/^\\ddot/, '\\dot')
+    return { variables: [second[0].base, velocity], rates: [{ kind: 'symbol', name: velocity }, second[0].rate] }
+  }
+  if (second.length === 0 && rates.length === 2 && rates[0].base !== rates[1].base) {
+    return { variables: [rates[0].base, rates[1].base], rates: [rates[0].rate, rates[1].rate] }
+  }
+  return null
+}
+
 export function readPlot(source: string): PlotSpec {
   const spec: PlotSpec = { items: [], params: [], constants: new Map(), functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
@@ -264,6 +311,7 @@ export function readPlot(source: string): PlotSpec {
   }
 
   const pending: Pending[] = []
+  const rates: Rate[] = []
   // Symbols with a value, from `a = 1` or `k = 2a`.
   const assigned = new Map<string, { expr: Expr; line: number; main: Piece; rest: Piece[] }>()
   lines.forEach((raw, line) => {
@@ -276,6 +324,15 @@ export function readPlot(source: string): PlotSpec {
       if (range && rest.length === 0) {
         spec.ranges.set(range.name, { from: range.from, to: range.to, line, pi: range.pi })
         return
+      }
+      if (/^\s*\\d?dot(?![a-zA-Z])/.test(main.text) && rest.length === 0) {
+        const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+        const name = sides[0]?.kind === 'symbol' ? sides[0].name : ''
+        const dotted = dottedName(name)
+        if (dotted && relations.length === 1 && relations[0] === '=' && sides.length === 2) {
+          rates.push({ line, latex: text.trim(), name, ...dotted, rate: sides[1] })
+          return
+        }
       }
       const definition = definitionOf(main.text)
       if (definition) {
@@ -313,6 +370,14 @@ export function readPlot(source: string): PlotSpec {
   }
   // Symbols that are variables of what is drawn, never values.
   const variables = new Set(['x', 'y', 't', THETA, 'r'])
+  const system = rates.length > 0 ? systemOf(rates) : null
+  if (rates.length > 0 && !system) for (const each of rates) problem(each.line, { kind: 'unsupported' })
+  if (system) {
+    for (const name of system.variables) {
+      variables.add(name)
+      assigned.delete(name)
+    }
+  }
   for (const name of spec.ranges.keys()) if (!values.has(name) && !assigned.has(name)) variables.add(name)
   for (const [name, entry] of assigned) {
     // `v = 3t`: a graph of v, not a value.
@@ -465,9 +530,23 @@ export function readPlot(source: string): PlotSpec {
       fail(line, error)
     }
   }
+  if (system) {
+    const allowed = new Set([...system.variables, 't'])
+    const unknown = [...new Set(system.rates.flatMap((rate) => unknownIn(rate, allowed)))]
+    if (unknown.length > 0) {
+      for (const each of rates) {
+        const missing = unknown.filter((symbol) => symbolsIn(each.rate).includes(symbol))
+        if (missing.length > 0) problem(each.line, { kind: 'unknown', symbols: missing })
+      }
+    } else {
+      // The points of the block are where paths start.
+      spec.items = spec.items.map((item) => (item.kind === 'point' ? { ...item, kind: 'orbit' } : item))
+      spec.items.unshift({ kind: 'flow', line: rates[0].line, latex: rates.map((each) => each.latex).join(',\\quad '), variables: system.variables, rates: system.rates })
+    }
+  }
   // What reads but cannot be worked out, as an integral without limits.
   spec.items = spec.items.filter((item) => {
-    const parts = item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : [item.x, item.y]
+    const parts = item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]
     try {
       for (const part of parts) compile(part, spec.functions)
       return true

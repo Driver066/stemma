@@ -465,7 +465,10 @@ export function App() {
         case 'symbolic-integrate':
         case 'symbolic-solve':
         case 'symbolic-eigen':
-        case 'symbolic-charpoly': {
+        case 'symbolic-charpoly':
+        case 'symbolic-series':
+        case 'symbolic-lagrange':
+        case 'symbolic-hamilton': {
           const path = workspaceRef.current?.activeFile()
           if (!path) break
           void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))

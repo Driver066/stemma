@@ -17,7 +17,7 @@ export interface PlotView {
 
 export type Shape =
   | { kind: 'path'; d: string; color: string; item: number }
-  | { kind: 'arrows'; d: string; color: string; item: number }
+  | { kind: 'arrows'; d: string; color: string; item: number; faint?: boolean }
   | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number }
 
 export interface Scene {
@@ -169,6 +169,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     const color = PLOT_COLORS[index % PLOT_COLORS.length]
     try {
       if (item.kind === 'graph' || item.kind === 'implicit') compiled.push({ item, index, color, fx: compile(item.expr, spec.functions) })
+      else if (item.kind === 'flow') compiled.push({ item, index, color, fx: compile(item.rates[0], spec.functions), fy: compile(item.rates[1], spec.functions) })
       else compiled.push({ item, index, color, fx: compile(item.x, spec.functions), fy: compile(item.y, spec.functions) })
     } catch (error) {
       problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
@@ -178,8 +179,14 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
 
   const graphs = compiled.filter((entry) => entry.item.kind === 'graph' && entry.item.axis === 'x')
   const first = graphs[0]?.item as Extract<Item, { kind: 'graph' }> | undefined
-  const horizontal = first?.variable ?? 'x'
-  const vertical = first && graphs.every((entry) => (entry.item as typeof first).name === first.name) ? first.name : 'y'
+  // A phase portrait is drawn in the plane of its two variables.
+  const flowEntry = compiled.find((entry) => entry.item.kind === 'flow')
+  const flow = flowEntry && { ...(flowEntry.item as Extract<Item, { kind: 'flow' }>), fx: flowEntry.fx, fy: flowEntry.fy! }
+  const horizontal = flow?.variables[0] ?? first?.variable ?? 'x'
+  const vertical = flow?.variables[1] ?? (first && graphs.every((entry) => (entry.item as typeof first).name === first.name) ? first.name : 'y')
+  const time = rangeOf(spec, 't', env)
+  const orbit = (entry: Compiled2, step: (x: number, y: number) => number): [number, number][][] =>
+    flow ? orbitPoints(flow, entry.fx(env), entry.fy!(env), env, time, step) : []
   const xRange = rangeOf(spec, horizontal, env) ?? (horizontal !== 'x' ? rangeOf(spec, 'x', env) : null)
   const yRange = rangeOf(spec, vertical, env) ?? (vertical !== 'y' ? rangeOf(spec, 'y', env) : null)
   const piX = (spec.ranges.get(horizontal) ?? spec.ranges.get('x'))?.pi ?? false
@@ -199,10 +206,15 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   } else {
     // What there is to show, besides graphs.
     const box = new Box()
+    const orbits: [number, number][][] = []
     for (const entry of compiled) {
       const { item } = entry
       if (item.kind === 'point') box.add(entry.fx(env), entry.fy!(env))
-      else if (item.kind === 'curve') {
+      else if (item.kind === 'orbit') {
+        box.add(entry.fx(env), entry.fy!(env))
+        // Forward only: going back, a damped path spirals out of all proportion.
+        orbits.push(...orbit(entry, () => (time ? (time[1] - time[0]) / 2000 : ORBIT_TIME / 2000)).slice(0, 1))
+      } else if (item.kind === 'curve') {
         const [a, b] = curveRange(entry)
         for (let i = 0; i <= 400; i++) {
           env[item.variable] = a + ((b - a) * i) / 400
@@ -218,7 +230,23 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         implicitBox(entry.fx, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box)
       }
     }
-    if (graphs.length > 0) {
+    if (flow && (!xRange || !yRange)) {
+      // The paths, but for where one runs away, as a rotating pendulum does.
+      const xs = xRange ?? valueRange([orbits.flat().map((p) => p[0])])
+      const ys = yRange ?? valueRange([orbits.flat().map((p) => p[1])])
+      const around = (found: [number, number] | null, at: number): [number, number] => padded(found ?? [at - 1, at + 1], 0.1)
+      if (xs || ys || !box.empty) {
+        const [x0, x1] = xRange ?? around(xs && [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)], 0)
+        const [y0, y1] = yRange ?? around(ys && [Math.min(ys[0], box.y0), Math.max(ys[1], box.y1)], 0)
+        box.add(x0, y0)
+        box.add(x1, y1)
+      }
+      const [x0, x1] = box.empty ? DEFAULT_SPAN : [box.x0, box.x1]
+      const [y0, y1] = box.empty ? DEFAULT_SPAN : [box.y0, box.y1]
+      view = { x0, x1, y0, y1 }
+      const ratio = (y1 - y0) / (x1 - x0)
+      height = Math.round(width * Math.min(1, Math.max(0.5, ratio)))
+    } else if (graphs.length > 0) {
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
         // Graphs drawn over part of the axis only: that part.
@@ -320,6 +348,27 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       shapes.push({ kind: 'path', d: contour(entry.fx, env, view, frame), color, item: index })
     } else if (item.kind === 'field') {
       shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame), color, item: index })
+    } else if (item.kind === 'flow') {
+      // A system that changes with time has no one picture of arrows.
+      if (!usesTime(item.rates)) shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame, item.variables), color, item: index, faint: true })
+    } else if (item.kind === 'orbit') {
+      // Steps of about a pixel and a half.
+      const step = (x: number, y: number): number => {
+        env[flow!.variables[0]] = x
+        env[flow!.variables[1]] = y
+        const speed = Math.hypot(flow!.fx(env) * sx, flow!.fy(env) * sy)
+        const most = (time ? time[1] - time[0] : ORBIT_TIME) / 200
+        return speed > 0 ? Math.min(most, 1.5 / speed) : most
+      }
+      const paths = orbit(entry, step)
+      const d = paths.map((points) => polyline(points.map(([x, y]) => [px(x), py(y)]), frame)).join('')
+      shapes.push({ kind: 'path', d, color, item: index })
+      const forward = paths[0] ?? []
+      const head = arrowAlong(forward.map(([x, y]) => [px(x), py(y)]))
+      if (head) shapes.push({ kind: 'arrows', d: head, color, item: index })
+      const x = entry.fx(env)
+      const y = entry.fy!(env)
+      if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
     } else {
       const x = entry.fx(env)
       const y = entry.fy!(env)
@@ -596,7 +645,7 @@ function contour(fn: Compiled, env: Env, view: PlotView, frame: Frame): string {
 
 // ------------------------------------------------------------ Fields
 
-function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Frame): string {
+function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Frame, [h, v]: [string, string] = ['x', 'y']): string {
   const columns = 17
   const rows = Math.max(4, Math.round((columns * frame.height) / frame.width))
   const cell = Math.min(frame.width / columns, frame.height / rows)
@@ -606,8 +655,8 @@ function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Fra
     for (let i = 0; i < columns; i++) {
       const cx = ((i + 0.5) * frame.width) / columns
       const cy = ((j + 0.5) * frame.height) / rows
-      env.x = view.x0 + ((view.x1 - view.x0) * cx) / frame.width
-      env.y = view.y1 - ((view.y1 - view.y0) * cy) / frame.height
+      env[h] = view.x0 + ((view.x1 - view.x0) * cx) / frame.width
+      env[v] = view.y1 - ((view.y1 - view.y0) * cy) / frame.height
       const u = fx(env)
       const w = fy(env)
       if (!finite(u) || !finite(w)) continue
@@ -640,4 +689,90 @@ function arrows(fx: Compiled, fy: Compiled, env: Env, view: PlotView, frame: Fra
     )
   }
   return parts.join('')
+}
+
+// ------------------------------------------------------- Phase plane
+
+/** How long a path is followed each way when the block gives no `t \\in [a, b]`. */
+const ORBIT_TIME = 20
+const ORBIT_STEPS = 20_000
+/** How far the rates may turn within one step, as a share of their size. */
+const TURN_PER_STEP = 0.1
+
+type Flow = { variables: [string, string]; rates: [import('../formulas/expression').Expr, import('../formulas/expression').Expr]; fx: Compiled; fy: Compiled }
+
+function usesTime(rates: readonly import('../formulas/expression').Expr[]): boolean {
+  return rates.some((rate) => JSON.stringify(rate).includes('"name":"t"'))
+}
+
+/**
+ * The path of a flow from (x, y): over `time` from its start when the block
+ * gives one, else forward and back for ORBIT_TIME, by fourth-order
+ * Runge–Kutta in steps `step` says. Each way is one list of points, forward first.
+ */
+function orbitPoints(flow: Flow, x: number, y: number, env: Env, time: [number, number] | null, step: (x: number, y: number) => number): [number, number][][] {
+  if (!finite(x) || !finite(y)) return []
+  const [h, v] = flow.variables
+  const rate = (t: number, p: [number, number]): [number, number] => {
+    env[h] = p[0]
+    env[v] = p[1]
+    env.t = t
+    return [flow.fx(env), flow.fy(env)]
+  }
+  const follow = (t0: number, t1: number): [number, number][] => {
+    const direction = Math.sign(t1 - t0)
+    const points: [number, number][] = [[x, y]]
+    let p: [number, number] = [x, y]
+    let t = t0
+    // The step is also kept short enough that the rates turn little within it, so a fast oscillation stays stable.
+    let most = Infinity
+    for (let i = 0; i < ORBIT_STEPS && direction * (t1 - t) > 1e-12; i++) {
+      const dt = direction * Math.min(Math.abs(t1 - t), step(p[0], p[1]), most)
+      const k1 = rate(t, p)
+      const k2 = rate(t + dt / 2, [p[0] + (dt / 2) * k1[0], p[1] + (dt / 2) * k1[1]])
+      const k3 = rate(t + dt / 2, [p[0] + (dt / 2) * k2[0], p[1] + (dt / 2) * k2[1]])
+      const k4 = rate(t + dt, [p[0] + dt * k3[0], p[1] + dt * k3[1]])
+      const turn = Math.hypot(k4[0] - k1[0], k4[1] - k1[1]) / (Math.hypot(...k1) + Math.hypot(...k4) || 1)
+      if (turn > TURN_PER_STEP && Math.abs(dt) > 1e-12 * Math.max(1, Math.abs(t))) {
+        most = Math.abs(dt) / 2
+        i--
+        continue
+      }
+      if (turn < TURN_PER_STEP / 4) most *= 1.5
+      p = [p[0] + (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), p[1] + (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])]
+      t += dt
+      if (!finite(p[0]) || !finite(p[1]) || Math.abs(p[0]) > 1e9 || Math.abs(p[1]) > 1e9) break
+      points.push(p)
+    }
+    return points
+  }
+  if (time) return [follow(time[0], time[1])]
+  return [follow(0, ORBIT_TIME), follow(0, -ORBIT_TIME)]
+}
+
+/** Points in the picture as a path, cut to it. */
+function polyline(points: [number, number][], frame: Frame): string {
+  const out = new PathWriter(frame)
+  for (let i = 1; i < points.length; i++) out.line(points[i - 1], points[i])
+  return out.toString()
+}
+
+/** An arrowhead a little way along a path, pointing along it. */
+function arrowAlong(points: [number, number][]): string | null {
+  let gone = 0
+  for (let i = 1; i < points.length; i++) {
+    gone += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+    if (gone < 36) continue
+    const [x1, y1] = points[i]
+    const [x0, y0] = points[Math.max(0, i - 3)]
+    const length = Math.hypot(x1 - x0, y1 - y0)
+    if (length === 0) return null
+    const ux = (x1 - x0) / length
+    const uy = (y1 - y0) / length
+    const head = 6
+    const hx = x1 - ux * head
+    const hy = y1 - uy * head
+    return `M${round(hx - uy * head * 0.55)} ${round(hy + ux * head * 0.55)}L${round(x1)} ${round(y1)}L${round(hx + uy * head * 0.55)} ${round(hy - ux * head * 0.55)}`
+  }
+  return null
 }
