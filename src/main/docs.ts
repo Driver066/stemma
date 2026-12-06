@@ -7,8 +7,8 @@ import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { inflateSync } from 'node:zlib'
 import yauzl from 'yauzl'
-import { cppreferenceKind, cppreferenceNames, DOCS_IDS, parseInventory, searchDocs } from '../shared/docs'
-import type { DocsEntry, DocsEvent, DocsHit, DocsId, DocsSource, InstalledDocs, PackageDoc } from '../shared/docs'
+import { cppreferenceKind, cppreferenceNames, DOCS_IDS, docsLanguageFor, parseInventory, searchDocs } from '../shared/docs'
+import type { DocsEntrance, DocsEntry, DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from '../shared/docs'
 
 /**
  * Downloads, unpacks and indexes the reference documentation, and finds
@@ -19,6 +19,8 @@ import type { DocsEntry, DocsEvent, DocsHit, DocsId, DocsSource, InstalledDocs, 
 export interface DocsHost {
   /** The folder the sets are kept in. */
   root: string
+  /** The language of the interface, which a set is downloaded in when it has a translation. */
+  language(): DocsLanguage
   /** The Python of the settings, whose version decides which Python documentation is fetched. */
   python(): Promise<string | null>
   /** Fetches a URL, through the system's proxy settings. */
@@ -29,12 +31,24 @@ export interface DocsHost {
 /** Where cppreference's offline book is published, as releases of a GitHub repository. */
 const CPPREFERENCE_RELEASES = 'https://api.github.com/repos/PeterFeicht/cppreference-doc/releases/latest'
 export const CPPREFERENCE_ARCHIVES = 'https://en.cppreference.com/w/Cppreference:Archives'
+/**
+ * The Chinese cppreference has no offline book of its own: this is a mirror
+ * of the one built from zh.cppreference.com, kept as the pages of a GitHub
+ * repository (`zh/` and `common/`), downloaded as GitHub's zip of it.
+ */
+export const CPPREFERENCE_ZH_ZIP = 'https://github.com/hengxin666/cppreference-zh-cn/archive/refs/heads/main.zip'
 
 /** Nothing bigger is unpacked: the documentation sets are a few hundred megabytes at most. */
 const MAX_UNPACKED_BYTES = 1_500_000_000
 
-interface Manifest extends InstalledDocs {
+interface Manifest {
   id: DocsId
+  version: string
+  /** Missing in sets installed before languages were told apart; read from their pages then. */
+  language?: DocsLanguage
+  start: string
+  size: number
+  entries: number
 }
 
 const indexes = new Map<DocsId, DocsEntry[]>()
@@ -70,9 +84,18 @@ export async function listDocs(host: DocsHost): Promise<DocsSource[]> {
   return Promise.all(
     DOCS_IDS.map(async (id) => {
       const manifest = await readManifest(host, id)
+      const files = path.join(folder(host, id), 'files')
+      const language = manifest ? (manifest.language ?? (await languageOf(files, id))) : 'en'
       return {
         id,
-        installed: manifest && { version: manifest.version, start: manifest.start, size: manifest.size, entries: manifest.entries },
+        installed: manifest && {
+          version: manifest.version,
+          language,
+          start: manifest.start,
+          entrances: await entrances(files, id, language),
+          size: manifest.size,
+          entries: manifest.entries
+        },
         progress: progress.get(id) ?? null,
         error: errors.get(id) ?? null
       }
@@ -105,8 +128,12 @@ export async function removeDocs(host: DocsHost, id: DocsId): Promise<void> {
 
 // ---------------------------------------------------------------- Installing
 
-/** Downloads a set, or unpacks it from `zipFile` when the user picked one, and indexes it. */
-export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string): Promise<void> {
+/**
+ * Downloads a set, or unpacks it from `zipFile` when the user picked one, and
+ * indexes it. A download is in `only` when given, otherwise in the
+ * interface's language when the set has it, and in English if not.
+ */
+export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string, only?: DocsLanguage): Promise<void> {
   if (running.has(id)) return
   const controller = new AbortController()
   running.set(id, controller)
@@ -117,10 +144,8 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string):
     let archive = zipFile
     let version = 'local'
     if (!archive) {
-      const found = await locate(host, id, controller.signal)
-      version = found.version
       archive = path.join(work, 'docs.zip')
-      await download(host, id, found.urls, archive, controller.signal)
+      version = await downloadIn(host, id, only ? [only] : [...new Set([host.language(), 'en' as const])], archive, controller.signal)
     }
     host.send({ id, kind: 'extracting' })
     progress.delete(id)
@@ -129,15 +154,20 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string):
     const top = await soleFolder(files)
     const entries = id === 'python' ? await pythonIndex(top) : await cppreferenceIndex(top)
     if (entries.length === 0) throw new Error(id === 'python' ? 'This is not the Python documentation.' : 'This is not the cppreference book.')
-    const start = id === 'python' ? 'index.html' : (await firstExisting(top, ['en/index.html', 'en/Main_Page.html', 'index.html'])) ?? entries[0].path
+    const language = await languageOf(top, id)
+    const start =
+      id === 'python'
+        ? 'index.html'
+        : ((await firstExisting(top, [`${language}/index.html`, 'en/Main_Page.html', `${language}/cpp.html`, 'index.html'])) ?? entries[0].path)
     if (zipFile) version = (await versionFrom(top, id)) ?? path.basename(zipFile).replace(/\.zip$/i, '')
+    else if (version === '') version = (await versionFrom(top, id)) ?? language
     // The pages move to their place, with the index and what the set is beside them.
     const target = folder(host, id)
     await fs.rm(target, { recursive: true, force: true })
     await fs.mkdir(target, { recursive: true })
     await fs.rename(top, path.join(target, 'files'))
     await fs.writeFile(path.join(target, 'index.json'), JSON.stringify(entries))
-    const manifest: Manifest = { id, version, start, size: await sizeOf(path.join(target, 'files')), entries: entries.length }
+    const manifest: Manifest = { id, version, language, start, size: await sizeOf(path.join(target, 'files')), entries: entries.length }
     await fs.writeFile(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 1))
     indexes.set(id, entries)
     host.send({ id, kind: 'done' })
@@ -156,17 +186,43 @@ export function stopDocs(id: DocsId): void {
   running.get(id)?.abort()
 }
 
-/** Where to download a set from, the most fitting address first, and its version. */
-async function locate(host: DocsHost, id: DocsId, signal: AbortSignal): Promise<{ urls: string[]; version: string }> {
+/**
+ * Downloads a set into `file` in the first of `languages` it can be had in,
+ * and returns its version: empty when it is only known from the pages.
+ */
+async function downloadIn(host: DocsHost, id: DocsId, languages: DocsLanguage[], file: string, signal: AbortSignal): Promise<string> {
+  let failure: unknown = null
+  for (const language of languages) {
+    try {
+      const found = await locate(host, id, language, signal)
+      await download(host, id, found.urls, file, signal)
+      return found.version
+    } catch (error) {
+      if (signal.aborted) throw error
+      failure = error
+    }
+  }
+  if (languages.length === 1 && languages[0] !== 'en') {
+    const reason = failure instanceof Error ? ` ${failure.message}` : ''
+    throw new Error(`There is no Chinese version of this documentation to download.${reason}`)
+  }
+  throw failure instanceof Error ? failure : new Error('Could not download the documentation.')
+}
+
+/** Where to download a set in a language from, the most fitting address first, and its version. */
+async function locate(host: DocsHost, id: DocsId, language: DocsLanguage, signal: AbortSignal): Promise<{ urls: string[]; version: string }> {
   if (id === 'python') {
     const full = (await pythonVersion(host)) ?? '3.13'
     const short = full.split('.').slice(0, 2).join('.')
+    // The translations are published for each minor version only, as the English one is besides.
+    if (language === 'zh') return { urls: [`https://docs.python.org/zh-cn/${short}/archives/python-${short}-docs-html.zip`], version: full }
     const urls = [
       ...(full !== short ? [`https://www.python.org/ftp/python/doc/${full}/python-${full}-docs-html.zip`] : []),
       `https://docs.python.org/${short}/archives/python-${short}-docs-html.zip`
     ]
     return { urls, version: full }
   }
+  if (language === 'zh') return { urls: [CPPREFERENCE_ZH_ZIP], version: '' }
   const response = await host.fetch(CPPREFERENCE_RELEASES, signal)
   if (!response.ok) throw new Error(`Could not find the latest cppreference book (${response.status}).`)
   const release = (await response.json()) as { tag_name?: string; assets?: { name?: string; browser_download_url?: string }[] }
@@ -318,13 +374,39 @@ export async function cppreferenceIndex(dir: string): Promise<DocsEntry[]> {
   return entries
 }
 
+/** The language a set's pages are in: Sphinx writes it on the start page, cppreference in its folder's name. */
+async function languageOf(dir: string, id: DocsId): Promise<DocsLanguage> {
+  if (id === 'cpp') {
+    const isFolder = (name: string): Promise<boolean> => fs.stat(path.join(dir, name)).then((stat) => stat.isDirectory(), () => false)
+    return !(await isFolder('en')) && (await isFolder('zh')) ? 'zh' : 'en'
+  }
+  const head = await fs.readFile(path.join(dir, 'index.html'), 'utf8').then((text) => text.slice(0, 2000), () => '')
+  return docsLanguageFor(/<html[^>]*\blang="([^"]*)"/i.exec(head)?.[1] ?? 'en')
+}
+
+/** The C++ and C references of a cppreference set, each where it starts. */
+async function entrances(dir: string, id: DocsId, language: DocsLanguage): Promise<DocsEntrance[]> {
+  if (id !== 'cpp') return []
+  const found: DocsEntrance[] = []
+  for (const part of ['cpp', 'c'] as const) {
+    const page = await firstExisting(dir, [`${language}/${part}.html`, `en/${part}.html`, `zh/${part}.html`])
+    if (page) found.push({ part, path: page })
+  }
+  return found
+}
+
 function decodeEntities(text: string): string {
   return text.replace(/&(lt|gt|amp|quot|#39);/g, (_, name: string) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'" })[name] ?? '')
 }
 
 /** The version a set picked from a file says it is. */
 async function versionFrom(dir: string, id: DocsId): Promise<string | null> {
-  if (id !== 'python') return null
+  if (id === 'cpp') {
+    // The Chinese mirror says which book it was made from, as `中文离线镜像 (2026-05-02)`.
+    const readme = await fs.readFile(path.join(dir, 'README.md'), 'utf8').catch(() => '')
+    const date = /\((\d{4})-(\d{2})-(\d{2})\)/.exec(readme)
+    return date ? date.slice(1).join('') : null
+  }
   try {
     const data = await fs.readFile(path.join(dir, 'objects.inv'), 'latin1')
     return /# Version: (\S+)/.exec(data)?.[1] ?? null

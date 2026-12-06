@@ -65,11 +65,11 @@ export function inventory(version: string, lines: string[]): Buffer {
 }
 
 /** A small Python documentation set, as its zip comes. */
-export function pythonDocsZip(version = '3.12.7'): Buffer {
+export function pythonDocsZip(version = '3.12.7', lang = 'en'): Buffer {
   const top = `python-${version}-docs-html`
   return zipFiles({
     [`${top}/`]: '',
-    [`${top}/index.html`]: '<html><head><title>Python docs</title></head><body><h1>Python documentation</h1></body></html>',
+    [`${top}/index.html`]: `<!DOCTYPE html>\n<html lang="${lang}"><head><title>Python docs</title></head><body><h1>Python documentation</h1></body></html>`,
     [`${top}/library/math.html`]:
       '<html><head><title>math</title></head><body><h1>math — Mathematical functions</h1><dl><dt id="math.sqrt">math.sqrt(x)</dt><dd>Return the square root of x.</dd></dl></body></html>',
     [`${top}/objects.inv`]: inventory(version, [
@@ -90,6 +90,22 @@ export function cppreferenceZip(): Buffer {
     'reference/en/cpp/numeric/math/sin.html':
       '<html><head><title>std::sin, std::sinf, std::sinl - cppreference.com</title></head><body><h1>std::sin</h1></body></html>',
     'reference/en/c/numeric/math/sqrt.html': '<html><head><title>sqrt, sqrtf, sqrtl - cppreference.com</title></head><body>C sqrt</body></html>',
+    'reference/en/cpp.html': '<html><head><title>C++ reference - cppreference.com</title></head><body><h1>C++ reference</h1></body></html>',
+    'reference/en/c.html': '<html><head><title>C reference - cppreference.com</title></head><body><h1>C reference</h1></body></html>',
     'reference/common/site.css': 'body { color: black }'
+  })
+}
+
+/** The Chinese cppreference, as GitHub's zip of the repository that mirrors it. */
+export function cppreferenceZhZip(): Buffer {
+  const top = 'cppreference-zh-cn-main'
+  return zipFiles({
+    [`${top}/README.md`]: '# cppreference 中文离线镜像 (2026-05-02)\n',
+    [`${top}/.github/workflows/sync.yml`]: 'on: push',
+    [`${top}/zh/index.html`]: '<html><head><title>C 和 C++ 参考手册</title></head><body>首页</body></html>',
+    [`${top}/zh/cpp.html`]: '<html><head><title>C++ 参考手册</title></head><body><h1>C++ 参考手册</h1></body></html>',
+    [`${top}/zh/c.html`]: '<html><head><title>C 参考手册</title></head><body><h1>C 参考手册</h1></body></html>',
+    [`${top}/zh/cpp/container/vector.html`]: '<html><head><title>std::vector</title></head><body><h1>std::vector</h1></body></html>',
+    [`${top}/common/site_modules.css`]: 'body { color: black }'
   })
 }
