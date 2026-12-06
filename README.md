@@ -81,6 +81,15 @@ A `` ```plot `` block draws what you write in it, as you would write it in math:
 - See any molecule in 3D: its shape is worked out from bond lengths and angles and a force field, to turn with the mouse.
 - Paste from ChemDraw: the drawing is saved as a `.cdx` file and embedded.
 
+### Lone pairs and mechanisms
+
+![An SN2 mechanism drawn in the structure editor, with lone pairs counted on hydroxide and bromine, partial charges and two curved arrows, and the same picture in the note beside it](docs/images/en/chemistry-electrons.png)
+
+- Turn on Lone pairs and every atom shows the ones it has, counted from its valence electrons, charge, bonds and hydrogens. Add or take away pairs by hand, drag them where you like, and draw them as dots or bars.
+- Add single electrons, circled charges ⊕ ⊖ and partial charges δ+ δ−.
+- Draw curved arrows for mechanisms from a lone pair, a bond or an atom to an atom or a bond, full or fishhook. They stay on their atoms when the molecule moves, and bend where you drag them.
+- All of it is saved in `.ket` and `.cdxml` files and drawn in your notes and their PDFs.
+
 ### Chemistry homework, worked out
 
 ![A lab note with a reagent table filled in from equivalents, and an ICE table solved for the pH of acetic acid](docs/images/en/chemistry-calculations.png)

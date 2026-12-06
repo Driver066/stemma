@@ -12,6 +12,16 @@ Structure files are drawn in the note, and open in the structure editor beside i
 
 ![[Esterification.ket]]
 
+## Lone pairs and curved arrows
+
+The first step of an SN2 reaction: the hydroxide's lone pairs and the bromine's are counted, and the curved arrows stay on the atoms they were drawn between.
+
+![[SN2.ket]]
+
+The same step drawn in ChemDraw, with its own lone-pair symbols and curved arrows: Stemma shows them as if drawn here, and writes them back for ChemDraw when it saves.
+
+![[SN2 (ChemDraw).cdxml]]
+
 ## SMILES
 
 One structure on each line, with its name after it if you like. Click the pictures to edit the block.

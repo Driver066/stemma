@@ -1,5 +1,8 @@
 import IndigoWorker from 'indigo-worker?worker'
 import { workspaceFileUrl } from '../../../shared/api'
+import { drawElectrons, ketStructure, placeAtoms, withMarker } from '../../../shared/chemistry/electronPicture'
+import { hasElectrons, splitCdx, splitElectrons } from '../../../shared/chemistry/electrons'
+import type { Electrons } from '../../../shared/chemistry/electrons'
 import { isBinaryStructure } from '../../../shared/links'
 import { t } from '../i18n'
 import { toBase64 } from './structureFiles'
@@ -96,6 +99,32 @@ function decodeBase64(base64: string): string {
   return new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)))
 }
 
+/** A structure in any format Indigo reads, as KET. */
+export async function toKet(data: string): Promise<string> {
+  return ask(CONVERT, { struct: data, format: 'ket', options: OPTIONS })
+}
+
+/**
+ * The `<svg>` of a structure file's text, with the lone pairs, charges and
+ * curved arrows kept in it drawn on; null when there is nothing drawn.
+ */
+export async function structureFileSvg(path: string, text: string): Promise<string | null> {
+  const { structure, electrons } = /\.cdx$/i.test(path) ? splitCdx(text) : isBinaryStructure(path) ? { structure: text, electrons: null } : splitElectrons(path, text)
+  if (!hasElectrons(electrons)) return structureSvg(structure)
+  return withElectronsSvg(/\.ket$/i.test(path) ? structure : await toKet(structure), electrons)
+}
+
+async function withElectronsSvg(ketText: string, electrons: Electrons): Promise<string | null> {
+  const ket = JSON.parse(ketText) as Record<string, unknown>
+  const structure = ketStructure(ket)
+  if (structure.atoms.length === 0) return structureSvg(ketText)
+  const { atoms, bond } = placeAtoms(electrons, structure)
+  // Among the atoms, so that it changes nothing of the picture's size.
+  const marker = structure.atoms[0].at
+  const svg = await structureSvg(JSON.stringify(withMarker(ket, marker)))
+  return svg === null ? null : drawElectrons(svg, marker, atoms, bond, electrons)
+}
+
 /** The `<svg>` of a structure in any format Indigo reads; null when there is nothing drawn. */
 export async function structureSvg(data: string): Promise<string | null> {
   if (data.trim() === '') return null
@@ -120,13 +149,14 @@ const pictures = new Map<string, Promise<string | null>>()
 
 /**
  * A picture of a structure as an address for an `<img>`, kept for the
- * same key: a file's path and version, or the SMILES itself.
+ * same key: a file's path and version, or the SMILES itself. With the
+ * file's path, what the file keeps besides the structure is drawn too.
  */
-export function structurePicture(key: string, data: () => Promise<string>): Promise<string | null> {
+export function structurePicture(key: string, data: () => Promise<string>, path?: string): Promise<string | null> {
   let picture = pictures.get(key)
   if (!picture) {
     picture = data()
-      .then(structureSvg)
+      .then((text) => (path === undefined ? structureSvg(text) : structureFileSvg(path, text)))
       .then((svg) => (svg === null ? null : `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`))
     // A failure is not kept: the next try may find the file mended.
     picture.catch(() => pictures.delete(key))
