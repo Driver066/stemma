@@ -1,3 +1,4 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { ChangeSpec, EditorState, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
@@ -179,18 +180,45 @@ export function clearFormatting(state: EditorState): TransactionSpec | null {
         }
       }
     }
-    // Math keeps its stars and underscores.
-    const text = state
-      .sliceDoc(from, to)
-      .split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/)
-      .map((part, index) => (index % 2 === 1 ? part : unstyled(part)))
-      .join('')
+    const text = withoutStyles(state, from, to)
     return {
       changes: { from, to, insert: text },
       range: EditorSelection.range(from, from + text.length)
     }
   })
   return { ...spec, userEvent: 'input.format' }
+}
+
+/** Parts of a note whose stars and underscores are not styles: code and math. */
+const LITERAL = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'InlineMath', 'BlockMath'])
+
+/**
+ * The text from `from` to `to` without its style marks. Code and math keep
+ * what they hold, as their marks are literal there; inline code only loses
+ * its backticks.
+ */
+function withoutStyles(state: EditorState, from: number, to: number): string {
+  const tree = ensureSyntaxTree(state, to, 200) ?? syntaxTree(state)
+  let text = ''
+  let at = from
+  tree.iterate({
+    from,
+    to,
+    enter(node) {
+      if (!LITERAL.has(node.name) || node.to <= at || node.from >= to) return undefined
+      const start = Math.max(node.from, at)
+      const end = Math.min(node.to, to)
+      text += unstyled(state.sliceDoc(at, start))
+      let literal = state.sliceDoc(start, end)
+      if (node.name === 'InlineCode' && start === node.from && end === node.to) {
+        literal = literal.replace(/^(`+)([\s\S]*?)\1$/, '$2')
+      }
+      text += literal
+      at = end
+      return false
+    }
+  })
+  return text + unstyled(state.sliceDoc(at, to))
 }
 
 /** Text without the pairs of style marks in it. */

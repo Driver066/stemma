@@ -148,3 +148,14 @@ test('a right-click beside the text of a note switches between readable and full
   expect(view.find((item) => item.label === 'Full Width')?.checked).toBe(true)
   await expect.poll(async () => (await storedSettings()).noteWidth).toBe('readable')
 })
+
+test("the note's title keeps the system's editing menu", async () => {
+  await open('note.md', 'Some text\n')
+  const title = editor('note.md').locator('.cm-inline-title')
+  await title.click()
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+A`)
+  const menu = await rightClick(title)
+  expect(labels(menu)).toContain('Copy')
+  expect(labels(menu)).not.toContain('Paragraph')
+  expect(menu.find((item) => item.label === 'Copy')?.enabled).toBe(true)
+})

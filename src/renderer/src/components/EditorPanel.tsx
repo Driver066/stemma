@@ -569,8 +569,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const openMenu = (event: React.MouseEvent<HTMLDivElement>): void => {
     const view = viewRef.current
     const target = event.target as HTMLElement
-    // Fields, the find bar and tooltips keep the system's menu.
+    // Fields, the note's title, the find bar and tooltips keep the system's menu.
     if (!view || event.defaultPrevented || target.closest('input, textarea, select, .cm-panels, .cm-tooltip')) return
+    const editable = target.closest('[contenteditable]:not([contenteditable="false"])')
+    if (editable && editable !== view.contentDOM) return
     event.preventDefault()
     const beside = !view.contentDOM.contains(target)
     if (beside) view.focus()

@@ -385,7 +385,11 @@ export async function showEditorMenu(target: EditorMenuTarget): Promise<void> {
  */
 export const rightClickPlacesCursor: Extension = EditorView.domEventHandlers({
   mousedown(event, view) {
-    if (event.button !== 2 || (event.target as HTMLElement | null)?.closest('input, textarea, select')) return false
+    const target = event.target as HTMLElement | null
+    if (event.button !== 2 || target?.closest('input, textarea, select')) return false
+    // Fields of their own inside the text, such as the note's title, keep their own ways.
+    const editable = target?.closest('[contenteditable]:not([contenteditable="false"])')
+    if (editable && editable !== view.contentDOM) return false
     // A table or formula shown typeset has already put the cursor at the place in its source.
     if (event.defaultPrevented) return true
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })

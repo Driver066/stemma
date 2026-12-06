@@ -76,6 +76,13 @@ describe('clearing the formatting of a selection', () => {
     expect(shown(apply(state, clearFormatting(state)))).toBe('[$x *y* z$ and %%note%% and snake_case_name]')
   })
 
+  it('leaves code blocks and the inside of inline code as they are', () => {
+    const state = editor('[**a** `x_y_z *p*`\n\n```python\ndef __init__(self, *args):\n    pass\n```\n**b**]')
+    expect(shown(apply(state, clearFormatting(state)))).toBe(
+      '[a x_y_z *p*\n\n```python\ndef __init__(self, *args):\n    pass\n```\nb]'
+    )
+  })
+
   it('does nothing without a selection', () => {
     const state = EditorState.create({ doc: '**word**', selection: EditorSelection.cursor(4) })
     expect(clearFormatting(state)).toBeNull()
