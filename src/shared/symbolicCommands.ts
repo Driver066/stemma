@@ -147,7 +147,7 @@ export interface Plan {
  */
 export function planSymbolic(command: SymbolicCommand, before: string, whole: string, names?: MatrixNames): Plan | PlanError {
   try {
-    if (command === 'solve') return planSolve(whole)
+    if (command === 'solve') return planSolve(whole, names)
     if (isMatrixCommand(command)) return planMatrix(command, before, whole, names)
     if (command === 'lagrange' || command === 'hamilton') return planMechanics(command, whole)
     return planExpression(command, before, names)
@@ -438,7 +438,7 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
   }
 }
 
-function planSolve(whole: string): Plan | PlanError {
+function planSolve(whole: string, names?: MatrixNames): Plan | PlanError {
   const congruences = readCongruences(whole)
   if (congruences.length > 0) return planCongruences(congruences)
   const equations: Tree[] = []
@@ -447,7 +447,9 @@ function planSolve(whole: string): Plan | PlanError {
     if (statement.relations.some((relation) => relation !== '=')) continue
     const sides = statement.sides.map((side) => side.text.trim())
     if (sides.length < 2 || sides.some((side) => side === '')) continue
-    const read = sides.map((side) => readSymbolic(side))
+    // `A = \begin{pmatrix}…\end{pmatrix}` names a matrix: it is not an equation to solve.
+    if (names?.has(symbolName(sides[0])) && isMatrixName(sides[0])) continue
+    const read = sides.map((side) => readSymbolic(side, names))
     for (let index = 0; index + 1 < read.length; index++) {
       const [left, right] = [read[index].sides[0], read[index + 1].sides[0]]
       if (!left || !right || read[index].sides.length > 1 || read[index + 1].sides.length > 1) return { error: 'unreadable', near: sides[index] }
@@ -513,7 +515,15 @@ interface FoundMatrix {
 }
 
 /** Whether `latex` is one matrix written out, as `\begin{pmatrix}…\end{pmatrix}`. */
-const ONE_MATRIX = /^\\begin\{([pbBvV]?matrix)\}[\s\S]*\\end\{\1\}$/
+const ONE_MATRIX = {
+  /** Whether `latex` is one matrix written out, not a product of them: its first matrix ends where it does. */
+  test(latex: string): boolean {
+    const begin = /^\\begin\{([pbBvV]?matrix)\}/.exec(latex)
+    if (!begin) return false
+    const end = `\\end{${begin[1]}}`
+    return latex.indexOf(end) === latex.length - end.length
+  }
+}
 
 /**
  * The matrix of a matrix command: the expression before the cursor when it is
@@ -613,7 +623,7 @@ function planMatrix(command: MatrixCommand, before: string, whole: string, names
         case 'transpose':
           return written(`${shown}^{T} = ${result}`)
         case 'det': {
-          const one = !name && ONE_MATRIX.exec(shown)
+          const one = !name && ONE_MATRIX.test(shown)
           const lead = one ? shown.replace(/^\\begin\{[pbBvV]?matrix\}/, '\\begin{vmatrix}').replace(/\\end\{[pbBvV]?matrix\}$/, '\\end{vmatrix}') : applied('\\det', matrix)
           return written(`${lead} = ${result}`)
         }

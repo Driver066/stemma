@@ -60,6 +60,9 @@ describe('reading math for SymPy', () => {
     expect(complexAt(items, 20, 'e^{i z}')).toBe(true)
     // i as an index is not the imaginary unit.
     expect(complexAt(items, 40, 'z^2')).toBe(false)
+    // A conjugate written as z^* or a conjugate transpose.
+    expect(complexAt([], 0, 'z^* z')).toBe(true)
+    expect(complexAt([], 0, 'A^\\dagger A')).toBe(true)
   })
 
   it('shows symbols as they are written', () => {
@@ -319,6 +322,17 @@ describe('named matrices', () => {
     // Definite Integral keeps the named matrices.
     const diagonal = matrixNames(['A = \\begin{pmatrix} x & 0 \\\\ 0 & x \\end{pmatrix}'])
     expect(planSymbolic('definite', '\\operatorname{tr}(A)', '\\operatorname{tr}(A)', diagonal)).toMatchObject({ exprs: [{ kind: 'matrixFn', operand: { kind: 'matrix' } }] })
+    // Solve keeps them, and leaves out the statement that names one.
+    const solve = planSymbolic('solve', '', `${A}, \\quad x = \\det A`, names) as Plan
+    expect(solve.exprs).toHaveLength(1)
+    expect(solve.choose?.symbols).toEqual(['x'])
+    // A product of matrices written out is written in brackets, not as if it were one.
+    const product = '\\begin{pmatrix} 2 & 0 \\\\ 0 & 2 \\end{pmatrix} \\begin{pmatrix} 3 & 0 \\\\ 0 & 3 \\end{pmatrix}'
+    expect(textOf(plan('inverse', product).write({ ok: true, latex: 'X' }, []))).toBe(`,\\quad \\left(${product}\\right)^{-1} = X`)
+    expect(textOf(plan('det', product).write({ ok: true, latex: '36' }, []))).toBe(`,\\quad \\det\\left(${product}\\right) = 36`)
+    // A^T is a transpose though a matrix is named T.
+    const withT = matrixNames([A, 'T = \\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}'])
+    expect(readSymbolic('A^{\\top} T', withT).sides[0]).toMatchObject({ kind: 'multiply', left: { kind: 'power', exponent: { kind: 'symbol', name: 'T' } }, right: { kind: 'matrix' } })
     // Eigenvalues of a named matrix.
     expect(planSymbolic('eigen', 'A', 'A', names)).toMatchObject({ exprs: [{ kind: 'matrix' }] })
   })

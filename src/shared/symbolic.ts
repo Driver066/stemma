@@ -231,6 +231,8 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
       return named(restore(matrix), names)
     }
     if (expr.kind === 'symbol' && names?.has(expr.name)) return names.get(expr.name) as Tree
+    // The T of `A^T` is a transpose, though a matrix is named T.
+    if (expr.kind === 'power' && isTransposed(expr as Tree)) return { ...expr, base: swap(expr.base) }
     const copy: Tree = { ...expr }
     for (const [key, value] of Object.entries(expr)) {
       if (Array.isArray(value)) copy[key] = value.map((each) => (isExpr(each) ? swap(each) : each))
@@ -286,7 +288,13 @@ function onlyTransposes(tree: Tree): boolean {
 function named(tree: Tree, names: MatrixNames | undefined): Tree {
   if (!names || names.size === 0) return tree
   if (tree.kind === 'symbol' && typeof tree.name === 'string' && names.has(tree.name)) return names.get(tree.name) as Tree
+  if (isTransposed(tree)) return { ...tree, base: named(tree.base as Tree, names) }
   return mapTrees(tree, (child) => named(child, names))
+}
+
+/** Whether tree is a power to T or \dagger: a transpose or conjugate transpose, whose exponent no name stands for. */
+function isTransposed(tree: Tree): boolean {
+  return tree.kind === 'power' && isTree(tree.exponent) && tree.exponent.kind === 'symbol' && (tree.exponent.name === 'T' || tree.exponent.name === DAGGER)
 }
 
 /** A copy of tree with `change` done to each tree in it, the cells of a matrix too. */
@@ -556,8 +564,13 @@ export function complexSymbols(symbols: readonly string[]): string[] {
  * residue, `\operatorname{Log}` or `\arg`.
  */
 export function complexAt(items: readonly MathItem[], pos: number, whole: string, place?: Place): boolean {
-  return aboutComplexNumbers(whole) || visibleBefore(items, pos, place).some((item) => aboutComplexNumbers(item.latex))
+  // `z^*` and `A^\dagger` take conjugates too.
+  const about = (latex: string): boolean => aboutComplexNumbers(latex) || ADJOINT_WRITTEN.test(latex)
+  return about(whole) || visibleBefore(items, pos, place).some((item) => about(item.latex))
 }
+
+/** A conjugate or conjugate transpose written as `^*`, `^{\ast}` or `^\dagger`. */
+const ADJOINT_WRITTEN = new RegExp(ADJOINT.source)
 
 function isExpr(value: unknown): value is Expr {
   return typeof value === 'object' && value !== null && 'kind' in value
