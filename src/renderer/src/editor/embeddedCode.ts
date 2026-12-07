@@ -156,6 +156,51 @@ export interface NotebookCode {
 const MAGIC = /^\s*[%!]/
 
 /**
+ * The lines of a cell that are IPython's own: those starting with `%` or
+ * `!` where a statement starts, and not inside brackets, after a
+ * backslash or inside a string of three quotes, where they are Python.
+ */
+export function magicLines(lines: readonly string[]): Set<number> {
+  const found = new Set<number>()
+  let depth = 0
+  let triple: string | null = null
+  let continued = false
+  lines.forEach((line, index) => {
+    if (depth === 0 && triple === null && !continued && MAGIC.test(line)) {
+      found.add(index)
+      return
+    }
+    continued = false
+    for (let at = 0; at < line.length; at++) {
+      const char = line[at]
+      if (triple !== null) {
+        if (char === '\\') at++
+        else if (line.startsWith(triple, at)) {
+          at += 2
+          triple = null
+        }
+        continue
+      }
+      if (char === '#') break
+      if (char === '"' || char === "'") {
+        if (line.startsWith(char.repeat(3), at)) {
+          triple = char.repeat(3)
+          at += 2
+          continue
+        }
+        // A string on one line: to its closing quote.
+        for (at++; at < line.length && line[at] !== char; at++) if (line[at] === '\\') at++
+        continue
+      }
+      if ('([{'.includes(char)) depth++
+      else if (')]}'.includes(char)) depth = Math.max(0, depth - 1)
+      else if (char === '\\' && at === line.length - 1) continued = true
+    }
+  })
+  return found
+}
+
+/**
  * A notebook's code cells as one file, one after another with an empty
  * line between, the editor's own cell as it is now. IPython's own lines
  * are left empty.
@@ -170,7 +215,8 @@ export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedd
     if (cell.id === code.cellId) start = lines.length
     const own = source.split('\n')
     spans.push({ index: cell.index, start: lines.length, lines: own.length })
-    for (const line of own) lines.push(MAGIC.test(line) ? '' : line)
+    const magic = magicLines(own)
+    own.forEach((line, index) => lines.push(magic.has(index) ? '' : line))
     lines.push('')
   }
   if (start < 0) {
@@ -289,8 +335,8 @@ export function connectEmbedded(state: EditorState, pos: number, view?: EditorVi
     // The other cells of a notebook share the file, and where their lines are in it may have moved.
     for (const other of views.keys()) {
       if (other === view) continue
-      const layout = other.state.facet(embeddedCode)(other.state, other.state.selection.main.head)
-      if (layout && layout.path === embedded.path && layout.text === embedded.text) views.set(other, layout)
+      const layout = layoutFor(other.state, embedded.path)
+      if (layout && layout.text === embedded.text) views.set(other, layout)
       else views.delete(other)
     }
   }
@@ -302,6 +348,23 @@ export function resyncOwner(owner: string): void {
   const views = new Set<EditorView>()
   for (const layouts of viewsOf.values()) for (const [view, layout] of layouts) if (layout.owner === owner) views.add(view)
   for (const view of views) connectAll(view)
+}
+
+/**
+ * The layout of an editor's code that goes to the hidden file `path`,
+ * wherever its cursor is: at the cursor, or else at a code block that goes
+ * there, as a note's block of that language.
+ */
+function layoutFor(state: EditorState, path: string): Embedded | null {
+  const code = state.facet(embeddedCode)
+  const here = code(state, state.selection.main.head)
+  if (here?.path === path) return here
+  for (const block of codeBlocksIn(state)) {
+    if (!block.language || block.codeLine > state.doc.lines) continue
+    const layout = code(state, state.doc.line(block.codeLine).from)
+    if (layout?.path === path) return layout
+  }
+  return null
 }
 
 /**

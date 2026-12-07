@@ -2,7 +2,7 @@ import { LSPPlugin } from '@codemirror/lsp-client'
 import type { LSPClient } from '@codemirror/lsp-client'
 import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
-import { EditorSelection, StateEffect, StateField } from '@codemirror/state'
+import { ChangeSet, EditorSelection, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, showTooltip, ViewPlugin } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
@@ -135,11 +135,16 @@ interface Destination {
   go(): void
 }
 
-function destinationOf(view: EditorView, place: Place, location: Location): Destination | null {
+/**
+ * Where the definition at `location` is. `map` takes a place in the text
+ * as it was asked about to where it is now, after any typing since.
+ */
+function destinationOf(view: EditorView, place: Place, location: Location, map: (pos: number) => number = (pos) => pos): Destination | null {
   const line = location.range.start.line
   if (location.uri === place.uri) {
-    const pos = place.toPos(location.range.start)
-    if (pos !== null) {
+    const asked = place.toPos(location.range.start)
+    const pos = asked === null ? null : map(asked)
+    if (pos !== null && pos <= view.state.doc.length) {
       return {
         label: t('code.definedHere', { line: String(view.state.doc.lineAt(pos).number) }),
         go: () => {
@@ -184,8 +189,16 @@ function destinationOf(view: EditorView, place: Place, location: Location): Dest
 async function goToDefinitionAt(view: EditorView, pos: number): Promise<boolean> {
   const place = placeAt(view, pos)
   if (!place) return false
-  const location = await definitionOf(place)
-  const destination = location && destinationOf(view, place, location)
+  // What is typed while the server answers moves the place it names.
+  const typed = { changes: ChangeSet.empty(view.state.doc.length) }
+  typing.set(view, [...(typing.get(view) ?? []), typed])
+  let location: Location | null
+  try {
+    location = await definitionOf(place)
+  } finally {
+    typing.set(view, (typing.get(view) ?? []).filter((entry) => entry !== typed))
+  }
+  const destination = location && destinationOf(view, place, location, (pos) => typed.changes.mapPos(pos))
   if (!destination) return false
   destination.go()
   return true
@@ -199,8 +212,15 @@ const goToDefinition = (view: EditorView): boolean => {
 const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 
 /** F12, and a click with Cmd (Ctrl elsewhere), go to the definition, as in VS Code. */
+/** For each editor, the changes made since each request for a definition it is waiting on. */
+const typing = new WeakMap<EditorView, { changes: ChangeSet }[]>()
+
 const definitionKeys: Extension = [
   keymap.of([{ key: 'F12', run: goToDefinition }]),
+  EditorView.updateListener.of((update) => {
+    if (!update.docChanged) return
+    for (const entry of typing.get(update.view) ?? []) entry.changes = entry.changes.compose(update.changes)
+  }),
   EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0 || !(isMac ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return false
@@ -219,6 +239,7 @@ const definitionKeys: Extension = [
 async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | null> {
   const place = placeAt(view, pos)
   if (!place) return null
+  const doc = view.state.doc
   try {
     const [hover, location] = await Promise.all([
       place.client
@@ -229,7 +250,8 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
         .catch(() => null),
       definitionOf(place)
     ])
-    if (!hover) return null
+    // Places in the answer are in the text as it was asked about.
+    if (!hover || view.state.doc !== doc) return null
     const html = documentationHtml(hover.contents)
     if (!html.trim()) return null
     const destination = location ? destinationOf(view, place, location) : null

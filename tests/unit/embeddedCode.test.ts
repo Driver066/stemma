@@ -9,7 +9,7 @@ vi.mock('../../src/renderer/src/i18n', async () => {
   return { t: createTranslator('en'), translate: () => undefined }
 })
 
-const { noteEmbedded, notebookEmbedded } = await import('../../src/renderer/src/editor/embeddedCode')
+const { magicLines, noteEmbedded, notebookEmbedded } = await import('../../src/renderer/src/editor/embeddedCode')
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
 
 async function note(text: string): Promise<EditorState> {
@@ -88,5 +88,15 @@ describe("a notebook's code cells", () => {
     expect(layout.fromServer(1, 0)).toBeNull()
     expect(layout.locate(1)).toEqual({ line: 2, cell: 1 })
     expect(layout.locate(5)).toEqual({ line: 2, cell: 3 })
+  })
+})
+
+describe("IPython's own lines", () => {
+  it('are those that start a statement, not Python continued or in a string', () => {
+    expect([...magicLines(['%matplotlib inline', '!pip install numpy', 'x = 1'])]).toEqual([0, 1])
+    expect([...magicLines(['value = (10', '    % 3)', 'print(value)'])]).toEqual([])
+    expect([...magicLines(['total = 1 + \\', '    % 2'])]).toEqual([])
+    expect([...magicLines(['text = """', '!not a command', '"""', '%time x'])]).toEqual([3])
+    expect([...magicLines(["s = ')' # (", '%who'])]).toEqual([1])
   })
 })
