@@ -104,6 +104,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'toggle-output', group: 'running', label: 'menu.toggleOutput', keys: [['Mod', 'J']], where: 'app', menu: 0 },
   { id: 'toggle-terminal', group: 'running', label: 'menu.toggleTerminal', keys: [['Ctrl', '`']], where: 'app', menu: 0 },
   { id: 'new-terminal', group: 'running', label: 'menu.newTerminal', keys: [['Ctrl', 'Shift', '`']], where: 'app', menu: 0 },
+  { id: 'go-to-definition', group: 'running', label: 'shortcuts.goToDefinition', keys: [['F12'], ['Mod', 'Click']], where: 'editor' },
+  { id: 'signature-help', group: 'running', label: 'shortcuts.signatureHelp', keys: [['Shift', 'Mod', 'Space']], where: 'editor' },
 
   // LaTeX
   { id: 'tex-build', group: 'latex', label: 'tex.build', keys: [['Mod', 'Enter']], where: 'editor' },

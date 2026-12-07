@@ -50,8 +50,8 @@ async function command(
   if (!found) return { missing: 'clangd' }
   return {
     file: found,
-    // Suggestions do not add #include lines on their own, and calls leave their arguments to be typed.
-    args: ['--header-insertion=never', '--function-arg-placeholders=0', '--log=error'],
+    // A suggestion adds the #include it needs when the settings say so; calls leave their arguments to be typed.
+    args: [`--header-insertion=${host?.settings.autoImport === false ? 'never' : 'iwyu'}`, '--function-arg-placeholders=0', '--log=error'],
     env
   }
 }
@@ -169,10 +169,11 @@ async function configuration(language: ServerLanguage, section: string): Promise
   const analysis = {
     autoSearchPaths: true,
     useLibraryCodeForTypes: true,
-    diagnosticMode: 'openFilesOnly',
+    // pyright offers to import only names from modules it has read: with imports added, it reads every file of the folder.
+    diagnosticMode: host.settings.autoImport ? 'workspace' : 'openFilesOnly',
     typeCheckingMode: 'off',
-    // A suggestion inserts its name only, not an import line as well.
-    autoImportCompletions: false
+    // A suggestion from a module not yet imported writes its import line too, when the settings say so.
+    autoImportCompletions: host.settings.autoImport
   }
   if (section === 'python') {
     const python = (await findTools(host.settings)).python.path

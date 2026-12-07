@@ -31,8 +31,19 @@ While a Python or C++ file is in front, the menu bar has a Python or C++ menu (c
 - Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.
 - C and C++ need clangd (on a Mac it comes with the Xcode command line tools: `xcode-select --install`; on Debian or Ubuntu, `sudo apt install clangd`).
 - Suggestions are found by the starts of the words of a name (`ke` finds `kinetic_energy`, `lsp` finds `linspace`); the one picked last after the same letters comes first. The highlighted one's signature and documentation show beside the list. Enter or Tab takes it, even while a newer list is still being worked out.
+- The same servers read the code blocks of a note, the cells of a [notebook](12-notebooks.md) and the scratchpad's code, so library names are completed there too, and a block or cell knows what earlier ones define.
+- Taking a suggestion from a module or header not yet imported also writes its `import` or `#include` at the top (in a note, at the top of the code block). Turn this off under Settings > Editor > Add imports for suggestions.
 - Without a language server, built-in names, keywords and the file's own names are completed.
 - Turn off Suggest completions while typing under Settings > Editor if you do not want them.
+
+## Errors, definitions and parameters
+
+In code files and in the code of notes, notebooks and the scratchpad:
+
+- What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why.
+- Resting the mouse on a name shows its signature and documentation, and where it is defined (click that line to go there).
+- F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder.
+- Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
 ## Terminals
 

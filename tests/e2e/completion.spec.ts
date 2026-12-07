@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -125,6 +125,40 @@ test('completes LaTeX commands in the math of a note, and code in its code block
   expect(await saved('work.md')).toBe('Work\n\na $x = \\frac{a}{b} + \\alpha$\n\n```python\nprint')
 })
 
+test('typesets math commands in the list, and offers the symbols with subscripts the note uses', async () => {
+  await open('formula.md', 'Given $v_0 = 3$ and $v_{max}$.\n\n')
+  await page.keyboard.type('mk\\alp')
+  const first = suggestions('formula.md').getByRole('option').first()
+  await expect(first).toHaveText(/^\\alpha/)
+  await expect(first.locator('.cm-completionMath')).toContainText('α')
+  await accept()
+
+  await page.keyboard.type(' + v_')
+  await expect(suggestions('formula.md').getByRole('option', { name: /v_\{max\}/ })).toBeVisible()
+  await expect(suggestions('formula.md').getByRole('option', { name: /v_\{0\}/ })).toContainText('in this note')
+  await page.keyboard.type('m')
+  await expect(suggestions('formula.md').getByRole('option').first()).toHaveText(/^v_\{max\}/)
+  await accept()
+  await page.keyboard.type(' = 1')
+  expect(await saved('formula.md')).toBe('Given $v_0 = 3$ and $v_{max}$.\n\n$\\alpha + v_{max} = 1$')
+})
+
+test('offers commands of your own from the settings, typeset', async () => {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
+  })
+  await page.getByRole('tab', { name: 'Math' }).click()
+  await page.getByRole('textbox', { name: 'Your own math commands' }).fill('\\newcommand{\\RR}{\\mathbb{R}}')
+  await expect.poll(async () => (await storedSettings()).mathMacros).toContain('\\RR')
+
+  await open('own.md', 'Reals\n\n')
+  await page.keyboard.type('mkx \\in \\RR')
+  const option = suggestions('own.md').getByRole('option').first()
+  await expect(option).toHaveText(/^\\RR/)
+  await expect(option).toContainText('your command')
+  await expect(option.locator('.cm-completionMath')).toContainText('R')
+})
+
 test('moves through the braces of a command in a LaTeX file, and completes the names of a C++ block in a note', async () => {
   await open('paper.tex', '\\section{Energy}\n')
   await page.keyboard.type('E = \\fr')
@@ -219,4 +253,60 @@ test('reads a C file as C through clangd, with the C options', async () => {
   await open('shape.c', '#include <math.h>\n\nstruct point { double x, y; };\n\nint main(void) {\n    struct point new = {3, 4};\n    ')
   await page.keyboard.type('new.')
   await serverSuggests('shape.c', /^x/)
+})
+
+const KINETIC = 'def kinetic_energy(mass, speed):\n    """The kinetic energy of a moving mass."""\n    return mass * speed ** 2 / 2\n'
+
+/** Rests the pointer on the first `text` in `area`, which is what a person does to see what a name is. */
+async function hover(area: ReturnType<typeof editor>, text: string): Promise<void> {
+  const box = await area.locator('.cm-line', { hasText: text }).last().boundingBox()
+  if (!box) throw new Error(`No line with ${text}`)
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+}
+
+test('completes the code blocks of a note through pyright, with what earlier blocks define, and describes names on hover', async () => {
+  test.setTimeout(90000)
+  await open('energy.md', 'Energy\n\n```python\nimport os\n' + KINETIC + '```\n\nThen:\n\n```python\n')
+  // A name from the block above, and a library's.
+  await page.keyboard.type('kin')
+  await serverSuggests('energy.md', /^kinetic_energy/)
+  await expect(page.locator('.cm-completionInfo')).toContainText('kinetic energy of a moving mass', { timeout: 10000 })
+  await accept()
+  await page.keyboard.type('(2, 3)\nos.path.jo')
+  await serverSuggests('energy.md', /^join/)
+  await accept()
+  await page.keyboard.press('Escape')
+
+  await hover(editor('energy.md'), 'kinetic_energy(2, 3)')
+  await expect(page.locator('.cm-lsp-hover-tooltip')).toContainText('kinetic energy of a moving mass', { timeout: 15000 })
+  expect(await saved('energy.md')).toContain('```python\nkinetic_energy(2, 3)\nos.path.join')
+})
+
+test("completes a notebook's cells through pyright, with what the other cells define", async () => {
+  test.setTimeout(90000)
+  const notebook = {
+    cells: [
+      { cell_type: 'code', execution_count: null, id: 'define', metadata: {}, outputs: [], source: ['%matplotlib inline\n', ...KINETIC.split(/(?<=\n)/)] },
+      { cell_type: 'code', execution_count: null, id: 'use', metadata: {}, outputs: [], source: ['x = 1\n'] }
+    ],
+    metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
+    nbformat: 4,
+    nbformat_minor: 5
+  }
+  await fs.writeFile(path.join(workspace, 'energy.ipynb'), JSON.stringify(notebook))
+  await treeItem('energy.ipynb').click()
+  const cell = page.locator('.nb-cell[data-cell="use"]')
+  await cell.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\nkinetic_e')
+  const option = cell.locator('.cm-tooltip-autocomplete').getByRole('option').first()
+  await expect(async () => {
+    if (!(await option.textContent({ timeout: 2000 }).catch(() => null))?.match(/^kinetic_energy/)) await page.keyboard.press('Control+Space')
+    await expect(option).toContainText(/^kinetic_energy/, { timeout: 3000 })
+  }).toPass({ timeout: 40000 })
+  await accept()
+  await expect(cell.locator('.cm-content')).toContainText('kinetic_energy')
+  await page.keyboard.press('Escape')
+  await hover(cell, 'kinetic_energy')
+  await expect(page.locator('.cm-lsp-hover-tooltip')).toContainText('kinetic energy of a moving mass', { timeout: 15000 })
 })

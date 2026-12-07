@@ -50,6 +50,13 @@ describe('matching a name', () => {
     expect(matchWord('ke', 'kinetic_energy')?.ranges).toEqual([0, 1, 8, 9])
     expect(matchWord('\\fr', '\\frac')?.ranges).toEqual([1, 3])
   })
+
+  it('finds math commands and symbols by letters in order', () => {
+    expect(matchWord('\\lra', '\\leftrightarrow')).not.toBeNull()
+    expect(matchWord('\\vareps', '\\varepsilon')).not.toBeNull()
+    expect(matchWord('v_{m', 'v_{max}')).not.toBeNull()
+    expect(matchWord('v_0', 'v_{0}')).not.toBeNull()
+  })
 })
 
 /** A source that counts how often it is asked, offering `labels` for the name before the cursor. */

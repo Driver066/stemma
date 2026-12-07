@@ -10,6 +10,8 @@ import type { NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import { LANGUAGE_NAMES } from '../../../shared/run'
 import type { RunLanguage } from '../../../shared/run'
 import { completion } from '../editor/completion'
+import { draftCodeIntelligence } from '../editor/codeIntelligence'
+import { resyncOwner } from '../editor/embeddedCode'
 import { languageSupport } from '../editor/languages'
 import { editorTheme } from '../editor/theme'
 import { describeError } from '../errors'
@@ -22,6 +24,9 @@ import { getSettings } from '../settings'
 import { codeDraft } from './codeDraft'
 import type { CodeDraftMode, CodeDraftState } from './codeDraft'
 import type { DraftPageHandle, DraftPageProps } from './types'
+
+/** What the scratchpad's cells are called for pyright, which reads them as one hidden file in the open folder. */
+const DRAFT_CELLS = 'Scratchpad cells'
 
 /**
  * The code draft: Python cells that share one Jupyter kernel, started in
@@ -86,7 +91,9 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
     let current = true
     const language = props.language === 'python' ? 'python' : 'cpp'
     void languageSupport(language).then((support) => {
-      if (current) view.current?.dispatch({ effects: kind.reconfigure([support, getSettings().codeCompletion ? completion(language) : []]) })
+      if (!current) return
+      const assist = getSettings().codeCompletion ? [completion(language), draftCodeIntelligence(props.language)] : []
+      view.current?.dispatch({ effects: kind.reconfigure([support, assist]) })
     })
     return () => {
       current = false
@@ -120,13 +127,19 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   const runningRef = useRef(running)
   runningRef.current = running
 
+  const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   /** Changes the draft; `show` also draws the page again, which typing does not need. */
   const change = useCallback((next: (state: CodeDraftState) => CodeDraftState, show = true): void => {
     const value = next(codeDraft.get())
     mine.current = value
     codeDraft.set(value)
     stateRef.current = value
-    if (show) setState(value)
+    if (show) {
+      setState(value)
+      // Cells added, deleted or cleared: pyright reads them again, once the editors have caught up.
+      clearTimeout(resyncTimer.current)
+      resyncTimer.current = setTimeout(() => resyncOwner(DRAFT_CELLS), 300)
+    }
   }, [])
 
   const changeCell = useCallback(
@@ -458,6 +471,11 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                     onFocus={() => undefined}
                     keys={keysFor(cell.id)}
                     autoFocus={focusNew === cell.id}
+                    code={() => ({
+                      path: DRAFT_CELLS,
+                      cellId: cell.id,
+                      cells: stateRef.current.cells.map(({ id, source }, index) => ({ id, source, index }))
+                    })}
                     onView={(view) => {
                       if (view) views.set(cell.id, view)
                       else views.delete(cell.id)

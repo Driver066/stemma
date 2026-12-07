@@ -315,6 +315,7 @@ function registerIpc(): void {
     // A server reads these when it starts, so it starts again with the new ones.
     if (stored.pythonPath !== before.pythonPath) stopServer('python')
     if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
+    if (stored.autoImport !== before.autoImport) stopServers()
     browserSettingsChanged(before, stored)
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(IPC.settingsChanged, stored)

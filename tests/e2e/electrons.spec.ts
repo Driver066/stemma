@@ -113,9 +113,11 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
   const note = editor('mechanism.md')
   await note.getByText('last line').click()
   const image = note.locator('.cm-embed-structure img')
-  await expect(image).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
-  const svg = Buffer.from(((await image.getAttribute('src')) ?? '').replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString()
-  expect(svg).toContain('stemma-electrons')
+  // The picture may be drawn again while it is read, so it is read until it has them.
+  const picture = async (): Promise<string> =>
+    Buffer.from(((await image.getAttribute('src').catch(() => null)) ?? '').replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString()
+  await expect.poll(picture, { timeout: 30_000 }).toContain('stemma-electrons')
+  const svg = await picture()
   expect(svg.match(/<circle/g)?.length).toBe(4)
   expect(svg).toContain('δ')
 })

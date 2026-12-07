@@ -1,6 +1,6 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { EditorView, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
@@ -21,7 +21,7 @@ import { wikiLinks } from './wikiLinks'
  * The editor takes all of its colors from CSS variables defined in
  * styles.css, so it follows the light and dark themes without being rebuilt.
  */
-const baseTheme = EditorView.theme({
+const baseRules = EditorView.theme({
   '&': {
     height: '100%',
     color: 'var(--text)',
@@ -138,8 +138,26 @@ const baseTheme = EditorView.theme({
   '.cm-lsp-documentation pre': { whiteSpace: 'pre-wrap' },
   '.cm-lsp-completion-detail': { margin: '0 0 4px', color: 'var(--text-muted)' },
   '.cm-completionIcon': { width: '1.1em', paddingRight: '0.5em', opacity: '0.75', color: 'var(--accent)' },
-  'li[aria-selected] .cm-completionIcon': { color: 'inherit' }
+  'li[aria-selected] .cm-completionIcon': { color: 'inherit' },
+  // A math command typeset after its name, as α after \alpha.
+  '.cm-completionMath': { marginLeft: '0.8em', fontSize: '1.05em', opacity: '0.9', pointerEvents: 'none' },
+  '.cm-completionMath .katex': { fontSize: '1em' }
 })
+
+/**
+ * Tooltips stay below the title bar: one over the first lines of an editor
+ * opens under them instead of covering the window's buttons, where the
+ * pointer, crossing it on the way, would keep it open.
+ */
+const belowTitleBar = tooltips({
+  tooltipSpace: (view) => {
+    const win = view.dom.ownerDocument.defaultView ?? window
+    const bar = view.dom.ownerDocument.querySelector('.title-bar')
+    return { top: bar ? bar.getBoundingClientRect().bottom : 0, left: 0, bottom: win.innerHeight, right: win.innerWidth }
+  }
+})
+
+const baseTheme: Extension = [baseRules, belowTitleBar]
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */
 const proseTheme = EditorView.theme({

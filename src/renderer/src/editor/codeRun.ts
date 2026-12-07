@@ -26,6 +26,8 @@ export interface CodeBlock {
   language: RunLanguage | null
   /** The code, without the quote marks and indentation that the note puts before it. */
   code: string
+  /** What the note puts before the opening fence on its line, as quote marks or a list marker. */
+  prefix: string
 }
 
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
@@ -55,7 +57,8 @@ function blockOf(state: EditorState, node: { from: number; to: number; node: imp
   const info = infoNode ? doc.sliceString(infoNode.from, infoNode.to) : ''
   const closed = marks.length >= 2
   const lastCodeLine = closed ? doc.lineAt(node.to).number - 1 : doc.lineAt(node.to).number
-  const strip = stripper(doc.sliceString(first.from, marks[0]?.from ?? first.from))
+  const prefix = doc.sliceString(first.from, marks[0]?.from ?? first.from)
+  const strip = stripper(prefix)
   const lines: string[] = []
   for (let number = first.number + 1; number <= lastCodeLine; number++) {
     lines.push(strip(doc.line(number).text))
@@ -67,7 +70,8 @@ function blockOf(state: EditorState, node: { from: number; to: number; node: imp
     codeLine: first.number + 1,
     info,
     language: runLanguageOfFence(info),
-    code: lines.length > 0 ? lines.join('\n') + '\n' : ''
+    code: lines.length > 0 ? lines.join('\n') + '\n' : '',
+    prefix
   }
 }
 

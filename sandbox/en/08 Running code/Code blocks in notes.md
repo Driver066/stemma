@@ -28,7 +28,7 @@ int main() {
 }
 ```
 
-Code blocks are completed as you type too, with built-ins, keywords and the names in the block.
+Code blocks are completed as you type too, by the same language servers as code files: library names, and what earlier blocks of the note define. Rest the mouse on a name to see what it is, press F12 to go to its definition, and a name that is not defined is underlined.
 
 Write a code block of your own below (three backticks and the language name):
 
