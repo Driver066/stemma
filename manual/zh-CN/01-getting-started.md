@@ -11,6 +11,7 @@ Stemma 以文件夹为单位工作。用「文件 > 打开文件夹…」（Cmd/
 
 - Obsidian 库可以直接打开：附件文件夹、模板文件夹、Callout Manager 插件的设置会从 `.obsidian/` 里读出来。
 - 新建文件：Cmd/Ctrl+N，或者在文件树上右键。文件名不写扩展名时建成笔记（`.md`）。
+- 文件名前的图标表示类型：笔记、LaTeX、Python、C/C++、notebook、Mathematica notebook、化学结构、数据、图片等。灰色的 TeX 图标是 LaTeX 编译在 `.tex` 旁边留下的文件（`.aux`、`.toc`、`.synctex.gz` 等）。
 - 文件树里可以拖动文件和文件夹，右键可以重命名、删除、在 Finder（Windows 和 Linux 上是文件管理器）中显示。笔记移动或改名时，指向它的链接会跟着更新（见[双链与图片](05-links.md)）。
 
 ## 界面

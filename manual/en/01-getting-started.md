@@ -11,6 +11,7 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 
 - An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
+- The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
 - In the file tree you can drag files and folders, and right-click to rename, delete or reveal them in Finder (on Windows and Linux, the file manager). When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
 
 ## The window
