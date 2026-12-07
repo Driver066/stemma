@@ -131,8 +131,12 @@ describe('what review found', () => {
     expect(wl("f(t) = a t^2\ny = f'(x)\na = 1")).toContain('(D[a*t$arg^2, t$arg] /. t$arg -> x)')
     const cases = wl('f(t) = \\begin{cases} a t^2 & t < 0 \\\\ a t & \\text{otherwise} \\end{cases}\ny = f(x)\na = 1')
     expect(cases).toContain('(Piecewise[{{a*t$arg^2, t$arg < 0}}, a*t$arg] /. t$arg -> x)')
-    // A function it calls keeps the slider t as the slider.
-    expect(wl('g(s) = s + t\nf(t) = a g(t)\ny = f(x)\na = 1\nt = 2')).toContain('(a*(s$arg + t /. s$arg -> t$arg) /. t$arg -> x)')
+    // A function it calls sees its variable, as the block works calls out: t in g is f's t, not the slider.
+    expect(wl('g(s) = s + t\nf(t) = a g(t)\ny = f(x)\na = 1\nt = 2')).toContain('(a*(s$arg + t$arg /. s$arg -> t$arg) /. t$arg -> x)')
+    expect(wl('g(u) = a t u\nf(t) = g(t)\ny = f(x)\na = 1\nt = 2')).toContain('((a*t$arg*u$arg /. u$arg -> t$arg) /. t$arg -> x)')
+    // A function that uses the variable of the call it is made in is not defined at the top, where nothing binds it.
+    const free = wl('g(u) = t u\nf(t) = g(t)\ny = f(x)')
+    expect(free).not.toContain('g[u_]')
   })
 
   it('keeps complex powers complex', () => {

@@ -266,10 +266,11 @@ function apply(name: string, argument: Expr, w: Writer, depth: number): string {
   if (w.defined.has(base)) return `${wolframName(base)}${"'".repeat(order)}[${arg}]`
   const definition = w.spec.functions.get(name)
   if (!definition) throw new Unwritable()
-  // The function's own variable, under a name no slider has: t in f(t) = a t^2 is not the slider t. Only its own:
-  // a function it calls has its own variable, and the slider t there is the slider.
+  // The function's own variable, under a name no slider has: t in f(t) = a t^2 is not the slider t. As the block
+  // works out a call, the variables of the calls it is inside stay bound too: in f(t) = g(t), g(u) = t u, the t
+  // in g is f's.
   const variable = `${wolframName(definition.variable)}$arg`
-  const inner: Writer = { ...w, params: new Map([[definition.variable, variable]]) }
+  const inner: Writer = { ...w, params: new Map([...(w.params ?? []), [definition.variable, variable]]) }
   const body = write(definition.body, inner, depth + 1)[0]
   return `(${body} /. ${variable} -> ${arg})`
 }
@@ -406,14 +407,14 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const scene = options.scene ?? buildScene(spec)
   const colors = itemColors(spec.items)
   const noted = new Set(spec.fromNote.map((value) => value.name))
-  const sliders = new Set([...spec.params.map((param) => param.name), ...[...spec.constants.keys()].filter((name) => !noted.has(name))])
   const top: string[] = []
   const notes: string[] = []
 
   // Values from the note, fixed: put in by With around the whole, so that another cell giving the name
   // another value does not change this one's plots.
   const fixed = spec.fromNote.map(({ name, value }) => `${wolframName(name)} = ${number(value)}`)
-  // Functions that use no slider, defined once; the others are written out where they are used.
+  // Functions that use nothing but their own variable and values from the note, defined once; the others, which
+  // use sliders or the variables of the calls they are made in, are written out where they are used.
   const defined = new Set<string>()
   const complex = spec.items.some((item) => item.kind === 'complex')
   // i is the imaginary unit in a complex block, unless it is given a value. Powers are complex only in complex plots.
@@ -424,7 +425,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     if (complex || definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
     used.delete(definition.variable)
-    if ([...used].some((symbol) => sliders.has(symbol))) continue
+    if ([...used].some((symbol) => !noted.has(symbol))) continue
     try {
       const body = write(definition.body, w)[0]
       top.push(`${wolframName(name)}[${wolframName(definition.variable)}_] := ${body};`)
