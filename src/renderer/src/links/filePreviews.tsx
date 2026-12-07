@@ -138,6 +138,15 @@ export function notebookDraw(path: string, text: string, cell: number | undefine
       body.innerHTML = previewMessage(t('preview.emptyNotebook'))
       return () => undefined
     }
+    // Links in cells and outputs: web pages open as from the notebook's tab; others do nothing.
+    const onClick = (event: MouseEvent): void => {
+      const link = (event.target as HTMLElement | null)?.closest('a[href]')
+      if (!link) return
+      event.preventDefault()
+      const href = link.getAttribute('href') ?? ''
+      if (/^https?:\/\//i.test(href)) window.open(href)
+    }
+    body.addEventListener('click', onClick)
     const root = createRoot(body)
     root.render(<NotebookPreview notebook={notebook} cells={cells} path={path} more={more} />)
     // Pictures change the box's size once they load.
@@ -145,6 +154,7 @@ export function notebookDraw(path: string, text: string, cell: number | undefine
     requestAnimationFrame(changed)
     return () => {
       body.removeEventListener('load', changed, true)
+      body.removeEventListener('click', onClick)
       // Not while React may be drawing.
       queueMicrotask(() => root.unmount())
     }

@@ -12,6 +12,7 @@ import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fileOpens, openPath } from '../fileOps'
 import { t } from '../i18n'
+import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { notebookDraw, pdfPageDraw, previewMessage } from '../links/filePreviews'
 import type { Draw } from '../links/filePreviews'
@@ -405,12 +406,18 @@ class PreviewBox {
     const disk = note.disk as NonNullable<NotePart['disk']>
     const lineBreak = detectLineBreak(disk.text)
     const followers = new Followers()
+    let lastState = 'saved'
     const saver = new DocumentSaver({
       getContent: () => editor.state.doc.sliceString(0, undefined, lineBreak),
       write: (content, expectedMtimeMs) => window.stemma.fs.write(opened.path, content, expectedMtimeMs),
       mtimeMs: disk.mtimeMs,
       delayMs: AUTOSAVE_DELAY_MS,
-      onStateChange: (state, problem) => this.showSaveState(state, problem)
+      onStateChange: (state, problem) => {
+        // A save that went through builds a LaTeX document again, as from its tab.
+        if (state === 'saved' && lastState === 'saving') buildAfterSave(opened.path)
+        lastState = state
+        this.showSaveState(state, problem)
+      }
     })
     const syncWithDisk = async (): Promise<void> => {
       if (saver.currentState !== 'saved') return
