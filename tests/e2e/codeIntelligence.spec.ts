@@ -180,3 +180,34 @@ test("completes the scratchpad's cells through pyright, and goes to a definition
     await expect(bar.locator('.nb-cell').first().locator('.cm-content')).toContainText('def Xkinetic_energy', { timeout: 1000 })
   }).toPass({ timeout: 15000 })
 })
+
+test('adds a name to an import in another cell of a notebook', async () => {
+  test.setTimeout(120000)
+  await fs.writeFile(path.join(workspace, 'helpers.py'), HELPERS + '\ndef potential_energy(mass, height):\n    return mass * 9.8 * height\n')
+  const notebook = {
+    cells: [
+      { cell_type: 'code', execution_count: null, id: 'imports', metadata: {}, outputs: [], source: ['from helpers import potential_energy\n'] },
+      { cell_type: 'code', execution_count: null, id: 'use', metadata: {}, outputs: [], source: ['x = 1\n'] }
+    ],
+    metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
+    nbformat: 4,
+    nbformat_minor: 5
+  }
+  await fs.writeFile(path.join(workspace, 'energy.ipynb'), JSON.stringify(notebook))
+  await treeItem('energy.ipynb').click()
+  const cell = page.locator('.nb-cell[data-cell="use"]')
+  await cell.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\nkinetic_e')
+  const option = cell.locator('.cm-tooltip-autocomplete').getByRole('option', { name: /kinetic_energy/ }).first()
+  await expect(async () => {
+    if (!(await option.isVisible())) await page.keyboard.press('Control+Space')
+    await expect(option).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 60000 })
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  const imports = page.locator('.nb-cell[data-cell="imports"] .cm-content')
+  await expect(imports).toContainText('kinetic_energy', { timeout: 5000 })
+  await expect(imports).toContainText(/^from helpers import [\w, ]+$/)
+  await expect(cell.locator('.cm-content')).not.toContainText('import')
+})

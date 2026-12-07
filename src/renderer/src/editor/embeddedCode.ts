@@ -403,38 +403,74 @@ const KIND_TYPES: Record<number, string> = {
 /** LSP's snippet syntax in the editor's: `$1` as `${1}`, and no escapes. */
 const toSnippet = (text: string): string => text.replace(/\\([$}\\])|\$(\d+)/g, (_match, escaped, field) => escaped || `\${${field}}`)
 
-/**
- * The changes a suggestion makes elsewhere before `from`, as its import,
- * placed in the editor. One the server makes where there is code, as
- * adding a name to an import in an earlier block, is made there; an import
- * the server adds where there is no code, as at the top of the hidden file
- * of a note, goes at the top of the code block or cell instead.
- */
-function additionalEdits(embedded: Embedded, item: RawItem, from: number): { from: number; to: number; insert: string }[] {
-  const specs: { from: number; to: number; insert: string }[] = []
-  for (const edit of item.additionalTextEdits ?? []) {
-    const start = embedded.fromServer(edit.range.start.line, edit.range.start.character)
-    const end = embedded.fromServer(edit.range.end.line, edit.range.end.character)
-    const empty = edit.range.start.line === edit.range.end.line && edit.range.start.character === edit.range.end.character
-    // Lines it adds keep the quote marks of the line they are on.
-    if (start !== null && end !== null && end <= from)
-      specs.push({ from: start, to: end, insert: edit.newText.replaceAll('\n', '\n' + embedded.prefixAt(start)) })
-    else if (start === null && empty && edit.newText.trim()) {
-      const prefix = embedded.prefixAt(embedded.top)
-      const lines = edit.newText.replace(/^\n+/, '').replace(/\n+$/, '').split('\n')
-      specs.push({ from: embedded.top, to: embedded.top, insert: lines.map((line) => prefix + line).join('\n') + '\n' })
-    }
+type Spec = { from: number; to: number; insert: string }
+
+/** The other editors whose code goes to the same hidden file, as the other cells of a notebook, with their layouts. */
+function otherEditors(embedded: Embedded, self: EditorView): [EditorView, Embedded][] {
+  const found: [EditorView, Embedded][] = []
+  for (const layouts of viewsOf.values()) {
+    for (const [view, layout] of layouts) if (view !== self && layout.path === embedded.path) found.push([view, layout])
   }
-  return specs
+  return found
+}
+
+/**
+ * The changes a suggestion makes elsewhere, as its import, placed in the
+ * editors. One the server makes where there is code, as adding a name to
+ * an import in an earlier block or in another cell of a notebook, is made
+ * there. A whole line the server adds where there is no code, as at the
+ * top of the hidden file of a note, goes at the top of the code block or
+ * cell instead. Anything else, as part of a line in a cell that is not
+ * open, is left out rather than written where it would not be Python.
+ */
+function additionalEdits(embedded: Embedded, item: RawItem, from: number, self: EditorView): { here: Spec[]; elsewhere: Map<EditorView, Spec[]> } {
+  const here: Spec[] = []
+  const elsewhere = new Map<EditorView, Spec[]>()
+  for (const edit of item.additionalTextEdits ?? []) {
+    const { start: s0, end: e0 } = edit.range
+    const start = embedded.fromServer(s0.line, s0.character)
+    const end = embedded.fromServer(e0.line, e0.character)
+    // Lines it adds keep the quote marks of the line they are on.
+    if (start !== null && end !== null && end <= from) {
+      here.push({ from: start, to: end, insert: edit.newText.replaceAll('\n', '\n' + embedded.prefixAt(start)) })
+      continue
+    }
+    if (start !== null || end !== null) continue
+    const other = otherEditors(embedded, self).find(([view, layout]) => {
+      const at = layout.fromServer(s0.line, s0.character)
+      const to = layout.fromServer(e0.line, e0.character)
+      return at !== null && to !== null && to <= view.state.doc.length
+    })
+    if (other) {
+      const [view, layout] = other
+      const at = layout.fromServer(s0.line, s0.character)!
+      const specs = elsewhere.get(view) ?? []
+      specs.push({ from: at, to: layout.fromServer(e0.line, e0.character)!, insert: edit.newText.replaceAll('\n', '\n' + layout.prefixAt(at)) })
+      elsewhere.set(view, specs)
+      continue
+    }
+    const wholeLine = s0.line === e0.line && s0.character === 0 && e0.character === 0 && edit.newText.trim() !== '' && edit.newText.endsWith('\n')
+    if (!wholeLine) continue
+    const prefix = embedded.prefixAt(embedded.top)
+    const lines = edit.newText.replace(/^\n+/, '').replace(/\n+$/, '').split('\n')
+    here.push({ from: embedded.top, to: embedded.top, insert: lines.map((line) => prefix + line).join('\n') + '\n' })
+  }
+  return { here, elsewhere }
+}
+
+/** Makes the changes a suggestion makes in other editors, as the other cells of a notebook. */
+function editElsewhere(elsewhere: Map<EditorView, Spec[]>): void {
+  for (const [view, specs] of elsewhere) view.dispatch({ changes: specs, userEvent: 'input.complete' })
 }
 
 /** A snippet suggestion, with the changes it makes elsewhere, as its import, made after it. */
 function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): (view: EditorView, completion: Completion, from: number, to: number) => void {
   const insert = snippet(template)
   return (view, completion, from, to) => {
+    const { here, elsewhere } = additionalEdits(embedded, item, from, view)
     insert(view, completion, from, to)
-    const specs = additionalEdits(embedded, item, from)
-    if (specs.length > 0) view.dispatch({ changes: specs, userEvent: 'input.complete' })
+    if (here.length > 0) view.dispatch({ changes: here, userEvent: 'input.complete' })
+    editElsewhere(elsewhere)
   }
 }
 
@@ -445,8 +481,8 @@ function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): 
  */
 function applyWithEdits(embedded: Embedded, item: RawItem, text: string): (view: EditorView, completion: Completion, from: number, to: number) => void {
   return (view, completion, from, to) => {
-    const specs = [{ from, to, insert: text }, ...additionalEdits(embedded, item, from)]
-    const changes = view.state.changes(specs)
+    const { here, elsewhere } = additionalEdits(embedded, item, from, view)
+    const changes = view.state.changes([{ from, to, insert: text }, ...here])
     view.dispatch({
       changes,
       selection: { anchor: changes.mapPos(to, 1) },
@@ -454,6 +490,7 @@ function applyWithEdits(embedded: Embedded, item: RawItem, text: string): (view:
       userEvent: 'input.complete',
       scrollIntoView: true
     })
+    editElsewhere(elsewhere)
   }
 }
 
