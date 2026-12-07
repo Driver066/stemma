@@ -921,7 +921,8 @@ function precedence(node: Node): number {
     case 'negate':
       return 3
     case 'postfix':
-      return 5
+      // 30° is written 30^\circ, a power already: another power takes it in brackets.
+      return node.op === '°' ? 4 : 5
     default:
       return 6
   }
@@ -1230,7 +1231,8 @@ export function exactForm(value: number, exact: boolean): ExactForm | null {
   if (Number.isInteger(value)) return null
   if (exact) {
     const fraction = fractionOf(value)
-    if (fraction && fraction.denominator > 1) {
+    // Only when the fraction is the value, not one near it: 1/3 + 10⁻¹² is not 1/3.
+    if (fraction && fraction.denominator > 1 && same(fraction.numerator / fraction.denominator, value)) {
       const { numerator, denominator } = fraction
       const sign = numerator < 0 ? '−' : ''
       return {
@@ -1242,7 +1244,13 @@ export function exactForm(value: number, exact: boolean): ExactForm | null {
   }
   // A multiple of π, as an angle in radians is.
   const ofPi = fractionOf(value / Math.PI)
-  if (ofPi && ofPi.denominator <= 12 && Math.abs(ofPi.numerator) <= 24 && ofPi.numerator !== 0) {
+  if (
+    ofPi &&
+    ofPi.denominator <= 12 &&
+    Math.abs(ofPi.numerator) <= 24 &&
+    ofPi.numerator !== 0 &&
+    same((ofPi.numerator * Math.PI) / ofPi.denominator, value)
+  ) {
     const { numerator, denominator } = ofPi
     const sign = numerator < 0 ? '−' : ''
     const top = Math.abs(numerator) === 1 ? 'π' : `${Math.abs(numerator)}π`

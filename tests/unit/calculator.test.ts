@@ -339,3 +339,19 @@ describe('cases the fifth review found', () => {
     )
   })
 })
+
+describe('cases the sixth review found', () => {
+  it('gives a fraction only when it is the value', () => {
+    expect(exactForm(1 / 3 + 1e-12, true)).toBeNull()
+    expect(exactForm(1 / 3, true)?.shown).toBe('1/3')
+    expect(exactForm(Math.PI / 4 + 1e-12, false)).toBeNull()
+    expect(exactForm((3 * Math.PI) / 4, false)?.shown).toBe('3π/4')
+    expect(equationLatex(calculate('1/3 + 1/1000000000000', context()))).toMatch(/ \\approx 0\.3333333333$/)
+  })
+
+  it('puts an angle in degrees in brackets before a power', () => {
+    expect(equationLatex(calculate('(30°)^2', context()))).toMatch(/^\\left\(30\^\\circ\\right\)\^\{2\}/)
+    expect(calculate('(30°)^2', context()).shown).toBe('(30°)^2')
+    expect(equationLatex(calculate('-30°', context()))).toMatch(/^-30\^\\circ/)
+  })
+})
