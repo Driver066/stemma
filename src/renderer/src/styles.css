@@ -6377,6 +6377,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .calc-constant-value {
   color: var(--text-muted);
   text-align: right;
+}
 
 /* The plot draft: the lines of the plot, and its picture below them. */
 .draft-plot {
