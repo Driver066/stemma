@@ -27,6 +27,8 @@ export interface Edge {
   strict: boolean
   /** Whether the other comparisons of the region hold, loosely: where this edge belongs to it. */
   others: (env: Env) => boolean
+  /** Whether the edge at a point of it is not part of the region: a strict comparison's, or a jump's, as of a function by cases, where the two sides are never equal. */
+  excluded: (env: Env) => boolean
 }
 
 export interface CompiledRegion {
@@ -101,9 +103,23 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)
     const difference = (env: Env): number => pair.a(env) - pair.b(env)
+    const equal = (env: Env): boolean => {
+      const [a, b] = [pair.a(env), pair.b(env)]
+      return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+    }
     return {
       difference,
       strict,
+      excluded: (env) => {
+        if (strict) return true
+        const [x0, y0] = [env.x as number, env.y as number]
+        const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
+        onEdge(difference, env, h, h)
+        const jump = !equal(env)
+        env.x = x0
+        env.y = y0
+        return jump
+      },
       others: (env) => {
         // Asked on the edge itself, not on a chord of it or the middle of a cell, which can be off it: the drawing,
         // the pointer and the choice of view all ask here.
@@ -112,8 +128,7 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
         onEdge(difference, env, h, h)
         // Only where the projection reached the edge, by the numbers, or where the two sides cross right there,
         // as at the jump of a function by cases, where they are never equal.
-        const [a0, b0] = [pair.a(env), pair.b(env)]
-        const reached = Math.abs(a0 - b0) <= 1e-9 * Math.max(1, Math.abs(a0), Math.abs(b0)) || crosses(env, difference)
+        const reached = equal(env) || crosses(env, difference)
         const holdsHere =
           reached &&
           others.every((other) => {
@@ -209,7 +224,7 @@ function onEdge(f: (env: Env) => number, env: Env, hx: number, hy: number): void
  * marching squares, with its pieces joined into lines so that a dashed
  * edge is dashed evenly.
  */
-export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame): string {
+export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame): { solid: string; dashed: string } {
   const columns = 220
   const rows = Math.max(20, Math.round((columns * frame.height) / frame.width))
   const xAt = (i: number): number => view.x0 + ((view.x1 - view.x0) * i) / columns
@@ -241,6 +256,7 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
     return key
   }
   const segments: [string, string][] = []
+  const dashedSegments: [string, string][] = []
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < columns; i++) {
       const v = [value(i, j), value(i + 1, j), value(i + 1, j + 1), value(i, j + 1)]
@@ -279,11 +295,24 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
         // The rest of the region is asked on the edge itself, not on the chord across the cell, which misses a curved edge.
         onEdge(edge.difference, env, (xAt(1) - xAt(0)) * 1e-4, (yAt(1) - yAt(0)) * 1e-4)
         if (!edge.others(env)) continue
-        segments.push([p, q])
+        if (edge.excluded(env)) dashedSegments.push([p, q])
+        else segments.push([p, q])
       }
     }
   }
-  // Pieces joined end to end.
+  const sx = frame.width / columns
+  const sy = frame.height / rows
+  const r = (value: number): number => Math.round(value * 10) / 10
+  const pixel = (key: string): string => {
+    const [i, j] = points.get(key)!
+    return `${r(i * sx)} ${r(frame.height - j * sy)}`
+  }
+  // The parts of the edge in the region, solid, and those not, dashed: each joined into lines of its own.
+  return { solid: joined(segments, pixel), dashed: joined(dashedSegments, pixel) }
+}
+
+/** Pieces joined end to end into lines, so that a dashed line is dashed evenly. */
+function joined(segments: [string, string][], pixel: (key: string) => string): string {
   const ends = new Map<string, number[]>()
   segments.forEach(([p, q], index) => {
     for (const key of [p, q]) {
@@ -293,13 +322,6 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
     }
   })
   const used = new Uint8Array(segments.length)
-  const sx = frame.width / columns
-  const sy = frame.height / rows
-  const r = (value: number): number => Math.round(value * 10) / 10
-  const pixel = (key: string): string => {
-    const [i, j] = points.get(key)!
-    return `${r(i * sx)} ${r(frame.height - j * sy)}`
-  }
   const walk = (from: string, index: number): string[] => {
     const keys: string[] = []
     let key = from

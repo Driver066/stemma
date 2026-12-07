@@ -139,6 +139,21 @@ describe('what review found', () => {
     expect(readPlot('% y = \\begin{cases} x & x < \\end{cases}\ny = x').problems).toEqual([])
   })
 
+  it('dashes the jump of a cases edge that the region leaves out, and keeps its pieces solid', () => {
+    const cases = '\\begin{cases} -1 & x < 0 \\\\ 1 & \\text{otherwise} \\end{cases}'
+    const scene = buildScene(readPlot(`y \\ge ${cases}\nx \\in [-1, 1]\ny \\in [-2, 2]`))
+    const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+    const dashed = drawn.filter((shape) => shape.kind === 'path' && shape.dashed)
+    const solid = drawn.filter((shape) => shape.kind === 'path' && !shape.dashed)
+    expect(dashed.length).toBe(1)
+    expect(solid.length).toBe(1)
+    const xs = (d: string): number[] => [...d.matchAll(/[ML]\s*(-?[\d.]+)[ ,]/g)].map((m) => Number(m[1]))
+    const jump = xs(dashed[0].kind === 'path' ? dashed[0].d : '')
+    expect(Math.max(...jump) - Math.min(...jump)).toBeLessThan(2)
+    const pieces = xs(solid[0].kind === 'path' ? solid[0].d : '')
+    expect(Math.max(...pieces) - Math.min(...pieces)).toBeGreaterThan(100)
+  })
+
   it('dashes the line a \\ne leaves out', () => {
     const scene = buildScene(readPlot('y > 0, \\quad x \\ne 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))

@@ -423,7 +423,11 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   }
   for (const { region, color, index } of regions) {
     shapes.push({ kind: 'fill', d: regionFill(region.inside, env, view, frame), color, item: index })
-    for (const edge of region.edges) shapes.push({ kind: 'path', d: regionEdge(edge, env, view, frame), color, item: index, dashed: edge.strict })
+    for (const edge of region.edges) {
+      const { solid, dashed } = regionEdge(edge, env, view, frame)
+      if (dashed || !solid) shapes.push({ kind: 'path', d: dashed, color, item: index, dashed: true })
+      if (solid) shapes.push({ kind: 'path', d: solid, color, item: index, dashed: false })
+    }
   }
   for (const entry of compiled) {
     const { item, color, index } = entry
