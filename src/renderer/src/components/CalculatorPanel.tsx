@@ -184,11 +184,11 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     return () => clearTimeout(timer)
   }, [notice])
 
-  // The newest calculation stays in sight.
+  // The newest calculation stays in sight: on each new list, not its length, which stops growing once it is full.
   useLayoutEffect(() => {
     const list = listRef.current
     if (list) list.scrollTop = list.scrollHeight
-  }, [state.history.length, props.active])
+  }, [state.history, props.active])
 
   const context = useMemo(() => contextOf(state), [state])
   /** The result shown while typing, before Enter. */

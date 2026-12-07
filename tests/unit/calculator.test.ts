@@ -403,3 +403,13 @@ describe('constants from the constants page', () => {
     expect(value('kB', context('deg', { k: 3 }))).toBe(1.380649e-23)
   })
 })
+
+describe('cases the ninth review found', () => {
+  it('reads every constant of the table by its own name', () => {
+    for (const constant of CONSTANTS) {
+      expect(() => calculate(constant.name, context()), constant.name).not.toThrow()
+      expect(value(constant.name)).toBe(constant.value)
+    }
+    expect(value('2m_μ')).toBeCloseTo(2 * 1.883531627e-28, 37)
+  })
+})

@@ -234,6 +234,8 @@ const OPERATORS: Record<string, string> = {
 }
 
 const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+/** What a subscript can be written with. */
+const SUBSCRIPT = /[\p{L}\p{N}∞☉⊕]/u
 
 export function tokenize(input: string): Token[] {
   const tokens: Token[] = []
@@ -270,10 +272,10 @@ export function tokenize(input: string): Token[] {
       while (end < input.length && LETTER.test(input[end])) end++
       const letters = input.slice(at, end)
       const digits = /^\d+/.exec(input.slice(end))?.[0]
-      // A subscript: `k_B`, `m_e`, `ε_0`.
-      if (input[end] === '_' && /[A-Za-z0-9]/.test(input[end + 1] ?? '')) {
+      // A subscript: `k_B`, `m_e`, `ε_0`, and those of the constants table, `m_μ`, `R_∞`, `M_☉`.
+      if (input[end] === '_' && SUBSCRIPT.test(input[end + 1] ?? '')) {
         end++
-        while (end < input.length && /[A-Za-z0-9]/.test(input[end])) end++
+        while (end < input.length && SUBSCRIPT.test(input[end])) end++
       } else if (digits && (functionNamed(letters + digits) || !functionNamed(letters))) {
         // Digits after a name are part of it, as in `v0` and `log2`, but not after a function: `sin30`.
         end += digits.length
