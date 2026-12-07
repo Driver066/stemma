@@ -32,6 +32,10 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 
 The draft stays after it is saved; clear it when you are done.
 
+## Plot
+
+Write the lines of a plot block, one thing to draw on each line, as in a note ([Plotting](10-plotting.md)): the picture follows below them, with its sliders, the points under the pointer, dragging and zooming. "Insert into note" puts it into the note in front as a `plot` block at the cursor, and **Mathematica** on the picture copies it as Wolfram Language.
+
 ## Calculator
 
 A scientific calculator: type a calculation and press Enter. A calculation and its result go into the note in front as math from the list, and the variables given values stay with the draft. See [The scientific calculator](07-formulas.md#the-scientific-calculator).

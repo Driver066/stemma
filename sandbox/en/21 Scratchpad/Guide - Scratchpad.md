@@ -5,6 +5,11 @@ The scratchpad on the right of the window holds drafts you use once and throw aw
 > 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–4 (Windows and Linux: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
 > 3. Drag its left edge to widen it, and double-click the edge for the usual width.
 
+> [!example] Plot draft
+> 1. Open the Plot Draft tab and type `y = a\sin x`, then on the next line `a = 1`: the picture and a slider for a show below the lines.
+> 2. Move the pointer onto the curve, drag the slider, or press **Mathematica** on the picture to copy it for Mathematica.
+> 3. Open [[Scratchpad playground]], put the cursor on an empty line and press Insert into note: the plot goes into the note as a `plot` block.
+
 > [!example] Code draft
 > 1. Open the Code Draft tab, type `x = 6 * 7` in the notebook and press Shift+Enter; then type `x` in the next cell and press Shift+Enter to see `42`.
 > 2. Click Program at the top, choose C++, write an `int main()` that prints something, and press Run or Cmd/Ctrl+Enter: what it prints is in the output panel below.
