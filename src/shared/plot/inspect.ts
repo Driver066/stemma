@@ -404,7 +404,8 @@ function meet(
         const [[ax, ay], [bx, by]] = first[i]
         const [x0, y0] = [ax + (bx - ax) * u, ay + (by - ay) * u]
         const p = newton2((x, y) => [level.F(x, y), rest.F(x, y)], x0, y0, sx, sy)
-        if (p && levelDistance(level.F, p[0], p[1], sx, sy) < 0.5 && levelDistance(rest.F, p[0], p[1], sx, sy) < 0.5) out.push(p)
+        // On both lines by the numbers, where Newton's method settled, not only within a pixel of them.
+        if (p && levelDistance(level.F, p[0], p[1], sx, sy) < 1e-6 && levelDistance(rest.F, p[0], p[1], sx, sy) < 1e-6) out.push(p)
       }
       return out
     }
@@ -479,8 +480,13 @@ function meet(
     const size = Math.max(1, Math.abs(x1), Math.abs(y1))
     const close = Math.abs(x1 - x2) <= 1e-9 * size && Math.abs(y1 - y2) <= 1e-9 * size
     const nearStart = Math.abs(t - (p.s[i] + u * stepP)) < stepP * 4 && Math.abs(s - (q.s[j] + v * stepQ)) < stepQ * 4
+    // On both curves as drawn: Newton's method may step past where one of them ends.
+    const within = (value: number, trace: Extract<Trace, { kind: 'line' }>): boolean => {
+      const slack = 1e-12 * Math.max(1, Math.abs(trace.a), Math.abs(trace.b))
+      return value >= trace.a - slack && value <= trace.b + slack
+    }
     // Where Newton's method does not settle, as where curves only touch, no mark rather than a wrong one.
-    if (settled && close && nearStart) out.push([x1, y1])
+    if (settled && close && nearStart && within(t, one) && within(s, other)) out.push([x1, y1])
   }
   return out
 }

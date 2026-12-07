@@ -194,3 +194,17 @@ describe('touching by the numbers near the point', () => {
     expect(of(inspector.marks(), 'intersection')).toEqual([])
   })
 })
+
+describe('meetings on the curves as drawn', () => {
+  it('marks no meeting past where a curve ends', () => {
+    const { inspector } = looked('(t, t^2)\nt \\in [0, 1]\n(s, s^2 + 0.001(s - 1.0001))\ns \\in [0.000625, 1.000625]\nx \\in [-1, 2]\ny \\in [-1, 2]')
+    expect(of(inspector.marks(), 'intersection')).toEqual([])
+  })
+})
+
+describe('meetings of equations by the numbers', () => {
+  it('marks no meeting of two circles that only nearly touch', () => {
+    const { inspector } = looked('x^2 + y^2 = 1\n(x - 2.0000001)^2 + y^2 = 1')
+    expect(of(inspector.marks(), 'intersection')).toEqual([])
+  })
+})
