@@ -53,6 +53,8 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+J | 显示或隐藏输出面板 |
 | Ctrl+\` | 显示或隐藏终端 |
 | Ctrl+Shift+\` | 新建终端 |
+| F12 或 Cmd+点击 | 跳到代码里名字的定义 |
+| Cmd+Shift+Space | 显示正在写的调用的参数 |
 
 「运行」菜单里 F5 和 F6 的名字跟着当前文件变：Python 是「运行文件」「检查语法」，C++ 是「编译并运行」「检查错误」，笔记是「运行这个代码块」，LaTeX 是「编译 PDF」。
 
