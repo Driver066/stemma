@@ -4,7 +4,8 @@
 
 - With the cursor in **math in a line**, the typeset result shows above it; in a callout, a formula being edited shows typeset below it.
 - The source of a formula is colored by its parts: commands, braces, scripts and numbers, so that unmatched braces stand out.
-- Typing `\` in math suggests LaTeX commands; commands such as `\frac` come with their braces and Tab stops.
+- Typing `\` in math suggests LaTeX commands; commands such as `\frac` come with their braces and Tab stops. Each one shows typeset beside its name, your own commands from Settings → Math are listed too, and `\lra` finds `\leftrightarrow` by its letters in order.
+- Symbols with subscripts that the note already uses are suggested: try the last line of [[Snippet practice]].
 
 Open [[Math samples]] to see formulas of all kinds in live preview, and move the cursor into them to compare with the source.
 

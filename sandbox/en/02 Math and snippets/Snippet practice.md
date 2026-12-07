@@ -12,3 +12,6 @@ Try one snippet on each line, following the table in the [[Guide - Math and snip
 
 On the empty line below, type dm, then pmat in the display math:
 
+
+This line uses $v_0 = 5$, $v_{max}$ and $\omega_n$. On the line below, type mk, then v_ and \om: the list offers the symbols used here.
+

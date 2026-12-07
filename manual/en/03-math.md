@@ -8,6 +8,10 @@
 - With the cursor in inline math, a typeset preview floats above it; when editing display math in a callout, the preview is below.
 - The source of math is colored by its structure: commands, brackets, sub- and superscripts and numbers each have a color, so unmatched brackets stand out.
 - Typing `\` in math offers LaTeX commands; commands such as `\frac` come with their braces and Tab stops.
+  - Each command is shown typeset beside its name, as `\omega` with ω and `\frac` with a fraction.
+  - Your own commands from Settings → Math are in the list too, marked *your command*.
+  - Letters in order find a command without typing all of it: `\lra` finds `\leftrightarrow`.
+  - Symbols with subscripts that the note already uses are offered, marked *in this note*: after `v_` the list has `v_{0}` and `v_{max}`, and after `\om` it has `\omega_{n}`.
 - Display math indented under a list item is shown indented with the item.
 
 ## Snippets
