@@ -55,7 +55,8 @@ function groupOf(owner: number): Group {
 
 /** How a server is started, or why it cannot be. */
 async function command(
-  language: ServerLanguage
+  language: ServerLanguage,
+  host: ServerHost | null = null
 ): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv } | { missing: string }> {
   const env = await environment()
   if (language === 'python') {
@@ -102,7 +103,7 @@ export async function startServer(owner: number, language: ServerLanguage, next:
   const { servers } = group
   if (servers.has(language)) return { available: true }
   const started = group.generation
-  const how = await command(language)
+  const how = await command(language, next)
   if (started !== group.generation) throw new Error('The language servers were stopped while this one started.')
   if ('missing' in how) return { available: false, missing: how.missing }
   if (servers.has(language)) return { available: true }

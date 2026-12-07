@@ -742,7 +742,7 @@ function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(IPC.fsFolders, () => localized(() => listFolders(requireWorkspace())))
+  ipcMain.handle(IPC.fsFolders, (event) => localized(() => listFolders(requireWorkspace(event.sender))))
 
   ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
 
