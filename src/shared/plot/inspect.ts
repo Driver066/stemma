@@ -3,7 +3,7 @@ import { compile } from './compile'
 import type { Env } from './compile'
 import type { Item, PlotSpec } from './read'
 import { compileRegion, crossingAt } from './region'
-import { environment, PLOT_COLORS, rangeFromExprs, rangeOf } from './scene'
+import { environment, itemColors, rangeFromExprs, rangeOf } from './scene'
 import type { PlotView, Scene } from './scene'
 
 /**
@@ -227,8 +227,9 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
 /** The lines of a plot that the pointer can follow. */
 function tracesOf(spec: PlotSpec, base: Env, view: PlotView): Trace[] {
   const traces: Trace[] = []
+  const colors = itemColors(spec.items)
   spec.items.forEach((item: Item, index) => {
-    const color = PLOT_COLORS[index % PLOT_COLORS.length]
+    const color = colors[index]
     try {
       if (item.kind === 'graph') {
         const env: Env = { ...base }

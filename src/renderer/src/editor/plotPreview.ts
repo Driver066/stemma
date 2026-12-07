@@ -256,15 +256,60 @@ class PlotWidget extends WidgetType {
 
     // Moving and zooming; a click without moving keeps the point under the pointer.
     let drag: { x: number; y: number; view: PlotView; moved: boolean } | null = null
+    // A point whose coordinates are sliders, dragged.
+    let dragging: { x?: string; y?: string } | null = null
     let hovering = 0
     const svgScale = (): number => scene.width / (figure.querySelector('svg')?.getBoundingClientRect().width || scene.width)
+    const sliders = spec.params.length > 0 ? this.sliders(view, spec, values, draw) : null
+    /** The point to drag under the pointer, if there is one. */
+    const handleAt = (clientX: number, clientY: number): { x?: string; y?: string } | null => {
+      const box = figure.querySelector('svg')?.getBoundingClientRect()
+      if (!box) return null
+      const scale = svgScale()
+      const [sx, sy] = [(clientX - box.left) * scale, (clientY - box.top) * scale]
+      let best: { x?: string; y?: string } | null = null
+      let least = 10
+      for (const shape of scene.shapes) {
+        if (shape.kind !== 'point') continue
+        const item = spec.items[shape.item]
+        if (item?.kind !== 'point' || !item.drag) continue
+        const d = Math.hypot(shape.x - sx, shape.y - sy)
+        if (d < least) [least, best] = [d, item.drag]
+      }
+      return best
+    }
+    const dragTo = (clientX: number, clientY: number): void => {
+      const box = figure.querySelector('svg')?.getBoundingClientRect()
+      if (!box || !dragging) return
+      const at = {
+        x: scene.view.x0 + ((clientX - box.left) / box.width) * (scene.view.x1 - scene.view.x0),
+        y: scene.view.y1 - ((clientY - box.top) / box.height) * (scene.view.y1 - scene.view.y0)
+      }
+      for (const axis of ['x', 'y'] as const) {
+        const name = dragging[axis]
+        const param = spec.params.find((each) => each.name === name)
+        if (!param) continue
+        // On the slider's steps, and within its range.
+        const step = sliderStep(param)
+        values[param.name] = Math.min(param.max, Math.max(param.min, Math.round(at[axis] / step) * step))
+        sliders?.show(param.name)
+      }
+      draw()
+    }
     figure.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
-      drag = { x: event.clientX, y: event.clientY, view: scene.view, moved: false }
+      dragging = handleAt(event.clientX, event.clientY)
+      if (dragging) pointer.leave()
+      else drag = { x: event.clientX, y: event.clientY, view: scene.view, moved: false }
       figure.setPointerCapture(event.pointerId)
       event.preventDefault()
     })
     figure.addEventListener('pointermove', (event) => {
+      if (dragging) {
+        dragTo(event.clientX, event.clientY)
+        return
+      }
+      if (!drag) figure.classList.toggle('cm-plot-grab', handleAt(event.clientX, event.clientY) !== null)
       const box = figure.querySelector('svg')?.getBoundingClientRect()
       if (box) {
         const fx = (event.clientX - box.left) / box.width
@@ -302,14 +347,22 @@ class PlotWidget extends WidgetType {
       readout.textContent = ''
       cancelAnimationFrame(hovering)
       pointer.leave()
-      figure.classList.remove('cm-plot-on-line')
+      figure.classList.remove('cm-plot-on-line', 'cm-plot-grab')
     })
     figure.addEventListener('pointerup', (event) => {
+      if (dragging) {
+        // Into the block when let go, as a slider is.
+        const names = [dragging.x, dragging.y].filter((name): name is string => name !== undefined)
+        dragging = null
+        this.writeValues(view, spec, values, names)
+        return
+      }
       if (drag && !drag.moved) pointer.click(event.clientX, event.clientY)
       drag = null
     })
     figure.addEventListener('pointercancel', () => {
       drag = null
+      dragging = null
     })
     figure.addEventListener(
       'wheel',
@@ -344,7 +397,7 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('dblclick', () => editAt(view, this.block))
     root.append(figure)
 
-    if (spec.params.length > 0) root.append(this.sliders(view, spec, values, draw))
+    if (sliders) root.append(sliders.box)
     const notes = this.notes(view, spec, scene)
     if (notes) root.append(notes)
     if (!this.preview) {
@@ -367,9 +420,27 @@ class PlotWidget extends WidgetType {
     view.dispatch({ changes: { from: at, insert: `\n${this.block.prefix}${line}` }, userEvent: 'input.plot' })
   }
 
-  private sliders(view: EditorView, spec: PlotSpec, values: Record<string, number>, draw: () => void): HTMLElement {
+  /** Writes the values of these sliders into the block, in one change. */
+  private writeValues(view: EditorView, spec: PlotSpec, values: Record<string, number>, names: string[]): void {
+    const changes: { from: number; to: number; insert: string }[] = []
+    for (const name of names) {
+      const param = spec.params.find((each) => each.name === name)
+      const value = values[name]
+      if (!param || value === undefined) continue
+      const lineFrom = this.block.lineStarts[param.line]
+      if (lineFrom === undefined) continue
+      const from = lineFrom + param.valueFrom
+      const to = lineFrom + param.valueTo
+      const text = writtenValue(value, sliderStep(param))
+      if (view.state.sliceDoc(from, to) !== text) changes.push({ from, to, insert: text })
+    }
+    if (changes.length > 0) view.dispatch({ changes, userEvent: 'input.plot' })
+  }
+
+  private sliders(view: EditorView, spec: PlotSpec, values: Record<string, number>, draw: () => void): { box: HTMLElement; show: (name: string) => void } {
     const box = document.createElement('div')
     box.className = 'cm-plot-sliders'
+    const shows = new Map<string, () => void>()
     for (const param of spec.params) {
       const step = sliderStep(param)
       const row = document.createElement('label')
@@ -397,17 +468,12 @@ class PlotWidget extends WidgetType {
         shown.textContent = writtenValue(value, step)
         draw()
       }
-      const write = (): void => {
-        const value = values[param.name]
-        if (value === undefined) return
-        const lineFrom = this.block.lineStarts[param.line]
-        if (lineFrom === undefined) return
-        const from = lineFrom + param.valueFrom
-        const to = lineFrom + param.valueTo
-        const text = writtenValue(value, step)
-        if (view.state.sliceDoc(from, to) === text) return
-        view.dispatch({ changes: { from, to, insert: text }, userEvent: 'input.plot' })
-      }
+      const write = (): void => this.writeValues(view, spec, values, [param.name])
+      shows.set(param.name, () => {
+        const value = values[param.name] ?? param.value
+        input.value = String(value)
+        shown.textContent = writtenValue(value, step)
+      })
       input.addEventListener('input', () => set(Number(input.value)))
       input.addEventListener('change', write)
       play.addEventListener('click', () => {
@@ -437,7 +503,7 @@ class PlotWidget extends WidgetType {
       row.append(name, input, shown, play)
       box.append(row)
     }
-    return box
+    return { box, show: (name) => shows.get(name)?.() }
   }
 
   private notes(view: EditorView, spec: PlotSpec, scene: Scene): HTMLElement | null {
@@ -554,6 +620,8 @@ export const plotPreview: Extension = [
     '.cm-plot-figure': { position: 'relative', cursor: 'grab', touchAction: 'none', userSelect: 'none' },
     '.cm-plot-figure:active': { cursor: 'grabbing' },
     '.cm-plot-figure.cm-plot-on-line': { cursor: 'pointer' },
+    '.cm-plot-figure.cm-plot-grab': { cursor: 'grab' },
+    '.cm-plot-figure.cm-plot-grab:active': { cursor: 'grabbing' },
     '.cm-plot-overlay': { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden' },
     '.cm-plot-mark, .cm-plot-dot': { position: 'absolute', borderRadius: '50%', transform: 'translate(-50%, -50%)' },
     '.cm-plot-mark': { width: '7px', height: '7px', backgroundColor: 'var(--surface)', border: '1.5px solid var(--text-muted)' },

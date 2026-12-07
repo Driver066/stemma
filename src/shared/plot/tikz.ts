@@ -77,13 +77,18 @@ export function sceneTikz(scene: Scene): string {
   lines.push(`    \\clip (0,0) rectangle (${w},${h});`)
   for (const shape of scene.shapes) {
     if (shape.kind === 'point') {
+      // Coordinates as math: a plain minus.
+      const note = shape.note?.replace(/−/g, '-')
       lines.push(`    \\fill[color=${color(shape.color)}] (${r(shape.x)},${r(shape.y)}) circle[radius=4];`)
       if (shape.label) {
         const right = shape.x < w - 40
         lines.push(
           `    \\node[anchor=${right ? 'base west' : 'base east'}, inner sep=0pt, text=${color(shape.color)}] ` +
-            `at (${r(shape.x + (right ? 7 : -7))},${r(shape.y - 7)}) {$${shape.label}$};`
+            `at (${r(shape.x + (right ? 7 : -7))},${r(shape.y - 7)}) {$${shape.label}${note ? `\\ ${note}` : ''}$};`
         )
+      } else if (note) {
+        const right = shape.x < w - 80
+        lines.push(`    \\node[anchor=${right ? 'base west' : 'base east'}, inner sep=0pt, text=${color(shape.color)}] at (${r(shape.x + (right ? 7 : -7))},${r(shape.y - 7)}) {$${note}$};`)
       }
       continue
     }
@@ -96,8 +101,9 @@ export function sceneTikz(scene: Scene): string {
       continue
     }
     const faint = shape.kind === 'arrows' && shape.faint ? ', draw opacity=0.45' : ''
-    const dashed = shape.kind === 'path' && shape.dashed ? ', dashed' : ''
-    lines.push(`    \\draw[color=${color(shape.color)}${faint}${dashed}, line width=${shape.kind === 'path' ? '1.2pt' : '0.8pt'}] ${wrap(path)};`)
+    const dash = shape.kind === 'path' && shape.dash ? `, ${shape.dash}` : ''
+    const width = shape.kind !== 'path' ? '0.8pt' : shape.width === 'thick' ? '1.8pt' : shape.width === 'thin' ? '0.6pt' : '1.2pt'
+    lines.push(`    \\draw[color=${color(shape.color)}${faint}${dash}, line width=${width}] ${wrap(path)};`)
   }
   lines.push('  \\end{scope}')
   lines.push('\\end{tikzpicture}')

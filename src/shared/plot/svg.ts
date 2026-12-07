@@ -184,7 +184,9 @@ export function sceneSvg(scene: Scene): string {
   }
   // Regions' shading, under the grid and the lines; the rows meet edge to edge.
   for (const shape of scene.shapes) {
-    if (shape.kind === 'fill' && shape.d) parts.push(`<path d="${shape.d}" fill="${shape.color}" fill-opacity="0.2" stroke="none" shape-rendering="crispEdges"/>`)
+    // Rows edge to edge would show seams if smoothed; an area under a graph is one shape.
+    const crisp = shape.kind === 'fill' && shape.rows ? ' shape-rendering="crispEdges"' : ''
+    if (shape.kind === 'fill' && shape.d) parts.push(`<path d="${shape.d}" fill="${shape.color}" fill-opacity="0.2" stroke="none"${crisp}/>`)
   }
   // Grid.
   const grid = [...frame.grid.x.map((x) => `M${r(x)} 0V${h}`), ...frame.grid.y.map((y) => `M0 ${r(y)}H${w}`)].join('')
@@ -201,8 +203,9 @@ export function sceneSvg(scene: Scene): string {
   for (const shape of scene.shapes) {
     if (shape.kind === 'image' || shape.kind === 'fill') continue
     if (shape.kind === 'path') {
-      const dashed = shape.dashed ? ' stroke-dasharray="7 5"' : ''
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="${shape.thin ? 1.2 : 2.2}"${dashed} stroke-linejoin="round" stroke-linecap="round"/>`)
+      const dash = shape.dash === 'dashed' ? ' stroke-dasharray="7 5"' : shape.dash === 'dotted' ? ' stroke-dasharray="0.1 4.5"' : ''
+      const width = shape.width === 'thick' ? 3.4 : shape.width === 'thin' || shape.thin ? 1.2 : 2.2
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="${width}"${dash} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else if (shape.kind === 'arrows') {
       const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
       if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)
@@ -212,8 +215,11 @@ export function sceneSvg(scene: Scene): string {
         const right = shape.x < w - 40
         parts.push(
           `<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(shape.y - 7)}" text-anchor="${right ? 'start' : 'end'}" ` +
-            `fill="${shape.color}" font-size="14" ${NAME_FONT}>${escape(plainName(shape.label))}</text>`
+            `fill="${shape.color}" font-size="14" ${NAME_FONT}>${escape(plainName(shape.label))}${shape.note ? ` <tspan font-style="normal">${escape(shape.note)}</tspan>` : ''}</text>`
         )
+      } else if (shape.note) {
+        const right = shape.x < w - 80
+        parts.push(`<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(shape.y - 7)}" text-anchor="${right ? 'start' : 'end'}" fill="${shape.color}" font-size="13">${escape(shape.note)}</text>`)
       }
     }
   }

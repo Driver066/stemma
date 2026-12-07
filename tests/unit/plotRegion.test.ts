@@ -35,7 +35,7 @@ describe('regions', () => {
     expect(Math.abs(from + Math.sqrt(0.5))).toBeLessThan(0.02)
     expect(Math.abs(to - Math.sqrt(0.5))).toBeLessThan(0.02)
     const edges = scene.shapes.filter((shape) => shape.kind === 'path')
-    expect(edges.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true, false])
+    expect(edges.map((shape) => shape.kind === 'path' && shape.dash === 'dashed')).toEqual([true, false])
     // The parabola's edge only where y ≥ 0: from x = −1 to 1.
     const xs = [...(edges[0].kind === 'path' ? edges[0].d : '').matchAll(/[ML]([\d.]+) /g)].map((match) => Number(match[1]) / sx - 2)
     expect(Math.min(...xs)).toBeGreaterThan(-1.02)
@@ -115,7 +115,7 @@ describe('what review found', () => {
   it('draws a shared edge dashed when a strict comparison leaves it out', () => {
     const scene = buildScene(readPlot('y < 0, \\quad y \\le 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
-    expect(drawn.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true])
+    expect(drawn.map((shape) => shape.kind === 'path' && shape.dash === 'dashed')).toEqual([true])
   })
 
   it('keeps the variable of an integral bound around cases', () => {
@@ -143,8 +143,8 @@ describe('what review found', () => {
     const cases = '\\begin{cases} -1 & x < 0 \\\\ 1 & \\text{otherwise} \\end{cases}'
     const scene = buildScene(readPlot(`y \\ge ${cases}\nx \\in [-1, 1]\ny \\in [-2, 2]`))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
-    const dashed = drawn.filter((shape) => shape.kind === 'path' && shape.dashed)
-    const solid = drawn.filter((shape) => shape.kind === 'path' && !shape.dashed)
+    const dashed = drawn.filter((shape) => shape.kind === 'path' && shape.dash === 'dashed')
+    const solid = drawn.filter((shape) => shape.kind === 'path' && shape.dash !== 'dashed')
     expect(dashed.length).toBe(1)
     expect(solid.length).toBe(1)
     const xs = (d: string): number[] => [...d.matchAll(/[ML]\s*(-?[\d.]+)[ ,]/g)].map((m) => Number(m[1]))
@@ -158,7 +158,7 @@ describe('what review found', () => {
     const edges = (source: string): (boolean | undefined)[] =>
       buildScene(readPlot(`${source}\nx \\in [-2, 2]\ny \\in [-2, 2]`))
         .shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
-        .map((shape) => shape.kind === 'path' && shape.dashed)
+        .map((shape) => shape.kind === 'path' && shape.dash === 'dashed')
     expect(edges('y \\le 0, \\quad y < 1')).toEqual([false])
     expect(edges('y \\le 0, \\quad 10^{-12} y < 10^{-12}')).toEqual([false])
   })
@@ -174,7 +174,7 @@ describe('what review found', () => {
   it('dashes the line a \\ne leaves out', () => {
     const scene = buildScene(readPlot('y > 0, \\quad x \\ne 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
-    expect(drawn.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true, true])
+    expect(drawn.map((shape) => shape.kind === 'path' && shape.dash === 'dashed')).toEqual([true, true])
   })
 
   it('draws nothing for cases it cannot read, and says so', () => {
@@ -204,7 +204,7 @@ describe('what review found', () => {
     const scene = buildScene(readPlot('y \\le x^2, \\quad 2y \\le 2x^2\nx \\in [-2, 2]\ny \\in [-1, 4]'))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
     expect(drawn.length).toBeGreaterThan(0)
-    expect(drawn.every((shape) => shape.kind === 'path' && !shape.dashed)).toBe(true)
+    expect(drawn.every((shape) => shape.kind === 'path' && shape.dash !== 'dashed')).toBe(true)
   })
 
   it('follows a curved edge that an equal condition repeats with the pointer', () => {
@@ -224,7 +224,7 @@ describe('what review found', () => {
     const drawn = (source: string): boolean[] =>
       buildScene(readPlot(source))
         .shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
-        .map((shape) => shape.kind === 'path' && shape.dashed === true)
+        .map((shape) => shape.kind === 'path' && shape.dash === 'dashed' === true)
     expect(drawn('y > 0, \\quad y < 0.0000001\nx \\in [-1, 1]\ny \\in [-0.0000001, 0.0000002]')).toEqual([true, true])
     expect(drawn('y > 0, \\quad (x - 1)^2 \\ge 0\nx \\in [-2, 2]\ny \\in [-2, 2]')).toEqual([true])
     // A region that is only a line is drawn.

@@ -37,6 +37,10 @@ x \in [-2\pi, 2\pi]
 | `\ddot\theta = -\sin\theta` | A phase portrait; also `\dot x = v` with `\dot v = -x` |
 | `y > x^2`, `x^2 + y^2 \le 4` | A region, shaded |
 | `y = \begin{cases} x^2 & x < 0 \\ 2x & x \ge 0 \end{cases}` | A function by cases |
+| `y = x^2 + c, \quad c \in \{0, 1, 2\}` | One curve for each value |
+| `y = f'(a)(x - a) + f(a)` | With `f(x) = …` in the block: its tangent at a |
+| `\int_0^2 x^2 \, dx` | The area under the graph, shaded, with its value |
+| `\color{red} y = x, \quad \text{dashed}` | A line in red, dashed |
 
 What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
 
@@ -65,6 +69,19 @@ y = \begin{cases} x^2 & x < 0 \\ 2x & \text{if } 0 \le x < 1 \\ 2 & \text{otherw
 
 The cases may go over several lines of the block, and may be inside `\left\{ … \right.`. Where no piece holds there is no value, and a jump between pieces is left open, not joined by a line. A function defined by cases, as `f(x) = \begin{cases} … \end{cases}`, can be used in the other lines.
 
+## Families, derivatives and areas
+
+- `c \in \{0, 1, 2\}` after a comma draws the line once for each value, all in one color: `y = x^2 + c, \quad c \in \{-1, 0, 1\}`. The values may be sliders, as `\{1, a, 2a\}`.
+- A function of the block, as `f(x) = \sin x`, has its derivatives `f'` and `f''`: `y = f'(a)(x - a) + f(a)` is the tangent at a, which follows a's slider.
+- `\int_a^b f(x) \, dx` shades the area between the graph and the x axis from a to b, and the legend gives its value, as $\approx 2.6667$. The bounds may be sliders.
+
+## How a line is drawn
+
+- `\color{red}` before a line, or `{\color{red} …}` around it, draws it in that color: red, blue, green, orange, purple, teal, black, grey, or `\color{#ff8800}`.
+- After a comma: `\text{dashed}`, `\text{dotted}`, `\text{thick}` or `\text{thin}`. More than one go together: `y = x, \quad \text{dashed}, \text{thick}`.
+- `\text{coordinates}` after a point writes its coordinates beside its label, and they follow it as it moves.
+- These carry over to the PDF and to TikZ.
+
 ## Complex functions
 
 `w = f(z)`, or `f(z) = …` with $i$ in it or after a line `z \in \mathbb{C}`, is a complex function:
@@ -83,6 +100,7 @@ Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v
 - `0 \le a \le 5` sets the slider's range, also on the same line: `a = 1, \quad 0 \le a \le 5`.
 - ▶ beside a slider moves the parameter through its range; press it again to stop.
 - A symbol without a value gets an Add a slider button beside the red note.
+- A point whose coordinates are sliders, as `A = (a, b)` with lines `a = 1` and `b = 2`, can be dragged: the pointer turns to a hand over it, the sliders and the plot follow the drag, and the new values are written into the block when you let go. `A = (a, f(a))` is dragged along the graph of f. A point stays within its sliders' ranges.
 - A symbol the note gave a value earlier, as `$g = 9.8$`, uses that value and gets no slider; the values taken from the note are listed under the plot. Which earlier values count follows Settings > Math > Checking > Values to use: those of the block's own section (the default) or of the whole file. A value written in the block wins.
 
 ## Looking around

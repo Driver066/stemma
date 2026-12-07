@@ -53,6 +53,40 @@ A = 1
 t \in [0, 10]
 ```
 
+## Families, tangents and areas
+
+Drag the point along the sine: the tangent and the shaded area follow it.
+
+```plot
+f(x) = \sin x
+y = f'(a)(x - a) + f(a), \quad \text{dashed}
+\int_0^a f(x) \, dx
+T = (a, f(a)), \quad \text{coordinates}
+a = 1, \quad 0 \le a \le 6
+x \in [0, 2\pi]
+y \in [-1.5, 1.5]
+```
+
+A family of parabolas, and a line drawn its own way:
+
+```plot
+y = x^2 + c, \quad c \in \{-2, -1, 0, 1, 2\}
+\color{red} y = 2x, \quad \text{thick}
+x \in [-3, 3]
+y \in [-3, 6]
+```
+
+Drag A: the line through it follows.
+
+```plot
+A = (a, b), \quad \text{coordinates}
+y = \frac{b}{a} x, \quad \text{dotted}
+a = 2, \quad -4 \le a \le 4
+b = 1, \quad -4 \le b \le 4
+x \in [-4, 4]
+y \in [-4, 4]
+```
+
 ## Curves, equations and fields
 
 ```plot
