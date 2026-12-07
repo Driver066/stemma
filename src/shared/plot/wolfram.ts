@@ -248,6 +248,13 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'factorial':
       return [`Factorial[${write(expr.operand, w, depth + 1)[0]}]`, ATOM]
     case 'call': {
+      // Outside complex plots the block takes these as real: Re[x] and Im[x] would have no derivative there.
+      if (!w.complex && expr.fn === 're') return write(expr.argument, w, depth + 1)
+      if (!w.complex && expr.fn === 'im') return ['0', ATOM]
+      if (!w.complex && (expr.fn === 'arg' || expr.fn === 'Arg')) {
+        const x = write(expr.argument, w, depth + 1)[0]
+        return [`Piecewise[{{0, ${x} > 0}, {Pi, ${x} < 0}}, Indeterminate]`, ATOM]
+      }
       // In a complex plot log is the natural logarithm, as the block works it out there.
       const name =
         expr.fn === CONJUGATE

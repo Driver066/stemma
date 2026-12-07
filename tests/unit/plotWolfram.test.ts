@@ -162,6 +162,12 @@ describe('what review found', () => {
     expect(code).toContain('{{Pi$2, 2}')
   })
 
+  it('takes Re, Im and arg as real outside complex plots', () => {
+    expect(wl("f(t) = a \\Re t\ny = f'(x)\na = 1")).toContain('D[a*t$arg, t$arg]')
+    expect(wl('y = \\Im x + \\arg x')).toContain('0 + Piecewise[{{0, x > 0}, {Pi, x < 0}}, Indeterminate]')
+    expect(wl('w = \\Re z')).toContain('Re[z]')
+  })
+
   it('keeps complex powers complex', () => {
     expect(wl('w = \\log z')).toContain('ComplexPlot[Evaluate[Log[z]]')
     expect(wl('y = \\log x')).toContain('Log10[x]')
