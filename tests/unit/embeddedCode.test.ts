@@ -47,6 +47,18 @@ describe('the code blocks of a note', () => {
     expect(layout.toServer(text.indexOf('total') + 1)).toEqual({ line: 2, character: 1 })
     expect(layout.fromServer(2, 0)).toBe(text.indexOf('total'))
   })
+
+  it('give the quote marks of a line, for lines added to it', async () => {
+    const text = '> [!example]\n> ```python\n> total = 2\n> ```\n'
+    const state = await note(text)
+    const layout = noteEmbedded(state, text.indexOf('total'), 'n.md')!
+    expect(layout.prefixAt(layout.top)).toBe('> ')
+  })
+
+  it('wait for a line of code after an opening fence at the end of the note', async () => {
+    const text = 'Intro\n\n```python'
+    expect(noteEmbedded(await note(text), text.length, 'n.md')).toBeNull()
+  })
 })
 
 describe("a notebook's code cells", () => {

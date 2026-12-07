@@ -37,6 +37,8 @@ export interface Embedded {
   locate(line: number): { line: number; cell?: number } | null
   /** Where in the editor a line the server adds at the top, as an import, goes: the start of the code block or cell. */
   top: number
+  /** What a line at `pos` has before its code in the editor, as the quote marks of a block in a callout. */
+  prefixAt(pos: number): string
 }
 
 /** Says what code a place in an editor is in, for a server. */
@@ -66,7 +68,8 @@ const noteLayouts = new WeakMap<Text, Map<RunLanguage, Embedded>>()
  */
 export function noteEmbedded(state: EditorState, pos: number, path: string): Embedded | null {
   const here = codeBlocksIn(state, pos, pos).find((block) => block.from <= pos && pos <= block.to)
-  if (!here?.language || pos < state.doc.line(here.codeLine).from) return null
+  // An opening fence on the last line has no code yet.
+  if (!here?.language || here.codeLine > state.doc.lines || pos < state.doc.line(here.codeLine).from) return null
   const language = here.language
   const cached = noteLayouts.get(state.doc)?.get(language)
   if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language].extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
@@ -107,7 +110,11 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
       return Math.min(docLine.to, docLine.from + prefix + character)
     },
     owner: path,
-    locate: (line) => (prefixes.has(line + 1) ? { line: line + 1 } : null)
+    locate: (line) => (prefixes.has(line + 1) ? { line: line + 1 } : null),
+    prefixAt(at) {
+      const line = doc.lineAt(at)
+      return line.text.slice(0, prefixes.get(line.number) ?? 0)
+    }
   }
   const forDoc = noteLayouts.get(doc) ?? new Map()
   forDoc.set(language, layout)
@@ -131,7 +138,8 @@ export function wholeEmbedded(state: EditorState, path: string, language: RunLan
     },
     fromServer: (line, character) => (line < doc.lines ? Math.min(doc.line(line + 1).to, doc.line(line + 1).from + character) : null),
     owner: path,
-    locate: (line) => ({ line: line + 1 })
+    locate: (line) => ({ line: line + 1 }),
+    prefixAt: () => ''
   }
 }
 
@@ -190,7 +198,8 @@ export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedd
     locate: (line) => {
       const span = spans.find((cell) => line >= cell.start && line < cell.start + cell.lines)
       return span ? { line: line - span.start + 1, cell: span.index } : null
-    }
+    },
+    prefixAt: () => ''
   }
 }
 
@@ -278,8 +287,34 @@ export function connectEmbedded(state: EditorState, pos: number, view?: EditorVi
     const views = viewsOf.get(uri) ?? new Map<EditorView, Embedded>()
     viewsOf.set(uri, views)
     views.set(view, embedded)
+    // The other cells of a notebook share the file, and where their lines are in it may have moved.
+    for (const other of views.keys()) {
+      if (other === view) continue
+      const layout = other.state.facet(embeddedCode)(other.state, other.state.selection.main.head)
+      if (layout && layout.path === embedded.path && layout.text === embedded.text) views.set(other, layout)
+      else views.delete(other)
+    }
   }
   return { client, embedded, uri }
+}
+
+/**
+ * Sends all the code of an editor to its servers: the code at the cursor,
+ * and in a note the code blocks of each language.
+ */
+export function connectAll(view: EditorView): void {
+  const { state } = view
+  const done = new Set<string>()
+  const connected = connectEmbedded(state, state.selection.main.head, view)
+  if (connected) done.add(connected.embedded.path)
+  for (const block of codeBlocksIn(state)) {
+    if (!block.language || block.codeLine > state.doc.lines) continue
+    const pos = state.doc.line(block.codeLine).from
+    const embedded = state.facet(embeddedCode)(state, pos)
+    if (!embedded || done.has(embedded.path)) continue
+    done.add(embedded.path)
+    connectEmbedded(state, pos, view)
+  }
 }
 
 // ---------------------------------------------------------- Rendering
@@ -354,9 +389,15 @@ function applyWithEdits(embedded: Embedded, item: RawItem, text: string): Comple
       const start = embedded.fromServer(edit.range.start.line, edit.range.start.character)
       const end = embedded.fromServer(edit.range.end.line, edit.range.end.character)
       const empty = edit.range.start.line === edit.range.end.line && edit.range.start.character === edit.range.end.character
-      if (start !== null && end !== null && start >= embedded.top && end <= from) specs.push({ from: start, to: end, insert: edit.newText })
+      // Lines it adds keep the quote marks of the line they are on.
+      if (start !== null && end !== null && start >= embedded.top && end <= from)
+        specs.push({ from: start, to: end, insert: edit.newText.replaceAll('\n', '\n' + embedded.prefixAt(start)) })
       // An import added where there is no code: at the top of this code instead.
-      else if (empty && edit.newText.trim()) specs.push({ from: embedded.top, to: embedded.top, insert: edit.newText.replace(/^\n+/, '').replace(/\n*$/, '\n') })
+      else if (empty && edit.newText.trim()) {
+        const prefix = embedded.prefixAt(embedded.top)
+        const lines = edit.newText.replace(/^\n+/, '').replace(/\n+$/, '').split('\n')
+        specs.push({ from: embedded.top, to: embedded.top, insert: lines.map((line) => prefix + line).join('\n') + '\n' })
+      }
     }
     const changes = view.state.changes(specs)
     view.dispatch({
@@ -408,7 +449,7 @@ export async function embeddedSuggestions(context: CompletionContext): Promise<C
   // Nothing typed and no `.` before: only when asked for, as with Ctrl+Space.
   if (from === context.pos && !triggered && !context.explicit) return null
   try {
-    const result = await client.request<object, RawItem[] | { items: RawItem[] } | null>('textDocument/completion', {
+    const result = await client.request<object, RawItem[] | { items: RawItem[]; isIncomplete?: boolean } | null>('textDocument/completion', {
       textDocument: { uri },
       position,
       context: triggered ? { triggerKind: 2, triggerCharacter: before } : { triggerKind: 1 }
@@ -416,7 +457,10 @@ export async function embeddedSuggestions(context: CompletionContext): Promise<C
     if (!result) return null
     const items = Array.isArray(result) ? result : result.items
     const resolves = Boolean((client.serverCapabilities?.completionProvider as { resolveProvider?: boolean } | undefined)?.resolveProvider)
-    return { from, options: items.map((item) => optionOf(client, item, resolves, embedded)), validFor: /^[\w$]*$/ }
+    const options = items.map((item) => optionOf(client, item, resolves, embedded))
+    // A list the server says is incomplete has no `validFor`, so that it is asked for again as typing goes on.
+    const incomplete = !Array.isArray(result) && result.isIncomplete === true
+    return incomplete ? { from, options } : { from, options, validFor: /^[\w$]*$/ }
   } catch {
     return null
   }

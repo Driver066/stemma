@@ -1,6 +1,6 @@
 import { LSPPlugin } from '@codemirror/lsp-client'
 import type { LSPClient } from '@codemirror/lsp-client'
-import { forceLinting, linter } from '@codemirror/lint'
+import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
 import { EditorSelection, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
@@ -10,6 +10,7 @@ import type { RunLanguage } from '../../../shared/run'
 import { openPath } from '../fileOps'
 import { t } from '../i18n'
 import {
+  connectAll,
   connectEmbedded,
   documentationHtml,
   embeddedCode,
@@ -23,7 +24,7 @@ import {
   wholeEmbedded
 } from './embeddedCode'
 import type { Documentation, Embedded, NotebookCode } from './embeddedCode'
-import { onHiddenDiagnostics, serverRoot } from './languageServer'
+import { onHiddenDiagnostics, onServersChange, serverRoot } from './languageServer'
 import type { PublishedDiagnostics } from './languageServer'
 
 /**
@@ -270,19 +271,20 @@ const setSignature = StateEffect.define<{ pos: number; help: SignatureHelp } | n
 const signatureField = StateField.define<{ pos: number; help: SignatureHelp } | null>({
   create: () => null,
   update(value, tr) {
-    for (const effect of tr.effects) if (effect.is(setSignature)) return effect.value
+    let given = false
+    for (const effect of tr.effects) {
+      if (effect.is(setSignature)) {
+        value = effect.value
+        given = true
+      }
+    }
     if (!value) return value
-    if (tr.docChanged) value = { ...value, pos: tr.changes.mapPos(value.pos) }
+    if (tr.docChanged && !given) value = { ...value, pos: tr.changes.mapPos(value.pos) }
     // Gone when the cursor leaves the line of the call or goes before it.
     const head = tr.state.selection.main.head
     if (head < value.pos || tr.state.doc.lineAt(head).number !== tr.state.doc.lineAt(value.pos).number) return null
     // Or past the bracket that closes the call.
-    let depth = 0
-    for (const char of tr.state.sliceDoc(value.pos, head)) {
-      if (char === '(') depth++
-      else if (char === ')' && --depth < 0) return null
-    }
-    return value
+    return callClosed(tr.state, value.pos, head) ? null : value
   },
   provide: (field) =>
     showTooltip.from(field, (value) =>
@@ -327,18 +329,37 @@ function signatureDom(help: SignatureHelp): HTMLElement {
   return dom
 }
 
+/** Whether the bracket of the call that `pos` is in is closed before `head`. */
+function callClosed(state: EditorState, pos: number, head: number): boolean {
+  let depth = 0
+  for (const char of state.sliceDoc(pos, head)) {
+    if (char === '(') depth++
+    else if (char === ')' && --depth < 0) return true
+  }
+  return false
+}
+
+/** The latest request for parameters of each editor, so that an older answer arriving late is left out. */
+const signatureRequests = new WeakMap<EditorView, number>()
+
 async function askSignature(view: EditorView, pos: number, trigger: string | null): Promise<void> {
   const place = placeAt(view, pos)
   if (!place) return
+  const request = (signatureRequests.get(view) ?? 0) + 1
+  signatureRequests.set(view, request)
+  const doc = view.state.doc
   try {
     const help = await place.client.request<object, SignatureHelp | null>('textDocument/signatureHelp', {
       textDocument: { uri: place.uri },
       position: place.position,
       context: trigger ? { triggerKind: 2, triggerCharacter: trigger, isRetrigger: false } : { triggerKind: 1, isRetrigger: false }
     })
-    // Still in the call, as after a space typed after a comma.
+    if (signatureRequests.get(view) !== request) return
+    // Still in the call, as after a space typed after a comma, and not past its closing bracket.
     const head = view.state.selection.main.head
+    if (pos > view.state.doc.length || (view.state.doc !== doc && view.state.doc.sliceString(0, pos) !== doc.sliceString(0, pos))) return
     if (head < pos || view.state.doc.lineAt(head).number !== view.state.doc.lineAt(pos).number) return
+    if (callClosed(view.state, pos, head)) return
     view.dispatch({ effects: setSignature.of(help?.signatures.length ? { pos, help } : null) })
   } catch {
     // Nothing to show.
@@ -386,9 +407,15 @@ const published = new Map<string, { client: LSPClient; version: number | null; d
 onHiddenDiagnostics((client, params) => {
   if (!isHidden(params.uri)) return false
   published.set(params.uri, { client, version: params.version ?? null, diagnostics: params.diagnostics })
-  for (const view of viewsShowing(params.uri)) forceLinting(view)
+  // The linter runs again only when told: forceLinting does nothing once it has run without a change since.
+  for (const view of viewsShowing(params.uri)) view.dispatch({ effects: hiddenPublished.of(null) })
   return true
 })
+
+/** Says that a server has found something new about the code of an editor. */
+const hiddenPublished = StateEffect.define<null>()
+
+const hiddenRefresh = (update: ViewUpdate): boolean => update.transactions.some((tr) => tr.effects.some((effect) => effect.is(hiddenPublished)))
 
 const SEVERITIES = ['error', 'error', 'warning', 'info', 'hint'] as const
 
@@ -422,16 +449,22 @@ function hiddenDiagnostics(view: EditorView): Diagnostic[] {
 const hiddenSync = ViewPlugin.fromClass(
   class {
     timer: ReturnType<typeof setTimeout> | undefined
-    constructor(readonly view: EditorView) {}
-    update(update: ViewUpdate): void {
-      if (!update.docChanged) return
+    stopListening: () => void
+    constructor(readonly view: EditorView) {
+      // Code already there when the editor opens is checked too, and again once its server is ready.
+      this.schedule(300)
+      this.stopListening = onServersChange(() => this.schedule(0))
+    }
+    schedule(delay: number): void {
       clearTimeout(this.timer)
-      this.timer = setTimeout(() => {
-        connectEmbedded(this.view.state, this.view.state.selection.main.head, this.view)
-      }, 500)
+      this.timer = setTimeout(() => connectAll(this.view), delay)
+    }
+    update(update: ViewUpdate): void {
+      if (update.docChanged) this.schedule(500)
     }
     destroy(): void {
       clearTimeout(this.timer)
+      this.stopListening()
       forgetView(this.view)
     }
   }
@@ -467,7 +500,7 @@ function embeddedIntelligence(code: (state: EditorState, pos: number) => Embedde
     definitionKeys,
     signatureHelp,
     hiddenSync,
-    linter(hiddenDiagnostics, { delay: 100 }),
+    linter(hiddenDiagnostics, { delay: 100, needsRefresh: hiddenRefresh }),
     theme
   ]
 }

@@ -96,4 +96,35 @@ test('adds the import a suggestion needs, in a file and at the top of a code blo
   await expect.poll(async () => (await fs.readFile(path.join(workspace, 'uses.md'), 'utf8')).replace(/\n+/g, '\n'), { timeout: 10000 }).toBe(
     'Notes\n```python\nfrom helpers import kinetic_energy\nx = 1\nkinetic_energy'
   )
+
+  // In a callout, the import keeps the quote marks of the block.
+  await open('quoted.md', '> [!example]\n> ```python\n> x = 1\n> ')
+  await take('quoted.md')
+  await expect
+    .poll(async () => (await fs.readFile(path.join(workspace, 'quoted.md'), 'utf8')).replace(/\n(?:> \n)+/g, '\n'), { timeout: 10000 })
+    .toBe('> [!example]\n> ```python\n> from helpers import kinetic_energy\n> x = 1\n> kinetic_energy')
+})
+
+test("underlines what is wrong in a notebook as soon as it opens, and keeps it in place as an earlier cell grows", async () => {
+  test.setTimeout(90000)
+  const notebook = {
+    cells: [
+      { cell_type: 'code', execution_count: null, id: 'first', metadata: {}, outputs: [], source: ['x = 1\n'] },
+      { cell_type: 'code', execution_count: null, id: 'second', metadata: {}, outputs: [], source: ['print(undefined_speed)\n'] }
+    ],
+    metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
+    nbformat: 4,
+    nbformat_minor: 5
+  }
+  await fs.writeFile(path.join(workspace, 'wrong.ipynb'), JSON.stringify(notebook))
+  await treeItem('wrong.ipynb').click()
+  const problem = page.locator('.nb-cell[data-cell="second"]').locator('.cm-lintRange-warning, .cm-lintRange-error')
+  await expect(problem).toHaveText('undefined_speed', { timeout: 40000 })
+
+  const first = page.locator('.nb-cell[data-cell="first"]')
+  await first.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\ny = 2\nz = 3')
+  await page.waitForTimeout(2500)
+  await expect(problem).toHaveText('undefined_speed', { timeout: 20000 })
 })
