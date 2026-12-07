@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import type { Settings } from '../shared/settings'
 import type { SymbolicAnswer, SymbolicRequest } from '../shared/symbolic'
@@ -29,8 +32,23 @@ let bridge: Bridge | null = null
 let starting: Promise<Bridge> | null = null
 let nextId = 1
 
+let programFile: string | null = null
+
+/**
+ * The program, written once to a folder of its own: it is longer than a
+ * Windows command line may be (32767 characters), so it cannot go with -c.
+ */
+function program(): string {
+  // A long-running app may outlive the system's cleaning of its temp folder.
+  if (programFile && existsSync(programFile)) return programFile
+  const file = join(mkdtempSync(join(tmpdir(), 'stemma-sympy-')), 'bridge.py')
+  writeFileSync(file, SYMBOLIC_BRIDGE, 'utf8')
+  programFile = file
+  return file
+}
+
 function start(python: string, env: NodeJS.ProcessEnv): Bridge {
-  const child = spawn(python, ['-u', '-c', SYMBOLIC_BRIDGE], {
+  const child = spawn(python, ['-u', program()], {
     env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe']
