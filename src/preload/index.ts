@@ -34,8 +34,15 @@ const api: StemmaApi = {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
     pick: () => ipcRenderer.invoke(IPC.workspacePick),
     openSandbox: () => ipcRenderer.invoke(IPC.workspaceSandbox),
-    leaveSandbox: () => ipcRenderer.invoke(IPC.workspaceLeaveSandbox)
+    leaveSandbox: () => ipcRenderer.invoke(IPC.workspaceLeaveSandbox),
+    recent: () => ipcRenderer.invoke(IPC.workspaceRecent),
+    openRecent: (path, newWindow) => ipcRenderer.invoke(IPC.workspaceOpenRecent, path, newWindow === true),
+    forgetRecent: (path) => ipcRenderer.invoke(IPC.workspaceForgetRecent, path),
+    newWindow: () => ipcRenderer.invoke(IPC.workspaceNewWindow),
+    onRecentChange: (listener) => listen(IPC.workspaceRecentChanged, listener),
+    onOpenRequest: (listener) => listen<[string]>(IPC.workspaceOpenRequest, listener)
   },
+  pageId: ipcRenderer.sendSync(IPC.pageId) as number,
   fs: {
     list: (dir) => ipcRenderer.invoke(IPC.fsList, dir),
     read: (file) => ipcRenderer.invoke(IPC.fsRead, file),
@@ -268,6 +275,7 @@ const api: StemmaApi = {
   drafts: {
     read: (id) => ipcRenderer.invoke(IPC.draftsRead, id),
     write: (id, text) => ipcRenderer.invoke(IPC.draftsWrite, id, text),
+    onChange: (listener) => listen<[string, string]>(IPC.draftsChanged, listener),
     saveAs: (name, content) => ipcRenderer.invoke(IPC.draftsSaveAs, name, content)
   },
   pdf: {

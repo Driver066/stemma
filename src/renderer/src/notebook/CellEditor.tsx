@@ -8,6 +8,8 @@ import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view
 import { useEffect, useRef } from 'react'
 import type { CellType } from '../../../shared/notebook'
 import { completion } from '../editor/completion'
+import { notebookCodeIntelligence } from '../editor/codeIntelligence'
+import type { NotebookCode } from '../editor/embeddedCode'
 import { languageSupport } from '../editor/languages'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
@@ -35,13 +37,19 @@ interface Props {
   onView(view: EditorView | null): void
   /** Takes the keyboard as soon as it is made, so that no key typed just after a new cell is lost. */
   autoFocus: boolean
+  /** The notebook's code cells, for pyright to read this one with the ones around it. */
+  code?: () => NotebookCode | null
 }
 
 /** The extensions for a kind of cell: Python for code, Markdown with math snippets for text. */
-async function kindExtensions(type: CellType): Promise<Extension> {
+async function kindExtensions(type: CellType, code: () => NotebookCode | null): Promise<Extension> {
   const settings = getSettings()
   if (type === 'code') {
-    return [await languageSupport('python'), settings.codeCompletion ? completion('python') : [], editorTheme(false)]
+    return [
+      await languageSupport('python'),
+      settings.codeCompletion ? [completion('python'), notebookCodeIntelligence(code)] : [],
+      editorTheme(false)
+    ]
   }
   if (type === 'markdown') {
     return [
@@ -61,13 +69,13 @@ async function kindExtensions(type: CellType): Promise<Extension> {
  * The editor of one cell. It is made once for the cell and keeps its text
  * and undo history; the notebook reads the text through `onChange`.
  */
-export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus }: Props) {
+export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
   // The latest handlers, for the editor made once.
-  const handlers = useRef({ onChange, onFocus, keys })
-  handlers.current = { onChange, onFocus, keys }
+  const handlers = useRef({ onChange, onFocus, keys, code })
+  handlers.current = { onChange, onFocus, keys, code }
   const { codeCompletion, mathSnippets: snippetsOn } = useSettings()
 
   useEffect(() => {
@@ -132,7 +140,7 @@ export function CellEditor({ type, initial, placeholderText, onChange, onFocus, 
   // The language and the keys follow the kind of cell and the settings.
   useEffect(() => {
     let current = true
-    void kindExtensions(type).then((extensions) => {
+    void kindExtensions(type, () => handlers.current.code?.() ?? null).then((extensions) => {
       if (current && viewRef.current) viewRef.current.dispatch({ effects: kind.reconfigure(extensions) })
     })
     return () => {

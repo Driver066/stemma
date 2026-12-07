@@ -33,6 +33,8 @@ const EXTRA_PATH = process.platform === 'darwin' ? ['/Library/TeX/texbin'] : []
 export interface TexContext {
   /** The absolute path of the workspace. */
   root: string
+  /** The window whose page asked for the build, which stops it on closing. */
+  owner?: number
   settings: Settings
   /** A folder of Stemma's own where builds keep their files. */
   buildBase: string
@@ -65,6 +67,8 @@ interface Build {
   id: number
   /** The workspace path of the document. */
   root: string
+  /** The window whose page the build reports to. */
+  owner: number | null
   child: ChildProcess | null
   stopped: boolean
   /** Whether the build under way was asked for by hand. */
@@ -122,6 +126,7 @@ export async function buildTex(file: string, context: TexContext, manual = true)
   const build: Build = {
     id,
     root: target.root,
+    owner: context.owner ?? null,
     child: null,
     stopped: false,
     manual,
@@ -163,6 +168,11 @@ export function stopTexBuild(absolute: string): void {
 
 export function stopAllTexBuilds(): void {
   for (const root of builds.keys()) stopTexBuild(root)
+}
+
+/** Stops the builds that the window `owner` asked for, whose page is gone. */
+export function stopTexBuildsOf(owner: number): void {
+  for (const [root, build] of [...builds]) if (build.owner === owner) stopTexBuild(root)
 }
 
 /** Stops the builds of documents in `folder` or a folder inside it. */

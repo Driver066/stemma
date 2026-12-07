@@ -22,6 +22,7 @@ import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
+import { resyncOwner } from '../editor/embeddedCode'
 import { CellEditor } from './CellEditor'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
@@ -148,9 +149,15 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const current = (): Notebook => ({ ...notebookRef.current!, cells: cellsRef.current })
 
   /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
+  const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const changeCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[], show = true): void => {
     cellsRef.current = change(cellsRef.current)
-    if (show) setCells(cellsRef.current)
+    if (show) {
+      setCells(cellsRef.current)
+      // Cells moved, added or deleted: pyright reads the code cells again, once the editors have caught up.
+      clearTimeout(resyncTimer.current)
+      resyncTimer.current = setTimeout(() => resyncOwner(currentPath()), 300)
+    }
     saverRef.current?.markChanged()
   }, [])
 
@@ -852,6 +859,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       }}
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}
+                      code={() => ({
+                        path: currentPath(),
+                        cellId: cell.id,
+                        cells: cellsRef.current
+                          .map(({ id, source, cell_type }, index) => ({ id, source, index, code: cell_type === 'code' }))
+                          .filter((value) => value.code)
+                      })}
                       onView={(view) => {
                         if (view) views.set(cell.id, view)
                         else views.delete(cell.id)

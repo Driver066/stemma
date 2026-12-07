@@ -7,6 +7,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Keys | Do |
 | --- | --- |
 | Cmd+N | New file |
+| Cmd+Shift+N | New window |
 | Cmd+O | Open a folder |
 | Cmd+P | Go to a file, search names and text |
 | Cmd+Shift+F | Search the text of all files |
@@ -53,6 +54,8 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+J | Show or hide the output panel |
 | Ctrl+\` | Show or hide the terminal |
 | Ctrl+Shift+\` | New terminal |
+| F12 or Cmd+click | Go to where a name in code is defined |
+| Cmd+Shift+Space | Show the parameters of the call being typed |
 
 The Run menu names F5 and F6 as the file in front does: Run File and Check Syntax for Python, Compile and Run and Check for Errors for C++, Run Code Block for a note, Build PDF for LaTeX.
 

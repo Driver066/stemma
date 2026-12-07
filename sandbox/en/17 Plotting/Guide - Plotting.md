@@ -84,4 +84,7 @@ Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, 
 
 When a note is exported to PDF, each plot block is printed as its picture, with what it draws and the values it uses below. Exported to LaTeX, it becomes a PNG beside the `.tex` file or a TikZ drawing: choose under Settings > LaTeX > Plots.
 
+9. Press **Mathematica** at the top right of a plot in [[Plotting sample]] and paste into Mathematica: the same plot, with its sliders as a `Manipulate`.
+10. File > Export to Mathematica Notebook writes [[Plotting sample]] as a `.nb` beside it, each plot an input cell.
+
 Try them in [[Plotting sample]].

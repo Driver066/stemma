@@ -18,6 +18,8 @@ interface Running {
   paused: boolean
   /** The folder it started in. */
   cwd: string
+  /** The window whose page shows it. */
+  owner: number | null
 }
 
 const terminals = new Map<number, Running>()
@@ -87,11 +89,13 @@ export interface TerminalOptions {
   cwd: string | null
   cols: number
   rows: number
+  /** The window whose page shows it, which ends it on closing. */
+  owner?: number
   send(event: TerminalEvent): void
 }
 
 /** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
-export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions): Promise<{ id: number; title: string }> {
+export async function createTerminal({ cwd, cols, rows, owner, send }: TerminalOptions): Promise<{ id: number; title: string }> {
   // Loaded when first needed, so that the app starts even if the module is missing.
   const pty = await import('node-pty')
   await allowSpawnHelper()
@@ -104,7 +108,7 @@ export async function createTerminal({ cwd, cols, rows, send }: TerminalOptions)
     cwd: cwd ?? os.homedir(),
     env: environment()
   })
-  const running: Running = { pty: process_, unacknowledged: 0, paused: false, cwd: cwd ?? os.homedir() }
+  const running: Running = { pty: process_, unacknowledged: 0, paused: false, cwd: cwd ?? os.homedir(), owner: owner ?? null }
   terminals.set(id, running)
 
   // Output is passed on in batches, so that a flood of it does not flood the page.
@@ -173,6 +177,13 @@ export function killTerminal(id: number): void {
 
 export function killAllTerminals(): void {
   for (const id of [...terminals.keys()]) killTerminal(id)
+}
+
+/** Ends the shells shown in the page of the window `owner`. */
+export function killTerminalsOf(owner: number): void {
+  for (const [id, terminal] of [...terminals]) {
+    if (terminal.owner === owner) killTerminal(id)
+  }
 }
 
 /** Ends the shells that were started in `folder` or a folder inside it. */

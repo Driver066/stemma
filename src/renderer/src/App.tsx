@@ -23,6 +23,7 @@ import type { FileTreeHandle } from './components/FileTree'
 import { SidebarResizer, useSidebarWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
+import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
@@ -47,6 +48,7 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
+import { exportNotebook } from './latex/exportNotebook'
 import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
@@ -434,6 +436,27 @@ export function App() {
     [switchFolder]
   )
   const openSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.openSandbox()), [switchFolder])
+  /** Opens a recent folder here, or in a window of its own, which leaves this one as it is. */
+  const openRecent = useCallback(
+    (path: string, newWindow = false) => {
+      if (newWindow) {
+        void window.stemma.workspace.openRecent(path, true).catch((error: unknown) => {
+          setNotice(t('sandbox.failed', { error: describeError(error) }))
+        })
+        return Promise.resolve()
+      }
+      return switchFolder(async () => (await window.stemma.workspace.openRecent(path)) ?? undefined)
+    },
+    [switchFolder]
+  )
+
+  // The menu's list of recent folders opens one in this window.
+  useEffect(() => window.stemma.workspace.onOpenRequest((path) => void openRecent(path)), [openRecent])
+
+  // The window's own title, which the system's window lists show.
+  useEffect(() => {
+    document.title = workspace ? `${workspace.name} — Stemma` : 'Stemma'
+  }, [workspace])
   const leaveSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.leaveSandbox()), [switchFolder])
 
   useEffect(() => {
@@ -457,6 +480,9 @@ export function App() {
           break
         case 'export-tex-build':
           void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
+          break
+        case 'export-notebook':
+          void exportNotebook(workspaceRef.current?.activeFile() ?? null)
           break
         case 'insert-template': {
           const path = workspaceRef.current?.activeFile() ?? null
@@ -747,6 +773,7 @@ export function App() {
           >
             {t('welcome.openSandbox')}
           </button>
+          <RecentFolders onOpen={(path, newWindow) => void openRecent(path, newWindow)} />
         </main>
       )}
       {workspace && (

@@ -3,6 +3,7 @@ import { DRAFT_IDS, DRAFT_LABELS, DRAFT_ORDER } from '../../../shared/drafts'
 import { calculatorDraft } from '../calculator/draft'
 import { chemistryDraft } from './chemistryDraft'
 import { codeDraft } from './codeDraft'
+import { plotDraft } from './plotDraft'
 import type { DraftTab } from './types'
 
 /**
@@ -10,6 +11,13 @@ import type { DraftTab } from './types'
  * each its key). A new draft is added here and to DRAFT_IDS.
  */
 const TABS: DraftTab[] = [
+  {
+    id: 'plot',
+    label: DRAFT_LABELS.plot,
+    icon: 'M2 13.5h12M2.5 14V2M3.5 11c2-6 3.5-7 5-3.5S12 9 13.5 4',
+    draft: plotDraft,
+    Page: lazy(() => import('./PlotDraftPage'))
+  },
   {
     id: 'calculator',
     label: DRAFT_LABELS.calculator,

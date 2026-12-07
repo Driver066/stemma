@@ -45,6 +45,7 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   // Files and the window
   { id: 'new-file', group: 'files', label: 'menu.newFile', keys: [['Mod', 'N']], where: 'app', menu: 0 },
+  { id: 'new-window', group: 'files', label: 'menu.newWindow', keys: [['Shift', 'Mod', 'N']], where: 'app', menu: 0 },
   { id: 'open-folder', group: 'files', label: 'menu.openFolder', keys: [['Mod', 'O']], where: 'app', menu: 0 },
   { id: 'quick-open', group: 'files', label: 'menu.goToFile', keys: [['Mod', 'P']], where: 'app', menu: 0 },
   { id: 'search-contents', group: 'files', label: 'menu.searchContents', keys: [['Shift', 'Mod', 'F']], where: 'app', menu: 0 },
@@ -104,6 +105,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'toggle-output', group: 'running', label: 'menu.toggleOutput', keys: [['Mod', 'J']], where: 'app', menu: 0 },
   { id: 'toggle-terminal', group: 'running', label: 'menu.toggleTerminal', keys: [['Ctrl', '`']], where: 'app', menu: 0 },
   { id: 'new-terminal', group: 'running', label: 'menu.newTerminal', keys: [['Ctrl', 'Shift', '`']], where: 'app', menu: 0 },
+  { id: 'go-to-definition', group: 'running', label: 'shortcuts.goToDefinition', keys: [['F12'], ['Mod', 'Click']], where: 'editor' },
+  { id: 'signature-help', group: 'running', label: 'shortcuts.signatureHelp', keys: [['Shift', 'Mod', 'Space']], where: 'editor' },
 
   // LaTeX
   { id: 'tex-build', group: 'latex', label: 'tex.build', keys: [['Mod', 'Enter']], where: 'editor' },

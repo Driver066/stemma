@@ -259,3 +259,18 @@ test('writes a slider once when both coordinates of the dragged point are it', a
     .poll(() => readFile('work.md'))
     .toBe('Plot\n\n```plot\nA = (a, a)\na = 2, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
 })
+
+test('copies a plot as Wolfram Language, and exports the note as a Mathematica notebook', async () => {
+  await openNote('# Homework\n\n```plot\ny = a\\sin x\na = 2\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  await expect(plot.locator('svg')).toHaveCount(1)
+  await plot.hover()
+  await plot.locator('.cm-plot-copy').click()
+  await expect(plot.locator('.cm-plot-copy')).toHaveText('Copied')
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  expect(copied).toContain('Plot[Evaluate[a*Sin[x]]')
+  expect(copied).toContain('{{a, 2}, 0, 10}')
+  await command('export-notebook')
+  await expect.poll(() => fs.readFile(path.join(workspace, 'work.nb'), 'utf8').catch(() => '')).toContain('Cell["Homework", "Section"]')
+  expect(await fs.readFile(path.join(workspace, 'work.nb'), 'utf8')).toContain('Manipulate[\\n  Show[')
+})

@@ -1,6 +1,6 @@
 # Scratchpad
 
-The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder.
+The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
 ## Opening it
 
@@ -31,6 +31,10 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 | Code | A notebook (`.ipynb`), or for a program a `.py`, `.cpp` or `.c` file |
 
 The draft stays after it is saved; clear it when you are done.
+
+## Plot
+
+Write the lines of a plot block, one thing to draw on each line, as in a note ([Plotting](10-plotting.md)): the picture follows below them, with its sliders, the points under the pointer, dragging and zooming. "Insert into note" puts it into the note in front as a `plot` block at the cursor, and **Mathematica** on the picture copies it as Wolfram Language.
 
 ## Calculator
 

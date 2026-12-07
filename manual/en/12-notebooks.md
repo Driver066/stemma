@@ -12,6 +12,10 @@
 - A cell that calls `input()` shows a box for the answer below it.
 - Output can be text, pictures, tables, HTML and Markdown.
 
+## Completion and errors
+
+Code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
+
 ## Kernels
 
 Click the kernel's name in the toolbar to give this notebook another installed kernel (written into the notebook), or another Python (remembered only on this computer).

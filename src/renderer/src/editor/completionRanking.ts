@@ -1,4 +1,4 @@
-import { CompletionContext, completionStatus, insertCompletionText, pickedCompletion, selectedCompletion, startCompletion } from '@codemirror/autocomplete'
+import { closeCompletion, CompletionContext, completionStatus, insertCompletionText, pickedCompletion, selectedCompletion, startCompletion } from '@codemirror/autocomplete'
 import type { Completion, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { Prec } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
@@ -301,7 +301,7 @@ export function rankedSource(source: CompletionSource, scope: string | ((context
         const state = view.state
         const head = state.selection.main.head
         const typed = state.sliceDoc(from, head)
-        if (completionStatus(state) !== 'active' || head < from || !/^[\w$]*$/.test(typed)) return
+        if (completionStatus(state) !== 'active' || head < from || !/^[\w$]*$/.test(typed) || !focused(view)) return
         void Promise.resolve(source(new CompletionContext(state, head, false, view))).then((result) => {
           // Only the server's own answer replaces its list: the editor's own suggestions stand in when it is slow.
           if (!result || !serverResults.has(result) || result.from !== from || view.state.doc !== state.doc) return
@@ -379,7 +379,12 @@ function acceptShown(view: EditorView): boolean {
   return true
 }
 
-/** Remembers what each pick was typed after, and which suggestion is shown. */
+/** Whether the editor holds the focus within its window; a window in the background still counts. */
+function focused(view: EditorView): boolean {
+  return view.root.activeElement === view.contentDOM
+}
+
+/** Remembers what each pick was typed after, and which suggestion is shown, and closes a list that opens in an editor left meanwhile. */
 const tracker = ViewPlugin.fromClass(
   class {
     constructor(readonly view: EditorView) {}
@@ -392,6 +397,14 @@ const tracker = ViewPlugin.fromClass(
         const pos = tr.startState.selection.main.head
         const from = Math.min(pos, starts.get(picked) ?? nameStart(tr.startState, pos, picked.label))
         rememberPick(scope, tr.startState.sliceDoc(from, pos), nameOf(picked))
+      }
+      // A list that arrives after the editor was left (Shift+Enter ran the cell and moved on)
+      // would stay open over the next cell; blur only closes one already shown.
+      if (completionStatus(update.state) === 'active' && completionStatus(update.startState) !== 'active' && !focused(update.view)) {
+        const view = update.view
+        setTimeout(() => {
+          if (!focused(view)) closeCompletion(view)
+        })
       }
       const selected = selectedCompletion(update.state)
       if (selected) shown.set(update.view, selected)

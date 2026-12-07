@@ -257,6 +257,8 @@ export async function findTools(settings: Settings): Promise<RunTools> {
 export interface RunContext {
   /** The absolute path of the workspace. */
   root: string
+  /** The window that started it: each window has one run at a time. */
+  owner?: number
   /** The absolute path of a file of the workspace that exists. */
   resolve(relPath: string): Promise<string>
   settings: Settings
@@ -275,6 +277,8 @@ interface ActiveRun {
   id: number
   /** The workspace it was started in. */
   root: string
+  /** The window that started it. */
+  owner: number | null
   child: ChildProcess | null
   stopped: boolean
   /** Stops the run and resolves when it is over. */
@@ -282,7 +286,8 @@ interface ActiveRun {
 }
 
 let nextId = 1
-let active: ActiveRun | null = null
+/** The run of each window, by the window's id, or by null for a run without one. */
+const active = new Map<number | null, ActiveRun>()
 
 /**
  * Ends a process and everything it started. Called until the step's output
@@ -337,13 +342,15 @@ export function startRun(request: RunRequest, context: RunContext): Promise<numb
 }
 
 async function begin(request: RunRequest, context: RunContext): Promise<number> {
-  await active?.stop()
+  const owner = context.owner ?? null
+  await active.get(owner)?.stop()
   const id = nextId++
   let over: () => void = () => undefined
   const done = new Promise<void>((resolve) => (over = resolve))
   const run: ActiveRun = {
     id,
     root: context.root,
+    owner,
     child: null,
     stopped: false,
     stop: () => {
@@ -352,30 +359,39 @@ async function begin(request: RunRequest, context: RunContext): Promise<number> 
       return done
     }
   }
-  active = run
+  active.set(owner, run)
   void execute(run, request, context).finally(() => {
-    if (active === run) active = null
+    if (active.get(owner) === run) active.delete(owner)
     over()
   })
   return id
 }
 
+function runWithId(id: number): ActiveRun | undefined {
+  return [...active.values()].find((run) => run.id === id)
+}
+
 export function stopRun(id: number): void {
-  if (active?.id === id) void active.stop()
+  void runWithId(id)?.stop()
 }
 
 export function stopAllRuns(): void {
-  void active?.stop()
+  for (const run of active.values()) void run.stop()
 }
 
-/** Stops the run started in the workspace at `root`, if it is the one running. */
+/** Stops the runs started in the workspace at `root`. */
 export function stopRunsIn(root: string): void {
-  if (active?.root === root) void active.stop()
+  for (const run of active.values()) if (run.root === root) void run.stop()
+}
+
+/** Stops the run that the window `owner` started, if it still runs. */
+export function stopRunsOf(owner: number): void {
+  void active.get(owner)?.stop()
 }
 
 /** Sends text to what the running program reads. Null ends its input. */
 export function sendInput(id: number, text: string | null): void {
-  const stdin = active?.id === id ? active.child?.stdin : null
+  const stdin = runWithId(id)?.child?.stdin
   if (!stdin || stdin.destroyed) return
   if (text === null) stdin.end()
   else stdin.write(text)

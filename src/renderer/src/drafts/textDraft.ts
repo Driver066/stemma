@@ -23,6 +23,14 @@ export function textDraft(id: string, toFile: (text: string) => DraftFile | Prom
     else localStorage.removeItem(key)
     for (const listener of [...listeners]) listener()
   }
+  // The scratchpad is the same in every window: a change made in another shows here too.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== key && event.key !== null) return
+    const next = localStorage.getItem(key) ?? ''
+    if (next === text) return
+    text = next
+    for (const listener of [...listeners]) listener()
+  })
   return {
     text: () => text,
     setText: set,

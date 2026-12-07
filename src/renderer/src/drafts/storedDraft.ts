@@ -86,6 +86,20 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
       notify()
     })
 
+  // The scratchpad is the same in every window: what another window keeps shows here too,
+  // unless this window has a change of its own still to write, which then wins.
+  window.stemma.drafts.onChange((changed, text) => {
+    if (changed !== id || timer !== null || written !== version) return
+    try {
+      value = text ? options.parse(text) : options.empty
+    } catch (error) {
+      console.error(`Could not read the ${id} draft:`, error)
+      return
+    }
+    isLoaded = true
+    notify()
+  })
+
   let catchUp: (() => Promise<void>) | null = null
 
   /** Writes what is not written yet; false when the page could not give what it was about to set. */

@@ -308,6 +308,13 @@ function EditorSettings() {
             onChange={(codeCompletion) => void updateSettings({ codeCompletion })}
           />
         </Setting>
+        <Setting label={t('settings.autoImport')} hint={t('settings.autoImport.hint')}>
+          <Switch
+            label={t('settings.autoImport')}
+            checked={settings.autoImport}
+            onChange={(autoImport) => void updateSettings({ autoImport })}
+          />
+        </Setting>
         <Setting label={t('settings.libraryCompletion')} hint={t('settings.libraryCompletion.hint')} stacked>
           <ServerStatus />
         </Setting>

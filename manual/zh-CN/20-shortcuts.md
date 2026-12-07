@@ -7,6 +7,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | 快捷键 | 作用 |
 | --- | --- |
 | Cmd+N | 新建文件 |
+| Cmd+Shift+N | 新建窗口 |
 | Cmd+O | 打开文件夹 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
 | Cmd+Shift+F | 只搜所有文件的内容 |
@@ -53,6 +54,8 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+J | 显示或隐藏输出面板 |
 | Ctrl+\` | 显示或隐藏终端 |
 | Ctrl+Shift+\` | 新建终端 |
+| F12 或 Cmd+点击 | 跳到代码里名字的定义 |
+| Cmd+Shift+Space | 显示正在写的调用的参数 |
 
 「运行」菜单里 F5 和 F6 的名字跟着当前文件变：Python 是「运行文件」「检查语法」，C++ 是「编译并运行」「检查错误」，笔记是「运行这个代码块」，LaTeX 是「编译 PDF」。
 
