@@ -98,5 +98,8 @@ describe("IPython's own lines", () => {
     expect([...magicLines(['total = 1 + \\', '    % 2'])]).toEqual([])
     expect([...magicLines(['text = """', '!not a command', '"""', '%time x'])]).toEqual([3])
     expect([...magicLines(["s = ')' # (", '%who'])]).toEqual([1])
+    // A cell in another language is left out whole; one timed is still Python.
+    expect([...magicLines(['%%bash', 'echo "hello (', 'ls'])]).toEqual([0, 1, 2])
+    expect([...magicLines(['', '%%time', 'x = 1', '%who'])]).toEqual([1, 3])
   })
 })

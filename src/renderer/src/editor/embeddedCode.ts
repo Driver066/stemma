@@ -155,6 +155,9 @@ export interface NotebookCode {
 /** IPython's own lines, as `%matplotlib inline` or `!pip install`, which are not Python. */
 const MAGIC = /^\s*[%!]/
 
+/** Cell magics whose cell is still Python, as `%%time`. */
+const PYTHON_CELL_MAGICS = new Set(['time', 'timeit', 'capture', 'prun', 'python', 'python3'])
+
 /**
  * The lines of a cell that are IPython's own: those starting with `%` or
  * `!` where a statement starts, and not inside brackets, after a
@@ -162,6 +165,14 @@ const MAGIC = /^\s*[%!]/
  */
 export function magicLines(lines: readonly string[]): Set<number> {
   const found = new Set<number>()
+  // A cell magic in another language, as `%%bash`, makes the whole cell not Python.
+  const first = lines.findIndex((line) => line.trim() !== '')
+  const cellMagic = first < 0 ? null : /^\s*%%(\w+)/.exec(lines[first])
+  if (cellMagic) {
+    if (!PYTHON_CELL_MAGICS.has(cellMagic[1])) return new Set(lines.map((_line, index) => index))
+    found.add(first)
+    return new Set([...found, ...[...magicLines(lines.slice(first + 1))].map((index) => index + first + 1)])
+  }
   let depth = 0
   let triple: string | null = null
   let continued = false
@@ -257,6 +268,8 @@ interface OpenFile {
 
 /** The hidden files each server has been told about. A new server has been told of none. */
 const openFiles = new WeakMap<LSPClient, Map<string, OpenFile>>()
+/** The server each hidden file was last opened on, to close it there. */
+const openedBy = new Map<string, LSPClient>()
 
 /** Tells the server what the hidden file holds now. */
 function sync(client: LSPClient, embedded: Embedded, uri: string): void {
@@ -265,6 +278,7 @@ function sync(client: LSPClient, embedded: Embedded, uri: string): void {
   const file = files.get(uri)
   if (!file) {
     files.set(uri, { version: 1, text: embedded.text })
+    openedBy.set(uri, client)
     client.notification('textDocument/didOpen', {
       textDocument: { uri, languageId: embedded.languageId, version: 1, text: embedded.text }
     })
@@ -306,8 +320,18 @@ export function isHidden(uri: string): boolean {
 export function forgetView(view: EditorView): void {
   for (const [uri, views] of viewsOf) {
     views.delete(view)
-    if (views.size === 0) viewsOf.delete(uri)
+    if (views.size === 0) release(uri)
   }
+}
+
+/** Closes a hidden file that no editor shows any more, on its server and here. */
+function release(uri: string): void {
+  viewsOf.delete(uri)
+  const client = openedBy.get(uri)
+  openedBy.delete(uri)
+  if (!client) return
+  openFiles.get(client)?.delete(uri)
+  if (client.connected) client.notification('textDocument/didClose', { textDocument: { uri } })
 }
 
 /** The version of the hidden file at `uri` that the server has, for telling stale answers. */
@@ -395,7 +419,7 @@ export function connectAll(view: EditorView): boolean {
     const layout = layouts.get(view)
     if (!layout || found.has(layout.path)) continue
     layouts.delete(view)
-    if (layouts.size === 0) viewsOf.delete(uri)
+    if (layouts.size === 0) release(uri)
     dropped = true
   }
   return dropped
