@@ -96,13 +96,13 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
   return <div className="draft-code-editor" ref={host} />
 }
 
-const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeDraftPage(_props, ref) {
+const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeDraftPage({ root }, ref) {
   useLocale()
   const [state, setState] = useState<CodeDraftState>(codeDraft.get)
   /** What this page last set: anything else came from the bar, which cleared the draft. */
   const mine = useRef<CodeDraftState>(codeDraft.get())
+  /** The draft as it is now: typing changes it without drawing the page again, so `state` can be behind. */
   const stateRef = useRef(state)
-  stateRef.current = state
   const [generation, setGeneration] = useState(0)
   const [running, setRunning] = useState<Readonly<Record<string, RunState>>>({})
   const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
@@ -166,9 +166,17 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     return codeDraft.subscribe(follow)
   }, [])
 
+  // The kernel runs in the folder that was open when it started: another folder starts it over.
+  const startedIn = useRef(root)
+  useEffect(() => {
+    if (startedIn.current === root) return
+    startedIn.current = root
+    if (kernel.started) stopKernel()
+  }, [root])
+
   // "Run again" in the output panel takes the code as it is then.
   useEffect(() => {
-    bindDraftCode(() => ({ language: stateRef.current.language, code: stateRef.current.code }))
+    bindDraftCode(() => ({ language: codeDraft.get().language, code: codeDraft.get().code }))
     return () => bindDraftCode(null)
   }, [])
 
@@ -366,7 +374,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   const output = useOutput()
   const codeRunning = output.run?.running === true && output.run.request.source.kind === 'draft'
   const runCode = (): void => {
-    const { code, language } = stateRef.current
+    const { code, language } = codeDraft.get()
     if (!code.trim()) return
     void startRun({ language, action: 'run', source: { kind: 'draft', code } })
   }

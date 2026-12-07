@@ -5679,6 +5679,10 @@ button.link-preview-title:hover { color: var(--accent); }
   border-top-left-radius: 8px;
 }
 
+.drafts[hidden] {
+  display: none;
+}
+
 .drafts-header {
   flex: none;
   display: flex;

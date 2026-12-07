@@ -6,7 +6,7 @@ import { ElectronToolbar } from '../chemistry/ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from '../chemistry/electronLayer'
 import type { HotkeyLayer } from '../chemistry/hotkeyLayer'
 import { show3d } from '../chemistry/viewer3d'
-import { editDocument } from '../editor/registry'
+import { addSaver, editDocument } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
@@ -103,6 +103,20 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
         if (pending.current !== null) clearTimeout(pending.current)
         pending.current = null
         load(ketcher)
+      }),
+    []
+  )
+
+  // Before the window closes, the drawing of the last moment is kept too.
+  useEffect(
+    () =>
+      addSaver(async () => {
+        if (pending.current !== null) {
+          clearTimeout(pending.current)
+          await keep()
+        }
+        await chemistryDraft.flush()
+        return []
       }),
     []
   )

@@ -60,6 +60,11 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
   await expect(bar().getByRole('tab', { name: 'Code Draft' })).toHaveAttribute('data-filled', 'true')
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(page.locator('.output-panel .output-body')).toContainText('42', { timeout: 20_000 })
+  // Run again, after the output panel has drawn the page again, runs the whole code still.
+  await expect(bar().locator('.draft-text-button[data-primary]')).toBeEnabled({ timeout: 20_000 })
+  await bar().locator('.draft-text-button[data-primary]').click()
+  await expect(page.locator('.output-panel .output-body')).toContainText('42', { timeout: 20_000 })
+  await expect(page.locator('.output-panel .output-body')).not.toContainText('Error')
 
   // After a restart the bar is open on the draft, as it was.
   await page.waitForTimeout(800)
@@ -88,11 +93,11 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
 
   // Its menu item, and its key, hides the bar when its tab is in front, and shows it again.
   await menu('Code Draft')
-  await expect(bar()).toHaveCount(0)
+  await expect(bar()).toBeHidden()
   await menu('Code Draft')
   await expect(bar()).toBeVisible()
   await menu('Toggle Scratchpad')
-  await expect(bar()).toHaveCount(0)
+  await expect(bar()).toBeHidden()
 })
 
 test('runs Python cells in a kernel started in the open folder', async () => {
@@ -109,6 +114,15 @@ test('runs Python cells in a kernel started in the open folder', async () => {
   await page.keyboard.type('x')
   await page.keyboard.press('Shift+Enter')
   await expect(bar().locator('.nb-cell').nth(1).locator('.nb-outputs')).toContainText('42', { timeout: 30_000 })
+  // Hiding the bar keeps the kernel and what it holds.
+  await page.getByRole('button', { name: 'Hide scratchpad' }).click()
+  await expect(bar()).toBeHidden()
+  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  const third = bar().locator('.nb-cell').nth(2)
+  await third.locator('.cm-content').click()
+  await page.keyboard.type('x + 1')
+  await page.keyboard.press('Shift+Enter')
+  await expect(third.locator('.nb-outputs')).toContainText('43', { timeout: 30_000 })
 })
 
 test('draws a structure that stays as a draft and goes into a note', async () => {

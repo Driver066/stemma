@@ -113,6 +113,9 @@ function SaveButton({ draft }: { draft: Draft }) {
 }
 
 interface Props {
+  /** Hidden, but kept with all its pages. */
+  hidden: boolean
+  root: string
   width: number
   tab: DraftId
   onSelect(tab: DraftId): void
@@ -127,7 +130,7 @@ interface Props {
  * is made the first time its tab shows and kept while others show, so that
  * nothing in it, such as a running kernel, is lost.
  */
-export function DraftBar({ width, tab, onSelect, onClose, activePath, focusRequest }: Props) {
+export function DraftBar({ hidden, root, width, tab, onSelect, onClose, activePath, focusRequest }: Props) {
   useLocale()
   const current = DRAFT_TABS.find(({ id }) => id === tab) ?? DRAFT_TABS[0]
   const [made, setMade] = useState<ReadonlySet<DraftId>>(() => new Set([current.id]))
@@ -150,7 +153,7 @@ export function DraftBar({ width, tab, onSelect, onClose, activePath, focusReque
   }, [focusRequest])
 
   return (
-    <aside className="drafts" style={{ width }} aria-label={t('drafts.title')}>
+    <aside className="drafts" style={{ width }} hidden={hidden} aria-label={t('drafts.title')}>
       <div className="drafts-header">
         <div className="sidebar-tabs drafts-tabs" role="tablist" aria-label={t('drafts.tabs')}>
           {DRAFT_TABS.map((each) => (
@@ -174,8 +177,9 @@ export function DraftBar({ width, tab, onSelect, onClose, activePath, focusReque
                 if (handle) handles.set(id, handle)
                 else handles.delete(id)
               }}
-              active={id === current.id}
+              active={!hidden && id === current.id}
               activePath={activePath}
+              root={root}
             />
           </Suspense>
         </div>

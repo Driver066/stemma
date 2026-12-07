@@ -40,6 +40,8 @@ export interface DraftPageProps {
   active: boolean
   /** The file in front in the tab area, to put things into, if any. */
   activePath: string | null
+  /** The open folder, which can change while the page stays. */
+  root: string
 }
 
 /** What the bar asks of a page. */

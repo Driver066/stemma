@@ -250,6 +250,10 @@ export function App() {
     localStorage.setItem(DRAFT_TAB_KEY, tab)
   }, [])
   const [draftFocus, setDraftFocus] = useState(0)
+  const [draftsShown, setDraftsShown] = useState(draftsVisible)
+  useEffect(() => {
+    if (draftsVisible) setDraftsShown(true)
+  }, [draftsVisible])
   const draftsRef = useRef({ visible: draftsVisible, tab: draftTab })
   draftsRef.current = { visible: draftsVisible, tab: draftTab }
   const [draftsWidth, setDraftsWidth] = useSidebarWidth(DRAFTS_WIDTH_KEY + draftTab, DEFAULT_DRAFTS_WIDTH[draftTab])
@@ -781,10 +785,13 @@ export function App() {
             />
             <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
           </main>
-          {draftsVisible && DRAFT_TABS.length > 0 && (
+          {draftsVisible && <SidebarResizer width={draftsWidth} onChange={setDraftsWidth} side="right" usual={DEFAULT_DRAFTS_WIDTH[draftTab]} />}
+          {/* Once shown, it stays while hidden, so that a notebook's kernel and a drawing's undo survive. */}
+          {(draftsVisible || draftsShown) && DRAFT_TABS.length > 0 && (
             <>
-              <SidebarResizer width={draftsWidth} onChange={setDraftsWidth} side="right" usual={DEFAULT_DRAFTS_WIDTH[draftTab]} />
               <DraftBar
+                hidden={!draftsVisible}
+                root={workspace.root}
                 width={draftsWidth}
                 tab={draftTab}
                 onSelect={showDraftTab}
