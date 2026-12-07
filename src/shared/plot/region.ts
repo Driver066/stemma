@@ -53,11 +53,7 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
    * so that a narrow region is seen too: the region must be beside it, as it is not for y > 0 with y < 0; and for an
    * edge that is part of the region, so must what is not, as it is not where (x - 1)^2 \ge 0 is 0, inside the region.
    */
-  const onBoundary = (env: Env, strict: boolean, difference: (env: Env) => number): boolean => {
-    const [x0, y0] = [env.x as number, env.y as number]
-    // On the edge itself, not on a chord of it, which can be inside.
-    const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
-    onEdge(difference, env, h, h)
+  const onBoundary = (env: Env, strict: boolean): boolean => {
     const [x, y] = [env.x as number, env.y as number]
     const size = Math.max(1, Math.abs(x), Math.abs(y))
     let within = false
@@ -71,8 +67,8 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
       }
       if (within && (strict || without)) break
     }
-    env.x = x0
-    env.y = y0
+    env.x = x
+    env.y = y
     return within && (strict || without)
   }
   const edges = pairs.map((pair, index): Edge => {
@@ -82,16 +78,26 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
     return {
       difference,
       strict,
-      others: (env) =>
-        others.every((other) => {
-          const [a, b] = [other.a(env), other.b(env)]
-          // A little room, so that an edge reaching another one is drawn to it.
-          const room = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
-          const on = Math.abs(a - b) <= room
-          // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
-          if (!strict && on && isStrict(other.relation)) return false
-          return holds(a, LOOSE[other.relation], b) || on
-        }) && onBoundary(env, strict, difference)
+      others: (env) => {
+        // Asked on the edge itself, not on a chord of it or the middle of a cell, which can be off it: the drawing,
+        // the pointer and the choice of view all ask here.
+        const [x0, y0] = [env.x as number, env.y as number]
+        const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
+        onEdge(difference, env, h, h)
+        const holdsHere =
+          others.every((other) => {
+            const [a, b] = [other.a(env), other.b(env)]
+            // A little room, so that an edge reaching another one is drawn to it.
+            const room = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+            const on = Math.abs(a - b) <= room
+            // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
+            if (!strict && on && isStrict(other.relation)) return false
+            return holds(a, LOOSE[other.relation], b) || on
+          }) && onBoundary(env, strict)
+        env.x = x0
+        env.y = y0
+        return holdsHere
+      }
     }
   })
   return { inside, edges }

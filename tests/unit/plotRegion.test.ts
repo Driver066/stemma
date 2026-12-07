@@ -73,6 +73,11 @@ describe('regions', () => {
     const scene = buildScene(readPlot('x^2 + y^2 \\le 4'))
     expect(scene.view.x0).toBeGreaterThan(-4)
     expect(scene.view.x1).toBeLessThan(4)
+    // An equal condition repeated keeps the vertex of the parabola in view.
+    const one = buildScene(readPlot('y \\le x^2')).view
+    const two = buildScene(readPlot('y \\le x^2, \\quad 2y \\le 2x^2')).view
+    expect(two.y0).toBeLessThanOrEqual(0)
+    expect([two.y0, two.y1]).toEqual([expect.closeTo(one.y0, 1), expect.closeTo(one.y1, 1)])
   })
 })
 
