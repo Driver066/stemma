@@ -147,7 +147,13 @@ function EntryRow(props: {
       <div className="calc-entry-result">
         <button type="button" className="calc-entry-value" title={t('calc.useResult')} onClick={props.onUse}>
           = {number.shown}
-          {exact && <span className="calc-entry-exact"> = {exact.shown}</span>}
+          {entry.degrees && '°'}
+          {exact && (
+            <span className="calc-entry-exact">
+              {' '}= {exact.shown}
+              {entry.degrees && '°'}
+            </span>
+          )}
         </button>
         <span className="calc-entry-actions">
           <button type="button" className="icon-button" title={t('calc.insert')} aria-label={t('calc.insert')} onClick={props.onInsert}>
@@ -199,7 +205,9 @@ export const CalculatorPanel = forwardRef<CalculatorHandle, CalculatorProps>(fun
     try {
       const outcome = calculate(state.input, context)
       const exact = exactForm(outcome.value, outcome.exact)
-      return { text: `= ${formatNumber(outcome.value).shown}${exact ? ` = ${exact.shown}` : ''}`, latex: outcome.latex, constants: outcome.constants }
+      const unit = outcome.degrees ? '°' : ''
+      const text = `= ${formatNumber(outcome.value).shown}${unit}${exact ? ` = ${exact.shown}${unit}` : ''}`
+      return { text, latex: outcome.latex, constants: outcome.constants }
     } catch {
       return null
     }

@@ -305,3 +305,22 @@ describe('cases the third review found', () => {
     expect(calculate('2(3/4)', context()).latex).toBe('2 \\cdot \\frac{3}{4}')
   })
 })
+
+describe('cases the fourth review found', () => {
+  it('rounds without overflowing on the way', () => {
+    expect(value('round(1e308, 2)')).toBe(1e308)
+    expect(value('round(1, 309)')).toBe(1)
+    expect(value('round(1234, -2)')).toBe(1200)
+  })
+
+  it('writes the result of an inverse function in degrees as an angle', () => {
+    const latex = (input: string, given = context()): string => equationLatex(calculate(input, given))
+    expect(latex('asin(1)')).toBe('\\arcsin\\left(1\\right) = 90^\\circ')
+    expect(latex('2acos(0)')).toBe('2\\arccos\\left(0\\right) = 180^\\circ')
+    expect(latex('atan2(1, 1)')).toBe('\\operatorname{atan2}\\left(1, 1\\right) = 45^\\circ')
+    expect(latex('sin(asin(0.5))')).toBe('\\sin\\left(\\arcsin\\left(0.5\\right)\\right) = 0.5')
+    expect(latex('30°')).toBe('30^\\circ')
+    expect(latex('asin(1)', context('rad'))).toBe('\\arcsin\\left(1\\right) = \\frac{\\pi}{2}')
+    expect(calculate('asin(1)/asin(1)', context()).degrees).toBe(false)
+  })
+})

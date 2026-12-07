@@ -23,6 +23,8 @@ export interface Entry {
   assigns?: string
   /** Names of the constants it used. */
   constants: string[]
+  /** Whether the result is an angle in degrees. */
+  degrees?: boolean
 }
 
 export interface CalculatorState {
@@ -107,7 +109,8 @@ export function run(input: string): Outcome {
     exact: outcome.exact,
     latex: equationLatex(outcome),
     assigns: outcome.assigns,
-    constants: outcome.constants.map((constant) => constant.name)
+    constants: outcome.constants.map((constant) => constant.name),
+    degrees: outcome.degrees
   }
   const variables = outcome.assigns
     ? { ...state.variables, [outcome.assigns]: { value: outcome.value, exact: outcome.exact } }

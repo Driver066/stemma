@@ -553,6 +553,8 @@ export interface Outcome {
   latex: string
   /** Whether `latex` writes Ans rounded, so that it is only near the result. */
   approximate?: boolean
+  /** Whether the result is an angle in degrees, as that of asin(1) is in degree mode. */
+  degrees?: boolean
 }
 
 const INTEGER = (value: number): boolean => Number.isInteger(value)
@@ -765,6 +767,9 @@ class Evaluator {
         const digits = args.length === 2 ? y : 0
         wholeArguments(fn, digits)
         const scale = 10 ** digits
+        // To more places than the number has, it stays as it is; to fewer than it has whole digits, it is 0.
+        if (scale === 0) return 0
+        if (!Number.isFinite(scale) || !Number.isFinite(x * scale)) return x
         return Math.round(x * scale) / scale
       }
       case 'sign':
@@ -881,7 +886,8 @@ export function calculate(input: string, context: Context): Outcome {
     constants: [...evaluator.constants],
     shown: (statement.assigns ? `${statement.assigns} = ` : '') + show(statement.expression),
     latex: (statement.assigns ? `${nameLatex(statement.assigns)} = ` : '') + latex,
-    approximate: roundsAns(statement.expression, context)
+    approximate: roundsAns(statement.expression, context),
+    degrees: context.angle === 'deg' && givesDegrees(statement.expression)
   }
 }
 
@@ -1008,7 +1014,38 @@ function hasDegrees(node: Node): boolean {
     case 'binary':
       return hasDegrees(node.left) || hasDegrees(node.right)
     case 'call':
-      return node.args.some(hasDegrees)
+      // An inverse function gives an angle in the calculator's unit already.
+      return FUNCTIONS[node.fn]?.angle === 'out' || node.args.some(hasDegrees)
+    default:
+      return false
+  }
+}
+
+/**
+ * Whether what `node` works out is an angle in degrees, in degree mode: as
+ * asin(1) is 90°, 2 asin(1) is 180°, and 30° is.
+ */
+function givesDegrees(node: Node): boolean {
+  switch (node.kind) {
+    case 'call':
+      return FUNCTIONS[node.fn]?.angle === 'out'
+    case 'postfix':
+      return node.op === '°' || (node.op === '%' && givesDegrees(node.operand))
+    case 'negate':
+      return givesDegrees(node.operand)
+    case 'binary':
+      switch (node.op) {
+        case '+':
+        case '-':
+          return givesDegrees(node.left) || givesDegrees(node.right)
+        case '*':
+          return givesDegrees(node.left) !== givesDegrees(node.right)
+        case '/':
+        case 'mod':
+          return givesDegrees(node.left) && !givesDegrees(node.right)
+        default:
+          return false
+      }
     default:
       return false
   }
@@ -1211,8 +1248,12 @@ export function exactForm(value: number, exact: boolean): ExactForm | null {
  * `x = 3`.
  */
 export function equationLatex(outcome: Outcome): string {
-  const number = formatNumber(outcome.value)
-  const exact = exactForm(outcome.value, outcome.exact)
+  // An angle in degrees says so: \arcsin(1) = 90°, not 90.
+  const unit = outcome.degrees ? '^\\circ' : ''
+  const plain = formatNumber(outcome.value)
+  const number = { ...plain, latex: plain.latex + unit }
+  const found = exactForm(outcome.value, outcome.exact)
+  const exact = found && { ...found, latex: found.latex + unit }
   const body = outcome.assigns ? outcome.latex.slice(outcome.latex.indexOf(' = ') + 3) : outcome.latex
   if (body === number.latex) return outcome.latex
   // A fraction or a multiple of π says it exactly; otherwise the number, rounded or not.
