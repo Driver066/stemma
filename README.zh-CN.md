@@ -143,12 +143,21 @@ Jupyter notebook 按单元格打开，在你自己的 Python 的内核里运行�
 | 系统 | 下载 |
 | --- | --- |
 | macOS（Apple 芯片） | [最新版本](https://github.com/Driver066/stemma/releases/latest) 里的 `Stemma-<版本>-arm64.dmg` |
-| Windows | [最新版本](https://github.com/Driver066/stemma/releases/latest) 里的 `Stemma Setup <版本>.exe` |
+| Windows | [最新版本](https://github.com/Driver066/stemma/releases/latest) 里的 `Stemma.Setup.<版本>.exe` |
+| Linux（x64），大多数发行版 | [最新版本](https://github.com/Driver066/stemma/releases/latest) 里的 `Stemma-<版本>-x86_64.AppImage` |
+| Linux（x64），Debian 和 Ubuntu | [最新版本](https://github.com/Driver066/stemma/releases/latest) 里的 `stemma_<版本>_amd64.deb` |
 
 Stemma 暂时没有经过注册开发者签名，所以第一次打开时系统会先问一下：
 
 - **macOS：** 把 Stemma 拖进“应用程序”再打开。系统提示无法验证这个应用时，打开 **系统设置 > 隐私与安全性**，往下找到关于 Stemma 的提示，点 **仍要打开**。也可以在终端里运行 `xattr -dr com.apple.quarantine /Applications/Stemma.app`。
 - **Windows：** SmartScreen 提示“已保护你的电脑”时，点 **更多信息**，再点 **仍要运行**。
+
+Linux 上不会弹提示，不过两种下载的打开方式不同：
+
+- **AppImage：** 先用 `chmod +x Stemma-*.AppImage`（或在文件管理器的「属性 > 权限」里）允许它运行，再打开。它需要 FUSE 2：打不开的话运行 `sudo apt install libfuse2t64`（Ubuntu 22.04 和 Debian 12 上是 `libfuse2`）。
+- **.deb：** `sudo apt install ./stemma_<版本>_amd64.deb` 安装，应用菜单里会出现 Stemma。更新时同样装新版本的 .deb。
+
+Linux 版需要 glibc 2.35 或更新：Ubuntu 22.04、Debian 12、Fedora 36 及以后。
 
 ## 上手
 
@@ -163,8 +172,10 @@ Stemma 暂时没有经过注册开发者签名，所以第一次打开时系统�
 | 运行 Python 并有补全 | Python 3。在「设置 > 运行」里选用哪一个，conda 和虚拟环境都可以。 |
 | 符号计算和精确的逐步核对 | [SymPy](https://www.sympy.org)：`python -m pip install sympy` |
 | 运行 Jupyter notebook | `python -m pip install ipykernel` |
-| 运行 C 和 C++ 并补全 | 编译器和 clangd。Mac 上运行 `xcode-select --install`；Windows 上装 [LLVM](https://llvm.org) 或 MinGW。 |
-| 编译 LaTeX | [Tectonic](https://tectonic-typesetting.github.io)，或者带 latexmk 的 TeX 发行版，比如 MacTeX、MiKTeX |
+| 运行 C 和 C++ 并补全 | 编译器和 clangd。Mac 上运行 `xcode-select --install`；Windows 上装 [LLVM](https://llvm.org) 或 MinGW；Debian 或 Ubuntu 上运行 `sudo apt install build-essential clangd`。 |
+| 编译 LaTeX | [Tectonic](https://tectonic-typesetting.github.io)，或者带 latexmk 的 TeX 发行版，比如 MacTeX、MiKTeX、TeX Live（Debian 或 Ubuntu 上：`sudo apt install latexmk texlive-latex-recommended texlive-xetex`） |
+
+较新的 Linux 发行版不让 `pip install` 装进系统自带的 Python。可以用虚拟环境（在文件夹里运行 `python3 -m venv .venv`，「设置 > 运行」会列出它）、conda，或者发行版自己的包，比如 `sudo apt install python3-sympy python3-ipykernel`。
 
 ## 现状
 

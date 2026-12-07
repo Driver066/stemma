@@ -517,10 +517,22 @@ export function PdfPanel(props: ViewerProps) {
   useEffect(() => {
     const element = container.current
     if (!element) return
+    /** Where the pages were last scrolled to while the tab was in front. */
+    let shown = { top: 0, left: 0 }
+    const onScroll = (): void => {
+      if (element.isConnected && element.clientWidth > 0) shown = { top: element.scrollTop, left: element.scrollLeft }
+    }
+    element.addEventListener('scroll', onScroll, { passive: true })
     const observer = new ResizeObserver(() => {
       const viewer = viewerRef.current
       // A hidden tab has no width; fitting the pages to it gives a negative scale.
       if (element.clientWidth === 0) return
+      // A tab behind another one is taken out of the page, which loses its
+      // scroll: back at the top, while the toolbar still shows the page it was on.
+      if (element.scrollTop === 0 && element.scrollLeft === 0 && (shown.top > 0 || shown.left > 0)) {
+        element.scrollTop = shown.top
+        element.scrollLeft = shown.left
+      }
       if (viewer && ['page-width', 'page-fit', 'auto'].includes(viewer.currentScaleValue)) {
         viewer.currentScaleValue = viewer.currentScaleValue
       }
@@ -532,7 +544,10 @@ export function PdfPanel(props: ViewerProps) {
       }
     })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      element.removeEventListener('scroll', onScroll)
+    }
   }, [])
 
   const find = (type: '' | 'again', findPrevious = false, text = query): void => {

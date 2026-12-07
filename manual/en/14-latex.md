@@ -4,7 +4,7 @@
 
 Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. The PDF opens in a split to the right; after that every save builds it again, and the PDF stays where it was.
 
-- LaTeX must be installed: latexmk (which comes with MacTeX and TeX Live) or Tectonic (`brew install tectonic`). Choose which under Settings > LaTeX.
+- LaTeX must be installed: latexmk (which comes with MacTeX and TeX Live; on Debian or Ubuntu, `sudo apt install latexmk texlive-latex-recommended texlive-xetex`) or Tectonic (`brew install tectonic`). Choose which under Settings > LaTeX.
 - `% !TeX program = xelatex` at the top of a file chooses the engine, and `% !TeX root = main.tex` the main file.
 - Errors and warnings are marked on their lines, and the LaTeX view of the panel below lists them all.
 - The LaTeX menu in the menu bar has engines, common environments, document templates and documentation.

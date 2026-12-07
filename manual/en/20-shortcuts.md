@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-On Windows, read Ctrl for Cmd and Alt for Opt; where Windows uses other keys, the table says so. Settings > Keyboard shortcuts lists them as your system writes them.
+On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other keys, the table says so. Settings > Keyboard shortcuts lists them as your system writes them.
 
 ## Files and the window
 
@@ -13,9 +13,9 @@ On Windows, read Ctrl for Cmd and Alt for Opt; where Windows uses other keys, th
 | Cmd+S | Save |
 | Cmd+, | Settings |
 | Cmd+\\ | Show or hide the sidebar |
-| Ctrl+Cmd+1–7 (Windows: Ctrl+Shift+1–7) | Sidebar: files, outline, links, formulas, constants, chemistry, functions |
+| Ctrl+Cmd+1–7 (Windows and Linux: Ctrl+Shift+1–7) | Sidebar: files, outline, links, formulas, constants, chemistry, functions |
 | Cmd+Opt+\\ | Show or hide the [scratchpad](21-scratchpad.md) on the right |
-| Ctrl+Opt+1–4 (Windows: Ctrl+Alt+Shift+1–4) | Scratchpad: plot, calculator, structure, code; again to hide it |
+| Ctrl+Opt+1–4 (Windows and Linux: Ctrl+Alt+Shift+1–4) | Scratchpad: plot, calculator, structure, code; again to hide it |
 | Cmd+Shift+M | Search the formula library |
 | Cmd+Shift+D | Offline documentation |
 | Cmd+T | New browser tab |
@@ -30,7 +30,7 @@ On Windows, read Ctrl for Cmd and Alt for Opt; where Windows uses other keys, th
 | Cmd+B / Cmd+I | Bold / italic, in notes and in LaTeX |
 | Cmd+Opt+1–6 | Heading 1 to 6 in a note |
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
-| Cmd+Opt+[ (Windows: Ctrl+Shift+[) | Fold code |
+| Cmd+Opt+[ (Windows and Linux: Ctrl+Shift+[) | Fold code |
 | Tab / Shift+Tab | Next / previous blank of a snippet or a formula; next / previous table cell |
 
 ## Math
@@ -80,7 +80,7 @@ The Run menu names F5 and F6 as the file in front does: Run File and Check Synta
 | Cmd+L | Address bar |
 | Cmd+F | Find in the page |
 | Cmd+R | Reload |
-| Cmd+[ / Cmd+] (Windows also Alt+Left / Alt+Right) | Back / forward |
+| Cmd+[ / Cmd+] (Windows and Linux also Alt+Left / Alt+Right) | Back / forward |
 
 ## Structure editor
 

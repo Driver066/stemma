@@ -143,12 +143,21 @@ Open your vault as it is. `[[links]]` are clickable, complete as you type and fo
 | System | Download |
 | --- | --- |
 | macOS (Apple silicon) | `Stemma-<version>-arm64.dmg` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
-| Windows | `Stemma Setup <version>.exe` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
+| Windows | `Stemma.Setup.<version>.exe` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
+| Linux (x64), most distributions | `Stemma-<version>-x86_64.AppImage` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
+| Linux (x64), Debian and Ubuntu | `stemma_<version>_amd64.deb` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
 
 Stemma is not signed by a registered developer yet, so your system asks once before the first start:
 
 - **macOS:** drag Stemma to Applications and open it. When macOS says it cannot check the app, open **System Settings > Privacy & Security**, scroll to the message about Stemma and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Stemma.app` in Terminal.
 - **Windows:** when SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
+
+On Linux nothing asks, but the two downloads start differently:
+
+- **AppImage:** make it runnable with `chmod +x Stemma-*.AppImage`, or under Properties > Permissions in the file manager, then open it. It needs FUSE 2: if it does not start, run `sudo apt install libfuse2t64` (`libfuse2` on Ubuntu 22.04 and Debian 12).
+- **.deb:** `sudo apt install ./stemma_<version>_amd64.deb` installs it with an entry in the applications menu. Install a newer one the same way to update.
+
+Linux builds need glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 
 ## Getting started
 
@@ -163,8 +172,10 @@ Writing notes, math, formulas, plots and PDF export need nothing else. Some feat
 | Run Python, and get completion for it | Python 3. Choose which one in Settings > Run, conda and virtual environments included. |
 | Use symbolic math and exact step checks | [SymPy](https://www.sympy.org): `python -m pip install sympy` |
 | Run Jupyter notebooks | `python -m pip install ipykernel` |
-| Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. |
-| Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX or MiKTeX |
+| Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. On Debian or Ubuntu: `sudo apt install build-essential clangd`. |
+| Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live (on Debian or Ubuntu: `sudo apt install latexmk texlive-latex-recommended texlive-xetex`) |
+
+Newer Linux distributions refuse `pip install` into the system's Python. Use a virtual environment (`python3 -m venv .venv` in your folder: Settings > Run lists it), conda, or the distribution's packages, such as `sudo apt install python3-sympy python3-ipykernel`.
 
 ## Status
 

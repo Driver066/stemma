@@ -1,6 +1,6 @@
 name: Release
 
-# Packages Stemma for macOS and Windows from main and publishes them as a
+# Packages Stemma for macOS, Windows and Linux from main and publishes them as a
 # GitHub release, tagged v<version>, with release-notes/v<version>.md as
 # its notes. Started by hand: Actions > Release > Run workflow.
 on:
@@ -47,7 +47,11 @@ jobs:
     needs: check
     strategy:
       matrix:
-        os: [windows-latest, macos-latest]
+        # Linux is packaged on the oldest Ubuntu runner, since node-pty's
+        # terminal module is compiled there and needs that glibc or newer:
+        # Ubuntu 22.04, Debian 12, Fedora 36 and later. GitHub retires this
+        # runner on 2027-03-23: then use ubuntu-24.04 (Ubuntu 24.04 and later).
+        os: [windows-latest, macos-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -70,6 +74,8 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
+            release/*.AppImage
+            release/*.deb
           if-no-files-found: error
 
   release:

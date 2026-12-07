@@ -1,8 +1,8 @@
 The scratchpad on the right of the window holds drafts you use once and throw away: a plot, the calculator, a structure, code. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
 
 > [!example] Opening it and switching tabs
-> 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows: Ctrl+Alt+\\): the scratchpad comes out on the right.
-> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–4 (Windows: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
+> 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows and Linux: Ctrl+Alt+\\): the scratchpad comes out on the right.
+> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–4 (Windows and Linux: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
 > 3. Drag its left edge to widen it, and double-click the edge for the usual width.
 
 > [!example] Code draft

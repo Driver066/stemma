@@ -4,7 +4,7 @@
 
 打开 `.tex` 文件，按 Cmd/Ctrl+Enter 或点标签栏的编译按钮。PDF 在右边分栏打开；之后每次保存都会自动重新编译，PDF 停在原来的位置。
 
-- 电脑上要装 LaTeX：latexmk（随 MacTeX、TeX Live 安装）或 Tectonic（`brew install tectonic`）。用哪个在「设置 > LaTeX」里选。
+- 电脑上要装 LaTeX：latexmk（随 MacTeX、TeX Live 安装；Debian 或 Ubuntu 上运行 `sudo apt install latexmk texlive-latex-recommended texlive-xetex`）或 Tectonic（`brew install tectonic`）。用哪个在「设置 > LaTeX」里选。
 - 文件开头写 `% !TeX program = xelatex` 指定引擎，`% !TeX root = main.tex` 指定主文件。
 - 错误和警告标在对应的行上，下方面板的「LaTeX」里列出全部。
 - 菜单栏的 LaTeX 菜单里有引擎、常用环境、文档模板和文档。

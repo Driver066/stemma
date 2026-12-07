@@ -22,6 +22,9 @@ import { notComplex } from './domain'
  *     w = z^2, \text{grid}      the picture of a grid of lines in the z-plane
  *     \dot x = v, \dot v = -x    a phase portrait: arrows of the flow, and
  *     \ddot\theta = -\sin\theta   the path through each point of the block
+ *     y > x^2, x^2 + y^2 \le 4  a region, shaded; a strict one's edge dashed
+ *     x^2 \le y \le 4, x < 1    the part where all of them hold
+ *     y = \begin{cases} … \end{cases}   pieces, each where its condition holds
  *
  * `%` starts a comment. What a line cannot be read as is reported for that
  * line, and the rest is still drawn.
@@ -32,7 +35,7 @@ export type PlotProblem =
   | { kind: 'unreadable'; near?: string }
   /** Symbols that have no value; `a = 1` would give one. */
   | { kind: 'unknown'; symbols: string[] }
-  /** Something that can be read but not drawn, such as an inequality. */
+  /** Something that can be read but not drawn, as `2 < 3`. */
   | { kind: 'unsupported' }
   | { kind: 'range' }
 
@@ -87,10 +90,44 @@ export type Item =
   | (Drawn & { kind: 'flow'; variables: [string, string]; rates: [Expr, Expr] })
   /** The path of the flow through a point, as time goes on and back. */
   | (Drawn & { kind: 'orbit'; x: Expr; y: Expr; label: string | null })
+  /** Where all of the conditions hold, as `y > x^2` and `x < 1`: shaded, with its edges. */
+  | (Drawn & { kind: 'region'; conditions: Condition[] })
+
+/** A comparison of x and y, or a chain of them: `y > x^2`, `0 \le y \le x`. */
+export type Relation = '<' | '<=' | '>' | '>=' | '=' | '!='
+export interface Condition {
+  sides: Expr[]
+  /** Between each side and the next. */
+  relations: Relation[]
+}
+
+/** A piece of a function by cases: its value, where its condition holds; the last may hold otherwise. */
+export interface CasePiece {
+  value: Expr
+  when: Condition | null
+}
+
+/** The expressions of an item, for what they use. */
+export function partsOf(item: Item): Expr[] {
+  switch (item.kind) {
+    case 'graph':
+    case 'implicit':
+    case 'complex':
+      return [item.expr]
+    case 'flow':
+      return item.rates
+    case 'region':
+      return item.conditions.flatMap((condition) => condition.sides)
+    default:
+      return [item.x, item.y]
+  }
+}
 
 export interface PlotFunction {
   variable: string
   body: Expr
+  /** A function by cases, `\begin{cases} … \end{cases}`, which stands in the line as a symbol of this name. */
+  cases?: CasePiece[]
 }
 
 export interface PlotSpec {
@@ -312,9 +349,166 @@ function systemOf(rates: readonly Rate[]): { variables: [string, string]; rates:
   return null
 }
 
+const RELATION: Record<string, Relation> = {
+  '<': '<',
+  '>': '>',
+  '\\le': '<=',
+  '\\leq': '<=',
+  '\\ge': '>=',
+  '\\geq': '>=',
+  '=': '=',
+  '\\ne': '!=',
+  '\\neq': '!='
+}
+
+/** A comparison as written, or null when it is not one. */
+function readCondition(text: string, functions: ReadonlySet<string>): Condition | null {
+  // `x \in [0, 1)`: a range, open where its bracket is round.
+  const inForm = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?([[(])([\s\S]*),([\s\S]*?)(?:\\right\s*)?([\])])$`).exec(text.trim())
+  if (inForm) {
+    const name: Expr = { kind: 'symbol', name: symbolName(inForm[1]) }
+    return {
+      sides: [parseExpr(inForm[3], functions), name, parseExpr(inForm[4], functions)],
+      relations: [inForm[2] === '(' ? '<' : '<=', inForm[5] === ')' ? '<' : '<=']
+    }
+  }
+  const { sides, relations } = parseRelation(text, [], { functions })
+  if (relations.length === 0 || sides.length !== relations.length + 1) return null
+  const read = relations.map((relation) => RELATION[relation])
+  if (read.some((relation) => relation === undefined)) return null
+  return { sides, relations: read }
+}
+
+const CASES_BEGIN = /\\begin\s*\{\s*cases\s*\}/
+const CASES_END = /\\end\s*\{\s*cases\s*\}/
+
+/**
+ * Takes the `\begin{cases} … \end{cases}` out of a line: each becomes a
+ * symbol, `\Xi_{97n}`, and its text is kept to be read as pieces.
+ */
+function takeCases(line: string, found: string[]): string {
+  // Innermost first: the first end, and the last beginning before it, so that cases inside cases become symbols of their own.
+  for (;;) {
+    const end = /\\end\s*\{\s*cases\s*\}/.exec(line)
+    if (!end) return line
+    const pattern = /\\begin\s*\{\s*cases\s*\}/g
+    let begin: RegExpExecArray | null = null
+    for (let match = pattern.exec(line); match && match.index < end.index; match = pattern.exec(line)) begin = match
+    if (!begin) return line
+    found.push(line.slice(begin.index + begin[0].length, end.index))
+    // Brackets around it, as \left\{ … \right., go with it.
+    const before = line.slice(0, begin.index).replace(/\\left\s*\\\{\s*$/, '')
+    const after = line.slice(end.index + end[0].length).replace(/^\s*\\right\s*\.?/, '')
+    line = `${before} \\Xi_{97${found.length - 1}} ${after}`
+  }
+}
+
+/** Splits at a separator outside braces and brackets. */
+function splitTop(text: string, separator: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]
+    if (text.startsWith(separator, index) && depth === 0) {
+      out.push(text.slice(start, index))
+      start = index + separator.length
+      index += separator.length - 1
+      continue
+    }
+    if (char === '\\') {
+      index++
+      continue
+    }
+    if (char === '{' || char === '(' || char === '[') depth++
+    else if (char === '}' || char === ')' || char === ']') depth--
+  }
+  out.push(text.slice(start))
+  return out
+}
+
+const OTHERWISE = /^(?:\\(?:text|mathrm)\s*\{\s*(?:otherwise|else|sonst|其他|其它|否则)\s*\}|otherwise|else)$/
+const IF_WORDS = /\\(?:text|mathrm)\s*\{\s*(?:if|for|when|若|如果|当)\s*\}/g
+
+/** The pieces of a function by cases: rows `value & condition`, split by `\\`. */
+function readCases(body: string, functions: ReadonlySet<string>): CasePiece[] {
+  const rows = splitTop(body, '\\\\')
+    .map((row) => row.trim())
+    .filter((row) => row !== '')
+  if (rows.length === 0) throw new ParseError('cases', body.trim())
+  return rows.map((row) => {
+    let [value, when] = splitTop(row, '&')
+    if (when === undefined) {
+      // `x^2, x < 0`: the condition after the last comma.
+      const parts = splitTop(row, ',')
+      if (parts.length > 1) [value, when] = [parts.slice(0, -1).join(','), parts[parts.length - 1]]
+    }
+    const tidy = (text: string): string =>
+      text
+        .replace(IF_WORDS, ' ')
+        .replace(/\\q?quad(?![a-zA-Z])|\\[,;:! ]/g, ' ')
+        .trim()
+        .replace(/^,|[,.;]$/g, '')
+        .trim()
+    value = tidy(value)
+    const condition = when === undefined ? '' : tidy(when)
+    const piece: CasePiece = { value: parseExpr(value, functions), when: null }
+    if (condition === '' || OTHERWISE.test(condition)) return piece
+    const read = readCondition(condition, functions)
+    if (!read) throw new ParseError('condition', condition)
+    piece.when = read
+    return piece
+  })
+}
+
+/** The symbols an expression uses, with those of the functions by cases in it. */
+export function symbolsWith(expr: Expr, functions: ReadonlyMap<string, PlotFunction>): string[] {
+  // The pieces take the place of the function first, so that an integral around it still binds its variable.
+  return symbolsIn(expandCases(expr, functions))
+}
+
+/** The expression with each function by cases replaced by the sum of what its pieces use: only for finding symbols. */
+function expandCases(expr: Expr, functions: ReadonlyMap<string, PlotFunction>, depth = 0): Expr {
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk)
+    if (!node || typeof node !== 'object') return node
+    const fields = node as Record<string, unknown>
+    if (fields.kind === 'symbol' && typeof fields.name === 'string') {
+      const cases = functions.get(fields.name)?.cases
+      if (!cases || depth > 10) return node
+      const parts = cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]).map((each) => expandCases(each, functions, depth + 1))
+      return parts.length === 0 ? node : parts.reduce((left, right): Expr => ({ kind: 'add', left, right }) as Expr)
+    }
+    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, walk(value)]))
+  }
+  return walk(expr) as Expr
+}
+
 export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
   const spec: PlotSpec = { items: [], params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
+  // Cases written over several lines are read as one, on the first of them.
+  for (let index = 0; index < lines.length; index++) {
+    const opened = (text: string): number =>
+      (text.match(new RegExp(CASES_BEGIN.source, 'g')) ?? []).length - (text.match(new RegExp(CASES_END.source, 'g')) ?? []).length
+    let open = opened(withoutComment(lines[index]))
+    // A comment on the opening line would hide the rows joined after it.
+    if (open > 0) lines[index] = withoutComment(lines[index])
+    for (let next = index + 1; open > 0 && next < lines.length; next++) {
+      lines[index] += ' ' + withoutComment(lines[next])
+      open = opened(withoutComment(lines[index]))
+      lines[next] = ''
+    }
+  }
+  // What each line shows in the legend: the cases as written, not the symbols that stand for them.
+  const shown = lines.map((line) => withoutComment(line).trim())
+  const caseTexts: string[] = []
+  // Not from comments: a commented-out definition is no problem of the plot.
+  const caseLines: number[] = []
+  for (let index = 0; index < lines.length; index++) {
+    lines[index] = takeCases(withoutComment(lines[index]), caseTexts)
+    while (caseLines.length < caseTexts.length) caseLines.push(index)
+  }
   const problem = (line: number, found: PlotProblem): void => {
     spec.problems.push({ line, problem: found })
   }
@@ -333,11 +527,27 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     if (main && COMPLEX_PLANE.test(main.text)) complexPlane = true
   }
 
+  // The functions by cases, each a symbol of its own.
+  const brokenCases = new Set<number>()
+  caseTexts.forEach((text, index) => {
+    const name = symbolName(`\\Xi_{97${index}}`)
+    try {
+      spec.functions.set(name, { variable: '', body: { kind: 'number', value: Number.NaN }, cases: readCases(text, functionNames) })
+    } catch (error) {
+      const line = caseLines[index]
+      fail(line, error)
+      // The line says what is wrong with it, and draws nothing.
+      brokenCases.add(line)
+    }
+  })
+  const freeIn = (expr: Expr): string[] => symbolsWith(expr, spec.functions)
+
   const pending: Pending[] = []
   const rates: Rate[] = []
   // Symbols with a value, from `a = 1` or `k = 2a`.
   const assigned = new Map<string, { expr: Expr; line: number; main: Piece; rest: Piece[] }>()
   lines.forEach((raw, line) => {
+    if (brokenCases.has(line)) return
     const text = withoutComment(raw)
     const parts = pieces(text)
     if (parts.length === 0) return
@@ -345,7 +555,9 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     if (COMPLEX_PLANE.test(main.text) && rest.length === 0) return
     try {
       const range = readRange(main.text, functionNames)
-      if (range && rest.length === 0) {
+      // `0 \le y \le x^2` is a region: its bounds vary over the plane.
+      const varying = range !== null && [range.from, range.to].some((bound) => freeIn(bound).some((symbol) => symbol === 'x' || symbol === 'y'))
+      if (range && rest.length === 0 && !varying) {
         spec.ranges.set(range.name, { from: range.from, to: range.to, line, pi: range.pi })
         return
       }
@@ -354,7 +566,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         const name = sides[0]?.kind === 'symbol' ? sides[0].name : ''
         const dotted = dottedName(name)
         if (dotted && relations.length === 1 && relations[0] === '=' && sides.length === 2) {
-          rates.push({ line, latex: text.trim(), name, ...dotted, rate: sides[1] })
+          rates.push({ line, latex: shown[line], name, ...dotted, rate: sides[1] })
           return
         }
       }
@@ -362,7 +574,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       if (definition) {
         const body = parseExpr(definition.body, functionNames)
         spec.functions.set(definition.name, { variable: definition.variable, body })
-        pending.push({ line, latex: text.trim(), main, rest })
+        pending.push({ line, latex: shown[line], main, rest })
         return
       }
       const assignment = splitAssignment(main.text)
@@ -371,10 +583,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         const expr = parseExpr(assignment.right, functionNames)
         // A value worked out from numbers and other values; whether those are values is known once all lines are read.
         assigned.set(name, { expr, line, main, rest })
-        pending.push({ line, latex: text.trim(), main, rest })
+        pending.push({ line, latex: shown[line], main, rest })
         return
       }
-      pending.push({ line, latex: text.trim(), main, rest })
+      pending.push({ line, latex: shown[line], main, rest })
     } catch (error) {
       fail(line, error)
     }
@@ -394,7 +606,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     changed = false
     for (const [name, { expr }] of assigned) {
       if (values.has(name)) continue
-      if (symbolsIn(expr).every((symbol) => values.has(symbol))) {
+      if (freeIn(expr).every((symbol) => values.has(symbol))) {
         values.add(name)
         changed = true
       }
@@ -414,14 +626,14 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   for (const [name, entry] of assigned) {
     // `v = 3t`: a graph of v, not a value.
     if (values.has(name)) continue
-    if (symbolsIn(entry.expr).some((symbol) => variables.has(symbol))) {
+    if (freeIn(entry.expr).some((symbol) => variables.has(symbol))) {
       assigned.delete(name)
       continue
     }
   }
 
   const unknownIn = (expr: Expr, allowed: ReadonlySet<string>): string[] =>
-    symbolsIn(expr).filter((symbol) => !values.has(symbol) && !allowed.has(symbol))
+    freeIn(expr).filter((symbol) => !values.has(symbol) && !allowed.has(symbol))
 
   for (const { line, latex, main, rest } of pending) {
     try {
@@ -438,19 +650,24 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       const complexLine = ((): { expr: Expr; name: string } | null => {
         if (definition && definition.variable === 'z') {
           const body = spec.functions.get(definition.name)!.body
-          const imaginary = symbolsIn(body).some((symbol) => symbol === 'i' || conjugated(symbol) === 'z')
+          const imaginary = freeIn(body).some((symbol) => symbol === 'i' || conjugated(symbol) === 'z')
           return complexPlane || imaginary ? { expr: body, name: definition.name } : null
         }
         if (assigned0 && loneName(assigned0.left) === 'w') {
           const expr = parseExpr(assigned0.right, functionNames)
-          return symbolsIn(expr).includes('z') || symbolsIn(expr).some((symbol) => conjugated(symbol) === 'z') ? { expr, name: 'w' } : null
+          return freeIn(expr).includes('z') || freeIn(expr).some((symbol) => conjugated(symbol) === 'z') ? { expr, name: 'w' } : null
         }
         return null
       })()
       if (complexLine) {
-        const unknown = symbolsIn(complexLine.expr).filter((symbol) => !values.has(symbol) && !complexSymbol(symbol, 'z'))
+        const unknown = freeIn(complexLine.expr).filter((symbol) => !values.has(symbol) && !complexSymbol(symbol, 'z'))
         if (unknown.length > 0) {
           problem(line, { kind: 'unknown', symbols: unknown })
+          continue
+        }
+        // Cases are drawn over the real plane only.
+        if (symbolsIn(complexLine.expr).some((symbol) => spec.functions.get(symbol)?.cases)) {
+          problem(line, { kind: 'unsupported' })
           continue
         }
         const not = notComplex(complexLine.expr)
@@ -531,6 +748,24 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         }
         continue
       }
+      // `y > x^2`, `0 \le y \le x`: a region, with what follows the comma as more conditions.
+      const condition = assignment ? null : readCondition(main.text, functionNames)
+      if (condition && condition.relations.every((relation) => relation !== '=' && relation !== '!=')) {
+        const conditions = [
+          condition,
+          ...rest.map((piece) => {
+            const more = readCondition(piece.text, functionNames)
+            if (!more) throw new ParseError('restriction', piece.text)
+            return more
+          })
+        ]
+        const free = [...new Set(conditions.flatMap((each) => each.sides.flatMap((side) => unknownIn(side, new Set()))))]
+        const unknown = free.filter((symbol) => symbol !== 'x' && symbol !== 'y')
+        if (unknown.length > 0) problem(line, { kind: 'unknown', symbols: unknown })
+        else if (free.length === 0) problem(line, { kind: 'unsupported' })
+        else spec.items.push({ kind: 'region', line, latex, conditions })
+        continue
+      }
       // `x(t) = …` is x against t: the brackets after a name that is a side of its own say what it depends on.
       const named = assignment ? loneName(assignment.left) : null
       let left: Expr
@@ -598,7 +833,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     const unknown = [...new Set(system.rates.flatMap((rate) => unknownIn(rate, allowed)))]
     if (unknown.length > 0) {
       for (const each of rates) {
-        const missing = unknown.filter((symbol) => symbolsIn(each.rate).includes(symbol))
+        const missing = unknown.filter((symbol) => freeIn(each.rate).includes(symbol))
         if (missing.length > 0) problem(each.line, { kind: 'unknown', symbols: missing })
       }
     } else {
@@ -610,7 +845,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // What reads but cannot be worked out, as an integral without limits.
   spec.items = spec.items.filter((item) => {
     if (item.kind === 'complex') return true
-    const parts = item.kind === 'graph' || item.kind === 'implicit' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]
+    const parts = partsOf(item)
     try {
       for (const part of parts) compile(part, spec.functions)
       return true
@@ -622,12 +857,11 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // The note's values the block uses, as constants.
   const used = new Set<string>()
   const pendingNames: string[] = []
-  const use = (expr: Expr): void => void pendingNames.push(...symbolsIn(expr))
+  const use = (expr: Expr): void => void pendingNames.push(...freeIn(expr))
   for (const item of spec.items) {
-    const parts = item.kind === 'graph' || item.kind === 'implicit' || item.kind === 'complex' ? [item.expr] : item.kind === 'flow' ? item.rates : [item.x, item.y]
-    parts.forEach(use)
+    partsOf(item).forEach(use)
   }
-  for (const fn of spec.functions.values()) use(fn.body)
+  for (const fn of spec.functions.values()) if (!fn.cases) use(fn.body)
   for (const range of spec.ranges.values()) [range.from, range.to].forEach(use)
   for (const item of spec.items) if ('restrict' in item && item.restrict) [item.restrict.from, item.restrict.to].forEach(use)
   for (const expr of spec.constants.values()) use(expr)

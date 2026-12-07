@@ -40,6 +40,7 @@ export function onServersChange(listener: () => void): () => void {
 }
 
 window.stemma.languageServer.onMessage((language, message) => {
+  noteAnswer(language, message)
   for (const handler of [...(handlers.get(language) ?? [])]) handler(message)
 })
 
@@ -75,11 +76,54 @@ export function setServerRoot(next: string | null): void {
   notify()
 }
 
+/** The ids of the questions for suggestions still unanswered, for each language. */
+const completionRequests = new Map<ServerLanguage, Set<unknown>>()
+/** The items of the last list of suggestions each server gave, as it gave them. */
+const lastItems = new Map<ServerLanguage, RawItem[]>()
+
+/** A suggestion as a language server gives it, which it can be asked to say more about. */
+interface RawItem {
+  label: string
+  detail?: string
+  documentation?: string | { kind: 'markdown' | 'plaintext'; value: string }
+}
+
+/** Notes which questions ask for suggestions, so that their answers can be kept. */
+function noteRequest(language: ServerLanguage, message: string): void {
+  if (!message.includes('"textDocument/completion"')) return
+  try {
+    const parsed = JSON.parse(message) as { id?: unknown; method?: unknown }
+    if (parsed.method !== 'textDocument/completion') return
+    const ids = completionRequests.get(language) ?? new Set()
+    completionRequests.set(language, ids)
+    ids.add(parsed.id)
+  } catch {
+    // Not a message to keep track of.
+  }
+}
+
+/** Keeps the items of an answer to a question for suggestions. */
+function noteAnswer(language: ServerLanguage, message: string): void {
+  const ids = completionRequests.get(language)
+  if (!ids?.size) return
+  try {
+    const parsed = JSON.parse(message) as { id?: unknown; method?: unknown; result?: unknown }
+    if (parsed.method !== undefined || !ids.delete(parsed.id)) return
+    const result = parsed.result as RawItem[] | { items?: RawItem[] } | null
+    lastItems.set(language, Array.isArray(result) ? result : (result?.items ?? []))
+  } catch {
+    // Not a message to keep track of.
+  }
+}
+
 function transport(language: ServerLanguage): Transport {
   const set = handlers.get(language) ?? new Set()
   handlers.set(language, set)
   return {
-    send: (message) => window.stemma.languageServer.send(language, message),
+    send: (message) => {
+      noteRequest(language, message)
+      window.stemma.languageServer.send(language, message)
+    },
     subscribe: (handler) => set.add(handler),
     unsubscribe: (handler) => set.delete(handler)
   }
@@ -144,6 +188,52 @@ export function serverExtension(language: ServerLanguage, path: string): { key: 
   }
 }
 
+/** The language a client is the server of. */
+function languageOf(client: LSPClient): ServerLanguage | null {
+  for (const [language, state] of states) if (state.kind === 'ready' && state.client === client) return language
+  return null
+}
+
+/** The marks clangd puts before its labels. */
+const cleanLabel = (label: string): string => label.replace(/^[\s•]+/, '')
+
+/**
+ * What a suggestion is, shown beside the list: its signature and
+ * documentation, asked of the server when the suggestion is highlighted,
+ * as VS Code does, since pyright leaves them out of the list itself.
+ */
+function resolvedInfo(plugin: LSPPlugin, item: RawItem): () => Promise<Node | null> {
+  return async () => {
+    let resolved: RawItem = item
+    try {
+      resolved = await plugin.client.request<RawItem, RawItem>('completionItem/resolve', item)
+    } catch {
+      // The item as it came is all there is to show.
+    }
+    return documentationNode(plugin, resolved)
+  }
+}
+
+/** The signature, or what a name is, above its documentation; null when the server says nothing. */
+export function documentationNode(plugin: LSPPlugin, item: RawItem): Node | null {
+  const documentation = typeof item.documentation === 'string' ? item.documentation : item.documentation?.value
+  if (!item.detail && !documentation) return null
+  const element = document.createElement('div')
+  element.className = 'cm-lsp-documentation cm-lsp-completion-documentation'
+  if (item.detail && !documentation?.includes(item.detail)) {
+    const detail = document.createElement('pre')
+    detail.className = 'cm-lsp-completion-detail'
+    detail.textContent = item.detail
+    element.appendChild(detail)
+  }
+  if (item.documentation) {
+    const body = document.createElement('div')
+    body.innerHTML = plugin.docToHTML(item.documentation)
+    element.appendChild(body)
+  }
+  return element
+}
+
 /**
  * The server's suggestions for the editor in `context`, or null when it has
  * no server or the server fails. A server can take seconds to answer while
@@ -155,10 +245,21 @@ export async function serverSuggestions(context: CompletionContext): Promise<Com
   try {
     const result = await serverCompletionSource(context)
     if (!result) return null
-    // clangd starts its labels with a space or a dot, kept for a mark of its own.
-    const options = result.options.map((option) =>
-      option.displayLabel ? { ...option, displayLabel: option.displayLabel.replace(/^[\s•]+/, '') } : option
+    const language = languageOf(plugin.client)
+    const items = language ? (lastItems.get(language) ?? []) : []
+    const resolves = Boolean(
+      (plugin.client.serverCapabilities?.completionProvider as { resolveProvider?: boolean } | undefined)?.resolveProvider
     )
+    const options = result.options.map((option, index) => {
+      const shown = option.displayLabel ? { ...option, displayLabel: cleanLabel(option.displayLabel) } : { ...option }
+      // The items come in the order of the options made from them.
+      const item = items.length === result.options.length ? items[index] : undefined
+      if (item && cleanLabel(item.label) === (shown.displayLabel ?? shown.label)) {
+        if (resolves) shown.info = resolvedInfo(plugin, item)
+        else if (!shown.info && item.detail) shown.info = () => documentationNode(plugin, item)
+      }
+      return shown
+    })
     return { ...result, options }
   } catch {
     return null

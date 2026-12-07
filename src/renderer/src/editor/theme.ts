@@ -135,7 +135,10 @@ const baseTheme = EditorView.theme({
   '.cm-lsp-signature-tooltip .cm-lsp-signature-num.cm-lsp-signature-num': { color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' },
   '.cm-lsp-signature-tooltip .cm-lsp-documentation': { color: 'var(--text-muted)', marginTop: '4px', fontSize: '12px' },
   '.cm-lsp-documentation pre, .cm-lsp-documentation code': { fontFamily: 'var(--font-mono)', fontSize: '12px' },
-  '.cm-lsp-documentation pre': { whiteSpace: 'pre-wrap' }
+  '.cm-lsp-documentation pre': { whiteSpace: 'pre-wrap' },
+  '.cm-lsp-completion-detail': { margin: '0 0 4px', color: 'var(--text-muted)' },
+  '.cm-completionIcon': { width: '1.1em', paddingRight: '0.5em', opacity: '0.75', color: 'var(--accent)' },
+  'li[aria-selected] .cm-completionIcon': { color: 'inherit' }
 })
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */

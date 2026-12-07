@@ -38,7 +38,22 @@ linux:
     - from: build/icon.png
       to: icon.png
   category: Education
-  target: dir
+  # The menu entry is stemma.desktop, the name Electron gives the window, so
+  # that the dock or panel shows the running window under Stemma's icon.
+  syncDesktopName: true
+  # An AppImage runs on most distributions without installing; the .deb
+  # installs it on Debian and Ubuntu, with a menu entry and the AppArmor
+  # profile that Ubuntu 24.04 and later need for Electron's sandbox.
+  target:
+    - target: AppImage
+      arch: x64
+    - target: deb
+      arch: x64
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  synopsis: Editor for math, physics, chemistry and programming coursework
+  maintainer: Stemma contributors <https://github.com/Driver066/stemma>
+deb:
+  artifactName: ${name}_${version}_${arch}.${ext}
 win:
   icon: build/icon.png
   # An installer, not signed: Windows SmartScreen asks before the first start.
