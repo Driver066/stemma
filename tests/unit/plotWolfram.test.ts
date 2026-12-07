@@ -56,7 +56,7 @@ describe('plots as Wolfram Language', () => {
   it('writes out a function that uses a slider where it is used', () => {
     const code = wl('g(x) = a x^2\ny = g(x + 1)\na = 2')
     expect(code).not.toContain(':=')
-    expect(code).toContain('(a*x^2 /. x -> x + 1)')
+    expect(code).toContain('(a*x$arg^2 /. x$arg -> x + 1)')
   })
 
   it('draws regions, equations, curves, fields and points by their own functions', () => {
@@ -118,6 +118,13 @@ describe('what review found', () => {
     const graph = readPlot('y = x^{-1/3}', new Map()).items[0]
     if (graph.kind !== 'graph') throw new Error(graph.kind)
     expect(compile(graph.expr, new Map())({ x: -8 })).toBeCloseTo(-0.5)
+  })
+
+  it('keeps the own variable of a function apart from a slider of the same name', () => {
+    const code = wl('f(t) = a t^2\ny = f(x)\nt = 2\na = 1')
+    expect(code).toContain('(a*t$arg^2 /. t$arg -> x)')
+    expect(wl("g(t) = t^3\nf(t) = a g'(t)\ny = f(x)\na = 1\nt = 1")).not.toMatch(/\/\. t -> /)
+    expect(balanced(code)).toBe(true)
   })
 
   it('writes a conjugate in a complex function as Conjugate', () => {

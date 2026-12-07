@@ -1,6 +1,7 @@
 import { CONJUGATE, conjugated } from '../check/complex'
 import type { Expr, FunctionName } from '../formulas/expression'
 import { fraction } from './compile'
+import { substitute } from './read'
 import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
@@ -225,8 +226,11 @@ function apply(name: string, argument: Expr, w: Writer, depth: number): string {
   if (w.defined.has(base)) return `${wolframName(base)}${"'".repeat(order)}[${arg}]`
   const definition = w.spec.functions.get(name)
   if (!definition) throw new Unwritable()
-  const variable = wolframName(definition.variable)
-  const body = write(definition.body, w, depth + 1)[0]
+  // The function's own variable, under a name no slider has: t in f(t) = a t^2 is not the slider t.
+  const own = `${definition.variable}#arg`
+  const variable = `${wolframName(definition.variable)}$arg`
+  const inner: Writer = { ...w, instead: new Map([...w.instead, [own, variable]]) }
+  const body = write(substitute(definition.body, definition.variable, { kind: 'symbol', name: own }), inner, depth + 1)[0]
   return `(${body} /. ${variable} -> ${arg})`
 }
 
