@@ -1,0 +1,138 @@
+import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, base, editor, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+// The chemistry engine and the editor take a while to load the first time.
+test.setTimeout(90_000)
+
+/** A Python that can start Jupyter kernels, or null. */
+function jupyterPython(): string | null {
+  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      return execFileSync(command, ['-c', 'import ipykernel, jupyter_client, sys; print(sys.executable)'], { encoding: 'utf8', timeout: 30000 }).trim()
+    } catch {
+      // Not this one.
+    }
+  }
+  return null
+}
+
+const bar = () => page.locator('.drafts')
+const clear = () => bar().locator('.draft-clear')
+
+/** Chooses a View menu item, as its keys would: keys pressed in a test do not reach the menu bar. */
+async function menu(label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View')
+    const item = view?.submenu?.items.find((candidate) => candidate.label === wanted)
+    if (!item) throw new Error(`No menu item ${wanted}`)
+    item.click()
+  }, label)
+}
+
+/** Makes the next save dialog answer with `file`, since native dialogs cannot be used from a test. */
+async function answerSaveDialog(file: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    const original = dialog.showSaveDialog
+    dialog.showSaveDialog = (async () => {
+      dialog.showSaveDialog = original
+      return { canceled: false, filePath: chosen }
+    }) as typeof dialog.showSaveDialog
+  }, file)
+}
+
+test('keeps a code draft through a restart, saves it as a file and clears it with two clicks', async () => {
+  // Hidden at first; the title bar's button shows it.
+  await expect(bar()).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await expect(bar()).toBeVisible()
+  await bar().getByRole('tab', { name: 'Code Draft' }).click()
+  await expect(clear()).toBeDisabled()
+
+  await bar().getByRole('radio', { name: 'Program' }).click()
+  await bar().locator('.draft-code-editor .cm-content').click()
+  await page.keyboard.type('print(6 * 7)')
+  // Something to lose: the bin is red and the tab has a dot.
+  await expect(clear()).toHaveAttribute('data-filled', 'true')
+  await expect(bar().getByRole('tab', { name: 'Code Draft' })).toHaveAttribute('data-filled', 'true')
+  await page.keyboard.press(`${modifier}+Enter`)
+  await expect(page.locator('.output-panel .output-body')).toContainText('42', { timeout: 20_000 })
+
+  // After a restart the bar is open on the draft, as it was.
+  await page.waitForTimeout(800)
+  await app.close()
+  await launch()
+  await expect(bar()).toBeVisible()
+  await expect(bar().locator('.draft-code-editor .cm-content')).toHaveText('print(6 * 7)')
+
+  // Saved as a file of its own in the folder, it opens in a tab.
+  await answerSaveDialog(path.join(workspace, 'Code draft.py'))
+  await bar().getByRole('button', { name: 'Save as a document…' }).click()
+  await expect.poll(() => fs.readFile(path.join(workspace, 'Code draft.py'), 'utf8').catch(() => '')).toBe('print(6 * 7)\n')
+  await expect(editor('Code draft.py')).toBeVisible()
+
+  // One click only asks for the second; the draft stays.
+  await clear().click()
+  await expect(clear()).toHaveAttribute('data-armed', 'true')
+  await expect(clear()).toHaveAttribute('aria-label', 'Click again to clear')
+  await expect(clear()).not.toHaveAttribute('data-armed', 'true', { timeout: 3000 })
+  await expect(bar().locator('.draft-code-editor .cm-content')).toHaveText('print(6 * 7)')
+  // Two in a row clear it, and forget it on disk too.
+  await clear().dblclick()
+  await expect(bar().locator('.draft-code-editor .cm-placeholder')).toBeVisible()
+  await expect(clear()).toBeDisabled()
+  await expect.poll(() => fs.readdir(path.join(base, 'user-data', 'drafts')).catch(() => [])).toEqual([])
+
+  // Its menu item, and its key, hides the bar when its tab is in front, and shows it again.
+  await menu('Code Draft')
+  await expect(bar()).toHaveCount(0)
+  await menu('Code Draft')
+  await expect(bar()).toBeVisible()
+  await menu('Toggle Scratchpad')
+  await expect(bar()).toHaveCount(0)
+})
+
+test('runs Python cells in a kernel started in the open folder', async () => {
+  const python = jupyterPython()
+  test.skip(!python, 'no Python with Jupyter is installed')
+  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await bar().getByRole('tab', { name: 'Code Draft' }).click()
+  const cell = bar().locator('.nb-cell').first()
+  await cell.locator('.cm-content').click()
+  await page.keyboard.type('import os; x = 6 * 7; print(sorted(os.listdir(".")))')
+  await page.keyboard.press('Shift+Enter')
+  await expect(cell.locator('.nb-outputs')).toContainText("'README.md'", { timeout: 60_000 })
+  // Shift+Enter on the last cell adds one, and the kernel remembers.
+  await page.keyboard.type('x')
+  await page.keyboard.press('Shift+Enter')
+  await expect(bar().locator('.nb-cell').nth(1).locator('.nb-outputs')).toContainText('42', { timeout: 30_000 })
+})
+
+test('draws a structure that stays as a draft and goes into a note', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await menu('Structure Draft')
+  const panel = bar().locator('.draft-structure')
+  await expect(panel.locator('[data-canvasmode="molecules-mode"]')).toBeVisible({ timeout: 40_000 })
+  await expect(clear()).toBeDisabled()
+
+  // An atom placed on the canvas is kept as the draft.
+  await expect(async () => {
+    await panel.getByTestId('right-toolbar').getByText('N', { exact: true }).click()
+    const canvas = await panel.locator('[data-canvasmode="molecules-mode"]').boundingBox()
+    if (!canvas) throw new Error('no canvas')
+    await page.mouse.click(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.4)
+    await expect(clear()).toBeEnabled({ timeout: 3_000 })
+  }).toPass({ timeout: 40_000 })
+  await expect.poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'chemistry.json'), 'utf8').catch(() => '')).toContain('"N"')
+
+  // Into the note at the cursor, as a SMILES block.
+  await editor('notes/hw1.md').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await bar().getByRole('button', { name: 'Insert into note' }).click()
+  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\n```/)
+})

@@ -1,0 +1,42 @@
+# Scratchpad
+
+The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder.
+
+## Opening it
+
+- Click the scratchpad button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Scratchpad.
+- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code (Windows: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
+- Drag its left edge to make it wider; double-click the edge for the usual width.
+
+## Drafts stay
+
+- A draft is kept as you go in Stemma's own data folder: it is still there after you quit, restart, or even after a crash.
+- A tab whose draft holds something has a small dot on its icon.
+
+## Clearing
+
+- The bin at the top of the scratchpad clears the tab in front. It is grey while the draft is empty and red while it holds something.
+- It takes two clicks within about a second: the first fills the button red and says "Click again to clear"; without a second click it goes back after a moment, so nothing is lost by accident.
+- Only the tab in front is cleared.
+
+## Saving as a document
+
+The save button, left of the bin, saves the draft as a file of its own, in the open folder unless you pick another place. A file saved in the folder opens in a tab:
+
+| Tab | Saved as |
+| --- | --- |
+| Plot | A note with a `plot` block (`.md`) |
+| Calculator | A note with a display formula for each calculation (`.md`) |
+| Structure | A Ketcher file (`.ket`), with its lone pairs and arrows |
+| Code | A notebook (`.ipynb`), or for a program a `.py`, `.cpp` or `.c` file |
+
+The draft stays after it is saved; clear it when you are done.
+
+## Structure
+
+It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the [lone pair and arrow tools](18-chemistry.md). "Insert into note" puts the structure into the note in front, as a `smiles` block at the cursor (the structure only, without the electrons drawn over it).
+
+## Code
+
+- **Notebook**: Python cells sharing one Jupyter kernel, used as in [Notebooks](12-notebooks.md); Shift+Enter runs a cell and moves on. The kernel starts in the open folder, so it can read the files there. Clearing the draft restarts the kernel too.
+- **Program**: a piece of Python, C or C++. Run or Cmd/Ctrl+Enter runs it, and what it prints, and asks for, is in the output panel below. It also runs in the open folder.

@@ -6,6 +6,9 @@ interface TitleBarProps {
   title: string | null
   sidebarVisible: boolean
   onToggleSidebar(): void
+  /** Whether the scratchpad on the right shows; absent while no folder is open, since it needs one. */
+  draftsVisible?: boolean
+  onToggleDrafts(): void
   /** Absent while no folder is open, since the settings open in a tab. */
   onOpenSettings?: () => void
   /** Opens the search box. Absent while no folder is open. */
@@ -23,6 +26,8 @@ export function TitleBar({
   title,
   sidebarVisible,
   onToggleSidebar,
+  draftsVisible,
+  onToggleDrafts,
   onOpenSettings,
   onSearch,
   onLeaveSandbox
@@ -73,17 +78,33 @@ export function TitleBar({
           </div>
         )}
       </div>
-      <button
-        type="button"
-        className="icon-button"
-        title={t('titleBar.settings')}
-        aria-label={t('titleBar.settings')}
-        // Kept in the layout while hidden so that the title stays centered.
-        style={{ visibility: onOpenSettings ? 'visible' : 'hidden' }}
-        onClick={onOpenSettings}
-      >
-        <GearIcon />
-      </button>
+      <div className="title-bar-end">
+        <button
+          type="button"
+          className="icon-button title-bar-drafts"
+          title={draftsVisible ? t('titleBar.hideDrafts') : t('titleBar.showDrafts')}
+          aria-label={draftsVisible ? t('titleBar.hideDrafts') : t('titleBar.showDrafts')}
+          aria-pressed={draftsVisible ?? false}
+          style={{ visibility: draftsVisible === undefined ? 'hidden' : 'visible' }}
+          onClick={onToggleDrafts}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M10 3v10" stroke="currentColor" strokeWidth="1.3" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          title={t('titleBar.settings')}
+          aria-label={t('titleBar.settings')}
+          // Kept in the layout while hidden so that the title stays centered.
+          style={{ visibility: onOpenSettings ? 'visible' : 'hidden' }}
+          onClick={onOpenSettings}
+        >
+          <GearIcon />
+        </button>
+      </div>
     </header>
   )
 }

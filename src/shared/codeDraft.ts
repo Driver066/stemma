@@ -1,0 +1,55 @@
+import { emptyNotebook, newCell, serializeNotebook } from './notebook'
+import type { NotebookCell } from './notebook'
+import type { RunLanguage } from './run'
+
+/**
+ * The scratchpad's code draft: Python cells run in a Jupyter kernel, as in
+ * a notebook, or one piece of Python, C or C++ run as a program. Both are
+ * kept; the one showing is what is saved as a file.
+ */
+
+export type CodeDraftMode = 'notebook' | 'code'
+
+export interface CodeDraftState {
+  mode: CodeDraftMode
+  /** The language of the piece of code. */
+  language: RunLanguage
+  code: string
+  cells: NotebookCell[]
+}
+
+export const CODE_EXTENSIONS: Record<RunLanguage, string> = { python: 'py', cpp: 'cpp', c: 'c' }
+
+export function emptyCodeDraft(mode: CodeDraftMode = 'notebook', language: RunLanguage = 'python'): CodeDraftState {
+  return { mode, language, code: '', cells: [newCell('code')] }
+}
+
+export function codeDraftIsEmpty(state: CodeDraftState): boolean {
+  return state.code.trim() === '' && state.cells.every((cell) => cell.source.trim() === '' && cell.outputs.length === 0)
+}
+
+/** What was kept, as far as it can be read: anything else starts empty. */
+export function parseCodeDraft(text: string): CodeDraftState {
+  const raw = JSON.parse(text) as Partial<CodeDraftState>
+  const state = emptyCodeDraft(raw.mode === 'code' ? 'code' : 'notebook', raw.language === 'cpp' || raw.language === 'c' ? raw.language : 'python')
+  if (typeof raw.code === 'string') state.code = raw.code
+  if (Array.isArray(raw.cells)) {
+    const cells = raw.cells.filter(
+      (cell): cell is NotebookCell => typeof cell === 'object' && cell !== null && typeof cell.id === 'string' && typeof cell.source === 'string'
+    )
+    state.cells = cells.length > 0 ? cells.map((cell) => ({ ...newCell('code'), ...cell, cell_type: 'code', outputs: Array.isArray(cell.outputs) ? cell.outputs : [] })) : state.cells
+  }
+  return state
+}
+
+/** The draft as a file: the cells as a notebook, or the code as a file of its language. */
+export function codeDraftFile(state: CodeDraftState, names: { notebook: string; code: string }): { name: string; content: string } {
+  const cellsEmpty = state.cells.every((cell) => cell.source.trim() === '' && cell.outputs.length === 0)
+  // The side showing, unless only the other has something.
+  const notebook = state.mode === 'notebook' ? !cellsEmpty || state.code.trim() === '' : cellsEmpty === false && state.code.trim() === ''
+  if (notebook) {
+    return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...emptyNotebook(), cells: state.cells }) }
+  }
+  return { name: `${names.code}.${CODE_EXTENSIONS[state.language]}`, content: state.code.endsWith('\n') ? state.code : `${state.code}\n` }
+}
+

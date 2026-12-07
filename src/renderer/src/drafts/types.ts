@@ -1,5 +1,8 @@
 import type { ComponentType, RefAttributes } from 'react'
+import type { DraftId } from '../../../shared/drafts'
 import type { MessageKey } from '../../../shared/i18n'
+
+export type { DraftId }
 
 /**
  * The scratchpad: a bar on the right of the window for drafts that are
@@ -44,8 +47,6 @@ export interface DraftPageHandle {
   /** Puts the focus where typing goes, when the page is opened from the menu or its key. */
   focus(): void
 }
-
-export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code'
 
 export interface DraftTab {
   id: DraftId

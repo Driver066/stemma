@@ -62,6 +62,8 @@ import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
+import { DraftStore, saveDraftAs } from './drafts'
+import { DRAFT_IDS, DRAFT_LABELS, draftDigit } from '../shared/drafts'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import { stopSymbolic, symbolic } from './symbolic'
 import type { SymbolicRequest } from '../shared/symbolic'
@@ -417,6 +419,21 @@ function registerIpc(): void {
     )
   )
 
+  const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
+  ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
+  ipcMain.handle(IPC.draftsWrite, (_event, id: unknown, text: unknown) => drafts.write(id, text))
+  ipcMain.handle(IPC.draftsSaveAs, (event, name: unknown, content: unknown) =>
+    localized(() =>
+      saveDraftAs({
+        owner: BrowserWindow.fromWebContents(event.sender),
+        root: workspaceRoot,
+        title: t('drafts.saveAsTitle'),
+        name,
+        content
+      })
+    )
+  )
+
   ipcMain.handle(IPC.pdfPreview, (_event, note: unknown, choices: unknown) =>
     localized(async () => new Uint8Array(await renderNotePdf(exportContext(note, choices))))
   )
@@ -550,19 +567,21 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
-    const { session, path: relPath, kernelName, python } = (request ?? {}) as Record<string, unknown>
+    const { session, path: relPath, kernelName, python, inFolder } = (request ?? {}) as Record<string, unknown>
     const root = requireWorkspace()
     const sender = event.sender
     return startKernel(
       {
         session: asString(session),
-        path: asString(relPath),
+        path: inFolder === true ? '' : asString(relPath),
+        inFolder: inFolder === true,
         kernelName: typeof kernelName === 'string' ? kernelName : '',
         // Chosen by the user in the notebook, as a Python can be typed in the settings.
         python: typeof python === 'string' && path.isAbsolute(python) ? python : undefined
       },
       {
-        resolve: (file) => localized(() => resolveExistingEntry(root, file)),
+        // The scratchpad's notebook runs in the folder itself.
+        resolve: (file) => (inFolder === true ? Promise.resolve(root) : localized(() => resolveExistingEntry(root, file))),
         settings,
         messages: {
           notFound: (command) => t('run.notFound', { command, language: 'Python' }),
@@ -844,6 +863,7 @@ function parseRunRequest(value: unknown): RunRequest {
       }
     }
   }
+  if (source.kind === 'draft') return { language, action, source: { kind: 'draft', code: asString(source.code) } }
   throw new TypeError('Unknown source')
 }
 
@@ -1124,6 +1144,19 @@ function buildMenu(): Menu {
           accelerator: keys('formulas'),
           click: () => sendMenuCommand('formulas')
         },
+        { type: 'separator' },
+        {
+          label: t('menu.toggleDrafts'),
+          accelerator: keys('toggle-drafts'),
+          click: () => sendMenuCommand('toggle-drafts')
+        },
+        ...DRAFT_IDS.map(
+          (id): MenuItemConstructorOptions => ({
+            label: t(DRAFT_LABELS[id]),
+            accelerator: keys('draft-tab', draftDigit(id)),
+            click: () => sendMenuCommand(`show-draft-${id}`)
+          })
+        ),
         { type: 'separator' },
         {
           label: t('menu.docs'),

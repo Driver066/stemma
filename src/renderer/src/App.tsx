@@ -58,6 +58,10 @@ import { bindBrowserTabs } from './browser/tabs'
 import { ManualView } from './components/ManualView'
 import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
+import { DraftBar } from './drafts/DraftBar'
+import { DRAFT_TABS } from './drafts/tabs'
+import { isDraftId } from '../../shared/drafts'
+import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
@@ -110,6 +114,17 @@ const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
 function savedSidebarView(): SidebarView {
   const saved = localStorage.getItem(SIDEBAR_VIEW_KEY)
   return saved === 'formulas' || saved === 'chemistry' || saved === 'functions' || saved === 'outline' || saved === 'links' ? saved : 'files'
+}
+
+const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
+const DRAFT_TAB_KEY = 'stemma.draftTab'
+/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
+const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420 }
+
+function savedDraftTab(): DraftId {
+  const saved = localStorage.getItem(DRAFT_TAB_KEY)
+  return isDraftId(saved) && DRAFT_TABS.some(({ id }) => id === saved) ? saved : (DRAFT_TABS[0]?.id ?? 'code')
 }
 
 const SIDEBAR_VIEWS: {
@@ -223,6 +238,21 @@ export function App() {
   const [ready, setReady] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
+  // The scratchpad on the right: whether it shows, and which draft, are remembered across starts.
+  const [draftsVisible, setDraftsVisibleState] = useState(() => localStorage.getItem(DRAFTS_VISIBLE_KEY) === 'true')
+  const setDraftsVisible = useCallback((visible: boolean) => {
+    setDraftsVisibleState(visible)
+    localStorage.setItem(DRAFTS_VISIBLE_KEY, String(visible))
+  }, [])
+  const [draftTab, setDraftTabState] = useState<DraftId>(savedDraftTab)
+  const showDraftTab = useCallback((tab: DraftId) => {
+    setDraftTabState(tab)
+    localStorage.setItem(DRAFT_TAB_KEY, tab)
+  }, [])
+  const [draftFocus, setDraftFocus] = useState(0)
+  const draftsRef = useRef({ visible: draftsVisible, tab: draftTab })
+  draftsRef.current = { visible: draftsVisible, tab: draftTab }
+  const [draftsWidth, setDraftsWidth] = useSidebarWidth(DRAFTS_WIDTH_KEY + draftTab, DEFAULT_DRAFTS_WIDTH[draftTab])
   const [activePath, setActivePath] = useState<string | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
@@ -419,6 +449,9 @@ export function App() {
           setSidebarVisible(true)
           showSidebarView(command.slice('show-'.length) as SidebarView)
           break
+        case 'toggle-drafts':
+          setDraftsVisible(!draftsRef.current.visible)
+          break
         case 'save': {
           const path = workspaceRef.current?.activeFile()
           if (path) void flushDocument(path)
@@ -560,7 +593,19 @@ export function App() {
           showSidebarView('formulas')
           setPendingFormulaFocus(true)
           break
-        default:
+        default: {
+          // A draft's key shows its tab, or hides the bar if the tab is showing already.
+          const draft = command.startsWith('show-draft-') ? command.slice('show-draft-'.length) : null
+          if (isDraftId(draft) && DRAFT_TABS.some(({ id }) => id === draft)) {
+            const { visible, tab } = draftsRef.current
+            if (visible && tab === draft) setDraftsVisible(false)
+            else {
+              setDraftsVisible(true)
+              showDraftTab(draft)
+              setDraftFocus((count) => count + 1)
+            }
+            break
+          }
           // The menu for the language of the file in front, and its documentation.
           if (command.startsWith('lang:') || command === 'docs-lookup') {
             languageCommand(command, {
@@ -569,12 +614,13 @@ export function App() {
               root: workspaceRootRef.current
             })
           }
+        }
       }
     }
     // The menu bar's commands, and the same commands from the editor's context menu.
     const stops = [window.stemma.onMenuCommand(handle), pageCommands.subscribe(handle)]
     return () => stops.forEach((stop) => stop())
-  }, [openFolder, showSidebarView, openManual])
+  }, [openFolder, showSidebarView, openManual, setDraftsVisible, showDraftTab])
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
 
@@ -602,6 +648,8 @@ export function App() {
         onLeaveSandbox={workspace?.sandbox ? () => void leaveSandbox() : undefined}
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
+        draftsVisible={workspace ? draftsVisible : undefined}
+        onToggleDrafts={() => setDraftsVisible(!draftsVisible)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
         onSearch={workspace ? () => setSearching('all') : undefined}
       />
@@ -733,6 +781,19 @@ export function App() {
             />
             <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
           </main>
+          {draftsVisible && DRAFT_TABS.length > 0 && (
+            <>
+              <SidebarResizer width={draftsWidth} onChange={setDraftsWidth} side="right" usual={DEFAULT_DRAFTS_WIDTH[draftTab]} />
+              <DraftBar
+                width={draftsWidth}
+                tab={draftTab}
+                onSelect={showDraftTab}
+                onClose={() => setDraftsVisible(false)}
+                activePath={activePath}
+                focusRequest={draftFocus}
+              />
+            </>
+          )}
         </div>
       )}
       <StatusBar activePath={workspace ? activePath : null} onOpenManual={() => openManual()} />
