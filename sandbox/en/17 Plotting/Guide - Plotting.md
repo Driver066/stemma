@@ -44,6 +44,16 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 - With the pointer over the picture, its coordinates show at the bottom right.
 - Double-click the picture, or press Edit at its top right, to edit the block.
 
+## Points on the lines
+
+- Move the pointer near a line: it snaps to the line and shows the coordinates of the point there.
+- Grey dots mark the line's zeros, highest and lowest points, where it crosses the axes and where it meets the other lines. Near one, the pointer snaps to it and names it.
+- Where SymPy can, a point of a graph $y = f(x)$ is given exactly, as $\frac{\pi}{4}$, with the decimals beside it.
+- Click to keep a point on the picture, and click its dot again to take it away. **+** on its label writes it into the block as a point.
+
+7. In [[Plotting sample]], under Points on the lines, move the pointer to where the parabola meets the line: the label says *Intersection* and gives $(2, 2)$.
+8. Click the lowest point of the parabola, then **+** on its label: a line `A = (0, -2)` is added to the block.
+
 ## Plotting a formula
 
 Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, in Markdown > Math, or on a right-click): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an empty plot block.

@@ -103,7 +103,7 @@ class Box {
   }
 }
 
-function rangeOf(spec: PlotSpec, name: string, env: Env): [number, number] | null {
+export function rangeOf(spec: PlotSpec, name: string, env: Env): [number, number] | null {
   const range = spec.ranges.get(name)
   if (!range) return null
   try {
@@ -484,7 +484,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   }
 }
 
-function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {
+export function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {
   try {
     const from = compile(range.from, spec.functions)(env)
     const to = compile(range.to, spec.functions)(env)

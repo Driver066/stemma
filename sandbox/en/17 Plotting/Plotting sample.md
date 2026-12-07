@@ -61,6 +61,24 @@ A damped oscillator:
 (2, 0)
 ```
 
+## Points on the lines
+
+Move the pointer along the lines: the grey dots are the zeros, the lowest point and where they meet.
+
+```plot
+y = x^2 - 2
+y = x
+x \in [-3, 3]
+```
+
+Where $\sin x = \cos x$: SymPy says exactly where.
+
+```plot
+y = \sin x
+y = \cos x
+x \in [0, 2\pi]
+```
+
 ## Values from the note
 
 $g = 9.8$, $m = 2$

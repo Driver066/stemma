@@ -71,6 +71,14 @@ Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v
 - With the mouse on the plot, its coordinates show at the bottom right.
 - Double-click the plot, or click Edit at its top right, to put the cursor in the block.
 
+## Points on the lines
+
+- Move the mouse near a line and it snaps to it: a dot on the line, with its coordinates (and t or θ on a curve).
+- The line's points worth knowing show as grey dots: its zeros, highest and lowest points, where it crosses the axes, and where it meets the other lines. Near one, the pointer snaps to it and says what it is, as *Intersection*. Parametric curves get their highest and lowest points too, as the top of a thrown ball's path; equations in x and y, where they cross the axes and meet other lines.
+- For graphs $y = f(x)$, SymPy works the point out exactly where it can, as $\left(\frac{\pi}{4}, \frac{\sqrt{2}}{2}\right)$ for $\sin x = \cos x$, with the decimals beside it. This needs Python with SymPy, as Symbolic Math does.
+- Click to keep a point shown; click its dot again to take it away. A kept point of interest follows its line as a slider moves. **+** on its label adds it to the block as a point, as `A = (\frac{\pi}{4}, \frac{\sqrt{2}}{2})`, which is then printed and exported with the plot.
+- Only the part of the plane in sight is searched: move or zoom to find points outside it.
+
 ## Plotting math from a note
 
 With the cursor on math in a note, Plot Math (Cmd/Ctrl+Opt/Alt+P, in the Edit menu, in Markdown > Math and on a right-click on math) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an empty plot block. Outside a note it says that plots are drawn in notes.

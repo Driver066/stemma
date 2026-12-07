@@ -39,6 +39,8 @@ export type SymbolicOp =
   | 'columnspace'
   | 'diagonalize'
   | 'exp'
+  /** The exact value of a point a plot marks: see `pointKind`. */
+  | 'plotPoint'
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -67,6 +69,12 @@ export interface SymbolicRequest {
   coordinates?: Tree[][]
   /** How many of the coordinates, from the first, the equations are wanted for. */
   wanted?: number
+  /**
+   * For plotPoint: a zero of exprs[0] in vars[0], a zero of its derivative, where exprs[0] = exprs[1], or the
+   * point at `near`; the solution nearest `near`.
+   */
+  pointKind?: 'zero' | 'extremum' | 'intersection' | 'at'
+  near?: number
 }
 
 export type SymbolicAnswer =
@@ -77,6 +85,9 @@ export type SymbolicAnswer =
       solutions?: [string, string][][]
       /** Each eigenvalue, its multiplicity and its eigenvectors, in LaTeX. */
       eigen?: [string, number, string[]][]
+      /** A point of a plot, exactly: x and y in LaTeX, and their values. */
+      point?: [string, string]
+      values?: [number, number]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null
       /** Whether `latex` is a decimal worked out numerically, as of an integral with no closed form. */
