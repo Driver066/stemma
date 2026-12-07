@@ -129,6 +129,29 @@ describe('what review found', () => {
     expect(spec.items.map((item) => item.kind)).toEqual(['graph', 'graph'])
   })
 
+  it('reads no cases from a comment', () => {
+    expect(readPlot('y = x % \\begin{cases} x & x < \\\\ 0 \\end{cases}').problems).toEqual([])
+    expect(readPlot('% y = \\begin{cases} x & x < \\end{cases}\ny = x').problems).toEqual([])
+  })
+
+  it('dashes the line a \\ne leaves out', () => {
+    const scene = buildScene(readPlot('y > 0, \\quad x \\ne 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
+    const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+    expect(drawn.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true, true])
+  })
+
+  it('draws nothing for cases it cannot read, and says so', () => {
+    const spec = readPlot('y = \\begin{cases} x & x < \\\\ 0 & \\text{otherwise} \\end{cases}\ny = 1')
+    expect(spec.problems.map((each) => [each.line, each.problem.kind])).toEqual([[0, 'unreadable']])
+    expect(spec.items.map((item) => item.line)).toEqual([1])
+  })
+
+  it('says cases are not drawn over the complex plane', () => {
+    const spec = readPlot('w = \\begin{cases} z & \\Re z < 0 \\\\ -z & \\text{otherwise} \\end{cases}')
+    expect(spec.problems.map((each) => each.problem.kind)).toEqual(['unsupported'])
+    expect(spec.items).toEqual([])
+  })
+
   it('shows the cases as written in the legend', () => {
     const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
     expect(scene.legend[0].latex).toContain('\\begin{cases}')

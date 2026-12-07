@@ -45,7 +45,8 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
       relation
     }))
   )
-  const isStrict = (relation: Relation): boolean => relation === '<' || relation === '>'
+  // Its edge is not part of the region: `<`, `>`, and `\ne`, whose whole line is left out.
+  const isStrict = (relation: Relation): boolean => relation === '<' || relation === '>' || relation === '!='
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)

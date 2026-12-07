@@ -513,7 +513,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // What each line shows in the legend: the cases as written, not the symbols that stand for them.
   const shown = lines.map((line) => withoutComment(line).trim())
   const caseTexts: string[] = []
-  for (let index = 0; index < lines.length; index++) lines[index] = takeCases(lines[index], caseTexts)
+  // Not from comments: a commented-out definition is no problem of the plot.
+  for (let index = 0; index < lines.length; index++) lines[index] = takeCases(withoutComment(lines[index]), caseTexts)
   const problem = (line: number, found: PlotProblem): void => {
     spec.problems.push({ line, problem: found })
   }
@@ -533,6 +534,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   }
 
   // The functions by cases, each a symbol of its own.
+  const brokenCases = new Set<number>()
   caseTexts.forEach((text, index) => {
     const name = symbolName(`\\Xi_{97${index}}`)
     try {
@@ -540,6 +542,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     } catch (error) {
       const line = lines.findIndex((each) => each.includes(`\\Xi_{97${index}}`))
       fail(Math.max(0, line), error)
+      // The line says what is wrong with it, and draws nothing.
+      if (line >= 0) brokenCases.add(line)
     }
   })
   const freeIn = (expr: Expr): string[] => symbolsWith(expr, spec.functions)
@@ -549,6 +553,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // Symbols with a value, from `a = 1` or `k = 2a`.
   const assigned = new Map<string, { expr: Expr; line: number; main: Piece; rest: Piece[] }>()
   lines.forEach((raw, line) => {
+    if (brokenCases.has(line)) return
     const text = withoutComment(raw)
     const parts = pieces(text)
     if (parts.length === 0) return
@@ -664,6 +669,11 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         const unknown = freeIn(complexLine.expr).filter((symbol) => !values.has(symbol) && !complexSymbol(symbol, 'z'))
         if (unknown.length > 0) {
           problem(line, { kind: 'unknown', symbols: unknown })
+          continue
+        }
+        // Cases are drawn over the real plane only.
+        if (symbolsIn(complexLine.expr).some((symbol) => spec.functions.get(symbol)?.cases)) {
+          problem(line, { kind: 'unsupported' })
           continue
         }
         const not = notComplex(complexLine.expr)
