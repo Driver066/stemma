@@ -596,6 +596,8 @@ interface FamilyMember {
   tag: string
   /** The constant that has the member's value, for a derivative by the family's name. */
   symbol: string
+  /** Only the functions by cases are copied: when renaming a function's own variable, whose cases are its own text. */
+  onlyCases?: boolean
 }
 
 /**
@@ -604,14 +606,15 @@ interface FamilyMember {
  * is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by the member's
  * constant.
  */
-export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember): Expr {
+export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember, bound = false): Expr {
   const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
   const at = (each: Expr): Expr => substitute(each, name, by, member)
   /** A function whose own variable is `name`, with that variable renamed: it is its own, but what else it uses is not. */
   const unshadowed = (source: PlotFunction): PlotFunction => {
     if (source.cases || source.variable !== name) return source
     const variable = `${name}#arg`
-    return { ...source, variable, body: substitute(source.body, name, { kind: 'symbol', name: variable }) }
+    const renaming = member && { ...member, tag: `${member.tag}arg`, onlyCases: true }
+    return { ...source, variable, body: substitute(source.body, name, { kind: 'symbol', name: variable }, renaming) }
   }
   /** Whether a function or a constant of the block uses `name`, itself or through the others it uses. */
   const uses = (symbol: string, seen: Set<string>): boolean => {
@@ -627,8 +630,9 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
   /** A copy of a function or a constant of the block with `by` in it, when it uses `name`. */
   const copied = (symbol: string): string => {
     if (!member || !uses(symbol, new Set())) return symbol
-    const copy = own(symbol)
     const found = member.functions.get(symbol)
+    if (member.onlyCases && !found?.cases) return symbol
+    const copy = own(symbol)
     const source = found && unshadowed(found)
     if (source && !member.functions.has(copy)) {
       // Set first, so that a function that calls itself ends.
@@ -650,7 +654,9 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
   const walk = (e: Expr): Expr => {
     switch (e.kind) {
       case 'symbol':
-        return e.name === name ? by : { ...e, name: copied(e.name) }
+        // Where an integral binds the name, it is that integral's own; what else is used still takes the value.
+        if (e.name === name) return bound ? e : by
+        return { ...e, name: copied(e.name) }
       case 'add':
       case 'subtract':
       case 'divide':
@@ -668,7 +674,7 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
       case 'root':
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative': {
-        if (e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
+        if (bound || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
         // By the name, when a symbol takes its place: by that symbol.
         if (by.kind === 'symbol') return { ...e, of: walk(e.of), by }
         // When a number takes it, by the member's constant, which has that number; the functions it calls are
@@ -679,7 +685,8 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
       }
       case 'integral': {
         const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
-        return { ...e, integrand: binds ? e.integrand : walk(e.integrand), lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
+        const integrand = binds ? substitute(e.integrand, name, by, member, true) : walk(e.integrand)
+        return { ...e, integrand, lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
       }
       default:
         return e
@@ -706,7 +713,7 @@ function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember
       return { ...item, conditions: item.conditions.map((condition) => ({ ...condition, sides: condition.sides.map(at) })) }
     case 'area':
       // Its variable is its own, as in \int_0^c c \, dc.
-      return { ...item, integrand: item.variable === name ? item.integrand : at(item.integrand), lower: at(item.lower), upper: at(item.upper) }
+      return { ...item, integrand: item.variable === name ? substitute(item.integrand, name, by, member, true) : at(item.integrand), lower: at(item.lower), upper: at(item.upper) }
     default:
       return { ...item, x: at(item.x), y: at(item.y) }
   }

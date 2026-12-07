@@ -256,5 +256,16 @@ describe('what review found', () => {
     expect(buildScene(readPlot('\\int_0^1 -10^{-13} \\, dx')).legend[0].latex).toContain('\\approx -10^{-13}')
     expect(buildScene(readPlot('\\int_{-1}^1 x \\, dx')).legend[0].latex).toContain('\\approx 0')
   })
+
+  it('puts the value of a family into what an integral by its name uses, but not into that variable', () => {
+    const [one, two] = graphAt('a = 1\nb = 2a\ny = \\int_0^x b a \\, da, \\quad a \\in \\{1, 2\\}', 3)
+    expect(one).toBeCloseTo(9)
+    expect(two).toBeCloseTo(18)
+  })
+
+  it('keeps a function’s own variable of a family’s name in its cases', () => {
+    const block = 'a = 1\nf(a) = \\begin{cases} a^2 & a < 0 \\\\ a & \\text{otherwise} \\end{cases}\ny = f(x), \\quad a \\in \\{1, 2\\}'
+    expect(graphAt(block, -3).slice(-2)).toEqual([9, 9])
+  })
 })
 
