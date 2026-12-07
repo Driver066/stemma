@@ -90,6 +90,35 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await expect(editor('notes/hw1.md')).toBeVisible()
 })
 
+test('stays on its page when another tab comes in front and goes again', async () => {
+  const pages = Array.from({ length: 10 }, (_, index) => `Page ${index + 1}`)
+  await fs.writeFile(path.join(workspace, 'notes', 'long.pdf'), pdf(pages))
+  await treeItem('notes').click()
+  await treeItem('long.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="notes/long.pdf"]')
+  await expect(viewer.locator('.page')).toHaveCount(10)
+  await viewer.locator('.pdf-page-input').fill('9')
+  await viewer.locator('.pdf-page-input').press('Enter')
+  await expect(viewer.locator('.page[data-page-number="9"]')).toBeInViewport()
+
+  // Another file in front of it, in the same group, then the PDF again.
+  await treeItem('hw1.md').click()
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'long.pdf' }).click()
+  await expect(viewer.locator('.page[data-page-number="9"]')).toBeInViewport()
+  await expect(viewer.locator('.page[data-page-number="1"]')).not.toBeInViewport()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('9')
+
+  // And again, after a scroll of its own.
+  await viewer.locator('.pdf-page-input').fill('4')
+  await viewer.locator('.pdf-page-input').press('Enter')
+  await expect(viewer.locator('.page[data-page-number="4"]')).toBeInViewport()
+  await page.locator('.dv-tab', { hasText: 'hw1.md' }).click()
+  await page.locator('.dv-tab', { hasText: 'long.pdf' }).click()
+  await expect(viewer.locator('.page[data-page-number="4"]')).toBeInViewport()
+  await expect(viewer.locator('.page[data-page-number="9"]')).not.toBeInViewport()
+})
+
 test('serves only workspace files and pdf.js data to the page', async () => {
   const status = (url: string) =>
     page.evaluate(async (address) => (await fetch(address).catch(() => null))?.status ?? 0, url)
