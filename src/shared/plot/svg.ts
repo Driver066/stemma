@@ -182,6 +182,10 @@ export function sceneSvg(scene: Scene): string {
   for (const shape of scene.shapes) {
     if (shape.kind === 'image') parts.push(`<image href="${shape.href}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`)
   }
+  // Regions' shading, under the grid and the lines; the rows meet edge to edge.
+  for (const shape of scene.shapes) {
+    if (shape.kind === 'fill' && shape.d) parts.push(`<path d="${shape.d}" fill="${shape.color}" fill-opacity="0.2" stroke="none" shape-rendering="crispEdges"/>`)
+  }
   // Grid.
   const grid = [...frame.grid.x.map((x) => `M${r(x)} 0V${h}`), ...frame.grid.y.map((y) => `M0 ${r(y)}H${w}`)].join('')
   parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
@@ -195,9 +199,10 @@ export function sceneSvg(scene: Scene): string {
   parts.push(`<g fill="currentColor" font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
 
   for (const shape of scene.shapes) {
-    if (shape.kind === 'image') continue
+    if (shape.kind === 'image' || shape.kind === 'fill') continue
     if (shape.kind === 'path') {
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="${shape.thin ? 1.2 : 2.2}" stroke-linejoin="round" stroke-linecap="round"/>`)
+      const dashed = shape.dashed ? ' stroke-dasharray="7 5"' : ''
+      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="${shape.thin ? 1.2 : 2.2}"${dashed} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else if (shape.kind === 'arrows') {
       const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
       if (shape.d) parts.push(`<path d="${shape.d}" fill="none" stroke="${shape.color}" stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)

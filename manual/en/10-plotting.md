@@ -35,6 +35,8 @@ x \in [-2\pi, 2\pi]
 | `w = \frac{z - 1}{z + 1}` | A complex function, by domain coloring |
 | `w = z^2, \quad \text{grid}` | Where a complex function takes a grid |
 | `\ddot\theta = -\sin\theta` | A phase portrait; also `\dot x = v` with `\dot v = -x` |
+| `y > x^2`, `x^2 + y^2 \le 4` | A region, shaded |
+| `y = \begin{cases} x^2 & x < 0 \\ 2x & x \ge 0 \end{cases}` | A function by cases |
 
 What follows `%` is a comment. A line that cannot be drawn is named in red below the plot, with what it lacks, and the other lines are drawn anyway.
 
@@ -44,6 +46,24 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 - Parametric and polar curves go over $[0, 2\pi]$ unless, for example, `t \in [0, 10]` says otherwise.
 - To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range has `\pi` in it, the ticks are π/2, π and so on.
+
+## Regions
+
+- An inequality in x and y shades where it holds: `y > x^2`, `x^2 + y^2 \le 4`, `x \ge 1`. Its edge is a solid line where the edge belongs to the region (`\le`, `\ge`) and dashed where it does not (`<`, `>`).
+- A chain is the part between: `x^2 \le y \le 4`, `0 \le y \le \sin x`.
+- More conditions after commas narrow it: `x + y \le 4, \quad x + 3y \le 6, \quad x \ge 0, \quad y \ge 0` is the region where all four hold, as in linear programming. Only the edges that bound it are drawn, and its corners are among the grey dots described under Points on the lines below.
+
+## Functions by cases
+
+Write the pieces as in a note, each with its condition after `&`; `\text{if}` is left out, and the last may say `\text{otherwise}`:
+
+````
+```plot
+y = \begin{cases} x^2 & x < 0 \\ 2x & \text{if } 0 \le x < 1 \\ 2 & \text{otherwise} \end{cases}
+```
+````
+
+The cases may go over several lines of the block, and may be inside `\left\{ … \right.`. Where no piece holds there is no value, and a jump between pieces is left open, not joined by a line. A function defined by cases, as `f(x) = \begin{cases} … \end{cases}`, can be used in the other lines.
 
 ## Complex functions
 

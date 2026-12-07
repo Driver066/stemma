@@ -2,6 +2,7 @@ import type { Expr } from '../formulas/expression'
 import { compile } from './compile'
 import type { Env } from './compile'
 import type { Item, PlotSpec } from './read'
+import { compileRegion } from './region'
 import { environment, PLOT_COLORS, rangeFromExprs, rangeOf } from './scene'
 import type { PlotView, Scene } from './scene'
 
@@ -74,7 +75,8 @@ type Trace =
       /** The parameter of a curve, to show. */
       param?: string
     }
-  | { kind: 'level'; item: number; color: string; F: (x: number, y: number) => number }
+  /** `where`: the part of the line that counts, as of the edge of a region, where the rest of it holds. */
+  | { kind: 'level'; item: number; color: string; F: (x: number, y: number) => number; where?: (x: number, y: number) => boolean }
   | { kind: 'dot'; item: number; color: string; x: number; y: number }
 
 const PRIORITY: Record<MarkKind, number> = { intersection: 0, zero: 1, max: 2, min: 2, intercept: 3 }
@@ -128,13 +130,14 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
       else if (trace.kind === 'level') {
         let closest: { x: number; y: number; d: number } | null = null
         for (const [a, b] of levelOf(trace)) {
+          if (trace.where && !trace.where((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue
           const [x, y] = closestOnSegment(a, b, mx, my, sx, sy)
           const d = Math.hypot((x - mx) * sx, (y - my) * sy)
           if (!closest || d < closest.d) closest = { x, y, d }
         }
         if (closest && closest.d <= within * 2) {
           const onto = project(trace.F, closest.x, closest.y, sx, sy)
-          if (onto) consider(trace, onto[0], onto[1])
+          if (onto && (!trace.where || trace.where(onto[0], onto[1]))) consider(trace, onto[0], onto[1])
         }
       } else if (trace.graph) {
         // Near the pointer along the axis of the graph: steep parts are close in the other direction.
@@ -243,6 +246,17 @@ function tracesOf(spec: PlotSpec, base: Env, view: PlotView): Trace[] {
           return fn(env)
         }
         traces.push({ kind: 'level', item: index, color, F })
+      } else if (item.kind === 'region') {
+        // Each edge of a region, where it bounds it.
+        const env: Env = { ...base }
+        const at = (x: number, y: number): Env => {
+          env.x = x
+          env.y = y
+          return env
+        }
+        for (const edge of compileRegion(item.conditions, spec.functions).edges) {
+          traces.push({ kind: 'level', item: index, color, F: (x, y) => edge.difference(at(x, y)), where: (x, y) => edge.others(at(x, y)) })
+        }
       } else if (item.kind === 'point') {
         const x = compile(item.x, spec.functions)(base)
         const y = compile(item.y, spec.functions)(base)
@@ -307,7 +321,7 @@ function findMarks(traces: Trace[], view: PlotView, sx: number, sy: number): Mar
       for (const s of byY.minima) add({ kind: 'min', x: x(s), y: y(s), items: [item] })
     } else if (trace.kind === 'level') {
       const { F } = trace
-      const close = (x: number, y: number): boolean => levelDistance(F, x, y, sx, sy) < 0.5
+      const close = (x: number, y: number): boolean => levelDistance(F, x, y, sx, sy) < 0.5 && (!trace.where || trace.where(x, y))
       for (const r of scan((x) => F(x, 0), xs[0], xs[1], 800).roots) if (close(r, 0)) add({ kind: 'intercept', x: r, y: 0, items: [item] })
       for (const r of scan((y) => F(0, y), ys[0], ys[1], 800).roots) if (close(0, r)) add({ kind: 'intercept', x: 0, y: r, items: [item] })
     }
@@ -327,7 +341,10 @@ function findMarks(traces: Trace[], view: PlotView, sx: number, sy: number): Mar
   const lines = traces.filter((trace) => trace.kind !== 'dot').slice(0, 16)
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
-      for (const [x, y, exact] of meet(lines[i], lines[j], view, sx, sy, segmentsOf)) add({ kind: 'intersection', x, y, items: [lines[i].item, lines[j].item], exact })
+      for (const [x, y, exact] of meet(lines[i], lines[j], view, sx, sy, segmentsOf)) {
+        if ([lines[i], lines[j]].some((trace) => trace.kind === 'level' && trace.where && !trace.where(x, y))) continue
+        add({ kind: 'intersection', x, y, items: [lines[i].item, lines[j].item], exact })
+      }
     }
   }
 

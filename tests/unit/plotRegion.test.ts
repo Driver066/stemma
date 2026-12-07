@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import { compile } from '../../src/shared/plot/compile'
+import { inspect } from '../../src/shared/plot/inspect'
+import { readPlot } from '../../src/shared/plot/read'
+import { buildScene } from '../../src/shared/plot/scene'
+import { sceneSvg } from '../../src/shared/plot/svg'
+import { sceneTikz } from '../../src/shared/plot/tikz'
+
+describe('regions', () => {
+  it('reads inequalities in x and y as regions, with more conditions after a comma', () => {
+    const spec = readPlot('y > x^2\nx^2 + y^2 \\le 4, \\quad x \\ge 0\n0 \\le y \\le x\ny < a x\na = 2')
+    expect(spec.items.map((item) => item.kind)).toEqual(['region', 'region', 'region', 'region'])
+    expect(spec.items[1]).toMatchObject({ conditions: [{ relations: ['<='] }, { relations: ['>='] }] })
+    expect(spec.items[2]).toMatchObject({ conditions: [{ relations: ['<=', '<='] }] })
+    // `0 \le y \le x` is not the range of y.
+    expect(spec.ranges.has('y')).toBe(false)
+    expect(spec.problems).toEqual([])
+  })
+
+  it('says what a region lacks, and what is no region', () => {
+    const spec = readPlot('y > k x\n2 < 3')
+    expect(spec.problems.map(({ problem }) => problem)).toEqual([{ kind: 'unknown', symbols: ['k'] }, { kind: 'unsupported' }])
+  })
+
+  it('shades where every condition holds, and dashes the edge that is not part of it', () => {
+    const scene = buildScene(readPlot('y < 1 - x^2, \\quad y \\ge 0\nx \\in [-2, 2]\ny \\in [-1, 2]'))
+    const fill = scene.shapes.find((shape) => shape.kind === 'fill')
+    expect(fill).toBeDefined()
+    // A row through y = 0.5 runs from −√0.5 to √0.5.
+    const sx = scene.width / 4
+    const rowAt = Math.round((scene.height - (0.5 + 1) * (scene.height / 3)) / 2) * 2
+    const row = new RegExp(`M([\\d.]+) ${rowAt}L([\\d.]+) ${rowAt}`).exec(fill!.kind === 'fill' ? fill!.d : '')
+    expect(row).not.toBeNull()
+    const [from, to] = [Number(row![1]) / sx - 2, Number(row![2]) / sx - 2]
+    expect(Math.abs(from + Math.sqrt(0.5))).toBeLessThan(0.02)
+    expect(Math.abs(to - Math.sqrt(0.5))).toBeLessThan(0.02)
+    const edges = scene.shapes.filter((shape) => shape.kind === 'path')
+    expect(edges.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true, false])
+    // The parabola's edge only where y ≥ 0: from x = −1 to 1.
+    const xs = [...(edges[0].kind === 'path' ? edges[0].d : '').matchAll(/[ML]([\d.]+) /g)].map((match) => Number(match[1]) / sx - 2)
+    expect(Math.min(...xs)).toBeGreaterThan(-1.02)
+    expect(Math.max(...xs)).toBeLessThan(1.02)
+    // One line, so that its dashes are even.
+    expect((edges[0].kind === 'path' ? edges[0].d : '').match(/M/g)).toHaveLength(1)
+    const svg = sceneSvg(scene)
+    expect(svg).toContain('fill-opacity="0.2"')
+    expect(svg).toContain('stroke-dasharray')
+    const tikz = sceneTikz(scene)
+    expect(tikz).toContain('fill opacity=0.2')
+    expect(tikz).toContain(', dashed,')
+  })
+
+  it('marks the corners of a region and where its edges meet lines, on the part that bounds it', () => {
+    const spec = readPlot('x \\ge 0, \\quad y \\ge 0, \\quad x + y \\le 4, \\quad x + 3y \\le 6\ny = 3\nx \\in [-1, 5]\ny \\in [-1, 5]')
+    const scene = buildScene(spec)
+    const marks = inspect(spec, scene).marks()
+    const corners = marks
+      .filter((mark) => mark.kind === 'intersection' && mark.items.every((item) => item === 0))
+      .map((mark) => [Math.round(mark.x * 1e6) / 1e6, Math.round(mark.y * 1e6) / 1e6])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    // The corners of the feasible region, as in linear programming.
+    expect(corners).toEqual([
+      [0, 0],
+      [0, 2],
+      [3, 1],
+      [4, 0]
+    ])
+    // y = 3 is above the region: it meets none of its edges there.
+    expect(marks.filter((mark) => mark.items.includes(1) && mark.items.includes(0))).toEqual([])
+  })
+
+  it('finds the view from the edges of a region', () => {
+    const scene = buildScene(readPlot('x^2 + y^2 \\le 4'))
+    expect(scene.view.x0).toBeGreaterThan(-4)
+    expect(scene.view.x1).toBeLessThan(4)
+  })
+})
+
+describe('functions by cases', () => {
+  it('reads cases, on one line or several, with and without &', () => {
+    const one = readPlot('y = \\begin{cases} x^2 & x < 0 \\\\ 2x & \\text{if } 0 \\le x < 1 \\\\ 2 & \\text{otherwise} \\end{cases}')
+    expect(one.problems).toEqual([])
+    expect(one.items).toHaveLength(1)
+    const item = one.items[0]
+    expect(item.kind).toBe('graph')
+    const fn = compile(item.kind === 'graph' ? item.expr : { kind: 'number', value: 0 }, one.functions)
+    expect([-2, 0.5, 1, 5].map((x) => fn({ x }))).toEqual([4, 1, 2, 2])
+
+    const several = readPlot('f(x) = \\left\\{ \\begin{cases}\n  -x, & x < 0 \\\\\n  \\sqrt{x}, & x \\ge 0\n\\end{cases} \\right.\na = 1')
+    expect(several.problems).toEqual([])
+    expect(several.items.map((each) => each.kind)).toEqual(['graph'])
+    expect(several.params.map((param) => [param.name, param.line])).toEqual([['a', 4]])
+    const g = compile({ kind: 'apply', fn: 'f', argument: { kind: 'symbol', name: 'x' } }, several.functions)
+    expect([g({ x: -3 }), g({ x: 4 })]).toEqual([3, 2])
+  })
+
+  it('uses sliders in the cases, and says what is missing', () => {
+    expect(readPlot('y = \\begin{cases} a x & x < b \\\\ 0 & x \\ge b \\end{cases}\na = 1\nb = 2').problems).toEqual([])
+    expect(readPlot('y = \\begin{cases} a x & x < b \\\\ 0 & x \\ge b \\end{cases}\na = 1').problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['b'] } }])
+  })
+
+  it('leaves a gap at a jump, not a line down to the next piece', () => {
+    const scene = buildScene(readPlot('y = \\begin{cases} 0 & x < 0 \\\\ 1 & x \\ge 0 \\end{cases}\nx \\in [-1, 1]\ny \\in [-1, 2]'))
+    const path = scene.shapes.find((shape) => shape.kind === 'path')
+    expect(path?.kind === 'path' && path.d.match(/M/g)?.length).toBe(2)
+  })
+})
+
+describe('the sandbox notes on plotting', () => {
+  it('draws every plot block of the samples without a problem', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const file of ['sandbox/en/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/17 画图/画图样例.md']) {
+      // Up to the part that shows what a mistake looks like.
+      const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split(/^## (?:See what happens|看看会怎样)/m)[0]
+      const blocks = [...text.matchAll(/^```plot\n([\s\S]*?)\n```$/gm)].map((match) => match[1])
+      expect(blocks.length).toBeGreaterThan(5)
+      for (const block of blocks) {
+        // The values a block takes from the note are given here as the note gives them.
+        const spec = readPlot(block, new Map([['g', 9.8], ['m', 2]]))
+        expect({ block, problems: spec.problems }).toEqual({ block, problems: [] })
+      }
+    }
+  })
+})

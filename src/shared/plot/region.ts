@@ -1,0 +1,224 @@
+import { compile, compileCondition, holds } from './compile'
+import type { Compiled, Env } from './compile'
+import type { Condition, PlotFunction, Relation } from './read'
+
+/**
+ * Regions of the plane, as `y > x^2` or `x^2 \le y \le 4`: the part where
+ * every condition holds, shaded, and its edges, dashed where the edge is
+ * not part of it (a strict `<`). The shading is made of thin rows whose
+ * ends are found exactly, so that it is a plain path for SVG and TikZ.
+ */
+
+export interface PlaneView {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
+interface Frame {
+  width: number
+  height: number
+}
+
+/** One comparison of a chain, `a < b`, whose edge is where a − b is 0. */
+export interface Edge {
+  difference: Compiled
+  strict: boolean
+  /** Whether the other comparisons of the region hold, loosely: where this edge belongs to it. */
+  others: (env: Env) => boolean
+}
+
+export interface CompiledRegion {
+  inside: (env: Env) => boolean
+  edges: Edge[]
+}
+
+const LOOSE: Record<Relation, Relation> = { '<': '<=', '>': '>=', '<=': '<=', '>=': '>=', '=': '=', '!=': '!=' }
+
+export function compileRegion(conditions: readonly Condition[], functions: ReadonlyMap<string, PlotFunction>): CompiledRegion {
+  const tests = conditions.map((condition) => compileCondition(condition, functions))
+  const pairs = conditions.flatMap((condition) =>
+    condition.relations.map((relation, i) => ({
+      a: compile(condition.sides[i], functions),
+      b: compile(condition.sides[i + 1], functions),
+      relation
+    }))
+  )
+  const edges = pairs.map((pair, index): Edge => {
+    const others = pairs.filter((_, other) => other !== index)
+    return {
+      difference: (env) => pair.a(env) - pair.b(env),
+      strict: pair.relation === '<' || pair.relation === '>',
+      others: (env) =>
+        others.every((other) => {
+          const [a, b] = [other.a(env), other.b(env)]
+          // A little room, so that an edge reaching another one is drawn to it.
+          const room = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+          return holds(a, LOOSE[other.relation], b) || Math.abs(a - b) <= room
+        })
+    }
+  })
+  return { inside: (env) => tests.every((test) => test(env)), edges }
+}
+
+/** The shading, as rows two units high, each from where the region starts to where it ends, found by bisection. */
+export function regionFill(inside: (env: Env) => boolean, env: Env, view: PlaneView, frame: Frame): string {
+  const row = 2
+  const step = 2
+  const at = (px: number, py: number): boolean => {
+    env.x = view.x0 + (px / frame.width) * (view.x1 - view.x0)
+    env.y = view.y1 - (py / frame.height) * (view.y1 - view.y0)
+    return inside(env)
+  }
+  const edge = (from: number, to: number, py: number, fromInside: boolean): number => {
+    for (let k = 0; k < 14; k++) {
+      const middle = (from + to) / 2
+      if (at(middle, py) === fromInside) from = middle
+      else to = middle
+    }
+    return (from + to) / 2
+  }
+  const parts: string[] = []
+  const r = (value: number): number => Math.round(value * 100) / 100
+  for (let top = 0; top < frame.height; top += row) {
+    const bottom = Math.min(frame.height, top + row)
+    const py = (top + bottom) / 2
+    let start: number | null = at(0, py) ? 0 : null
+    let last = 0
+    let lastInside = start !== null
+    for (let px = step; px <= frame.width + step; px += step) {
+      const x = Math.min(px, frame.width)
+      const now = at(x, py)
+      if (now !== lastInside) {
+        const cross = edge(last, x, py, lastInside)
+        if (now) start = cross
+        else if (start !== null) {
+          parts.push(`M${r(start)} ${top}L${r(cross)} ${top}L${r(cross)} ${bottom}L${r(start)} ${bottom}Z`)
+          start = null
+        }
+      }
+      last = x
+      lastInside = now
+      if (x >= frame.width) break
+    }
+    if (start !== null) parts.push(`M${r(start)} ${top}L${frame.width} ${top}L${frame.width} ${bottom}L${r(start)} ${bottom}Z`)
+  }
+  return parts.join('')
+}
+
+/**
+ * The edge where `difference` is 0 and the rest of the region holds, by
+ * marching squares, with its pieces joined into lines so that a dashed
+ * edge is dashed evenly.
+ */
+export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame): string {
+  const columns = 220
+  const rows = Math.max(20, Math.round((columns * frame.height) / frame.width))
+  const xAt = (i: number): number => view.x0 + ((view.x1 - view.x0) * i) / columns
+  const yAt = (j: number): number => view.y0 + ((view.y1 - view.y0) * j) / rows
+  const values = new Float64Array((columns + 1) * (rows + 1))
+  for (let j = 0; j <= rows; j++) {
+    env.y = yAt(j)
+    for (let i = 0; i <= columns; i++) {
+      env.x = xAt(i)
+      values[j * (columns + 1) + i] = edge.difference(env)
+    }
+  }
+  const value = (i: number, j: number): number => values[j * (columns + 1) + i]
+  /** Each crossing by its grid edge, so that the two squares beside it name it alike. */
+  const points = new Map<string, [number, number]>()
+  const crossing = (i: number, j: number, horizontal: boolean): string => {
+    const key = `${i},${j},${horizontal ? 'h' : 'v'}`
+    if (!points.has(key)) {
+      const a = value(i, j)
+      const b = horizontal ? value(i + 1, j) : value(i, j + 1)
+      const t = a / (a - b)
+      points.set(key, horizontal ? [i + t, j] : [i, j + t])
+    }
+    return key
+  }
+  const segments: [string, string][] = []
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const v = [value(i, j), value(i + 1, j), value(i + 1, j + 1), value(i, j + 1)]
+      if (!v.every(Number.isFinite)) continue
+      // Sides counterclockwise from the bottom: as grid edges.
+      const sides: [number, number, boolean][] = [
+        [i, j, true],
+        [i + 1, j, false],
+        [i, j + 1, true],
+        [i, j, false]
+      ]
+      const crossed: string[] = []
+      for (let side = 0; side < 4; side++) {
+        const a = v[side]
+        const b = v[(side + 1) % 4]
+        if (a > 0 === b > 0) continue
+        crossed.push(crossing(...sides[side]))
+      }
+      const pairs: [string, string][] =
+        crossed.length === 2
+          ? [[crossed[0], crossed[1]]]
+          : crossed.length === 4
+            ? [
+                [crossed[0], crossed[1]],
+                [crossed[2], crossed[3]]
+              ]
+            : []
+      const largest = Math.max(...v.map(Math.abs))
+      for (const [p, q] of pairs) {
+        const [a, b] = [points.get(p)!, points.get(q)!]
+        env.x = xAt((a[0] + b[0]) / 2)
+        env.y = yAt((a[1] + b[1]) / 2)
+        // Not where the sign jumps through infinity, as 1/x does; only where the rest of the region holds.
+        const middle = edge.difference(env)
+        if (!Number.isFinite(middle) || Math.abs(middle) > largest * 0.75) continue
+        if (!edge.others(env)) continue
+        segments.push([p, q])
+      }
+    }
+  }
+  // Pieces joined end to end.
+  const ends = new Map<string, number[]>()
+  segments.forEach(([p, q], index) => {
+    for (const key of [p, q]) {
+      const list = ends.get(key)
+      if (list) list.push(index)
+      else ends.set(key, [index])
+    }
+  })
+  const used = new Uint8Array(segments.length)
+  const sx = frame.width / columns
+  const sy = frame.height / rows
+  const r = (value: number): number => Math.round(value * 10) / 10
+  const pixel = (key: string): string => {
+    const [i, j] = points.get(key)!
+    return `${r(i * sx)} ${r(frame.height - j * sy)}`
+  }
+  const walk = (from: string, index: number): string[] => {
+    const keys: string[] = []
+    let key = from
+    let at = index
+    for (;;) {
+      used[at] = 1
+      const [p, q] = segments[at]
+      key = p === key ? q : p
+      keys.push(key)
+      const next = (ends.get(key) ?? []).find((other) => !used[other])
+      if (next === undefined) return keys
+      at = next
+    }
+  }
+  const parts: string[] = []
+  segments.forEach(([p], index) => {
+    if (used[index]) return
+    // Out both ways from this piece.
+    const forward = walk(p, index)
+    const back = (ends.get(p) ?? []).find((other) => !used[other])
+    const before = back === undefined ? [] : walk(p, back).reverse()
+    const line = [...before, p, ...forward]
+    parts.push('M' + line.map(pixel).join('L'))
+  })
+  return parts.join('')
+}

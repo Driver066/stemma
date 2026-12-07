@@ -4,6 +4,8 @@ import type { Compiled, Env } from './compile'
 import { complexFunction, domainColoring, gridValues } from './domain'
 import type { ComplexFunction } from './domain'
 import type { Item, LineProblem, PlotSpec } from './read'
+import { compileRegion, regionEdge, regionFill } from './region'
+import type { CompiledRegion } from './region'
 
 /**
  * What a plot shows, worked out in the picture's own units: the curves as
@@ -19,8 +21,10 @@ export interface PlotView {
 }
 
 export type Shape =
-  /** `thin` for the many lines of a grid. */
-  | { kind: 'path'; d: string; color: string; item: number; thin?: boolean }
+  /** `thin` for the many lines of a grid; `dashed` for the edge of a region that is not part of it. */
+  | { kind: 'path'; d: string; color: string; item: number; thin?: boolean; dashed?: boolean }
+  /** The shading of a region, under the lines. */
+  | { kind: 'fill'; d: string; color: string; item: number }
   /** A picture over the whole plot, as domain coloring is. */
   | { kind: 'image'; href: string; item: number }
   | { kind: 'arrows'; d: string; color: string; item: number; faint?: boolean }
@@ -172,10 +176,19 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const problems = [...spec.problems]
   const compiled: Compiled2[] = []
   const complexItems: { item: Extract<Item, { kind: 'complex' }>; index: number; fn: ComplexFunction }[] = []
+  const regions: { item: Item; index: number; color: string; region: CompiledRegion }[] = []
   spec.items.forEach((item, index) => {
     const color = PLOT_COLORS[index % PLOT_COLORS.length]
     if (item.kind === 'complex') {
       complexItems.push({ item, index, fn: complexFunction(item.expr, item.variable, spec.functions, env) })
+      return
+    }
+    if (item.kind === 'region') {
+      try {
+        regions.push({ item, index, color, region: compileRegion(item.conditions, spec.functions) })
+      } catch (error) {
+        problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
+      }
       return
     }
     try {
@@ -292,6 +305,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         implicitBox(entry.fx, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box)
       }
     }
+    // A region: where its edges are, as far as they bound it.
+    for (const { region } of regions) {
+      for (const edge of region.edges) implicitBox(edge.difference, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box, edge.others)
+    }
     if (flow && (!xRange || !yRange)) {
       // The paths, but for where one runs away, as a rotating pendulum does.
       const xs = xRange ?? valueRange([orbits.flat().map((p) => p[0])])
@@ -404,6 +421,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     shapes.push({ kind: 'path', d: lines('im'), color: PLOT_COLORS[0], item: index, thin: true })
     shapes.push({ kind: 'path', d: lines('re'), color: PLOT_COLORS[1], item: index, thin: true })
   }
+  for (const { region, color, index } of regions) {
+    shapes.push({ kind: 'fill', d: regionFill(region.inside, env, view, frame), color, item: index })
+    for (const edge of region.edges) shapes.push({ kind: 'path', d: regionEdge(edge, env, view, frame), color, item: index, dashed: edge.strict })
+  }
   for (const entry of compiled) {
     const { item, color, index } = entry
     if (item.kind === 'graph') {
@@ -478,7 +499,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     shapes,
     legend: [
       ...complexItems.map((entry) => ({ latex: entry.item.latex, color: PLOT_COLORS[entry.index % PLOT_COLORS.length], line: entry.item.line })),
-      ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line }))
+      ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+      ...regions.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line }))
     ].sort((a, b) => a.line - b.line),
     problems
   }
@@ -544,8 +566,8 @@ export function trace(at: (s: number) => [number, number], a: number, b: number,
       return
     }
     if (depth >= DEPTH || budget-- <= 0) {
-      // Still far apart: a jump, unless it is short.
-      if (distance > far) out.end()
+      // Still apart after so many halvings: a jump, as between the pieces of a function by cases, unless it is short.
+      if (distance > (depth >= DEPTH ? 3 * STEP : far)) out.end()
       else out.line(p0, p1)
       return
     }
@@ -639,7 +661,7 @@ function clip(p0: [number, number], p1: [number, number], x0: number, y0: number
 // --------------------------------------------------------- Equations
 
 /** Where an equation in x and y holds, roughly, over [-10, 10]²: to know what to show. */
-function implicitBox(fn: Compiled, env: Env, xs: [number, number], ys: [number, number], box: Box): void {
+function implicitBox(fn: Compiled, env: Env, xs: [number, number], ys: [number, number], box: Box, where?: (env: Env) => boolean): void {
   const n = 120
   const grid: number[] = []
   for (let j = 0; j <= n; j++) {
@@ -654,6 +676,11 @@ function implicitBox(fn: Compiled, env: Env, xs: [number, number], ys: [number, 
       const corners = [grid[j * (n + 1) + i], grid[j * (n + 1) + i + 1], grid[(j + 1) * (n + 1) + i], grid[(j + 1) * (n + 1) + i + 1]]
       if (!corners.every(finite)) continue
       if (corners.some((value) => value > 0) && corners.some((value) => value <= 0)) {
+        if (where) {
+          env.x = xs[0] + ((xs[1] - xs[0]) * (i + 0.5)) / n
+          env.y = ys[0] + ((ys[1] - ys[0]) * (j + 0.5)) / n
+          if (!where(env)) continue
+        }
         box.add(xs[0] + ((xs[1] - xs[0]) * i) / n, ys[0] + ((ys[1] - ys[0]) * j) / n)
         box.add(xs[0] + ((xs[1] - xs[0]) * (i + 1)) / n, ys[0] + ((ys[1] - ys[0]) * (j + 1)) / n)
       }
