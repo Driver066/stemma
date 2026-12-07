@@ -1,5 +1,5 @@
 import type { Expr } from '../formulas/expression'
-import type { PlotFunction } from './read'
+import type { Condition, PlotFunction, Relation } from './read'
 
 /**
  * Expressions as functions of their symbols' values, to be worked out
@@ -111,6 +111,18 @@ export function compile(expr: Expr, functions: ReadonlyMap<string, PlotFunction>
     }
     case 'symbol': {
       const name = expr.name
+      const cases = functions.get(name)?.cases
+      if (cases) {
+        // A function by cases: the value of the first piece whose condition holds.
+        const pieces = cases.map((piece) => ({
+          value: compile(piece.value, functions, depth + 1),
+          when: piece.when ? compileCondition(piece.when, functions, depth + 1) : () => true
+        }))
+        return (env) => {
+          for (const piece of pieces) if (piece.when(env)) return piece.value(env)
+          return NaN
+        }
+      }
       return (env) => env[name] ?? NaN
     }
     case 'unit': {
@@ -237,5 +249,38 @@ export function compile(expr: Expr, functions: ReadonlyMap<string, PlotFunction>
       throw new PlotError('\\sum')
     case 'nabla':
       throw new PlotError('\\nabla')
+  }
+}
+
+/** Whether `a relation b` holds; never where either has no value. */
+export function holds(a: number, relation: Relation, b: number): boolean {
+  switch (relation) {
+    case '<':
+      return a < b
+    case '<=':
+      return a <= b
+    case '>':
+      return a > b
+    case '>=':
+      return a >= b
+    case '=':
+      return a === b
+    case '!=':
+      return a !== b && !Number.isNaN(a) && !Number.isNaN(b)
+  }
+}
+
+/** A condition, as `0 \le x < 1`, as a test of the symbols' values. */
+export function compileCondition(condition: Condition, functions: ReadonlyMap<string, PlotFunction>, depth = 0): (env: Env) => boolean {
+  const sides = condition.sides.map((side) => compile(side, functions, depth))
+  const { relations } = condition
+  return (env) => {
+    let left = sides[0](env)
+    for (let i = 0; i < relations.length; i++) {
+      const right = sides[i + 1](env)
+      if (!holds(left, relations[i], right)) return false
+      left = right
+    }
+    return true
   }
 }

@@ -13,6 +13,8 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 | `\vec F = (-y, x)` | a vector field |
 | `P = (1, 2)` | a point, labelled P |
 | `\ddot\theta = -\sin\theta` | a phase portrait, with a path through each point |
+| `y > x^2` | a region, shaded; dashed where its edge is not part of it |
+| `y = \begin{cases} x^2 & x < 0 \\ 2x & x \ge 0 \end{cases}` | a function by cases |
 
 `%` starts a comment. A line that cannot be read or drawn is named in red below the picture, with what it lacks; the other lines are still drawn.
 
@@ -22,6 +24,15 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 - Curves by a parameter take $t \in [0, 2\pi]$, polar curves $\theta \in [0, 2\pi]$, unless you write `t \in [0, 10]`.
 - To draw part of a graph, add a comma and a range: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range is written with `\pi`, the ticks are π/2, π and so on.
+
+## Regions and cases
+
+- An inequality in x and y shades where it holds; `<` and `>` give a dashed edge, `\le` and `\ge` a solid one.
+- `x^2 \le y \le 4` is the part between; conditions after commas, as `x + y \le 4, \quad x \ge 0, \quad y \ge 0`, narrow it to where all hold.
+- Pieces of a function by cases go after `&`, as in a note's `cases`, on one line or several.
+
+1. In [[Plotting sample]], under Regions and cases, move the pointer to a corner of the feasible region: it is marked, with its coordinates.
+2. Change `<` to `\le` in the disc: its edge turns solid.
 
 ## Parameters and sliders
 

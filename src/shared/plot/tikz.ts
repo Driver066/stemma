@@ -91,8 +91,13 @@ export function sceneTikz(scene: Scene): string {
     if (shape.kind === 'image') continue
     const path = pathTikz(shape.d)
     if (!path) continue
+    if (shape.kind === 'fill') {
+      lines.push(`    \\fill[color=${color(shape.color)}, fill opacity=0.2] ${wrap(path)};`)
+      continue
+    }
     const faint = shape.kind === 'arrows' && shape.faint ? ', draw opacity=0.45' : ''
-    lines.push(`    \\draw[color=${color(shape.color)}${faint}, line width=${shape.kind === 'path' ? '1.2pt' : '0.8pt'}] ${wrap(path)};`)
+    const dashed = shape.kind === 'path' && shape.dashed ? ', dashed' : ''
+    lines.push(`    \\draw[color=${color(shape.color)}${faint}${dashed}, line width=${shape.kind === 'path' ? '1.2pt' : '0.8pt'}] ${wrap(path)};`)
   }
   lines.push('  \\end{scope}')
   lines.push('\\end{tikzpicture}')

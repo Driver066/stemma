@@ -13,6 +13,34 @@ y = \tan x
 x \in [-2\pi, 2\pi]
 ```
 
+## Regions and cases
+
+A disc without its edge, and the part of it above the line:
+
+```plot
+x^2 + y^2 < 4
+y \ge x, \quad x^2 + y^2 \le 4
+```
+
+A feasible region of linear programming: its corners are marked.
+
+```plot
+x + y \le 4, \quad x + 3y \le 6, \quad x \ge 0, \quad y \ge 0
+x \in [-1, 5]
+y \in [-1, 4]
+```
+
+A function by cases, with a jump at 1:
+
+```plot
+y = \begin{cases}
+  x^2 & x < 0 \\
+  2x & \text{if } 0 \le x < 1 \\
+  1 & \text{otherwise}
+\end{cases}
+x \in [-2, 3]
+```
+
 ## Parameters and sliders
 
 A damped oscillation: drag $\gamma$ and $\omega$.

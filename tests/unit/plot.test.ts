@@ -35,7 +35,7 @@ describe('reading a plot block', () => {
   })
 
   it('says which line has what problem, and draws the rest', () => {
-    const spec = readPlot('y = k x\n% a comment\ny = \\sum x\ny < x\nx \\in [5, 1]\ny = x')
+    const spec = readPlot('y = k x\n% a comment\ny = \\sum x\n2 < 3\nx \\in [5, 1]\ny = x')
     expect(spec.problems.map(({ line, problem }) => [line, problem.kind])).toEqual([
       [0, 'unknown'],
       [2, 'unreadable'],
