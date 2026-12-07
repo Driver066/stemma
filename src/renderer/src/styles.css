@@ -39,6 +39,10 @@
   --icon-purple: #8a4fc7;
   --icon-green: #2e8b57;
   --icon-red: #c8442f;
+  --icon-pink: #c03d82;
+  --icon-gray: #7d7a72;
+  --file-icon-tint: 0.12;
+  --file-icon-edge: 0.28;
 
   --font-ui: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-prose: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -87,6 +91,10 @@
   --icon-purple: #c39bf0;
   --icon-green: #7fcf9a;
   --icon-red: #f08c7b;
+  --icon-pink: #ef8fc4;
+  --icon-gray: #9e9a90;
+  --file-icon-tint: 0.17;
+  --file-icon-edge: 0.3;
 }
 
 * {
@@ -1917,39 +1925,33 @@ button.link-preview-title:hover { color: var(--accent); }
   width: 18px;
   height: 16px;
   font-family: var(--font-ui);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
   line-height: 1;
-  color: var(--text-faint);
+  color: var(--icon-gray);
 }
 
-.file-icon[data-length='3'] {
-  font-size: 8.5px;
-  letter-spacing: -0.04em;
+.file-icon svg {
+  display: block;
+  overflow: visible;
 }
 
-.file-icon[data-color='blue'] {
-  color: var(--icon-blue);
+/* The tile behind every icon: a tint of the icon's color. */
+.file-icon-tile {
+  fill: currentColor;
+  fill-opacity: var(--file-icon-tint);
+  stroke: currentColor;
+  stroke-opacity: var(--file-icon-edge);
+  stroke-width: 0.8;
 }
-.file-icon[data-color='teal'] {
-  color: var(--icon-teal);
-}
-.file-icon[data-color='yellow'] {
-  color: var(--icon-yellow);
-}
-.file-icon[data-color='orange'] {
-  color: var(--icon-orange);
-}
-.file-icon[data-color='purple'] {
-  color: var(--icon-purple);
-}
-.file-icon[data-color='green'] {
-  color: var(--icon-green);
-}
-.file-icon[data-color='red'] {
-  color: var(--icon-red);
-}
+
+.file-icon[data-color='blue'] { color: var(--icon-blue); }
+.file-icon[data-color='teal'] { color: var(--icon-teal); }
+.file-icon[data-color='yellow'] { color: var(--icon-yellow); }
+.file-icon[data-color='orange'] { color: var(--icon-orange); }
+.file-icon[data-color='purple'] { color: var(--icon-purple); }
+.file-icon[data-color='green'] { color: var(--icon-green); }
+.file-icon[data-color='red'] { color: var(--icon-red); }
+.file-icon[data-color='pink'] { color: var(--icon-pink); }
+.file-icon[data-color='gray'] { color: var(--icon-gray); }
 
 /* ---- Typing a name in the file tree ------------------------------------ */
 
