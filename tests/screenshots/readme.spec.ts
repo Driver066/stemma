@@ -435,6 +435,209 @@ const SAMPLES: Record<Locale, Sample> = {
   }
 }
 
+/** The notes of the pictures added for 0.8: plots, symbolic math, upper-level math, constants and the scratchpad. */
+interface Extra {
+  tangentFile: string
+  tangentNote: string
+  plotsFile: string
+  plotsNote: string
+  meetFile: string
+  meetNote: string
+  symbolicFile: string
+  symbolicNote: string
+  complexFile: string
+  complexNote: string
+  algebraFile: string
+  algebraNote: string
+  constantsFile: string
+  constantsNote: string
+  calculatorFile: string
+  calculatorNote: string
+  previewFile: string
+  previewNote: string
+  completionFile: string
+  balanceFile: string
+  balanceNote: string
+}
+
+const TANGENT_PLOT = [
+  '```plot',
+  'f(x) = \\sin x',
+  "y = f'(a)(x - a) + f(a), \\quad \\text{dashed}",
+  '\\int_0^a f(x) \\, dx',
+  'T = (a, f(a)), \\quad \\text{coordinates}',
+  'a = 0.6, \\quad 0 \\le a \\le 6',
+  'x \\in [0, 2\\pi]',
+  'y \\in [-1.5, 1.5]',
+  '```'
+]
+
+const REGION_PLOT = [
+  '```plot',
+  'x + y \\le 4, \\quad x + 3y \\le 6, \\quad x \\ge 0, \\quad y \\ge 0',
+  'y = x^2 + c, \\quad c \\in \\{-1, 0, 1, 2\\}',
+  '\\color{purple} y = 2x - 1, \\quad \\text{thick}',
+  'x \\in [-1, 5]',
+  'y \\in [-1, 4]',
+  '```'
+]
+
+const MEET_PLOT = ['```plot', 'y = \\sin x', 'y = \\cos x', 'x \\in [0, 2\\pi]', '```']
+
+const MATRIX = '\\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}'
+
+const TIKZCD = [
+  '```tikzcd',
+  'G \\arrow[r, "\\varphi"] \\arrow[d, two heads, "\\pi"\'] & \\operatorname{im}\\varphi \\\\',
+  'G/\\ker\\varphi \\arrow[ur, dashed, "\\cong"\']',
+  '```'
+]
+
+const EXTRA: Record<Locale, Extra> = {
+  en: {
+    tangentFile: 'Tangent.md',
+    tangentNote: ['## Tangent and area', '', 'Drag $T$ along the curve: the tangent and the area follow it.', '', ...TANGENT_PLOT, '', ''].join('\n'),
+    plotsFile: 'Plots.md',
+    plotsNote: ['## A feasible region, a family and a line', '', ...REGION_PLOT, '', ''].join('\n'),
+    meetFile: 'Intersections.md',
+    meetNote: ['## Where $\\sin x = \\cos x$', '', 'The pointer on a line shows its zeros, highest and lowest points and where it meets the other; SymPy gives them exactly.', '', ...MEET_PLOT, '', ''].join('\n'),
+    symbolicFile: 'Linear algebra.md',
+    symbolicNote: [
+      '## Eigenvalues',
+      '',
+      `$A = ${MATRIX}$`,
+      '',
+      '## The inverse',
+      '',
+      `$A = ${MATRIX}, A^{-1} = $`,
+      '',
+      '## An integral',
+      '',
+      '$\\int_0^\\infty x^2 e^{-x}\\, dx$',
+      '',
+      '## A Taylor series',
+      '',
+      '$\\cos x$',
+      '',
+      ''
+    ].join('\n'),
+    complexFile: 'Complex analysis.md',
+    complexNote: [
+      '## A residue',
+      '',
+      '$\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1}$',
+      '',
+      '## A Laurent series',
+      '',
+      '$\\frac{1}{z(z - 1)}$',
+      '',
+      '## A Möbius map',
+      '',
+      '```plot',
+      'w = \\frac{z - 1}{z + 1}',
+      '```',
+      '',
+      ''
+    ].join('\n'),
+    algebraFile: 'Group theory.md',
+    algebraNote: ['## The first isomorphism theorem', '', ...TIKZCD, '', '## The symmetric group', '', '$S_3$', '', ''].join('\n'),
+    constantsFile: 'Photon.md',
+    constantsNote: '## The energy of a photon\n\nGiven ',
+    calculatorFile: 'Free fall.md',
+    calculatorNote: '## A stone dropped from 20 m\n\nIt lands at\n\n',
+    previewFile: 'Lab 3 - Launch angles.md',
+    previewNote: [
+      'The range at each angle comes from [[projectile.py#projectile_range]], the same function as in the homework.',
+      '',
+      'See [[HW 5 - Projectile motion]] for where the formula comes from.',
+      ''
+    ].join('\n'),
+    completionFile: 'code/fit.py',
+    balanceFile: 'Combustion.md',
+    balanceNote: [
+      '## Balance the equations',
+      '',
+      'Write the reaction as it comes: Stemma counts the atoms and the charge on each side.',
+      '',
+      'Propane burns in air: $\\ce{C3H8 + O2 -> CO2 + H2O}$',
+      '',
+      'Methane: $\\ce{CH4 + 2O2 -> CO2 + 2H2O}$',
+      ''
+    ].join('\n')
+  },
+  'zh-CN': {
+    tangentFile: '切线.md',
+    tangentNote: ['## 切线和面积', '', '沿曲线拖动 $T$：切线和面积跟着变。', '', ...TANGENT_PLOT, '', ''].join('\n'),
+    plotsFile: '画图.md',
+    plotsNote: ['## 可行域、曲线族和一条直线', '', ...REGION_PLOT, '', ''].join('\n'),
+    meetFile: '交点.md',
+    meetNote: ['## $\\sin x = \\cos x$ 的交点', '', '指针放在线上，会标出零点、最高最低点和与另一条线的交点，SymPy 给出精确值。', '', ...MEET_PLOT, '', ''].join('\n'),
+    symbolicFile: '线性代数.md',
+    symbolicNote: [
+      '## 特征值',
+      '',
+      `$A = ${MATRIX}$`,
+      '',
+      '## 逆矩阵',
+      '',
+      `$A = ${MATRIX}, A^{-1} = $`,
+      '',
+      '## 积分',
+      '',
+      '$\\int_0^\\infty x^2 e^{-x}\\, dx$',
+      '',
+      '## 泰勒展开',
+      '',
+      '$\\cos x$',
+      '',
+      ''
+    ].join('\n'),
+    complexFile: '复变函数.md',
+    complexNote: [
+      '## 留数',
+      '',
+      '$\\operatorname{Res}_{z = i} \\frac{1}{z^2 + 1}$',
+      '',
+      '## 洛朗级数',
+      '',
+      '$\\frac{1}{z(z - 1)}$',
+      '',
+      '## 默比乌斯变换',
+      '',
+      '```plot',
+      'w = \\frac{z - 1}{z + 1}',
+      '```',
+      '',
+      ''
+    ].join('\n'),
+    algebraFile: '群论.md',
+    algebraNote: ['## 第一同构定理', '', ...TIKZCD, '', '## 对称群', '', '$S_3$', '', ''].join('\n'),
+    constantsFile: '光子.md',
+    constantsNote: '## 光子的能量\n\n已知 ',
+    calculatorFile: '自由落体.md',
+    calculatorNote: '## 石块从 20 m 高处落下\n\n落地速度\n\n',
+    previewFile: '实验 3 - 抛射角.md',
+    previewNote: [
+      '各个角度的射程用 [[projectile.py#projectile_range]] 算，和作业里是同一个函数。',
+      '',
+      '公式的推导见 [[作业 5 - 抛体运动]]。',
+      ''
+    ].join('\n'),
+    completionFile: 'code/fit.py',
+    balanceFile: '燃烧.md',
+    balanceNote: [
+      '## 配平方程式',
+      '',
+      '照原样写下反应式：Stemma 会数两边的原子和电荷。',
+      '',
+      '丙烷燃烧：$\\ce{C3H8 + O2 -> CO2 + H2O}$',
+      '',
+      '甲烷燃烧：$\\ce{CH4 + 2O2 -> CO2 + 2H2O}$',
+      ''
+    ].join('\n')
+  }
+}
+
 function notebook(intro: string[], picture: string, title: string): string {
   const lines = (text: string): string[] => text.split('\n').map((line, i, all) => (i < all.length - 1 ? `${line}\n` : line))
   return JSON.stringify(
@@ -499,7 +702,12 @@ async function write(relPath: string, text: string): Promise<void> {
   await fs.writeFile(path.join(workspace, relPath), text)
 }
 
-async function start(locale: Locale, theme: 'light' | 'dark' = 'light', settings: Record<string, unknown> = {}): Promise<void> {
+async function start(
+  locale: Locale,
+  theme: 'light' | 'dark' = 'light',
+  settings: Record<string, unknown> = {},
+  notes: Array<[string, string]> = []
+): Promise<void> {
   const sample = SAMPLES[locale]
   base = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-shots-'))
   workspace = path.join(base, locale === 'en' ? 'Coursework' : '课程')
@@ -517,10 +725,12 @@ async function start(locale: Locale, theme: 'light' | 'dark' = 'light', settings
   await write('code/projectile.py', sample.code)
   const picture = (await fs.readFile(path.join(__dirname, 'trajectory-dark.png'))).toString('base64')
   await write('code/lab3.ipynb', sample.notebook(picture))
+  // The notes of one picture only, so that the file tree of the others stays short.
+  for (const [file, text] of notes) await write(file, text)
   await fs.mkdir(path.join(base, 'user-data'), { recursive: true })
   await fs.writeFile(
     path.join(base, 'user-data', 'settings.json'),
-    JSON.stringify({ theme, language: locale, pythonPath: PYTHON, ...settings })
+    JSON.stringify({ theme, language: locale, pythonPath: PYTHON, formatBar: false, ...settings })
   )
   app = await electron.launch({
     args: ['.', `--force-device-scale-factor=${SCALE}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
@@ -580,6 +790,80 @@ async function region(top: ReturnType<Page['locator']>, bottom: ReturnType<Page[
 async function cursorAtEnd(file: string): Promise<void> {
   await editor(file).locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
+}
+
+/** Takes the frames of a moving picture of `clip`, and makes a GIF of them with ffmpeg. */
+class Recorder {
+  private count = 0
+  private constructor(
+    private readonly frames: string,
+    private readonly clip: Box
+  ) {}
+
+  static async start(clip: Box): Promise<Recorder> {
+    return new Recorder(await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-frames-')), clip)
+  }
+
+  /** One picture, shown for `copies` frames. */
+  async frame(copies = 1, wait = 120): Promise<void> {
+    await page.waitForTimeout(wait)
+    // The whole window, cut down when the GIF is made: a screenshot of part of it takes hover tooltips away.
+    const shot = await page.screenshot()
+    for (let i = 0; i < copies; i++) await fs.writeFile(path.join(this.frames, `${String(this.count++).padStart(4, '0')}.png`), shot)
+  }
+
+  /** Writes docs/images/<locale>/<name>.gif, `width` CSS pixels wide, `fps` frames a second. */
+  async save(locale: Locale, name: string, { fps = 6, width = this.clip.width, colors = 128 } = {}): Promise<void> {
+    const gif = path.join(ROOT, 'docs', 'images', locale, `${name}.gif`)
+    await fs.mkdir(path.dirname(gif), { recursive: true })
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(this.frames, '%04d.png'),
+      '-vf', `crop=${[this.clip.width, this.clip.height, this.clip.x, this.clip.y].map((n) => Math.round(n * SCALE)).join(':')},scale=${Math.round(width * 1.25)}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colors}:stats_mode=full[p];[b][p]paletteuse=dither=none`,
+      gif
+    ])
+    await fs.rm(this.frames, { recursive: true, force: true })
+  }
+}
+
+/** Moves the pointer to (x, y) in `steps` steps, taking a frame after each. */
+async function glide(recorder: Recorder, from: [number, number], to: [number, number], steps: number, down = false): Promise<void> {
+  for (let i = 1; i <= steps; i++) {
+    const x = from[0] + ((to[0] - from[0]) * i) / steps
+    const y = from[1] + ((to[1] - from[1]) * i) / steps
+    await page.mouse.move(x, y)
+    await recorder.frame(1, down ? 60 : 40)
+  }
+}
+
+/** Puts the cursor in `file` at `back` characters before the end of line `line` (counted from 0). */
+async function placeCursor(file: string, line: number, back = 0): Promise<void> {
+  await editor(file)
+    .locator('.cm-content')
+    .evaluate(
+      (content, [line, back]) => {
+        // The editor view, as EditorView.findFromDOM finds it.
+        const view = (content as unknown as { cmTile: { root: { view: import('@codemirror/view').EditorView } } }).cmTile.root.view
+        const at = view.state.doc.line(line + 1).to - back
+        view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
+        view.focus()
+      },
+      [line, back] as const
+    )
+}
+
+/** Runs a menu command on the inline math of line `line`, with the cursor just inside its closing $, and waits for what it writes. */
+async function commandOnLine(file: string, line: number, name: string): Promise<void> {
+  const before = await fs.readFile(path.join(workspace, file), 'utf8')
+  await placeCursor(file, line, 1)
+  await command(name)
+  await expect.poll(() => fs.readFile(path.join(workspace, file), 'utf8'), { timeout: 30_000 }).not.toBe(before)
+}
+
+/** The line of `text` in `note` that contains `part`, counted from 0. */
+function lineOf(note: string, part: string): number {
+  const index = note.split('\n').findIndex((line) => line.includes(part))
+  if (index < 0) throw new Error(`No line with ${part}`)
+  return index
 }
 
 for (const locale of ['en', 'zh-CN'] as const) {
@@ -650,44 +934,354 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await openFile(sample.physics, sample.homeworkFile)
       const panel = editor(homework)
       await cursorAtEnd(homework)
-      await expect(panel.locator('.cm-math-flagged')).toHaveCount(1, { timeout: 20_000 })
-      await panel.locator('.cm-math-flagged').click()
-      const mark = panel.locator('.cm-lintRange-error, .cm-lintRange-warning').first()
-      await expect(mark).toBeVisible()
-      await mark.hover()
+      const flagged = panel.locator('.cm-math-flagged')
+      await expect(flagged).toHaveCount(1, { timeout: 20_000 })
+      // Into the formula and out again, so that it is in view with the lines around it.
+      const line = lineOf(sample.homework, 'R = v_0')
+      // The empty line after the tip, where no source shows.
+      const tip = lineOf(sample.homework, '[!tip]') + 1
+      await placeCursor(homework, line)
+      await placeCursor(homework, tip)
+      await page.mouse.move(2, HEIGHT - 2)
+      const panelBox = (await panel.boundingBox())!
+      const markBox = (await flagged.boundingBox())!
+      const top = Math.max(panelBox.y, markBox.y - 170)
+      const recorder = await Recorder.start({ x: panelBox.x, y: top, width: panelBox.width - 40, height: 400 })
+      await recorder.frame(8)
+      // The source shows, with the step that is wrong underlined; the pointer on it says why.
+      await placeCursor(homework, line)
+      await recorder.frame(4)
+      const mark = panel.locator('.cm-lintRange-error, .cm-lintRange-warning')
+      await expect(mark.first()).toBeVisible()
+      await mark.first().hover()
       await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
-      const box = (await panel.boundingBox())!
-      await shoot(locale, 'checking', { ...box, height: 350 })
+      await recorder.frame(18)
+      // sin θ was meant to be sin 2θ: fixed, the mark goes.
+      await page.mouse.move(2, HEIGHT - 2)
+      await placeCursor(homework, line, '\\theta}{g}'.length)
+      await recorder.frame(3)
+      await page.keyboard.type(' ')
+      await recorder.frame(2)
+      await page.keyboard.type('2')
+      await expect(mark).toHaveCount(0, { timeout: 20_000 })
+      await recorder.frame(6)
+      await placeCursor(homework, tip)
+      await expect(flagged).toHaveCount(0)
+      await recorder.frame(16)
+      await recorder.save(locale, 'checking')
     })
 
     test('formulas', async () => {
       await start(locale)
       await openFile(sample.physics, sample.homeworkFile)
       await cursorAtEnd(homework)
+      await page.mouse.move(2, HEIGHT - 2)
+      const recorder = await Recorder.start({ x: 0, y: 0, width: WIDTH, height: HEIGHT })
+      await recorder.frame(4)
       await page.getByRole('tab', { name: t('formulas.title') }).click()
       const library = page.locator('.formula-panel')
-      await library.getByRole('searchbox').fill(locale === 'en' ? 'range' : '射程')
+      await recorder.frame(3)
+      await library.getByRole('searchbox').focus()
+      for (const letter of locale === 'en' ? 'range' : '射程') {
+        await page.keyboard.type(letter)
+        await recorder.frame(1)
+      }
       const item = library.locator('[data-formula="physics-1/projectile-motion"]')
+      await recorder.frame(3)
       await item.click()
+      await recorder.frame(4)
       await item.getByRole('button', { name: t('formulas.calculate') }).click()
+      await recorder.frame(4)
       await item.getByRole('combobox').selectOption({ index: 2 })
-      await item.getByRole('textbox', { name: t('formulas.calculate.value', { symbol: 'v_{0}' }) }).fill('20')
-      await item.getByRole('textbox', { name: t('formulas.calculate.value', { symbol: '\\theta' }) }).fill('0.785')
+      await recorder.frame(3)
+      const v0 = item.getByRole('textbox', { name: t('formulas.calculate.value', { symbol: 'v_{0}' }) })
+      const theta = item.getByRole('textbox', { name: t('formulas.calculate.value', { symbol: '\\theta' }) })
+      await v0.click()
+      for (const key of '20') {
+        await page.keyboard.type(key)
+        await recorder.frame(1)
+      }
+      await theta.click()
+      for (const key of '0.785') {
+        await page.keyboard.type(key)
+        await recorder.frame(1)
+      }
       await expect(item.getByRole('status')).toContainText('R')
       await item.getByRole('status').scrollIntoViewIfNeeded()
-      await shoot(locale, 'formulas')
+      await recorder.frame(10)
+      // The working goes into the note.
+      await item.getByRole('button', { name: t('formulas.calculate.insert') }).click()
+      await cursorAtEnd(homework)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.mouse.move(2, HEIGHT - 2)
+      await recorder.frame(20)
+      await recorder.save(locale, 'formulas', { width: 1000 })
     })
 
     test('plotting', async () => {
-      await start(locale)
-      await openFile(sample.plotFile)
-      const panel = editor(sample.plotFile)
-      await expect(panel.locator('.cm-plot svg path').first()).toBeVisible({ timeout: 20_000 })
-      await cursorAtEnd(sample.plotFile)
-      await panel.locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
-      // Without the mouse over the plot, which shows where it points.
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [[extra.tangentFile, extra.tangentNote]])
+      await openFile(extra.tangentFile)
+      const panel = editor(extra.tangentFile)
+      await cursorAtEnd(extra.tangentFile)
+      const plot = panel.locator('.cm-plot:not(.cm-plot-preview)')
+      const svg = plot.locator('svg').first()
+      await expect(svg).toBeVisible({ timeout: 20_000 })
       await page.mouse.move(2, HEIGHT - 2)
-      await shoot(locale, 'plotting', await region(panel, panel.locator('.cm-plot').first()))
+      const box = (await svg.boundingBox())!
+      // The plot shows x from 0 to 2π and y from -1.5 to 1.5.
+      const at = (a: number): [number, number] => [box.x + (a / (2 * Math.PI)) * box.width, box.y + ((1.5 - Math.sin(a)) / 3) * box.height]
+      const recorder = await Recorder.start(await region(panel, plot))
+      await recorder.frame(6)
+      await glide(recorder, [box.x + box.width * 0.6, box.y + box.height * 0.95], at(0.6), 6)
+      await recorder.frame(3)
+      await page.mouse.down()
+      for (let a = 0.6; a <= 5.4; a += 0.12) {
+        await page.mouse.move(...at(a))
+        await recorder.frame(1, 60)
+      }
+      await recorder.frame(4)
+      for (let a = 5.4; a >= 2.2; a -= 0.16) {
+        await page.mouse.move(...at(a))
+        await recorder.frame(1, 60)
+      }
+      await page.mouse.up()
+      await page.mouse.move(2, HEIGHT - 2)
+      await recorder.frame(14)
+      await recorder.save(locale, 'plotting', { fps: 10 })
+    })
+
+    test('plot-features', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [
+        [extra.plotsFile, extra.plotsNote],
+        [extra.meetFile, extra.meetNote]
+      ])
+      await openFile(extra.plotsFile)
+      await cursorAtEnd(extra.plotsFile)
+      // The intersections beside the region.
+      await openFile(extra.meetFile)
+      const tab = page.locator('.dv-tab', { hasText: extra.meetFile })
+      const group = page.locator('.dv-groupview').first()
+      const groupBox = (await group.boundingBox())!
+      await tab.dragTo(group, { targetPosition: { x: groupBox.width - 20, y: groupBox.height / 2 } })
+      await expect(page.locator('.dv-groupview')).toHaveCount(2)
+      await command('toggle-sidebar')
+      // Not by a click, which would keep a point of the plot in the middle of the note.
+      await placeCursor(extra.meetFile, extra.meetNote.split('\n').length - 1)
+      await expect(editor(extra.plotsFile).locator('.cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      const meet = editor(extra.meetFile).locator('.cm-plot:not(.cm-plot-preview)')
+      await expect(meet.locator('svg').first()).toBeVisible({ timeout: 20_000 })
+      await page.waitForTimeout(500)
+      const box = (await meet.locator('svg').first().boundingBox())!
+      const label = meet.locator('.cm-plot-label')
+      // Down the plot at x = π/4, where the two lines meet, until the pointer is on them.
+      const intersection = label.filter({ hasText: t('plot.mark.intersection') })
+      for (let y = box.y + 4; y < box.y + box.height && !(await intersection.count()); y += 3) {
+        await page.mouse.move(box.x + box.width / 8, y)
+        await page.waitForTimeout(20)
+      }
+      await expect(label.locator('.katex')).toHaveCount(1, { timeout: 20_000 })
+      // Kept with a click, and the pointer away, so that only the intersection is labelled.
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect(meet.locator('.cm-plot-label-pinned')).toHaveCount(1)
+      await page.mouse.move(2, HEIGHT - 2)
+      await expect(label).toHaveCount(1)
+      const plotsBottom = (await editor(extra.plotsFile).locator('.cm-plot').first().boundingBox())!
+      const meetBottom = (await meet.boundingBox())!
+      const bottom = Math.max(plotsBottom.y + plotsBottom.height, meetBottom.y + meetBottom.height) + 16
+      await shoot(locale, 'plot-features', { x: 0, y: 0, width: WIDTH, height: Math.min(bottom, HEIGHT) })
+    })
+
+    test('calculator', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [[extra.calculatorFile, extra.calculatorNote]])
+      await openFile(extra.calculatorFile)
+      await cursorAtEnd(extra.calculatorFile)
+      await command('show-draft-calculator')
+      const bar = page.locator('.drafts')
+      const input = bar.locator('.calc-input')
+      await expect(input).toBeFocused()
+      const left = (await editor(extra.calculatorFile).boundingBox())!.x
+      const recorder = await Recorder.start({ x: left, y: 0, width: WIDTH - left, height: HEIGHT })
+      await recorder.frame(4)
+      for (const line of ['sqrt(2 g * 20)', 'G M_earth / R_earth^2', '1/6 + 3/4']) {
+        for (let i = 0; i < line.length; i += 2) {
+          await page.keyboard.type(line.slice(i, i + 2))
+          await recorder.frame(1, 60)
+        }
+        await recorder.frame(3)
+        await page.keyboard.press('Enter')
+        await recorder.frame(6)
+      }
+      // The first result into the note.
+      await cursorAtEnd(extra.calculatorFile)
+      const first = bar.locator('.calc-entry').first()
+      await first.hover()
+      await recorder.frame(4)
+      await first.getByRole('button', { name: t('calc.insert') }).click()
+      await cursorAtEnd(extra.calculatorFile)
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.mouse.move(left + 40, HEIGHT - 40)
+      await recorder.frame(18)
+      await recorder.save(locale, 'calculator', { width: 900 })
+    })
+
+    test('constants', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [[extra.constantsFile, extra.constantsNote]])
+      await openFile(extra.constantsFile)
+      await cursorAtEnd(extra.constantsFile)
+      await page.getByRole('tab', { name: t('constants.title'), exact: true }).click()
+      const panel = page.locator('.constant-panel')
+      const search = panel.getByRole('searchbox')
+      await search.fill('planck')
+      await panel.locator('[data-constant="planck"]').getByRole('button', { name: /^Insert|^插入/ }).first().click()
+      await cursorAtEnd(extra.constantsFile)
+      await page.keyboard.type(locale === 'en' ? ', ' : '，')
+      await search.fill(locale === 'en' ? 'speed of light' : '光速')
+      await search.press('Enter')
+      // A wavelength, and the energy worked out from the constants given.
+      const file = path.join(workspace, extra.constantsFile)
+      await expect.poll(() => fs.readFile(file, 'utf8')).toContain('299792458')
+      const lambda = locale === 'en' ? ', and $\\lambda = 500\\,\\mathrm{nm}$.\n\n$$\nE = \\frac{h c}{\\lambda}\n$$\n' : '，$\\lambda = 500\\,\\mathrm{nm}$。\n\n$$\nE = \\frac{h c}{\\lambda}\n$$\n'
+      await editor(extra.constantsFile)
+        .locator('.cm-content')
+        .evaluate((content, text) => {
+          const view = (content as unknown as { cmTile: { root: { view: import('@codemirror/view').EditorView } } }).cmTile.root.view
+          view.dispatch({ changes: { from: view.state.doc.length, insert: text } })
+        }, lambda)
+      await expect.poll(() => fs.readFile(file, 'utf8')).toContain('\\lambda}')
+      const lines = (await fs.readFile(file, 'utf8')).split('\n')
+      await placeCursor(extra.constantsFile, lines.findIndex((l) => l.startsWith('E = ')))
+      await command('evaluate-math')
+      await expect.poll(() => fs.readFile(file, 'utf8'), { timeout: 20_000 }).not.toContain('{\\lambda}\n$$')
+      await search.fill('')
+      await cursorAtEnd(extra.constantsFile)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'constants', { x: 0, y: 0, width: WIDTH, height: 560 })
+    })
+
+    test('symbolic', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', { pythonPath: PYTHON }, [[extra.symbolicFile, extra.symbolicNote]])
+      await openFile(extra.symbolicFile)
+      const file = extra.symbolicFile
+      const note = extra.symbolicNote
+      // From the bottom up, so that what is written does not move the lines still to do.
+      await commandOnLine(file, lineOf(note, '$\\cos x$'), 'symbolic-series')
+        .catch(() => undefined)
+      const picker = page.locator('.symbol-picker')
+      if (await picker.isVisible()) {
+        await picker.getByRole('button', { name: t('symbolic.pick.go') }).click()
+        await expect.poll(() => fs.readFile(path.join(workspace, file), 'utf8'), { timeout: 30_000 }).toContain('O\\left')
+      }
+      await commandOnLine(file, lineOf(note, 'e^{-x}'), 'symbolic-integrate')
+      await commandOnLine(file, lineOf(note, 'A^{-1}'), 'symbolic-simplify')
+      await commandOnLine(file, lineOf(note, `$A = ${MATRIX}$`), 'symbolic-eigen')
+      await cursorAtEnd(file)
+      await page.mouse.move(2, HEIGHT - 2)
+      const content = (await editor(file).locator('.cm-content').boundingBox())!
+      const panelBox = (await editor(file).boundingBox())!
+      await shoot(locale, 'symbolic', { x: panelBox.x, y: panelBox.y, width: Math.min(panelBox.width, content.x - panelBox.x + 720), height: content.y + content.height - panelBox.y })
+    })
+
+    test('upper-math', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', { pythonPath: PYTHON }, [
+        [extra.complexFile, extra.complexNote],
+        [extra.algebraFile, extra.algebraNote]
+      ])
+      await openFile(extra.complexFile)
+      const complex = extra.complexFile
+      await commandOnLine(complex, lineOf(extra.complexNote, 'z(z - 1)'), 'symbolic-series').catch(() => undefined)
+      const picker = page.locator('.symbol-picker')
+      if (await picker.isVisible()) {
+        await picker.getByRole('textbox').first().fill('1')
+        await picker.getByRole('button', { name: t('symbolic.pick.go') }).click()
+        await expect.poll(() => fs.readFile(path.join(workspace, complex), 'utf8'), { timeout: 30_000 }).toContain('O\\left')
+      }
+      await commandOnLine(complex, lineOf(extra.complexNote, 'Res'), 'symbolic-simplify')
+      await cursorAtEnd(complex)
+      await expect(editor(complex).locator('.cm-plot svg image, .cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      // The group theory beside it.
+      await openFile(extra.algebraFile)
+      const tab = page.locator('.dv-tab', { hasText: extra.algebraFile })
+      const group = page.locator('.dv-groupview').first()
+      const box = (await group.boundingBox())!
+      await tab.dragTo(group, { targetPosition: { x: box.width - 20, y: box.height / 2 } })
+      await expect(page.locator('.dv-groupview')).toHaveCount(2)
+      await command('toggle-sidebar')
+      const algebra = extra.algebraFile
+      await commandOnLine(algebra, lineOf(extra.algebraNote, '$S_3$'), 'cayley-table')
+      await cursorAtEnd(algebra)
+      await editor(algebra).locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
+      await editor(complex).locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'upper-math')
+    })
+
+    test('completion', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [[extra.completionFile, 'import numpy as np\n\nt = np.']])
+      await openFile('code', 'fit.py')
+      const panel = editor(extra.completionFile)
+      await cursorAtEnd(extra.completionFile)
+      await page.keyboard.type('linsp')
+      await expect(page.locator('.cm-completionInfo')).toContainText('linspace', { timeout: 60_000 })
+      await page.waitForTimeout(800)
+      const box = (await panel.boundingBox())!
+      await shoot(locale, 'completion', { ...box, width: 820, height: 320 })
+    })
+
+    test('link-preview', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', { linkPreview: 'hover' }, [[extra.previewFile, extra.previewNote]])
+      await openFile(extra.previewFile)
+      const panel = editor(extra.previewFile)
+      await cursorAtEnd(extra.previewFile)
+      await panel.locator('.cm-wikilink').first().hover()
+      const preview = page.locator('.link-preview')
+      await expect(preview.locator('.cm-line').first()).toBeVisible({ timeout: 20_000 })
+      await page.waitForTimeout(600)
+      const box = (await panel.boundingBox())!
+      await shoot(locale, 'link-preview', { ...box, height: 560 })
+    })
+
+    test('balance', async () => {
+      const extra = EXTRA[locale]
+      await start(locale, 'light', {}, [[extra.balanceFile, extra.balanceNote]])
+      await openFile(extra.balanceFile)
+      const panel = editor(extra.balanceFile)
+      await cursorAtEnd(extra.balanceFile)
+      const flagged = panel.locator('.cm-math-flagged')
+      await expect(flagged).toHaveCount(1, { timeout: 20_000 })
+      await page.mouse.move(2, HEIGHT - 2)
+      const box = (await panel.boundingBox())!
+      const recorder = await Recorder.start({ x: box.x, y: box.y, width: box.width, height: 330 })
+      await recorder.frame(6)
+      await placeCursor(extra.balanceFile, lineOf(extra.balanceNote, 'C3H8'), 2)
+      await recorder.frame(3)
+      const mark = panel.locator('.cm-lintRange-warning').first()
+      await expect(mark).toBeVisible()
+      await mark.hover()
+      const tooltip = page.locator('.cm-tooltip-lint')
+      await expect(tooltip).toBeVisible()
+      await recorder.frame(14, 400)
+      // A screenshot takes the tooltip away: the pointer goes on the mark again for the button.
+      await page.mouse.move(2, HEIGHT - 2)
+      await mark.hover()
+      await expect(tooltip).toBeVisible()
+      await tooltip.locator('.cm-diagnosticAction').first().evaluate((button) => (button as HTMLElement).click())
+      await page.mouse.move(2, HEIGHT - 2)
+      await recorder.frame(6)
+      await cursorAtEnd(extra.balanceFile)
+      await expect(flagged).toHaveCount(0)
+      await recorder.frame(16)
+      await recorder.save(locale, 'balance')
     })
 
     test('chemistry', async () => {
@@ -697,13 +1291,8 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await cursorAtEnd(sample.chemistryFile)
       await page.getByRole('tab', { name: t('chem.title'), exact: true }).click()
       await page.locator('.chemistry-panel .chem-search').fill('Fe')
-      // The unbalanced equation, with the cursor in it so that its source shows.
       await expect(panel.locator('.cm-math-flagged')).toHaveCount(1, { timeout: 20_000 })
-      await panel.locator('.cm-math-flagged').click()
-      const mark = panel.locator('.cm-lintRange-warning').first()
-      await expect(mark).toBeVisible()
-      await mark.hover()
-      await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
+      await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'chemistry')
     })
 
