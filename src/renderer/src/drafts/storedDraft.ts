@@ -18,8 +18,14 @@ export interface StoredDraft<T> extends Draft {
   /** Resolves once it has been read. */
   ready(): Promise<void>
   set(value: T): void
-  /** Writes what is not written yet. */
+  /** Writes what is not written yet, after what its page has yet to set. */
   flush(): Promise<void>
+  /**
+   * Lets the page set at once what it was about to set, such as a drawing
+   * a moment old, before the draft is written for the window to close or
+   * saved as a file. Returns the way to stop.
+   */
+  catchUpWith(setNow: () => Promise<void>): () => void
 }
 
 export interface StoredDraftOptions<T> {
@@ -80,19 +86,30 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
       notify()
     })
 
-  const flush = async (): Promise<void> => {
+  let catchUp: (() => Promise<void>) | null = null
+
+  /** Writes what is not written yet; false when the page could not give what it was about to set. */
+  const save = async (): Promise<boolean> => {
+    let caughtUp = true
+    try {
+      await catchUp?.()
+    } catch (error) {
+      console.error(`Could not keep the ${id} draft:`, error)
+      caughtUp = false
+    }
     if (timer !== null) {
       clearTimeout(timer)
       timer = null
     }
     await writing
     if (written !== version) await write()
+    return caughtUp && written === version
+  }
+  const flush = async (): Promise<void> => {
+    await save()
   }
   // Before the window closes; a draft that could not be written is named among the unsaved.
-  addSaver(async () => {
-    await flush()
-    return written === version ? [] : [`${t('drafts.title')}: ${t(DRAFT_LABELS[id])}`]
-  })
+  addSaver(async () => ((await save()) ? [] : [`${t('drafts.title')}: ${t(DRAFT_LABELS[id])}`]))
 
   const draft: StoredDraft<T> = {
     get: () => value,
@@ -108,13 +125,22 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
       notify()
     },
     flush,
+    catchUpWith(setNow) {
+      catchUp = setNow
+      return () => {
+        if (catchUp === setNow) catchUp = null
+      }
+    },
     isEmpty: () => options.isEmpty(value),
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
     reset: () => draft.set(options.empty),
-    toFile: () => options.toFile(value)
+    toFile: async () => {
+      await catchUp?.()
+      return options.toFile(value)
+    }
   }
   return draft
 }

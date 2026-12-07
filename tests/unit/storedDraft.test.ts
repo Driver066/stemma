@@ -53,4 +53,24 @@ describe('stored drafts', () => {
     expect(write).toHaveBeenCalledTimes(1)
     expect(await savers[0]()).toEqual([])
   })
+  it('takes what the page was about to set before writing on close and before saving as a file', async () => {
+    const stored = await draft()
+    write.mockResolvedValue(undefined)
+    let drawn = 'C'
+    stored.catchUpWith(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      stored.set(drawn)
+    })
+    expect(await stored.toFile()).toEqual({ name: 'x.ket', content: 'C' })
+    drawn = 'CC'
+    expect(await savers[0]()).toEqual([])
+    expect(write).toHaveBeenLastCalledWith('chemistry', 'CC')
+  })
+
+  it('names the draft as unsaved when the page could not give its last change', async () => {
+    await draft().then((stored) => stored.catchUpWith(() => Promise.reject(new Error('no structure'))))
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await savers[0]()).toEqual(['drafts.title: drafts.chemistry'])
+    quiet.mockRestore()
+  })
 })

@@ -6,11 +6,11 @@ import { ElectronToolbar } from '../chemistry/ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from '../chemistry/electronLayer'
 import type { HotkeyLayer } from '../chemistry/hotkeyLayer'
 import { show3d } from '../chemistry/viewer3d'
-import { addSaver, editDocument } from '../editor/registry'
+import { editDocument } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
-import { catchUpWith, chemistryDraft, DRAFT_KET } from './chemistryDraft'
+import { chemistryDraft, DRAFT_KET } from './chemistryDraft'
 import type { DraftPageHandle, DraftPageProps } from './types'
 
 const KetcherEditor = lazy(() => import('../chemistry/KetcherEditor'))
@@ -45,6 +45,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   const kept = useRef<string | null>(null)
   const loading = useRef(true)
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const keeping = useRef<Promise<void>>(Promise.resolve())
   /** Counts the clears from the bar: a drawing read before one is not kept after it. */
   const clears = useRef(0)
 
@@ -54,8 +55,15 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     if (!ready) void chemistryDraft.ready().then(() => setReady(true))
   }, [ready])
 
-  const keep = async (): Promise<void> => {
+  /** Keeps what is drawn as the draft, after any keeping still under way. */
+  const keep = (): Promise<void> => {
     pending.current = null
+    const run = keeping.current.then(snapshot)
+    keeping.current = run.catch((error: unknown) => console.error('Could not keep the structure draft:', error))
+    return run
+  }
+
+  const snapshot = async (): Promise<void> => {
     const ketcher = ketcherRef.current
     if (!ketcher) return
     const empty = blank(ketcher) && (layer.current?.isEmpty ?? true)
@@ -66,11 +74,12 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     chemistryDraft.set(text)
   }
 
-  /** Keeps at once what is waiting to be kept, if anything. */
-  const keepPending = async (): Promise<void> => {
-    if (pending.current === null) return
-    clearTimeout(pending.current)
-    await keep()
+  /** Keeps at once what is waiting to be kept, and waits for keeping under way. */
+  const keepNow = async (): Promise<void> => {
+    if (pending.current !== null) {
+      clearTimeout(pending.current)
+      await keep()
+    } else await keeping.current
   }
 
   const changed = (): void => {
@@ -119,19 +128,8 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     []
   )
 
-  // Before the window closes, the drawing of the last moment is kept too.
-  useEffect(
-    () =>
-      addSaver(async () => {
-        await keepPending()
-        await chemistryDraft.flush()
-        return []
-      }),
-    []
-  )
-
-  // Saving as a file takes the drawing of the last moment too.
-  useEffect(() => catchUpWith(keepPending), [])
+  // Closing the window, or saving as a file, takes the drawing of the last moment too.
+  useEffect(() => chemistryDraft.catchUpWith(keepNow), [])
 
   useEffect(
     () => () => {
