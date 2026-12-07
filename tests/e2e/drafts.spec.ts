@@ -237,6 +237,13 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(page_.locator('.cm-line')).toHaveText([''])
   await page.keyboard.type('y = x^2')
   await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
+  // Backspace at the start and Delete at the end leave the line breaks by the fences.
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Delete')
+  await expect(page_.locator('.cm-line')).toHaveText(['y = x^2'])
+  await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
 
   await editor('notes/hw1.md').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)

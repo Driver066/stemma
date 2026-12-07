@@ -37,9 +37,11 @@ const fences: Extension = [
       Decoration.replace({ block: true }).range(to + 1, state.doc.length)
     ])
   }),
+  // The fences with the line breaks that part them from the lines: a change there is dropped, while typing right
+  // after the opening fence or right before the closing one still goes in.
   EditorState.changeFilter.of((tr) => {
     const { from, to } = inner(tr.startState)
-    return [0, from - 1, to + 1, tr.startState.doc.length]
+    return [0, from, to, tr.startState.doc.length]
   }),
   EditorState.transactionFilter.of((tr) => {
     if (!tr.selection && !tr.docChanged) return tr
