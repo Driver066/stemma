@@ -40,6 +40,12 @@ describe('matching a name', () => {
     expect(score('ke', 'kinetic_energy')).toBeGreaterThan(score('lsp', 'linspace'))
   })
 
+  it('stays quick for a long name of many words that does not match', () => {
+    const started = performance.now()
+    expect(matchWord('a'.repeat(14) + 'b', Array(28).fill('a').join('_'))).toBeNull()
+    expect(performance.now() - started).toBeLessThan(100)
+  })
+
   it('gives the parts matched, after the backslash of a command', () => {
     expect(matchWord('ke', 'kinetic_energy')?.ranges).toEqual([0, 1, 8, 9])
     expect(matchWord('\\fr', '\\frac')?.ranges).toEqual([1, 3])
@@ -104,6 +110,22 @@ describe('ranked suggestions', () => {
   it('keep a boost within its kind of match', async () => {
     const { source } = counting([{ label: 'sinh' }, { label: 'sin', boost: 2 }, { label: 'sigma', boost: 2 }])
     expect(labels(await ask(rankedSource(source, 'latex'), 'si'))).toEqual(['sigma', 'sin', 'sinh'])
+  })
+
+  it("ask again for a server's incomplete list when letters it was asked for are deleted", async () => {
+    let asked = 0
+    const incomplete: CompletionSource = (context) => {
+      asked++
+      const word = context.matchBefore(/\w*$/)
+      return { from: word?.from ?? context.pos, options: [{ label: 'print' }, { label: 'property' }] }
+    }
+    const first = await ask(rankedSource(incomplete, 'python'), 'pri')
+    expect(labels(first)).toEqual(['print'])
+    // More letters filter the list it gave.
+    expect(labels(typedOn(first, 'prin'))).toEqual(['print'])
+    // Fewer than it was asked for may match names it left out.
+    expect(typedOn(first, 'pr')).toBeNull()
+    expect(asked).toBe(1)
   })
 
   it('ask again at the next letter when there was nothing', async () => {

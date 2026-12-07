@@ -1,5 +1,5 @@
-import { completionStatus, insertCompletionText, pickedCompletion, selectedCompletion } from '@codemirror/autocomplete'
-import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
+import { CompletionContext, completionStatus, insertCompletionText, pickedCompletion, selectedCompletion, startCompletion } from '@codemirror/autocomplete'
+import type { Completion, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { Prec } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
 import { keymap, ViewPlugin } from '@codemirror/view'
@@ -55,9 +55,13 @@ function byWords(pattern: string, label: string): number[] | null {
   const lower = label.toLowerCase()
   const wanted = pattern.toLowerCase()
   // Depth-first, so that `ke` in `kinetic_energy` can pass over the `e` of `kinetic`.
+  // Places already found to lead nowhere are not searched again, which keeps a long name with many words quick.
   const positions: number[] = []
+  const failed = new Set<number>()
   const search = (p: number, from: number, contiguous: boolean): boolean => {
     if (p === wanted.length) return true
+    const key = (p * (lower.length + 1) + from) * 2 + (contiguous ? 1 : 0)
+    if (failed.has(key)) return false
     for (let i = from; i < lower.length; i++) {
       const adjacent = contiguous && i === from
       if (lower[i] !== wanted[p] || !(adjacent || wordStartAt(label, i))) continue
@@ -65,6 +69,7 @@ function byWords(pattern: string, label: string): number[] | null {
       if (search(p + 1, i + 1, true)) return true
       positions.pop()
     }
+    failed.add(key)
     return false
   }
   if (!wordStartAt(label, 0) || lower[0] !== wanted[0]) return null
@@ -187,6 +192,8 @@ function namesNear(state: EditorState, pos: number, typedFrom: number): Set<stri
 
 /** Which kind of text a suggestion was for, so that what is remembered of it stays with that kind. */
 const scopes = new WeakMap<Completion, string>()
+/** Where the text that a suggestion replaces began when it was last listed. */
+const starts = new WeakMap<Completion, number>()
 
 /** The plain name of a suggestion, as matched and remembered. */
 const nameOf = (option: Completion): string => option.label
@@ -216,6 +223,7 @@ function rank(
     const match = matchWord(typed, nameOf(option))
     if (!match) continue
     scopes.set(option, scope)
+    starts.set(option, from)
     const shown = option.displayLabel
     matches.set(option, shown === undefined || shown === option.label ? match.ranges : (matchWord(typed, shown)?.ranges ?? []))
     // Names written nearby win over names that match as well; a boost moves a name within its kind of match.
@@ -239,11 +247,16 @@ function ensureAnchored(pattern: RegExp): RegExp {
 /** Whether `text` is still something that `result` was found for. */
 function stillValid(result: CompletionResult, text: string, from: number, to: number, state: EditorState): boolean {
   const validFor = result.validFor
-  // Without a rule, as for a language server whose list it says is incomplete, the list holds while a name is typed.
   if (!validFor) return /^[\w$]*$/.test(text)
   if (typeof validFor === 'function') return validFor(text, from, to, state)
   return ensureAnchored(validFor).test(text)
 }
+
+/** The lists a language server gave, as opposed to the editor's own, which stand in while a server is slow. */
+export const serverResults = new WeakSet<CompletionResult>()
+
+/** How long typing pauses before an incomplete list is asked for again. */
+const REFRESH_MS = 150
 
 /**
  * The suggestions of `source`, matched and ordered as described above
@@ -251,17 +264,60 @@ function stillValid(result: CompletionResult, text: string, from: number, to: nu
  * that was found, without asking the source again, until what is typed
  * is no longer a name; a list that was empty is asked again at the next
  * letter.
+ *
+ * A list a language server says is incomplete (one with no `validFor`) is
+ * filtered too while more letters are typed, so that it never greys out
+ * under the cursor, and is asked for again when typing pauses: the new list
+ * replaces it if it has anything else to show. Deleting back past the
+ * letters it was asked for asks again at once.
  */
 export function rankedSource(source: CompletionSource, scope: string | ((context: CompletionContext) => string)): CompletionSource {
+  /** A newer list, found while typing paused, for the editor to show at the place it was asked for. */
+  let fresh: { view: EditorView; from: number; typed: string; result: CompletionResult } | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+
   return async (context) => {
-    const inner = await source(context)
+    let inner: CompletionResult | null
+    const word = context.state.sliceDoc(fresh?.from ?? context.pos, context.pos)
+    if (fresh && fresh.view === context.view && fresh.typed === word) {
+      inner = fresh.result
+      fresh = null
+    } else {
+      fresh = null
+      inner = await source(context)
+    }
     if (!inner || inner.filter === false) return inner
+    const found = inner
     const kind = typeof scope === 'string' ? scope : scope(context)
-    const near = namesNear(context.state, context.pos, inner.from)
+    const near = namesNear(context.state, context.pos, found.from)
+    const incomplete = !found.validFor
+    const asked = context.state.sliceDoc(found.from, context.pos)
+    const view = context.view
+
+    const refresh = (from: number): void => {
+      clearTimeout(timer)
+      if (!view) return
+      timer = setTimeout(() => {
+        const state = view.state
+        const head = state.selection.main.head
+        const typed = state.sliceDoc(from, head)
+        if (completionStatus(state) !== 'active' || head < from || !/^[\w$]*$/.test(typed)) return
+        void Promise.resolve(source(new CompletionContext(state, head, false, view))).then((result) => {
+          // Only the server's own answer replaces its list: the editor's own suggestions stand in when it is slow.
+          if (!result || !serverResults.has(result) || result.from !== from || view.state.doc !== state.doc) return
+          const now = rank(found.options, state, from, head, kind, near).options.map((option) => option.label)
+          const next = rank(result.options, state, from, head, kind, near).options.map((option) => option.label)
+          if (now.length === next.length && now.every((label, i) => label === next[i])) return
+          fresh = { view, from, typed, result }
+          startCompletion(view)
+        })
+      }, REFRESH_MS)
+    }
+
     const build = (state: EditorState, from: number, pos: number): CompletionResult => {
-      const { options, matches } = rank(inner.options, state, from, pos, kind, near)
+      const { options, matches } = rank(found.options, state, from, pos, kind, near)
       return {
-        ...inner,
+        ...found,
         from,
         to: pos,
         options,
@@ -269,15 +325,19 @@ export function rankedSource(source: CompletionSource, scope: string | ((context
         validFor: undefined,
         getMatch: (option) => matches.get(option) ?? [],
         update: (_current, nextFrom, _nextTo, next) => {
-          if (inner.options.length === 0) return null
-          if (next.pos < nextFrom || !stillValid(inner, next.state.sliceDoc(nextFrom, next.pos), nextFrom, next.pos, next.state)) {
-            return null
+          if (found.options.length === 0) return null
+          const typed = next.state.sliceDoc(nextFrom, next.pos)
+          if (next.pos < nextFrom || !stillValid(found, typed, nextFrom, next.pos, next.state)) return null
+          if (incomplete) {
+            // Fewer letters than the list was asked for may match names it left out.
+            if (!typed.startsWith(asked)) return null
+            if (typed !== asked) refresh(nextFrom)
           }
           return build(next.state, nextFrom, next.pos)
         }
       }
     }
-    return build(context.state, inner.from, context.pos)
+    return build(context.state, found.from, context.pos)
   }
 }
 
@@ -302,11 +362,13 @@ const shown = new WeakMap<EditorView, Completion>()
 function acceptShown(view: EditorView): boolean {
   if (completionStatus(view.state) !== 'pending' || view.state.selection.ranges.length > 1) return false
   const completion = shown.get(view)
-  if (!completion) return false
+  // Only a suggestion ranked here, whose start is known: a link's, as `[[Folder/No`, replaces more than a name.
+  const from = completion ? starts.get(completion) : undefined
+  if (!completion || from === undefined) return false
   const pos = view.state.selection.main.head
-  const from = nameStart(view.state, pos, completion.label)
+  if (from > pos) return false
   const typed = view.state.sliceDoc(from, pos)
-  if (!typed || !matchWord(typed, completion.label)) return false
+  if (!typed || /\s/.test(typed) || !matchWord(typed, completion.label)) return false
   shown.delete(view)
   const apply = completion.apply ?? completion.label
   if (typeof apply === 'string') {
@@ -328,7 +390,7 @@ const tracker = ViewPlugin.fromClass(
         const scope = scopes.get(picked)
         if (scope === undefined) continue
         const pos = tr.startState.selection.main.head
-        const from = nameStart(tr.startState, pos, picked.label)
+        const from = Math.min(pos, starts.get(picked) ?? nameStart(tr.startState, pos, picked.label))
         rememberPick(scope, tr.startState.sliceDoc(from, pos), nameOf(picked))
       }
       const selected = selectedCompletion(update.state)

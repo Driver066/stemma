@@ -14,7 +14,7 @@ import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { codeBlockAt } from './codeRun'
-import { rankedSource, rankingSupport } from './completionRanking'
+import { rankedSource, rankingSupport, serverResults } from './completionRanking'
 import { notePath } from './notePath'
 import { serverSuggestions } from './languageServer'
 import type { FileKind } from './languages'
@@ -385,8 +385,13 @@ function preferServer(
 ): CompletionSource {
   let late: { view: EditorView; from: number; before: string; result: CompletionResult } | null = null
   // Among names that match as well, the ones a beginner writes most come first.
-  const ranked = (result: CompletionResult): CompletionResult =>
-    common ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) } : result
+  const ranked = (result: CompletionResult): CompletionResult => {
+    const marked = common
+      ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) }
+      : result
+    serverResults.add(marked)
+    return marked
+  }
 
   return async (context) => settled(context, await choose(context))
 
