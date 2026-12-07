@@ -13,7 +13,7 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏侧栏 |
-| Ctrl+Cmd+1–6（Windows：Ctrl+Shift+1–6） | 侧栏：文件、大纲、链接、公式、化学、函数 |
+| Ctrl+Cmd+1–7（Windows：Ctrl+Shift+1–7） | 侧栏：文件、大纲、链接、公式、常数、化学、函数 |
 | Cmd+Shift+M | 搜索公式库 |
 | Cmd+Shift+D | 离线文档 |
 | Cmd+T | 新建浏览器标签页 |

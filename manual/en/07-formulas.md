@@ -64,9 +64,20 @@ The Calculator tab of the draft bar on the right is a scientific calculator at h
 - Results have 10 significant digits, very large and small ones in powers of ten. A result worked out from whole numbers and fractions alone also comes as a fraction (`1/3 + 1/6` gives 0.5 = 1/2), and a multiple of π as one (`asin(1)` in radians gives π/2).
 - The last result is `Ans`. A line that starts with an operator goes on from it: work out `9.8*2`, then type `×3`. ↑ and ↓ bring back earlier calculations, and Esc clears the line.
 - Variables: `x = 9.8*2` gives x a value, to use as `2x` later. They are listed under the keys: click a name to type it, and × to forget it.
-- Constants: c, g, G, h, ħ, q_e (the elementary charge), m_e, m_p, m_n, m_u, k_B, N_A, R, F, ε_0, μ_0, k_e, a_0, σ_SB (CODATA 2022), with values and units under Constants below the keys. e is Euler's number, 2.718…. When a calculation uses a constant, the line under the result names it, so that an `h` with no value is not taken for Planck's constant unnoticed. A variable of the same name is used instead once it has a value.
+- Constants: those of the [Constants page](07-formulas.md#physical-constants), by the name it gives each in the calculator: c, g, G, h, ħ, q_e (the elementary charge), m_e, m_p, k_B, N_A, R, F, ε_0, μ_0, a_0, eV, AU and the rest, with values and units under Constants below the keys. Letters written together are read as variables when they can be, so `pc` with p given a value is p × c, and the parsec otherwise. e is Euler's number, 2.718…. When a calculation uses a constant, the line under the result names it, so that an `h` with no value is not taken for Planck's constant unnoticed. A variable of the same name is used instead once it has a value.
 - Functions: sin cos tan sec csc cot, asin acos atan atan2, sinh cosh tanh and their inverses, ln, log (base 10), `log(8, 2)` (base 2), log2, exp, sqrt, cbrt, `root(32, 5)`, abs, floor, ceil, `round(x, digits)`, sign, nCr, nPr, gcd, lcm, max, min, gamma, and `mod` and the percent sign `%`.
 - Click a calculation in the list to edit it again, or its result to put that into the line. Hovering shows two buttons: Insert into Note (the calculation = result as math at the cursor, with ≈ when the result is rounded) and Copy Result.
+
+## Physical constants
+
+The Constants page of the sidebar (the ħ icon, View > Constants, Ctrl+Cmd+5, on Windows Ctrl+Shift+5) lists the physical constants you use most: the CODATA 2022 recommended values, in groups for universal, electromagnetic, atomic and nuclear, physico-chemical, standard and astronomical constants. Each has its symbol, its name in English and Chinese, its value and its unit. A measured value comes with its standard uncertainty, so $6.674\,30(15)\times10^{-11}$ is uncertain by 15 in its last two digits; an exact value (the constants that define the SI since 2019, and those worked out from them) is marked "exact".
+
+- Search by name in either language, by the pinyin initials of the Chinese name (`plkcs` finds the Planck constant), by symbol (`hbar`, `k_B`, `m_e`) or by another word for it ("light speed", "electronvolt"). A symbol is matched with its letter case, so `G` brings the gravitational constant first and `g` standard gravity.
+- The arrow on the right, or Enter in the search box, puts it in. In the text of a note it goes in as `$h = 6.62607015 \times 10^{-34}\,\mathrm{J\,s}$`, which [Work Out Result](07-formulas.md#work-out-result) then takes as the value of $h$; in math only the value and its unit go in; in a LaTeX file, the value; in code, a number such as `6.62607015e-34`; with no file open the number is copied.
+- Digits that go in can be all of them, or 3 to 6 significant figures, as homework often wants 3 or 4.
+- Click a constant to open it: it shows the value in other units too ($k_B$ in eV/K, $m_e c^2$ in MeV, $R$ in L·atm/(mol·K) and more), each of which can go in with its symbol, go in as a value, or be copied as a number, along with the relative uncertainty and its name in the calculator.
+
+The elementary charge goes in as $e$, but Work Out Result reads $e$ as Euler's number, $e \approx 2.718$: to work with it, give it another symbol, such as `q_e`. The astronomical constants (the Sun, the Earth, the Moon) are the IAU 2015 nominal values, rounded, not CODATA values.
 
 ## See also
 

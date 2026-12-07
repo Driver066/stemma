@@ -9,6 +9,7 @@ import { chemistryTarget } from '../chemistry/target'
 import { editDocument } from '../editor/registry'
 import { insertLatex } from '../formulas/insert'
 import { t, useLocale } from '../i18n'
+import { pick } from '../../../shared/formulas/model'
 import { Tex } from './Tex'
 
 /**
@@ -174,7 +175,7 @@ function EntryRow(props: {
 }
 
 export const CalculatorPanel = forwardRef<CalculatorHandle, CalculatorProps>(function CalculatorPanel(props, ref) {
-  useLocale()
+  const locale = useLocale()
   const state = useCalculator()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
@@ -427,7 +428,12 @@ export const CalculatorPanel = forwardRef<CalculatorHandle, CalculatorProps>(fun
         <ul>
           {CONSTANTS.map((constant) => (
             <li key={constant.name}>
-              <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => type(constant.name)}>
+              <button
+                type="button"
+                title={constant.title && pick(constant.title, locale)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => type(constant.name)}
+              >
                 <span className="calc-constant-name">{constant.name}</span>
                 <span className="calc-constant-value">
                   {formatNumber(constant.value).shown}

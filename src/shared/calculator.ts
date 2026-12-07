@@ -1,3 +1,6 @@
+import { PHYSICAL_CONSTANTS } from './constants/table'
+import type { PhysicalConstant } from './constants/model'
+import type { Localized } from './formulas/model'
 import { fractionOf } from './formulas/calculate'
 
 /**
@@ -118,31 +121,50 @@ export interface Constant {
   aliases?: string[]
   /** Pure numbers, as π, are exact in what they make; measured constants are not. */
   math?: boolean
+  /** What it is called, as the constants page says: Planck constant. */
+  title?: Localized
 }
 
-/** Constants it knows (CODATA 2022). A variable of the same name hides one. */
+const SUPERSCRIPTS: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻'
+}
+
+/** A unit as the constants table writes it, `m^3/(kg*s^2)`, as it reads: m³/(kg·s²). */
+function unitText(unit: string): string {
+  if (unit === '1') return ''
+  return unit
+    .replace(/\*/g, '·')
+    .replace(/\^(-?\d+)/g, (_, power: string) => [...power].map((char) => SUPERSCRIPTS[char]).join(''))
+    .replace(/\bOhm\b/g, 'Ω')
+}
+
+/** How a constant of the table is written in a calculation. */
+function constantLatex(constant: PhysicalConstant): string {
+  // The table writes the elementary charge e, which here is Euler's number.
+  if (constant.name === 'q_e') return 'q_e'
+  if (constant.name === 'atm') return '\\mathrm{atm}'
+  // A unit, as 1 eV, is written as the unit in a calculation: 3 eV.
+  return /^1\\,(\\mathrm\{[^}]*\})$/.exec(constant.latex)?.[1] ?? constant.latex
+}
+
+/**
+ * Constants it knows: π and e, and those of the constants page (CODATA 2022
+ * and the rest), by the names that page gives for the calculator. A
+ * variable of the same name hides one.
+ */
 export const CONSTANTS: readonly Constant[] = [
   { name: 'π', value: Math.PI, latex: '\\pi', unit: '', aliases: ['pi'], math: true },
   { name: 'e', value: Math.E, latex: 'e', unit: '', math: true },
-  { name: 'c', value: 299792458, latex: 'c', unit: 'm/s' },
-  { name: 'g', value: 9.80665, latex: 'g', unit: 'm/s²' },
-  { name: 'G', value: 6.6743e-11, latex: 'G', unit: 'N·m²/kg²' },
-  { name: 'h', value: 6.62607015e-34, latex: 'h', unit: 'J·s' },
-  { name: 'ħ', value: 1.054571817e-34, latex: '\\hbar', unit: 'J·s', aliases: ['hbar'] },
-  { name: 'q_e', value: 1.602176634e-19, latex: 'q_e', unit: 'C' },
-  { name: 'm_e', value: 9.1093837139e-31, latex: 'm_e', unit: 'kg' },
-  { name: 'm_p', value: 1.67262192595e-27, latex: 'm_p', unit: 'kg' },
-  { name: 'm_n', value: 1.67492750056e-27, latex: 'm_n', unit: 'kg' },
-  { name: 'm_u', value: 1.66053906892e-27, latex: 'm_u', unit: 'kg' },
-  { name: 'k_B', value: 1.380649e-23, latex: 'k_B', unit: 'J/K' },
-  { name: 'N_A', value: 6.02214076e23, latex: 'N_A', unit: '1/mol' },
-  { name: 'R', value: 8.314462618, latex: 'R', unit: 'J/(mol·K)' },
-  { name: 'F', value: 96485.33212, latex: 'F', unit: 'C/mol' },
-  { name: 'ε_0', value: 8.8541878188e-12, latex: '\\varepsilon_0', unit: 'F/m', aliases: ['eps0', 'ε0'] },
-  { name: 'μ_0', value: 1.25663706127e-6, latex: '\\mu_0', unit: 'N/A²', aliases: ['mu0', 'μ0'] },
-  { name: 'k_e', value: 8.9875517862e9, latex: 'k_e', unit: 'N·m²/C²' },
-  { name: 'a_0', value: 5.29177210544e-11, latex: 'a_0', unit: 'm' },
-  { name: 'σ_SB', value: 5.670374419e-8, latex: '\\sigma', unit: 'W/(m²·K⁴)', aliases: ['sigma_SB'] }
+  ...PHYSICAL_CONSTANTS.map(
+    (constant): Constant => ({
+      name: constant.name,
+      value: constant.value,
+      latex: constantLatex(constant),
+      unit: unitText(constant.unit),
+      aliases: constant.aliases,
+      title: constant.title
+    })
+  )
 ]
 
 const CONSTANT_BY_NAME = new Map<string, Constant>()
@@ -285,6 +307,8 @@ export function tokenize(input: string): Token[] {
 interface Names {
   isFunction(name: string): boolean
   isValue(name: string): boolean
+  /** Whether it is a variable given a value. */
+  isVariable(name: string): boolean
 }
 
 /**
@@ -324,11 +348,26 @@ class Parser {
   ) {
     // Names written together are split before reading.
     this.tokens = tokens.flatMap((token) => {
+      if (token.kind === 'name' && Parser.variablesBefore(token.text, names)) {
+        // `pc` with p given a value is p × c, not the parsec.
+        const parts = splitName(token.text, { ...names, isValue: (name) => name !== token.text && names.isValue(name) })
+        if (parts?.some((part) => names.isVariable(part))) return parts.map((text): Token => ({ kind: 'name', text }))
+      }
       if (token.kind !== 'name' || token.text === 'mod' || names.isFunction(token.text) || names.isValue(token.text)) return [token]
       const parts = splitName(token.text, names)
       if (!parts) throw new CalcError('unknown', token.text)
       return parts.map((text): Token => ({ kind: 'name', text }))
     })
+  }
+
+  /**
+   * Whether a name written as letters together, as a constant such as `pc`
+   * or `kB` is, could rather be variables given values written together.
+   */
+  private static variablesBefore(text: string, names: Names): boolean {
+    if (text.length < 2 || text.includes('_') || names.isVariable(text) || names.isFunction(text)) return false
+    const constant = constantNamed(text)
+    return constant !== undefined && !constant.math
   }
 
   private peek(): Token | undefined {
@@ -890,7 +929,8 @@ class Evaluator {
 function namesOf(context: Context): Names {
   return {
     isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name),
-    isValue: (name) => context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans'
+    isValue: (name) => context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans',
+    isVariable: (name) => context.variables.has(name)
   }
 }
 
@@ -1176,8 +1216,6 @@ export function toLatex(node: Node, context: Context): string {
 
 /** Significant digits a result is shown with. */
 export const DIGITS = 10
-
-const SUPERSCRIPTS: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
 
 export interface Formatted {
   /** As it can be typed back in: `1.5e-7`. */

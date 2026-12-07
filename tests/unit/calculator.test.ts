@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, CalcError, equationLatex, exactForm, formatNumber, hintsFor } from '../../src/shared/calculator'
+import { calculate, CalcError, CONSTANTS, equationLatex, exactForm, formatNumber, hintsFor } from '../../src/shared/calculator'
 import type { AngleUnit, Context, Variable } from '../../src/shared/calculator'
 
 function context(angle: AngleUnit = 'deg', variables: Record<string, number> = {}, ans: number | null = null): Context {
@@ -375,5 +375,31 @@ describe('cases the eighth review found', () => {
     expect(Number.isFinite(value('sin(1e308°)', context('rad')))).toBe(true)
     expect(value('sin(30°)', context('rad'))).toBe(0.5)
     expect(value('cos(90°)', context('rad'))).toBe(0)
+  })
+})
+
+describe('constants from the constants page', () => {
+  it('knows them by the names the page gives', () => {
+    expect(value('ħ')).toBeCloseTo(1.0545718176461565e-34, 45)
+    expect(value('hbar')).toBe(value('ħ'))
+    expect(value('kB')).toBe(1.380649e-23)
+    expect(value('AU')).toBe(149597870700)
+    expect(value('2eV')).toBeCloseTo(3.204353268e-19, 28)
+  })
+
+  it('writes them as a calculation writes them', () => {
+    const constant = (name: string) => CONSTANTS.find((entry) => entry.name === name)
+    expect(constant('q_e')?.latex).toBe('q_e')
+    expect(constant('eV')?.latex).toBe('\\mathrm{eV}')
+    expect(constant('G')?.unit).toBe('m³/(kg·s²)')
+    expect(constant('Z_0')?.unit).toBe('Ω')
+    expect(constant('α_fs')?.unit).toBe('')
+    expect(equationLatex(calculate('q_e', context()))).toMatch(/^q_\{?e\}? = /)
+  })
+
+  it('reads letters together as variables given values rather than a constant', () => {
+    expect(value('pc', context('deg', { p: 2 }))).toBe(2 * 299792458)
+    expect(value('pc')).toBe(30856775814913670)
+    expect(value('kB', context('deg', { k: 3 }))).toBe(1.380649e-23)
   })
 })
