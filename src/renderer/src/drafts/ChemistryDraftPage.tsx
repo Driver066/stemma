@@ -46,6 +46,8 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   const loading = useRef(true)
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keeping = useRef<Promise<void>>(Promise.resolve())
+  /** Why the last snapshot failed, until one works. */
+  const failure = useRef<unknown>(null)
   /** Counts the clears from the bar: a drawing read before one is not kept after it. */
   const clears = useRef(0)
 
@@ -58,7 +60,15 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   /** Keeps what is drawn as the draft, after any keeping still under way. */
   const keep = (): Promise<void> => {
     pending.current = null
-    const run = keeping.current.then(snapshot)
+    const run = keeping.current.then(snapshot).then(
+      () => {
+        failure.current = null
+      },
+      (error: unknown) => {
+        failure.current = error
+        throw error
+      }
+    )
     keeping.current = run.catch((error: unknown) => console.error('Could not keep the structure draft:', error))
     return run
   }
@@ -80,12 +90,14 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
       clearTimeout(pending.current)
       await keep()
     } else await keeping.current
+    // The drawing of the last moment is not kept until a snapshot works again.
+    if (failure.current !== null) throw failure.current
   }
 
   const changed = (): void => {
     if (loading.current) return
     if (pending.current !== null) clearTimeout(pending.current)
-    pending.current = setTimeout(() => void keep(), KEEP_DELAY_MS)
+    pending.current = setTimeout(() => void keep().catch(() => undefined), KEEP_DELAY_MS)
   }
 
   /** Puts the electron layer over the drawing, with what was kept of it. */
@@ -121,6 +133,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
         const ketcher = ketcherRef.current
         if (!ketcher || chemistryDraft.get() === kept.current) return
         clears.current += 1
+        failure.current = null
         if (pending.current !== null) clearTimeout(pending.current)
         pending.current = null
         load(ketcher)
@@ -137,7 +150,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
       layer.current?.dispose()
       if (pending.current !== null) {
         clearTimeout(pending.current)
-        void keep()
+        void keep().catch(() => undefined)
       }
     },
     []
