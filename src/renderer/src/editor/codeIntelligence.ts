@@ -15,6 +15,7 @@ import {
   documentationHtml,
   embeddedCode,
   forgetView,
+  hiddenUri,
   hiddenVersion,
   isHidden,
   layoutsOf,
@@ -24,7 +25,7 @@ import {
   wholeEmbedded
 } from './embeddedCode'
 import type { Documentation, Embedded, NotebookCode } from './embeddedCode'
-import { onHiddenDiagnostics, onServersChange, serverRoot } from './languageServer'
+import { onHiddenDiagnostics, onServersChange, sameFile, serverRoot } from './languageServer'
 import type { PublishedDiagnostics } from './languageServer'
 
 /**
@@ -143,7 +144,7 @@ interface Destination {
  */
 function destinationOf(view: EditorView, place: Place, location: Location, map: (pos: number) => number = (pos) => pos): Destination | null {
   const line = location.range.start.line
-  if (location.uri === place.uri) {
+  if (sameFile(location.uri, place.uri)) {
     const asked = place.toPos(location.range.start)
     const pos = asked === null ? null : map(asked)
     if (pos !== null && pos <= view.state.doc.length) {
@@ -167,7 +168,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
       go: () => {
         // The cell's own editor, when it is open, as in the scratchpad, which is no file to open.
         for (const other of viewsShowing(location.uri)) {
-          const layout = layoutsOf(other).find(([uri]) => uri === location.uri)?.[1]
+          const layout = layoutsOf(other).find(([uri]) => sameFile(uri, location.uri))?.[1]
           const at = layout?.fromServer(line, location.range.start.character)
           if (at === null || at === undefined || at > other.state.doc.length) continue
           other.dispatch({ selection: EditorSelection.cursor(at), effects: EditorView.scrollIntoView(at, { y: 'center' }) })
@@ -270,7 +271,7 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
         body.innerHTML = html
         dom.appendChild(body)
         // Where it is defined, as a link, unless that is right here.
-        if (destination && !(location && location.uri === place.uri && place.toPos(location.range.start) === start)) {
+        if (destination && !(location && sameFile(location.uri, place.uri) && place.toPos(location.range.start) === start)) {
           const link = document.createElement('button')
           link.type = 'button'
           link.className = 'cm-code-definition-link'
@@ -440,10 +441,11 @@ const signatureHelp: Extension = [
 const published = new Map<string, { client: LSPClient; version: number | null; diagnostics: PublishedDiagnostics['diagnostics'] }>()
 
 onHiddenDiagnostics((client, params) => {
-  if (!isHidden(params.uri)) return false
-  published.set(params.uri, { client, version: params.version ?? null, diagnostics: params.diagnostics })
+  const uri = hiddenUri(params.uri)
+  if (uri === null) return false
+  published.set(uri, { client, version: params.version ?? null, diagnostics: params.diagnostics })
   // The linter runs again only when told: forceLinting does nothing once it has run without a change since.
-  for (const view of viewsShowing(params.uri)) view.dispatch({ effects: hiddenPublished.of(null) })
+  for (const view of viewsShowing(uri)) view.dispatch({ effects: hiddenPublished.of(null) })
   return true
 })
 

@@ -3,6 +3,9 @@ import type { Transport } from '@codemirror/lsp-client'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
 import type { ServerLanguage } from '../../../shared/languageServer'
+import { fileUri } from './fileUris'
+
+export { fileUri, sameFile } from './fileUris'
 
 /**
  * The page's side of the language servers: one client for each language,
@@ -127,16 +130,6 @@ function transport(language: ServerLanguage): Transport {
     subscribe: (handler) => set.add(handler),
     unsubscribe: (handler) => set.delete(handler)
   }
-}
-
-/** A `file:` URI for an absolute path, on any system. */
-export function fileUri(absolute: string): string {
-  const slashed = absolute.replace(/\\/g, '/')
-  const parts = (slashed.startsWith('/') ? slashed : '/' + slashed).split('/').map((part) =>
-    // A drive letter keeps its colon, as editors write it.
-    /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)
-  )
-  return 'file://' + parts.join('/')
 }
 
 /** Starts the server for a language unless it runs, is starting, or cannot run. */

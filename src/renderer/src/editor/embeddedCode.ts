@@ -8,7 +8,7 @@ import MarkdownIt from 'markdown-it'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { codeBlocksIn, stripper } from './codeRun'
-import { fileUri, readyClient, serverRoot } from './languageServer'
+import { fileUri, readyClient, sameFile, serverRoot } from './languageServer'
 
 /**
  * Language servers for code that is not a file of its own: the code
@@ -308,12 +308,20 @@ export function layoutsOf(view: EditorView): [string, Embedded][] {
 
 /** The editors whose code went to the hidden file at `uri`. */
 export function viewsShowing(uri: string): EditorView[] {
-  return [...(viewsOf.get(uri)?.keys() ?? [])]
+  const own = hiddenUri(uri)
+  return own === null ? [] : [...(viewsOf.get(own)?.keys() ?? [])]
 }
 
 /** Whether `uri` is a hidden file of code that is not a file of its own. */
 export function isHidden(uri: string): boolean {
-  return viewsOf.has(uri)
+  return hiddenUri(uri) !== null
+}
+
+/** The hidden file `uri` names, as it was sent to the server, which may write it otherwise. */
+export function hiddenUri(uri: string): string | null {
+  if (viewsOf.has(uri)) return uri
+  for (const own of viewsOf.keys()) if (sameFile(own, uri)) return own
+  return null
 }
 
 /** Forgets an editor that has gone. */

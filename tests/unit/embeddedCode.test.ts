@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
 
 // The servers live in the main process; these tests are about how code is laid out for them.
-vi.mock('../../src/renderer/src/editor/languageServer', () => ({ readyClient: () => null, serverRoot: () => null, fileUri: (path: string) => path }))
+vi.mock('../../src/renderer/src/editor/languageServer', () => ({ readyClient: () => null, serverRoot: () => null, fileUri: (path: string) => path, sameFile: (a: string, b: string) => a === b }))
 vi.mock('../../src/renderer/src/i18n', async () => {
   const { createTranslator } = await import('../../src/shared/i18n')
   return { t: createTranslator('en'), translate: () => undefined }
