@@ -168,6 +168,8 @@ interface Writer {
   spec: PlotSpec
   /** The own variable of the function being written out, under a name no slider has. */
   params?: ReadonlyMap<string, string>
+  /** The variables an item is drawn over, under names of their own: what no call takes away. */
+  scope?: ReadonlyMap<string, string>
   /** In a complex plot: powers and roots are complex, not real odd roots. */
   complex?: boolean
 }
@@ -191,7 +193,7 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'constant':
       return [expr.name === 'pi' ? 'Pi' : 'E', ATOM]
     case 'symbol': {
-      const param = w.params?.get(expr.name)
+      const param = w.params?.get(expr.name) ?? w.scope?.get(expr.name)
       if (param !== undefined) return [param, ATOM]
       const cases = w.spec.functions.get(expr.name)?.cases
       if (cases) return [piecewise(cases, w, depth), ATOM]
@@ -272,9 +274,16 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       return [apply(expr.fn, expr.argument, w, depth), ATOM]
     case 'derivative': {
       if (expr.by.kind !== 'symbol') throw new Unwritable()
-      const of = write(expr.of, w, depth + 1)[0]
-      const by = w.params?.get(expr.by.name) ?? wolframName(expr.by.name)
-      return [`D[${of}, ${expr.order === 1 ? by : `{${by}, ${expr.order}}`}]`, ATOM]
+      const name = expr.by.name
+      const bound = w.params?.get(name) ?? w.scope?.get(name)
+      const order = (by: string): string => (expr.order === 1 ? by : `{${by}, ${expr.order}}`)
+      if (bound === undefined && (w.instead.has(name) || isValue(name, w.spec))) {
+        // By a slider or a value: by a symbol of its own, and the value put in after, as the block works it out.
+        const fresh = `${wolframName(name)}$d`
+        const inner: Writer = { ...w, params: new Map([...(w.params ?? []), [name, fresh]]) }
+        return [`(D[${write(expr.of, inner, depth + 1)[0]}, ${order(fresh)}] /. ${fresh} -> ${write(expr.by, w, depth + 1)[0]})`, ATOM]
+      }
+      return [`D[${write(expr.of, w, depth + 1)[0]}, ${order(bound ?? wolframName(name))}]`, ATOM]
     }
     case 'integral': {
       const { lower, upper, over } = expr
@@ -283,7 +292,7 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       const name = over[0].name
       // The integral's own variable, under a name of its own when the block gives that name a value: t in
       // \int_0^x t \, dt is not the slider t. The bounds are outside it.
-      const taken = w.instead.has(name) || w.params?.has(name) || isValue(name, w.spec)
+      const taken = w.instead.has(name) || w.params?.has(name) || w.scope?.has(name) || isValue(name, w.spec)
       const variable = taken ? `${wolframName(name)}$int` : wolframName(name)
       const inner: Writer = taken ? { ...w, params: new Map([...(w.params ?? []), [name, variable]]) } : w
       return [`Integrate[${write(expr.integrand, inner, depth + 1)[0]}, {${variable}, ${write(lower, w, depth + 1)[0]}, ${write(upper, w, depth + 1)[0]}}]`, ATOM]
@@ -306,7 +315,10 @@ function apply(name: string, argument: Expr, w: Writer, depth: number): string {
   // works out a call, the variables of the calls it is inside stay bound too: in f(t) = g(t), g(u) = t u, the t
   // in g is f's.
   const variable = `${wolframName(definition.variable)}$arg`
-  const inner: Writer = { ...w, params: new Map([...(w.params ?? []), [definition.variable, variable]]) }
+  // In a complex plot the block puts the argument in where the function is written, so the names in a function it
+  // calls are that function's own, and only the variables the item is drawn over stay.
+  const outer = w.complex ? [] : [...(w.params ?? [])]
+  const inner: Writer = { ...w, params: new Map([...outer, [definition.variable, variable]]) }
   const body = write(definition.body, inner, depth + 1)[0]
   return `(${body} /. ${variable} -> ${arg})`
 }
@@ -522,7 +534,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const scope = (names: string[]): [Writer, (name: string) => string] => {
     const renamed = new Map<string, string>()
     for (const name of names) if (w.instead.has(name) || isValue(name, spec)) renamed.set(name, `${wolframName(name)}$v`)
-    const inner: Writer = renamed.size > 0 ? { ...w, params: new Map([...(w.params ?? []), ...renamed]) } : w
+    const inner: Writer = renamed.size > 0 ? { ...w, scope: new Map([...(w.scope ?? []), ...renamed]) } : w
     return [inner, (name) => renamed.get(name) ?? wolframName(name)]
   }
 

@@ -168,6 +168,14 @@ describe('what review found', () => {
     expect(wl('w = \\Re z')).toContain('Re[z]')
   })
 
+  it('differentiates by a slider with a symbol of its own, and puts the value in after', () => {
+    expect(wl('y = \\frac{d}{dt}(t^2)\nt = 2')).toContain('(D[t$d^2, t$d] /. t$d -> t)')
+  })
+
+  it('puts arguments in where a function is written in a complex plot', () => {
+    expect(wl('g(u) = a t u\nf(t) = g(t)\nw = f(z)\na = 1\nt = 2')).toContain('((a*t*u$arg /. u$arg -> t$arg) /. t$arg -> z)')
+  })
+
   it('keeps complex powers complex', () => {
     expect(wl('w = \\log z')).toContain('ComplexPlot[Evaluate[Log[z]]')
     expect(wl('y = \\log x')).toContain('Log10[x]')
