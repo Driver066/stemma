@@ -55,7 +55,7 @@ It reads numbers, symbols, quantities with units, the four operations, fractions
 
 ## The scientific calculator
 
-The Calculator tab of the draft bar on the right is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the draft bar's clear button, and it can be saved as a note (each calculation as display math).
+The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+2, on Windows Ctrl+Alt+Shift+2) is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the scratchpad's clear button, and it can be saved as a note (each calculation as display math).
 
 - Type into its line as on a calculator and press Enter. While you type, the result and the calculation typeset show below it, so you can see how it was read.
 - Click the keys, or type it all: `2sin(30) + √2`, `5!`, `1.5e-3`, `3²`, `|x|`. A product needs no sign (`2π`, `3(4+1)`), and closing brackets left out at the end are added.

@@ -36,6 +36,11 @@ export interface KernelStart {
   session: string
   /** The notebook's path in the workspace. Its kernel starts in the notebook's folder. */
   path: string
+  /**
+   * Set for a notebook that is not a file, such as the scratchpad's: its
+   * kernel starts in the open folder, and `path` is not used.
+   */
+  inFolder?: boolean
   /** The kernel spec the notebook names, if any. */
   kernelName: string
   /**

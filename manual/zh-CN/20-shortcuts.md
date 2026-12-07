@@ -14,6 +14,8 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏侧栏 |
 | Ctrl+Cmd+1–7（Windows：Ctrl+Shift+1–7） | 侧栏：文件、大纲、链接、公式、常数、化学、函数 |
+| Cmd+Opt+\\ | 显示或隐藏右侧的[草稿栏](21-scratchpad.md) |
+| Ctrl+Opt+1–4（Windows：Ctrl+Alt+Shift+1–4） | 草稿栏：画图、计算器、结构式、代码；再按一次隐藏 |
 | Cmd+Shift+M | 搜索公式库 |
 | Cmd+Shift+D | 离线文档 |
 | Cmd+T | 新建浏览器标签页 |

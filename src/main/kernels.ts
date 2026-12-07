@@ -79,9 +79,10 @@ export async function startKernel(request: KernelStart, context: KernelContext):
     throw error
   }
   starting.delete(id)
-  const args = ['-u', '-c', KERNEL_BRIDGE, request.kernelName, path.dirname(file), ...(request.python ? ['own'] : [])]
+  const folder = request.inFolder ? file : path.dirname(file)
+  const args = ['-u', '-c', KERNEL_BRIDGE, request.kernelName, folder, ...(request.python ? ['own'] : [])]
   const child = spawn(pythonPath, args, {
-    cwd: path.dirname(file),
+    cwd: folder,
     env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     // Its own process group, so that stopping it reaches the kernel too.
     detached: process.platform !== 'win32',

@@ -10,6 +10,7 @@ import { editDocument } from '../editor/registry'
 import { insertLatex } from '../formulas/insert'
 import { t, useLocale } from '../i18n'
 import { pick } from '../../../shared/formulas/model'
+import type { DraftPageHandle, DraftPageProps } from '../drafts/types'
 import { Tex } from './Tex'
 
 /**
@@ -18,16 +19,6 @@ import { Tex } from './Tex'
  * A calculation and its result can go into the note being edited.
  */
 
-export interface CalculatorHandle {
-  focus(): void
-}
-
-interface CalculatorProps {
-  /** Whether it can be seen. */
-  active: boolean
-  /** The file in front, which results go into when it is a note. */
-  activePath: string | null
-}
 
 function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
@@ -174,7 +165,7 @@ function EntryRow(props: {
   )
 }
 
-export const CalculatorPanel = forwardRef<CalculatorHandle, CalculatorProps>(function CalculatorPanel(props, ref) {
+export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(function CalculatorPanel(props, ref) {
   const locale = useLocale()
   const state = useCalculator()
   const inputRef = useRef<HTMLInputElement>(null)

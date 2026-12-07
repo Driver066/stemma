@@ -2,6 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
+import type { Expr } from '../../src/shared/formulas/expression'
+import { exactRequest } from '../../src/shared/plot/exact'
+import type { ExactQuery } from '../../src/shared/plot/inspect'
+import { readPlot } from '../../src/shared/plot/read'
+import { environment } from '../../src/shared/plot/scene'
 import { complexAt, complexSymbols, matrixNames, positiveBefore, readPoint, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
 import type { MathItem } from '../../src/shared/check/steps'
 import type { SymbolicAnswer, SymbolicRequest, Tree } from '../../src/shared/symbolic'
@@ -566,6 +571,29 @@ describe('working out with SymPy', () => {
     expect(await ask({ op: 'diagonalize', exprs: [side('\\begin{pmatrix} 1 & 1 \\\\ 0 & 1 \\end{pmatrix}')] })).toMatchObject({ similar: { jordan: true } })
     expect(await latex({ op: 'exp', exprs: [side('\\begin{pmatrix} 0 & -1 \\\\ 1 & 0 \\end{pmatrix}')] })).toBe('\\begin{pmatrix}\\cos t & - \\sin t\\\\\\sin t & \\cos t\\end{pmatrix}')
     expect(await latex({ op: 'exp', exprs: [named('A')] })).toBe('\\frac{1}{2} \\begin{pmatrix}e^{3 t} + e^{t} & e^{3 t} - e^{t}\\\\e^{3 t} - e^{t} & e^{3 t} + e^{t}\\end{pmatrix}')
+  }, 60_000)
+
+  it('finds the exact points a plot marks', async () => {
+    const spec = readPlot('y = \\sin x\ny = a\\cos x\na = 1\ny = x^2 - 2\ny = e^x - x')
+    const env = environment(spec)
+    const point = async (query: ExactQuery): Promise<[string, string] | undefined> => {
+      const request = exactRequest(query, spec, env)
+      if (!request) throw new Error('no request')
+      const answer = await ask(request)
+      return answer.ok ? answer.point!.map(tidyLatex) as [string, string] : undefined
+    }
+    const [sin, cos, parabola, other] = spec.items.map((item) => (item as { expr: Expr }).expr)
+    // Where sin x = cos x, near 5π/4: one of infinitely many.
+    expect(await point({ kind: 'intersection', f: sin, g: cos, variable: 'x', near: (5 * Math.PI) / 4 })).toEqual([
+      '\\frac{5 \\pi}{4}',
+      '- \\frac{\\sqrt{2}}{2}'
+    ])
+    expect(await point({ kind: 'zero', f: parabola, variable: 'x', near: -1.41421356 })).toEqual(['- \\sqrt{2}', '0'])
+    expect(await point({ kind: 'extremum', f: sin, variable: 'x', near: Math.PI / 2 })).toEqual(['\\frac{\\pi}{2}', '1'])
+    expect(await point({ kind: 'at', f: other, variable: 'x', near: 0 })).toEqual(['0', '1'])
+    // The lowest point of e^x - x is at 0; a guess far from any solution has none.
+    expect(await point({ kind: 'extremum', f: other, variable: 'x', near: 0 })).toEqual(['0', '1'])
+    expect(await point({ kind: 'zero', f: parabola, variable: 'x', near: 1 })).toBeUndefined()
   }, 60_000)
 
   it('says what it cannot do', async () => {

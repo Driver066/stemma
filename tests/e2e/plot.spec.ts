@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { execFileSync } from 'node:child_process'
+import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -10,8 +11,21 @@ const panel = () => editor('work.md')
 async function openNote(text: string): Promise<void> {
   await fs.writeFile(path.join(workspace, 'work.md'), text)
   await treeItem('work.md').click()
-  await panel().locator('.cm-content').click()
+  // On the first line: a click on a plot would keep a point on it.
+  await panel().locator('.cm-content').click({ position: { x: 4, y: 4 } })
   await page.keyboard.press(`${modifier}+End`)
+}
+
+/** A Python with SymPy, by its full path; the one found from a login shell may not have it. */
+function sympyPython(): string {
+  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      return execFileSync(command, ['-c', 'import sympy, sys; print(sys.executable)'], { encoding: 'utf8', timeout: 30000 }).trim()
+    } catch {
+      // Not this one.
+    }
+  }
+  throw new Error('This test needs a Python with SymPy: python -m pip install sympy')
 }
 
 function command(name: string): Promise<void> {
@@ -88,4 +102,78 @@ test('plots a formula with sliders only for what the note gave no value', async 
   await expect.poll(() => readFile('work.md')).toBe(
     'Work\n\n$g = 9.8$\n\n$$\nv = v_0 - g t\n$$\n\n```plot\nv = v_0 - g t\nv_{0} = 1\nt \\in [0, 10]\n```\n\nlast line'
   )
+})
+
+test('shows the point of a line under the pointer, snaps to where lines meet, and keeps a point on a click', async () => {
+  const python = sympyPython()
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python)
+  await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
+  await openNote('Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const svg = plot.locator('svg')
+  await expect(svg).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  const label = plot.locator('.cm-plot-label')
+  // Down the plot at x = π/4, where the two meet, until the pointer is on them.
+  for (let y = box.y + 4; y < box.y + box.height && !(await label.filter({ hasText: 'Intersection' }).count()); y += 5) {
+    await page.mouse.move(box.x + (Math.PI / 4 / 3) * box.width, y)
+    await page.waitForTimeout(20)
+  }
+  await expect(label).toContainText('Intersection')
+  // The marks of the line: where it meets the other, its top, where it crosses the axes.
+  await expect(plot.locator('.cm-plot-mark')).not.toHaveCount(0)
+  // SymPy gives it exactly: π/4.
+  await expect(label.locator('.katex')).toHaveCount(1, { timeout: 20_000 })
+  await expect(label).toContainText('≈ (0.7854, 0.7071)')
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  // Zooming keeps it.
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -40)
+  await page.keyboard.up('Control')
+  await expect(plot.locator('.cm-plot-reset')).toBeVisible()
+  await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  // A hand that moves a little while pressing + still adds the point.
+  const add = (await plot.locator('.cm-plot-label-add').boundingBox())!
+  await page.mouse.move(add.x + add.width / 2, add.y + add.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(add.x + add.width / 2 + 1, add.y + add.height / 2 + 1)
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await expect.poll(() => readFile('work.md')).toBe(
+    'Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\nA = (\\frac{\\pi}{4}, \\frac{\\sqrt{2}}{2})\n```\n\nlast line'
+  )
+})
+
+test('keeps a point on one of two blocks that draw the same plot, not on both', async () => {
+  const block = '```plot\ny = x\nx \\in [0, 3]\n```'
+  await openNote(`Plot\n\n${block}\n\nand again\n\n${block}\n\nlast line`)
+  const plots = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  await expect(plots).toHaveCount(2)
+  const first = plots.first()
+  await first.scrollIntoViewIfNeeded()
+  const box = (await first.locator('svg').boundingBox())!
+  const label = first.locator('.cm-plot-label')
+  // Across the middle of the plot until the pointer is on the line.
+  for (let y = box.y + 4; y < box.y + box.height && !(await label.count()); y += 5) {
+    await page.mouse.move(box.x + box.width / 2, y)
+    await page.waitForTimeout(20)
+  }
+  await expect(label).not.toHaveCount(0)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  // Zooming the other one draws it again, still without the point.
+  const second = plots.nth(1)
+  await second.scrollIntoViewIfNeeded()
+  const other = (await second.locator('svg').boundingBox())!
+  await page.mouse.move(other.x + other.width / 2, other.y + 6)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -40)
+  await page.keyboard.up('Control')
+  await expect(second.locator('.cm-plot-reset')).toBeVisible()
+  await expect(second.locator('.cm-plot-label-pinned')).toHaveCount(0)
+  await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
 })

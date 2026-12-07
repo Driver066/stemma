@@ -13,7 +13,7 @@ Mark a formula in any note with `> [!formula] Name`, and it shows in the library
 
 ## The scientific calculator
 
-The Calculator tab of the draft bar on the right is a scientific calculator at hand, and what it worked out is still there after a restart.
+The Calculator tab of the scratchpad on the right (Ctrl+Opt+2, on Windows Ctrl+Alt+Shift+2) is a scientific calculator at hand, and what it worked out is still there after a restart.
 
 > [!example] Try it
 > 1. Type `2sin(30) + √2` and press Enter, then `×3` and Enter: a line that starts with an operator goes on from the last result (Ans).

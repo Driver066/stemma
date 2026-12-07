@@ -1,0 +1,20 @@
+The scratchpad on the right of the window holds drafts you use once and throw away: a plot, the calculator, a structure, code. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
+
+> [!example] Opening it and switching tabs
+> 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows: Ctrl+Alt+\\): the scratchpad comes out on the right.
+> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–4 (Windows: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
+> 3. Drag its left edge to widen it, and double-click the edge for the usual width.
+
+> [!example] Code draft
+> 1. Open the Code Draft tab, type `x = 6 * 7` in the notebook and press Shift+Enter; then type `x` in the next cell and press Shift+Enter to see `42`.
+> 2. Click Program at the top, choose C++, write an `int main()` that prints something, and press Run or Cmd/Ctrl+Enter: what it prints is in the output panel below.
+> 3. Quit Stemma and open it again: the draft is still there.
+
+> [!example] Structure draft
+> 1. Open the Structure Draft tab and draw a benzene ring, or any structure.
+> 2. Open [[Scratchpad playground]], put the cursor on an empty line and press Insert into note in the scratchpad: the structure goes into the note as a `smiles` block, drawn below it.
+
+> [!example] Saving and clearing
+> 1. While a draft holds something, its tab icon has a small dot and the bin at the top is red.
+> 2. Press the save button, left of the bin, to save the draft as a file: code as `.ipynb`, or `.py`, `.cpp` or `.c`; a structure as `.ket`. A file saved in this folder opens in a tab.
+> 3. Click the bin once: it fills red and says "Click again to clear". Only a second click within about a second clears the draft; otherwise the button goes back after a moment and the draft stays.

@@ -5728,6 +5728,315 @@ button.link-preview-title:hover { color: var(--accent); }
   text-align: center;
 }
 
+/* ---- Scratchpad ---------------------------------------------------------- */
+
+.title-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.title-bar-drafts[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* A sheet set into the chrome, as the editing area is, on the right. */
+.drafts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-top-left-radius: 8px;
+}
+
+.drafts[hidden] {
+  display: none;
+}
+
+.drafts-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.drafts-tabs {
+  padding: 0 4px 0 8px;
+}
+
+.drafts-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.drafts-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* A tab whose draft holds something has a dot. */
+.draft-tab {
+  position: relative;
+}
+
+.draft-tab[data-filled]::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.drafts-actions .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.drafts-actions .icon-button:disabled:hover {
+  background: none;
+}
+
+/* Red while there is something to lose; filled once the first click asks for the second. */
+.draft-clear {
+  position: relative;
+}
+
+.draft-clear[data-filled] {
+  color: var(--danger);
+}
+
+.draft-clear[data-armed] {
+  background: var(--danger);
+  color: #fff;
+}
+
+.draft-clear[data-armed]:hover {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+
+.draft-clear-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.drafts-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.drafts-page[hidden] {
+  display: none;
+}
+
+.drafts-loading {
+  padding: 16px;
+}
+
+.draft-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.draft-text-button {
+  padding: 3px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.draft-text-button:hover:enabled {
+  background: var(--hover);
+}
+
+.draft-text-button[data-primary='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.draft-text-button[data-primary='true']:hover:enabled {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.draft-text-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.draft-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--chrome);
+}
+
+.draft-segmented button {
+  padding: 2px 9px;
+  white-space: nowrap;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.draft-segmented button[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.draft-language {
+  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.draft-kernel .nb-kernel-dot {
+  flex: none;
+}
+
+.draft-kernel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.draft-failure {
+  margin: 0;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  font-size: 12px;
+}
+
+/* Structure */
+
+.draft-chemistry {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.draft-structure {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+/* Code */
+
+.draft-code {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.draft-cells.nb-cells {
+  padding: 8px 8px 30vh 0;
+}
+
+.draft-cells .nb-gutter {
+  width: 44px;
+  padding-right: 6px;
+}
+
+.draft-add-cell {
+  margin: 6px 0 0 44px;
+  padding: 3px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.draft-add-cell:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.draft-program {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.draft-code-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.draft-code-editor .cm-editor {
+  height: 100%;
+  font-size: calc(var(--editor-font-size) * 0.875);
+}
+
+.draft-code-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.draft-program-hint {
+  flex: none;
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
 /* ---- Calculator ---------------------------------------------------------- */
 
 .calculator-panel {

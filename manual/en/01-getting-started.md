@@ -17,9 +17,10 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 
 | Where | What |
 | --- | --- |
-| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the sidebar switch and the settings button |
+| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the sidebar switch, the scratchpad switch and the settings button |
 | Sidebar | Seven icons at its top switch between Files, Outline, Links, Formulas, Constants, Chemistry and Functions. Cmd/Ctrl+\\ shows or hides it, and View lists each of them with its keys; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
+| Scratchpad | On the right, for drafts used once and thrown away: a plot, the calculator, a structure, code. They stay after a restart. Cmd/Ctrl+Opt/Alt+\\ shows or hides it; see [Scratchpad](21-scratchpad.md) |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, whether the file is saved and Manual; on the right, the word count, the cursor's place and the kind of file |
 

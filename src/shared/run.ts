@@ -20,6 +20,8 @@ export type RunSource =
    * of the note, counted from 1, that holds the block's first line of code.
    */
   | { kind: 'block'; note: string; line: number; code: string }
+  /** The code of the scratchpad's code draft, run from the open folder. */
+  | { kind: 'draft'; code: string }
 
 export interface RunRequest {
   language: RunLanguage
@@ -73,6 +75,13 @@ export const BLOCK_FILE: Record<RunLanguage, string> = {
   python: 'block.py',
   cpp: 'block.cpp',
   c: 'block.c'
+}
+
+/** The name the code draft's code is saved under while it runs. */
+export const DRAFT_FILE: Record<RunLanguage, string> = {
+  python: 'draft.py',
+  cpp: 'draft.cpp',
+  c: 'draft.c'
 }
 
 /** What language a file is run as, from its name, or null if it cannot be run. */

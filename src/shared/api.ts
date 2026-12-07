@@ -6,6 +6,7 @@
  */
 
 import type { SearchKind } from './fileSearch'
+import type { DraftCommand, DraftSaved } from './drafts'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
@@ -171,6 +172,10 @@ export type MenuCommand =
   | 'show-constants'
   | 'show-chemistry'
   | 'show-functions'
+  /** Shows or hides the scratchpad, the bar of drafts on the right. */
+  | 'toggle-drafts'
+  /** Opens the scratchpad on a draft. */
+  | DraftCommand
   /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
   | `lang:${string}`
 
@@ -430,6 +435,18 @@ export interface StemmaApi {
     /** The files of the workspace that have snapshots, deleted ones too, newest first. */
     files(): Promise<HistoryFile[]>
   }
+  drafts: {
+    /** A draft as last kept, or null if there is none. */
+    read(id: string): Promise<string | null>
+    /** Keeps a draft, so that it outlives a quit or a crash; empty text forgets it. */
+    write(id: string, text: string): Promise<void>
+    /**
+     * Asks where to save a draft as a file named `name` by default, in the
+     * open folder, and writes it. Resolves to where it went, or null if the
+     * user cancelled.
+     */
+    saveAs(name: string, content: string | Uint8Array): Promise<DraftSaved | null>
+  }
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
@@ -494,6 +511,9 @@ export const IPC = {
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
   pdfExport: 'pdf:export',
+  draftsRead: 'drafts:read',
+  draftsWrite: 'drafts:write',
+  draftsSaveAs: 'drafts:save-as',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
   locale: 'app:locale',

@@ -52,6 +52,8 @@ function targetsOf(
 ): { path: string; target: RevealTarget }[] {
   const { source } = request
   const target: RevealTarget = { line, ...(column ? { column: column - 1 } : {}) }
+  // The draft's code has no file to go to.
+  if (source.kind === 'draft') return []
   if (source.kind === 'block') {
     if (file !== BLOCK_FILE[request.language]) return []
     return [{ path: source.note, target: { ...target, line: source.line + line - 1 } }]
