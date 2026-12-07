@@ -462,7 +462,7 @@ function readCases(body: string, functions: ReadonlySet<string>): CasePiece[] {
 }
 
 /** The symbols an expression uses, with those of the functions by cases in it. */
-function symbolsWith(expr: Expr, functions: ReadonlyMap<string, PlotFunction>): string[] {
+export function symbolsWith(expr: Expr, functions: ReadonlyMap<string, PlotFunction>): string[] {
   // The pieces take the place of the function first, so that an integral around it still binds its variable.
   return symbolsIn(expandCases(expr, functions))
 }

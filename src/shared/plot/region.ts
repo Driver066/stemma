@@ -103,10 +103,7 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)
     const difference = (env: Env): number => pair.a(env) - pair.b(env)
-    const equal = (env: Env): boolean => {
-      const [a, b] = [pair.a(env), pair.b(env)]
-      return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
-    }
+    const equal = (env: Env): boolean => nearZero(difference, env)
     return {
       difference,
       strict,
@@ -134,8 +131,7 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
           others.every((other) => {
             const [a, b] = [other.a(env), other.b(env)]
             // A little room, so that an edge reaching another one is drawn to it.
-            const room = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
-            const on = Math.abs(a - b) <= room
+            const on = nearZero((at) => other.a(at) - other.b(at), env)
             // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
             if (!strict && on && isStrict(other.relation)) return false
             return holds(a, LOOSE[other.relation], b) || on
@@ -192,6 +188,29 @@ export function regionFill(inside: (env: Env) => boolean, env: Env, view: PlaneV
     if (start !== null) parts.push(`M${r(start)} ${top}L${frame.width} ${top}L${frame.width} ${bottom}L${r(start)} ${bottom}Z`)
   }
   return parts.join('')
+}
+
+/**
+ * Whether env.x, env.y is on where f is 0, to 1e-9 of the size of the plane: measured as |f| over its slope, so that
+ * scaling a comparison, as 10^{-12} y < 10^{-12} for y < 1, changes nothing. Across a jump the slope is the jump over
+ * the step, so a jump is never on it.
+ */
+function nearZero(f: (env: Env) => number, env: Env): boolean {
+  const value = f(env)
+  if (value === 0) return true
+  if (!Number.isFinite(value)) return false
+  const [x, y] = [env.x as number, env.y as number]
+  const h = 1e-6 * Math.max(1, Math.abs(x), Math.abs(y))
+  const at = (dx: number, dy: number): number => {
+    env.x = x + dx
+    env.y = y + dy
+    return f(env)
+  }
+  const slope = Math.hypot((at(h, 0) - at(-h, 0)) / (2 * h), (at(0, h) - at(0, -h)) / (2 * h))
+  env.x = x
+  env.y = y
+  if (!Number.isFinite(slope)) return false
+  return Math.abs(value) <= 1e-3 * h * slope
 }
 
 /** Moves env.x, env.y onto where f is 0, by a few steps of Newton's method along its slope; it stays put where that fails. */

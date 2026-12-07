@@ -3,7 +3,8 @@ import { compile, PlotError } from './compile'
 import type { Compiled, Env } from './compile'
 import { complexFunction, domainColoring, gridValues } from './domain'
 import type { ComplexFunction } from './domain'
-import type { Item, LineProblem, PlotSpec } from './read'
+import { symbolsWith } from './read'
+import type { Item, LineProblem, PlotFunction, PlotSpec } from './read'
 import { compileRegion, regionEdge, regionFill } from './region'
 import type { CompiledRegion } from './region'
 
@@ -466,7 +467,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame), color, item: index })
     } else if (item.kind === 'flow') {
       // A system that changes with time has no one picture of arrows.
-      if (!usesTime(item.rates)) shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame, item.variables), color, item: index, faint: true })
+      if (!usesTime(item.rates, spec.functions)) shapes.push({ kind: 'arrows', d: arrows(entry.fx, entry.fy!, env, view, frame, item.variables), color, item: index, faint: true })
     } else if (item.kind === 'orbit') {
       // Steps of about a pixel and a half.
       const step = (x: number, y: number): number => {
@@ -841,8 +842,9 @@ const TURN_PER_STEP = 0.1
 
 type Flow = { variables: [string, string]; rates: [import('../formulas/expression').Expr, import('../formulas/expression').Expr]; fx: Compiled; fy: Compiled }
 
-function usesTime(rates: readonly import('../formulas/expression').Expr[]): boolean {
-  return rates.some((rate) => JSON.stringify(rate).includes('"name":"t"'))
+function usesTime(rates: readonly import('../formulas/expression').Expr[], functions: ReadonlyMap<string, PlotFunction>): boolean {
+  // With what the functions by cases in them use, as `t < 1` in a condition.
+  return rates.some((rate) => symbolsWith(rate, functions).includes('t'))
 }
 
 /**

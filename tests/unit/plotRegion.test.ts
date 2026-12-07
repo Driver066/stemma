@@ -154,6 +154,23 @@ describe('what review found', () => {
     expect(Math.max(...pieces) - Math.min(...pieces)).toBeGreaterThan(100)
   })
 
+  it('finds the same edges when a comparison is scaled down', () => {
+    const edges = (source: string): (boolean | undefined)[] =>
+      buildScene(readPlot(`${source}\nx \\in [-2, 2]\ny \\in [-2, 2]`))
+        .shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+        .map((shape) => shape.kind === 'path' && shape.dashed)
+    expect(edges('y \\le 0, \\quad y < 1')).toEqual([false])
+    expect(edges('y \\le 0, \\quad 10^{-12} y < 10^{-12}')).toEqual([false])
+  })
+
+  it('draws no arrows for a flow whose cases change with time', () => {
+    const cases = '\\begin{cases} -x & t < 1 \\\\ x & \\text{otherwise} \\end{cases}'
+    const timed = buildScene(readPlot(`\\dot x = v\n\\dot v = ${cases}\nx \\in [-2, 2]\nv \\in [-2, 2]`))
+    expect(timed.shapes.filter((shape) => shape.kind === 'arrows')).toEqual([])
+    const still = buildScene(readPlot(`\\dot x = v\n\\dot v = ${cases.replace('t < 1', 'x < 1')}\nx \\in [-2, 2]\nv \\in [-2, 2]`))
+    expect(still.shapes.filter((shape) => shape.kind === 'arrows').length).toBe(1)
+  })
+
   it('dashes the line a \\ne leaves out', () => {
     const scene = buildScene(readPlot('y > 0, \\quad x \\ne 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
     const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
