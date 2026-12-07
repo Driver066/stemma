@@ -45,6 +45,8 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   const kept = useRef<string | null>(null)
   const loading = useRef(true)
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Counts the clears from the bar: a drawing read before one is not kept after it. */
+  const clears = useRef(0)
 
   useImperativeHandle(ref, () => ({ focus: () => root.current?.querySelector<HTMLElement>('[class*="canvas"], svg')?.focus() }), [])
 
@@ -57,7 +59,9 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     const ketcher = ketcherRef.current
     if (!ketcher) return
     const empty = blank(ketcher) && (layer.current?.isEmpty ?? true)
+    const at = clears.current
     const text = empty ? '' : joinElectrons(DRAFT_KET, await ketcher.getKet(), layer.current?.export() ?? null)
+    if (at !== clears.current) return
     kept.current = text
     chemistryDraft.set(text)
   }
@@ -107,6 +111,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
       chemistryDraft.subscribe(() => {
         const ketcher = ketcherRef.current
         if (!ketcher || chemistryDraft.get() === kept.current) return
+        clears.current += 1
         if (pending.current !== null) clearTimeout(pending.current)
         pending.current = null
         load(ketcher)

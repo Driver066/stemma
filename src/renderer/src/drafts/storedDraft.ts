@@ -1,5 +1,7 @@
+import { DRAFT_LABELS } from '../../../shared/drafts'
 import type { DraftId } from '../../../shared/drafts'
 import { addSaver } from '../editor/registry'
+import { t } from '../i18n'
 import type { Draft, DraftFile } from './types'
 
 /**
@@ -35,6 +37,9 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
   let value = options.empty
   let isLoaded = false
   let timer: ReturnType<typeof setTimeout> | null = null
+  /** Counts the changes, and the last of them that is on disk: a write that failed is tried again. */
+  let version = 0
+  let written = 0
   /** Writes one after another, so that the file ends as last set. */
   let writing: Promise<void> = Promise.resolve()
   const listeners = new Set<() => void>()
@@ -44,8 +49,16 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
 
   const write = (): Promise<void> => {
     timer = null
+    const target = version
     const text = options.isEmpty(value) ? '' : options.serialize(value)
-    writing = writing.then(() => window.stemma.drafts.write(id, text)).catch((error: unknown) => console.error(`Could not keep the ${id} draft:`, error))
+    writing = writing
+      .then(() => window.stemma.drafts.write(id, text))
+      .then(
+        () => {
+          written = Math.max(written, target)
+        },
+        (error: unknown) => console.error(`Could not keep the ${id} draft:`, error)
+      )
     return writing
   }
 
@@ -70,12 +83,15 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
   const flush = async (): Promise<void> => {
     if (timer !== null) {
       clearTimeout(timer)
-      await write()
-    } else await writing
+      timer = null
+    }
+    await writing
+    if (written !== version) await write()
   }
+  // Before the window closes; a draft that could not be written is named among the unsaved.
   addSaver(async () => {
     await flush()
-    return []
+    return written === version ? [] : [`${t('drafts.title')}: ${t(DRAFT_LABELS[id])}`]
   })
 
   const draft: StoredDraft<T> = {
@@ -86,6 +102,7 @@ export function storedDraft<T>(id: DraftId, options: StoredDraftOptions<T>): Sto
       isLoaded = true
       if (Object.is(next, value)) return
       value = next
+      version += 1
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => void write(), WRITE_DELAY_MS)
       notify()
