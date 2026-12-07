@@ -540,6 +540,20 @@ export function trace(at: (s: number) => [number, number], a: number, b: number,
   const offside = (x: number): number => (x < -frame.width ? -1 : x > 2 * frame.width ? 1 : 0)
   const valid = (p: [number, number]): boolean => finite(p[0]) && finite(p[1])
 
+  /** Whether the curve jumps between s0 and s1: halved again and again toward the wider half, the gap stays. */
+  const jumps = (s0: number, p0: [number, number], s1: number, p1: [number, number]): boolean => {
+    const gap = (p: [number, number], q: [number, number]): number => Math.hypot(q[0] - p[0], q[1] - p[1])
+    for (let k = 0; k < 48; k++) {
+      const sm = (s0 + s1) / 2
+      if (sm === s0 || sm === s1) break
+      const pm = at(sm)
+      if (!valid(pm)) return true
+      if (gap(p0, pm) >= gap(pm, p1)) [s1, p1] = [sm, pm]
+      else [s0, p0] = [sm, pm]
+    }
+    return gap(p0, p1) > STEP
+  }
+
   const between = (s0: number, p0: [number, number], s1: number, p1: [number, number], depth: number): void => {
     const ok0 = valid(p0)
     const ok1 = valid(p1)
@@ -566,8 +580,9 @@ export function trace(at: (s: number) => [number, number], a: number, b: number,
       return
     }
     if (depth >= DEPTH || budget-- <= 0) {
-      // Still apart after so many halvings: a jump, as between the pieces of a function by cases, unless it is short.
-      if (distance > (depth >= DEPTH ? 3 * STEP : far)) out.end()
+      // Still apart after so many halvings: a jump, as between the pieces of a function by cases, unless it is short,
+      // or only steep, as x^{1/7} at 0, which closes up when followed further down.
+      if (depth >= DEPTH ? distance > STEP && jumps(s0, p0, s1, p1) : distance > far) out.end()
       else out.line(p0, p1)
       return
     }

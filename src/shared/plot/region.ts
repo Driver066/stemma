@@ -47,6 +47,21 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
   )
   // Its edge is not part of the region: `<`, `>`, and `\ne`, whose whole line is left out.
   const isStrict = (relation: Relation): boolean => relation === '<' || relation === '>' || relation === '!='
+  const inside = (env: Env): boolean => tests.every((test) => test(env))
+  /** Whether the region is right beside the point, in one of eight directions: an edge of nothing, as of y > 0 with y < 0, is no edge. */
+  const besideRegion = (env: Env): boolean => {
+    const [x, y] = [env.x as number, env.y as number]
+    const step = 1e-6 * Math.max(1, Math.abs(x), Math.abs(y))
+    let found = false
+    for (let k = 0; k < 8 && !found; k++) {
+      env.x = x + step * Math.cos((k * Math.PI) / 4)
+      env.y = y + step * Math.sin((k * Math.PI) / 4)
+      found = inside(env)
+    }
+    env.x = x
+    env.y = y
+    return found
+  }
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)
@@ -62,10 +77,10 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
           // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
           if (!strict && on && isStrict(other.relation)) return false
           return holds(a, LOOSE[other.relation], b) || on
-        })
+        }) && besideRegion(env)
     }
   })
-  return { inside: (env) => tests.every((test) => test(env)), edges }
+  return { inside, edges }
 }
 
 /** The shading, as rows two units high, each from where the region starts to where it ends, found by bisection. */

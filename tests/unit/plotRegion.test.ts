@@ -178,6 +178,20 @@ describe('what review found', () => {
     expect(hit).toMatchObject({ x: expect.closeTo(0.7, 2), y: expect.closeTo(0.49, 2) })
   })
 
+  it('draws no edge of a region that is empty', () => {
+    const scene = buildScene(readPlot('y > 0, \\quad y < 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
+    expect(scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))).toEqual([])
+  })
+
+  it('draws a steep graph in one piece, and a jump in two', () => {
+    const pieces = (source: string): number => {
+      const path = buildScene(readPlot(source)).shapes.find((shape) => shape.kind === 'path')
+      return path?.kind === 'path' ? (path.d.match(/M/g) ?? []).length : 0
+    }
+    expect(pieces('y = x^{1/7}\nx \\in [-1, 1]\ny \\in [-1.5, 1.5]')).toBe(1)
+    expect(pieces('y = \\begin{cases} 0 & x < 0 \\\\ 1 & x \\ge 0 \\end{cases}\nx \\in [-1, 1]\ny \\in [-1, 2]')).toBe(2)
+  })
+
   it('shows the cases as written in the legend', () => {
     const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
     expect(scene.legend[0].latex).toContain('\\begin{cases}')
