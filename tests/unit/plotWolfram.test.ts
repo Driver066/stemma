@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { isExportedNotebook, noteToNotebook, wolframString } from '../../src/shared/notebookExport'
+import { readPlot } from '../../src/shared/plot/read'
+import { plotWolfram, wolframName } from '../../src/shared/plot/wolfram'
+
+/** Brackets that close as they open, outside strings and comments: what Mathematica needs to read the code at all. */
+function balanced(code: string): boolean {
+  const stack: string[] = []
+  const pairs: Record<string, string> = { ']': '[', '}': '{', ')': '(' }
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i]
+    if (c === '"') {
+      for (i++; i < code.length && code[i] !== '"'; i++) if (code[i] === '\\') i++
+    } else if (c === '(' && code[i + 1] === '*') {
+      i = code.indexOf('*)', i) + 1
+    } else if (c === '\\' && code[i + 1] === '[') {
+      i = code.indexOf(']', i)
+    } else if ('[{('.includes(c)) stack.push(c)
+    else if (']})'.includes(c) && stack.pop() !== pairs[c]) return false
+  }
+  return stack.length === 0
+}
+
+const wl = (source: string, known = new Map<string, number>()): string => plotWolfram(readPlot(source, known))
+
+describe('plots as Wolfram Language', () => {
+  it('names symbols as Mathematica takes them', () => {
+    expect(['x', '\\omega _ { 0 }', '\\dot { \\theta }', 'E', 'v _ { max }', '\\Gamma'].map(wolframName)).toEqual([
+      'x',
+      '\\[Omega]0',
+      '\\[Theta]dot',
+      'EE',
+      'vmax',
+      '\\[CapitalGamma]'
+    ])
+  })
+
+  it('draws graphs with Plot over the ranges of the block, and sliders with Manipulate', () => {
+    const code = wl('y = \\sin x\ny = a \\cos x\na = 1, \\quad 0 \\le a \\le 3\nx \\in [-2\\pi, 2\\pi]')
+    expect(code).toContain('Plot[Evaluate[Sin[x]], {x, -2*Pi, 2*Pi}')
+    expect(code).toContain('Plot[Evaluate[a*Cos[x]]')
+    expect(code).toMatch(/^Manipulate\[\n {2}Show\[\{/)
+    expect(code).toContain('{{a, 1}, 0, 3}')
+    expect(balanced(code)).toBe(true)
+  })
+
+  it('defines the functions of the block, so that f′ reads as in Mathematica', () => {
+    const code = wl("f(x) = x^3\ny = f'(a)(x - a) + f(a), \\quad \\text{dashed}\na = 1")
+    expect(code).toContain('f[x_] := x^3;')
+    expect(code).toContain("f'[a]*(x - a) + f[a]")
+    expect(code).toContain('Directive[RGBColor[0.898, 0.282, 0.302], Dashed]')
+  })
+
+  it('writes out a function that uses a slider where it is used', () => {
+    const code = wl('g(x) = a x^2\ny = g(x + 1)\na = 2')
+    expect(code).not.toContain(':=')
+    expect(code).toContain('(a*x^2 /. x -> x + 1)')
+  })
+
+  it('draws regions, equations, curves, fields and points by their own functions', () => {
+    const code = wl('y < 1 - x^2, \\quad y \\ge 0\nx^2 + y^2 = 4\nr = 1 + \\cos\\theta\n(\\cos 3t, \\sin 2t)\n\\vec F = (-y, x)\nP = (1, 2)')
+    expect(code).toContain('RegionPlot[y < 1 - x^2 && y >= 0,')
+    expect(code).toContain('ContourPlot[Evaluate[x^2 + y^2 - 4 == 0]')
+    expect(code).toContain('PolarPlot[Evaluate[1 + Cos[\\[Theta]]], {\\[Theta], 0, 2*Pi}')
+    expect(code).toContain('ParametricPlot[Evaluate[{Cos[3*t], Sin[2*t]}], {t, 0, 2*Pi}')
+    expect(code).toContain('VectorPlot[Evaluate[{-y, x}]')
+    expect(code).toContain('Point[{1, 2}], Text[Style["P", Italic], {1, 2}')
+    expect(balanced(code)).toBe(true)
+  })
+
+  it('writes cases with Piecewise, odd roots as real, and areas filled', () => {
+    expect(wl('y = \\begin{cases} x^2 & x < 0 \\\\ 2 & \\text{otherwise} \\end{cases}')).toContain('Piecewise[{{x^2, x < 0}}, 2]')
+    expect(wl('y = \\begin{cases} x^2 & 0 \\le x < 1 \\end{cases}')).toContain('Piecewise[{{x^2, 0 <= x < 1}}, Indeterminate]')
+    expect(wl('y = x^{1/3}')).toContain('Surd[x, 3]')
+    expect(wl('\\int_0^2 x^2 \\, dx')).toContain('Plot[Evaluate[x^2], {x, 0, 2}, Filling -> Axis')
+  })
+
+  it('follows the paths of a phase portrait with NDSolve, and keeps values from the note by name', () => {
+    const code = wl('\\ddot\\theta = -\\frac{g}{l}\\sin\\theta\nA = (1, 0)\nl = 1', new Map([['g', 9.8]]))
+    expect(code).toMatch(/^g = 9\.8;/)
+    expect(code).toContain('StreamPlot[Evaluate[{\\[Theta]dot, -g/l*Sin[\\[Theta]]}]')
+    expect(code).toContain("NDSolve[{\\[Theta]'[t] == \\[Theta]dot[t], \\[Theta]dot'[t] == -g/l*Sin[\\[Theta][t]], \\[Theta][0] == 1, \\[Theta]dot[0] == 0}")
+    expect(balanced(code)).toBe(true)
+  })
+
+  it('colors the plane of a complex function with ComplexPlot', () => {
+    expect(wl('w = \\frac{z - 1}{z + i}')).toContain('ComplexPlot[Evaluate[(z - 1)/(z + I)], {z, -2 - 2*I, 2 + 2*I}]')
+  })
+
+  it('writes every plot of the sandbox samples as code that reads', () => {
+    for (const file of ['sandbox/en/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/17 画图/画图样例.md']) {
+      const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+      for (const [, block] of text.matchAll(/^```plot\n([\s\S]*?)\n```$/gm)) {
+        const code = wl(block, new Map([['g', 9.8], ['m', 2]]))
+        expect({ block, balanced: balanced(code) }).toEqual({ block, balanced: true })
+      }
+    }
+  })
+})
+
+describe('notes as Mathematica notebooks', () => {
+  it('escapes strings as a notebook keeps them', () => {
+    expect(wolframString('a "b" \\c 作')).toBe('"a \\"b\\" \\\\c \\:4f5c"')
+    expect(wolframString('Sin[\\[Theta]]', true)).toBe('"Sin[\\[Theta]]"')
+  })
+
+  it('makes sections, text, items and input cells', () => {
+    const notebook = noteToNotebook('# 作业\n\nSome **bold** text with $x^2$.\n\n- one\n\n```plot\ny = a x\na = 1\n```\n\n```mathematica\nPlot[Sin[x], {x, 0, 1}]\n```\n\n```python\nprint("hi")\n```\n', { name: 'HW 1' })
+    expect(isExportedNotebook(notebook)).toBe(true)
+    expect(notebook).toContain('Cell["HW 1", "Title"]')
+    expect(notebook).toContain('Cell["\\:4f5c\\:4e1a", "Section"]')
+    expect(notebook).toContain('Cell[TextData[{"Some ", StyleBox["bold", FontWeight->"Bold"], " text with $x^2$."}], "Text"]')
+    expect(notebook).toContain('Cell["one", "Item"]')
+    expect(notebook).toMatch(/Cell\["Manipulate\[\\n {2}Show\[.*Plot\[Evaluate\[a\*x\]/)
+    expect(notebook).toContain('Cell["Plot[Sin[x], {x, 0, 1}]", "Input"]')
+    expect(notebook).toContain('Cell["print(\\"hi\\")", "Program"]')
+    expect(balanced(notebook.slice(notebook.indexOf('Notebook[')))).toBe(true)
+  })
+
+  it('uses the values the note gave before a plot', () => {
+    const notebook = noteToNotebook('$g = 9.8$\n\n```plot\ny = g x\n```\n', { name: 'n', plotValues: () => new Map([['g', 9.8]]) })
+    expect(notebook).toContain('g = 9.8;\\nShow[')
+  })
+})

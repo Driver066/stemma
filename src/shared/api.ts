@@ -125,6 +125,8 @@ export type MenuCommand =
   | 'export-tex'
   /** Exports the note to LaTeX, then builds the PDF. */
   | 'export-tex-build'
+  /** Exports the note to a Mathematica notebook, its plot blocks as Wolfram Language. */
+  | 'export-notebook'
   | 'evaluate-math'
   /** Turns counting significant figures on or off for the note in front. */
   | 'toggle-sigfigs'

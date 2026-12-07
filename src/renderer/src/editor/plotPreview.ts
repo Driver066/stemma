@@ -8,6 +8,7 @@ import { isPlotFence, plotProblemText } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import type { Param, PlotSpec } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
+import { plotWolfram } from '../../../shared/plot/wolfram'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
 import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
 import type { ValueScope } from '../../../shared/check/scope'
@@ -15,7 +16,7 @@ import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
 import { frameAt } from './callouts'
-import { stripper } from './codeRun'
+import { copyText, stripper } from './codeRun'
 import { noteValuesAt } from './noteMath'
 import { PlotPointer } from './plotPointer'
 import type { Pins } from './plotPointer'
@@ -425,6 +426,22 @@ class PlotWidget extends WidgetType {
     const notes = this.notes(view, spec, scene)
     if (notes) root.append(notes)
     legendItems = notes ? [...notes.querySelectorAll<HTMLElement>('.cm-plot-legend-item')] : []
+    const actions = document.createElement('div')
+    actions.className = 'cm-plot-actions'
+    // The block as Wolfram Language, to paste into Mathematica.
+    const copy = document.createElement('button')
+    copy.type = 'button'
+    copy.className = 'cm-plot-copy'
+    copy.textContent = t('plot.copyWolfram')
+    copy.title = t('plot.copyWolframTitle')
+    copy.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      void copyText(plotWolfram(spec, { scene: buildScene(spec) })).then(() => {
+        copy.textContent = t('run.copied')
+        setTimeout(() => (copy.textContent = t('plot.copyWolfram')), 1500)
+      })
+    })
+    actions.append(copy)
     if (!this.preview) {
       const edit = document.createElement('button')
       edit.type = 'button'
@@ -434,8 +451,9 @@ class PlotWidget extends WidgetType {
         event.preventDefault()
         editAt(view, this.block)
       })
-      root.append(edit)
+      actions.append(edit)
     }
+    root.append(actions)
   }
 
   /** Adds a line at the end of the block. */
@@ -694,7 +712,7 @@ export const plotPreview: Extension = [
       fontVariantNumeric: 'tabular-nums',
       pointerEvents: 'none'
     },
-    '.cm-plot-reset, .cm-plot-edit': {
+    '.cm-plot-reset, .cm-plot-edit, .cm-plot-copy': {
       border: '1px solid var(--border)',
       borderRadius: '5px',
       backgroundColor: 'var(--surface)',
@@ -704,8 +722,8 @@ export const plotPreview: Extension = [
       cursor: 'pointer'
     },
     '.cm-plot-reset': { position: 'absolute', top: '6px', right: '6px' },
-    '.cm-plot-edit': { position: 'absolute', top: '6px', right: '40px', opacity: '0', transition: 'opacity 120ms' },
-    '.cm-plot:hover .cm-plot-edit': { opacity: '1' },
+    '.cm-plot-actions': { position: 'absolute', top: '6px', right: '40px', display: 'flex', gap: '6px', opacity: '0', transition: 'opacity 120ms' },
+    '.cm-plot:hover .cm-plot-actions': { opacity: '1' },
     '.cm-plot-sliders': { display: 'flex', flexWrap: 'wrap', gap: '4px 18px', margin: '6px 2px 0' },
     '.cm-plot-slider': { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '240px', flex: '1 1 240px' },
     '.cm-plot-slider input': { flex: '1 1 auto', accentColor: 'var(--accent)' },

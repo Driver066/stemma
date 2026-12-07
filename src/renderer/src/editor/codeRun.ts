@@ -122,7 +122,7 @@ function button(kind: keyof typeof ICONS, label: MessageKey, title: MessageKey):
   return node
 }
 
-async function copyText(text: string): Promise<void> {
+export async function copyText(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
   } catch {

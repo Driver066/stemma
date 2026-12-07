@@ -126,3 +126,9 @@ With the cursor on math in a note, Plot Math (Cmd/Ctrl+Opt/Alt+P, in the Edit me
 Exported to PDF, a plot block is printed as its picture, with what it draws, the values of its parameters and those taken from the note below.
 
 Exported to LaTeX, a plot block goes in as a picture (PNG, saved beside the `.tex` file as `name-plot-1.png` and on) or as a TikZ drawing in the LaTeX itself, whose numbers and names are set in the document's fonts. Choose under Settings > LaTeX > the export profile > Plots.
+
+### Mathematica
+
+- **Mathematica** at the top right of a plot copies it as Wolfram Language code, to paste into a Mathematica notebook: each line by the function that draws it there (`Plot`, `ParametricPlot`, `PolarPlot`, `ContourPlot`, `RegionPlot`, `VectorPlot`, `StreamPlot`, `ComplexPlot`), put together with `Show` over the block's ranges, in its colors and line styles. Sliders become a `Manipulate`; functions of the block become `f[x_] := …`, so `f'[a]` is written as Mathematica writes it; the paths of a phase portrait are solved with `NDSolve`.
+- File > Export to Mathematica Notebook writes the note as a `.nb` beside it: headings as sections, paragraphs and lists as text, each plot block as an input cell ready to evaluate. Code blocks marked `wolfram`, `mathematica` or `wl` become input cells too; other code is shown as a program. Math stays as it is written, in LaTeX.
+- A line Mathematica has no counterpart for, as the grid of a complex function, is left as a comment.

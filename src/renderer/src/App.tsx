@@ -46,6 +46,7 @@ import { setServerRoot } from './editor/languageServer'
 import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
+import { exportNotebook } from './latex/exportNotebook'
 import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
@@ -436,6 +437,9 @@ export function App() {
           break
         case 'export-tex-build':
           void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
+          break
+        case 'export-notebook':
+          void exportNotebook(workspaceRef.current?.activeFile() ?? null)
           break
         case 'insert-template': {
           const path = workspaceRef.current?.activeFile() ?? null

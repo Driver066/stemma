@@ -1,0 +1,482 @@
+import type { Expr, FunctionName } from '../formulas/expression'
+import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
+import { buildScene, itemColors } from './scene'
+import type { Scene } from './scene'
+import { plainName } from './svg'
+
+/**
+ * A plot block as Wolfram Language code, for Mathematica: each line by the
+ * function Mathematica draws it with (Plot, ParametricPlot, PolarPlot,
+ * ContourPlot, RegionPlot, VectorPlot, StreamPlot, ComplexPlot), put
+ * together with Show over the block's ranges, and with sliders in a
+ * Manipulate. Functions of the block that use no slider are defined first,
+ * as `f[x_] := …`, so that `f'[a]` reads as in Mathematica; the others are
+ * written out where they are used, since Manipulate keeps its sliders to
+ * itself.
+ */
+
+const GREEK: Record<string, string> = {
+  alpha: 'Alpha',
+  beta: 'Beta',
+  gamma: 'Gamma',
+  delta: 'Delta',
+  epsilon: 'Epsilon',
+  varepsilon: 'CurlyEpsilon',
+  zeta: 'Zeta',
+  eta: 'Eta',
+  theta: 'Theta',
+  vartheta: 'CurlyTheta',
+  iota: 'Iota',
+  kappa: 'Kappa',
+  lambda: 'Lambda',
+  mu: 'Mu',
+  nu: 'Nu',
+  xi: 'Xi',
+  omicron: 'Omicron',
+  rho: 'Rho',
+  varrho: 'CurlyRho',
+  sigma: 'Sigma',
+  tau: 'Tau',
+  upsilon: 'Upsilon',
+  phi: 'Phi',
+  varphi: 'CurlyPhi',
+  chi: 'Chi',
+  psi: 'Psi',
+  omega: 'Omega',
+  Gamma: 'CapitalGamma',
+  Delta: 'CapitalDelta',
+  Theta: 'CapitalTheta',
+  Lambda: 'CapitalLambda',
+  Xi: 'CapitalXi',
+  Pi: 'CapitalPi',
+  Sigma: 'CapitalSigma',
+  Upsilon: 'CapitalUpsilon',
+  Phi: 'CapitalPhi',
+  Psi: 'CapitalPsi',
+  Omega: 'CapitalOmega',
+  ell: 'ScriptL',
+  hbar: 'HBar'
+}
+
+/** Single capitals that Mathematica keeps for itself: E is e, I is i, D differentiates, N works out numbers. */
+const PROTECTED = new Set(['C', 'D', 'E', 'I', 'K', 'N', 'O'])
+
+/** A symbol of the block as a name Mathematica takes: `\omega_0` as `\[Omega]0`, `\dot\theta` as `\[Theta]dot`, E as EE. */
+export function wolframName(name: string): string {
+  const dotted = /^\\(d?dot)\s*\{\s*(.*?)\s*\}\s*$/.exec(name)
+  if (dotted) return wolframName(dotted[2]) + dotted[1]
+  const word = (text: string): string =>
+    text
+      .replace(/\\vec\s*/g, '')
+      .replace(/\\([A-Za-z]+)/g, (_, command: string) => (GREEK[command] ? `\\[${GREEK[command]}]` : command))
+      .replace(/[^A-Za-z0-9\\[\]]/g, '')
+  const [base, ...rest] = name.split('_')
+  const written = word(base) + rest.map(word).join('')
+  if (written === '') return 'v'
+  return PROTECTED.has(written) ? written + written : written
+}
+
+const CALL: Record<FunctionName, string> = {
+  sin: 'Sin',
+  cos: 'Cos',
+  tan: 'Tan',
+  sec: 'Sec',
+  csc: 'Csc',
+  cot: 'Cot',
+  arcsin: 'ArcSin',
+  arccos: 'ArcCos',
+  arctan: 'ArcTan',
+  sinh: 'Sinh',
+  cosh: 'Cosh',
+  tanh: 'Tanh',
+  ln: 'Log',
+  log: 'Log10',
+  exp: 'Exp',
+  abs: 'Abs',
+  re: 'Re',
+  im: 'Im',
+  arg: 'Arg',
+  Arg: 'Arg',
+  Log: 'Log',
+  sgn: 'Sign'
+}
+
+const RELATION: Record<Relation, string> = { '<': '<', '<=': '<=', '>': '>', '>=': '>=', '=': '==', '!=': '!=' }
+
+/** A number as Mathematica reads it: 1.5*^-7 for 1.5e-7. */
+function number(value: number): string {
+  if (!Number.isFinite(value)) return value > 0 ? 'Infinity' : value < 0 ? '-Infinity' : 'Indeterminate'
+  const text = String(Number(value.toPrecision(12)))
+  return text.replace(/e\+?/, '*^')
+}
+
+/** What a line of the block cannot be written as, as `\sum`. */
+class Unwritable extends Error {}
+
+/** Binding strengths, as Mathematica's: a part weaker than its place is put in brackets. */
+const COMPARE = 30
+const PLUS = 40
+const TIMES = 50
+const POWER = 60
+const ATOM = 70
+
+interface Writer {
+  /** Symbols written as something else: a slider's derived value, `x[t]` inside NDSolve, `I` in a complex function. */
+  instead: Map<string, string>
+  /** Functions defined at the top, called by name. */
+  defined: Set<string>
+  spec: PlotSpec
+}
+
+function write(expr: Expr, w: Writer, depth = 0): [string, number] {
+  if (depth > 30) throw new Unwritable()
+  const part = (e: Expr, least: number): string => {
+    const [text, strength] = write(e, w, depth + 1)
+    return strength < least ? `(${text})` : text
+  }
+  switch (expr.kind) {
+    case 'number':
+      return [number(expr.value), expr.value < 0 ? TIMES : ATOM]
+    case 'unit':
+      return [number(expr.factor), ATOM]
+    case 'constant':
+      return [expr.name === 'pi' ? 'Pi' : 'E', ATOM]
+    case 'symbol': {
+      const cases = w.spec.functions.get(expr.name)?.cases
+      if (cases) return [piecewise(cases, w, depth), ATOM]
+      const instead = w.instead.get(expr.name)
+      if (instead !== undefined) return [instead, instead.startsWith('(') || /^[\w\\[\]$]+(?:\[[^\]]*\])?$/.test(instead) ? ATOM : PLUS]
+      return [wolframName(expr.name), ATOM]
+    }
+    case 'add': {
+      // x^2 - 1, not x^2 + -1.
+      const right = expr.right
+      if (right.kind === 'negate') return [`${part(expr.left, PLUS)} - ${part(right.operand, PLUS + 1)}`, PLUS]
+      if (right.kind === 'number' && right.value < 0) return [`${part(expr.left, PLUS)} - ${number(-right.value)}`, PLUS]
+      return [`${part(expr.left, PLUS)} + ${part(expr.right, PLUS)}`, PLUS]
+    }
+    case 'subtract':
+      return [`${part(expr.left, PLUS)} - ${part(expr.right, PLUS + 1)}`, PLUS]
+    case 'multiply':
+      return [`${part(expr.left, TIMES)}*${part(expr.right, TIMES + 1)}`, TIMES]
+    case 'divide':
+      return [`${part(expr.left, TIMES)}/${part(expr.right, TIMES + 1)}`, TIMES]
+    case 'negate':
+      return [`-${part(expr.operand, TIMES)}`, TIMES]
+    case 'power': {
+      // An odd root of a negative number is real, as the block draws it: Surd.
+      const exponent = expr.exponent
+      if (exponent.kind === 'divide' && exponent.left.kind === 'number' && exponent.right.kind === 'number') {
+        const [p, q] = [exponent.left.value, exponent.right.value]
+        if (Number.isInteger(p) && Number.isInteger(q) && q % 2 === 1 && q !== 1) {
+          const surd = `Surd[${write(expr.base, w, depth + 1)[0]}, ${q}]`
+          return p === 1 ? [surd, ATOM] : [`${surd}^${number(p)}`, POWER]
+        }
+      }
+      return [`${part(expr.base, POWER + 1)}^${part(expr.exponent, POWER)}`, POWER]
+    }
+    case 'root': {
+      const radicand = write(expr.radicand, w, depth + 1)[0]
+      if (expr.index.kind === 'number' && expr.index.value === 2) return [`Sqrt[${radicand}]`, ATOM]
+      if (expr.index.kind === 'number' && Number.isInteger(expr.index.value) && expr.index.value % 2 === 1) return [`Surd[${radicand}, ${expr.index.value}]`, ATOM]
+      return [`${part(expr.radicand, POWER + 1)}^(1/${part(expr.index, TIMES + 1)})`, POWER]
+    }
+    case 'factorial':
+      return [`Factorial[${write(expr.operand, w, depth + 1)[0]}]`, ATOM]
+    case 'call':
+      return [`${CALL[expr.fn]}[${write(expr.argument, w, depth + 1)[0]}]`, ATOM]
+    case 'apply':
+      return [apply(expr.fn, expr.argument, w, depth), ATOM]
+    case 'derivative': {
+      if (expr.by.kind !== 'symbol') throw new Unwritable()
+      const of = write(expr.of, w, depth + 1)[0]
+      const by = wolframName(expr.by.name)
+      return [`D[${of}, ${expr.order === 1 ? by : `{${by}, ${expr.order}}`}]`, ATOM]
+    }
+    case 'integral': {
+      const { lower, upper, over } = expr
+      if (!lower || !upper || over.length !== 1) throw new Unwritable()
+      const variable = write(over[0], w, depth + 1)[0]
+      return [`Integrate[${write(expr.integrand, w, depth + 1)[0]}, {${variable}, ${write(lower, w, depth + 1)[0]}, ${write(upper, w, depth + 1)[0]}}]`, ATOM]
+    }
+    default:
+      throw new Unwritable()
+  }
+}
+
+/** `f(…)`: by name when it is defined at the top, else its body with the argument put in. */
+function apply(name: string, argument: Expr, w: Writer, depth: number): string {
+  const arg = write(argument, w, depth + 1)[0]
+  const prime = /^(.*?) ((?:' ?)+)$/.exec(name)
+  const base = prime ? prime[1] : name
+  const order = prime ? prime[2].replace(/ /g, '').length : 0
+  if (w.defined.has(base)) return `${wolframName(base)}${"'".repeat(order)}[${arg}]`
+  const definition = w.spec.functions.get(name)
+  if (!definition) throw new Unwritable()
+  const variable = wolframName(definition.variable)
+  const body = write(definition.body, w, depth + 1)[0]
+  return `(${body} /. ${variable} -> ${arg})`
+}
+
+function piecewise(cases: CasePiece[], w: Writer, depth: number): string {
+  const pieces = cases.filter((piece) => piece.when !== null).map((piece) => `{${write(piece.value, w, depth + 1)[0]}, ${condition(piece.when!, w, depth)}}`)
+  const otherwise = cases.find((piece) => piece.when === null)
+  // Where no piece holds there is no value, and nothing is drawn.
+  return `Piecewise[{${pieces.join(', ')}}, ${otherwise ? write(otherwise.value, w, depth + 1)[0] : 'Indeterminate'}]`
+}
+
+function condition(given: Condition, w: Writer, depth = 0): string {
+  const parts: string[] = []
+  given.sides.forEach((side, index) => {
+    const [text, strength] = write(side, w, depth + 1)
+    parts.push(strength <= COMPARE ? `(${text})` : text)
+    if (index < given.relations.length) parts.push(RELATION[given.relations[index]])
+  })
+  return parts.join(' ')
+}
+
+function rgb(hex: string): string {
+  const value = (at: number): string => String(Math.round((parseInt(hex.slice(at, at + 2), 16) / 255) * 1000) / 1000)
+  return `RGBColor[${value(1)}, ${value(3)}, ${value(5)}]`
+}
+
+/** The look of a line: its color, dashes and thickness. */
+function directive(color: string, look: Style | undefined): string {
+  const parts = [rgb(color)]
+  if (look?.dash === 'dashed') parts.push('Dashed')
+  if (look?.dash === 'dotted') parts.push('Dotted')
+  if (look?.width === 'thick') parts.push('Thick')
+  if (look?.width === 'thin') parts.push('Thin')
+  return parts.length === 1 ? parts[0] : `Directive[${parts.join(', ')}]`
+}
+
+const round = (value: number): string => number(Number(value.toPrecision(4)))
+
+/** A corner of the z-plane, as -2 - 2*I. */
+const corner = (re: number, im: number): string => `${round(re)} ${im < 0 ? '-' : '+'} ${round(Math.abs(im))}*I`
+
+/** Symbols an expression uses, other than those bound in it. */
+function uses(expr: Expr, spec: PlotSpec, out = new Set<string>(), depth = 0): Set<string> {
+  if (depth > 30) return out
+  const go = (e: Expr): void => void uses(e, spec, out, depth + 1)
+  switch (expr.kind) {
+    case 'symbol': {
+      const cases = spec.functions.get(expr.name)?.cases
+      if (cases) {
+        for (const piece of cases) {
+          go(piece.value)
+          piece.when?.sides.forEach(go)
+        }
+      } else out.add(expr.name)
+      break
+    }
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide':
+      go(expr.left)
+      go(expr.right)
+      break
+    case 'negate':
+    case 'factorial':
+      go(expr.operand)
+      break
+    case 'power':
+      go(expr.base)
+      go(expr.exponent)
+      break
+    case 'root':
+      go(expr.index)
+      go(expr.radicand)
+      break
+    case 'call':
+      go(expr.argument)
+      break
+    case 'apply': {
+      go(expr.argument)
+      const definition = spec.functions.get(expr.fn)
+      if (definition) {
+        const inner = uses(definition.body, spec, new Set(), depth + 1)
+        inner.delete(definition.variable)
+        for (const name of inner) out.add(name)
+      }
+      break
+    }
+    case 'derivative':
+      go(expr.of)
+      break
+    case 'integral': {
+      const inner = uses(expr.integrand, spec, new Set(), depth + 1)
+      for (const variable of expr.over) if (variable.kind === 'symbol') inner.delete(variable.name)
+      for (const name of inner) out.add(name)
+      if (expr.lower) go(expr.lower)
+      if (expr.upper) go(expr.upper)
+      break
+    }
+    default:
+      break
+  }
+  return out
+}
+
+export interface WolframOptions {
+  /** The scene the block is drawn as, for its ranges; built when not given. */
+  scene?: Scene
+}
+
+/** The block as Wolfram Language code; a line that cannot be written is left as a comment. */
+export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): string {
+  const scene = options.scene ?? buildScene(spec)
+  const colors = itemColors(spec.items)
+  const noted = new Set(spec.fromNote.map((value) => value.name))
+  const sliders = new Set([...spec.params.map((param) => param.name), ...[...spec.constants.keys()].filter((name) => !noted.has(name))])
+  const top: string[] = []
+  const notes: string[] = []
+
+  // Values from the note, fixed.
+  for (const { name, value } of spec.fromNote) top.push(`${wolframName(name)} = ${number(value)};`)
+  // Functions that use no slider, defined once; the others are written out where they are used.
+  const defined = new Set<string>()
+  const w: Writer = { instead: new Map(), defined, spec }
+  for (const [name, definition] of spec.functions) {
+    if (definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
+    const used = uses(definition.body, spec)
+    used.delete(definition.variable)
+    if ([...used].some((symbol) => sliders.has(symbol))) continue
+    try {
+      const body = write(definition.body, w)[0]
+      top.push(`${wolframName(name)}[${wolframName(definition.variable)}_] := ${body};`)
+      defined.add(name)
+    } catch {
+      // Written out where it is used, or not at all.
+    }
+  }
+  // A value worked out from the sliders, as k = 2a, written out where it is used.
+  for (const [name, expr] of spec.constants) {
+    if (noted.has(name)) continue
+    try {
+      w.instead.set(name, `(${write(expr, w)[0]})`)
+    } catch {
+      notes.push(`(* ${name} could not be written. *)`)
+    }
+  }
+
+  const x = (e: Expr): string => write(e, w)[0]
+  const view = scene.view
+  const span = (name: string, axis: 'x' | 'y'): string => {
+    const range = spec.ranges.get(name) ?? spec.ranges.get(axis)
+    if (range) {
+      try {
+        return `${x(range.from)}, ${x(range.to)}`
+      } catch {
+        // By the numbers instead.
+      }
+    }
+    return axis === 'x' ? `${round(view.x0)}, ${round(view.x1)}` : `${round(view.y0)}, ${round(view.y1)}`
+  }
+  const across = (variable: string): string => `{${wolframName(variable)}, ${span(scene.horizontal, 'x')}}`
+  const up = (variable: string): string => `{${wolframName(variable)}, ${span(scene.vertical, 'y')}}`
+
+  const flow = spec.items.find((item): item is Extract<Item, { kind: 'flow' }> => item.kind === 'flow')
+  const plots: string[] = []
+  spec.items.forEach((item, index) => {
+    const color = colors[index]
+    const style = directive(color, item.look)
+    try {
+      switch (item.kind) {
+        case 'graph': {
+          if (item.axis === 'x') {
+            const range = item.restrict ? `{${wolframName(item.variable)}, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : across(item.variable)
+            plots.push(`Plot[Evaluate[${x(item.expr)}], ${range}, PlotStyle -> ${style}]`)
+          } else {
+            const range = item.restrict ? `{y, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : up('y')
+            plots.push(`ParametricPlot[Evaluate[{${x(item.expr)}, y}], ${range}, PlotStyle -> ${style}]`)
+          }
+          break
+        }
+        case 'curve': {
+          const variable = wolframName(item.variable)
+          const range = item.restrict ?? spec.ranges.get(item.variable)
+          const over = range ? `{${variable}, ${x(range.from)}, ${x(range.to)}}` : `{${variable}, 0, 2*Pi}`
+          if (item.polar) {
+            // The block reads r = f(θ) as the point (r cos θ, r sin θ).
+            const r = item.x.kind === 'multiply' && item.x.right.kind === 'call' && item.x.right.fn === 'cos' ? x(item.x.left) : null
+            if (r) plots.push(`PolarPlot[Evaluate[${r}], ${over}, PlotStyle -> ${style}]`)
+            else plots.push(`ParametricPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${over}, PlotStyle -> ${style}]`)
+          } else plots.push(`ParametricPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${over}, PlotStyle -> ${style}]`)
+          break
+        }
+        case 'implicit':
+          plots.push(`ContourPlot[Evaluate[${x(item.expr)} == 0], ${across('x')}, ${up('y')}, ContourStyle -> ${style}]`)
+          break
+        case 'region': {
+          const where = item.conditions.map((each) => condition(each, w)).join(' && ')
+          plots.push(`RegionPlot[${where}, ${across('x')}, ${up('y')}, PlotStyle -> Directive[${rgb(color)}, Opacity[0.2]], BoundaryStyle -> ${style}]`)
+          break
+        }
+        case 'field':
+          plots.push(`VectorPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${across('x')}, ${up('y')}, VectorStyle -> ${rgb(color)}]`)
+          break
+        case 'area': {
+          const variable = wolframName(item.variable)
+          plots.push(`Plot[Evaluate[${x(item.integrand)}], {${variable}, ${x(item.lower)}, ${x(item.upper)}}, Filling -> Axis, PlotStyle -> ${style}]`)
+          break
+        }
+        case 'point': {
+          const [px, py] = [x(item.x), x(item.y)]
+          const name = item.label ? plainName(item.label) : null
+          const label = item.look?.coordinates
+            ? `Row[{${name ? `"${name} ", ` : ''}"(", NumberForm[N[${px}], 4], ", ", NumberForm[N[${py}], 4], ")"}]`
+            : name
+              ? `Style["${name}", Italic]`
+              : null
+          const text = label ? `, Text[${label}, {${px}, ${py}}, {-1.5, -1.5}]` : ''
+          plots.push(`Graphics[{${rgb(color)}, PointSize[Large], Point[{${px}, ${py}}]${text}}]`)
+          break
+        }
+        case 'flow': {
+          const [u, v] = item.variables.map(wolframName)
+          const rates = item.rates.map(x)
+          const timed = item.rates.some((rate) => uses(rate, spec).has('t'))
+          // The arrows of the flow, faint, unless the rates change with time.
+          if (!timed) plots.push(`StreamPlot[Evaluate[{${rates.join(', ')}}], {${u}, ${span(scene.horizontal, 'x')}}, {${v}, ${span(scene.vertical, 'y')}}, StreamStyle -> GrayLevel[0.6]]`)
+          break
+        }
+        case 'orbit': {
+          if (!flow) break
+          // The path through the point, by NDSolve: forward and back, or over t as the block says.
+          const [u, v] = flow.variables.map(wolframName)
+          const inner: Writer = { ...w, instead: new Map([...w.instead, [flow.variables[0], `${u}[t]`], [flow.variables[1], `${v}[t]`]]) }
+          const rates = flow.rates.map((rate) => write(rate, inner)[0])
+          const time = spec.ranges.get('t')
+          const [from, to] = time ? [x(time.from), x(time.to)] : ['-20', '20']
+          const start = time ? from : '0'
+          const solved = `NDSolve[{${u}'[t] == ${rates[0]}, ${v}'[t] == ${rates[1]}, ${u}[${start}] == ${x(item.x)}, ${v}[${start}] == ${x(item.y)}}, {${u}, ${v}}, {t, ${from}, ${to}}]`
+          plots.push(`ParametricPlot[Evaluate[{${u}[t], ${v}[t]} /. First[${solved}]], {t, ${from}, ${to}}, PlotStyle -> ${style}]`)
+          break
+        }
+        case 'complex': {
+          if (item.style === 'grid') throw new Unwritable()
+          const inner: Writer = { ...w, instead: new Map([...w.instead, ['i', 'I']]) }
+          const variable = wolframName(item.variable)
+          plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${variable}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
+          break
+        }
+      }
+    } catch {
+      notes.push(`(* Line ${item.line + 1} could not be written: ${item.latex.replace(/\*\)/g, '* )')} *)`)
+    }
+  })
+
+  const axes = `AxesLabel -> {"${plainName(scene.horizontal)}", "${plainName(scene.vertical)}"}`
+  const range = `PlotRange -> {{${span(scene.horizontal, 'x')}}, {${span(scene.vertical, 'y')}}}`
+  const ratio = `AspectRatio -> ${round(scene.height / scene.width)}`
+  const show = plots.length === 0 ? 'Graphics[{}]' : `Show[{\n    ${plots.join(',\n    ')}\n  }, ${range}, ${axes}, Axes -> True, Frame -> False, ${ratio}]`
+  const params = spec.params.filter((param) => !spec.constants.has(param.name))
+  const body =
+    params.length === 0
+      ? show.replace(/\n {2}/g, '\n')
+      : `Manipulate[\n  ${show},\n  ${params.map((param) => `{{${wolframName(param.name)}, ${number(param.value)}}, ${number(param.min)}, ${number(param.max)}}`).join(',\n  ')}\n]`
+  return [...notes, ...top, body].join('\n')
+}
+
