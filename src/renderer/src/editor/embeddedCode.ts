@@ -298,6 +298,13 @@ export function connectEmbedded(state: EditorState, pos: number, view?: EditorVi
   return { client, embedded, uri }
 }
 
+/** Sends again the code of the editors whose code is in `owner`, as when a notebook's cells are moved or deleted. */
+export function resyncOwner(owner: string): void {
+  const views = new Set<EditorView>()
+  for (const layouts of viewsOf.values()) for (const [view, layout] of layouts) if (layout.owner === owner) views.add(view)
+  for (const view of views) connectAll(view)
+}
+
 /**
  * Sends all the code of an editor to its servers: the code at the cursor,
  * and in a note the code blocks of each language.
@@ -378,27 +385,48 @@ const KIND_TYPES: Record<number, string> = {
 const toSnippet = (text: string): string => text.replace(/\\([$}\\])|\$(\d+)/g, (_match, escaped, field) => escaped || `\${${field}}`)
 
 /**
+ * The changes a suggestion makes elsewhere before `from`, as its import,
+ * placed in the editor. One the server makes where there is code, as
+ * adding a name to an import in an earlier block, is made there; an import
+ * the server adds where there is no code, as at the top of the hidden file
+ * of a note, goes at the top of the code block or cell instead.
+ */
+function additionalEdits(embedded: Embedded, item: RawItem, from: number): { from: number; to: number; insert: string }[] {
+  const specs: { from: number; to: number; insert: string }[] = []
+  for (const edit of item.additionalTextEdits ?? []) {
+    const start = embedded.fromServer(edit.range.start.line, edit.range.start.character)
+    const end = embedded.fromServer(edit.range.end.line, edit.range.end.character)
+    const empty = edit.range.start.line === edit.range.end.line && edit.range.start.character === edit.range.end.character
+    // Lines it adds keep the quote marks of the line they are on.
+    if (start !== null && end !== null && end <= from)
+      specs.push({ from: start, to: end, insert: edit.newText.replaceAll('\n', '\n' + embedded.prefixAt(start)) })
+    else if (start === null && empty && edit.newText.trim()) {
+      const prefix = embedded.prefixAt(embedded.top)
+      const lines = edit.newText.replace(/^\n+/, '').replace(/\n+$/, '').split('\n')
+      specs.push({ from: embedded.top, to: embedded.top, insert: lines.map((line) => prefix + line).join('\n') + '\n' })
+    }
+  }
+  return specs
+}
+
+/** A snippet suggestion, with the changes it makes elsewhere, as its import, made after it. */
+function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): Completion['apply'] {
+  const insert = snippet(template)
+  return (view, completion, from, to) => {
+    insert(view, completion, from, to)
+    const specs = additionalEdits(embedded, item, from)
+    if (specs.length > 0) view.dispatch({ changes: specs, userEvent: 'input.complete' })
+  }
+}
+
+/**
  * Takes a suggestion with the lines it adds elsewhere, as its import. An
  * import the server puts at the top of the hidden file, which in a note is
  * not code, goes at the top of the code block or cell instead.
  */
 function applyWithEdits(embedded: Embedded, item: RawItem, text: string): Completion['apply'] {
   return (view, completion, from, to) => {
-    const specs: { from: number; to: number; insert: string }[] = [{ from, to, insert: text }]
-    for (const edit of item.additionalTextEdits ?? []) {
-      const start = embedded.fromServer(edit.range.start.line, edit.range.start.character)
-      const end = embedded.fromServer(edit.range.end.line, edit.range.end.character)
-      const empty = edit.range.start.line === edit.range.end.line && edit.range.start.character === edit.range.end.character
-      // Lines it adds keep the quote marks of the line they are on.
-      if (start !== null && end !== null && start >= embedded.top && end <= from)
-        specs.push({ from: start, to: end, insert: edit.newText.replaceAll('\n', '\n' + embedded.prefixAt(start)) })
-      // An import added where there is no code: at the top of this code instead.
-      else if (empty && edit.newText.trim()) {
-        const prefix = embedded.prefixAt(embedded.top)
-        const lines = edit.newText.replace(/^\n+/, '').replace(/\n+$/, '').split('\n')
-        specs.push({ from: embedded.top, to: embedded.top, insert: lines.map((line) => prefix + line).join('\n') + '\n' })
-      }
-    }
+    const specs = [{ from, to, insert: text }, ...additionalEdits(embedded, item, from)]
     const changes = view.state.changes(specs)
     view.dispatch({
       changes,
@@ -420,7 +448,8 @@ function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded:
   }
   if (item.detail) option.detail = item.detail
   if (item.sortText) option.sortText = item.sortText
-  if (item.insertTextFormat === 2) option.apply = snippet(toSnippet(text))
+  if (item.insertTextFormat === 2)
+    option.apply = item.additionalTextEdits?.length ? snippetWithEdits(embedded, item, toSnippet(text)) : snippet(toSnippet(text))
   else if (item.additionalTextEdits?.length) option.apply = applyWithEdits(embedded, item, text)
   else if (text !== label) option.apply = text
   option.info = resolves

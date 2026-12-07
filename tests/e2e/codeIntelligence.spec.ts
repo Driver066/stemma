@@ -110,7 +110,8 @@ test("underlines what is wrong in a notebook as soon as it opens, and keeps it i
   const notebook = {
     cells: [
       { cell_type: 'code', execution_count: null, id: 'first', metadata: {}, outputs: [], source: ['x = 1\n'] },
-      { cell_type: 'code', execution_count: null, id: 'second', metadata: {}, outputs: [], source: ['print(undefined_speed)\n'] }
+      { cell_type: 'code', execution_count: null, id: 'second', metadata: {}, outputs: [], source: ['print(undefined_speed)\n'] },
+      { cell_type: 'code', execution_count: null, id: 'third', metadata: {}, outputs: [], source: ['print(x)\n'] }
     ],
     metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
     nbformat: 4,
@@ -127,4 +128,13 @@ test("underlines what is wrong in a notebook as soon as it opens, and keeps it i
   await page.keyboard.type('\ny = 2\nz = 3')
   await page.waitForTimeout(2500)
   await expect(problem).toHaveText('undefined_speed', { timeout: 20000 })
+  const third = page.locator('.nb-cell[data-cell="third"]').locator('.cm-lintRange-warning, .cm-lintRange-error')
+  await expect(third).toHaveCount(0)
+
+  // Deleting the cell that defines x makes x unknown where it is used, without typing.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('d')
+  await page.keyboard.press('d')
+  await expect(page.locator('.nb-cell')).toHaveCount(2)
+  await expect(third).toHaveText('x', { timeout: 20000 })
 })

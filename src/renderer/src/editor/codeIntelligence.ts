@@ -507,7 +507,11 @@ function embeddedIntelligence(code: (state: EditorState, pos: number) => Embedde
 
 /** The code blocks of a note, read by the servers through hidden files beside the note. */
 export function noteCodeIntelligence(path: (state: EditorState) => string): Extension {
-  return embeddedIntelligence((state, pos) => noteEmbedded(state, pos, path(state)))
+  // An editor with no file of its own, as a notebook's text cell, has nothing to name a hidden file after.
+  return embeddedIntelligence((state, pos) => {
+    const owner = path(state)
+    return owner ? noteEmbedded(state, pos, owner) : null
+  })
 }
 
 /** A notebook's code cell, read by pyright with the cells around it. */
