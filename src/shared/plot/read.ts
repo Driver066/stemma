@@ -387,28 +387,18 @@ const CASES_END = /\\end\s*\{\s*cases\s*\}/
  * symbol, `\Xi_{97n}`, and its text is kept to be read as pieces.
  */
 function takeCases(line: string, found: string[]): string {
+  // Innermost first: the first end, and the last beginning before it, so that cases inside cases become symbols of their own.
   for (;;) {
-    const begin = CASES_BEGIN.exec(line)
-    if (!begin) return line
-    // The end that matches, past any cases inside.
-    let depth = 0
-    let at = begin.index
-    let end: RegExpExecArray | null = null
-    const pattern = /\\(begin|end)\s*\{\s*cases\s*\}/g
-    pattern.lastIndex = at
-    for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
-      depth += match[1] === 'begin' ? 1 : -1
-      if (depth === 0) {
-        end = match
-        break
-      }
-    }
+    const end = /\\end\s*\{\s*cases\s*\}/.exec(line)
     if (!end) return line
-    at = end.index + end[0].length
+    const pattern = /\\begin\s*\{\s*cases\s*\}/g
+    let begin: RegExpExecArray | null = null
+    for (let match = pattern.exec(line); match && match.index < end.index; match = pattern.exec(line)) begin = match
+    if (!begin) return line
     found.push(line.slice(begin.index + begin[0].length, end.index))
     // Brackets around it, as \left\{ … \right., go with it.
     const before = line.slice(0, begin.index).replace(/\\left\s*\\\{\s*$/, '')
-    const after = line.slice(at).replace(/^\s*\\right\s*\.?/, '')
+    const after = line.slice(end.index + end[0].length).replace(/^\s*\\right\s*\.?/, '')
     line = `${before} \\Xi_{97${found.length - 1}} ${after}`
   }
 }
@@ -514,7 +504,11 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   const shown = lines.map((line) => withoutComment(line).trim())
   const caseTexts: string[] = []
   // Not from comments: a commented-out definition is no problem of the plot.
-  for (let index = 0; index < lines.length; index++) lines[index] = takeCases(withoutComment(lines[index]), caseTexts)
+  const caseLines: number[] = []
+  for (let index = 0; index < lines.length; index++) {
+    lines[index] = takeCases(withoutComment(lines[index]), caseTexts)
+    while (caseLines.length < caseTexts.length) caseLines.push(index)
+  }
   const problem = (line: number, found: PlotProblem): void => {
     spec.problems.push({ line, problem: found })
   }
@@ -540,10 +534,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     try {
       spec.functions.set(name, { variable: '', body: { kind: 'number', value: Number.NaN }, cases: readCases(text, functionNames) })
     } catch (error) {
-      const line = lines.findIndex((each) => each.includes(`\\Xi_{97${index}}`))
-      fail(Math.max(0, line), error)
+      const line = caseLines[index]
+      fail(line, error)
       // The line says what is wrong with it, and draws nothing.
-      if (line >= 0) brokenCases.add(line)
+      brokenCases.add(line)
     }
   })
   const freeIn = (expr: Expr): string[] => symbolsWith(expr, spec.functions)

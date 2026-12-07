@@ -152,6 +152,24 @@ describe('what review found', () => {
     expect(spec.items).toEqual([])
   })
 
+  it('reads cases inside cases', () => {
+    const spec = readPlot('y = \\begin{cases} \\begin{cases} -1 & x < -1 \\\\ x & \\text{otherwise} \\end{cases} & x < 0 \\\\ x^2 & \\text{otherwise} \\end{cases}')
+    expect(spec.problems).toEqual([])
+    const item = spec.items[0]
+    const fn = compile(item.kind === 'graph' ? item.expr : { kind: 'number', value: 0 }, spec.functions)
+    expect([-3, -0.5, 2].map((x) => fn({ x }))).toEqual([-1, -0.5, 4])
+    const broken = readPlot('y = 1\ny = \\begin{cases} \\begin{cases} x & x < \\end{cases} & x < 0 \\\\ 0 & \\text{otherwise} \\end{cases}')
+    expect(broken.problems.map((each) => each.line)).toContain(1)
+    expect(broken.items.map((each) => each.line)).toEqual([0])
+  })
+
+  it('keeps a curved edge that an equal condition repeats', () => {
+    const scene = buildScene(readPlot('y \\le x^2, \\quad 2y \\le 2x^2\nx \\in [-2, 2]\ny \\in [-1, 4]'))
+    const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn.every((shape) => shape.kind === 'path' && !shape.dashed)).toBe(true)
+  })
+
   it('shows the cases as written in the legend', () => {
     const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
     expect(scene.legend[0].latex).toContain('\\begin{cases}')

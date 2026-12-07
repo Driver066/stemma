@@ -113,6 +113,31 @@ export function regionFill(inside: (env: Env) => boolean, env: Env, view: PlaneV
   return parts.join('')
 }
 
+/** Moves env.x, env.y onto where f is 0, by a few steps of Newton's method along its slope; it stays put where that fails. */
+function onEdge(f: (env: Env) => number, env: Env, hx: number, hy: number): void {
+  const [x0, y0] = [env.x as number, env.y as number]
+  for (let k = 0; k < 4; k++) {
+    const [x, y] = [env.x as number, env.y as number]
+    const value = f(env)
+    if (value === 0) return
+    env.x = x + hx
+    const fx = (f(env) - value) / hx
+    env.x = x
+    env.y = y + hy
+    const fy = (f(env) - value) / hy
+    env.y = y
+    const slope = fx * fx + fy * fy
+    if (!Number.isFinite(slope) || slope === 0 || !Number.isFinite(value)) break
+    env.x = x - (value * fx) / slope
+    env.y = y - (value * fy) / slope
+  }
+  // Not far from the chord: a step that runs away is no projection.
+  if (!Number.isFinite(env.x as number) || !Number.isFinite(env.y as number) || Math.abs((env.x as number) - x0) > hx * 1e4 || Math.abs((env.y as number) - y0) > hy * 1e4) {
+    env.x = x0
+    env.y = y0
+  }
+}
+
 /**
  * The edge where `difference` is 0 and the rest of the region holds, by
  * marching squares, with its pieces joined into lines so that a dashed
@@ -180,6 +205,8 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
         // Not where the sign jumps through infinity, as 1/x does; only where the rest of the region holds.
         const middle = edge.difference(env)
         if (!Number.isFinite(middle) || Math.abs(middle) > largest * 0.75) continue
+        // The rest of the region is asked on the edge itself, not on the chord across the cell, which misses a curved edge.
+        onEdge(edge.difference, env, (xAt(1) - xAt(0)) * 1e-4, (yAt(1) - yAt(0)) * 1e-4)
         if (!edge.others(env)) continue
         segments.push([p, q])
       }
