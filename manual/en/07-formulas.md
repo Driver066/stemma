@@ -55,7 +55,7 @@ It reads numbers, symbols, quantities with units, the four operations, fractions
 
 ## The scientific calculator
 
-The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+2, on Windows Ctrl+Alt+Shift+2) is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the scratchpad's clear button, and it can be saved as a note (each calculation as display math).
+The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+2, on Windows and Linux Ctrl+Alt+Shift+2) is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the scratchpad's clear button, and it can be saved as a note (each calculation as display math).
 
 - Type into its line as on a calculator and press Enter. While you type, the result and the calculation typeset show below it, so you can see how it was read.
 - Click the keys, or type it all: `2sin(30) + √2`, `5!`, `1.5e-3`, `3²`, `|x|`. A product needs no sign (`2π`, `3(4+1)`), and closing brackets left out at the end are added.
@@ -70,7 +70,7 @@ The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+
 
 ## Physical constants
 
-The Constants page of the sidebar (the ħ icon, View > Constants, Ctrl+Cmd+5, on Windows Ctrl+Shift+5) lists the physical constants you use most: the CODATA 2022 recommended values, in groups for universal, electromagnetic, atomic and nuclear, physico-chemical, standard and astronomical constants. Each has its symbol, its name in English and Chinese, its value and its unit. A measured value comes with its standard uncertainty, so $6.674\,30(15)\times10^{-11}$ is uncertain by 15 in its last two digits; an exact value (the constants that define the SI since 2019, and those worked out from them) is marked "exact".
+The Constants page of the sidebar (the ħ icon, View > Constants, Ctrl+Cmd+5, on Windows and Linux Ctrl+Shift+5) lists the physical constants you use most: the CODATA 2022 recommended values, in groups for universal, electromagnetic, atomic and nuclear, physico-chemical, standard and astronomical constants. Each has its symbol, its name in English and Chinese, its value and its unit. A measured value comes with its standard uncertainty, so $6.674\,30(15)\times10^{-11}$ is uncertain by 15 in its last two digits; an exact value (the constants that define the SI since 2019, and those worked out from them) is marked "exact".
 
 - Search by name in either language, by the pinyin initials of the Chinese name (`plkcs` finds the Planck constant), by symbol (`hbar`, `k_B`, `m_e`) or by another word for it ("light speed", "electronvolt"). A symbol is matched with its letter case, so `G` brings the gravitational constant first and `g` standard gravity.
 - The arrow on the right, or Enter in the search box, puts it in. In the text of a note it goes in as `$h = 6.62607015 \times 10^{-34}\,\mathrm{J\,s}$`, which [Work Out Result](07-formulas.md#work-out-result) then takes as the value of $h$; in math only the value and its unit go in; in a LaTeX file, the value; in code, a number such as `6.62607015e-34`; with no file open the number is copied.

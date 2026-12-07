@@ -31,4 +31,4 @@ Python and C++ files are completed as you type:
 - Resting the mouse on a name shows its documentation.
 - With numpy installed, `np.lins` suggests `linspace`.
 
-Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools). Without a language server, the editor suggests built-ins, keywords and the names in the file.
+Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools; on Debian or Ubuntu, `sudo apt install clangd`). Without a language server, the editor suggests built-ins, keywords and the names in the file.

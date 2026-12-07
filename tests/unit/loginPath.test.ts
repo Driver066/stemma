@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { PRINT_PATH, joinPaths, pathFromShellOutput } from '../../src/main/runner'
+import { PRINT_PATH, joinPaths, loginShell, pathFromShellOutput } from '../../src/main/runner'
 
 describe('reading the login shell PATH', () => {
   it.skipIf(process.platform === 'win32')('prints the PATH between the markers', () => {
@@ -23,5 +23,19 @@ describe('reading the login shell PATH', () => {
       '/shell:/usr/bin:/Library/Frameworks/Python.framework/Versions/3.14/bin:/usr/local/bin:/bin'
     )
     expect(joinPaths('', ['/usr/local/bin'], '/usr/bin:/bin')).toBe('/usr/local/bin:/usr/bin:/bin')
+  })
+
+  it('asks the user\'s shell, or the system\'s usual one when none is set', () => {
+    const saved = process.env.SHELL
+    try {
+      process.env.SHELL = '/usr/bin/fish'
+      expect(loginShell()).toBe('/usr/bin/fish')
+      delete process.env.SHELL
+      // Linux has no /bin/zsh unless someone installed it.
+      expect(loginShell()).toBe(process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+    } finally {
+      if (saved === undefined) delete process.env.SHELL
+      else process.env.SHELL = saved
+    }
   })
 })

@@ -1,6 +1,6 @@
 # 快捷键
 
-Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表里另外写出来。「设置 > 快捷键」里有一份按你的系统写好的速查表。
+Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键时，表里另外写出来。「设置 > 快捷键」里有一份按你的系统写好的速查表。
 
 ## 文件和窗口
 
@@ -13,9 +13,9 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏侧栏 |
-| Ctrl+Cmd+1–7（Windows：Ctrl+Shift+1–7） | 侧栏：文件、大纲、链接、公式、常数、化学、函数 |
+| Ctrl+Cmd+1–7（Windows 和 Linux：Ctrl+Shift+1–7） | 侧栏：文件、大纲、链接、公式、常数、化学、函数 |
 | Cmd+Opt+\\ | 显示或隐藏右侧的[草稿栏](21-scratchpad.md) |
-| Ctrl+Opt+1–4（Windows：Ctrl+Alt+Shift+1–4） | 草稿栏：画图、计算器、结构式、代码；再按一次隐藏 |
+| Ctrl+Opt+1–4（Windows 和 Linux：Ctrl+Alt+Shift+1–4） | 草稿栏：画图、计算器、结构式、代码；再按一次隐藏 |
 | Cmd+Shift+M | 搜索公式库 |
 | Cmd+Shift+D | 离线文档 |
 | Cmd+T | 新建浏览器标签页 |
@@ -30,7 +30,7 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+B / Cmd+I | 加粗 / 斜体，笔记和 LaTeX 里都能用 |
 | Cmd+Opt+1–6 | 笔记里的 1–6 级标题 |
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
-| Cmd+Opt+[（Windows：Ctrl+Shift+[） | 折叠代码 |
+| Cmd+Opt+[（Windows 和 Linux：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |
 
 ## 公式
@@ -80,7 +80,7 @@ Windows 上把 Cmd 换成 Ctrl，Opt 换成 Alt；Windows 用别的键时，表�
 | Cmd+L | 地址栏 |
 | Cmd+F | 在网页里查找 |
 | Cmd+R | 刷新 |
-| Cmd+[ / Cmd+]（Windows 也可以用 Alt+Left / Alt+Right） | 后退 / 前进 |
+| Cmd+[ / Cmd+]（Windows 和 Linux 也可以用 Alt+Left / Alt+Right） | 后退 / 前进 |
 
 ## 结构编辑器
 

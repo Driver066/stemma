@@ -47,4 +47,4 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 | Cmd/Ctrl+J | Show or hide the output panel |
 | Ctrl+` | Terminal |
 
-On Windows, Cmd is Ctrl.
+On Windows and Linux, Cmd is Ctrl.
