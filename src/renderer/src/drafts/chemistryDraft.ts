@@ -15,3 +15,22 @@ export const chemistryDraft = storedDraft<string>('chemistry', {
 
 /** The name a draft's structure goes by in the files that keep electrons beside it. */
 export const DRAFT_KET = 'draft.ket'
+
+let catchUp: (() => Promise<void>) | null = null
+
+/**
+ * Lets the page keep what was drawn a moment ago and not kept yet, before
+ * the draft is saved as a file. Returns the way to stop.
+ */
+export function catchUpWith(keepNow: () => Promise<void>): () => void {
+  catchUp = keepNow
+  return () => {
+    if (catchUp === keepNow) catchUp = null
+  }
+}
+
+const asFile = chemistryDraft.toFile
+chemistryDraft.toFile = async () => {
+  await catchUp?.()
+  return asFile()
+}

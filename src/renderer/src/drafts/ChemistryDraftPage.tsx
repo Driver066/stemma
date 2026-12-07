@@ -10,7 +10,7 @@ import { addSaver, editDocument } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
-import { chemistryDraft, DRAFT_KET } from './chemistryDraft'
+import { catchUpWith, chemistryDraft, DRAFT_KET } from './chemistryDraft'
 import type { DraftPageHandle, DraftPageProps } from './types'
 
 const KetcherEditor = lazy(() => import('../chemistry/KetcherEditor'))
@@ -62,6 +62,13 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     chemistryDraft.set(text)
   }
 
+  /** Keeps at once what is waiting to be kept, if anything. */
+  const keepPending = async (): Promise<void> => {
+    if (pending.current === null) return
+    clearTimeout(pending.current)
+    await keep()
+  }
+
   const changed = (): void => {
     if (loading.current) return
     if (pending.current !== null) clearTimeout(pending.current)
@@ -111,15 +118,15 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   useEffect(
     () =>
       addSaver(async () => {
-        if (pending.current !== null) {
-          clearTimeout(pending.current)
-          await keep()
-        }
+        await keepPending()
         await chemistryDraft.flush()
         return []
       }),
     []
   )
+
+  // Saving as a file takes the drawing of the last moment too.
+  useEffect(() => catchUpWith(keepPending), [])
 
   useEffect(
     () => () => {

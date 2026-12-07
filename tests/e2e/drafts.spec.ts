@@ -148,9 +148,19 @@ test('draws a structure that stays as a draft and goes into a note', async () =>
   }).toPass({ timeout: 40_000 })
   await expect.poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'chemistry.json'), 'utf8').catch(() => '')).toContain('"N"')
 
+  // Saved as a file right after a change, the file has that change too.
+  await panel.getByTestId('right-toolbar').getByText('O', { exact: true }).click()
+  const canvas = await panel.locator('[data-canvasmode="molecules-mode"]').boundingBox()
+  if (!canvas) throw new Error('no canvas')
+  await page.mouse.click(canvas.x + canvas.width * 0.2, canvas.y + canvas.height * 0.7)
+  await answerSaveDialog(path.join(workspace, 'Structure draft.ket'))
+  await bar().getByRole('button', { name: 'Save as a document…' }).click()
+  await expect.poll(() => fs.readFile(path.join(workspace, 'Structure draft.ket'), 'utf8').catch(() => '')).toContain('"O"')
+
   // Into the note at the cursor, as a SMILES block.
+  await treeItem('hw1.md').click()
   await editor('notes/hw1.md').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
   await bar().getByRole('button', { name: 'Insert into note' }).click()
-  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\n```/)
+  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\.O\n```/)
 })
