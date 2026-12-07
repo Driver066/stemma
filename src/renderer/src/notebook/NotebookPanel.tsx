@@ -852,6 +852,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       }}
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}
+                      code={() => ({
+                        path: currentPath(),
+                        cellId: cell.id,
+                        cells: cellsRef.current
+                          .map(({ id, source, cell_type }, index) => ({ id, source, index, code: cell_type === 'code' }))
+                          .filter((value) => value.code)
+                      })}
                       onView={(view) => {
                         if (view) views.set(cell.id, view)
                         else views.delete(cell.id)

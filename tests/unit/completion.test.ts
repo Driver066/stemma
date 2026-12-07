@@ -13,6 +13,8 @@ vi.mock('../../src/renderer/src/i18n', async () => {
 
 // The language servers live in the main process; these tests are about the editor's own suggestions.
 vi.mock('../../src/renderer/src/editor/languageServer', () => ({ serverSuggestions: async () => null }))
+vi.mock('../../src/renderer/src/editor/codeIntelligence', () => ({ noteCodeIntelligence: () => [] }))
+vi.mock('../../src/renderer/src/editor/embeddedCode', () => ({ embeddedSuggestions: async () => null }))
 
 const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion } = await import(
   '../../src/renderer/src/editor/completion'

@@ -39,6 +39,7 @@ import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
 import { applyChange, Followers, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
+import { fileCodeIntelligence } from '../editor/codeIntelligence'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
@@ -320,7 +321,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     const { key, extension } = wanted ? serverExtension(kind, currentPath()) : { key: '', extension: [] }
     if (key === serverKey.current) return
     serverKey.current = key
-    view.dispatch({ effects: serverCompartment.reconfigure(extension) })
+    view.dispatch({ effects: serverCompartment.reconfigure(key ? [extension, fileCodeIntelligence] : []) })
   }
 
   /**

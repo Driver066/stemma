@@ -1,0 +1,424 @@
+import { pickedCompletion, snippet } from '@codemirror/autocomplete'
+import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
+import { Facet } from '@codemirror/state'
+import type { EditorState, Text } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
+import type { LSPClient } from '@codemirror/lsp-client'
+import MarkdownIt from 'markdown-it'
+import type { ServerLanguage } from '../../../shared/languageServer'
+import type { RunLanguage } from '../../../shared/run'
+import { codeBlocksIn, stripper } from './codeRun'
+import { fileUri, readyClient, serverRoot } from './languageServer'
+
+/**
+ * Language servers for code that is not a file of its own: the code
+ * blocks of a note, the cells of a notebook and the scratchpad's code. The
+ * code is laid out as a file that only the server sees, line for line
+ * where it can be, so that pyright and clangd complete it, describe the
+ * names in it and find their definitions as in a file, as VS Code does
+ * for notebooks.
+ */
+
+/** Code laid out for a server, and how places in the editor map into it. */
+export interface Embedded {
+  language: ServerLanguage
+  /** The id the server knows the language by, as "python", "cpp" or "c". */
+  languageId: string
+  /** The path of the file the server is told about, relative to the open folder; nothing is written there. */
+  path: string
+  text: string
+  /** The line and column in `text` of a place in the editor, or null for a place outside the code. */
+  toServer(pos: number): { line: number; character: number } | null
+  /** The place in the editor of a line and column in `text`, or null for one outside this editor's code. */
+  fromServer(line: number, character: number): number | null
+  /** The note, notebook or draft the code is in, relative to the open folder. */
+  owner: string
+  /** Where a line of `text` is in the owner, counted from 1, with the cell of a notebook counted from 0. */
+  locate(line: number): { line: number; cell?: number } | null
+  /** Where in the editor a line the server adds at the top, as an import, goes: the start of the code block or cell. */
+  top: number
+}
+
+/** Says what code a place in an editor is in, for a server. */
+export const embeddedCode = Facet.define<(state: EditorState, pos: number) => Embedded | null, (state: EditorState, pos: number) => Embedded | null>({
+  combine: (values) => values[0] ?? (() => null)
+})
+
+/** The server and file name ending of each language of a code block. */
+const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId: string; extension: string }> = {
+  python: { language: 'python', languageId: 'python', extension: 'py' },
+  cpp: { language: 'cpp', languageId: 'cpp', extension: 'cpp' },
+  c: { language: 'cpp', languageId: 'c', extension: 'c' }
+}
+
+/** Where a hidden file for `path` goes: beside it, with a name that marks it as Stemma's. */
+function hiddenPath(path: string, extension: string): string {
+  const slash = path.lastIndexOf('/')
+  return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.stemma.${extension}`
+}
+
+const noteLayouts = new WeakMap<Text, Map<RunLanguage, Embedded>>()
+
+/**
+ * The code blocks of a note in one language as one file, each line where
+ * it is in the note and every other line empty, so that a block can use
+ * what an earlier block defined, as in a notebook.
+ */
+export function noteEmbedded(state: EditorState, pos: number, path: string): Embedded | null {
+  const here = codeBlocksIn(state, pos, pos).find((block) => block.from <= pos && pos <= block.to)
+  if (!here?.language || pos < state.doc.line(here.codeLine).from) return null
+  const language = here.language
+  const cached = noteLayouts.get(state.doc)?.get(language)
+  if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language].extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
+  const { doc } = state
+  const lines: string[] = new Array<string>(doc.lines).fill('')
+  /** How much each line of code has before it in the note, as quote marks: by line number. */
+  const prefixes = new Map<number, number>()
+  for (const block of codeBlocksIn(state)) {
+    if (block.language !== language) continue
+    const first = doc.line(block.fenceLine)
+    const marks = /^(?:[ \t]*>[ \t]?)*[ \t]*/.exec(first.text)?.[0] ?? ''
+    const strip = stripper(marks)
+    const last = Math.min(doc.lines, block.codeLine + block.code.split('\n').length - 2)
+    for (let number = block.codeLine; number <= last; number++) {
+      const text = doc.line(number).text
+      const code = strip(text)
+      lines[number - 1] = code
+      prefixes.set(number, text.length - code.length)
+    }
+  }
+  const server = BLOCK_SERVERS[language]
+  const layout: Embedded = {
+    top: doc.line(here.codeLine).from,
+    language: server.language,
+    languageId: server.languageId,
+    path: hiddenPath(path, server.extension),
+    text: lines.join('\n'),
+    toServer(at) {
+      const line = doc.lineAt(at)
+      const prefix = prefixes.get(line.number)
+      if (prefix === undefined || at - line.from < prefix) return null
+      return { line: line.number - 1, character: at - line.from - prefix }
+    },
+    fromServer(line, character) {
+      const prefix = prefixes.get(line + 1)
+      if (prefix === undefined) return null
+      const docLine = doc.line(line + 1)
+      return Math.min(docLine.to, docLine.from + prefix + character)
+    },
+    owner: path,
+    locate: (line) => (prefixes.has(line + 1) ? { line: line + 1 } : null)
+  }
+  const forDoc = noteLayouts.get(doc) ?? new Map()
+  forDoc.set(language, layout)
+  noteLayouts.set(doc, forDoc)
+  return layout
+}
+
+/** Code that is all of an editor, as the scratchpad's. */
+export function wholeEmbedded(state: EditorState, path: string, language: RunLanguage): Embedded {
+  const server = BLOCK_SERVERS[language]
+  const { doc } = state
+  return {
+    top: 0,
+    language: server.language,
+    languageId: server.languageId,
+    path: hiddenPath(path, server.extension),
+    text: doc.toString(),
+    toServer: (at) => {
+      const line = doc.lineAt(at)
+      return { line: line.number - 1, character: at - line.from }
+    },
+    fromServer: (line, character) => (line < doc.lines ? Math.min(doc.line(line + 1).to, doc.line(line + 1).from + character) : null),
+    owner: path,
+    locate: (line) => ({ line: line + 1 })
+  }
+}
+
+/** A notebook's code cells, as the notebook has them. */
+export interface NotebookCode {
+  /** The notebook's path in the open folder. */
+  path: string
+  /** Its code cells in order, by id, with their text and their place among all its cells, counted from 0. */
+  cells: { id: string; source: string; index: number }[]
+  /** The cell that the editor is. */
+  cellId: string
+}
+
+/** IPython's own lines, as `%matplotlib inline` or `!pip install`, which are not Python. */
+const MAGIC = /^\s*[%!]/
+
+/**
+ * A notebook's code cells as one file, one after another with an empty
+ * line between, the editor's own cell as it is now. IPython's own lines
+ * are left empty.
+ */
+export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
+  const lines: string[] = []
+  /** Where each cell starts in the file, by line counted from 0, and how many lines it has. */
+  const spans: { index: number; start: number; lines: number }[] = []
+  let start = -1
+  for (const cell of code.cells) {
+    const source = cell.id === code.cellId ? state.doc.toString() : cell.source
+    if (cell.id === code.cellId) start = lines.length
+    const own = source.split('\n')
+    spans.push({ index: cell.index, start: lines.length, lines: own.length })
+    for (const line of own) lines.push(MAGIC.test(line) ? '' : line)
+    lines.push('')
+  }
+  if (start < 0) {
+    start = lines.length
+    lines.push(...state.doc.toString().split('\n'))
+  }
+  const { doc } = state
+  return {
+    top: 0,
+    language: 'python',
+    languageId: 'python',
+    path: hiddenPath(code.path, 'py'),
+    text: lines.join('\n'),
+    toServer: (at) => {
+      const line = doc.lineAt(at)
+      return { line: start + line.number - 1, character: at - line.from }
+    },
+    fromServer: (line, character) => {
+      const number = line - start + 1
+      if (number < 1 || number > doc.lines) return null
+      return Math.min(doc.line(number).to, doc.line(number).from + character)
+    },
+    owner: code.path,
+    locate: (line) => {
+      const span = spans.find((cell) => line >= cell.start && line < cell.start + cell.lines)
+      return span ? { line: line - span.start + 1, cell: span.index } : null
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Files
+
+interface OpenFile {
+  version: number
+  text: string
+}
+
+/** The hidden files each server has been told about. A new server has been told of none. */
+const openFiles = new WeakMap<LSPClient, Map<string, OpenFile>>()
+
+/** Tells the server what the hidden file holds now. */
+function sync(client: LSPClient, embedded: Embedded, uri: string): void {
+  const files = openFiles.get(client) ?? new Map<string, OpenFile>()
+  openFiles.set(client, files)
+  const file = files.get(uri)
+  if (!file) {
+    files.set(uri, { version: 1, text: embedded.text })
+    client.notification('textDocument/didOpen', {
+      textDocument: { uri, languageId: embedded.languageId, version: 1, text: embedded.text }
+    })
+    return
+  }
+  if (file.text === embedded.text) return
+  file.version++
+  file.text = embedded.text
+  client.notification('textDocument/didChange', {
+    textDocument: { uri, version: file.version },
+    contentChanges: [{ text: embedded.text }]
+  })
+}
+
+/** The editors that show code of each hidden file, and the layout each last sent. */
+const viewsOf = new Map<string, Map<EditorView, Embedded>>()
+
+/** The hidden files an editor's code went to, with the layout it last sent each. */
+export function layoutsOf(view: EditorView): [string, Embedded][] {
+  const found: [string, Embedded][] = []
+  for (const [uri, views] of viewsOf) {
+    const layout = views.get(view)
+    if (layout) found.push([uri, layout])
+  }
+  return found
+}
+
+/** The editors whose code went to the hidden file at `uri`. */
+export function viewsShowing(uri: string): EditorView[] {
+  return [...(viewsOf.get(uri)?.keys() ?? [])]
+}
+
+/** Whether `uri` is a hidden file of code that is not a file of its own. */
+export function isHidden(uri: string): boolean {
+  return viewsOf.has(uri)
+}
+
+/** Forgets an editor that has gone. */
+export function forgetView(view: EditorView): void {
+  for (const [uri, views] of viewsOf) {
+    views.delete(view)
+    if (views.size === 0) viewsOf.delete(uri)
+  }
+}
+
+/** The version of the hidden file at `uri` that the server has, for telling stale answers. */
+export function hiddenVersion(client: LSPClient, uri: string): number | null {
+  return openFiles.get(client)?.get(uri)?.version ?? null
+}
+
+/**
+ * The server for the code at `pos` and the address of its hidden file,
+ * synced; null when there is none yet. With `view`, the editor is noted as
+ * showing that file, for what the server says about it later.
+ */
+export function connectEmbedded(state: EditorState, pos: number, view?: EditorView): { client: LSPClient; embedded: Embedded; uri: string } | null {
+  const embedded = state.facet(embeddedCode)(state, pos)
+  if (!embedded) return null
+  const client = readyClient(embedded.language)
+  const root = serverRoot()
+  if (!client || root === null) return null
+  const uri = fileUri(root.replace(/[\\/]+$/, '') + '/' + embedded.path)
+  sync(client, embedded, uri)
+  if (view) {
+    const views = viewsOf.get(uri) ?? new Map<EditorView, Embedded>()
+    viewsOf.set(uri, views)
+    views.set(view, embedded)
+  }
+  return { client, embedded, uri }
+}
+
+// ---------------------------------------------------------- Rendering
+
+const markdown = new MarkdownIt({ html: false, linkify: false })
+
+export type Documentation = string | { kind?: string; value: string } | { language: string; value: string }
+
+/** The HTML of what a server says, as Markdown unless it says it is plain text. */
+export function documentationHtml(value: Documentation | Documentation[]): string {
+  if (Array.isArray(value)) return value.map(documentationHtml).join('')
+  if (typeof value === 'string') return markdown.render(value)
+  if ('language' in value) return markdown.render('```' + value.language + '\n' + value.value + '\n```')
+  if (value.kind === 'plaintext') return `<pre>${markdown.utils.escapeHtml(value.value)}</pre>`
+  return markdown.render(value.value)
+}
+
+/** A suggestion's signature or kind above its documentation, or null when the server says nothing. */
+function infoNode(item: RawItem): Node | null {
+  if (!item.detail && !item.documentation) return null
+  const element = document.createElement('div')
+  element.className = 'cm-lsp-documentation cm-lsp-completion-documentation'
+  const documentation = item.documentation === undefined ? '' : documentationHtml(item.documentation)
+  if (item.detail && !(typeof item.documentation === 'object' && item.documentation.value.includes(item.detail))) {
+    const detail = document.createElement('pre')
+    detail.className = 'cm-lsp-completion-detail'
+    detail.textContent = item.detail
+    element.appendChild(detail)
+  }
+  if (documentation) {
+    const body = document.createElement('div')
+    body.innerHTML = documentation
+    element.appendChild(body)
+  }
+  return element
+}
+
+// ------------------------------------------------------------ Completion
+
+interface RawItem {
+  label: string
+  kind?: number
+  detail?: string
+  documentation?: string | { kind: string; value: string }
+  sortText?: string
+  filterText?: string
+  insertText?: string
+  insertTextFormat?: number
+  textEdit?: { newText: string }
+  additionalTextEdits?: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]
+}
+
+/** What each kind of suggestion is to the editor, as `@codemirror/lsp-client` says. */
+const KIND_TYPES: Record<number, string> = {
+  1: 'text', 2: 'method', 3: 'function', 4: 'class', 5: 'property', 6: 'variable', 7: 'class', 8: 'interface',
+  9: 'namespace', 10: 'property', 11: 'keyword', 12: 'constant', 13: 'constant', 14: 'keyword', 16: 'constant',
+  20: 'constant', 21: 'constant', 22: 'class', 25: 'type'
+}
+
+/** LSP's snippet syntax in the editor's: `$1` as `${1}`, and no escapes. */
+const toSnippet = (text: string): string => text.replace(/\\([$}\\])|\$(\d+)/g, (_match, escaped, field) => escaped || `\${${field}}`)
+
+/**
+ * Takes a suggestion with the lines it adds elsewhere, as its import. An
+ * import the server puts at the top of the hidden file, which in a note is
+ * not code, goes at the top of the code block or cell instead.
+ */
+function applyWithEdits(embedded: Embedded, item: RawItem, text: string): Completion['apply'] {
+  return (view, completion, from, to) => {
+    const specs: { from: number; to: number; insert: string }[] = [{ from, to, insert: text }]
+    for (const edit of item.additionalTextEdits ?? []) {
+      const start = embedded.fromServer(edit.range.start.line, edit.range.start.character)
+      const end = embedded.fromServer(edit.range.end.line, edit.range.end.character)
+      const empty = edit.range.start.line === edit.range.end.line && edit.range.start.character === edit.range.end.character
+      if (start !== null && end !== null && start >= embedded.top && end <= from) specs.push({ from: start, to: end, insert: edit.newText })
+      // An import added where there is no code: at the top of this code instead.
+      else if (empty && edit.newText.trim()) specs.push({ from: embedded.top, to: embedded.top, insert: edit.newText.replace(/^\n+/, '').replace(/\n*$/, '\n') })
+    }
+    const changes = view.state.changes(specs)
+    view.dispatch({
+      changes,
+      selection: { anchor: changes.mapPos(to, 1) },
+      annotations: pickedCompletion.of(completion),
+      userEvent: 'input.complete',
+      scrollIntoView: true
+    })
+  }
+}
+
+function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded: Embedded): Completion {
+  const text = item.textEdit?.newText ?? item.insertText ?? item.label
+  const label = item.filterText || item.label
+  const option: Completion & { sortText?: string } = {
+    label,
+    displayLabel: item.label.replace(/^[\s•]+/, ''),
+    type: item.kind ? KIND_TYPES[item.kind] : undefined
+  }
+  if (item.detail) option.detail = item.detail
+  if (item.sortText) option.sortText = item.sortText
+  if (item.insertTextFormat === 2) option.apply = snippet(toSnippet(text))
+  else if (item.additionalTextEdits?.length) option.apply = applyWithEdits(embedded, item, text)
+  else if (text !== label) option.apply = text
+  option.info = resolves
+    ? async () => {
+        try {
+          return infoNode(await client.request<RawItem, RawItem>('completionItem/resolve', item))
+        } catch {
+          return infoNode(item)
+        }
+      }
+    : () => infoNode(item)
+  return option
+}
+
+/** The server's suggestions for code that is not a file of its own; null when it has no server yet or fails. */
+export async function embeddedSuggestions(context: CompletionContext): Promise<CompletionResult | null> {
+  const connected = connectEmbedded(context.state, context.pos, context.view)
+  if (!connected) return null
+  const { client, embedded, uri } = connected
+  const position = embedded.toServer(context.pos)
+  if (!position) return null
+  const from = context.matchBefore(/[\w$]*/)?.from ?? context.pos
+  const before = context.state.sliceDoc(from - 1, from)
+  const triggers = (client.serverCapabilities?.completionProvider?.triggerCharacters ?? []) as string[]
+  const triggered = from === context.pos && triggers.includes(before)
+  // Nothing typed and no `.` before: only when asked for, as with Ctrl+Space.
+  if (from === context.pos && !triggered && !context.explicit) return null
+  try {
+    const result = await client.request<object, RawItem[] | { items: RawItem[] } | null>('textDocument/completion', {
+      textDocument: { uri },
+      position,
+      context: triggered ? { triggerKind: 2, triggerCharacter: before } : { triggerKind: 1 }
+    })
+    if (!result) return null
+    const items = Array.isArray(result) ? result : result.items
+    const resolves = Boolean((client.serverCapabilities?.completionProvider as { resolveProvider?: boolean } | undefined)?.resolveProvider)
+    return { from, options: items.map((item) => optionOf(client, item, resolves, embedded)), validFor: /^[\w$]*$/ }
+  } catch {
+    return null
+  }
+}
+

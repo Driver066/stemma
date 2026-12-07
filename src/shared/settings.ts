@@ -136,6 +136,11 @@ export interface Settings {
    */
   codeCompletion: boolean
   /**
+   * Whether taking a suggestion from a library also writes the `import` or
+   * `#include` it needs at the top, as VS Code does.
+   */
+  autoImport: boolean
+  /**
    * Whether the snippets that come with the app are used besides the
    * user's own. A snippet of the user's wins over one that comes with the
    * app for the same trigger.
@@ -228,6 +233,7 @@ export const DEFAULT_SETTINGS: Settings = {
   valueScope: 'section',
   checkChemistry: true,
   codeCompletion: true,
+  autoImport: true,
   builtInSnippets: true,
   autoFraction: true,
   autoEnlargeBrackets: true,
@@ -329,6 +335,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
+    autoImport: flag(input.autoImport, base.autoImport),
     builtInSnippets:
       typeof input.builtInSnippets === 'boolean' ? input.builtInSnippets : base.builtInSnippets,
     autoFraction: flag(input.autoFraction, base.autoFraction),

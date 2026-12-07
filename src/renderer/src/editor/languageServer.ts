@@ -1,4 +1,4 @@
-import { hoverTooltips, LSPClient, LSPPlugin, serverCompletionSource, signatureHelp } from '@codemirror/lsp-client'
+import { LSPClient, LSPPlugin, serverCompletionSource, serverDiagnostics, signatureHelp } from '@codemirror/lsp-client'
 import type { Transport } from '@codemirror/lsp-client'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
@@ -152,7 +152,13 @@ function ensure(language: ServerLanguage): void {
         states.set(language, { kind: 'unavailable', missing: status.missing })
         return
       }
-      const client = new LSPClient({ rootUri: fileUri(folder), timeout: 10_000 }).connect(transport(language))
+      const client = new LSPClient({
+        rootUri: fileUri(folder),
+        timeout: 10_000,
+        // What a server finds wrong in the hidden files of code that is not a file of its own goes to the editors showing it.
+        notificationHandlers: { 'textDocument/publishDiagnostics': (from, params) => hiddenDiagnostics?.(from, params) ?? false },
+        extensions: [serverDiagnostics()]
+      }).connect(transport(language))
       await client.initializing
       if (root !== folder || states.get(language)?.kind !== 'starting') {
         client.disconnect()
@@ -165,6 +171,35 @@ function ensure(language: ServerLanguage): void {
       if (root === folder) states.set(language, { kind: 'unavailable', missing: '' })
     }
   })()
+}
+
+/**
+ * The client of a language's server once it is ready, for code that is not
+ * a file of its own; null until then. Asking starts the server.
+ */
+export function readyClient(language: ServerLanguage): LSPClient | null {
+  ensure(language)
+  const state = states.get(language)
+  return state?.kind === 'ready' && state.client.connected ? state.client : null
+}
+
+/** The open folder that the servers run in. */
+export function serverRoot(): string | null {
+  return root
+}
+
+/** The params of `textDocument/publishDiagnostics`, as servers send them. */
+export interface PublishedDiagnostics {
+  uri: string
+  version?: number
+  diagnostics: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; severity?: number; message: string; source?: string }[]
+}
+
+let hiddenDiagnostics: ((client: LSPClient, params: PublishedDiagnostics) => boolean) | null = null
+
+/** Takes what servers find wrong in files that are not open as files; `handle` says whether it took them. */
+export function onHiddenDiagnostics(handle: (client: LSPClient, params: PublishedDiagnostics) => boolean): void {
+  hiddenDiagnostics = handle
 }
 
 let clientNumber = 0
@@ -184,7 +219,7 @@ export function serverExtension(language: ServerLanguage, path: string): { key: 
   if (!clientNumbers.has(state.client)) clientNumbers.set(state.client, ++clientNumber)
   return {
     key: `${clientNumbers.get(state.client)} ${uri}`,
-    extension: [state.client.plugin(uri, language), hoverTooltips(), signatureHelp()]
+    extension: [state.client.plugin(uri, language), signatureHelp()]
   }
 }
 

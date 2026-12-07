@@ -17,6 +17,8 @@ import { codeBlockAt } from './codeRun'
 import { rankedSource, rankingSupport, serverResults } from './completionRanking'
 import { notePath } from './notePath'
 import { serverSuggestions } from './languageServer'
+import { noteCodeIntelligence } from './codeIntelligence'
+import { embeddedSuggestions } from './embeddedCode'
 import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
@@ -332,8 +334,8 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   const block = codeBlockAt(context.state, context.pos)
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
-  if (block.language === 'cpp' || block.language === 'c') return cppLocal(context)
-  if (block.language === 'python') return pythonLocal(context)
+  if (block.language === 'cpp' || block.language === 'c') return noteCpp(context)
+  if (block.language === 'python') return notePython(context)
   return null
 }
 
@@ -381,7 +383,8 @@ function placeOf(context: CompletionContext): { from: number; before: string } {
 function preferServer(
   local: CompletionSource,
   localOnly?: (context: CompletionContext) => boolean,
-  common?: ReadonlySet<string>
+  common?: ReadonlySet<string>,
+  ask: (context: CompletionContext) => Promise<CompletionResult | null> = codeServerSuggestions
 ): CompletionSource {
   let late: { view: EditorView; from: number; before: string; result: CompletionResult } | null = null
   // Among names that match as well, the ones a beginner writes most come first.
@@ -404,7 +407,7 @@ function preferServer(
       return ranked(result)
     }
     late = null
-    const asking = serverSuggestions(context)
+    const asking = ask(context)
     let timer: ReturnType<typeof setTimeout> | undefined
     const slow = new Promise<'slow'>((resolve) => {
       timer = setTimeout(() => resolve('slow'), SERVER_WAIT_MS)
@@ -446,6 +449,18 @@ function settled(context: CompletionContext, result: CompletionResult | null): C
   if (result || !context.view || context.view.state.doc === context.state.doc) return result
   return { from: context.pos, options: [] }
 }
+
+/**
+ * The server's suggestions in a code file, or, in code that is not a file
+ * of its own, as a notebook's cells, through the hidden file made for it.
+ */
+async function codeServerSuggestions(context: CompletionContext): Promise<CompletionResult | null> {
+  return (await serverSuggestions(context)) ?? embeddedSuggestions(context)
+}
+
+/** The code blocks of a note, through the servers when they run. */
+const notePython = preferServer(pythonLocal, undefined, undefined, embeddedSuggestions)
+const noteCpp = preferServer(cppLocal, inDirective, C_AND_CPP_COMMON, embeddedSuggestions)
 
 /**
  * Whether the cursor is on a line such as `#include`: clangd offers these
@@ -507,7 +522,8 @@ export function completion(kind: FileKind): Extension {
         autocompletion(UI),
         sources(rankedSource(noteMathCompletion, 'latex')),
         sources(rankedSource(noteCodeCompletion, noteCodeScope)),
-        rankingSupport()
+        rankingSupport(),
+        noteCodeIntelligence((state: EditorState) => state.facet(notePath)())
       ]
     case 'latex':
       return [autocompletion(UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]

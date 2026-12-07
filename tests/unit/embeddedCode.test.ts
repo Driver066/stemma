@@ -1,0 +1,72 @@
+import { ensureSyntaxTree } from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
+import { describe, expect, it, vi } from 'vitest'
+
+// The servers live in the main process; these tests are about how code is laid out for them.
+vi.mock('../../src/renderer/src/editor/languageServer', () => ({ readyClient: () => null, serverRoot: () => null, fileUri: (path: string) => path }))
+vi.mock('../../src/renderer/src/i18n', async () => {
+  const { createTranslator } = await import('../../src/shared/i18n')
+  return { t: createTranslator('en'), translate: () => undefined }
+})
+
+const { noteEmbedded, notebookEmbedded } = await import('../../src/renderer/src/editor/embeddedCode')
+const { languageSupport } = await import('../../src/renderer/src/editor/languages')
+
+async function note(text: string): Promise<EditorState> {
+  const state = EditorState.create({ doc: text, extensions: await languageSupport('markdown') })
+  ensureSyntaxTree(state, state.doc.length, 5000)
+  return state
+}
+
+describe('the code blocks of a note', () => {
+  it('are one hidden file per language, each line where it is in the note', async () => {
+    const text = 'Intro\n\n```python\nx = 1\n```\n\nText\n\n```cpp\nint y;\n```\n\n```python\nprint(x)\n```\n'
+    const state = await note(text)
+    const layout = noteEmbedded(state, text.indexOf('print'), 'hw/week1.md')!
+    expect(layout.path).toBe('hw/.week1.md.stemma.py')
+    expect(layout.language).toBe('python')
+    const lines = layout.text.split('\n')
+    expect(lines[3]).toBe('x = 1')
+    expect(lines[13]).toBe('print(x)')
+    // The C++ block and the prose are left out.
+    expect(layout.text).not.toContain('int y')
+    expect(layout.text).not.toContain('Intro')
+    expect(layout.toServer(text.indexOf('print') + 2)).toEqual({ line: 13, character: 2 })
+    expect(layout.fromServer(3, 4)).toBe(text.indexOf('x = 1') + 4)
+    expect(layout.toServer(text.indexOf('Text'))).toBeNull()
+    expect(layout.locate(13)).toEqual({ line: 14 })
+    expect(noteEmbedded(state, text.indexOf('int y'), 'hw/week1.md')?.languageId).toBe('cpp')
+    expect(noteEmbedded(state, text.indexOf('Intro'), 'hw/week1.md')).toBeNull()
+  })
+
+  it('leave out the quote marks before the code of a block in a callout', async () => {
+    const text = '> [!example]\n> ```python\n> total = 2\n> ```\n'
+    const state = await note(text)
+    const layout = noteEmbedded(state, text.indexOf('total'), 'n.md')!
+    expect(layout.text.split('\n')[2]).toBe('total = 2')
+    expect(layout.toServer(text.indexOf('total') + 1)).toEqual({ line: 2, character: 1 })
+    expect(layout.fromServer(2, 0)).toBe(text.indexOf('total'))
+  })
+})
+
+describe("a notebook's code cells", () => {
+  it('are one hidden file, the cells one after another, without IPython lines', () => {
+    const state = EditorState.create({ doc: 'y = f(2)\ny' })
+    const layout = notebookEmbedded(state, {
+      path: 'lab/fall.ipynb',
+      cellId: 'b',
+      cells: [
+        { id: 'a', source: '%matplotlib inline\ndef f(x):\n    return x', index: 1 },
+        { id: 'b', source: 'old text', index: 3 }
+      ]
+    })
+    expect(layout.path).toBe('lab/.fall.ipynb.stemma.py')
+    expect(layout.text).toBe('\ndef f(x):\n    return x\n\ny = f(2)\ny\n')
+    expect(layout.toServer(state.doc.line(2).from)).toEqual({ line: 5, character: 0 })
+    expect(layout.fromServer(4, 4)).toBe(4)
+    // Another cell is not in this editor, but can be named.
+    expect(layout.fromServer(1, 0)).toBeNull()
+    expect(layout.locate(1)).toEqual({ line: 2, cell: 1 })
+    expect(layout.locate(5)).toEqual({ line: 2, cell: 3 })
+  })
+})

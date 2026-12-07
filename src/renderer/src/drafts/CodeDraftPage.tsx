@@ -10,6 +10,7 @@ import type { NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import { LANGUAGE_NAMES } from '../../../shared/run'
 import type { RunLanguage } from '../../../shared/run'
 import { completion } from '../editor/completion'
+import { draftCodeIntelligence } from '../editor/codeIntelligence'
 import { languageSupport } from '../editor/languages'
 import { editorTheme } from '../editor/theme'
 import { describeError } from '../errors'
@@ -86,7 +87,9 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
     let current = true
     const language = props.language === 'python' ? 'python' : 'cpp'
     void languageSupport(language).then((support) => {
-      if (current) view.current?.dispatch({ effects: kind.reconfigure([support, getSettings().codeCompletion ? completion(language) : []]) })
+      if (!current) return
+      const assist = getSettings().codeCompletion ? [completion(language), draftCodeIntelligence(props.language)] : []
+      view.current?.dispatch({ effects: kind.reconfigure([support, assist]) })
     })
     return () => {
       current = false
