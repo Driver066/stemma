@@ -249,3 +249,29 @@ describe('cases the review found', () => {
     expect(value('cos(π/2)', context('rad'))).toBe(0)
   })
 })
+
+describe('cases the second review found', () => {
+  it('puts an angle in powers of ten in brackets before the degree sign', () => {
+    expect(calculate('sin(1e2)', context()).latex).toBe('\\sin\\left(\\left(1 \\times 10^{2}\\right)^\\circ\\right)')
+  })
+
+  it('works out combinations whose product on the way would overflow', () => {
+    expect(value('nCr(1024, 512)')).toBeCloseTo(4.481254552e306, -297)
+    expect(value('nCr(10, 3)')).toBe(120)
+    expect(failure('nCr(2000, 1000)')).toBe('overflow')
+  })
+
+  it('keeps the brackets of a remainder that is multiplied', () => {
+    const outcome = calculate('2*(3 mod 2)', context())
+    expect(outcome.value).toBe(2)
+    expect(outcome.shown).toBe('2 × (3 mod 2)')
+    expect(outcome.latex).toBe('2 \\cdot \\left(3 \\bmod 2\\right)')
+  })
+
+  it('writes Ans exactly where it can, and with ≈ where it is rounded', () => {
+    const third = { value: 1 / 3, exact: true }
+    expect(equationLatex(calculate('Ans * 3', { ...context(), ans: third }))).toBe('\\left(\\frac{1}{3}\\right) \\cdot 3 = 1')
+    const root = { value: Math.SQRT2, exact: false }
+    expect(equationLatex(calculate('Ans^2', { ...context(), ans: root }))).toBe('1.414213562^{2} \\approx 2')
+  })
+})

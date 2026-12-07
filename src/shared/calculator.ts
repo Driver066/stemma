@@ -545,6 +545,8 @@ export interface Outcome {
   shown: string
   /** The calculation as LaTeX, with Ans as its value. */
   latex: string
+  /** Whether `latex` writes Ans rounded, so that it is only near the result. */
+  approximate?: boolean
 }
 
 const INTEGER = (value: number): boolean => Number.isInteger(value)
@@ -587,7 +589,13 @@ function choose(n: number, r: number, ordered: boolean): number {
   const k = ordered ? r : Math.min(r, n - r)
   let result = 1
   for (let i = 1; i <= k; i++) {
-    result = ordered ? result * (n - k + i) : (result * (n - k + i)) / i
+    const factor = n - k + i
+    if (ordered) result *= factor
+    else {
+      // Whole all the way while it can be; divided first only when the product would overflow.
+      const product = result * factor
+      result = Number.isFinite(product) ? product / i : result * (factor / i)
+    }
     // Stops as soon as it is too large, rather than going on for as many steps as r.
     if (!Number.isFinite(result)) throw new CalcError('overflow')
   }
@@ -866,7 +874,8 @@ export function calculate(input: string, context: Context): Outcome {
     assigns: statement.assigns,
     constants: [...evaluator.constants],
     shown: (statement.assigns ? `${statement.assigns} = ` : '') + show(statement.expression),
-    latex: (statement.assigns ? `${nameLatex(statement.assigns)} = ` : '') + latex
+    latex: (statement.assigns ? `${nameLatex(statement.assigns)} = ` : '') + latex,
+    approximate: roundsAns(statement.expression, context)
   }
 }
 
@@ -912,7 +921,8 @@ export function show(node: Node): string {
       const p = precedence(node)
       if (node.op === '^') return `${wrap(node.left, 5)}^${wrap(node.right, 4)}`
       // The right side of − and ÷ is in brackets when it is a sum or a product.
-      const right = wrap(node.right, node.op === '-' || node.op === '/' || node.op === 'mod' ? p + 1 : p)
+      const modulo = node.right.kind === 'binary' && node.right.op === 'mod'
+      const right = wrap(node.right, node.op === '-' || node.op === '/' || node.op === 'mod' || modulo ? p + 1 : p)
       return `${wrap(node.left, p)}${SHOWN_OPS[node.op]}${right}`
     }
   }
@@ -954,6 +964,35 @@ function numberLatex(text: string): string {
   return `${plain(match[1])} \\times 10^{${power}}`
 }
 
+/** The last result as LaTeX: exactly, as a fraction or of π, where it is one. */
+function ansLatex(context: Context): string {
+  const ans = context.ans
+  if (!ans) return '0'
+  return exactForm(ans.value, ans.exact)?.latex ?? formatNumber(ans.value).latex
+}
+
+/** Whether the LaTeX of `node` writes Ans rounded, so that what it says is only near the result. */
+function roundsAns(node: Node, context: Context): boolean {
+  const ans = context.ans
+  if (!ans || exactForm(ans.value, ans.exact) || formatNumber(ans.value).whole) return false
+  const uses = (inner: Node): boolean => {
+    switch (inner.kind) {
+      case 'name':
+        return inner.name === ANS || inner.name === 'ans'
+      case 'negate':
+      case 'postfix':
+        return uses(inner.operand)
+      case 'binary':
+        return uses(inner.left) || uses(inner.right)
+      case 'call':
+        return inner.args.some(uses)
+      default:
+        return false
+    }
+  }
+  return uses(node)
+}
+
 function isPlainNumber(node: Node): boolean {
   return node.kind === 'number' || (node.kind === 'negate' && node.operand.kind === 'number')
 }
@@ -969,8 +1008,8 @@ export function toLatex(node: Node, context: Context): string {
     case 'name': {
       if (node.name === ANS || node.name === 'ans') {
         const ans = context.ans?.value ?? 0
-        const text = formatNumber(ans).latex
-        return ans < 0 || text.includes('\\times') ? `\\left(${text}\\right)` : text
+        const text = ansLatex(context)
+        return ans < 0 || /\\times|\\frac|\\pi/.test(text) ? `\\left(${text}\\right)` : text
       }
       if (!context.variables.has(node.name)) {
         const constant = constantNamed(node.name)
@@ -990,7 +1029,9 @@ export function toLatex(node: Node, context: Context): string {
       const info = FUNCTIONS[node.fn]
       // An angle typed as a number is in degrees when the calculator says so.
       const angle = (arg: Node, text: string): string =>
-        info?.angle === 'in' && context.angle === 'deg' && isPlainNumber(arg) ? `${text}^\\circ` : text
+        info?.angle === 'in' && context.angle === 'deg' && isPlainNumber(arg)
+          ? `${text.includes('\\times') ? `\\left(${text}\\right)` : text}^\\circ`
+          : text
       switch (node.fn) {
         case 'sqrt':
           return `\\sqrt{${x}}`
@@ -1033,7 +1074,8 @@ export function toLatex(node: Node, context: Context): string {
           return `${brackets(node.left, 5)}^{${write(node.right)}}`
         case '*': {
           const left = brackets(node.left, p)
-          const right = brackets(node.right, p)
+          // 2 · (3 mod 2) keeps its brackets: 2 · 3 mod 2 is (2 · 3) mod 2.
+          const right = brackets(node.right, node.right.kind === 'binary' && node.right.op === 'mod' ? p + 1 : p)
           // Written together only where it reads as a product: 2\pi, not 2 3.
           const together = node.implicit && !/^[\d.]/.test(right) && !right.startsWith('-')
           return together ? `${left}${/^[A-Za-z]/.test(right) && /[A-Za-z]$/.test(left) ? ' ' : ''}${right}` : `${left} \\cdot ${right}`
@@ -1150,8 +1192,10 @@ export function equationLatex(outcome: Outcome): string {
   const body = outcome.assigns ? outcome.latex.slice(outcome.latex.indexOf(' = ') + 3) : outcome.latex
   if (body === number.latex) return outcome.latex
   // A fraction or a multiple of π says it exactly; otherwise the number, rounded or not.
-  if (exact && exact.latex !== body) return `${outcome.latex} = ${exact.latex}`
-  return `${outcome.latex} ${number.whole ? '=' : '\\approx'} ${number.latex}`
+  // With Ans written rounded, the calculation as written is only near its result.
+  const equals = outcome.approximate ? '\\approx' : '='
+  if (exact && exact.latex !== body) return `${outcome.latex} ${equals} ${exact.latex}`
+  return `${outcome.latex} ${number.whole && !outcome.approximate ? '=' : '\\approx'} ${number.latex}`
 }
 
 export type Hint = { kind: 'pi-in-degrees' } | { kind: 'degrees-in-radians'; angle: string }

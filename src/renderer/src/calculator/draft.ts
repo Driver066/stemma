@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { calculate, equationLatex, formatNumber } from '../../../shared/calculator'
+import { calculate, equationLatex } from '../../../shared/calculator'
 import type { AngleUnit, Context, Outcome, Variable } from '../../../shared/calculator'
 import { createTranslator } from '../../../shared/i18n'
 import { getLocale } from '../i18n'
@@ -123,9 +123,9 @@ export function forget(name: string): void {
   set({ ...state, variables })
 }
 
-/** The result of an entry as it can be typed back in. */
+/** The result of an entry as it can be typed back in, to all its digits, so that using it changes nothing. */
 export function plainResult(entry: Entry): string {
-  return formatNumber(entry.value).plain
+  return String(entry.value)
 }
 
 /**
