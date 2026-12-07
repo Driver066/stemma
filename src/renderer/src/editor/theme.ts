@@ -138,7 +138,10 @@ const baseTheme = EditorView.theme({
   '.cm-lsp-documentation pre': { whiteSpace: 'pre-wrap' },
   '.cm-lsp-completion-detail': { margin: '0 0 4px', color: 'var(--text-muted)' },
   '.cm-completionIcon': { width: '1.1em', paddingRight: '0.5em', opacity: '0.75', color: 'var(--accent)' },
-  'li[aria-selected] .cm-completionIcon': { color: 'inherit' }
+  'li[aria-selected] .cm-completionIcon': { color: 'inherit' },
+  // A math command typeset after its name, as α after \alpha.
+  '.cm-completionMath': { marginLeft: '0.8em', fontSize: '1.05em', opacity: '0.9', pointerEvents: 'none' },
+  '.cm-completionMath .katex': { fontSize: '1em' }
 })
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */

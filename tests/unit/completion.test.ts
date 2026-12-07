@@ -60,6 +60,63 @@ describe('LaTeX commands', () => {
   })
 })
 
+describe('Symbols the note uses', () => {
+  it('offers the symbols with subscripts used elsewhere once a subscript is begun', async () => {
+    const markdown = await languageSupport('markdown')
+    const note = 'Given $v_0 = 3$ and $v_{max}$, $\\omega_n$ and $\\sum_{i}$.\n\n$v_{|}$'
+    const result = await complete(noteMathCompletion, note, markdown)
+    expect(result?.labels).toEqual(expect.arrayContaining(['v_{0}', 'v_{max}']))
+    expect(result?.labels).not.toContain('\\omega_{n}')
+    expect(result?.from).toBe(note.indexOf('$v_{|') + 1)
+    // Without the snippet that adds braces too.
+    expect((await complete(noteMathCompletion, 'Given $v_0$ then $v_|$', markdown))?.labels).toContain('v_{0}')
+  })
+
+  it('offers them among the commands after a backslash, but not limits such as a sum\'s', async () => {
+    const markdown = await languageSupport('markdown')
+    const labels = (await complete(noteMathCompletion, '$\\omega_n$ and $\\sum_{i}$ then $\\om|$', markdown))?.labels
+    expect(labels).toContain('\\omega_{n}')
+    expect(labels).toContain('\\omega')
+    expect(labels).not.toContain('\\sum_{i}')
+  })
+
+  it('leaves out the one being typed and anything outside math', async () => {
+    const markdown = await languageSupport('markdown')
+    expect(await complete(noteMathCompletion, 'Only $v_{m|}$ here', markdown)).toBeNull()
+    expect(await complete(noteMathCompletion, 'Given $v_0$ then snake_|', markdown)).toBeNull()
+  })
+})
+
+describe("The user's own commands", () => {
+  it('are offered with the commands of math, in place of those they redefine', async () => {
+    const { setMathMacros } = await import('../../src/shared/mathMacros')
+    setMathMacros('\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\abs}[1]{\\left|#1\\right|}\n\\renewcommand{\\vec}[1]{\\mathbf{#1}}')
+    try {
+      const markdown = await languageSupport('markdown')
+      expect((await complete(noteMathCompletion, '$\\R|$', markdown))?.labels).toContain('\\R')
+      expect((await complete(noteMathCompletion, '$\\ab|$', markdown))?.labels).toContain('\\abs')
+      const vec = (await complete(noteMathCompletion, '$\\ve|$', markdown))?.labels ?? []
+      expect(vec.filter((label) => label === '\\vec')).toHaveLength(1)
+    } finally {
+      setMathMacros('')
+    }
+  })
+})
+
+describe('Typeset samples', () => {
+  it('show what each command writes, with sample arguments', async () => {
+    const { commandSample } = await import('../../src/renderer/src/editor/mathCompletion')
+    expect(commandSample('alpha', null)).toBe('\\alpha')
+    expect(commandSample('frac', '\\frac{$0}{$1}$2')).toBe('\\frac{a}{b}')
+    expect(commandSample('binom', '\\binom{$0}{$1}$2')).toBe('\\binom{n}{k}')
+    expect(commandSample('mathbb', '\\mathbb{$0}$1')).toBe('\\mathbb{R}')
+    expect(commandSample('hat', '\\hat{$0}$1')).toBe('\\hat{x}')
+    expect(commandSample('left', null)).toBeNull()
+    expect(commandSample('text', '\\text{$0}$1')).toBeNull()
+    expect(commandSample('begin', '\\begin{$0}\n$1\n\\end{$0}$2')).toBeNull()
+  })
+})
+
 describe('Python', () => {
   it('offers keywords, modules after import, and the parts of math after a dot', async () => {
     const python = await languageSupport('python')

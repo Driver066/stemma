@@ -23,6 +23,7 @@ import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
 import { linePrefix } from './snippets/mathKeys'
+import { commandSample, listAfterSubscript, mathSampleColumn, SUBSCRIPT_VALID, subscriptBefore, usedSymbolOptions, userMacroOptions, withSample } from './mathCompletion'
 import { insertExpansion, moveStop, tabstopField, tabstopTheme } from './snippets/tabstops'
 import { parseTemplate } from './snippets/template'
 
@@ -96,15 +97,21 @@ const COMMON = new Set(
 /** KaTeX's own color names, such as `blueA`, which are rarely wanted. */
 const KATEX_COLOR = /^(?:blue|gold|gray|green|grey|kaBlue|kaGreen|maroon|mint|orange|pink|purple|red|teal|yellow)[A-Z]$/
 
-function latexOption(name: string): Completion {
+function latexOption(name: string, math = true): Completion {
   const takesOne = ONE_ARGUMENT.includes(name) || DOCUMENT_ONE_ARGUMENT.includes(name)
   const template = LATEX_TEMPLATES[name] ?? (takesOne ? `\\${name}{$0}$1` : null)
-  return {
+  const option: Completion = {
     label: '\\' + name,
     type: template ? 'function' : 'keyword',
     boost: COMMON.has(name) ? 2 : KATEX_COLOR.test(name) ? -10 : 0,
-    apply: template ? (view, completion, from, to) => applyTemplate(view, completion, from, to, template) : undefined
+    apply: template ? templateApply(template) : undefined
   }
+  return math ? withSample(option, commandSample(name, template)) : option
+}
+
+/** Inserts `template` as a snippet in place of what is typed. */
+function templateApply(template: string): Completion['apply'] {
+  return (view, completion, from, to) => applyTemplate(view, completion, from, to, template)
 }
 
 function applyTemplate(view: EditorView, completion: Completion, from: number, to: number, template: string): void {
@@ -121,14 +128,14 @@ let documentOptions: Completion[] | null = null
 
 /** The commands of math, built the first time they are needed. */
 function allMathOptions(): Completion[] {
-  mathOptions ??= LATEX_COMMANDS.map(latexOption)
+  mathOptions ??= LATEX_COMMANDS.map((name) => latexOption(name))
   return mathOptions
 }
 
 /** The commands of math and those of a document. */
 function allDocumentOptions(): Completion[] {
   const known = new Set(LATEX_COMMANDS)
-  documentOptions ??= [...allMathOptions(), ...DOCUMENT_COMMANDS.filter((name) => !known.has(name)).map(latexOption)]
+  documentOptions ??= [...allMathOptions(), ...DOCUMENT_COMMANDS.filter((name) => !known.has(name)).map((name) => latexOption(name, false))]
   return documentOptions
 }
 
@@ -143,11 +150,29 @@ function latexCommandBefore(context: CompletionContext, options: () => Completio
   return { from: typed.from, options: options(), validFor: /^\\[A-Za-z]*$/ }
 }
 
-/** LaTeX commands inside the math of a note. */
+/** The commands of math with the user's own from the settings, which take the place of any they redefine. */
+function mathWithMacros(): Completion[] {
+  const macros = userMacroOptions(templateApply)
+  if (macros.length === 0) return allMathOptions()
+  const own = new Set(macros.map((macro) => macro.label))
+  return [...macros, ...allMathOptions().filter((option) => !own.has(option.label))]
+}
+
+/**
+ * Inside the math of a note: LaTeX commands, with the user's own, after a
+ * backslash; and the symbols with subscripts the note already uses, both
+ * there and after a subscript is begun, as `v_` or `\omega_`.
+ */
 export function noteMathCompletion(context: CompletionContext): CompletionResult | null {
-  if (!context.state.sliceDoc(Math.max(0, context.pos - 40), context.pos).includes('\\')) return null
+  const near = context.state.sliceDoc(Math.max(0, context.pos - 40), context.pos)
+  if (!near.includes('\\') && !near.includes('_')) return null
   if (contextAt(context.state, context.pos).math === null) return null
-  return latexCommandBefore(context, allMathOptions)
+  const subscript = subscriptBefore(context)
+  if (subscript) {
+    const options = usedSymbolOptions(context.state, context.pos, subscript.head)
+    return options.length > 0 ? { from: subscript.from, options, validFor: SUBSCRIPT_VALID } : null
+  }
+  return latexCommandBefore(context, () => [...mathWithMacros(), ...usedSymbolOptions(context.state, context.pos, '\\')])
 }
 
 /** LaTeX commands anywhere in a LaTeX file but its comments. */
@@ -504,6 +529,8 @@ const tabAccepts = Prec.highest(
 
 // The sources below are matched and ordered by completionRanking, which also keeps what was picked.
 const UI = { icons: false, maxRenderedOptions: 60 }
+/** In notes and LaTeX files, each math command is typeset beside its name. */
+const MATH_UI = { ...UI, addToOptions: [mathSampleColumn] }
 /** In code, each suggestion shows what kind of name it is, as a function or a module, as in VS Code. */
 const CODE_UI = { ...UI, icons: true }
 
@@ -519,14 +546,15 @@ export function completion(kind: FileKind): Extension {
   switch (kind) {
     case 'markdown':
       return [
-        autocompletion(UI),
+        autocompletion(MATH_UI),
         sources(rankedSource(noteMathCompletion, 'latex')),
+        listAfterSubscript,
         sources(rankedSource(noteCodeCompletion, noteCodeScope)),
         rankingSupport(),
         noteCodeIntelligence((state: EditorState) => state.facet(notePath)())
       ]
     case 'latex':
-      return [autocompletion(UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
+      return [autocompletion(MATH_UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
     case 'python':
       return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':

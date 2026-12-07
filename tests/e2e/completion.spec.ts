@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -123,6 +123,40 @@ test('completes LaTeX commands in the math of a note, and code in its code block
   await accept()
 
   expect(await saved('work.md')).toBe('Work\n\na $x = \\frac{a}{b} + \\alpha$\n\n```python\nprint')
+})
+
+test('typesets math commands in the list, and offers the symbols with subscripts the note uses', async () => {
+  await open('formula.md', 'Given $v_0 = 3$ and $v_{max}$.\n\n')
+  await page.keyboard.type('mk\\alp')
+  const first = suggestions('formula.md').getByRole('option').first()
+  await expect(first).toHaveText(/^\\alpha/)
+  await expect(first.locator('.cm-completionMath')).toContainText('α')
+  await accept()
+
+  await page.keyboard.type(' + v_')
+  await expect(suggestions('formula.md').getByRole('option', { name: /v_\{max\}/ })).toBeVisible()
+  await expect(suggestions('formula.md').getByRole('option', { name: /v_\{0\}/ })).toContainText('in this note')
+  await page.keyboard.type('m')
+  await expect(suggestions('formula.md').getByRole('option').first()).toHaveText(/^v_\{max\}/)
+  await accept()
+  await page.keyboard.type(' = 1')
+  expect(await saved('formula.md')).toBe('Given $v_0 = 3$ and $v_{max}$.\n\n$\\alpha + v_{max} = 1$')
+})
+
+test('offers commands of your own from the settings, typeset', async () => {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
+  })
+  await page.getByRole('tab', { name: 'Math' }).click()
+  await page.getByRole('textbox', { name: 'Your own math commands' }).fill('\\newcommand{\\RR}{\\mathbb{R}}')
+  await expect.poll(async () => (await storedSettings()).mathMacros).toContain('\\RR')
+
+  await open('own.md', 'Reals\n\n')
+  await page.keyboard.type('mkx \\in \\RR')
+  const option = suggestions('own.md').getByRole('option').first()
+  await expect(option).toHaveText(/^\\RR/)
+  await expect(option).toContainText('your command')
+  await expect(option.locator('.cm-completionMath')).toContainText('R')
 })
 
 test('moves through the braces of a command in a LaTeX file, and completes the names of a C++ block in a note', async () => {
