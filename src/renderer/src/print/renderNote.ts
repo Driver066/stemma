@@ -203,7 +203,7 @@ export function plotFigure(source: string, known: ReadonlyMap<string, number> = 
   if (spec.items.length === 0) return null
   const scene = buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0
+    spec.items.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +

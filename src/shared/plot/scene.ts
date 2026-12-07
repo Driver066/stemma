@@ -6,6 +6,7 @@ import type { ComplexFunction } from './domain'
 import { symbolsWith } from './read'
 import type { Item, LineProblem, PlotFunction, PlotSpec } from './read'
 import { compileRegion, regionEdge, regionFill } from './region'
+import { valueTex } from './svg'
 import type { CompiledRegion } from './region'
 
 /**
@@ -22,14 +23,18 @@ export interface PlotView {
 }
 
 export type Shape =
-  /** `thin` for the many lines of a grid; `dashed` for the edge of a region that is not part of it. */
-  | { kind: 'path'; d: string; color: string; item: number; thin?: boolean; dashed?: boolean }
-  /** The shading of a region, under the lines. */
-  | { kind: 'fill'; d: string; color: string; item: number }
+  /**
+   * `thin` for the many lines of a grid; `dash` as the line's options say, or for the edge of a region
+   * that is not part of it; `width` for a thick or thin line.
+   */
+  | { kind: 'path'; d: string; color: string; item: number; thin?: boolean; dash?: 'dashed' | 'dotted'; width?: 'thick' | 'thin' }
+  /** The shading of a region, under the lines: `rows` when it is made of rows that meet edge to edge. */
+  | { kind: 'fill'; d: string; color: string; item: number; rows?: boolean }
   /** A picture over the whole plot, as domain coloring is. */
   | { kind: 'image'; href: string; item: number }
   | { kind: 'arrows'; d: string; color: string; item: number; faint?: boolean }
-  | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number }
+  /** `note`: what is written after the label, as its coordinates. */
+  | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number; note?: string }
 
 export interface Scene {
   width: number
@@ -58,6 +63,21 @@ export interface SceneOptions {
 
 /** Colors that read on a light and a dark page alike. */
 export const PLOT_COLORS = ['#2f7fe0', '#e5484d', '#2f9e5b', '#e8930c', '#8e4ec6', '#0fa3b1']
+
+/** The color of each item: as its line says, or the next of the palette for each line, so that a family shares one. */
+export function itemColors(items: readonly Item[]): string[] {
+  const lines: number[] = []
+  return items.map((item) => {
+    if (!lines.includes(item.line)) lines.push(item.line)
+    return item.look?.color ?? PLOT_COLORS[lines.indexOf(item.line) % PLOT_COLORS.length]
+  })
+}
+
+/** A coordinate as a label shows it: four significant figures. */
+function coordinate(value: number): string {
+  if (Math.abs(value) < 1e-12) return '0'
+  return Number(value.toPrecision(4)).toString().replace('-', '−')
+}
 
 export const DEFAULT_WIDTH = 640
 const GOLDEN = 0.618
@@ -178,10 +198,28 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const compiled: Compiled2[] = []
   const complexItems: { item: Extract<Item, { kind: 'complex' }>; index: number; fn: ComplexFunction }[] = []
   const regions: { item: Item; index: number; color: string; region: CompiledRegion }[] = []
+  const colors = itemColors(spec.items)
+  const areas: { item: Extract<Item, { kind: 'area' }>; index: number; color: string; fx: Compiled; lower: Compiled; upper: Compiled; value: Compiled }[] = []
   spec.items.forEach((item, index) => {
-    const color = PLOT_COLORS[index % PLOT_COLORS.length]
+    const color = colors[index]
     if (item.kind === 'complex') {
       complexItems.push({ item, index, fn: complexFunction(item.expr, item.variable, spec.functions, env) })
+      return
+    }
+    if (item.kind === 'area') {
+      try {
+        areas.push({
+          item,
+          index,
+          color,
+          fx: compile(item.integrand, spec.functions),
+          lower: compile(item.lower, spec.functions),
+          upper: compile(item.upper, spec.functions),
+          value: compile({ kind: 'integral', integrand: item.integrand, over: [{ kind: 'symbol', name: item.variable }], lower: item.lower, upper: item.upper }, spec.functions)
+        })
+      } catch (error) {
+        problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
+      }
       return
     }
     if (item.kind === 'region') {
@@ -306,6 +344,22 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         implicitBox(entry.fx, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box)
       }
     }
+    // An area: its graph over its bounds, and the axis under it.
+    for (const area of areas) {
+      const [a, b] = [area.lower(env), area.upper(env)]
+      if (!finite(a) || !finite(b)) continue
+      box.add(a, 0)
+      box.add(b, 0)
+      // Its variable is its own: a slider of the same name keeps its value for the rest of the block.
+      const own: Env = { ...env }
+      // Only over what shows when the block says what x shows: the rest of it would set the height.
+      const [from, to] = [Math.max(Math.min(a, b), xRange?.[0] ?? -Infinity), Math.min(Math.max(a, b), xRange?.[1] ?? Infinity)]
+      for (let i = 0; from <= to && i <= 200; i++) {
+        const x = from + ((to - from) * i) / 200
+        own[area.item.variable] = x
+        box.add(x, area.fx(own))
+      }
+    }
     // A region: where its edges are, as far as they bound it.
     for (const { region } of regions) {
       for (const edge of region.edges) implicitBox(edge.difference, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box, edge.others)
@@ -326,7 +380,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       view = { x0, x1, y0, y1 }
       const ratio = (y1 - y0) / (x1 - x0)
       height = Math.round(width * Math.min(1, Math.max(0.5, ratio)))
-    } else if (graphs.length > 0) {
+    } else if (graphs.length > 0 || areas.length > 0) {
+      // An area is a graph too: its height is fitted to it, not to the scale of x.
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
         // Graphs drawn over part of the axis only: that part.
@@ -334,10 +389,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
           const item = entry.item as Extract<Item, { kind: 'graph' }>
           return item.restrict ? rangeFromExprs(spec, item.restrict, env) : null
         })
-        if (parts.every((part) => part !== null)) {
+        if (parts.length > 0 && parts.every((part) => part !== null)) {
           xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
         }
-        if (!box.empty) xs = [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
+        if (!box.empty) xs = graphs.length === 0 ? padded([box.x0, box.x1], 0.1) : [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
       }
       let ys = yRange
       if (!ys) {
@@ -423,12 +478,48 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     shapes.push({ kind: 'path', d: lines('re'), color: PLOT_COLORS[1], item: index, thin: true })
   }
   for (const { region, color, index } of regions) {
-    shapes.push({ kind: 'fill', d: regionFill(region.inside, env, view, frame), color, item: index })
+    shapes.push({ kind: 'fill', d: regionFill(region.inside, env, view, frame), color, item: index, rows: true })
     for (const edge of region.edges) {
       const { solid, dashed } = regionEdge(edge, env, view, frame)
-      if (dashed || !solid) shapes.push({ kind: 'path', d: dashed, color, item: index, dashed: true })
-      if (solid) shapes.push({ kind: 'path', d: solid, color, item: index, dashed: false })
+      if (dashed || !solid) shapes.push({ kind: 'path', d: dashed, color, item: index, dash: 'dashed' })
+      if (solid) shapes.push({ kind: 'path', d: solid, color, item: index })
     }
+  }
+  for (const area of areas) {
+    const [a, b] = [area.lower(env), area.upper(env)]
+    if (!finite(a) || !finite(b) || a === b) continue
+    // Between the graph and the axis, as a polygon closed along the axis; broken where the graph has no value.
+    const [from, to] = a < b ? [a, b] : [b, a]
+    // Only what shows, about a sample to a pixel: an interval much wider than the picture would leave it between two.
+    const [first, last] = [Math.max(from, view.x0), Math.min(to, view.x1)]
+    const count = Math.max(2, Math.ceil(width))
+    const parts: string[] = []
+    let piece: string[] = []
+    const close = (): void => {
+      if (piece.length > 1) parts.push(`M${piece[0].split(' ')[0]} ${round(py(0))}L${piece.join('L')}L${piece[piece.length - 1].split(' ')[0]} ${round(py(0))}Z`)
+      piece = []
+    }
+    const own: Env = { ...env }
+    for (let i = 0; first < last && i <= count; i++) {
+      const x = first + ((last - first) * i) / count
+      own[area.item.variable] = x
+      const y = area.fx(own)
+      if (!finite(y)) {
+        close()
+        continue
+      }
+      // Cut to a little beyond the picture, so that the path stays small.
+      const clamped = Math.max(-height, Math.min(2 * height, py(y)))
+      piece.push(`${round(px(x))} ${round(clamped)}`)
+    }
+    close()
+    shapes.push({ kind: 'fill', d: parts.join(''), color: area.color, item: area.index })
+    // Its graph over the bounds, thin, for when the block does not draw it otherwise.
+    const along = (x: number): [number, number] => {
+      own[area.item.variable] = x
+      return [px(x), py(area.fx(own))]
+    }
+    if (first < last) shapes.push({ kind: 'path', d: trace(along, first, last, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })
   }
   for (const entry of compiled) {
     const { item, color, index } = entry
@@ -493,6 +584,20 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     }
   }
 
+  // How each line is drawn, as its options say; a point's coordinates after its label.
+  for (const shape of shapes) {
+    const look = spec.items[shape.item]?.look
+    if (!look) continue
+    if (shape.kind === 'path') {
+      if (look.dash) shape.dash = look.dash
+      if (look.width) shape.width = look.width
+    } else if (shape.kind === 'point' && look.coordinates) {
+      const x = view.x0 + (shape.x / width) * (view.x1 - view.x0)
+      const y = view.y0 + ((height - shape.y) / height) * (view.y1 - view.y0)
+      shape.note = `(${coordinate(x)}, ${coordinate(y)})`
+    }
+  }
+
   return {
     width,
     height,
@@ -505,10 +610,34 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     legend: [
       ...complexItems.map((entry) => ({ latex: entry.item.latex, color: PLOT_COLORS[entry.index % PLOT_COLORS.length], line: entry.item.line })),
       ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
-      ...regions.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line }))
-    ].sort((a, b) => a.line - b.line),
+      ...regions.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+      // An area with its value.
+      ...areas.map((entry) => {
+        const value = entry.value(env)
+        // What counts as nothing is against the size of what is summed: |f| over the interval, roughly.
+        const [a, b] = [entry.lower(env), entry.upper(env)]
+        const own: Env = { ...env }
+        let size = 0
+        for (let i = 0; finite(a) && finite(b) && i <= 64; i++) {
+          own[entry.item.variable] = a + ((b - a) * i) / 64
+          const y = entry.fx(own)
+          if (finite(y)) size = Math.max(size, Math.abs(y))
+        }
+        const zero = Math.abs(value) <= 1e-12 * size * Math.abs(b - a)
+        return { latex: finite(value) ? `${entry.item.latex} \\approx ${zero ? '0' : areaValue(value)}` : entry.item.latex, color: entry.color, line: entry.item.line }
+      })
+    ]
+      .sort((a, b) => a.line - b.line)
+      // A family is one line of the block: one entry.
+      .filter((entry, i, all) => i === 0 || all[i - 1].line !== entry.line),
     problems
   }
+}
+
+/** The value of an area, to five significant figures. */
+function areaValue(value: number): string {
+  // Powers of ten as TeX, not as 1e-8.
+  return valueTex(Number(value.toPrecision(5)))
 }
 
 export function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {

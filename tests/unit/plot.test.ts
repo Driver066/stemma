@@ -200,3 +200,12 @@ describe('plotting a formula of the note', () => {
     expect(plotSourceFromMath('\\int x\\,dx')).toBe(null)
   })
 })
+
+describe('an area alone in its block', () => {
+  it('prints its value', () => {
+    const context = { notePath: 'a.md', files: [], calloutLook: () => ({ color: 'blue', icon: '' }), calloutTitle: () => '' }
+    const html = renderNote('```plot\n\\int_0^2 x^2 \\, dx\n```', context)
+    expect(html).toContain('≈')
+    expect(html).toContain('plot-legend')
+  })
+})

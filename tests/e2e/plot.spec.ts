@@ -177,3 +177,85 @@ test('keeps a point on one of two blocks that draw the same plot, not on both', 
   await expect(second.locator('.cm-plot-label-pinned')).toHaveCount(0)
   await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
 })
+
+test('drags a point whose coordinates are sliders, and writes them into the block when let go', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, b)\ny = b\na = 1, \\quad -3 \\le a \\le 3\nb = 1, \\quad -3 \\le b \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const svg = plot.locator('svg')
+  await expect(svg).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
+  await page.mouse.move(...at(1, 1))
+  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
+  await page.mouse.down()
+  await page.mouse.move(...at(1.5, 0), { steps: 4 })
+  await page.mouse.move(...at(2, -1), { steps: 4 })
+  // The sliders follow, and the picture with them; the block waits for the release.
+  await expect(plot.locator('.cm-plot-slider-value')).toHaveText(['2', '-1'])
+  expect(await readFile('work.md')).toContain('a = 1, ')
+  await page.mouse.up()
+  await expect
+    .poll(() => readFile('work.md'))
+    .toBe('Plot\n\n```plot\nA = (a, b)\ny = b\na = 2, \\quad -3 \\le a \\le 3\nb = -1, \\quad -3 \\le b \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+})
+
+test('keeps the picture still while a point is dragged in a plot that sets no ranges', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, b)\na = 1, \\quad -5 \\le a \\le 5\nb = 1, \\quad -5 \\le b \\le 5\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const dot = plot.locator('svg circle[r="4"]')
+  await expect(dot).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const centre = async (): Promise<[number, number]> => {
+    const box = (await dot.boundingBox())!
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const [x0, y0] = await centre()
+  await page.mouse.move(x0, y0)
+  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
+  await page.mouse.down()
+  await page.mouse.move(x0 + 30, y0 + 20, { steps: 4 })
+  await page.mouse.move(x0 + 60, y0 + 40, { steps: 4 })
+  // The point follows the pointer, rather than the picture following the point.
+  await expect.poll(async () => (await centre())[0] - x0).toBeGreaterThan(45)
+  expect((await centre())[1] - y0).toBeGreaterThan(25)
+  await page.mouse.up()
+  await expect.poll(() => readFile('work.md')).not.toContain('a = 1, ')
+  // And it stays where it was let go.
+  await expect.poll(async () => (await centre())[0] - x0).toBeGreaterThan(45)
+  await expect(plot.locator('.cm-plot-reset')).toBeVisible()
+})
+
+test('gives the value of an area anew while its slider moves', async () => {
+  await openNote('Plot\n\n```plot\nb = 1, \\quad 0 \\le b \\le 3\n\\int_0^b x^2 \\, dx\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const legend = plot.locator('.cm-plot-legend-item')
+  await expect(legend).toHaveCount(1)
+  await expect(legend).toContainText('0.33333')
+  // Only an input, as while the slider is held: the block is not written yet.
+  await plot.locator('input[type=range]').evaluate((input: HTMLInputElement) => {
+    input.value = '3'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(legend).toContainText('9')
+  await expect(legend).not.toContainText('0.33333')
+})
+
+test('writes a slider once when both coordinates of the dragged point are it', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, a)\na = 1, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const svg = plot.locator('svg')
+  await expect(svg).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
+  await page.mouse.move(...at(1, 1))
+  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
+  await page.mouse.down()
+  await page.mouse.move(...at(2, 2), { steps: 6 })
+  await expect(plot.locator('.cm-plot-slider-value')).toHaveText(['2'])
+  await page.mouse.up()
+  await expect
+    .poll(() => readFile('work.md'))
+    .toBe('Plot\n\n```plot\nA = (a, a)\na = 2, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+})

@@ -25,6 +25,13 @@ import { notComplex } from './domain'
  *     y > x^2, x^2 + y^2 \le 4  a region, shaded; a strict one's edge dashed
  *     x^2 \le y \le 4, x < 1    the part where all of them hold
  *     y = \begin{cases} … \end{cases}   pieces, each where its condition holds
+ *     y = f'(a)(x - a) + f(a)    f' and f'' of a function of the block
+ *     y = x^2 + c, c \in \{0, 1, 2\}   one curve for each value
+ *     \int_0^2 x^2 \, dx         the area under a graph, shaded, with its value
+ *     \color{red} y = x, \text{dashed}   how a line is drawn: \text{dotted},
+ *                                \text{thick}, \text{thin}; a point's
+ *                                \text{coordinates}
+ *     A = (a, b)                 with a and b sliders: a point to drag
  *
  * `%` starts a comment. What a line cannot be read as is reported for that
  * line, and the rest is still drawn.
@@ -70,6 +77,16 @@ interface Drawn {
   line: number
   /** The line's math, as written, for a legend. */
   latex: string
+  look?: Style
+}
+
+/** How a line is drawn, as its options say. */
+export interface Style {
+  color?: string
+  dash?: 'dashed' | 'dotted'
+  width?: 'thick' | 'thin'
+  /** A point's label also gives its coordinates. */
+  coordinates?: boolean
 }
 
 export type Item =
@@ -80,7 +97,8 @@ export type Item =
   /** `F(x, y) = 0`, the sides' difference. */
   | (Drawn & { kind: 'implicit'; expr: Expr })
   | (Drawn & { kind: 'field'; x: Expr; y: Expr })
-  | (Drawn & { kind: 'point'; x: Expr; y: Expr; label: string | null })
+  /** `drag`: the sliders whose values are its coordinates, as in `A = (a, b)`, which dragging it changes. */
+  | (Drawn & { kind: 'point'; x: Expr; y: Expr; label: string | null; drag?: { x?: string; y?: string } })
   /**
    * A complex function `w = f(z)`: by domain coloring over the z-plane, or
    * with `grid` the lines Re z = c and Im z = c as f takes them into the w-plane.
@@ -92,6 +110,8 @@ export type Item =
   | (Drawn & { kind: 'orbit'; x: Expr; y: Expr; label: string | null })
   /** Where all of the conditions hold, as `y > x^2` and `x < 1`: shaded, with its edges. */
   | (Drawn & { kind: 'region'; conditions: Condition[] })
+  /** `\int_a^b f(x)\,dx`: the area between the graph and the axis, shaded. */
+  | (Drawn & { kind: 'area'; integrand: Expr; variable: string; lower: Expr; upper: Expr })
 
 /** A comparison of x and y, or a chain of them: `y > x^2`, `0 \le y \le x`. */
 export type Relation = '<' | '<=' | '>' | '>=' | '=' | '!='
@@ -118,6 +138,8 @@ export function partsOf(item: Item): Expr[] {
       return item.rates
     case 'region':
       return item.conditions.flatMap((condition) => condition.sides)
+    case 'area':
+      return [item.integrand, item.lower, item.upper]
     default:
       return [item.x, item.y]
   }
@@ -484,6 +506,223 @@ function expandCases(expr: Expr, functions: ReadonlyMap<string, PlotFunction>, d
   return walk(expr) as Expr
 }
 
+/** Colors a line may be given by `\color{…}`, as LaTeX's xcolor names them. */
+const COLORS: Record<string, string> = {
+  red: '#e5484d',
+  blue: '#2f7fe0',
+  green: '#2f9e5b',
+  orange: '#e8930c',
+  purple: '#8e4ec6',
+  violet: '#8e4ec6',
+  teal: '#0fa3b1',
+  cyan: '#0fa3b1',
+  magenta: '#d6409f',
+  brown: '#a0522d',
+  gray: '#888888',
+  grey: '#888888',
+  black: '#222222',
+  红: '#e5484d',
+  蓝: '#2f7fe0',
+  绿: '#2f9e5b',
+  橙: '#e8930c',
+  紫: '#8e4ec6',
+  青: '#0fa3b1',
+  灰: '#888888',
+  黑: '#222222'
+}
+
+/** `\color{red}` or `\color{#ff8800}` at the start of a line: its color, and the line without it, spaces in its place. */
+function takeColor(line: string): { line: string; color?: string } {
+  // `{\color{red} y = x}`, as a group: the same, without the braces.
+  // A comment after it stays, after it.
+  const body = withoutComment(line)
+  const group = /^(\s*)\{(\s*\\color\s*\{[^{}]*\}[^]*)\}(\s*)$/.exec(body)
+  if (group) {
+    const inner = takeColor(group[2])
+    if (inner.color) return { line: `${group[1]} ${inner.line} ${group[3]}${line.slice(body.length)}`, color: inner.color }
+  }
+  const match = /^(\s*)\\color\s*\{\s*([^{}\s]+)\s*\}/.exec(line)
+  if (!match) return { line }
+  const name = match[2]
+  const color = /^#[0-9a-fA-F]{6}$/.test(name) ? name.toLowerCase() : COLORS[name.toLowerCase()]
+  if (!color) return { line }
+  return { line: ' '.repeat(match[0].length) + line.slice(match[0].length), color }
+}
+
+const OPTION = /^\\(?:text|mathrm)\s*\{\s*([^{}]*?)\s*\}$/
+const OPTIONS: Record<string, Partial<Style>> = {
+  dashed: { dash: 'dashed' },
+  虚线: { dash: 'dashed' },
+  dotted: { dash: 'dotted' },
+  点线: { dash: 'dotted' },
+  thick: { width: 'thick' },
+  粗: { width: 'thick' },
+  thin: { width: 'thin' },
+  细: { width: 'thin' },
+  coordinates: { coordinates: true },
+  坐标: { coordinates: true }
+}
+
+/** `c \in \{1, 2, 3\}`: a family of the line, one for each value. */
+function readFamily(text: string, functions: ReadonlySet<string>): { name: string; values: Expr[] } | null {
+  const match = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?\\\{([\s\S]*?)(?:\\right\s*)?\\\}$`).exec(text.trim())
+  if (!match) return null
+  const values = splitTop(match[2], ',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .map((part) => parseExpr(part, functions))
+  return values.length > 0 ? { name: symbolName(match[1]), values } : null
+}
+
+/** The functions of the block an expression calls, and those by cases it uses. */
+function callsIn(expr: Expr): string[] {
+  const found: string[] = []
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (!node || typeof node !== 'object') return
+    const fields = node as Record<string, unknown>
+    if (fields.kind === 'apply' && typeof fields.fn === 'string') found.push(fields.fn)
+    if (fields.kind === 'symbol' && typeof fields.name === 'string') found.push(fields.name)
+    Object.values(fields).forEach(walk)
+  }
+  walk(expr)
+  return found
+}
+
+/** Where a family puts its values: the block's functions and constants, and which member it is. */
+interface FamilyMember {
+  functions: Map<string, PlotFunction>
+  constants: Map<string, Expr>
+  tag: string
+  /** The constant that has the member's value, for a derivative by the family's name. */
+  symbol: string
+  /** Only the functions by cases are copied: when renaming a function's own variable, whose cases are its own text. */
+  onlyCases?: boolean
+}
+
+/**
+ * An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too, but not where
+ * an integral binds `name` as its own variable. With `member`, a function or a constant of the block that uses `name`
+ * is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by the member's
+ * constant.
+ */
+export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember, bound = false): Expr {
+  const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
+  const at = (each: Expr): Expr => substitute(each, name, by, member)
+  /** The same, keeping where the name is bound here. */
+  const here = (each: Expr): Expr => substitute(each, name, by, member, bound)
+  /** A function whose own variable is `name`, with that variable renamed: it is its own, but what else it uses is not. */
+  const unshadowed = (source: PlotFunction): PlotFunction => {
+    if (source.cases || source.variable !== name) return source
+    const variable = `${name}#arg`
+    const renaming = member && { ...member, tag: `${member.tag}arg`, onlyCases: true }
+    return { ...source, variable, body: substitute(source.body, name, { kind: 'symbol', name: variable }, renaming) }
+  }
+  /** Whether a function or a constant of the block uses `name`, itself or through the others it uses. */
+  const uses = (symbol: string, seen: Set<string>): boolean => {
+    if (!member || seen.has(symbol)) return false
+    seen.add(symbol)
+    const found = member.functions.get(symbol)
+    const source = found && unshadowed(found)
+    const constant = member.constants.get(symbol)
+    if (!source && !constant) return false
+    const parts = !source ? [constant!] : source.cases ? source.cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]) : [source.body]
+    return parts.some((part) => symbolsWith(part, member.functions).includes(name) || callsIn(part).some((other) => uses(other, seen)))
+  }
+  /** A copy of a function or a constant of the block with `by` in it, when it uses `name`. */
+  const copied = (symbol: string): string => {
+    if (!member || !uses(symbol, new Set())) return symbol
+    const found = member.functions.get(symbol)
+    if (member.onlyCases && !found?.cases) return symbol
+    // Cases are text of where they are written: inside an integral by the name, the name in them is its variable.
+    const inline = found?.cases !== undefined && bound
+    const copy = inline ? `${own(symbol)}~bound` : own(symbol)
+    const source = found && unshadowed(found)
+    if (source && !member.functions.has(copy)) {
+      // Set first, so that a function that calls itself ends.
+      member.functions.set(copy, source)
+      member.functions.set(
+        copy,
+        source.cases
+          ? { ...source, cases: source.cases.map((piece) => ({ value: here(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(here) } })) }
+          : { ...source, body: at(source.body) }
+      )
+    }
+    const constant = member.constants.get(symbol)
+    if (!source && constant && !member.constants.has(copy)) {
+      member.constants.set(copy, constant)
+      member.constants.set(copy, at(constant))
+    }
+    return copy
+  }
+  const walk = (e: Expr): Expr => {
+    switch (e.kind) {
+      case 'symbol':
+        // Where an integral binds the name, it is that integral's own; what else is used still takes the value.
+        if (e.name === name) return bound ? e : by
+        return { ...e, name: copied(e.name) }
+      case 'add':
+      case 'subtract':
+      case 'divide':
+      case 'multiply':
+        return { ...e, left: walk(e.left), right: walk(e.right) }
+      case 'power':
+        return { ...e, base: walk(e.base), exponent: walk(e.exponent) }
+      case 'negate':
+      case 'factorial':
+        return { ...e, operand: walk(e.operand) }
+      case 'call':
+        return { ...e, argument: walk(e.argument) }
+      case 'apply':
+        return { ...e, fn: copied(e.fn), argument: walk(e.argument) }
+      case 'root':
+        return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
+      case 'derivative': {
+        if (bound || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
+        // By the name, when a symbol takes its place: by that symbol.
+        if (by.kind === 'symbol') return { ...e, of: walk(e.of), by }
+        // When a number takes it, by the member's constant, which has that number; the functions it calls are
+        // copied apart from those with the number, which do not vary with it.
+        if (!member) return { ...e, of: walk(e.of) }
+        const variable: Expr = { kind: 'symbol', name: member.symbol }
+        return { ...e, of: substitute(e.of, name, variable, { ...member, tag: `${member.tag}d` }), by: variable }
+      }
+      case 'integral': {
+        const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
+        const integrand = binds ? substitute(e.integrand, name, by, member, true) : walk(e.integrand)
+        return { ...e, integrand, lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
+      }
+      default:
+        return e
+    }
+  }
+  return walk(expr)
+}
+
+/** An item with `by` for `name` in all its math: the `tag`-th of a family. */
+function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember): Item {
+  const at = (e: Expr): Expr => substitute(e, name, by, member)
+  const restrict = (range: Range | undefined): Range | undefined => range && { ...range, from: at(range.from), to: at(range.to) }
+  switch (item.kind) {
+    case 'graph':
+      return { ...item, expr: at(item.expr), restrict: restrict(item.restrict) }
+    case 'curve':
+      return { ...item, x: at(item.x), y: at(item.y), restrict: restrict(item.restrict) }
+    case 'implicit':
+    case 'complex':
+      return { ...item, expr: at(item.expr) }
+    case 'flow':
+      return { ...item, rates: [at(item.rates[0]), at(item.rates[1])] }
+    case 'region':
+      return { ...item, conditions: item.conditions.map((condition) => ({ ...condition, sides: condition.sides.map(at) })) }
+    case 'area':
+      // Its variable is its own, as in \int_0^c c \, dc.
+      return { ...item, integrand: item.variable === name ? substitute(item.integrand, name, by, member, true) : at(item.integrand), lower: at(item.lower), upper: at(item.upper) }
+    default:
+      return { ...item, x: at(item.x), y: at(item.y) }
+  }
+}
+
 export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
   const spec: PlotSpec = { items: [], params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
@@ -499,6 +738,13 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       open = opened(withoutComment(lines[index]))
       lines[next] = ''
     }
+  }
+  // `\color{…}` before a line, replaced by spaces, so that where the sliders' values are stays the same.
+  const lineColors = new Map<number, string>()
+  for (let index = 0; index < lines.length; index++) {
+    const { line, color } = takeColor(lines[index])
+    lines[index] = line
+    if (color) lineColors.set(index, color)
   }
   // What each line shows in the legend: the cases as written, not the symbols that stand for them.
   const shown = lines.map((line) => withoutComment(line).trim())
@@ -523,7 +769,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   for (const line of lines) {
     const [main] = pieces(withoutComment(line))
     const definition = main && definitionOf(main.text)
-    if (definition) functionNames.add(definition.name)
+    if (definition) for (const name of [definition.name, `${definition.name} '`, `${definition.name} ' '`]) functionNames.add(name)
     if (main && COMPLEX_PLANE.test(main.text)) complexPlane = true
   }
 
@@ -574,6 +820,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       if (definition) {
         const body = parseExpr(definition.body, functionNames)
         spec.functions.set(definition.name, { variable: definition.variable, body })
+        // f' and f'', worked out numerically.
+        const by: Expr = { kind: 'symbol', name: definition.variable }
+        spec.functions.set(`${definition.name} '`, { variable: definition.variable, body: { kind: 'derivative', of: body, by, order: 1 } })
+        spec.functions.set(`${definition.name} ' '`, { variable: definition.variable, body: { kind: 'derivative', of: body, by, order: 2 } })
         pending.push({ line, latex: shown[line], main, rest })
         return
       }
@@ -632,11 +882,48 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     }
   }
 
+  /** The symbol of the line's family, as c in `y = x + c, c \in \{1, 2\}`: it needs no value of its own. */
+  let lineAllowed: ReadonlySet<string> = new Set()
   const unknownIn = (expr: Expr, allowed: ReadonlySet<string>): string[] =>
-    freeIn(expr).filter((symbol) => !values.has(symbol) && !allowed.has(symbol))
+    freeIn(expr).filter((symbol) => !values.has(symbol) && !allowed.has(symbol) && !lineAllowed.has(symbol))
+  const families = new Map<number, { name: string; values: Expr[] }>()
+  const styles = new Map<number, Style>()
+  /** The options of each line, as written: what the legend leaves out. */
+  const optionTexts = new Map<number, string[]>()
 
-  for (const { line, latex, main, rest } of pending) {
+  for (const { line, latex, main, rest: written } of pending) {
     try {
+      // Options after commas, as `\text{dashed}`, and a family, as `c \in \{1, 2\}`; the rest are conditions.
+      const style: Style = {}
+      const color = lineColors.get(line)
+      if (color) style.color = color
+      const rest: Piece[] = []
+      lineAllowed = new Set()
+      for (const piece of written) {
+        const option = OPTION.exec(piece.text)
+        const known = option ? OPTIONS[option[1].toLowerCase()] : undefined
+        if (known) {
+          Object.assign(style, known)
+          optionTexts.set(line, [...(optionTexts.get(line) ?? []), piece.text])
+          continue
+        }
+        const family = readFamily(piece.text, functionNames)
+        if (family) {
+          families.set(line, family)
+          lineAllowed = new Set([family.name])
+          continue
+        }
+        rest.push(piece)
+      }
+      // A value of the family the block does not know, as q in `c \in \{1, q\}`: said, with its slider to add.
+      const family = families.get(line)
+      const unknownValues = family ? [...new Set(family.values.flatMap((value) => unknownIn(value, new Set()).filter((symbol) => symbol !== family.name)))] : []
+      if (unknownValues.length > 0) {
+        problem(line, { kind: 'unknown', symbols: unknownValues })
+        families.delete(line)
+        continue
+      }
+      if (Object.keys(style).length > 0) styles.set(line, style)
       const restriction = (): Range | undefined => {
         if (rest.length === 0) return undefined
         if (rest.length > 1) throw new ParseError('restriction', rest[1].text)
@@ -748,6 +1035,17 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         }
         continue
       }
+      // `\int_0^2 x^2\, dx`: the area under the graph.
+      if (!assignment && /^\s*\\int(?![a-zA-Z])/.test(main.text)) {
+        const expr = parseExpr(main.text, functionNames)
+        if (expr.kind === 'integral' && expr.lower && expr.upper && expr.over.length === 1 && expr.over[0].kind === 'symbol') {
+          const variable = expr.over[0].name
+          const unknown = [...new Set([...unknownIn(expr.integrand, new Set([variable])), ...unknownIn(expr.lower, new Set()), ...unknownIn(expr.upper, new Set())])]
+          if (unknown.length > 0) problem(line, { kind: 'unknown', symbols: unknown })
+          else spec.items.push({ kind: 'area', line, latex, integrand: expr.integrand, variable, lower: expr.lower, upper: expr.upper })
+          continue
+        }
+      }
       // `y > x^2`, `0 \le y \le x`: a region, with what follows the comma as more conditions.
       const condition = assignment ? null : readCondition(main.text, functionNames)
       if (condition && condition.relations.every((relation) => relation !== '=' && relation !== '!=')) {
@@ -828,6 +1126,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       fail(line, error)
     }
   }
+  // A family's symbol is its line's alone, not the equations' below.
+  lineAllowed = new Set()
   if (system) {
     const allowed = new Set([...system.variables, 't'])
     const unknown = [...new Set(system.rates.flatMap((rate) => unknownIn(rate, allowed)))]
@@ -842,6 +1142,35 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       spec.items.unshift({ kind: 'flow', line: rates[0].line, latex: rates.map((each) => each.latex).join(',\\quad '), variables: system.variables, rates: system.rates })
     }
   }
+  // A family is one item for each of its values; how each line is drawn.
+  spec.items = spec.items.flatMap((item) => {
+    const family = families.get(item.line)
+    const style = styles.get(item.line)
+    const options = optionTexts.get(item.line) ?? []
+    // The legend shows what is drawn, not how: without `\text{dashed}` and the like.
+    const latex = options.reduce((text, option) => text.replace(new RegExp(`\\s*,\\s*(?:\\\\[,;:!]|\\\\quad|\\\\qquad|~|\\s)*${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), ''), item.latex).trim()
+    const styled = style ? { ...item, latex, look: style } : item
+    if (!family) return [styled]
+    // Each member's value is a constant of its own, by a name no function or integral of the block can take for its
+    // own variable; a derivative by the family's name is one by it.
+    return family.values.map((value, k) => {
+      const tag = `${item.line}.${k}`
+      const own = `${family.name}#${tag}`
+      spec.constants.set(own, value)
+      // A number as written, as 1/3 in x^{1/3}, whose odd root of a negative number is real; else the constant.
+      const by: Expr = freeIn(value).length === 0 ? value : { kind: 'symbol', name: own }
+      return substituteItem(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
+    })
+  })
+  // A point whose coordinates are sliders can be dragged.
+  const sliders = new Set(spec.params.map((param) => param.name))
+  spec.items = spec.items.map((item) => {
+    if (item.kind !== 'point') return item
+    const drag: { x?: string; y?: string } = {}
+    if (item.x.kind === 'symbol' && sliders.has(item.x.name)) drag.x = item.x.name
+    if (item.y.kind === 'symbol' && sliders.has(item.y.name)) drag.y = item.y.name
+    return drag.x || drag.y ? { ...item, drag } : item
+  })
   // What reads but cannot be worked out, as an integral without limits.
   spec.items = spec.items.filter((item) => {
     if (item.kind === 'complex') return true

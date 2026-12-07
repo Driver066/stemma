@@ -15,6 +15,8 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 | `\ddot\theta = -\sin\theta` | a phase portrait, with a path through each point |
 | `y > x^2` | a region, shaded; dashed where its edge is not part of it |
 | `y = \begin{cases} x^2 & x < 0 \\ 2x & x \ge 0 \end{cases}` | a function by cases |
+| `y = x^2 + c, \quad c \in \{0, 1, 2\}` | one curve for each value |
+| `\int_0^2 x^2 \, dx` | the area under the graph, with its value |
 
 `%` starts a comment. A line that cannot be read or drawn is named in red below the picture, with what it lacks; the other lines are still drawn.
 
@@ -41,6 +43,15 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 3. Press ▶ beside a slider to sweep the parameter through its range; press again to stop.
 4. When a symbol has no value, an "Add a slider for k" button shows beside the red text: it adds `k = 1`.
 5. A symbol the note gave a value earlier, as `$g = 9.8$`, takes that value and gets no slider; the values taken are listed under the picture. Which earlier values count is set in Settings > Math > Checking > Values to use (this section, or the whole file).
+
+## Families, tangents and styles
+
+- `y = f'(a)(x - a) + f(a)` is the tangent of a function `f(x) = …` of the block; `f''` works too.
+- `\color{red}` before a line colors it; `\text{dashed}`, `\text{dotted}`, `\text{thick}`, `\text{thin}` after a comma change how it is drawn; `\text{coordinates}` after a point writes them beside it.
+- A point whose coordinates are sliders, as `A = (a, b)`, can be dragged.
+
+3. In [[Plotting sample]], under Families, tangents and areas, drag the point T along the sine: the tangent, the area and its value follow, and `a` is written into the block when you let go.
+4. Drag A in the last plot of that section, then change `\text{dotted}` to `\text{dashed}`.
 
 ## Phase portraits
 
