@@ -31,10 +31,27 @@ export interface ServerHost {
   exited(language: ServerLanguage, crashed: boolean): void
 }
 
-const servers = new Map<ServerLanguage, Server>()
-let host: ServerHost | null = null
-/** Counts stops, so that a start that was still looking for its program when servers stopped does not go on. */
-let generation = 0
+/**
+ * The servers of one window, for its open folder. Each window has its own,
+ * since windows can show different folders.
+ */
+interface Group {
+  servers: Map<ServerLanguage, Server>
+  host: ServerHost | null
+  /** Counts stops, so that a start that was still looking for its program when servers stopped does not go on. */
+  generation: number
+}
+
+const groups = new Map<number, Group>()
+
+function groupOf(owner: number): Group {
+  let group = groups.get(owner)
+  if (!group) {
+    group = { servers: new Map(), host: null, generation: 0 }
+    groups.set(owner, group)
+  }
+  return group
+}
 
 /** How a server is started, or why it cannot be. */
 async function command(
@@ -74,27 +91,32 @@ export async function findServer(language: ServerLanguage): Promise<string | nul
   return language === 'python' ? 'pyright' : how.file
 }
 
-/** Starts the server for `language` in the open folder, unless it runs already. */
-export async function startServer(language: ServerLanguage, next: ServerHost): Promise<ServerStatus> {
-  if (host && host.root !== next.root) stopServers()
-  host = next
+/**
+ * Starts the server for `language` in the folder of the window `owner`,
+ * unless it runs already.
+ */
+export async function startServer(owner: number, language: ServerLanguage, next: ServerHost): Promise<ServerStatus> {
+  const group = groupOf(owner)
+  if (group.host && group.host.root !== next.root) stopServers(owner)
+  group.host = next
+  const { servers } = group
   if (servers.has(language)) return { available: true }
-  const started = generation
+  const started = group.generation
   const how = await command(language)
-  if (started !== generation) throw new Error('The language servers were stopped while this one started.')
+  if (started !== group.generation) throw new Error('The language servers were stopped while this one started.')
   if ('missing' in how) return { available: false, missing: how.missing }
   if (servers.has(language)) return { available: true }
 
   const child = spawn(how.file, how.args, { cwd: next.root, env: how.env, stdio: 'pipe' })
   const server: Server = { child, pending: Buffer.alloc(0) }
   servers.set(language, server)
-  child.stdout.on('data', (chunk: Buffer) => receive(language, server, chunk))
+  child.stdout.on('data', (chunk: Buffer) => receive(group, language, server, chunk))
   child.stderr.on('data', () => undefined)
   const ended = (): void => {
     if (servers.get(language) !== server) return
     servers.delete(language)
     child.kill()
-    host?.exited(language, true)
+    group.host?.exited(language, true)
   }
   child.on('exit', ended)
   child.on('error', ended)
@@ -104,7 +126,7 @@ export async function startServer(language: ServerLanguage, next: ServerHost): P
 }
 
 /** Reads whole messages, each after a `Content-Length` header, out of what the server wrote. */
-function receive(language: ServerLanguage, server: Server, chunk: Buffer): void {
+function receive(group: Group, language: ServerLanguage, server: Server, chunk: Buffer): void {
   server.pending = Buffer.concat([server.pending, chunk])
   for (;;) {
     const headerEnd = server.pending.indexOf('\r\n\r\n')
@@ -119,7 +141,7 @@ function receive(language: ServerLanguage, server: Server, chunk: Buffer): void 
     if (server.pending.length < start + length) return
     const body = server.pending.subarray(start, start + length).toString('utf8')
     server.pending = server.pending.subarray(start + length)
-    handle(language, server, body)
+    handle(group, language, server, body)
   }
 }
 
@@ -131,7 +153,7 @@ function write(server: Server, message: unknown): void {
 }
 
 /** Answers what a server asks of the editor about its settings; passes on the rest. */
-function handle(language: ServerLanguage, server: Server, body: string): void {
+function handle(group: Group, language: ServerLanguage, server: Server, body: string): void {
   let message: { id?: unknown; method?: unknown; params?: unknown }
   try {
     message = JSON.parse(body) as typeof message
@@ -139,20 +161,25 @@ function handle(language: ServerLanguage, server: Server, body: string): void {
     return
   }
   if (message.id !== undefined && typeof message.method === 'string') {
-    const answer = answerRequest(language, message.method, message.params)
+    const answer = answerRequest(group.host, language, message.method, message.params)
     if (answer !== undefined) {
       void answer.then((result) => write(server, { jsonrpc: '2.0', id: message.id, result }))
       return
     }
   }
-  host?.send(language, body)
+  group.host?.send(language, body)
 }
 
-function answerRequest(language: ServerLanguage, method: string, params: unknown): Promise<unknown> | undefined {
+function answerRequest(
+  host: ServerHost | null,
+  language: ServerLanguage,
+  method: string,
+  params: unknown
+): Promise<unknown> | undefined {
   switch (method) {
     case 'workspace/configuration': {
       const items = (params as { items?: { section?: string }[] } | undefined)?.items ?? []
-      return Promise.all(items.map((item) => configuration(language, item.section ?? '')))
+      return Promise.all(items.map((item) => configuration(host, language, item.section ?? '')))
     }
     case 'client/registerCapability':
     case 'client/unregisterCapability':
@@ -164,7 +191,7 @@ function answerRequest(language: ServerLanguage, method: string, params: unknown
 }
 
 /** The settings pyright asks for: the Python that runs code, so that its libraries are found. */
-async function configuration(language: ServerLanguage, section: string): Promise<unknown> {
+async function configuration(host: ServerHost | null, language: ServerLanguage, section: string): Promise<unknown> {
   if (language !== 'python' || !host) return null
   const analysis = {
     autoSearchPaths: true,
@@ -182,10 +209,15 @@ async function configuration(language: ServerLanguage, section: string): Promise
   return null
 }
 
-/** Passes a message from the page to a server. The editor's first message says what it can do. */
-export function sendToServer(language: ServerLanguage, body: string): void {
-  const server = servers.get(language)
-  if (!server) return
+/**
+ * Passes a message from the page of the window `owner` to its server. The
+ * editor's first message says what it can do.
+ */
+export function sendToServer(owner: number, language: ServerLanguage, body: string): void {
+  const group = groups.get(owner)
+  const server = group?.servers.get(language)
+  if (!group || !server) return
+  const { host } = group
   let message: {
     method?: unknown
     params?: {
@@ -285,16 +317,33 @@ export function fallbackFlags(flags: string, defaultStandard = '-std=c++17'): st
   return wanted.some((flag) => flag.startsWith('-std=')) ? wanted : [defaultStandard, ...wanted]
 }
 
-export function stopServers(): void {
-  generation++
-  for (const language of [...servers.keys()]) stopServer(language)
+/** Ends the servers of the window `owner`, or of every window. */
+export function stopServers(owner?: number): void {
+  for (const [id, group] of [...groups]) {
+    if (owner !== undefined && id !== owner) continue
+    group.generation++
+    for (const language of [...group.servers.keys()]) endServer(group, language)
+  }
 }
 
-/** Ends the server for a language, so that it starts afresh the next time, with new settings. */
+/** Forgets the servers of a window that has closed, ending them first. */
+export function forgetServers(owner: number): void {
+  stopServers(owner)
+  groups.delete(owner)
+}
+
+/**
+ * Ends the server for a language in every window, so that it starts afresh
+ * the next time, with new settings.
+ */
 export function stopServer(language: ServerLanguage): void {
-  const server = servers.get(language)
+  for (const group of groups.values()) endServer(group, language)
+}
+
+function endServer(group: Group, language: ServerLanguage): void {
+  const server = group.servers.get(language)
   if (!server) return
-  servers.delete(language)
+  group.servers.delete(language)
   server.child.kill()
-  host?.exited(language, false)
+  group.host?.exited(language, false)
 }

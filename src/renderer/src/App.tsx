@@ -23,6 +23,7 @@ import type { FileTreeHandle } from './components/FileTree'
 import { SidebarResizer, useSidebarWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
+import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
@@ -413,6 +414,27 @@ export function App() {
     [switchFolder]
   )
   const openSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.openSandbox()), [switchFolder])
+  /** Opens a recent folder here, or in a window of its own, which leaves this one as it is. */
+  const openRecent = useCallback(
+    (path: string, newWindow = false) => {
+      if (newWindow) {
+        void window.stemma.workspace.openRecent(path, true).catch((error: unknown) => {
+          setNotice(t('sandbox.failed', { error: describeError(error) }))
+        })
+        return Promise.resolve()
+      }
+      return switchFolder(async () => (await window.stemma.workspace.openRecent(path)) ?? undefined)
+    },
+    [switchFolder]
+  )
+
+  // The menu's list of recent folders opens one in this window.
+  useEffect(() => window.stemma.workspace.onOpenRequest((path) => void openRecent(path)), [openRecent])
+
+  // The window's own title, which the system's window lists show.
+  useEffect(() => {
+    document.title = workspace ? `${workspace.name} — Stemma` : 'Stemma'
+  }, [workspace])
   const leaveSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.leaveSandbox()), [switchFolder])
 
   useEffect(() => {
@@ -726,6 +748,7 @@ export function App() {
           >
             {t('welcome.openSandbox')}
           </button>
+          <RecentFolders onOpen={(path, newWindow) => void openRecent(path, newWindow)} />
         </main>
       )}
       {workspace && (

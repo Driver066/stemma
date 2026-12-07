@@ -19,7 +19,7 @@ import type { Settings } from '../shared/settings'
  */
 
 export interface BrowserHost {
-  /** The app's window, whose page shows the browser's tabs. */
+  /** The app's window in front, whose page shows new tabs. */
   window(): BrowserWindow | null
   settings(): Settings
   t(): Translate
@@ -39,9 +39,33 @@ function unpackedFolder(): string {
   return path.join(extensionsFolder(), '_unpacked')
 }
 
+/** Sends to the page of the window in front. */
 function send(channel: string, ...args: unknown[]): void {
   const window = host.window()
   if (window && !window.webContents.isDestroyed()) window.webContents.send(channel, ...args)
+}
+
+/**
+ * Sends to the app's page that shows the tab `contents`, which may be in
+ * any window; to the window in front if the tab has no such page.
+ */
+function sendFor(contents: WebContents | null | undefined, channel: string, ...args: unknown[]): void {
+  const page = contents && !contents.isDestroyed() ? contents.hostWebContents : null
+  if (page && !page.isDestroyed()) page.send(channel, ...args)
+  else send(channel, ...args)
+}
+
+/** Sends to the pages of every window, for what all their tabs share. */
+function broadcast(channel: string, ...args: unknown[]): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.webContents.isDestroyed()) window.webContents.send(channel, ...args)
+  }
+}
+
+/** The window whose page shows the tab `contents`, or else the one in front. */
+function windowOf(contents: WebContents): BrowserWindow | null {
+  const page = contents.hostWebContents
+  return (page && !page.isDestroyed() ? BrowserWindow.fromWebContents(page) : null) ?? host.window()
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +118,7 @@ function tabContents(id: unknown): WebContents | null {
 /** The menu of a page in a tab: navigation, links, editing, and the extensions' items. */
 function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams): void {
   const t = host.t()
-  const window = host.window()
+  const window = windowOf(contents)
   if (!window) return
   const template: MenuItemConstructorOptions[] = []
   const separate = (): void => {
@@ -103,7 +127,7 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
   if (params.linkURL) {
     const link = params.linkURL
     template.push(
-      { label: t('browser.openLinkInNewTab'), click: () => send(BROWSER_IPC.open, link, null) },
+      { label: t('browser.openLinkInNewTab'), click: () => sendFor(contents, BROWSER_IPC.open, link, null) },
       { label: t('browser.openInSystemBrowser'), click: () => void openExternal(link) },
       { label: t('browser.copyLink'), click: () => clipboard.writeText(link) }
     )
@@ -112,7 +136,7 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
     separate()
     const source = params.srcURL
     template.push(
-      { label: t('browser.openImageInNewTab'), click: () => send(BROWSER_IPC.open, source, null) },
+      { label: t('browser.openImageInNewTab'), click: () => sendFor(contents, BROWSER_IPC.open, source, null) },
       { label: t('browser.copyImage'), click: () => contents.copyImageAt(params.x, params.y) },
       { label: t('browser.saveImage'), click: () => contents.downloadURL(source) }
     )
@@ -173,7 +197,7 @@ export function browserKey(input: Pick<Electron.Input, 'type' | 'key' | 'control
 function watchPage(contents: WebContents): void {
   // A link that opens a new window opens a tab instead.
   contents.setWindowOpenHandler(({ url }) => {
-    if (isBrowsable(url)) send(BROWSER_IPC.open, url, null)
+    if (isBrowsable(url)) sendFor(contents, BROWSER_IPC.open, url, null)
     return { action: 'deny' }
   })
   if (contents.getType() !== 'webview') return
@@ -182,20 +206,20 @@ function watchPage(contents: WebContents): void {
     const key = browserKey(input)
     if (!key) return
     event.preventDefault()
-    send(BROWSER_IPC.key, contents.id, key)
+    sendFor(contents, BROWSER_IPC.key, contents.id, key)
   })
   // A new page starts with no ads blocked.
   contents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
       blockedCounts.set(contents.id, 0)
-      send(BROWSER_IPC.blocked, contents.id, 0)
+      sendFor(contents, BROWSER_IPC.blocked, contents.id, 0)
     }
   })
   contents.once('destroyed', () => blockedCounts.delete(contents.id))
   // The page's <webview> element does not know its history, so it is told.
   const tellHistory = (): void => {
     const history = contents.navigationHistory
-    send(BROWSER_IPC.history, contents.id, history.canGoBack(), history.canGoForward())
+    sendFor(contents, BROWSER_IPC.history, contents.id, history.canGoBack(), history.canGoForward())
   }
   contents.on('did-navigate', tellHistory)
   contents.on('did-navigate-in-page', tellHistory)
@@ -237,7 +261,7 @@ const blockedTimers = new Map<number, ReturnType<typeof setTimeout>>()
 
 function setAdBlockStatus(status: AdBlockStatus): void {
   adBlockStatus = status
-  send(BROWSER_IPC.adBlockChanged, status)
+  broadcast(BROWSER_IPC.adBlockChanged, status)
 }
 
 function engineFile(): string {
@@ -284,7 +308,7 @@ function countBlocked(request: { tabId: number }): void {
     id,
     setTimeout(() => {
       blockedTimers.delete(id)
-      send(BROWSER_IPC.blocked, id, blockedCounts.get(id) ?? 0)
+      sendFor(webContents.fromId(id), BROWSER_IPC.blocked, id, blockedCounts.get(id) ?? 0)
     }, 250)
   )
 }
@@ -369,7 +393,7 @@ function listExtensions(): BrowserExtension[] {
 }
 
 function extensionsChanged(): void {
-  send(BROWSER_IPC.extensionsChanged, listExtensions())
+  broadcast(BROWSER_IPC.extensionsChanged, listExtensions())
 }
 
 /** Starts an extension's service worker, which Electron does not start by itself. */
@@ -509,16 +533,16 @@ export function setUpBrowser(browserHost: BrowserHost): void {
     session: browserSession,
     async createTab(details) {
       const contents = await openTab(details.url ?? homePage(host.settings().browserHomePage, host.settings().browserSearchEngine))
-      const window = host.window()
+      const window = windowOf(contents)
       if (!window) throw new Error('No window')
       return [contents, window]
     },
     removeTab(contents) {
-      send(BROWSER_IPC.close, contents.id)
+      sendFor(contents, BROWSER_IPC.close, contents.id)
     },
     selectTab(contents) {
       // An extension asked for this tab.
-      if (!followingPage) send(BROWSER_IPC.focus, contents.id)
+      if (!followingPage) sendFor(contents, BROWSER_IPC.focus, contents.id)
     },
     async createWindow(details) {
       const urls = typeof details.url === 'string' ? [details.url] : (details.url ?? [])
@@ -562,9 +586,10 @@ export function opensInBrowser(url: string): boolean {
   return host.settings().browserOpenLinks && /^https?:\/\//i.test(url)
 }
 
-/** Opens a web link in a new tab of the browser. */
-export function openInBrowser(url: string): void {
-  send(BROWSER_IPC.open, url, null)
+/** Opens a web link in a new tab of the browser, in the window `window`, or else the one in front. */
+export function openInBrowser(url: string, window?: BrowserWindow): void {
+  if (window && !window.webContents.isDestroyed()) window.webContents.send(BROWSER_IPC.open, url, null)
+  else send(BROWSER_IPC.open, url, null)
 }
 
 function registerBrowserIpc(): void {

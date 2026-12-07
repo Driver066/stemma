@@ -60,6 +60,20 @@ export interface WorkspaceInfo {
   startFile?: string
 }
 
+/** A folder in the list of recent ones. */
+export interface RecentFolder {
+  /** Its absolute path. */
+  path: string
+  /** Its name, as the list shows it. */
+  name: string
+  /** Its path as the list shows it, with the home folder as ~. */
+  display: string
+  /** True if another window shows it, which then comes to the front instead. */
+  openElsewhere?: boolean
+  /** True if it is the folder of the window that asked. */
+  current?: boolean
+}
+
 export interface DirEntry {
   name: string
   /** Path relative to the workspace root, with forward slashes. */
@@ -218,7 +232,32 @@ export interface StemmaApi {
      * before it, or for none.
      */
     leaveSandbox(): Promise<WorkspaceInfo | null>
+    /** The folders opened lately that are still there, the latest first. */
+    recent(): Promise<RecentFolder[]>
+    /**
+     * Opens a folder of the list of recent ones in this window. Resolves to
+     * null when nothing changes here: when another window shows the folder,
+     * which comes to the front instead, or with `newWindow`, which opens it
+     * in a window of its own.
+     */
+    openRecent(path: string, newWindow?: boolean): Promise<WorkspaceInfo | null>
+    /** Takes a folder off the list of recent ones; null empties the list. */
+    forgetRecent(path: string | null): Promise<void>
+    /** Opens a new window on the welcome page. */
+    newWindow(): Promise<void>
+    /** Calls `listener` when the list of recent folders changes. */
+    onRecentChange(listener: () => void): () => void
+    /**
+     * Calls `listener` when the menus ask this window to open a folder, which
+     * it does once its documents are saved, with `openRecent`.
+     */
+    onOpenRequest(listener: (path: string) => void): () => void
   }
+  /**
+   * The id of this page, which tells its window apart. The addresses of the
+   * folder's files carry it, as the windows show different folders.
+   */
+  pageId: number
   fs: {
     list(dir: string): Promise<DirEntry[]>
     read(path: string): Promise<FileContent>
@@ -474,7 +513,17 @@ export const FILE_SCHEME = 'stemma-file'
 /** The address of a workspace file for the page, such as for an `<img>`. */
 export function workspaceFileUrl(relPath: string, version = 0): string {
   const encoded = relPath.split('/').map(encodeURIComponent).join('/')
-  return `${FILE_SCHEME}://workspace/${encoded}${version ? `?v=${version}` : ''}`
+  return `${FILE_SCHEME}://${workspaceHost()}/${encoded}${version ? `?v=${version}` : ''}`
+}
+
+/**
+ * The host of the addresses of the folder's files: `workspace-<page id>`,
+ * since each window shows a folder of its own, or plain `workspace`, the
+ * folder of the window in front, where the page has no id, as in tests.
+ */
+function workspaceHost(): string {
+  const id = (globalThis as { stemma?: { pageId?: unknown } }).stemma?.pageId
+  return typeof id === 'number' ? `workspace-${id}` : 'workspace'
 }
 
 export const IPC = {
@@ -486,6 +535,13 @@ export const IPC = {
   workspacePick: 'workspace:pick',
   workspaceSandbox: 'workspace:sandbox',
   workspaceLeaveSandbox: 'workspace:leave-sandbox',
+  workspaceRecent: 'workspace:recent',
+  workspaceOpenRecent: 'workspace:open-recent',
+  workspaceForgetRecent: 'workspace:forget-recent',
+  workspaceNewWindow: 'workspace:new-window',
+  workspaceRecentChanged: 'workspace:recent-changed',
+  workspaceOpenRequest: 'workspace:open-request',
+  pageId: 'app:page-id',
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',

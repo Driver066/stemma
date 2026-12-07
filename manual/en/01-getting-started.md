@@ -9,6 +9,9 @@ Stemma is an editor for math, physics and programming homework: notes are Markdo
 
 Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.
 
+- Recent folders: File > Open Recent lists them, and so does the welcome page while no folder is open; click one to open it. On a Mac, right-click Stemma in the Dock to open one in a new window. A folder that is gone is taken off the list when you click it; hover over a row and click its × to take it off, or empty the list with File > Open Recent > Clear Recently Opened.
+- Several windows: File > New Window (Cmd/Ctrl+Shift+N) opens another window, and each window opens a folder of its own, such as math homework in one and physics notes in another. On the welcome page, Cmd/Ctrl-click a recent folder, or click the window icon at its right, to open it in a new window. A folder opens in one window only: if another window shows it already, that window comes to the front. The windows open when you quit open again at the next start.
+
 - An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
