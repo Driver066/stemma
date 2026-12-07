@@ -19,8 +19,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # The end-to-end tests run one at a time and keep growing: on macOS the job
     # takes 12 to 29 minutes, depending on the runner, so 30 cut off runs that
-    # were passing. Raise this again if successful runs come near it.
-    timeout-minutes: 45
+    # were passing. 60 leaves room for more tests; if successful runs come near
+    # it, split the tests over several jobs rather than wait longer.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
