@@ -5,38 +5,46 @@ import { EditorView, keymap, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
-import { findMarkdownLinks, findWikiLinks, isImage, isNote, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
+import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { previewRange } from '../../../shared/notePreview'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fileOpens, openPath } from '../fileOps'
 import { t } from '../i18n'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
+import { notebookDraw, pdfPageDraw, previewMessage } from '../links/filePreviews'
+import type { Draw } from '../links/filePreviews'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { getSettings } from '../settings'
+import { describeError } from '../errors'
 import { calloutLook, defaultTitle } from './callouts'
 import { applyChange, Followers, mirrored, replaceText } from './docSync'
+import { fileKind } from './languages'
+import type { FileKind } from './languages'
 import { detectLineBreak } from './lineBreaks'
 import { notePath } from './notePath'
 import { footnoteField, goToDefinition } from './obsidianMarkup'
 import { showOnly } from './previewEditor'
 import { isReading, readingField, setReading } from './reading'
-import { documentAt, registerDocument } from './registry'
+import { documentAt, documentText, registerDocument } from './registry'
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
 
 /**
  * A preview of what a link leads to, shown in a small floating box while
  * the mouse is over the link: the note (or the section or block the link
- * names), a picture, or the text of a footnote. By default it shows while
+ * names), a picture, a structure, a page of a PDF, the cells of a notebook,
+ * a code file (or the function or lines the link names), or the text of a
+ * footnote. By default it shows while
  * Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; the settings can
  * make it show on hover alone, or never. A click on its title follows the
  * link.
  *
- * A note or footnote shows in an editor, as it looks in live preview. A
- * click in it starts editing at that place, as in Obsidian: the box then
+ * A note or footnote shows in an editor, as it looks in live preview, and a
+ * code file as it looks in its tab. A click in it starts editing at that place, as in Obsidian: the box then
  * stays until a click elsewhere or Escape, and what is typed is saved to
  * the note, or made in the note's tab if it is open. Links in a preview
  * have previews of their own, which open as another box on top, and so on.
@@ -58,9 +66,10 @@ const HIDE_DELAY = 300
 /** Edits in a preview are saved this long after the last keystroke, as in a tab. */
 const AUTOSAVE_DELAY_MS = 1200
 
-/** A part of a note to show in an editor. */
+/** A part of a note, or of a code file, to show in an editor. */
 interface NotePart {
   path: string
+  kind: FileKind
   /** The note as it is on disk, if no editor has it open. */
   disk: { text: string; mtimeMs: number } | null
   /** The part to show of the note's text, or null if the note has no such part. */
@@ -70,16 +79,19 @@ interface NotePart {
 
 interface Preview {
   title: string
-  /** The body: a note in an editor, or HTML that renderNote made, or a message. */
+  /** The body: a note in an editor, HTML such as renderNote makes, a message, or a drawing. */
   note?: NotePart
   html?: string
+  draw?: Draw
+  /** A wider box, for a page or code. */
+  wide?: boolean
   open: (() => void) | null
 }
 
 const escape = (text: string): string =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] as string)
 
-const message = (text: string): string => `<p class="link-preview-note">${escape(text)}</p>`
+const message = previewMessage
 
 function render(text: string, path: string): string {
   return renderNote(text, { notePath: path, files: workspaceFiles(), calloutLook, calloutTitle: defaultTitle, translate: t })
@@ -87,13 +99,14 @@ function render(text: string, path: string): string {
 
 // ---------------------------------------------------------------- Editor
 
-let editorFactory: (() => Promise<Extension>) | null = null
+let editorFactory: ((kind: FileKind, path: string) => Promise<Extension>) | null = null
 
 /**
- * Sets how the editor in a preview is made: the extensions of a note's
- * editor. The note's editor sets it, so that this file need not know it.
+ * Sets how the editor in a preview is made: the extensions of the editor
+ * of a note, or of the code file at `path` of `kind`. The editor tab sets it, so that
+ * this file need not know it.
  */
-export function setPreviewEditor(factory: () => Promise<Extension>): void {
+export function setPreviewEditor(factory: (kind: FileKind, path: string) => Promise<Extension>): void {
   editorFactory = factory
 }
 
@@ -103,11 +116,12 @@ function followable(path: string): OpenDocument | null {
   return document?.follow && document.mirror ? document : null
 }
 
-/** A part of the note at `path`, from its open editor or from disk. */
+/** A part of the note or code file at `path`, from its open editor or from disk. */
 async function notePart(path: string, range: NotePart['range']): Promise<NotePart | null> {
   if (!editorFactory) return null
+  const kind = fileKind(path)
   const [extensions, disk] = await Promise.all([
-    editorFactory(),
+    editorFactory(kind, path),
     followable(path)
       ? null
       : window.stemma.fs.read(path).then(
@@ -115,22 +129,59 @@ async function notePart(path: string, range: NotePart['range']): Promise<NotePar
           () => null
         )
   ])
-  return { path, disk, range, extensions }
+  return { path, kind, disk, range, extensions }
 }
 
 // --------------------------------------------------------------- Previews
 
 async function filePreview(path: string | null, target: string, subpath: string | null, open: () => void): Promise<Preview> {
-  const shown = subpath ? `${target} › ${subpath.replace(/^#+/, '')}` : target
+  const part = subpath?.replace(/^#+/, '') || null
+  const shown = part ? `${target} › ${part}` : target
   if (path === null) return { title: shown || target, html: message(t('preview.missing')), open }
   const name = splitExtension(baseName(path)).stem
-  const title = subpath ? `${name} › ${subpath.replace(/^#+/, '')}` : name
-  if (isImage(path)) {
-    return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
+  const title = part ? `${name} › ${part}` : name
+  // Files other than notes are named with their extension: geometry.py, not geometry.
+  const fileTitle = part ? `${baseName(path)} › ${part}` : baseName(path)
+  switch (previewKind(path)) {
+    case 'note': {
+      const note = await notePart(path, (text) => previewRange(text, subpath))
+      return note ? { title, note, open } : { title, html: message(t('preview.notFound')), open }
+    }
+    case 'image':
+      return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
+    case 'structure':
+      return { title: baseName(path), html: `<img class="structure-picture" data-structure-file="${escape(path)}" alt="">`, open }
+    case 'pdf': {
+      const page = pdfPage(subpath)
+      const pageTitle = subpath ? `${baseName(path)} › ${t('preview.page', { page: String(page) })}` : baseName(path)
+      return { title: pageTitle, draw: pdfPageDraw(path, page), wide: true, open }
+    }
+    case 'notebook': {
+      const text = await readText(path)
+      if (text === null) return { title: fileTitle, html: message(t('preview.missing')), open }
+      try {
+        const cells = (JSON.parse(text) as { cells?: unknown[] }).cells?.length ?? 0
+        const cell = notebookCell(text, subpath, cells)
+        if (cell === null) return { title: fileTitle, html: message(t('preview.notInFile', { part: part ?? '' })), open }
+        return { title: fileTitle, draw: notebookDraw(path, text, cell), wide: true, open }
+      } catch (error) {
+        return { title: fileTitle, html: message(t('preview.cannotShow', { error: describeError(error) })), open }
+      }
+    }
+    case 'code': {
+      const note = await notePart(path, (text) => codeRange(path, text, subpath))
+      // The message shows if the file has no such part.
+      const html = message(t('preview.notInFile', { part: part ?? '' }))
+      return note ? { title: fileTitle, note, html, wide: true, open } : { title: fileTitle, html, open }
+    }
+    case 'other':
+      return { title: baseName(path), html: message(t('preview.file')), open }
   }
-  if (!isNote(path)) return { title: baseName(path), html: message(t('preview.file')), open }
-  const note = await notePart(path, (text) => previewRange(text, subpath))
-  return note ? { title, note, open } : { title, html: message(t('preview.notFound')), open }
+}
+
+/** The text of a file, from its open editor or from disk; null if it cannot be read. */
+async function readText(path: string): Promise<string | null> {
+  return documentText(path) ?? window.stemma.fs.read(path).then((file) => file.content, () => null)
 }
 
 function decoded(text: string): string {
@@ -227,7 +278,7 @@ class PreviewBox {
   editing = false
   /** The saver of the note, if the box saves it itself because no tab has it open. */
   private saver: DocumentSaver | null = null
-  /** Stops following the note, or stops saving it. */
+  /** Stops following the note, or stops saving it, or takes away what was drawn. */
   private finish: () => void = () => undefined
 
   constructor(
@@ -239,7 +290,7 @@ class PreviewBox {
     preview: Preview
   ) {
     const box = document.createElement('div')
-    box.className = 'link-preview'
+    box.className = preview.wide ? 'link-preview link-preview-wide' : 'link-preview'
     box.setAttribute('role', 'tooltip')
     const title = document.createElement(preview.open ? 'button' : 'div')
     title.className = 'link-preview-title'
@@ -265,6 +316,16 @@ class PreviewBox {
     })
     this.element = box
     if (preview.note && this.showNote(body, preview.note)) return
+    if (preview.draw) {
+      const draw = preview.draw
+      body.classList.add('link-preview-drawn')
+      // Once the box is on the page, so that the body has its width.
+      queueMicrotask(() => {
+        if (!box.isConnected) return
+        this.finish = draw(body, () => this.place())
+      })
+      return
+    }
     body.innerHTML = preview.html ?? message(t('preview.notFound'))
     void fillStructures(body, fileVersion)
     // Pictures change the box's size once they load.
@@ -448,17 +509,28 @@ class PreviewBox {
     this.element.append(line)
   }
 
-  /** Below the link, or above it if there is more room there. */
+  /**
+   * Below the link, or above it if there is more room there; no taller
+   * than the room on that side, so that a tall page or notebook scrolls
+   * inside the box rather than past the window.
+   */
   place(): void {
     const box = this.element
     const anchor = this.anchor
     if (!anchor.isConnected || !box.isConnected) return
     const rect = anchor.getBoundingClientRect()
     const margin = 8
+    const gap = 4
+    box.style.maxHeight = ''
     const width = box.offsetWidth
-    const height = box.offsetHeight
-    const below = window.innerHeight - rect.bottom
-    const top = below >= height + margin || below >= rect.top ? rect.bottom + 4 : rect.top - height - 4
+    const natural = box.offsetHeight
+    const below = window.innerHeight - rect.bottom - gap - margin
+    const above = rect.top - gap - margin
+    const down = below >= natural || below >= above
+    const room = Math.max(down ? below : above, 120)
+    const height = Math.min(natural, room)
+    if (natural > room) box.style.maxHeight = `${room}px`
+    const top = down ? rect.bottom + gap : rect.top - gap - height
     const left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin)
     box.style.top = `${Math.max(margin, top)}px`
     box.style.left = `${Math.max(margin, left)}px`

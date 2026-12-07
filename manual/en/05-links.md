@@ -25,6 +25,18 @@ Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it l
 - Links in a preview can be previewed too, one over the other.
 - Footnote numbers preview the same way.
 
+A link to a file that is not a note previews the file itself:
+
+| Link to | The preview shows |
+| --- | --- |
+| A PDF | A page. `[[slides.pdf#page=3]]` is page 3, and without `#page`, page 1; a click on the title opens the PDF at that page |
+| A structure file (.cdxml, .cdx, .mol, .ket and others) | The structure, drawn |
+| A code file (.py, .c, .cpp, .tex, .txt, .json and others) | The code, colored and with line numbers; a click edits it there. `[[hw.py#area]]` shows only the function `area` (a method is `Class.method`), and `[[hw.py#L10-L20]]` only lines 10 to 20; the title opens the file there |
+| A Jupyter notebook | The cells and their outputs, plots too. `#cell=3` shows only the third cell, and `#name` the cell that defines that function |
+| A picture | The picture |
+
+Other files, such as archives and videos, show only their name; the title opens them.
+
 ## Web links
 
 `[text](https://...)` and addresses written out show as links. In Live Preview a click opens them; in the other modes Cmd/Ctrl+click. They open in the built-in [browser](17-browser.md), or in the system's browser if Open web links in Stemma is off under Settings > Browser.

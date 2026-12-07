@@ -33,18 +33,28 @@ describe('Python functions', () => {
         signature: 'def kinetic(m: float, v: float = 0) -> float',
         doc: 'Kinetic energy $E = \\frac{1}{2} m v^2$.\n\nArgs:\n    m: mass',
         line: 4,
+        span: { first: 3, last: 12 },
         language: 'python'
       },
-      { name: 'square', qualifiedName: 'kinetic.square', signature: 'def square(x)', doc: '', line: 11, language: 'python' },
+      {
+        name: 'square',
+        qualifiedName: 'kinetic.square',
+        signature: 'def square(x)',
+        doc: '',
+        line: 11,
+        span: { first: 11, last: 11 },
+        language: 'python'
+      },
       {
         name: 'fall',
         qualifiedName: 'Body.fall',
         signature: 'async def fall(self, *args, **kw)',
         doc: 'Falls \\\\n.',
         line: 15,
+        span: { first: 15, last: 16 },
         language: 'python'
       },
-      { name: 'main', qualifiedName: 'main', signature: 'def main()', doc: '', line: 19, language: 'python' }
+      { name: 'main', qualifiedName: 'main', signature: 'def main()', doc: '', line: 19, span: { first: 19, last: 19 }, language: 'python' }
     ])
   })
 
@@ -89,10 +99,19 @@ describe('C and C++ functions', () => {
         signature: 'static inline int add(int a, int b)',
         doc: 'Adds two numbers.\n@param a the first',
         line: 6,
+        span: { first: 6, last: 7 },
         language: 'c'
       },
-      { name: 'name', qualifiedName: 'name', signature: 'char *name(void)', doc: '', line: 12, language: 'c' },
-      { name: 'pick', qualifiedName: 'pick', signature: 'int (*pick(void))(int)', doc: 'Points to a function.', line: 14, language: 'c' }
+      { name: 'name', qualifiedName: 'name', signature: 'char *name(void)', doc: '', line: 12, span: { first: 12, last: 12 }, language: 'c' },
+      {
+        name: 'pick',
+        qualifiedName: 'pick',
+        signature: 'int (*pick(void))(int)',
+        doc: 'Points to a function.',
+        line: 14,
+        span: { first: 14, last: 14 },
+        language: 'c'
+      }
     ])
   })
 

@@ -17,6 +17,18 @@ In live preview, click a link to follow it; in the other modes, Cmd/Ctrl+click.
 > 3. Rename [[Newton's laws]] in the file tree (right-click > Rename), then come back: the links here have followed.
 > 4. With a Chinese input method, `【【` becomes `[[` and `】】` steps out of the link.
 
+## Previews of other files
+
+Links can lead to more than notes. Rest the mouse on the links below (holding Cmd/Ctrl, or with previews on hover) and the preview shows the file itself:
+
+- A page of a PDF: [[sample.pdf#page=2]]. `#page=N` previews page N, and a click on the title opens the PDF at that page; without it, page 1: [[sample.pdf]]
+- A structure file, drawn: [[Caffeine.cdxml]], [[Aspirin.mol]]
+- A code file, colored and with line numbers: [[geometry.py]]
+  - `#name` shows only that function: [[geometry.py#triangle_area]], and methods too: [[geometry.py#Polygon.area]]
+  - `#L5-L20` shows only those lines: [[geometry.py#L1-L4]]
+  - As with notes, a click in the preview edits the code there, and it is saved; the title opens the file at the function
+- A Jupyter notebook, its cells and their outputs (plots too): [[sample.ipynb]]; `#cell=3` shows only the third cell: [[sample.ipynb#cell=3]], and `#name` the cell that defines that function
+
 ## Pictures
 
 `![[picture name]]` shows a picture in the note:

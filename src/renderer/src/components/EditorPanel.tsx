@@ -146,13 +146,14 @@ function kindExtensions(
   ]
 }
 
-// The editor in a link preview is a note's editor without its tab: no title,
-// line numbers or running of code blocks, and always in live preview.
-setPreviewEditor(async () => {
-  const language = await languageSupport('markdown')
+// The editor in a link preview is the editor of a tab without the tab: no
+// title or running of code, and a note always in live preview, without
+// line numbers.
+setPreviewEditor(async (kind, path) => {
+  const language = await languageSupport(kind, path)
   const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
   const noRun = { note: [], file: [], tex: [] }
-  return [baseExtensions(), kindExtensions('markdown', language, mode, [], noRun, true)]
+  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true)]
 })
 
 /** The title shown above a note: its file name without the extension. */
