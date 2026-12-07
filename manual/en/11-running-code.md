@@ -30,6 +30,7 @@ While a Python or C++ file is in front, the menu bar has a Python or C++ menu (c
 
 - Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.
 - C and C++ need clangd (on a Mac it comes with the Xcode command line tools: `xcode-select --install`).
+- Suggestions are found by the starts of the words of a name (`ke` finds `kinetic_energy`, `lsp` finds `linspace`); the one picked last after the same letters comes first. The highlighted one's signature and documentation show beside the list. Enter or Tab takes it, even while a newer list is still being worked out.
 - Without a language server, built-in names, keywords and the file's own names are completed.
 - Turn off Suggest completions while typing under Settings > Editor if you do not want them.
 
