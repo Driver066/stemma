@@ -267,5 +267,14 @@ describe('what review found', () => {
     const block = 'a = 1\nf(a) = \\begin{cases} a^2 & a < 0 \\\\ a & \\text{otherwise} \\end{cases}\ny = f(x), \\quad a \\in \\{1, 2\\}'
     expect(graphAt(block, -3).slice(-2)).toEqual([9, 9])
   })
+
+  it('keeps an integral’s variable of a family’s name in cases inside it', () => {
+    const cases = '\\begin{cases} a & a \\ge 0 \\\\ 0 & \\text{otherwise} \\end{cases}'
+    const [one, two] = graphAt(`y = \\int_0^x ${cases} \\, da, \\quad a \\in \\{1, 2\\}`, 3)
+    expect(one).toBeCloseTo(4.5)
+    expect(two).toBeCloseTo(4.5)
+    const area = readPlot(`\\int_0^1 ${cases} \\, da, \\quad a \\in \\{1, 2\\}`)
+    expect(buildScene(area).legend[0].latex).toContain('\\approx 0.5')
+  })
 })
 

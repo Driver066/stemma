@@ -609,6 +609,8 @@ interface FamilyMember {
 export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember, bound = false): Expr {
   const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
   const at = (each: Expr): Expr => substitute(each, name, by, member)
+  /** The same, keeping where the name is bound here. */
+  const here = (each: Expr): Expr => substitute(each, name, by, member, bound)
   /** A function whose own variable is `name`, with that variable renamed: it is its own, but what else it uses is not. */
   const unshadowed = (source: PlotFunction): PlotFunction => {
     if (source.cases || source.variable !== name) return source
@@ -632,7 +634,9 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
     if (!member || !uses(symbol, new Set())) return symbol
     const found = member.functions.get(symbol)
     if (member.onlyCases && !found?.cases) return symbol
-    const copy = own(symbol)
+    // Cases are text of where they are written: inside an integral by the name, the name in them is its variable.
+    const inline = found?.cases !== undefined && bound
+    const copy = inline ? `${own(symbol)}~bound` : own(symbol)
     const source = found && unshadowed(found)
     if (source && !member.functions.has(copy)) {
       // Set first, so that a function that calls itself ends.
@@ -640,7 +644,7 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
       member.functions.set(
         copy,
         source.cases
-          ? { ...source, cases: source.cases.map((piece) => ({ value: at(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(at) } })) }
+          ? { ...source, cases: source.cases.map((piece) => ({ value: here(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(here) } })) }
           : { ...source, body: at(source.body) }
       )
     }
