@@ -389,7 +389,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
           const item = entry.item as Extract<Item, { kind: 'graph' }>
           return item.restrict ? rangeFromExprs(spec, item.restrict, env) : null
         })
-        if (parts.every((part) => part !== null)) {
+        if (parts.length > 0 && parts.every((part) => part !== null)) {
           xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
         }
         if (!box.empty) xs = graphs.length === 0 ? padded([box.x0, box.x1], 0.1) : [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]

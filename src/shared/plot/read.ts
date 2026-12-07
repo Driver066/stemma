@@ -659,14 +659,9 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
       case 'root':
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative': {
-        if (!member || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
-        // In place of a variable, as that of a derivative around this one: by that variable.
-        if (by.kind === 'symbol') return { ...e, of: walk(e.of), by }
-        // By the family's own name: taken by a variable that stands for this member's value. The functions it
-        // calls are copied apart from those with the value itself, which do not vary with that variable.
-        const variable: Expr = { kind: 'symbol', name: own(name) }
-        member.constants.set(own(name), by)
-        return { ...e, of: substitute(e.of, name, variable, { ...member, tag: `${member.tag}d` }), by: variable }
+        // By the name, when a symbol takes its place, as a member's own one: by that symbol.
+        if (e.by.kind === 'symbol' && e.by.name === name && by.kind === 'symbol') return { ...e, of: walk(e.of), by }
+        return { ...e, of: walk(e.of) }
       }
       case 'integral': {
         const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
@@ -696,7 +691,8 @@ function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember
     case 'region':
       return { ...item, conditions: item.conditions.map((condition) => ({ ...condition, sides: condition.sides.map(at) })) }
     case 'area':
-      return { ...item, integrand: at(item.integrand), lower: at(item.lower), upper: at(item.upper) }
+      // Its variable is its own, as in \int_0^c c \, dc.
+      return { ...item, integrand: item.variable === name ? item.integrand : at(item.integrand), lower: at(item.lower), upper: at(item.upper) }
     default:
       return { ...item, x: at(item.x), y: at(item.y) }
   }
@@ -1129,7 +1125,15 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     // The legend shows what is drawn, not how: without `\text{dashed}` and the like.
     const latex = options.reduce((text, option) => text.replace(new RegExp(`\\s*,\\s*(?:\\\\[,;:!]|\\\\quad|\\\\qquad|~|\\s)*${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), ''), item.latex).trim()
     const styled = style ? { ...item, latex, look: style } : item
-    return family ? family.values.map((value, k) => substituteItem(styled, family.name, value, { functions: spec.functions, constants: spec.constants, tag: `${item.line}.${k}` })) : [styled]
+    if (!family) return [styled]
+    // Each member's value is a constant of its own, by a name no function or integral of the block can take for its
+    // own variable; a derivative by the family's name is one by it.
+    return family.values.map((value, k) => {
+      const tag = `${item.line}.${k}`
+      const own = `${family.name}#${tag}`
+      spec.constants.set(own, value)
+      return substituteItem(styled, family.name, { kind: 'symbol', name: own }, { functions: spec.functions, constants: spec.constants, tag })
+    })
   })
   // A point whose coordinates are sliders can be dragged.
   const sliders = new Set(spec.params.map((param) => param.name))

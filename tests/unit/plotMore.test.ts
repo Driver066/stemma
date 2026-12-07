@@ -216,5 +216,27 @@ describe('what review found', () => {
     const spec = readPlot('\\dot x = a x\n\\dot v = -v\ny = x + a, \\quad a \\in \\{1, 2\\}')
     expect(spec.problems.map((each) => each.problem)).toEqual([{ kind: 'unknown', symbols: ['a'] }])
   })
+
+  it('leaves an area’s own variable alone in a family of the same name', () => {
+    const spec = readPlot('\\int_0^c c \\, dc, \\quad c \\in \\{1, 2\\}')
+    expect(spec.items.map((item) => item.kind === 'area' && item.integrand)).toEqual([
+      { kind: 'symbol', name: 'c' },
+      { kind: 'symbol', name: 'c' }
+    ])
+    // The legend gives the first member's.
+    expect(buildScene(spec).legend[0].latex).toContain('\\approx 0.5')
+  })
+
+  it('keeps a finite picture for an area whose bound has no value', () => {
+    const { view } = buildScene(readPlot('a = -1\n\\int_0^{\\sqrt a} x^2 \\, dx'))
+    expect([view.x0, view.x1, view.y0, view.y1].every(Number.isFinite)).toBe(true)
+  })
+
+  it('keeps a family’s value from being taken by a function’s own variable', () => {
+    expect(graphAt('b = 2\na = 1\nf(b) = a b\ny = f(x), \\quad a \\in \\{b, 3\\}', 3).slice(-2)).toEqual([6, 9])
+    const [two, three] = graphAt('b = 2\ny = \\int_0^1 c \\, db, \\quad c \\in \\{b, 3\\}', 0)
+    expect(two).toBeCloseTo(2)
+    expect(three).toBeCloseTo(3)
+  })
 })
 
