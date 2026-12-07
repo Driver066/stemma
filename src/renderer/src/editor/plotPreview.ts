@@ -434,8 +434,9 @@ class PlotWidget extends WidgetType {
     copy.className = 'cm-plot-copy'
     copy.textContent = t('plot.copyWolfram')
     copy.title = t('plot.copyWolframTitle')
-    copy.addEventListener('mousedown', (event) => {
-      event.preventDefault()
+    // Kept from taking the focus from the note on a press; the copy itself on click, which the keyboard gives too.
+    copy.addEventListener('mousedown', (event) => event.preventDefault())
+    copy.addEventListener('click', () => {
       void copyText(plotWolfram(spec, { scene: buildScene(spec) })).then(() => {
         copy.textContent = t('run.copied')
         setTimeout(() => (copy.textContent = t('plot.copyWolfram')), 1500)
@@ -447,10 +448,8 @@ class PlotWidget extends WidgetType {
       edit.type = 'button'
       edit.className = 'cm-plot-edit'
       edit.textContent = t('plot.edit')
-      edit.addEventListener('mousedown', (event) => {
-        event.preventDefault()
-        editAt(view, this.block)
-      })
+      edit.addEventListener('mousedown', (event) => event.preventDefault())
+      edit.addEventListener('click', () => editAt(view, this.block))
       actions.append(edit)
     }
     root.append(actions)

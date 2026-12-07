@@ -77,6 +77,23 @@ export function wolframName(name: string): string {
   return pick
 }
 
+/**
+ * Names Mathematica keeps for itself that a symbol of the block can come out as, as P_i does as Pi: given to no
+ * symbol, which is numbered instead (Pi$2). Single capitals are in PROTECTED.
+ */
+const BUILT_IN = new Set(
+  (
+    'Pi Re Im Arg Abs Log Exp Sin Cos Tan Sec Csc Cot Sinh Cosh Tanh Sqrt Surd Power Plus Times Max Min Mod Sum Det Tr Dot ' +
+    'Cross Norm Gamma Beta Zeta Erf Sign Floor Ceiling Round Plot Show Point Line Text Table Range Root List Map Set Join ' +
+    'First Last Rest Part Length Head Hold Do If For Which Not And Or Xor Equal Less Greater Solve Limit Series Integrate ' +
+    'Function Slot Out In Print Return Break Throw Catch Check Off On Get Put Save Dt ND NDSolve Cases Count Total Mean ' +
+    'Median Variance Normal Chop Clip Interval Disk Circle Arrow Style Red Blue Green Black White Gray Orange Purple Pink ' +
+    'Brown Cyan Magenta Yellow True False Null All None Automatic Infinity Degree Catalan Glaisher Khinchin EulerGamma ' +
+    'GoldenRatio Indeterminate Conjugate RealAbs Piecewise Manipulate With Module Block Evaluate Rationalize Element ' +
+    'Reals Integers Complexes Factorial Binomial Fibonacci Prime Mean Total Area Volume Det Inverse Transpose Eigenvalues'
+  ).split(' ')
+)
+
 /** The names given while one block is written, so that two symbols never share one. */
 let naming: { names: Map<string, string>; taken: Set<string> } | null = null
 
@@ -319,10 +336,19 @@ function directive(color: string, look: Style | undefined): string {
   return parts.length === 1 ? parts[0] : `Directive[${parts.join(', ')}]`
 }
 
-const round = (value: number): string => number(Number(value.toPrecision(4)))
+/**
+ * A bound of the view, with four digits of its span: 1000000 + \sin x keeps 999998.9 and 1000001, which four
+ * digits of the bound alone would make the same.
+ */
+const round = (value: number, span = Math.abs(value)): string => {
+  const scale = Math.max(Math.abs(value), span)
+  const digits = scale === 0 || span === 0 ? 4 : Math.min(15, 4 + Math.max(0, Math.ceil(Math.log10(scale / span))))
+  return number(Number(value.toPrecision(digits)))
+}
 
-/** A corner of the z-plane, as -2 - 2*I. */
-const corner = (re: number, im: number): string => `${round(re)} ${im < 0 ? '-' : '+'} ${round(Math.abs(im))}*I`
+/** A corner of the z-plane, as -2 - 2*I, with four digits of the spans of the view. */
+const corner = (re: number, im: number, spanRe: number, spanIm: number): string =>
+  `${round(re, spanRe)} ${im < 0 ? '-' : '+'} ${round(Math.abs(im), spanIm)}*I`
 
 /** Symbols an expression uses, other than those bound in it. */
 function uses(expr: Expr, spec: PlotSpec, out = new Set<string>(), depth = 0): Set<string> {
@@ -400,7 +426,7 @@ export interface WolframOptions {
 
 /** The block as Wolfram Language code; a line that cannot be written is left as a comment. */
 export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): string {
-  naming = { names: new Map(), taken: new Set() }
+  naming = { names: new Map(), taken: new Set(BUILT_IN) }
   if (options.suffix) {
     for (const name of spec.functions.keys()) {
       const own = plainWolframName(name) + options.suffix
@@ -425,10 +451,10 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   // Values from the note, fixed: put in by With around the whole, so that another cell giving the name
   // another value does not change this one's plots.
   const fixed = spec.fromNote.map(({ name, value }) => `${wolframName(name)} = ${number(value)}`)
-  // Functions that use nothing but their own variable and values from the note, defined once; the others, which
-  // use sliders or the variables of the calls they are made in, are written out where they are used.
+  // Functions that use nothing but their own variable, defined once; the others are written out where they are
+  // used. A slider, a value from the note or any other name in a function may be bound by a call or an integral
+  // it is made in, as the block works these out, so only there is it known what the name stands for.
   const defined = new Set<string>()
-  const formals = new Set([...spec.functions.values()].map((definition) => definition.variable))
   const complex = spec.items.some((item) => item.kind === 'complex')
   // i is the imaginary unit in a complex block, unless it is given a value. Powers are complex only in complex plots.
   const w: Writer = { instead: new Map(complex && !isValue('i', spec) ? [['i', 'I']] : []), defined, spec }
@@ -438,9 +464,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     if (complex || definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
     used.delete(definition.variable)
-    // A value from the note that some function takes as its variable may be bound by a call, as the block works
-    // calls out, so a function that uses it is written out too.
-    if ([...used].some((symbol) => !noted.has(symbol) || formals.has(symbol))) continue
+    if (used.size > 0) continue
     try {
       const body = write(definition.body, w)[0]
       top.push(`${wolframName(name)}[${wolframName(definition.variable)}_] := ${body};`)
@@ -479,7 +503,8 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
         // By the numbers instead.
       }
     }
-    return axis === 'x' ? `${round(view.x0)}, ${round(view.x1)}` : `${round(view.y0)}, ${round(view.y1)}`
+    const [w, h] = [view.x1 - view.x0, view.y1 - view.y0]
+    return axis === 'x' ? `${round(view.x0, w)}, ${round(view.x1, w)}` : `${round(view.y0, h)}, ${round(view.y1, h)}`
   }
   const across = (variable: string): string => `{${variable}, ${span(scene.horizontal, 'x')}}`
   const up = (variable: string): string => `{${variable}, ${span(scene.vertical, 'y')}}`
@@ -584,7 +609,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
           if (item.style === 'grid') throw new Unwritable()
           const [scoped, name] = scope([item.variable])
           const inner: Writer = { ...scoped, complex: true }
-          plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${name(item.variable)}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
+          plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${name(item.variable)}, ${corner(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0)}, ${corner(view.x1, view.y1, view.x1 - view.x0, view.y1 - view.y0)}}]`)
           break
         }
       }

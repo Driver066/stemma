@@ -148,7 +148,18 @@ describe('what review found', () => {
     const code = wl('g(u) = a u\nf(a) = g(a)\ny = f(x)', new Map([['a', 2]]))
     expect(code).not.toContain('g[u_]')
     expect(code).toContain('f[a_] := (a*u$arg /. u$arg -> a);')
-    expect(wl('g(u) = b u\ny = g(x)', new Map([['b', 2]]))).toContain('g[u_] := b*u;')
+    // Nor one that an integral may bind.
+    const integral = wl('g(u) = b u\ny = \\int_0^x g(b) \\, db', new Map([['b', 2]]))
+    expect(integral).not.toContain('g[u_]')
+    expect(integral).toContain('Integrate[(b$int*u$arg /. u$arg -> b$int), {b$int, 0, x}]')
+    expect(wl('g(u) = u^2\ny = g(x)')).toContain('g[u_] := u^2;')
+  })
+
+  it('keeps the bounds of a narrow view apart, and names apart from built-in ones', () => {
+    expect(wl('y = 1000000 + \\sin x')).toMatch(/PlotRange -> \{\{-10, 10\}, \{999998\.\d+, 1000001\.\d+\}\}/)
+    const code = wl('P_i = 2\ny = P_i x + \\pi')
+    expect(code).toContain('Pi$2*x + Pi')
+    expect(code).toContain('{{Pi$2, 2}')
   })
 
   it('keeps complex powers complex', () => {
