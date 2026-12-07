@@ -168,4 +168,9 @@ describe('what review found', () => {
     const [param] = spec.params
     expect(source.split('\n')[param.line].slice(param.valueFrom, param.valueTo)).toBe('1')
   })
+
+  it('puts the value of a family into the constants of the block that use it', () => {
+    expect(graphAt('a = 1\nb = 2a\ny = b x, \\quad a \\in \\{1, 2\\}', 3)).toEqual([6, 12])
+    expect(graphAt('a = 1\nb = 2a\nk = b + 1\ny = k x, \\quad a \\in \\{1, 2\\}', 1)).toEqual([3, 5])
+  })
 })

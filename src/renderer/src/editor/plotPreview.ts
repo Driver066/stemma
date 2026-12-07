@@ -249,12 +249,20 @@ class PlotWidget extends WidgetType {
     // Where the picture stays while a point is dragged, when it has no place of its own: fitting it to the point
     // as it moves would keep the point in the middle, away from the pointer.
     let held: Place | null = null
+    // The entries of the legend, written again when what they say changes, as an area's value with a slider.
+    let legendItems: HTMLElement[] = []
     const draw = (): void => {
       const fixed = place ?? held
       scene = buildScene(spec, fixed ? { values, view: fixed.view, height: fixed.height } : { values })
       figure.innerHTML = sceneSvg(scene)
       figure.append(pointer.element, readout, reset)
       pointer.redrawn()
+      scene.legend.forEach((entry, index) => {
+        const item = legendItems[index]
+        if (!item || item.dataset.latex === entry.latex) return
+        item.dataset.latex = entry.latex
+        item.innerHTML = tex(entry.latex)
+      })
     }
     draw()
 
@@ -415,6 +423,7 @@ class PlotWidget extends WidgetType {
     if (sliders) root.append(sliders.box)
     const notes = this.notes(view, spec, scene)
     if (notes) root.append(notes)
+    legendItems = notes ? [...notes.querySelectorAll<HTMLElement>('.cm-plot-legend-item')] : []
     if (!this.preview) {
       const edit = document.createElement('button')
       edit.type = 'button'
@@ -532,6 +541,7 @@ class PlotWidget extends WidgetType {
         const item = document.createElement('span')
         item.className = 'cm-plot-legend-item'
         item.style.setProperty('--plot-color', entry.color)
+        item.dataset.latex = entry.latex
         item.innerHTML = tex(entry.latex)
         legend.append(item)
       }

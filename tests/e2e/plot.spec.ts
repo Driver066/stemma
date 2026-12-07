@@ -225,3 +225,18 @@ test('keeps the picture still while a point is dragged in a plot that sets no ra
   await expect.poll(async () => (await centre())[0] - x0).toBeGreaterThan(45)
   await expect(plot.locator('.cm-plot-reset')).toBeVisible()
 })
+
+test('gives the value of an area anew while its slider moves', async () => {
+  await openNote('Plot\n\n```plot\nb = 1, \\quad 0 \\le b \\le 3\n\\int_0^b x^2 \\, dx\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const legend = plot.locator('.cm-plot-legend-item')
+  await expect(legend).toHaveCount(1)
+  await expect(legend).toContainText('0.33333')
+  // Only an input, as while the slider is held: the block is not written yet.
+  await plot.locator('input[type=range]').evaluate((input: HTMLInputElement) => {
+    input.value = '3'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(legend).toContainText('9')
+  await expect(legend).not.toContainText('0.33333')
+})

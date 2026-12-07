@@ -596,28 +596,30 @@ interface FamilyMember {
 
 /**
  * An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too, but not where
- * an integral binds `name` as its own variable. With `member`, a function of the block that uses `name`, by cases or
- * not, is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by a
+ * an integral binds `name` as its own variable. With `member`, a function or a constant of the block that uses `name`
+ * is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by a
  * variable of its own, which has the value `by`.
  */
 export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember): Expr {
   const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
   const at = (each: Expr): Expr => substitute(each, name, by, member)
-  /** Whether a function of the block uses `name`, itself or through the functions it calls. */
-  const uses = (fn: string, seen: Set<string>): boolean => {
-    const source = member?.functions.get(fn)
-    if (!member || !source || seen.has(fn)) return false
-    seen.add(fn)
-    if (!source.cases && source.variable === name) return false
-    const parts = source.cases ? source.cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]) : [source.body]
+  /** Whether a function or a constant of the block uses `name`, itself or through the others it uses. */
+  const uses = (symbol: string, seen: Set<string>): boolean => {
+    if (!member || seen.has(symbol)) return false
+    seen.add(symbol)
+    const source = member.functions.get(symbol)
+    const constant = member.constants.get(symbol)
+    if (!source && !constant) return false
+    if (source && !source.cases && source.variable === name) return false
+    const parts = !source ? [constant!] : source.cases ? source.cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]) : [source.body]
     return parts.some((part) => symbolsWith(part, member.functions).includes(name) || callsIn(part).some((other) => uses(other, seen)))
   }
-  /** A copy of a function of the block with `by` in it, when it uses `name`. */
-  const copied = (fn: string): string => {
-    const source = member?.functions.get(fn)
-    if (!member || !source || !uses(fn, new Set())) return fn
-    const copy = own(fn)
-    if (!member.functions.has(copy)) {
+  /** A copy of a function or a constant of the block with `by` in it, when it uses `name`. */
+  const copied = (symbol: string): string => {
+    if (!member || !uses(symbol, new Set())) return symbol
+    const copy = own(symbol)
+    const source = member.functions.get(symbol)
+    if (source && !member.functions.has(copy)) {
       // Set first, so that a function that calls itself ends.
       member.functions.set(copy, source)
       member.functions.set(
@@ -626,6 +628,11 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
           ? { ...source, cases: source.cases.map((piece) => ({ value: at(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(at) } })) }
           : { ...source, body: at(source.body) }
       )
+    }
+    const constant = member.constants.get(symbol)
+    if (!source && constant && !member.constants.has(copy)) {
+      member.constants.set(copy, constant)
+      member.constants.set(copy, at(constant))
     }
     return copy
   }
