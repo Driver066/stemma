@@ -111,6 +111,8 @@ test('opens the folders of its windows again at the next start', async () => {
   await pickNext(physics)
   await second.getByRole('button', { name: 'Open Folder…' }).click()
   await expect(second.getByRole('treeitem', { name: 'waves.md', exact: true })).toBeVisible()
+  // A window in the sandbox opens again on the folder it showed before.
+  await page.evaluate(() => window.stemma.workspace.openSandbox())
   await app.close()
 
   // Started without a folder named, as the app is outside tests.

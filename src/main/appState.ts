@@ -30,12 +30,12 @@ export function withoutRecent(list: readonly string[] | undefined, folder: strin
 }
 
 /**
- * What tells two paths of a folder apart: none of a trailing separator,
- * and, on macOS and Windows, whose disks ignore it, no case either.
+ * What tells two paths of a folder apart: not a trailing separator. Case
+ * does: a disk may tell `Notes` from `notes` even on macOS, and the system's
+ * folder picker gives a folder's own spelling.
  */
-export function folderKey(folder: string, platform: NodeJS.Platform = process.platform): string {
-  const trimmed = folder.length > 1 ? folder.replace(/[\\/]+$/, '') : folder
-  return platform === 'darwin' || platform === 'win32' ? trimmed.toLowerCase() : trimmed
+export function folderKey(folder: string): string {
+  return folder.length > 1 ? folder.replace(/[\\/]+$/, '') : folder
 }
 
 /** Reads and writes the state file. */

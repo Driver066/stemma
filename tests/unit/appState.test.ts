@@ -20,11 +20,12 @@ describe('recent folders', () => {
     expect(withoutRecent(undefined, '/a')).toEqual([])
   })
 
-  it('tells folders apart as the disk does', () => {
-    expect(folderKey('/Users/e/Notes/', 'darwin')).toBe(folderKey('/users/e/notes', 'darwin'))
-    expect(folderKey('/home/e/Notes', 'linux')).not.toBe(folderKey('/home/e/notes', 'linux'))
-    expect(folderKey('C:\\Notes\\', 'win32')).toBe('c:\\notes')
-    expect(folderKey('/', 'linux')).toBe('/')
+  it('tells folders apart by their path, case included, but not a trailing separator', () => {
+    expect(folderKey('/Users/e/Notes/')).toBe(folderKey('/Users/e/Notes'))
+    // A case-sensitive disk, on macOS too, can hold both.
+    expect(folderKey('/Volumes/Work/Notes')).not.toBe(folderKey('/Volumes/Work/notes'))
+    expect(folderKey('C:\\Notes\\')).toBe('C:\\Notes')
+    expect(folderKey('/')).toBe('/')
   })
 })
 

@@ -32,7 +32,7 @@ import {
   stopKernelsIn
 } from './kernels'
 import type { KernelEvent } from '../shared/kernel'
-import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, texToPdf, texToSource } from './latex'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, stopTexBuildsOf, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
@@ -268,7 +268,11 @@ function workspacesChanged(state: WindowState): void {
  */
 function rememberOpenWindows(): void {
   if (quitting || windows.size === 0) return
-  const open = [...windows.values()].flatMap((state) => (state.root && !isSandbox(state.root) ? [state.root] : []))
+  // A window in the sandbox opens again on the folder it showed before.
+  const open = [...windows.values()].flatMap((state) => {
+    const folder = state.root && isSandbox(state.root) ? state.beforeSandbox : state.root
+    return folder ? [folder] : []
+  })
   void stateStore().update((state) => ({ ...state, openWorkspaces: open }))
 }
 
@@ -341,8 +345,8 @@ async function openFolderIn(state: WindowState, folder: string): Promise<Workspa
     focusWindow(other)
     return null
   }
-  setWorkspace(state, folder)
   state.beforeSandbox = null
+  setWorkspace(state, folder)
   await rememberFolder(folder)
   return workspaceInfo(folder)
 }
@@ -512,8 +516,9 @@ function registerIpc(): void {
     const language = sandboxLanguage(locale)
     const root = await createSandbox(language, { source: SANDBOX_SOURCE })
     const before = state.root && !isSandbox(state.root) ? state.root : state.beforeSandbox
-    setWorkspace(state, root)
+    // Set first, so that the windows kept for the next start show it in place of the sandbox.
     state.beforeSandbox = before
+    setWorkspace(state, root)
     return { ...workspaceInfo(root), startFile: START_NOTE[language] }
   })
 
@@ -858,6 +863,7 @@ function registerIpc(): void {
     const root = requireWorkspace(sender)
     return {
       root,
+      owner: sender.id,
       settings,
       buildBase: path.join(app.getPath('userData'), 'latex-build'),
       resolve: (relPath) => localized(() => resolveInside(root, relPath)),
@@ -1726,6 +1732,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     killTerminalsOf(page)
     forgetServers(page)
     stopRunsOf(page)
+    stopTexBuildsOf(page)
     for (const session of state.kernels) stopKernel(session)
     state.stopWatching?.()
     state.stopWatching = null
