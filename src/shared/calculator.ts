@@ -1,0 +1,1190 @@
+import { fractionOf } from './formulas/calculate'
+
+/**
+ * The scientific calculator of the sidebar: reads what is typed as on a
+ * calculator, `2sin(30) + √2`, `5!`, `nCr(5, 2)`, `x = 3`, and works it out.
+ * Angles are in degrees or radians as the calculator is set; `30°` is in
+ * degrees whatever it is set to. `Ans` is the last result, and a line that
+ * starts with an operator, as `×2`, goes on from it.
+ */
+
+export type AngleUnit = 'deg' | 'rad'
+
+export type Node =
+  /** `text` is the number as typed. */
+  | { kind: 'number'; value: number; text: string }
+  | { kind: 'name'; name: string }
+  | { kind: 'negate'; operand: Node }
+  /** `implicit` when nothing was written between, as in `2π`. */
+  | { kind: 'binary'; op: '+' | '-' | '*' | '/' | '^' | 'mod'; left: Node; right: Node; implicit?: boolean }
+  | { kind: 'postfix'; op: '!' | '%' | '°'; operand: Node }
+  | { kind: 'call'; fn: string; args: Node[] }
+
+export type CalcErrorCode =
+  | 'empty'
+  | 'syntax'
+  | 'unknown'
+  | 'arguments'
+  | 'divide-by-zero'
+  | 'domain'
+  | 'overflow'
+  | 'not-integer'
+  | 'reserved'
+  | 'no-ans'
+
+export class CalcError extends Error {
+  constructor(
+    readonly code: CalcErrorCode,
+    /** What it is about: the name not known, the function, the text not understood. */
+    readonly detail = ''
+  ) {
+    super(detail ? `${code}: ${detail}` : code)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What it knows
+// ---------------------------------------------------------------------------
+
+interface FunctionInfo {
+  /** How many arguments it takes, at least and at most. */
+  arity: [number, number]
+  /** Takes an angle, or gives one, in the unit the calculator is set to. */
+  angle?: 'in' | 'out'
+}
+
+const FUNCTIONS: Record<string, FunctionInfo> = {
+  sin: { arity: [1, 1], angle: 'in' },
+  cos: { arity: [1, 1], angle: 'in' },
+  tan: { arity: [1, 1], angle: 'in' },
+  sec: { arity: [1, 1], angle: 'in' },
+  csc: { arity: [1, 1], angle: 'in' },
+  cot: { arity: [1, 1], angle: 'in' },
+  asin: { arity: [1, 1], angle: 'out' },
+  acos: { arity: [1, 1], angle: 'out' },
+  atan: { arity: [1, 1], angle: 'out' },
+  atan2: { arity: [2, 2], angle: 'out' },
+  sinh: { arity: [1, 1] },
+  cosh: { arity: [1, 1] },
+  tanh: { arity: [1, 1] },
+  asinh: { arity: [1, 1] },
+  acosh: { arity: [1, 1] },
+  atanh: { arity: [1, 1] },
+  ln: { arity: [1, 1] },
+  log: { arity: [1, 2] },
+  log2: { arity: [1, 1] },
+  log10: { arity: [1, 1] },
+  exp: { arity: [1, 1] },
+  sqrt: { arity: [1, 1] },
+  cbrt: { arity: [1, 1] },
+  root: { arity: [2, 2] },
+  abs: { arity: [1, 1] },
+  floor: { arity: [1, 1] },
+  ceil: { arity: [1, 1] },
+  round: { arity: [1, 2] },
+  sign: { arity: [1, 1] },
+  nCr: { arity: [2, 2] },
+  nPr: { arity: [2, 2] },
+  gcd: { arity: [2, 9] },
+  lcm: { arity: [2, 9] },
+  max: { arity: [1, 9] },
+  min: { arity: [1, 9] },
+  gamma: { arity: [1, 1] }
+}
+
+/** Other ways to write a function. */
+const FUNCTION_ALIASES: Record<string, string> = {
+  arcsin: 'asin',
+  arccos: 'acos',
+  arctan: 'atan',
+  arsinh: 'asinh',
+  arcosh: 'acosh',
+  artanh: 'atanh',
+  lg: 'log10',
+  '√': 'sqrt',
+  '∛': 'cbrt',
+  ncr: 'nCr',
+  npr: 'nPr'
+}
+
+export interface Constant {
+  name: string
+  value: number
+  /** As LaTeX. */
+  latex: string
+  /** Its unit in SI, as text; empty for a pure number. */
+  unit: string
+  /** Other names it can be typed as. */
+  aliases?: string[]
+  /** Pure numbers, as π, are exact in what they make; measured constants are not. */
+  math?: boolean
+}
+
+/** Constants it knows (CODATA 2022). A variable of the same name hides one. */
+export const CONSTANTS: readonly Constant[] = [
+  { name: 'π', value: Math.PI, latex: '\\pi', unit: '', aliases: ['pi'], math: true },
+  { name: 'e', value: Math.E, latex: 'e', unit: '', math: true },
+  { name: 'c', value: 299792458, latex: 'c', unit: 'm/s' },
+  { name: 'g', value: 9.80665, latex: 'g', unit: 'm/s²' },
+  { name: 'G', value: 6.6743e-11, latex: 'G', unit: 'N·m²/kg²' },
+  { name: 'h', value: 6.62607015e-34, latex: 'h', unit: 'J·s' },
+  { name: 'ħ', value: 1.054571817e-34, latex: '\\hbar', unit: 'J·s', aliases: ['hbar'] },
+  { name: 'q_e', value: 1.602176634e-19, latex: 'q_e', unit: 'C' },
+  { name: 'm_e', value: 9.1093837139e-31, latex: 'm_e', unit: 'kg' },
+  { name: 'm_p', value: 1.67262192595e-27, latex: 'm_p', unit: 'kg' },
+  { name: 'm_n', value: 1.67492750056e-27, latex: 'm_n', unit: 'kg' },
+  { name: 'm_u', value: 1.66053906892e-27, latex: 'm_u', unit: 'kg' },
+  { name: 'k_B', value: 1.380649e-23, latex: 'k_B', unit: 'J/K' },
+  { name: 'N_A', value: 6.02214076e23, latex: 'N_A', unit: '1/mol' },
+  { name: 'R', value: 8.314462618, latex: 'R', unit: 'J/(mol·K)' },
+  { name: 'F', value: 96485.33212, latex: 'F', unit: 'C/mol' },
+  { name: 'ε_0', value: 8.8541878188e-12, latex: '\\varepsilon_0', unit: 'F/m', aliases: ['eps0', 'ε0'] },
+  { name: 'μ_0', value: 1.25663706127e-6, latex: '\\mu_0', unit: 'N/A²', aliases: ['mu0', 'μ0'] },
+  { name: 'k_e', value: 8.9875517862e9, latex: 'k_e', unit: 'N·m²/C²' },
+  { name: 'a_0', value: 5.29177210544e-11, latex: 'a_0', unit: 'm' },
+  { name: 'σ_SB', value: 5.670374419e-8, latex: '\\sigma', unit: 'W/(m²·K⁴)', aliases: ['sigma_SB'] }
+]
+
+const CONSTANT_BY_NAME = new Map<string, Constant>()
+for (const constant of CONSTANTS) {
+  CONSTANT_BY_NAME.set(constant.name, constant)
+  for (const alias of constant.aliases ?? []) CONSTANT_BY_NAME.set(alias, constant)
+}
+
+export function constantNamed(name: string): Constant | undefined {
+  return CONSTANT_BY_NAME.get(name)
+}
+
+function functionNamed(name: string): string | undefined {
+  if (name in FUNCTIONS) return name
+  return FUNCTION_ALIASES[name]
+}
+
+const ANS = 'Ans'
+
+/** Names that cannot be given a value: functions, Ans, and π and e. */
+export function isReserved(name: string): boolean {
+  return functionNamed(name) !== undefined || name === ANS || name.toLowerCase() === 'ans' || constantNamed(name)?.math === true
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+type Token =
+  | { kind: 'number'; value: number; text: string }
+  | { kind: 'name'; text: string }
+  | { kind: 'op'; text: string }
+
+/** Letters a name is made of: Latin and Greek, and ħ. */
+const LETTER = /[A-Za-zͰ-Ͽħ]/
+const DIGIT = /[0-9]/
+
+/** The same operator, however it was typed. */
+const OPERATORS: Record<string, string> = {
+  '+': '+',
+  '-': '-',
+  '−': '-',
+  '–': '-',
+  '*': '*',
+  '×': '*',
+  '·': '*',
+  '⋅': '*',
+  '/': '/',
+  '÷': '/',
+  '^': '^',
+  '(': '(',
+  ')': ')',
+  '[': '(',
+  ']': ')',
+  ',': ',',
+  '，': ',',
+  '（': '(',
+  '）': ')',
+  '!': '!',
+  '%': '%',
+  '°': '°',
+  '|': '|',
+  '=': '=',
+  '²': '²',
+  '³': '³',
+  '√': '√',
+  '∛': '∛'
+}
+
+const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+
+export function tokenize(input: string): Token[] {
+  const tokens: Token[] = []
+  let at = 0
+  while (at < input.length) {
+    const char = input[at]
+    if (/\s/.test(char)) {
+      at++
+      continue
+    }
+    // `**` is a power, as in Python.
+    if (input.startsWith('**', at)) {
+      tokens.push({ kind: 'op', text: '^' })
+      at += 2
+      continue
+    }
+    if (input.startsWith(':=', at)) {
+      tokens.push({ kind: 'op', text: '=' })
+      at += 2
+      continue
+    }
+    if (DIGIT.test(char) || (char === '.' && DIGIT.test(input[at + 1] ?? ''))) {
+      const match = /^(\d*\.?\d*)(?:[eE]([+\-−]?\d+))?/.exec(input.slice(at))!
+      let text = match[0]
+      // `2e` is 2 times e, not a number cut short; `2E` likewise.
+      if (match[2] === undefined) text = match[1]
+      const value = Number(text.replace('−', '-'))
+      tokens.push({ kind: 'number', value, text })
+      at += text.length
+      continue
+    }
+    if (LETTER.test(char)) {
+      let end = at + 1
+      while (end < input.length && LETTER.test(input[end])) end++
+      const letters = input.slice(at, end)
+      const digits = /^\d+/.exec(input.slice(end))?.[0]
+      // A subscript: `k_B`, `m_e`, `ε_0`.
+      if (input[end] === '_' && /[A-Za-z0-9]/.test(input[end + 1] ?? '')) {
+        end++
+        while (end < input.length && /[A-Za-z0-9]/.test(input[end])) end++
+      } else if (digits && (functionNamed(letters + digits) || !functionNamed(letters))) {
+        // Digits after a name are part of it, as in `v0` and `log2`, but not after a function: `sin30`.
+        end += digits.length
+      }
+      tokens.push({ kind: 'name', text: input.slice(at, end) })
+      at = end
+      continue
+    }
+    const superscript = SUPERSCRIPT_DIGITS.indexOf(char)
+    if (superscript !== -1 && char !== '²' && char !== '³') {
+      // Other superscript digits, as `x⁴`, are a power.
+      let end = at
+      let digits = ''
+      while (end < input.length && SUPERSCRIPT_DIGITS.includes(input[end])) digits += SUPERSCRIPT_DIGITS.indexOf(input[end++])
+      tokens.push({ kind: 'op', text: '^' }, { kind: 'number', value: Number(digits), text: digits })
+      at = end
+      continue
+    }
+    const op = OPERATORS[char]
+    if (op) {
+      tokens.push({ kind: 'op', text: op })
+      at++
+      continue
+    }
+    throw new CalcError('syntax', char)
+  }
+  return tokens
+}
+
+/** What a name stands for, while reading. */
+interface Names {
+  isFunction(name: string): boolean
+  isValue(name: string): boolean
+}
+
+/**
+ * A name that is no function or value, read as several written together,
+ * as `πr` or `xy`, if it can be; the longest known one first.
+ */
+function splitName(text: string, names: Names): string[] | null {
+  if (text === '') return []
+  for (let end = text.length; end > 0; end--) {
+    const head = text.slice(0, end)
+    if (names.isFunction(head) || names.isValue(head)) {
+      const rest = splitName(text.slice(end), names)
+      if (rest) return [head, ...rest]
+    }
+  }
+  return null
+}
+
+function describe(token: Token | undefined): string {
+  return token?.text ?? ''
+}
+
+class Parser {
+  private at = 0
+  private tokens: Token[]
+  /** How many `|` are open: inside one, a `|` closes it rather than starting a product. */
+  private bars = 0
+
+  constructor(
+    tokens: Token[],
+    private readonly names: Names
+  ) {
+    // Names written together are split before reading.
+    this.tokens = tokens.flatMap((token) => {
+      if (token.kind !== 'name' || token.text === 'mod' || names.isFunction(token.text) || names.isValue(token.text)) return [token]
+      const parts = splitName(token.text, names)
+      if (!parts) throw new CalcError('unknown', token.text)
+      return parts.map((text): Token => ({ kind: 'name', text }))
+    })
+  }
+
+  private peek(): Token | undefined {
+    return this.tokens[this.at]
+  }
+
+  private isOp(text: string, token = this.peek()): boolean {
+    return token?.kind === 'op' && token.text === text
+  }
+
+  private take(): Token {
+    const token = this.tokens[this.at++]
+    if (!token) throw new CalcError('syntax')
+    return token
+  }
+
+  next(): Token | undefined {
+    return this.peek()
+  }
+
+  done(): boolean {
+    return this.at >= this.tokens.length
+  }
+
+  /** A closing bracket, which may be left out at the end. */
+  private close(): void {
+    if (this.done()) return
+    if (!this.isOp(')')) throw new CalcError('syntax', describe(this.peek()))
+    this.at++
+  }
+
+  expression(): Node {
+    let left = this.term()
+    for (;;) {
+      if (this.isOp('+') || this.isOp('-')) {
+        const op = this.take().text as '+' | '-'
+        left = { kind: 'binary', op, left, right: this.term() }
+      } else return left
+    }
+  }
+
+  /** Whether the next token begins a factor, as after `2` in `2π`. */
+  private startsFactor(): boolean {
+    const token = this.peek()
+    if (!token) return false
+    if (token.kind === 'number') return true
+    if (token.kind === 'name') return token.text !== 'mod'
+    return this.isOp('(') || this.isOp('√') || this.isOp('∛') || (this.isOp('|') && this.bars === 0)
+  }
+
+  private term(): Node {
+    let left = this.unary()
+    for (;;) {
+      if (this.isOp('*') || this.isOp('/')) {
+        const op = this.take().text as '*' | '/'
+        left = { kind: 'binary', op, left, right: this.unary() }
+      } else if (this.peek()?.kind === 'name' && (this.peek() as { text: string }).text === 'mod') {
+        this.at++
+        left = { kind: 'binary', op: 'mod', left, right: this.unary() }
+      } else if (this.startsFactor()) {
+        left = { kind: 'binary', op: '*', left, right: this.power(), implicit: true }
+      } else return left
+    }
+  }
+
+  private unary(): Node {
+    if (this.isOp('-')) {
+      this.at++
+      return { kind: 'negate', operand: this.unary() }
+    }
+    if (this.isOp('+')) {
+      this.at++
+      return this.unary()
+    }
+    return this.power()
+  }
+
+  private power(): Node {
+    const base = this.postfix()
+    if (this.isOp('^')) {
+      this.at++
+      // Right to left, and the exponent may be negative: 2^-1.
+      return { kind: 'binary', op: '^', left: base, right: this.unary() }
+    }
+    return base
+  }
+
+  private postfix(): Node {
+    let node = this.primary()
+    for (;;) {
+      if (this.isOp('!') || this.isOp('%') || this.isOp('°')) {
+        node = { kind: 'postfix', op: this.take().text as '!' | '%' | '°', operand: node }
+      } else if (this.isOp('²') || this.isOp('³')) {
+        const exponent = this.take().text === '²' ? 2 : 3
+        node = { kind: 'binary', op: '^', left: node, right: { kind: 'number', value: exponent, text: String(exponent) } }
+      } else return node
+    }
+  }
+
+  private arguments(fn: string): Node[] {
+    const args: Node[] = []
+    if (this.isOp(')')) {
+      this.at++
+      return args
+    }
+    for (;;) {
+      args.push(this.expression())
+      if (this.isOp(',')) {
+        this.at++
+        continue
+      }
+      this.close()
+      break
+    }
+    const [least, most] = FUNCTIONS[fn].arity
+    if (args.length < least || args.length > most) throw new CalcError('arguments', fn)
+    return args
+  }
+
+  private primary(): Node {
+    const token = this.take()
+    if (token.kind === 'number') {
+      if (Number.isNaN(token.value)) throw new CalcError('syntax', token.text)
+      return { kind: 'number', value: token.value, text: token.text }
+    }
+    if (token.kind === 'name') {
+      const fn = this.names.isFunction(token.text) ? functionNamed(token.text) : undefined
+      if (fn) {
+        if (this.isOp('(')) {
+          this.at++
+          return { kind: 'call', fn, args: this.arguments(fn) }
+        }
+        // `sin 30`, `sin²x` aside, as a calculator reads it: the function of what follows.
+        if (this.isOp('^') || this.isOp('²')) throw new CalcError('syntax', token.text)
+        if (FUNCTIONS[fn].arity[0] > 1) throw new CalcError('arguments', fn)
+        return { kind: 'call', fn, args: [this.unary()] }
+      }
+      return { kind: 'name', name: token.text }
+    }
+    if (token.text === '(') {
+      const inner = this.expression()
+      this.close()
+      return inner
+    }
+    if (token.text === '|') {
+      this.bars++
+      const inner = this.expression()
+      this.bars--
+      if (!this.done()) {
+        if (!this.isOp('|')) throw new CalcError('syntax', describe(this.peek()))
+        this.at++
+      }
+      return { kind: 'call', fn: 'abs', args: [inner] }
+    }
+    if (token.text === '√' || token.text === '∛') {
+      const fn = token.text === '√' ? 'sqrt' : 'cbrt'
+      if (this.isOp('(')) {
+        this.at++
+        return { kind: 'call', fn, args: this.arguments(fn) }
+      }
+      return { kind: 'call', fn, args: [this.unary()] }
+    }
+    throw new CalcError('syntax', token.text)
+  }
+}
+
+export interface Statement {
+  /** The variable it gives a value to, for `x = 3`. */
+  assigns?: string
+  expression: Node
+  /** Whether it went on from the last result, as `×2` does. */
+  continued: boolean
+}
+
+/** Operators a line can start with to go on from the last result. */
+const CONTINUING = new Set(['+', '*', '/', '^', '!', '%', '²', '³'])
+
+export function parse(input: string, names: Names): Statement {
+  let tokens = tokenize(input)
+  if (tokens.length === 0) throw new CalcError('empty')
+  let assigns: string | undefined
+  const equals = tokens.findIndex((token) => token.kind === 'op' && token.text === '=')
+  if (equals !== -1) {
+    const target = tokens[0]
+    if (equals !== 1 || target.kind !== 'name') throw new CalcError('syntax', '=')
+    if (isReserved(target.text)) throw new CalcError('reserved', target.text)
+    assigns = target.text
+    tokens = tokens.slice(2)
+    if (tokens.length === 0) throw new CalcError('empty')
+  }
+  let continued = false
+  const first = tokens[0]
+  if (assigns === undefined && first.kind === 'op' && CONTINUING.has(first.text)) {
+    tokens = [{ kind: 'name', text: ANS }, ...tokens]
+    continued = true
+  }
+  const parser = new Parser(tokens, names)
+  const expression = parser.expression()
+  if (!parser.done()) throw new CalcError('syntax', describe(parser.next()))
+  return { assigns, expression, continued }
+}
+
+// ---------------------------------------------------------------------------
+// Working out
+// ---------------------------------------------------------------------------
+
+export interface Variable {
+  value: number
+  /** Whether it was worked out from whole numbers and fractions alone. */
+  exact: boolean
+}
+
+export interface Context {
+  angle: AngleUnit
+  /** The last result. */
+  ans: Variable | null
+  variables: ReadonlyMap<string, Variable>
+}
+
+export interface Outcome {
+  value: number
+  exact: boolean
+  assigns?: string
+  /** The constants it used, as `h` in `m g h` when h was not given a value. */
+  constants: Constant[]
+  /** The calculation, written out plainly: `2 × sin(30°)`. */
+  shown: string
+  /** The calculation as LaTeX, with Ans as its value. */
+  latex: string
+}
+
+const INTEGER = (value: number): boolean => Number.isInteger(value)
+
+function factorial(n: number): number {
+  if (INTEGER(n)) {
+    if (n < 0) throw new CalcError('domain', '!')
+    if (n > 170) throw new CalcError('overflow')
+    let result = 1
+    for (let k = 2; k <= n; k++) result *= k
+    return result
+  }
+  return gamma(n + 1)
+}
+
+/** The gamma function, by Lanczos's approximation. */
+function gamma(x: number): number {
+  if (INTEGER(x) && x <= 0) throw new CalcError('domain', 'gamma')
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x))
+  const g = 7
+  const c = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+  ]
+  const z = x - 1
+  let sum = c[0]
+  for (let i = 1; i < g + 2; i++) sum += c[i] / (z + i)
+  const t = z + g + 0.5
+  return Math.sqrt(2 * Math.PI) * t ** (z + 0.5) * Math.exp(-t) * sum
+}
+
+function wholeArguments(fn: string, ...values: number[]): void {
+  if (!values.every(INTEGER)) throw new CalcError('not-integer', fn)
+}
+
+function choose(n: number, r: number, ordered: boolean): number {
+  wholeArguments(ordered ? 'nPr' : 'nCr', n, r)
+  if (n < 0 || r < 0 || r > n) throw new CalcError('domain', ordered ? 'nPr' : 'nCr')
+  const k = ordered ? r : Math.min(r, n - r)
+  let result = 1
+  for (let i = 1; i <= k; i++) result = ordered ? result * (n - k + i) : (result * (n - k + i)) / i
+  return Math.round(result)
+}
+
+function gcdOf(a: number, b: number): number {
+  a = Math.abs(a)
+  b = Math.abs(b)
+  while (b) [a, b] = [b, a % b]
+  return a
+}
+
+/** A sine or cosine close enough to a whole or half number to be one. */
+function snap(value: number): number {
+  for (const exact of [0, 0.5, -0.5, 1, -1]) if (Math.abs(value - exact) < 1e-15) return exact
+  return value
+}
+
+/** Functions whose result is exact when what goes in is. */
+const EXACT_FUNCTIONS = new Set(['abs', 'floor', 'ceil', 'round', 'sign', 'nCr', 'nPr', 'gcd', 'lcm', 'max', 'min'])
+
+class Evaluator {
+  readonly constants = new Set<Constant>()
+  /** Whether only exact numbers went in. */
+  exact = true
+
+  constructor(private readonly context: Context) {}
+
+  private toRadians(angle: number): number {
+    return this.context.angle === 'deg' ? (angle * Math.PI) / 180 : angle
+  }
+
+  private fromRadians(angle: number): number {
+    return this.context.angle === 'deg' ? (angle * 180) / Math.PI : angle
+  }
+
+  private sine(angle: number, cosine: boolean): number {
+    // Whole degrees are worked out without π, so that sin 180° is 0.
+    if (this.context.angle === 'deg' && INTEGER(angle)) {
+      const degrees = (((angle + (cosine ? 90 : 0)) % 360) + 360) % 360
+      const exact: Record<number, number> = { 0: 0, 30: 0.5, 90: 1, 150: 0.5, 180: 0, 210: -0.5, 270: -1, 330: -0.5 }
+      if (degrees in exact) return exact[degrees]
+    }
+    const radians = this.toRadians(angle)
+    return snap(cosine ? Math.cos(radians) : Math.sin(radians))
+  }
+
+  private name(name: string): number {
+    if (name === ANS || name.toLowerCase() === 'ans') {
+      if (!this.context.ans) throw new CalcError('no-ans')
+      if (!this.context.ans.exact) this.exact = false
+      return this.context.ans.value
+    }
+    const variable = this.context.variables.get(name)
+    if (variable) {
+      if (!variable.exact) this.exact = false
+      return variable.value
+    }
+    const constant = constantNamed(name)
+    if (constant) {
+      this.constants.add(constant)
+      if (!constant.math) this.exact = false
+      return constant.value
+    }
+    throw new CalcError('unknown', name)
+  }
+
+  private call(fn: string, args: number[]): number {
+    const [x, y] = args
+    const positive = (value: number): number => {
+      if (value <= 0) throw new CalcError('domain', fn)
+      return value
+    }
+    switch (fn) {
+      case 'sin':
+        return this.sine(x, false)
+      case 'cos':
+        return this.sine(x, true)
+      case 'tan':
+      case 'cot': {
+        const sine = this.sine(x, false)
+        const cosine = this.sine(x, true)
+        const [top, bottom] = fn === 'tan' ? [sine, cosine] : [cosine, sine]
+        if (bottom === 0) throw new CalcError('domain', fn)
+        return snap(top / bottom)
+      }
+      case 'sec':
+      case 'csc': {
+        const value = this.sine(x, fn === 'sec')
+        if (value === 0) throw new CalcError('domain', fn)
+        return 1 / value
+      }
+      case 'asin':
+      case 'acos':
+        if (Math.abs(x) > 1) throw new CalcError('domain', fn)
+        return this.fromRadians(fn === 'asin' ? Math.asin(x) : Math.acos(x))
+      case 'atan':
+        return this.fromRadians(Math.atan(x))
+      case 'atan2':
+        return this.fromRadians(Math.atan2(x, y))
+      case 'sinh':
+        return Math.sinh(x)
+      case 'cosh':
+        return Math.cosh(x)
+      case 'tanh':
+        return Math.tanh(x)
+      case 'asinh':
+        return Math.asinh(x)
+      case 'acosh':
+        if (x < 1) throw new CalcError('domain', fn)
+        return Math.acosh(x)
+      case 'atanh':
+        if (Math.abs(x) >= 1) throw new CalcError('domain', fn)
+        return Math.atanh(x)
+      case 'ln':
+        return Math.log(positive(x))
+      case 'log':
+        if (args.length === 2) {
+          if (y <= 0 || y === 1) throw new CalcError('domain', fn)
+          return this.exactLog(positive(x), y)
+        }
+        return this.exactLog(positive(x), 10)
+      case 'log2':
+        return this.exactLog(positive(x), 2)
+      case 'log10':
+        return this.exactLog(positive(x), 10)
+      case 'exp':
+        return Math.exp(x)
+      case 'sqrt':
+        if (x < 0) throw new CalcError('domain', fn)
+        return Math.sqrt(x)
+      case 'cbrt':
+        return Math.cbrt(x)
+      case 'root': {
+        if (y === 0) throw new CalcError('domain', fn)
+        if (x < 0) {
+          // An odd root of a negative number is negative.
+          if (INTEGER(y) && Math.abs(y) % 2 === 1) return -(Math.abs(x) ** (1 / y))
+          throw new CalcError('domain', fn)
+        }
+        const root = x ** (1 / y)
+        const near = Math.round(root)
+        return near ** y === x ? near : root
+      }
+      case 'abs':
+        return Math.abs(x)
+      case 'floor':
+        return Math.floor(x)
+      case 'ceil':
+        return Math.ceil(x)
+      case 'round': {
+        const digits = args.length === 2 ? y : 0
+        wholeArguments(fn, digits)
+        const scale = 10 ** digits
+        return Math.round(x * scale) / scale
+      }
+      case 'sign':
+        return Math.sign(x)
+      case 'nCr':
+        return choose(x, y, false)
+      case 'nPr':
+        return choose(x, y, true)
+      case 'gcd':
+      case 'lcm':
+        wholeArguments(fn, ...args)
+        return args.reduce((a, b) => (fn === 'gcd' ? gcdOf(a, b) : a === 0 || b === 0 ? 0 : Math.abs(a * b) / gcdOf(a, b)))
+      case 'max':
+        return Math.max(...args)
+      case 'min':
+        return Math.min(...args)
+      case 'gamma':
+        return gamma(x)
+    }
+    throw new CalcError('unknown', fn)
+  }
+
+  /** A logarithm that is whole when it should be: log(1000) is 3, not 2.9999999999999996. */
+  private exactLog(x: number, base: number): number {
+    const value = Math.log(x) / Math.log(base)
+    const near = Math.round(value)
+    return Math.abs(value - near) < 1e-12 && base ** near === x ? near : value
+  }
+
+  value(node: Node): number {
+    switch (node.kind) {
+      case 'number':
+        if (!INTEGER(node.value)) this.exact = false
+        return node.value
+      case 'name':
+        return this.name(node.name)
+      case 'negate':
+        return -this.value(node.operand)
+      case 'postfix': {
+        const operand = this.value(node.operand)
+        if (node.op === '!') return factorial(operand)
+        if (node.op === '%') return operand / 100
+        // Degrees, in the unit angles are taken in.
+        if (this.context.angle === 'deg') return operand
+        this.exact = false
+        return (operand * Math.PI) / 180
+      }
+      case 'call': {
+        const args = node.args.map((arg) => this.value(arg))
+        const result = this.call(node.fn, args)
+        // Other functions of exact numbers are exact only when they come out whole, as √4.
+        if (!EXACT_FUNCTIONS.has(node.fn) && !INTEGER(result)) this.exact = false
+        return result
+      }
+      case 'binary': {
+        const left = this.value(node.left)
+        const right = this.value(node.right)
+        switch (node.op) {
+          case '+':
+            return left + right
+          case '-':
+            return left - right
+          case '*':
+            return left * right
+          case '/':
+            if (right === 0) throw new CalcError('divide-by-zero')
+            return left / right
+          case 'mod':
+            if (right === 0) throw new CalcError('divide-by-zero')
+            return ((left % right) + right) % right
+          case '^': {
+            if (left === 0 && right < 0) throw new CalcError('divide-by-zero')
+            if (left < 0 && !INTEGER(right)) {
+              // An odd root of a negative number, as (-8)^(1/3).
+              const fraction = fractionOf(right)
+              if (fraction && fraction.denominator % 2 === 1) {
+                const magnitude = Math.abs(left) ** right
+                return fraction.numerator % 2 === 0 ? magnitude : -magnitude
+              }
+              throw new CalcError('domain', '^')
+            }
+            if (!INTEGER(right)) this.exact = false
+            return left ** right
+          }
+        }
+      }
+    }
+  }
+}
+
+function namesOf(context: Context): Names {
+  return {
+    isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name),
+    isValue: (name) => context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans'
+  }
+}
+
+/** Works out a line typed into the calculator. Throws a CalcError when it cannot. */
+export function calculate(input: string, context: Context): Outcome {
+  const statement = parse(input, namesOf(context))
+  const evaluator = new Evaluator(context)
+  const value = evaluator.value(statement.expression)
+  if (Number.isNaN(value)) throw new CalcError('domain')
+  if (!Number.isFinite(value)) throw new CalcError('overflow')
+  const latex = toLatex(statement.expression, context)
+  return {
+    value: value === 0 ? 0 : value,
+    exact: evaluator.exact,
+    assigns: statement.assigns,
+    constants: [...evaluator.constants],
+    shown: (statement.assigns ? `${statement.assigns} = ` : '') + show(statement.expression),
+    latex: (statement.assigns ? `${nameLatex(statement.assigns)} = ` : '') + latex
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Writing out
+// ---------------------------------------------------------------------------
+
+const SHOWN_OPS: Record<string, string> = { '+': ' + ', '-': ' − ', '*': ' × ', '/' : ' ÷ ', mod: ' mod ' }
+
+function precedence(node: Node): number {
+  switch (node.kind) {
+    case 'binary':
+      return node.op === '+' || node.op === '-' ? 1 : node.op === '^' ? 4 : 2
+    case 'negate':
+      return 3
+    case 'postfix':
+      return 5
+    default:
+      return 6
+  }
+}
+
+/** The calculation written out plainly, with the brackets it was read with. */
+export function show(node: Node): string {
+  const wrap = (inner: Node, least: number): string => (precedence(inner) < least ? `(${show(inner)})` : show(inner))
+  switch (node.kind) {
+    case 'number':
+      return node.text.replace(/^\./, '0.').replace(/[eE]([+\-−]?\d+)$/, (_, power: string) => `×10^${power.replace('-', '−')}`)
+    case 'name':
+      return node.name
+    case 'negate':
+      return `−${wrap(node.operand, 4)}`
+    case 'postfix':
+      return `${wrap(node.operand, 6)}${node.op}`
+    case 'call': {
+      const name = node.fn === 'sqrt' ? '√' : node.fn === 'cbrt' ? '∛' : node.fn
+      return `${name}(${node.args.map(show).join(', ')})`
+    }
+    case 'binary': {
+      const p = precedence(node)
+      if (node.op === '^') return `${wrap(node.left, 5)}^${wrap(node.right, 4)}`
+      // The right side of − and ÷ is in brackets when it is a sum or a product.
+      const right = wrap(node.right, node.op === '-' || node.op === '/' || node.op === 'mod' ? p + 1 : p)
+      return `${wrap(node.left, p)}${SHOWN_OPS[node.op]}${right}`
+    }
+  }
+}
+
+const GREEK_LATEX: Record<string, string> = {
+  α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'varepsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ι: 'iota', κ: 'kappa',
+  λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', ρ: 'rho', σ: 'sigma', τ: 'tau', υ: 'upsilon', φ: 'varphi', χ: 'chi', ψ: 'psi',
+  ω: 'omega', Γ: 'Gamma', Δ: 'Delta', Θ: 'Theta', Λ: 'Lambda', Ξ: 'Xi', Π: 'Pi', Σ: 'Sigma', Φ: 'Phi', Ψ: 'Psi', Ω: 'Omega'
+}
+
+/** A variable's name as LaTeX: `x`, `v_0`, `\theta`, `\mathrm{speed}`. */
+export function nameLatex(name: string): string {
+  // `v0` is v with 0 below, as `v_0` is.
+  const [stem, subscript] = name.includes('_') ? name.split('_') : (/^(\D+)(\d+)$/.exec(name)?.slice(1) ?? [name])
+  const letters = [...stem]
+  let body: string
+  if (letters.length === 1) body = GREEK_LATEX[stem] ? `\\${GREEK_LATEX[stem]}` : stem
+  else body = `\\mathrm{${stem}}`
+  if (subscript === undefined) return body
+  return `${body}_${subscript.length === 1 ? subscript : `{${subscript}}`}`
+}
+
+const FUNCTION_LATEX: Record<string, string> = {
+  sin: '\\sin', cos: '\\cos', tan: '\\tan', sec: '\\sec', csc: '\\csc', cot: '\\cot',
+  asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan',
+  sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh',
+  asinh: '\\operatorname{arsinh}', acosh: '\\operatorname{arcosh}', atanh: '\\operatorname{artanh}',
+  ln: '\\ln', exp: '\\exp', sign: '\\operatorname{sgn}', gcd: '\\gcd', lcm: '\\operatorname{lcm}', max: '\\max', min: '\\min',
+  round: '\\operatorname{round}', gamma: '\\Gamma', atan2: '\\operatorname{atan2}'
+}
+
+/** A number as LaTeX: `1.5e3` as `1.5 \times 10^{3}`. */
+function numberLatex(text: string): string {
+  const match = /^([\d.]*)[eE]([+\-−]?\d+)$/.exec(text)
+  const plain = (digits: string): string => digits.replace(/^\./, '0.')
+  if (!match) return plain(text)
+  const power = match[2].replace('+', '').replace('−', '-')
+  return `${plain(match[1])} \\times 10^{${power}}`
+}
+
+function isPlainNumber(node: Node): boolean {
+  return node.kind === 'number' || (node.kind === 'negate' && node.operand.kind === 'number')
+}
+
+/** The calculation as LaTeX, with Ans written as its value. */
+export function toLatex(node: Node, context: Context): string {
+  const write = (inner: Node): string => toLatex(inner, context)
+  const brackets = (inner: Node, least: number): string =>
+    precedence(inner) < least ? `\\left(${write(inner)}\\right)` : write(inner)
+  switch (node.kind) {
+    case 'number':
+      return numberLatex(node.text)
+    case 'name': {
+      if (node.name === ANS || node.name === 'ans') {
+        const ans = context.ans?.value ?? 0
+        const text = formatNumber(ans).latex
+        return ans < 0 || text.includes('\\times') ? `\\left(${text}\\right)` : text
+      }
+      if (!context.variables.has(node.name)) {
+        const constant = constantNamed(node.name)
+        if (constant) return constant.latex
+      }
+      return nameLatex(node.name)
+    }
+    case 'negate':
+      return `-${brackets(node.operand, 4)}`
+    case 'postfix':
+      if (node.op === '!') return `${brackets(node.operand, 6)}!`
+      if (node.op === '%') return `${brackets(node.operand, 6)}\\%`
+      return `${brackets(node.operand, 6)}^\\circ`
+    case 'call': {
+      const args = node.args.map(write)
+      const [x, y] = args
+      const info = FUNCTIONS[node.fn]
+      // An angle typed as a number is in degrees when the calculator says so.
+      const angle = (arg: Node, text: string): string =>
+        info?.angle === 'in' && context.angle === 'deg' && isPlainNumber(arg) ? `${text}^\\circ` : text
+      switch (node.fn) {
+        case 'sqrt':
+          return `\\sqrt{${x}}`
+        case 'cbrt':
+          return `\\sqrt[3]{${x}}`
+        case 'root':
+          return `\\sqrt[${y}]{${x}}`
+        case 'abs':
+          return `\\left|${x}\\right|`
+        case 'floor':
+          return `\\left\\lfloor ${x}\\right\\rfloor`
+        case 'ceil':
+          return `\\left\\lceil ${x}\\right\\rceil`
+        case 'log':
+          return args.length === 2 ? `\\log_{${y}}\\left(${x}\\right)` : `\\log_{10}\\left(${x}\\right)`
+        case 'log2':
+          return `\\log_{2}\\left(${x}\\right)`
+        case 'log10':
+          return `\\log_{10}\\left(${x}\\right)`
+        case 'nCr':
+          return `\\binom{${x}}{${y}}`
+        case 'nPr':
+          return `{}^{${x}}P_{${y}}`
+      }
+      const name = FUNCTION_LATEX[node.fn] ?? `\\operatorname{${node.fn}}`
+      return `${name}\\left(${node.args.map((arg, index) => angle(arg, args[index])).join(', ')}\\right)`
+    }
+    case 'binary': {
+      const p = precedence(node)
+      switch (node.op) {
+        case '+':
+          return `${brackets(node.left, p)} + ${brackets(node.right, p)}`
+        case '-':
+          return `${brackets(node.left, p)} - ${brackets(node.right, p + 1)}`
+        case '/':
+          return `\\frac{${write(node.left)}}{${write(node.right)}}`
+        case 'mod':
+          return `${brackets(node.left, p)} \\bmod ${brackets(node.right, p + 1)}`
+        case '^':
+          return `${brackets(node.left, 5)}^{${write(node.right)}}`
+        case '*': {
+          const left = brackets(node.left, p)
+          const right = brackets(node.right, p)
+          // Written together only where it reads as a product: 2\pi, not 2 3.
+          const together = node.implicit && !/^[\d.]/.test(right) && !right.startsWith('-')
+          return together ? `${left}${/^[A-Za-z]/.test(right) && /[A-Za-z]$/.test(left) ? ' ' : ''}${right}` : `${left} \\cdot ${right}`
+        }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
+
+/** Significant digits a result is shown with. */
+export const DIGITS = 10
+
+const SUPERSCRIPTS: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
+
+export interface Formatted {
+  /** As it can be typed back in: `1.5e-7`. */
+  plain: string
+  /** As it is shown: `1.5 × 10⁻⁷`. */
+  shown: string
+  latex: string
+  /** Whether it is the value itself, not rounded. */
+  whole: boolean
+}
+
+/** How many significant digits a number is written with. */
+function figures(text: string): number {
+  return text.replace(/^[-−]?[0.]*/, '').replace('.', '').length
+}
+
+/** A result, to `DIGITS` significant digits; very large and small ones in powers of ten. */
+export function formatNumber(value: number, digits = DIGITS): Formatted {
+  if (value === 0) return { plain: '0', shown: '0', latex: '0', whole: true }
+  const exponent = Math.floor(Math.log10(Math.abs(value)))
+  if (Number.isInteger(value) && Math.abs(value) < 1e15) {
+    const text = String(value)
+    return { plain: text, shown: text.replace('-', '−'), latex: text, whole: true }
+  }
+  const trim = (text: string): string => (text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text)
+  if (exponent >= -6 && exponent < 15) {
+    const text = trim(value.toPrecision(digits))
+    // toPrecision may still write a power of ten for some.
+    // Fewer digits than it was rounded to means the rest were the noise of binary numbers, as in 0.1 + 0.2.
+    if (!/e/.test(text)) return { plain: text, shown: text.replace('-', '−'), latex: text, whole: Number(text) === value || figures(text) < digits }
+  }
+  const [mantissa, power] = value.toExponential(digits - 1).split('e')
+  const m = trim(mantissa)
+  const p = String(Number(power))
+  const shownPower = [...p].map((char) => SUPERSCRIPTS[char] ?? char).join('')
+  return {
+    plain: `${m}e${p}`,
+    shown: `${m.replace('-', '−')} × 10${shownPower}`,
+    latex: `${m} \\times 10^{${p}}`,
+    whole: Number(`${m}e${p}`) === value || figures(m) < digits
+  }
+}
+
+export interface ExactForm {
+  shown: string
+  latex: string
+  /** As it can be typed back in. */
+  plain: string
+}
+
+/**
+ * The result as a fraction, or as a fraction of π, when it is one and the
+ * calculation was exact: 1/3, 3π/4. Null when there is none, or it would
+ * say no more than the number does.
+ */
+export function exactForm(value: number, exact: boolean): ExactForm | null {
+  if (Number.isInteger(value)) return null
+  if (exact) {
+    const fraction = fractionOf(value)
+    if (fraction && fraction.denominator > 1) {
+      const { numerator, denominator } = fraction
+      const sign = numerator < 0 ? '−' : ''
+      return {
+        shown: `${sign}${Math.abs(numerator)}/${denominator}`,
+        latex: `${numerator < 0 ? '-' : ''}\\frac{${Math.abs(numerator)}}{${denominator}}`,
+        plain: `${numerator}/${denominator}`
+      }
+    }
+  }
+  // A multiple of π, as an angle in radians is.
+  const ofPi = fractionOf(value / Math.PI)
+  if (ofPi && ofPi.denominator <= 12 && Math.abs(ofPi.numerator) <= 24 && ofPi.numerator !== 0) {
+    const { numerator, denominator } = ofPi
+    const sign = numerator < 0 ? '−' : ''
+    const top = Math.abs(numerator) === 1 ? 'π' : `${Math.abs(numerator)}π`
+    const topLatex = Math.abs(numerator) === 1 ? '\\pi' : `${Math.abs(numerator)}\\pi`
+    return {
+      shown: `${sign}${top}${denominator === 1 ? '' : `/${denominator}`}`,
+      latex: `${numerator < 0 ? '-' : ''}${denominator === 1 ? topLatex : `\\frac{${topLatex}}{${denominator}}`}`,
+      plain: `${numerator < 0 ? '-' : ''}${top}${denominator === 1 ? '' : `/${denominator}`}`
+    }
+  }
+  return null
+}
+
+/**
+ * The calculation and its result, to put in a note: `2 \cdot 3 = 6`, or with
+ * ≈ when the result is rounded. An assignment of a plain number is just
+ * `x = 3`.
+ */
+export function equationLatex(outcome: Outcome): string {
+  const number = formatNumber(outcome.value)
+  const exact = exactForm(outcome.value, outcome.exact)
+  const body = outcome.assigns ? outcome.latex.slice(outcome.latex.indexOf(' = ') + 3) : outcome.latex
+  if (body === number.latex) return outcome.latex
+  // A fraction or a multiple of π says it exactly; otherwise the number, rounded or not.
+  if (exact && exact.latex !== body) return `${outcome.latex} = ${exact.latex}`
+  return `${outcome.latex} ${number.whole ? '=' : '\\approx'} ${number.latex}`
+}
+
+export type Hint = { kind: 'pi-in-degrees' } | { kind: 'degrees-in-radians'; angle: string }
+
+/**
+ * Slips the angle unit makes likely: π in an angle while the calculator
+ * takes degrees, or an angle such as 30 or 45 while it takes radians.
+ */
+export function hintsFor(input: string, context: Context): Hint[] {
+  let statement: Statement
+  try {
+    statement = parse(input, namesOf(context))
+  } catch {
+    return []
+  }
+  const hints = new Map<string, Hint>()
+  const mentionsPi = (node: Node): boolean => {
+    switch (node.kind) {
+      case 'name':
+        return constantNamed(node.name)?.name === 'π' && !context.variables.has(node.name)
+      case 'negate':
+      case 'postfix':
+        return node.kind === 'postfix' && node.op === '°' ? false : mentionsPi(node.operand)
+      case 'binary':
+        return mentionsPi(node.left) || mentionsPi(node.right)
+      case 'call':
+        return node.args.some(mentionsPi)
+      default:
+        return false
+    }
+  }
+  const visit = (node: Node): void => {
+    if (node.kind === 'call') {
+      if (FUNCTIONS[node.fn]?.angle === 'in') {
+        const [arg] = node.args
+        if (context.angle === 'deg' && mentionsPi(arg)) hints.set('pi', { kind: 'pi-in-degrees' })
+        const plain = arg.kind === 'negate' ? arg.operand : arg
+        if (context.angle === 'rad' && plain.kind === 'number' && plain.value !== 0 && plain.value % 15 === 0 && !hints.has('rad')) {
+          hints.set('rad', { kind: 'degrees-in-radians', angle: plain.text })
+        }
+      }
+      node.args.forEach(visit)
+    } else if (node.kind === 'binary') {
+      visit(node.left)
+      visit(node.right)
+    } else if (node.kind === 'negate' || node.kind === 'postfix') visit(node.operand)
+  }
+  visit(statement.expression)
+  return [...hints.values()]
+}

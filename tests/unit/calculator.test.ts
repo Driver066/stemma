@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest'
+import { calculate, CalcError, equationLatex, exactForm, formatNumber, hintsFor } from '../../src/shared/calculator'
+import type { AngleUnit, Context, Variable } from '../../src/shared/calculator'
+
+function context(angle: AngleUnit = 'deg', variables: Record<string, number> = {}, ans: number | null = null): Context {
+  const exact = (value: number): Variable => ({ value, exact: Number.isInteger(value) })
+  return {
+    angle,
+    ans: ans === null ? null : exact(ans),
+    variables: new Map(Object.entries(variables).map(([name, value]) => [name, exact(value)]))
+  }
+}
+
+const value = (input: string, given = context()): number => calculate(input, given).value
+
+function failure(input: string, given = context()): string {
+  try {
+    calculate(input, given)
+  } catch (error) {
+    if (error instanceof CalcError) return `${error.code}${error.detail ? ` ${error.detail}` : ''}`
+    throw error
+  }
+  return 'none'
+}
+
+describe('the calculator', () => {
+  it('works out arithmetic with the usual order', () => {
+    expect(value('1 + 2 * 3')).toBe(7)
+    expect(value('(1 + 2) × 3')).toBe(9)
+    expect(value('2^3^2')).toBe(512)
+    expect(value('-2^2')).toBe(-4)
+    expect(value('2^-1')).toBe(0.5)
+    expect(value('2**10')).toBe(1024)
+    expect(value('7 ÷ 2 − 1')).toBe(2.5)
+    expect(value('10 mod 3')).toBe(1)
+    expect(value('-7 mod 3')).toBe(2)
+    expect(value('50%')).toBe(0.5)
+    expect(value('3²')).toBe(9)
+    expect(value('2³')).toBe(8)
+  })
+
+  it('reads products written together, and brackets left open at the end', () => {
+    expect(value('2(3)(4)')).toBe(24)
+    expect(value('2π')).toBeCloseTo(2 * Math.PI)
+    expect(value('πr²', context('deg', { r: 2 }))).toBeCloseTo(4 * Math.PI)
+    expect(value('2x', context('deg', { x: 3 }))).toBe(6)
+    expect(value('1/2x', context('deg', { x: 3 }))).toBe(1.5)
+    expect(value('(2+3')).toBe(5)
+    expect(value('sqrt(2*8')).toBe(4)
+    expect(value('|−3| + 2|x|', context('deg', { x: -1 }))).toBe(5)
+  })
+
+  it('reads numbers in powers of ten', () => {
+    expect(value('1.5e3')).toBe(1500)
+    expect(value('6.02E23 * 2')).toBeCloseTo(1.204e24, -18)
+    expect(value('2e')).toBeCloseTo(2 * Math.E)
+    expect(value('.5 + 1')).toBe(1.5)
+  })
+
+  it('takes angles in degrees or radians, and 30° in degrees either way', () => {
+    expect(value('sin(30)')).toBe(0.5)
+    expect(value('2sin 30 + 1')).toBe(2)
+    expect(value('cos(90)')).toBe(0)
+    expect(value('sin(180)')).toBe(0)
+    expect(value('tan(45)')).toBe(1)
+    expect(value('asin(1)')).toBe(90)
+    expect(value('atan2(1, 1)')).toBe(45)
+    expect(value('sin(π/6)', context('rad'))).toBe(0.5)
+    expect(value('sin(π)', context('rad'))).toBe(0)
+    expect(value('cos(60°)', context('rad'))).toBe(0.5)
+    expect(value('asin(1)', context('rad'))).toBeCloseTo(Math.PI / 2)
+    expect(failure('tan(90)')).toBe('domain tan')
+  })
+
+  it('knows the usual functions', () => {
+    expect(value('√16')).toBe(4)
+    expect(value('∛-8')).toBe(-2)
+    expect(value('(-8)^(1/3)')).toBe(-2)
+    expect(value('root(32, 5)')).toBe(2)
+    expect(value('log(1000)')).toBe(3)
+    expect(value('log(8, 2)')).toBe(3)
+    expect(value('log2(1024)')).toBe(10)
+    expect(value('ln(e^2)')).toBe(2)
+    expect(value('5!')).toBe(120)
+    expect(value('0.5!')).toBeCloseTo(Math.sqrt(Math.PI) / 2, 10)
+    expect(value('nCr(5, 2)')).toBe(10)
+    expect(value('nPr(5, 2)')).toBe(20)
+    expect(value('gcd(12, 18)')).toBe(6)
+    expect(value('lcm(4, 6)')).toBe(12)
+    expect(value('round(3.14159, 2)')).toBe(3.14)
+    expect(value('sinx', context('rad', { x: 0 }))).toBe(0)
+  })
+
+  it('goes on from the last result, and gives variables values', () => {
+    expect(value('×2', context('deg', {}, 10))).toBe(20)
+    expect(value('^2', context('deg', {}, 10))).toBe(100)
+    expect(value('Ans + 1', context('deg', {}, 10))).toBe(11)
+    expect(failure('Ans')).toBe('no-ans')
+    const outcome = calculate('v0 = 2 * 3', context())
+    expect(outcome.assigns).toBe('v0')
+    expect(outcome.value).toBe(6)
+    expect(outcome.latex).toBe('v_0 = 2 \\cdot 3')
+    expect(failure('pi = 3')).toBe('reserved pi')
+    expect(failure('sin = 3')).toBe('reserved sin')
+  })
+
+  it('knows physical constants, which variables hide', () => {
+    const outcome = calculate('h * c', context())
+    expect(outcome.value).toBeCloseTo(1.986445857e-25, 33)
+    expect(outcome.constants.map((constant) => constant.name)).toEqual(['h', 'c'])
+    expect(outcome.exact).toBe(false)
+    expect(value('m g h', context('deg', { m: 2, g: 10, h: 3 }))).toBe(60)
+    expect(value('k_B * 300')).toBeCloseTo(4.141947e-21, 27)
+    expect(value('ε0')).toBe(8.8541878188e-12)
+  })
+
+  it('says what is wrong', () => {
+    expect(failure('')).toBe('empty')
+    expect(failure('3 +')).toBe('syntax')
+    expect(failure('3 + )')).toBe('syntax )')
+    expect(failure('1/0')).toBe('divide-by-zero')
+    expect(failure('sqrt(-1)')).toBe('domain sqrt')
+    expect(failure('ln(0)')).toBe('domain ln')
+    expect(failure('asin(2)')).toBe('domain asin')
+    expect(failure('171!')).toBe('overflow')
+    expect(failure('nCr(5.5, 2)')).toBe('not-integer nCr')
+    expect(failure('log(1, 2, 3)')).toBe('arguments log')
+    expect(failure('foo + 1')).toBe('unknown foo')
+    // Digits after a name are part of it, not a product that would quietly be 0.
+    expect(failure('x0 * 2', context('deg', { x: 3 }))).toBe('unknown x0')
+    expect(failure('3 $ 4')).toBe('syntax $')
+  })
+
+  it('writes the calculation out plainly and as LaTeX', () => {
+    expect(calculate('2sin30+sqrt(2)', context()).shown).toBe('2 × sin(30) + √(2)')
+    expect(calculate('2sin30+sqrt(2)', context()).latex).toBe('2\\sin\\left(30^\\circ\\right) + \\sqrt{2}')
+    expect(calculate('sin(-30)', context()).latex).toBe('\\sin\\left(-30^\\circ\\right)')
+    expect(calculate('sin(30)', context('rad')).latex).toBe('\\sin\\left(30\\right)')
+    expect(calculate('1 - (2 - 3)', context()).shown).toBe('1 − (2 − 3)')
+    expect(calculate('2πr', context('deg', { r: 1 })).latex).toBe('2\\pi r')
+    expect(calculate('nCr(5,2) + log(8,2)', context()).latex).toBe('\\binom{5}{2} + \\log_{2}\\left(8\\right)')
+    expect(calculate('Ans * 2', context('deg', {}, -3)).latex).toBe('\\left(-3\\right) \\cdot 2')
+    expect(calculate('1.5e-3 * 2', context()).latex).toBe('1.5 \\times 10^{-3} \\cdot 2')
+  })
+})
+
+describe('results', () => {
+  it('are shown to ten digits, very large and small ones in powers of ten', () => {
+    expect(formatNumber(0.1 + 0.2).shown).toBe('0.3')
+    expect(formatNumber(1 / 3).shown).toBe('0.3333333333')
+    expect(formatNumber(-2.5).shown).toBe('−2.5')
+    expect(formatNumber(1.5e-7)).toMatchObject({ plain: '1.5e-7', shown: '1.5 × 10⁻⁷', latex: '1.5 \\times 10^{-7}' })
+    expect(formatNumber(6.02e23).shown).toBe('6.02 × 10²³')
+    expect(formatNumber(123456).shown).toBe('123456')
+  })
+
+  it('come as a fraction, or a fraction of π, when they are one', () => {
+    expect(exactForm(0.5, true)?.shown).toBe('1/2')
+    expect(exactForm(-2 / 3, true)?.latex).toBe('-\\frac{2}{3}')
+    // From decimals, a fraction says no more.
+    expect(exactForm(0.3, false)).toBeNull()
+    expect(exactForm(3, true)).toBeNull()
+    expect(exactForm(Math.PI / 2, false)?.shown).toBe('π/2')
+    expect(exactForm((-3 * Math.PI) / 4, false)?.latex).toBe('-\\frac{3\\pi}{4}')
+    expect(exactForm(Math.SQRT2, false)).toBeNull()
+  })
+
+  it('go into a note with = or ≈', () => {
+    const latex = (input: string, given = context()): string => equationLatex(calculate(input, given))
+    expect(latex('1/3 + 1/6')).toBe('\\frac{1}{3} + \\frac{1}{6} = \\frac{1}{2}')
+    expect(latex('1/7')).toBe('\\frac{1}{7} \\approx 0.1428571429')
+    expect(latex('sqrt(2)')).toBe('\\sqrt{2} \\approx 1.414213562')
+    expect(latex('0.1 + 0.2')).toBe('0.1 + 0.2 = 0.3')
+    expect(latex('asin(1)', context('rad'))).toBe('\\arcsin\\left(1\\right) = \\frac{\\pi}{2}')
+    expect(latex('x = 3')).toBe('x = 3')
+    expect(latex('x = 2*3')).toBe('x = 2 \\cdot 3 = 6')
+    expect(latex('5')).toBe('5')
+  })
+})
+
+describe('hints about the angle unit', () => {
+  it('point out π in degrees and 30 in radians', () => {
+    expect(hintsFor('sin(π/6)', context('deg'))).toEqual([{ kind: 'pi-in-degrees' }])
+    expect(hintsFor('sin(30)', context('rad'))).toEqual([{ kind: 'degrees-in-radians', angle: '30' }])
+    expect(hintsFor('sin(30)', context('deg'))).toEqual([])
+    expect(hintsFor('sin(1.2)', context('rad'))).toEqual([])
+    expect(hintsFor('sin(30°)', context('rad'))).toEqual([])
+    expect(hintsFor('2π', context('deg'))).toEqual([])
+  })
+})
+
+describe('the examples of the sandbox and the manual', () => {
+  it('work out as they say', () => {
+    expect(value('1/2 m v^2', context('deg', { m: 2, v: 3 }))).toBe(9)
+    expect(value('×3', context('deg', {}, value('2sin(30) + √2')))).toBeCloseTo(3 * (1 + Math.SQRT2))
+    expect(exactForm(value('1/3 + 1/6'), calculate('1/3 + 1/6', context()).exact)?.shown).toBe('1/2')
+    expect(value('root(32, 5)')).toBe(2)
+  })
+})
