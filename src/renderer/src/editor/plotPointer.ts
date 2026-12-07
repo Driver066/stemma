@@ -84,14 +84,18 @@ export class PlotPointer {
     return (this.inspector ??= inspect(this.host.spec, this.host.scene(), this.host.values))
   }
 
+  /** The values the plot is drawn with, whether from a slider, the block's own text or the note. */
+  private fingerprint(): string {
+    const env = environment(this.host.spec, this.host.values)
+    return JSON.stringify(Object.keys(env).sort().map((name) => [name, env[name]]))
+  }
+
   /** After the plot is drawn again: moved, zoomed, or a slider changed. */
   redrawn(): void {
     this.inspector = null
     this.hit = null
     const { pins } = this.host
-    // The values the plot is drawn with, whether from a slider, the block's own text or the note.
-    const env = environment(this.host.spec, this.host.values)
-    const values = JSON.stringify(Object.keys(env).sort().map((name) => [name, env[name]]))
+    const values = this.fingerprint()
     if (pins.values !== values) {
       pins.values = values
       // A marked point follows its mark, as the meeting of two lines does while a slider moves; the others go.
@@ -136,7 +140,7 @@ export class PlotPointer {
     }
     const hit = this.inspected().near(at[0], at[1])
     if (!hit) return false
-    pins.values = JSON.stringify(this.host.values)
+    pins.values = this.fingerprint()
     pins.list.push({ x: hit.x, y: hit.y, item: hit.item, color: hit.color, mark: hit.mark, param: hit.param })
     this.hit = null
     this.render()

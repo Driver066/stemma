@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { execFileSync } from 'node:child_process'
+import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -10,8 +11,21 @@ const panel = () => editor('work.md')
 async function openNote(text: string): Promise<void> {
   await fs.writeFile(path.join(workspace, 'work.md'), text)
   await treeItem('work.md').click()
-  await panel().locator('.cm-content').click()
+  // On the first line: a click on a plot would keep a point on it.
+  await panel().locator('.cm-content').click({ position: { x: 4, y: 4 } })
   await page.keyboard.press(`${modifier}+End`)
+}
+
+/** A Python with SymPy, by its full path; the one found from a login shell may not have it. */
+function sympyPython(): string {
+  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      return execFileSync(command, ['-c', 'import sympy, sys; print(sys.executable)'], { encoding: 'utf8', timeout: 30000 }).trim()
+    } catch {
+      // Not this one.
+    }
+  }
+  throw new Error('This test needs a Python with SymPy: python -m pip install sympy')
 }
 
 function command(name: string): Promise<void> {
@@ -91,6 +105,9 @@ test('plots a formula with sliders only for what the note gave no value', async 
 })
 
 test('shows the point of a line under the pointer, snaps to where lines meet, and keeps a point on a click', async () => {
+  const python = sympyPython()
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python)
+  await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
   await openNote('Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\n```\n\nlast line')
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
   const svg = plot.locator('svg')
@@ -111,6 +128,12 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   await expect(label).toContainText('≈ (0.7854, 0.7071)')
   await page.mouse.down()
   await page.mouse.up()
+  await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  // Zooming keeps it.
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -40)
+  await page.keyboard.up('Control')
+  await expect(plot.locator('.cm-plot-reset')).toBeVisible()
   await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
   await plot.locator('.cm-plot-label-add').click()
   await expect.poll(() => readFile('work.md')).toBe(
