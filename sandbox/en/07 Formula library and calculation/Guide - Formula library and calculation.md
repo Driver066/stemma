@@ -11,6 +11,15 @@ Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sideb
 
 Mark a formula in any note with `> [!formula] Name`, and it shows in the library under "My notes". [[My formulas]] has two: search the library for `pendulum`.
 
+## Physical constants
+
+The Constants page of the sidebar (the ħ icon, Ctrl+Cmd+5, on Windows Ctrl+Shift+5) lists the CODATA 2022 values of the constants you use most, with their units and uncertainties.
+
+> [!example] Try it
+> 1. Search for `planck`, for the symbol `hbar` or `k_B`, or for `普朗克`.
+> 2. Open [[Constants practice]], put in the Planck constant and the speed of light, then work out the energy of a photon with Cmd/Ctrl+Shift+E: the `$h = …$` that goes in counts as a value given.
+> 3. Open a constant to see its value in other units, and change "Digits that go in" to see what goes in then.
+
 ## The calculator
 
 Open a formula in the library to fill in its symbols with values, units allowed, and work out the one left; you are told when the units do not fit. The working can then go into the note.

@@ -168,6 +168,7 @@ export type MenuCommand =
   | 'show-outline'
   | 'show-links'
   | 'show-formulas'
+  | 'show-constants'
   | 'show-chemistry'
   | 'show-functions'
   /** An item of the menu for the language of the file in front; see `shared/languageMenu.ts`. */
