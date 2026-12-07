@@ -23,6 +23,11 @@ export interface FunctionEntry {
   doc: string
   /** The line of the definition, counted from 1; in a notebook, within its cell. */
   line: number
+  /**
+   * The lines the whole definition takes, its decorators or template line
+   * and its body included, counted from 1 as `line` is.
+   */
+  span: { first: number; last: number }
   /** In a notebook, the index of the cell, counted from 0. */
   cell?: number
   language: FunctionLanguage
@@ -116,6 +121,7 @@ export function pythonFunctions(code: string): FunctionEntry[] {
           signature: oneLine(code.slice(definition.from, body ? body.from : definition.to)),
           doc: body ? pythonDocstring(body, code) : '',
           line: lineOf(lines, nameNode.from),
+          span: spanOf(code, lines, child.from, definition.to),
           language: 'python'
         })
         if (body) visit(body, [...scope, name])
@@ -202,6 +208,7 @@ export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[]
           signature: oneLine(code.slice(outer.from, body ? body.from : definition.to)),
           doc: commentAbove(outer, code),
           line: lineOf(lines, nameNode.from),
+          span: spanOf(code, lines, outer.from, definition.to),
           language
         })
       } else if (definition.name === 'NamespaceDefinition') {
@@ -296,6 +303,13 @@ function lineStarts(text: string): number[] {
   const starts = [0]
   for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1)
   return starts
+}
+
+/** The lines from `from` to `to` in `code`, counted from 1, without the blank lines at the end. */
+function spanOf(code: string, starts: number[], from: number, to: number): { first: number; last: number } {
+  while (to > from && /\s/.test(code[to - 1])) to--
+  const first = lineOf(starts, from)
+  return { first, last: Math.max(first, lineOf(starts, Math.max(from, to - 1))) }
 }
 
 function lineOf(starts: number[], position: number): number {

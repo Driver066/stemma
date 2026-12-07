@@ -1,9 +1,12 @@
-import { isNote, lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
+import { lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
 import { documentText } from '../editor/registry'
+import type { RevealTarget } from '../editor/registry'
 import { describeError } from '../errors'
 import { diskChanges, notices, openPath } from '../fileOps'
 import { t } from '../i18n'
+import { showPdfPage } from '../latex/sync'
 import { refreshFiles, workspaceFiles } from './fileIndex'
 import { vaultConfig } from './obsidianConfig'
 
@@ -13,18 +16,46 @@ import { vaultConfig } from './obsidianConfig'
  * the note, as in Obsidian.
  */
 
-/** Opens `path`, at the place `subpath` names if it is found. */
+/**
+ * Opens `path`, at the place `subpath` names if it is found: a heading or
+ * block of a note, a page of a PDF, a function or lines of a code file, or
+ * the cell of a notebook.
+ */
 async function openAt(path: string, subpath: string | null): Promise<void> {
-  if (subpath && isNote(path)) {
+  const kind = subpath ? previewKind(path) : 'other'
+  if (subpath && kind === 'pdf') {
+    showPdfPage(path, pdfPage(subpath))
+    return
+  }
+  if (subpath && (kind === 'note' || kind === 'code' || kind === 'notebook')) {
     let text = documentText(path)
     if (text === null) text = await window.stemma.fs.read(path).then((file) => file.content, () => null)
-    const line = text === null ? null : lineOfSubpath(text, subpath)
-    if (line !== null) {
-      openPath(path, { line })
+    const target = text === null ? null : placeOf(kind, path, text.replace(/\r\n?/g, '\n'), subpath)
+    if (target !== null) {
+      openPath(path, target)
       return
     }
   }
   openPath(path)
+}
+
+/** Where in a note, code file or notebook `subpath` points, or null. */
+function placeOf(kind: 'note' | 'code' | 'notebook', path: string, text: string, subpath: string): RevealTarget | null {
+  if (kind === 'note') {
+    const line = lineOfSubpath(text, subpath)
+    return line === null ? null : { line }
+  }
+  if (kind === 'code') {
+    const range = codeRange(path, text, subpath)
+    return range === null ? null : { line: text.slice(0, range.from).split('\n').length }
+  }
+  try {
+    const cells = (JSON.parse(text) as { cells?: unknown[] }).cells?.length ?? 0
+    const cell = notebookCell(text, subpath, cells)
+    return cell === null || cell === undefined ? null : { line: 1, cell }
+  } catch {
+    return null
+  }
 }
 
 /** Where a new note for an unresolved link goes. */

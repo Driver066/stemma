@@ -14,6 +14,7 @@ import {
   START_NOTE
 } from '../../src/main/sandbox'
 import type { SandboxLanguage } from '../../src/main/sandbox'
+import { codeRange, notebookCell, previewKind } from '../../src/shared/filePreview'
 import { findMarkdownLinks, findWikiLinks, lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../src/shared/links'
 
 const SOURCE = path.join(__dirname, '../../sandbox')
@@ -147,6 +148,16 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
         if (link.heading && target.endsWith('.md')) {
           const linked = await fs.readFile(path.join(root, target), 'utf8')
           if (lineOfSubpath(linked, link.heading) === null) broken.push(`${note}: [[${link.target}#${link.heading}]]`)
+        }
+        // A function or lines of a code file, or a cell of a notebook.
+        if (link.heading && previewKind(target) === 'code') {
+          const linked = await fs.readFile(path.join(root, target), 'utf8')
+          if (codeRange(target, linked, link.heading) === null) broken.push(`${note}: [[${link.target}#${link.heading}]]`)
+        }
+        if (link.heading && previewKind(target) === 'notebook') {
+          const linked = await fs.readFile(path.join(root, target), 'utf8')
+          const cells = (JSON.parse(linked) as { cells: unknown[] }).cells.length
+          if (notebookCell(linked, link.heading, cells) === null) broken.push(`${note}: [[${link.target}#${link.heading}]]`)
         }
       }
       for (const link of findMarkdownLinks(text)) {

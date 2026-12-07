@@ -39,6 +39,14 @@ export async function showInPdf(file: string, line: number): Promise<void> {
   pdfReveals.publish(reveal)
 }
 
+/** Opens a PDF at the top of page `page`, as a link `[[file.pdf#page=3]]` asks. */
+export function showPdfPage(pdf: string, page: number): void {
+  const reveal: PdfReveal = { pdf, page, rects: [] }
+  waiting.set(pdf, reveal)
+  openPath(pdf)
+  pdfReveals.publish(reveal)
+}
+
 /** Opens the source line that a point on a page of a PDF comes from. */
 export async function showSource(pdf: string, page: number, x: number, y: number): Promise<void> {
   const place = await window.stemma.tex.toSource(pdf, page, x, y).catch(() => null)
