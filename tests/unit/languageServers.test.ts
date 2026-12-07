@@ -102,11 +102,11 @@ describe('sendToServer', () => {
     mkdirSync(path.join(root, 'hw'))
     mkdirSync(path.join(root, 'built'))
     writeFileSync(path.join(root, 'built', 'compile_flags.txt'), '-std=c99\n')
-    await startServer('cpp', host(root))
+    await startServer(1, 'cpp', host(root))
     const child = children.spawned[0] as FakeChild
 
     const file = path.join(root, 'hw', 'a.c')
-    sendToServer('cpp', didOpen(file))
+    sendToServer(1, 'cpp', didOpen(file))
     const [change, open] = written(child) as [{ method: string; params: { settings: unknown } }, { method: string }]
     expect(change.method).toBe('workspace/didChangeConfiguration')
     expect(change.params.settings).toEqual({
@@ -114,8 +114,8 @@ describe('sendToServer', () => {
     })
     expect(open.method).toBe('textDocument/didOpen')
 
-    sendToServer('cpp', didOpen(path.join(root, 'hw', 'b.cpp')))
-    sendToServer('cpp', didOpen(path.join(root, 'built', 'c.c')))
+    sendToServer(1, 'cpp', didOpen(path.join(root, 'hw', 'b.cpp')))
+    sendToServer(1, 'cpp', didOpen(path.join(root, 'built', 'c.c')))
     expect((written(child) as { method: string }[]).map((message) => message.method)).toEqual([
       'textDocument/didOpen',
       'textDocument/didOpen'
@@ -127,9 +127,9 @@ describe('sendToServer', () => {
     const project = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
     mkdirSync(path.join(project, 'src'))
     writeFileSync(path.join(project, 'compile_commands.json'), '[]\n')
-    await startServer('cpp', host(path.join(project, 'src')))
+    await startServer(1, 'cpp', host(path.join(project, 'src')))
     const child = children.spawned[0] as FakeChild
-    sendToServer('cpp', didOpen(path.join(project, 'src', 'main.c')))
+    sendToServer(1, 'cpp', didOpen(path.join(project, 'src', 'main.c')))
     expect((written(child) as { method: string }[]).map((message) => message.method)).toEqual(['textDocument/didOpen'])
   })
 })
@@ -144,7 +144,7 @@ describe('startServer', () => {
   it('does not start a server whose program was still being looked for when servers stopped', async () => {
     let found: (path: string) => void = () => undefined
     runner.locate.mockReturnValue(new Promise((resolve) => (found = resolve)))
-    const starting = startServer('cpp', host())
+    const starting = startServer(1, 'cpp', host())
     await vi.waitFor(() => expect(runner.locate).toHaveBeenCalled())
     stopServers()
     found('/usr/bin/clangd')
@@ -155,20 +155,33 @@ describe('startServer', () => {
   it('tells a crash apart from a stop', async () => {
     runner.locate.mockResolvedValue('/usr/bin/clangd')
     const first = host()
-    await startServer('cpp', first)
+    await startServer(1, 'cpp', first)
     ;(children.spawned[0] as FakeChild).emit('exit', 1)
     expect(first.exited).toHaveBeenCalledWith('cpp', true)
 
     const second = host()
-    await startServer('cpp', second)
+    await startServer(1, 'cpp', second)
     stopServer('cpp')
     expect(second.exited).toHaveBeenCalledWith('cpp', false)
+  })
+
+  it('keeps a server for each window, which stop on their own', async () => {
+    runner.locate.mockResolvedValue('/usr/bin/clangd')
+    const first = host('/work/a')
+    const second = host('/work/b')
+    await startServer(1, 'cpp', first)
+    await startServer(2, 'cpp', second)
+    expect(children.spawned).toHaveLength(2)
+    stopServers(1)
+    expect(first.exited).toHaveBeenCalledWith('cpp', false)
+    expect(second.exited).not.toHaveBeenCalled()
+    expect((children.spawned[1] as FakeChild).kill).not.toHaveBeenCalled()
   })
 
   it('treats a broken pipe to the server as its end', async () => {
     runner.locate.mockResolvedValue('/usr/bin/clangd')
     const which = host()
-    await startServer('cpp', which)
+    await startServer(1, 'cpp', which)
     const child = children.spawned[0] as FakeChild
     child.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))
     expect(child.kill).toHaveBeenCalled()

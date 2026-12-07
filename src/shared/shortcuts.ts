@@ -45,6 +45,7 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   // Files and the window
   { id: 'new-file', group: 'files', label: 'menu.newFile', keys: [['Mod', 'N']], where: 'app', menu: 0 },
+  { id: 'new-window', group: 'files', label: 'menu.newWindow', keys: [['Shift', 'Mod', 'N']], where: 'app', menu: 0 },
   { id: 'open-folder', group: 'files', label: 'menu.openFolder', keys: [['Mod', 'O']], where: 'app', menu: 0 },
   { id: 'quick-open', group: 'files', label: 'menu.goToFile', keys: [['Mod', 'P']], where: 'app', menu: 0 },
   { id: 'search-contents', group: 'files', label: 'menu.searchContents', keys: [['Shift', 'Mod', 'F']], where: 'app', menu: 0 },

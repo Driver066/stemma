@@ -1,6 +1,6 @@
 # Scratchpad
 
-The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder.
+The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
 ## Opening it
 

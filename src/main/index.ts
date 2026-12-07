@@ -5,7 +5,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
-import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
+import type { ContextMenuItem, MenuCommand, RecentFolder, WorkspaceInfo } from '../shared/api'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator } from '../shared/shortcuts'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
@@ -18,7 +18,8 @@ import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { Settings } from '../shared/settings'
-import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn } from './runner'
+import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
+import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
 import {
   executeCell,
   interruptKernel,
@@ -31,7 +32,7 @@ import {
   stopKernelsIn
 } from './kernels'
 import type { KernelEvent } from '../shared/kernel'
-import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, texToPdf, texToSource } from './latex'
+import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, stopTexBuildsOf, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
 import { scanFormulas } from './formulas'
@@ -52,10 +53,11 @@ import {
   killAllTerminals,
   killTerminal,
   killTerminalsIn,
+  killTerminalsOf,
   resizeTerminal,
   writeTerminal
 } from './terminal'
-import { findServer, sendToServer, startServer, stopServer, stopServers } from './languageServers'
+import { findServer, forgetServers, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import { BacklinkIndex } from './backlinks'
@@ -98,13 +100,50 @@ if (process.env.STEMMA_USER_DATA) {
   app.setPath('userData', process.env.STEMMA_USER_DATA)
 }
 
-let workspaceRoot: string | null = null
-let stopWatching: (() => void) | null = null
-let mainWindow: BrowserWindow | null = null
+// One copy of the app runs at a time, with a window for each folder: a
+// second start opens a window in the first, and then ends.
+if (!app.requestSingleInstanceLock()) app.exit(0)
+
+/** An app window, and the folder it shows. */
+interface WindowState {
+  window: BrowserWindow
+  /** The id of its page, by which the messages of its page are told apart. */
+  page: number
+  /** The folder it shows, or null while it shows the welcome page. */
+  root: string | null
+  stopWatching: (() => void) | null
+  /** The folder it showed before the sandbox, to return to when the sandbox is left. */
+  beforeSandbox: string | null
+  /** What its page last said is in front, which decides the language menu. */
+  menuContext: MenuContext
+  /** The notebooks' kernels its page started, which end when it closes. */
+  kernels: Set<string>
+}
+
+/** The app's windows, by the id of their page. */
+const windows = new Map<number, WindowState>()
+/** The hidden pages that lay out a note for export, by id, with the folder of the note. */
+const exportPages = new Map<number, string>()
+/** The window that was in front last. */
+let lastFocused: WindowState | null = null
 let quitting = false
 let settings: Settings = DEFAULT_SETTINGS
 let snippetStore: SnippetStore | null = null
-const backlinkIndex = new BacklinkIndex()
+/** The links between notes, for each folder a window shows, since each keeps the notes of one folder. */
+const backlinkIndexes = new Map<string, BacklinkIndex>()
+
+function backlinksOf(root: string): BacklinkIndex {
+  let index = backlinkIndexes.get(root)
+  if (!index) {
+    index = new BacklinkIndex()
+    backlinkIndexes.set(root, index)
+  }
+  // Folders no window shows any more are let go.
+  for (const kept of backlinkIndexes.keys()) {
+    if (kept !== root && ![...windows.values()].some((state) => state.root === kept)) backlinkIndexes.delete(kept)
+  }
+  return index
+}
 let history: FileHistory | null = null
 
 /** Snapshots of files as they are saved, kept in the app's data. */
@@ -121,10 +160,6 @@ let t: Translate = createTranslator(locale)
 // Persisted state
 // ---------------------------------------------------------------------------
 
-interface AppState {
-  lastWorkspace?: string
-}
-
 function settingsFile(): string {
   return path.join(app.getPath('userData'), 'settings.json')
 }
@@ -133,18 +168,16 @@ function stateFile(): string {
   return path.join(app.getPath('userData'), 'state.json')
 }
 
-async function loadState(): Promise<AppState> {
-  try {
-    return JSON.parse(await fs.readFile(stateFile(), 'utf8')) as AppState
-  } catch {
-    return {}
-  }
+let appState: AppStateStore | null = null
+
+/** The folders opened lately, and the windows open at the last quit. Ready once the app is. */
+function stateStore(): AppStateStore {
+  appState ??= new AppStateStore(stateFile())
+  return appState
 }
 
-async function saveState(state: AppState): Promise<void> {
-  await fs.mkdir(path.dirname(stateFile()), { recursive: true })
-  await fs.writeFile(stateFile(), JSON.stringify(state, null, 2), 'utf8')
-}
+/** The folders opened lately, as the menu shows them; kept here, since menus are built at once. */
+let recentFolders: string[] = []
 
 async function isDirectory(dir: string): Promise<boolean> {
   try {
@@ -164,13 +197,14 @@ const SANDBOX_SOURCE = app.isPackaged
   : path.join(__dirname, '../../sandbox')
 
 /**
- * Deletes the sandbox at `root`, if it is one, with its file history. What
- * runs in it is stopped first, since Windows does not delete a folder that
- * a program works in; what runs elsewhere, such as a terminal of the folder
- * open before, goes on.
+ * Deletes the sandbox at `root`, if it is one and no window shows it any
+ * more, with its file history. What runs in it is stopped first, since
+ * Windows does not delete a folder that a program works in; what runs
+ * elsewhere, such as a terminal of the folder open before, goes on.
  */
 function leaveSandbox(root: string | null): void {
   if (root === null || !isSandbox(root)) return
+  if ([...windows.values()].some((state) => state.root === root)) return
   stopRunsIn(root)
   stopKernelsIn(root)
   stopTexBuildsIn(root)
@@ -183,33 +217,164 @@ function leaveSandbox(root: string | null): void {
   }
 }
 
-/** Closes the open workspace, leaving none open. */
-function clearWorkspace(): void {
-  stopWatching?.()
-  stopWatching = null
-  stopServers()
-  const left = workspaceRoot
-  workspaceRoot = null
-  leaveSandbox(left)
+/** Sends a message to the page of a window, unless it has closed. */
+function sendTo(state: WindowState, channel: string, ...args: unknown[]): void {
+  if (!state.window.isDestroyed() && !state.window.webContents.isDestroyed()) state.window.webContents.send(channel, ...args)
 }
 
-/** Makes `root` the open workspace and reports changes on disk inside it to the page. */
-function setWorkspace(root: string): void {
-  stopWatching?.()
-  const changed = root !== workspaceRoot
-  if (changed) stopServers()
-  const left = workspaceRoot
-  workspaceRoot = root
+/** Sends a message to the pages of all windows. */
+function sendToAll(channel: string, ...args: unknown[]): void {
+  for (const state of windows.values()) sendTo(state, channel, ...args)
+}
+
+/** Closes the folder a window shows, leaving it on the welcome page. */
+function clearWorkspace(state: WindowState): void {
+  state.stopWatching?.()
+  state.stopWatching = null
+  stopServers(state.page)
+  const left = state.root
+  state.root = null
+  leaveSandbox(left)
+  workspacesChanged(state)
+}
+
+/** Makes `root` the folder a window shows and reports changes on disk inside it to its page. */
+function setWorkspace(state: WindowState, root: string): void {
+  state.stopWatching?.()
+  const changed = root !== state.root
+  if (changed) stopServers(state.page)
+  const left = state.root
+  state.root = root
   if (changed) leaveSandbox(left)
-  // A virtual environment of the folder is among the Pythons, so they are looked for again.
-  if (changed && (pythons !== null || pythonSearch !== null)) {
-    pythons = null
-    pythonSearch = null
-    if (menuContext.language === 'python') lookForPythons()
+  state.stopWatching = watchWorkspace(root, (paths) => sendTo(state, IPC.fsChanged, paths))
+  if (changed) workspacesChanged(state)
+}
+
+/** Follows a change of the folder a window shows, in the menus and in what is kept for the next start. */
+function workspacesChanged(state: WindowState): void {
+  // A virtual environment of the folder is among the Pythons, so they are looked for in it.
+  if (state === frontWindow() && state.menuContext.language === 'python' && !pythonsFound.has(pythonKey(state.root))) {
+    lookForPythons(state.root)
   }
-  stopWatching = watchWorkspace(root, (paths) => {
-    mainWindow?.webContents.send(IPC.fsChanged, paths)
+  refreshMenu()
+  rememberOpenWindows()
+}
+
+/**
+ * Keeps the folders that the windows show, to open them again at the next
+ * start. The folders of windows closed by quitting are kept, and so is the
+ * folder of the last window to close, which macOS shows again when the app
+ * is clicked in the Dock.
+ */
+function rememberOpenWindows(): void {
+  if (quitting || windows.size === 0) return
+  // A window in the sandbox opens again on the folder it showed before.
+  const open = [...windows.values()].flatMap((state) => {
+    const folder = state.root && isSandbox(state.root) ? state.beforeSandbox : state.root
+    return folder ? [folder] : []
   })
+  void stateStore().update((state) => ({ ...state, openWorkspaces: open }))
+}
+
+/** Puts a folder first in the list of recent folders, and makes it the last one opened. */
+async function rememberFolder(folder: string): Promise<void> {
+  if (isSandbox(folder)) return
+  const state = await stateStore().update((state) => ({
+    ...state,
+    lastWorkspace: folder,
+    recentWorkspaces: withRecent(state.recentWorkspaces, folder)
+  }))
+  recentChanged(state.recentWorkspaces ?? [])
+}
+
+async function forgetRecent(folder: string | null): Promise<void> {
+  const state = await stateStore().update((state) => ({
+    ...state,
+    recentWorkspaces: folder === null ? [] : withoutRecent(state.recentWorkspaces, folder)
+  }))
+  recentChanged(state.recentWorkspaces ?? [])
+}
+
+function recentChanged(list: string[]): void {
+  recentFolders = list
+  refreshMenu()
+  if (isMac) app.dock?.setMenu(dockMenu())
+  sendToAll(IPC.workspaceRecentChanged)
+}
+
+/** The window that shows `folder`, other than `except`, if one does. */
+function windowShowing(folder: string, except?: WindowState): WindowState | null {
+  const key = folderKey(folder)
+  return [...windows.values()].find((state) => state !== except && state.root !== null && folderKey(state.root) === key) ?? null
+}
+
+/** Brings a window to the front. */
+function focusWindow(state: WindowState): void {
+  if (state.window.isMinimized()) state.window.restore()
+  state.window.show()
+  state.window.focus()
+}
+
+/** The window in front, or the one that was last, for the menus and the Dock. */
+function frontWindow(): WindowState | null {
+  const focused = BrowserWindow.getFocusedWindow()
+  const state = focused && !focused.isDestroyed() ? windows.get(focused.webContents.id) : undefined
+  if (state) return state
+  if (lastFocused && windows.has(lastFocused.page)) return lastFocused
+  return windows.values().next().value ?? null
+}
+
+/** The window of a page that sent a message, if it is a window's page. */
+function stateOf(sender: Electron.WebContents): WindowState | null {
+  return windows.get(sender.id) ?? null
+}
+
+/** The folder that a page works in: its window's, or the note's for a page that lays one out for export. */
+function rootOf(sender: Electron.WebContents): string | null {
+  return windows.get(sender.id)?.root ?? exportPages.get(sender.id) ?? null
+}
+
+/**
+ * Opens `folder` in the window `state`. If another window shows it, that
+ * window comes to the front instead and nothing changes here, so that no
+ * folder is edited in two windows at once: this resolves to null then.
+ */
+async function openFolderIn(state: WindowState, folder: string): Promise<WorkspaceInfo | null> {
+  const other = windowShowing(folder, state)
+  if (other) {
+    focusWindow(other)
+    return null
+  }
+  state.beforeSandbox = null
+  setWorkspace(state, folder)
+  await rememberFolder(folder)
+  return workspaceInfo(folder)
+}
+
+/**
+ * Opens `folder` from the menu or the Dock: in the window in front, whose
+ * page saves its documents first; in the window that shows it already; or
+ * in a new window when none is open.
+ */
+async function requestFolder(folder: string, options: { newWindow?: boolean } = {}): Promise<void> {
+  if (!(await isDirectory(folder))) {
+    await forgetRecent(folder)
+    void dialog.showMessageBox({ type: 'warning', message: t('recent.missing', { name: path.basename(folder) }), detail: folder })
+    return
+  }
+  const other = windowShowing(folder)
+  if (other) {
+    focusWindow(other)
+    return
+  }
+  const front = options.newWindow ? null : frontWindow()
+  if (front) {
+    focusWindow(front)
+    sendTo(front, IPC.workspaceOpenRequest, folder)
+    return
+  }
+  createWindow(folder)
+  await rememberFolder(folder)
 }
 
 /**
@@ -231,6 +396,7 @@ function followLocale(): void {
   locale = next
   t = createTranslator(locale)
   Menu.setApplicationMenu(buildMenu())
+  if (isMac) app.dock?.setMenu(dockMenu())
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.localeChanged, locale)
   }
@@ -243,13 +409,30 @@ function docsHost(): DocsHost {
     language: () => docsLanguageFor(locale),
     python: async () => (await findTools(settings)).python.path,
     fetch: (url, signal) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` }, signal }),
-    send: (event) => mainWindow?.webContents.send(IPC.docsEvent, event)
+    send: (event) => sendToAll(IPC.docsEvent, event)
   }
 }
 
-function requireWorkspace(): string {
-  if (!workspaceRoot) throw new Error(t('error.noFolder'))
-  return workspaceRoot
+/** The folder that the page `sender` works in; an error if it has none. */
+function requireWorkspace(sender: Electron.WebContents): string {
+  const root = rootOf(sender)
+  if (!root) throw new Error(t('error.noFolder'))
+  return root
+}
+
+/**
+ * Makes each call of the result tell whether a newer one was made since,
+ * by the same page: a newer search replaces an older one, whose work then
+ * stops, while the searches of other windows go on.
+ */
+function supersede(): (sender: Electron.WebContents) => () => boolean {
+  const latest = new Map<number, number>()
+  return (sender) => {
+    const id = sender.id
+    const run = (latest.get(id) ?? 0) + 1
+    latest.set(id, run)
+    return () => latest.get(id) !== run
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -257,41 +440,99 @@ function requireWorkspace(): string {
 // ---------------------------------------------------------------------------
 
 function registerIpc(): void {
-  ipcMain.handle(IPC.workspaceCurrent, () => (workspaceRoot ? workspaceInfo(workspaceRoot) : null))
+  ipcMain.handle(IPC.workspaceCurrent, (event) => {
+    const root = rootOf(event.sender)
+    return root ? workspaceInfo(root) : null
+  })
 
-  ipcMain.handle(IPC.workspacePick, async () => {
-    if (!mainWindow) return null
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.on(IPC.pageId, (event) => {
+    event.returnValue = event.sender.id
+  })
+
+  ipcMain.handle(IPC.workspacePick, async (event) => {
+    const state = stateOf(event.sender)
+    if (!state) return null
+    const result = await dialog.showOpenDialog(state.window, {
       title: t('dialog.openFolder'),
       properties: ['openDirectory', 'createDirectory']
     })
     const picked = result.filePaths[0]
     if (result.canceled || !picked) return null
-    // Leaving the sandbox deletes it, and with it a folder picked inside it.
-    if (workspaceRoot && isSandbox(workspaceRoot) && isInsideFolder(path.dirname(workspaceRoot), picked)) {
-      throw new Error(t('sandbox.insideSandbox'))
+    // Leaving a sandbox deletes it, and with it a folder picked inside it.
+    for (const other of windows.values()) {
+      if (other.root && isSandbox(other.root) && isInsideFolder(path.dirname(other.root), picked)) {
+        throw new Error(t('sandbox.insideSandbox'))
+      }
     }
-    setWorkspace(picked)
-    await saveState({ lastWorkspace: picked })
-    return workspaceInfo(picked)
+    return openFolderIn(state, picked)
+  })
+
+  ipcMain.handle(IPC.workspaceRecent, async (event): Promise<RecentFolder[]> => {
+    const own = rootOf(event.sender)
+    const list = (await stateStore().load()).recentWorkspaces ?? []
+    const shown: RecentFolder[] = []
+    for (const folder of list) {
+      if (!(await isDirectory(folder))) continue
+      const other = windowShowing(folder)
+      shown.push({
+        path: folder,
+        name: path.basename(folder) || folder,
+        display: shortPath(folder),
+        ...(other && (own === null || folderKey(own) !== folderKey(folder)) ? { openElsewhere: true } : {}),
+        ...(own !== null && folderKey(own) === folderKey(folder) ? { current: true } : {})
+      })
+    }
+    return shown
+  })
+
+  ipcMain.handle(IPC.workspaceOpenRecent, async (event, folder: unknown, newWindow: unknown) => {
+    const state = stateOf(event.sender)
+    const wanted = asString(folder)
+    if (!state) return null
+    if (!(await isDirectory(wanted))) {
+      await forgetRecent(wanted)
+      throw new Error(t('recent.missing', { name: path.basename(wanted) || wanted }))
+    }
+    if (newWindow === true) {
+      await requestFolder(wanted, { newWindow: true })
+      return null
+    }
+    return openFolderIn(state, wanted)
+  })
+
+  ipcMain.handle(IPC.workspaceForgetRecent, (_event, folder: unknown) =>
+    forgetRecent(folder === null ? null : asString(folder))
+  )
+
+  ipcMain.handle(IPC.workspaceNewWindow, () => {
+    createWindow(null)
   })
 
   // The sandbox is never remembered as the last workspace, so that leaving
   // it, or the next start, returns to the folder that was open before.
-  ipcMain.handle(IPC.workspaceSandbox, async () => {
+  ipcMain.handle(IPC.workspaceSandbox, async (event) => {
+    const state = stateOf(event.sender)
+    if (!state) throw new Error('No window')
     const language = sandboxLanguage(locale)
     const root = await createSandbox(language, { source: SANDBOX_SOURCE })
-    setWorkspace(root)
+    const before = state.root && !isSandbox(state.root) ? state.root : state.beforeSandbox
+    // Set first, so that the windows kept for the next start show it in place of the sandbox.
+    state.beforeSandbox = before
+    setWorkspace(state, root)
     return { ...workspaceInfo(root), startFile: START_NOTE[language] }
   })
 
-  ipcMain.handle(IPC.workspaceLeaveSandbox, async () => {
-    const before = process.env.STEMMA_WORKSPACE ?? (await loadState()).lastWorkspace
-    if (before && !isSandbox(before) && (await isDirectory(before))) {
-      setWorkspace(before)
+  ipcMain.handle(IPC.workspaceLeaveSandbox, async (event) => {
+    const state = stateOf(event.sender)
+    if (!state) return null
+    const before = state.beforeSandbox
+    state.beforeSandbox = null
+    // The folder before, unless it is gone or another window shows it now.
+    if (before && !isSandbox(before) && (await isDirectory(before)) && !windowShowing(before, state)) {
+      setWorkspace(state, before)
       return workspaceInfo(before)
     }
-    clearWorkspace()
+    clearWorkspace(state)
     return null
   })
 
@@ -329,17 +570,17 @@ function registerIpc(): void {
     return stored
   })
 
-  ipcMain.handle(IPC.fsList, (_event, dir: unknown) =>
-    localized(() => listDir(requireWorkspace(), asString(dir)))
+  ipcMain.handle(IPC.fsList, (event, dir: unknown) =>
+    localized(() => listDir(requireWorkspace(event.sender), asString(dir)))
   )
 
-  ipcMain.handle(IPC.fsRead, (_event, file: unknown) =>
-    localized(() => readTextFile(requireWorkspace(), asString(file)))
+  ipcMain.handle(IPC.fsRead, (event, file: unknown) =>
+    localized(() => readTextFile(requireWorkspace(event.sender), asString(file)))
   )
 
-  ipcMain.handle(IPC.fsWrite, (_event, file: unknown, content: unknown, expected: unknown) =>
+  ipcMain.handle(IPC.fsWrite, (event, file: unknown, content: unknown, expected: unknown) =>
     localized(async () => {
-      const root = requireWorkspace()
+      const root = requireWorkspace(event.sender)
       const relPath = asString(file)
       const text = asString(content)
       const keep = settings.fileHistory
@@ -360,60 +601,69 @@ function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(IPC.historyList, (_event, file: unknown) => localized(() => historyStore().list(requireWorkspace(), asString(file))))
-  ipcMain.handle(IPC.historyFiles, () => localized(() => historyStore().files(requireWorkspace())))
-  ipcMain.handle(IPC.historyRead, (_event, file: unknown, time: unknown) =>
-    localized(() => historyStore().read(requireWorkspace(), asString(file), typeof time === 'number' ? time : -1))
+  ipcMain.handle(IPC.historyList, (event, file: unknown) => localized(() => historyStore().list(requireWorkspace(event.sender), asString(file))))
+  ipcMain.handle(IPC.historyFiles, (event) => localized(() => historyStore().files(requireWorkspace(event.sender))))
+  ipcMain.handle(IPC.historyRead, (event, file: unknown, time: unknown) =>
+    localized(() => historyStore().read(requireWorkspace(event.sender), asString(file), typeof time === 'number' ? time : -1))
   )
 
-  let backlinkQuery = 0
-  ipcMain.handle(IPC.linksBacklinks, (_event, file: unknown) =>
+  const backlinkQuery = supersede()
+  ipcMain.handle(IPC.linksBacklinks, (event, file: unknown) =>
     localized(async () => {
-      const root = requireWorkspace()
+      const root = requireWorkspace(event.sender)
       // A newer question makes an older one stop.
-      const query = ++backlinkQuery
+      const outdated = backlinkQuery(event.sender)
       const files = await listFiles(root)
-      return backlinkIndex.find(root, asString(file), files, () => query !== backlinkQuery)
+      return backlinksOf(root).find(root, asString(file), files, outdated)
     })
   )
 
-  ipcMain.handle(IPC.fsWriteBinary, (_event, file: unknown, data: unknown, expected: unknown) =>
+  ipcMain.handle(IPC.fsWriteBinary, (event, file: unknown, data: unknown, expected: unknown) =>
     localized(() => {
       if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
-      return writeTextFile(requireWorkspace(), asString(file), data, typeof expected === 'number' ? expected : undefined)
+      return writeTextFile(requireWorkspace(event.sender), asString(file), data, typeof expected === 'number' ? expected : undefined)
     })
   )
 
-  ipcMain.handle(IPC.fsMtime, (_event, file: unknown) =>
-    localized(() => fileMtime(requireWorkspace(), asString(file)))
+  ipcMain.handle(IPC.fsMtime, (event, file: unknown) =>
+    localized(() => fileMtime(requireWorkspace(event.sender), asString(file)))
   )
 
-  ipcMain.handle(IPC.fsCreate, (_event, target: unknown, kind: unknown) =>
+  ipcMain.handle(IPC.fsCreate, (event, target: unknown, kind: unknown) =>
     localized(() =>
-      createEntry(requireWorkspace(), asString(target), kind === 'dir' ? 'dir' : 'file')
+      createEntry(requireWorkspace(event.sender), asString(target), kind === 'dir' ? 'dir' : 'file')
     )
   )
 
-  ipcMain.handle(IPC.fsCreateBinary, (_event, target: unknown, data: unknown) =>
+  ipcMain.handle(IPC.fsCreateBinary, (event, target: unknown, data: unknown) =>
     localized(() => {
       if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
-      return createBinaryFile(requireWorkspace(), asString(target), data)
+      return createBinaryFile(requireWorkspace(event.sender), asString(target), data)
     })
   )
 
-  const exportContext = (note: unknown, choices: unknown) => ({
-    root: requireWorkspace(),
-    note: asString(note),
-    choices,
-    date: new Date().toLocaleDateString(locale),
-    loadPage,
-    webPreferences: WEB_PREFERENCES
-  })
+  const exportContext = (sender: Electron.WebContents, note: unknown, choices: unknown) => {
+    const root = requireWorkspace(sender)
+    return {
+      root,
+      note: asString(note),
+      choices,
+      date: new Date().toLocaleDateString(locale),
+      // The hidden page reads the note from the folder of the window that exports it.
+      loadPage: (page: BrowserWindow, hash: string) => {
+        const id = page.webContents.id
+        exportPages.set(id, root)
+        page.once('closed', () => exportPages.delete(id))
+        return loadPage(page, hash)
+      },
+      webPreferences: WEB_PREFERENCES
+    }
+  }
 
   ipcMain.handle(IPC.pdfExport, (event, note: unknown, choices: unknown) =>
     localized(() =>
       exportNoteToPdf({
-        ...exportContext(note, choices),
+        ...exportContext(event.sender, note, choices),
         owner: BrowserWindow.fromWebContents(event.sender),
         dialogTitle: t('export.dialogTitle')
       })
@@ -422,12 +672,16 @@ function registerIpc(): void {
 
   const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
   ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
-  ipcMain.handle(IPC.draftsWrite, (_event, id: unknown, text: unknown) => drafts.write(id, text))
+  ipcMain.handle(IPC.draftsWrite, async (event, id: unknown, text: unknown) => {
+    await drafts.write(id, text)
+    // Every window shares the scratchpad, so the others take the change too.
+    for (const state of windows.values()) if (state.page !== event.sender.id) sendTo(state, IPC.draftsChanged, id, text)
+  })
   ipcMain.handle(IPC.draftsSaveAs, (event, name: unknown, content: unknown) =>
     localized(() =>
       saveDraftAs({
         owner: BrowserWindow.fromWebContents(event.sender),
-        root: workspaceRoot,
+        root: rootOf(event.sender),
         title: t('drafts.saveAsTitle'),
         name,
         content
@@ -435,25 +689,26 @@ function registerIpc(): void {
     )
   )
 
-  ipcMain.handle(IPC.pdfPreview, (_event, note: unknown, choices: unknown) =>
-    localized(async () => new Uint8Array(await renderNotePdf(exportContext(note, choices))))
+  ipcMain.handle(IPC.pdfPreview, (event, note: unknown, choices: unknown) =>
+    localized(async () => new Uint8Array(await renderNotePdf(exportContext(event.sender, note, choices))))
   )
 
-  ipcMain.handle(IPC.fsMove, (_event, from: unknown, to: unknown) =>
+  ipcMain.handle(IPC.fsMove, (event, from: unknown, to: unknown) =>
     localized(async () => {
-      const root = requireWorkspace()
+      const root = requireWorkspace(event.sender)
       await moveEntry(root, asString(from), asString(to))
       // The history goes with a file; a folder's files start a new one.
       await historyStore().move(root, asString(from), asString(to)).catch(() => undefined)
     })
   )
 
-  ipcMain.handle(IPC.fsTrash, (_event, target: unknown) =>
+  ipcMain.handle(IPC.fsTrash, (event, target: unknown) =>
     localized(async () => {
       const relPath = asString(target)
-      const absolute = await resolveExistingEntry(requireWorkspace(), relPath)
-      if (!mainWindow) return false
-      const { response } = await dialog.showMessageBox(mainWindow, {
+      const absolute = await resolveExistingEntry(requireWorkspace(event.sender), relPath)
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      if (!owner) return false
+      const { response } = await dialog.showMessageBox(owner, {
         type: 'question',
         buttons: [t('dialog.cancel'), t('dialog.trash.confirm')],
         defaultId: 1,
@@ -467,33 +722,33 @@ function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(IPC.fsReveal, (_event, target: unknown) =>
+  ipcMain.handle(IPC.fsReveal, (event, target: unknown) =>
     localized(async () => {
-      shell.showItemInFolder(await resolveExistingEntry(requireWorkspace(), asString(target)))
+      shell.showItemInFolder(await resolveExistingEntry(requireWorkspace(event.sender), asString(target)))
     })
   )
 
-  ipcMain.handle(IPC.fsFiles, () => localized(() => listFiles(requireWorkspace())))
+  ipcMain.handle(IPC.fsFiles, (event) => localized(() => listFiles(requireWorkspace(event.sender))))
 
   // Each search replaces the one before it, which stops at its next file.
-  let searchRun = 0
-  ipcMain.handle(IPC.fsSearch, (_event, query: unknown, scope: unknown) =>
+  const searchRun = supersede()
+  ipcMain.handle(IPC.fsSearch, (event, query: unknown, scope: unknown) =>
     localized(() => {
-      const run = ++searchRun
+      const outdated = searchRun(event.sender)
       const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { exclude?: unknown; kind?: unknown }
       const exclude = Array.isArray(given.exclude) ? given.exclude.filter((item): item is string => typeof item === 'string') : []
       const kind = SEARCH_KINDS.find((candidate) => candidate === given.kind) ?? 'all'
-      return searchText(requireWorkspace(), asString(query), () => run !== searchRun, { exclude, kind })
+      return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind })
     })
   )
 
   ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
 
-  let formulaScan = 0
-  ipcMain.handle(IPC.formulasScan, () =>
+  const formulaScan = supersede()
+  ipcMain.handle(IPC.formulasScan, (event) =>
     localized(() => {
-      const run = ++formulaScan
-      return scanFormulas(requireWorkspace(), () => run !== formulaScan)
+      const outdated = formulaScan(event.sender)
+      return scanFormulas(requireWorkspace(event.sender), outdated)
     })
   )
 
@@ -523,20 +778,21 @@ function registerIpc(): void {
     inspectPackage((await findTools(settings)).python.path, asString(name), await environment())
   )
 
-  let functionScan = 0
-  ipcMain.handle(IPC.functionsScan, () =>
+  const functionScan = supersede()
+  ipcMain.handle(IPC.functionsScan, (event) =>
     localized(() => {
-      const run = ++functionScan
-      return scanFunctions(requireWorkspace(), () => run !== functionScan)
+      const outdated = functionScan(event.sender)
+      return scanFunctions(requireWorkspace(event.sender), outdated)
     })
   )
 
   ipcMain.handle(IPC.runStart, (event, request: unknown) => {
     const valid = parseRunRequest(request)
-    const root = requireWorkspace()
+    const root = requireWorkspace(event.sender)
     const sender = event.sender
     return startRun(valid, {
       root,
+      owner: sender.id,
       resolve: (relPath) => localized(() => resolveExistingEntry(root, relPath)),
       settings,
       messages: {
@@ -562,15 +818,17 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings))
-  ipcMain.handle(IPC.runChoices, (_event, language: unknown) =>
-    language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, workspaceRoot) : []
+  ipcMain.handle(IPC.runChoices, (event, language: unknown) =>
+    language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, rootOf(event.sender)) : []
   )
 
   ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
     const { session, path: relPath, kernelName, python, inFolder } = (request ?? {}) as Record<string, unknown>
-    const root = requireWorkspace()
+    const root = requireWorkspace(event.sender)
     const sender = event.sender
+    // Its window stops it on closing.
+    stateOf(sender)?.kernels.add(asString(session))
     return startKernel(
       {
         session: asString(session),
@@ -607,9 +865,10 @@ function registerIpc(): void {
 
   /** What LaTeX builds need to know, sending their events to `sender`. */
   const texContext = (sender: Electron.WebContents): TexContext => {
-    const root = requireWorkspace()
+    const root = requireWorkspace(sender)
     return {
       root,
+      owner: sender.id,
       settings,
       buildBase: path.join(app.getPath('userData'), 'latex-build'),
       resolve: (relPath) => localized(() => resolveInside(root, relPath)),
@@ -636,9 +895,9 @@ function registerIpc(): void {
     texToSource(asString(pdf), asNumber(page), asNumber(x), asNumber(y), texContext(event.sender)).catch(() => null)
   )
 
-  ipcMain.handle(IPC.texStop, async (_event, root: unknown) => {
+  ipcMain.handle(IPC.texStop, async (event, root: unknown) => {
     if (typeof root !== 'string') return
-    const workspace = requireWorkspace()
+    const workspace = requireWorkspace(event.sender)
     const absolute = await localized(() => resolveInside(workspace, root)).catch(() => null)
     if (absolute) stopTexBuild(absolute)
   })
@@ -647,15 +906,17 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.terminalCreate, async (event, cols: unknown, rows: unknown, dir: unknown) => {
     // The terminals live in the panel of an open folder.
-    if (workspaceRoot === null) throw new Error('No folder is open.')
+    const root = rootOf(event.sender)
+    if (root === null) throw new Error('No folder is open.')
     const cwd =
       typeof dir === 'string' && dir !== ''
-        ? await localized(() => resolveInside(requireWorkspace(), dir)).catch(() => workspaceRoot)
-        : workspaceRoot
+        ? await localized(() => resolveInside(root, dir)).catch(() => root)
+        : root
     return createTerminal({
       cwd,
       cols: typeof cols === 'number' ? cols : 80,
       rows: typeof rows === 'number' ? rows : 24,
+      owner: event.sender.id,
       send: (terminalEvent) => {
         if (!event.sender.isDestroyed()) event.sender.send(IPC.terminalEvent, terminalEvent)
       }
@@ -663,10 +924,11 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
     if (language !== 'python' && language !== 'cpp') return Promise.resolve({ available: false, missing: '' })
-    if (workspaceRoot === null) return Promise.resolve({ available: false, missing: '' })
+    const root = rootOf(event.sender)
+    if (root === null) return Promise.resolve({ available: false, missing: '' })
     const page = event.sender
-    return startServer(language, {
-      root: workspaceRoot,
+    return startServer(page.id, language, {
+      root,
       settings,
       send: (which, message) => {
         if (!page.isDestroyed()) page.send(IPC.lspMessage, which, message)
@@ -679,8 +941,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.lspFind, (_event, language: unknown) =>
     language === 'python' || language === 'cpp' ? findServer(language) : null
   )
-  ipcMain.on(IPC.lspSend, (_event, language: unknown, message: unknown) => {
-    if ((language === 'python' || language === 'cpp') && typeof message === 'string') sendToServer(language, message)
+  ipcMain.on(IPC.lspSend, (event, language: unknown, message: unknown) => {
+    if ((language === 'python' || language === 'cpp') && typeof message === 'string') sendToServer(event.sender.id, language, message)
   })
   ipcMain.on(IPC.terminalAck, (_event, id: unknown, length: unknown) => {
     if (typeof id === 'number' && typeof length === 'number') acknowledgeTerminal(id, length)
@@ -716,9 +978,10 @@ function registerIpc(): void {
       (call.kind === 'match' || call.kind === 'visual')
     event.returnValue = valid && snippetStore ? snippetStore.call(index, args as Parameters<SnippetStore['call']>[1]) : null
   })
-  ipcMain.handle(IPC.snippetsImport, async () => {
-    if (!mainWindow) return null
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle(IPC.snippetsImport, async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    if (!owner) return null
+    const result = await dialog.showOpenDialog(owner, {
       title: t('snippets.import.title'),
       buttonLabel: t('snippets.import.button'),
       properties: ['openFile', 'showHiddenFiles'],
@@ -737,21 +1000,25 @@ function registerIpc(): void {
     }
   })
 
-  ipcMain.on(IPC.menuContext, (_event, context: unknown) => {
+  ipcMain.on(IPC.menuContext, (event, context: unknown) => {
+    const state = stateOf(event.sender)
+    if (!state) return
     const next = asMenuContext(context)
-    if (next.language === menuContext.language && next.mode === menuContext.mode) return
-    menuContext = next
-    if (next.language === 'python' && pythons === null) lookForPythons()
-    refreshMenu()
+    const before = state.menuContext
+    if (next.language === before.language && next.mode === before.mode) return
+    state.menuContext = next
+    if (next.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
+    // The menu bar follows the window in front.
+    if (state === frontWindow()) refreshMenu()
   })
   ipcMain.on(IPC.menuPopupLanguage, (event) => {
-    const window = BrowserWindow.fromWebContents(event.sender)
-    const menu = currentLanguageMenu()
-    if (window && menu) Menu.buildFromTemplate(menuTemplate(menu.items)).popup({ window })
+    const state = stateOf(event.sender)
+    const menu = state ? currentLanguageMenu(state) : null
+    if (state && menu) Menu.buildFromTemplate(menuTemplate(menu.items, state)).popup({ window: state.window })
   })
-  ipcMain.handle(IPC.codeFormat, async (_event, language: unknown, text: unknown, file: unknown) => {
+  ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
     if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
-    const absolute = await localized(() => resolveInside(requireWorkspace(), asString(file)))
+    const absolute = await localized(() => resolveInside(requireWorkspace(event.sender), asString(file)))
     return formatCode(language, asString(text), absolute, settings)
   })
   ipcMain.handle(IPC.codeTexdoc, (_event, name: unknown) => openTexdoc(asString(name)))
@@ -893,16 +1160,21 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-functions', 'menu.showFunctions']
 ]
 
-function sendMenuCommand(command: MenuCommand): void {
-  mainWindow?.webContents.send(IPC.menuCommand, command)
+/** Sends a command of the menus to the page of `target`, or of the window in front. */
+function sendMenuCommand(command: MenuCommand, target?: WindowState | null): void {
+  const state = target ?? frontWindow()
+  if (state) sendTo(state, IPC.menuCommand, command)
 }
 
-/** What the page last said is in front, which decides the language menu. */
-let menuContext: MenuContext = { language: null, mode: null }
-/** The Pythons found on this computer, once looked for. */
-let pythons: PythonChoice[] | null = null
-/** The search under way, if any. A search for another folder is dropped when it ends. */
-let pythonSearch: Promise<PythonChoice[]> | null = null
+/** The Pythons found on this computer, once looked for, by the folder they were looked for in. */
+const pythonsFound = new Map<string, PythonChoice[]>()
+/** The searches under way, by folder. A search that is dropped meanwhile is not kept when it ends. */
+const pythonSearches = new Map<string, Promise<PythonChoice[]>>()
+
+/** The key of a folder in the Pythons found: a virtual environment of the folder is among them. */
+function pythonKey(root: string | null): string {
+  return root ?? ''
+}
 
 function asMenuContext(value: unknown): MenuContext {
   const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -912,18 +1184,19 @@ function asMenuContext(value: unknown): MenuContext {
   }
 }
 
-function lookForPythons(): void {
-  if (pythonSearch) return
-  const search = findPythons(workspaceRoot).catch((error: unknown) => {
+function lookForPythons(root: string | null): void {
+  const key = pythonKey(root)
+  if (pythonSearches.has(key)) return
+  const search = findPythons(root).catch((error: unknown) => {
     console.error('Could not look for Pythons:', error)
     return [] as PythonChoice[]
   })
-  pythonSearch = search
+  pythonSearches.set(key, search)
   void search.then((found) => {
-    // Another folder was opened, or a new search asked for, meanwhile.
-    if (pythonSearch !== search) return
-    pythons = found
-    pythonSearch = null
+    // A new search was asked for meanwhile.
+    if (pythonSearches.get(key) !== search) return
+    pythonsFound.set(key, found)
+    pythonSearches.delete(key)
     refreshMenu()
   })
 }
@@ -938,22 +1211,28 @@ function refreshMenu(): void {
   })
 }
 
-function currentLanguageMenu(): ReturnType<typeof languageMenu> {
+/** The language menu of a window: of the language of the file in front in it. */
+function currentLanguageMenu(state: WindowState | null): ReturnType<typeof languageMenu> {
   return languageMenu({
-    context: menuContext,
+    context: state?.menuContext ?? NO_MENU_CONTEXT,
     settings,
     t,
     locale,
     platform: process.platform,
-    pythons
+    pythons: pythonsFound.get(pythonKey(state?.root ?? null)) ?? null
   })
 }
 
-/** Turns the description of a language menu into Electron's menu items. */
-function menuTemplate(items: MenuSpec[]): MenuItemConstructorOptions[] {
+const NO_MENU_CONTEXT: MenuContext = { language: null, mode: null }
+
+/**
+ * Turns the description of a language menu into Electron's menu items,
+ * whose commands go to `target`, or else to the window in front.
+ */
+function menuTemplate(items: MenuSpec[], target?: WindowState): MenuItemConstructorOptions[] {
   return items.map((spec): MenuItemConstructorOptions => {
     if (spec.kind === 'separator') return { type: 'separator' }
-    if (spec.kind === 'submenu') return { label: spec.label, submenu: menuTemplate(spec.items) }
+    if (spec.kind === 'submenu') return { label: spec.label, submenu: menuTemplate(spec.items, target) }
     return {
       label: spec.label,
       type: spec.type,
@@ -963,14 +1242,16 @@ function menuTemplate(items: MenuSpec[]): MenuItemConstructorOptions[] {
       // The editor or another menu answers these keys already.
       registerAccelerator: spec.shownOnly ? false : undefined,
       click: () => {
+        const state = target ?? frontWindow()
         if (spec.command === 'lang:python-refresh') {
-          pythons = null
-          pythonSearch = null
+          const root = state?.root ?? null
+          pythonsFound.delete(pythonKey(root))
+          pythonSearches.delete(pythonKey(root))
           refreshMenu()
-          lookForPythons()
+          lookForPythons(root)
           return
         }
-        sendMenuCommand(spec.command as MenuCommand)
+        sendMenuCommand(spec.command as MenuCommand, state)
       }
     }
   })
@@ -981,7 +1262,29 @@ function keys(id: string, digit?: number): string {
   return accelerator(id, process.platform, digit)
 }
 
+/** The File menu's list of recent folders. */
+function recentMenu(): MenuItemConstructorOptions[] {
+  const items: MenuItemConstructorOptions[] = recentFolders.map((folder) => ({
+    // An & would be taken for a mnemonic on Windows and Linux.
+    label: `${path.basename(folder) || folder}  —  ${shortPath(folder)}`.replace(/&/g, '&&'),
+    click: () => void requestFolder(folder)
+  }))
+  if (items.length === 0) items.push({ label: t('menu.noRecent'), enabled: false })
+  items.push(
+    { type: 'separator' },
+    { label: t('menu.clearRecent'), enabled: recentFolders.length > 0, click: () => void forgetRecent(null) }
+  )
+  return items
+}
+
+/** A path as the menus show it, with the home folder as ~. */
+function shortPath(folder: string): string {
+  const home = app.getPath('home')
+  return folder === home || folder.startsWith(home + path.sep) ? `~${folder.slice(home.length)}` : folder
+}
+
 function buildMenu(): Menu {
+  const front = frontWindow()
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
     accelerator: keys('settings'),
@@ -1016,9 +1319,23 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('new-file')
         },
         {
+          label: t('menu.newWindow'),
+          accelerator: keys('new-window'),
+          click: () => createWindow(null)
+        },
+        { type: 'separator' },
+        {
           label: t('menu.openFolder'),
           accelerator: keys('open-folder'),
-          click: () => sendMenuCommand('open-folder')
+          click: () => {
+            // With every window closed, as macOS allows, a new one picks the folder.
+            if (frontWindow()) sendMenuCommand('open-folder')
+            else createWindow(null, { command: 'open-folder' })
+          }
+        },
+        {
+          label: t('menu.openRecent'),
+          submenu: recentMenu()
         },
         {
           label: t('menu.openSandbox'),
@@ -1067,9 +1384,8 @@ function buildMenu(): Menu {
         },
         { type: 'separator' },
         ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),
-        isMac
-          ? { role: 'close', label: t('menu.closeWindow') }
-          : { role: 'quit', label: t('menu.quit') }
+        { role: 'close', label: t('menu.closeWindow') },
+        ...(isMac ? [] : [{ role: 'quit', label: t('menu.quit') } as MenuItemConstructorOptions])
       ]
     },
     {
@@ -1185,19 +1501,19 @@ function buildMenu(): Menu {
       ]
     },
     ...((): MenuItemConstructorOptions[] => {
-      const menu = currentLanguageMenu()
+      const menu = currentLanguageMenu(front)
       return menu ? [{ label: menu.label, submenu: menuTemplate(menu.items) }] : []
     })(),
     {
       label: t('menu.run'),
       submenu: [
         {
-          label: t(runLabels(menuContext.language).run),
+          label: t(runLabels(front?.menuContext.language ?? null).run),
           accelerator: keys('run'),
           click: () => sendMenuCommand('run')
         },
         {
-          label: t(runLabels(menuContext.language).check),
+          label: t(runLabels(front?.menuContext.language ?? null).check),
           accelerator: keys('check'),
           click: () => sendMenuCommand('check')
         },
@@ -1265,7 +1581,9 @@ function buildMenu(): Menu {
  */
 function applyTheme(): void {
   nativeTheme.themeSource = settings.theme
-  mainWindow?.setBackgroundColor(windowBackground())
+  for (const state of windows.values()) {
+    if (!state.window.isDestroyed()) state.window.setBackgroundColor(windowBackground())
+  }
 }
 
 function windowBackground(): string {
@@ -1299,10 +1617,18 @@ function loadPage(window: BrowserWindow, hash?: string): Promise<void> {
   return window.loadFile(path.join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
 }
 
-function createWindow(): void {
+/**
+ * Opens a new window that shows `root`, or the welcome page. A command,
+ * such as picking a folder, goes to its page once the page has loaded.
+ */
+function createWindow(root: string | null, options: { command?: MenuCommand } = {}): WindowState {
+  // A new window steps down and right from the one in front, so that it does not hide it exactly.
+  const front = frontWindow()
+  const bounds = front && !front.window.isDestroyed() && !front.window.isFullScreen() ? front.window.getBounds() : null
   const window = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: bounds?.width ?? 1280,
+    height: bounds?.height ?? 820,
+    ...(bounds ? { x: bounds.x + 28, y: bounds.y + 28 } : {}),
     minWidth: 720,
     minHeight: 480,
     show: false,
@@ -1315,14 +1641,37 @@ function createWindow(): void {
     // The browser's tabs are <webview> elements; guardWebviews limits them.
     webPreferences: { ...WEB_PREFERENCES, webviewTag: true }
   })
-  mainWindow = window
+  const page = window.webContents.id
+  const state: WindowState = {
+    window,
+    page,
+    root: null,
+    stopWatching: null,
+    beforeSandbox: null,
+    menuContext: NO_MENU_CONTEXT,
+    kernels: new Set()
+  }
+  windows.set(page, state)
+  lastFocused = state
+  if (root !== null) setWorkspace(state, root)
+  else rememberOpenWindows()
 
   window.once('ready-to-show', () => window.show())
+  window.on('focus', () => {
+    lastFocused = state
+    if (state.menuContext.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
+    // The menu bar shows the language menu and the run labels of the window in front.
+    refreshMenu()
+  })
+  if (options.command) {
+    const command = options.command
+    window.webContents.once('did-finish-load', () => sendTo(state, IPC.menuCommand, command))
+  }
 
   // The app is a single local page: never navigate away, never open child windows.
   // Web links open in a tab of the built-in browser, or in the system's browser.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (opensInBrowser(url)) openInBrowser(url)
+    if (opensInBrowser(url)) openInBrowser(url, window)
     else if (url.startsWith('https://') || url.startsWith('http://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
@@ -1368,7 +1717,11 @@ function createWindow(): void {
         finish()
       } else {
         settle()
-        quitting = false
+        if (quitting) {
+          // The quit stops here; the windows it closed already are no longer kept for the next start.
+          quitting = false
+          rememberOpenWindows()
+        }
       }
     }
     // If the page does not answer, do not keep the window open forever.
@@ -1379,30 +1732,70 @@ function createWindow(): void {
 
   // A reload starts the page afresh, without the terminals it showed.
   window.webContents.on('did-navigate', () => {
-    killAllTerminals()
-    stopServers()
+    killTerminalsOf(page)
+    stopServers(page)
   })
 
   window.on('closed', () => {
-    // The page that showed the terminals is gone, so their shells end too.
-    killAllTerminals()
-    stopServers()
-    if (mainWindow === window) mainWindow = null
+    // The page that showed the terminals, runs and notebooks is gone, so they end too.
+    killTerminalsOf(page)
+    forgetServers(page)
+    stopRunsOf(page)
+    stopTexBuildsOf(page)
+    for (const session of state.kernels) stopKernel(session)
+    state.stopWatching?.()
+    state.stopWatching = null
+    windows.delete(page)
+    if (lastFocused === state) lastFocused = null
+    const left = state.root
+    // The last window's folder stays kept, to show again when the app is opened.
+    if (windows.size > 0) rememberOpenWindows()
+    leaveSandbox(left)
+    refreshMenu()
   })
 
   void loadPage(window)
+  return state
 }
 
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-async function restoreWorkspace(): Promise<void> {
+/**
+ * The folders to open windows for at the start: the one tests ask for, the
+ * windows open at the last quit, or the folder opened last. An empty list
+ * means one window on the welcome page.
+ */
+async function startFolders(): Promise<string[]> {
   const fromEnv = process.env.STEMMA_WORKSPACE
-  const candidate = fromEnv ?? (await loadState()).lastWorkspace
-  if (candidate && (await isDirectory(candidate))) {
-    setWorkspace(candidate)
+  if (fromEnv !== undefined) return (await isDirectory(fromEnv)) ? [fromEnv] : []
+  const state = await stateStore().load()
+  const folders: string[] = []
+  for (const folder of state.openWorkspaces ?? []) {
+    if (isSandbox(folder) || folders.some((other) => folderKey(other) === folderKey(folder))) continue
+    if (await isDirectory(folder)) folders.push(folder)
   }
+  if (folders.length === 0 && state.lastWorkspace && (await isDirectory(state.lastWorkspace))) {
+    folders.push(state.lastWorkspace)
+  }
+  return folders
+}
+
+let started = false
+
+/** The Dock's menu on macOS: a new window, and the recent folders, each opening in a window of its own. */
+function dockMenu(): Menu {
+  return Menu.buildFromTemplate([
+    { label: t('menu.newWindow'), click: () => createWindow(null) },
+    ...(recentFolders.length > 0 ? [{ type: 'separator' } as MenuItemConstructorOptions] : []),
+    ...recentFolders.slice(0, 8).map(
+      (folder): MenuItemConstructorOptions => ({
+        label: path.basename(folder) || folder,
+        click: () => void requestFolder(folder, { newWindow: true })
+      })
+    )
+  ])
 }
 
 // The page loads the workspace's files, such as pictures in notes, from
@@ -1422,8 +1815,12 @@ const PDFJS_FOLDERS = new Set(['cmaps', 'standard_fonts', 'wasm', 'iccs'])
 /** Where a stemma-file:// address leads on disk, or null if it leads nowhere it may. */
 async function fileForUrl(url: URL): Promise<string | null> {
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
-  if (url.host === 'workspace') {
-    return workspaceRoot ? resolveInside(workspaceRoot, parts.join('/')) : null
+  // workspace-<id> is the folder of the page <id>; plain workspace, the window's in front.
+  const page = /^workspace(?:-(\d+))?$/.exec(url.host)
+  if (page) {
+    const id = page[1] === undefined ? null : Number(page[1])
+    const root = id === null ? (frontWindow()?.root ?? null) : (windows.get(id)?.root ?? exportPages.get(id) ?? null)
+    return root ? resolveInside(root, parts.join('/')) : null
   }
   if (url.host === 'docs' && parts.length > 1) return docsFile(docsHost(), parts[0], parts.slice(1))
   if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
@@ -1472,16 +1869,36 @@ void app.whenReady().then(async () => {
   locale = chooseLocale(settings)
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))
-  await restoreWorkspace()
+  recentFolders = (await stateStore().load()).recentWorkspaces ?? []
+  const folders = await startFolders()
+  started = true
   serveFiles()
   registerIpc()
-  setUpBrowser({ window: () => mainWindow, settings: () => settings, t: () => t })
+  setUpBrowser({ window: () => frontWindow()?.window ?? null, settings: () => settings, t: () => t })
   Menu.setApplicationMenu(buildMenu())
-  createWindow()
+  if (isMac) app.dock?.setMenu(dockMenu())
+  if (folders.length === 0) createWindow(null)
+  for (const folder of folders) createWindow(folder)
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  app.on('activate', async () => {
+    if (windows.size > 0) return
+    // As when the app starts: the folder of the window closed last, or else the one opened last.
+    const state = await stateStore().load()
+    const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
+    let folder: string | null = null
+    for (const candidate of candidates) {
+      if (!isSandbox(candidate) && (await isDirectory(candidate))) {
+        folder = candidate
+        break
+      }
+    }
+    if (windows.size === 0) createWindow(folder)
   })
+})
+
+// Starting the app again, as from the Start menu, opens a new window of the running one.
+app.on('second-instance', () => {
+  if (started) createWindow(null)
 })
 
 app.on('before-quit', () => {
@@ -1489,14 +1906,16 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
-  stopWatching?.()
+  for (const state of windows.values()) state.stopWatching?.()
   stopAllRuns()
   stopAllKernels()
   stopSymbolic()
   stopAllTexBuilds()
   killAllTerminals()
   stopServers()
-  leaveSandbox(workspaceRoot)
+  const sandboxes = [...windows.values()].flatMap((state) => (state.root && isSandbox(state.root) ? [state.root] : []))
+  windows.clear()
+  for (const root of sandboxes) leaveSandbox(root)
 })
 
 app.on('window-all-closed', () => {

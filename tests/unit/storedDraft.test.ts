@@ -10,11 +10,24 @@ vi.mock('../../src/renderer/src/editor/registry', () => ({
 vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
 
 const write = vi.fn<(id: string, text: string) => Promise<void>>()
+/** What the main process tells this window about drafts that other windows keep. */
+let fromOtherWindow: (id: string, text: string) => void = () => undefined
 
 beforeEach(() => {
   savers.length = 0
   write.mockReset()
-  vi.stubGlobal('window', { stemma: { drafts: { read: async () => null, write } } })
+  vi.stubGlobal('window', {
+    stemma: {
+      drafts: {
+        read: async () => null,
+        write,
+        onChange: (listener: (id: string, text: string) => void) => {
+          fromOtherWindow = listener
+          return () => undefined
+        }
+      }
+    }
+  })
 })
 
 async function draft() {
@@ -72,5 +85,30 @@ describe('stored drafts', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     expect(await savers[0]()).toEqual(['drafts.title: drafts.chemistry'])
     quiet.mockRestore()
+  })
+
+  it('takes what another window keeps, unless it has a change of its own to write', async () => {
+    const stored = await draft()
+    write.mockResolvedValue(undefined)
+    const seen = vi.fn()
+    stored.subscribe(seen)
+    fromOtherWindow('code', 'not this one')
+    expect(stored.get()).toBe('')
+    fromOtherWindow('chemistry', 'CCO')
+    expect(stored.get()).toBe('CCO')
+    expect(seen).toHaveBeenCalledTimes(1)
+    // Nothing is written back.
+    await stored.flush()
+    expect(write).not.toHaveBeenCalled()
+
+    // A change of this window's own, not yet written, wins.
+    stored.set('CCN')
+    fromOtherWindow('chemistry', 'C')
+    expect(stored.get()).toBe('CCN')
+    await stored.flush()
+    expect(write).toHaveBeenLastCalledWith('chemistry', 'CCN')
+    // Emptied in another window: empty here too.
+    fromOtherWindow('chemistry', '')
+    expect(stored.get()).toBe('')
   })
 })

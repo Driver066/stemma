@@ -7,6 +7,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | 快捷键 | 作用 |
 | --- | --- |
 | Cmd+N | 新建文件 |
+| Cmd+Shift+N | 新建窗口 |
 | Cmd+O | 打开文件夹 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
 | Cmd+Shift+F | 只搜所有文件的内容 |
