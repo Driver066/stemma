@@ -246,8 +246,12 @@ class PlotWidget extends WidgetType {
       pins: pinsOf(view, key),
       write: (x, y) => this.addLine(view, `${freePointName(this.block.source)} = (${x}, ${y})`)
     })
+    // Where the picture stays while a point is dragged, when it has no place of its own: fitting it to the point
+    // as it moves would keep the point in the middle, away from the pointer.
+    let held: Place | null = null
     const draw = (): void => {
-      scene = buildScene(spec, place ? { values, view: place.view, height: place.height } : { values })
+      const fixed = place ?? held
+      scene = buildScene(spec, fixed ? { values, view: fixed.view, height: fixed.height } : { values })
       figure.innerHTML = sceneSvg(scene)
       figure.append(pointer.element, readout, reset)
       pointer.redrawn()
@@ -299,7 +303,10 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
       dragging = handleAt(event.clientX, event.clientY)
-      if (dragging) pointer.leave()
+      if (dragging) {
+        pointer.leave()
+        if (!place) held = { view: scene.view, height: scene.height }
+      }
       else drag = { x: event.clientX, y: event.clientY, view: scene.view, moved: false }
       figure.setPointerCapture(event.pointerId)
       event.preventDefault()
@@ -354,6 +361,13 @@ class PlotWidget extends WidgetType {
         // Into the block when let go, as a slider is.
         const names = [dragging.x, dragging.y].filter((name): name is string => name !== undefined)
         dragging = null
+        // The picture stays where it was, also once the values are written.
+        if (held) {
+          place = held
+          held = null
+          remember(remembered, key, place)
+          reset.hidden = false
+        }
         this.writeValues(view, spec, values, names)
         return
       }
@@ -363,6 +377,7 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('pointercancel', () => {
       drag = null
       dragging = null
+      held = null
     })
     figure.addEventListener(
       'wheel',

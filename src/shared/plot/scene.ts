@@ -349,9 +349,12 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       if (!finite(a) || !finite(b)) continue
       box.add(a, 0)
       box.add(b, 0)
+      // Its variable is its own: a slider of the same name keeps its value for the rest of the block.
+      const own: Env = { ...env }
       for (let i = 0; i <= 200; i++) {
-        env[area.item.variable] = a + ((b - a) * i) / 200
-        box.add(env[area.item.variable], area.fx(env))
+        const x = a + ((b - a) * i) / 200
+        own[area.item.variable] = x
+        box.add(x, area.fx(own))
       }
     }
     // A region: where its edges are, as far as they bound it.
@@ -490,10 +493,11 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       if (piece.length > 1) parts.push(`M${piece[0].split(' ')[0]} ${round(py(0))}L${piece.join('L')}L${piece[piece.length - 1].split(' ')[0]} ${round(py(0))}Z`)
       piece = []
     }
+    const own: Env = { ...env }
     for (let i = 0; i <= count; i++) {
       const x = from + ((to - from) * i) / count
-      env[area.item.variable] = x
-      const y = area.fx(env)
+      own[area.item.variable] = x
+      const y = area.fx(own)
       if (!finite(y)) {
         close()
         continue
@@ -506,8 +510,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     shapes.push({ kind: 'fill', d: parts.join(''), color: area.color, item: area.index })
     // Its graph over the bounds, thin, for when the block does not draw it otherwise.
     const along = (x: number): [number, number] => {
-      env[area.item.variable] = x
-      return [px(x), py(area.fx(env))]
+      own[area.item.variable] = x
+      return [px(x), py(area.fx(own))]
     }
     const [lo, hi] = [Math.max(from, view.x0), Math.min(to, view.x1)]
     if (lo < hi) shapes.push({ kind: 'path', d: trace(along, lo, hi, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })

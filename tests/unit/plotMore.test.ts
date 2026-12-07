@@ -97,3 +97,45 @@ describe('points to drag', () => {
     expect(spec.items.map((item) => item.kind === 'point' && item.drag)).toEqual([{ x: 'a', y: 'b' }, { x: 'a' }, undefined])
   })
 })
+
+describe('what review found', () => {
+  const graphAt = (source: string, x: number): number[] => {
+    const spec = readPlot(source)
+    expect(spec.problems).toEqual([])
+    const env = environment(spec)
+    return spec.items.map((item) => (item.kind === 'graph' ? compile(item.expr, spec.functions)({ ...env, x }) : NaN))
+  }
+
+  it('keeps a slider that shares its name with the variable of an area', () => {
+    const point = (source: string): number[] =>
+      buildScene(readPlot(source))
+        .shapes.filter((shape) => shape.kind === 'point')
+        .map((shape) => (shape.kind === 'point' ? [shape.x, shape.y] : []))
+        .flat()
+    const block = 'a = 2\nA = (a, a)\nx \\in [-3, 3]\ny \\in [-3, 3]'
+    expect(point(`${block}\n\\int_0^1 a \\, da`)).toEqual(point(block))
+  })
+
+  it('puts the value of a family into its cases', () => {
+    expect(graphAt('y = \\begin{cases} c x & x < 0 \\\\ c & x \\ge 0 \\end{cases}, \\quad c \\in \\{1, 2\\}', -1)).toEqual([-1, -2])
+    expect(graphAt('y = \\begin{cases} x & x < c \\\\ 0 & \\text{otherwise} \\end{cases}, \\quad c \\in \\{1, 2\\}', 1.5)).toEqual([0, 1.5])
+  })
+
+  it('puts the value of a family into where its lines stop', () => {
+    const spec = readPlot('y = c x, \\quad x \\in [0, c], \\quad c \\in \\{1, 2\\}\nx \\in [-3, 3]\ny \\in [-5, 5]')
+    expect(spec.problems).toEqual([])
+    const scene = buildScene(spec)
+    const ends = scene.shapes
+      .filter((shape) => shape.kind === 'path')
+      .map((shape) => Math.max(...[...(shape.kind === 'path' ? shape.d : '').matchAll(/[ML](-?[\d.]+)[ ,]/g)].map((m) => Number(m[1]))))
+    const px = (x: number): number => ((x - scene.view.x0) / (scene.view.x1 - scene.view.x0)) * scene.width
+    expect(ends[0]).toBeCloseTo(px(1), 0)
+    expect(ends[1]).toBeCloseTo(px(2), 0)
+  })
+
+  it('leaves the variable of an integral alone in a family of the same name', () => {
+    const [one, two] = graphAt('y = c + \\int_0^x c \\, dc, \\quad c \\in \\{1, 2\\}', 3)
+    expect(one).toBeCloseTo(5.5)
+    expect(two).toBeCloseTo(6.5)
+  })
+})

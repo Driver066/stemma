@@ -572,12 +572,29 @@ function readFamily(text: string, functions: ReadonlySet<string>): { name: strin
   return values.length > 0 ? { name: symbolName(match[1]), values } : null
 }
 
-/** An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too. */
-export function substitute(expr: Expr, name: string, by: Expr): Expr {
+/**
+ * An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too, but not where
+ * an integral binds `name` as its own variable. With `functions`, a function by cases that uses `name` is copied, with
+ * `by` in its pieces, under a name of its own that ends in `tag`.
+ */
+export function substitute(expr: Expr, name: string, by: Expr, functions?: Map<string, PlotFunction>, tag = ''): Expr {
   const walk = (e: Expr): Expr => {
     switch (e.kind) {
-      case 'symbol':
-        return e.name === name ? by : e
+      case 'symbol': {
+        if (e.name === name) return by
+        const cases = functions?.get(e.name)?.cases
+        if (!functions || !cases || !symbolsWith(e, functions).includes(name)) return e
+        const copy = `${e.name}#${name}=${tag}`
+        if (!functions.has(copy)) {
+          const at = (each: Expr): Expr => substitute(each, name, by, functions, tag)
+          const source = functions.get(e.name)!
+          functions.set(copy, {
+            ...source,
+            cases: cases.map((piece) => ({ value: at(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(at) } }))
+          })
+        }
+        return { ...e, name: copy }
+      }
       case 'add':
       case 'subtract':
       case 'divide':
@@ -595,8 +612,10 @@ export function substitute(expr: Expr, name: string, by: Expr): Expr {
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative':
         return { ...e, of: walk(e.of) }
-      case 'integral':
-        return { ...e, integrand: walk(e.integrand), lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
+      case 'integral': {
+        const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
+        return { ...e, integrand: binds ? e.integrand : walk(e.integrand), lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
+      }
       default:
         return e
     }
@@ -604,11 +623,15 @@ export function substitute(expr: Expr, name: string, by: Expr): Expr {
   return walk(expr)
 }
 
-/** An item with `by` for `name` in all its math. */
-function substituteItem(item: Item, name: string, by: Expr): Item {
-  const at = (e: Expr): Expr => substitute(e, name, by)
+/** An item with `by` for `name` in all its math: the `tag`-th of a family. */
+function substituteItem(item: Item, name: string, by: Expr, functions: Map<string, PlotFunction>, tag: string): Item {
+  const at = (e: Expr): Expr => substitute(e, name, by, functions, tag)
+  const restrict = (range: Range | undefined): Range | undefined => range && { ...range, from: at(range.from), to: at(range.to) }
   switch (item.kind) {
     case 'graph':
+      return { ...item, expr: at(item.expr), restrict: restrict(item.restrict) }
+    case 'curve':
+      return { ...item, x: at(item.x), y: at(item.y), restrict: restrict(item.restrict) }
     case 'implicit':
     case 'complex':
       return { ...item, expr: at(item.expr) }
@@ -1041,7 +1064,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     // The legend shows what is drawn, not how: without `\text{dashed}` and the like.
     const latex = options.reduce((text, option) => text.replace(new RegExp(`\\s*,\\s*(?:\\\\[,;:!]|\\\\quad|\\\\qquad|~|\\s)*${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), ''), item.latex).trim()
     const styled = style ? { ...item, latex, look: style } : item
-    return family ? family.values.map((value) => substituteItem(styled, family.name, value)) : [styled]
+    return family ? family.values.map((value, k) => substituteItem(styled, family.name, value, spec.functions, `${item.line}.${k}`)) : [styled]
   })
   // A point whose coordinates are sliders can be dragged.
   const sliders = new Set(spec.params.map((param) => param.name))

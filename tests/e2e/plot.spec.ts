@@ -199,3 +199,29 @@ test('drags a point whose coordinates are sliders, and writes them into the bloc
     .poll(() => readFile('work.md'))
     .toBe('Plot\n\n```plot\nA = (a, b)\ny = b\na = 2, \\quad -3 \\le a \\le 3\nb = -1, \\quad -3 \\le b \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
 })
+
+test('keeps the picture still while a point is dragged in a plot that sets no ranges', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, b)\na = 1, \\quad -5 \\le a \\le 5\nb = 1, \\quad -5 \\le b \\le 5\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const dot = plot.locator('svg circle[r="4"]')
+  await expect(dot).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const centre = async (): Promise<[number, number]> => {
+    const box = (await dot.boundingBox())!
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const [x0, y0] = await centre()
+  await page.mouse.move(x0, y0)
+  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
+  await page.mouse.down()
+  await page.mouse.move(x0 + 30, y0 + 20, { steps: 4 })
+  await page.mouse.move(x0 + 60, y0 + 40, { steps: 4 })
+  // The point follows the pointer, rather than the picture following the point.
+  await expect.poll(async () => (await centre())[0] - x0).toBeGreaterThan(45)
+  expect((await centre())[1] - y0).toBeGreaterThan(25)
+  await page.mouse.up()
+  await expect.poll(() => readFile('work.md')).not.toContain('a = 1, ')
+  // And it stays where it was let go.
+  await expect.poll(async () => (await centre())[0] - x0).toBeGreaterThan(45)
+  await expect(plot.locator('.cm-plot-reset')).toBeVisible()
+})
