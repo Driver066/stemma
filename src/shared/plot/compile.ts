@@ -57,15 +57,18 @@ const CALLS: Record<string, (x: number) => number> = {
 }
 
 /** p/q for an exponent written as a fraction of whole numbers, so that x^{1/3} is real for x < 0. */
-function fraction(expr: Expr): [number, number] | null {
+export function fraction(expr: Expr): [number, number] | null {
   if (expr.kind === 'negate') {
     const inner = fraction(expr.operand)
     return inner && [-inner[0], inner[1]]
   }
   if (expr.kind === 'number' && Number.isInteger(expr.value)) return [expr.value, 1]
-  if (expr.kind === 'divide' && expr.left.kind === 'number' && expr.right.kind === 'number') {
-    const [p, q] = [expr.left.value, expr.right.value]
-    if (Number.isInteger(p) && Number.isInteger(q) && q !== 0) {
+  if (expr.kind === 'divide') {
+    // -1/3 is read as (-1)/3: whole numbers with their signs, over and under.
+    const [top, bottom] = [fraction(expr.left), fraction(expr.right)]
+    if (!top || !bottom || top[1] !== 1 || bottom[1] !== 1) return null
+    const [p, q] = [top[0], bottom[0]]
+    if (q !== 0) {
       // In lowest terms: x^{2/6} is the cube root of x², real for x < 0.
       const divisor = gcd(Math.abs(p), Math.abs(q))
       return [(p / divisor) * Math.sign(q), Math.abs(q) / divisor]

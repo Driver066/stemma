@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { isExportedNotebook, noteToNotebook, wolframString } from '../../src/shared/notebookExport'
+import { compile } from '../../src/shared/plot/compile'
 import { readPlot } from '../../src/shared/plot/read'
 import { plotWolfram, wolframName } from '../../src/shared/plot/wolfram'
 
@@ -96,6 +97,34 @@ describe('plots as Wolfram Language', () => {
         expect({ block, balanced: balanced(code) }).toEqual({ block, balanced: true })
       }
     }
+  })
+})
+
+describe('what review found', () => {
+  it('writes out worked-out values whatever their order in the block', () => {
+    const code = wl('k = 2b\nb = 3a\na = 1\ny = k x')
+    expect(code).toContain('(2*(3*a))*x')
+    expect(code).not.toMatch(/\bb\b/)
+    expect(code).toContain('{{a, 1}')
+    expect(balanced(code)).toBe(true)
+  })
+
+  it('takes odd roots in lowest terms and with their sign as real', () => {
+    expect(wl('y = x^{2/6}')).toContain('Surd[x, 3]]')
+    expect(wl('y = x^{4/6}')).toContain('Surd[x, 3]^2')
+    expect(wl('y = x^{-1/3}')).toContain('Surd[x, 3]^(-1)')
+    expect(wl('y = x^{3/6}')).toContain('x^(3/6)')
+    // And the block draws them so: x^{-1/3} at x = -8 is -1/2.
+    const graph = readPlot('y = x^{-1/3}', new Map()).items[0]
+    if (graph.kind !== 'graph') throw new Error(graph.kind)
+    expect(compile(graph.expr, new Map())({ x: -8 })).toBeCloseTo(-0.5)
+  })
+
+  it('writes a conjugate in a complex function as Conjugate', () => {
+    const code = wl('w = \\overline{z}')
+    expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')
+    expect(wl('w = \\bar{z} + z^2')).toContain('Conjugate[z]')
+    expect(code).not.toContain('overline')
   })
 })
 

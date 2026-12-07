@@ -1,4 +1,6 @@
+import { CONJUGATE, conjugated } from '../check/complex'
 import type { Expr, FunctionName } from '../formulas/expression'
+import { fraction } from './compile'
 import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
@@ -128,6 +130,11 @@ interface Writer {
   spec: PlotSpec
 }
 
+/** Whether a symbol is a value of the block's own: a slider, a worked-out value or one from the note. */
+function isValue(name: string, spec: PlotSpec): boolean {
+  return spec.constants.has(name) || spec.params.some((param) => param.name === name) || spec.fromNote.some((value) => value.name === name)
+}
+
 function write(expr: Expr, w: Writer, depth = 0): [string, number] {
   if (depth > 30) throw new Unwritable()
   const part = (e: Expr, least: number): string => {
@@ -146,6 +153,9 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       if (cases) return [piecewise(cases, w, depth), ATOM]
       const instead = w.instead.get(expr.name)
       if (instead !== undefined) return [instead, instead.startsWith('(') || /^[\w\\[\]$]+(?:\[[^\]]*\])?$/.test(instead) ? ATOM : PLUS]
+      // \overline{z} in a complex function, when it is no value of its own.
+      const conjugate = conjugated(expr.name)
+      if (conjugate !== null && !isValue(expr.name, w.spec)) return [`Conjugate[${write({ kind: 'symbol', name: conjugate }, w, depth + 1)[0]}]`, ATOM]
       return [wolframName(expr.name), ATOM]
     }
     case 'add': {
@@ -165,13 +175,12 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       return [`-${part(expr.operand, TIMES)}`, TIMES]
     case 'power': {
       // An odd root of a negative number is real, as the block draws it: Surd.
-      const exponent = expr.exponent
-      if (exponent.kind === 'divide' && exponent.left.kind === 'number' && exponent.right.kind === 'number') {
-        const [p, q] = [exponent.left.value, exponent.right.value]
-        if (Number.isInteger(p) && Number.isInteger(q) && q % 2 === 1 && q !== 1) {
-          const surd = `Surd[${write(expr.base, w, depth + 1)[0]}, ${q}]`
-          return p === 1 ? [surd, ATOM] : [`${surd}^${number(p)}`, POWER]
-        }
+      // In lowest terms and with its sign, as the block reads it: x^{2/6}, x^{-1/3}.
+      const exponent = fraction(expr.exponent)
+      if (exponent && exponent[1] % 2 === 1 && exponent[1] !== 1) {
+        const [p, q] = exponent
+        const surd = `Surd[${write(expr.base, w, depth + 1)[0]}, ${q}]`
+        return p === 1 ? [surd, ATOM] : [`${surd}^${p < 0 ? `(${number(p)})` : number(p)}`, POWER]
       }
       return [`${part(expr.base, POWER + 1)}^${part(expr.exponent, POWER)}`, POWER]
     }
@@ -183,8 +192,11 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     }
     case 'factorial':
       return [`Factorial[${write(expr.operand, w, depth + 1)[0]}]`, ATOM]
-    case 'call':
-      return [`${CALL[expr.fn]}[${write(expr.argument, w, depth + 1)[0]}]`, ATOM]
+    case 'call': {
+      const name = expr.fn === CONJUGATE ? 'Conjugate' : CALL[expr.fn]
+      if (!name) throw new Unwritable()
+      return [`${name}[${write(expr.argument, w, depth + 1)[0]}]`, ATOM]
+    }
     case 'apply':
       return [apply(expr.fn, expr.argument, w, depth), ATOM]
     case 'derivative': {
@@ -351,15 +363,24 @@ export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): strin
       // Written out where it is used, or not at all.
     }
   }
-  // A value worked out from the sliders, as k = 2a, written out where it is used.
-  for (const [name, expr] of spec.constants) {
-    if (noted.has(name)) continue
+  // A value worked out from the sliders, as k = 2a, written out where it is used:
+  // the values it uses first, whatever their order in the block.
+  const done = new Set<string>()
+  const resolve = (name: string, trail: Set<string>): void => {
+    if (done.has(name) || trail.has(name) || noted.has(name)) return
+    const expr = spec.constants.get(name)
+    if (!expr) return
+    trail.add(name)
+    for (const symbol of uses(expr, spec)) resolve(symbol, trail)
+    trail.delete(name)
+    done.add(name)
     try {
       w.instead.set(name, `(${write(expr, w)[0]})`)
     } catch {
       notes.push(`(* ${name} could not be written. *)`)
     }
   }
+  for (const name of spec.constants.keys()) resolve(name, new Set())
 
   const x = (e: Expr): string => write(e, w)[0]
   const view = scene.view
