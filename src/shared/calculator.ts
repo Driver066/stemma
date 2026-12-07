@@ -206,8 +206,6 @@ const OPERATORS: Record<string, string> = {
   '°': '°',
   '|': '|',
   '=': '=',
-  '²': '²',
-  '³': '³',
   '√': '√',
   '∛': '∛'
 }
@@ -262,8 +260,8 @@ export function tokenize(input: string): Token[] {
       continue
     }
     const superscript = SUPERSCRIPT_DIGITS.indexOf(char)
-    if (superscript !== -1 && char !== '²' && char !== '³') {
-      // Other superscript digits, as `x⁴`, are a power.
+    if (superscript !== -1) {
+      // Superscript digits, as `x²` or `10²⁴`, are a power, all of them together.
       let end = at
       let digits = ''
       while (end < input.length && SUPERSCRIPT_DIGITS.includes(input[end])) digits += SUPERSCRIPT_DIGITS.indexOf(input[end++])
@@ -417,27 +415,20 @@ class Parser {
     for (;;) {
       if (this.isOp('!') || this.isOp('%') || this.isOp('°')) {
         node = { kind: 'postfix', op: this.take().text as '!' | '%' | '°', operand: node }
-      } else if (this.isOp('²') || this.isOp('³')) {
-        const exponent = this.take().text === '²' ? 2 : 3
-        node = { kind: 'binary', op: '^', left: node, right: { kind: 'number', value: exponent, text: String(exponent) } }
       } else return node
     }
   }
 
   private arguments(fn: string): Node[] {
     const args: Node[] = []
-    if (this.isOp(')')) {
-      this.at++
-      return args
-    }
-    for (;;) {
-      args.push(this.expression())
-      if (this.isOp(',')) {
+    if (this.isOp(')')) this.at++
+    else {
+      for (;;) {
+        args.push(this.expression())
+        if (!this.isOp(',')) break
         this.at++
-        continue
       }
       this.close()
-      break
     }
     const [least, most] = FUNCTIONS[fn].arity
     if (args.length < least || args.length > most) throw new CalcError('arguments', fn)
@@ -458,7 +449,7 @@ class Parser {
           return { kind: 'call', fn, args: this.arguments(fn) }
         }
         // `sin 30`, `sin²x` aside, as a calculator reads it: the function of what follows.
-        if (this.isOp('^') || this.isOp('²')) throw new CalcError('syntax', token.text)
+        if (this.isOp('^')) throw new CalcError('syntax', token.text)
         if (FUNCTIONS[fn].arity[0] > 1) throw new CalcError('arguments', fn)
         return { kind: 'call', fn, args: [this.unary()] }
       }
@@ -500,7 +491,7 @@ export interface Statement {
 }
 
 /** Operators a line can start with to go on from the last result. */
-const CONTINUING = new Set(['+', '*', '/', '^', '!', '%', '²', '³'])
+const CONTINUING = new Set(['+', '*', '/', '^', '!', '%'])
 
 export function parse(input: string, names: Names): Statement {
   let tokens = tokenize(input)
@@ -582,7 +573,8 @@ function gamma(x: number): number {
   let sum = c[0]
   for (let i = 1; i < g + 2; i++) sum += c[i] / (z + i)
   const t = z + g + 0.5
-  return Math.sqrt(2 * Math.PI) * t ** (z + 0.5) * Math.exp(-t) * sum
+  // In logarithms, so that only a result too large overflows, not a factor of it.
+  return Math.sign(sum) * Math.exp(0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(Math.abs(sum)))
 }
 
 function wholeArguments(fn: string, ...values: number[]): void {
@@ -594,7 +586,11 @@ function choose(n: number, r: number, ordered: boolean): number {
   if (n < 0 || r < 0 || r > n) throw new CalcError('domain', ordered ? 'nPr' : 'nCr')
   const k = ordered ? r : Math.min(r, n - r)
   let result = 1
-  for (let i = 1; i <= k; i++) result = ordered ? result * (n - k + i) : (result * (n - k + i)) / i
+  for (let i = 1; i <= k; i++) {
+    result = ordered ? result * (n - k + i) : (result * (n - k + i)) / i
+    // Stops as soon as it is too large, rather than going on for as many steps as r.
+    if (!Number.isFinite(result)) throw new CalcError('overflow')
+  }
   return Math.round(result)
 }
 
@@ -605,9 +601,15 @@ function gcdOf(a: number, b: number): number {
   return a
 }
 
-/** A sine or cosine close enough to a whole or half number to be one. */
-function snap(value: number): number {
-  for (const exact of [0, 0.5, -0.5, 1, -1]) if (Math.abs(value - exact) < 1e-15) return exact
+/**
+ * A sine or cosine close enough to a whole or half number to be one, as
+ * sin π is to 0. A small angle's sine is small and kept: sin(1e-16) is not 0.
+ */
+function snap(value: number, radians: number): number {
+  for (const exact of [0, 0.5, -0.5, 1, -1]) {
+    if (exact === 0 && Math.abs(radians) < 1) continue
+    if (Math.abs(value - exact) < 1e-15) return exact
+  }
   return value
 }
 
@@ -637,7 +639,7 @@ class Evaluator {
       if (degrees in exact) return exact[degrees]
     }
     const radians = this.toRadians(angle)
-    return snap(cosine ? Math.cos(radians) : Math.sin(radians))
+    return snap(cosine ? Math.cos(radians) : Math.sin(radians), radians)
   }
 
   private name(name: string): number {
@@ -677,7 +679,9 @@ class Evaluator {
         const cosine = this.sine(x, true)
         const [top, bottom] = fn === 'tan' ? [sine, cosine] : [cosine, sine]
         if (bottom === 0) throw new CalcError('domain', fn)
-        return snap(top / bottom)
+        // tan 45° is 1, not 0.9999999999999999.
+        const ratio = top / bottom
+        return Math.abs(Math.abs(ratio) - 1) < 1e-15 ? Math.sign(ratio) : ratio
       }
       case 'sec':
       case 'csc': {
@@ -816,7 +820,11 @@ class Evaluator {
             return left / right
           case 'mod':
             if (right === 0) throw new CalcError('divide-by-zero')
-            return ((left % right) + right) % right
+          {
+            // The sign of the divisor, as in mathematics: −7 mod 3 is 2.
+            const rest = left % right
+            return rest !== 0 && rest < 0 !== right < 0 ? rest + right : rest
+          }
           case '^': {
             if (left === 0 && right < 0) throw new CalcError('divide-by-zero')
             if (left < 0 && !INTEGER(right)) {
@@ -870,6 +878,9 @@ const SHOWN_OPS: Record<string, string> = { '+': ' + ', '-': ' − ', '*': ' × 
 
 function precedence(node: Node): number {
   switch (node.kind) {
+    case 'number':
+      // `2e3` is written as a product, 2 × 10³.
+      return /[eE]/.test(node.text) ? 2 : 6
     case 'binary':
       return node.op === '+' || node.op === '-' ? 1 : node.op === '^' ? 4 : 2
     case 'negate':
@@ -1051,9 +1062,12 @@ export interface Formatted {
   whole: boolean
 }
 
-/** How many significant digits a number is written with. */
-function figures(text: string): number {
-  return text.replace(/^[-−]?[0.]*/, '').replace('.', '').length
+/**
+ * Whether a rounded result is the value itself, but for the last bits that
+ * binary numbers get wrong, as 0.1 + 0.2 is 0.3.
+ */
+function same(rounded: number, value: number): boolean {
+  return Math.abs(rounded - value) <= Math.abs(value) * 1e-14
 }
 
 /** A result, to `DIGITS` significant digits; very large and small ones in powers of ten. */
@@ -1069,7 +1083,7 @@ export function formatNumber(value: number, digits = DIGITS): Formatted {
     const text = trim(value.toPrecision(digits))
     // toPrecision may still write a power of ten for some.
     // Fewer digits than it was rounded to means the rest were the noise of binary numbers, as in 0.1 + 0.2.
-    if (!/e/.test(text)) return { plain: text, shown: text.replace('-', '−'), latex: text, whole: Number(text) === value || figures(text) < digits }
+    if (!/e/.test(text)) return { plain: text, shown: text.replace('-', '−'), latex: text, whole: same(Number(text), value) }
   }
   const [mantissa, power] = value.toExponential(digits - 1).split('e')
   const m = trim(mantissa)
@@ -1079,7 +1093,7 @@ export function formatNumber(value: number, digits = DIGITS): Formatted {
     plain: `${m}e${p}`,
     shown: `${m.replace('-', '−')} × 10${shownPower}`,
     latex: `${m} \\times 10^{${p}}`,
-    whole: Number(`${m}e${p}`) === value || figures(m) < digits
+    whole: same(Number(`${m}e${p}`), value)
   }
 }
 
@@ -1171,8 +1185,8 @@ export function hintsFor(input: string, context: Context): Hint[] {
   }
   const visit = (node: Node): void => {
     if (node.kind === 'call') {
-      if (FUNCTIONS[node.fn]?.angle === 'in') {
-        const [arg] = node.args
+      const [arg] = node.args
+      if (FUNCTIONS[node.fn]?.angle === 'in' && arg) {
         if (context.angle === 'deg' && mentionsPi(arg)) hints.set('pi', { kind: 'pi-in-degrees' })
         const plain = arg.kind === 'negate' ? arg.operand : arg
         if (context.angle === 'rad' && plain.kind === 'number' && plain.value !== 0 && plain.value % 15 === 0 && !hints.has('rad')) {

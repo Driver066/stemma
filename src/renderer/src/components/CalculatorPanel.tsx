@@ -204,7 +204,14 @@ export const CalculatorPanel = forwardRef<CalculatorHandle, CalculatorProps>(fun
       return null
     }
   }, [state.input, context])
-  const hints = useMemo(() => hintsFor(state.input, context), [state.input, context])
+  const hints = useMemo(() => {
+    // A hint is extra: whatever it trips on must not stop the page.
+    try {
+      return hintsFor(state.input, context)
+    } catch {
+      return []
+    }
+  }, [state.input, context])
 
   /** Types `text` where the cursor is, in place of what is selected. */
   const type = (text: string): void => {

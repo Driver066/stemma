@@ -197,3 +197,55 @@ describe('the examples of the sandbox and the manual', () => {
     expect(value('root(32, 5)')).toBe(2)
   })
 })
+
+describe('cases the review found', () => {
+  it('reads superscript digits together as one power', () => {
+    expect(value('10²⁴')).toBe(1e24)
+    expect(value('2²³')).toBe(8388608)
+    expect(value('x²', context('deg', { x: 3 }))).toBe(9)
+    expect(value('-2²')).toBe(-4)
+  })
+
+  it('checks the arguments of a function written with empty brackets', () => {
+    expect(failure('sin()')).toBe('arguments sin')
+    expect(hintsFor('sin()', context('rad'))).toEqual([])
+  })
+
+  it('puts a number in powers of ten in brackets under a power', () => {
+    expect(value('2e2^2')).toBe(40000)
+    expect(calculate('2e2^2', context()).latex).toBe('\\left(2 \\times 10^{2}\\right)^{2}')
+    expect(calculate('2e2^2', context()).shown).toBe('(2×10^2)^2')
+  })
+
+  it('writes ≈ for a result rounded away, however few digits are left', () => {
+    expect(equationLatex(calculate('1 + 1/10000000000', context()))).toBe('1 + \\frac{1}{10000000000} \\approx 1')
+    expect(formatNumber(1 + 1e-10).whole).toBe(false)
+    expect(formatNumber(0.1 + 0.2).whole).toBe(true)
+  })
+
+  it('works out large gamma values and fractional factorials', () => {
+    expect(value('gamma(150)') / value('149!')).toBeCloseTo(1, 10)
+    expect(Number.isFinite(value('149.5!'))).toBe(true)
+    expect(failure('gamma(200)')).toBe('overflow')
+  })
+
+  it('keeps small remainders of large divisors', () => {
+    expect(value('1 mod 1e20')).toBe(1)
+    expect(value('3 mod 1e16')).toBe(3)
+    expect(value('-7 mod 3')).toBe(2)
+    expect(value('7 mod -3')).toBe(-2)
+  })
+
+  it('stops counting arrangements once they are too many', () => {
+    const start = Date.now()
+    expect(failure('nPr(1e10, 1e10)')).toBe('overflow')
+    expect(failure('nCr(1e10, 5e9)')).toBe('overflow')
+    expect(Date.now() - start).toBeLessThan(500)
+  })
+
+  it('keeps the sine of a small angle', () => {
+    expect(value('sin(1e-16)/1e-16', context('rad'))).toBeCloseTo(1, 12)
+    expect(value('sin(π)', context('rad'))).toBe(0)
+    expect(value('cos(π/2)', context('rad'))).toBe(0)
+  })
+})
