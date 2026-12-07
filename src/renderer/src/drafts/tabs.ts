@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { DRAFT_IDS, DRAFT_LABELS, DRAFT_ORDER } from '../../../shared/drafts'
+import { calculatorDraft } from '../calculator/draft'
 import { chemistryDraft } from './chemistryDraft'
 import { codeDraft } from './codeDraft'
 import type { DraftTab } from './types'
@@ -9,6 +10,13 @@ import type { DraftTab } from './types'
  * each its key). A new draft is added here and to DRAFT_IDS.
  */
 const TABS: DraftTab[] = [
+  {
+    id: 'calculator',
+    label: DRAFT_LABELS.calculator,
+    icon: 'M4 2.5h8a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1v-9a1 1 0 011-1zM5 5h6M5.5 8.5h1M9.5 8.5h1M5.5 11h1M9.5 11h1',
+    draft: calculatorDraft,
+    Page: lazy(() => import('./CalculatorDraftPage'))
+  },
   {
     id: 'chemistry',
     label: DRAFT_LABELS.chemistry,

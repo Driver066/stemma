@@ -164,3 +164,52 @@ test('draws a structure that stays as a draft and goes into a note', async () =>
   await bar().getByRole('button', { name: 'Insert into note' }).click()
   await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\.O\n```/)
 })
+
+test('works out calculations that stay as a draft and go into a note', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await menu('Calculator')
+  const input = bar().locator('.calc-input')
+  await expect(input).toBeFocused()
+  await expect(clear()).toBeDisabled()
+
+  // Worked out as typed, with its fraction.
+  await page.keyboard.type('1 + 1/3')
+  await page.keyboard.press('Enter')
+  const entries = bar().locator('.calc-entry')
+  await expect(entries).toHaveCount(1)
+  await expect(entries.first().locator('.calc-entry-value')).toContainText('1.333333333')
+  await expect(entries.first()).toContainText('4/3')
+  await expect(input).toHaveValue('')
+  await expect(clear()).toHaveAttribute('data-filled', 'true')
+  // A line that starts with an operator goes on from the last result.
+  await page.keyboard.type('*3')
+  await page.keyboard.press('Enter')
+  await expect(entries).toHaveCount(2)
+  await expect(entries.last().locator('.calc-entry-value')).toContainText('4')
+
+  // Into the note at the cursor, as math.
+  await editor('notes/hw1.md').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await entries.first().hover()
+  await entries.first().getByRole('button', { name: 'Insert into Note' }).click()
+  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toContain('= \\frac{4}{3}')
+
+  // Kept through a restart.
+  await page.waitForTimeout(300)
+  await app.close()
+  await launch()
+  await expect(bar()).toBeVisible()
+  await expect(bar().locator('.calc-entry')).toHaveCount(2)
+
+  // Saved as a note, each calculation as display math.
+  await answerSaveDialog(path.join(workspace, 'Calculations.md'))
+  await bar().getByRole('button', { name: 'Save as a document…' }).click()
+  await expect.poll(() => fs.readFile(path.join(workspace, 'Calculations.md'), 'utf8').catch(() => '')).toMatch(/^\$\$\n.*\\frac\{4\}\{3\}\n\$\$\n/)
+
+  // Two clicks in a row clear it.
+  await clear().dblclick()
+  await expect(bar().locator('.calc-entry')).toHaveCount(0)
+  await expect(clear()).toBeDisabled()
+})

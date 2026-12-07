@@ -32,6 +32,10 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 
 The draft stays after it is saved; clear it when you are done.
 
+## Calculator
+
+A scientific calculator: type a calculation and press Enter. A calculation and its result go into the note in front as math from the list, and the variables given values stay with the draft. See [The scientific calculator](07-formulas.md#the-scientific-calculator).
+
 ## Structure
 
 It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the [lone pair and arrow tools](18-chemistry.md). "Insert into note" puts the structure into the note in front, as a `smiles` block at the cursor (the structure only, without the electrons drawn over it).

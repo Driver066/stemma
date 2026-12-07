@@ -33,7 +33,7 @@ The library also holds theorems, lemmas and definitions, such as Cauchy's integr
 > If $H$ is a subgroup of a finite group $G$, then $|H|$ divides $|G|$.
 ```
 
-## The calculator
+## Putting numbers into a formula
 
 Open a formula in the library to give its symbols values (with units if you like) and work out the one that is left. Units that do not fit are pointed out. The working can then be inserted into the note.
 
@@ -52,6 +52,21 @@ Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a 
 Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule.
 
 It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions and definite integrals. Math with derivatives, indefinite integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
+
+## The scientific calculator
+
+The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+2, on Windows Ctrl+Alt+Shift+2) is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the scratchpad's clear button, and it can be saved as a note (each calculation as display math).
+
+- Type into its line as on a calculator and press Enter. While you type, the result and the calculation typeset show below it, so you can see how it was read.
+- Click the keys, or type it all: `2sin(30) + √2`, `5!`, `1.5e-3`, `3²`, `|x|`. A product needs no sign (`2π`, `3(4+1)`), and closing brackets left out at the end are added.
+- DEG/RAD switches angles between degrees and radians. `30°` is 30 degrees in either. π in an angle while in degrees, or a whole angle such as `sin(30)` while in radians, brings a hint, so the unit does not catch you out.
+- Inv turns a row of keys into the inverse functions and the rarer keys: sin⁻¹, eˣ, 10ˣ, x³, ⁿ√x, ∛, nCr, nPr, |x|, the comma and °. It goes back after one key.
+- Results have 10 significant digits, very large and small ones in powers of ten. A result worked out from whole numbers and fractions alone also comes as a fraction (`1/3 + 1/6` gives 0.5 = 1/2), and a multiple of π as one (`asin(1)` in radians gives π/2).
+- The last result is `Ans`. A line that starts with an operator goes on from it: work out `9.8*2`, then type `×3`. ↑ and ↓ bring back earlier calculations, and Esc clears the line.
+- Variables: `x = 9.8*2` gives x a value, to use as `2x` later. They are listed under the keys: click a name to type it, and × to forget it.
+- Constants: those of the [Constants page](07-formulas.md#physical-constants), by the name it gives each in the calculator: c, g, G, h, ħ, q_e (the elementary charge), m_e, m_p, k_B, N_A, R, F, ε_0, μ_0, a_0, eV, AU and the rest, with values and units under Constants below the keys. Letters written together are read as variables when they can be, so `pc` with p given a value is p × c, and the parsec otherwise. e is Euler's number, 2.718…. When a calculation uses a constant, the line under the result names it, so that an `h` with no value is not taken for Planck's constant unnoticed. A variable of the same name is used instead once it has a value.
+- Functions: sin cos tan sec csc cot, asin acos atan atan2, sinh cosh tanh and their inverses, ln, log (base 10), `log(8, 2)` (base 2), log2, exp, sqrt, cbrt, `root(32, 5)`, abs, floor, ceil, `round(x, digits)`, sign, nCr, nPr, gcd, lcm, max, min, gamma, and `mod` and the percent sign `%`.
+- Click a calculation in the list to edit it again, or its result to put that into the line. Hovering shows two buttons: Insert into Note (the calculation = result as math at the cursor, with ≈ when the result is rounded) and Copy Result.
 
 ## Physical constants
 

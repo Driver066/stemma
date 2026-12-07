@@ -13,7 +13,7 @@ export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code'
 export const DRAFT_ORDER: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code']
 
 /** The drafts the bar has. */
-export const DRAFT_IDS: readonly DraftId[] = ['chemistry', 'code']
+export const DRAFT_IDS: readonly DraftId[] = ['calculator', 'chemistry', 'code']
 
 export const DRAFT_LABELS: Record<DraftId, MessageKey> = {
   plot: 'drafts.plot',
