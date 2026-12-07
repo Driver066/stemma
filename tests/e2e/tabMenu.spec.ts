@@ -1,0 +1,169 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const tab = (name: string) => page.locator('.dv-tab', { hasText: name })
+const searchBox = () => page.getByRole('combobox').first()
+
+/** The labels of the next native menu, which is then closed without a choice. */
+async function nextMenuLabels(): Promise<void> {
+  await app.evaluate(({ Menu }) => {
+    const original = Menu.prototype.popup
+    Menu.prototype.popup = function (options) {
+      Menu.prototype.popup = original
+      ;(globalThis as { shownLabels?: string[] }).shownLabels = this.items
+        .filter((item) => item.type !== 'separator')
+        .map((item) => `${item.label}${item.enabled ? '' : ' (off)'}`)
+      options?.callback?.()
+    }
+  })
+}
+
+const shownLabels = (): Promise<string[] | undefined> =>
+  app.evaluate(() => (globalThis as { shownLabels?: string[] }).shownLabels)
+
+async function openThree(): Promise<void> {
+  await treeItem('README.md').click()
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await treeItem('code').click()
+  await treeItem('util.py').click()
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+}
+
+test('a file tab has a menu with closing, the file tree and file actions', async () => {
+  await openThree()
+  await nextMenuLabels()
+  await tab('util.py').click({ button: 'right' })
+  await expect.poll(shownLabels).toEqual([
+    'Close',
+    'Close Other Tabs',
+    // The last tab has none to its right.
+    'Close Tabs to the Right (off)',
+    'Close All Tabs',
+    'Split Right',
+    'Rename…',
+    'Show in File Sidebar',
+    expect.stringMatching(/^(Reveal in Finder|Show in File Manager)$/),
+    'Copy Path',
+    'Copy Relative Path',
+    'Move to Trash'
+  ])
+
+  await chooseFromNextMenu('Close Tabs to the Right')
+  await tab('README.md').click({ button: 'right' })
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await expect(tab('README.md')).toBeVisible()
+})
+
+test('closes the other tabs, and splits a tab to the right', async () => {
+  await openThree()
+  await chooseFromNextMenu('Split Right')
+  await tab('hw1.md').click({ button: 'right' })
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await expect(editor('code/util.py')).toBeVisible()
+
+  // Others are those of the same group.
+  await chooseFromNextMenu('Close Other Tabs')
+  await tab('util.py').click({ button: 'right' })
+  await expect(page.locator('.dv-tab')).toHaveText([/util\.py/, /hw1\.md/])
+})
+
+test('renames a file in its tab, taking the editor along', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await expect(editor('notes/hw1.md')).toBeVisible()
+
+  await chooseFromNextMenu('Rename…')
+  await tab('hw1.md').click({ button: 'right' })
+  const field = page.locator('.editor-tab-rename').getByRole('textbox', { name: 'Name' })
+  await expect(field).toBeFocused()
+  // The name without its extension is selected, ready to be typed over.
+  await page.keyboard.type('homework-1')
+  await page.keyboard.press('Enter')
+
+  await expect(editor('notes/homework-1.md')).toBeVisible()
+  await expect(tab('homework-1.md')).toBeVisible()
+  await expect(page.locator('.editor-tab-rename')).toHaveCount(0)
+  await expect(treeItem('homework-1.md')).toBeVisible()
+  expect(await readFile('notes/hw1.md')).toBeNull()
+  expect(await readFile('notes/homework-1.md')).toContain('Newton')
+
+  // Escape leaves the name as it was.
+  await chooseFromNextMenu('Rename…')
+  await tab('homework-1.md').click({ button: 'right' })
+  await expect(field).toBeFocused()
+  await page.keyboard.type('other')
+  await page.keyboard.press('Escape')
+  await expect(tab('homework-1.md')).toBeVisible()
+  expect(await readFile('notes/homework-1.md')).not.toBeNull()
+})
+
+test('shows the file of a tab in the file sidebar, opening its folders', async () => {
+  await fs.mkdir(path.join(workspace, 'notes', 'week 2'))
+  await fs.writeFile(path.join(workspace, 'notes', 'week 2', 'ode.md'), 'ODE\n')
+  // Opened by search, so the tree has not opened its folders.
+  await page.getByRole('button', { name: 'Search in coursework' }).click()
+  await searchBox().fill('ode')
+  await page.keyboard.press('Enter')
+  await expect(editor('notes/week 2/ode.md')).toBeVisible()
+  await expect(treeItem('ode.md')).toHaveCount(0)
+
+  // The sidebar comes back if it was hidden.
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(page.locator('.file-tree')).toHaveCount(0)
+  await chooseFromNextMenu('Show in File Sidebar')
+  await tab('ode.md').click({ button: 'right' })
+  await expect(treeItem('ode.md')).toBeVisible()
+  await expect(treeItem('ode.md')).toHaveAttribute('aria-selected', 'true')
+  await expect(treeItem('ode.md')).toBeFocused()
+  await expect(treeItem('week 2')).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('copies the path of a tab’s file', async () => {
+  await treeItem('README.md').click()
+  await chooseFromNextMenu('Copy Relative Path')
+  await tab('README.md').click({ button: 'right' })
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('README.md')
+
+  await chooseFromNextMenu('Copy Path')
+  await tab('README.md').click({ button: 'right' })
+  await expect
+    .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+    .toBe(path.join(workspace, 'README.md'))
+})
+
+test('the search box finds folders only under Folders, and shows them in the sidebar', async () => {
+  await fs.mkdir(path.join(workspace, 'notes', 'week 2', 'empty folder'), { recursive: true })
+  await page.getByRole('button', { name: 'Search in coursework' }).click()
+
+  // Files only, as before, under every other filter.
+  await searchBox().fill('week')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Notes' }).click()
+  await expect(page.getByRole('option')).toHaveCount(0)
+
+  await page.getByRole('radio', { name: 'Folders' }).click()
+  await expect(page.getByRole('combobox', { name: 'Search folders by name' })).toBeVisible()
+  await expect(page.getByRole('option')).toHaveText([/week 2\s*notes/, /empty folder\s*notes\/week 2/])
+  // An empty folder is found too.
+  await searchBox().fill('empty')
+  await expect(page.getByRole('option')).toHaveText([/empty folder\s*notes\/week 2/])
+  await page.keyboard.press('Enter')
+
+  await expect(searchBox()).toHaveCount(0)
+  await expect(treeItem('empty folder')).toHaveAttribute('aria-selected', 'true')
+  await expect(treeItem('empty folder')).toBeFocused()
+  await expect(treeItem('week 2')).toHaveAttribute('aria-expanded', 'true')
+  // No tab opened for a folder.
+  await expect(page.locator('.dv-tab')).toHaveCount(0)
+
+  // The box opens searching files again.
+  await page.getByRole('button', { name: 'Search in coursework' }).click()
+  await expect(page.getByRole('radio', { name: 'Notes' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('combobox', { name: 'Search files by name or by text' })).toBeVisible()
+})

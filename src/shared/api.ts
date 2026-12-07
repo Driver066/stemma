@@ -290,6 +290,8 @@ export interface StemmaApi {
     reveal(path: string): Promise<void>
     /** Every file in the workspace that the file tree can show. */
     files(): Promise<string[]>
+    /** Every folder in the workspace that the file tree can show, empty ones too. */
+    folders(): Promise<string[]>
     /**
      * Searches the text of the workspace's files, ignoring case. A newer
      * search cancels one that is still running, which then resolves empty.
@@ -557,6 +559,7 @@ export const IPC = {
   fsTrash: 'fs:trash',
   fsReveal: 'fs:reveal',
   fsFiles: 'fs:files',
+  fsFolders: 'fs:folders',
   fsSearch: 'fs:search',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',

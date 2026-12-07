@@ -43,7 +43,7 @@ import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllD
 import type { DocsHost } from './docs'
 import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
-import { listFiles, searchText } from './search'
+import { listFiles, listFolders, searchText } from './search'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
 import type { SnippetStore } from './userSnippets'
@@ -741,6 +741,8 @@ function registerIpc(): void {
       return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind })
     })
   )
+
+  ipcMain.handle(IPC.fsFolders, (event) => localized(() => listFolders(requireWorkspace(event.sender))))
 
   ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
 

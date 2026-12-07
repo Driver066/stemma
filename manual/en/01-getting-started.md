@@ -15,7 +15,7 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 - An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
-- In the file tree you can drag files and folders, and right-click to rename, delete or reveal them in Finder (on Windows and Linux, the file manager). When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
+- In the file tree you can drag files and folders, and right-click to rename, delete, reveal them in Finder (on Windows and Linux, the file manager) or copy their path. When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
 
 ## The window
 
@@ -29,6 +29,17 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 | Status bar | On the left, whether the file is saved and Manual; on the right, the word count, the cursor's place and the kind of file |
 
 Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
+
+## Tabs
+
+Right-click a tab:
+
+- Close, Close Other Tabs, Close Tabs to the Right and Close All Tabs act on the tabs of that one split.
+- Split Right moves the tab into a new split on the right (when its split has more than one tab).
+- A file's tab also has Rename… (type the new name in the tab itself, Enter to keep it, Esc to give up; links to the file change with it), Show in File Sidebar (opens the sidebar and the folders above the file, and selects it), Reveal in Finder, Copy Path, Copy Relative Path and Move to Trash.
+- A web page's tab also has Copy Address.
+
+A middle click on a tab closes it too.
 
 ## The sandbox
 

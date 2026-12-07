@@ -1959,6 +1959,17 @@ button.link-preview-title:hover { color: var(--accent); }
   white-space: nowrap;
 }
 
+.editor-tab-rename {
+  display: flex;
+  min-width: 0;
+  max-width: 40ch;
+}
+
+/* The tab is too low for a message under the field; the red frame says it, the notice bar what. */
+.editor-tab-rename .tree-input-error {
+  display: none;
+}
+
 .editor-tab-close {
   flex: none;
   display: inline-flex;

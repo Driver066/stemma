@@ -8,7 +8,8 @@ import { t, useLocale } from '../i18n'
 import { vaultConfig } from '../links/obsidianConfig'
 import { recentFiles } from '../links/recentFiles'
 import { useSettings } from '../settings'
-import { FileIcon } from './FileIcon'
+import { revealInTree } from '../fileOps'
+import { FileIcon, FolderIcon } from './FileIcon'
 
 interface QuickOpenProps {
   onClose(): void
@@ -19,10 +20,21 @@ interface QuickOpenProps {
   contents?: boolean
 }
 
-/** The kind of file picked last, kept while the app runs. */
+/**
+ * What the box searches: files of a kind, or folders, which are shown in
+ * the file tree rather than opened. Only with 'folders' are folders searched.
+ */
+type Filter = SearchKind | 'folders'
+
+const FILTERS: readonly Filter[] = [...SEARCH_KINDS, 'folders']
+
+/**
+ * The kind of file picked last, kept while the app runs. Folders are not
+ * kept: the box always opens searching files.
+ */
 let lastKind: SearchKind = 'all'
 
-type Result = { kind: 'file'; path: string } | { kind: 'text'; match: TextMatch }
+type Result = { kind: 'file'; path: string } | { kind: 'folder'; path: string } | { kind: 'text'; match: TextMatch }
 
 /** Text is searched this long after the last keystroke. */
 const SEARCH_DELAY_MS = 180
@@ -37,11 +49,14 @@ const FILE_LIMIT = 12
 export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = false }: QuickOpenProps) {
   useLocale()
   const [query, setQuery] = useState('')
-  const [kind, setKindState] = useState<SearchKind>(lastKind)
-  const setKind = (next: SearchKind): void => {
-    lastKind = next
-    setKindState(next)
+  const [filter, setFilter] = useState<Filter>(lastKind)
+  const setKind = (next: Filter): void => {
+    if (next !== 'folders') lastKind = next
+    setFilter(next)
   }
+  const folderMode = filter === 'folders' && !contents
+  // The kind of file searched; with folders picked, no file is.
+  const kind: SearchKind = filter === 'folders' ? lastKind : filter
   const [allFiles, setFiles] = useState<string[]>([])
   const { searchExclude } = useSettings()
   const [vaultExclude, setVaultExclude] = useState<string[]>([])
@@ -60,6 +75,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
   const kept = useMemo(() => allFiles.filter((path) => !isExcluded(path, exclude)), [allFiles, exclude])
   const excludedCount = allFiles.length - kept.length
   const files = useMemo(() => kept.filter((path) => isOfKind(path, kind)), [kept, kind])
+  const [allFolders, setFolders] = useState<string[]>([])
+  const folders = useMemo(() => allFolders.filter((path) => !isExcluded(path, exclude)), [allFolders, exclude])
   const [text, setText] = useState<{ query: string; matches: TextMatch[]; truncated: boolean }>({
     query: '',
     matches: [],
@@ -87,10 +104,30 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
     }
   }, [])
 
+  // The folders, read once folders are searched.
+  useEffect(() => {
+    if (!folderMode) return
+    let current = true
+    const load = (): void => {
+      void window.stemma.fs.folders().then(
+        (paths) => {
+          if (current) setFolders(paths)
+        },
+        () => undefined
+      )
+    }
+    load()
+    const unsubscribe = window.stemma.onFilesChanged(load)
+    return () => {
+      current = false
+      unsubscribe()
+    }
+  }, [folderMode])
+
   // Lines of text that contain the query.
   const needle = query.trim()
   useEffect(() => {
-    if (needle.length < MIN_TEXT_QUERY) return
+    if (needle.length < MIN_TEXT_QUERY || folderMode) return
     let current = true
     const timer = setTimeout(() => {
       void window.stemma.fs.search(needle, { exclude: excludeKey.split('\n'), kind }).then(
@@ -104,10 +141,14 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
       current = false
       clearTimeout(timer)
     }
-  }, [needle, kind, excludeKey])
+  }, [needle, kind, excludeKey, folderMode])
   const textKey = `${kind}\n${excludeKey}\n${needle}`
 
   const results = useMemo((): Result[] => {
+    if (folderMode) {
+      const found = needle === '' ? startingFolders(folders) : rankFiles(folders, query, FILE_LIMIT)
+      return found.map((path): Result => ({ kind: 'folder', path }))
+    }
     const named = contents ? [] : needle === '' ? startingFiles(files, kind) : rankFiles(files, query, FILE_LIMIT)
     const matched = named.map((path): Result => ({ kind: 'file', path }))
     // Lines found for an earlier query are not shown under a different one.
@@ -116,10 +157,10 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
         ? text.matches.map((match): Result => ({ kind: 'text', match }))
         : []
     return [...matched, ...lines]
-  }, [files, kind, query, needle, text, textKey, contents])
-  const searching = needle.length >= MIN_TEXT_QUERY && text.query !== textKey
+  }, [files, folders, folderMode, kind, query, needle, text, textKey, contents])
+  const searching = !folderMode && needle.length >= MIN_TEXT_QUERY && text.query !== textKey
 
-  useEffect(() => setActive(0), [query, kind])
+  useEffect(() => setActive(0), [query, filter])
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [active, results])
@@ -127,6 +168,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
   const choose = (result: Result | undefined): void => {
     if (!result) return
     if (result.kind === 'file') onOpenFile(result.path)
+    else if (result.kind === 'folder') revealInTree(result.path, 'dir')
     else {
       const { path, line, column, length } = result.match
       onOpenFile(path, { line, column, length })
@@ -135,7 +177,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
   }
 
   const firstText = results.findIndex((result) => result.kind === 'text')
-  const placeholder = t(contents ? 'quickOpen.contentsPlaceholder' : 'quickOpen.placeholder')
+  const placeholder = t(contents ? 'quickOpen.contentsPlaceholder' : folderMode ? 'quickOpen.foldersPlaceholder' : 'quickOpen.placeholder')
 
   return (
     <div className="quick-open-layer" onMouseDown={onClose}>
@@ -177,20 +219,21 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
             } else if (event.key === 'Tab') {
               // Tab and Shift+Tab step through the kinds of file.
               event.preventDefault()
-              const at = SEARCH_KINDS.indexOf(kind)
-              const step = event.shiftKey ? SEARCH_KINDS.length - 1 : 1
-              setKind(SEARCH_KINDS[(at + step) % SEARCH_KINDS.length])
+              const shown = contents ? SEARCH_KINDS : FILTERS
+              const at = shown.indexOf(filter)
+              const step = event.shiftKey ? shown.length - 1 : 1
+              setKind(shown[(at + step) % shown.length])
             }
           }}
         />
         <div className="quick-open-filters">
           <div className="quick-open-kinds" role="radiogroup" aria-label={t('quickOpen.placeholder')}>
-            {SEARCH_KINDS.map((name) => (
+            {(contents ? SEARCH_KINDS : FILTERS).map((name) => (
               <button
                 key={name}
                 type="button"
                 role="radio"
-                aria-checked={kind === name}
+                aria-checked={filter === name}
                 className="quick-open-kind"
                 data-kind={name}
                 // Pressed without taking the keyboard from the search field.
@@ -222,7 +265,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
         </div>
         <div className="quick-open-results" id="quick-open-results" role="listbox" ref={listRef}>
           {results.map((result, index) => (
-            <div key={result.kind === 'file' ? `f:${result.path}` : `t:${result.match.path}:${result.match.line}`}>
+            <div key={result.kind === 'text' ? `t:${result.match.path}:${result.match.line}` : `${result.kind}:${result.path}`}>
+              {index === 0 && result.kind === 'folder' && <div className="quick-open-heading">{t('quickOpen.folders')}</div>}
               {index === 0 && result.kind === 'file' && (
                 <div className="quick-open-heading">{needle === '' && recentFiles().includes(result.path) ? t('quickOpen.recent') : t('quickOpen.files')}</div>
               )}
@@ -243,6 +287,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
               >
                 {result.kind === 'file' ? (
                   <FileResult path={result.path} />
+                ) : result.kind === 'folder' ? (
+                  <FolderResult path={result.path} />
                 ) : (
                   <TextResult match={result.match} />
                 )}
@@ -274,6 +320,16 @@ function FileResult({ path }: { path: string }) {
   )
 }
 
+function FolderResult({ path }: { path: string }) {
+  return (
+    <>
+      <FolderIcon />
+      <span className="quick-open-name">{baseName(path)}</span>
+      <span className="quick-open-detail">{parentDir(path)}</span>
+    </>
+  )
+}
+
 function TextResult({ match }: { match: TextMatch }) {
   const { preview, previewStart, length } = match
   const end = Math.min(previewStart + length, preview.length)
@@ -289,6 +345,21 @@ function TextResult({ match }: { match: TextMatch }) {
       </span>
     </>
   )
+}
+
+/**
+ * The folders listed before anything is typed: those of the files opened
+ * lately, then the ones nearest the top of the open folder.
+ */
+function startingFolders(folders: readonly string[]): string[] {
+  const present = new Set(folders)
+  const shown = new Set<string>()
+  for (const file of recentFiles()) {
+    const dir = parentDir(file)
+    if (present.has(dir)) shown.add(dir)
+  }
+  for (const dir of folders) shown.add(dir)
+  return [...shown].slice(0, FILE_LIMIT)
 }
 
 /**
