@@ -195,6 +195,8 @@ describe('what review found', () => {
         .map((shape) => shape.kind === 'path' && shape.dashed === true)
     expect(drawn('y > 0, \\quad y < 0.0000001\nx \\in [-1, 1]\ny \\in [-0.0000001, 0.0000002]')).toEqual([true, true])
     expect(drawn('y > 0, \\quad (x - 1)^2 \\ge 0\nx \\in [-2, 2]\ny \\in [-2, 2]')).toEqual([true])
+    // A region that is only a line is drawn.
+    expect(drawn('y \\ge 2x, \\quad y \\le 2x\nx \\in [-2, 2]\ny \\in [-2, 2]').length).toBeGreaterThan(0)
     // A line a strict comparison leaves out of the region stays, dashed.
     expect(drawn('y > 0, \\quad (x - 1)^2 > 0\nx \\in [-2, 2]\ny \\in [-2, 2]')).toEqual([true, true])
   })

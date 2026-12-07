@@ -65,11 +65,13 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
         if (inside(env)) within = true
         else without = true
       }
-      if (within && (strict || without)) break
+      if (strict ? within : without) break
     }
     env.x = x
     env.y = y
-    return within && (strict || without)
+    // A strict edge bounds the region if the region is beside it. An edge that is part of the region bounds it if what is
+    // not the region is beside it; this keeps a region that is only a line, as y \ge 2x with y \le 2x.
+    return strict ? within : without
   }
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
@@ -84,7 +86,11 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
         const [x0, y0] = [env.x as number, env.y as number]
         const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
         onEdge(difference, env, h, h)
+        // Only where the projection reached the edge, by the numbers.
+        const [a0, b0] = [pair.a(env), pair.b(env)]
+        const reached = Math.abs(a0 - b0) <= 1e-9 * Math.max(1, Math.abs(a0), Math.abs(b0))
         const holdsHere =
+          reached &&
           others.every((other) => {
             const [a, b] = [other.a(env), other.b(env)]
             // A little room, so that an edge reaching another one is drawn to it.
