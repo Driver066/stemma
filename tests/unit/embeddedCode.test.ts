@@ -55,6 +55,14 @@ describe('the code blocks of a note', () => {
     expect(layout.prefixAt(layout.top)).toBe('> ')
   })
 
+  it('leave out the indentation of a list item whose line holds the opening fence', async () => {
+    const text = '- ```python\n  x = 1\n  ```\n'
+    const state = await note(text)
+    const layout = noteEmbedded(state, text.indexOf('x = 1'), 'n.md')!
+    expect(layout.text.split('\n')[1]).toBe('x = 1')
+    expect(layout.toServer(text.indexOf('x = 1'))).toEqual({ line: 1, character: 0 })
+  })
+
   it('wait for a line of code after an opening fence at the end of the note', async () => {
     const text = 'Intro\n\n```python'
     expect(noteEmbedded(await note(text), text.length, 'n.md')).toBeNull()

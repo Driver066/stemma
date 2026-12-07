@@ -1,4 +1,4 @@
-import { pickedCompletion, snippet } from '@codemirror/autocomplete'
+import { insertCompletionText, pickedCompletion, snippet } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { Facet } from '@codemirror/state'
 import type { EditorState, Text } from '@codemirror/state'
@@ -79,9 +79,8 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
   const prefixes = new Map<number, number>()
   for (const block of codeBlocksIn(state)) {
     if (block.language !== language) continue
-    const first = doc.line(block.fenceLine)
-    const marks = /^(?:[ \t]*>[ \t]?)*[ \t]*/.exec(first.text)?.[0] ?? ''
-    const strip = stripper(marks)
+    // What a quote or a list puts before the lines, as the code runner reads it.
+    const strip = stripper(block.prefix)
     const last = Math.min(doc.lines, block.codeLine + block.code.split('\n').length - 2)
     for (let number = block.codeLine; number <= last; number++) {
       const text = doc.line(number).text
@@ -309,19 +308,34 @@ export function resyncOwner(owner: string): void {
  * Sends all the code of an editor to its servers: the code at the cursor,
  * and in a note the code blocks of each language.
  */
-export function connectAll(view: EditorView): void {
+export function connectAll(view: EditorView): boolean {
   const { state } = view
-  const done = new Set<string>()
-  const connected = connectEmbedded(state, state.selection.main.head, view)
-  if (connected) done.add(connected.embedded.path)
+  /** The hidden files the editor's code goes to now. */
+  const found = new Set<string>()
+  const head = state.selection.main.head
+  const here = state.facet(embeddedCode)(state, head)
+  if (here) {
+    found.add(here.path)
+    connectEmbedded(state, head, view)
+  }
   for (const block of codeBlocksIn(state)) {
     if (!block.language || block.codeLine > state.doc.lines) continue
     const pos = state.doc.line(block.codeLine).from
     const embedded = state.facet(embeddedCode)(state, pos)
-    if (!embedded || done.has(embedded.path)) continue
-    done.add(embedded.path)
+    if (!embedded || found.has(embedded.path)) continue
+    found.add(embedded.path)
     connectEmbedded(state, pos, view)
   }
+  // A file the editor no longer has code for, as when the last block of a language is gone, is no longer its.
+  let dropped = false
+  for (const [uri, layouts] of viewsOf) {
+    const layout = layouts.get(view)
+    if (!layout || found.has(layout.path)) continue
+    layouts.delete(view)
+    if (layouts.size === 0) viewsOf.delete(uri)
+    dropped = true
+  }
+  return dropped
 }
 
 // ---------------------------------------------------------- Rendering
@@ -361,6 +375,11 @@ function infoNode(item: RawItem): Node | null {
 
 // ------------------------------------------------------------ Completion
 
+interface LspRange {
+  start: { line: number; character: number }
+  end: { line: number; character: number }
+}
+
 interface RawItem {
   label: string
   kind?: number
@@ -370,7 +389,7 @@ interface RawItem {
   filterText?: string
   insertText?: string
   insertTextFormat?: number
-  textEdit?: { newText: string }
+  textEdit?: { newText: string; range?: LspRange }
   additionalTextEdits?: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]
 }
 
@@ -410,7 +429,7 @@ function additionalEdits(embedded: Embedded, item: RawItem, from: number): { fro
 }
 
 /** A snippet suggestion, with the changes it makes elsewhere, as its import, made after it. */
-function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): Completion['apply'] {
+function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): (view: EditorView, completion: Completion, from: number, to: number) => void {
   const insert = snippet(template)
   return (view, completion, from, to) => {
     insert(view, completion, from, to)
@@ -424,7 +443,7 @@ function snippetWithEdits(embedded: Embedded, item: RawItem, template: string): 
  * import the server puts at the top of the hidden file, which in a note is
  * not code, goes at the top of the code block or cell instead.
  */
-function applyWithEdits(embedded: Embedded, item: RawItem, text: string): Completion['apply'] {
+function applyWithEdits(embedded: Embedded, item: RawItem, text: string): (view: EditorView, completion: Completion, from: number, to: number) => void {
   return (view, completion, from, to) => {
     const specs = [{ from, to, insert: text }, ...additionalEdits(embedded, item, from)]
     const changes = view.state.changes(specs)
@@ -438,7 +457,32 @@ function applyWithEdits(embedded: Embedded, item: RawItem, text: string): Comple
   }
 }
 
-function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded: Embedded): Completion {
+/**
+ * How a suggestion is written: `after` more characters after the cursor are
+ * replaced as well, when the server's range for it goes past the cursor, as
+ * for `print` taken at `pri|nt`.
+ */
+function writer(embedded: Embedded, item: RawItem, text: string, label: string, after: number): Completion['apply'] {
+  const write: ((view: EditorView, completion: Completion, from: number, to: number) => void) | null =
+    item.insertTextFormat === 2
+      ? item.additionalTextEdits?.length
+        ? snippetWithEdits(embedded, item, toSnippet(text))
+        : snippet(toSnippet(text))
+      : item.additionalTextEdits?.length
+        ? applyWithEdits(embedded, item, text)
+        : after > 0
+          ? (view, completion, from, to) =>
+              view.dispatch({ ...insertCompletionText(view.state, text, from, to), annotations: pickedCompletion.of(completion) })
+          : null
+  if (!write) return text !== label ? text : undefined
+  if (after === 0) return write
+  return (view, completion, from, to) => {
+    const line = view.state.doc.lineAt(to)
+    write(view, completion, from, Math.min(line.to, to + after))
+  }
+}
+
+function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded: Embedded, after: number): Completion {
   const text = item.textEdit?.newText ?? item.insertText ?? item.label
   const label = item.filterText || item.label
   const option: Completion & { sortText?: string } = {
@@ -448,10 +492,8 @@ function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded:
   }
   if (item.detail) option.detail = item.detail
   if (item.sortText) option.sortText = item.sortText
-  if (item.insertTextFormat === 2)
-    option.apply = item.additionalTextEdits?.length ? snippetWithEdits(embedded, item, toSnippet(text)) : snippet(toSnippet(text))
-  else if (item.additionalTextEdits?.length) option.apply = applyWithEdits(embedded, item, text)
-  else if (text !== label) option.apply = text
+  const apply = writer(embedded, item, text, label, after)
+  if (apply !== undefined) option.apply = apply
   option.info = resolves
     ? async () => {
         try {
@@ -486,7 +528,14 @@ export async function embeddedSuggestions(context: CompletionContext): Promise<C
     if (!result) return null
     const items = Array.isArray(result) ? result : result.items
     const resolves = Boolean((client.serverCapabilities?.completionProvider as { resolveProvider?: boolean } | undefined)?.resolveProvider)
-    const options = items.map((item) => optionOf(client, item, resolves, embedded))
+    /** How far past the cursor the server's range for a suggestion goes. */
+    const after = (item: RawItem): number => {
+      // Of an insert-or-replace edit, the part up to the cursor, as VS Code takes by default.
+      const range = item.textEdit?.range
+      if (!range || range.end.line !== position.line) return 0
+      return Math.max(0, range.end.character - position.character)
+    }
+    const options = items.map((item) => optionOf(client, item, resolves, embedded, after(item)))
     // A list the server says is incomplete has no `validFor`, so that it is asked for again as typing goes on.
     const incomplete = !Array.isArray(result) && result.isIncomplete === true
     return incomplete ? { from, options } : { from, options, validFor: /^[\w$]*$/ }

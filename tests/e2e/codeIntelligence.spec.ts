@@ -138,3 +138,16 @@ test("underlines what is wrong in a notebook as soon as it opens, and keeps it i
   await expect(page.locator('.nb-cell')).toHaveCount(2)
   await expect(third).toHaveText('x', { timeout: 20000 })
 })
+
+test('takes the underlines away when the code they were in is gone', async () => {
+  test.setTimeout(90000)
+  await open('gone.md', 'Notes\n\n```python\nprint(undefined_speed)\n```\n')
+  const problem = editor('gone.md').locator('.cm-lintRange-warning, .cm-lintRange-error')
+  await expect(problem.first()).toBeVisible({ timeout: 40000 })
+  // The block becomes prose of about the same length.
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('Notes\n\nNo code here any more, only words written out.\n')
+  // Long enough for the code to be sent and the linter to run again.
+  await page.waitForTimeout(2500)
+  expect(await problem.count()).toBe(0)
+})

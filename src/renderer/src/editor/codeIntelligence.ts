@@ -457,7 +457,10 @@ const hiddenSync = ViewPlugin.fromClass(
     }
     schedule(delay: number): void {
       clearTimeout(this.timer)
-      this.timer = setTimeout(() => connectAll(this.view), delay)
+      this.timer = setTimeout(() => {
+        // What was found in code the editor no longer has is taken away.
+        if (connectAll(this.view)) this.view.dispatch({ effects: hiddenPublished.of(null) })
+      }, delay)
     }
     update(update: ViewUpdate): void {
       if (update.docChanged) this.schedule(500)
