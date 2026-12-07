@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, editor, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, editor, launch, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 // The chemistry engine and the editor take a while to load the first time.
@@ -103,6 +103,10 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
 test('runs Python cells in a kernel started in the open folder', async () => {
   const python = jupyterPython()
   test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  // The Python found on PATH may not have Jupyter (it doesn't on the macOS runner), so use the one that does.
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python ?? undefined)
+  await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
   await page.getByRole('button', { name: 'Show scratchpad' }).click()
   await bar().getByRole('tab', { name: 'Code Draft' }).click()
   const cell = bar().locator('.nb-cell').first()
