@@ -127,6 +127,32 @@ describe('what review found', () => {
     expect(balanced(code)).toBe(true)
   })
 
+  it('differentiates by the renamed variable, and renames it in cases too', () => {
+    expect(wl("f(t) = a t^2\ny = f'(x)\na = 1")).toContain('(D[a*t$arg^2, t$arg] /. t$arg -> x)')
+    const cases = wl('f(t) = \\begin{cases} a t^2 & t < 0 \\\\ a t & \\text{otherwise} \\end{cases}\ny = f(x)\na = 1')
+    expect(cases).toContain('(Piecewise[{{a*t$arg^2, t$arg < 0}}, a*t$arg] /. t$arg -> x)')
+    // A function it calls keeps the slider t as the slider.
+    expect(wl('g(s) = s + t\nf(t) = a g(t)\ny = f(x)\na = 1\nt = 2')).toContain('(a*(s$arg + t /. s$arg -> t$arg) /. t$arg -> x)')
+  })
+
+  it('keeps complex powers complex', () => {
+    expect(wl('w = z^{1/3}')).toContain('z^(1/3)')
+    expect(wl('w = \\sqrt[3]{z}')).not.toContain('Surd')
+  })
+
+  it('never writes two minus signs together', () => {
+    expect(wl('y = -(-x)')).toContain('-(-x)')
+    expect(wl('y = -(-a x)\na = 1')).not.toContain('--')
+  })
+
+  it('gives distinct symbols distinct names', () => {
+    const code = wl('a_{-1} = 1\na_1 = 2\ny = a_{-1} x + a_1')
+    expect(code).toContain('a1*x + a1$2')
+    expect(code).toContain('{{a1, 1}')
+    expect(code).toContain('{{a1$2, 2}')
+    expect(wl('E = 1\nE_E = 2\ny = E x + E_E')).toContain('EE*x + EE$2')
+  })
+
   it('writes a conjugate in a complex function as Conjugate', () => {
     const code = wl('w = \\overline{z}')
     expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')

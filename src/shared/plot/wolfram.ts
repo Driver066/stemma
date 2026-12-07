@@ -1,7 +1,6 @@
 import { CONJUGATE, conjugated } from '../check/complex'
 import type { Expr, FunctionName } from '../formulas/expression'
 import { fraction } from './compile'
-import { substitute } from './read'
 import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
@@ -66,8 +65,24 @@ const PROTECTED = new Set(['C', 'D', 'E', 'I', 'K', 'N', 'O'])
 
 /** A symbol of the block as a name Mathematica takes: `\omega_0` as `\[Omega]0`, `\dot\theta` as `\[Theta]dot`, E as EE. */
 export function wolframName(name: string): string {
+  const plain = plainWolframName(name)
+  if (!naming) return plain
+  const known = naming.names.get(name)
+  if (known !== undefined) return known
+  // Two symbols of the block that come out the same, as a_{-1} and a_1, or E and E_E: the later one is numbered.
+  let pick = plain
+  for (let k = 2; naming.taken.has(pick); k++) pick = `${plain}$${k}`
+  naming.names.set(name, pick)
+  naming.taken.add(pick)
+  return pick
+}
+
+/** The names given while one block is written, so that two symbols never share one. */
+let naming: { names: Map<string, string>; taken: Set<string> } | null = null
+
+function plainWolframName(name: string): string {
   const dotted = /^\\(d?dot)\s*\{\s*(.*?)\s*\}\s*$/.exec(name)
-  if (dotted) return wolframName(dotted[2]) + dotted[1]
+  if (dotted) return plainWolframName(dotted[2]) + dotted[1]
   const word = (text: string): string =>
     text
       .replace(/\\vec\s*/g, '')
@@ -129,6 +144,10 @@ interface Writer {
   /** Functions defined at the top, called by name. */
   defined: Set<string>
   spec: PlotSpec
+  /** The own variable of the function being written out, under a name no slider has. */
+  params?: ReadonlyMap<string, string>
+  /** In a complex plot: powers and roots are complex, not real odd roots. */
+  complex?: boolean
 }
 
 /** Whether a symbol is a value of the block's own: a slider, a worked-out value or one from the note. */
@@ -150,6 +169,8 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'constant':
       return [expr.name === 'pi' ? 'Pi' : 'E', ATOM]
     case 'symbol': {
+      const param = w.params?.get(expr.name)
+      if (param !== undefined) return [param, ATOM]
       const cases = w.spec.functions.get(expr.name)?.cases
       if (cases) return [piecewise(cases, w, depth), ATOM]
       const instead = w.instead.get(expr.name)
@@ -172,12 +193,15 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       return [`${part(expr.left, TIMES)}*${part(expr.right, TIMES + 1)}`, TIMES]
     case 'divide':
       return [`${part(expr.left, TIMES)}/${part(expr.right, TIMES + 1)}`, TIMES]
-    case 'negate':
-      return [`-${part(expr.operand, TIMES)}`, TIMES]
+    case 'negate': {
+      // Not --x, which is a decrement.
+      const operand = part(expr.operand, TIMES)
+      return [`-${operand.startsWith('-') ? `(${operand})` : operand}`, TIMES]
+    }
     case 'power': {
       // An odd root of a negative number is real, as the block draws it: Surd.
       // In lowest terms and with its sign, as the block reads it: x^{2/6}, x^{-1/3}.
-      const exponent = fraction(expr.exponent)
+      const exponent = w.complex ? null : fraction(expr.exponent)
       if (exponent && exponent[1] % 2 === 1 && exponent[1] !== 1) {
         const [p, q] = exponent
         const surd = `Surd[${write(expr.base, w, depth + 1)[0]}, ${q}]`
@@ -188,7 +212,7 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'root': {
       const radicand = write(expr.radicand, w, depth + 1)[0]
       if (expr.index.kind === 'number' && expr.index.value === 2) return [`Sqrt[${radicand}]`, ATOM]
-      if (expr.index.kind === 'number' && Number.isInteger(expr.index.value) && expr.index.value % 2 === 1) return [`Surd[${radicand}, ${expr.index.value}]`, ATOM]
+      if (!w.complex && expr.index.kind === 'number' && Number.isInteger(expr.index.value) && expr.index.value % 2 === 1) return [`Surd[${radicand}, ${expr.index.value}]`, ATOM]
       return [`${part(expr.radicand, POWER + 1)}^(1/${part(expr.index, TIMES + 1)})`, POWER]
     }
     case 'factorial':
@@ -203,7 +227,7 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'derivative': {
       if (expr.by.kind !== 'symbol') throw new Unwritable()
       const of = write(expr.of, w, depth + 1)[0]
-      const by = wolframName(expr.by.name)
+      const by = w.params?.get(expr.by.name) ?? wolframName(expr.by.name)
       return [`D[${of}, ${expr.order === 1 ? by : `{${by}, ${expr.order}}`}]`, ATOM]
     }
     case 'integral': {
@@ -226,11 +250,11 @@ function apply(name: string, argument: Expr, w: Writer, depth: number): string {
   if (w.defined.has(base)) return `${wolframName(base)}${"'".repeat(order)}[${arg}]`
   const definition = w.spec.functions.get(name)
   if (!definition) throw new Unwritable()
-  // The function's own variable, under a name no slider has: t in f(t) = a t^2 is not the slider t.
-  const own = `${definition.variable}#arg`
+  // The function's own variable, under a name no slider has: t in f(t) = a t^2 is not the slider t. Only its own:
+  // a function it calls has its own variable, and the slider t there is the slider.
   const variable = `${wolframName(definition.variable)}$arg`
-  const inner: Writer = { ...w, instead: new Map([...w.instead, [own, variable]]) }
-  const body = write(substitute(definition.body, definition.variable, { kind: 'symbol', name: own }), inner, depth + 1)[0]
+  const inner: Writer = { ...w, params: new Map([[definition.variable, variable]]) }
+  const body = write(definition.body, inner, depth + 1)[0]
   return `(${body} /. ${variable} -> ${arg})`
 }
 
@@ -342,6 +366,15 @@ export interface WolframOptions {
 
 /** The block as Wolfram Language code; a line that cannot be written is left as a comment. */
 export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): string {
+  naming = { names: new Map(), taken: new Set() }
+  try {
+    return writePlot(spec, options)
+  } finally {
+    naming = null
+  }
+}
+
+function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const scene = options.scene ?? buildScene(spec)
   const colors = itemColors(spec.items)
   const noted = new Set(spec.fromNote.map((value) => value.name))
@@ -353,7 +386,7 @@ export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): strin
   for (const { name, value } of spec.fromNote) top.push(`${wolframName(name)} = ${number(value)};`)
   // Functions that use no slider, defined once; the others are written out where they are used.
   const defined = new Set<string>()
-  const w: Writer = { instead: new Map(), defined, spec }
+  const w: Writer = { instead: new Map(), defined, spec, complex: spec.items.some((item) => item.kind === 'complex') }
   for (const [name, definition] of spec.functions) {
     if (definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
