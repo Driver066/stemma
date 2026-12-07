@@ -378,11 +378,23 @@ function uses(expr: Expr, spec: PlotSpec, out = new Set<string>(), depth = 0): S
 export interface WolframOptions {
   /** The scene the block is drawn as, for its ranges; built when not given. */
   scene?: Scene
+  /**
+   * Put after the names of the functions defined at the top, as f$2: in a notebook, each block's cell defines
+   * its own, and evaluating one cell does not change the plots of another.
+   */
+  suffix?: string
 }
 
 /** The block as Wolfram Language code; a line that cannot be written is left as a comment. */
 export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): string {
   naming = { names: new Map(), taken: new Set() }
+  if (options.suffix) {
+    for (const name of spec.functions.keys()) {
+      const own = plainWolframName(name) + options.suffix
+      naming.names.set(name, own)
+      naming.taken.add(own)
+    }
+  }
   try {
     return writePlot(spec, options)
   } finally {
@@ -403,10 +415,12 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   // Functions that use no slider, defined once; the others are written out where they are used.
   const defined = new Set<string>()
   const complex = spec.items.some((item) => item.kind === 'complex')
-  // i is the imaginary unit in a complex block, in the functions defined at the top too, unless it is given a value.
-  const w: Writer = { instead: new Map(complex && !isValue('i', spec) ? [['i', 'I']] : []), defined, spec, complex }
+  // i is the imaginary unit in a complex block, unless it is given a value. Powers are complex only in complex plots.
+  const w: Writer = { instead: new Map(complex && !isValue('i', spec) ? [['i', 'I']] : []), defined, spec }
   for (const [name, definition] of spec.functions) {
-    if (definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
+    // In a block with complex plots, functions are written out where they are used, as real or complex there,
+    // and with their own variables apart from i.
+    if (complex || definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
     used.delete(definition.variable)
     if ([...used].some((symbol) => sliders.has(symbol))) continue
@@ -548,7 +562,8 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
         }
         case 'complex': {
           if (item.style === 'grid') throw new Unwritable()
-          const [inner, name] = scope([item.variable])
+          const [scoped, name] = scope([item.variable])
+          const inner: Writer = { ...scoped, complex: true }
           plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${name(item.variable)}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
           break
         }

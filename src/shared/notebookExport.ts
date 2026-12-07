@@ -144,6 +144,7 @@ export function noteToNotebook(text: string, context: NotebookContext): string {
   const md = noteParser()
   const tokens = md.parse(withoutHidden(text), {})
   const cells: string[] = [cell(wolframString(context.name), 'Title')]
+  let plotCells = 0
 
   const blocks = (start: number, end: number, depth: number): void => {
     let index = start
@@ -190,7 +191,9 @@ export function noteToNotebook(text: string, context: NotebookContext): string {
         const content = token.content.replace(/\n$/, '')
         if (isPlotFence(token.info)) {
           const spec = readPlot(content, context.plotValues?.(content) ?? new Map())
-          cells.push(cell(wolframString(plotWolfram(spec), true), 'Input'))
+          // Each block's functions are its own, as f$2 after the first block.
+          plotCells++
+          cells.push(cell(wolframString(plotWolfram(spec, plotCells > 1 ? { suffix: `$${plotCells}` } : {}), true), 'Input'))
         } else if (WOLFRAM_FENCES.has(language)) cells.push(cell(wolframString(content, true), 'Input'))
         else cells.push(cell(wolframString(content), 'Program'))
         break

@@ -153,8 +153,8 @@ describe('what review found', () => {
     expect(wl('E = 1\nE_E = 2\ny = E x + E_E')).toContain('EE*x + EE$2')
   })
 
-  it('takes i as the imaginary unit in functions defined at the top, unless it has a value', () => {
-    expect(wl('f(z) = z + i\nw = f(z)')).toContain('f[z_] := z + I;')
+  it('takes i as the imaginary unit in functions, unless it has a value', () => {
+    expect(wl('f(z) = z + i\nw = f(z)')).toContain('(z$arg + I /. z$arg -> z)')
     const valued = wl('i = 2\nw = i z')
     expect(valued).toContain('ComplexPlot[Evaluate[i*z]')
     expect(valued).toContain('{{i, 2}')
@@ -176,6 +176,16 @@ describe('what review found', () => {
     expect(wl('y = x^2')).toMatch(/Plot\[Evaluate\[x\^2\], \{x, /)
   })
 
+  it('keeps real roots in real graphs of a block with complex plots, and i apart in functions', () => {
+    const mixed = wl('y = x^{1/3}\nw = z^2')
+    expect(mixed).toContain('Plot[Evaluate[Surd[x, 3]]')
+    expect(mixed).toContain('ComplexPlot[Evaluate[z^2]')
+    const own = wl('f(i) = i^2\nw = f(z)')
+    expect(own).not.toContain(':=')
+    expect(own).toContain('(i$arg^2 /. i$arg -> z)')
+    expect(wl('f(z) = z^{1/3} + i\nw = f(z)')).toContain('(z$arg^(1/3) + I /. z$arg -> z)')
+  })
+
   it('writes a conjugate in a complex function as Conjugate', () => {
     const code = wl('w = \\overline{z}')
     expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')
@@ -185,6 +195,16 @@ describe('what review found', () => {
 })
 
 describe('notes as Mathematica notebooks', () => {
+  it('gives the functions of each plot block their own names', () => {
+    const notebook = noteToNotebook('```plot\nf(x) = x^2\ny = f(x) + a\na = 1\n```\n\n```plot\nf(x) = x^3\ny = f(x) + a\na = 1\n```\n', {
+      name: 'n',
+      plotValues: () => new Map()
+    })
+    expect(notebook).toContain('f[x_] := x^2;')
+    expect(notebook).toContain('f$2[x_] := x^3;')
+    expect(notebook).toContain('f$2[x] + a')
+  })
+
   it('keeps a comment closed whatever the name of the note', () => {
     const notebook = noteToNotebook('text\n', { name: 'Notes (* draft', plotValues: () => new Map() })
     expect(notebook).toContain('Notes ( * draft *)')
