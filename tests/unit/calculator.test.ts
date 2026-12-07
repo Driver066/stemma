@@ -324,3 +324,18 @@ describe('cases the fourth review found', () => {
     expect(calculate('asin(1)/asin(1)', context()).degrees).toBe(false)
   })
 })
+
+describe('cases the fifth review found', () => {
+  it('reflects gamma without overflowing on the way', () => {
+    expect(value('gamma(-171.5)')).toBeCloseTo(1.9316265431712e-310, 320)
+    expect(value('gamma(-171.5)') * 1e308).toBeCloseTo(0.019316265431712, 8)
+    expect(value('gamma(-0.5)')).toBeCloseTo(-2 * Math.sqrt(Math.PI), 10)
+    expect(value('gamma(0.5)')).toBeCloseTo(Math.sqrt(Math.PI), 12)
+  })
+
+  it('puts a result in powers of ten in brackets before its degree sign', () => {
+    expect(equationLatex(calculate('asin(1)*1e20', context()))).toBe(
+      '\\arcsin\\left(1\\right) \\cdot 1 \\times 10^{20} = \\left(9 \\times 10^{21}\\right)^\\circ'
+    )
+  })
+})

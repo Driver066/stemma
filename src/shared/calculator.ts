@@ -573,7 +573,22 @@ function factorial(n: number): number {
 /** The gamma function, by Lanczos's approximation. */
 function gamma(x: number): number {
   if (INTEGER(x) && x <= 0) throw new CalcError('domain', 'gamma')
-  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x))
+  const { sign, log } = logGamma(x)
+  return sign * Math.exp(log)
+}
+
+/**
+ * The logarithm of |Γ(x)| and the sign of Γ(x), by Lanczos's approximation,
+ * so that only a result out of range overflows or underflows, not a factor
+ * on the way to it.
+ */
+function logGamma(x: number): { sign: number; log: number } {
+  if (x < 0.5) {
+    // Reflection: Γ(x) = π / (sin(πx) Γ(1 − x)).
+    const sine = Math.sin(Math.PI * x)
+    const reflected = logGamma(1 - x)
+    return { sign: Math.sign(sine) * reflected.sign, log: Math.log(Math.PI) - Math.log(Math.abs(sine)) - reflected.log }
+  }
   const g = 7
   const c = [
     0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
@@ -583,8 +598,7 @@ function gamma(x: number): number {
   let sum = c[0]
   for (let i = 1; i < g + 2; i++) sum += c[i] / (z + i)
   const t = z + g + 0.5
-  // In logarithms, so that only a result too large overflows, not a factor of it.
-  return Math.sign(sum) * Math.exp(0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(Math.abs(sum)))
+  return { sign: Math.sign(sum), log: 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(Math.abs(sum)) }
 }
 
 function wholeArguments(fn: string, ...values: number[]): void {
@@ -1251,9 +1265,11 @@ export function equationLatex(outcome: Outcome): string {
   // An angle in degrees says so: \arcsin(1) = 90°, not 90.
   const unit = outcome.degrees ? '^\\circ' : ''
   const plain = formatNumber(outcome.value)
-  const number = { ...plain, latex: plain.latex + unit }
+  // 9 \times 10^{21} takes its degree sign outside brackets, so as not to have two superscripts.
+  const withUnit = (latex: string): string => (unit && latex.includes('\\times') ? `\\left(${latex}\\right)${unit}` : latex + unit)
+  const number = { ...plain, latex: withUnit(plain.latex) }
   const found = exactForm(outcome.value, outcome.exact)
-  const exact = found && { ...found, latex: found.latex + unit }
+  const exact = found && { ...found, latex: withUnit(found.latex) }
   const body = outcome.assigns ? outcome.latex.slice(outcome.latex.indexOf(' = ') + 3) : outcome.latex
   if (body === number.latex) return outcome.latex
   // A fraction or a multiple of π says it exactly; otherwise the number, rounded or not.
