@@ -6,6 +6,7 @@ import type { ComplexFunction } from './domain'
 import { symbolsWith } from './read'
 import type { Item, LineProblem, PlotFunction, PlotSpec } from './read'
 import { compileRegion, regionEdge, regionFill } from './region'
+import { valueTex } from './svg'
 import type { CompiledRegion } from './region'
 
 /**
@@ -351,8 +352,10 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       box.add(b, 0)
       // Its variable is its own: a slider of the same name keeps its value for the rest of the block.
       const own: Env = { ...env }
-      for (let i = 0; i <= 200; i++) {
-        const x = a + ((b - a) * i) / 200
+      // Only over what shows when the block says what x shows: the rest of it would set the height.
+      const [from, to] = [Math.max(Math.min(a, b), xRange?.[0] ?? -Infinity), Math.min(Math.max(a, b), xRange?.[1] ?? Infinity)]
+      for (let i = 0; from <= to && i <= 200; i++) {
+        const x = from + ((to - from) * i) / 200
         own[area.item.variable] = x
         box.add(x, area.fx(own))
       }
@@ -377,7 +380,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       view = { x0, x1, y0, y1 }
       const ratio = (y1 - y0) / (x1 - x0)
       height = Math.round(width * Math.min(1, Math.max(0.5, ratio)))
-    } else if (graphs.length > 0) {
+    } else if (graphs.length > 0 || areas.length > 0) {
+      // An area is a graph too: its height is fitted to it, not to the scale of x.
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
         // Graphs drawn over part of the axis only: that part.
@@ -388,7 +392,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         if (parts.every((part) => part !== null)) {
           xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
         }
-        if (!box.empty) xs = [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
+        if (!box.empty) xs = graphs.length === 0 ? padded([box.x0, box.x1], 0.1) : [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
       }
       let ys = yRange
       if (!ys) {
@@ -623,7 +627,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
 /** The value of an area, to five significant figures. */
 function areaValue(value: number): string {
   const rounded = Number(value.toPrecision(5))
-  return Math.abs(rounded) < 1e-12 ? '0' : String(rounded)
+  // Powers of ten as TeX, not as 1e-8.
+  return Math.abs(rounded) < 1e-12 ? '0' : valueTex(rounded)
 }
 
 export function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {

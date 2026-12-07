@@ -173,4 +173,30 @@ describe('what review found', () => {
     expect(graphAt('a = 1\nb = 2a\ny = b x, \\quad a \\in \\{1, 2\\}', 3)).toEqual([6, 12])
     expect(graphAt('a = 1\nb = 2a\nk = b + 1\ny = k x, \\quad a \\in \\{1, 2\\}', 1)).toEqual([3, 5])
   })
+
+  it('fits the height to the part of an area that shows', () => {
+    const scene = buildScene(readPlot('\\int_0^{10000} x^2 \\, dx\nx \\in [0, 1]'))
+    expect(scene.view.y1).toBeGreaterThan(0.9)
+    expect(scene.view.y1).toBeLessThan(10)
+    // Alone, around its interval and its graph.
+    const alone = buildScene(readPlot('\\int_0^2 x^2 \\, dx')).view
+    expect([alone.x0 < 0 && alone.x0 > -1, alone.x1 > 2 && alone.x1 < 3, alone.y0 <= 0, alone.y1 >= 4 && alone.y1 < 5]).toEqual([true, true, true, true])
+  })
+
+  it('says which values of a family the block does not know', () => {
+    const spec = readPlot('y = c x, \\quad c \\in \\{1, q\\}')
+    expect(spec.problems.map((each) => each.problem)).toEqual([{ kind: 'unknown', symbols: ['q'] }])
+  })
+
+  it('takes a derivative by a family’s name through a function it also calls plainly', () => {
+    const [one, two] = graphAt('a = 1\nf(x) = a x\ny = f(x) + \\frac{d}{da} f(x), \\quad a \\in \\{1, 2\\}', 3).slice(-2)
+    expect(one).toBeCloseTo(6)
+    expect(two).toBeCloseTo(9)
+  })
+
+  it('writes an area’s value in powers of ten', () => {
+    const scene = buildScene(readPlot('\\int_0^1 10^{-8} \\, dx'))
+    expect(scene.legend[0].latex).toContain('\\approx 10^{-8}')
+  })
 })
+

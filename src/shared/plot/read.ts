@@ -658,10 +658,11 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative': {
         if (!member || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
-        // By the family's own name: taken by a variable that stands for this member's value.
+        // By the family's own name: taken by a variable that stands for this member's value. The functions it
+        // calls are copied apart from those with the value itself, which do not vary with that variable.
         const variable: Expr = { kind: 'symbol', name: own(name) }
         member.constants.set(own(name), by)
-        return { ...e, of: substitute(e.of, name, variable, member), by: variable }
+        return { ...e, of: substitute(e.of, name, variable, { ...member, tag: `${member.tag}d` }), by: variable }
       }
       case 'integral': {
         const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
@@ -888,6 +889,14 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
           continue
         }
         rest.push(piece)
+      }
+      // A value of the family the block does not know, as q in `c \in \{1, q\}`: said, with its slider to add.
+      const family = families.get(line)
+      const unknownValues = family ? [...new Set(family.values.flatMap((value) => unknownIn(value, new Set()).filter((symbol) => symbol !== family.name)))] : []
+      if (unknownValues.length > 0) {
+        problem(line, { kind: 'unknown', symbols: unknownValues })
+        families.delete(line)
+        continue
       }
       if (Object.keys(style).length > 0) styles.set(line, style)
       const restriction = (): Range | undefined => {
