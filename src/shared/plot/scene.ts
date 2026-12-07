@@ -614,7 +614,17 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       // An area with its value.
       ...areas.map((entry) => {
         const value = entry.value(env)
-        return { latex: finite(value) ? `${entry.item.latex} \\approx ${areaValue(value)}` : entry.item.latex, color: entry.color, line: entry.item.line }
+        // What counts as nothing is against the size of what is summed: |f| over the interval, roughly.
+        const [a, b] = [entry.lower(env), entry.upper(env)]
+        const own: Env = { ...env }
+        let size = 0
+        for (let i = 0; finite(a) && finite(b) && i <= 64; i++) {
+          own[entry.item.variable] = a + ((b - a) * i) / 64
+          const y = entry.fx(own)
+          if (finite(y)) size = Math.max(size, Math.abs(y))
+        }
+        const zero = Math.abs(value) <= 1e-12 * size * Math.abs(b - a)
+        return { latex: finite(value) ? `${entry.item.latex} \\approx ${zero ? '0' : areaValue(value)}` : entry.item.latex, color: entry.color, line: entry.item.line }
       })
     ]
       .sort((a, b) => a.line - b.line)
@@ -626,9 +636,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
 
 /** The value of an area, to five significant figures. */
 function areaValue(value: number): string {
-  const rounded = Number(value.toPrecision(5))
   // Powers of ten as TeX, not as 1e-8.
-  return Math.abs(rounded) < 1e-12 ? '0' : valueTex(rounded)
+  return valueTex(Number(value.toPrecision(5)))
 }
 
 export function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {

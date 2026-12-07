@@ -238,5 +238,23 @@ describe('what review found', () => {
     expect(two).toBeCloseTo(2)
     expect(three).toBeCloseTo(3)
   })
+
+  it('puts the value of a family into what a function uses beside its own variable of the same name', () => {
+    expect(graphAt('a = 1\nb = 2a\nf(a) = b a\ny = f(x), \\quad a \\in \\{1, 2\\}', 3).slice(-2)).toEqual([6, 12])
+  })
+
+  it('keeps an odd root of a negative number real in a family of exponents', () => {
+    const [third, twoThirds] = graphAt('y = x^c, \\quad c \\in \\{\\frac{1}{3}, \\frac{2}{3}\\}', -8)
+    expect(third).toBeCloseTo(-2)
+    expect(twoThirds).toBeCloseTo(4)
+    // A derivative by its name still varies with it.
+    expect(graphAt('y = \\frac{d}{dc} c^2, \\quad c \\in \\{1, 2\\}', 0).map((v) => Math.round(v * 1000) / 1000)).toEqual([2, 4])
+  })
+
+  it('gives a small area its value, and a cancelling one 0', () => {
+    expect(buildScene(readPlot('\\int_0^1 10^{-13} \\, dx')).legend[0].latex).toContain('\\approx 10^{-13}')
+    expect(buildScene(readPlot('\\int_0^1 -10^{-13} \\, dx')).legend[0].latex).toContain('\\approx -10^{-13}')
+    expect(buildScene(readPlot('\\int_{-1}^1 x \\, dx')).legend[0].latex).toContain('\\approx 0')
+  })
 })
 

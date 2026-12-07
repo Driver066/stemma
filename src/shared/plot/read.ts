@@ -594,25 +594,33 @@ interface FamilyMember {
   functions: Map<string, PlotFunction>
   constants: Map<string, Expr>
   tag: string
+  /** The constant that has the member's value, for a derivative by the family's name. */
+  symbol: string
 }
 
 /**
  * An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too, but not where
  * an integral binds `name` as its own variable. With `member`, a function or a constant of the block that uses `name`
- * is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by a
- * variable of its own, which has the value `by`.
+ * is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by the member's
+ * constant.
  */
 export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember): Expr {
   const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
   const at = (each: Expr): Expr => substitute(each, name, by, member)
+  /** A function whose own variable is `name`, with that variable renamed: it is its own, but what else it uses is not. */
+  const unshadowed = (source: PlotFunction): PlotFunction => {
+    if (source.cases || source.variable !== name) return source
+    const variable = `${name}#arg`
+    return { ...source, variable, body: substitute(source.body, name, { kind: 'symbol', name: variable }) }
+  }
   /** Whether a function or a constant of the block uses `name`, itself or through the others it uses. */
   const uses = (symbol: string, seen: Set<string>): boolean => {
     if (!member || seen.has(symbol)) return false
     seen.add(symbol)
-    const source = member.functions.get(symbol)
+    const found = member.functions.get(symbol)
+    const source = found && unshadowed(found)
     const constant = member.constants.get(symbol)
     if (!source && !constant) return false
-    if (source && !source.cases && source.variable === name) return false
     const parts = !source ? [constant!] : source.cases ? source.cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]) : [source.body]
     return parts.some((part) => symbolsWith(part, member.functions).includes(name) || callsIn(part).some((other) => uses(other, seen)))
   }
@@ -620,7 +628,8 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
   const copied = (symbol: string): string => {
     if (!member || !uses(symbol, new Set())) return symbol
     const copy = own(symbol)
-    const source = member.functions.get(symbol)
+    const found = member.functions.get(symbol)
+    const source = found && unshadowed(found)
     if (source && !member.functions.has(copy)) {
       // Set first, so that a function that calls itself ends.
       member.functions.set(copy, source)
@@ -659,9 +668,14 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
       case 'root':
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative': {
-        // By the name, when a symbol takes its place, as a member's own one: by that symbol.
-        if (e.by.kind === 'symbol' && e.by.name === name && by.kind === 'symbol') return { ...e, of: walk(e.of), by }
-        return { ...e, of: walk(e.of) }
+        if (e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
+        // By the name, when a symbol takes its place: by that symbol.
+        if (by.kind === 'symbol') return { ...e, of: walk(e.of), by }
+        // When a number takes it, by the member's constant, which has that number; the functions it calls are
+        // copied apart from those with the number, which do not vary with it.
+        if (!member) return { ...e, of: walk(e.of) }
+        const variable: Expr = { kind: 'symbol', name: member.symbol }
+        return { ...e, of: substitute(e.of, name, variable, { ...member, tag: `${member.tag}d` }), by: variable }
       }
       case 'integral': {
         const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
@@ -1132,7 +1146,9 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       const tag = `${item.line}.${k}`
       const own = `${family.name}#${tag}`
       spec.constants.set(own, value)
-      return substituteItem(styled, family.name, { kind: 'symbol', name: own }, { functions: spec.functions, constants: spec.constants, tag })
+      // A number as written, as 1/3 in x^{1/3}, whose odd root of a negative number is real; else the constant.
+      const by: Expr = freeIn(value).length === 0 ? value : { kind: 'symbol', name: own }
+      return substituteItem(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
     })
   })
   // A point whose coordinates are sliders can be dragged.
