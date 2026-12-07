@@ -175,7 +175,9 @@ class PlotWidget extends WidgetType {
   constructor(
     readonly block: Block,
     /** Shown below the source being edited, rather than in its place. */
-    readonly preview: boolean
+    readonly preview: boolean,
+    /** How many blocks before this one draw the same plot, so that each keeps its own points and place. */
+    readonly nth = 0
   ) {
     super()
   }
@@ -184,6 +186,7 @@ class PlotWidget extends WidgetType {
     return (
       other.block.source === this.block.source &&
       other.preview === this.preview &&
+      other.nth === this.nth &&
       other.block.from === this.block.from &&
       sameValues(other.block.known, this.block.known) &&
       other.block.frame?.className === this.block.frame?.className &&
@@ -221,7 +224,7 @@ class PlotWidget extends WidgetType {
     root.replaceChildren()
     const spec = readPlot(this.block.source, this.block.known)
     const values: Record<string, number> = {}
-    const key = placeKey(this.block.source, spec)
+    const key = placeKey(this.block.source, spec) + '#' + this.nth
     const remembered = placesOf(view)
     let place = remembered.get(key) ?? null
 
@@ -507,11 +510,15 @@ function short(value: number): string {
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
   const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+  const seen = new Map<string, number>()
   for (const block of plotBlocks(state, getSettings().valueScope)) {
+    const same = placeKey(block.source, readPlot(block.source, block.known))
+    const nth = seen.get(same) ?? 0
+    seen.set(same, nth + 1)
     if (touched(block.lineFrom, block.lineTo) || !block.closed) {
-      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true), block: true, side: 1 }).range(block.lineTo))
+      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true, nth), block: true, side: 1 }).range(block.lineTo))
     } else {
-      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false), block: true }).range(block.lineFrom, block.lineTo))
+      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false, nth), block: true }).range(block.lineFrom, block.lineTo))
     }
   }
   return Decoration.set(decorations, true)

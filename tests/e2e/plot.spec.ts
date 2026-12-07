@@ -140,3 +140,34 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
     'Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\nA = (\\frac{\\pi}{4}, \\frac{\\sqrt{2}}{2})\n```\n\nlast line'
   )
 })
+
+test('keeps a point on one of two blocks that draw the same plot, not on both', async () => {
+  const block = '```plot\ny = x\nx \\in [0, 3]\n```'
+  await openNote(`Plot\n\n${block}\n\nand again\n\n${block}\n\nlast line`)
+  const plots = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  await expect(plots).toHaveCount(2)
+  const first = plots.first()
+  await first.scrollIntoViewIfNeeded()
+  const box = (await first.locator('svg').boundingBox())!
+  const label = first.locator('.cm-plot-label')
+  // Across the middle of the plot until the pointer is on the line.
+  for (let y = box.y + 4; y < box.y + box.height && !(await label.count()); y += 5) {
+    await page.mouse.move(box.x + box.width / 2, y)
+    await page.waitForTimeout(20)
+  }
+  await expect(label).not.toHaveCount(0)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  // Zooming the other one draws it again, still without the point.
+  const second = plots.nth(1)
+  await second.scrollIntoViewIfNeeded()
+  const other = (await second.locator('svg').boundingBox())!
+  await page.mouse.move(other.x + other.width / 2, other.y + 6)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -40)
+  await page.keyboard.up('Control')
+  await expect(second.locator('.cm-plot-reset')).toBeVisible()
+  await expect(second.locator('.cm-plot-label-pinned')).toHaveCount(0)
+  await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
+})

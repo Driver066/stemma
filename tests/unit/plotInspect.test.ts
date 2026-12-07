@@ -82,6 +82,17 @@ describe('finding the points of a plot worth knowing', () => {
       [expect.closeTo(x, 7), expect.closeTo(y, 7)]
     ])
   })
+
+  it('finds where a line only touches an equation', () => {
+    const { inspector } = looked('(x - 0.123)^2 + y^2 = 4\ny = 2\nx \\in [-3, 3]')
+    const meets = of(inspector.marks(), 'intersection')
+    expect(meets.map((mark) => [mark.x, mark.y])).toEqual([[expect.closeTo(0.123, 3), expect.closeTo(2, 6)]])
+  })
+
+  it('marks no meeting of curves that only come near each other', () => {
+    const { inspector } = looked('(t, t^2)\nt \\in [0, 1]\n(s, s^2 - 0.0000001)\ns \\in [0.000625, 1.000625]')
+    expect(of(inspector.marks(), 'intersection')).toEqual([])
+  })
 })
 
 describe('following a line with the pointer', () => {

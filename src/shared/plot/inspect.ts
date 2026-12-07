@@ -386,9 +386,19 @@ function meet(
         const [x, y] = rest.at(s)
         return level.F(x, y)
       }
-      for (const r of scan(h, rest.a, rest.b, 1500).roots) {
+      const found = scan(h, rest.a, rest.b, 1500)
+      for (const r of found.roots) {
         const [x, y] = rest.at(r)
         if (levelDistance(level.F, x, y, sx, sy) < 0.5) out.push([x, y])
+      }
+      // Touching, as y = 2 does the circle x² + y² = 4: where F is 0 by the numbers at its least along the line.
+      let size = 1
+      for (let i = 0; i <= 8; i++) {
+        const value = Math.abs(h(rest.a + ((rest.b - rest.a) * i) / 8))
+        if (finite(value)) size = Math.max(size, value)
+      }
+      for (const m of [...found.minima, ...found.maxima]) {
+        if (Math.abs(h(m)) <= 1e-9 * size) out.push(rest.at(m))
       }
       return out
     }
@@ -448,7 +458,8 @@ function meet(
     let t = p.s[i] + u * stepP
     let s = q.s[j] + v * stepQ
     // Newton on c₁(t) − c₂(s) = 0.
-    for (let k = 0; k < 8; k++) {
+    let settled = true
+    for (let k = 0; k < 12; k++) {
       const [x1, y1] = one.at(t)
       const [x2, y2] = other.at(s)
       const ht = stepP * 1e-3
@@ -457,17 +468,22 @@ function meet(
       const [x2s, y2s] = other.at(s + hs)
       const [a, b, c, d] = [(x1t - x1) / ht, -(x2s - x2) / hs, (y1t - y1) / ht, -(y2s - y2) / hs]
       const det = a * d - b * c
-      if (!finite(det) || det === 0) break
+      if (!finite(det) || det === 0) {
+        settled = false
+        break
+      }
       const [ex, ey] = [x1 - x2, y1 - y2]
       t -= (d * ex - b * ey) / det
       s -= (-c * ex + a * ey) / det
     }
     const [x1, y1] = one.at(t)
     const [x2, y2] = other.at(s)
-    const close = Math.hypot((x1 - x2) * sx, (y1 - y2) * sy) < 0.5
+    // The same point by the numbers, not only on the screen.
+    const size = Math.max(1, Math.abs(x1), Math.abs(y1))
+    const close = Math.abs(x1 - x2) <= 1e-9 * size && Math.abs(y1 - y2) <= 1e-9 * size
     const nearStart = Math.abs(t - (p.s[i] + u * stepP)) < stepP * 4 && Math.abs(s - (q.s[j] + v * stepQ)) < stepQ * 4
     // Where Newton's method does not settle, as where curves only touch, no mark rather than a wrong one.
-    if (close && nearStart) out.push([x1, y1])
+    if (settled && close && nearStart) out.push([x1, y1])
   }
   return out
 }
