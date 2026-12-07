@@ -410,8 +410,9 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const top: string[] = []
   const notes: string[] = []
 
-  // Values from the note, fixed.
-  for (const { name, value } of spec.fromNote) top.push(`${wolframName(name)} = ${number(value)};`)
+  // Values from the note, fixed: put in by With around the whole, so that another cell giving the name
+  // another value does not change this one's plots.
+  const fixed = spec.fromNote.map(({ name, value }) => `${wolframName(name)} = ${number(value)}`)
   // Functions that use no slider, defined once; the others are written out where they are used.
   const defined = new Set<string>()
   const complex = spec.items.some((item) => item.kind === 'complex')
@@ -551,13 +552,16 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
           if (!flow) break
           // The path through the point, by NDSolve: forward and back, or over t as the block says.
           const [u, v] = flow.variables.map(wolframName)
-          const inner: Writer = { ...w, instead: new Map([...w.instead, [flow.variables[0], `${u}[t]`], [flow.variables[1], `${v}[t]`]]) }
+          // The time of the path is its own, as the block takes it, even when t is a slider too.
+          const [timed, name] = scope(['t'])
+          const t = name('t')
+          const inner: Writer = { ...timed, instead: new Map([...timed.instead, [flow.variables[0], `${u}[${t}]`], [flow.variables[1], `${v}[${t}]`]]) }
           const rates = flow.rates.map((rate) => write(rate, inner)[0])
           const time = spec.ranges.get('t')
           const [from, to] = time ? [x(time.from), x(time.to)] : ['-20', '20']
           const start = time ? from : '0'
-          const solved = `NDSolve[{${u}'[t] == ${rates[0]}, ${v}'[t] == ${rates[1]}, ${u}[${start}] == ${x(item.x)}, ${v}[${start}] == ${x(item.y)}}, {${u}, ${v}}, {t, ${from}, ${to}}]`
-          plots.push(`ParametricPlot[Evaluate[{${u}[t], ${v}[t]} /. First[${solved}]], {t, ${from}, ${to}}, PlotStyle -> ${style}]`)
+          const solved = `NDSolve[{${u}'[${t}] == ${rates[0]}, ${v}'[${t}] == ${rates[1]}, ${u}[${start}] == ${x(item.x)}, ${v}[${start}] == ${x(item.y)}}, {${u}, ${v}}, {${t}, ${from}, ${to}}]`
+          plots.push(`ParametricPlot[Evaluate[{${u}[${t}], ${v}[${t}]} /. First[${solved}]], {${t}, ${from}, ${to}}, PlotStyle -> ${style}]`)
           break
         }
         case 'complex': {
@@ -582,6 +586,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     params.length === 0
       ? show.replace(/\n {2}/g, '\n')
       : `Manipulate[\n  ${show},\n  ${params.map((param) => `{{${wolframName(param.name)}, ${number(param.value)}}, ${number(param.min)}, ${number(param.max)}}`).join(',\n  ')}\n]`
-  return [...notes, ...top, body].join('\n')
+  const code = [...top, body].join('\n')
+  return [...notes, fixed.length > 0 ? `With[{${fixed.join(', ')}},\n${code}\n]` : code].join('\n')
 }
 

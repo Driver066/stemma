@@ -79,7 +79,7 @@ describe('plots as Wolfram Language', () => {
 
   it('follows the paths of a phase portrait with NDSolve, and keeps values from the note by name', () => {
     const code = wl('\\ddot\\theta = -\\frac{g}{l}\\sin\\theta\nA = (1, 0)\nl = 1', new Map([['g', 9.8]]))
-    expect(code).toMatch(/^g = 9\.8;/)
+    expect(code).toMatch(/^With\[\{g = 9\.8\},\n/)
     expect(code).toContain('StreamPlot[Evaluate[{\\[Theta]dot, -g/l*Sin[\\[Theta]]}]')
     expect(code).toContain("NDSolve[{\\[Theta]'[t] == \\[Theta]dot[t], \\[Theta]dot'[t] == -g/l*Sin[\\[Theta][t]], \\[Theta][0] == 1, \\[Theta]dot[0] == 0}")
     expect(balanced(code)).toBe(true)
@@ -186,6 +186,13 @@ describe('what review found', () => {
     expect(wl('f(z) = z^{1/3} + i\nw = f(z)')).toContain('(z$arg^(1/3) + I /. z$arg -> z)')
   })
 
+  it('gives the time of an orbit a name of its own when t is a slider', () => {
+    const code = wl('\\dot x = v\n\\dot v = -x\nt = 2\nA = (1, 0)')
+    expect(code).toContain("NDSolve[{x'[t$v] == v[t$v], v'[t$v] == -x[t$v]")
+    expect(code).toContain('{t$v, -20, 20}')
+    expect(wl('\\dot x = v\n\\dot v = -x\nA = (1, 0)')).toContain("x'[t] == v[t]")
+  })
+
   it('writes a conjugate in a complex function as Conjugate', () => {
     const code = wl('w = \\overline{z}')
     expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')
@@ -230,6 +237,6 @@ describe('notes as Mathematica notebooks', () => {
 
   it('uses the values the note gave before a plot', () => {
     const notebook = noteToNotebook('$g = 9.8$\n\n```plot\ny = g x\n```\n', { name: 'n', plotValues: () => new Map([['g', 9.8]]) })
-    expect(notebook).toContain('g = 9.8;\\nShow[')
+    expect(notebook).toContain('With[{g = 9.8},\\nShow[')
   })
 })
