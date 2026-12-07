@@ -183,6 +183,17 @@ describe('what review found', () => {
     expect(scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))).toEqual([])
   })
 
+  it('draws the edges of a narrow region, and no line inside a region', () => {
+    const drawn = (source: string): boolean[] =>
+      buildScene(readPlot(source))
+        .shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+        .map((shape) => shape.kind === 'path' && shape.dashed === true)
+    expect(drawn('y > 0, \\quad y < 0.0000001\nx \\in [-1, 1]\ny \\in [-0.0000001, 0.0000002]')).toEqual([true, true])
+    expect(drawn('y > 0, \\quad (x - 1)^2 \\ge 0\nx \\in [-2, 2]\ny \\in [-2, 2]')).toEqual([true])
+    // A line a strict comparison leaves out of the region stays, dashed.
+    expect(drawn('y > 0, \\quad (x - 1)^2 > 0\nx \\in [-2, 2]\ny \\in [-2, 2]')).toEqual([true, true])
+  })
+
   it('draws a steep graph in one piece, and a jump in two', () => {
     const pieces = (source: string): number => {
       const path = buildScene(readPlot(source)).shapes.find((shape) => shape.kind === 'path')

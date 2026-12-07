@@ -48,25 +48,39 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
   // Its edge is not part of the region: `<`, `>`, and `\ne`, whose whole line is left out.
   const isStrict = (relation: Relation): boolean => relation === '<' || relation === '>' || relation === '!='
   const inside = (env: Env): boolean => tests.every((test) => test(env))
-  /** Whether the region is right beside the point, in one of eight directions: an edge of nothing, as of y > 0 with y < 0, is no edge. */
-  const besideRegion = (env: Env): boolean => {
+  /**
+   * Whether the point is on the region's edge, by what is right beside it, in eight directions and at ever smaller steps,
+   * so that a narrow region is seen too: the region must be beside it, as it is not for y > 0 with y < 0; and for an
+   * edge that is part of the region, so must what is not, as it is not where (x - 1)^2 \ge 0 is 0, inside the region.
+   */
+  const onBoundary = (env: Env, strict: boolean, difference: (env: Env) => number): boolean => {
+    const [x0, y0] = [env.x as number, env.y as number]
+    // On the edge itself, not on a chord of it, which can be inside.
+    const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
+    onEdge(difference, env, h, h)
     const [x, y] = [env.x as number, env.y as number]
-    const step = 1e-6 * Math.max(1, Math.abs(x), Math.abs(y))
-    let found = false
-    for (let k = 0; k < 8 && !found; k++) {
-      env.x = x + step * Math.cos((k * Math.PI) / 4)
-      env.y = y + step * Math.sin((k * Math.PI) / 4)
-      found = inside(env)
+    const size = Math.max(1, Math.abs(x), Math.abs(y))
+    let within = false
+    let without = false
+    for (const scale of [1e-6, 1e-8, 1e-10, 1e-12]) {
+      for (let k = 0; k < 8; k++) {
+        env.x = x + scale * size * Math.cos((k * Math.PI) / 4)
+        env.y = y + scale * size * Math.sin((k * Math.PI) / 4)
+        if (inside(env)) within = true
+        else without = true
+      }
+      if (within && (strict || without)) break
     }
-    env.x = x
-    env.y = y
-    return found
+    env.x = x0
+    env.y = y0
+    return within && (strict || without)
   }
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)
+    const difference = (env: Env): number => pair.a(env) - pair.b(env)
     return {
-      difference: (env) => pair.a(env) - pair.b(env),
+      difference,
       strict,
       others: (env) =>
         others.every((other) => {
@@ -77,7 +91,7 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
           // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
           if (!strict && on && isStrict(other.relation)) return false
           return holds(a, LOOSE[other.relation], b) || on
-        }) && besideRegion(env)
+        }) && onBoundary(env, strict, difference)
     }
   })
   return { inside, edges }
