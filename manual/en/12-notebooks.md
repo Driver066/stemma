@@ -3,7 +3,7 @@
 `.ipynb` files open as cells, run in a Jupyter kernel, and are saved in the format Jupyter writes.
 
 > [!warning] Needs ipykernel
-> The kernel runs, unless you choose another, in the Python chosen under Settings > Run, which needs `ipykernel` (`python3 -m pip install ipykernel`). Plots need `matplotlib`, and tables `pandas`.
+> The kernel runs, unless you choose another, in the Python chosen under Settings > Run, which needs `ipykernel` (`python3 -m pip install ipykernel`; where Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`). Plots need `matplotlib`, and tables `pandas`.
 
 ## Running
 

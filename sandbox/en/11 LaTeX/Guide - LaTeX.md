@@ -2,13 +2,13 @@
 
 Open `example.tex` and press Cmd/Ctrl+Enter to build it. The PDF opens in a split on the right, and each save builds it again, with the PDF kept where it was.
 
-- It builds with latexmk or Tectonic, chosen under Settings > LaTeX. One of them must be installed first (such as MacTeX, or `brew install tectonic`).
+- It builds with latexmk or Tectonic, chosen under Settings > LaTeX. One of them must be installed first (such as MacTeX, TeX Live, or `brew install tectonic`).
 - `% !TeX program = xelatex` at the top of a file chooses the engine, and `% !TeX root = main.tex` the main file.
 - The LaTeX menu in the menu bar has the engines, common environments, document templates and documentation.
 
 > [!example] Try it
 > 1. Build `example.tex`, then delete the `%` at the start of the line that says so and save: the error is marked on that line, and the LaTeX view of the panel below lists every error and warning.
-> 2. Put the cursor in a paragraph and press Opt+Cmd+J (Ctrl+Alt+J on Windows), or the button beside the build button: the PDF marks where that line went.
+> 2. Put the cursor in a paragraph and press Opt+Cmd+J (Ctrl+Alt+J on Windows and Linux), or the button beside the build button: the PDF marks where that line went.
 > 3. Cmd/Ctrl+click somewhere in the PDF to go back to the line it came from (SyncTeX).
 
 ## Exporting a note to LaTeX

@@ -42,13 +42,18 @@ export function pathFromShellOutput(stdout: string): string | null {
 }
 
 /**
- * Folders that installers put programs in on macOS, for when the shell
- * could not be asked: python.org's Pythons, Homebrew, MacTeX. They come
- * before the app's own short PATH, so that a Python someone installed is
- * found before the one macOS ships in /usr/bin.
+ * Folders that installers put programs in, for when the shell could not be
+ * asked. They come before the app's own short PATH, so that a Python
+ * someone installed is found before the one the system ships in /usr/bin.
  */
 async function knownFolders(): Promise<string[]> {
-  if (process.platform !== 'darwin') return []
+  if (process.platform === 'darwin') return macFolders()
+  if (process.platform === 'linux') return linuxFolders()
+  return []
+}
+
+/** On macOS: python.org's Pythons, Homebrew, MacTeX. */
+async function macFolders(): Promise<string[]> {
   const frameworks = '/Library/Frameworks/Python.framework/Versions'
   let versions: string[] = []
   try {
@@ -65,6 +70,32 @@ async function knownFolders(): Promise<string[]> {
     '/usr/local/bin',
     '/Library/TeX/texbin'
   ]
+}
+
+/**
+ * On Linux: pip's and pipx's ~/.local/bin, conda's usual homes, and the
+ * newest TeX Live from tug.org, which its installer leaves off the PATH.
+ * An app opened from the desktop's menu gets the session's PATH, which
+ * often lacks what ~/.bashrc adds.
+ */
+async function linuxFolders(): Promise<string[]> {
+  const home = os.homedir()
+  const conda = ['miniforge3', 'miniconda3', 'anaconda3'].map((name) => path.join(home, name, 'bin'))
+  const texlive = '/usr/local/texlive'
+  let years: string[] = []
+  try {
+    years = (await fs.readdir(texlive)).filter((name) => /^\d{4}$/.test(name))
+  } catch {
+    // No TeX Live from tug.org.
+  }
+  years.sort((a, b) => b.localeCompare(a))
+  const tex = years.length > 0 ? [path.join(texlive, years[0], 'bin', `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-linux`)] : []
+  return [path.join(home, '.local', 'bin'), '/usr/local/bin', ...conda, ...tex]
+}
+
+/** The user's shell, which reads the startup files that set PATH. */
+export function loginShell(): string {
+  return process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
 }
 
 /** The shell's folders first, then the folders installers use, then whatever the app was given. */
@@ -86,7 +117,7 @@ function loginShellPath(): Promise<string> {
     if (isWindows) return inherited
     const found = await new Promise<string | null>((resolve) => {
       execFile(
-        process.env.SHELL || '/bin/zsh',
+        loginShell(),
         ['-ilc', PRINT_PATH],
         // Startup files that set up conda can take a while on a cold start.
         { timeout: 15_000, encoding: 'utf8' },

@@ -4,7 +4,7 @@ Symbolic Math (in the Edit menu, in Markdown > Math and on a right-click on math
 
 ## Install SymPy first
 
-Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: run `python3 -m pip install sympy` in a terminal (with that Python in place of `python3`). Without it, the first use says how to install it.
+Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: run `python3 -m pip install sympy` in a terminal (with that Python in place of `python3`). Where Linux refuses to install into the system's Python, use a virtual environment or `sudo apt install python3-sympy`. Without it, the first use says how to install it.
 
 ## Commands
 

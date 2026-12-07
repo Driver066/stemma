@@ -51,7 +51,7 @@ Other files, such as archives and videos, show only their name; the title opens 
 | `![](https://...)` | A picture from the web |
 
 - Paste a screenshot (Cmd/Ctrl+V): the picture is saved in the attachment folder and linked.
-- Drag a picture from the file tree or from Finder into a note to link it.
+- Drag a picture from the file tree or from Finder or the file manager into a note to link it.
 - Where attachments go is set in `.obsidian/app.json`, the setting Obsidian reads; without it they go at the top of the folder, as in Obsidian.
 - Click a picture in the file tree to open it in a tab of its own.
 

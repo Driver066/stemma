@@ -33,9 +33,9 @@ Interface text lives in `src/shared/i18n.ts`, in English and Simplified Chinese;
 
 ## Packaging
 
-`npm run package` makes the app for the system you run it on, in `release/`: on a Mac `release/mac-arm64/Stemma.app` and a disk image, on Windows an installer. It is not signed by a registered developer.
+`npm run package` makes the app for the system you run it on, in `release/`: on a Mac `release/mac-arm64/Stemma.app` and a disk image, on Windows an installer, on Linux an AppImage and a .deb (and `release/linux-unpacked/stemma`). It is not signed by a registered developer.
 
-Each pull request also builds an installer for Windows and a disk image for Apple silicon Macs, kept with the run of the CI workflow under **Artifacts**.
+Each pull request also builds an installer for Windows, a disk image for Apple silicon Macs and an AppImage and a .deb for Linux, kept with the run of the CI workflow under **Artifacts**.
 
 On a Mac, the icon is the Icon Composer bundle in `build/icons/AppIcon.icon`, which macOS 26 and later draw in Liquid Glass. Compiling it needs full Xcode 26 or later, not only the Command Line Tools. Earlier macOS versions use `build/icon.icns`. When you run from the sources, the Dock shows the plain icon in `build/icon.png`. See [build/icons/README.md](build/icons/README.md).
 

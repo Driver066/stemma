@@ -29,7 +29,7 @@
 ## 补全和悬停
 
 - Python 用应用自带的 pyright 补全：打 `math.sq` 提示 `sqrt`，打 `(` 后显示参数，鼠标停在名字上显示文档。装了的第三方库（如 numpy）也能补全。
-- C/C++ 要装 clangd（Mac 上装 Xcode 命令行工具就有：`xcode-select --install`）。
+- C/C++ 要装 clangd（Mac 上装 Xcode 命令行工具就有：`xcode-select --install`；Debian 或 Ubuntu 上运行 `sudo apt install clangd`）。
 - 按名字里各个词的开头匹配（`ke` 找到 `kinetic_energy`，`lsp` 找到 `linspace`），上次在同样几个字母后选过的排最前；列表旁边显示高亮那一项的签名和文档。按 Enter 或 Tab 收下，列表正在刷新时也一样。
 - 没有语言服务器时，补全内置名字、关键字和本文件里的名字。
 - 「设置 > 编辑器」里可以关掉「输入时提示补全」。

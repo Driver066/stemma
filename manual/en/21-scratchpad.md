@@ -5,7 +5,7 @@ The scratchpad on the right of the window holds what you use once and throw away
 ## Opening it
 
 - Click the scratchpad button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Scratchpad.
-- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code (Windows: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
+- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code (Windows and Linux: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
 - Drag its left edge to make it wider; double-click the edge for the usual width.
 
 ## Drafts stay

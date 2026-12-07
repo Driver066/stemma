@@ -4,7 +4,7 @@
 
 ## 先装 SymPy
 
-符号计算用「设置 > 运行」里选的 Python，它要装了 SymPy：在终端里运行 `python3 -m pip install sympy`（把 `python3` 换成设置里的那个）。没装的话，第一次用时会提示怎么装。
+符号计算用「设置 > 运行」里选的 Python，它要装了 SymPy：在终端里运行 `python3 -m pip install sympy`（把 `python3` 换成设置里的那个）。Linux 不让装进系统自带的 Python 时，用虚拟环境，或者 `sudo apt install python3-sympy`。没装的话，第一次用时会提示怎么装。
 
 ## 命令
 
