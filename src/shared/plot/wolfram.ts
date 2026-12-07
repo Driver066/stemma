@@ -221,7 +221,10 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       if (!w.complex && expr.index.kind !== 'number') {
         // An index that is a slider: a real odd root when it is an odd whole number, as the block draws it.
         const index = write(expr.index, w, depth + 1)[0]
-        return [`If[OddQ[Rationalize[${index}]], Surd[${radicand}, Rationalize[${index}]], ${part(expr.radicand, POWER + 1)}^(1/(${index}))]`, ATOM]
+        // Mod and > stay as they are while the index is a symbol, as the variable of a function written out before
+        // its argument goes in, so the test waits for a number; OddQ would answer False at once.
+        const odd = `Mod[Rationalize[${index}], 2] == 1 && ${index} > 0`
+        return [`If[${odd}, Surd[${radicand}, Rationalize[${index}]], ${part(expr.radicand, POWER + 1)}^(1/(${index}))]`, ATOM]
       }
       return [`${part(expr.radicand, POWER + 1)}^(1/${part(expr.index, TIMES + 1)})`, POWER]
     }

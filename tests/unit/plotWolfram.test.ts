@@ -167,7 +167,9 @@ describe('what review found', () => {
   })
 
   it('takes a root by a slider as a real odd root when the slider is odd', () => {
-    expect(wl('y = \\sqrt[n]{x}\nn = 3')).toContain('If[OddQ[Rationalize[n]], Surd[x, Rationalize[n]], x^(1/(n))]')
+    expect(wl('y = \\sqrt[n]{x}\nn = 3')).toContain('If[Mod[Rationalize[n], 2] == 1 && n > 0, Surd[x, Rationalize[n]], x^(1/(n))]')
+    // The variable of a function written out: the test waits for the argument.
+    expect(wl('f(n) = a \\sqrt[n]{-8}\ny = f(3)\na = 1')).toContain('(a*If[Mod[Rationalize[n$arg], 2] == 1 && n$arg > 0, Surd[-8, Rationalize[n$arg]], (-8)^(1/(n$arg))] /. n$arg -> 3)')
   })
 
   it('gives the variable of an integral a name of its own when the block gives it a value', () => {
