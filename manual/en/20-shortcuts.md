@@ -13,7 +13,7 @@ On Windows, read Ctrl for Cmd and Alt for Opt; where Windows uses other keys, th
 | Cmd+S | Save |
 | Cmd+, | Settings |
 | Cmd+\\ | Show or hide the sidebar |
-| Ctrl+Cmd+1–6 (Windows: Ctrl+Shift+1–6) | Sidebar: files, outline, links, formulas, chemistry, functions |
+| Ctrl+Cmd+1–7 (Windows: Ctrl+Shift+1–7) | Sidebar: files, outline, links, formulas, constants, chemistry, functions |
 | Cmd+Opt+\\ | Show or hide the [scratchpad](21-scratchpad.md) on the right |
 | Ctrl+Opt+1–4 (Windows: Ctrl+Alt+Shift+1–4) | Scratchpad: plot, calculator, structure, code; again to hide it |
 | Cmd+Shift+M | Search the formula library |

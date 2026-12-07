@@ -169,6 +169,7 @@ export type MenuCommand =
   | 'show-outline'
   | 'show-links'
   | 'show-formulas'
+  | 'show-constants'
   | 'show-chemistry'
   | 'show-functions'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */

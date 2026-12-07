@@ -48,6 +48,7 @@ Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`
 - Click to insert, then Tab through the symbols and type your own letters or values.
 - Fill in all symbols but one and Stemma works out the last, checking the units on the way, and writes the working into your note.
 - Mark a formula in your own notes with a `> [!formula]` callout, or a theorem with `> [!theorem]`, and it joins your personal library.
+- The Constants page of the sidebar holds over fifty of the physical constants you use most (CODATA 2022 recommended values, with units and uncertainties). Find one by name, symbol or pinyin initials and put it into your note with its unit in one click; working out math afterwards takes it as a given value.
 
 ### It checks your working
 

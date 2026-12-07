@@ -1031,6 +1031,7 @@ body.resizing-sidebar * {
 /* ---- Formula library ---------------------------------------------------- */
 
 .formula-panel,
+.constant-panel,
 .chemistry-panel {
   display: flex;
   flex-direction: column;
@@ -1365,6 +1366,80 @@ body.resizing-sidebar * {
 
 .formula-calc-result .formula-source {
   margin-top: 0;
+}
+
+/* ---- Physical constants ------------------------------------------------- */
+
+.constant-figures {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.constant-figures span {
+  flex: none;
+}
+
+.constant-group {
+  list-style: none;
+}
+
+.constant-group h4 {
+  margin: 10px 8px 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.constant-symbol {
+  flex: none;
+  min-width: 30px;
+  font-size: 13px;
+}
+
+.constant-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.constant-exact {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.constant-row {
+  margin-bottom: 8px;
+}
+
+.constant-row .formula-form {
+  padding: 4px 6px;
+}
+
+.constant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.constant-actions .formula-calc-toggle {
+  margin-top: 4px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+.constant-footer {
+  margin: 12px 8px 0;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 /* ---- File tree ---------------------------------------------------------- */
