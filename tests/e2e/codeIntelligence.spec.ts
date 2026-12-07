@@ -181,6 +181,23 @@ test("completes the scratchpad's cells through pyright, and goes to a definition
   }).toPass({ timeout: 15000 })
 })
 
+test('leaves no list open in a cell that was left before it came', async () => {
+  test.setTimeout(60000)
+  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  const bar = page.locator('.drafts')
+  await bar.getByRole('tab', { name: 'Code Draft' }).click()
+  await bar.locator('.nb-cell').last().locator('.cm-content').click()
+  await page.keyboard.type('def kinetic_energy(mass, speed):\nreturn mass * speed ** 2 / 2')
+  await page.keyboard.press('Alt+Enter')
+  // The list is still being asked for when the cell is left.
+  await page.keyboard.type('kinetic')
+  await page.keyboard.press('Alt+Enter')
+  const last = bar.locator('.nb-cell').last()
+  await expect(last.locator('.cm-content')).toBeFocused()
+  await page.waitForTimeout(3000)
+  await expect(bar.locator('.cm-tooltip-autocomplete')).toHaveCount(0)
+})
+
 test('adds a name to an import in another cell of a notebook', async () => {
   test.setTimeout(120000)
   await fs.writeFile(path.join(workspace, 'helpers.py'), HELPERS + '\ndef potential_energy(mass, height):\n    return mass * 9.8 * height\n')
