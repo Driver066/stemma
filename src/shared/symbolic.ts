@@ -154,12 +154,53 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
   return text
 }
 
+/** `u \cdot v` of two column vectors, which the bridge takes as their dot product. */
+function isScalarDot(tree: Tree): boolean {
+  return tree.kind === 'multiply' && tree.op === 'dot' && isTree(tree.left) && isTree(tree.right) && shape(tree.left)?.[1] === 1 && shape(tree.right)?.[1] === 1
+}
+
+/** Rows and columns of a matrix-valued tree, where they can be told without working it out. */
+function shape(tree: Tree): [number, number] | null {
+  switch (tree.kind) {
+    case 'matrix': {
+      const rows = (tree as unknown as { rows: unknown[][] }).rows
+      return [rows.length, rows[0]?.length ?? 0]
+    }
+    case 'negate':
+      return isTree(tree.operand) ? shape(tree.operand) : null
+    case 'add':
+    case 'subtract':
+    case 'divide': {
+      const left = isTree(tree.left) && isMatrixValued(tree.left) ? shape(tree.left) : null
+      return left ?? (tree.kind !== 'divide' && isTree(tree.right) && isMatrixValued(tree.right) ? shape(tree.right) : null)
+    }
+    case 'multiply': {
+      if (isScalarDot(tree) || !isTree(tree.left) || !isTree(tree.right)) return null
+      const left = isMatrixValued(tree.left), right = isMatrixValued(tree.right)
+      if (left && right) {
+        const a = shape(tree.left), b = shape(tree.right)
+        return a && b ? [a[0], b[1]] : null
+      }
+      return left ? shape(tree.left) : right ? shape(tree.right) : null
+    }
+    case 'power': {
+      if (!isTree(tree.base)) return null
+      const base = shape(tree.base)
+      const exponent = tree.exponent as Tree
+      const flips = exponent.kind === 'symbol' && (exponent.name === 'T' || exponent.name === DAGGER)
+      return base && flips ? [base[1], base[0]] : base
+    }
+    default:
+      return null
+  }
+}
+
 /** Whether tree is a matrix, not a number made of one, as a determinant. */
 export function isMatrixValued(tree: Tree): boolean {
   if (tree.kind === 'matrix') return true
   if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
-  // u \cdot v of two vectors is a number; 2 \cdot A is a matrix.
-  if (tree.kind === 'multiply' && tree.op === 'dot' && isTree(tree.left) && isTree(tree.right) && isMatrixValued(tree.left) && isMatrixValued(tree.right)) return false
+  // u \cdot v of two column vectors is a number; 2 \cdot A and A \cdot B are matrices, as the bridge works them out.
+  if (isScalarDot(tree)) return false
   return Object.values(tree).some((value) => (Array.isArray(value) ? value.some((each) => isTree(each) && isMatrixValued(each)) : isTree(value) && isMatrixValued(value)))
 }
 

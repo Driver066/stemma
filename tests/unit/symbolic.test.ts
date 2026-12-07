@@ -350,6 +350,11 @@ describe('named matrices', () => {
     // 2 \\cdot A is a matrix; u \\cdot v of two vectors is not.
     expect(matrixNames([A, 'B = 2 \\cdot A']).has('B')).toBe(true)
     expect(planSymbolic('inverse', '2 \\cdot A', '2 \\cdot A', names)).toMatchObject({ exprs: [{ kind: 'multiply' }] })
+    expect(matrixNames([A, 'B = A \\cdot A']).has('B')).toBe(true)
+    expect(planSymbolic('inverse', 'A \\cdot A^{T}', 'A \\cdot A^{T}', names)).toMatchObject({ exprs: [{ kind: 'multiply' }] })
+    const vectors = matrixNames(['u = \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix}, \\quad v = \\begin{pmatrix} 3 \\\\ 4 \\end{pmatrix}', 'c = u \\cdot v'])
+    expect(vectors.has('u')).toBe(true)
+    expect(vectors.has('c')).toBe(false)
     // Conjugates in the cells of a matrix.
     expect(readSymbolic('\\begin{pmatrix} z^* & 0 \\\\ 0 & w^{\\dagger} \\end{pmatrix}').symbols).toEqual(['z', 'w'])
     // Eigenvalues of a named matrix.
