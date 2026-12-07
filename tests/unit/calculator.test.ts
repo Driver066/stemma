@@ -355,3 +355,16 @@ describe('cases the sixth review found', () => {
     expect(equationLatex(calculate('-30°', context()))).toMatch(/^-30\^\\circ/)
   })
 })
+
+describe('cases the seventh review found', () => {
+  it('takes a large angle in degrees within a turn first', () => {
+    expect(value('cos(1e20)')).toBeCloseTo(0.1736481777, 9)
+    expect(value('sin(1e20)')).toBeCloseTo(-0.984807753, 9)
+    expect(value('sin(1e308)')).toBeCloseTo(Math.sin(((1e308 % 360) * Math.PI) / 180), 12)
+    expect(value('sin(-1e-20)')).toBeLessThan(0)
+    expect(value('sin(370)')).toBeCloseTo(Math.sin(Math.PI / 18), 14)
+    expect(value('cos(-90)')).toBe(0)
+    expect(value('sin(-30)')).toBe(-0.5)
+    expect(value('tan(-45)')).toBe(-1)
+  })
+})

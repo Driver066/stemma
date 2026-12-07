@@ -662,11 +662,19 @@ class Evaluator {
   }
 
   private sine(angle: number, cosine: boolean): number {
-    // Whole degrees are worked out without π, so that sin 180° is 0.
-    if (this.context.angle === 'deg' && INTEGER(angle)) {
-      const degrees = (((angle + (cosine ? 90 : 0)) % 360) + 360) % 360
-      const exact: Record<number, number> = { 0: 0, 30: 0.5, 90: 1, 150: 0.5, 180: 0, 210: -0.5, 270: -1, 330: -0.5 }
-      if (degrees in exact) return exact[degrees]
+    if (this.context.angle === 'deg') {
+      // Within a turn first, which % does without rounding: cos 1e20° is cos 280°.
+      if (!Number.isFinite(angle)) throw new CalcError('domain', cosine ? 'cos' : 'sin')
+      // Kept near 0 rather than made positive, so that sin(−10⁻²⁰°) stays tiny and negative.
+      angle %= 360
+      if (angle > 180) angle -= 360
+      else if (angle <= -180) angle += 360
+      // Whole degrees are worked out without π, so that sin 180° is 0.
+      if (INTEGER(angle)) {
+        const degrees = (angle + (cosine ? 90 : 0) + 360) % 360
+        const exact: Record<number, number> = { 0: 0, 30: 0.5, 90: 1, 150: 0.5, 180: 0, 210: -0.5, 270: -1, 330: -0.5 }
+        if (degrees in exact) return exact[degrees]
+      }
     }
     const radians = this.toRadians(angle)
     return snap(cosine ? Math.cos(radians) : Math.sin(radians), radians)
