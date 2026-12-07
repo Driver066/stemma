@@ -228,7 +228,8 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'factorial':
       return [`Factorial[${write(expr.operand, w, depth + 1)[0]}]`, ATOM]
     case 'call': {
-      const name = expr.fn === CONJUGATE ? 'Conjugate' : CALL[expr.fn]
+      // In a complex plot log is the natural logarithm, as the block works it out there.
+      const name = expr.fn === CONJUGATE ? 'Conjugate' : w.complex && expr.fn === 'log' ? 'Log' : CALL[expr.fn]
       if (!name) throw new Unwritable()
       return [`${name}[${write(expr.argument, w, depth + 1)[0]}]`, ATOM]
     }

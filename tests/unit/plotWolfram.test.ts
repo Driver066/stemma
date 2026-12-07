@@ -140,6 +140,8 @@ describe('what review found', () => {
   })
 
   it('keeps complex powers complex', () => {
+    expect(wl('w = \\log z')).toContain('ComplexPlot[Evaluate[Log[z]]')
+    expect(wl('y = \\log x')).toContain('Log10[x]')
     expect(wl('w = z^{1/3}')).toContain('z^(1/3)')
     expect(wl('w = \\sqrt[3]{z}')).not.toContain('Surd')
   })
