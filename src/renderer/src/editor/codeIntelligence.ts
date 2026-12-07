@@ -157,7 +157,18 @@ function destinationOf(view: EditorView, place: Place, location: Location): Dest
         target.cell === undefined
           ? t('code.definedHere', { line: String(target.line) })
           : t('code.definedInCell', { cell: String(target.cell + 1), line: String(target.line) }),
-      go: () => openPath(owner, target)
+      go: () => {
+        // The cell's own editor, when it is open, as in the scratchpad, which is no file to open.
+        for (const other of viewsShowing(location.uri)) {
+          const layout = layoutsOf(other).find(([uri]) => uri === location.uri)?.[1]
+          const at = layout?.fromServer(line, location.range.start.character)
+          if (at === null || at === undefined || at > other.state.doc.length) continue
+          other.dispatch({ selection: EditorSelection.cursor(at), effects: EditorView.scrollIntoView(at, { y: 'center' }) })
+          other.focus()
+          return
+        }
+        void openPath(owner, target)
+      }
     }
   }
   if (isHidden(location.uri)) return null

@@ -151,3 +151,32 @@ test('takes the underlines away when the code they were in is gone', async () =>
   await page.waitForTimeout(2500)
   expect(await problem.count()).toBe(0)
 })
+
+test("completes the scratchpad's cells through pyright, and goes to a definition in another cell", async () => {
+  test.setTimeout(90000)
+  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  const bar = page.locator('.drafts')
+  await bar.getByRole('tab', { name: 'Code Draft' }).click()
+  await bar.locator('.nb-cell').first().locator('.cm-content').click()
+  await page.keyboard.type('def kinetic_energy(mass, speed):\nreturn mass * speed ** 2 / 2')
+  // Alt+Enter adds a cell below.
+  await page.keyboard.press('Alt+Enter')
+  const second = bar.locator('.nb-cell').nth(1)
+  await expect(second.locator('.cm-content')).toBeFocused()
+  await page.keyboard.type('kinetic_e')
+  const option = second.locator('.cm-tooltip-autocomplete').getByRole('option').first()
+  await expect(async () => {
+    if (!(await option.textContent({ timeout: 2000 }).catch(() => null))?.match(/^kinetic_energy/)) await page.keyboard.press('Control+Space')
+    await expect(option).toContainText(/^kinetic_energy/, { timeout: 3000 })
+  }).toPass({ timeout: 40000 })
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('F12')
+  // The first cell has the cursor at the name: what is typed goes there.
+  await expect(async () => {
+    await page.keyboard.type('X')
+    await expect(bar.locator('.nb-cell').first().locator('.cm-content')).toContainText('def Xkinetic_energy', { timeout: 1000 })
+  }).toPass({ timeout: 15000 })
+})
