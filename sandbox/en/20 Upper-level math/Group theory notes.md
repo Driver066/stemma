@@ -1,3 +1,6 @@
+> [!info] `\abs`, `\Z` and `\Aut` in red?
+> They are commands of your own, which Stemma does not know by itself. Follow step 1 of [[Guide - Upper-level math]] to paste their definitions into Settings > Math > Your own math commands, and they typeset. The sandbox does not change your settings for you.
+
 ## Groups
 
 > [!definition] Order of a group
