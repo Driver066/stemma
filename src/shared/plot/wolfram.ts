@@ -232,7 +232,15 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       return [`Factorial[${write(expr.operand, w, depth + 1)[0]}]`, ATOM]
     case 'call': {
       // In a complex plot log is the natural logarithm, as the block works it out there.
-      const name = expr.fn === CONJUGATE ? 'Conjugate' : w.complex && expr.fn === 'log' ? 'Log' : CALL[expr.fn]
+      const name =
+        expr.fn === CONJUGATE
+          ? 'Conjugate'
+          : w.complex && expr.fn === 'log'
+            ? 'Log'
+            : // A real |x| has a derivative, as the block takes it; Abs is complex and has none.
+              !w.complex && expr.fn === 'abs'
+              ? 'RealAbs'
+              : CALL[expr.fn]
       if (!name) throw new Unwritable()
       return [`${name}[${write(expr.argument, w, depth + 1)[0]}]`, ATOM]
     }
@@ -420,6 +428,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   // Functions that use nothing but their own variable and values from the note, defined once; the others, which
   // use sliders or the variables of the calls they are made in, are written out where they are used.
   const defined = new Set<string>()
+  const formals = new Set([...spec.functions.values()].map((definition) => definition.variable))
   const complex = spec.items.some((item) => item.kind === 'complex')
   // i is the imaginary unit in a complex block, unless it is given a value. Powers are complex only in complex plots.
   const w: Writer = { instead: new Map(complex && !isValue('i', spec) ? [['i', 'I']] : []), defined, spec }
@@ -429,7 +438,9 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     if (complex || definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
     used.delete(definition.variable)
-    if ([...used].some((symbol) => !noted.has(symbol))) continue
+    // A value from the note that some function takes as its variable may be bound by a call, as the block works
+    // calls out, so a function that uses it is written out too.
+    if ([...used].some((symbol) => !noted.has(symbol) || formals.has(symbol))) continue
     try {
       const body = write(definition.body, w)[0]
       top.push(`${wolframName(name)}[${wolframName(definition.variable)}_] := ${body};`)

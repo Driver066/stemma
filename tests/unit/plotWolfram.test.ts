@@ -139,6 +139,18 @@ describe('what review found', () => {
     expect(free).not.toContain('g[u_]')
   })
 
+  it('takes |x| as real outside complex plots, so that it has a derivative', () => {
+    expect(wl("f(t) = a \\abs t\ny = f'(x)\na = 1")).toContain('D[a*RealAbs[t$arg], t$arg]')
+    expect(wl('w = \\abs z')).toContain('Abs[z]')
+  })
+
+  it('writes out a function that uses a value from the note a call may bind', () => {
+    const code = wl('g(u) = a u\nf(a) = g(a)\ny = f(x)', new Map([['a', 2]]))
+    expect(code).not.toContain('g[u_]')
+    expect(code).toContain('f[a_] := (a*u$arg /. u$arg -> a);')
+    expect(wl('g(u) = b u\ny = g(x)', new Map([['b', 2]]))).toContain('g[u_] := b*u;')
+  })
+
   it('keeps complex powers complex', () => {
     expect(wl('w = \\log z')).toContain('ComplexPlot[Evaluate[Log[z]]')
     expect(wl('y = \\log x')).toContain('Log10[x]')
