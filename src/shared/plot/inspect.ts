@@ -116,6 +116,24 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
     return got
   }
 
+  /** The pieces of a line that are part of its region: asked on the line itself, as the chord of a curve leaves it. */
+  const usable = new Map<Trace, [number, number][][]>()
+  const usableOf = (trace: Extract<Trace, { kind: 'level' }>): [number, number][][] => {
+    let got = usable.get(trace)
+    if (!got) {
+      const where = trace.where
+      got = where
+        ? levelOf(trace).filter(([a, b]) => {
+            const [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+            const [ox, oy] = project(trace.F, x, y, sx, sy) ?? [x, y]
+            return where(ox, oy)
+          })
+        : levelOf(trace)
+      usable.set(trace, got)
+    }
+    return got
+  }
+
   const near = (qx: number, qy: number, within = 12): Hit | null => {
     let best: { trace: Trace; x: number; y: number; d: number; s?: number } | null = null
     const consider = (trace: Trace, x: number, y: number, s?: number): void => {
@@ -129,8 +147,7 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
       if (trace.kind === 'dot') consider(trace, trace.x, trace.y)
       else if (trace.kind === 'level') {
         let closest: { x: number; y: number; d: number } | null = null
-        for (const [a, b] of levelOf(trace)) {
-          if (trace.where && !trace.where((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue
+        for (const [a, b] of usableOf(trace)) {
           const [x, y] = closestOnSegment(a, b, mx, my, sx, sy)
           const d = Math.hypot((x - mx) * sx, (y - my) * sy)
           if (!closest || d < closest.d) closest = { x, y, d }

@@ -170,6 +170,14 @@ describe('what review found', () => {
     expect(drawn.every((shape) => shape.kind === 'path' && !shape.dashed)).toBe(true)
   })
 
+  it('follows a curved edge that an equal condition repeats with the pointer', () => {
+    const spec = readPlot('y \\le x^2, \\quad 2y \\le 2x^2\nx \\in [-2, 2]\ny \\in [-1, 4]')
+    const scene = buildScene(spec)
+    const { view, width, height } = scene
+    const hit = inspect(spec, scene).near(((0.7 - view.x0) / (view.x1 - view.x0)) * width, ((view.y1 - 0.49) / (view.y1 - view.y0)) * height)
+    expect(hit).toMatchObject({ x: expect.closeTo(0.7, 2), y: expect.closeTo(0.49, 2) })
+  })
+
   it('shows the cases as written in the legend', () => {
     const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
     expect(scene.legend[0].latex).toContain('\\begin{cases}')
