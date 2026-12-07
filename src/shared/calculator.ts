@@ -837,7 +837,8 @@ class Evaluator {
         // Degrees, in the unit angles are taken in.
         if (this.context.angle === 'deg') return operand
         this.exact = false
-        return (operand * Math.PI) / 180
+        // One factor, not × π then ÷ 180, so that 1e308° does not overflow on the way.
+        return operand * (Math.PI / 180)
       }
       case 'call': {
         const args = node.args.map((arg) => this.value(arg))

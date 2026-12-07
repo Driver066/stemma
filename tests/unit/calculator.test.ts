@@ -368,3 +368,12 @@ describe('cases the seventh review found', () => {
     expect(value('tan(-45)')).toBe(-1)
   })
 })
+
+describe('cases the eighth review found', () => {
+  it('turns a large angle marked in degrees into radians without overflowing', () => {
+    expect(value('1e308°', context('rad'))).toBeCloseTo(1e308 * (Math.PI / 180), -300)
+    expect(Number.isFinite(value('sin(1e308°)', context('rad')))).toBe(true)
+    expect(value('sin(30°)', context('rad'))).toBe(0.5)
+    expect(value('cos(90°)', context('rad'))).toBe(0)
+  })
+})
