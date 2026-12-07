@@ -56,7 +56,7 @@ interface Place {
   client: LSPClient
   uri: string
   position: Position
-  /** The place in this editor of a place in the server's file, or null when it is elsewhere. */
+  /** The place in this editor, as its text was when asked, of a place in the server's file; null when it is elsewhere. */
   toPos(position: Position): number | null
   /** For code that is not a file of its own, how it is laid out. */
   embedded: Embedded | null
@@ -67,13 +67,15 @@ function placeAt(view: EditorView, pos: number): Place | null {
   const plugin = LSPPlugin.get(view)
   if (plugin?.client.connected) {
     plugin.client.sync()
+    // Places in the answer are in the text as it was asked about, as the layouts of embedded code are.
+    const doc = view.state.doc
     return {
       client: plugin.client,
       uri: plugin.uri,
       position: plugin.toPosition(pos),
       toPos: (position) => {
         try {
-          return plugin.fromPosition(position, view.state.doc)
+          return plugin.fromPosition(position, doc)
         } catch {
           return null
         }
