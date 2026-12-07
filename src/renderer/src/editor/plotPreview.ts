@@ -17,6 +17,8 @@ import { getSettings } from '../settings'
 import { frameAt } from './callouts'
 import { stripper } from './codeRun'
 import { noteValuesAt } from './noteMath'
+import { PlotPointer } from './plotPointer'
+import type { Pins } from './plotPointer'
 
 /**
  * Draws the ```plot blocks of a note in place, also in quotes, callouts and
@@ -25,7 +27,9 @@ import { noteValuesAt } from './noteMath'
  * as `$g = 9.8$`, are used as they are, as Values to use says. Sliders change the parameters: the picture follows as one is
  * dragged, and the new value is written into the block when it is let go.
  * Dragging the picture moves it, pinching or ⌘-scrolling zooms; neither
- * changes the note.
+ * changes the note. Near a line, the pointer shows the point of it there
+ * and the line's zeros, extremes and meetings with others (plotPointer.ts);
+ * a click keeps a point shown.
  */
 
 interface Block {
@@ -140,6 +144,27 @@ function placeKey(source: string, spec: PlotSpec): string {
   return lines.join('\n')
 }
 
+/** The points kept on the pictures of one editor by clicks, by plot. */
+const pinned = new WeakMap<EditorView, Map<string, Pins>>()
+
+function pinsOf(view: EditorView, key: string): Pins {
+  let all = pinned.get(view)
+  if (!all) pinned.set(view, (all = new Map()))
+  let found = all.get(key)
+  if (!found) {
+    all.set(key, (found = { list: [], values: '' }))
+    if (all.size > 50) all.delete(all.keys().next().value as string)
+  }
+  return found
+}
+
+/** A name for a new point of a block: the first capital letter it does not use. */
+export function freePointName(source: string): string {
+  const used = new Set(source.match(/(?<![\\A-Za-z])[A-Z](?![A-Za-z])/g) ?? [])
+  for (const letter of 'ABCDEFGHJKLMNPQRSTUVW') if (!used.has(letter)) return letter
+  return 'P_{1}'
+}
+
 function remember(remembered: Map<string, Place>, key: string, place: Place): void {
   remembered.delete(key)
   remembered.set(key, place)
@@ -211,19 +236,28 @@ class PlotWidget extends WidgetType {
     reset.title = t('plot.reset')
     reset.hidden = place === null
     let scene: Scene = buildScene(spec)
+    const pointer = new PlotPointer({
+      spec,
+      values,
+      scene: () => scene,
+      pins: pinsOf(view, key),
+      write: (x, y) => this.addLine(view, `${freePointName(this.block.source)} = (${x}, ${y})`)
+    })
     const draw = (): void => {
       scene = buildScene(spec, place ? { values, view: place.view, height: place.height } : { values })
       figure.innerHTML = sceneSvg(scene)
-      figure.append(readout, reset)
+      figure.append(pointer.element, readout, reset)
+      pointer.redrawn()
     }
     draw()
 
-    // Moving and zooming.
-    let drag: { x: number; y: number; view: PlotView } | null = null
+    // Moving and zooming; a click without moving keeps the point under the pointer.
+    let drag: { x: number; y: number; view: PlotView; moved: boolean } | null = null
+    let hovering = 0
     const svgScale = (): number => scene.width / (figure.querySelector('svg')?.getBoundingClientRect().width || scene.width)
     figure.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
-      drag = { x: event.clientX, y: event.clientY, view: scene.view }
+      drag = { x: event.clientX, y: event.clientY, view: scene.view, moved: false }
       figure.setPointerCapture(event.pointerId)
       event.preventDefault()
     })
@@ -236,7 +270,22 @@ class PlotWidget extends WidgetType {
         const y = scene.view.y1 - fy * (scene.view.y1 - scene.view.y0)
         readout.textContent = `${plainName(scene.horizontal)} = ${short(x)}, ${plainName(scene.vertical)} = ${short(y)}`
       }
-      if (!drag) return
+      if (!drag || !drag.moved) {
+        if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 3) {
+          drag.moved = true
+          pointer.leave()
+        } else {
+          if (drag) return
+          const [cx, cy] = [event.clientX, event.clientY]
+          cancelAnimationFrame(hovering)
+          hovering = requestAnimationFrame(() => {
+            const onLine = pointer.move(cx, cy)
+            figure.classList.toggle('cm-plot-on-line', onLine)
+            readout.hidden = onLine
+          })
+          return
+        }
+      }
       const scale = svgScale()
       const dx = ((event.clientX - drag.x) * scale * (drag.view.x1 - drag.view.x0)) / scene.width
       const dy = ((event.clientY - drag.y) * scale * (drag.view.y1 - drag.view.y0)) / scene.height
@@ -247,12 +296,17 @@ class PlotWidget extends WidgetType {
     })
     figure.addEventListener('pointerleave', () => {
       readout.textContent = ''
+      cancelAnimationFrame(hovering)
+      pointer.leave()
+      figure.classList.remove('cm-plot-on-line')
     })
-    const endDrag = (): void => {
+    figure.addEventListener('pointerup', (event) => {
+      if (drag && !drag.moved) pointer.click(event.clientX, event.clientY)
       drag = null
-    }
-    figure.addEventListener('pointerup', endDrag)
-    figure.addEventListener('pointercancel', endDrag)
+    })
+    figure.addEventListener('pointercancel', () => {
+      drag = null
+    })
     figure.addEventListener(
       'wheel',
       (event) => {
@@ -300,6 +354,13 @@ class PlotWidget extends WidgetType {
       })
       root.append(edit)
     }
+  }
+
+  /** Adds a line at the end of the block. */
+  private addLine(view: EditorView, line: string): void {
+    const lastStart = this.block.lineStarts[this.block.lineStarts.length - 1]
+    const at = lastStart === undefined ? view.state.doc.lineAt(this.block.from).to : view.state.doc.lineAt(lastStart).to
+    view.dispatch({ changes: { from: at, insert: `\n${this.block.prefix}${line}` }, userEvent: 'input.plot' })
   }
 
   private sliders(view: EditorView, spec: PlotSpec, values: Record<string, number>, draw: () => void): HTMLElement {
@@ -419,9 +480,7 @@ class PlotWidget extends WidgetType {
           add.textContent = t('plot.addSlider', { name: plainName(symbol) })
           add.addEventListener('mousedown', (event) => {
             event.preventDefault()
-            const lastStart = this.block.lineStarts[this.block.lineStarts.length - 1]
-            const at = lastStart === undefined ? view.state.doc.lineAt(this.block.from).to : view.state.doc.lineAt(lastStart).to
-            view.dispatch({ changes: { from: at, insert: `\n${this.block.prefix}${symbolLatex(symbol)} = 1` }, userEvent: 'input.plot' })
+            this.addLine(view, `${symbolLatex(symbol)} = 1`)
           })
           row.append(' ', add)
         }
@@ -486,6 +545,42 @@ export const plotPreview: Extension = [
     '.cm-plot-preview': { padding: '6px', borderRadius: '8px', backgroundColor: 'var(--hover)' },
     '.cm-plot-figure': { position: 'relative', cursor: 'grab', touchAction: 'none', userSelect: 'none' },
     '.cm-plot-figure:active': { cursor: 'grabbing' },
+    '.cm-plot-figure.cm-plot-on-line': { cursor: 'pointer' },
+    '.cm-plot-overlay': { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden' },
+    '.cm-plot-mark, .cm-plot-dot': { position: 'absolute', borderRadius: '50%', transform: 'translate(-50%, -50%)' },
+    '.cm-plot-mark': { width: '7px', height: '7px', backgroundColor: 'var(--surface)', border: '1.5px solid var(--text-muted)' },
+    '.cm-plot-dot': { width: '9px', height: '9px', backgroundColor: 'var(--plot-color)', border: '2px solid var(--surface)', boxShadow: '0 0 0 1px var(--plot-color)' },
+    '.cm-plot-dot-mark': { backgroundColor: 'var(--text-muted)', boxShadow: '0 0 0 1px var(--text-muted)' },
+    '.cm-plot-label': {
+      position: 'absolute',
+      whiteSpace: 'nowrap',
+      padding: '2px 7px',
+      borderRadius: '6px',
+      border: '1px solid var(--border)',
+      backgroundColor: 'var(--surface)',
+      color: 'var(--text)',
+      fontSize: '12px',
+      fontVariantNumeric: 'tabular-nums',
+      boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)'
+    },
+    '.cm-plot-label-right': { marginLeft: '9px' },
+    '.cm-plot-label-left': { transform: 'translateX(-100%)', marginLeft: '-9px' },
+    '.cm-plot-label-above': { marginTop: '-30px' },
+    '.cm-plot-label-below': { marginTop: '9px' },
+    '.cm-plot-label-kind, .cm-plot-label-approx': { color: 'var(--text-muted)' },
+    '.cm-plot-label .katex': { fontSize: '1.05em' },
+    '.cm-plot-label-add': {
+      pointerEvents: 'auto',
+      marginLeft: '6px',
+      border: '1px solid var(--border)',
+      borderRadius: '4px',
+      backgroundColor: 'var(--hover)',
+      color: 'var(--text)',
+      fontSize: '11px',
+      lineHeight: '14px',
+      padding: '0 5px',
+      cursor: 'pointer'
+    },
     '.cm-plot-figure svg': { display: 'block', width: '100%', height: 'auto' },
     '.cm-plot-readout': {
       position: 'absolute',

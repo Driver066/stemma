@@ -89,3 +89,31 @@ test('plots a formula with sliders only for what the note gave no value', async 
     'Work\n\n$g = 9.8$\n\n$$\nv = v_0 - g t\n$$\n\n```plot\nv = v_0 - g t\nv_{0} = 1\nt \\in [0, 10]\n```\n\nlast line'
   )
 })
+
+test('shows the point of a line under the pointer, snaps to where lines meet, and keeps a point on a click', async () => {
+  await openNote('Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const svg = plot.locator('svg')
+  await expect(svg).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  const label = plot.locator('.cm-plot-label')
+  // Down the plot at x = π/4, where the two meet, until the pointer is on them.
+  for (let y = box.y + 4; y < box.y + box.height && !(await label.filter({ hasText: 'Intersection' }).count()); y += 5) {
+    await page.mouse.move(box.x + (Math.PI / 4 / 3) * box.width, y)
+    await page.waitForTimeout(20)
+  }
+  await expect(label).toContainText('Intersection')
+  // The marks of the line: where it meets the other, its top, where it crosses the axes.
+  await expect(plot.locator('.cm-plot-mark')).not.toHaveCount(0)
+  // SymPy gives it exactly: π/4.
+  await expect(label.locator('.katex')).toHaveCount(1, { timeout: 20_000 })
+  await expect(label).toContainText('≈ (0.7854, 0.7071)')
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  await plot.locator('.cm-plot-label-add').click()
+  await expect.poll(() => readFile('work.md')).toBe(
+    'Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\nA = (\\frac{\\pi}{4}, \\frac{\\sqrt{2}}{2})\n```\n\nlast line'
+  )
+})

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { inspect, scan } from '../../src/shared/plot/inspect'
+import type { Mark } from '../../src/shared/plot/inspect'
+import { readPlot } from '../../src/shared/plot/read'
+import { buildScene } from '../../src/shared/plot/scene'
+
+const looked = (source: string) => {
+  const spec = readPlot(source)
+  const scene = buildScene(spec)
+  return { spec, scene, inspector: inspect(spec, scene) }
+}
+
+const of = (marks: Mark[], kind: Mark['kind']): Mark[] => marks.filter((mark) => mark.kind === kind).sort((a, b) => Math.round((a.x - b.x) * 1e6) || a.y - b.y)
+
+describe('finding the points of a plot worth knowing', () => {
+  it('finds zeros and highest and lowest points, refined', () => {
+    const found = scan(Math.sin, -1, 7, 200)
+    expect(found.roots.map((r) => r / Math.PI).map((r) => Math.round(r * 1e9) / 1e9)).toEqual([0, 1, 2])
+    expect(found.maxima[0]).toBeCloseTo(Math.PI / 2, 7)
+    expect(found.minima[0]).toBeCloseTo((3 * Math.PI) / 2, 7)
+  })
+
+  it('marks the zeros, extremes and the crossing of the y axis of a graph', () => {
+    const { inspector } = looked('y = x^2 - 2\nx \\in [-3, 3]')
+    const marks = inspector.marksOf(0)
+    expect(of(marks, 'zero').map((mark) => mark.x)).toEqual([expect.closeTo(-Math.SQRT2, 9), expect.closeTo(Math.SQRT2, 9)])
+    // The lowest point is where it crosses the y axis: one mark, the more telling.
+    expect(of(marks, 'min')).toHaveLength(1)
+    expect(of(marks, 'min')[0]).toMatchObject({ x: expect.closeTo(0, 6), y: expect.closeTo(-2, 9), exact: { kind: 'extremum', near: expect.closeTo(0, 6) } })
+    expect(of(marks, 'zero')[0].exact).toMatchObject({ kind: 'zero', variable: 'x' })
+  })
+
+  it('does not take an asymptote for a zero', () => {
+    const { inspector } = looked('y = \\tan x\nx \\in [-3, 3]\ny \\in [-5, 5]')
+    const zeros = of(inspector.marksOf(0), 'zero')
+    expect(zeros.map((mark) => mark.x)).toEqual([expect.closeTo(0, 9)])
+    expect(of(inspector.marksOf(0), 'max')).toEqual([])
+  })
+
+  it('a graph touching the axis has a zero there', () => {
+    const { inspector } = looked('y = (x - 1)^2\nx \\in [-2, 3]')
+    expect(of(inspector.marksOf(0), 'zero').map((mark) => mark.x)).toEqual([expect.closeTo(1, 6)])
+  })
+
+  it('finds where graphs meet, with what to ask SymPy', () => {
+    const { inspector } = looked('y = x\ny = x^2\nx \\in [-2, 2]')
+    const meets = of(inspector.marks(), 'intersection')
+    expect(meets.map((mark) => [mark.x, mark.y])).toEqual([
+      [expect.closeTo(0, 9), expect.closeTo(0, 9)],
+      [expect.closeTo(1, 9), expect.closeTo(1, 9)]
+    ])
+    expect(meets[1].items).toEqual([0, 1])
+    expect(meets[1].exact).toMatchObject({ kind: 'intersection', near: expect.closeTo(1, 9) })
+  })
+
+  it('finds where a line meets a circle, and two circles meet', () => {
+    const { inspector } = looked('x^2 + y^2 = 4\ny = x\n(x - 2)^2 + y^2 = 4')
+    const meets = of(inspector.marks(), 'intersection')
+    const points = meets.map((mark) => [Math.round(mark.x * 1e6) / 1e6, Math.round(mark.y * 1e6) / 1e6])
+    expect(points).toContainEqual([Math.round(Math.SQRT2 * 1e6) / 1e6, Math.round(Math.SQRT2 * 1e6) / 1e6])
+    expect(points).toContainEqual([-Math.round(Math.SQRT2 * 1e6) / 1e6, -Math.round(Math.SQRT2 * 1e6) / 1e6])
+    expect(points).toContainEqual([1, Math.round(Math.sqrt(3) * 1e6) / 1e6])
+    expect(points).toContainEqual([1, -Math.round(Math.sqrt(3) * 1e6) / 1e6])
+    // The circle crosses the axes at ±2.
+    const crossings = of(inspector.marksOf(0), 'intercept').map((mark) => [Math.round(mark.x * 1e6) / 1e6, Math.round(mark.y * 1e6) / 1e6])
+    expect(crossings).toContainEqual([0, 2])
+    expect(crossings).toContainEqual([0, -2])
+  })
+
+  it('finds the top of a thrown ball and where curves meet', () => {
+    const ball = looked('(t, 4t - t^2)\nt \\in [0, 4]').inspector
+    expect(of(ball.marksOf(0), 'max')[0]).toMatchObject({ x: expect.closeTo(2, 6), y: expect.closeTo(4, 9) })
+    const { inspector } = looked('(1.5\\cos t, 1.5\\sin t)\n(2\\cos t, \\sin t)')
+    const meets = of(inspector.marks(), 'intersection')
+    const [x, y] = [Math.sqrt(5 / 3), Math.sqrt(2.25 - 5 / 3)]
+    expect(meets.map((mark) => [mark.x, mark.y])).toEqual([
+      [expect.closeTo(-x, 7), expect.closeTo(-y, 7)],
+      [expect.closeTo(-x, 7), expect.closeTo(y, 7)],
+      [expect.closeTo(x, 7), expect.closeTo(-y, 7)],
+      [expect.closeTo(x, 7), expect.closeTo(y, 7)]
+    ])
+  })
+})
+
+describe('following a line with the pointer', () => {
+  it('snaps to the nearest line and to a mark under the pointer', () => {
+    const { scene, inspector } = looked('y = x^2\ny = 2 - x\nx \\in [-3, 3]')
+    const px = (x: number): number => ((x - scene.view.x0) / (scene.view.x1 - scene.view.x0)) * scene.width
+    const py = (y: number): number => scene.height - ((y - scene.view.y0) / (scene.view.y1 - scene.view.y0)) * scene.height
+    const hit = inspector.near(px(-2.5), py(6.25) + 4)
+    expect(hit).toMatchObject({ item: 0 })
+    expect(hit!.y).toBeCloseTo(hit!.x * hit!.x, 9)
+    expect(hit!.mark).toBeUndefined()
+    // Near (1, 1), where they meet.
+    const meeting = inspector.near(px(1) + 3, py(1) - 2)
+    expect(meeting?.mark).toMatchObject({ kind: 'intersection', x: expect.closeTo(1, 9), y: expect.closeTo(1, 9) })
+    expect(inspector.near(px(0), py(-50))).toBeNull()
+  })
+
+  it('gives the parameter of a curve and snaps to points', () => {
+    const { scene, inspector } = looked('(\\cos t, \\sin t)\nA = (0.5, 0.2)')
+    const px = (x: number): number => ((x - scene.view.x0) / (scene.view.x1 - scene.view.x0)) * scene.width
+    const py = (y: number): number => scene.height - ((y - scene.view.y0) / (scene.view.y1 - scene.view.y0)) * scene.height
+    const hit = inspector.near(px(Math.cos(1)) + 2, py(Math.sin(1)))
+    expect(hit?.param?.name).toBe('t')
+    expect(hit!.param!.value).toBeCloseTo(1, 1)
+    expect(Math.hypot(hit!.x, hit!.y)).toBeCloseTo(1, 9)
+    expect(inspector.near(px(0.5) + 1, py(0.2))).toMatchObject({ item: 1, x: 0.5, y: 0.2 })
+  })
+
+  it('follows an equation onto its line', () => {
+    const { scene, inspector } = looked('x^2 + y^2 = 4')
+    const px = (x: number): number => ((x - scene.view.x0) / (scene.view.x1 - scene.view.x0)) * scene.width
+    const py = (y: number): number => scene.height - ((y - scene.view.y0) / (scene.view.y1 - scene.view.y0)) * scene.height
+    const hit = inspector.near(px(1.2) + 3, py(1.6) + 2)
+    expect(Math.hypot(hit!.x, hit!.y)).toBeCloseTo(2, 6)
+  })
+})

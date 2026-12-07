@@ -7,22 +7,26 @@
  *
  * In:  {"id": 1, "op": "simplify" | "expand" | "factor" | "diff" | "integrate"
  *        | "solve" | "eigen" | "charpoly" | "equal" | "series" | "lagrange"
- *        | "hamilton",
+ *        | "hamilton" | "plotPoint",
  *       "exprs": [...], "vars": [...], "order": 1, "positive": ["x"],
  *       "coordinates": [[q, q dot, q double dot, other spellings of q dot], ...],
  *       "wanted": 1,  the equations of the first coordinates only
  *       "lower": ..., "upper": ...}  the bounds of a definite integral
+ *       "pointKind": "zero" | "extremum" | "intersection" | "at", "near": 1.41
+ *         a point of a plot: the zero of exprs[0], of its derivative, of
+ *         exprs[0] - exprs[1], or the value at near; the one nearest near
  * Out: {"type": "started", "version": "1.13.3"}  once SymPy is loaded
  *      {"type": "fail", "missing": true, "message": "..."}  without SymPy
  *      {"id": 1, "ok": true, ...}: "latex" for most, "solutions" for solve,
  *        "eigen" for eigen, "equal" (true, false or null) for equal,
  *        "equations" for lagrange, and "momenta", "latex" (the Hamiltonian)
  *        and "equations" for hamilton;
- *        "approx": true when an integral was worked out numerically
+ *        "approx": true when an integral was worked out numerically;
+ *        "point": [x, y] for plotPoint
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
 export const SYMBOLIC_BRIDGE = String.raw`
-import json, re, sys, warnings
+import json, re, signal, sys, warnings
 from functools import reduce
 
 warnings.filterwarnings("ignore")
@@ -620,6 +624,97 @@ def matrix_op(builder, value, op):
         return {"latex": matrix_latex(builder, (value * time).exp().applyfunc(real_form))}
     raise Unsupported(op)
 
+class Slow(Exception):
+    pass
+
+def within(seconds, work):
+    # SymPy can think for minutes about an equation it cannot solve: given up on after a few seconds where the system allows.
+    if not hasattr(signal, "SIGALRM"):
+        return work()
+    def stop(*_):
+        raise Slow()
+    before = signal.signal(signal.SIGALRM, stop)
+    signal.alarm(seconds)
+    try:
+        return work()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, before)
+
+def real_value(value):
+    try:
+        number = complex(sp.N(value, 30))
+    except Exception:
+        return None
+    if abs(number.imag) > 1e-12 * max(1.0, abs(number.real)):
+        return None
+    return number.real
+
+def roots_near(h, x, near):
+    """The real solution of h = 0 nearest near, if one is within a millionth of it."""
+    found = sp.solveset(sp.Eq(h, 0), x, domain=sp.S.Reals)
+    tolerance = 1e-6 * max(1.0, abs(near))
+    best = [None, None]
+    def consider(value):
+        number = real_value(value)
+        if number is None:
+            return
+        distance = abs(number - near)
+        if distance < tolerance and (best[0] is None or distance < best[0]):
+            best[0], best[1] = distance, value
+    def walk(each):
+        if isinstance(each, sp.FiniteSet):
+            for value in each:
+                consider(value)
+        elif isinstance(each, sp.Union):
+            for part in each.args:
+                walk(part)
+        elif isinstance(each, sp.ImageSet) and len(each.lamda.variables) == 1:
+            # x = 2πn + π/4: the n nearest near.
+            n = each.lamda.variables[0]
+            body = each.lamda.expr
+            at0, at1 = real_value(body.subs(n, 0)), real_value(body.subs(n, 1))
+            if at0 is None or at1 is None or at0 == at1 or sp.diff(body, n, 2) != 0:
+                return
+            middle = round((near - at0) / (at1 - at0))
+            for k in (middle - 1, middle, middle + 1):
+                consider(sp.simplify(body.subs(n, k)))
+        elif isinstance(each, sp.Intersection):
+            for part in each.args:
+                if isinstance(part, sp.FiniteSet):
+                    walk(part)
+    walk(found)
+    return best[1]
+
+def plot_point(builder, request, exprs, variable):
+    kind = request.get("pointKind")
+    near = float(request["near"])
+    f = worked(builder.build(exprs[0]))
+    if isinstance(f, sp.MatrixBase):
+        raise Unsupported("matrix")
+    if kind == "at":
+        x = sp.nsimplify(near) if near != 0 else sp.Integer(0)
+    else:
+        if kind == "intersection":
+            h = f - worked(builder.build(exprs[1]))
+        elif kind == "extremum":
+            h = sp.diff(f, variable)
+        else:
+            h = f
+        x = within(4, lambda: roots_near(sp.simplify(h), variable, near))
+        if x is None:
+            raise Unsupported("no-root")
+    y = within(3, lambda: sp.simplify(f.subs(variable, x)))
+    if real_value(y) is None:
+        raise Unsupported("no-root")
+    x = sp.simplify(x)
+    # Numbers written with decimals stay exact here: a point is shown in decimals besides.
+    builder.decimals = False
+    texts = [builder.latex(x), builder.latex(y)]
+    if any(len(text) > 80 for text in texts):
+        raise Unsupported("long")
+    return {"point": texts, "values": [real_value(x), real_value(y)]}
+
 def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
@@ -677,6 +772,11 @@ def handle(request):
         return hamilton(builder, worked(value), request)
     if op == "integrate":
         return integral(builder, value, variables, request)
+    if op == "plotPoint":
+        try:
+            return plot_point(builder, request, exprs, variables[0])
+        except Slow:
+            raise Unsupported("slow")
     value = worked(value)
     if op == "series":
         if isinstance(value, sp.MatrixBase):
@@ -726,6 +826,8 @@ for line in sys.stdin:
         answer = handle(request)
         answer.update({"id": request.get("id"), "ok": True})
         send(answer)
+    except Slow:
+        send({"id": request.get("id"), "ok": False, "unsupported": "slow", "error": "slow"})
     except Unsupported as error:
         send({"id": request.get("id"), "ok": False, "unsupported": error.what, "error": error.what})
     except Exception as error:
