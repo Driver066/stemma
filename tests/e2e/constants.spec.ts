@@ -96,3 +96,22 @@ test('rounds to the figures chosen, shows other units, and puts plain numbers in
     .click()
   expect(await saved('work.py')).toBe('h = 6.62607015e-34')
 })
+
+test('puts a plain number into a code block of a note, and keeps inline math apart from a digit after it', async () => {
+  await openFile('work.md', '```python\nh = \n```\n\n2 photons')
+  // The end of `h = ` in the code block.
+  await page.keyboard.press(`${modifier}+Home`)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await showConstants()
+  await search().fill('planck')
+  await search().press('Enter')
+  await expect.poll(() => readFile('work.md')).toContain('h = 6.62607015e-34\n```')
+
+  await content().click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('Home')
+  await search().fill('speed of light')
+  await search().press('Enter')
+  expect(await saved()).toBe('```python\nh = 6.62607015e-34\n```\n\n$c = 299792458\\,\\mathrm{m/s}$ 2 photons')
+})

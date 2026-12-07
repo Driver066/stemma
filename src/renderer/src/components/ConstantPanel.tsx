@@ -115,16 +115,22 @@ export function ConstantPanel({ activePath }: ConstantPanelProps) {
     let inserted = false
     if (isNote(activePath) || isTex(activePath)) {
       inserted = editDocument(activePath, (state) => {
-        const inMath = contextAt(state, state.selection.main.from).mode !== 'text'
+        const mode = contextAt(state, state.selection.main.from).mode
+        const inMath = mode !== 'text'
         const latex =
           how === 'value' || inMath || isTex(activePath) ? valueLatex(value, figures) : definitionLatex(value, figures)
         const { from, to } = state.selection.main
         let text = latex
-        if (isNote(activePath) && !inMath) {
-          // Inline math of its own, apart from what comes before: `$a$$b$` would read as display math.
+        // In a code block or inline code of a note, the number a program reads.
+        if (isNote(activePath) && mode === 'code') text = plainNumber(value, figures)
+        else if (isNote(activePath) && !inMath) {
+          // Inline math of its own, apart from what is around it: `$a$$b$` would read as display
+          // math, and a closing dollar right before a digit does not close.
           const before = state.sliceDoc(Math.max(0, from - 1), from)
+          const after = state.sliceDoc(to, Math.min(state.doc.length, to + 1))
           const space = before !== '' && !/[\s([{（]/.test(before) ? ' ' : ''
-          text = `${space}$${latex}$`
+          const trailing = /[\p{L}\p{N}$]/u.test(after) ? ' ' : ''
+          text = `${space}$${latex}$${trailing}`
         }
         return {
           changes: { from, to, insert: text },
