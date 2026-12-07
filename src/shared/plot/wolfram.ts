@@ -450,8 +450,18 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     }
     return axis === 'x' ? `${round(view.x0)}, ${round(view.x1)}` : `${round(view.y0)}, ${round(view.y1)}`
   }
-  const across = (variable: string): string => `{${wolframName(variable)}, ${span(scene.horizontal, 'x')}}`
-  const up = (variable: string): string => `{${wolframName(variable)}, ${span(scene.vertical, 'y')}}`
+  const across = (variable: string): string => `{${variable}, ${span(scene.horizontal, 'x')}}`
+  const up = (variable: string): string => `{${variable}, ${span(scene.vertical, 'y')}}`
+  /**
+   * The variables an item is drawn over, under names of their own where the block gives those names values:
+   * t in f(t) = t^2 is not the slider t. Ranges and bounds are outside them, and keep the values.
+   */
+  const scope = (names: string[]): [Writer, (name: string) => string] => {
+    const renamed = new Map<string, string>()
+    for (const name of names) if (w.instead.has(name) || isValue(name, spec)) renamed.set(name, `${wolframName(name)}$v`)
+    const inner: Writer = renamed.size > 0 ? { ...w, params: new Map([...(w.params ?? []), ...renamed]) } : w
+    return [inner, (name) => renamed.get(name) ?? wolframName(name)]
+  }
 
   const flow = spec.items.find((item): item is Extract<Item, { kind: 'flow' }> => item.kind === 'flow')
   const plots: string[] = []
@@ -461,41 +471,46 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     try {
       switch (item.kind) {
         case 'graph': {
-          if (item.axis === 'x') {
-            const range = item.restrict ? `{${wolframName(item.variable)}, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : across(item.variable)
-            plots.push(`Plot[Evaluate[${x(item.expr)}], ${range}, PlotStyle -> ${style}]`)
-          } else {
-            const range = item.restrict ? `{y, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : up('y')
-            plots.push(`ParametricPlot[Evaluate[{${x(item.expr)}, y}], ${range}, PlotStyle -> ${style}]`)
-          }
+          const [inner, name] = scope([item.variable])
+          const variable = name(item.variable)
+          const range = item.restrict ? `{${variable}, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : item.axis === 'x' ? across(variable) : up(variable)
+          if (item.axis === 'x') plots.push(`Plot[Evaluate[${write(item.expr, inner)[0]}], ${range}, PlotStyle -> ${style}]`)
+          else plots.push(`ParametricPlot[Evaluate[{${write(item.expr, inner)[0]}, ${variable}}], ${range}, PlotStyle -> ${style}]`)
           break
         }
         case 'curve': {
-          const variable = wolframName(item.variable)
+          const [inner, name] = scope([item.variable])
+          const y = (e: Expr): string => write(e, inner)[0]
+          const variable = name(item.variable)
           const range = item.restrict ?? spec.ranges.get(item.variable)
           const over = range ? `{${variable}, ${x(range.from)}, ${x(range.to)}}` : `{${variable}, 0, 2*Pi}`
           if (item.polar) {
             // The block reads r = f(θ) as the point (r cos θ, r sin θ).
-            const r = item.x.kind === 'multiply' && item.x.right.kind === 'call' && item.x.right.fn === 'cos' ? x(item.x.left) : null
+            const r = item.x.kind === 'multiply' && item.x.right.kind === 'call' && item.x.right.fn === 'cos' ? y(item.x.left) : null
             if (r) plots.push(`PolarPlot[Evaluate[${r}], ${over}, PlotStyle -> ${style}]`)
-            else plots.push(`ParametricPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${over}, PlotStyle -> ${style}]`)
-          } else plots.push(`ParametricPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${over}, PlotStyle -> ${style}]`)
+            else plots.push(`ParametricPlot[Evaluate[{${y(item.x)}, ${y(item.y)}}], ${over}, PlotStyle -> ${style}]`)
+          } else plots.push(`ParametricPlot[Evaluate[{${y(item.x)}, ${y(item.y)}}], ${over}, PlotStyle -> ${style}]`)
           break
         }
-        case 'implicit':
-          plots.push(`ContourPlot[Evaluate[${x(item.expr)} == 0], ${across('x')}, ${up('y')}, ContourStyle -> ${style}]`)
+        case 'implicit': {
+          const [inner, name] = scope(['x', 'y'])
+          plots.push(`ContourPlot[Evaluate[${write(item.expr, inner)[0]} == 0], ${across(name('x'))}, ${up(name('y'))}, ContourStyle -> ${style}]`)
           break
+        }
         case 'region': {
-          const where = item.conditions.map((each) => condition(each, w)).join(' && ')
-          plots.push(`RegionPlot[${where}, ${across('x')}, ${up('y')}, PlotStyle -> Directive[${rgb(color)}, Opacity[0.2]], BoundaryStyle -> ${style}]`)
+          const [inner, name] = scope(['x', 'y'])
+          const where = item.conditions.map((each) => condition(each, inner)).join(' && ')
+          plots.push(`RegionPlot[${where}, ${across(name('x'))}, ${up(name('y'))}, PlotStyle -> Directive[${rgb(color)}, Opacity[0.2]], BoundaryStyle -> ${style}]`)
           break
         }
-        case 'field':
-          plots.push(`VectorPlot[Evaluate[{${x(item.x)}, ${x(item.y)}}], ${across('x')}, ${up('y')}, VectorStyle -> ${rgb(color)}]`)
+        case 'field': {
+          const [inner, name] = scope(['x', 'y'])
+          plots.push(`VectorPlot[Evaluate[{${write(item.x, inner)[0]}, ${write(item.y, inner)[0]}}], ${across(name('x'))}, ${up(name('y'))}, VectorStyle -> ${rgb(color)}]`)
           break
+        }
         case 'area': {
-          const variable = wolframName(item.variable)
-          plots.push(`Plot[Evaluate[${x(item.integrand)}], {${variable}, ${x(item.lower)}, ${x(item.upper)}}, Filling -> Axis, PlotStyle -> ${style}]`)
+          const [inner, name] = scope([item.variable])
+          plots.push(`Plot[Evaluate[${write(item.integrand, inner)[0]}], {${name(item.variable)}, ${x(item.lower)}, ${x(item.upper)}}, Filling -> Axis, PlotStyle -> ${style}]`)
           break
         }
         case 'point': {
@@ -533,8 +548,8 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
         }
         case 'complex': {
           if (item.style === 'grid') throw new Unwritable()
-          const variable = wolframName(item.variable)
-          plots.push(`ComplexPlot[Evaluate[${write(item.expr, w)[0]}], {${variable}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
+          const [inner, name] = scope([item.variable])
+          plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${name(item.variable)}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
           break
         }
       }

@@ -170,6 +170,12 @@ describe('what review found', () => {
     expect(wl('y = \\int_0^x s^2 \\, ds')).toContain('Integrate[s^2, {s, 0, x}]')
   })
 
+  it('draws over a variable of its own when the block gives the name a value', () => {
+    const code = wl('f(t) = t^2\nt = 2a\na = 1')
+    expect(code).toMatch(/Plot\[Evaluate\[t\$v\^2\], \{t\$v, /)
+    expect(wl('y = x^2')).toMatch(/Plot\[Evaluate\[x\^2\], \{x, /)
+  })
+
   it('writes a conjugate in a complex function as Conjugate', () => {
     const code = wl('w = \\overline{z}')
     expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')
