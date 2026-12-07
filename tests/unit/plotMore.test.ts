@@ -198,5 +198,23 @@ describe('what review found', () => {
     const scene = buildScene(readPlot('\\int_0^1 10^{-8} \\, dx'))
     expect(scene.legend[0].latex).toContain('\\approx 10^{-8}')
   })
+
+  it('takes a color group with a comment after it', () => {
+    const spec = readPlot('{\\color{red} y = x} % a line')
+    expect(spec.problems).toEqual([])
+    expect(spec.items.map((item) => item.kind)).toEqual(['graph'])
+    expect(buildScene(spec).legend[0].color).not.toBe(PLOT_COLORS[0])
+  })
+
+  it('takes a derivative by a family’s name of one by the same name', () => {
+    const [one, two] = graphAt('a = 1\ny = \\frac{d}{da} \\left( \\frac{d}{da} a^3 \\right), \\quad a \\in \\{1, 2\\}', 0)
+    expect(one).toBeCloseTo(6, 3)
+    expect(two).toBeCloseTo(12, 3)
+  })
+
+  it('lets a family’s symbol stand only on its own line, not in the equations of a flow', () => {
+    const spec = readPlot('\\dot x = a x\n\\dot v = -v\ny = x + a, \\quad a \\in \\{1, 2\\}')
+    expect(spec.problems.map((each) => each.problem)).toEqual([{ kind: 'unknown', symbols: ['a'] }])
+  })
 })
 

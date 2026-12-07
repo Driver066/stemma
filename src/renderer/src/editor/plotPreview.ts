@@ -367,7 +367,8 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('pointerup', (event) => {
       if (dragging) {
         // Into the block when let go, as a slider is.
-        const names = [dragging.x, dragging.y].filter((name): name is string => name !== undefined)
+        // Once each, as for A = (a, a).
+        const names = [...new Set([dragging.x, dragging.y].filter((name): name is string => name !== undefined))]
         dragging = null
         // The picture stays where it was, also once the values are written.
         if (held) {

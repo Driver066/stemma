@@ -534,10 +534,12 @@ const COLORS: Record<string, string> = {
 /** `\color{red}` or `\color{#ff8800}` at the start of a line: its color, and the line without it, spaces in its place. */
 function takeColor(line: string): { line: string; color?: string } {
   // `{\color{red} y = x}`, as a group: the same, without the braces.
-  const group = /^(\s*)\{(\s*\\color\s*\{[^{}]*\}[^]*)\}(\s*)$/.exec(line)
+  // A comment after it stays, after it.
+  const body = withoutComment(line)
+  const group = /^(\s*)\{(\s*\\color\s*\{[^{}]*\}[^]*)\}(\s*)$/.exec(body)
   if (group) {
     const inner = takeColor(group[2])
-    if (inner.color) return { line: `${group[1]} ${inner.line} ${group[3]}`, color: inner.color }
+    if (inner.color) return { line: `${group[1]} ${inner.line} ${group[3]}${line.slice(body.length)}`, color: inner.color }
   }
   const match = /^(\s*)\\color\s*\{\s*([^{}\s]+)\s*\}/.exec(line)
   if (!match) return { line }
@@ -658,6 +660,8 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
       case 'derivative': {
         if (!member || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
+        // In place of a variable, as that of a derivative around this one: by that variable.
+        if (by.kind === 'symbol') return { ...e, of: walk(e.of), by }
         // By the family's own name: taken by a variable that stands for this member's value. The functions it
         // calls are copied apart from those with the value itself, which do not vary with that variable.
         const variable: Expr = { kind: 'symbol', name: own(name) }
@@ -1101,6 +1105,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       fail(line, error)
     }
   }
+  // A family's symbol is its line's alone, not the equations' below.
+  lineAllowed = new Set()
   if (system) {
     const allowed = new Set([...system.variables, 't'])
     const unknown = [...new Set(system.rates.flatMap((rate) => unknownIn(rate, allowed)))]
@@ -1115,7 +1121,6 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       spec.items.unshift({ kind: 'flow', line: rates[0].line, latex: rates.map((each) => each.latex).join(',\\quad '), variables: system.variables, rates: system.rates })
     }
   }
-  lineAllowed = new Set()
   // A family is one item for each of its values; how each line is drawn.
   spec.items = spec.items.flatMap((item) => {
     const family = families.get(item.line)

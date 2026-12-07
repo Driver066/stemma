@@ -240,3 +240,22 @@ test('gives the value of an area anew while its slider moves', async () => {
   await expect(legend).toContainText('9')
   await expect(legend).not.toContainText('0.33333')
 })
+
+test('writes a slider once when both coordinates of the dragged point are it', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, a)\na = 1, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const svg = plot.locator('svg')
+  await expect(svg).toHaveCount(1)
+  await plot.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
+  await page.mouse.move(...at(1, 1))
+  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
+  await page.mouse.down()
+  await page.mouse.move(...at(2, 2), { steps: 6 })
+  await expect(plot.locator('.cm-plot-slider-value')).toHaveText(['2'])
+  await page.mouse.up()
+  await expect
+    .poll(() => readFile('work.md'))
+    .toBe('Plot\n\n```plot\nA = (a, a)\na = 2, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+})
