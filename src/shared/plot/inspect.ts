@@ -2,7 +2,7 @@ import type { Expr } from '../formulas/expression'
 import { compile } from './compile'
 import type { Env } from './compile'
 import type { Item, PlotSpec } from './read'
-import { compileRegion } from './region'
+import { compileRegion, crossingAt } from './region'
 import { environment, PLOT_COLORS, rangeFromExprs, rangeOf } from './scene'
 import type { PlotView, Scene } from './scene'
 
@@ -714,17 +714,19 @@ export function levelSegments(F: (x: number, y: number) => number, view: PlotVie
         const a = v[edge]
         const b = v[(edge + 1) % 4]
         if (a > 0 === b > 0) continue
-        const t = a / (a - b)
         const [ci, cj] = corner[edge]
         const [di, dj] = corner[(edge + 1) % 4]
-        crossed.push([xAt(ci + (di - ci) * t), yAt(cj + (dj - cj) * t)])
+        // Where along the side the sign changes, found exactly: a jump, as of a function by cases, is no straight line.
+        const at = (t: number): [number, number] => [xAt(ci + (di - ci) * t), yAt(cj + (dj - cj) * t)]
+        const t = crossingAt((t) => F(...at(t)), a, b)
+        crossed.push(at(t))
       }
       const pairs: [number, number][][] = crossed.length === 2 ? [[crossed[0], crossed[1]]] : crossed.length === 4 ? [[crossed[0], crossed[1]], [crossed[2], crossed[3]]] : []
       // Not where the sign jumps through infinity, as across the pole of 1/x: there the middle is far from 0.
       const largest = Math.max(...v.map(Math.abs))
       for (const [p, q] of pairs) {
         const middle = F((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        if (finite(middle) && Math.abs(middle) <= largest * 0.75) out.push([p, q])
+        if (finite(middle) && Math.abs(middle) <= largest) out.push([p, q])
       }
     }
   }

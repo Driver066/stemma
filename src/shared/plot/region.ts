@@ -73,6 +73,30 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
     // not the region is beside it; this keeps a region that is only a line, as y \ge 2x with y \le 2x.
     return strict ? within : without
   }
+  /** Whether f takes both signs right beside the point, at ever smaller steps. */
+  const crosses = (env: Env, f: (env: Env) => number): boolean => {
+    const [x, y] = [env.x as number, env.y as number]
+    const size = Math.max(1, Math.abs(x), Math.abs(y))
+    let found = false
+    for (const scale of [1e-6, 1e-8, 1e-10]) {
+      let above = false
+      let below = false
+      for (let k = 0; k < 8; k++) {
+        env.x = x + scale * size * Math.cos((k * Math.PI) / 4)
+        env.y = y + scale * size * Math.sin((k * Math.PI) / 4)
+        const value = f(env)
+        if (value > 0) above = true
+        else if (value < 0) below = true
+      }
+      if (above && below) {
+        found = true
+        break
+      }
+    }
+    env.x = x
+    env.y = y
+    return found
+  }
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
     const strict = isStrict(pair.relation)
@@ -86,9 +110,10 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
         const [x0, y0] = [env.x as number, env.y as number]
         const h = 1e-6 * Math.max(1, Math.abs(x0), Math.abs(y0))
         onEdge(difference, env, h, h)
-        // Only where the projection reached the edge, by the numbers.
+        // Only where the projection reached the edge, by the numbers, or where the two sides cross right there,
+        // as at the jump of a function by cases, where they are never equal.
         const [a0, b0] = [pair.a(env), pair.b(env)]
-        const reached = Math.abs(a0 - b0) <= 1e-9 * Math.max(1, Math.abs(a0), Math.abs(b0))
+        const reached = Math.abs(a0 - b0) <= 1e-9 * Math.max(1, Math.abs(a0), Math.abs(b0)) || crosses(env, difference)
         const holdsHere =
           reached &&
           others.every((other) => {
@@ -205,7 +230,12 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
     if (!points.has(key)) {
       const a = value(i, j)
       const b = horizontal ? value(i + 1, j) : value(i, j + 1)
-      const t = a / (a - b)
+      // Found exactly along the side, so that a jump, as of a function by cases, is drawn where it is.
+      const t = crossingAt((t) => {
+        env.x = xAt(horizontal ? i + t : i)
+        env.y = yAt(horizontal ? j : j + t)
+        return edge.difference(env)
+      }, a, b)
       points.set(key, horizontal ? [i + t, j] : [i, j + t])
     }
     return key
@@ -245,7 +275,7 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
         env.y = yAt((a[1] + b[1]) / 2)
         // Not where the sign jumps through infinity, as 1/x does; only where the rest of the region holds.
         const middle = edge.difference(env)
-        if (!Number.isFinite(middle) || Math.abs(middle) > largest * 0.75) continue
+        if (!Number.isFinite(middle) || Math.abs(middle) > largest) continue
         // The rest of the region is asked on the edge itself, not on the chord across the cell, which misses a curved edge.
         onEdge(edge.difference, env, (xAt(1) - xAt(0)) * 1e-4, (yAt(1) - yAt(0)) * 1e-4)
         if (!edge.others(env)) continue
@@ -295,4 +325,24 @@ export function regionEdge(edge: Edge, env: Env, view: PlaneView, frame: Frame):
     parts.push('M' + line.map(pixel).join('L'))
   })
   return parts.join('')
+}
+
+/**
+ * Where g changes sign in [0, 1], given g(0) = a and g(1) = b of opposite signs: by bisection from where a straight
+ * line between them would cross, so that a jump is found where it is and a smooth line where it is.
+ */
+export function crossingAt(g: (t: number) => number, a: number, b: number): number {
+  let [lo, hi] = [0, 1]
+  let [ga, gb] = [a, b]
+  for (let k = 0; k < 40 && hi - lo > 1e-12; k++) {
+    // Mostly where the straight line between the ends crosses, but halving when that does not close in.
+    const guess = k % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * (ga / (ga - gb))
+    const t = Math.min(hi - (hi - lo) * 1e-3, Math.max(lo + (hi - lo) * 1e-3, guess))
+    const value = g(t)
+    if (value === 0) return t
+    if (!Number.isFinite(value)) return (lo + hi) / 2
+    if (value > 0 === ga > 0) [lo, ga] = [t, value]
+    else [hi, gb] = [t, value]
+  }
+  return (lo + hi) / 2
 }

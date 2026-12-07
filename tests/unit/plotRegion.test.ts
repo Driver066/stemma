@@ -210,6 +210,22 @@ describe('what review found', () => {
     expect(pieces('y = \\begin{cases} 0 & x < 0 \\\\ 1 & x \\ge 0 \\end{cases}\nx \\in [-1, 1]\ny \\in [-1, 2]')).toBe(2)
   })
 
+  it('draws the edge a region has at the jump of a function by cases, and the pointer follows it', () => {
+    const spec = readPlot('y > \\begin{cases} -1 & x < 0 \\\\ 1 & \\text{otherwise} \\end{cases}\nx \\in [-2, 2]\ny \\in [-2, 2]')
+    const scene = buildScene(spec)
+    const path = scene.shapes.find((shape) => shape.kind === 'path')
+    const points = [...(path?.kind === 'path' ? path.d : '').matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((match) => [Number(match[1]), Number(match[2])])
+    const { view, width, height } = scene
+    const px = (x: number): number => ((x - view.x0) / (view.x1 - view.x0)) * width
+    const py = (y: number): number => ((view.y1 - y) / (view.y1 - view.y0)) * height
+    // Up the jump at x = 0, from y = −1 to y = 1.
+    const onJump = points.filter(([x]) => Math.abs(x - px(0)) < 0.2).map(([, y]) => y)
+    // To within a square of the grid, where it turns the corner.
+    expect(Math.abs(Math.max(...onJump) - py(-1))).toBeLessThan(4)
+    expect(Math.abs(Math.min(...onJump) - py(1))).toBeLessThan(4)
+    expect(inspect(spec, scene).near(px(0) + 2, py(0))).toMatchObject({ x: expect.closeTo(0, 6), y: expect.closeTo(0, 2) })
+  })
+
   it('shows the cases as written in the legend', () => {
     const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
     expect(scene.legend[0].latex).toContain('\\begin{cases}')
