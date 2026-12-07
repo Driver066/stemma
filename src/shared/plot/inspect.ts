@@ -133,8 +133,8 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
           if (!closest || d < closest.d) closest = { x, y, d }
         }
         if (closest && closest.d <= within * 2) {
-          const [x, y] = project(trace.F, closest.x, closest.y, sx, sy)
-          consider(trace, x, y)
+          const onto = project(trace.F, closest.x, closest.y, sx, sy)
+          if (onto) consider(trace, onto[0], onto[1])
         }
       } else if (trace.graph) {
         // Near the pointer along the axis of the graph: steep parts are close in the other direction.
@@ -264,6 +264,8 @@ function findMarks(traces: Trace[], view: PlotView, sx: number, sy: number): Mar
   /** Within half a pixel, up and down. */
   const onAxisY = (value: number): boolean => Math.abs(value) * sy < 0.5
   const onAxisX = (value: number): boolean => Math.abs(value) * sx < 0.5
+  /** A highest or lowest point that is on the axis, not only near it: by the numbers, not by the picture. */
+  const touching = (value: number): boolean => Math.abs(value) <= 1e-9 * Math.max(1, view.y1 - view.y0)
   const xs: [number, number] = [view.x0, view.x1]
   const ys: [number, number] = [view.y0, view.y1]
 
@@ -281,7 +283,7 @@ function findMarks(traces: Trace[], view: PlotView, sx: number, sy: number): Mar
           const y = f(s)
           add({ kind, x: s, y, items: [item], exact: { kind: 'extremum', f: expr, variable, near: s } })
           // Touching the axis, as x² does at 0, is a zero too.
-          if (onAxisY(y)) add({ kind: 'zero', x: s, y: 0, items: [item], exact: { kind: 'zero', f: expr, variable, near: s } })
+          if (touching(y)) add({ kind: 'zero', x: s, y: 0, items: [item], exact: { kind: 'zero', f: expr, variable, near: s } })
         }
       }
       if (trace.a <= 0 && trace.b >= 0) add({ kind: 'intercept', x: 0, y: f(0), items: [item], exact: { kind: 'at', f: expr, variable, near: 0 } })
@@ -335,7 +337,11 @@ function findMarks(traces: Trace[], view: PlotView, sx: number, sy: number): Mar
   for (const mark of inside) {
     const same = kept.find((other) => Math.abs(other.x - mark.x) * sx < 3 && Math.abs(other.y - mark.y) * sy < 3)
     if (same) {
-      for (const item of mark.items) if (!same.items.includes(item)) same.items.push(item)
+      // The same point of more lines, as a zero that is a meeting too; a point only close by gives way.
+      const size = Math.max(1, Math.abs(mark.x), Math.abs(mark.y))
+      if (Math.abs(same.x - mark.x) <= 1e-9 * size && Math.abs(same.y - mark.y) <= 1e-9 * size) {
+        for (const item of mark.items) if (!same.items.includes(item)) same.items.push(item)
+      }
       continue
     }
     kept.push({ ...mark, items: [...mark.items] })
@@ -366,7 +372,9 @@ function meet(
       one.graph!.variable === other.graph!.variable ? { kind: 'intersection', f: one.graph!.expr, g: other.graph!.expr, variable: one.graph!.variable, near: s } : undefined
     for (const r of found.roots) if (Math.abs(h(r)) * sy < 0.5) out.push([r, f(r), query(r)])
     // Touching, as y = x² and y = 0 do.
-    for (const s of [...found.maxima, ...found.minima]) if (Math.abs(h(s)) * sy < 0.5) out.push([s, f(s), query(s)])
+    for (const s of [...found.maxima, ...found.minima]) {
+      if (Math.abs(h(s)) <= 1e-9 * Math.max(1, Math.abs(f(s)), Math.abs(g(s)))) out.push([s, f(s), query(s)])
+    }
     return out
   }
   // A line and an equation: where F is 0 along the line.
@@ -478,11 +486,15 @@ export function scan(f: (s: number) => number, a: number, b: number, count: numb
   const roots: number[] = []
   const maxima: number[] = []
   const minima: number[] = []
+  // Not along a stretch that is 0 throughout, as y = 0 is.
+  const flat = (i: number): boolean => (i > 0 && v[i - 1] === 0) || (i < count && v[i + 1] === 0)
   for (let i = 0; i < count; i++) {
-    if (v[i] === 0) roots.push(s[i])
+    if (v[i] === 0) {
+      if (!flat(i)) roots.push(s[i])
+    }
     else if (finite(v[i]) && finite(v[i + 1]) && v[i] * v[i + 1] < 0) roots.push(bisect(f, s[i], s[i + 1], v[i]))
   }
-  if (v[count] === 0) roots.push(s[count])
+  if (v[count] === 0 && !flat(count)) roots.push(s[count])
   for (let i = 1; i < count; i++) {
     if (!finite(v[i - 1]) || !finite(v[i]) || !finite(v[i + 1])) continue
     // A flat stretch counts once, at its far end, where the change of direction shows.
@@ -556,8 +568,8 @@ function gradient(F: (x: number, y: number) => number, x: number, y: number, sx:
   return [(F(x + hx, y) - F(x - hx, y)) / (2 * hx), (F(x, y + hy) - F(x, y - hy)) / (2 * hy)]
 }
 
-/** (x, y) moved onto the line F = 0, along the slope of F. */
-function project(F: (x: number, y: number) => number, x: number, y: number, sx: number, sy: number): [number, number] {
+/** (x, y) moved onto the line F = 0, along the slope of F; null if it does not get there. */
+function project(F: (x: number, y: number) => number, x: number, y: number, sx: number, sy: number): [number, number] | null {
   for (let k = 0; k < 6; k++) {
     const value = F(x, y)
     const [gx, gy] = gradient(F, x, y, sx, sy)
@@ -568,7 +580,7 @@ function project(F: (x: number, y: number) => number, x: number, y: number, sx: 
     if (Math.hypot((nx - x) * sx, (ny - y) * sy) > 6) break
     ;[x, y] = [nx, ny]
   }
-  return [x, y]
+  return levelDistance(F, x, y, sx, sy) < 0.5 ? [x, y] : null
 }
 
 /** Newton's method for two equations in x and y, from (x, y); null if it wanders off. */
@@ -615,8 +627,13 @@ export function levelSegments(F: (x: number, y: number) => number, view: PlotVie
         const [di, dj] = corner[(edge + 1) % 4]
         crossed.push([xAt(ci + (di - ci) * t), yAt(cj + (dj - cj) * t)])
       }
-      if (crossed.length === 2) out.push([crossed[0], crossed[1]])
-      else if (crossed.length === 4) out.push([crossed[0], crossed[1]], [crossed[2], crossed[3]])
+      const pairs: [number, number][][] = crossed.length === 2 ? [[crossed[0], crossed[1]]] : crossed.length === 4 ? [[crossed[0], crossed[1]], [crossed[2], crossed[3]]] : []
+      // Not where the sign jumps through infinity, as across the pole of 1/x: there the middle is far from 0.
+      const largest = Math.max(...v.map(Math.abs))
+      for (const [p, q] of pairs) {
+        const middle = F((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        if (finite(middle) && Math.abs(middle) <= largest * 0.75) out.push([p, q])
+      }
     }
   }
   return out

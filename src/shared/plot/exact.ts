@@ -107,3 +107,11 @@ function replaced(expr: Expr, name: string, by: Expr): Expr {
   }
   return walk(expr)
 }
+
+/** A coordinate as written into the block: six significant figures, and a power of ten as the block reads it, not as `1e-7`. */
+export function written(value: number): string {
+  if (Math.abs(value) < 1e-12) return '0'
+  const text = String(Number(value.toPrecision(6)))
+  const power = /^(-?[\d.]+)e([+-]\d+)$/.exec(text)
+  return power ? `${power[1]} \\cdot 10^{${Number(power[2])}}` : text
+}

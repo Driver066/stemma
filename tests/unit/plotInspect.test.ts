@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { inspect, scan } from '../../src/shared/plot/inspect'
 import type { Mark } from '../../src/shared/plot/inspect'
 import { readPlot } from '../../src/shared/plot/read'
-import { buildScene } from '../../src/shared/plot/scene'
+import { compile } from '../../src/shared/plot/compile'
+import { buildScene, environment } from '../../src/shared/plot/scene'
+import { written } from '../../src/shared/plot/exact'
 
 const looked = (source: string) => {
   const spec = readPlot(source)
@@ -114,5 +116,36 @@ describe('following a line with the pointer', () => {
     const py = (y: number): number => scene.height - ((y - scene.view.y0) / (scene.view.y1 - scene.view.y0)) * scene.height
     const hit = inspector.near(px(1.2) + 3, py(1.6) + 2)
     expect(Math.hypot(hit!.x, hit!.y)).toBeCloseTo(2, 6)
+  })
+
+  it('marks no zero where a graph only comes near the axis', () => {
+    const { inspector } = looked('y = x^2 + 0.001\ny = 0\nx \\in [-1, 1]\ny \\in [-1, 1]')
+    const marks = inspector.marks()
+    expect(marks.filter((mark) => mark.kind === 'zero' && mark.items.includes(0))).toEqual([])
+    expect(marks.filter((mark) => mark.kind === 'intersection')).toEqual([])
+    expect(marks.find((mark) => mark.kind === 'min')).toMatchObject({ y: expect.closeTo(0.001, 9) })
+    // x² does touch it.
+    expect(looked('y = x^2\nx \\in [-1, 1]\ny \\in [-1, 1]').inspector.marks().filter((mark) => mark.kind === 'zero')).toHaveLength(1)
+  })
+
+  it('finds no line across the pole of an equation', () => {
+    const { scene, inspector } = looked('1 / (x - 0.005) + y = 0\nx \\in [-1, 1]\ny \\in [-2, 2]')
+    const px = (x: number): number => ((x - scene.view.x0) / (scene.view.x1 - scene.view.x0)) * scene.width
+    const py = (y: number): number => scene.height - ((y - scene.view.y0) / (scene.view.y1 - scene.view.y0)) * scene.height
+    expect(inspector.near(px(0.005), py(0))).toBeNull()
+  })
+})
+
+describe('writing a point into the block', () => {
+  it('writes small and large numbers as powers of ten the block reads', () => {
+    expect(written(1.5e-7)).toBe('1.5 \\cdot 10^{-7}')
+    expect(written(-2e21)).toBe('-2 \\cdot 10^{21}')
+    expect(written(0.25)).toBe('0.25')
+    const spec = readPlot(`A = (${written(1.5e-7)}, ${written(-2e21)})`)
+    expect(spec.problems).toEqual([])
+    expect(spec.items[0]).toMatchObject({ kind: 'point' })
+    const point = spec.items[0]
+    const env = environment(spec)
+    expect(point.kind === 'point' && [compile(point.x, spec.functions)(env), compile(point.y, spec.functions)(env)]).toEqual([1.5e-7, -2e21])
   })
 })

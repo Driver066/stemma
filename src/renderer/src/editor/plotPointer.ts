@@ -1,5 +1,5 @@
 import katex from '../katex'
-import { exactRequest } from '../../../shared/plot/exact'
+import { exactRequest, written } from '../../../shared/plot/exact'
 import { inspect } from '../../../shared/plot/inspect'
 import type { Hit, Inspector, Mark } from '../../../shared/plot/inspect'
 import type { PlotSpec } from '../../../shared/plot/read'
@@ -69,12 +69,6 @@ export function shortNumber(value: number): string {
   return Number(value.toPrecision(4)).toString().replace('-', '−')
 }
 
-/** A coordinate as written into the block: six significant figures. */
-function written(value: number): string {
-  if (Math.abs(value) < 1e-12) return '0'
-  return String(Number(value.toPrecision(6)))
-}
-
 export class PlotPointer {
   readonly element: HTMLElement
   private hit: Hit | null = null
@@ -95,7 +89,9 @@ export class PlotPointer {
     this.inspector = null
     this.hit = null
     const { pins } = this.host
-    const values = JSON.stringify(this.host.values)
+    // The values the plot is drawn with, whether from a slider, the block's own text or the note.
+    const env = environment(this.host.spec, this.host.values)
+    const values = JSON.stringify(Object.keys(env).sort().map((name) => [name, env[name]]))
     if (pins.values !== values) {
       pins.values = values
       // A marked point follows its mark, as the meeting of two lines does while a slider moves; the others go.
