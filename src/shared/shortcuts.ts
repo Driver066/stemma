@@ -61,6 +61,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
     where: 'app',
     menu: 0
   },
+  { id: 'toggle-drafts', group: 'files', label: 'menu.toggleDrafts', keys: [['Alt', 'Mod', '\\']], where: 'app', menu: 0 },
+  {
+    id: 'draft-tab',
+    group: 'files',
+    label: 'shortcuts.draftTabs',
+    keys: [['Ctrl', 'Alt', 'Shift', '1–4']],
+    mac: [['Ctrl', 'Alt', '1–4']],
+    where: 'app',
+    menu: 0
+  },
   { id: 'formulas', group: 'files', label: 'menu.searchFormulas', keys: [['Shift', 'Mod', 'M']], where: 'app', menu: 0 },
   { id: 'docs-open', group: 'files', label: 'menu.docs', keys: [['Shift', 'Mod', 'D']], where: 'app', menu: 0 },
   { id: 'new-browser-tab', group: 'files', label: 'menu.newBrowserTab', keys: [['Mod', 'T']], where: 'app', menu: 0 },

@@ -4,7 +4,7 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { BLOCK_FILE, runSteps, showCommand } from '../shared/run'
+import { BLOCK_FILE, DRAFT_FILE, runSteps, showCommand } from '../shared/run'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
 import type { Settings } from '../shared/settings'
 
@@ -358,7 +358,8 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
   let temp: string | null = null
   let code: number | null = null
 
-  const title = source.kind === 'file' ? path.basename(source.path) : path.basename(source.note)
+  const title =
+    source.kind === 'file' ? path.basename(source.path) : source.kind === 'block' ? path.basename(source.note) : DRAFT_FILE[language]
   send({ kind: 'start', id, request, title })
   try {
     const tool = await findTool(language, configuredTool(language, settings))
@@ -378,13 +379,14 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       file = path.basename(absolute)
       shownName = source.path
     } else {
-      cwd = path.dirname(await context.resolve(source.note))
-      file = path.join(temp, BLOCK_FILE[language])
-      shownName = BLOCK_FILE[language]
+      // The draft runs in the open folder, so that it can read the files there.
+      cwd = source.kind === 'block' ? path.dirname(await context.resolve(source.note)) : context.root
+      shownName = (source.kind === 'block' ? BLOCK_FILE : DRAFT_FILE)[language]
+      file = path.join(temp, shownName)
       await fs.writeFile(file, source.code, 'utf8')
     }
     const env = await environment()
-    if (source.kind === 'block' && language === 'python') {
+    if (source.kind !== 'file' && language === 'python') {
       // Modules beside the note can be imported.
       env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
     }
@@ -400,7 +402,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       mathLibrary: language === 'c' ? await needsMathLibrary(tool.path, env) : undefined,
       // The code of a block is saved elsewhere, so headers beside the note
       // are found through the note's folder.
-      includeDir: source.kind === 'block' ? cwd : undefined
+      includeDir: source.kind !== 'file' ? cwd : undefined
     })
 
     // Programs may name files by their real path, which differs from the

@@ -132,7 +132,7 @@ export async function startRun(request: RunRequest): Promise<void> {
       notices.publish(t('run.unsaved'))
       return
     }
-  } else {
+  } else if (request.source.kind === 'block') {
     await flushDocument(request.source.note)
   }
   try {
@@ -157,6 +157,13 @@ export function runActive(path: string | null, action: RunAction): void {
   else notices.publish(t('run.nothing'))
 }
 
+let draftCode: (() => { language: RunRequest['language']; code: string }) | null = null
+
+/** Has "run again" take the code draft's code as it is then. */
+export function bindDraftCode(current: typeof draftCode): void {
+  draftCode = current
+}
+
 /** Runs the last run again, with the code as it is now. */
 export function runAgain(): void {
   const request = state.run?.request
@@ -164,6 +171,12 @@ export function runAgain(): void {
   const { source } = request
   if (source.kind === 'file') {
     void startRun(request)
+    return
+  }
+  if (source.kind === 'draft') {
+    // The draft's code as it is now, if it is still in the same language.
+    const now = draftCode?.()
+    void startRun(now && now.language === request.language ? { ...request, source: { kind: 'draft', code: now.code } } : request)
     return
   }
   // The block may have changed since; take its code as it is now if the
