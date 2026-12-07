@@ -135,7 +135,13 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   await page.keyboard.up('Control')
   await expect(plot.locator('.cm-plot-reset')).toBeVisible()
   await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
-  await plot.locator('.cm-plot-label-add').click()
+  // A hand that moves a little while pressing + still adds the point.
+  const add = (await plot.locator('.cm-plot-label-add').boundingBox())!
+  await page.mouse.move(add.x + add.width / 2, add.y + add.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(add.x + add.width / 2 + 1, add.y + add.height / 2 + 1)
+  await page.waitForTimeout(100)
+  await page.mouse.up()
   await expect.poll(() => readFile('work.md')).toBe(
     'Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\nA = (\\frac{\\pi}{4}, \\frac{\\sqrt{2}}{2})\n```\n\nlast line'
   )

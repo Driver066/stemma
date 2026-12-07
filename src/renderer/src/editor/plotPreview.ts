@@ -278,7 +278,8 @@ class PlotWidget extends WidgetType {
           drag.moved = true
           pointer.leave()
         } else {
-          if (drag) return
+          // Not while a button of a label is held: drawing the label again would take the button away before its click.
+          if (drag || event.buttons & 1) return
           const [cx, cy] = [event.clientX, event.clientY]
           cancelAnimationFrame(hovering)
           hovering = requestAnimationFrame(() => {

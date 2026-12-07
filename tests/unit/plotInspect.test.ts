@@ -187,3 +187,10 @@ describe('marks that only look right on the picture', () => {
     expect(hit).toMatchObject({ x: expect.closeTo(0.3, 3), y: expect.closeTo(0, 9) })
   })
 })
+
+describe('touching by the numbers near the point', () => {
+  it('marks no meeting where a curve only comes close to a graph, steeply elsewhere', () => {
+    const { inspector } = looked('y = 0\n(t, 1000000(t - 0.123)^2 + 0.001)\nt \\in [-1, 1]\nx \\in [-1, 1]\ny \\in [-0.01, 0.01]')
+    expect(of(inspector.marks(), 'intersection')).toEqual([])
+  })
+})

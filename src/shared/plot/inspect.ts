@@ -537,14 +537,18 @@ function goesThroughZero(f: (s: number) => number, r: number, width: number, siz
   return wide <= 1e-12 * size || narrow <= 0.5 * wide
 }
 
-/** The highest and lowest points of h that are on 0, by the numbers: where it touches 0 without crossing. */
+/**
+ * The highest and lowest points of h that are on 0, by the numbers: where it touches 0 without crossing.
+ * h at the point must be nothing beside how much it changes a step away, so a low point just above 0 is not taken.
+ */
 function touchingPoints(h: (s: number) => number, found: { maxima: number[]; minima: number[] }, a: number, b: number): number[] {
-  let size = 1
-  for (let i = 0; i <= 8; i++) {
-    const value = Math.abs(h(a + ((b - a) * i) / 8))
-    if (finite(value)) size = Math.max(size, value)
-  }
-  return [...found.minima, ...found.maxima].filter((m) => Math.abs(h(m)) <= 1e-9 * size)
+  const step = (b - a) / 1500
+  return [...found.minima, ...found.maxima].filter((m) => {
+    const at = Math.abs(h(m))
+    if (at === 0) return true
+    const around = Math.max(Math.abs(h(m - step)), Math.abs(h(m + step)))
+    return finite(around) && at <= 1e-6 * around
+  })
 }
 
 /** How far a point is from the piece between two points, in pixels. */
