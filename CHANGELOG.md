@@ -2,7 +2,67 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2 and 0.7.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0 and 0.8.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.8.0: Plots like a graphing calculator, the scratchpad, code intelligence, and Linux
+
+### Plots
+
+- **The point under the pointer:** near a line of a plot block, the pointer snaps to it and a label gives the point's coordinates (and t or θ on a parametric or polar curve).
+- **Points of interest:** the line under the pointer shows its zeros, highest and lowest points, axis crossings and where it meets the other lines as grey dots, and the label names them (Intersection, Zero, Maximum…). A projectile's path gets its top point. For graphs y = f(x), SymPy gives the exact value when there is one, such as (π/4, √2/2) for sin x = cos x, beside the decimals. Asymptotes are not taken for zeros.
+- **Keeping points:** a click keeps a point on the plot, a click on its dot removes it, and kept points follow their line as sliders move. **+** on a kept label writes it into the block as `A = (…, …)`.
+- **Inequalities:** a line such as `y > x^2`, `x^2 + y^2 \le 4` or `x^2 \le y \le 4` shades where it holds, and conditions after commas narrow the region. Edges are solid where they belong to the region and dashed where they don't, and the region's corners are marked. The shading is exact in SVG, PDF and TikZ.
+- **Functions by cases:** `y = \begin{cases} … \end{cases}` draws a function by cases, across several lines and inside `\left\{ … \right.`, with a jump left open.
+- **Draggable points:** a point `A = (a, b)` whose coordinates are sliders can be dragged, inside the slider ranges and on their steps. Letting go writes the values back into the block.
+- **Families of curves:** `c \in \{1, 2, 3\}` draws one curve per value, in one color with one legend entry.
+- **Derivatives and areas:** `f'(x)` and `f''(x)` of a function defined in the block; `\int_a^b f(x)\,dx` shades the area under the graph, and the legend gives its value.
+- **Colors and line styles:** `\color{red}` (Chinese color names too) and `\text{dashed}`, `dotted`, `thick` or `thin` (also 虚线, 点线, 粗, 细). LaTeX export keeps them.
+- **Mathematica:** the Mathematica button at the top right of a plot copies it as Wolfram Language (`Plot`, `ParametricPlot`, `PolarPlot`, `ContourPlot`, `RegionPlot`, `VectorPlot`, `StreamPlot`, `ComplexPlot`, put together with `Show`, with the block's colors and styles; sliders become a `Manipulate`). File > Export to Mathematica Notebook writes the note as a `.nb` file: headings become sections, text becomes text cells, and plot blocks and `wolfram` code blocks become input cells.
+
+### The scratchpad
+
+- **A bar on the right for drafts** used once and thrown away: a title-bar button, View > Toggle Scratchpad (⌥⌘\\), or ⌃⌥1–4 for each tab (Ctrl+Alt+Shift+1–4 on Windows and Linux). Drafts are kept through restarts and crashes, Save As makes a document of one, and the bin clears it on a second click. Every window shares the same scratchpad.
+- **Calculator:** a scientific calculator that reads what you type as a calculator would: `2sin(30) + √2`, `5!`, `nCr(5,2)`, `3²`, `|x|`, `50%`, `2π`, `πr²`, `Ans`, a line starting with `×2` going on from the last result, variables, and every physical constant by name. Results to 10 significant digits, with an exact fraction or multiple of π when there is one. It warns about π in degrees mode and `sin(30)` in radians mode. A history to reuse or insert into the note (`≈` when rounded), and a key pad with an Inv row.
+- **Plot draft:** type the lines of a plot block and the plot is drawn below them, with sliders, hovering, dragging and the Mathematica button. Insert into Note or Save As a note.
+- **Structure draft:** Ketcher with the electron tools and ChemDraw keys, inserted into a note as a ` ```smiles ` block or saved as `.ket`.
+- **Code draft:** a notebook of Python cells in one kernel started in the open folder, or a program in Python, C or C++ run into the output panel. Saved as `.ipynb`, `.py`, `.c` or `.cpp`.
+
+### Math
+
+- **Matrices in Symbolic Math:** matrices named earlier stand for their names, so `A^{-1}`, `A^2`, `A^T`, `A^\dagger`, products, `\det(\lambda I - A)`, `\operatorname{tr}` and `\operatorname{rank}` work on them, and `C = AB` makes `C` a matrix too. (Before, Simplify on `A^{-1}` gave `\frac{1}{A}`.)
+- **Matrix submenu** in Symbolic Math: Inverse, Transpose, Determinant, Rank, Trace, Reduced Row Echelon Form, Kernel, Image, Eigenvalues, Characteristic Polynomial, Diagonalize (Jordan form when it cannot be) and Matrix Exponential. An inverse is written with the common denominator taken out.
+- **Constants page** in the left sidebar (View > Constants, ⌃⌘5; Chemistry and Functions move to ⌃⌘6 and ⌃⌘7): 51 constants with the CODATA 2022 values and uncertainties, standard values and astronomical ones, searched by English or Chinese name, pinyin initials or symbol. Inserting into a note writes `h = 6.62607015 \times 10^{-34}\,\mathrm{J\,s}`, which Work Out Result then uses; in code, just the number. Values in other units, and as many significant figures as you choose. The calculator uses the same table.
+
+### Code
+
+- **Completion that finds what you mean:** `ke` finds `kinetic_energy` and `lsp` finds `linspace`; names written near the cursor come first, and the suggestion you picked last after the same letters comes first next time. Enter takes the suggestion shown even while a newer list is on its way, so it no longer starts a new line by mistake. The highlighted suggestion shows its signature and documentation beside the list, with an icon for its kind.
+- **Code intelligence:** errors and warnings as squiggles, go to definition with F12 or ⌘-click (to another cell or file too), parameter hints after `(` and `,`, and hover with the description and a link to where a name is defined.
+- **Everywhere code is:** notebooks, code blocks in notes and code drafts get the same completion and checks as code files, and a note's code blocks of one language know each other's names.
+- **Auto-import:** completing a name from a module you have not imported adds the import (a setting, on by default).
+- **Math completion** shows each command typeset beside its name, offers your own commands from Settings > Math, and offers the subscripted symbols the note already uses after `v_`.
+
+### Notes and files
+
+- **Link previews of more files:** hovering a link to a PDF shows the page `#page=N` names (and following it opens that page); to a structure file, the structure; to a code file, the file or the function `#name` or lines `#L10-L20` name, editable on click; to a notebook, its cells and outputs.
+- **File icons** redrawn as one set, for light and dark, with icons for many more types: structure files, Mathematica, LaTeX's by-products, data, more languages, video, sound, archives and Office files.
+- **PDF:** a PDF keeps its page when another tab comes in front and goes.
+
+### Windows and tabs
+
+- **Several windows:** File > New Window (⇧⌘N), each with a folder of its own, its own runs, terminals, kernels and language servers. A folder already open brings its window to the front. Windows open at a quit open again at the next start, and starting Stemma a second time opens a new window.
+- **Recent folders:** File > Open Recent, the welcome page and the Dock menu list them; ⌘-click opens one in a new window.
+- **Tab right-click menu:** Close, Close Other Tabs, Close Tabs to the Right, Close All Tabs, Split Right; for a file, Rename in the tab, Show in File Sidebar, Reveal in Finder, Copy Path, Copy Relative Path and Move to Trash; for a web page, Copy Address.
+- **Folders in the search box:** a Folders filter finds folders, empty ones too, and choosing one opens the file tree down to it. The file tree's menu also gets Copy Path and Copy Relative Path.
+
+### Linux
+
+- Each release now has a Linux build for x64: an AppImage for most distributions and a `.deb` for Debian and Ubuntu, with a menu entry. They need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer). Linux uses the same keys as Windows. Without `$SHELL`, the PATH is read from bash, and conda, `~/.local/bin` and TeX Live are found.
+
+### Other
+
+- **Dialogs:** every dialog's buttons have the same look, and the math preview no longer shows over them.
+- **README** reworked, with a Highlights table and new pictures and animations of 0.8.
+- **Manual and sandbox** updated for all of the above, in both languages; new manual chapter 21 and sandbox folder 21 for the scratchpad. The group theory sample explains why `\abs` is red until its commands are pasted into Settings > Math.
 
 ## 0.7.0: Chemistry, upper-level physics and math
 
