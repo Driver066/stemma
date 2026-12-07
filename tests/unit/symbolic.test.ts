@@ -347,6 +347,9 @@ describe('named matrices', () => {
       kind: 'matrix',
       rows: [[{ kind: 'det', operand: { kind: 'matrix' } }, { kind: 'number' }], [{ kind: 'number' }, { kind: 'matrixFn', fn: 'trace' }]]
     })
+    // 2 \\cdot A is a matrix; u \\cdot v of two vectors is not.
+    expect(matrixNames([A, 'B = 2 \\cdot A']).has('B')).toBe(true)
+    expect(planSymbolic('inverse', '2 \\cdot A', '2 \\cdot A', names)).toMatchObject({ exprs: [{ kind: 'multiply' }] })
     // Conjugates in the cells of a matrix.
     expect(readSymbolic('\\begin{pmatrix} z^* & 0 \\\\ 0 & w^{\\dagger} \\end{pmatrix}').symbols).toEqual(['z', 'w'])
     // Eigenvalues of a named matrix.
@@ -542,6 +545,7 @@ describe('working out with SymPy', () => {
     expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{tr} A^{-1}')] })).toBe('\\frac{4}{3}')
     expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{rank} A^2 + \\operatorname{tr} A^T')] })).toBe('6')
     expect(await latex({ op: 'simplify', exprs: [named('\\begin{pmatrix} \\det(A) & 0 \\\\ 0 & 1 \\end{pmatrix}')] })).toBe('\\begin{pmatrix}3 & 0\\\\0 & 1\\end{pmatrix}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\det(A - 0 I)')] })).toBe('3')
     expect(await ask({ op: 'simplify', exprs: [named('A + 2')] })).toMatchObject({ ok: false, unsupported: 'shape' })
     expect(await ask({ op: 'simplify', exprs: [named('B A')] })).toMatchObject({ ok: false, unsupported: 'shape' })
     const general = side('\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}')

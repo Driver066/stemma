@@ -158,7 +158,8 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
 export function isMatrixValued(tree: Tree): boolean {
   if (tree.kind === 'matrix') return true
   if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
-  if (tree.kind === 'multiply' && (tree.op === 'dot' || tree.op === 'cross')) return tree.op === 'cross'
+  // u \cdot v of two vectors is a number; 2 \cdot A is a matrix.
+  if (tree.kind === 'multiply' && tree.op === 'dot' && isTree(tree.left) && isTree(tree.right) && isMatrixValued(tree.left) && isMatrixValued(tree.right)) return false
   return Object.values(tree).some((value) => (Array.isArray(value) ? value.some((each) => isTree(each) && isMatrixValued(each)) : isTree(value) && isMatrixValued(value)))
 }
 

@@ -214,6 +214,9 @@ class Builder:
     def identity(self, value, matrix):
         # c I beside a square matrix: c times the identity matrix of its size.
         eye = self.symbols.get("I")
+        if matrix.is_square and value == 0:
+            # 0 I, or (x - x) I, which SymPy makes 0 before it is seen here.
+            return sp.zeros(*matrix.shape)
         if eye is None or not matrix.is_square or not value.has(eye):
             raise Unsupported("shape")
         coefficient = sp.expand(value / eye)
