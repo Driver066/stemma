@@ -53,6 +53,17 @@ Which earlier values count is set by Values to use under Settings > Math: by def
 
 It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions and definite integrals. Math with derivatives, indefinite integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
 
+## Physical constants
+
+The Constants page of the sidebar (the ħ icon, View > Constants, Ctrl+Cmd+5, on Windows Ctrl+Shift+5) lists the physical constants you use most: the CODATA 2022 recommended values, in groups for universal, electromagnetic, atomic and nuclear, physico-chemical, standard and astronomical constants. Each has its symbol, its name in English and Chinese, its value and its unit. A measured value comes with its standard uncertainty, so $6.674\,30(15)\times10^{-11}$ is uncertain by 15 in its last two digits; an exact value (the constants that define the SI since 2019, and those worked out from them) is marked "exact".
+
+- Search by name in either language, by the pinyin initials of the Chinese name (`plkcs` finds the Planck constant), by symbol (`hbar`, `k_B`, `m_e`) or by another word for it ("light speed", "electronvolt"). A symbol is matched with its letter case, so `G` brings the gravitational constant first and `g` standard gravity.
+- The arrow on the right, or Enter in the search box, puts it in. In the text of a note it goes in as `$h = 6.62607015 \times 10^{-34}\,\mathrm{J\,s}$`, which [Work Out Result](07-formulas.md#work-out-result) then takes as the value of $h$; in math only the value and its unit go in; in a LaTeX file, the value; in code, a number such as `6.62607015e-34`; with no file open the number is copied.
+- Digits that go in can be all of them, or 3 to 6 significant figures, as homework often wants 3 or 4.
+- Click a constant to open it: it shows the value in other units too ($k_B$ in eV/K, $m_e c^2$ in MeV, $R$ in L·atm/(mol·K) and more), each of which can go in with its symbol, go in as a value, or be copied as a number, along with the relative uncertainty and its name in the calculator.
+
+The elementary charge goes in as $e$, but Work Out Result reads $e$ as Euler's number, $e \approx 2.718$: to work with it, give it another symbol, such as `q_e`. The astronomical constants (the Sun, the Earth, the Moon) are the IAU 2015 nominal values, rounded, not CODATA values.
+
 ## See also
 
 - Mistakes in working pointed out as you write: [Checking working](08-checking.md).

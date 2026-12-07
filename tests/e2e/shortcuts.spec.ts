@@ -63,9 +63,11 @@ test('Cmd/Ctrl+B and Cmd/Ctrl+I make text bold and italic in a note and in LaTeX
 test('the View menu lists every panel of the sidebar with keys of its own', async () => {
   const view = await menuItems('View')
   const panels = view.filter((item) => /^Ctrl\+Shift\+\d$|^Ctrl\+CmdOrCtrl\+\d$/.test(item.accelerator ?? ''))
-  expect(panels.map((item) => item.label)).toEqual(['Files', 'Outline', 'Links', 'Formulas', 'Chemistry', 'Functions'])
+  expect(panels.map((item) => item.label)).toEqual(['Files', 'Outline', 'Links', 'Formulas', 'Constants', 'Chemistry', 'Functions'])
   expect(view.find((item) => item.label === 'Toggle Sidebar')?.accelerator).toBe('CmdOrCtrl+\\')
 
+  await choose('View', 'Constants')
+  await expect(page.locator('.sidebar-tabs [data-view="constants"]')).toHaveAttribute('aria-selected', 'true')
   await choose('View', 'Chemistry')
   await expect(page.locator('.sidebar-tabs [data-view="chemistry"]')).toHaveAttribute('aria-selected', 'true')
   await choose('View', 'Functions')
