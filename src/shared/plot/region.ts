@@ -45,17 +45,22 @@ export function compileRegion(conditions: readonly Condition[], functions: Reado
       relation
     }))
   )
+  const isStrict = (relation: Relation): boolean => relation === '<' || relation === '>'
   const edges = pairs.map((pair, index): Edge => {
     const others = pairs.filter((_, other) => other !== index)
+    const strict = isStrict(pair.relation)
     return {
       difference: (env) => pair.a(env) - pair.b(env),
-      strict: pair.relation === '<' || pair.relation === '>',
+      strict,
       others: (env) =>
         others.every((other) => {
           const [a, b] = [other.a(env), other.b(env)]
           // A little room, so that an edge reaching another one is drawn to it.
           const room = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
-          return holds(a, LOOSE[other.relation], b) || Math.abs(a - b) <= room
+          const on = Math.abs(a - b) <= room
+          // Where a strict comparison has its edge too, as y < 0 with y \le 0, the edge is left out: it is dashed, not solid.
+          if (!strict && on && isStrict(other.relation)) return false
+          return holds(a, LOOSE[other.relation], b) || on
         })
     }
   })

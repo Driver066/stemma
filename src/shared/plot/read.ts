@@ -472,20 +472,26 @@ function readCases(body: string, functions: ReadonlySet<string>): CasePiece[] {
 }
 
 /** The symbols an expression uses, with those of the functions by cases in it. */
-function symbolsWith(expr: Expr, functions: ReadonlyMap<string, PlotFunction>, depth = 0): string[] {
-  const out: string[] = []
-  for (const symbol of symbolsIn(expr)) {
-    const cases = functions.get(symbol)?.cases
-    if (!cases || depth > 10) {
-      if (!out.includes(symbol)) out.push(symbol)
-      continue
+function symbolsWith(expr: Expr, functions: ReadonlyMap<string, PlotFunction>): string[] {
+  // The pieces take the place of the function first, so that an integral around it still binds its variable.
+  return symbolsIn(expandCases(expr, functions))
+}
+
+/** The expression with each function by cases replaced by the sum of what its pieces use: only for finding symbols. */
+function expandCases(expr: Expr, functions: ReadonlyMap<string, PlotFunction>, depth = 0): Expr {
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk)
+    if (!node || typeof node !== 'object') return node
+    const fields = node as Record<string, unknown>
+    if (fields.kind === 'symbol' && typeof fields.name === 'string') {
+      const cases = functions.get(fields.name)?.cases
+      if (!cases || depth > 10) return node
+      const parts = cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]).map((each) => expandCases(each, functions, depth + 1))
+      return parts.length === 0 ? node : parts.reduce((left, right): Expr => ({ kind: 'add', left, right }) as Expr)
     }
-    for (const piece of cases) {
-      const exprs = [piece.value, ...(piece.when?.sides ?? [])]
-      for (const each of exprs) for (const inner of symbolsWith(each, functions, depth + 1)) if (!out.includes(inner)) out.push(inner)
-    }
+    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, walk(value)]))
   }
-  return out
+  return walk(expr) as Expr
 }
 
 export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
@@ -496,12 +502,16 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     const opened = (text: string): number =>
       (text.match(new RegExp(CASES_BEGIN.source, 'g')) ?? []).length - (text.match(new RegExp(CASES_END.source, 'g')) ?? []).length
     let open = opened(withoutComment(lines[index]))
+    // A comment on the opening line would hide the rows joined after it.
+    if (open > 0) lines[index] = withoutComment(lines[index])
     for (let next = index + 1; open > 0 && next < lines.length; next++) {
       lines[index] += ' ' + withoutComment(lines[next])
       open = opened(withoutComment(lines[index]))
       lines[next] = ''
     }
   }
+  // What each line shows in the legend: the cases as written, not the symbols that stand for them.
+  const shown = lines.map((line) => withoutComment(line).trim())
   const caseTexts: string[] = []
   for (let index = 0; index < lines.length; index++) lines[index] = takeCases(lines[index], caseTexts)
   const problem = (line: number, found: PlotProblem): void => {
@@ -557,7 +567,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         const name = sides[0]?.kind === 'symbol' ? sides[0].name : ''
         const dotted = dottedName(name)
         if (dotted && relations.length === 1 && relations[0] === '=' && sides.length === 2) {
-          rates.push({ line, latex: text.trim(), name, ...dotted, rate: sides[1] })
+          rates.push({ line, latex: shown[line], name, ...dotted, rate: sides[1] })
           return
         }
       }
@@ -565,7 +575,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       if (definition) {
         const body = parseExpr(definition.body, functionNames)
         spec.functions.set(definition.name, { variable: definition.variable, body })
-        pending.push({ line, latex: text.trim(), main, rest })
+        pending.push({ line, latex: shown[line], main, rest })
         return
       }
       const assignment = splitAssignment(main.text)
@@ -574,10 +584,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         const expr = parseExpr(assignment.right, functionNames)
         // A value worked out from numbers and other values; whether those are values is known once all lines are read.
         assigned.set(name, { expr, line, main, rest })
-        pending.push({ line, latex: text.trim(), main, rest })
+        pending.push({ line, latex: shown[line], main, rest })
         return
       }
-      pending.push({ line, latex: text.trim(), main, rest })
+      pending.push({ line, latex: shown[line], main, rest })
     } catch (error) {
       fail(line, error)
     }

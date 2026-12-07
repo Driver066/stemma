@@ -106,6 +106,36 @@ describe('functions by cases', () => {
   })
 })
 
+describe('what review found', () => {
+  it('draws a shared edge dashed when a strict comparison leaves it out', () => {
+    const scene = buildScene(readPlot('y < 0, \\quad y \\le 0\nx \\in [-1, 1]\ny \\in [-1, 1]'))
+    const drawn = scene.shapes.filter((shape) => shape.kind === 'path' && /M/.test(shape.d))
+    expect(drawn.map((shape) => shape.kind === 'path' && shape.dashed)).toEqual([true])
+  })
+
+  it('keeps the variable of an integral bound around cases', () => {
+    const cases = '\\begin{cases} t & t < 0.5 \\\\ 2t & t \\ge 0.5 \\end{cases}'
+    const graph = readPlot(`y = \\int_0^x ${cases} \\, dt`)
+    expect(graph.problems).toEqual([])
+    expect(graph.items.map((item) => item.kind)).toEqual(['graph'])
+    const value = readPlot(`a = \\int_0^1 ${cases} \\, dt\ny = a x`)
+    expect(value.problems).toEqual([])
+    expect(value.items.map((item) => item.kind)).toEqual(['graph'])
+  })
+
+  it('reads cases with a comment on the opening line, and the lines after them', () => {
+    const spec = readPlot('y = \\begin{cases} % pieces\n  x & x < 0 \\\\\n  0 & x \\ge 0\n\\end{cases}\ny = 1')
+    expect(spec.problems).toEqual([])
+    expect(spec.items.map((item) => item.kind)).toEqual(['graph', 'graph'])
+  })
+
+  it('shows the cases as written in the legend', () => {
+    const scene = buildScene(readPlot('y = \\begin{cases} x & x < 0 \\\\ 0 & x \\ge 0 \\end{cases}\ny = 1'))
+    expect(scene.legend[0].latex).toContain('\\begin{cases}')
+    expect(scene.legend[0].latex).not.toContain('\\Xi')
+  })
+})
+
 describe('the sandbox notes on plotting', () => {
   it('draws every plot block of the samples without a problem', async () => {
     const { readFileSync } = await import('node:fs')
