@@ -1,5 +1,6 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import { aboutComplexNumbers } from './check/steps'
+import { splitMath } from './check/structure'
 import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
 import type { Place } from './check/scope'
@@ -28,6 +29,16 @@ export type SymbolicOp =
   | 'congruence'
   | 'minpoly'
   | 'galois'
+  | 'inverse'
+  | 'transpose'
+  | 'det'
+  | 'rank'
+  | 'trace'
+  | 'rref'
+  | 'nullspace'
+  | 'columnspace'
+  | 'diagonalize'
+  | 'exp'
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -76,6 +87,10 @@ export type SymbolicAnswer =
       equations?: [string, string][]
       /** The momentum of each coordinate, and what it is, in LaTeX. */
       momenta?: [string, string][]
+      /** Vectors in LaTeX, as those that span the kernel or the image of a matrix. */
+      vectors?: string[]
+      /** P and D, or P and J when the matrix cannot be diagonalized, of A = P D P^{-1}, in LaTeX. */
+      similar?: { p: string; d: string; jordan: boolean }
     }
   | {
       ok: false
@@ -104,12 +119,132 @@ const MATRIX = /\\begin\{([pbBvV]?matrix)\}([\s\S]*?)\\end\{\1\}/g
 const PLACEHOLDER = (index: number): string => `\\Xi_{${9900 + index}}`
 const isPlaceholder = (name: string): boolean => /^\\Xi_\{99\d\d\}$/.test(name.replace(/\s+/g, ''))
 
-/** Reads LaTeX math, matrices too. Throws a ParseError for what it does not understand. */
-export function readSymbolic(latex: string): SymbolicMath {
-  const around = limitOrResidue(latex)
+/**
+ * Matrices that math before has named, as `A = \begin{pmatrix}…\end{pmatrix}`,
+ * by the name the parser gives: what `A^{-1}`, `A^T` and `\det A` are taken of.
+ */
+export type MatrixNames = ReadonlyMap<string, Tree>
+
+/** `^T`, `^{\top}`, `^{\intercal}`, `^{\mathsf{T}}`: the transpose, as `^{T}`. */
+const TRANSPOSE = /\^\s*(?:\{\s*(?:\\top|\\intercal|\\(?:mathsf|mathrm|rm|sf)\s*\{?\s*T\s*\}?)\s*\}|\\top(?![a-zA-Z])|\\intercal(?![a-zA-Z]))/g
+/** `^\dagger`, `^*`, `^{\ast}`: the conjugate transpose of a matrix, the conjugate of a number. */
+const ADJOINT = /\^\s*(?:\{\s*(?:\\dagger|\\ast|\*)\s*\}|\\dagger(?![a-zA-Z])|\\ast(?![a-zA-Z])|\*)/g
+/** The exponent that `ADJOINT` is read as. */
+export const DAGGER = '\\dagger'
+/** A name a matrix can have: `A`, `A_1`, `A_{12}`, `\mathbf{A}`. */
+const MATRIX_NAME = String.raw`(?:[A-Za-z](?![a-zA-Z])(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?|\\(?:mathbf|boldsymbol|mathrm|mathsf|mathit)\s*\{\s*[A-Za-z]\s*\}|\\(?:mathbf|boldsymbol)\s+[A-Za-z](?![a-zA-Z]))`
+/** `\det(`, `\operatorname{tr}\left(` or `\operatorname{rank}(` before what it is of. */
+const BRACKETED_FUNCTION = /\\(det|operatorname\s*\{\s*(?:tr|rank)\s*\}|mathrm\s*\{\s*(?:tr|rank)\s*\})\s*(?:\\left\s*)?\(/
+
+/**
+ * `\det(\lambda I - A)` and the like, of anything in brackets, in `text` put
+ * in `placed` and replaced by placeholders, as matrices are.
+ */
+function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): string {
+  for (let match = BRACKETED_FUNCTION.exec(text); match; match = BRACKETED_FUNCTION.exec(text)) {
+    const open = match.index + match[0].length - 1
+    const close = closingParen(text, open)
+    if (close === -1) throw new ParseError('det', match[0])
+    const read = readSymbolic(text.slice(open + 1, close).replace(/\\right\s*$/, ''), names)
+    if (read.sides.length !== 1 || read.relations.length > 0) throw new ParseError('det', text.slice(match.index, close + 1))
+    const fn = match[1]
+    placed.push(fn === 'det' ? { kind: 'det', operand: read.sides[0] } : { kind: 'matrixFn', fn: /rank/.test(fn) ? 'rank' : 'trace', operand: read.sides[0] })
+    text = `${text.slice(0, match.index)} ${PLACEHOLDER(placed.length - 1)} ${text.slice(close + 1)}`
+  }
+  return text
+}
+
+/** `u \cdot v` of two column vectors, which the bridge takes as their dot product. */
+function isScalarDot(tree: Tree): boolean {
+  return tree.kind === 'multiply' && tree.op === 'dot' && isTree(tree.left) && isTree(tree.right) && shape(tree.left)?.[1] === 1 && shape(tree.right)?.[1] === 1
+}
+
+/** Rows and columns of a matrix-valued tree, where they can be told without working it out. */
+function shape(tree: Tree): [number, number] | null {
+  switch (tree.kind) {
+    case 'matrix': {
+      const rows = (tree as unknown as { rows: unknown[][] }).rows
+      return [rows.length, rows[0]?.length ?? 0]
+    }
+    case 'negate':
+      return isTree(tree.operand) ? shape(tree.operand) : null
+    case 'add':
+    case 'subtract':
+    case 'divide': {
+      const left = isTree(tree.left) && isMatrixValued(tree.left) ? shape(tree.left) : null
+      return left ?? (tree.kind !== 'divide' && isTree(tree.right) && isMatrixValued(tree.right) ? shape(tree.right) : null)
+    }
+    case 'multiply': {
+      if (isScalarDot(tree) || !isTree(tree.left) || !isTree(tree.right)) return null
+      const left = isMatrixValued(tree.left), right = isMatrixValued(tree.right)
+      if (left && right) {
+        const a = shape(tree.left), b = shape(tree.right)
+        return a && b ? [a[0], b[1]] : null
+      }
+      return left ? shape(tree.left) : right ? shape(tree.right) : null
+    }
+    case 'power': {
+      if (!isTree(tree.base)) return null
+      const base = shape(tree.base)
+      const exponent = tree.exponent as Tree
+      const flips = exponent.kind === 'symbol' && (exponent.name === 'T' || exponent.name === DAGGER)
+      return base && flips ? [base[1], base[0]] : base
+    }
+    default:
+      return null
+  }
+}
+
+/** Whether tree is a matrix, not a number made of one, as a determinant. */
+export function isMatrixValued(tree: Tree): boolean {
+  if (tree.kind === 'matrix') return true
+  if (tree.kind === 'det' || tree.kind === 'matrixFn' || tree.kind === 'symbol' || tree.kind === 'number') return false
+  // u \cdot v of two column vectors is a number; 2 \cdot A and A \cdot B are matrices, as the bridge works them out.
+  if (isScalarDot(tree)) return false
+  return Object.values(tree).some((value) => (Array.isArray(value) ? value.some((each) => isTree(each) && isMatrixValued(each)) : isTree(value) && isMatrixValued(value)))
+}
+
+/** Whether `latex` is what a matrix can be called, as `A` or `\mathbf{A}`. */
+export function isMatrixName(latex: string): boolean {
+  return new RegExp(`^${MATRIX_NAME}$`).test(latex.trim())
+}
+
+/** `\det`, `\operatorname{tr}` and `\operatorname{rank}` of a matrix written out, or of one named, with no brackets. */
+const MATRIX_FUNCTION = new RegExp(
+  String.raw`\\(det|operatorname\s*\{\s*(?:tr|rank)\s*\}|mathrm\s*\{\s*(?:tr|rank)\s*\})\s*(\\Xi_\{99\d\d\}|${MATRIX_NAME})(\s*\^\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`,
+  'g'
+)
+
+/** Reads LaTeX math, matrices too, and those `names` has for their names. Throws a ParseError for what it does not understand. */
+export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
+  const around = limitOrResidue(latex, names)
   if (around) return around
   const matrices: Tree[] = []
-  let text = latex.replace(MATRIX, (_, kind: string, body: string) => {
+  // Transposes and conjugates first, so that those in the cells of a matrix are read too.
+  let text = bracketedFunctions(latex, matrices, names)
+    .replace(TRANSPOSE, '^{T}')
+    .replace(ADJOINT, () => {
+      matrices.push({ kind: 'symbol', name: DAGGER })
+      return `^{${PLACEHOLDER(matrices.length - 1)}}`
+    })
+  // `\det A`, `\det\begin{pmatrix}…\end{pmatrix}` and `\operatorname{tr} A` of a matrix written out or named; those in brackets are read already.
+  const functions = (written: string): string => written.replace(MATRIX_FUNCTION, (_, fn: string, operand: string, power: string | undefined) => {
+    const placed = /^\\Xi_\{(99\d\d)\}$/.exec(operand)
+    let of: Tree = placed ? (matrices[Number(placed[1]) - 9900] as Tree) : { kind: 'symbol', name: symbolName(operand) }
+    // `\operatorname{tr} A^{-1}` is the trace of A^{-1}, not (tr A)^{-1}.
+    if (power) {
+      const exponent = power.replace(/^\s*\^\s*/, '').replace(/^\{([\s\S]*)\}$/, '$1').trim()
+      const at = /^\\Xi_\{(99\d\d)\}$/.exec(exponent)
+      const read = at ? null : parseRelation(exponent)
+      if (read && (read.sides.length !== 1 || read.relations.length > 0)) throw new ParseError('power', power)
+      of = { kind: 'power', base: of, exponent: at ? (matrices[Number(at[1]) - 9900] as Tree) : (read!.sides[0] as Tree) }
+    }
+    const kind = fn.startsWith('det') ? 'det' : /rank/.test(fn) ? 'rank' : 'trace'
+    matrices.push(kind === 'det' ? { kind: 'det', operand: of } : { kind: 'matrixFn', fn: kind, operand: of })
+    return ` ${PLACEHOLDER(matrices.length - 1)} `
+  })
+  // Those of a matrix named, in the cells of a matrix too; those of one written out, once it is read.
+  text = functions(text).replace(MATRIX, (_, kind: string, body: string) => {
     const rows = body
       .split(/\\\\/)
       .map((row) => row.trim())
@@ -126,25 +261,32 @@ export function readSymbolic(latex: string): SymbolicMath {
     matrices.push({ kind: 'infinity', sign: 1 })
     return ` {${PLACEHOLDER(matrices.length - 1)}} `
   })
-  // `\det A` and `\det(A)` of a matrix written out.
-  const determinants = new Set<number>()
-  text = text.replace(/\\det\s*(?:\\left\s*)?\(?\s*\\Xi_\{(99\d\d)\}\s*(?:\\right\s*)?\)?/g, (_, number: string) => {
-    determinants.add(Number(number) - 9900)
-    return PLACEHOLDER(Number(number) - 9900)
-  })
+  text = functions(text)
   if (/\\det(?![a-zA-Z])/.test(text)) throw new ParseError('det', '\\det')
+  if (/\\(?:operatorname|mathrm)\s*\{\s*(?:tr|rank)\s*\}/.test(text)) throw new ParseError('matrix', 'tr')
   const { sides, relations } = parseRelation(text)
   // `f(x)` is f of x, or f times x: what the two readings disagree on is not sent.
   const asProducts = parseRelation(text, [], { functions: new Set() })
   if (JSON.stringify(asProducts.sides) !== JSON.stringify(sides)) throw new ParseError('function', text.trim())
+  // What a placeholder stands for, with those in it put back too, as `\det(A)` in a cell of a matrix.
+  const restore = (tree: Tree): Tree => {
+    if (tree.kind === 'symbol' && typeof tree.name === 'string' && isPlaceholder(tree.name)) {
+      const found = matrices[Number(/99\d\d/.exec(tree.name.replace(/\s+/g, ''))![0]) - 9900]
+      return found === undefined ? tree : restore(found)
+    }
+    return mapTrees(tree, restore)
+  }
   const swap = (expr: Expr): Tree => {
     if (expr.kind === 'symbol' && isPlaceholder(expr.name)) {
       const index = Number(/99\d\d/.exec(expr.name.replace(/\s+/g, ''))![0]) - 9900
       const matrix = matrices[index]
       // One from math around this, as an operand of \bmod: whoever read that puts it back.
       if (matrix === undefined) return expr as Tree
-      return determinants.has(index) ? { kind: 'det', operand: matrix } : matrix
+      return named(restore(matrix), names)
     }
+    if (expr.kind === 'symbol' && names?.has(expr.name)) return names.get(expr.name) as Tree
+    // The T of `A^T` is a transpose, though a matrix is named T.
+    if (expr.kind === 'power' && isTransposed(expr as Tree)) return { ...expr, base: swap(expr.base) }
     const copy: Tree = { ...expr }
     for (const [key, value] of Object.entries(expr)) {
       if (Array.isArray(value)) copy[key] = value.map((each) => (isExpr(each) ? swap(each) : each))
@@ -157,7 +299,7 @@ export function readSymbolic(latex: string): SymbolicMath {
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(walk)
     else if (isTree(value)) {
-      if (value.kind === 'matrix' || value.kind === 'det') {
+      if (value.kind === 'matrix' || value.kind === 'det' || value.kind === 'matrixFn') {
         Object.values(value).forEach(walk)
         return
       }
@@ -171,6 +313,9 @@ export function readSymbolic(latex: string): SymbolicMath {
     }
   }
   swapped.forEach(walk)
+  // The exponent `^\dagger` is read as: no symbol; nor T where it only stands for transposes, as of `A^T`.
+  if (symbols.includes(DAGGER)) symbols.splice(symbols.indexOf(DAGGER), 1)
+  if (symbols.includes('T') && swapped.every(onlyTransposes)) symbols.splice(symbols.indexOf('T'), 1)
   // `\operatorname{foo}(x)` is a symbol to the step check, but SymPy would lose that it depends on x.
   const opaque = symbols.find((name) => name.startsWith('\\operatorname'))
   if (opaque) throw new ParseError('unknown function', opaque.replace(/\s+/g, ' ').split(' ')[0])
@@ -178,7 +323,81 @@ export function readSymbolic(latex: string): SymbolicMath {
 }
 
 /** What is read apart and stands in the math as a placeholder, as matrices do. */
-const PLACED = new Set(['mod', 'numberTheory'])
+const PLACED = new Set(['mod', 'numberTheory', 'det', 'matrixFn'])
+
+/** Whether every T in tree is the exponent of a matrix: a transpose. */
+function onlyTransposes(tree: Tree): boolean {
+  if (tree.kind === 'symbol') return tree.name !== 'T'
+  if (tree.kind === 'power' && isTree(tree.exponent) && tree.exponent.kind === 'symbol' && tree.exponent.name === 'T' && isTree(tree.base) && hasMatrix(tree.base)) {
+    return onlyTransposes(tree.base)
+  }
+  return Object.values(tree).every((value) =>
+    Array.isArray(value)
+      ? value.every((each) => (Array.isArray(each) ? each.every((cell) => !isTree(cell) || onlyTransposes(cell)) : !isTree(each) || onlyTransposes(each)))
+      : !isTree(value) || onlyTransposes(value)
+  )
+}
+
+/** Tree with the matrices `names` has put for their names. */
+function named(tree: Tree, names: MatrixNames | undefined): Tree {
+  if (!names || names.size === 0) return tree
+  if (tree.kind === 'symbol' && typeof tree.name === 'string' && names.has(tree.name)) return names.get(tree.name) as Tree
+  if (isTransposed(tree)) return { ...tree, base: named(tree.base as Tree, names) }
+  return mapTrees(tree, (child) => named(child, names))
+}
+
+/** Whether tree is a power to T or \dagger: a transpose or conjugate transpose, whose exponent no name stands for. */
+function isTransposed(tree: Tree): boolean {
+  return tree.kind === 'power' && isTree(tree.exponent) && tree.exponent.kind === 'symbol' && (tree.exponent.name === 'T' || tree.exponent.name === DAGGER)
+}
+
+/** A copy of tree with `change` done to each tree in it, the cells of a matrix too. */
+function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
+  const copy: Tree = { ...tree }
+  for (const [key, value] of Object.entries(tree)) {
+    if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell) : cell)) : isTree(each) ? change(each) : each))
+    else if (isTree(value)) copy[key] = change(value)
+  }
+  return copy
+}
+
+/**
+ * The matrices named in `texts`, math in the order it is written, as
+ * `A = \begin{pmatrix}…\end{pmatrix}`, or `C = AB` of matrices named before
+ * it: by the parser's name of each, the last that is given for it.
+ */
+export function matrixNames(texts: readonly string[], exceptLast = false): Map<string, Tree> {
+  const found = new Map<string, Tree>()
+  for (const [index, text] of texts.entries()) {
+    if (!/\\begin\{[pbBvV]?matrix\}/.test(text) && found.size === 0) continue
+    const statements = splitMath(text).statements
+    // The statement being worked on, whose own definition is not applied to itself again.
+    if (exceptLast && index === texts.length - 1) statements.pop()
+    for (const statement of statements) {
+      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      const name = statement.sides[0].text.trim()
+      if (!isMatrixName(name)) continue
+      for (const side of statement.sides.slice(1)) {
+        try {
+          const read = readSymbolic(side.text.trim(), found)
+          if (read.sides.length !== 1 || read.relations.length > 0) continue
+          if (isMatrixValued(read.sides[0])) {
+            found.set(symbolName(name), read.sides[0])
+            break
+          }
+          // `A = 3` or `A = \\det B` names a number now; `A = PDP^{-1}` may still be a matrix, of matrices not named here.
+          if (!read.symbols.some((each) => /^(?:[A-Z]|\\mathbf)/.test(each))) {
+            found.delete(symbolName(name))
+            break
+          }
+        } catch (error) {
+          if (!(error instanceof ParseError)) throw error
+        }
+      }
+    }
+  }
+  return found
+}
 
 function hasKind(tree: Tree, kinds: ReadonlySet<string>): boolean {
   if (kinds.has(tree.kind)) return true
@@ -371,7 +590,7 @@ export function readPoint(text: string): { point: Tree; side?: '+' | '-' } {
 }
 
 /** `\lim_{z \to a} f` or `\operatorname{Res}_{z = a} f` read as one tree, or null when the math is neither. */
-function limitOrResidue(latex: string): SymbolicMath | null {
+function limitOrResidue(latex: string, names?: MatrixNames): SymbolicMath | null {
   const limit = LIMIT.exec(latex)
   const residue = limit ? null : RESIDUE.exec(latex)
   const match = limit ?? residue
@@ -386,7 +605,7 @@ function limitOrResidue(latex: string): SymbolicMath | null {
   if (variable.length !== 1 || variable[0].kind !== 'symbol') throw new ParseError('variable', under.slice(0, split.index).trim())
   const { point, side } = readPoint(under.slice(split.index + split[0].length))
   const rest = latex.slice(close + 1)
-  const of = readSymbolic(rest)
+  const of = readSymbolic(rest, names)
   if (of.sides.length !== 1 || of.relations.length > 0) throw new ParseError('limit', rest.trim())
   const name = variable[0].name
   const by: Tree = { kind: 'symbol', name }
@@ -408,8 +627,13 @@ export function complexSymbols(symbols: readonly string[]): string[] {
  * residue, `\operatorname{Log}` or `\arg`.
  */
 export function complexAt(items: readonly MathItem[], pos: number, whole: string, place?: Place): boolean {
-  return aboutComplexNumbers(whole) || visibleBefore(items, pos, place).some((item) => aboutComplexNumbers(item.latex))
+  // `z^*` and `A^\dagger` take conjugates too.
+  const about = (latex: string): boolean => aboutComplexNumbers(latex) || ADJOINT_WRITTEN.test(latex)
+  return about(whole) || visibleBefore(items, pos, place).some((item) => about(item.latex))
 }
+
+/** A conjugate or conjugate transpose written as `^*`, `^{\ast}` or `^\dagger`. */
+const ADJOINT_WRITTEN = new RegExp(ADJOINT.source)
 
 function isExpr(value: unknown): value is Expr {
   return typeof value === 'object' && value !== null && 'kind' in value

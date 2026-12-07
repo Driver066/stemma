@@ -196,3 +196,24 @@ test('puts \\approx in place of the = before an integral worked out numerically'
   await command('symbolic-integrate')
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/^Work\n\n\$\\int_0\^1 x\^x\\,dx \\approx 0\.78343051\d*\$$/)
 })
+
+test('works out a matrix named before, and writes its inverse after it', async () => {
+  // A^{-1} after A = … is the inverse of that matrix, not 1/A.
+  await openNote('Work\n\n$A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}, A^{-1} = $')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-simplify')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}, A^{-1} = \\frac{1}{3} \\begin{pmatrix}2 & -1\\\\-1 & 2\\end{pmatrix}$')
+})
+
+test('writes the kernel of the matrix before the cursor after it', async () => {
+  await openNote('Work\n\n$B = \\begin{pmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\end{pmatrix}$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-nullspace')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe(
+      'Work\n\n$B = \\begin{pmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\end{pmatrix},\\quad \\ker B = \\operatorname{span}\\left\\{\\begin{pmatrix}1\\\\-2\\\\1\\end{pmatrix}\\right\\}$'
+    )
+})

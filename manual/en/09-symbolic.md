@@ -1,6 +1,6 @@
 # Symbolic math
 
-Symbolic Math (in the Edit menu, in Markdown > Math and on a right-click on math) works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, series, limits and residues, solve equations and systems, the determinant, inverse and eigenvalues of matrices, the equations of motion and Hamiltonian of a Lagrangian, and number theory and fields for abstract algebra. Results are exact fractions and roots, written back into the note.
+Symbolic Math (in the Edit menu, in Markdown > Math and on a right-click on math) works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, series, limits and residues, solve equations and systems, the inverse, transpose, determinant, rank, row reduced form, kernel, eigenvalues, diagonalization and exponential of matrices, the equations of motion and Hamiltonian of a Lagrangian, and number theory and fields for abstract algebra. Results are exact fractions and roots, written back into the note.
 
 ## Install SymPy first
 
@@ -18,8 +18,7 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 | Definite Integral… | | Asks for the variable and the bounds (as `0`, `\pi` or `\infty`) and writes $\int_a^b \dots\,dx = …$; with no closed form, the value as a decimal after $\approx$ |
 | Series Expansion… | | Asks for the variable and the point, as `0`, `1`, `i` or `\infty`; writes the Taylor or Laurent series there in powers of $z - a$, to the third term that is not zero, with $O(\dots)$ |
 | Solve… | | Solves every equation in the math together; pick the unknowns in the window and press Enter |
-| Eigenvalues and Eigenvectors | | Of the matrix in the math at the cursor |
-| Characteristic Polynomial | | Of the matrix in the math at the cursor |
+| Matrix › Inverse, Transpose, Determinant, Rank, Trace, Reduced Row Echelon Form, Kernel, Image, Eigenvalues and Eigenvectors, Characteristic Polynomial, Diagonalize, Matrix Exponential | | Of the matrix before the cursor, or the one in the math at the cursor (see Matrices below) |
 | Equations of Motion from L… | | Lagrange's equations, solved for the accelerations $\ddot q$ |
 | Hamiltonian from L… | | The momenta $p_q$, the Hamiltonian $H$ and Hamilton's equations |
 | Minimal Polynomial | | Of an algebraic number written out, as $\sqrt{2} + \sqrt{3}$, over $\mathbb{Q}$ |
@@ -63,7 +62,23 @@ Permutations compose right to left, as functions do: $\sigma\tau$ is $\tau$ firs
 
 ## Matrices
 
-Matrices written with `pmatrix` or `bmatrix` can be multiplied, inverted ($A^{-1}$) and transposed ($A^T$); `vmatrix` or `\det` gives the determinant.
+Matrices written with `pmatrix` or `bmatrix` are worked out as they are written: multiplied, added, raised to powers, inverted ($A^{-1}$), transposed (`A^T`, `A^\top`, `A^{\mathsf{T}}`) and conjugate-transposed (`A^\dagger`, `A^*`); `vmatrix` or `\det` gives the determinant, `\operatorname{tr}` the trace and `\operatorname{rank}` the rank. A number added to a matrix is written $c I$, as in $A - \lambda I$.
+
+**Named matrices.** Once $A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$ is written, $A$ is that matrix in what comes after it: after a comma in the same formula, or in later math (as Values to use under Settings > Math says). So Simplify after `A^{-1} =` gives $\frac{1}{3}\begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix}$, and `A^T B`, `\det A`, or `C` after `C = AB` are worked out as matrices too. A name is one letter, with a subscript or not, or `\mathbf{A}`.
+
+**The commands under Symbolic Math › Matrix** work on the matrix before the cursor (one written out, one named, or an expression that gives a matrix, as `A^T A`) and write the answer after it, as `,\quad A^{-1} = …`. When what is before the cursor is not a matrix, they take the matrix written in the math at the cursor and write after the formula.
+
+| Command | Writes |
+| --- | --- |
+| Inverse | $A^{-1} = \frac{1}{3}\begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix}$, with the common denominator taken out; says so when the determinant is 0 |
+| Transpose | $A^{T} = …$ |
+| Determinant | $\det A = 3$; a matrix with no name is written as a `vmatrix` |
+| Rank, Trace | $\operatorname{rank}(A) = 2$, $\operatorname{tr} A = 4$ |
+| Reduced Row Echelon Form | $\operatorname{rref}(A) = …$ |
+| Kernel (Null Space), Image (Column Space) | $\ker A = \operatorname{span}\left\{…\right\}$, $\operatorname{im} A = \operatorname{span}\left\{…\right\}$, with whole numbers in the vectors where they can be; $\left\{\mathbf{0}\right\}$ when only the zero vector is in it |
+| Eigenvalues and Eigenvectors, Characteristic Polynomial | After the formula, as $\det(\lambda I - A) = (\lambda - 3)(\lambda - 1)$ |
+| Diagonalize | $A = PDP^{-1}$ with $P$ and $D$ (eigenvalues smallest first); the Jordan form $A = PJP^{-1}$ when it cannot be diagonalized |
+| Matrix Exponential | $e^{tA} = …$, to solve $\mathbf{x}' = A\mathbf{x}$; complex eigenvalues come out as $\cos$ and $\sin$ |
 
 ## Lagrangians
 

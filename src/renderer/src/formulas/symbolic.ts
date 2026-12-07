@@ -2,10 +2,10 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
 import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/symbolicCommands'
-import { scoped } from '../../../shared/check/scope'
+import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { ParseError } from '../../../shared/formulas/expression'
-import { complexAt, complexSymbols, positiveBefore, readPoint } from '../../../shared/symbolic'
-import type { SymbolicRequest } from '../../../shared/symbolic'
+import { complexAt, complexSymbols, matrixNames, positiveBefore, readPoint } from '../../../shared/symbolic'
+import type { MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
@@ -36,7 +36,12 @@ const ALGEBRA_MESSAGES: Record<string, MessageKey> = {
   congruence: 'symbolic.noCongruence',
   mod: 'symbolic.noMod',
   field: 'symbolic.noField',
-  'no-inverse': 'symbolic.noInverse'
+  'no-inverse': 'symbolic.noInverse',
+  singular: 'symbolic.singular',
+  square: 'symbolic.notSquare',
+  shape: 'symbolic.shape',
+  'not-matrix': 'symbolic.noMatrix',
+  'matrix-power': 'symbolic.matrixPower'
 }
 
 /** Where the command was given: the formula, and the cursor in it. */
@@ -148,13 +153,18 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   let target: Target | null = null
   let positive: string[] = []
   let complex = false
+  let names: MatrixNames = new Map()
   editDocument(path, (state) => {
     target = targetOf(state)
     if (target) {
       const scope = getSettings().valueScope
       const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
-      positive = positiveBefore(scoped(mathItems(state), scope), target.math.from, place)
-      complex = complexAt(scoped(mathItems(state), scope), target.math.from, target.whole, place)
+      const items = scoped(mathItems(state), scope)
+      positive = positiveBefore(items, target.math.from, place)
+      complex = complexAt(items, target.math.from, target.whole, place)
+      // The matrices named before, as A of `A = \begin{pmatrix}…`, in the formula too.
+      const ahead = target.selected !== undefined ? target.before.slice(0, target.before.length - target.selected.length) : target.before
+      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), ahead], target.selected === undefined)
     }
     return null
   })
@@ -164,7 +174,8 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     return
   }
   // What is selected is the expression, or the equations, the command works on.
-  const plan: Plan | PlanError = found.selected !== undefined ? planSymbolic(command, found.selected, found.selected) : planSymbolic(command, found.before, found.whole)
+  const plan: Plan | PlanError =
+    found.selected !== undefined ? planSymbolic(command, found.selected, found.selected, names) : planSymbolic(command, found.before, found.whole, names)
   if ('error' in plan) {
     notify(planMessage(plan))
     return

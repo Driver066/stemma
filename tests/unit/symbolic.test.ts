@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
-import { complexAt, complexSymbols, positiveBefore, readPoint, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
+import { complexAt, complexSymbols, matrixNames, positiveBefore, readPoint, readSymbolic, symbolLatex, symbolTree, tidyLatex } from '../../src/shared/symbolic'
 import type { MathItem } from '../../src/shared/check/steps'
 import type { SymbolicAnswer, SymbolicRequest, Tree } from '../../src/shared/symbolic'
 import { planSymbolic } from '../../src/shared/symbolicCommands'
@@ -60,6 +60,9 @@ describe('reading math for SymPy', () => {
     expect(complexAt(items, 20, 'e^{i z}')).toBe(true)
     // i as an index is not the imaginary unit.
     expect(complexAt(items, 40, 'z^2')).toBe(false)
+    // A conjugate written as z^* or a conjugate transpose.
+    expect(complexAt([], 0, 'z^* z')).toBe(true)
+    expect(complexAt([], 0, 'A^\\dagger A')).toBe(true)
   })
 
   it('shows symbols as they are written', () => {
@@ -265,6 +268,100 @@ function sympyPython(): string {
   throw new Error('These tests need a Python with SymPy: python -m pip install sympy')
 }
 
+const A = 'A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}'
+
+describe('named matrices', () => {
+  it('reads the matrices named before, in the formula or earlier math', () => {
+    const names = matrixNames(['x = 2', A, 'B = A^T A, \\quad \\mathbf{M}_1 = 3'])
+    expect([...names.keys()]).toEqual(['A', 'B'])
+    expect(names.get('B')).toMatchObject({ kind: 'multiply' })
+    // A^{-1} is of the matrix, not 1/A.
+    const inverse = readSymbolic('A^{-1}', names)
+    expect(inverse.sides[0]).toMatchObject({ kind: 'power', base: { kind: 'matrix' } })
+    expect(inverse.symbols).toEqual([])
+    expect(readSymbolic('\\det A + \\operatorname{tr}(B) + \\operatorname{rank} A', names).sides[0]).toMatchObject({
+      kind: 'add',
+      left: { kind: 'add', left: { kind: 'det', operand: { kind: 'matrix' } }, right: { kind: 'matrixFn', fn: 'trace' } }
+    })
+    // Transposes and conjugate transposes however they are written.
+    for (const written of ['A^T', 'A^{\\top}', 'A^\\top', 'A^{\\mathsf{T}}', 'A^{\\intercal}']) {
+      expect(readSymbolic(written, names).sides[0]).toMatchObject({ kind: 'power', exponent: { kind: 'symbol', name: 'T' } })
+    }
+    expect(readSymbolic('z^* + A^\\dagger', names).symbols).toEqual(['z'])
+    // Of anything in brackets.
+    expect(readSymbolic('\\det(\\lambda I - A)', names).sides[0]).toMatchObject({ kind: 'det', operand: { kind: 'subtract', right: { kind: 'matrix' } } })
+    expect(readSymbolic('\\det\\left(A B\\right)', names).symbols).toEqual([])
+    expect(readSymbolic('(\\det A)^2', names).sides[0]).toMatchObject({ kind: 'power', base: { kind: 'det' } })
+  })
+
+  it('plans the matrix commands on the matrix before the cursor', () => {
+    const names = matrixNames([A])
+    const inverse = plan('inverse', A)
+    expect(inverse.exprs[0].kind).toBe('matrix')
+    expect(inverse.write({ ok: true, latex: 'X' }, [])).toEqual({ text: ',\\quad A^{-1} = X', where: 'cursor' })
+    expect(textOf((planSymbolic('transpose', 'A', 'A', names) as Plan).write({ ok: true, latex: 'X' }, []))).toBe(',\\quad A^{T} = X')
+    const det = plan('det', '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}')
+    expect(textOf(det.write({ ok: true, latex: 'a d - b c' }, []))).toBe(',\\quad \\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix} = a d - b c')
+    expect(textOf(plan('rank', A).write({ ok: true, latex: '2' }, []))).toBe(',\\quad \\operatorname{rank}(A) = 2')
+    expect(textOf(plan('trace', A).write({ ok: true, latex: '4' }, []))).toBe(',\\quad \\operatorname{tr} A = 4')
+    expect(textOf(plan('nullspace', A).write({ ok: true, vectors: [] }, []))).toBe(',\\quad \\ker A = \\left\\{\\mathbf{0}\\right\\}')
+    expect(textOf(plan('columnspace', A).write({ ok: true, vectors: ['u', 'v'] }, []))).toBe(',\\quad \\operatorname{im} A = \\operatorname{span}\\left\\{u,\\ v\\right\\}')
+    const similar = { p: 'P_0', d: 'J_0', jordan: true }
+    expect(textOf(plan('diagonalize', A).write({ ok: true, similar }, []))).toBe(',\\quad A = PJP^{-1},\\quad P = P_0,\\quad J = J_0')
+    expect(textOf(plan('exp', A).write({ ok: true, latex: 'X' }, []))).toBe(',\\quad e^{tA} = X')
+    // What is not a matrix before the cursor: the matrix of the formula, and the answer after it.
+    expect(planSymbolic('inverse', `${A}, x`, `${A}, x`, names)).toMatchObject({ exprs: [{ kind: 'matrix' }] })
+    expect((planSymbolic('inverse', `${A}, x`, `${A}, x`, names) as Plan).write({ ok: true, latex: 'X' }, [])).toEqual({ text: 'A^{-1} = X', where: 'after' })
+    // After an = the line ends with, that is taken out.
+    expect((planSymbolic('inverse', 'A^T =', 'A^T =', names) as Plan).write({ ok: true, latex: 'X' }, [])).toEqual({
+      text: ',\\quad \\left(A^T\\right)^{-1} = X',
+      where: 'cursor',
+      remove: 1
+    })
+    expect(planSymbolic('inverse', 'x^2', 'x^2', names)).toEqual({ error: 'noMatrix' })
+    // Definite Integral keeps the named matrices.
+    const diagonal = matrixNames(['A = \\begin{pmatrix} x & 0 \\\\ 0 & x \\end{pmatrix}'])
+    expect(planSymbolic('definite', '\\operatorname{tr}(A)', '\\operatorname{tr}(A)', diagonal)).toMatchObject({ exprs: [{ kind: 'matrixFn', operand: { kind: 'matrix' } }] })
+    // Solve keeps them, and leaves out the statement that names one.
+    const solve = planSymbolic('solve', '', `${A}, \\quad x = \\det A`, names) as Plan
+    expect(solve.exprs).toHaveLength(1)
+    expect(solve.choose?.symbols).toEqual(['x'])
+    // A product of matrices written out is written in brackets, not as if it were one.
+    const product = '\\begin{pmatrix} 2 & 0 \\\\ 0 & 2 \\end{pmatrix} \\begin{pmatrix} 3 & 0 \\\\ 0 & 3 \\end{pmatrix}'
+    expect(textOf(plan('inverse', product).write({ ok: true, latex: 'X' }, []))).toBe(`,\\quad \\left(${product}\\right)^{-1} = X`)
+    expect(textOf(plan('det', product).write({ ok: true, latex: '36' }, []))).toBe(`,\\quad \\det\\left(${product}\\right) = 36`)
+    // A^T is a transpose though a matrix is named T.
+    const withT = matrixNames([A, 'T = \\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}'])
+    expect(readSymbolic('A^{\\top} T', withT).sides[0]).toMatchObject({ kind: 'multiply', left: { kind: 'power', exponent: { kind: 'symbol', name: 'T' } }, right: { kind: 'matrix' } })
+    // Named a number after: no longer a matrix; a decomposition keeps it one.
+    expect(matrixNames([A, 'A = 3']).has('A')).toBe(false)
+    expect(matrixNames([A, 'A = PDP^{-1}']).has('A')).toBe(true)
+    // A number made of a matrix names no matrix, so Solve still has x = \\det A.
+    expect(matrixNames([A, 'x = \\det A']).has('x')).toBe(false)
+    const solveDet = planSymbolic('solve', '', 'x = \\det A', matrixNames([A, 'x = \\det A'], true)) as Plan
+    expect(solveDet.exprs).toHaveLength(1)
+    // The statement worked on is not applied to itself: A = 2A doubles the A before it once.
+    expect(matrixNames([A, 'A = 2 A'], true).get('A')).toMatchObject({ kind: 'matrix' })
+    // \\det and \\operatorname{tr} of a named matrix in a cell.
+    expect(readSymbolic('\\begin{pmatrix} \\det A & 0 \\\\ 0 & \\operatorname{tr} A \\end{pmatrix}', names).sides[0]).toMatchObject({
+      kind: 'matrix',
+      rows: [[{ kind: 'det', operand: { kind: 'matrix' } }, { kind: 'number' }], [{ kind: 'number' }, { kind: 'matrixFn', fn: 'trace' }]]
+    })
+    // 2 \\cdot A is a matrix; u \\cdot v of two vectors is not.
+    expect(matrixNames([A, 'B = 2 \\cdot A']).has('B')).toBe(true)
+    expect(planSymbolic('inverse', '2 \\cdot A', '2 \\cdot A', names)).toMatchObject({ exprs: [{ kind: 'multiply' }] })
+    expect(matrixNames([A, 'B = A \\cdot A']).has('B')).toBe(true)
+    expect(planSymbolic('inverse', 'A \\cdot A^{T}', 'A \\cdot A^{T}', names)).toMatchObject({ exprs: [{ kind: 'multiply' }] })
+    const vectors = matrixNames(['u = \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix}, \\quad v = \\begin{pmatrix} 3 \\\\ 4 \\end{pmatrix}', 'c = u \\cdot v'])
+    expect(vectors.has('u')).toBe(true)
+    expect(vectors.has('c')).toBe(false)
+    // Conjugates in the cells of a matrix.
+    expect(readSymbolic('\\begin{pmatrix} z^* & 0 \\\\ 0 & w^{\\dagger} \\end{pmatrix}').symbols).toEqual(['z', 'w'])
+    // Eigenvalues of a named matrix.
+    expect(planSymbolic('eigen', 'A', 'A', names)).toMatchObject({ exprs: [{ kind: 'matrix' }] })
+  })
+})
+
 describe('working out with SymPy', () => {
   afterAll(() => stopSymbolic())
   const settings = { ...DEFAULT_SETTINGS, pythonPath: sympyPython() }
@@ -326,7 +423,7 @@ describe('working out with SymPy', () => {
     const matrix = '\\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}'
     expect(await latex({ op: 'simplify', exprs: [side('\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}')] })).toBe('a d - b c')
     expect(await latex({ op: 'simplify', exprs: [side('\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}^{-1}')] })).toBe(
-      '\\begin{pmatrix}-2 & 1\\\\\\frac{3}{2} & - \\frac{1}{2}\\end{pmatrix}'
+      '\\frac{1}{2} \\begin{pmatrix}-4 & 2\\\\3 & -1\\end{pmatrix}'
     )
     expect(await latex({ op: 'charpoly', exprs: [side(matrix)], vars: [symbolTree('\\lambda')] })).toBe('\\left(\\lambda - 3\\right) \\left(\\lambda - 1\\right)')
     const eigen = await ask({ op: 'eigen', exprs: [side(matrix)] })
@@ -439,6 +536,36 @@ describe('working out with SymPy', () => {
     const driven = await ask({ op: 'lagrange', exprs: [side('\\frac12 m\\dot x^2 - \\frac12 k x^2 + F x\\cos(\\omega t)')], coordinates: coordinates('x') })
     expect(driven.ok && driven.equations?.[0][0]).toBe('\\ddot{x}')
     expect(driven.ok && driven.equations?.[0][1]).toContain('\\omega t')
+  }, 60_000)
+
+  it('works out named matrices and the matrix commands', async () => {
+    const names = matrixNames([A, 'B = \\begin{pmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\end{pmatrix}'])
+    const named = (latex: string) => readSymbolic(latex, names).sides[0]
+    expect(await latex({ op: 'simplify', exprs: [named('A^{-1}')] })).toBe('\\frac{1}{3} \\begin{pmatrix}2 & -1\\\\-1 & 2\\end{pmatrix}')
+    expect(await latex({ op: 'simplify', exprs: [named('A^T B')] })).toBe('\\begin{pmatrix}6 & 9 & 12\\\\9 & 12 & 15\\end{pmatrix}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\det A + \\operatorname{tr} A + \\operatorname{rank}(B)')] })).toBe('9')
+    expect(await latex({ op: 'simplify', exprs: [named('A - 3 I')] })).toBe('\\begin{pmatrix}-1 & 1\\\\1 & -1\\end{pmatrix}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\det(A - \\lambda I)')] })).toBe('\\lambda^{2} - 4 \\lambda + 3')
+    // A function of a power is of the power; a function in a cell of a matrix is worked out.
+    expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{tr} A^{-1}')] })).toBe('\\frac{4}{3}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\operatorname{rank} A^2 + \\operatorname{tr} A^T')] })).toBe('6')
+    expect(await latex({ op: 'simplify', exprs: [named('\\begin{pmatrix} \\det(A) & 0 \\\\ 0 & 1 \\end{pmatrix}')] })).toBe('\\begin{pmatrix}3 & 0\\\\0 & 1\\end{pmatrix}')
+    expect(await latex({ op: 'simplify', exprs: [named('\\det(A - 0 I)')] })).toBe('3')
+    expect(await ask({ op: 'simplify', exprs: [named('A + 2')] })).toMatchObject({ ok: false, unsupported: 'shape' })
+    expect(await ask({ op: 'simplify', exprs: [named('B A')] })).toMatchObject({ ok: false, unsupported: 'shape' })
+    const general = side('\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}')
+    expect(await latex({ op: 'inverse', exprs: [general] })).toBe('\\frac{1}{a d - b c} \\begin{pmatrix}d & - b\\\\- c & a\\end{pmatrix}')
+    expect(await ask({ op: 'inverse', exprs: [side('\\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}')] })).toMatchObject({ ok: false, unsupported: 'singular' })
+    expect(await ask({ op: 'det', exprs: [named('B')] })).toMatchObject({ ok: false, unsupported: 'square' })
+    expect(await latex({ op: 'rref', exprs: [named('B')] })).toBe('\\begin{pmatrix}1 & 0 & -1\\\\0 & 1 & 2\\end{pmatrix}')
+    expect(await ask({ op: 'nullspace', exprs: [named('B')] })).toMatchObject({ vectors: ['\\begin{pmatrix}1\\\\-2\\\\1\\end{pmatrix}'] })
+    expect(await ask({ op: 'columnspace', exprs: [named('B')] })).toMatchObject({ vectors: ['\\begin{pmatrix}1\\\\4\\end{pmatrix}', '\\begin{pmatrix}2\\\\5\\end{pmatrix}'] })
+    expect(await ask({ op: 'diagonalize', exprs: [named('A')] })).toMatchObject({
+      similar: { p: '\\begin{pmatrix}-1 & 1\\\\1 & 1\\end{pmatrix}', d: '\\begin{pmatrix}1 & 0\\\\0 & 3\\end{pmatrix}', jordan: false }
+    })
+    expect(await ask({ op: 'diagonalize', exprs: [side('\\begin{pmatrix} 1 & 1 \\\\ 0 & 1 \\end{pmatrix}')] })).toMatchObject({ similar: { jordan: true } })
+    expect(await latex({ op: 'exp', exprs: [side('\\begin{pmatrix} 0 & -1 \\\\ 1 & 0 \\end{pmatrix}')] })).toBe('\\begin{pmatrix}\\cos t & - \\sin t\\\\\\sin t & \\cos t\\end{pmatrix}')
+    expect(await latex({ op: 'exp', exprs: [named('A')] })).toBe('\\frac{1}{2} \\begin{pmatrix}e^{3 t} + e^{t} & e^{3 t} - e^{t}\\\\e^{3 t} - e^{t} & e^{3 t} + e^{t}\\end{pmatrix}')
   }, 60_000)
 
   it('says what it cannot do', async () => {

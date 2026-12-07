@@ -108,10 +108,17 @@ class Builder:
             return self.symbol(node["name"])
         if kind == "constant":
             return sp.pi if node["name"] == "pi" else sp.E
-        if kind == "add":
-            return self.build(node["left"]) + self.build(node["right"])
-        if kind == "subtract":
-            return self.build(node["left"]) - self.build(node["right"])
+        if kind in ("add", "subtract"):
+            left, right = self.build(node["left"]), self.build(node["right"])
+            if isinstance(left, sp.MatrixBase) != isinstance(right, sp.MatrixBase):
+                # A - \lambda I: I is the identity matrix. A + 2 is not added.
+                if isinstance(left, sp.MatrixBase):
+                    right = self.identity(right, left)
+                else:
+                    left = self.identity(left, right)
+            if isinstance(left, sp.MatrixBase) and left.shape != right.shape:
+                raise Unsupported("shape")
+            return left + right if kind == "add" else left - right
         if kind == "multiply":
             left, right = self.build(node["left"]), self.build(node["right"])
             if isinstance(left, sp.MatrixBase) and isinstance(right, sp.MatrixBase):
@@ -119,6 +126,8 @@ class Builder:
                     return left.dot(right)
                 if node.get("op") == "cross" and left.shape[1] == 1 and right.shape[1] == 1:
                     return left.cross(right)
+                if left.shape[1] != right.shape[0]:
+                    raise Unsupported("shape")
             return left * right
         if kind == "divide":
             right = self.build(node["right"])
@@ -128,9 +137,20 @@ class Builder:
         if kind == "power":
             base = self.build(node["base"])
             exponent = node["exponent"]
+            if exponent["kind"] == "symbol" and exponent["name"] == "\\dagger":
+                # The conjugate transpose of a matrix, the conjugate of a number.
+                return base.H if isinstance(base, sp.MatrixBase) else sp.conjugate(base)
             if isinstance(base, sp.MatrixBase) and exponent["kind"] == "symbol" and exponent["name"] == "T":
                 return base.T
-            return base ** self.build(exponent)
+            power = self.build(exponent)
+            if isinstance(base, sp.MatrixBase):
+                if not base.is_square:
+                    raise Unsupported("square")
+                if not power.is_Integer:
+                    raise Unsupported("matrix-power")
+                if power < 0 and sp.simplify(base.det()) == 0:
+                    raise Unsupported("singular")
+            return base ** power
         if kind == "negate":
             return -self.build(node["operand"])
         if kind == "call":
@@ -177,8 +197,32 @@ class Builder:
             operand = self.build(node["operand"])
             if not isinstance(operand, sp.MatrixBase):
                 raise Unsupported("det")
+            if not operand.is_square:
+                raise Unsupported("square")
             return operand.det()
+        if kind == "matrixFn":
+            operand = self.build(node["operand"])
+            if not isinstance(operand, sp.MatrixBase):
+                raise Unsupported(node["fn"])
+            if node["fn"] == "rank":
+                return sp.Integer(operand.rank(simplify=True))
+            if not operand.is_square:
+                raise Unsupported("square")
+            return operand.trace()
         raise Unsupported(kind)
+
+    def identity(self, value, matrix):
+        # c I beside a square matrix: c times the identity matrix of its size.
+        eye = self.symbols.get("I")
+        if matrix.is_square and value == 0:
+            # 0 I, or (x - x) I, which SymPy makes 0 before it is seen here.
+            return sp.zeros(*matrix.shape)
+        if eye is None or not matrix.is_square or not value.has(eye):
+            raise Unsupported("shape")
+        coefficient = sp.expand(value / eye)
+        if coefficient.has(eye):
+            raise Unsupported("shape")
+        return coefficient * sp.eye(matrix.shape[0])
 
     def modulo(self, of_node, by_node):
         by = self.build(by_node)
@@ -510,6 +554,72 @@ def hamilton(builder, value, request):
         "equations": equations,
     }
 
+MATRIX_OPS = ("inverse", "transpose", "det", "rank", "trace", "rref", "nullspace", "columnspace", "diagonalize", "exp")
+
+def whole_vector(vector):
+    # A vector along the same line with whole numbers in it, as (1, 2) for (1/2, 1), when it has only fractions.
+    if all(cell.is_Rational for cell in vector) and any(cell != 0 for cell in vector):
+        scale = reduce(sp.ilcm, [int(cell.q) for cell in vector], 1)
+        divisor = reduce(sp.igcd, [abs(int(cell * scale)) for cell in vector if cell != 0], 0) or 1
+        return vector * sp.Rational(scale, divisor)
+    return vector
+
+def real_form(value):
+    # e^{(a + bi) t} of a real matrix as e^{at}(cos bt + i sin bt), so that what cancels is gone;
+    # (e^{3t} + e^{t})/2 rather than (e^{2t} + 1)e^{t}/2.
+    value = sp.simplify(sp.expand_complex(value)) if value.has(sp.I) else sp.simplify(value)
+    return sp.together(sp.expand(value))
+
+def matrix_latex(builder, value):
+    """
+    A matrix whose entries are fractions over one denominator with that
+    taken out in front, as a textbook writes an inverse: 1/(ad - bc) times
+    a matrix with no fractions in it.
+    """
+    if builder.decimals or value.rows * value.cols < 2:
+        return builder.latex(value)
+    denominators = [sp.denom(sp.together(cell)) for cell in value if cell != 0]
+    if not denominators:
+        return builder.latex(value)
+    common = sp.factor(reduce(sp.lcm, denominators))
+    if common == 1 or common == -1:
+        return builder.latex(value)
+    inner = (value * common).applyfunc(lambda cell: sp.expand(sp.cancel(cell)))
+    if any(sp.denom(sp.together(cell)) != 1 for cell in inner):
+        return builder.latex(value)
+    return builder.latex(1 / common) + " " + builder.latex(inner)
+
+def matrix_op(builder, value, op):
+    if not isinstance(value, sp.MatrixBase):
+        raise Unsupported("not-matrix")
+    if op in ("inverse", "det", "trace", "diagonalize", "exp") and not value.is_square:
+        raise Unsupported("square")
+    if op == "inverse":
+        if sp.simplify(value.det()) == 0:
+            raise Unsupported("singular")
+        return {"latex": matrix_latex(builder, simplified(value.inv()))}
+    if op == "transpose":
+        return {"latex": builder.latex(value.T)}
+    if op == "det":
+        return {"latex": builder.latex(sp.factor(sp.simplify(value.det())))}
+    if op == "rank":
+        return {"latex": builder.latex(sp.Integer(value.rank(simplify=True)))}
+    if op == "trace":
+        return {"latex": builder.latex(sp.simplify(value.trace()))}
+    if op == "rref":
+        return {"latex": builder.latex(simplified(value.rref(simplify=True)[0]))}
+    if op in ("nullspace", "columnspace"):
+        found = value.nullspace(simplify=True) if op == "nullspace" else value.columnspace(simplify=True)
+        return {"vectors": [builder.latex(whole_vector(simplified(vector))) for vector in found]}
+    if op == "diagonalize":
+        jordan = not value.is_diagonalizable()
+        p, d = value.jordan_form() if jordan else value.diagonalize(sort=True)
+        return {"similar": {"p": builder.latex(simplified(p)), "d": builder.latex(simplified(d)), "jordan": jordan}}
+    if op == "exp":
+        time = builder.symbol("t")
+        return {"latex": matrix_latex(builder, (value * time).exp().applyfunc(real_form))}
+    raise Unsupported(op)
+
 def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
@@ -535,6 +645,8 @@ def handle(request):
         residues = ", ".join(str(r) for r, _ in found)
         return {"latex": builder.latex(variables[0]) + r" \equiv " + residues + r" \pmod{" + str(modulus) + "}"}
     value = builder.build(exprs[0])
+    if op in MATRIX_OPS:
+        return matrix_op(builder, worked(value), op)
     if op == "equal":
         other = builder.build(exprs[1])
         difference = simplified(worked(value) - worked(other))
@@ -587,6 +699,8 @@ def handle(request):
         name, order = galois(value, variables[0])
         return {"latex": name, "order": order}
     if op == "simplify":
+        if isinstance(value, sp.MatrixBase):
+            return {"latex": matrix_latex(builder, simplified(value))}
         return {"latex": builder.latex(simplified(value))}
     if op == "expand":
         if isinstance(value, sp.MatrixBase):

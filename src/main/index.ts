@@ -6,7 +6,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, WorkspaceInfo } from '../shared/api'
-import { languageMenu, MENU_LANGUAGES, runLabels } from '../shared/languageMenu'
+import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator } from '../shared/shortcuts'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
@@ -1075,8 +1075,14 @@ function buildMenu(): Menu {
             { label: t('menu.symbolic.series'), click: () => sendMenuCommand('symbolic-series') },
             { label: t('menu.symbolic.solve'), click: () => sendMenuCommand('symbolic-solve') },
             { type: 'separator' },
-            { label: t('menu.symbolic.eigen'), click: () => sendMenuCommand('symbolic-eigen') },
-            { label: t('menu.symbolic.charpoly'), click: () => sendMenuCommand('symbolic-charpoly') },
+            {
+              label: t('menu.symbolic.matrix'),
+              submenu: MATRIX_MENU.map((name): MenuItemConstructorOptions => {
+                if (name === null) return { type: 'separator' }
+                const entry = symbolicEntry(name)
+                return { label: t(entry.label), click: () => sendMenuCommand(entry.command as MenuCommand) }
+              })
+            },
             { type: 'separator' },
             { label: t('menu.symbolic.lagrange'), click: () => sendMenuCommand('symbolic-lagrange') },
             { label: t('menu.symbolic.hamilton'), click: () => sendMenuCommand('symbolic-hamilton') },
