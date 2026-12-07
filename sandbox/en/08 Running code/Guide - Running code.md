@@ -26,6 +26,8 @@ Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colo
 Python and C++ files are completed as you type:
 
 - Open `greet.py`, add `import math` at the end, press Enter, then type `math.sq`: `sqrt` is suggested, and typing `(` shows its parameters.
+- The highlighted suggestion's signature and documentation show beside the list.
+- A name is found by the starts of its words: in `greet.py`, `pri` finds `print`, and for a function `kinetic_energy`, typing `ke` finds it. The suggestion you picked last after the same letters comes first next time.
 - Resting the mouse on a name shows its documentation.
 - With numpy installed, `np.lins` suggests `linspace`.
 

@@ -14,6 +14,7 @@ import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { codeBlockAt } from './codeRun'
+import { rankedSource, rankingSupport, serverResults } from './completionRanking'
 import { notePath } from './notePath'
 import { serverSuggestions } from './languageServer'
 import type { FileKind } from './languages'
@@ -384,8 +385,13 @@ function preferServer(
 ): CompletionSource {
   let late: { view: EditorView; from: number; before: string; result: CompletionResult } | null = null
   // Among names that match as well, the ones a beginner writes most come first.
-  const ranked = (result: CompletionResult): CompletionResult =>
-    common ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) } : result
+  const ranked = (result: CompletionResult): CompletionResult => {
+    const marked = common
+      ? { ...result, options: result.options.map((option) => (common.has(option.label) ? { ...option, boost: 1 } : option)) }
+      : result
+    serverResults.add(marked)
+    return marked
+  }
 
   return async (context) => settled(context, await choose(context))
 
@@ -481,8 +487,13 @@ const tabAccepts = Prec.highest(
   keymap.of([{ key: 'Tab', run: (view) => completionStatus(view.state) === 'active' && acceptCompletion(view) }])
 )
 
-// Only names that start with what was typed, so that `pri` does not offer `PermissionError`.
-const UI = { icons: false, maxRenderedOptions: 60, filterStrict: true }
+// The sources below are matched and ordered by completionRanking, which also keeps what was picked.
+const UI = { icons: false, maxRenderedOptions: 60 }
+/** In code, each suggestion shows what kind of name it is, as a function or a module, as in VS Code. */
+const CODE_UI = { ...UI, icons: true }
+
+/** The language of the code block at the cursor of a note, for what is remembered of picks there. */
+const noteCodeScope = (context: CompletionContext): string => codeBlockAt(context.state, context.pos)?.language ?? 'code'
 
 /**
  * The completion for a kind of file; nothing for plain text. In Python and
@@ -492,15 +503,23 @@ const UI = { icons: false, maxRenderedOptions: 60, filterStrict: true }
 export function completion(kind: FileKind): Extension {
   switch (kind) {
     case 'markdown':
-      return [autocompletion(UI), sources(noteMathCompletion), sources(noteCodeCompletion)]
+      return [
+        autocompletion(UI),
+        sources(rankedSource(noteMathCompletion, 'latex')),
+        sources(rankedSource(noteCodeCompletion, noteCodeScope)),
+        rankingSupport()
+      ]
     case 'latex':
-      return [autocompletion(UI), sources(latexFileCompletion), templateStops]
+      return [autocompletion(UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
     case 'python':
-      return [autocompletion({ ...UI, override: [preferServer(pythonLocal)] }), tabAccepts]
+      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':
-      return [autocompletion({ ...UI, override: [preferServer(cppLocal, inDirective, C_AND_CPP_COMMON)] }), tabAccepts]
+      return [
+        autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
+        tabAccepts,
+        rankingSupport(true)
+      ]
     case 'text':
       return []
   }
 }
-
