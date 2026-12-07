@@ -68,6 +68,13 @@ function set(next: CalculatorState): void {
   for (const listener of listeners) listener()
 }
 
+// The scratchpad is the same in every window: a calculation made in another shows here too.
+window.addEventListener('storage', (event) => {
+  if (event.key !== KEY && event.key !== null) return
+  state = load()
+  for (const listener of listeners) listener()
+})
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

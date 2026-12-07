@@ -671,7 +671,11 @@ function registerIpc(): void {
 
   const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
   ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
-  ipcMain.handle(IPC.draftsWrite, (_event, id: unknown, text: unknown) => drafts.write(id, text))
+  ipcMain.handle(IPC.draftsWrite, async (event, id: unknown, text: unknown) => {
+    await drafts.write(id, text)
+    // Every window shares the scratchpad, so the others take the change too.
+    for (const state of windows.values()) if (state.page !== event.sender.id) sendTo(state, IPC.draftsChanged, id, text)
+  })
   ipcMain.handle(IPC.draftsSaveAs, (event, name: unknown, content: unknown) =>
     localized(() =>
       saveDraftAs({

@@ -274,6 +274,7 @@ const api: StemmaApi = {
   drafts: {
     read: (id) => ipcRenderer.invoke(IPC.draftsRead, id),
     write: (id, text) => ipcRenderer.invoke(IPC.draftsWrite, id, text),
+    onChange: (listener) => listen<[string, string]>(IPC.draftsChanged, listener),
     saveAs: (name, content) => ipcRenderer.invoke(IPC.draftsSaveAs, name, content)
   },
   pdf: {

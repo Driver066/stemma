@@ -479,6 +479,8 @@ export interface StemmaApi {
     read(id: string): Promise<string | null>
     /** Keeps a draft, so that it outlives a quit or a crash; empty text forgets it. */
     write(id: string, text: string): Promise<void>
+    /** Calls `listener` when another window keeps a draft, which every window shares. */
+    onChange(listener: (id: string, text: string) => void): () => void
     /**
      * Asks where to save a draft as a file named `name` by default, in the
      * open folder, and writes it. Resolves to where it went, or null if the
@@ -570,6 +572,7 @@ export const IPC = {
   draftsRead: 'drafts:read',
   draftsWrite: 'drafts:write',
   draftsSaveAs: 'drafts:save-as',
+  draftsChanged: 'drafts:changed',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
   locale: 'app:locale',

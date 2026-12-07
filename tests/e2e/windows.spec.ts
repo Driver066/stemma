@@ -154,3 +154,29 @@ test('opens a new window from the File menu, with its shortcut', async () => {
   await expect(window.locator('.welcome')).toBeVisible()
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2)
 })
+
+test('shares the scratchpad between windows, as they change', async () => {
+  const physics = await makeFolder('physics', { 'waves.md': '# Waves\n' })
+  const second = await newWindow()
+  await pickNext(physics)
+  await second.getByRole('button', { name: 'Open Folder…' }).click()
+  await expect(second.getByRole('treeitem', { name: 'waves.md', exact: true })).toBeVisible()
+
+  // Each window shows the calculator; the menu would send this to the window in front.
+  const showCalculator = async (target: Page): Promise<void> => {
+    const id = await target.evaluate(() => window.stemma.pageId)
+    await app.evaluate(({ webContents }, page) => webContents.fromId(page)?.send('menu:command', 'show-draft-calculator'), id)
+  }
+  await showCalculator(second)
+  await showCalculator(page)
+  const input = page.locator('.drafts .calc-input')
+  await expect(input).toBeFocused()
+  await page.keyboard.type('6*7')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.drafts .calc-entry')).toHaveCount(1)
+
+  // The other window, open all along, shows the calculation too, to go on from.
+  const entries = second.locator('.drafts .calc-entry')
+  await expect(entries).toHaveCount(1)
+  await expect(entries.first().locator('.calc-entry-value')).toContainText('42')
+})
