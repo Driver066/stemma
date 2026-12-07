@@ -275,3 +275,33 @@ describe('cases the second review found', () => {
     expect(equationLatex(calculate('Ans^2', { ...context(), ans: root }))).toBe('1.414213562^{2} \\approx 2')
   })
 })
+
+describe('cases the third review found', () => {
+  it('knows only its own functions', () => {
+    expect(failure('toString(1)')).toBe('unknown toString')
+    expect(failure('constructor(1)')).toBe('unknown constructor')
+  })
+
+  it('gives up on a long name it cannot split, quickly', () => {
+    const start = Date.now()
+    expect(failure(`${'x'.repeat(60)}z`, context('deg', { x: 1, xx: 2 }))).toMatch(/^unknown/)
+    expect(Date.now() - start).toBeLessThan(200)
+    expect(value('xxx', context('deg', { x: 2, xx: 3 }))).toBe(6)
+  })
+
+  it('works out the lcm of large numbers', () => {
+    expect(value('lcm(1e160, 1e160)')).toBe(1e160)
+    expect(value('lcm(4, 6)')).toBe(12)
+  })
+
+  it('marks a whole angle in degrees, not only a number', () => {
+    expect(calculate('sin(30+60)', context()).latex).toBe('\\sin\\left(\\left(30 + 60\\right)^\\circ\\right)')
+    expect(calculate('sin(x)', context('deg', { x: 30 })).latex).toBe('\\sin\\left(x^\\circ\\right)')
+    expect(calculate('sin(30°)', context()).latex).toBe('\\sin\\left(30^\\circ\\right)')
+    expect(calculate('sin(x)', context('rad', { x: 1 })).latex).toBe('\\sin\\left(x\\right)')
+  })
+
+  it('keeps a sign before a fraction', () => {
+    expect(calculate('2(3/4)', context()).latex).toBe('2 \\cdot \\frac{3}{4}')
+  })
+})

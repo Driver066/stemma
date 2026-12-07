@@ -156,8 +156,9 @@ export function constantNamed(name: string): Constant | undefined {
 }
 
 function functionNamed(name: string): string | undefined {
-  if (name in FUNCTIONS) return name
-  return FUNCTION_ALIASES[name]
+  // Own names only: `toString` is no function of the calculator.
+  if (Object.hasOwn(FUNCTIONS, name)) return name
+  return Object.hasOwn(FUNCTION_ALIASES, name) ? FUNCTION_ALIASES[name] : undefined
 }
 
 const ANS = 'Ans'
@@ -290,16 +291,21 @@ interface Names {
  * A name that is no function or value, read as several written together,
  * as `πr` or `xy`, if it can be; the longest known one first.
  */
-function splitName(text: string, names: Names): string[] | null {
-  if (text === '') return []
-  for (let end = text.length; end > 0; end--) {
-    const head = text.slice(0, end)
+function splitName(text: string, names: Names, tried = new Map<number, string[] | null>(), from = 0): string[] | null {
+  if (from === text.length) return []
+  // Each place is tried once, so that a long name that cannot be split fails quickly.
+  const known = tried.get(from)
+  if (known !== undefined) return known
+  let found: string[] | null = null
+  for (let end = text.length; end > from && !found; end--) {
+    const head = text.slice(from, end)
     if (names.isFunction(head) || names.isValue(head)) {
-      const rest = splitName(text.slice(end), names)
-      if (rest) return [head, ...rest]
+      const rest = splitName(text, names, tried, end)
+      if (rest) found = [head, ...rest]
     }
   }
-  return null
+  tried.set(from, found)
+  return found
 }
 
 function describe(token: Token | undefined): string {
@@ -770,7 +776,7 @@ class Evaluator {
       case 'gcd':
       case 'lcm':
         wholeArguments(fn, ...args)
-        return args.reduce((a, b) => (fn === 'gcd' ? gcdOf(a, b) : a === 0 || b === 0 ? 0 : Math.abs(a * b) / gcdOf(a, b)))
+        return args.reduce((a, b) => (fn === 'gcd' ? gcdOf(a, b) : a === 0 || b === 0 ? 0 : Math.abs((a / gcdOf(a, b)) * b)))
       case 'max':
         return Math.max(...args)
       case 'min':
@@ -993,6 +999,21 @@ function roundsAns(node: Node, context: Context): boolean {
   return uses(node)
 }
 
+function hasDegrees(node: Node): boolean {
+  switch (node.kind) {
+    case 'postfix':
+      return node.op === '°' || hasDegrees(node.operand)
+    case 'negate':
+      return hasDegrees(node.operand)
+    case 'binary':
+      return hasDegrees(node.left) || hasDegrees(node.right)
+    case 'call':
+      return node.args.some(hasDegrees)
+    default:
+      return false
+  }
+}
+
 function isPlainNumber(node: Node): boolean {
   return node.kind === 'number' || (node.kind === 'negate' && node.operand.kind === 'number')
 }
@@ -1028,10 +1049,12 @@ export function toLatex(node: Node, context: Context): string {
       const [x, y] = args
       const info = FUNCTIONS[node.fn]
       // An angle typed as a number is in degrees when the calculator says so.
-      const angle = (arg: Node, text: string): string =>
-        info?.angle === 'in' && context.angle === 'deg' && isPlainNumber(arg)
-          ? `${text.includes('\\times') ? `\\left(${text}\\right)` : text}^\\circ`
-          : text
+      // An angle is in degrees when the calculator says so: marked, unless it is marked already, as 30° + x is.
+      const angle = (arg: Node, text: string): string => {
+        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg)) return text
+        const atomic = isPlainNumber(arg) ? !text.includes('\\times') : precedence(arg) >= 5
+        return `${atomic ? text : `\\left(${text}\\right)`}^\\circ`
+      }
       switch (node.fn) {
         case 'sqrt':
           return `\\sqrt{${x}}`
@@ -1077,7 +1100,8 @@ export function toLatex(node: Node, context: Context): string {
           // 2 · (3 mod 2) keeps its brackets: 2 · 3 mod 2 is (2 · 3) mod 2.
           const right = brackets(node.right, node.right.kind === 'binary' && node.right.op === 'mod' ? p + 1 : p)
           // Written together only where it reads as a product: 2\pi, not 2 3.
-          const together = node.implicit && !/^[\d.]/.test(right) && !right.startsWith('-')
+          // Not before a fraction either: 2\frac{3}{4} reads as two and three quarters.
+          const together = node.implicit && !/^[\d.]/.test(right) && !right.startsWith('-') && !right.startsWith('\\frac')
           return together ? `${left}${/^[A-Za-z]/.test(right) && /[A-Za-z]$/.test(left) ? ' ' : ''}${right}` : `${left} \\cdot ${right}`
         }
       }
