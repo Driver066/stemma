@@ -484,6 +484,8 @@ const tabAccepts = Prec.highest(
 
 // The sources below are matched and ordered by completionRanking, which also keeps what was picked.
 const UI = { icons: false, maxRenderedOptions: 60 }
+/** In code, each suggestion shows what kind of name it is, as a function or a module, as in VS Code. */
+const CODE_UI = { ...UI, icons: true }
 
 /** The language of the code block at the cursor of a note, for what is remembered of picks there. */
 const noteCodeScope = (context: CompletionContext): string => codeBlockAt(context.state, context.pos)?.language ?? 'code'
@@ -505,10 +507,10 @@ export function completion(kind: FileKind): Extension {
     case 'latex':
       return [autocompletion(UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
     case 'python':
-      return [autocompletion({ ...UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
+      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':
       return [
-        autocompletion({ ...UI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
+        autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
         tabAccepts,
         rankingSupport(true)
       ]

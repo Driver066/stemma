@@ -170,8 +170,13 @@ test('suggests names from libraries and modules through the language server, wit
   await open('lib.py', 'import os\nimport helpers\n\n')
 
   // Names that only the server knows: a module of the folder, and a part of the standard library.
-  await page.keyboard.type('helpers.kin')
+  // A name is found by the starts of its words, as in VS Code.
+  await page.keyboard.type('helpers.ke')
   await serverSuggests('lib.py', /^kinetic_energy/)
+  // What the highlighted name is shows beside the list: its signature and documentation.
+  const info = page.locator('.cm-completionInfo')
+  await expect(info).toContainText('kinetic energy of a moving mass', { timeout: 10000 })
+  await expect(info).toContainText('mass')
   await accept()
   await page.keyboard.type('(')
   // The parameters show while the call is typed.
