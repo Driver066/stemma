@@ -1,9 +1,13 @@
-import type { IDockviewPanelHeaderProps } from 'dockview-react'
+import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
+import type { ContextMenuItem } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
+import { copyPath, notices, renamePath, revealInTree, trashPath } from '../fileOps'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
+import { NameInput } from './FileTree'
 
 /**
  * A tab: file icon, name, and one control that is a dot while the document
@@ -46,6 +50,19 @@ export function EditorTab({
     return () => subscription.dispose()
   }, [api])
 
+  // The name is typed in the tab itself.
+  const [renaming, setRenaming] = useState(false)
+  // A tab can be dragged, which would take the presses meant for the field.
+  useEffect(() => {
+    const tab = root.current?.closest<HTMLElement>('.dv-tab')
+    if (!renaming || !tab) return
+    const draggable = tab.draggable
+    tab.draggable = false
+    return () => {
+      tab.draggable = draggable
+    }
+  }, [renaming])
+
   const status = useDocumentStatus(path)
   const unsaved = status !== undefined && status.saveState !== 'saved'
   // The settings tab is named in the current interface language, not the
@@ -61,9 +78,40 @@ export function EditorTab({
       onAuxClick={(event) => {
         if (event.button === 1) api.close()
       }}
+      onContextMenu={(event: MouseEvent) => {
+        event.preventDefault()
+        event.stopPropagation()
+        void showTabMenu(api, containerApi, path, {
+          // The list of tabs that do not fit closes when it loses the pointer,
+          // so the name is typed in the file tree instead.
+          rename: tabLocation === 'headerOverflow' ? undefined : () => setRenaming(true)
+        })
+      }}
     >
       {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : <GearIcon />}
-      <span className="editor-tab-name">{name}</span>
+      {renaming && path !== null ? (
+        <span
+          className="editor-tab-rename"
+          style={{ width: `${Math.max(8, name.length + 2)}ch` }}
+          // Pressing in the field neither starts a drag nor switches tabs.
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <NameInput
+            initial={name}
+            onCommit={async (value) => {
+              const error = await renamePath(path, value)
+              if (error === null) setRenaming(false)
+              else notices.publish(error)
+              return error
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        </span>
+      ) : (
+        <span className="editor-tab-name">{name}</span>
+      )}
       <button
         type="button"
         className="editor-tab-close"
@@ -84,6 +132,95 @@ export function EditorTab({
       </button>
     </div>
   )
+}
+
+/**
+ * The menu of a tab: closing it and its neighbours, splitting, and for a
+ * file what the file tree offers for it too.
+ */
+async function showTabMenu(
+  api: DockviewPanelApi,
+  containerApi: DockviewApi,
+  path: string | null,
+  actions: { rename?: () => void }
+): Promise<void> {
+  const panel = containerApi.getPanel(api.id)
+  if (!panel) return
+  const siblings = panel.group.panels
+  const index = siblings.indexOf(panel)
+  const items: ContextMenuItem[] = [
+    { id: 'close', label: t('tabMenu.close') },
+    { id: 'close-others', label: t('tabMenu.closeOthers'), enabled: siblings.length > 1 },
+    { id: 'close-right', label: t('tabMenu.closeRight'), enabled: index < siblings.length - 1 },
+    { id: 'close-all', label: t('tabMenu.closeAll') },
+    { type: 'separator' },
+    { id: 'split-right', label: t('tabMenu.splitRight'), enabled: siblings.length > 1 }
+  ]
+  if (path !== null) {
+    items.push(
+      { type: 'separator' },
+      { id: 'rename', label: t('tabMenu.rename') },
+      { id: 'show-in-tree', label: t('tabMenu.showInTree') },
+      { id: 'reveal', label: t(window.stemma.platform === 'darwin' ? 'tree.revealMac' : 'tree.reveal') },
+      { type: 'separator' },
+      { id: 'copy-path', label: t('tree.copyPath') },
+      { id: 'copy-relative-path', label: t('tree.copyRelativePath') },
+      { type: 'separator' },
+      { id: 'trash', label: t('tree.trash') }
+    )
+  }
+  const url = (panel.params as { url?: unknown } | undefined)?.url
+  if (typeof url === 'string' && url !== '') {
+    items.push({ type: 'separator' }, { id: 'copy-address', label: t('tabMenu.copyAddress') })
+  }
+
+  const choice = await window.stemma.showContextMenu(items)
+  // Closing goes through each tab's own close, as its close button does.
+  const close = (panels: typeof siblings): void => {
+    for (const other of [...panels]) other.api.close()
+  }
+  switch (choice) {
+    case 'close':
+      api.close()
+      break
+    case 'close-others':
+      close(siblings.filter((other) => other !== panel))
+      break
+    case 'close-right':
+      close(siblings.slice(index + 1))
+      break
+    case 'close-all':
+      close(siblings)
+      break
+    case 'split-right':
+      api.moveTo({ group: panel.group, position: 'right' })
+      break
+    case 'copy-address':
+      if (typeof url === 'string') void navigator.clipboard.writeText(url)
+      break
+  }
+  if (path === null) return
+  switch (choice) {
+    case 'rename':
+      if (actions.rename) actions.rename()
+      else revealInTree(path, 'file', true)
+      break
+    case 'show-in-tree':
+      revealInTree(path, 'file')
+      break
+    case 'reveal':
+      void window.stemma.fs.reveal(path)
+      break
+    case 'copy-path':
+      copyPath(path, true)
+      break
+    case 'copy-relative-path':
+      copyPath(path, false)
+      break
+    case 'trash':
+      void trashPath(path)
+      break
+  }
 }
 
 /**

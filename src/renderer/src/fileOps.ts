@@ -1,5 +1,5 @@
 import type { EntryKind } from '../../shared/api'
-import { baseName } from '../../shared/paths'
+import { baseName, isValidName, joinPath, parentDir } from '../../shared/paths'
 import type { RevealTarget } from './editor/registry'
 import {
   discardDocumentsUnder,
@@ -124,6 +124,58 @@ export async function movePath(from: string, to: string): Promise<string | null>
     )
   }
   return null
+}
+
+/**
+ * Gives a file or folder a new name in the same folder, from what was typed.
+ * Resolves to an error message, or null when it is done or nothing changed.
+ */
+export async function renamePath(path: string, typed: string): Promise<string | null> {
+  const name = typed.trim()
+  if (name === '' || name === baseName(path)) return null
+  if (!isValidName(name)) return t('error.invalid-name')
+  return movePath(path, joinPath(parentDir(path), name))
+}
+
+/** A request to show a file or folder in the file tree, and maybe rename it there. */
+export interface TreeReveal {
+  path: string
+  kind: EntryKind
+  /** Opens the name field once it is shown. */
+  rename?: boolean
+}
+
+/** Files and folders to show in the file tree, which the sidebar brings up. */
+export const treeReveals = createChannel<TreeReveal>()
+
+/** Shows a file or folder in the file tree; see `TreeReveal`. */
+export function revealInTree(path: string, kind: EntryKind, rename = false): void {
+  treeReveals.publish({ path, kind, rename })
+}
+
+let workspaceRoot: string | null = null
+
+/** Remembers the absolute path of the open folder, for copying paths. */
+export function setWorkspaceRoot(root: string | null): void {
+  workspaceRoot = root
+}
+
+/**
+ * Copies a workspace path to the clipboard: as it is, relative to the open
+ * folder, or as the system writes the whole path.
+ */
+export function copyPath(path: string, absolute: boolean): void {
+  let text = path
+  if (absolute && workspaceRoot !== null) {
+    const windows = window.stemma.platform === 'win32'
+    const separator = windows ? '\\' : '/'
+    const root = workspaceRoot.replace(/[\\/]+$/, '')
+    text = path === '' ? root : `${root}${separator}${windows ? path.replace(/\//g, '\\') : path}`
+  }
+  void navigator.clipboard.writeText(text).then(
+    () => toasts.publish(t('tree.pathCopied')),
+    (error: unknown) => notices.publish(describeError(error))
+  )
 }
 
 /** Moves a file or folder to the trash after asking, and closes its tabs. */

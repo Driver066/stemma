@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listFiles, matchLines, SEARCH_LIMITS, searchText } from '../../src/main/search'
+import { listFiles, listFolders, matchLines, SEARCH_LIMITS, searchText } from '../../src/main/search'
 
 let base: string
 let root: string
@@ -51,6 +51,19 @@ describe('listFiles', () => {
 
   it('stops when it is cancelled', async () => {
     expect(await listFiles(root, () => true)).toEqual([])
+  })
+})
+
+describe('listFolders', () => {
+  it('lists the folders the tree can show, empty ones too, outer ones first', async () => {
+    await write('notes/physics/forces.md', 'x')
+    await fs.mkdir(path.join(root, 'notes', 'empty'))
+    expect(await listFolders(root)).toEqual(['code', 'notes', 'notes/empty', 'notes/physics'])
+  })
+
+  it('does not follow links to folders', async () => {
+    await fs.symlink(base, path.join(root, 'outside'))
+    expect(await listFolders(root)).not.toContain('outside')
   })
 })
 

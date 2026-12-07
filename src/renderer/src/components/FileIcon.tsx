@@ -487,3 +487,18 @@ export function FileIcon({ name }: { name: string }) {
     </span>
   )
 }
+
+/** A folder, drawn to sit among the file icons, for folders in search results. */
+export function FolderIcon() {
+  return (
+    <span className="file-icon" data-color="yellow" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="16" height="16">
+        <path
+          className="file-icon-tile"
+          d="M1.5 4.3c0-.8.6-1.4 1.4-1.4h3.3l1.5 1.6h5.4c.8 0 1.4.6 1.4 1.4v6.3c0 .8-.6 1.4-1.4 1.4H2.9c-.8 0-1.4-.6-1.4-1.4z"
+        />
+        <path {...line} d="M1.9 6.6h12.2" />
+      </svg>
+    </span>
+  )
+}

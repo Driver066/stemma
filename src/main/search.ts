@@ -59,6 +59,40 @@ export async function listFiles(
   return files
 }
 
+/**
+ * Lists the folders in the workspace, as workspace-relative paths, leaving
+ * out what the file tree leaves out, parents before what is inside them.
+ * Empty folders are listed too, which the list of files cannot show.
+ */
+export async function listFolders(
+  root: string,
+  isCancelled: () => boolean = () => false
+): Promise<string[]> {
+  const folders: string[] = []
+  const pending = ['']
+  while (pending.length > 0 && folders.length < SEARCH_LIMITS.files) {
+    if (isCancelled()) return []
+    const dir = pending.shift() as string
+    let entries: Dirent[]
+    try {
+      entries = await fs.readdir(path.join(root, dir), { withFileTypes: true })
+    } catch {
+      continue // removed or unreadable since it was listed
+    }
+    entries.sort((a, b) => collator.compare(a.name, b.name))
+    const inside: string[] = []
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const relPath = dir === '' ? entry.name : `${dir}/${entry.name}`
+      if (isHiddenPath(relPath)) continue
+      inside.push(relPath)
+    }
+    folders.push(...inside.slice(0, SEARCH_LIMITS.files - folders.length))
+    pending.push(...inside)
+  }
+  return folders
+}
+
 /** The part of a line shown in the results, with the match inside it. */
 function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'previewStart'> {
   const indent = line.length - line.trimStart().length

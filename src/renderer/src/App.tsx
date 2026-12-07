@@ -27,7 +27,8 @@ import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
 import { describeError } from './errors'
-import { bindTabs, notices, toasts } from './fileOps'
+import { bindTabs, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
+import type { TreeReveal } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
 import { followCalloutSettings, loadCalloutKinds } from './editor/calloutSources'
@@ -322,6 +323,26 @@ export function App() {
   }, [matchColor])
   // Set when "New File" is chosen while the sidebar is hidden.
   const [pendingNewFile, setPendingNewFile] = useState(false)
+  // A file or folder to show in the file tree once it is showing.
+  const [pendingReveal, setPendingReveal] = useState<TreeReveal | null>(null)
+
+  useEffect(
+    () =>
+      treeReveals.subscribe((reveal) => {
+        setSidebarVisible(true)
+        showSidebarView('files')
+        setPendingReveal(reveal)
+      }),
+    [showSidebarView]
+  )
+
+  useEffect(() => {
+    if (!pendingReveal || !sidebarVisible || sidebarView !== 'files' || !treeRef.current) return
+    setPendingReveal(null)
+    treeRef.current.reveal(pendingReveal.path, pendingReveal.kind, pendingReveal.rename)
+  }, [pendingReveal, sidebarVisible, sidebarView])
+
+  useEffect(() => setWorkspaceRoot(workspace?.root ?? null), [workspace?.root])
 
   useEffect(() => {
     bindTabs(() => workspaceRef.current)

@@ -5,7 +5,8 @@
 Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
 
 - File names and what files say are searched together: file names first, then the lines that match.
-- Below the box you can keep to one kind: notes, PDFs, pictures or code.
+- Below the box you can keep to one kind: notes, PDFs, pictures or code. These all search files only.
+- The last one, Folders, searches folder names alone (empty folders too). Choosing one opens nothing: the folder is opened and selected in the file sidebar on the left. The box opens searching files again next time. Tab also steps through these.
 - Leave out folders… keeps folders out of search (also Leave out of search under Settings > Editor).
 - Before you type, it lists the files you opened last.
 

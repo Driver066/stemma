@@ -13,13 +13,19 @@ import {
 } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { carriesFiles, importDropped } from '../fileImport'
-import { createPath, diskChanges, movePath, moves, notices, trashPath } from '../fileOps'
+import { copyPath, createPath, diskChanges, movePath, moves, notices, renamePath, trashPath } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 
 export interface FileTreeHandle {
   /** Starts creating a file next to the selected entry. */
   newFile(): void
+  /**
+   * Opens the folders down to a file or folder, selects it and scrolls it
+   * into view. A folder is opened too, to show what is inside. With
+   * `rename`, its name field opens.
+   */
+  reveal(path: string, kind: EntryKind, rename?: boolean): void
 }
 
 interface FileTreeProps {
@@ -50,6 +56,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   const [selected, setSelected] = useState<{ path: string; kind: EntryKind } | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [dropDir, setDropDir] = useState<string | null>(null)
+  // The entry to scroll to and focus once its row is drawn.
+  const [revealing, setRevealing] = useState<string | null>(null)
+  const treeElement = useRef<HTMLElement>(null)
 
   const expandedRef = useRef(expanded)
   expandedRef.current = expanded
@@ -156,7 +165,31 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     setEditing({ mode: 'create', dir, kind })
   }
 
-  useImperativeHandle(ref, () => ({ newFile: () => startCreate(targetDir(), 'file') }))
+  const reveal = (path: string, kind: EntryKind, rename = false): void => {
+    const dirs: string[] = []
+    for (let dir = parentDir(path); dir !== ''; dir = parentDir(dir)) dirs.unshift(dir)
+    if (kind === 'dir' && !rename) dirs.push(path)
+    for (const dir of dirs) expand(dir)
+    setSelected({ path, kind })
+    setRevealing(path)
+    if (rename) setEditing({ mode: 'rename', path, kind })
+  }
+
+  useImperativeHandle(ref, () => ({
+    newFile: () => startCreate(targetDir(), 'file'),
+    reveal
+  }))
+
+  // The row shows up once the folders above it are read.
+  useEffect(() => {
+    if (revealing === null) return
+    const row = treeElement.current?.querySelector<HTMLElement>(`.tree-row[data-path="${CSS.escape(revealing)}"]`)
+    if (!row) return
+    setRevealing(null)
+    row.scrollIntoView({ block: 'nearest' })
+    // The name field, when it opens, takes the keyboard itself.
+    if (editing?.mode !== 'rename' || editing.path !== revealing) row.focus({ preventScroll: true })
+  }, [revealing, listings, editing])
 
   /** Finishes typing a name. Resolves to an error message, or null when done. */
   const commitName = async (value: string): Promise<string | null> => {
@@ -179,12 +212,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       if (editing.kind === 'file') onOpenFile(path)
       return null
     }
-    if (name === baseName(editing.path)) {
-      setEditing(null)
-      return null
-    }
-    if (!isValidName(name)) return t('error.invalid-name')
-    const error = await movePath(editing.path, joinPath(parentDir(editing.path), name))
+    const error = await renamePath(editing.path, name)
     if (error !== null) return error
     setEditing(null)
     return null
@@ -205,7 +233,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         {
           id: 'reveal',
           label: t(window.stemma.platform === 'darwin' ? 'tree.revealMac' : 'tree.reveal')
-        }
+        },
+        { id: 'copy-path', label: t('tree.copyPath') },
+        { id: 'copy-relative-path', label: t('tree.copyRelativePath') }
       )
     }
     const choice = await window.stemma.showContextMenu(items)
@@ -215,6 +245,8 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
     else if (choice === 'trash') void trashPath(entry.path)
     else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)
+    else if (choice === 'copy-path') copyPath(entry.path, true)
+    else if (choice === 'copy-relative-path') copyPath(entry.path, false)
   }
 
   const activate = (entry: DirEntry): void => {
@@ -404,6 +436,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   return (
     <nav
+      ref={treeElement}
       className="file-tree"
       aria-label={t('tree.title')}
       data-drop-target={dropDir === ''}
@@ -495,7 +528,7 @@ interface NameInputProps {
 }
 
 /** The text field for typing a name in place, for a new entry or a rename. */
-function NameInput({ initial, onCommit, onCancel }: NameInputProps) {
+export function NameInput({ initial, onCommit, onCancel }: NameInputProps) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = useRef(false)
