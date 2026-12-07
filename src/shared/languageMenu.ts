@@ -379,6 +379,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     item('export-pdf', t('menu.exportPdf')),
     item('export-tex', t('menu.exportTex')),
     item('export-tex-build', t('menu.exportTexBuild')),
+    item('export-notebook', t('menu.exportNotebook')),
     SEPARATOR,
     {
       kind: 'submenu',

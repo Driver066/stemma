@@ -126,3 +126,9 @@ cases 可以分几行写，也可以套在 `\left\{ … \right.` 里。没有哪
 导出 PDF 时，plot 块印成图，下面列出画的式子、参数的值和取自笔记的值。
 
 导出 LaTeX 时，plot 块可以变成图片（PNG，存在 `.tex` 旁边，叫 `文件名-plot-1.png` 等），也可以转成 TikZ 直接画在 LaTeX 里，数字和字母用文档的字体。在「设置 > LaTeX > 导出方案 > 函数图」里选。
+
+### Mathematica
+
+- 图右上角的 **Mathematica** 把这张图复制成 Wolfram 语言代码，可以直接粘贴到 Mathematica 笔记本里：每一行用 Mathematica 里对应的函数画（`Plot`、`ParametricPlot`、`PolarPlot`、`ContourPlot`、`RegionPlot`、`VectorPlot`、`StreamPlot`、`ComplexPlot`），再用 `Show` 按块里的范围合在一起，颜色和线型照旧。有滑块时外面套一层 `Manipulate`；块里定义的函数写成 `f[x_] := …`，所以 `f'[a]` 就是 Mathematica 的写法；相图的轨迹用 `NDSolve` 解。
+- 「文件 > 导出为 Mathematica 笔记本」把整篇笔记写成旁边的 `.nb`：标题变成节，段落和列表变成文字，每个 plot 块变成一个可以直接运行的输入单元。标成 `wolfram`、`mathematica` 或 `wl` 的代码块也变成输入单元，其他代码按程序显示。公式保留 LaTeX 原样。
+- Mathematica 里没有对应写法的行（比如复函数的网格图）留成注释。
