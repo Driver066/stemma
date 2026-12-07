@@ -162,10 +162,11 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
         consider(trace, x, y, s)
       } else {
         const { s, p } = sampled(trace)
+        // The nearest piece between samples, not the nearest sample: far apart, as when zoomed in, they leave the line between them.
         let index = -1
         let least = Infinity
         for (let i = 0; i < p.length; i++) {
-          const d = Math.hypot(p[i][0] - qx, p[i][1] - qy)
+          const d = i + 1 < p.length ? pieceDistance(p[i], p[i + 1], qx, qy) : Math.hypot(p[i][0] - qx, p[i][1] - qy)
           if (d < least) [least, index] = [d, i]
         }
         if (index < 0 || least > within * 2) continue
@@ -174,7 +175,7 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
           const d = Math.hypot(px(x) - qx, py(y) - qy)
           return finite(d) ? d : Infinity
         }
-        const t = golden(distance, s[Math.max(0, index - 1)], s[Math.min(s.length - 1, index + 1)], false)
+        const t = golden(distance, s[Math.max(0, index - 1)], s[Math.min(s.length - 1, index + 2)], false)
         const [x, y] = trace.at(t)
         consider(trace, x, y, t)
       }
@@ -392,14 +393,7 @@ function meet(
         if (levelDistance(level.F, x, y, sx, sy) < 0.5) out.push([x, y])
       }
       // Touching, as y = 2 does the circle x² + y² = 4: where F is 0 by the numbers at its least along the line.
-      let size = 1
-      for (let i = 0; i <= 8; i++) {
-        const value = Math.abs(h(rest.a + ((rest.b - rest.a) * i) / 8))
-        if (finite(value)) size = Math.max(size, value)
-      }
-      for (const m of [...found.minima, ...found.maxima]) {
-        if (Math.abs(h(m)) <= 1e-9 * size) out.push(rest.at(m))
-      }
+      for (const m of touchingPoints(h, found, rest.a, rest.b)) out.push(rest.at(m))
       return out
     }
     if (rest.kind === 'level') {
@@ -428,10 +422,13 @@ function meet(
       if (along < graphed.a || along > graphed.b) return NaN
       return axis === 'x' ? y - f(x) : x - f(y)
     }
-    for (const r of scan(h, curve.a, curve.b, 1500).roots) {
+    const found = scan(h, curve.a, curve.b, 1500)
+    for (const r of found.roots) {
       const [x, y] = curve.at(r)
       if (Math.abs(h(r)) * (axis === 'x' ? sy : sx) < 0.5) out.push([x, y])
     }
+    // Where the curve only touches the graph, as a parabola its tangent.
+    for (const m of touchingPoints(h, found, curve.a, curve.b)) out.push(curve.at(m))
     return out
   }
   // Two curves: where their pieces cross, then by Newton's method on both parameters.
@@ -508,7 +505,11 @@ export function scan(f: (s: number) => number, a: number, b: number, count: numb
     if (v[i] === 0) {
       if (!flat(i)) roots.push(s[i])
     }
-    else if (finite(v[i]) && finite(v[i + 1]) && v[i] * v[i + 1] < 0) roots.push(bisect(f, s[i], s[i + 1], v[i]))
+    else if (finite(v[i]) && finite(v[i + 1]) && v[i] * v[i + 1] < 0) {
+      const r = bisect(f, s[i], s[i + 1], v[i])
+      // Where f jumps across 0, as a step does, it changes sign without being 0.
+      if (goesThroughZero(f, r, s[i + 1] - s[i], Math.max(Math.abs(v[i]), Math.abs(v[i + 1])))) roots.push(r)
+    }
   }
   if (v[count] === 0 && !flat(count)) roots.push(s[count])
   for (let i = 1; i < count; i++) {
@@ -522,6 +523,37 @@ export function scan(f: (s: number) => number, a: number, b: number, count: numb
     else if (before < 0 && after > 0) minima.push(golden(f, s[i - 1], s[Math.min(count, i + 1)], false))
   }
   return { roots, maxima, minima }
+}
+
+/** Whether f is 0 at r, where it changes sign: it nears 0 as it nears r, which a jump does not. */
+function goesThroughZero(f: (s: number) => number, r: number, width: number, size: number): boolean {
+  const at = f(r)
+  if (at === 0) return true
+  const within = (delta: number): number => Math.max(Math.abs(f(r - delta)), Math.abs(f(r + delta)), Math.abs(at))
+  const wide = within(1e-6 * width)
+  const narrow = within(1e-9 * width)
+  if (!finite(wide) || !finite(narrow)) return false
+  // Down to rounding, or closer to 0 the closer to r.
+  return wide <= 1e-12 * size || narrow <= 0.5 * wide
+}
+
+/** The highest and lowest points of h that are on 0, by the numbers: where it touches 0 without crossing. */
+function touchingPoints(h: (s: number) => number, found: { maxima: number[]; minima: number[] }, a: number, b: number): number[] {
+  let size = 1
+  for (let i = 0; i <= 8; i++) {
+    const value = Math.abs(h(a + ((b - a) * i) / 8))
+    if (finite(value)) size = Math.max(size, value)
+  }
+  return [...found.minima, ...found.maxima].filter((m) => Math.abs(h(m)) <= 1e-9 * size)
+}
+
+/** How far a point is from the piece between two points, in pixels. */
+function pieceDistance(a: [number, number], b: [number, number], qx: number, qy: number): number {
+  if (!finite(a[0]) || !finite(a[1]) || !finite(b[0]) || !finite(b[1])) return Infinity
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  const length = dx * dx + dy * dy
+  const u = length === 0 ? 0 : Math.max(0, Math.min(1, ((qx - a[0]) * dx + (qy - a[1]) * dy) / length))
+  return Math.hypot(a[0] + dx * u - qx, a[1] + dy * u - qy)
 }
 
 function bisect(f: (s: number) => number, a: number, b: number, fa: number): number {

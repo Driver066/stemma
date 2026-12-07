@@ -160,3 +160,30 @@ describe('writing a point into the block', () => {
     expect(point.kind === 'point' && [compile(point.x, spec.functions)(env), compile(point.y, spec.functions)(env)]).toEqual([1.5e-7, -2e21])
   })
 })
+
+describe('marks that only look right on the picture', () => {
+  it('marks no zero where a graph jumps across the axis', () => {
+    const { inspector } = looked('y = 0.001\\sgn(x - 0.123) + 0.0005\nx \\in [-1, 1]\ny \\in [-1, 1]')
+    expect(of(inspector.marks(), 'zero')).toEqual([])
+  })
+
+  it('still finds zeros where a graph rises steeply through the axis', () => {
+    const { inspector } = looked('y = \\sqrt[3]{x - 0.3}\nx \\in [-1, 1]')
+    expect(of(inspector.marks(), 'zero').map((mark) => mark.x)).toEqual([expect.closeTo(0.3, 9)])
+  })
+
+  it('finds where a curve only touches a graph', () => {
+    const { inspector } = looked('y = 0\n(t, (t - 0.123)^2)\nt \\in [-1, 1]')
+    const meets = of(inspector.marks(), 'intersection')
+    expect(meets.map((mark) => [mark.x, mark.y])).toEqual([[expect.closeTo(0.123, 6), expect.closeTo(0, 9)]])
+  })
+
+  it('follows a curve whose samples are far apart on the picture', () => {
+    const { scene, inspector } = looked('(1000t, 0)\nt \\in [0, 1]\nx \\in [-1, 1]\ny \\in [-1, 1]')
+    const { view, width, height } = scene
+    const qx = ((0.3 - view.x0) / (view.x1 - view.x0)) * width
+    const qy = ((view.y1 - 0) / (view.y1 - view.y0)) * height
+    const hit = inspector.near(qx, qy + 2)
+    expect(hit).toMatchObject({ x: expect.closeTo(0.3, 3), y: expect.closeTo(0, 9) })
+  })
+})
