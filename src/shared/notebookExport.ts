@@ -3,7 +3,7 @@ import type { WikiLink } from './links'
 import { noteParser, withoutHidden } from './noteMarkdown'
 import { isPlotFence } from './plot/messages'
 import { readPlot } from './plot/read'
-import { plotWolfram } from './plot/wolfram'
+import { commentText, plotWolfram } from './plot/wolfram'
 
 /**
  * File > Export to Mathematica: a note as a Mathematica notebook (.nb).
@@ -223,7 +223,7 @@ export function noteToNotebook(text: string, context: NotebookContext): string {
   return [
     '(* Content-type: application/vnd.wolfram.mathematica *)',
     '',
-    `${NOTEBOOK_MARK}${wolframString(context.name).slice(1, -1).replace(/\*\)/g, '* )')} *)`,
+    `${NOTEBOOK_MARK}${commentText(wolframString(context.name).slice(1, -1))} *)`,
     '',
     'Notebook[{',
     cells.join(',\n'),

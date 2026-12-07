@@ -128,6 +128,11 @@ function number(value: number): string {
   return text.replace(/e\+?/, '*^')
 }
 
+/** Text put inside a comment: (* and *) in it would open or close one, as Mathematica nests them. */
+export function commentText(text: string): string {
+  return text.replace(/\(\*/g, '( *').replace(/\*\)/g, '* )')
+}
+
 /** What a line of the block cannot be written as, as `\sum`. */
 class Unwritable extends Error {}
 
@@ -213,6 +218,11 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
       const radicand = write(expr.radicand, w, depth + 1)[0]
       if (expr.index.kind === 'number' && expr.index.value === 2) return [`Sqrt[${radicand}]`, ATOM]
       if (!w.complex && expr.index.kind === 'number' && Number.isInteger(expr.index.value) && expr.index.value % 2 === 1) return [`Surd[${radicand}, ${expr.index.value}]`, ATOM]
+      if (!w.complex && expr.index.kind !== 'number') {
+        // An index that is a slider: a real odd root when it is an odd whole number, as the block draws it.
+        const index = write(expr.index, w, depth + 1)[0]
+        return [`If[OddQ[Rationalize[${index}]], Surd[${radicand}, Rationalize[${index}]], ${part(expr.radicand, POWER + 1)}^(1/(${index}))]`, ATOM]
+      }
       return [`${part(expr.radicand, POWER + 1)}^(1/${part(expr.index, TIMES + 1)})`, POWER]
     }
     case 'factorial':
@@ -233,8 +243,14 @@ function write(expr: Expr, w: Writer, depth = 0): [string, number] {
     case 'integral': {
       const { lower, upper, over } = expr
       if (!lower || !upper || over.length !== 1) throw new Unwritable()
-      const variable = write(over[0], w, depth + 1)[0]
-      return [`Integrate[${write(expr.integrand, w, depth + 1)[0]}, {${variable}, ${write(lower, w, depth + 1)[0]}, ${write(upper, w, depth + 1)[0]}}]`, ATOM]
+      if (over[0].kind !== 'symbol') throw new Unwritable()
+      const name = over[0].name
+      // The integral's own variable, under a name of its own when the block gives that name a value: t in
+      // \int_0^x t \, dt is not the slider t. The bounds are outside it.
+      const taken = w.instead.has(name) || w.params?.has(name) || isValue(name, w.spec)
+      const variable = taken ? `${wolframName(name)}$int` : wolframName(name)
+      const inner: Writer = taken ? { ...w, params: new Map([...(w.params ?? []), [name, variable]]) } : w
+      return [`Integrate[${write(expr.integrand, inner, depth + 1)[0]}, {${variable}, ${write(lower, w, depth + 1)[0]}, ${write(upper, w, depth + 1)[0]}}]`, ATOM]
     }
     default:
       throw new Unwritable()
@@ -386,7 +402,9 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   for (const { name, value } of spec.fromNote) top.push(`${wolframName(name)} = ${number(value)};`)
   // Functions that use no slider, defined once; the others are written out where they are used.
   const defined = new Set<string>()
-  const w: Writer = { instead: new Map(), defined, spec, complex: spec.items.some((item) => item.kind === 'complex') }
+  const complex = spec.items.some((item) => item.kind === 'complex')
+  // i is the imaginary unit in a complex block, in the functions defined at the top too, unless it is given a value.
+  const w: Writer = { instead: new Map(complex && !isValue('i', spec) ? [['i', 'I']] : []), defined, spec, complex }
   for (const [name, definition] of spec.functions) {
     if (definition.cases || name.includes(' ') || !/^[A-Za-z\\]/.test(name)) continue
     const used = uses(definition.body, spec)
@@ -414,7 +432,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     try {
       w.instead.set(name, `(${write(expr, w)[0]})`)
     } catch {
-      notes.push(`(* ${name} could not be written. *)`)
+      notes.push(`(* ${commentText(name)} could not be written. *)`)
     }
   }
   for (const name of spec.constants.keys()) resolve(name, new Set())
@@ -515,14 +533,13 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
         }
         case 'complex': {
           if (item.style === 'grid') throw new Unwritable()
-          const inner: Writer = { ...w, instead: new Map([...w.instead, ['i', 'I']]) }
           const variable = wolframName(item.variable)
-          plots.push(`ComplexPlot[Evaluate[${write(item.expr, inner)[0]}], {${variable}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
+          plots.push(`ComplexPlot[Evaluate[${write(item.expr, w)[0]}], {${variable}, ${corner(view.x0, view.y0)}, ${corner(view.x1, view.y1)}}]`)
           break
         }
       }
     } catch {
-      notes.push(`(* Line ${item.line + 1} could not be written: ${item.latex.replace(/\*\)/g, '* )')} *)`)
+      notes.push(`(* Line ${item.line + 1} could not be written: ${commentText(item.latex)} *)`)
     }
   })
 

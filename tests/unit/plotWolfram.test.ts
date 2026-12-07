@@ -153,6 +153,23 @@ describe('what review found', () => {
     expect(wl('E = 1\nE_E = 2\ny = E x + E_E')).toContain('EE*x + EE$2')
   })
 
+  it('takes i as the imaginary unit in functions defined at the top, unless it has a value', () => {
+    expect(wl('f(z) = z + i\nw = f(z)')).toContain('f[z_] := z + I;')
+    const valued = wl('i = 2\nw = i z')
+    expect(valued).toContain('ComplexPlot[Evaluate[i*z]')
+    expect(valued).toContain('{{i, 2}')
+  })
+
+  it('takes a root by a slider as a real odd root when the slider is odd', () => {
+    expect(wl('y = \\sqrt[n]{x}\nn = 3')).toContain('If[OddQ[Rationalize[n]], Surd[x, Rationalize[n]], x^(1/(n))]')
+  })
+
+  it('gives the variable of an integral a name of its own when the block gives it a value', () => {
+    const code = wl('y = \\int_0^x t \\, dt\nt = 2a\na = 1')
+    expect(code).toContain('Integrate[t$int, {t$int, 0, x}]')
+    expect(wl('y = \\int_0^x s^2 \\, ds')).toContain('Integrate[s^2, {s, 0, x}]')
+  })
+
   it('writes a conjugate in a complex function as Conjugate', () => {
     const code = wl('w = \\overline{z}')
     expect(code).toContain('ComplexPlot[Evaluate[Conjugate[z]]')
@@ -162,6 +179,11 @@ describe('what review found', () => {
 })
 
 describe('notes as Mathematica notebooks', () => {
+  it('keeps a comment closed whatever the name of the note', () => {
+    const notebook = noteToNotebook('text\n', { name: 'Notes (* draft', plotValues: () => new Map() })
+    expect(notebook).toContain('Notes ( * draft *)')
+  })
+
   it('escapes strings as a notebook keeps them', () => {
     expect(wolframString('a "b" \\c 作')).toBe('"a \\"b\\" \\\\c \\:4f5c"')
     expect(wolframString('Sin[\\[Theta]]', true)).toBe('"Sin[\\[Theta]]"')
