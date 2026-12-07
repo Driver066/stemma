@@ -537,7 +537,7 @@ function takeColor(line: string): { line: string; color?: string } {
   const group = /^(\s*)\{(\s*\\color\s*\{[^{}]*\}[^]*)\}(\s*)$/.exec(line)
   if (group) {
     const inner = takeColor(group[2])
-    if (inner.color) return { line: ` ${inner.line} `, color: inner.color }
+    if (inner.color) return { line: `${group[1]} ${inner.line} ${group[3]}`, color: inner.color }
   }
   const match = /^(\s*)\\color\s*\{\s*([^{}\s]+)\s*\}/.exec(line)
   if (!match) return { line }
@@ -572,29 +572,67 @@ function readFamily(text: string, functions: ReadonlySet<string>): { name: strin
   return values.length > 0 ? { name: symbolName(match[1]), values } : null
 }
 
+/** The functions of the block an expression calls, and those by cases it uses. */
+function callsIn(expr: Expr): string[] {
+  const found: string[] = []
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (!node || typeof node !== 'object') return
+    const fields = node as Record<string, unknown>
+    if (fields.kind === 'apply' && typeof fields.fn === 'string') found.push(fields.fn)
+    if (fields.kind === 'symbol' && typeof fields.name === 'string') found.push(fields.name)
+    Object.values(fields).forEach(walk)
+  }
+  walk(expr)
+  return found
+}
+
+/** Where a family puts its values: the block's functions and constants, and which member it is. */
+interface FamilyMember {
+  functions: Map<string, PlotFunction>
+  constants: Map<string, Expr>
+  tag: string
+}
+
 /**
  * An expression with `by` in place of each symbol `name`, in functions' arguments and integrals too, but not where
- * an integral binds `name` as its own variable. With `functions`, a function by cases that uses `name` is copied, with
- * `by` in its pieces, under a name of its own that ends in `tag`.
+ * an integral binds `name` as its own variable. With `member`, a function of the block that uses `name`, by cases or
+ * not, is copied with `by` in it, under a name of its own for the member; a derivative by `name` is taken by a
+ * variable of its own, which has the value `by`.
  */
-export function substitute(expr: Expr, name: string, by: Expr, functions?: Map<string, PlotFunction>, tag = ''): Expr {
+export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMember): Expr {
+  const own = (base: string): string => `${base}#${name}=${member?.tag ?? ''}`
+  const at = (each: Expr): Expr => substitute(each, name, by, member)
+  /** Whether a function of the block uses `name`, itself or through the functions it calls. */
+  const uses = (fn: string, seen: Set<string>): boolean => {
+    const source = member?.functions.get(fn)
+    if (!member || !source || seen.has(fn)) return false
+    seen.add(fn)
+    if (!source.cases && source.variable === name) return false
+    const parts = source.cases ? source.cases.flatMap((piece) => [piece.value, ...(piece.when?.sides ?? [])]) : [source.body]
+    return parts.some((part) => symbolsWith(part, member.functions).includes(name) || callsIn(part).some((other) => uses(other, seen)))
+  }
+  /** A copy of a function of the block with `by` in it, when it uses `name`. */
+  const copied = (fn: string): string => {
+    const source = member?.functions.get(fn)
+    if (!member || !source || !uses(fn, new Set())) return fn
+    const copy = own(fn)
+    if (!member.functions.has(copy)) {
+      // Set first, so that a function that calls itself ends.
+      member.functions.set(copy, source)
+      member.functions.set(
+        copy,
+        source.cases
+          ? { ...source, cases: source.cases.map((piece) => ({ value: at(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(at) } })) }
+          : { ...source, body: at(source.body) }
+      )
+    }
+    return copy
+  }
   const walk = (e: Expr): Expr => {
     switch (e.kind) {
-      case 'symbol': {
-        if (e.name === name) return by
-        const cases = functions?.get(e.name)?.cases
-        if (!functions || !cases || !symbolsWith(e, functions).includes(name)) return e
-        const copy = `${e.name}#${name}=${tag}`
-        if (!functions.has(copy)) {
-          const at = (each: Expr): Expr => substitute(each, name, by, functions, tag)
-          const source = functions.get(e.name)!
-          functions.set(copy, {
-            ...source,
-            cases: cases.map((piece) => ({ value: at(piece.value), when: piece.when && { ...piece.when, sides: piece.when.sides.map(at) } }))
-          })
-        }
-        return { ...e, name: copy }
-      }
+      case 'symbol':
+        return e.name === name ? by : { ...e, name: copied(e.name) }
       case 'add':
       case 'subtract':
       case 'divide':
@@ -606,12 +644,18 @@ export function substitute(expr: Expr, name: string, by: Expr, functions?: Map<s
       case 'factorial':
         return { ...e, operand: walk(e.operand) }
       case 'call':
-      case 'apply':
         return { ...e, argument: walk(e.argument) }
+      case 'apply':
+        return { ...e, fn: copied(e.fn), argument: walk(e.argument) }
       case 'root':
         return { ...e, index: walk(e.index), radicand: walk(e.radicand) }
-      case 'derivative':
-        return { ...e, of: walk(e.of) }
+      case 'derivative': {
+        if (!member || e.by.kind !== 'symbol' || e.by.name !== name) return { ...e, of: walk(e.of) }
+        // By the family's own name: taken by a variable that stands for this member's value.
+        const variable: Expr = { kind: 'symbol', name: own(name) }
+        member.constants.set(own(name), by)
+        return { ...e, of: substitute(e.of, name, variable, member), by: variable }
+      }
       case 'integral': {
         const binds = e.over.some((each) => each.kind === 'symbol' && each.name === name)
         return { ...e, integrand: binds ? e.integrand : walk(e.integrand), lower: e.lower && walk(e.lower), upper: e.upper && walk(e.upper) }
@@ -624,8 +668,8 @@ export function substitute(expr: Expr, name: string, by: Expr, functions?: Map<s
 }
 
 /** An item with `by` for `name` in all its math: the `tag`-th of a family. */
-function substituteItem(item: Item, name: string, by: Expr, functions: Map<string, PlotFunction>, tag: string): Item {
-  const at = (e: Expr): Expr => substitute(e, name, by, functions, tag)
+function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember): Item {
+  const at = (e: Expr): Expr => substitute(e, name, by, member)
   const restrict = (range: Range | undefined): Range | undefined => range && { ...range, from: at(range.from), to: at(range.to) }
   switch (item.kind) {
     case 'graph':
@@ -1064,7 +1108,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     // The legend shows what is drawn, not how: without `\text{dashed}` and the like.
     const latex = options.reduce((text, option) => text.replace(new RegExp(`\\s*,\\s*(?:\\\\[,;:!]|\\\\quad|\\\\qquad|~|\\s)*${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), ''), item.latex).trim()
     const styled = style ? { ...item, latex, look: style } : item
-    return family ? family.values.map((value, k) => substituteItem(styled, family.name, value, spec.functions, `${item.line}.${k}`)) : [styled]
+    return family ? family.values.map((value, k) => substituteItem(styled, family.name, value, { functions: spec.functions, constants: spec.constants, tag: `${item.line}.${k}` })) : [styled]
   })
   // A point whose coordinates are sliders can be dragged.
   const sliders = new Set(spec.params.map((param) => param.name))

@@ -486,7 +486,9 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     if (!finite(a) || !finite(b) || a === b) continue
     // Between the graph and the axis, as a polygon closed along the axis; broken where the graph has no value.
     const [from, to] = a < b ? [a, b] : [b, a]
-    const count = 400
+    // Only what shows, about a sample to a pixel: an interval much wider than the picture would leave it between two.
+    const [first, last] = [Math.max(from, view.x0), Math.min(to, view.x1)]
+    const count = Math.max(2, Math.ceil(width))
     const parts: string[] = []
     let piece: string[] = []
     const close = (): void => {
@@ -494,8 +496,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       piece = []
     }
     const own: Env = { ...env }
-    for (let i = 0; i <= count; i++) {
-      const x = from + ((to - from) * i) / count
+    for (let i = 0; first < last && i <= count; i++) {
+      const x = first + ((last - first) * i) / count
       own[area.item.variable] = x
       const y = area.fx(own)
       if (!finite(y)) {
@@ -513,8 +515,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       own[area.item.variable] = x
       return [px(x), py(area.fx(own))]
     }
-    const [lo, hi] = [Math.max(from, view.x0), Math.min(to, view.x1)]
-    if (lo < hi) shapes.push({ kind: 'path', d: trace(along, lo, hi, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })
+    if (first < last) shapes.push({ kind: 'path', d: trace(along, first, last, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })
   }
   for (const entry of compiled) {
     const { item, color, index } = entry

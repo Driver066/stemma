@@ -138,4 +138,34 @@ describe('what review found', () => {
     expect(one).toBeCloseTo(5.5)
     expect(two).toBeCloseTo(6.5)
   })
+
+  it('puts the value of a family into the functions of the block it calls', () => {
+    expect(graphAt('f(x) = a x\na = 1\ny = f(x), \\quad a \\in \\{1, 2\\}', 3).slice(-2)).toEqual([3, 6])
+    expect(graphAt('g(x) = a x\nf(x) = g(x) + 1\na = 1\ny = f(x), \\quad a \\in \\{1, 2\\}', 3).slice(-2)).toEqual([4, 7])
+    // Its own variable stays its own.
+    expect(graphAt('f(a) = a^2\na = 1\ny = f(x) + a, \\quad a \\in \\{1, 2\\}', 3).slice(-2)).toEqual([10, 11])
+  })
+
+  it('takes a derivative by the name of a family at each value', () => {
+    const [one, two] = graphAt('a = 1\ny = \\frac{d}{da} a^2, \\quad a \\in \\{1, 2\\}', 0)
+    expect(one).toBeCloseTo(2)
+    expect(two).toBeCloseTo(4)
+  })
+
+  it('shades an area much wider than the picture along the graph', () => {
+    const scene = buildScene(readPlot('\\int_0^{10000} x^2 \\, dx\nx \\in [0, 1]\ny \\in [0, 1]'))
+    const fill = scene.shapes.find((shape) => shape.kind === 'fill')
+    const points = [...(fill?.kind === 'fill' ? fill.d : '').matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])])
+    // Up to y = 1 at the right edge, the top of the picture; and the corners it draws to are in the picture.
+    const right = points.filter(([x, y]) => x > scene.width - 2 && x < scene.width + 1 && y < scene.height - 1).map(([, y]) => y)
+    expect(Math.min(...right)).toBeLessThan(scene.height * 0.05)
+  })
+
+  it('keeps where a slider’s value is in a line indented in a color group', () => {
+    const source = '  {\\color{red} a = 1}\ny = a x'
+    const spec = readPlot(source)
+    expect(spec.problems).toEqual([])
+    const [param] = spec.params
+    expect(source.split('\n')[param.line].slice(param.valueFrom, param.valueTo)).toBe('1')
+  })
 })

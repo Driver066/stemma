@@ -524,7 +524,8 @@ class PlotWidget extends WidgetType {
   private notes(view: EditorView, spec: PlotSpec, scene: Scene): HTMLElement | null {
     const box = document.createElement('div')
     box.className = 'cm-plot-notes'
-    if (spec.items.length > 1) {
+    // One line is its own legend, but an area's value shows only there.
+    if (spec.items.length > 1 || spec.items.some((item) => item.kind === 'area')) {
       const legend = document.createElement('div')
       legend.className = 'cm-plot-legend'
       for (const entry of scene.legend) {
