@@ -42,4 +42,6 @@ Under Settings > Math you can:
 - import them from Obsidian LaTeX Suite's `data.json`, with its switches for fractions, brackets that grow and so on;
 - turn the built-in snippets off and use only yours.
 
+Importing a `data.json` also turns the built-in snippets off, so from then on your own snippets decide what you get. If yours have `([a-zA-Z])vec` commented out, for example, `xvec` gives `x\vec{}`, as it does in Obsidian. For `\vec{x}`, uncomment that line, or turn on Use the snippets that come with Stemma.
+
 The Keyboard shortcuts page of the settings lists the keys for moving between the cells of a matrix, starting a new row and leaving an environment.

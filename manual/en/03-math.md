@@ -50,6 +50,8 @@ Under Settings > Math you can:
 - turn off Use the snippets that come with Stemma, to use only your own;
 - turn off Use math snippets, to expand none.
 
+Importing a `data.json` also turns the built-in snippets off, so from then on your own snippets decide what you get. If yours have `([a-zA-Z])vec` commented out, for example, `xvec` gives `x\vec{}`, as it does in Obsidian. For `\vec{x}`, uncomment that line, or turn on Use the snippets that come with Stemma.
+
 ## Definitions in math
 
 `:=` means a definition. It shows as ≔, also in exported PDF and LaTeX, and [Checking working](08-checking.md) reads it.

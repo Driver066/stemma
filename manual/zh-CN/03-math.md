@@ -50,6 +50,8 @@ Snippet 是边打字边展开的缩写，用法和 Obsidian 的 LaTeX Suite 插�
 - 关掉「同时使用内置 snippet」，只用自己的；
 - 关掉「启用公式 snippet」，完全不展开。
 
+导入 `data.json` 时会顺带关掉内置 snippet，之后打出来是什么以你自己的为准。比如你的 snippet 里把 `([a-zA-Z])vec` 注释掉了，`xvec` 就会和在 Obsidian 里一样变成 `x\vec{}`；想要 `\vec{x}`，把那一行取消注释，或者打开「同时使用内置 snippet」。
+
 ## 公式里的定义
 
 `:=` 表示定义，显示成 ≔，导出 PDF 和 LaTeX 时也一样。它在[核对推导](08-checking.md)里也有用。

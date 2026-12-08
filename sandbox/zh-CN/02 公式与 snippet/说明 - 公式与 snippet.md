@@ -42,4 +42,6 @@ Snippet 是边打字边展开的缩写。在 [[snippet 练习]] 的空白处按�
 - 从 Obsidian LaTeX Suite 的 `data.json` 导入，连它的开关（自动分式、自动放大括号等）一起带过来；
 - 关掉内置的 snippet，只用自己的。
 
+导入 `data.json` 时会顺带关掉内置 snippet，之后打出来是什么以你自己的为准。比如你的 snippet 里把 `([a-zA-Z])vec` 注释掉了，`xvec` 就会和在 Obsidian 里一样变成 `x\vec{}`；想要 `\vec{x}`，把那一行取消注释，或者打开「同时使用内置 snippet」。
+
 设置里的「快捷键」一页列出了矩阵里换格、换行、跳出环境等按键。

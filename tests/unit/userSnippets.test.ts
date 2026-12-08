@@ -6,6 +6,7 @@ import { loadSnippets, parseVariables } from '../../src/main/snippetRuntime'
 import { openSnippetStore, readImport } from '../../src/main/userSnippets'
 import { builtInsBeside, toDefinitions } from '../../src/renderer/src/editor/snippets/userDefinitions'
 import { compileSnippets, findSnippet, findVisualSnippet } from '../../src/renderer/src/editor/snippets/snippet'
+import { DEFAULT_SNIPPETS } from '../../src/renderer/src/editor/snippets/defaults'
 import { EditorState } from '@codemirror/state'
 
 const LATEX_SUITE = String.raw`[
@@ -194,6 +195,29 @@ describe('user snippets in the editor', () => {
     expect(
       findSnippet(snippets, { before: 'dm', after: '', mode: 'text', auto: true, context: { state, pos: 0 } })?.template
     ).toBe('$$\n$0\n$$')
+  })
+
+  // A list imported from LaTeX Suite can have `([a-zA-Z])vec` commented out.
+  // With only that list, xvec gives x\vec{}, as it does in Obsidian. With the
+  // built-in snippets beside it, the built-in letter-and-vec snippet joins in
+  // and gives \vec{x}.
+  it('turn xvec into \\vec{x} only when some snippet in use says so', () => {
+    const runtime = loadSnippets(String.raw`[
+      {trigger: "([a-zA-Z])hat", replacement: "\\hat{[[0]]}", options: "rmA"},
+      // {trigger: "([a-zA-Z])vec", replacement: "\\vec{[[0]]}", options: "rmA"},
+      {trigger: "hat", replacement: "\\hat{$0}$1", options: "mA"},
+      {trigger: "vec", replacement: "\\vec{$0}$1", options: "mA"},
+    ]`)
+    const { definitions } = toDefinitions(runtime.snippets, runtime.call, DEFAULT_SNIPPETS)
+    const state = EditorState.create({ doc: '' })
+    const expand = (snippets: ReturnType<typeof compileSnippets>, before: string) =>
+      findSnippet(snippets, { before, after: '', mode: 'inline', auto: true, context: { state, pos: 0 } })
+    const own = compileSnippets(definitions)
+    expect(expand(own, 'xhat')?.template).toBe('\\hat{x}')
+    expect(expand(own, 'xvec')).toEqual({ length: 3, template: '\\vec{$0}$1' })
+    const withBuiltIns = compileSnippets([...definitions, ...builtInsBeside(definitions, DEFAULT_SNIPPETS)])
+    expect(expand(withBuiltIns, 'xvec')).toEqual({ length: 4, template: '\\vec{x}' })
+    expect(expand(withBuiltIns, 'xhat')?.template).toBe('\\hat{x}')
   })
 
   it('leave out a pattern that does not compile', () => {
