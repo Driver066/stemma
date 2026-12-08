@@ -126,6 +126,9 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   // SymPy gives it exactly: π/4.
   await expect(label.locator('.katex')).toHaveCount(1, { timeout: 20_000 })
   await expect(label).toContainText('≈ (0.7854, 0.7071)')
+  // The root sign of √2/2 is an SVG of KaTeX's: drawn its own size, not as wide as the plot's picture.
+  const root = (await label.locator('.katex svg').first().boundingBox())!
+  expect(root.height).toBeGreaterThan(5)
   await page.mouse.down()
   await page.mouse.up()
   await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)

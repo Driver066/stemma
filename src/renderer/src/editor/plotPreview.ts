@@ -272,11 +272,11 @@ class PlotWidget extends WidgetType {
     // A point whose coordinates are sliders, dragged.
     let dragging: { x?: string; y?: string } | null = null
     let hovering = 0
-    const svgScale = (): number => scene.width / (figure.querySelector('svg')?.getBoundingClientRect().width || scene.width)
+    const svgScale = (): number => scene.width / (figure.querySelector(':scope > svg')?.getBoundingClientRect().width || scene.width)
     const sliders = spec.params.length > 0 ? this.sliders(view, spec, values, draw) : null
     /** The point to drag under the pointer, if there is one. */
     const handleAt = (clientX: number, clientY: number): { x?: string; y?: string } | null => {
-      const box = figure.querySelector('svg')?.getBoundingClientRect()
+      const box = figure.querySelector(':scope > svg')?.getBoundingClientRect()
       if (!box) return null
       const scale = svgScale()
       const [sx, sy] = [(clientX - box.left) * scale, (clientY - box.top) * scale]
@@ -292,7 +292,7 @@ class PlotWidget extends WidgetType {
       return best
     }
     const dragTo = (clientX: number, clientY: number): void => {
-      const box = figure.querySelector('svg')?.getBoundingClientRect()
+      const box = figure.querySelector(':scope > svg')?.getBoundingClientRect()
       if (!box || !dragging) return
       const at = {
         x: scene.view.x0 + ((clientX - box.left) / box.width) * (scene.view.x1 - scene.view.x0),
@@ -326,7 +326,7 @@ class PlotWidget extends WidgetType {
         return
       }
       if (!drag) figure.classList.toggle('cm-plot-grab', handleAt(event.clientX, event.clientY) !== null)
-      const box = figure.querySelector('svg')?.getBoundingClientRect()
+      const box = figure.querySelector(':scope > svg')?.getBoundingClientRect()
       if (box) {
         const fx = (event.clientX - box.left) / box.width
         const fy = (event.clientY - box.top) / box.height
@@ -395,7 +395,7 @@ class PlotWidget extends WidgetType {
         // A pinch on a trackpad comes as a wheel with Ctrl; plain scrolling scrolls the note.
         if (!event.ctrlKey && !event.metaKey) return
         event.preventDefault()
-        const box = figure.querySelector('svg')?.getBoundingClientRect()
+        const box = figure.querySelector(':scope > svg')?.getBoundingClientRect()
         if (!box) return
         const fx = (event.clientX - box.left) / box.width
         const fy = (event.clientY - box.top) / box.height
@@ -701,7 +701,8 @@ export const plotPreview: Extension = [
       padding: '0 5px',
       cursor: 'pointer'
     },
-    '.cm-plot-figure svg': { display: 'block', width: '100%', height: 'auto' },
+    // Only the plot's own picture: a label's math is KaTeX, whose root sign and wide arrows are SVG too.
+    '.cm-plot-figure > svg': { display: 'block', width: '100%', height: 'auto' },
     '.cm-plot-readout': {
       position: 'absolute',
       right: '6px',

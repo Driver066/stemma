@@ -148,7 +148,7 @@ export class PlotPointer {
   }
 
   private toPicture(clientX: number, clientY: number): [number, number] | null {
-    const svg = this.element.parentElement?.querySelector('svg')
+    const svg = this.element.parentElement?.querySelector(':scope > svg')
     const box = svg?.getBoundingClientRect()
     if (!box || box.width === 0) return null
     const scene = this.host.scene()

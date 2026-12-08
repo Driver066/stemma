@@ -5331,7 +5331,7 @@ button.link-preview-title:hover { color: var(--accent); }
   max-width: 520px;
 }
 
-.manual-content figure.plot svg {
+.manual-content figure.plot > svg {
   display: block;
   width: 100%;
   height: auto;
