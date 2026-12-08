@@ -49,6 +49,11 @@ describe('values put into math for SymPy', () => {
     expect(given.numbersOnly.has('m')).toBe(true)
     // Nor those with an uncertainty, which SymPy would lose.
     expect(givenBy(quantitiesIn(['a = 2 \\pm 1'])).numbersOnly.has('a')).toBe(true)
+    // So is that of a value at a point.
+    expect(planSymbolic('evaluate', '\\left. \\frac{d}{dz} z^{*} \\right|_{z=2} =', '', undefined, givenBy(quantitiesIn([])))).toMatchObject({
+      symbols: [],
+      written: ['z']
+    })
     // The variable of a derivative is written, for its assumptions, though it is bound.
     const plan = planSymbolic('evaluate', '\\frac{d}{dz} z^2 =', '', undefined, givenBy(quantitiesIn([])))
     expect(plan).toMatchObject({ symbols: [], written: ['z'] })

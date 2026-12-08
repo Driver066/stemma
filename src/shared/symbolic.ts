@@ -365,11 +365,8 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
         Object.values(value).forEach(walk)
         return
       }
-      if (value.kind === 'at') {
-        for (const name of freeSymbols([value])) if (!symbols.includes(name)) symbols.push(name)
-        return
-      }
-      if (value.kind === 'mod' || value.kind === 'numberTheory') {
+      // Every symbol written, the variable too, for its assumptions: which are free, plans tell apart.
+      if (value.kind === 'mod' || value.kind === 'numberTheory' || value.kind === 'at') {
         Object.values(value).forEach(walk)
         return
       }
