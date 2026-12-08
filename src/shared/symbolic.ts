@@ -499,6 +499,31 @@ function callsOf(text: string, name: string): { at: number; open: number; order:
   return found
 }
 
+/** Whether a variable the body of a function binds, as k of `\\sum_{k=1}^{3}`, is its own variable or a symbol of the argument. */
+function captures(body: string, variable: string, argument: string): boolean {
+  let bound: string[]
+  let used: string[]
+  try {
+    bound = boundSymbols(readSymbolic(body).sides)
+    used = readSymbolic(argument).symbols
+  } catch (error) {
+    if (!(error instanceof ParseError)) throw error
+    return false
+  }
+  return bound.some((name) => name === symbolName(variable) || used.includes(name))
+}
+
+/** The symbols the trees bind anywhere in them: the variables of integrals, derivatives, limits and sums. */
+function boundSymbols(trees: readonly Tree[]): string[] {
+  const found: string[] = []
+  const walk = (node: Tree): Tree => {
+    for (const name of ownBound(node)) if (!found.includes(name)) found.push(name)
+    return mapTrees(node, walk)
+  }
+  trees.forEach(walk)
+  return found
+}
+
 /** Whether what a function is uses its variable, as `x^2 + 1` does x. */
 function usesVariable({ variable, body }: FunctionDefinition): boolean {
   const own = variablePattern(variable)
@@ -524,6 +549,9 @@ export function inlineFunctions(text: string, functions: ReadonlyMap<string, Fun
       const close = closingParen(text, open)
       if (close === -1) return text
       const argument = text.slice(open + 1, close).replace(/\\right\s*$/, '').trim()
+      // Put in as text, the argument would be taken by a variable the body binds, as k by
+      // `\\sum_{k=1}^{3} xk` in f(k); that call is left as it is, and not worked out.
+      if (captures(body, variable, argument)) continue
       const own = variablePattern(variable)
       const put = body.replace(own, (written: string, index: number) => (variable.startsWith('\\') || standalone(body, index) ? `{\\left(${argument}\\right)}` : written))
       // A derivative is taken by the variable, then the argument put in.

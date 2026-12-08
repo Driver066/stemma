@@ -1,5 +1,6 @@
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
+import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
 import type { FunctionDefinition, MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
 import { givenBy, planSymbolic, sameMath } from '../../../shared/symbolicCommands'
@@ -8,7 +9,7 @@ import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
 import { evaluateAtCursor } from './insert'
-import { failureMessage, targetOf, writeChange } from './symbolic'
+import { failureMessage, planMessage, targetOf, writeChange } from './symbolic'
 import type { Target } from './symbolic'
 
 /**
@@ -76,10 +77,12 @@ export async function workOut(path: string, notify: (message: string) => void, d
     })
   }
   const exactWanted = result.kind === 'value' && result.exactWanted === true
-  // A function the note defines, as f(3) after `f(x) = x^2 + 1`, is put in by SymPy: numbers would take f for a value.
+  // A function the note defines, as f(3) after `f(x) = x^2 + 1`, is put in by SymPy, on either side of an
+  // equation: numbers would take f for a value, or solve for it.
+  const statement = at ? splitMath(at.before.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1) : undefined
+  const calls = callsDefined([found.expression, ...(statement?.sides.map((side) => side.text) ?? [])].join(' '), functions)
   const failed =
-    (result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)) ||
-    callsDefined(found.expression, functions)
+    (result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)) || calls
   // What is selected is worked out by the symbolic commands, not here.
   if ((!exactWanted && !failed) || !at || at.selected !== undefined) {
     withNumbers()
@@ -87,7 +90,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
   }
   const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions })
   if ('error' in plan) {
-    withNumbers()
+    // Not numbers' reading of a function the note defines, as a value of f.
+    if (calls) notify(planMessage(plan))
+    else withNumbers()
     return
   }
   if (!exactWanted) notify(t('symbolic.working'))

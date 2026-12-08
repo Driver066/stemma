@@ -77,6 +77,10 @@ describe('values put into math for SymPy', () => {
     // A product of quantities with units has the unit to the power of how many there are; not knowing that, no value.
     expect(value('\\prod_{k=1}^{3} (2\\,\\mathrm{m}) =')).toBe(' 8\\,\\mathrm{m^{3}}')
     expect(value('\\prod_{k=1}^{n} (2\\,\\mathrm{m}) =', new Map([['n', 3]]))).toBe('failure')
+    // The index has no unit in the term, whatever k has outside.
+    const known = quantitiesIn(['k = 2\\,\\mathrm{m}'])
+    const withUnit = evaluateMath('\\sum_{k=1}^{3} 0.5k =', known)
+    expect(withUnit.kind === 'value' ? withUnit.text : withUnit.kind).toBe(' 3')
     expect(value('\\sum_{k=1}^{4} \\frac{1}{k} =')).toBe(' \\frac{25}{12}')
     // A value for k outside is not that of the index.
     expect(value('\\sum_{k=1}^{3} k =', new Map([['k', 10]]))).toBe(' 6')
@@ -200,6 +204,10 @@ describe('working out with SymPy what numbers cannot', () => {
 
   it('puts in functions the note defines', async () => {
     expect(await workOut('f(3) =', ['f(x) = x^2 + 1'])).toBe(' 10')
+    // An argument a variable of the body would take is not put in; an equation of values is not solved.
+    expect(await workOut('f(k) =', ['k = 2', 'f(x) = \\sum_{k=1}^{3} xk'])).toBe('error: unreadable')
+    expect(await workOut('f(2) =', ['f(x) = \\sum_{k=1}^{3} xk'])).toBe(' 12')
+    expect(await workOut('f(2) = 10', ['f(x) = x^2 + 1'])).toBe('error: noEquation')
     // Letters side by side are a product, each its own symbol.
     expect(await workOut('f(2) =', ['x = 3', 'y = 4', 'f(x) = xy'])).toBe(' 8')
     expect(await workOut('f(x) = x^2 + 1, \\quad f(2) - f(1) =')).toBe(' 3')

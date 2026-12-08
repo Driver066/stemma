@@ -85,6 +85,12 @@ function mustBeDimensionless(value: Maybe, what: string): void {
 }
 
 /** The number an exponent stands for, or null if it holds symbols. */
+/** The units in the term of a sum or product with bounds: its index has none there, whatever the symbol has outside. */
+function indexed(expr: Expr & { kind: 'sum' }, units: UnitTable): UnitTable {
+  if (expr.index?.kind !== 'symbol' || !expr.lower || !expr.upper) return units
+  return new Map(units).set(expr.index.name, DIMENSIONLESS)
+}
+
 /** How many terms a sum or product with bounds written as numbers has, as 3 of `\\prod_{k=1}^{3}`; null when that is not written. */
 function termCount(expr: Expr & { kind: 'sum' }): number | null {
   if (!expr.lower || !expr.upper) return null
@@ -100,13 +106,16 @@ function termCount(expr: Expr & { kind: 'sum' }): number | null {
 export function unknownProductUnit(expr: Expr, units: UnitTable): boolean {
   if (expr.kind === 'sum' && expr.product && termCount(expr) === null) {
     try {
-      const term = dimensionOf(expr.term, units)
+      const term = dimensionOf(expr.term, indexed(expr, units))
       if (term !== null && !sameDimension(term, DIMENSIONLESS)) return true
     } catch (error) {
       if (!(error instanceof DimensionError)) throw error
     }
   }
-  return Object.values(expr).some((value) => typeof value === 'object' && value !== null && 'kind' in value && unknownProductUnit(value as Expr, units))
+  const inner = expr.kind === 'sum' ? indexed(expr, units) : units
+  return Object.entries(expr).some(
+    ([key, value]) => typeof value === 'object' && value !== null && 'kind' in value && unknownProductUnit(value as Expr, key === 'term' ? inner : units)
+  )
 }
 
 function exponentValue(expr: Expr): number | null {
@@ -191,7 +200,7 @@ export function dimensionOf(expr: Expr, units: UnitTable): Maybe {
       return result
     }
     case 'sum': {
-      const term = dimensionOf(expr.term, units)
+      const term = dimensionOf(expr.term, indexed(expr, units))
       if (!expr.product || term === null || sameDimension(term, DIMENSIONLESS)) return term
       // A product of quantities with a unit has a unit that depends on how many there are.
       const count = termCount(expr)
@@ -314,7 +323,10 @@ function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Co
     case 'integral':
       return expr.over.reduce<Affine | null>((result, variable) => combine(result, of(variable), 1), of(expr.integrand))
     case 'sum': {
-      const term = of(expr.term)
+      // The index stands for whole numbers in the term, whatever the symbol is outside it.
+      const term = expr.index?.kind === 'symbol' && expr.lower && expr.upper
+        ? affineOf(expr.term, indexed(expr, units), expr.index.name === unknown ? '' : unknown, constraints)
+        : of(expr.term)
       if (!expr.product) return term
       return raise(term, termCount(expr))
     }
