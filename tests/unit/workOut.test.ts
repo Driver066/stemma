@@ -46,7 +46,12 @@ describe('values put into math for SymPy', () => {
     expect(given.values.get('k')).toMatchObject({ kind: 'divide' })
     expect(given.values.get('g')).toMatchObject({ kind: 'number', value: 9.81 })
     expect(given.values.has('m')).toBe(false)
-    expect(given.withUnits.has('m')).toBe(true)
+    expect(given.numbersOnly.has('m')).toBe(true)
+    // Nor those with an uncertainty, which SymPy would lose.
+    expect(givenBy(quantitiesIn(['a = 2 \\pm 1'])).numbersOnly.has('a')).toBe(true)
+    // The variable of a derivative is written, for its assumptions, though it is bound.
+    const plan = planSymbolic('evaluate', '\\frac{d}{dz} z^2 =', '', undefined, givenBy(quantitiesIn([])))
+    expect(plan).toMatchObject({ symbols: [], written: ['z'] })
   })
 
   it('says when numbers can try an exact form', () => {
@@ -126,5 +131,8 @@ describe('working out with SymPy what numbers cannot', () => {
   it('works out integrals, with + C when they have no bounds', async () => {
     expect(await workOut('\\int x e^x\\,dx =')).toBe(' \\left(x - 1\\right) e^{x} + C')
     expect(await workOut('\\int_0^1 x^x\\,dx =')).toMatch(/^-2  \\approx 0\.78343/)
+    expect(await workOut('\\int_0^1 \\sqrt{1 - x^2}\\,dx \\approx')).toBe(' 0.7854')
+    // An indefinite integral in a larger expression would lose its constant: not worked out.
+    expect(await workOut('2 \\int x\\,dx =')).toBe('error: unreadable')
   }, 60_000)
 })

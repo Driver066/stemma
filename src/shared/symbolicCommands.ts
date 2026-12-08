@@ -134,6 +134,8 @@ export interface Plan {
   asksBounds?: boolean
   /** The symbols of the math. */
   symbols: string[]
+  /** All the symbols written, bound ones too, as z of `\frac{d}{dz}`, when `symbols` leaves some out: for their assumptions. */
+  written?: string[]
   /** The number to work modulo. */
   modulus?: number
   /** The variables sent, from those chosen. */
@@ -453,19 +455,22 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
 export interface Given {
   /** Each symbol's value, as a tree: 2 for m of `m = 2`. */
   values: ReadonlyMap<string, Tree>
-  /** Symbols with a unit, which SymPy is not given: their math is worked out with numbers or not at all. */
-  withUnits: ReadonlySet<string>
+  /**
+   * Symbols with a unit or an uncertainty, which SymPy is not given, for it keeps neither: math that
+   * uses them is worked out with numbers or not at all.
+   */
+  numbersOnly: ReadonlySet<string>
 }
 
 /** The values the note gives, for SymPy: as written when that is exact, as `\frac{1}{3}`; those with units are not given. */
 export function givenBy(known: Known): Given {
   const values = new Map<string, Tree>()
-  const withUnits = new Set(known.units.keys())
+  const numbersOnly = new Set([...known.units.keys(), ...[...(known.uncertainty ?? new Map<string, number>())].filter(([, spread]) => spread > 0).map(([name]) => name)])
   for (const [name, value] of known.values) {
-    if (withUnits.has(name) || !Number.isFinite(value)) continue
+    if (numbersOnly.has(name) || !Number.isFinite(value)) continue
     values.set(name, (known.exact?.get(name) as Tree | undefined) ?? { kind: 'number', value, text: String(value) })
   }
-  return { values, withUnits }
+  return { values, numbersOnly }
 }
 
 /**
@@ -486,7 +491,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
   if (statements.slice(0, -1).some((statement) => statement.sides.length < 2)) return { error: 'unreadable' }
   const values = given?.values ?? new Map<string, Tree>()
-  const units = (symbols: readonly string[]): boolean => symbols.some((name) => given?.withUnits.has(name))
+  const units = (symbols: readonly string[]): boolean => symbols.some((name) => given?.numbersOnly.has(name))
   if (!found.open && found.statement.length >= 2 && found.ring === undefined) {
     const statement = splitMath(before).statements.at(-1)
     if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
@@ -536,7 +541,8 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     found.open && approx && trailingEquals
       ? { text: ` \\approx ${answer}`, where: 'cursor', remove: trailingEquals[0].length }
       : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
-  // An integral, worked out numerically when it has no closed form; with no bounds, + C.
+  // An integral, worked out numerically when it has no closed form; with no bounds, + C. One with no bounds in
+  // a larger expression, as `2\int x\,dx`, is not worked out: its constant would be lost.
   if (tree.kind === 'integral') {
     const constant = tree.lower === undefined
     return {
@@ -544,16 +550,22 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       exprs: [tree],
       choose: null,
       symbols,
+      written: read.symbols,
       vars: () => [],
-      write: (answer) =>
-        answer.approx ? put(answer.latex ?? '', true) : put(tidyLatex(answer.latex ?? '') + (constant ? ' + C' : ''), approxWritten)
+      write: (answer) => {
+        if (answer.approx) return put(answer.latex ?? '', true)
+        if (approxWritten && answer.number) return put(complexLatex(answer.number), true)
+        return put(tidyLatex(answer.latex ?? '') + (constant ? ' + C' : ''), approxWritten)
+      }
     }
   }
+  if (hasIndefinite(tree)) return { error: 'unreadable', near: found.text }
   return {
     op: 'simplify',
     exprs: [tree],
     choose: null,
     symbols,
+    written: read.symbols,
     vars: () => [],
     write: (answer) => {
       const number = answer.number

@@ -470,7 +470,8 @@ def integral(builder, value, variables, request):
         if number is None:
             raise Unsupported("integral")
         return {"latex": builder.latex(number), "approx": True}
-    return {"latex": builder.latex(simplified(result))}
+    result = simplified(result)
+    return dict({"latex": builder.latex(result)}, **number_of(result))
 
 def numerically(value):
     # The value of what has integrals left in it, to ten digits; None when it is not a number.
@@ -494,7 +495,7 @@ def simplified(value):
 def number_of(value):
     # A number's real and imaginary parts, and whether it is a closed form: no function left in it,
     # as of sin(1), nor a decimal. Nothing for what is not a finite number.
-    if not value.is_number or value.has(sp.Integral, sp.Limit, sp.Sum):
+    if isinstance(value, sp.MatrixBase) or not value.is_number or value.has(sp.Integral, sp.Limit, sp.Sum):
         return {}
     try:
         number = complex(value.evalf(17))

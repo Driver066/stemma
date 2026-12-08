@@ -85,7 +85,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
   }
   if (!exactWanted) notify(t('symbolic.working'))
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
-  if (complex) request.complex = complexSymbols(plan.symbols).filter((name) => !positive.includes(name))
+  if (complex) request.complex = complexSymbols(plan.written ?? plan.symbols).filter((name) => !positive.includes(name))
   if (plan.modulus !== undefined) request.modulus = plan.modulus
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
