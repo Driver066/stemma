@@ -161,6 +161,9 @@ function product(left: Value, right: Value, op: 'dot' | 'cross' | undefined): Va
 
 /** The most terms a sum or product with bounds is worked out with, one by one. */
 const MOST_TERMS = 100000
+/** How deep in sums the one being worked out is, and how many terms those around it have worked out so far. */
+let sumDepth = 0
+let sumTerms = 0
 
 function valueOf(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Functions): Value {
   const number = (inner: Expr, what: string): number => scalar(valueOf(inner, values, functions), what)
@@ -237,16 +240,24 @@ function valueOf(expr: Expr, values: ReadonlyMap<string, Value>, functions?: Fun
       const to = number(upper, 'a bound')
       if (!Number.isInteger(from) || !Number.isInteger(to)) throw new EvalError('a sum with bounds that are not whole numbers')
       if (to - from > MOST_TERMS) throw new EvalError('a sum of too many terms')
-      let total: Value = expr.product ? 1 : 0
-      for (let k = from; k <= to; k++) {
-        const term = valueOf(expr.term, new Map(values).set(index.name, k), functions)
-        if (expr.product) total = product(total, term, undefined)
-        else if (!isVector(total) && !isVector(term)) total += term
-        else if (isVector(total) && isVector(term)) total = componentwise(total, term, (x, y) => x + y)
-        else if (k === from) total = term
-        else throw new EvalError('a vector added to a number')
+      // Sums in sums count together, so that one of 10^5 terms in another stops.
+      if (sumDepth === 0) sumTerms = 0
+      sumDepth++
+      try {
+        let total: Value = expr.product ? 1 : 0
+        for (let k = from; k <= to; k++) {
+          if (++sumTerms > MOST_TERMS) throw new EvalError('a sum of too many terms')
+          const term = valueOf(expr.term, new Map(values).set(index.name, k), functions)
+          if (expr.product) total = product(total, term, undefined)
+          else if (!isVector(total) && !isVector(term)) total += term
+          else if (isVector(total) && isVector(term)) total = componentwise(total, term, (x, y) => x + y)
+          else if (k === from) total = term
+          else throw new EvalError('a vector added to a number')
+        }
+        return total
+      } finally {
+        sumDepth--
       }
-      return total
     }
     case 'nabla':
       throw new EvalError('a gradient has no value to work out')
