@@ -1,7 +1,8 @@
 import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
 import { lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
-import { documentText } from '../editor/registry'
+import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
+import { documentText, editDocument } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { describeError } from '../errors'
 import { diskChanges, notices, openPath } from '../fileOps'
@@ -22,6 +23,18 @@ import { vaultConfig } from './obsidianConfig'
  * the cell of a notebook.
  */
 async function openAt(path: string, subpath: string | null): Promise<void> {
+  // The scratchpad's Markdown draft is no file: a link to a place in it moves its cursor there.
+  if (path === MARKDOWN_DRAFT_PATH) {
+    const text = documentText(path)
+    const line = text === null || !subpath ? null : lineOfSubpath(text, subpath)
+    if (line !== null) {
+      editDocument(path, (state) => {
+        const at = state.doc.line(Math.min(line, state.doc.lines)).from
+        return { selection: { anchor: at }, scrollIntoView: true }
+      })
+    }
+    return
+  }
   const kind = subpath ? previewKind(path) : 'other'
   if (subpath && kind === 'pdf') {
     showPdfPage(path, pdfPage(subpath))
