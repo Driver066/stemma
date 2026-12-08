@@ -95,6 +95,12 @@ export async function workOut(path: string, notify: (message: string) => void, d
     else withNumbers()
     return
   }
+  // Where significant figures are counted, measured numbers are worked out with numbers alone, which keep them.
+  const measured = (plan.written ?? plan.symbols).some((name) => Number.isFinite(known.significance?.get(name)?.figures ?? Infinity))
+  if (found.significant && (/\d*\.\d/.test(found.expression) || measured)) {
+    withNumbers()
+    return
+  }
   if (!exactWanted) notify(t('symbolic.working'))
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
   if (complex) request.complex = complexSymbols(plan.written ?? plan.symbols).filter((name) => !positive.includes(name))

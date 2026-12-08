@@ -101,8 +101,12 @@ describe('values put into math for SymPy', () => {
 
   it('reads the functions a note defines and puts them in', () => {
     const functions = definedFunctions(['f(x) = x^2 + 1', 'm(v + u) = p', '\\sin(x) = 2', 'h_1(t) = 2t, \\quad h_1(3) ='], true)
-    expect([...functions.keys()]).toEqual(['f', 'h_1'])
-    expect(definedFunctions(['h_1(t) = 2t, \\quad h_1(3) ='], true).get('h_1')).toEqual({ variable: 't', body: '2t' })
+    expect([...functions.keys()]).toEqual(['f', 'h_{1}'])
+    expect(definedFunctions(['h_1(t) = 2t, \\quad h_1(3) ='], true).get('h_{1}')).toEqual({ variable: 't', body: '2t' })
+    // Either spelling of a subscript calls it; a variable in another symbol's subscript is not put in.
+    const h = definedFunctions(['h_1(t) = 2t'])
+    expect(inlineFunctions('h_{1}(3) + h_1(4) + h_{12}(5)', h)).toBe('{\\left(2{\\left(3\\right)}\\right)} + {\\left(2{\\left(4\\right)}\\right)} + h_{12}(5)')
+    expect(inlineFunctions('f(2)', definedFunctions(['f(x) = a_x + a_{xy} + x']))).toBe('{\\left(a_x + a_{xy} + {\\left(2\\right)}\\right)}')
     // Once defined, `f(x) = 10` is an equation; `f(x) = x^3` defines it again.
     expect(definedFunctions(['f(x) = x^2', 'f(x) = 10']).get('f')).toEqual({ variable: 'x', body: 'x^2' })
     expect(definedFunctions(['f(x) = x^2', 'f(x) = x^3']).get('f')).toEqual({ variable: 'x', body: 'x^3' })

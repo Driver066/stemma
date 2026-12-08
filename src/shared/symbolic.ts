@@ -450,7 +450,8 @@ export function definedFunctions(texts: readonly string[], exceptLast = false): 
       if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
       const match = DEFINED.exec(statement.sides[0].text)
       if (!match || NOT_DEFINED.test(match[1])) continue
-      const name = match[1].replace(/\s+/g, '')
+      // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
+      const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
       const body = statement.sides[1].text.trim()
       if (body === '' || match[2] === name) continue
       // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
@@ -475,6 +476,18 @@ function standalone(text: string, index: number): boolean {
   return close !== -1 && close < index
 }
 
+/** Whether `index` of `text` is not in a subscript, as the x of `a_x` or `a_{x1}` is: that is part of another symbol's name. */
+function outsideSubscript(text: string, index: number): boolean {
+  const before = text.slice(0, index)
+  if (/_\s*$/.test(before)) return false
+  const open = before.lastIndexOf('_')
+  if (open === -1) return true
+  const brace = /^_\s*\{/.exec(text.slice(open))
+  if (!brace) return true
+  const close = closing(text, open + brace[0].length - 1)
+  return close !== -1 && close < index
+}
+
 /**
  * Where a function's variable is in what it is: a letter on its own, as both letters of `xy` are, the
  * parser reading them as a product, but not one with a subscript or a prime, `x_1` or `x'`; a command, as
@@ -485,9 +498,19 @@ function variablePattern(variable: string): RegExp {
   return new RegExp(variable.startsWith('\\') ? `${escaped}(?![A-Za-z])(?!\\s*[_'])` : `${escaped}(?!\\s*[_'])`, 'g')
 }
 
+/** A name as a pattern that matches its other spellings: `h_1` and `h_{1}`, `h_{12}` and `h_{ 12 }`. */
+function namePattern(name: string): string {
+  const escape = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  const split = /^([^_]+?)\s*_\s*(?:\{\s*([^{}]*?)\s*\}|(.))$/.exec(name)
+  if (!split) return escape(name)
+  const subscript = (split[2] ?? split[3]).trim()
+  const single = /^(?:[A-Za-z0-9]|\\[A-Za-z]+)$/.test(subscript)
+  return `${escape(split[1])}\\s*_\\s*(?:\\{\\s*${escape(subscript)}\\s*\\}${single ? `|${escape(subscript)}(?![A-Za-z0-9])` : ''})`
+}
+
 /** Where a name a note defines is called in `text`, as `f(` or `f\left(`: the indexes of the name and of its bracket. */
 function callsOf(text: string, name: string): { at: number; open: number; order: number }[] {
-  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/_/g, '\\s*_\\s*')
+  const escaped = namePattern(name)
   // With primes, `f'(2)`, its derivative.
   const pattern = new RegExp(`${escaped}\\s*((?:'\\s*)*)(?:\\\\left\\s*)?\\(`, 'g')
   const found: { at: number; open: number; order: number }[] = []
@@ -527,7 +550,9 @@ function boundSymbols(trees: readonly Tree[]): string[] {
 /** Whether what a function is uses its variable, as `x^2 + 1` does x. */
 function usesVariable({ variable, body }: FunctionDefinition): boolean {
   const own = variablePattern(variable)
-  for (let match = own.exec(body); match; match = own.exec(body)) if (variable.startsWith('\\') || standalone(body, match.index)) return true
+  for (let match = own.exec(body); match; match = own.exec(body)) {
+    if (outsideSubscript(body, match.index) && (variable.startsWith('\\') || standalone(body, match.index))) return true
+  }
   return false
 }
 
@@ -553,7 +578,7 @@ export function inlineFunctions(text: string, functions: ReadonlyMap<string, Fun
       // `\\sum_{k=1}^{3} xk` in f(k); that call is left as it is, and not worked out.
       if (captures(body, variable, argument)) continue
       const own = variablePattern(variable)
-      const put = body.replace(own, (written: string, index: number) => (variable.startsWith('\\') || standalone(body, index) ? `{\\left(${argument}\\right)}` : written))
+      const put = body.replace(own, (written: string, index: number) => (outsideSubscript(body, index) && (variable.startsWith('\\') || standalone(body, index)) ? `{\\left(${argument}\\right)}` : written))
       // A derivative is taken by the variable, then the argument put in.
       const d = order === 1 ? '\\frac{d}{d' + variable + '}' : `\\frac{d^{${order}}}{d${variable}^{${order}}}`
       const derivative = `\\left. ${d} \\left(${body}\\right) \\right|_{${variable} = ${argument}}`

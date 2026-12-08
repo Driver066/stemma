@@ -104,7 +104,7 @@ export function insertStatement(state: EditorState, kind: StatementKind, name: s
 export function evaluateAtCursor(
   state: EditorState,
   scope: ValueScope
-): { result: MathResult; change: TransactionSpec | null; known: Known; expression: string } | null {
+): { result: MathResult; change: TransactionSpec | null; known: Known; expression: string; significant: boolean } | null {
   const { main } = state.selection
   const math = contextAt(state, main.head).math
   if (!math) return null
@@ -134,11 +134,12 @@ export function evaluateAtCursor(
   const result = evaluateMath(source, known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
-  if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression }
+  if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }
   return {
     result,
     known,
     expression,
+    significant,
     change: {
       changes: { from: main.head, insert: result.text },
       selection: EditorSelection.cursor(main.head + result.text.length),
