@@ -64,7 +64,8 @@ import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
 import { DraftBar } from './drafts/DraftBar'
 import { DRAFT_TABS } from './drafts/tabs'
-import { isDraftId } from '../../shared/drafts'
+import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
+import { appendToMarkdownDraft, draftIsInFront } from './drafts/markdownDraft'
 import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 
@@ -124,7 +125,7 @@ const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
 const DRAFT_TAB_KEY = 'stemma.draftTab'
 /** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
 const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420 }
+const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
 
 function savedDraftTab(): DraftId {
   const saved = localStorage.getItem(DRAFT_TAB_KEY)
@@ -460,6 +461,8 @@ export function App() {
   const leaveSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.leaveSandbox()), [switchFolder])
 
   useEffect(() => {
+    /** The note that the commands for notes act on: the Markdown draft while it has the focus, else the file in front. */
+    const noteTarget = (): string | null => (draftIsInFront() ? MARKDOWN_DRAFT_PATH : (workspaceRef.current?.activeFile() ?? null))
     const handle = (command: MenuCommand): void => {
       switch (command) {
         case 'open-folder':
@@ -551,7 +554,7 @@ export function App() {
           setPendingNewFile(true)
           break
         case 'evaluate-math': {
-          const path = workspaceRef.current?.activeFile()
+          const path = noteTarget()
           if (!path) break
           editDocument(path, (state) => {
             const evaluated = evaluateAtCursor(state, getSettings().valueScope)
@@ -565,7 +568,7 @@ export function App() {
           break
         }
         case 'toggle-sigfigs': {
-          const path = workspaceRef.current?.activeFile()
+          const path = noteTarget()
           if (!path || fileKind(path) !== 'markdown') break
           editDocument(path, (state) => {
             const text = state.doc.toString()
@@ -599,13 +602,13 @@ export function App() {
         case 'symbolic-hamilton':
         case 'symbolic-minpoly':
         case 'symbolic-galois': {
-          const path = workspaceRef.current?.activeFile()
+          const path = noteTarget()
           if (!path) break
           void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
           break
         }
         case 'cayley-table': {
-          const path = workspaceRef.current?.activeFile()
+          const path = noteTarget()
           if (!path || fileKind(path) !== 'markdown') break
           editDocument(path, (state) => {
             const { change, problem } = cayleyAtCursor(state)
@@ -615,7 +618,7 @@ export function App() {
           break
         }
         case 'plot-math': {
-          const path = workspaceRef.current?.activeFile()
+          const path = noteTarget()
           // A plot block belongs in a note, never in code.
           if (!path || fileKind(path) !== 'markdown') {
             if (workspaceRef.current) setNotice(t('plot.notNote'))
@@ -626,6 +629,23 @@ export function App() {
             if (problem) setNotice(t('plot.nothing'))
             return change
           })
+          break
+        }
+        case 'copy-to-draft': {
+          const path = workspaceRef.current?.activeFile()
+          if (!path || !isNote(path)) break
+          let selected = ''
+          editDocument(path, (state) => {
+            selected = state.selection.ranges
+              .filter((range) => !range.empty)
+              .map((range) => state.sliceDoc(range.from, range.to))
+              .join('\n\n')
+            return null
+          })
+          if (selected.trim() === '') break
+          setDraftsVisible(true)
+          showDraftTab('markdown')
+          void appendToMarkdownDraft(selected, path)
           break
         }
         case 'open-manual':
@@ -662,8 +682,11 @@ export function App() {
           }
           // The menu for the language of the file in front, and its documentation.
           if (command.startsWith('lang:') || command === 'docs-lookup') {
+            const active = workspaceRef.current?.activeFile() ?? null
+            // The Markdown menu's formatting, headings and tables go to the draft while it has the focus.
+            const toDraft = /^lang:(insert|table):/.test(command) && menuLanguageOf(active) === 'markdown' && draftIsInFront()
             languageCommand(command, {
-              path: workspaceRef.current?.activeFile() ?? null,
+              path: toDraft ? MARKDOWN_DRAFT_PATH : active,
               tabId: activeTabRef.current,
               root: workspaceRootRef.current
             })

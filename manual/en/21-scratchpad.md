@@ -1,11 +1,11 @@
 # Scratchpad
 
-The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
+The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
 ## Opening it
 
 - Click the scratchpad button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Scratchpad.
-- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code (Windows and Linux: Ctrl+Alt+Shift+1–4). Pressing the key of the tab in front hides the scratchpad.
+- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown (Windows and Linux: Ctrl+Alt+Shift+1–5). Pressing the key of the tab in front hides the scratchpad.
 - Drag its left edge to make it wider; double-click the edge for the usual width.
 
 ## Drafts stay
@@ -29,6 +29,7 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 | Calculator | A note with a display formula for each calculation (`.md`) |
 | Structure | A Ketcher file (`.ket`), with its lone pairs and arrows |
 | Code | A notebook (`.ipynb`), or for a program a `.py`, `.cpp` or `.c` file |
+| Markdown | A note (`.md`) |
 
 The draft stays after it is saved; clear it when you are done.
 
@@ -48,3 +49,12 @@ It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the 
 
 - **Notebook**: Python cells sharing one Jupyter kernel, used as in [Notebooks](12-notebooks.md); Shift+Enter runs a cell and moves on. The kernel starts in the open folder, so it can read the files there. Clearing the draft restarts the kernel too.
 - **Program**: a piece of Python, C or C++. Run or Cmd/Ctrl+Enter runs it, and what it prints, and asks for, is in the output panel below. It also runs in the open folder.
+
+## Markdown
+
+A note of its own beside the one you are writing, edited as notes are: math, snippets, callouts, tables and links all work, in the editing mode chosen in the settings.
+
+- **Keep a problem in sight**: select it in a note, right-click and choose **Copy to Markdown Draft**. It goes to the end of the draft and the scratchpad opens on it, so the problem stays beside your answer however far down you scroll. Links and pictures in it still lead to the same files.
+- **Work things out**: [Work Out Result](07-formulas.md#work-out-result) (Cmd/Ctrl+Shift+E), [symbolic math](09-symbolic.md) and Plot Math act on the draft while it has the focus, with the values given earlier in the draft, so a rough calculation does not clutter the note. Its right-click menu has them too, and [step checking](08-checking.md) marks wrong steps as in a note.
+- "Insert into note" puts the selection, or the whole draft if nothing is selected, into the note in front at the cursor.
+- Links in the draft are read as if it were a note at the top of the open folder.

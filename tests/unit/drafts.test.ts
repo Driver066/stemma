@@ -8,7 +8,8 @@ vi.mock('electron', () => ({ dialog: { showSaveDialog: vi.fn() } }))
 import { dialog } from 'electron'
 import { DraftStore, saveDraftAs } from '../../src/main/drafts'
 import { codeDraftFile, codeDraftIsEmpty, emptyCodeDraft, parseCodeDraft } from '../../src/shared/codeDraft'
-import { DRAFT_IDS, DRAFT_ORDER, draftDigit, isDraftId } from '../../src/shared/drafts'
+import { DRAFT_IDS, DRAFT_ORDER, draftDigit, isDraftId, MARKDOWN_DRAFT_PATH } from '../../src/shared/drafts'
+import { rewriteLinks } from '../../src/shared/links'
 import { newCell, parseNotebook } from '../../src/shared/notebook'
 
 let temp: string
@@ -25,9 +26,21 @@ describe('the drafts', () => {
   it('keep their keys whichever drafts the bar has', () => {
     expect(draftDigit('plot')).toBe(1)
     expect(draftDigit('code')).toBe(4)
+    expect(draftDigit('markdown')).toBe(5)
     for (const id of DRAFT_IDS) expect(DRAFT_ORDER).toContain(id)
     expect(isDraftId('chemistry')).toBe(true)
     expect(isDraftId('../settings')).toBe(false)
+  })
+})
+
+describe('the Markdown draft', () => {
+  it('takes links from a note as if it were at the top of the folder, and gives them back', () => {
+    const files = ['notes/hw1.md', 'notes/pictures/block.png', 'README.md']
+    const move = { before: files, after: files, moved: (file: string) => file }
+    const text = '![](pictures/block.png) and [[README]]'
+    const inDraft = rewriteLinks(text, 'notes/hw1.md', MARKDOWN_DRAFT_PATH, move)
+    expect(inDraft).toBe('![](notes/pictures/block.png) and [[README]]')
+    expect(rewriteLinks(inDraft!, MARKDOWN_DRAFT_PATH, 'notes/hw1.md', move)).toBe(text)
   })
 })
 

@@ -6474,6 +6474,41 @@ button.link-preview-title:hover { color: var(--accent); }
   text-align: right;
 }
 
+/* The Markdown draft: a note at the width of the bar, a little smaller than in a tab. */
+.draft-markdown {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --note-width: 100%;
+  --editor-font-size: 14px;
+}
+
+.draft-markdown-hint {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px 0;
+  font-size: 12px;
+}
+
+.draft-markdown-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.draft-markdown-editor .cm-editor {
+  height: 100%;
+}
+
+.draft-markdown-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.draft-markdown-editor .cm-content {
+  padding: 8px 12px 40vh;
+}
+
 /* The plot draft: the lines of the plot, and its picture below them. */
 .draft-plot {
   flex: 1;

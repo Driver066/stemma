@@ -142,6 +142,8 @@ export type MenuCommand =
   /** Exports the note to a Mathematica notebook, its plot blocks as Wolfram Language. */
   | 'export-notebook'
   | 'evaluate-math'
+  /** The selection of the note in front, added to the end of the Markdown draft. */
+  | 'copy-to-draft'
   /** Turns counting significant figures on or off for the note in front. */
   | 'toggle-sigfigs'
   /** Symbolic math with SymPy on the math at the cursor. */

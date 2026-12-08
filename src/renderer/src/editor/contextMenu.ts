@@ -35,8 +35,8 @@ import { followLinkAt, linkNodeAt } from './wikiLinks'
 export interface EditorMenuTarget {
   view: EditorView
   kind: FileKind
-  /** The editor's tab, whose editing mode the menu can switch. */
-  tabId: string
+  /** The editor's tab, whose editing mode the menu can switch; null for the scratchpad's Markdown draft. */
+  tabId: string | null
   /** Whether the click was beside the text, in the margin or the line numbers. */
   beside: boolean
 }
@@ -224,7 +224,7 @@ function matrixCommands(menu: Menu): void {
 }
 
 /** What fits the place clicked in a note: a link, math, a code block, a table. */
-function noteContext(menu: Menu, view: EditorView): void {
+function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
   const { state } = view
   const head = state.selection.main.head
   const link = linkNodeAt(view, head)
@@ -242,7 +242,8 @@ function noteContext(menu: Menu, view: EditorView): void {
 
   const block = context.mode === 'code' ? codeBlockAt(state, head) : null
   if (block) {
-    if (block.language) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
+    // The draft's code is not run: the scratchpad has a code draft for that.
+    if (block.language && !inDraft) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
     const language = block.language === 'python' ? 'python' : block.language === 'cpp' || block.language === 'c' ? 'cpp' : null
     if (language) {
       const name = docsNameAt(state, language)
@@ -258,7 +259,7 @@ function noteContext(menu: Menu, view: EditorView): void {
 
 function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view } = target
-  noteContext(menu, view)
+  noteContext(menu, view, target.tabId === null)
   menu.separator()
   const selected = !view.state.selection.main.empty
   // With text selected, its styles are at hand, as the selection is what they are for.
@@ -269,6 +270,12 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
   menu.separator()
   clipboard(menu, view)
+  // The draft is shown as the settings say.
+  if (target.tabId === null) return
+  if (selected) {
+    menu.separator()
+    menu.item(t('editorMenu.copyToDraft'), command('copy-to-draft'))
+  }
   menu.separator()
   menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
 }
@@ -362,11 +369,12 @@ function viewChoices(menu: Menu, target: EditorMenuTarget): void {
     widths(menu)
     menu.separator()
   }
-  if (target.kind === 'markdown') {
-    const mode = modeOf(target.tabId)
+  if (target.kind === 'markdown' && target.tabId !== null) {
+    const tabId = target.tabId
+    const mode = modeOf(tabId)
     menu.submenu(t('langMenu.md.mode'), (inner) => {
       for (const choice of EDITING_MODES) {
-        inner.item(t(`mode.${choice}`), () => setMode(target.tabId, choice), { radio: true, checked: mode === choice })
+        inner.item(t(`mode.${choice}`), () => setMode(tabId, choice), { radio: true, checked: mode === choice })
       }
     })
     menu.item(t('editorMenu.lineNumbers'), () => void updateSettings({ noteLineNumbers: !settings.noteLineNumbers }), {
