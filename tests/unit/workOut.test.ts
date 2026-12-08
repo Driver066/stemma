@@ -104,6 +104,9 @@ describe('working out with SymPy what numbers cannot', () => {
     // With a value given before for a, not for x, the variable of the limit.
     expect(await workOut('\\lim_{x \\to 0} \\frac{\\sin(a x)}{x} =', ['a = 3', 'x = 5'])).toBe(' 3')
     expect(await workOut('\\frac{d}{dx} x^2 + x =', ['x = 3'])).toBe(' 2 x + 3')
+    // T is a transpose only of a matrix: of a number, a power.
+    expect(await workOut('\\binom{5}{2} 2^T =', ['T = 3'])).toBe(' 80')
+    expect(await workOut('\\det A^T =', ['A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}', 'T = 3'])).toBe(' -2')
     // Modulo n, with the values given.
     expect(await workOut('a^2 \\pmod{3}', ['a = 2'])).toBe(' \\equiv 1')
     // A sum spaced out with \quad is one sum, not its last term.

@@ -762,6 +762,12 @@ export function positiveBefore(items: readonly MathItem[], pos: number, place?: 
   return names
 }
 
+/** A transpose or conjugate of what it is a power of: `^\\dagger` always, `^T` of a matrix; `2^T` is a power of T. */
+function isMatrixTranspose(tree: Tree): boolean {
+  if (!isTransposed(tree)) return false
+  return (tree.exponent as Tree).name === DAGGER || hasMatrix(tree.base as Tree)
+}
+
 /** The parts of a tree in which the variable it binds is bound: the integrand of `\\int … dx`, what `\\frac{d}{dx}` and `\\lim_{x \\to a}` act on. */
 const BINDS: Record<string, { variable: string[]; within: string[] }> = {
   integral: { variable: ['over'], within: ['integrand', 'over'] },
@@ -807,7 +813,7 @@ export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree 
     if (node.kind === 'symbol' && typeof node.name === 'string') {
       return !bound.has(node.name) && values.has(node.name) ? (values.get(node.name) as Tree) : node
     }
-    if (isTransposed(node)) return { ...node, base: put(node.base as Tree, bound) }
+    if (isMatrixTranspose(node)) return { ...node, base: put(node.base as Tree, bound) }
     return mapScoped(node, bound, put)
   }
   return put(tree, new Set())
@@ -821,7 +827,7 @@ export function freeSymbols(trees: readonly Tree[]): string[] {
       if (!bound.has(node.name) && node.name !== 'i' && node.name !== DAGGER && !found.includes(node.name)) found.push(node.name)
       return node
     }
-    if (isTransposed(node)) return walk(node.base as Tree, bound)
+    if (isMatrixTranspose(node)) return walk(node.base as Tree, bound)
     return mapScoped(node, bound, walk)
   }
   trees.forEach((tree) => walk(tree, new Set()))
