@@ -89,6 +89,11 @@ async function saveAs(draft: Draft): Promise<void> {
     const file = await draft.toFile()
     const saved = await window.stemma.drafts.saveAs(file.name, file.content)
     if (!saved) return
+    // Links that led from the draft lead from where the file went.
+    if (saved.inWorkspace && file.retarget && typeof file.content === 'string') {
+      const text = file.retarget(saved.inWorkspace)
+      if (text !== file.content) await window.stemma.fs.write(saved.inWorkspace, text)
+    }
     toasts.publish(t('drafts.saved', { file: baseName(saved.path.replace(/\\/g, '/')) }))
     if (saved.inWorkspace) openPath(saved.inWorkspace)
   } catch (error) {

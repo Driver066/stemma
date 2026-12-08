@@ -144,11 +144,36 @@ export function runRequestOf(
   return find(path)?.runRequest(action, codeLine) ?? null
 }
 
+/**
+ * An editor of text that is no file, such as the scratchpad's Markdown
+ * draft: the commands that edit the document in front, such as working out
+ * math, reach it by the name it goes by, as if it were a path.
+ */
+export interface ScratchEditor {
+  edit(change: (state: EditorState) => TransactionSpec | null): void
+  text(): string
+}
+
+const scratchEditors = new Map<string, ScratchEditor>()
+
+/** Lets `editDocument` and `documentText` reach `editor` as `name`, until the returned function is called. */
+export function registerScratchEditor(name: string, editor: ScratchEditor): () => void {
+  scratchEditors.set(name, editor)
+  return () => {
+    if (scratchEditors.get(name) === editor) scratchEditors.delete(name)
+  }
+}
+
 /** Edits the document at `path`; see `OpenDocument.edit`. False if it is not open. */
 export function editDocument(
   path: string,
   change: (state: EditorState) => TransactionSpec | null
 ): boolean {
+  const scratch = scratchEditors.get(path)
+  if (scratch) {
+    scratch.edit(change)
+    return true
+  }
   const document = find(path)
   if (!document) return false
   document.edit(change)
@@ -157,7 +182,7 @@ export function editDocument(
 
 /** The text of the document at `path` as it is in its editor, or null if it is not open. */
 export function documentText(path: string): string | null {
-  return find(path)?.text() ?? null
+  return scratchEditors.get(path)?.text() ?? find(path)?.text() ?? null
 }
 
 /** Changes the text of the open document at `path`. False if it is not open. */

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, editor, launch, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, chooseFromNextMenu, editor, launch, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 // The chemistry engine and the editor take a while to load the first time.
@@ -261,4 +261,74 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await clear().click()
   await expect(page_.locator('.cm-line')).toHaveText([''])
   await expect(page_.locator('.draft-plot-hint')).toBeVisible()
+})
+
+test('keeps a problem copied from a note in the Markdown draft, works out its math and puts it back', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'figure.txt'), 'a block on a string')
+  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]], as in [the figure](figure.txt).\n')
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const note = editor('notes/hw1.md')
+  await expect(note.locator('.cm-content')).toBeFocused()
+
+  // The problem, selected in the note, goes to the end of the draft from the editor's menu.
+  // From the start of the line to its end, away from the link in it, which a click would follow.
+  const problem = note.locator('.cm-line', { hasText: 'A block' })
+  await problem.click({ position: { x: 2, y: 8 } })
+  const box = (await problem.boundingBox())!
+  await problem.click({ modifiers: ['Shift'], position: { x: box.width - 2, y: box.height - 8 } })
+  await chooseFromNextMenu('Copy to Markdown Draft')
+  await problem.click({ button: 'right', position: { x: 2, y: 8 } })
+  const draft = bar().locator('.draft-markdown')
+  await expect(draft).toBeVisible()
+  await expect(bar().getByRole('tab', { name: 'Markdown Draft' })).toHaveAttribute('aria-selected', 'true')
+  await expect(draft.locator('.cm-content')).toContainText('A block of mass')
+  await expect(clear()).toHaveAttribute('data-filled', 'true')
+
+  // Worked out in the draft: Work Out Result acts on the draft while it has the focus, with the values above.
+  await draft.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('$W = 3m =$')
+  await page.keyboard.press('ArrowLeft')
+  await expect(draft.locator('.cm-content')).toBeFocused()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(() => bar().locator('.draft-markdown .cm-content').textContent()).toContain('W = 3m = 6')
+  // The note is as it was.
+  expect(await fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toBe(
+    '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]], as in [the figure](figure.txt).\n'
+  )
+  // Its link is read from the top of the folder in the draft.
+  await expect
+    .poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'markdown.json'), 'utf8').catch(() => ''))
+    .toContain('[the figure](notes/figure.txt)')
+
+  // Into the note at its cursor.
+  await note.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await bar().getByRole('button', { name: 'Insert into note' }).click()
+  await expect
+    .poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8'))
+    .toMatch(/\(figure\.txt\)\.\nA block of mass \$m = 2\$ hangs from \[\[README\]\], as in \[the figure\]\(figure\.txt\)\.\n+\$W = 3m = 6\$\n?$/)
+
+  // Kept through a restart.
+  await page.waitForTimeout(800)
+  await app.close()
+  await launch()
+  await expect(bar().locator('.draft-markdown .cm-content')).toContainText('W = 3m = 6')
+
+  // Saved as a note in a folder, its links lead from there.
+  await answerSaveDialog(path.join(workspace, 'notes', 'Solution.md'))
+  await bar().getByRole('button', { name: 'Save as a document…' }).click()
+  await expect
+    .poll(() => fs.readFile(path.join(workspace, 'notes', 'Solution.md'), 'utf8').catch(() => ''))
+    .toMatch(/^A block of mass \$m = 2\$ hangs from \[\[README\]\], as in \[the figure\]\(figure\.txt\)\.\n/)
+
+  // Two clicks clear it.
+  await clear().click()
+  await clear().click()
+  await expect(bar().locator('.draft-markdown-hint')).toBeVisible()
 })

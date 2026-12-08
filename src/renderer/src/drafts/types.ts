@@ -21,6 +21,11 @@ export interface DraftFile {
   name: string
   /** What the file holds: text, or bytes for a binary file. */
   content: string | Uint8Array
+  /**
+   * The text the file is to have once saved at `inWorkspace`, a path in the
+   * open folder, for a draft whose links depend on where it is.
+   */
+  retarget?(inWorkspace: string): string
 }
 
 /** What a draft holds, kept between runs of the app. */

@@ -7,20 +7,29 @@ import type { MessageKey } from './i18n'
  * same draft.
  */
 
-export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code'
+export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code' | 'markdown'
 
 /** Every draft the bar may have, in its order. */
-export const DRAFT_ORDER: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code']
+export const DRAFT_ORDER: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown']
 
 /** The drafts the bar has. */
-export const DRAFT_IDS: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code']
+export const DRAFT_IDS: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown']
 
 export const DRAFT_LABELS: Record<DraftId, MessageKey> = {
   plot: 'drafts.plot',
   calculator: 'drafts.calculator',
   chemistry: 'drafts.chemistry',
-  code: 'drafts.code'
+  code: 'drafts.code',
+  markdown: 'drafts.markdown'
 }
+
+/**
+ * The name the Markdown draft goes by where a note's path is wanted: the
+ * commands that act on the note in front, such as working out math, act on
+ * it while it has the focus. No file can have it, and its links are read
+ * as a note's at the top of the open folder.
+ */
+export const MARKDOWN_DRAFT_PATH = '\u0000Markdown draft.md'
 
 /** The key's digit of a draft: 1 for the first in DRAFT_ORDER. */
 export function draftDigit(id: DraftId): number {

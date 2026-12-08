@@ -157,6 +157,17 @@ setPreviewEditor(async (kind, path) => {
   return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true)]
 })
 
+/**
+ * The editor of the scratchpad's Markdown draft: a note's, as in a link
+ * preview, in the editing mode chosen in the settings.
+ */
+export function draftNoteExtensions(language: Extension): Extension[] {
+  const noRun = { note: [], file: [], tex: [] }
+  return [kindExtensions('markdown', language, getSettings().editingMode, [], noRun, true)]
+}
+
+export { baseExtensions as editorBaseExtensions }
+
 /** The title shown above a note: its file name without the extension. */
 function titleOf(path: string): string {
   return splitExtension(baseName(path)).stem

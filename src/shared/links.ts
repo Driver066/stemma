@@ -299,6 +299,33 @@ export function rewriteLinks(
   return result
 }
 
+/**
+ * `text`, a piece of the note at `notePath`, with its links to places in
+ * that note, as `[[#Definitions]]` and `[see](#definitions)`, made to name
+ * the note, so that they lead there from wherever the piece goes.
+ */
+export function qualifyLocalLinks(text: string, notePath: string, files: readonly string[]): string {
+  const edits: { from: number; to: number; insert: string }[] = []
+  for (const link of findWikiLinks(text)) {
+    if (link.target.trim() !== '' || link.heading === null) continue
+    edits.push({ from: link.targetFrom, to: link.targetTo, insert: wikiTargetFor(notePath, files) })
+  }
+  const masked = maskCode(text)
+  for (const match of masked.matchAll(MARKDOWN_LINK)) {
+    const written = match[1]
+    const bracketed = written.startsWith('<')
+    const address = bracketed ? written.slice(1, -1) : written
+    if (!address.startsWith('#') || address.length < 2) continue
+    const from = (match.indices as [number, number][])[1][0] + (bracketed ? 1 : 0)
+    edits.push({ from, to: from, insert: markdownAddressFor(notePath, notePath) })
+  }
+  if (edits.length === 0) return text
+  edits.sort((a, b) => b.from - a.from)
+  let result = text
+  for (const edit of edits) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to)
+  return result
+}
+
 export interface Heading {
   /** 1 for `#`, up to 6. */
   level: number

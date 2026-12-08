@@ -3,6 +3,7 @@ import { DRAFT_IDS, DRAFT_LABELS, DRAFT_ORDER } from '../../../shared/drafts'
 import { calculatorDraft } from '../calculator/draft'
 import { chemistryDraft } from './chemistryDraft'
 import { codeDraft } from './codeDraft'
+import { markdownDraft } from './markdownDraft'
 import { plotDraft } from './plotDraft'
 import type { DraftTab } from './types'
 
@@ -38,6 +39,13 @@ const TABS: DraftTab[] = [
     icon: 'M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10',
     draft: codeDraft,
     Page: lazy(() => import('./CodeDraftPage'))
+  },
+  {
+    id: 'markdown',
+    label: DRAFT_LABELS.markdown,
+    icon: 'M2.5 3.5h11v9h-11zM4.5 10V6l1.75 2L8 6v4M11 6v4M9.5 8.5L11 10l1.5-1.5',
+    draft: markdownDraft,
+    Page: lazy(() => import('./MarkdownDraftPage'))
   }
 ]
 
