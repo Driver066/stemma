@@ -19,7 +19,15 @@ export const markdownDraft = storedDraft<string>('markdown', {
     return typeof value === 'string' ? value : ''
   },
   serialize: (text) => JSON.stringify({ text }),
-  toFile: (text) => ({ name: `${t('drafts.markdown.fileName')}.md`, content: text.endsWith('\n') ? text : `${text}\n` })
+  toFile(text) {
+    const content = text.endsWith('\n') ? text : `${text}\n`
+    return {
+      name: `${t('drafts.markdown.fileName')}.md`,
+      content,
+      // Its links are read from the top of the folder: saved deeper, they are changed to lead to the same files.
+      retarget: (inWorkspace) => carryLinks(content, MARKDOWN_DRAFT_PATH, inWorkspace)
+    }
+  }
 })
 
 /** Published after text was added to the end of the draft, for its page to show it. */

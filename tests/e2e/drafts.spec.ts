@@ -264,7 +264,8 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
 })
 
 test('keeps a problem copied from a note in the Markdown draft, works out its math and puts it back', async () => {
-  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]].\n')
+  await fs.writeFile(path.join(workspace, 'notes', 'figure.txt'), 'a block on a string')
+  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]], as in [the figure](figure.txt).\n')
   await treeItem('notes').click()
   await treeItem('hw1.md').click()
   const note = editor('notes/hw1.md')
@@ -295,7 +296,13 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   })
   await expect.poll(() => bar().locator('.draft-markdown .cm-content').textContent()).toContain('W = 3m = 6')
   // The note is as it was.
-  expect(await fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toBe('# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]].\n')
+  expect(await fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toBe(
+    '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]], as in [the figure](figure.txt).\n'
+  )
+  // Its link is read from the top of the folder in the draft.
+  await expect
+    .poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'markdown.json'), 'utf8').catch(() => ''))
+    .toContain('[the figure](notes/figure.txt)')
 
   // Into the note at its cursor.
   await note.locator('.cm-content').click()
@@ -303,13 +310,20 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await bar().getByRole('button', { name: 'Insert into note' }).click()
   await expect
     .poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8'))
-    .toMatch(/\[\[README\]\]\.\nA block of mass \$m = 2\$ hangs from \[\[README\]\]\.\n+\$W = 3m = 6\$\n?$/)
+    .toMatch(/\(figure\.txt\)\.\nA block of mass \$m = 2\$ hangs from \[\[README\]\], as in \[the figure\]\(figure\.txt\)\.\n+\$W = 3m = 6\$\n?$/)
 
   // Kept through a restart.
   await page.waitForTimeout(800)
   await app.close()
   await launch()
   await expect(bar().locator('.draft-markdown .cm-content')).toContainText('W = 3m = 6')
+
+  // Saved as a note in a folder, its links lead from there.
+  await answerSaveDialog(path.join(workspace, 'notes', 'Solution.md'))
+  await bar().getByRole('button', { name: 'Save as a document…' }).click()
+  await expect
+    .poll(() => fs.readFile(path.join(workspace, 'notes', 'Solution.md'), 'utf8').catch(() => ''))
+    .toMatch(/^A block of mass \$m = 2\$ hangs from \[\[README\]\], as in \[the figure\]\(figure\.txt\)\.\n/)
 
   // Two clicks clear it.
   await clear().click()
