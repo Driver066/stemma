@@ -524,7 +524,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   }
   // Modulo n and over F_p, as Simplify does them, with the values given put in.
   if (found.ring !== undefined || MOD_AT_END.test(found.text)) {
-    const plan = planExpression('simplify', before, names)
+    const plan = planExpression('simplify', inlineFunctions(before, given?.functions), names)
     if ('error' in plan) return plan
     const exprs = plan.exprs.map((expr) => withValues(expr, values))
     const symbols = freeSymbols(exprs)

@@ -219,6 +219,7 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('f(k) =', ['k = 2', 'f(x) = \\sum_{k=1}^{3} xk'])).toBe('error: unreadable')
     expect(await workOut('f(2) =', ['f(x) = \\sum_{k=1}^{3} xk'])).toBe(' 12')
     expect(await workOut('f(2) = 10', ['f(x) = x^2 + 1'])).toBe('error: noEquation')
+    expect(await workOut('f(2) \\pmod{3}', ['f(x) = x^2'])).toBe(' \\equiv 1')
     // Letters side by side are a product, each its own symbol.
     expect(await workOut('f(2) =', ['x = 3', 'y = 4', 'f(x) = xy'])).toBe(' 8')
     expect(await workOut('f(x) = x^2 + 1, \\quad f(2) - f(1) =')).toBe(' 3')
