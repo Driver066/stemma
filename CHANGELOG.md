@@ -2,7 +2,29 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0 and 0.8.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0 and 0.8.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.8.1: A Markdown draft, more calculator functions, and root signs in plot labels
+
+### The scratchpad
+
+- **Markdown draft:** a fifth tab of the scratchpad, a note beside the one you are writing, for keeping a problem in sight or for rough work. It is edited as notes are (math, snippets, callouts, tables, links, step and unit checking), is kept through restarts, and is shared by every window. Key: ⌃⌥5 (Ctrl+Alt+Shift+5 on Windows and Linux); Save As writes a `.md` file.
+- **Commands act on the draft while it has the focus:** Work Out Result (⇧⌘E), Symbolic Math, significant figures, Cayley table, Plot Math, and the Markdown menu's formatting, headings and tables work on the draft and leave the note alone.
+- **Copy to Markdown Draft** in a note's right-click menu (with text selected) adds the selection to the end of the draft and opens its tab. **Insert into note** puts the draft's selection, or all of it, into the note in front. Links are rewritten both ways, so they still lead to the same files.
+
+### Calculator
+
+- **`arcsinh`, `arccosh`, `arctanh`** are read as the inverse hyperbolic functions. Before, `arcsinh(1)` was read as `arcsin(h)`, with h the Planck constant.
+- **More functions:** `sech`, `csch`, `coth`; `asec`, `acsc`, `acot` (also `arcsec`, `arccsc`, `arccot`, in the calculator's angle unit); `asech`, `acsch`, `acoth` (also `arsech`/`arcsech`, `arcsch`/`arccsch`, `arcoth`/`arccoth`); `cosec` and `sgn` as other names of `csc` and `sign`. `acot` takes arctan's range, (−90°, 90°], as SymPy and Mathematica do, so `arccot(-1)` = −45°.
+- **No more surprising splits:** a name the calculator does not know is no longer read as a function followed by a measured constant with no value given: `sinc` now says it has no value instead of giving the sine of the speed of light. `sinx` with a variable `x` reads as before.
+
+### Plots
+
+- **Root signs in point labels:** a pointed-at or kept point such as an intersection showed `(1 − 3, 2 − 2 3)` instead of `(1 − √3, 2 − 2√3)`. The root signs are back in the labels, and in a plot's legend in PDF export and the manual.
+
+### Other
+
+- **Manual** updated for the Markdown draft and the new calculator functions, and the **sandbox**'s scratchpad folder for the Markdown draft, in both languages.
 
 ## 0.8.0: Plots like a graphing calculator, the scratchpad, code intelligence, and Linux
 
