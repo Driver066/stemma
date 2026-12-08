@@ -272,11 +272,13 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await expect(note.locator('.cm-content')).toBeFocused()
 
   // The problem, selected in the note, goes to the end of the draft from the editor's menu.
-  await note.locator('.cm-line', { hasText: 'A block' }).click()
-  await page.keyboard.press('Home')
-  await page.keyboard.press('Shift+End')
+  // From the start of the line to its end, away from the link in it, which a click would follow.
+  const problem = note.locator('.cm-line', { hasText: 'A block' })
+  await problem.click({ position: { x: 2, y: 8 } })
+  const box = (await problem.boundingBox())!
+  await problem.click({ modifiers: ['Shift'], position: { x: box.width - 2, y: box.height - 8 } })
   await chooseFromNextMenu('Copy to Markdown Draft')
-  await note.locator('.cm-line', { hasText: 'A block' }).click({ button: 'right' })
+  await problem.click({ button: 'right', position: { x: 2, y: 8 } })
   const draft = bar().locator('.draft-markdown')
   await expect(draft).toBeVisible()
   await expect(bar().getByRole('tab', { name: 'Markdown Draft' })).toHaveAttribute('aria-selected', 'true')
