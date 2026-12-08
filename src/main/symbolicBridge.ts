@@ -200,6 +200,18 @@ class Builder:
             if "lower" in node and "upper" in node and len(over) == 1:
                 return sp.Integral(integrand, (over[0], self.build(node["lower"]), self.build(node["upper"])))
             return sp.Integral(integrand, *over)
+        if kind == "sum":
+            # A sum or product with bounds, as \sum_{k=1}^{n} k^2; the index is a whole number.
+            if "index" not in node or "lower" not in node or "upper" not in node:
+                raise Unsupported("sum")
+            index = self.build(node["index"])
+            whole = sp.Symbol(index.name, integer=True)
+            term = self.build(node["term"])
+            if isinstance(term, sp.MatrixBase):
+                raise Unsupported("sum")
+            bounds = (whole, self.build(node["lower"]), self.build(node["upper"]))
+            made = sp.Product(term.subs(index, whole), bounds) if node.get("product") else sp.Sum(term.subs(index, whole), bounds)
+            return made.doit()
         if kind == "matrix":
             return sp.Matrix([[self.build(cell) for cell in row] for row in node["rows"]])
         if kind == "det":
@@ -495,7 +507,7 @@ def simplified(value):
 def number_of(value):
     # A number's real and imaginary parts, and whether it is a closed form: no function left in it,
     # as of sin(1), nor a decimal. Nothing for what is not a finite number.
-    if isinstance(value, sp.MatrixBase) or not value.is_number or value.has(sp.Integral, sp.Limit, sp.Sum):
+    if isinstance(value, sp.MatrixBase) or not value.is_number or value.has(sp.Integral, sp.Limit):
         return {}
     try:
         number = complex(value.evalf(17))
@@ -503,7 +515,8 @@ def number_of(value):
         return {}
     if number.real != number.real or abs(number.real) == float("inf") or abs(number.imag) == float("inf"):
         return {}
-    closed = not value.atoms(sp.Function) and not value.atoms(sp.Float)
+    # A sum or product SymPy could not work out, as of 1/k^3, is a decimal.
+    closed = not value.atoms(sp.Function) and not value.atoms(sp.Float) and not value.has(sp.Sum, sp.Product)
     return {"number": [number.real, number.imag], "closed": bool(closed)}
 
 def neat(value):

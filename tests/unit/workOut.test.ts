@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
-import { freeSymbols, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
+import { definedFunctions, freeSymbols, inlineFunctions, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
 import { complexLatex, givenBy, planSymbolic, sameMath } from '../../src/shared/symbolicCommands'
 
 /** A Python with SymPy, by its full path. */
@@ -61,6 +61,38 @@ describe('values put into math for SymPy', () => {
     expect(evaluateMath('\\arctan 0.5 =', new Map())).not.toHaveProperty('exactWanted')
   })
 
+  it('works out sums and products with bounds, logarithms to a base and angles in degrees with numbers', () => {
+    const value = (math: string, known: Map<string, number> = new Map()): string => {
+      const result = evaluateMath(math, known)
+      return result.kind === 'value' ? result.text : result.kind
+    }
+    expect(value('\\sum_{k=1}^{100} k =')).toBe(' 5050')
+    expect(value('\\sum_{i=1}^{n} i^2 =', new Map([['n', 3]]))).toBe(' 14')
+    expect(value('\\prod_{k=1}^{5} k =')).toBe(' 120')
+    expect(value('\\sum_{k=1}^{4} \\frac{1}{k} =')).toBe(' \\frac{25}{12}')
+    // A value for k outside is not that of the index.
+    expect(value('\\sum_{k=1}^{3} k =', new Map([['k', 10]]))).toBe(' 6')
+    expect(value('\\log_2 8 =')).toBe(' 3')
+    expect(value('\\log_{10} 1000 =')).toBe(' 3')
+    expect(value('\\sin 30^\\circ =')).toBe(' \\frac{1}{2}')
+    expect(value('\\tan(45^{\\circ}) =')).toBe(' 1')
+    // A temperature is not an angle.
+    expect(value('25^\\circ C + 1 =')).not.toBe(' 26')
+  })
+
+  it('reads the functions a note defines and puts them in', () => {
+    const functions = definedFunctions(['f(x) = x^2 + 1', 'm(v + u) = p', '\\sin(x) = 2', 'h_1(t) = 2t, \\quad h_1(3) ='], true)
+    expect([...functions.keys()]).toEqual(['f', 'h_1'])
+    expect(definedFunctions(['h_1(t) = 2t, \\quad h_1(3) ='], true).get('h_1')).toEqual({ variable: 't', body: '2t' })
+    expect(inlineFunctions('2 f(3)', functions)).toBe('2 {\\left({\\left(3\\right)}^2 + 1\\right)}')
+    // Not in the names of other things, nor of a variable with a subscript.
+    expect(inlineFunctions('\\operatorname{f}(3) + xf(1)', new Map([['f', { variable: 'x', body: 'x + x_1' }]]))).toBe(
+      '\\operatorname{f}(3) + x{\\left({\\left(1\\right)} + x_1\\right)}'
+    )
+    // A function defined by itself stops.
+    expect(inlineFunctions('f(2)', new Map([['f', { variable: 'x', body: 'f(x - 1)' }]]))).toContain('f(')
+  })
+
   it('writes numbers and compares math as written', () => {
     expect(complexLatex([0.5, 0])).toBe('0.5')
     expect(complexLatex([5, 5])).toBe('5 + 5i')
@@ -78,7 +110,8 @@ describe('working out with SymPy what numbers cannot', () => {
   /** What Work Out Result writes for `before`, the formula up to the cursor, with the math before it. */
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
-    const plan = planSymbolic('evaluate', before, before, names, givenBy(quantitiesIn([...earlier, before])))
+    const functions = definedFunctions([...earlier, before], true)
+    const plan = planSymbolic('evaluate', before, before, names, { ...givenBy(quantitiesIn([...earlier, before])), functions })
     if ('error' in plan) return `error: ${plan.error}`
     const answer = await symbolic({ op: plan.op, exprs: plan.exprs, vars: plan.vars([]), ...(plan.modulus ? { modulus: plan.modulus } : {}) }, settings)
     if (!answer.ok) return `failed: ${answer.unsupported ?? answer.error}`
@@ -137,5 +170,30 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('\\int_0^1 \\sqrt{1 - x^2}\\,dx \\approx')).toBe(' 0.7854')
     // An indefinite integral in a larger expression would lose its constant: not worked out.
     expect(await workOut('2 \\int x\\,dx =')).toBe('error: unreadable')
+  }, 60_000)
+
+  it('works out sums and products with bounds, to infinity and with symbols', async () => {
+    expect(await workOut('\\sum_{k=1}^{n} k =')).toBe(' \\frac{n \\left(n + 1\\right)}{2}')
+    expect(await workOut('\\sum_{k=1}^{\\infty} \\frac{1}{k^2} =')).toBe(' \\frac{\\pi^{2}}{6}')
+    expect(await workOut('\\sum_{n=0}^{\\infty} \\frac{1}{2^n} =')).toBe(' 2')
+    expect(await workOut('\\sum_{k=1}^{\\infty} \\frac{1}{k^3} =')).toMatch(/^-2  \\approx 1\.202/)
+    expect(await workOut('\\sum_{k=1}^{10} \\frac{1}{k} =')).toBe(' \\frac{7381}{2520}')
+    expect(await workOut('\\prod_{k=1}^{n} k =')).toBe(' n!')
+    // A value given for k is not that of the index; one for n is put in.
+    expect(await workOut('\\sum_{k=1}^{n} k^2 =', ['k = 7', 'n = 4'])).toBe(' 30')
+  }, 60_000)
+
+  it('puts in functions the note defines', async () => {
+    expect(await workOut('f(3) =', ['f(x) = x^2 + 1'])).toBe(' 10')
+    expect(await workOut('f(x) = x^2 + 1, \\quad f(2) - f(1) =')).toBe(' 3')
+    expect(await workOut('g(f(2)) =', ['f(x) = x^2', 'g(t) = \\sqrt{t}'])).toBe(' 2')
+    expect(await workOut('f\\left(\\frac{\\pi}{2}\\right) =', ['f(\\theta) = \\sin\\theta + a'])).toBe(' a + 1')
+    expect(await workOut('f(a) =', ['f(x) = e^{x} + \\exp(x)'])).toBe(' 2 e^{a}')
+    expect(await workOut('f(x) = 10', ['f(x) = x^2 + 1'])).toBe(' \\quad\\Rightarrow\\quad x = -3\\quad\\text{or}\\quad x = 3')
+  }, 60_000)
+
+  it('works out logarithms to a base and angles in degrees exactly', async () => {
+    expect(await workOut('\\cos 45^\\circ =')).toBe(' \\frac{\\sqrt{2}}{2}')
+    expect(await workOut('\\log_2 10 =')).toMatch(/^-2  \\approx 3\.32/)
   }, 60_000)
 })

@@ -78,3 +78,29 @@ $(x + 1)^2 - x^2 =$
 With the cursor at the end of an equation, every solution:
 
 $x^2 - 5x + 6 = 0$
+
+Sums and products can have bounds, to infinity or a letter too:
+
+$\sum_{k=1}^{100} k =$
+
+$\sum_{k=1}^{\infty} \frac{1}{k^2} =$
+
+$\sum_{k=1}^{n} k =$
+
+$\prod_{k=1}^{5} k =$
+
+Logarithms can have a base, and angles can be in degrees:
+
+$\log_2 8 =$
+
+$\sin 30^\circ =$
+
+$\cos 45^\circ =$
+
+A function defined before is put in:
+
+$f(x) = x^2 + 1$
+
+$f(3) =$
+
+$f(x) = 10$

@@ -252,3 +252,18 @@ test('gives an exact value when there is one, and every solution of an equation'
     .poll(() => readFile('work.md'), { timeout: 30_000 })
     .toBe('Work\n\n$\\arctan 1 = \\frac{\\pi}{4}$\n\n$x^2 - 5x + 6 = 0 \\quad\\Rightarrow\\quad x = 2\\quad\\text{or}\\quad x = 3$')
 })
+
+test('works out a sum to infinity and a function defined above', async () => {
+  await openNote('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} = \\frac{\\pi^{2}}{6}$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$f(x) = x^2 + 1$\n\n$f(3) =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} = \\frac{\\pi^{2}}{6}$\n\n$f(x) = x^2 + 1$\n\n$f(3) = 10$')
+})

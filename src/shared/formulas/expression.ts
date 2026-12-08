@@ -35,8 +35,11 @@ export type Expr =
    * and one variable: the limits are kept then.
    */
   | { kind: 'integral'; integrand: Expr; over: Expr[]; lower?: Expr; upper?: Expr }
-  /** `\sum a`: only its unit, that of a term, can be worked out. */
-  | { kind: 'sum'; term: Expr }
+  /**
+   * `\sum a`, or with `product` `\prod a`: only its unit, that of a term, can be worked out. With bounds,
+   * as `\sum_{k=1}^{n} k^2`, the index and its bounds are kept: its value can be worked out then.
+   */
+  | { kind: 'sum'; term: Expr; product?: true; index?: Expr; lower?: Expr; upper?: Expr }
   /** `\nabla f`, `\nabla \cdot \vec{F}`, `\nabla \times \vec{F}`: only its unit can be worked out. */
   | { kind: 'nabla'; operand: Expr }
   /**
@@ -332,7 +335,7 @@ class Parser {
       GREEK.has(name) ||
       ACCENTS.has(token) ||
       (FUNCTIONS as readonly string[]).includes(name) ||
-      ['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'partial', 'mathrm', 'text', 'sum', 'nabla', 'operatorname', 'Re', 'Im'].includes(name) ||
+      ['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'partial', 'mathrm', 'text', 'sum', 'prod', 'nabla', 'operatorname', 'Re', 'Im'].includes(name) ||
       INTEGRALS.has(token)
     )
   }
@@ -372,10 +375,26 @@ class Parser {
   private power(): Expr {
     let base = this.postfix()
     while (this.peek() === '^') {
+      // `30^\circ` is an angle in degrees, π/6; `25^\circ C` is a temperature, which is not read.
+      if (this.atDegrees()) {
+        this.index += 4
+        base = { kind: 'multiply', left: base, right: { kind: 'divide', left: { kind: 'constant', name: 'pi' }, right: { kind: 'number', value: 180 } } }
+        continue
+      }
       this.next()
       base = { kind: 'power', base, exponent: this.group() }
     }
     return base
+  }
+
+  /** Whether `^{\circ}` of an angle starts here: not of a temperature, as `25^\circ C` or `25^{\circ}\mathrm{F}`. */
+  private atDegrees(): boolean {
+    if (this.peek() !== '^' || this.peek(1) !== '{' || this.peek(2) !== '\\circ' || this.peek(3) !== '}') return false
+    const after = this.peek(4)
+    const scale = (token: string | undefined): boolean => token === 'C' || token === 'F'
+    if (scale(after)) return false
+    if ((after === '\\mathrm' || after === '\\text' || after === '\\textrm' || after === '\\rm') && (scale(this.peek(5)) || (this.peek(5) === '{' && scale(this.peek(6))))) return false
+    return true
   }
 
   private postfix(): Expr {
@@ -466,13 +485,9 @@ class Parser {
       this.next()
       return this.integral()
     }
-    if (token === '\\sum') {
+    if (token === '\\sum' || token === '\\prod') {
       this.next()
-      while (this.peek() === '_' || this.peek() === '^') {
-        this.next()
-        this.skipGroup()
-      }
-      return { kind: 'sum', term: this.term() }
+      return this.sum(token === '\\prod')
     }
     if (token === '\\nabla') {
       this.next()
@@ -570,6 +585,16 @@ class Parser {
         exponent = null
       }
     }
+    // `\log_2 8` is ln 8 / ln 2.
+    let base: Expr | null = null
+    if (fn === 'log' && this.peek() === '_') {
+      this.next()
+      base = this.group()
+      if (this.peek() === '^' && exponent === null) {
+        this.next()
+        exponent = this.group()
+      }
+    }
     // Without brackets the argument is the next factor, and the letters
     // right after a number: \sin 2x and \sin 2\theta are sin(2x) and sin(2θ),
     // but \cos\theta\, t is cos(θ)·t.
@@ -584,8 +609,41 @@ class Parser {
     if (fn !== named && !bracketed && this.peek() !== undefined && isLetter(this.peek() as string)) {
       throw new ParseError(`argument of ${fn}`)
     }
-    const call: Expr = { kind: 'call', fn, argument }
+    const call: Expr = base
+      ? { kind: 'divide', left: { kind: 'call', fn: 'ln', argument }, right: { kind: 'call', fn: 'ln', argument: base } }
+      : { kind: 'call', fn, argument }
     return exponent ? { kind: 'power', base: call, exponent } : call
+  }
+
+  /** `\sum_{k=1}^{n} a` or `\prod`, after the sign: bounds that are not an index from a number to another, as `_{i \in S}`, are skipped. */
+  private sum(product: boolean): Expr {
+    let index: Expr | undefined
+    let lower: Expr | undefined
+    let upper: Expr | undefined
+    while (this.peek() === '_' || this.peek() === '^') {
+      const under = this.next() === '_'
+      const start = this.index
+      try {
+        if (under) {
+          this.expect('{')
+          const variable = this.postfix()
+          if (variable.kind !== 'symbol') throw new ParseError('index of a sum')
+          this.expect('=')
+          lower = this.expression()
+          this.expect('}')
+          index = variable
+        } else {
+          upper = this.group()
+        }
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+        this.index = start
+        this.skipGroup()
+      }
+    }
+    const term = this.term()
+    const bounded = index && lower && upper ? { index, lower, upper } : {}
+    return { kind: 'sum', term, ...(product ? { product: true as const } : {}), ...bounded }
   }
 
   /** `\frac{a}{b}`, which may be a derivative such as `\frac{dv}{dt}` or `\frac{d}{dx} f`. */
@@ -780,6 +838,16 @@ export function symbolsIn(expr: Expr, found: string[] = []): string[] {
       symbolsIn(expr.argument, found)
       break
     case 'sum':
+      if (expr.index && expr.lower && expr.upper) {
+        // The index of a sum with bounds stands for no value outside it.
+        symbolsIn(expr.lower, found)
+        symbolsIn(expr.upper, found)
+        const bound = symbolsIn(expr.index)
+        for (const name of symbolsIn(expr.term)) {
+          if (!bound.includes(name) && !found.includes(name)) found.push(name)
+        }
+        break
+      }
       symbolsIn(expr.term, found)
       break
     case 'nabla':

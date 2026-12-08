@@ -378,6 +378,87 @@ function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
   return copy
 }
 
+/** A function a note defines, as `f(x) = x^2 + 1`: its variable and what it is, in LaTeX. */
+export interface FunctionDefinition {
+  variable: string
+  body: string
+}
+
+/** `f(x)`, `g(t)`, `\phi(\theta)` or `h_1(x)`: a function of one variable, as a definition's left side writes it. */
+const DEFINED = /^\s*((?:[A-Za-z]|\\[a-zA-Z]+)(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?)\s*(?:\\left\s*)?\(\s*([A-Za-z]|\\[a-zA-Z]+)\s*(?:\\right\s*)?\)\s*$/
+/** Commands that are not names of functions a note defines. */
+const NOT_DEFINED = /^\\(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|det|gcd|lcm|max|min|left|right|operatorname|mathrm|text|frac|sqrt)$/
+
+/**
+ * The functions that `texts`, math in the order it is written, define, as `f(x) = x^2 + 1`, by
+ * their names as written: the last that is given for each. With `exceptLast`, not in the last
+ * statement of the last text, the one being worked on.
+ */
+export function definedFunctions(texts: readonly string[], exceptLast = false): Map<string, FunctionDefinition> {
+  const found = new Map<string, FunctionDefinition>()
+  for (const [index, text] of texts.entries()) {
+    if (!text.includes('(')) continue
+    const statements = splitMath(text).statements
+    if (exceptLast && index === texts.length - 1) statements.pop()
+    for (const statement of statements) {
+      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      const match = DEFINED.exec(statement.sides[0].text)
+      if (!match || NOT_DEFINED.test(match[1])) continue
+      const name = match[1].replace(/\s+/g, '')
+      const body = statement.sides[1].text.trim()
+      if (body === '' || match[2] === name) continue
+      found.set(name, { variable: match[2], body })
+    }
+  }
+  return found
+}
+
+/** Whether a letter at `index` of `text` is a letter of its own: not of a command, as the x of `\\exp`, nor a name, as `\\operatorname{f}`. */
+function standalone(text: string, index: number): boolean {
+  const before = text.slice(0, index)
+  return !/\\[A-Za-z]*$/.test(before) && !/\\(?:operatorname|mathrm|mathit|mathbf|text|textrm)\s*\{\s*$/.test(before)
+}
+
+/** Where a name a note defines is called in `text`, as `f(` or `f\left(`: the indexes of the name and of its bracket. */
+function callsOf(text: string, name: string): { at: number; open: number }[] {
+  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/_/g, '\\s*_\\s*')
+  const pattern = new RegExp(`${escaped}\\s*(?:\\\\left\\s*)?\\(`, 'g')
+  const found: { at: number; open: number }[] = []
+  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+    // `xf(1)` is x times f(1); the f of a subscript `a_f(` is not called.
+    if ((!name.startsWith('\\') && !standalone(text, match.index)) || /[_^]\s*$/.test(text.slice(0, match.index))) continue
+    found.push({ at: match.index, open: match.index + match[0].length - 1 })
+  }
+  return found
+}
+
+/** Whether `text` calls a function that `functions` has, as `f(3)`. */
+export function callsDefined(text: string, functions: ReadonlyMap<string, FunctionDefinition>): boolean {
+  return [...functions.keys()].some((name) => callsOf(text, name).length > 0)
+}
+
+/**
+ * `text` with each call of a function `functions` has, as `f(3)` after `f(x) = x^2 + 1`, put in as
+ * what it is: `{\left(\left({3}\right)^2 + 1\right)}`. Functions defined by others are put in too.
+ */
+export function inlineFunctions(text: string, functions: ReadonlyMap<string, FunctionDefinition> | undefined, depth = 0): string {
+  if (!functions || functions.size === 0 || depth > 4) return text
+  let changed = false
+  for (const [name, { variable, body }] of functions) {
+    // The last first, so that those before stay where they were found; those put in, at the next depth.
+    for (const { at, open } of callsOf(text, name).reverse()) {
+      const close = closingParen(text, open)
+      if (close === -1) return text
+      const argument = text.slice(open + 1, close).replace(/\\right\s*$/, '').trim()
+      const own = new RegExp(`${variable.replace(/\\/g, '\\\\')}(?![A-Za-z]|\\s*_)`, 'g')
+      const put = body.replace(own, (written: string, index: number) => (variable.startsWith('\\') || standalone(body, index) ? `{\\left(${argument}\\right)}` : written))
+      text = `${text.slice(0, at)}{\\left(${put}\\right)}${text.slice(close + 1)}`
+      changed = true
+    }
+  }
+  return changed ? inlineFunctions(text, functions, depth + 1) : text
+}
+
 /**
  * The matrices named in `texts`, math in the order it is written, as
  * `A = \begin{pmatrix}…\end{pmatrix}`, or `C = AB` of matrices named before
@@ -768,12 +849,13 @@ function isMatrixTranspose(tree: Tree): boolean {
   return (tree.exponent as Tree).name === DAGGER || hasMatrix(tree.base as Tree)
 }
 
-/** The parts of a tree in which the variable it binds is bound: the integrand of `\\int … dx`, what `\\frac{d}{dx}` and `\\lim_{x \\to a}` act on. */
+/** The parts of a tree in which the variable it binds is bound: the integrand of `\\int … dx`, what `\\frac{d}{dx}` and `\\lim_{x \\to a}` act on, the term of `\\sum_{k=1}^{n}`. */
 const BINDS: Record<string, { variable: string[]; within: string[] }> = {
   integral: { variable: ['over'], within: ['integrand', 'over'] },
   derivative: { variable: ['by'], within: ['of', 'by'] },
   limit: { variable: ['by'], within: ['of', 'by'] },
-  residue: { variable: ['by'], within: ['of', 'by'] }
+  residue: { variable: ['by'], within: ['of', 'by'] },
+  sum: { variable: ['index'], within: ['term', 'index'] }
 }
 
 /** The symbols a tree binds itself, which no value stands for in the parts where they are bound; see BINDS. */

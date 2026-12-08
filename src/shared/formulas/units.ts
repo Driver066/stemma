@@ -166,8 +166,12 @@ export function dimensionOf(expr: Expr, units: UnitTable): Maybe {
       }
       return result
     }
-    case 'sum':
-      return dimensionOf(expr.term, units)
+    case 'sum': {
+      const term = dimensionOf(expr.term, units)
+      // A product of quantities with a unit has a unit that depends on how many there are.
+      if (expr.product) return term !== null && sameDimension(term, DIMENSIONLESS) ? DIMENSIONLESS : null
+      return term
+    }
     case 'apply':
       return null
     case 'nabla': {
@@ -284,8 +288,11 @@ function affineOf(expr: Expr, units: UnitTable, unknown: string, constraints: Co
       return combine(of(expr.of), raise(of(expr.by), expr.order), -1)
     case 'integral':
       return expr.over.reduce<Affine | null>((result, variable) => combine(result, of(variable), 1), of(expr.integrand))
-    case 'sum':
-      return of(expr.term)
+    case 'sum': {
+      const term = of(expr.term)
+      if (expr.product) return term && term.k === 0 && sameDimension(term.a, DIMENSIONLESS) ? NONE : null
+      return term
+    }
     case 'apply':
       return null
     case 'nabla':

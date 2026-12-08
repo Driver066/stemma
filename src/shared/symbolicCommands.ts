@@ -3,8 +3,8 @@ import { splitMath } from './check/structure'
 import { ParseError, symbolName } from './formulas/expression'
 import { formatNumber } from './formulas/calculate'
 import type { Known } from './formulas/calculate'
-import { freeSymbols, isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex, withValues } from './symbolic'
-import type { MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
+import { freeSymbols, inlineFunctions, isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex, withValues } from './symbolic'
+import type { FunctionDefinition, MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
 
 /**
  * The symbolic commands of the Edit menu: what each asks SymPy about the
@@ -460,6 +460,8 @@ export interface Given {
    * uses them is worked out with numbers or not at all.
    */
   numbersOnly: ReadonlySet<string>
+  /** Functions the note defines, as `f(x) = x^2 + 1`: put in where they are called, as `f(3)`. */
+  functions?: ReadonlyMap<string, FunctionDefinition>
 }
 
 /** The values the note gives, for SymPy: as written when that is exact, as `\frac{1}{3}`; those with units are not given. */
@@ -497,7 +499,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
     const trees: Tree[] = []
     for (const side of found.statement) {
-      const read = readSymbolic(side, names)
+      const read = readSymbolic(inlineFunctions(side, given?.functions), names)
       if (read.sides.length !== 1) return { error: 'unreadable', near: side }
       if (hasUnit(read.sides[0])) return { error: 'units' }
       // Equations of matrices, as `A = \begin{pmatrix}…`, name them; they are not solved.
@@ -529,7 +531,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     if (units(symbols)) return { error: 'units' }
     return { ...plan, exprs, symbols }
   }
-  const read = readSymbolic(found.text, names)
+  const read = readSymbolic(inlineFunctions(found.text, given?.functions), names)
   if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
   const tree = withValues(read.sides[0], values)

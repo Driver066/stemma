@@ -1,7 +1,7 @@
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
-import { complexAt, complexSymbols, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
-import type { MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
+import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
+import type { FunctionDefinition, MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
 import { givenBy, planSymbolic, sameMath } from '../../../shared/symbolicCommands'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
@@ -19,7 +19,8 @@ import type { Target } from './symbolic'
  * (see `planSymbolic`'s `evaluate`), and its answer is written in the same
  * place: `\det A =` of a matrix named before, limits, complex numbers,
  * math with symbols that have no value (worked out with the symbols), and
- * equations with more than one solution. A value worked out from exact
+ * equations with more than one solution, sums and products with bounds,
+ * and functions the note defines, as `f(3)`. A value worked out from exact
  * numbers that is no fraction, as `\arctan 1`, is written exactly when
  * SymPy finds a closed form for it: `\frac{\pi}{4}`; else as before.
  *
@@ -30,6 +31,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
   let numeric: ReturnType<typeof evaluateAtCursor> = null
   let target: Target | null = null
   let names: MatrixNames = new Map()
+  let functions: Map<string, FunctionDefinition> = new Map()
   let positive: string[] = []
   let complex = false
   let formula = ''
@@ -44,7 +46,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const items = scoped(mathItems(state), scope)
       positive = positiveBefore(items, target.math.from, place)
       complex = complexAt(items, target.math.from, target.whole, place)
-      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before], true)
+      const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
+      names = matrixNames(texts, true)
+      functions = definedFunctions(texts, true)
     }
     return null
   })
@@ -72,13 +76,16 @@ export async function workOut(path: string, notify: (message: string) => void, d
     })
   }
   const exactWanted = result.kind === 'value' && result.exactWanted === true
-  const failed = result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)
+  // A function the note defines, as f(3) after `f(x) = x^2 + 1`, is put in by SymPy: numbers would take f for a value.
+  const failed =
+    (result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)) ||
+    callsDefined(found.expression, functions)
   // What is selected is worked out by the symbolic commands, not here.
   if ((!exactWanted && !failed) || !at || at.selected !== undefined) {
     withNumbers()
     return
   }
-  const plan = planSymbolic('evaluate', at.before, at.whole, names, givenBy(known))
+  const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions })
   if ('error' in plan) {
     withNumbers()
     return
