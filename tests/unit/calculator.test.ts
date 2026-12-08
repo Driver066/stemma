@@ -126,6 +126,10 @@ describe('the calculator', () => {
     expect(value('arccoth(2)')).toBeCloseTo(Math.atanh(0.5), 12)
     expect(value('arsech(0.5)')).toBeCloseTo(Math.acosh(2), 12)
     expect(value('arccsch(2)')).toBeCloseTo(Math.asinh(0.5), 12)
+    // 1/x would be ∞ on the way.
+    expect(value('asech(1e-310)')).toBeCloseTo(714.494526, 5)
+    expect(value('acsch(1e-310)')).toBeCloseTo(714.494526, 5)
+    expect(value('acsch(-1e-310)')).toBeCloseTo(-714.494526, 5)
     expect(failure('arctanh(1)')).toBe('domain atanh')
     expect(failure('arcoth(0.5)')).toBe('domain acoth')
   })
@@ -135,6 +139,11 @@ describe('the calculator', () => {
     expect(value('csch(1)')).toBeCloseTo(1 / Math.sinh(1), 12)
     expect(value('coth(1)')).toBeCloseTo(1 / Math.tanh(1), 12)
     expect(failure('coth(0)')).toBe('domain coth')
+    // cosh 720 is ∞, but sech 720 is not 0.
+    expect(value('sech(720) * 1e308')).toBeCloseTo(4.0644616e-5, 12)
+    expect(value('csch(-720) * 1e308')).toBeCloseTo(-4.0644616e-5, 12)
+    expect(value('sech(3)')).toBeCloseTo(1 / Math.cosh(3), 15)
+    expect(value('csch(3)')).toBeCloseTo(1 / Math.sinh(3), 15)
     expect(value('arcsec(2)')).toBeCloseTo(60, 10)
     expect(value('arccsc(2)')).toBeCloseTo(30, 10)
     expect(value('arccot(1)')).toBeCloseTo(45, 10)

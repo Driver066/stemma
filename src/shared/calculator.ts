@@ -827,10 +827,14 @@ class Evaluator {
       case 'tanh':
         return Math.tanh(x)
       case 'sech':
-        return 1 / Math.cosh(x)
-      case 'csch':
-        if (x === 0) throw new CalcError('domain', fn)
-        return 1 / Math.sinh(x)
+      case 'csch': {
+        if (fn === 'csch' && x === 0) throw new CalcError('domain', fn)
+        // Far out, from e^−|x|, so that sech 720 is 4.06e−313 rather than 1/∞ = 0.
+        if (Math.abs(x) < 1) return 1 / (fn === 'sech' ? Math.cosh(x) : Math.sinh(x))
+        const decay = Math.exp(-2 * Math.abs(x))
+        const value = (2 * Math.exp(-Math.abs(x))) / (fn === 'sech' ? 1 + decay : 1 - decay)
+        return fn === 'csch' ? Math.sign(x) * value : value
+      }
       case 'coth':
         if (x === 0) throw new CalcError('domain', fn)
         return 1 / Math.tanh(x)
@@ -838,10 +842,12 @@ class Evaluator {
         return Math.asinh(x)
       case 'asech':
         if (x <= 0 || x > 1) throw new CalcError('domain', fn)
-        return Math.acosh(1 / x)
+        // 1/x is ∞ for x as small as 1e−310, whose asech is still 714.49…
+        return Number.isFinite(1 / x) ? Math.acosh(1 / x) : Math.log1p(Math.sqrt(1 - x * x)) - Math.log(x)
       case 'acsch':
         if (x === 0) throw new CalcError('domain', fn)
-        return Math.asinh(1 / x)
+        // arsinh y is ln 2y for y that large.
+        return Number.isFinite(1 / x) ? Math.asinh(1 / x) : Math.sign(x) * (Math.LN2 - Math.log(Math.abs(x)))
       case 'acoth':
         if (Math.abs(x) <= 1) throw new CalcError('domain', fn)
         return Math.atanh(1 / x)
