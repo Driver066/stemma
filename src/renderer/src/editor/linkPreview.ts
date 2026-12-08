@@ -71,7 +71,11 @@ const AUTOSAVE_DELAY_MS = 1200
 interface NotePart {
   path: string
   kind: FileKind
-  /** The note as it is on disk, if no editor has it open. */
+  /**
+   * The note as it is on disk, or null if it cannot be read. Read even when
+   * an editor has the note open: that editor may be gone by the time the box
+   * shows, as when it is the box this one takes the place of.
+   */
   disk: { text: string; mtimeMs: number } | null
   /** The part to show of the note's text, or null if the note has no such part. */
   range: (text: string) => PreviewRange | null
@@ -123,12 +127,10 @@ async function notePart(path: string, range: NotePart['range']): Promise<NotePar
   const kind = fileKind(path)
   const [extensions, disk] = await Promise.all([
     editorFactory(kind, path),
-    followable(path)
-      ? null
-      : window.stemma.fs.read(path).then(
-          (file) => ({ text: file.content, mtimeMs: file.mtimeMs }),
-          () => null
-        )
+    window.stemma.fs.read(path).then(
+      (file) => ({ text: file.content, mtimeMs: file.mtimeMs }),
+      () => null
+    )
   ])
   return { path, kind, disk, range, extensions }
 }
@@ -335,6 +337,7 @@ class PreviewBox {
 
   /** Shows a part of a note in an editor. False if the note can no longer be read. */
   private showNote(body: HTMLElement, note: NotePart): boolean {
+    // Who has the note open now, not when the preview was asked for.
     const source = followable(note.path)
     const raw = source ? source.text() : note.disk?.text
     if (raw === undefined) return false

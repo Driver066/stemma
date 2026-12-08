@@ -167,6 +167,30 @@ test('previews a linked note while the key is held, or on hover', async () => {
   await expect(editor('notes/Newton.md')).toBeVisible()
 })
 
+test('previews a second link to the same note right after the first', async () => {
+  // The first box has the note open; the second must still show it once that box is gone.
+  await write('Newton.md', '## Second law\n\nForce is $ma$.\n\n## Third law\n\nEqual and opposite.\n\n^third\n')
+  await write('Index.md', 'By [[Newton#Second law|the second law]] and [[Newton#^third]].\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  const preview = page.locator('.link-preview')
+  const links = index.locator('.cm-wikilink')
+
+  await page.keyboard.down(modifier)
+  for (let round = 0; round < 3; round++) {
+    await links.first().hover()
+    await expect(preview.locator('.link-preview-title')).toHaveText('Newton › Second law')
+    await expect(preview).toContainText('Force is')
+    await links.last().hover()
+    await expect(preview.locator('.link-preview-title')).toHaveText('Newton › ^third')
+    await expect(preview).toContainText('Equal and opposite.')
+    await expect(preview).not.toContainText('no such heading or block')
+  }
+  await page.keyboard.up(modifier)
+  await page.keyboard.press('Escape')
+})
+
 test('previews a footnote', async () => {
   await write('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 with $v_0$\n')
   await open('HW.md')
