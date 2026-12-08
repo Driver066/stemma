@@ -1,5 +1,5 @@
 import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
-import { rewriteLinks } from '../../../shared/links'
+import { qualifyLocalLinks, rewriteLinks } from '../../../shared/links'
 import { createChannel } from '../events'
 import { t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
@@ -39,7 +39,9 @@ export const markdownDraftAppended = createChannel<void>()
  */
 export function carryLinks(text: string, from: string, to: string): string {
   const files = workspaceFiles()
-  return rewriteLinks(text, from, to, { before: files, after: files, moved: (path) => path }) ?? text
+  // Links to places in a note name it once they leave it; in the draft, they are to places in the draft.
+  const named = from === MARKDOWN_DRAFT_PATH || from === to ? text : qualifyLocalLinks(text, from, files)
+  return rewriteLinks(named, from, to, { before: files, after: files, moved: (path) => path }) ?? named
 }
 
 /** Adds `text`, taken from the note at `from`, to the end of the draft, after a blank line. */

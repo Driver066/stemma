@@ -9,7 +9,7 @@ import { dialog } from 'electron'
 import { DraftStore, saveDraftAs } from '../../src/main/drafts'
 import { codeDraftFile, codeDraftIsEmpty, emptyCodeDraft, parseCodeDraft } from '../../src/shared/codeDraft'
 import { DRAFT_IDS, DRAFT_ORDER, draftDigit, isDraftId, MARKDOWN_DRAFT_PATH } from '../../src/shared/drafts'
-import { rewriteLinks } from '../../src/shared/links'
+import { qualifyLocalLinks, rewriteLinks } from '../../src/shared/links'
 import { newCell, parseNotebook } from '../../src/shared/notebook'
 
 let temp: string
@@ -41,6 +41,16 @@ describe('the Markdown draft', () => {
     const inDraft = rewriteLinks(text, 'notes/hw1.md', MARKDOWN_DRAFT_PATH, move)
     expect(inDraft).toBe('![](notes/pictures/block.png) and [[README]]')
     expect(rewriteLinks(inDraft!, MARKDOWN_DRAFT_PATH, 'notes/hw1.md', move)).toBe(text)
+  })
+
+  it('names the note in links to its own places, so that they lead there from the draft', () => {
+    const files = ['notes/hw 1.md', 'README.md']
+    const move = { before: files, after: files, moved: (file: string) => file }
+    const named = qualifyLocalLinks('See [[#Definitions]], [[#Units|units]], [above](#problem-1) and `[[#code]]`.', 'notes/hw 1.md', files)
+    expect(named).toBe('See [[hw 1#Definitions]], [[hw 1#Units|units]], [above](hw%201.md#problem-1) and `[[#code]]`.')
+    expect(rewriteLinks(named, 'notes/hw 1.md', MARKDOWN_DRAFT_PATH, move)).toBe(
+      'See [[hw 1#Definitions]], [[hw 1#Units|units]], [above](notes/hw%201.md#problem-1) and `[[#code]]`.'
+    )
   })
 })
 
