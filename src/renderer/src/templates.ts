@@ -3,7 +3,8 @@ import { baseName, parentDir, splitExtension } from '../../shared/paths'
 import { BUILT_IN_TEMPLATES, fillTemplate, insertTemplate, templateSettings } from '../../shared/templates'
 import type { TemplateSettings } from '../../shared/templates'
 import { editDocument } from './editor/registry'
-import { getLocale } from './i18n'
+import { MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
+import { getLocale, t } from './i18n'
 import { getSettings } from './settings'
 
 /**
@@ -72,7 +73,8 @@ export async function applyTemplate(path: string, choice: TemplateChoice): Promi
   const settings = await currentTemplateSettings()
   const text = choice.path === null ? (choice.text ?? '') : (await window.stemma.fs.read(choice.path)).content
   const filled = fillTemplate(text, {
-    title: splitExtension(baseName(path)).stem,
+    // The Markdown draft is no file: its name is the one it is saved under.
+    title: path === MARKDOWN_DRAFT_PATH ? t('drafts.markdown.fileName') : splitExtension(baseName(path)).stem,
     folder: baseName(parentDir(path)),
     now: new Date(),
     settings

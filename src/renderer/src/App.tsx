@@ -488,7 +488,7 @@ export function App() {
           void exportNotebook(workspaceRef.current?.activeFile() ?? null)
           break
         case 'insert-template': {
-          const path = workspaceRef.current?.activeFile() ?? null
+          const path = noteTarget()
           if (path && fileKind(path) === 'markdown') setTemplating(path)
           else if (workspaceRef.current) setNotice(t('templates.noNote'))
           break
