@@ -266,4 +266,11 @@ test('works out a sum to infinity and a function defined above', async () => {
   await expect
     .poll(() => readFile('work.md'), { timeout: 30_000 })
     .toBe('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} = \\frac{\\pi^{2}}{6}$\n\n$f(x) = x^2 + 1$\n\n$f(3) = 10$')
+
+  // Its derivative at a point, though x has a value: f is put in by SymPy, not taken as a number.
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type("\n\n$x = 5$\n\n$f'(3) =$")
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/\$x = 5\$\n\n\$f'\(3\) = 6\$$/)
 })

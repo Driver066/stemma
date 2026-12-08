@@ -54,7 +54,7 @@ What numbers cannot work out, Work Out Result hands to SymPy (which must be inst
 - Matrices: after `A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}` earlier, in the same formula too, `\det A =` gives $-2$; so do `A^{-1} =`, `A^T =`, `AB =`, `\operatorname{tr} A =` and a matrix times a vector.
 - Limits, derivatives, indefinite integrals (with $+ C$), complex numbers (`(1+2i)(3-i) =` gives $5 + 5i$), `\gcd`, `\binom{5}{2}` and `a \bmod n`.
 - Sums and products with bounds, to infinity too: `\sum_{k=1}^{\infty} \frac{1}{k^2} =` gives $\frac{\pi^2}{6}$, and `\sum_{k=1}^{n} k =` gives $\frac{n(n+1)}{2}$.
-- Functions defined before: after `f(x) = x^2 + 1`, `f(3) =` gives $10$, and `f(x) = 10` gives $x = -3$ or $x = 3$.
+- Functions defined before: after `f(x) = x^2 + 1`, `f(3) =` gives $10$, and `f(x) = 10` gives $x = -3$ or $x = 3$. Derivatives at a point too: `f'(2) =` gives $4$, and so does `\left. \frac{d}{dx} \left(x^2\right) \right|_{x = 2} =` written out.
 - Symbols without a value are worked out as symbols: `(x+1)^2 - x^2 =` gives $2x + 1$, and the status bar says which symbols have no value; those given values still take them. When nothing simpler comes out, it only says which values are missing.
 - With the cursor at the end of an equation with no more unknowns than equations, every solution: after `x^2 - 5x + 6 = 0` comes $\Rightarrow x = 2$ or $x = 3$.
 - A number with no exact form, as $\int_0^1 x^x\,dx$, is given as a decimal, the equals sign becoming $\approx$.

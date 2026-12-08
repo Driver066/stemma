@@ -200,6 +200,12 @@ class Builder:
             if "lower" in node and "upper" in node and len(over) == 1:
                 return sp.Integral(integrand, (over[0], self.build(node["lower"]), self.build(node["upper"])))
             return sp.Integral(integrand, *over)
+        if kind == "at":
+            # What is written \left. f \right|_{x = a}: f, worked out, with a put for x.
+            of = self.build(node["of"])
+            if isinstance(of, sp.MatrixBase):
+                raise Unsupported("at")
+            return of.doit().subs(self.build(node["by"]), self.build(node["at"]))
         if kind == "sum":
             # A sum or product with bounds, as \sum_{k=1}^{n} k^2; the index is a whole number.
             if "index" not in node or "lower" not in node or "upper" not in node:

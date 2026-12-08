@@ -104,3 +104,9 @@ $f(x) = x^2 + 1$
 $f(3) =$
 
 $f(x) = 10$
+
+A derivative at a point:
+
+$f'(2) =$
+
+$\left. \frac{d}{dx} \left(x^3\right) \right|_{x = 2} =$

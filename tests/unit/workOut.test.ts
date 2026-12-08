@@ -84,6 +84,9 @@ describe('values put into math for SymPy', () => {
     const functions = definedFunctions(['f(x) = x^2 + 1', 'm(v + u) = p', '\\sin(x) = 2', 'h_1(t) = 2t, \\quad h_1(3) ='], true)
     expect([...functions.keys()]).toEqual(['f', 'h_1'])
     expect(definedFunctions(['h_1(t) = 2t, \\quad h_1(3) ='], true).get('h_1')).toEqual({ variable: 't', body: '2t' })
+    // Once defined, `f(x) = 10` is an equation; `f(x) = x^3` defines it again.
+    expect(definedFunctions(['f(x) = x^2', 'f(x) = 10']).get('f')).toEqual({ variable: 'x', body: 'x^2' })
+    expect(definedFunctions(['f(x) = x^2', 'f(x) = x^3']).get('f')).toEqual({ variable: 'x', body: 'x^3' })
     expect(inlineFunctions('2 f(3)', functions)).toBe('2 {\\left({\\left(3\\right)}^2 + 1\\right)}')
     // Not in the names of other things, nor of a variable with a subscript.
     expect(inlineFunctions('\\operatorname{f}(3) + xf(1)', new Map([['f', { variable: 'x', body: 'x + x_1' }]]))).toBe(
@@ -190,6 +193,13 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('f\\left(\\frac{\\pi}{2}\\right) =', ['f(\\theta) = \\sin\\theta + a'])).toBe(' a + 1')
     expect(await workOut('f(a) =', ['f(x) = e^{x} + \\exp(x)'])).toBe(' 2 e^{a}')
     expect(await workOut('f(x) = 10', ['f(x) = x^2 + 1'])).toBe(' \\quad\\Rightarrow\\quad x = -3\\quad\\text{or}\\quad x = 3')
+    // Derivatives at a point, of those and as written.
+    expect(await workOut("f'(2) =", ['f(x) = x^3 + x'])).toBe(' 13')
+    expect(await workOut("f''(1) + f'(0) =", ['f(x) = x^3 + x'])).toBe(' 7')
+    expect(await workOut("f'(x) =", ['f(x) = x^3 + x'])).toBe(' 3 x^{2} + 1')
+    expect(await workOut("g'(\\pi) =", ['g(t) = \\sin(2t)'])).toBe(' 2')
+    expect(await workOut('\\left. \\frac{d}{dx} \\left(x^2 e^x\\right) \\right|_{x = 1} =')).toBe(' 3 e')
+    expect(await workOut('\\left. \\frac{d}{dx} \\left(a x^2\\right) \\right|_{x = 3} =', ['a = 2', 'x = 5'])).toBe(' 12')
   }, 60_000)
 
   it('works out logarithms to a base and angles in degrees exactly', async () => {

@@ -171,6 +171,51 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
   return text
 }
 
+/**
+ * `\left.` before what is evaluated at a point, as `\left. \frac{d}{dx} x^2 \right|_{x = 3}`; at the start,
+ * the `.` alone, as the formula's statements give it, without `\left`.
+ */
+const EVALUATED = /\\left\s*\.|^\s*\.(?![0-9])/
+
+/**
+ * `\left. f \right|_{x = a}`, f with a put for x, in `text` put in `placed` and replaced by
+ * placeholders, as matrices are: what `f'(a)` of a function the note defines is written as.
+ */
+function evaluatedAt(text: string, placed: Tree[], names?: MatrixNames): string {
+  for (let match = EVALUATED.exec(text); match; match = EVALUATED.exec(text)) {
+    // The \right| that goes with it: \left and \right in between pair up.
+    const pairs = /\\(left|right)(?![a-zA-Z])/g
+    pairs.lastIndex = match.index + match[0].length
+    let depth = 0
+    let close: RegExpExecArray | null = null
+    for (let each = pairs.exec(text); each; each = pairs.exec(text)) {
+      if (each[1] === 'left') depth++
+      else if (depth > 0) depth--
+      else {
+        close = each
+        break
+      }
+    }
+    const bar = close ? /^\\right\s*(?:\||\\vert(?![a-zA-Z]))\s*_\s*\{/.exec(text.slice(close.index)) : null
+    if (!close || !bar) throw new ParseError('evaluated at', match[0])
+    const open = close.index + bar[0].length - 1
+    const end = closing(text, open)
+    if (end === -1) throw new ParseError('evaluated at', text.slice(close.index))
+    const point = /^([^=]+)=(.+)$/s.exec(text.slice(open + 1, end))
+    if (!point) throw new ParseError('evaluated at', text.slice(close.index, end + 1))
+    const variable = parseRelation(point[1].trim()).sides
+    if (variable.length !== 1 || variable[0].kind !== 'symbol') throw new ParseError('variable', point[1].trim())
+    const of = readSymbolic(text.slice(match.index + match[0].length, close.index), names)
+    const at = readSymbolic(point[2], names)
+    if (of.sides.length !== 1 || of.relations.length > 0 || at.sides.length !== 1 || at.relations.length > 0) {
+      throw new ParseError('evaluated at', text.slice(match.index, end + 1))
+    }
+    placed.push({ kind: 'at', of: of.sides[0], by: { kind: 'symbol', name: variable[0].name }, at: at.sides[0] })
+    text = `${text.slice(0, match.index)} {${PLACEHOLDER(placed.length - 1)}} ${text.slice(end + 1)}`
+  }
+  return text
+}
+
 /** `u \cdot v` of two column vectors, which the bridge takes as their dot product. */
 function isScalarDot(tree: Tree): boolean {
   return tree.kind === 'multiply' && tree.op === 'dot' && isTree(tree.left) && isTree(tree.right) && shape(tree.left)?.[1] === 1 && shape(tree.right)?.[1] === 1
@@ -238,7 +283,7 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
   if (around) return around
   const matrices: Tree[] = []
   // Transposes and conjugates first, so that those in the cells of a matrix are read too.
-  let text = bracketedFunctions(latex, matrices, names)
+  let text = bracketedFunctions(evaluatedAt(latex, matrices, names), matrices, names)
     .replace(TRANSPOSE, '^{T}')
     .replace(ADJOINT, () => {
       matrices.push({ kind: 'symbol', name: DAGGER })
@@ -320,6 +365,10 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
         Object.values(value).forEach(walk)
         return
       }
+      if (value.kind === 'at') {
+        for (const name of freeSymbols([value])) if (!symbols.includes(name)) symbols.push(name)
+        return
+      }
       if (value.kind === 'mod' || value.kind === 'numberTheory') {
         Object.values(value).forEach(walk)
         return
@@ -340,7 +389,7 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
 }
 
 /** What is read apart and stands in the math as a placeholder, as matrices do. */
-const PLACED = new Set(['mod', 'numberTheory', 'det', 'matrixFn'])
+const PLACED = new Set(['mod', 'numberTheory', 'det', 'matrixFn', 'at'])
 
 /** Whether every T in tree is the exponent of a matrix: a transpose. */
 function onlyTransposes(tree: Tree): boolean {
@@ -407,7 +456,10 @@ export function definedFunctions(texts: readonly string[], exceptLast = false): 
       const name = match[1].replace(/\s+/g, '')
       const body = statement.sides[1].text.trim()
       if (body === '' || match[2] === name) continue
-      found.set(name, { variable: match[2], body })
+      // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
+      const definition = { variable: match[2], body }
+      if (found.has(name) && !usesVariable(definition)) continue
+      found.set(name, definition)
     }
   }
   return found
@@ -420,16 +472,24 @@ function standalone(text: string, index: number): boolean {
 }
 
 /** Where a name a note defines is called in `text`, as `f(` or `f\left(`: the indexes of the name and of its bracket. */
-function callsOf(text: string, name: string): { at: number; open: number }[] {
+function callsOf(text: string, name: string): { at: number; open: number; order: number }[] {
   const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/_/g, '\\s*_\\s*')
-  const pattern = new RegExp(`${escaped}\\s*(?:\\\\left\\s*)?\\(`, 'g')
-  const found: { at: number; open: number }[] = []
+  // With primes, `f'(2)`, its derivative.
+  const pattern = new RegExp(`${escaped}\\s*((?:'\\s*)*)(?:\\\\left\\s*)?\\(`, 'g')
+  const found: { at: number; open: number; order: number }[] = []
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     // `xf(1)` is x times f(1); the f of a subscript `a_f(` is not called.
     if ((!name.startsWith('\\') && !standalone(text, match.index)) || /[_^]\s*$/.test(text.slice(0, match.index))) continue
-    found.push({ at: match.index, open: match.index + match[0].length - 1 })
+    found.push({ at: match.index, open: match.index + match[0].length - 1, order: (match[1].match(/'/g) ?? []).length })
   }
   return found
+}
+
+/** Whether what a function is uses its variable, as `x^2 + 1` does x. */
+function usesVariable({ variable, body }: FunctionDefinition): boolean {
+  const own = new RegExp(`${variable.replace(/\\/g, '\\\\')}(?![A-Za-z]|\\s*_)`, 'g')
+  for (let match = own.exec(body); match; match = own.exec(body)) if (variable.startsWith('\\') || standalone(body, match.index)) return true
+  return false
 }
 
 /** Whether `text` calls a function that `functions` has, as `f(3)`. */
@@ -446,13 +506,16 @@ export function inlineFunctions(text: string, functions: ReadonlyMap<string, Fun
   let changed = false
   for (const [name, { variable, body }] of functions) {
     // The last first, so that those before stay where they were found; those put in, at the next depth.
-    for (const { at, open } of callsOf(text, name).reverse()) {
+    for (const { at, open, order } of callsOf(text, name).reverse()) {
       const close = closingParen(text, open)
       if (close === -1) return text
       const argument = text.slice(open + 1, close).replace(/\\right\s*$/, '').trim()
       const own = new RegExp(`${variable.replace(/\\/g, '\\\\')}(?![A-Za-z]|\\s*_)`, 'g')
       const put = body.replace(own, (written: string, index: number) => (variable.startsWith('\\') || standalone(body, index) ? `{\\left(${argument}\\right)}` : written))
-      text = `${text.slice(0, at)}{\\left(${put}\\right)}${text.slice(close + 1)}`
+      // A derivative is taken by the variable, then the argument put in.
+      const d = order === 1 ? '\\frac{d}{d' + variable + '}' : `\\frac{d^{${order}}}{d${variable}^{${order}}}`
+      const derivative = `\\left. ${d} \\left(${body}\\right) \\right|_{${variable} = ${argument}}`
+      text = `${text.slice(0, at)}{${order === 0 ? `\\left(${put}\\right)` : derivative}}${text.slice(close + 1)}`
       changed = true
     }
   }
@@ -855,7 +918,8 @@ const BINDS: Record<string, { variable: string[]; within: string[] }> = {
   derivative: { variable: ['by'], within: ['of', 'by'] },
   limit: { variable: ['by'], within: ['of', 'by'] },
   residue: { variable: ['by'], within: ['of', 'by'] },
-  sum: { variable: ['index'], within: ['term', 'index'] }
+  sum: { variable: ['index'], within: ['term', 'index'] },
+  at: { variable: ['by'], within: ['of', 'by'] }
 }
 
 /** The symbols a tree binds itself, which no value stands for in the parts where they are bound; see BINDS. */
