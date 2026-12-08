@@ -100,14 +100,16 @@ function termCount(expr: Expr & { kind: 'sum' }): number | null {
 }
 
 /**
- * Whether expr has a product of quantities with a unit whose number of factors is not written, as
- * `\\prod_{k=1}^{n} m`: its value has a unit that cannot be told.
+ * Whether expr has a sum or product with bounds whose unit cannot be told though it has quantities with
+ * units in it: a product whose number of factors is not written, as `\\prod_{k=1}^{n} m`, or one whose
+ * terms have a unit that depends on the index, as `(2\\,\\mathrm{m})^k`. Its value would lose its unit.
  */
 export function unknownProductUnit(expr: Expr, units: UnitTable): boolean {
-  if (expr.kind === 'sum' && expr.product && termCount(expr) === null) {
+  if (expr.kind === 'sum' && expr.index && expr.lower && expr.upper) {
+    const inner = indexed(expr, units)
     try {
-      const term = dimensionOf(expr.term, indexed(expr, units))
-      if (term !== null && !sameDimension(term, DIMENSIONLESS)) return true
+      const term = dimensionOf(expr.term, inner)
+      if (term === null ? hasUnit(expr.term, inner) : expr.product && termCount(expr) === null && !sameDimension(term, DIMENSIONLESS)) return true
     } catch (error) {
       if (!(error instanceof DimensionError)) throw error
     }
@@ -116,6 +118,16 @@ export function unknownProductUnit(expr: Expr, units: UnitTable): boolean {
   return Object.entries(expr).some(
     ([key, value]) => typeof value === 'object' && value !== null && 'kind' in value && unknownProductUnit(value as Expr, key === 'term' ? inner : units)
   )
+}
+
+/** Whether expr has a quantity with a unit in it: a unit written, or a symbol with one. */
+function hasUnit(expr: Expr, units: UnitTable): boolean {
+  if (expr.kind === 'unit') return !sameDimension(expr.dimension, DIMENSIONLESS)
+  if (expr.kind === 'symbol') {
+    const dimension = units.get(expr.name)
+    return dimension !== undefined && !sameDimension(dimension, DIMENSIONLESS)
+  }
+  return Object.values(expr).some((value) => typeof value === 'object' && value !== null && 'kind' in value && hasUnit(value as Expr, units))
 }
 
 function exponentValue(expr: Expr): number | null {

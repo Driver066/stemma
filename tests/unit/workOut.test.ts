@@ -77,6 +77,13 @@ describe('values put into math for SymPy', () => {
     // A product of quantities with units has the unit to the power of how many there are; not knowing that, no value.
     expect(value('\\prod_{k=1}^{3} (2\\,\\mathrm{m}) =')).toBe(' 8\\,\\mathrm{m^{3}}')
     expect(value('\\prod_{k=1}^{n} (2\\,\\mathrm{m}) =', new Map([['n', 3]]))).toBe('failure')
+    // A unit that depends on the index cannot be told: no value, rather than one without its unit.
+    expect(value('\\prod_{k=1}^{3} (2\\,\\mathrm{m})^k =')).toBe('failure')
+    // Significant figures as for the product written out.
+    const figures = evaluateMath('\\prod_{k=1}^{3} (1.20\\,\\mathrm{m}) =', new Map(), { significant: true })
+    expect(figures.kind === 'value' ? figures.text : figures.kind).toBe(' 1.73\\,\\mathrm{m^{3}}')
+    const added = evaluateMath('\\sum_{k=1}^{3} 1.2k =', new Map(), { significant: true })
+    expect(added.kind === 'value' ? added.text : added.kind).toBe(' 7.2')
     // The index has no unit in the term, whatever k has outside.
     const known = quantitiesIn(['k = 2\\,\\mathrm{m}'])
     const withUnit = evaluateMath('\\sum_{k=1}^{3} 0.5k =', known)
