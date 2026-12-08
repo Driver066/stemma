@@ -217,3 +217,38 @@ test('writes the kernel of the matrix before the cursor after it', async () => {
       'Work\n\n$B = \\begin{pmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\end{pmatrix},\\quad \\ker B = \\operatorname{span}\\left\\{\\begin{pmatrix}1\\\\-2\\\\1\\end{pmatrix}\\right\\}$'
     )
 })
+
+test('works out with one key what numbers cannot, after its =, with the matrix named above it', async () => {
+  // Edison's: the determinant of a matrix named on the line above, in the same block.
+  await openNote('Work\n\n$$\nA = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A =\n$$')
+  // From after the closing dollars to the end of the line above them.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$$\nA = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A = -2\n$$')
+})
+
+test('works out math with symbols that have no value with the symbols, and says so', async () => {
+  await openNote('Work\n\n$(x + 1)^2 - x^2 =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$(x + 1)^2 - x^2 = 2 x + 1$')
+  await expect(page.locator('.app-notice')).toContainText('x has no value')
+})
+
+test('gives an exact value when there is one, and every solution of an equation', async () => {
+  await openNote('Work\n\n$\\arctan 1 =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\arctan 1 = \\frac{\\pi}{4}$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$x^2 - 5x + 6 = 0$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$\\arctan 1 = \\frac{\\pi}{4}$\n\n$x^2 - 5x + 6 = 0 \\quad\\Rightarrow\\quad x = 2\\quad\\text{or}\\quad x = 3$')
+})

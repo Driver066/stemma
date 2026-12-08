@@ -177,6 +177,8 @@ export interface Known {
   uncertainty?: Map<string, number>
   /** The units each value was written with: results worked out from it are given in them where they fit. */
   writtenAs?: Map<string, WrittenUnit[]>
+  /** The values written exactly, with whole numbers and no symbols, as `\frac{1}{3}` or `\sqrt{2}`: as written. */
+  exact?: Map<string, Expr>
 }
 
 /** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
@@ -321,6 +323,7 @@ export function quantitiesIn(math: readonly string[]): Known {
   const significance = new Map<string, Significance>()
   const uncertainty = new Map<string, number>()
   const writtenAs = new Map<string, WrittenUnit[]>()
+  const exact = new Map<string, Expr>()
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
   for (const whole of math) {
@@ -376,6 +379,8 @@ export function quantitiesIn(math: readonly string[]): Known {
         }
         significance.set(name, counted)
         values.set(name, value)
+        if (exactInput(side) && !alone) exact.set(name, side)
+        else exact.delete(name)
         // Worked out from values with an uncertainty, a value has one too.
         if (spread > 0) uncertainty.set(name, spread)
         else uncertainty.delete(name)
@@ -386,7 +391,7 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
     }
   }
-  return { values, units, significance, uncertainty, writtenAs }
+  return { values, units, significance, uncertainty, writtenAs, exact }
 }
 
 /** The size of an uncertainty as written, `0.02\,\mathrm{g}`, in SI units; 0 when it cannot be read. */
@@ -449,7 +454,8 @@ export function symbolLatex(name: string): string {
 
 export type MathResult =
   /** A value worked out, with the text to insert after the cursor. */
-  | { kind: 'value'; value: number; text: string }
+  /** `exactWanted`: worked out from exact numbers, its value is no fraction, as π/4: an exact form may be found for it. */
+  | { kind: 'value'; value: number; text: string; exactWanted?: boolean }
   /** An equation whose one symbol without a value was worked out, with the text to insert. */
   | { kind: 'solved'; unknown: string; value: number; text: string }
   /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
@@ -660,7 +666,8 @@ export function evaluateMath(
       const value = evaluate(expr, values)
       if (!Number.isFinite(value)) return { kind: 'failure', reason: 'not-a-number' }
       // From exact numbers, an exact answer: `= \frac{11}{3}` rather than 3.667. After `\approx`, the decimal.
-      const exact = !options.significant && !/\\approx$/.test(trimmed) && exactInput(expr) ? exactLatex(value) : null
+      const exactWanted = !options.significant && !/\\approx$/.test(trimmed) && exactInput(expr)
+      const exact = exactWanted ? exactLatex(value) : null
       const text =
         exact ??
         resultLatex(value, dimensionOf(expr, units), {
@@ -668,7 +675,12 @@ export function evaluateMath(
           uncertainty: propagate(expr, values, uncertainty),
           written
         })
-      return { kind: 'value', value, text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}` }
+      return {
+        kind: 'value',
+        value,
+        text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}`,
+        ...(exactWanted && exact === null ? { exactWanted: true } : {})
+      }
     }
 
     const missing = [...new Set(sides.flatMap((side) => symbolsIn(side)))].filter((name) => !values.has(name))

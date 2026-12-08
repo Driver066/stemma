@@ -1,7 +1,9 @@
 import { dottedNames, undotted } from './check/derivatives'
 import { splitMath } from './check/structure'
 import { ParseError, symbolName } from './formulas/expression'
-import { isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex } from './symbolic'
+import { formatNumber } from './formulas/calculate'
+import type { Known } from './formulas/calculate'
+import { freeSymbols, isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex, withValues } from './symbolic'
 import type { MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
 
 /**
@@ -64,6 +66,8 @@ export type SymbolicCommand =
   | 'galois'
   | 'lagrange'
   | 'hamilton'
+  /** Work Out Result, when its numbers cannot: see `planEvaluate`. In no menu of its own. */
+  | 'evaluate'
   | MatrixCommand
 
 /** The commands that work on a matrix. */
@@ -137,7 +141,7 @@ export interface Plan {
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
   coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number }
   /** How the answer is written, with the bounds given as written; a key of the message when there is nothing to write. */
-  write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[], bounds?: readonly [string, string]): Writing | { error: 'noSolution' }
+  write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[], bounds?: readonly [string, string]): Writing | { error: 'noSolution' | 'unchanged' }
 }
 
 /**
@@ -145,8 +149,15 @@ export interface Plan {
  * line, and `whole`, all of the formula. `names` are the matrices named in
  * the math before it (see `matrixNames`), the formula's own before the cursor too.
  */
-export function planSymbolic(command: SymbolicCommand, before: string, whole: string, names?: MatrixNames): Plan | PlanError {
+export function planSymbolic(
+  command: SymbolicCommand,
+  before: string,
+  whole: string,
+  names?: MatrixNames,
+  given?: Given
+): Plan | PlanError {
   try {
+    if (command === 'evaluate') return planEvaluate(before, names, given)
     if (command === 'solve') return planSolve(whole, names)
     if (isMatrixCommand(command)) return planMatrix(command, before, whole, names)
     if (command === 'lagrange' || command === 'hamilton') return planMechanics(command, whole)
@@ -197,7 +208,7 @@ function readCongruences(whole: string): { left: string; right: string; modulus:
   return found
 }
 
-function planExpression(command: Exclude<SymbolicCommand, 'solve' | MatrixCommand | 'lagrange' | 'hamilton'>, before: string, names?: MatrixNames): Plan | PlanError {
+function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'evaluate' | MatrixCommand | 'lagrange' | 'hamilton'>, before: string, names?: MatrixNames): Plan | PlanError {
   const found = lastExpression(before)
   if (!found) return { error: 'nothing' }
   // `2^{100} \pmod{13}`: the expression, worked out modulo 13.
@@ -438,6 +449,136 @@ function planMechanics(command: 'lagrange' | 'hamilton', whole: string): Plan | 
   }
 }
 
+/** What the note says about symbols, for Work Out Result: their values, and those that have a unit. */
+export interface Given {
+  /** Each symbol's value, as a tree: 2 for m of `m = 2`. */
+  values: ReadonlyMap<string, Tree>
+  /** Symbols with a unit, which SymPy is not given: their math is worked out with numbers or not at all. */
+  withUnits: ReadonlySet<string>
+}
+
+/** The values the note gives, for SymPy: as written when that is exact, as `\frac{1}{3}`; those with units are not given. */
+export function givenBy(known: Known): Given {
+  const values = new Map<string, Tree>()
+  const withUnits = new Set(known.units.keys())
+  for (const [name, value] of known.values) {
+    if (withUnits.has(name) || !Number.isFinite(value)) continue
+    values.set(name, (known.exact?.get(name) as Tree | undefined) ?? { kind: 'number', value, text: String(value) })
+  }
+  return { values, withUnits }
+}
+
+/**
+ * Work Out Result, when its numbers cannot do it, as for `\det A =`, `\lim_{x \to 0} \frac{\sin x}{x} =`,
+ * `(x + 1)^2 - x^2 =` or `x^2 - 5x + 6 = 0`. The symbols `given` has a value for take it.
+ *
+ * - The expression before the cursor, after an `=` the line ends with or alone, is simplified and
+ *   its answer written after it as Simplify writes it: exactly, as `\frac{\pi}{4}`; a number in
+ *   decimals after `\approx`, or when decimals were written, or when it has no closed form, the `=`
+ *   then becoming `\approx`. An answer with symbols that is what was written comes back `unchanged`.
+ * - An equation the line ends with is solved for the symbols without a value, when there are no more
+ *   of them than equations: `\quad\Rightarrow\quad x = 2 \quad\text{or}\quad x = 3` is written after it.
+ */
+function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan | PlanError {
+  const found = lastExpression(before)
+  if (!found) return { error: 'nothing' }
+  const values = given?.values ?? new Map<string, Tree>()
+  const units = (symbols: readonly string[]): boolean => symbols.some((name) => given?.withUnits.has(name))
+  if (!found.open && found.statement.length >= 2 && found.ring === undefined) {
+    const statement = splitMath(before).statements.at(-1)
+    if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
+    const trees: Tree[] = []
+    for (const side of found.statement) {
+      const read = readSymbolic(side, names)
+      if (read.sides.length !== 1) return { error: 'unreadable', near: side }
+      if (hasUnit(read.sides[0])) return { error: 'units' }
+      // Equations of matrices, as `A = \begin{pmatrix}…`, name them; they are not solved.
+      if (isMatrixValued(read.sides[0])) return { error: 'noEquation' }
+      trees.push(withValues(read.sides[0], values))
+    }
+    const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
+    const symbols = freeSymbols(trees)
+    if (units(symbols)) return { error: 'units' }
+    if (symbols.length === 0 || symbols.length > equations.length) return { error: 'noEquation' }
+    return {
+      op: 'solve',
+      exprs: equations,
+      choose: null,
+      symbols,
+      vars: () => symbols.map(symbolTree),
+      write: (answer) => {
+        const text = solutionsLatex(answer)
+        return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
+      }
+    }
+  }
+  // Modulo n and over F_p, as Simplify does them.
+  if (found.ring !== undefined || MOD_AT_END.test(found.text)) return planExpression('simplify', before, names)
+  const read = readSymbolic(found.text, names)
+  if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
+  if (hasUnit(read.sides[0])) return { error: 'units' }
+  const tree = withValues(read.sides[0], values)
+  const symbols = freeSymbols([tree])
+  if (units(symbols)) return { error: 'units' }
+  const trailingEquals = /\s*=\s*$/.exec(before)
+  const approxWritten = /\\approx\s*$/.test(before)
+  const put = (answer: string, approx: boolean): Writing =>
+    found.open && approx && trailingEquals
+      ? { text: ` \\approx ${answer}`, where: 'cursor', remove: trailingEquals[0].length }
+      : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
+  // An integral, worked out numerically when it has no closed form; with no bounds, + C.
+  if (tree.kind === 'integral') {
+    const constant = tree.lower === undefined
+    return {
+      op: 'integrate',
+      exprs: [tree],
+      choose: null,
+      symbols,
+      vars: () => [],
+      write: (answer) =>
+        answer.approx ? put(answer.latex ?? '', true) : put(tidyLatex(answer.latex ?? '') + (constant ? ' + C' : ''), approxWritten)
+    }
+  }
+  return {
+    op: 'simplify',
+    exprs: [tree],
+    choose: null,
+    symbols,
+    vars: () => [],
+    write: (answer) => {
+      const number = answer.number
+      if (number && (approxWritten || answer.decimals || answer.closed === false)) return put(complexLatex(number), !answer.decimals)
+      const latex = tidyLatex(answer.latex ?? '')
+      if (sameMath(latex, found.text)) {
+        // A number that is what was written, as √2 + i, in decimals; math with symbols, not again.
+        if (number) return put(complexLatex(number), !answer.decimals)
+        return { error: 'unchanged' }
+      }
+      return put(latex, false)
+    }
+  }
+}
+
+/** A number SymPy worked out, its real and imaginary parts, in decimals: `0.5`, `1.5 + 2i`, `-i`. */
+export function complexLatex([real, imaginary]: readonly [number, number]): string {
+  const scale = Math.max(Math.abs(real), Math.abs(imaginary))
+  const tiny = (value: number): boolean => Math.abs(value) <= 1e-12 * scale
+  if (tiny(imaginary)) return formatNumber(tiny(real) ? 0 : real)
+  const size = Math.abs(imaginary)
+  const part = size === 1 ? 'i' : `${formatNumber(size)}i`
+  if (tiny(real)) return imaginary < 0 ? `-${part}` : part
+  return `${formatNumber(real)} ${imaginary < 0 ? '-' : '+'} ${part}`
+}
+
+/** Whether two pieces of LaTeX write the same math, but for spaces, braces, brackets and the signs of products. */
+export function sameMath(a: string, b: string): boolean {
+  const plain = (text: string): string =>
+    text
+      .replace(/\\(?:left|right|[,;:! ]|cdot|times)(?![a-zA-Z])|\\(?:mathrm|operatorname)(?=\s*\{)/g, '')
+      .replace(/[\s{}*]/g, '')
+  return plain(a) === plain(b)
+}
+
 function planSolve(whole: string, names?: MatrixNames): Plan | PlanError {
   const congruences = readCongruences(whole)
   if (congruences.length > 0) return planCongruences(congruences)
@@ -468,14 +609,19 @@ function planSolve(whole: string, names?: MatrixNames): Plan | PlanError {
     symbols,
     vars: (names) => names.map(symbolTree),
     write: (answer) => {
-      const solutions = answer.solutions ?? []
-      if (solutions.length === 0) return { error: 'noSolution' }
-      const text = solutions
-        .map((solution) => solution.map(([name, value]) => `${tidyLatex(name)} = ${tidyLatex(value)}`).join(',\\quad '))
-        .join('\\quad\\text{or}\\quad ')
-      return { text, where: 'after' }
+      const text = solutionsLatex(answer)
+      return text === null ? { error: 'noSolution' } : { text, where: 'after' }
     }
   }
+}
+
+/** The solutions SymPy found, as `x = 2 \quad\text{or}\quad x = 3`; null when there are none. */
+function solutionsLatex(answer: Extract<SymbolicAnswer, { ok: true }>): string | null {
+  const solutions = answer.solutions ?? []
+  if (solutions.length === 0 || solutions.every((solution) => solution.length === 0)) return null
+  return solutions
+    .map((solution) => solution.map(([name, value]) => `${tidyLatex(name)} = ${tidyLatex(value)}`).join(',\\quad '))
+    .join('\\quad\\text{or}\\quad ')
 }
 
 function planCongruences(congruences: { left: string; right: string; modulus: number }[]): Plan | PlanError {

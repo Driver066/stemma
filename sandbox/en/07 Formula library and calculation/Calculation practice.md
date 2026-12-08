@@ -40,7 +40,7 @@ $E = M c^2 =$
 
 ## Values to use
 
-The $M$ of the section above cannot be used in this one: Values to use under Settings > Math is This section by default. Press Cmd/Ctrl+Shift+E below and it says M has no value in this section; set Values to use to Whole file and press it again, and it is worked out.
+The $M$ of the section above cannot be used in this one: Values to use under Settings > Math is This section by default. Press Cmd/Ctrl+Shift+E below: M is kept as a symbol (giving $2 M$) and the status bar says M has no value in this section. Undo, set Values to use to Whole file and press it again, and a number is worked out.
 
 $M k =$
 
@@ -51,3 +51,30 @@ With whole numbers and fractions only, `=` gives an exact fraction and `\approx`
 $\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =$
 
 $\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx \approx$
+
+## One key for most math
+
+What numbers cannot work out goes to SymPy (which must be installed), and the result goes after the equals sign all the same. Put the cursor at the end of each line below and press Cmd/Ctrl+Shift+E:
+
+$$
+A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix},
+\qquad \det A =
+$$
+
+$A^{-1} =$
+
+$\lim_{x \to 0} \frac{\sin x}{x} =$
+
+$(1 + 2i)(3 - i) =$
+
+$\binom{5}{2} =$
+
+$\arctan 1 =$
+
+Symbols without a value are worked out as symbols, and the status bar says which have none:
+
+$(x + 1)^2 - x^2 =$
+
+With the cursor at the end of an equation, every solution:
+
+$x^2 - 5x + 6 = 0$

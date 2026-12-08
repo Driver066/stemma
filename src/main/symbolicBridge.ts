@@ -22,6 +22,9 @@
  *        "equations" for lagrange, and "momenta", "latex" (the Hamiltonian)
  *        and "equations" for hamilton;
  *        "approx": true when an integral was worked out numerically;
+ *        for simplify, "decimals": whether a decimal was written, and of a
+ *        number "number": [real, imaginary] and "closed": whether it is a
+ *        closed form, with no function such as sin(1) left in it;
  *        "point": [x, y] for plotPoint
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
@@ -178,6 +181,8 @@ class Builder:
             args = [self.build(each) for each in node["args"]]
             if node["fn"] == "totient":
                 return sp.totient(args[0])
+            if node["fn"] == "binomial":
+                return sp.binomial(args[0], args[1])
             return reduce(sp.gcd if node["fn"] == "gcd" else sp.lcm, args)
         if kind == "root":
             radicand, index = self.build(node["radicand"]), self.build(node["index"])
@@ -485,6 +490,20 @@ def simplified(value):
     if isinstance(value, sp.MatrixBase):
         return value.applyfunc(sp.simplify)
     return sp.simplify(value)
+
+def number_of(value):
+    # A number's real and imaginary parts, and whether it is a closed form: no function left in it,
+    # as of sin(1), nor a decimal. Nothing for what is not a finite number.
+    if not value.is_number or value.has(sp.Integral, sp.Limit, sp.Sum):
+        return {}
+    try:
+        number = complex(value.evalf(17))
+    except Exception:
+        return {}
+    if number.real != number.real or abs(number.real) == float("inf") or abs(number.imag) == float("inf"):
+        return {}
+    closed = not value.atoms(sp.Function) and not value.atoms(sp.Float)
+    return {"number": [number.real, number.imag], "closed": bool(closed)}
 
 def neat(value):
     # Simplified, or expanded when that is shorter: p^2/(2m) + V rather than one fraction.
@@ -800,8 +819,9 @@ def handle(request):
         return {"latex": name, "order": order}
     if op == "simplify":
         if isinstance(value, sp.MatrixBase):
-            return {"latex": matrix_latex(builder, simplified(value))}
-        return {"latex": builder.latex(simplified(value))}
+            return {"latex": matrix_latex(builder, simplified(value)), "decimals": builder.decimals}
+        result = simplified(value)
+        return dict({"latex": builder.latex(result), "decimals": builder.decimals}, **number_of(result))
     if op == "expand":
         if isinstance(value, sp.MatrixBase):
             return {"latex": builder.latex(value.applyfunc(sp.expand))}

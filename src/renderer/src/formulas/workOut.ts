@@ -1,0 +1,125 @@
+import type { MathResult } from '../../../shared/formulas/calculate'
+import { scoped, visibleBefore } from '../../../shared/check/scope'
+import { complexAt, complexSymbols, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
+import type { MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
+import { givenBy, planSymbolic, sameMath } from '../../../shared/symbolicCommands'
+import { mathItems, placeOf } from '../editor/noteMath'
+import { editDocument } from '../editor/registry'
+import { t } from '../i18n'
+import { getSettings } from '../settings'
+import { evaluateAtCursor } from './insert'
+import { failureMessage, targetOf, writeChange } from './symbolic'
+import type { Target } from './symbolic'
+
+/**
+ * Work Out Result: one command for the math at the cursor, whatever it is.
+ *
+ * Numbers first, as `evaluateAtCursor` works them out, with units,
+ * significant figures and uncertainties. What they cannot do goes to SymPy
+ * (see `planSymbolic`'s `evaluate`), and its answer is written in the same
+ * place: `\det A =` of a matrix named before, limits, complex numbers,
+ * math with symbols that have no value (worked out with the symbols), and
+ * equations with more than one solution. A value worked out from exact
+ * numbers that is no fraction, as `\arctan 1`, is written exactly when
+ * SymPy finds a closed form for it: `\frac{\pi}{4}`; else as before.
+ *
+ * Messages go to `notify`; `describe` says what a result of numbers means.
+ */
+export async function workOut(path: string, notify: (message: string) => void, describe: (result: MathResult) => string | null): Promise<void> {
+  const scope = getSettings().valueScope
+  let numeric: ReturnType<typeof evaluateAtCursor> = null
+  let target: Target | null = null
+  let names: MatrixNames = new Map()
+  let positive: string[] = []
+  let complex = false
+  let formula = ''
+  editDocument(path, (state) => {
+    numeric = evaluateAtCursor(state, scope)
+    target = targetOf(state)
+    if (target) formula = state.sliceDoc(target.math.from, target.math.outerTo)
+    if (numeric && target) {
+      const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
+      const items = scoped(mathItems(state), scope)
+      positive = positiveBefore(items, target.math.from, place)
+      complex = complexAt(items, target.math.from, target.whole, place)
+      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before], true)
+    }
+    return null
+  })
+  const found = numeric as ReturnType<typeof evaluateAtCursor>
+  const at = target as Target | null
+  if (!found) {
+    notify(t('evaluate.notInMath'))
+    return
+  }
+  const { result, known } = found
+  /** Writes what numbers work out, or says why they cannot, as the command did before SymPy was asked. */
+  const withNumbers = (): void => {
+    editDocument(path, (state) => {
+      const again = evaluateAtCursor(state, scope)
+      if (!again) {
+        notify(t('evaluate.notInMath'))
+        return null
+      }
+      notify(describe(again.result) ?? '')
+      return again.change
+    })
+  }
+  const exactWanted = result.kind === 'value' && result.exactWanted === true
+  const failed = result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)
+  // What is selected is worked out by the symbolic commands, not here.
+  if ((!exactWanted && !failed) || !at || at.selected !== undefined) {
+    withNumbers()
+    return
+  }
+  const plan = planSymbolic('evaluate', at.before, at.whole, names, givenBy(known))
+  if ('error' in plan) {
+    withNumbers()
+    return
+  }
+  if (!exactWanted) notify(t('symbolic.working'))
+  const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
+  if (complex) request.complex = complexSymbols(plan.symbols).filter((name) => !positive.includes(name))
+  if (plan.modulus !== undefined) request.modulus = plan.modulus
+  const answer = await window.stemma.formulas.symbolic(request)
+  if (exactWanted) {
+    // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.
+    const exact = answer.ok && answer.number && answer.closed && !answer.decimals && !sameMath(tidyLatex(answer.latex ?? ''), found.expression)
+    if (!exact) {
+      withNumbers()
+      return
+    }
+  } else if (!answer.ok) {
+    // Without SymPy, why numbers could not; else SymPy's reason when it has one, as a singular matrix.
+    const noSympy = answer.missing || answer.noPython !== undefined
+    const numbers = describe(result) ?? ''
+    const reason = result.kind === 'failure' ? result.reason : null
+    if (noSympy) notify(reason === 'missing' || reason === 'too-many-unknowns' ? numbers : `${numbers} ${failureMessage(answer)}`)
+    else notify(answer.unsupported ? failureMessage(answer) : numbers)
+    return
+  }
+  if (!answer.ok) return
+  const written = plan.write(answer, [])
+  if ('error' in written) {
+    notify(written.error === 'unchanged' ? (describe(result) ?? '') : t('evaluate.noSolution'))
+    return
+  }
+  // Symbols without a value were kept as symbols: said, so that a value can be given them.
+  const kept = plan.op !== 'solve' && !answer.number ? plan.symbols : []
+  const changed = !editDocument(path, (state) => {
+    // The formula may have changed while SymPy worked; the cursor may have gone on, and stays where it is then.
+    if (at.math.outerTo > state.doc.length || state.sliceDoc(at.math.from, at.math.outerTo) !== formula) {
+      notify(t('symbolic.changed'))
+      return null
+    }
+    const symbols = kept.map(tidyLatex).join(', ')
+    notify(kept.length === 0 ? '' : t(scope === 'section' ? 'evaluate.symbolic.section' : 'evaluate.symbolic', { symbols }))
+    const change = writeChange(state, at, written)
+    const { main } = state.selection
+    return main.empty && main.head === at.pos ? change : { ...change, selection: undefined, scrollIntoView: false }
+  })
+  if (changed) notify(t('symbolic.changed'))
+}
+
+/** Why numbers could not work something out that SymPy may. */
+const SYMPY_CAN: ReadonlySet<string> = new Set(['unreadable', 'missing', 'too-many-unknowns', 'not-a-number', 'no-solution', 'cannot-work-out'])

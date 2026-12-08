@@ -3,7 +3,8 @@ import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
-import type { MathResult } from '../../../shared/formulas/calculate'
+import type { Known, MathResult } from '../../../shared/formulas/calculate'
+import { splitMath } from '../../../shared/check/structure'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
@@ -93,33 +94,49 @@ export function insertStatement(state: EditorState, kind: StatementKind, name: s
 /**
  * Works out the math that ends at the cursor, with the values that the
  * note gave symbols earlier, as in `$m = 2$`, taken from the math that
- * `scope` lets it use; see `evaluateMath` and `visibleBefore`. A value goes
- * in at the cursor; a check of an equation, or why nothing could be worked
- * out, comes back without a change. Null outside math.
+ * `scope` lets it use (see `evaluateMath` and `visibleBefore`), and from
+ * this formula before it: its lines above, and what its line says before
+ * the last statement, as `m = 2` of `m = 2, \quad m^2 =`. A value goes in
+ * at the cursor; a check of an equation, or why nothing could be worked
+ * out, comes back without a change. `known` is what the note says about
+ * its symbols there, `expression` the last side worked out. Null outside math.
  */
 export function evaluateAtCursor(
   state: EditorState,
   scope: ValueScope
-): { result: MathResult; change: TransactionSpec | null } | null {
+): { result: MathResult; change: TransactionSpec | null; known: Known; expression: string } | null {
   const { main } = state.selection
   const math = contextAt(state, main.head).math
   if (!math) return null
   // The line the cursor is on, and in it what follows the last line break of
   // an environment such as aligned; alignment marks are left out.
   const line = state.doc.lineAt(main.head)
-  const source = state
-    .sliceDoc(Math.max(math.from, line.from + linePrefix(state, line.from).length), main.head)
-    .split('\\\\')
-    .pop()!
-    .replace(/&/g, '')
+  const start = Math.max(math.from, line.from + linePrefix(state, line.from).length)
+  const lineText = state.sliceDoc(start, main.head)
+  const parts = lineText.split('\\\\')
+  let source = parts.pop()!.replace(/&/g, '')
+  // This formula before it: the lines above, without their quote marks, and the line before its last break.
+  const earlier = [(state.sliceDoc(math.from, start).replace(/\n[ \t]*(?:>[ \t]?)*/g, '\n') + parts.join('\\\\')).replace(/&/g, '')]
+  // A statement after others on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is worked out alone.
+  const statements = splitMath(source).statements
+  const last = statements.at(-1)
+  if (statements.length > 1 && last && !last.continues && last.sides.length > 0) {
+    earlier.push(source.slice(0, last.sides[0].from))
+    source = source.slice(last.sides[0].from)
+  }
   // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
   const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
-  const result = evaluateMath(source, quantitiesIn(before), { significant })
-  if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null }
+  const known = quantitiesIn([...before, ...earlier.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))])
+  const result = evaluateMath(source, known, { significant })
+  // What is worked out: the last side, before a relation the line ends with.
+  const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
+  if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression }
   return {
     result,
+    known,
+    expression,
     change: {
       changes: { from: main.head, insert: result.text },
       selection: EditorSelection.cursor(main.head + result.text.length),

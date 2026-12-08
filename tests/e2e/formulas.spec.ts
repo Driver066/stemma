@@ -246,7 +246,13 @@ test('takes the values of the section, or of the whole file when the settings sa
   await openNote('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$')
   await page.keyboard.press('ArrowLeft')
   await evaluate()
+  // Without a value in this section, m is kept as a symbol, when SymPy is there; else only said.
   await expect(page.locator('.app-notice')).toContainText('m has no value in this section')
+  if ((await saved()) !== '$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$') {
+    expect(await saved()).toBe('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g = 9.8 m$')
+    await page.keyboard.press(`${modifier}+Z`)
+    await expect.poll(saved).toBe('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$')
+  }
 
   await scope('Whole file')
   await content().click()

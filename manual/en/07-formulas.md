@@ -45,13 +45,27 @@ Work Out Result (Cmd/Ctrl+Shift+E, in the Edit menu, in Markdown > Math and on a
 2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. With the cursor at the end of a whole equation, it checks that both sides are equal and that their units agree.
 
-Exact or decimal: math of whole numbers and fractions only (no decimals, no units and no symbols given values earlier) gives an exact fraction, so `\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =` gives $\frac{11}{3}$; end it with `\approx` instead for the decimal, $3.667$. With decimals, units or symbols given values, the result is always a decimal, to four significant figures. What is not a fraction, as $\sqrt{2}$ or $\pi$, is given as a decimal too: Simplify in [Symbolic math](09-symbolic.md) keeps roots and $\pi$ exact.
+Exact or decimal: math of exact numbers only, as whole numbers, fractions, roots and $\pi$ (no decimals, no units and no symbols given values earlier), gives an exact value: `\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =` gives $\frac{11}{3}$, `\arctan 1 =` gives $\frac{\pi}{4}$ and `\sqrt{8} =` gives $2\sqrt{2}$. End it with `\approx` instead for the decimal, $3.667$. With decimals, units or symbols given values, the result is a decimal, to four significant figures; so is what is already as simple as it gets, as $\sqrt{2}$ or $e^2$.
+
+### One key for most math
+
+What numbers cannot work out, Work Out Result hands to SymPy (which must be installed: see [Symbolic math](09-symbolic.md)), and the result goes after the equals sign at the cursor all the same, with no command to find in the Symbolic Math menu:
+
+- Matrices: after `A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}` earlier, in the same formula too, `\det A =` gives $-2$; so do `A^{-1} =`, `A^T =`, `AB =`, `\operatorname{tr} A =` and a matrix times a vector.
+- Limits, derivatives, indefinite integrals (with $+ C$), complex numbers (`(1+2i)(3-i) =` gives $5 + 5i$), `\gcd`, `\binom{5}{2}` and `a \bmod n`.
+- Symbols without a value are worked out as symbols: `(x+1)^2 - x^2 =` gives $2x + 1$, and the status bar says which symbols have no value; those given values still take them. When nothing simpler comes out, it only says which values are missing.
+- With the cursor at the end of an equation with no more unknowns than equations, every solution: after `x^2 - 5x + 6 = 0` comes $\Rightarrow x = 2$ or $x = 3$.
+- A number with no exact form, as $\int_0^1 x^x\,dx$, is given as a decimal, the equals sign becoming $\approx$.
+
+Quantities with units are still worked out with numbers alone (SymPy does not keep units). The first time SymPy is asked takes a second or two, and the status bar says "Working it out with SymPy…". What is not a result after an equals sign, as diagonalizing, eigenvalues or choosing which unknown to solve for, stays in the [Symbolic math](09-symbolic.md) menu.
+
+Earlier values do not only come from earlier formulas: the lines above in the same formula count, and what the same line says first, as `m = 2, \quad`.
 
 Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
 
 Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule.
 
-It reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions and definite integrals. Math with derivatives, indefinite integrals or sums cannot be worked out with numbers: use [Symbolic math](09-symbolic.md) for those.
+With numbers, it reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions and definite integrals; the rest goes to SymPy, as above. Sums with bounds, `\log_2` and angles in degrees, as `30^\circ`, cannot be worked out yet.
 
 ## The scientific calculator
 

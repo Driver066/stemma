@@ -102,6 +102,12 @@ export type SymbolicAnswer =
       vectors?: string[]
       /** P and D, or P and J when the matrix cannot be diagonalized, of A = P D P^{-1}, in LaTeX. */
       similar?: { p: string; d: string; jordan: boolean }
+      /** Of Simplify, when the answer is a number: its real and imaginary parts. */
+      number?: [number, number]
+      /** Of Simplify, whether the answer is a closed form, as \frac{\pi}{4} or \sqrt{2}: no function is left in it, as of \sin 1, nor a decimal. */
+      closed?: boolean
+      /** Whether a number with decimals was written: the answer is wanted in decimals then. */
+      decimals?: boolean
     }
   | {
       ok: false
@@ -423,6 +429,8 @@ const NUMBER_THEORY: [RegExp, string][] = [
   [/^\\(?:operatorname|mathrm)\s*\{\s*(?:lcm|lcd)\s*\}/, 'lcm'],
   [/^\\(?:operatorname|mathrm)\s*\{\s*gcd\s*\}/, 'gcd']
 ]
+/** A binomial coefficient, `\binom{n}{k}`, `\dbinom` or `\tbinom`: n and k are the two groups that follow. */
+const BINOMIAL = /^\\[dt]?binom(?![a-zA-Z])\s*\{/
 /** Euler's φ: only of a number, for φ is as often an angle. */
 const TOTIENT = /^\\(?:varphi|phi)\s*(?:\\left\s*)?\(\s*(\d+)\s*(?:\\right\s*)?\)/
 /** Where a relation, or something that ends an expression, is at the top level. */
@@ -478,7 +486,7 @@ function oneSide(text: string, placed: readonly Tree[] = []): Tree {
 }
 
 /**
- * `\gcd(a, b)`, `\operatorname{lcm}(a, b)`, `\varphi(12)` and `a \bmod n`
+ * `\gcd(a, b)`, `\operatorname{lcm}(a, b)`, `\varphi(12)`, `\binom{n}{k}` and `a \bmod n`
  * in `text` put in `placed` and replaced by placeholders, as matrices are.
  */
 function numberTheory(text: string, placed: Tree[]): string {
@@ -491,6 +499,19 @@ function numberTheory(text: string, placed: Tree[]): string {
       placed.push({ kind: 'numberTheory', fn: 'totient', args: [{ kind: 'number', value: Number(totient[1]) }] })
       out += ` ${PLACEHOLDER(placed.length - 1)} `
       i += totient[0].length
+      continue
+    }
+    const binomial = BINOMIAL.exec(rest)
+    if (binomial) {
+      const open = i + binomial[0].length - 1
+      const close = closingParen(text, open)
+      let second = close + 1
+      while (close !== -1 && /\s/.test(text[second] ?? '')) second++
+      const end = close !== -1 && text[second] === '{' ? closingParen(text, second) : -1
+      if (end === -1) throw new ParseError('binomial', binomial[0])
+      placed.push({ kind: 'numberTheory', fn: 'binomial', args: [oneSide(text.slice(open + 1, close)), oneSide(text.slice(second + 1, end))] })
+      out += ` ${PLACEHOLDER(placed.length - 1)} `
+      i = end + 1
       continue
     }
     const named = NUMBER_THEORY.map(([pattern, fn]) => [pattern.exec(rest), fn] as const).find(([match]) => match)
@@ -739,4 +760,57 @@ export function positiveBefore(items: readonly MathItem[], pos: number, place?: 
     if (name && !names.includes(name)) names.push(name)
   }
   return names
+}
+
+/** The symbols a tree binds, which no value stands for: x of `\\int … dx`, `\\frac{d}{dx}` and `\\lim_{x \\to a}`. */
+export function boundSymbols(tree: Tree, found: Set<string> = new Set()): Set<string> {
+  const add = (value: unknown): void => {
+    if (isTree(value) && value.kind === 'symbol' && typeof value.name === 'string') found.add(value.name)
+  }
+  if (tree.kind === 'integral' && Array.isArray(tree.over)) tree.over.forEach(add)
+  if (tree.kind === 'derivative' || tree.kind === 'limit' || tree.kind === 'residue') add(tree.by)
+  for (const value of Object.values(tree)) {
+    if (Array.isArray(value)) value.forEach((each) => (Array.isArray(each) ? each.forEach((cell) => isTree(cell) && boundSymbols(cell, found)) : isTree(each) && boundSymbols(each, found)))
+    else if (isTree(value)) boundSymbols(value, found)
+  }
+  return found
+}
+
+/**
+ * Tree with the values that `values` has put for their symbols, as 2 for m after `m = 2`;
+ * not for the symbols it binds (see `boundSymbols`), nor for the T of a transpose.
+ */
+export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree {
+  if (values.size === 0) return tree
+  const bound = boundSymbols(tree)
+  const put = (node: Tree): Tree => {
+    if (node.kind === 'symbol' && typeof node.name === 'string') {
+      return !bound.has(node.name) && values.has(node.name) ? (values.get(node.name) as Tree) : node
+    }
+    if (isTransposed(node)) return { ...node, base: put(node.base as Tree) }
+    return mapTrees(node, put)
+  }
+  return put(tree)
+}
+
+/** The symbols of trees, those `symbolsIn` sees: not those a tree binds, nor i, the imaginary unit, nor the T of a transpose. */
+export function freeSymbols(trees: readonly Tree[]): string[] {
+  const found: string[] = []
+  const walk = (node: Tree, bound: ReadonlySet<string>): void => {
+    if (node.kind === 'symbol' && typeof node.name === 'string') {
+      if (!bound.has(node.name) && node.name !== 'i' && node.name !== DAGGER && !found.includes(node.name)) found.push(node.name)
+      return
+    }
+    if (isTransposed(node)) {
+      walk(node.base as Tree, bound)
+      return
+    }
+    const inner = new Set([...bound, ...boundSymbols(node)])
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.forEach((each) => (Array.isArray(each) ? each.forEach((cell) => isTree(cell) && walk(cell, inner)) : isTree(each) && walk(each, inner)))
+      else if (isTree(value)) walk(value, inner)
+    }
+  }
+  trees.forEach((tree) => walk(tree, new Set()))
+  return found
 }
