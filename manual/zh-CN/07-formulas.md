@@ -65,7 +65,7 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在侧栏打开公式库，�
 - 上一个结果是 `Ans`。一行以运算符开头时接着上一个结果算：先算 `9.8*2`，再打 `×3`。按 ↑ ↓ 翻出前面的算式，Esc 清空输入。
 - 变量：`x = 9.8*2` 给 x 一个值，后面直接用 `2x`。变量显示在按键下面，点名字插入，点 × 删掉。
 - 常数：[「常数」页](07-formulas.md#物理常数)里的常数都能用，名字是那里写的「在计算器里的名字」：c、g、G、h、ħ、q_e（元电荷）、m_e、m_p、k_B、N_A、R、F、ε_0、μ_0、a_0、eV、AU 等，按键下面的「常数」里有数值和单位。几个字母连写时能读成已赋值的变量就按变量读，所以给 p 赋值后 `pc` 是 p × c，否则是秒差距。e 是自然常数 2.718…。算式用到常数时，结果下面会写出用了哪个，以免没赋值的 `h` 被当成普朗克常数。自己给同名变量赋值后用的是变量。
-- 函数：sin cos tan sec csc cot、asin acos atan atan2、sinh cosh tanh 和反函数、ln、log（常用对数）、`log(8, 2)`（以 2 为底）、log2、exp、sqrt、cbrt、`root(32, 5)`、abs、floor、ceil、`round(x, 位数)`、sign、nCr、nPr、gcd、lcm、max、min、gamma，还有 `mod` 和百分号 `%`。
+- 函数：sin cos tan sec csc cot、asin acos atan atan2（也可写 arcsin 等）、asec acsc acot、sinh cosh tanh sech csch coth 和反函数（asinh，也可写 arsinh 或 arcsinh，其余同理）、ln、log（常用对数）、`log(8, 2)`（以 2 为底）、log2、exp、sqrt、cbrt、`root(32, 5)`、abs、floor、ceil、`round(x, 位数)`、sign、nCr、nPr、gcd、lcm、max、min、gamma，还有 `mod` 和百分号 `%`。函数名不会和没赋值的常数拆开连读：`sinc` 会提示它还没有值，不会读成光速 c 的正弦。
 - 历史里点算式可以重新编辑，点结果把它放进输入框。鼠标移上去有两个按钮：插入笔记（把「算式 = 结果」作为公式插到光标处，结果取整过时写成 ≈）和复制结果。
 
 ## 物理常数

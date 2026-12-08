@@ -114,6 +114,59 @@ describe('the calculator', () => {
     expect(value('ε0')).toBe(8.8541878188e-12)
   })
 
+  it('knows every inverse hyperbolic name, rather than splitting one into a function and a constant', () => {
+    // arcsinh was once read as arcsin h, h the Planck constant.
+    expect(value('arcsinh(1)')).toBeCloseTo(Math.asinh(1), 12)
+    expect(value('arcsinh 1')).toBeCloseTo(Math.asinh(1), 12)
+    expect(value('arsinh(1)')).toBeCloseTo(Math.asinh(1), 12)
+    expect(value('arccosh(2)')).toBeCloseTo(Math.acosh(2), 12)
+    expect(value('arctanh(0.5)')).toBeCloseTo(Math.atanh(0.5), 12)
+    expect(calculate('arcsinh(1)', context()).constants).toEqual([])
+    expect(calculate('arcsinh(1)', context()).latex).toBe('\\operatorname{arsinh}\\left(1\\right)')
+    expect(value('arccoth(2)')).toBeCloseTo(Math.atanh(0.5), 12)
+    expect(value('arsech(0.5)')).toBeCloseTo(Math.acosh(2), 12)
+    expect(value('arccsch(2)')).toBeCloseTo(Math.asinh(0.5), 12)
+    // 1/x would be ∞ on the way.
+    expect(value('asech(1e-310)')).toBeCloseTo(714.494526, 5)
+    expect(value('acsch(1e-310)')).toBeCloseTo(714.494526, 5)
+    expect(value('acsch(-1e-310)')).toBeCloseTo(-714.494526, 5)
+    expect(failure('arctanh(1)')).toBe('domain atanh')
+    expect(failure('arcoth(0.5)')).toBe('domain acoth')
+  })
+
+  it('knows sech, csch, coth and arcsec, arccsc, arccot', () => {
+    expect(value('sech(1)')).toBeCloseTo(1 / Math.cosh(1), 12)
+    expect(value('csch(1)')).toBeCloseTo(1 / Math.sinh(1), 12)
+    expect(value('coth(1)')).toBeCloseTo(1 / Math.tanh(1), 12)
+    expect(failure('coth(0)')).toBe('domain coth')
+    // cosh 720 is ∞, but sech 720 is not 0.
+    expect(value('sech(720) * 1e308')).toBeCloseTo(4.0644616e-5, 12)
+    expect(value('csch(-720) * 1e308')).toBeCloseTo(-4.0644616e-5, 12)
+    expect(value('sech(3)')).toBeCloseTo(1 / Math.cosh(3), 15)
+    expect(value('csch(3)')).toBeCloseTo(1 / Math.sinh(3), 15)
+    expect(value('arcsec(2)')).toBeCloseTo(60, 10)
+    expect(value('arccsc(2)')).toBeCloseTo(30, 10)
+    expect(value('arccot(1)')).toBeCloseTo(45, 10)
+    expect(value('arccot(-1)')).toBeCloseTo(-45, 10)
+    expect(value('arccot(0)')).toBeCloseTo(90, 10)
+    expect(value('arcsec(2)', context('rad'))).toBeCloseTo(Math.PI / 3, 12)
+    expect(failure('arcsec(0.5)')).toBe('domain asec')
+    expect(value('cosec 30')).toBeCloseTo(2, 12)
+    expect(value('sgn(-3)')).toBe(-1)
+    expect(calculate('arcsec(2)', context()).latex).toBe('\\operatorname{arcsec}\\left(2\\right)')
+  })
+
+  it('does not split a function off a measured constant', () => {
+    // sin c, of the speed of light, is no reading anyone means.
+    expect(failure('sinc')).toBe('unknown sinc')
+    // A variable is another matter: sinx is sin x, and sinh with h given a value is still sinh.
+    expect(value('sinx', context('deg', { x: 30 }))).toBeCloseTo(0.5, 12)
+    expect(value('sinh(1)', context('deg', { h: 3 }))).toBeCloseTo(Math.sinh(1), 12)
+    expect(value('sinc', context('deg', { c: 30 }))).toBeCloseTo(0.5, 12)
+    // And a square root of a quantity is fine: √g.
+    expect(value('sqrtg')).toBeCloseTo(Math.sqrt(9.80665), 12)
+  })
+
   it('says what is wrong', () => {
     expect(failure('')).toBe('empty')
     expect(failure('3 +')).toBe('syntax')
