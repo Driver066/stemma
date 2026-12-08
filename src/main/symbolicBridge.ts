@@ -77,6 +77,8 @@ class Builder:
         # Complex analysis, even with no complex symbol in the math, as \log(e^2).
         self.complex_mode = complex_names is not None
         self.symbols = {}
+        # The indexes of the sums being built, by name: what i in their terms is, not the imaginary unit.
+        self.indexes = {}
         self.names = {}
         self.keys = set()
         # Whether a number with decimals was written: the answer is given in decimals then.
@@ -110,6 +112,8 @@ class Builder:
             self.decimals = True
             return sp.Rational(repr(value))
         if kind == "symbol":
+            if node["name"] in self.indexes:
+                return self.indexes[node["name"]]
             if node["name"] == "i":
                 return sp.I
             return self.symbol(node["name"])
@@ -210,13 +214,23 @@ class Builder:
             # A sum or product with bounds, as \sum_{k=1}^{n} k^2; the index is a whole number.
             if "index" not in node or "lower" not in node or "upper" not in node:
                 raise Unsupported("sum")
-            index = self.build(node["index"])
-            whole = sp.Symbol(index.name, integer=True)
-            term = self.build(node["term"])
+            name = node["index"]["name"]
+            named = self.symbol(name)
+            whole = sp.Symbol(named.name, integer=True)
+            self.names[whole] = self.names[named]
+            bounds = (whole, self.build(node["lower"]), self.build(node["upper"]))
+            outer = self.indexes.get(name)
+            self.indexes[name] = whole
+            try:
+                term = self.build(node["term"])
+            finally:
+                if outer is None:
+                    del self.indexes[name]
+                else:
+                    self.indexes[name] = outer
             if isinstance(term, sp.MatrixBase):
                 raise Unsupported("sum")
-            bounds = (whole, self.build(node["lower"]), self.build(node["upper"]))
-            made = sp.Product(term.subs(index, whole), bounds) if node.get("product") else sp.Sum(term.subs(index, whole), bounds)
+            made = sp.Product(term, bounds) if node.get("product") else sp.Sum(term, bounds)
             return made.doit()
         if kind == "matrix":
             return sp.Matrix([[self.build(cell) for cell in row] for row in node["rows"]])

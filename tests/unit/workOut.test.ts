@@ -69,6 +69,9 @@ describe('values put into math for SymPy', () => {
     expect(value('\\sum_{k=1}^{100} k =')).toBe(' 5050')
     expect(value('\\sum_{i=1}^{n} i^2 =', new Map([['n', 3]]))).toBe(' 14')
     expect(value('\\prod_{k=1}^{5} k =')).toBe(' 120')
+    // A product of quantities with units has the unit to the power of how many there are; not knowing that, no value.
+    expect(value('\\prod_{k=1}^{3} (2\\,\\mathrm{m}) =')).toBe(' 8\\,\\mathrm{m^{3}}')
+    expect(value('\\prod_{k=1}^{n} (2\\,\\mathrm{m}) =', new Map([['n', 3]]))).toBe('failure')
     expect(value('\\sum_{k=1}^{4} \\frac{1}{k} =')).toBe(' \\frac{25}{12}')
     // A value for k outside is not that of the index.
     expect(value('\\sum_{k=1}^{3} k =', new Map([['k', 10]]))).toBe(' 6')
@@ -92,6 +95,7 @@ describe('values put into math for SymPy', () => {
     expect(inlineFunctions('\\operatorname{f}(3) + xf(1)', new Map([['f', { variable: 'x', body: 'x + x_1' }]]))).toBe(
       '\\operatorname{f}(3) + x{\\left({\\left(1\\right)} + x_1\\right)}'
     )
+    expect(inlineFunctions('f(2)', new Map([['f', { variable: 'x', body: '\\text{max} + x\'' }]]))).toBe("{\\left(\\text{max} + x'\\right)}")
     // A function defined by itself stops.
     expect(inlineFunctions('f(2)', new Map([['f', { variable: 'x', body: 'f(x - 1)' }]]))).toContain('f(')
   })
@@ -182,12 +186,17 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('\\sum_{k=1}^{\\infty} \\frac{1}{k^3} =')).toMatch(/^-2  \\approx 1\.202/)
     expect(await workOut('\\sum_{k=1}^{10} \\frac{1}{k} =')).toBe(' \\frac{7381}{2520}')
     expect(await workOut('\\prod_{k=1}^{n} k =')).toBe(' n!')
+    // i as the index is not the imaginary unit.
+    expect(await workOut('\\sum_{i=1}^{n} i =')).toBe(' \\frac{n \\left(n + 1\\right)}{2}')
+    expect(await workOut('\\sum_{i=1}^{\\infty} \\frac{1}{i^2} + i =')).toBe(' \\frac{\\pi^{2}}{6} + i')
     // A value given for k is not that of the index; one for n is put in.
     expect(await workOut('\\sum_{k=1}^{n} k^2 =', ['k = 7', 'n = 4'])).toBe(' 30')
   }, 60_000)
 
   it('puts in functions the note defines', async () => {
     expect(await workOut('f(3) =', ['f(x) = x^2 + 1'])).toBe(' 10')
+    // Letters side by side are a product, each its own symbol.
+    expect(await workOut('f(2) =', ['x = 3', 'y = 4', 'f(x) = xy'])).toBe(' 8')
     expect(await workOut('f(x) = x^2 + 1, \\quad f(2) - f(1) =')).toBe(' 3')
     expect(await workOut('g(f(2)) =', ['f(x) = x^2', 'g(t) = \\sqrt{t}'])).toBe(' 2')
     expect(await workOut('f\\left(\\frac{\\pi}{2}\\right) =', ['f(\\theta) = \\sin\\theta + a'])).toBe(' a + 1')

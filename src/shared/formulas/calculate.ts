@@ -2,7 +2,7 @@ import { evaluate, EvalError, isVector, solveFor } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
-import { BASE, checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, parseUnit, sameDimension, unitOfSymbol } from './units'
+import { BASE, checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex, parseUnit, sameDimension, unitOfSymbol, unknownProductUnit } from './units'
 import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
@@ -663,6 +663,8 @@ export function evaluateMath(
   try {
     if (!equation) {
       const expr = sides[sides.length - 1]
+      // A product of quantities with units, \\prod_{k=1}^{n} m: its unit is not known, and is not left out.
+      if (unknownProductUnit(expr, units)) return { kind: 'failure', reason: 'cannot-work-out' }
       const value = evaluate(expr, values)
       if (!Number.isFinite(value)) return { kind: 'failure', reason: 'not-a-number' }
       // From exact numbers, an exact answer: `= \frac{11}{3}` rather than 3.667. After `\approx`, the decimal.

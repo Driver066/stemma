@@ -468,7 +468,24 @@ export function definedFunctions(texts: readonly string[], exceptLast = false): 
 /** Whether a letter at `index` of `text` is a letter of its own: not of a command, as the x of `\\exp`, nor a name, as `\\operatorname{f}`. */
 function standalone(text: string, index: number): boolean {
   const before = text.slice(0, index)
-  return !/\\[A-Za-z]*$/.test(before) && !/\\(?:operatorname|mathrm|mathit|mathbf|text|textrm)\s*\{\s*$/.test(before)
+  if (/\\[A-Za-z]*$/.test(before)) return false
+  // Not in the braces of a name, as `\\text{max}`.
+  const names = /\\(?:operatorname|mathrm|mathit|mathbf|text|textrm)\s*\{/g
+  let last: RegExpExecArray | null = null
+  for (let match = names.exec(before); match; match = names.exec(before)) last = match
+  if (!last) return true
+  const close = closing(text, last.index + last[0].length - 1)
+  return close !== -1 && close < index
+}
+
+/**
+ * Where a function's variable is in what it is: a letter on its own, as both letters of `xy` are, the
+ * parser reading them as a product, but not one with a subscript or a prime, `x_1` or `x'`; a command, as
+ * `\\theta`, not the start of a longer one.
+ */
+function variablePattern(variable: string): RegExp {
+  const escaped = variable.replace(/\\/g, '\\\\')
+  return new RegExp(variable.startsWith('\\') ? `${escaped}(?![A-Za-z])(?!\\s*[_'])` : `${escaped}(?!\\s*[_'])`, 'g')
 }
 
 /** Where a name a note defines is called in `text`, as `f(` or `f\left(`: the indexes of the name and of its bracket. */
@@ -487,7 +504,7 @@ function callsOf(text: string, name: string): { at: number; open: number; order:
 
 /** Whether what a function is uses its variable, as `x^2 + 1` does x. */
 function usesVariable({ variable, body }: FunctionDefinition): boolean {
-  const own = new RegExp(`${variable.replace(/\\/g, '\\\\')}(?![A-Za-z]|\\s*_)`, 'g')
+  const own = variablePattern(variable)
   for (let match = own.exec(body); match; match = own.exec(body)) if (variable.startsWith('\\') || standalone(body, match.index)) return true
   return false
 }
@@ -510,7 +527,7 @@ export function inlineFunctions(text: string, functions: ReadonlyMap<string, Fun
       const close = closingParen(text, open)
       if (close === -1) return text
       const argument = text.slice(open + 1, close).replace(/\\right\s*$/, '').trim()
-      const own = new RegExp(`${variable.replace(/\\/g, '\\\\')}(?![A-Za-z]|\\s*_)`, 'g')
+      const own = variablePattern(variable)
       const put = body.replace(own, (written: string, index: number) => (variable.startsWith('\\') || standalone(body, index) ? `{\\left(${argument}\\right)}` : written))
       // A derivative is taken by the variable, then the argument put in.
       const d = order === 1 ? '\\frac{d}{d' + variable + '}' : `\\frac{d^{${order}}}{d${variable}^{${order}}}`
