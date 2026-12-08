@@ -117,12 +117,14 @@ export function evaluateAtCursor(
   let source = parts.pop()!.replace(/&/g, '')
   // This formula before it: the lines above, without their quote marks, and the line before its last break.
   const earlier = [(state.sliceDoc(math.from, start).replace(/\n[ \t]*(?:>[ \t]?)*/g, '\n') + parts.join('\\\\')).replace(/&/g, '')]
-  // A statement after others on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is worked out alone.
+  // What follows the last statement with a relation on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is
+  // worked out alone; spacing between what has none, as in `2 + \quad 3 =`, does not part a sum.
   const statements = splitMath(source).statements
-  const last = statements.at(-1)
-  if (statements.length > 1 && last && !last.continues && last.sides.length > 0) {
-    earlier.push(source.slice(0, last.sides[0].from))
-    source = source.slice(last.sides[0].from)
+  const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
+  const next = given >= 0 ? statements[given + 1] : undefined
+  if (next && !next.continues && next.sides.length > 0) {
+    earlier.push(source.slice(0, next.sides[0].from))
+    source = source.slice(next.sides[0].from)
   }
   // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)

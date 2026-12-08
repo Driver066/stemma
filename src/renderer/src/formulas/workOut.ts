@@ -33,10 +33,12 @@ export async function workOut(path: string, notify: (message: string) => void, d
   let positive: string[] = []
   let complex = false
   let formula = ''
+  let head = -1
   editDocument(path, (state) => {
     numeric = evaluateAtCursor(state, scope)
     target = targetOf(state)
     if (target) formula = state.sliceDoc(target.math.from, target.math.outerTo)
+    head = state.selection.main.head
     if (numeric && target) {
       const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
       const items = scoped(mathItems(state), scope)
@@ -53,16 +55,20 @@ export async function workOut(path: string, notify: (message: string) => void, d
     return
   }
   const { result, known } = found
-  /** Writes what numbers work out, or says why they cannot, as the command did before SymPy was asked. */
+  /**
+   * Writes what numbers worked out where the command was given, or says why they could not, as the
+   * command did before SymPy was asked; not if the formula changed meanwhile.
+   */
   const withNumbers = (): void => {
     editDocument(path, (state) => {
-      const again = evaluateAtCursor(state, scope)
-      if (!again) {
-        notify(t('evaluate.notInMath'))
+      if (at && (at.math.outerTo > state.doc.length || state.sliceDoc(at.math.from, at.math.outerTo) !== formula)) {
+        notify(t('symbolic.changed'))
         return null
       }
-      notify(describe(again.result) ?? '')
-      return again.change
+      notify(describe(result) ?? '')
+      if (!found.change) return null
+      // Where the cursor was, it goes after what is written; where it has gone since, it stays.
+      return state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false }
     })
   }
   const exactWanted = result.kind === 'value' && result.exactWanted === true

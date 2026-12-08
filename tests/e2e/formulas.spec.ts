@@ -228,6 +228,23 @@ test('works out the math at the cursor with values given earlier in the note', a
   await expect(page.locator('.app-notice')).toContainText('v has no value')
 })
 
+test('reads values given before in the same formula, and a sum spaced out with \\quad as one', async () => {
+  await openNote('$m = 2, \\quad m^2 + 2 \\quad + 3 =$')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2, \\quad m^2 + 2 \\quad + 3 = 9$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$2 + \\quad 3 =$')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2, \\quad m^2 + 2 \\quad + 3 = 9$\n\n$2 + \\quad 3 = 5$')
+})
+
 test('takes the values of the section, or of the whole file when the settings say so', async () => {
   const evaluate = async (): Promise<void> => {
     await app.evaluate(({ BrowserWindow }) => {

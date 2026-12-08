@@ -482,6 +482,9 @@ export function givenBy(known: Known): Given {
 function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan | PlanError {
   const found = lastExpression(before)
   if (!found) return { error: 'nothing' }
+  // `x + \quad y =` is one sum, spaced out: not y alone. Only after statements with a relation is the last one alone.
+  const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
+  if (statements.slice(0, -1).some((statement) => statement.sides.length < 2)) return { error: 'unreadable' }
   const values = given?.values ?? new Map<string, Tree>()
   const units = (symbols: readonly string[]): boolean => symbols.some((name) => given?.withUnits.has(name))
   if (!found.open && found.statement.length >= 2 && found.ring === undefined) {
@@ -512,8 +515,15 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       }
     }
   }
-  // Modulo n and over F_p, as Simplify does them.
-  if (found.ring !== undefined || MOD_AT_END.test(found.text)) return planExpression('simplify', before, names)
+  // Modulo n and over F_p, as Simplify does them, with the values given put in.
+  if (found.ring !== undefined || MOD_AT_END.test(found.text)) {
+    const plan = planExpression('simplify', before, names)
+    if ('error' in plan) return plan
+    const exprs = plan.exprs.map((expr) => withValues(expr, values))
+    const symbols = freeSymbols(exprs)
+    if (units(symbols)) return { error: 'units' }
+    return { ...plan, exprs, symbols }
+  }
   const read = readSymbolic(found.text, names)
   if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
   if (hasUnit(read.sides[0])) return { error: 'units' }

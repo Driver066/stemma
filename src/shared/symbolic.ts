@@ -762,54 +762,67 @@ export function positiveBefore(items: readonly MathItem[], pos: number, place?: 
   return names
 }
 
-/** The symbols a tree binds, which no value stands for: x of `\\int … dx`, `\\frac{d}{dx}` and `\\lim_{x \\to a}`. */
-export function boundSymbols(tree: Tree, found: Set<string> = new Set()): Set<string> {
-  const add = (value: unknown): void => {
-    if (isTree(value) && value.kind === 'symbol' && typeof value.name === 'string') found.add(value.name)
+/** The parts of a tree in which the variable it binds is bound: the integrand of `\\int … dx`, what `\\frac{d}{dx}` and `\\lim_{x \\to a}` act on. */
+const BINDS: Record<string, { variable: string[]; within: string[] }> = {
+  integral: { variable: ['over'], within: ['integrand', 'over'] },
+  derivative: { variable: ['by'], within: ['of', 'by'] },
+  limit: { variable: ['by'], within: ['of', 'by'] },
+  residue: { variable: ['by'], within: ['of', 'by'] }
+}
+
+/** The symbols a tree binds itself, which no value stands for in the parts where they are bound; see BINDS. */
+function ownBound(tree: Tree): string[] {
+  const binds = BINDS[tree.kind]
+  if (!binds) return []
+  return binds.variable
+    .flatMap((key) => (Array.isArray(tree[key]) ? (tree[key] as unknown[]) : [tree[key]]))
+    .filter((each): each is Tree => isTree(each) && each.kind === 'symbol' && typeof each.name === 'string')
+    .map((each) => each.name as string)
+}
+
+/** Tree with `change` done to each tree in it, told the symbols bound where that tree is. */
+function mapScoped(tree: Tree, bound: ReadonlySet<string>, change: (child: Tree, bound: ReadonlySet<string>) => Tree): Tree {
+  const own = ownBound(tree)
+  const inner = own.length === 0 ? bound : new Set([...bound, ...own])
+  const within = BINDS[tree.kind]?.within ?? []
+  const copy: Tree = { ...tree }
+  for (const [key, value] of Object.entries(tree)) {
+    const scope = within.includes(key) ? inner : bound
+    if (Array.isArray(value)) {
+      copy[key] = value.map((each) =>
+        Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell, scope) : cell)) : isTree(each) ? change(each, scope) : each
+      )
+    } else if (isTree(value)) copy[key] = change(value, scope)
   }
-  if (tree.kind === 'integral' && Array.isArray(tree.over)) tree.over.forEach(add)
-  if (tree.kind === 'derivative' || tree.kind === 'limit' || tree.kind === 'residue') add(tree.by)
-  for (const value of Object.values(tree)) {
-    if (Array.isArray(value)) value.forEach((each) => (Array.isArray(each) ? each.forEach((cell) => isTree(cell) && boundSymbols(cell, found)) : isTree(each) && boundSymbols(each, found)))
-    else if (isTree(value)) boundSymbols(value, found)
-  }
-  return found
+  return copy
 }
 
 /**
- * Tree with the values that `values` has put for their symbols, as 2 for m after `m = 2`;
- * not for the symbols it binds (see `boundSymbols`), nor for the T of a transpose.
+ * Tree with the values that `values` has put for their symbols, as 2 for m after `m = 2`; not
+ * where a symbol is bound, as x in `\\int_0^1 x\\,dx` (though in `+ x` after it), nor for the T of a transpose.
  */
 export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree {
   if (values.size === 0) return tree
-  const bound = boundSymbols(tree)
-  const put = (node: Tree): Tree => {
+  const put = (node: Tree, bound: ReadonlySet<string>): Tree => {
     if (node.kind === 'symbol' && typeof node.name === 'string') {
       return !bound.has(node.name) && values.has(node.name) ? (values.get(node.name) as Tree) : node
     }
-    if (isTransposed(node)) return { ...node, base: put(node.base as Tree) }
-    return mapTrees(node, put)
+    if (isTransposed(node)) return { ...node, base: put(node.base as Tree, bound) }
+    return mapScoped(node, bound, put)
   }
-  return put(tree)
+  return put(tree, new Set())
 }
 
-/** The symbols of trees, those `symbolsIn` sees: not those a tree binds, nor i, the imaginary unit, nor the T of a transpose. */
+/** The symbols of trees that are not bound where they are (see `withValues`): not i, the imaginary unit, nor the T of a transpose. */
 export function freeSymbols(trees: readonly Tree[]): string[] {
   const found: string[] = []
-  const walk = (node: Tree, bound: ReadonlySet<string>): void => {
+  const walk = (node: Tree, bound: ReadonlySet<string>): Tree => {
     if (node.kind === 'symbol' && typeof node.name === 'string') {
       if (!bound.has(node.name) && node.name !== 'i' && node.name !== DAGGER && !found.includes(node.name)) found.push(node.name)
-      return
+      return node
     }
-    if (isTransposed(node)) {
-      walk(node.base as Tree, bound)
-      return
-    }
-    const inner = new Set([...bound, ...boundSymbols(node)])
-    for (const value of Object.values(node)) {
-      if (Array.isArray(value)) value.forEach((each) => (Array.isArray(each) ? each.forEach((cell) => isTree(cell) && walk(cell, inner)) : isTree(each) && walk(each, inner)))
-      else if (isTree(value)) walk(value, inner)
-    }
+    if (isTransposed(node)) return walk(node.base as Tree, bound)
+    return mapScoped(node, bound, walk)
   }
   trees.forEach((tree) => walk(tree, new Set()))
   return found

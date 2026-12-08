@@ -32,6 +32,11 @@ describe('values put into math for SymPy', () => {
     const integral = withValues(readSymbolic('\\int_0^1 a x^2\\,dx').sides[0], values)
     expect(JSON.stringify(integral)).toContain('"name":"x"')
     expect(JSON.stringify(integral)).not.toContain('"name":"a"')
+    // Bound only where it is bound: the x after the derivative takes its value.
+    const both = withValues(readSymbolic('\\frac{d}{dx} x^2 + x').sides[0], values)
+    expect(freeSymbols([both])).toEqual([])
+    expect(JSON.stringify(both)).toContain('"value":3')
+    expect(freeSymbols([readSymbolic('\\int_0^1 x\\,dx + x').sides[0]])).toEqual(['x'])
     // i is the imaginary unit.
     expect(freeSymbols([readSymbolic('(1 + 2i)(3 - i)').sides[0]])).toEqual([])
   })
@@ -93,6 +98,11 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('(x + 1)^2 - x^2 =')).toBe(' 2 x + 1')
     // With a value given before for a, not for x, the variable of the limit.
     expect(await workOut('\\lim_{x \\to 0} \\frac{\\sin(a x)}{x} =', ['a = 3', 'x = 5'])).toBe(' 3')
+    expect(await workOut('\\frac{d}{dx} x^2 + x =', ['x = 3'])).toBe(' 2 x + 3')
+    // Modulo n, with the values given.
+    expect(await workOut('a^2 \\pmod{3}', ['a = 2'])).toBe(' \\equiv 1')
+    // A sum spaced out with \quad is one sum, not its last term.
+    expect(await workOut('x + \\quad y =')).toBe('error: unreadable')
     // Nothing to work out: as written.
     expect(await workOut('x + y =')).toBe('error: unchanged')
   }, 60_000)
