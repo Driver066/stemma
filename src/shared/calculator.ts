@@ -67,12 +67,21 @@ const FUNCTIONS: Record<string, FunctionInfo> = {
   acos: { arity: [1, 1], angle: 'out' },
   atan: { arity: [1, 1], angle: 'out' },
   atan2: { arity: [2, 2], angle: 'out' },
+  asec: { arity: [1, 1], angle: 'out' },
+  acsc: { arity: [1, 1], angle: 'out' },
+  acot: { arity: [1, 1], angle: 'out' },
   sinh: { arity: [1, 1] },
   cosh: { arity: [1, 1] },
   tanh: { arity: [1, 1] },
+  sech: { arity: [1, 1] },
+  csch: { arity: [1, 1] },
+  coth: { arity: [1, 1] },
   asinh: { arity: [1, 1] },
   acosh: { arity: [1, 1] },
   atanh: { arity: [1, 1] },
+  asech: { arity: [1, 1] },
+  acsch: { arity: [1, 1] },
+  acoth: { arity: [1, 1] },
   ln: { arity: [1, 1] },
   log: { arity: [1, 2] },
   log2: { arity: [1, 1] },
@@ -100,9 +109,24 @@ const FUNCTION_ALIASES: Record<string, string> = {
   arcsin: 'asin',
   arccos: 'acos',
   arctan: 'atan',
+  arcsec: 'asec',
+  arccsc: 'acsc',
+  arccot: 'acot',
+  cosec: 'csc',
+  // The inverse hyperbolic functions, as ISO writes them (arsinh) and as many books do (arcsinh).
   arsinh: 'asinh',
   arcosh: 'acosh',
   artanh: 'atanh',
+  arsech: 'asech',
+  arcsch: 'acsch',
+  arcoth: 'acoth',
+  arcsinh: 'asinh',
+  arccosh: 'acosh',
+  arctanh: 'atanh',
+  arcsech: 'asech',
+  arccsch: 'acsch',
+  arccoth: 'acoth',
+  sgn: 'sign',
   lg: 'log10',
   '√': 'sqrt',
   '∛': 'cbrt',
@@ -327,11 +351,24 @@ function splitName(text: string, names: Names, tried = new Map<number, string[] 
     const head = text.slice(from, end)
     if (names.isFunction(head) || names.isValue(head)) {
       const rest = splitName(text, names, tried, end)
-      if (rest) found = [head, ...rest]
+      if (rest && !(names.isFunction(head) && takesMeasured(head, rest[0], names))) found = [head, ...rest]
     }
   }
   tried.set(from, found)
   return found
+}
+
+/** Functions of a quantity with a unit, as √(g ℓ); the others take pure numbers. */
+const OF_QUANTITIES = new Set(['sqrt', 'cbrt', 'abs'])
+
+/**
+ * Whether a function would be split off a measured constant, as `sinc` into
+ * sin c: no reading anyone means, and `arcsinh` read as arcsin h once was.
+ */
+function takesMeasured(fn: string, next: string | undefined, names: Names): boolean {
+  if (next === undefined || names.isVariable(next) || OF_QUANTITIES.has(functionNamed(fn) ?? fn)) return false
+  const constant = constantNamed(next)
+  return constant !== undefined && !constant.math
 }
 
 function describe(token: Token | undefined): string {
@@ -776,14 +813,38 @@ class Evaluator {
         return this.fromRadians(Math.atan(x))
       case 'atan2':
         return this.fromRadians(Math.atan2(x, y))
+      case 'asec':
+      case 'acsc':
+        if (Math.abs(x) < 1) throw new CalcError('domain', fn)
+        return this.fromRadians(fn === 'asec' ? Math.acos(1 / x) : Math.asin(1 / x))
+      case 'acot':
+        // Between −90° and 90°, as arctan is: arccot(−1) = −45°, and arccot 0 = 90°.
+        return this.fromRadians(x === 0 ? Math.PI / 2 : Math.atan(1 / x))
       case 'sinh':
         return Math.sinh(x)
       case 'cosh':
         return Math.cosh(x)
       case 'tanh':
         return Math.tanh(x)
+      case 'sech':
+        return 1 / Math.cosh(x)
+      case 'csch':
+        if (x === 0) throw new CalcError('domain', fn)
+        return 1 / Math.sinh(x)
+      case 'coth':
+        if (x === 0) throw new CalcError('domain', fn)
+        return 1 / Math.tanh(x)
       case 'asinh':
         return Math.asinh(x)
+      case 'asech':
+        if (x <= 0 || x > 1) throw new CalcError('domain', fn)
+        return Math.acosh(1 / x)
+      case 'acsch':
+        if (x === 0) throw new CalcError('domain', fn)
+        return Math.asinh(1 / x)
+      case 'acoth':
+        if (Math.abs(x) <= 1) throw new CalcError('domain', fn)
+        return Math.atanh(1 / x)
       case 'acosh':
         if (x < 1) throw new CalcError('domain', fn)
         return Math.acosh(x)
@@ -1027,8 +1088,11 @@ export function nameLatex(name: string): string {
 const FUNCTION_LATEX: Record<string, string> = {
   sin: '\\sin', cos: '\\cos', tan: '\\tan', sec: '\\sec', csc: '\\csc', cot: '\\cot',
   asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan',
+  asec: '\\operatorname{arcsec}', acsc: '\\operatorname{arccsc}', acot: '\\operatorname{arccot}',
   sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh',
+  sech: '\\operatorname{sech}', csch: '\\operatorname{csch}', coth: '\\coth',
   asinh: '\\operatorname{arsinh}', acosh: '\\operatorname{arcosh}', atanh: '\\operatorname{artanh}',
+  asech: '\\operatorname{arsech}', acsch: '\\operatorname{arcsch}', acoth: '\\operatorname{arcoth}',
   ln: '\\ln', exp: '\\exp', sign: '\\operatorname{sgn}', gcd: '\\gcd', lcm: '\\operatorname{lcm}', max: '\\max', min: '\\min',
   round: '\\operatorname{round}', gamma: '\\Gamma', atan2: '\\operatorname{atan2}'
 }
