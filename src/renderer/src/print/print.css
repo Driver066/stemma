@@ -128,7 +128,7 @@ html.print-page #root {
   break-inside: avoid;
 }
 
-.print-note figure.plot svg {
+.print-note figure.plot > svg {
   display: block;
   width: 100%;
   height: auto;
