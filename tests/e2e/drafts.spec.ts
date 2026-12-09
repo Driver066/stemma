@@ -237,6 +237,18 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
   await expect(page_.locator('.cm-plot input[type=range]')).toHaveValue('2')
   await expect(clear()).toHaveAttribute('data-filled', 'true')
+  // Moved, the picture shows its reset button, on one line with the buttons beside it.
+  const figure = page_.locator('.cm-plot-figure')
+  const box = (await figure.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 20, { steps: 5 })
+  await page.mouse.up()
+  await expect(page_.locator('.cm-plot-reset')).toBeVisible()
+  const reset = (await page_.locator('.cm-plot-reset').boundingBox())!
+  const copy = (await page_.locator('.cm-plot-copy').boundingBox())!
+  expect(Math.abs(copy.y - reset.y)).toBeLessThan(1)
+  expect(copy.x + copy.width).toBeLessThan(reset.x)
   // Select all and delete: the fences stay.
   await page.keyboard.press(`${modifier}+a`)
   await page.keyboard.press('Backspace')
