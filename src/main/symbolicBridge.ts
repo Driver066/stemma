@@ -83,6 +83,8 @@ class Builder:
         self.keys = set()
         # Whether a number with decimals was written: the answer is given in decimals then.
         self.decimals = False
+        # What takes a derivative by t, as it is built, with the symbols that change with time: see in_time.
+        self.timed = None
 
     def symbol(self, name):
         if name not in self.symbols:
@@ -197,8 +199,18 @@ class Builder:
         if kind == "factorial":
             return sp.factorial(self.build(node["operand"]))
         if kind == "derivative":
-            return sp.Derivative(self.build(node["of"]), (self.build(node["by"]), node["order"]))
+            made = sp.Derivative(self.build(node["of"]), (self.build(node["by"]), node["order"]))
+            by = node["by"]
+            if self.timed is not None and by["kind"] == "symbol" and by["name"] == "t":
+                # Taken now, before it is put in an integral or worked out at a value of t; a partial one
+                # holds the coordinates fixed, before a derivative around it moves them.
+                return made.doit() if node.get("partial") else self.timed(made, node.get("moving"))
+            return made
         if kind == "integral":
+            # Over t, of a derivative that moves coordinates with time: their dots are written as symbols, which
+            # the integral would hold fixed, as 2 r \dot r t for r^2.
+            if self.timed is not None and any(each.get("name") == "t" for each in node["over"]) and moves(node["integrand"]):
+                raise Unsupported("integral")
             integrand = self.build(node["integrand"])
             over = [self.build(each) for each in node["over"]]
             if "lower" in node and "upper" in node and len(over) == 1:
@@ -560,6 +572,50 @@ def coordinates_of(builder, value, request):
     wanted = request.get("wanted") or len(found)
     return found, value.subs(spellings, simultaneous=True), max(1, min(wanted, len(found)))
 
+def moves(node):
+    """Whether a tree takes a derivative by t that moves coordinates with time: see in_time."""
+    if isinstance(node, list):
+        return any(moves(each) for each in node)
+    if not isinstance(node, dict):
+        return False
+    if node.get("kind") == "derivative" and node.get("moving"):
+        return True
+    return any(moves(each) for key, each in node.items() if key != "kind")
+
+def in_time(builder, value, request, names=None):
+    """
+    A derivative by t taken, the symbols of the coordinates changing with time: the derivative of
+    r cos(theta) is r' cos(theta) - r sin(theta) theta', written with dots. Only the coordinates named
+    with the derivative change, when it names them: a variable bound around it does not.
+    """
+    if isinstance(value, sp.MatrixBase) or isinstance(getattr(value, "expr", None), sp.MatrixBase):
+        return value
+    rows = request.get("coordinates", [])
+    if names is not None:
+        rows = [row for row in rows if row and row[0].get("name") in names]
+    if not rows:
+        return value
+    time = builder.symbol("t")
+    coordinates, value, _ = coordinates_of(builder, value, dict(request, coordinates=rows))
+    paths = [sp.Function("q_%d" % index, **({"real": True} if q.is_real else {}))(time) for index, (q, _, _) in enumerate(coordinates)]
+    onto = {}
+    for (q, velocity, acceleration), path in zip(coordinates, paths):
+        onto[q] = path
+        onto[velocity] = path.diff(time)
+        onto[acceleration] = path.diff(time, 2)
+    value = value.subs(onto, simultaneous=True).doit()
+    # A third derivative has no dots to write it with.
+    if any(each.expr in paths and each.derivative_count > 2 for each in value.atoms(sp.Derivative)):
+        raise Unsupported("derivative")
+    back = {}
+    for (q, velocity, acceleration), path in zip(coordinates, paths):
+        back[path.diff(time, 2)] = acceleration
+        back[path.diff(time)] = velocity
+    value = value.subs(back).subs({path: q for (q, _, _), path in zip(coordinates, paths)})
+    if any(value.has(path) for path in paths):
+        raise Unsupported("derivative")
+    return value
+
 def lagrange(builder, value, request):
     time = builder.symbol("t")
     coordinates, value, wanted = coordinates_of(builder, value, request)
@@ -772,14 +828,30 @@ def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
     exprs = request.get("exprs", [])
+    if request.get("coordinates") and op in ("simplify", "solve", "integrate"):
+        builder.timed = lambda value, names: in_time(builder, value, request, names)
+        # The dots of a complex coordinate, as z of z z^*, are complex too: before any is built, as an unknown.
+        for row in request["coordinates"]:
+            if row and row[0].get("name") in builder.complex:
+                builder.complex.update(each.get("name") for each in row)
     variables = [builder.build(each) for each in request.get("vars", [])]
+    # The values given the dots, put in once every derivative by t is taken: see in_time.
+    def built(node):
+        value = builder.build(node)
+        given = {builder.build(name): builder.build(each) for name, each in request.get("timeValues", [])}
+        return value.subs(given, simultaneous=True) if given and builder.timed is not None else value
     if op == "solve":
         equations = []
         for each in exprs:
             if each["kind"] == "equation":
-                equations.append(sp.Eq(worked(builder.build(each["left"])), worked(builder.build(each["right"]))))
+                equations.append(sp.Eq(worked(built(each["left"])), worked(built(each["right"]))))
             else:
-                equations.append(worked(builder.build(each)))
+                equations.append(worked(built(each)))
+        # Only those left once the derivatives by t are taken, as \ddot r of d/dt(\dot r) = 2: no more than the equations.
+        if request.get("present"):
+            variables = [name for name in variables if any(getattr(each, "has", lambda _: False)(name) for each in equations)]
+            if not variables or len(variables) > len(equations):
+                raise Unsupported("unknowns")
         found = sp.solve(equations, variables, dict=True)
         solutions = []
         for solution in found:
@@ -792,7 +864,7 @@ def handle(request):
         modulus = found[0][1]
         residues = ", ".join(str(r) for r, _ in found)
         return {"latex": builder.latex(variables[0]) + r" \equiv " + residues + r" \pmod{" + str(modulus) + "}"}
-    value = builder.build(exprs[0])
+    value = built(exprs[0])
     if op in MATRIX_OPS:
         return matrix_op(builder, worked(value), op)
     if op == "equal":

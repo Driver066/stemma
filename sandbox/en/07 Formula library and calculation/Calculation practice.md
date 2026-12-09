@@ -110,3 +110,31 @@ A derivative at a point:
 $f'(2) =$
 
 $\left. \frac{d}{dx} \left(x^3\right) \right|_{x = 2} =$
+
+## Defined symbols and derivatives by time
+
+A symbol defined with others is put in where it is used. Put the cursor after each equals sign and press Cmd/Ctrl+Shift+E.
+
+$s = 3t^2$
+
+$s + 1 =$
+
+$\dot s =$
+
+$\ddot s =$
+
+Coordinates with nothing about time in them: the letters coordinates are written with, as $r$ and $\theta$, change with time, and the others, as $\alpha$, are constants. Write $\alpha(t)$ or $\dot\alpha$ somewhere to have $\alpha$ change too.
+
+$$
+x = r\cos\theta, \quad y = r\sin\theta, \quad z = \alpha r
+$$
+
+$\dot x =$
+
+$$
+v^{2} = \dot{x}^{2} + \dot{y}^{2} + \dot{z}^{2} =
+$$
+
+The derivative of a symbol nothing defines is not taken (it would be 0): the status bar says to define it first.
+
+$\frac{dq}{dt} =$

@@ -2,8 +2,8 @@ import type { MathResult } from '../../../shared/formulas/calculate'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
-import type { FunctionDefinition, MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
-import { givenBy, planSymbolic, sameMath } from '../../../shared/symbolicCommands'
+import type { FunctionDefinition, MatrixNames, SymbolicRequest, Tree } from '../../../shared/symbolic'
+import { givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
@@ -21,7 +21,8 @@ import type { Target } from './symbolic'
  * place: `\det A =` of a matrix named before, limits, complex numbers,
  * math with symbols that have no value (worked out with the symbols), and
  * equations with more than one solution, sums and products with bounds,
- * and functions the note defines, as `f(3)`. A value worked out from exact
+ * and functions the note defines, as `f(3)`; symbols the note defines, as
+ * x of `x = r\cos\theta`, are put in, `\dot x` being its derivative by time. A value worked out from exact
  * numbers that is no fraction, as `\arctan 1`, is written exactly when
  * SymPy finds a closed form for it: `\frac{\pi}{4}`; else as before.
  *
@@ -33,6 +34,8 @@ export async function workOut(path: string, notify: (message: string) => void, d
   let target: Target | null = null
   let names: MatrixNames = new Map()
   let functions: Map<string, FunctionDefinition> = new Map()
+  let definitions: Map<string, Tree> = new Map()
+  let moving: Set<string> = new Set()
   let positive: string[] = []
   let complex = false
   let formula = ''
@@ -50,6 +53,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
       names = matrixNames(texts, true)
       functions = definedFunctions(texts, true)
+      // A symbol with a value worked out keeps it in what others are defined as, as numbers do.
+      definitions = symbolDefinitions(texts, true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
+      moving = timeDependent([...texts, target.whole])
     }
     return null
   })
@@ -88,10 +94,10 @@ export async function workOut(path: string, notify: (message: string) => void, d
     withNumbers()
     return
   }
-  const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions })
+  const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions, definitions, moving })
   if ('error' in plan) {
-    // Not numbers' reading of a function the note defines, as a value of f.
-    if (calls) notify(planMessage(plan))
+    // Not numbers' reading of a function the note defines, as a value of f; nor 0 for the derivative of y, which nothing defines.
+    if (calls || plan.error === 'undefinedDerivative') notify(planMessage(plan))
     else withNumbers()
     return
   }
@@ -105,6 +111,11 @@ export async function workOut(path: string, notify: (message: string) => void, d
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
   if (complex) request.complex = complexSymbols(plan.written ?? plan.symbols).filter((name) => !positive.includes(name))
   if (plan.modulus !== undefined) request.modulus = plan.modulus
+  // Symbols that change with time, as r and θ of x = r\cos\theta when \dot x is worked out.
+  const timed = plan.coordinates?.([])
+  if (timed) request.coordinates = timed.all
+  if (timed?.values) request.timeValues = timed.values
+  if (plan.present) request.present = true
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.

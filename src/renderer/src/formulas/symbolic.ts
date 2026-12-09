@@ -49,6 +49,7 @@ export function failureMessage(answer: Extract<SymbolicAnswer, { ok: false }>): 
   if (answer.noPython !== undefined) return t('symbolic.noPython', { command: answer.noPython })
   if (answer.missing) return t('symbolic.missing', { python: answer.python ?? 'python3' })
   if (answer.timeout) return t('symbolic.timeout')
+  if (answer.unsupported === 'unknowns') return t('symbolic.noEquation')
   if (answer.unsupported === 'integral') return t('symbolic.noIntegral')
   if (answer.unsupported === 'limit') return t('symbolic.noLimit')
   if (answer.unsupported === 'residue' || answer.unsupported === 'series') return t('symbolic.noSeries')
@@ -100,6 +101,8 @@ export function planMessage(error: PlanError): string {
       return t('symbolic.notNumber')
     case 'notPolynomial':
       return t('symbolic.notPolynomial')
+    case 'undefinedDerivative':
+      return t('symbolic.undefinedDerivative', { near: error.near ?? '' })
   }
 }
 
