@@ -627,7 +627,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     if (node.kind === 'derivative') {
       const of = node.of as Tree
       const by = (node.by as Tree).name
-      // Not the index of a sum around it, as k of \\sum_k \\frac{d}{dt}(k^2), which is no coordinate.
+      // Not a variable bound around it, as k of \\sum_k \\frac{d}{dt}(k^2) or r of \\int … dr, which is no coordinate.
       const symbols = freeSymbols([of]).filter((name) => name !== by && !indexes.has(name))
       const base = (name: string): string => dotsOf(name)?.base ?? name
       if (by === TIME && !node.partial) {
@@ -639,8 +639,12 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       }
       if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
     }
-    const index = node.kind === 'sum' ? (node.index as Tree | undefined)?.name : undefined
-    const inner = typeof index === 'string' ? new Set([...indexes, index]) : indexes
+    // The variables bound around a derivative: sum indexes, integration variables, those of limits and other derivatives.
+    const binds = node.kind === 'integral' ? (node.over as Tree[] | undefined) ?? [] : ['sum', 'limit', 'residue', 'at', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
+    const bound = binds
+      .map((each) => (each as Tree | undefined)?.name)
+      .filter((name): name is string => typeof name === 'string' && name !== TIME)
+    const inner = bound.length > 0 ? new Set([...indexes, ...bound]) : indexes
     for (const child of children(node)) visit(child, inner)
   }
   visit(put, new Set())

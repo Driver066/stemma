@@ -212,6 +212,7 @@ describe('working out with SymPy what numbers cannot', () => {
     // A coordinate given a value with its dot keeps it until the derivative is taken; a sum's index is no coordinate.
     expect.soft(await workOut('\\dot x =', ['x = r^2', 'r = 2', '\\dot r = 7'])).toBe(' 28')
     expect.soft(await workOut('\\sum_{k=1}^{3} \\frac{d}{dt}(k^2 r) =')).toBe(' 14 \\dot{r}')
+    expect.soft(await workOut('\\int_0^1 \\frac{d}{dt}(r^2)\\,dr =')).toBe(' 0')
     // A third derivative has no dots to write it with.
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
