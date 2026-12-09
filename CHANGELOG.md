@@ -2,7 +2,39 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0 and 0.8.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1 and 0.8.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.8.2: One key for most math
+
+### Work Out Result (⇧⌘E)
+
+Work Out Result is now the one key for filling in a result after `=`. Numbers still go first, as before (instant, with units, significant figures and uncertainty); what numbers cannot do is handed to SymPy, and the answer is written in the same place after the equals sign, not on a new line, with no command to find in the Symbolic Math menu.
+
+- **Matrices:** after `A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}`, earlier or in the same formula, `\det A =` gives −2. So do `A^{-1} =`, `A^T =`, `AB =`, `\operatorname{tr} A =` and a matrix times a vector. (Before, `\det` could not be read.)
+- **Limits, derivatives and indefinite integrals:** `\lim_{x\to0}\frac{\sin x}{x} =` gives 1; an indefinite integral gets its + C.
+- **Complex numbers and number theory:** `(1+2i)(3-i) =` gives 5 + 5i (before, "i has no value"); `\binom{5}{2} =` gives 10, `\gcd(12,18) =` gives 6, and `a \bmod n` works.
+- **Sums and products with bounds:** `\sum_{k=1}^{100} k =` is worked out with numbers; to infinity or to a letter through SymPy, so `\sum_{k=1}^{\infty} \frac{1}{k^2} =` gives π²/6 and `\sum_{k=1}^{n} k =` gives n(n+1)/2. Sums inside sums stop after 10⁵ terms in all. A sum of measured values keeps significant figures as the sum written out would.
+- **Logarithms to a base and degrees:** `\log_2 8 =` gives 3 and `\sin 30^\circ =` gives 1/2; `25^\circ C` is still a temperature, not an angle.
+- **Functions defined before:** after `f(x) = x^2 + 1`, `f(3) =` gives 10, `f'(2) =` gives 4, and `f(x) = 10` gives x = −3 or x = 3. A derivative at a point written out, `\left. \frac{d}{dx}\left(x^2\right) \right|_{x=2} =`, works too.
+- **Equations, every solution:** with the cursor at the end of an equation with no more unknowns than equations, all the solutions are written: `x^2 - 5x + 6 = 0` gets ⇒ x = 2 or x = 3. (Before, it said there was no solution.) With more unknowns than equations, the old "has no value" message stays.
+- **Symbols without a value are worked out as symbols:** `(x+1)^2 - x^2 =` gives 2x + 1, and the status bar says which symbols have no value. Symbols given values earlier still take them, as written when they are exact; the variable of a limit, integral, sum or derivative is never replaced.
+- **Exact or decimal:** math of exact numbers gives an exact value: `\arctan 1 =` now gives π/4 instead of 0.7854, and `\sqrt{8} =` gives 2√2. End it with `\approx` for the decimal. With decimals, units or values that are already as simple as they get (`\sqrt{2} =`, `e^2 =`), the result is a decimal; a number with no exact form, such as ∫₀¹ xˣ dx, is given as a decimal with `=` turned into `≈`.
+- **Values from the same formula:** earlier lines of the same formula and what the same line says first (`m = 2, \quad m^2 =`) now count as given values, not only earlier formulas.
+- **Quantities with units stay with numbers,** since SymPy does not keep units; in a note that counts significant figures, math with measured values is not handed to SymPy either.
+- **Works while you move on:** the first SymPy call takes a second or two ("Working it out with SymPy…" in the status bar), and the answer is written where the command was given even if the cursor has moved. Without SymPy everything works as before, and for math only SymPy can do the message says how to install it.
+- What is not a result after an equals sign (diagonalizing, eigenvalues, choosing which unknown to solve for) stays in the Symbolic Math menu.
+
+### Link previews
+
+- **A heading's preview no longer goes missing:** pointing at a second link to the same note (for example `[[Newton's laws#Second law]]`) while the first link's box was still closing could say "The note has no such heading or block" although the heading was there. The preview now always reads the part it shows from the note itself.
+
+### Plots
+
+- **Buttons in line:** in the plot draft, the Markdown draft, and a plot block with the cursor in it, the Mathematica button sat 6 px above the ⟲ reset button. They are on one line again.
+
+### Other
+
+- **Manual** (Formulas and Symbolic math chapters) and the **sandbox**'s formulas folder updated for the new Work Out Result, in both languages.
 
 ## 0.8.1: A Markdown draft, more calculator functions, and root signs in plot labels
 
