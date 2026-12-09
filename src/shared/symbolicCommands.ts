@@ -650,8 +650,9 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   if (second === null) return { error: 'unreadable' }
   put = second
   // Inside a derivative by t what a symbol is defined as is put in, a value worked out for it or not, as r = t^2 of
-  // x = r^2 after t = 2: its value would be held fixed. Not the dots that wait (see `kept`).
-  const inside = new Map([...definitions].filter(([name]) => !waiting.has(name)))
+  // x = r^2 after t = 2: its value would be held fixed. Not the dots that wait (see `kept`), nor one whose value has
+  // a unit or an uncertainty, which is refused (see `units`).
+  const inside = new Map([...definitions].filter(([name]) => !waiting.has(name) && !given?.numbersOnly.has(name)))
   let insideFailed = false
   const throughTime = (node: Tree): Tree => {
     const mapped = mapTrees(node, throughTime)
