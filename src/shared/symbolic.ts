@@ -71,6 +71,8 @@ export interface SymbolicRequest {
   coordinates?: Tree[][]
   /** How many of the coordinates, from the first, the equations are wanted for. */
   wanted?: number
+  /** Values of the coordinates' dots, as [\dot r, 7], put in once the derivatives by t are taken. */
+  timeValues?: Tree[][]
   /**
    * For plotPoint: a zero of exprs[0] in vars[0], a zero of its derivative, where exprs[0] = exprs[1], or the
    * point at `near`; the solution nearest `near`.

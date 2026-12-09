@@ -593,7 +593,9 @@ def in_time(builder, value, request):
     value = value.subs(back).subs({path: q for (q, _, _), path in zip(coordinates, paths)})
     if any(value.has(path) for path in paths):
         raise Unsupported("derivative")
-    return value
+    # The values the note gives the dots, as 7 for r', which the math before the derivative did not have.
+    given = {builder.build(name): builder.build(each) for name, each in request.get("timeValues", [])}
+    return value.subs(given, simultaneous=True) if given else value
 
 def lagrange(builder, value, request):
     time = builder.symbol("t")

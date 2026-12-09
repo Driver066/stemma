@@ -156,7 +156,7 @@ export interface Plan {
   /** The variables sent, from those chosen. */
   vars(chosen: readonly string[]): Tree[]
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
-  coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number }
+  coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number; values?: Tree[][] }
   /** How the answer is written, with the bounds given as written; a key of the message when there is nothing to write. */
   write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[], bounds?: readonly [string, string]): Writing | { error: 'noSolution' | 'unchanged' }
 }
@@ -532,10 +532,20 @@ export function symbolDefinitions(texts: readonly string[], exceptLast = false):
 export function timeDependent(texts: readonly string[]): Set<string> {
   const found = new Set<string>()
   const SYMBOL = String.raw`(?:\\[a-zA-Z]+|[A-Za-z])(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`
-  const dotted = new RegExp(String.raw`\\d?dot\s*(?:\{\s*(${SYMBOL})\s*\}|(${SYMBOL}))`, 'g')
+  // With a subscript after the dot's braces too, as `\\dot{A}_1`, read as the parser names it.
+  const dotted = new RegExp(String.raw`\\d?dot\s*(?:\{\s*${SYMBOL}\s*\}|${SYMBOL})(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`, 'g')
   const ofTime = new RegExp(String.raw`(?<![A-Za-z\\])(${SYMBOL})\s*(?:\\left\s*)?\(\s*t\s*(?:\\right\s*)?\)`, 'g')
   for (const text of texts) {
-    for (const match of text.matchAll(dotted)) found.add(symbolName(match[1] ?? match[2]))
+    for (const match of text.matchAll(dotted)) {
+      try {
+        const read = readSymbolic(match[0])
+        const tree = read.sides[0]
+        const base = read.sides.length === 1 && tree.kind === 'symbol' ? dotsOf(tree.name as string)?.base : undefined
+        if (base) found.add(base)
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+      }
+    }
     for (const match of text.matchAll(ofTime)) found.add(symbolName(match[1]))
   }
   return found
@@ -605,6 +615,22 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
 }
 
 /** The coordinates the symbols that change with time are sent as: each with its dot, two dots, and the other spellings of its dot in trees. */
+/**
+ * What the coordinates are sent as, for Work Out Result: see `timeCoordinates`; with the values the note gives
+ * their dots, as 7 for \\dot r, put in once the derivatives are taken.
+ */
+function timeWork(moving: readonly string[], trees: readonly Tree[], values: ReadonlyMap<string, Tree>): Pick<Plan, 'coordinates'> {
+  if (moving.length === 0) return {}
+  const all = timeCoordinates(moving, trees)
+  const given = all.flatMap((row) =>
+    row.slice(1).flatMap((each) => {
+      const value = values.get(each.name as string)
+      return value ? [[each, value]] : []
+    })
+  )
+  return { coordinates: () => ({ all, wanted: 0, ...(given.length > 0 ? { values: given } : {}) }) }
+}
+
 function timeCoordinates(moving: readonly string[], trees: readonly Tree[]): Tree[][] {
   const written = freeSymbols(trees)
   return moving.map((name) => {
@@ -670,7 +696,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       choose: null,
       symbols,
       vars: () => symbols.map(symbolTree),
-      ...(moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, trees), wanted: 0 }) } : {}),
+      ...timeWork(moving, trees, values),
       write: (answer) => {
         const text = solutionsLatex(answer)
         return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
@@ -703,7 +729,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   // An integral, worked out numerically when it has no closed form; with no bounds, + C. One with no bounds in
   // a larger expression, as `2\int x\,dx`, is not worked out: its constant would be lost.
-  const timed = moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, [tree]), wanted: 0 }) } : {}
+  const timed = timeWork(moving, [tree], values)
   if (tree.kind === 'integral') {
     const constant = tree.lower === undefined
     return {

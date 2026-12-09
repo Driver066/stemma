@@ -113,6 +113,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
   // Symbols that change with time, as r and θ of x = r\cos\theta when \dot x is worked out.
   const timed = plan.coordinates?.([])
   if (timed) request.coordinates = timed.all
+  if (timed?.values) request.timeValues = timed.values
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.

@@ -144,7 +144,14 @@ describe('working out with SymPy what numbers cannot', () => {
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
     const coordinates = plan.coordinates?.([])
     const answer = await symbolic(
-      { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), ...(plan.modulus ? { modulus: plan.modulus } : {}), ...(coordinates ? { coordinates: coordinates.all } : {}) },
+      {
+        op: plan.op,
+        exprs: plan.exprs,
+        vars: plan.vars([]),
+        ...(plan.modulus ? { modulus: plan.modulus } : {}),
+        ...(coordinates ? { coordinates: coordinates.all } : {}),
+        ...(coordinates?.values ? { timeValues: coordinates.values } : {})
+      },
       settings
     )
     if (!answer.ok) return `failed: ${answer.unsupported ?? answer.error}`
@@ -184,6 +191,9 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\dot x =', ['x = r^2', 'r(t) \\ne 0', 't = 2'])).toBe(' 2 r \\dot{r}')
     expect.soft(await workOut('\\int_0^1 \\dot x\\,dz =', ['x = r^2', 'r(t) \\ne 0'])).toBe(' 2 r \\dot{r}')
     expect.soft(await workOut('\\dot x + y =', ['x = 3t^2', '\\dot x = 7'])).toBe(' y + 7')
+    // The values given the dots that a derivative brings, and a subscript after a dot's braces.
+    expect.soft(await workOut('\\dot x + y =', ['x = r^2', '\\dot r = 7'])).toBe(' 14 r + y')
+    expect.soft(await workOut('\\dot x =', ['x = A_1\\cos t', '\\dot{A}_1 \\ne 0'])).toContain('\\dot{A}_{1}')
     // A third derivative has no dots to write it with.
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
