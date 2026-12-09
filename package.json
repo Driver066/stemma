@@ -2,7 +2,7 @@
   "name": "stemma",
   "productName": "Stemma",
   "desktopName": "stemma.desktop",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "description": "A local-first editor for math, physics, and programming coursework",
   "license": "MIT",
