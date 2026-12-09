@@ -604,18 +604,20 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     for (const name of freeSymbols([node])) {
       const dots = dotsOf(name)
       if (dots && !definitions.has(name) && !values.has(name) && definitions.has(dots.base)) {
-        derivatives.set(name, { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order })
+        // Of what it is defined as, as a value given the symbol is not what its dots are of.
+        derivatives.set(name, { kind: 'derivative', of: definitions.get(dots.base) as Tree, by: symbolTree(TIME), order: dots.order })
       }
     }
     return withValues(node, derivatives)
   }
   // Spelled as the dots given are, when any are; else as written.
-  const dotsGiven = definitions.size > 0 || [...values.keys()].some((name) => dotsOf(name) !== null)
+  // As they are sent when a derivative by t is taken, as \\ddot{r}_1 for \\ddot{r_1}.
+  const dotsGiven = definitions.size > 0 || [...values.keys()].some((name) => dotsOf(name) !== null) || timeTaken(tree)
   let put = dotsGiven ? canonicalDots(tree) : tree
   // A definition may use another, defined later: put in again, a few times.
   const expand = (from: Tree, using: ReadonlyMap<string, Tree>): Tree | null => {
     let done = from
-    for (let round = 0; round < 6 && using.size > 0; round++) {
+    for (let round = 0; round < 6 && definitions.size > 0; round++) {
       const next = dotted(done)
       if (capturedBySum(next, using)) return null
       const after = withValues(next, using)
@@ -628,10 +630,12 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   // What a dot of a symbol that changes with time is defined as, as v of \\dot r = v, waits inside a derivative by t,
   // as of x = r\\dot r, until it is taken: see `held`. Elsewhere it is put in.
   const waiting = new Set([...definitions.keys()].filter((name) => dotsOf(name) !== null && movingBase(name)))
-  const first = expand(put, new Map([...definitions].filter(([name]) => !waiting.has(name))))
+  // A symbol the note has worked out a value of, as x of r = 2, x = r^2, keeps it, as the numbers do: but its dots.
+  const valued = new Set([...definitions.keys()].filter((name) => values.has(name)))
+  const first = expand(put, new Map([...definitions].filter(([name]) => !waiting.has(name) && !valued.has(name))))
   if (first === null) return { error: 'unreadable' }
   const kept = new Set(inTimeDerivatives(first).filter((name) => waiting.has(name)))
-  const second = expand(first, new Map([...definitions].filter(([name]) => !kept.has(name))))
+  const second = expand(first, new Map([...definitions].filter(([name]) => !kept.has(name) && !valued.has(name))))
   if (second === null) return { error: 'unreadable' }
   put = second
   // A symbol written with a dot and given a value, as r with \\dot r = 7 and r = 2, keeps its value until the
@@ -687,6 +691,23 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   put = withValues(put, new Map([...definitions].filter(([name]) => kept.has(name) && !held.includes(name))))
   put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
   return { tree: put, moving, held, brought }
+}
+
+/** Whether tree takes a derivative by t, as \\frac{d}{dt}(\\ddot r). */
+function timeTaken(tree: Tree): boolean {
+  return (tree.kind === 'derivative' && (tree.by as Tree).name === TIME) || children(tree).some(timeTaken)
+}
+
+/** Every symbol in tree, bound ones too, as z of \\frac{d}{dz}(z^3): for their assumptions. */
+function allSymbols(tree: Tree): string[] {
+  return [...freeSymbols([tree]), ...boundVariables(tree)]
+}
+
+/** The variables things in tree bind, as z of \\frac{d}{dz}, k of \\sum_k, x of \\int … dx. */
+function boundVariables(tree: Tree): string[] {
+  const binds = tree.kind === 'integral' ? ((tree.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue', 'at', 'derivative'].includes(tree.kind) ? [tree.index ?? tree.by] : []
+  const own = binds.flatMap((each) => (each && typeof each === 'object' && 'kind' in (each as object) ? freeSymbols([each as Tree]) : []))
+  return [...own, ...children(tree).flatMap(boundVariables)]
 }
 
 /** The symbols inside the derivatives by t in tree, but partial ones, as \\dot r of \\frac{d}{dt}(r\\dot r). */
@@ -850,6 +871,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       exprs: equations,
       choose: null,
       symbols,
+      written: [...new Set([...symbols, ...trees.flatMap(allSymbols), ...work.symbols])],
       vars: () => symbols.map(symbolTree),
       ...work.plan,
       write: (answer) => {
@@ -875,7 +897,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   const { tree, moving, held } = withGiven
   const symbols = freeSymbols([tree]).filter((name) => !held.includes(name))
   const work = timeWork(moving, [tree], given)
-  const written = [...new Set([...read.symbols, ...symbols, ...work.symbols])]
+  const written = [...new Set([...read.symbols, ...symbols, ...allSymbols(tree), ...work.symbols])]
   if (units(symbols)) return { error: 'units' }
   const trailingEquals = /\s*=\s*$/.exec(before)
   const approxWritten = /\\approx\s*$/.test(before)

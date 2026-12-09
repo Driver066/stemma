@@ -229,6 +229,11 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\left.\\frac{d}{dt}(r^2)\\right|_{r=2} =', ['r(t) \\ne 0'])).toBe(' 4 \\dot{r}')
     expect.soft(await workOut('\\dot x =', ['x = r\\dot r', 'r = 2', '\\dot r = 7', '\\ddot r = 3'])).toBe(' 55')
     expect.soft(await workOut('\\dot x =', ['x = r\\dot r', '\\dot r = v', '\\ddot r = a'])).toBe(' a r + v^{2}')
+    // A value worked out before stays, as the numbers keep it; the dots are still of what it is defined as.
+    expect.soft(await workOut('x + z =', ['r = 2', 'x = r^2', 'r = 3'])).toBe(' z + 4')
+    expect.soft(await workOut('\\dot x =', ['r = 2', 'x = r^2', '\\dot r = 7'])).toBe(' 28')
+    // Two dots spelled either way are the coordinate's: a third derivative.
+    expect.soft(await workOut('\\frac{d}{dt}(\\ddot{r_1}) =')).toBe('failed: derivative')
     // The dot a derivative brings is an unknown too: two, for one equation, are not solved; for two they are.
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r')).toBe('error: noEquation')
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 2')).toBe(' \\quad\\Rightarrow\\quad r = \\frac{1}{2},\\quad \\dot{r} = 2')
@@ -249,6 +254,10 @@ describe('working out with SymPy what numbers cannot', () => {
     const earlier = ['x = z z^*', '\\dot z = w']
     const given = { ...givenBy(quantitiesIn(earlier)), definitions: symbolDefinitions(earlier), moving: timeDependent(earlier) }
     expect(planSymbolic('evaluate', '\\dot x =', '', undefined, given)).toMatchObject({ written: expect.arrayContaining(['w']) })
+    // And the variables of derivatives a definition puts in, as z of v = \\frac{d}{dz}(z^3).
+    const derived = ['v = \\frac{d}{dz}(z^3)']
+    const withDerivative = { ...givenBy(quantitiesIn(derived)), definitions: symbolDefinitions(derived), moving: timeDependent(derived) }
+    expect(planSymbolic('evaluate', 'v v^* =', '', undefined, withDerivative)).toMatchObject({ written: expect.arrayContaining(['z']) })
   }, 60_000)
 
   it('works out the determinant of a matrix named in the same formula, after its =', async () => {
