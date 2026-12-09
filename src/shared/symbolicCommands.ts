@@ -576,17 +576,23 @@ interface Put {
  * changes with time. A derivative of a symbol alone, as `\\frac{dy}{dx}`, that nothing defines is not taken: it would be 0.
  */
 function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
-  const definitions = given?.definitions ?? new Map<string, Tree>()
-  const values = given?.values ?? new Map<string, Tree>()
+  const definitions = byCanonicalDots(given?.definitions)
+  const values = byCanonicalDots(given?.values)
+  // `\\dot x` of a symbol defined is its derivative by t, but where it is bound, as by `\\frac{\\partial}{\\partial \\dot x}`;
+  // `\\dot x = …` written is taken as it is written.
   const dotted = (node: Tree): Tree => {
-    if (node.kind === 'symbol' && typeof node.name === 'string') {
-      const dots = dotsOf(node.name)
-      // `\\dot x = …` written is taken as it is written, before the derivative of x.
-      return dots && !definitions.has(node.name) && !values.has(node.name) && definitions.has(dots.base) ? { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order } : node
+    const derivatives = new Map<string, Tree>()
+    for (const name of freeSymbols([node])) {
+      const dots = dotsOf(name)
+      if (dots && !definitions.has(name) && !values.has(name) && definitions.has(dots.base)) {
+        derivatives.set(name, { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order })
+      }
     }
-    return mapTrees(node, dotted)
+    return withValues(node, derivatives)
   }
-  let put = tree
+  // Spelled as the dots given are, when any are; else as written.
+  const dotsGiven = definitions.size > 0 || [...values.keys()].some((name) => dotsOf(name) !== null)
+  let put = dotsGiven ? canonicalDots(tree) : tree
   // A definition may use another, defined later: put in again, a few times.
   for (let round = 0; round < 6 && definitions.size > 0; round++) {
     const next = dotted(put)
@@ -619,6 +625,25 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   return { tree: put, moving }
 }
 
+/** A dotted symbol spelled one way, as `\\dot{A}_1` for `\\dot{A_1}` too: as the dots of its coordinate are sent. */
+function canonicalDot(name: string): string {
+  const dots = dotsOf(name)
+  if (!dots) return name
+  const velocity = dottedNames(dots.base)[0] ?? name
+  return dots.order === 1 ? velocity : (dottedNames(velocity)[0] ?? name)
+}
+
+/** Tree with each dotted symbol spelled one way: see `canonicalDot`. */
+function canonicalDots(tree: Tree): Tree {
+  if (tree.kind === 'symbol' && typeof tree.name === 'string') return { ...tree, name: canonicalDot(tree.name) }
+  return mapTrees(tree, canonicalDots)
+}
+
+/** What a map gives symbols, its dotted symbols spelled one way and its trees too. */
+function byCanonicalDots(map: ReadonlyMap<string, Tree> | undefined): Map<string, Tree> {
+  return new Map([...(map ?? [])].map(([name, tree]) => [canonicalDot(name), canonicalDots(tree)]))
+}
+
 /** Whether tree has the symbol in it anywhere, where something binds it too, as t of `\\frac{d}{dt}(\\cos t)`. */
 function hasSymbol(tree: Tree, name: string): boolean {
   return (tree.kind === 'symbol' && tree.name === name) || children(tree).some((child) => hasSymbol(child, name))
@@ -632,8 +657,8 @@ function hasSymbol(tree: Tree, name: string): boolean {
 function timeWork(moving: readonly string[], trees: readonly Tree[], given: Given | undefined): Pick<Plan, 'coordinates'> {
   if (moving.length === 0) return {}
   const all = timeCoordinates(moving, trees)
-  const values = given?.values ?? new Map<string, Tree>()
-  const definitions = given?.definitions ?? new Map<string, Tree>()
+  const values = byCanonicalDots(given?.values)
+  const definitions = byCanonicalDots(given?.definitions)
   const put = all.flatMap((row) =>
     row.slice(1).flatMap((each) => {
       const name = each.name as string

@@ -198,6 +198,9 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = v'])).toBe(' 2 r v')
     expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{d}{dt}(A\\cos(\\omega t))\\right) =')).toBe(' - A \\omega^{2} \\cos\\left(\\omega t\\right)')
     expect.soft(await workOut('x + 1 =', ['f(u) = u^2', 'x = f(t)'])).toBe(' t^{2} + 1')
+    // A dot bound by a derivative by it; a dot given a value, spelled another way.
+    expect.soft(await workOut('\\frac{\\partial}{\\partial \\dot x}(\\dot x^2) =', ['x = 3t^2'])).toBe(' 2 \\dot{x}')
+    expect.soft(await workOut('\\dot x =', ['x = A_1^2', '\\dot{A_1} = 7'])).toBe(' 14 A_{1}')
     // A third derivative has no dots to write it with.
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
