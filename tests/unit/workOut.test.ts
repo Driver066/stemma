@@ -244,6 +244,11 @@ describe('working out with SymPy what numbers cannot', () => {
     // A value worked out for a dot wins over what it is defined as; t a dot is defined with is an unknown.
     expect.soft(await workOut('\\dot x =', ['a = 2', '\\dot r = a^2', 'a = 3', 'x = r^2'])).toBe(' 8 r')
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 4', ['\\dot r = \\frac{d}{dt}(3t^2)'])).toBe(' \\quad\\Rightarrow\\quad r = 1,\\quad t = \\frac{1}{3}')
+    // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.
+    expect.soft(await workOut('\\dot x =', ['\\dot r = v', 'x = r\\dot r', '\\ddot r = a'])).toBe(' a r + v^{2}')
+    expect.soft(await workOut('\\dot x =', ['a = 2', 'v = a^2', 'a = 3', '\\dot r = v u', 'x = r^2'])).toBe(' 8 r u')
+    // A determinant of a matrix named is no definition of a number.
+    expect.soft(await workOut('d + \\det A =', ['A = \\begin{pmatrix}1 & 2 \\\\ 3 & 4\\end{pmatrix}', 'd = \\det A'])).toBe(' d - 2')
     // A value kept in a definition another uses; a derivative in an integral's bound is outside what it binds.
     expect.soft(await workOut('y + 1 =', ['r = 2', 'x = r^2', 'r = 3', 'y = x + z'])).toBe(' z + 5')
     expect.soft(await workOut('\\int_0^{\\frac{d}{dt}(r^2)} 1\\,dr =', ['r(t) \\ne 0'])).toBe(' 2 r \\dot{r}')

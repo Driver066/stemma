@@ -13,6 +13,7 @@ import {
   isMatrixValued,
   likelyVariable,
   mapTrees,
+  matrixNames,
   boundWithin,
   readSymbolic,
   symbolLatex,
@@ -502,6 +503,8 @@ export function symbolDefinitions(
   valued?: ReadonlySet<string>
 ): Map<string, Tree> {
   const found = new Map<string, Tree>()
+  // Matrices named in the note, as A of d = \\det A: a definition with one is no definition of a number.
+  const names = matrixNames(texts, exceptLast)
   for (const [index, text] of texts.entries()) {
     if (!text.includes('=')) continue
     const statements = splitMath(text).statements
@@ -522,7 +525,7 @@ export function symbolDefinitions(
       found.delete(name)
       try {
         // A function the note defines is put in first, as f(t) after `f(u) = u^2`.
-        const right = readSymbolic(inlineFunctions(statement.sides[1].text.trim(), functions))
+        const right = readSymbolic(inlineFunctions(statement.sides[1].text.trim(), functions), names)
         if (right.sides.length !== 1 || right.relations.length > 0) continue
         // `x = y = 2` gives x a value, 2, not y.
         if (statement.sides.length > 2 && numberAtEnd(statement.sides.at(-1)?.text ?? '')) continue
@@ -532,7 +535,8 @@ export function symbolDefinitions(
         const depends = symbols.length > 0 || derivativeVariables(tree).length > 0
         if (!depends || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
         // Not those with a value worked out, as x of r = 2, x = r^2 in y = x + z: the value is put in, as numbers do.
-        const defined = withValues(tree, new Map([...found].filter(([each]) => !valued?.has(each))))
+        // Nor dots, as \\dot r = v in x = r\\dot r: what they are defined as waits for the derivatives by t (see putGiven).
+        const defined = withValues(tree, new Map([...found].filter(([each]) => !valued?.has(each) && dotsOf(each) === null)))
         if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, defined)
       } catch (error) {
         if (!(error instanceof ParseError)) throw error
@@ -790,8 +794,10 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
       const name = each.name as string
       let defined = definitions.get(name)
       // What it is defined as may use what is defined after it, as v = u^2 after \\dot r = v.
+      // Not those with a value worked out, as v of v = a^2 when a = 2: putGiven puts their values in.
+      const expanding = new Map([...definitions].filter(([other]) => !values.has(other)))
       for (let round = 0; defined && round < 6; round++) {
-        const next = withValues(defined, definitions)
+        const next = withValues(defined, expanding)
         if (JSON.stringify(next) === JSON.stringify(defined)) break
         defined = next
       }
