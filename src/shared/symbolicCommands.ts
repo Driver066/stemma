@@ -1,9 +1,24 @@
-import { dottedNames, undotted } from './check/derivatives'
+import { dotsOf, dottedNames, undotted } from './check/derivatives'
 import { splitMath } from './check/structure'
 import { ParseError, symbolName } from './formulas/expression'
 import { formatNumber } from './formulas/calculate'
 import type { Known } from './formulas/calculate'
-import { freeSymbols, inlineFunctions, isMatrixName, isMatrixValued, likelyVariable, readSymbolic, symbolLatex, symbolTree, tidyLatex, withValues } from './symbolic'
+import {
+  capturedBySum,
+  derivativesAt,
+  freeSymbols,
+  hasMatrix,
+  inlineFunctions,
+  isMatrixName,
+  isMatrixValued,
+  likelyVariable,
+  mapTrees,
+  readSymbolic,
+  symbolLatex,
+  symbolTree,
+  tidyLatex,
+  withValues
+} from './symbolic'
 import type { FunctionDefinition, MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
 
 /**
@@ -107,7 +122,7 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
 
 /** Why a command cannot be done: the key of its message, and what could not be read. */
 export interface PlanError {
-  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units' | 'notNumber' | 'notPolynomial'
+  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units' | 'notNumber' | 'notPolynomial' | 'undefinedDerivative'
   near?: string
 }
 
@@ -462,6 +477,141 @@ export interface Given {
   numbersOnly: ReadonlySet<string>
   /** Functions the note defines, as `f(x) = x^2 + 1`: put in where they are called, as `f(3)`. */
   functions?: ReadonlyMap<string, FunctionDefinition>
+  /**
+   * What symbols with no value are defined as, as 3t^2 for x after `x = 3t^2`: put in before the values, so
+   * that `x + 1 =` is 3t^2 + 1 and `\\dot x =` is 6t. See `symbolDefinitions`.
+   */
+  definitions?: ReadonlyMap<string, Tree>
+  /** Symbols that change with time, t: written with a dot, or as `r(t)`, in the note. See `timeDependent`. */
+  moving?: ReadonlySet<string>
+}
+
+/**
+ * What the math in `texts`, in the order it is written, defines symbols as, as `x = r\\cos\\theta`: a
+ * symbol alone on the left of `=`, and math with symbols on the right, no unit nor matrix. Those defined
+ * before are put in; a symbol given a number later is no longer defined. With `exceptLast`, not the last
+ * statement of the last text, the one being worked on.
+ */
+export function symbolDefinitions(texts: readonly string[], exceptLast = false): Map<string, Tree> {
+  const found = new Map<string, Tree>()
+  for (const [index, text] of texts.entries()) {
+    if (!text.includes('=')) continue
+    const statements = splitMath(text).statements
+    if (exceptLast && index === texts.length - 1) statements.pop()
+    for (const statement of statements) {
+      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      let name: string
+      try {
+        const left = readSymbolic(statement.sides[0].text.trim())
+        if (left.sides.length !== 1 || left.sides[0].kind !== 'symbol') continue
+        name = left.sides[0].name as string
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+        continue
+      }
+      // Time, t, is what things change with: not defined, so that `\\dot x` of x = 3t^2 is 6t.
+      if (name === TIME) continue
+      found.delete(name)
+      try {
+        const right = readSymbolic(statement.sides[1].text.trim())
+        if (right.sides.length !== 1 || right.relations.length > 0) continue
+        const tree = right.sides[0]
+        const symbols = freeSymbols([tree])
+        if (symbols.length === 0 || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
+        const defined = withValues(tree, found)
+        if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, defined)
+      } catch (error) {
+        if (!(error instanceof ParseError)) throw error
+      }
+    }
+  }
+  return found
+}
+
+/** The symbols that `texts` write with a dot, as r of `\\dot r`, or as a function of time, as r of `r(t)`. */
+export function timeDependent(texts: readonly string[]): Set<string> {
+  const found = new Set<string>()
+  const SYMBOL = String.raw`(?:\\[a-zA-Z]+|[A-Za-z])(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?`
+  const dotted = new RegExp(String.raw`\\d?dot\s*(?:\{\s*(${SYMBOL})\s*\}|(${SYMBOL}))`, 'g')
+  const ofTime = new RegExp(String.raw`(?<![A-Za-z\\])(${SYMBOL})\s*(?:\\left\s*)?\(\s*t\s*(?:\\right\s*)?\)`, 'g')
+  for (const text of texts) {
+    for (const match of text.matchAll(dotted)) found.add(symbolName(match[1] ?? match[2]))
+    for (const match of text.matchAll(ofTime)) found.add(symbolName(match[1]))
+  }
+  return found
+}
+
+/** Time, what `\\dot x` is the derivative of x by. */
+const TIME = 't'
+
+/** Math with what the note says of its symbols put in (see `putGiven`), and the symbols that change with time in it. */
+interface Put {
+  tree: Tree
+  /** Symbols that change with time where a derivative by t is taken, as r and θ of `\\frac{d}{dt}(r\\cos\\theta)`. */
+  moving: string[]
+}
+
+/**
+ * Tree with what `given` says of its symbols put in: first what they are defined as, as r\\cos\\theta for x,
+ * `\\dot x` and `\\ddot x` of a symbol defined being its derivatives by t; then their values, a derivative by a
+ * symbol with a value being worked out there.
+ *
+ * A derivative by t holds fixed the symbols in it but those the note writes with a dot or as r(t), as in
+ * A\\cos(\\omega t); of math without t, as r\\cos\\theta, where the note writes none of them so, every symbol
+ * changes with time. A derivative of a symbol alone, as `\\frac{dy}{dx}`, that nothing defines is not taken: it would be 0.
+ */
+function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
+  const definitions = given?.definitions ?? new Map<string, Tree>()
+  const values = given?.values ?? new Map<string, Tree>()
+  const dotted = (node: Tree): Tree => {
+    if (node.kind === 'symbol' && typeof node.name === 'string') {
+      const dots = dotsOf(node.name)
+      // `\\dot x = …` written is taken as it is written, before the derivative of x.
+      return dots && !definitions.has(node.name) && definitions.has(dots.base) ? { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order } : node
+    }
+    return mapTrees(node, dotted)
+  }
+  let put = tree
+  // A definition may use another, defined later: put in again, a few times.
+  for (let round = 0; round < 6 && definitions.size > 0; round++) {
+    const next = dotted(put)
+    if (capturedBySum(next, definitions)) return { error: 'unreadable' }
+    const done = withValues(next, definitions)
+    if (JSON.stringify(done) === JSON.stringify(put)) break
+    put = done
+  }
+  put = derivativesAt(withValues(put, values), values)
+  const moving: string[] = []
+  let alone: string | null = null
+  const visit = (node: Tree): void => {
+    if (node.kind === 'derivative') {
+      const of = node.of as Tree
+      const by = (node.by as Tree).name
+      const symbols = freeSymbols([of]).filter((name) => name !== by)
+      const base = (name: string): string => dotsOf(name)?.base ?? name
+      if (by === TIME && !node.partial) {
+        // Every symbol changes with time in math without t, but where the note writes some with a dot: those do.
+        const bases = symbols.map(base)
+        const every = !freeSymbols([of]).includes(TIME) && of.kind !== 'symbol' && !bases.some((name) => given?.moving?.has(name))
+        for (const name of bases) if ((every || given?.moving?.has(name)) && !moving.includes(name)) moving.push(name)
+      }
+      if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
+    }
+    for (const child of children(node)) visit(child)
+  }
+  visit(put)
+  if (alone !== null) return { error: 'undefinedDerivative', near: symbolLatex(alone) }
+  return { tree: put, moving }
+}
+
+/** The coordinates the symbols that change with time are sent as: each with its dot, two dots, and the other spellings of its dot in trees. */
+function timeCoordinates(moving: readonly string[], trees: readonly Tree[]): Tree[][] {
+  const written = freeSymbols(trees)
+  return moving.map((name) => {
+    const velocity = dottedNames(name)[0]
+    const others = written.filter((each) => each !== velocity && dotsOf(each)?.order === 1 && dotsOf(each)?.base === name)
+    return [name, velocity, dottedNames(velocity)[0], ...others].map(symbolTree)
+  })
 }
 
 /** The values the note gives, for SymPy: as written when that is exact, as `\frac{1}{3}`; those with units are not given. */
@@ -498,13 +648,17 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     const statement = splitMath(before).statements.at(-1)
     if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
     const trees: Tree[] = []
+    const moving: string[] = []
     for (const side of found.statement) {
       const read = readSymbolic(inlineFunctions(side, given?.functions), names)
       if (read.sides.length !== 1) return { error: 'unreadable', near: side }
       if (hasUnit(read.sides[0])) return { error: 'units' }
       // Equations of matrices, as `A = \begin{pmatrix}…`, name them; they are not solved.
       if (isMatrixValued(read.sides[0])) return { error: 'noEquation' }
-      trees.push(withValues(read.sides[0], values))
+      const put = putGiven(read.sides[0], given)
+      if ('error' in put) return put
+      trees.push(put.tree)
+      for (const name of put.moving) if (!moving.includes(name)) moving.push(name)
     }
     const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
     const symbols = freeSymbols(trees)
@@ -516,6 +670,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       choose: null,
       symbols,
       vars: () => symbols.map(symbolTree),
+      ...(moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, trees), wanted: 0 }) } : {}),
       write: (answer) => {
         const text = solutionsLatex(answer)
         return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
@@ -534,8 +689,11 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   const read = readSymbolic(inlineFunctions(found.text, given?.functions), names)
   if (read.sides.length !== 1) return { error: 'unreadable', near: found.text }
   if (hasUnit(read.sides[0])) return { error: 'units' }
-  const tree = withValues(read.sides[0], values)
+  const withGiven = putGiven(read.sides[0], given)
+  if ('error' in withGiven) return withGiven
+  const { tree, moving } = withGiven
   const symbols = freeSymbols([tree])
+  const written = [...read.symbols, ...symbols.filter((name) => !read.symbols.includes(name))]
   if (units(symbols)) return { error: 'units' }
   const trailingEquals = /\s*=\s*$/.exec(before)
   const approxWritten = /\\approx\s*$/.test(before)
@@ -552,7 +710,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       exprs: [tree],
       choose: null,
       symbols,
-      written: read.symbols,
+      written,
       vars: () => [],
       write: (answer) => {
         if (answer.approx) return put(answer.latex ?? '', true)
@@ -567,8 +725,9 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     exprs: [tree],
     choose: null,
     symbols,
-    written: read.symbols,
+    written,
     vars: () => [],
+    ...(moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, [tree]), wanted: 0 }) } : {}),
     write: (answer) => {
       const number = answer.number
       if (number && (approxWritten || answer.decimals || answer.closed === false)) return put(complexLatex(number), !answer.decimals)

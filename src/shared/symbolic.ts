@@ -64,7 +64,9 @@ export interface SymbolicRequest {
   modulus?: number
   /**
    * The generalized coordinates of a Lagrangian: each with its dot, its two dots, and any other spelling of its dot
-   * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time.
+   * written in it, as `\dot{x_1}` beside `\dot x_1`. All of them move in time. For simplify and solve, the
+   * symbols that change with time where a derivative by t is taken, so that the derivative of r\cos\theta is
+   * \dot r\cos\theta - r\sin\theta\,\dot\theta.
    */
   coordinates?: Tree[][]
   /** How many of the coordinates, from the first, the equations are wanted for. */
@@ -415,7 +417,7 @@ function isTransposed(tree: Tree): boolean {
 }
 
 /** A copy of tree with `change` done to each tree in it, the cells of a matrix too. */
-function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
+export function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
   const copy: Tree = { ...tree }
   for (const [key, value] of Object.entries(tree)) {
     if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell) : cell)) : isTree(each) ? change(each) : each))
@@ -1028,6 +1030,43 @@ export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree 
     }
     if (isMatrixTranspose(node)) return { ...node, base: put(node.base as Tree, bound) }
     return mapScoped(node, bound, put)
+  }
+  return put(tree, new Set())
+}
+
+/**
+ * Whether putting in `values` would put a symbol where a sum binds it as its index, as k of `y = k` in
+ * `\\sum_{k=1}^{n} y`: the sum's k is another than the k y stands for.
+ */
+export function capturedBySum(tree: Tree, values: ReadonlyMap<string, Tree>): boolean {
+  let captured = false
+  const walk =
+    (indexes: ReadonlySet<string>) =>
+    (node: Tree, bound: ReadonlySet<string>): Tree => {
+      if (node.kind === 'symbol' && typeof node.name === 'string') {
+        const value = values.get(node.name)
+        if (value && !bound.has(node.name) && freeSymbols([value]).some((name) => indexes.has(name) && bound.has(name))) captured = true
+        return node
+      }
+      return mapScoped(node, bound, walk(node.kind === 'sum' ? new Set([...indexes, ...ownBound(node)]) : indexes))
+    }
+  walk(new Set())(tree, new Set())
+  return captured
+}
+
+/**
+ * Tree with each derivative by a symbol that has a value in `values` worked out there, as `\\frac{d}{dt}(3t^2)`
+ * at t = 2 after `t = 2`: as `\\left. … \\right|_{t=2}` would be.
+ */
+export function derivativesAt(tree: Tree, values: ReadonlyMap<string, Tree>): Tree {
+  if (values.size === 0) return tree
+  const put = (node: Tree, bound: ReadonlySet<string>): Tree => {
+    const inner = mapScoped(node, bound, put)
+    const by = node.kind === 'derivative' && !node.partial ? (node.by as Tree) : null
+    if (by?.kind === 'symbol' && typeof by.name === 'string' && values.has(by.name) && !bound.has(by.name)) {
+      return { kind: 'at', of: inner, by, at: values.get(by.name) as Tree }
+    }
+    return inner
   }
   return put(tree, new Set())
 }

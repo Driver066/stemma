@@ -100,6 +100,8 @@ export function planMessage(error: PlanError): string {
       return t('symbolic.notNumber')
     case 'notPolynomial':
       return t('symbolic.notPolynomial')
+    case 'undefinedDerivative':
+      return t('symbolic.undefinedDerivative', { near: error.near ?? '' })
   }
 }
 

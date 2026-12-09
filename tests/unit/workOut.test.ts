@@ -4,7 +4,7 @@ import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
 import { definedFunctions, freeSymbols, inlineFunctions, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
-import { complexLatex, givenBy, planSymbolic, sameMath } from '../../src/shared/symbolicCommands'
+import { complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
 
 /** A Python with SymPy, by its full path. */
 function sympyPython(): string {
@@ -138,18 +138,55 @@ describe('working out with SymPy what numbers cannot', () => {
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
-    const plan = planSymbolic('evaluate', before, before, names, { ...givenBy(quantitiesIn([...earlier, before])), functions })
-    if ('error' in plan) return `error: ${plan.error}`
-    const answer = await symbolic({ op: plan.op, exprs: plan.exprs, vars: plan.vars([]), ...(plan.modulus ? { modulus: plan.modulus } : {}) }, settings)
+    const definitions = symbolDefinitions([...earlier, before], true)
+    const moving = timeDependent([...earlier, before])
+    const plan = planSymbolic('evaluate', before, before, names, { ...givenBy(quantitiesIn([...earlier, before])), functions, definitions, moving })
+    if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
+    const coordinates = plan.coordinates?.([])
+    const answer = await symbolic(
+      { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), ...(plan.modulus ? { modulus: plan.modulus } : {}), ...(coordinates ? { coordinates: coordinates.all } : {}) },
+      settings
+    )
     if (!answer.ok) return `failed: ${answer.unsupported ?? answer.error}`
     const written = plan.write(answer, [])
     if ('error' in written) return `error: ${written.error}`
     return `${written.where === 'cursor' ? '' : '[after] '}${written.remove ? `-${written.remove} ` : ''}${written.text}`
   }
 
+  it('puts in what symbols are defined as, and takes derivatives by time of them', async () => {
+    expect.soft(await workOut('\\dot x =', ['x = 3t^2'])).toBe(' 6 t')
+    expect.soft(await workOut('\\ddot x =', ['x = 3t^2'])).toBe(' 6')
+    expect.soft(await workOut('\\frac{dx}{dt} =', ['x = 3t^2'])).toBe(' 6 t')
+    expect.soft(await workOut('x + 1 =', ['x = 3t^2'])).toBe(' 3 t^{2} + 1')
+    expect.soft(await workOut('x =', ['x = 3t^2', 't = 2'])).toBe(' 12')
+    expect.soft(await workOut('\\dot x =', ['x = 3t^2', 't = 2'])).toBe(' 12')
+    // Math without t: every symbol in it changes with time.
+    expect.soft(await workOut('\\dot x =', ['x = r\\cos\\theta'])).toBe(' - r \\dot{\\theta} \\sin \\theta + \\dot{r} \\cos \\theta')
+    // With t: the others are constants, but for one written with a dot.
+    expect.soft(await workOut('\\ddot x =', ['x = A\\cos(\\omega t)'])).toBe(' - A \\omega^{2} \\cos\\left(\\omega t\\right)')
+    expect.soft(await workOut('\\ddot x =', ['x = A\\cos(\\omega t)'])).not.toContain('\\dot{A}')
+    expect.soft(await workOut('\\dot x =', ['x = A\\cos(\\omega t)', 'A(t) \\ne 0'])).toContain('\\dot{A}')
+    // A derivative of a symbol nothing defines is not 0.
+    expect.soft(await workOut('\\frac{dy}{dt} =')).toBe('error: undefinedDerivative y')
+    expect.soft(await workOut('\\frac{dy}{dx} =')).toBe('error: undefinedDerivative y')
+    // Defined in terms of what is defined after it, and with dots written.
+    expect.soft(await workOut('\\dot x =', ['x = r\\cos\\theta', 'r = 2\\theta'])).toBe(' 2 \\dot{\\theta} \\left(- \\theta \\sin \\theta + \\cos \\theta\\right)')
+    const coordinates = 'x = r\\cos\\theta, \\quad y = r\\sin\\theta, \\quad z = \\alpha r'
+    const speeds =
+      '\\dot x = \\dot r\\cos\\theta - r\\dot\\theta\\sin\\theta, \\quad \\dot y = \\dot r\\sin\\theta + r\\dot\\theta\\cos\\theta, \\quad \\dot z = \\alpha\\dot r'
+    const squared = 'v^{2} = \\dot{x}^{2} + \\dot{y}^{2} + \\dot{z}^{2} ='
+    expect.soft(await workOut(squared, [coordinates, speeds])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
+    // Without the dots written, α changes with time too; with those of r and θ written, only they do.
+    expect.soft(await workOut(squared, [coordinates])).toContain('\\dot{\\alpha}')
+    const kinetic = 'T = \\frac{1}{2} m (\\dot r^2 + r^2 \\dot\\theta^2)'
+    expect.soft(await workOut(squared, [coordinates, kinetic])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
+    // y = k is not the k a sum counts with.
+    expect.soft(await workOut('\\sum_{k=1}^{3} y =', ['y = k'])).toBe('error: unreadable')
+  }, 60_000)
+
   it('works out the determinant of a matrix named in the same formula, after its =', async () => {
-    expect(await workOut('A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A =')).toBe(' -2')
-    expect(await workOut('\\det A =', ['A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}'])).toBe(' -2')
+    expect.soft(await workOut('A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A =')).toBe(' -2')
+    expect.soft(await workOut('\\det A =', ['A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}'])).toBe(' -2')
     expect(await workOut('A^{-1} = ', ['A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}'])).toMatch(/^\\frac\{1\}\{2\}\s*\\begin\{pmatrix\}/)
     expect(await workOut('\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}\\begin{pmatrix} 1 \\\\ 1 \\end{pmatrix} =')).toMatch(/\\begin\{[pb]matrix\}3\\\\7\\end/)
   }, 60_000)
@@ -163,7 +200,7 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('(x + 1)^2 - x^2 =')).toBe(' 2 x + 1')
     // With a value given before for a, not for x, the variable of the limit.
     expect(await workOut('\\lim_{x \\to 0} \\frac{\\sin(a x)}{x} =', ['a = 3', 'x = 5'])).toBe(' 3')
-    expect(await workOut('\\frac{d}{dx} x^2 + x =', ['x = 3'])).toBe(' 2 x + 3')
+    expect(await workOut('\\frac{d}{dx} x^2 + x =', ['x = 3'])).toBe(' 9')
     // T is a transpose only of a matrix: of a number, a power.
     expect(await workOut('\\binom{5}{2} 2^T =', ['T = 3'])).toBe(' 80')
     expect(await workOut('\\det A^T =', ['A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}', 'T = 3'])).toBe(' -2')

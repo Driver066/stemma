@@ -87,6 +87,13 @@ export function undotted(name: string): string | null {
   return [...head.slice(2, -1), ...tail].join(' ')
 }
 
+/** A symbol written with one dot or two, as `\\dot{x}` or `\\ddot{\\theta}`: what is dotted, and how many dots. */
+export function dotsOf(name: string): { base: string; order: 1 | 2 } | null {
+  const { head, tail } = split(name)
+  if ((head[0] !== '\\dot' && head[0] !== '\\ddot') || head.length < 4) return null
+  return { base: [...head.slice(2, -1), ...tail].join(' '), order: head[0] === '\\dot' ? 1 : 2 }
+}
+
 /** Whether a symbol is written with a dot. */
 function dotted(name: string): boolean {
   const { head } = split(name)
