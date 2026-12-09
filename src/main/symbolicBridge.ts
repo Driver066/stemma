@@ -201,9 +201,10 @@ class Builder:
         if kind == "derivative":
             made = sp.Derivative(self.build(node["of"]), (self.build(node["by"]), node["order"]))
             by = node["by"]
-            if self.timed is not None and not node.get("partial") and by["kind"] == "symbol" and by["name"] == "t":
-                # Taken now, before it is put in an integral or worked out at a value of t.
-                return self.timed(made)
+            if self.timed is not None and by["kind"] == "symbol" and by["name"] == "t":
+                # Taken now, before it is put in an integral or worked out at a value of t; a partial one
+                # holds the coordinates fixed, before a derivative around it moves them.
+                return made.doit() if node.get("partial") else self.timed(made)
             return made
         if kind == "integral":
             integrand = self.build(node["integrand"])

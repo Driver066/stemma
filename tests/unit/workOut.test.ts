@@ -203,6 +203,10 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\dot x =', ['x = A_1^2', '\\dot{A_1} = 7'])).toBe(' 14 A_{1}')
     // Values given the dots wait for the outer derivative.
     expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{d}{dt}(r^2)\\right) =', ['\\dot r = v', '\\ddot r = a'])).toBe(' 2 a r + 2 v^{2}')
+    // A definition of a dot that uses one after it; a partial derivative inside; a value at the end of a chain.
+    expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = v', 'v = u^2'])).toBe(' 2 r u^{2}')
+    expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{\\partial}{\\partial t}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 0')
+    expect.soft(await workOut('x + z =', ['x = y = 2'])).toBe(' z + 2')
     // A third derivative has no dots to write it with.
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
@@ -215,6 +219,10 @@ describe('working out with SymPy what numbers cannot', () => {
     const coordinates = plan.coordinates?.([])
     const answer = await symbolic({ op: plan.op, exprs: plan.exprs, vars: [], complex: ['z'], coordinates: coordinates?.all }, settings)
     expect(answer.ok && answer.latex).toBe('z \\overline{\\dot{z}} + \\dot{z} \\overline{z}')
+    // What a dot is defined as is among the symbols written, for its assumptions.
+    const earlier = ['x = z z^*', '\\dot z = w']
+    const given = { ...givenBy(quantitiesIn(earlier)), definitions: symbolDefinitions(earlier), moving: timeDependent(earlier) }
+    expect(planSymbolic('evaluate', '\\dot x =', '', undefined, given)).toMatchObject({ written: expect.arrayContaining(['w']) })
   }, 60_000)
 
   it('works out the determinant of a matrix named in the same formula, after its =', async () => {

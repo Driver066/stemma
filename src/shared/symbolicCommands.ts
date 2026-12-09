@@ -520,6 +520,8 @@ export function symbolDefinitions(
         // A function the note defines is put in first, as f(t) after `f(u) = u^2`.
         const right = readSymbolic(inlineFunctions(statement.sides[1].text.trim(), functions))
         if (right.sides.length !== 1 || right.relations.length > 0) continue
+        // `x = y = 2` gives x a value, 2, not y.
+        if (statement.sides.length > 2 && numberAtEnd(statement.sides.at(-1)?.text ?? '')) continue
         const tree = right.sides[0]
         const symbols = freeSymbols([tree])
         if (symbols.length === 0 || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
@@ -531,6 +533,17 @@ export function symbolDefinitions(
     }
   }
   return found
+}
+
+/** Whether math is a number, as 2 of `x = y = 2`, with no symbol in it. */
+function numberAtEnd(text: string): boolean {
+  try {
+    const read = readSymbolic(text.trim())
+    return read.sides.length === 1 && freeSymbols(read.sides).length === 0
+  } catch (error) {
+    if (!(error instanceof ParseError)) throw error
+    return false
+  }
 }
 
 /** The symbols that `texts` write with a dot, as r of `\\dot r`, or as a function of time, as r of `r(t)`. */
@@ -654,20 +667,30 @@ function hasSymbol(tree: Tree, name: string): boolean {
  * What the coordinates are sent as, for Work Out Result: see `timeCoordinates`; with the values the note gives
  * their dots, or what it defines them as, as 7 for \\dot r, put in once the derivatives are taken.
  */
-function timeWork(moving: readonly string[], trees: readonly Tree[], given: Given | undefined): Pick<Plan, 'coordinates'> {
-  if (moving.length === 0) return {}
+function timeWork(moving: readonly string[], trees: readonly Tree[], given: Given | undefined): { plan: Pick<Plan, 'coordinates'>; symbols: string[] } {
+  if (moving.length === 0) return { plan: {}, symbols: [] }
   const all = timeCoordinates(moving, trees)
   const values = byCanonicalDots(given?.values)
   const definitions = byCanonicalDots(given?.definitions)
   const put = all.flatMap((row) =>
     row.slice(1).flatMap((each) => {
       const name = each.name as string
-      const defined = definitions.get(name)
+      let defined = definitions.get(name)
+      // What it is defined as may use what is defined after it, as v = u^2 after \\dot r = v.
+      for (let round = 0; defined && round < 6; round++) {
+        const next = withValues(defined, definitions)
+        if (JSON.stringify(next) === JSON.stringify(defined)) break
+        defined = next
+      }
       const value = defined ? withValues(defined, values) : values.get(name)
       return value ? [[each, value]] : []
     })
   )
-  return { coordinates: () => ({ all, wanted: 0, ...(put.length > 0 ? { values: put } : {}) }) }
+  return {
+    plan: { coordinates: () => ({ all, wanted: 0, ...(put.length > 0 ? { values: put } : {}) }) },
+    // The symbols put in, for their assumptions, as w of \\dot z = w.
+    symbols: freeSymbols(put.map(([, value]) => value))
+  }
 }
 
 function timeCoordinates(moving: readonly string[], trees: readonly Tree[]): Tree[][] {
@@ -735,7 +758,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       choose: null,
       symbols,
       vars: () => symbols.map(symbolTree),
-      ...timeWork(moving, trees, given),
+      ...timeWork(moving, trees, given).plan,
       write: (answer) => {
         const text = solutionsLatex(answer)
         return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
@@ -758,7 +781,8 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   if ('error' in withGiven) return withGiven
   const { tree, moving } = withGiven
   const symbols = freeSymbols([tree])
-  const written = [...read.symbols, ...symbols.filter((name) => !read.symbols.includes(name))]
+  const work = timeWork(moving, [tree], given)
+  const written = [...new Set([...read.symbols, ...symbols, ...work.symbols])]
   if (units(symbols)) return { error: 'units' }
   const trailingEquals = /\s*=\s*$/.exec(before)
   const approxWritten = /\\approx\s*$/.test(before)
@@ -768,7 +792,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   // An integral, worked out numerically when it has no closed form; with no bounds, + C. One with no bounds in
   // a larger expression, as `2\int x\,dx`, is not worked out: its constant would be lost.
-  const timed = timeWork(moving, [tree], given)
+  const timed = work.plan
   if (tree.kind === 'integral') {
     const constant = tree.lower === undefined
     return {
