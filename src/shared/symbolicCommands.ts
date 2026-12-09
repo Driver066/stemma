@@ -577,6 +577,8 @@ interface Put {
   tree: Tree
   /** Symbols that change with time where a derivative by t is taken, as r and θ of `\\frac{d}{dt}(r\\cos\\theta)`. */
   moving: string[]
+  /** Those of them with a value, put in once the derivatives are taken (see `timeWork`): not unknowns. */
+  held: string[]
 }
 
 /**
@@ -614,14 +616,19 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     if (JSON.stringify(done) === JSON.stringify(put)) break
     put = done
   }
-  put = derivativesAt(withValues(put, values), values)
+  // A symbol written with a dot and given a value, as r with \\dot r = 7 and r = 2, keeps its value until the
+  // derivatives by t are taken: see `held`.
+  const marked = new Set([...(given?.moving ?? [])].filter((name) => values.has(name)))
+  const unmarked = new Map([...values].filter(([name]) => !marked.has(name)))
+  put = derivativesAt(withValues(put, unmarked), unmarked)
   const moving: string[] = []
   let alone: string | null = null
-  const visit = (node: Tree): void => {
+  const visit = (node: Tree, indexes: ReadonlySet<string>): void => {
     if (node.kind === 'derivative') {
       const of = node.of as Tree
       const by = (node.by as Tree).name
-      const symbols = freeSymbols([of]).filter((name) => name !== by)
+      // Not the index of a sum around it, as k of \\sum_k \\frac{d}{dt}(k^2), which is no coordinate.
+      const symbols = freeSymbols([of]).filter((name) => name !== by && !indexes.has(name))
       const base = (name: string): string => dotsOf(name)?.base ?? name
       if (by === TIME && !node.partial) {
         // What the note writes with a dot or as r(t) changes with time; in math without t, coordinates do too.
@@ -632,11 +639,15 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       }
       if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
     }
-    for (const child of children(node)) visit(child)
+    const index = node.kind === 'sum' ? (node.index as Tree | undefined)?.name : undefined
+    const inner = typeof index === 'string' ? new Set([...indexes, index]) : indexes
+    for (const child of children(node)) visit(child, inner)
   }
-  visit(put)
+  visit(put, new Set())
   if (alone !== null) return { error: 'undefinedDerivative', near: symbolLatex(alone) }
-  return { tree: put, moving }
+  const held = [...marked].filter((name) => moving.includes(name))
+  put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
+  return { tree: put, moving, held }
 }
 
 /** A dotted symbol spelled one way, as `\\dot{A}_1` for `\\dot{A_1}` too: as the dots of its coordinate are sent. */
@@ -682,7 +693,7 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
   const values = byCanonicalDots(given?.values)
   const definitions = byCanonicalDots(given?.definitions)
   const put = all.flatMap((row) =>
-    row.slice(1).flatMap((each) => {
+    row.flatMap((each) => {
       const name = each.name as string
       let defined = definitions.get(name)
       // What it is defined as may use what is defined after it, as v = u^2 after \\dot r = v.
@@ -746,6 +757,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
     const trees: Tree[] = []
     const moving: string[] = []
+    const held: string[] = []
     for (const side of found.statement) {
       const read = readSymbolic(inlineFunctions(side, given?.functions), names)
       if (read.sides.length !== 1) return { error: 'unreadable', near: side }
@@ -756,9 +768,10 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       if ('error' in put) return put
       trees.push(put.tree)
       for (const name of put.moving) if (!moving.includes(name)) moving.push(name)
+      held.push(...put.held)
     }
     const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
-    const symbols = freeSymbols(trees)
+    const symbols = freeSymbols(trees).filter((name) => !held.includes(name))
     if (units(symbols)) return { error: 'units' }
     if (symbols.length === 0 || symbols.length > equations.length) return { error: 'noEquation' }
     return {
@@ -788,8 +801,8 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   if (hasUnit(read.sides[0])) return { error: 'units' }
   const withGiven = putGiven(read.sides[0], given)
   if ('error' in withGiven) return withGiven
-  const { tree, moving } = withGiven
-  const symbols = freeSymbols([tree])
+  const { tree, moving, held } = withGiven
+  const symbols = freeSymbols([tree]).filter((name) => !held.includes(name))
   const work = timeWork(moving, [tree], given)
   const written = [...new Set([...read.symbols, ...symbols, ...work.symbols])]
   if (units(symbols)) return { error: 'units' }
