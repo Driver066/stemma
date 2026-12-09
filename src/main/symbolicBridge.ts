@@ -22,6 +22,9 @@
  *        "equations" for lagrange, and "momenta", "latex" (the Hamiltonian)
  *        and "equations" for hamilton;
  *        "approx": true when an integral was worked out numerically;
+ *        for simplify, "decimals": whether a decimal was written, and of a
+ *        number "number": [real, imaginary] and "closed": whether it is a
+ *        closed form, with no function such as sin(1) left in it;
  *        "point": [x, y] for plotPoint
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
@@ -74,6 +77,8 @@ class Builder:
         # Complex analysis, even with no complex symbol in the math, as \log(e^2).
         self.complex_mode = complex_names is not None
         self.symbols = {}
+        # The indexes of the sums being built, by name: what i in their terms is, not the imaginary unit.
+        self.indexes = {}
         self.names = {}
         self.keys = set()
         # Whether a number with decimals was written: the answer is given in decimals then.
@@ -107,6 +112,8 @@ class Builder:
             self.decimals = True
             return sp.Rational(repr(value))
         if kind == "symbol":
+            if node["name"] in self.indexes:
+                return self.indexes[node["name"]]
             if node["name"] == "i":
                 return sp.I
             return self.symbol(node["name"])
@@ -178,6 +185,8 @@ class Builder:
             args = [self.build(each) for each in node["args"]]
             if node["fn"] == "totient":
                 return sp.totient(args[0])
+            if node["fn"] == "binomial":
+                return sp.binomial(args[0], args[1])
             return reduce(sp.gcd if node["fn"] == "gcd" else sp.lcm, args)
         if kind == "root":
             radicand, index = self.build(node["radicand"]), self.build(node["index"])
@@ -195,6 +204,34 @@ class Builder:
             if "lower" in node and "upper" in node and len(over) == 1:
                 return sp.Integral(integrand, (over[0], self.build(node["lower"]), self.build(node["upper"])))
             return sp.Integral(integrand, *over)
+        if kind == "at":
+            # What is written \left. f \right|_{x = a}: f, worked out, with a put for x.
+            of = self.build(node["of"])
+            if isinstance(of, sp.MatrixBase):
+                raise Unsupported("at")
+            return of.doit().subs(self.build(node["by"]), self.build(node["at"]))
+        if kind == "sum":
+            # A sum or product with bounds, as \sum_{k=1}^{n} k^2; the index is a whole number.
+            if "index" not in node or "lower" not in node or "upper" not in node:
+                raise Unsupported("sum")
+            name = node["index"]["name"]
+            named = self.symbol(name)
+            whole = sp.Symbol(named.name, integer=True)
+            self.names[whole] = self.names[named]
+            bounds = (whole, self.build(node["lower"]), self.build(node["upper"]))
+            outer = self.indexes.get(name)
+            self.indexes[name] = whole
+            try:
+                term = self.build(node["term"])
+            finally:
+                if outer is None:
+                    del self.indexes[name]
+                else:
+                    self.indexes[name] = outer
+            if isinstance(term, sp.MatrixBase):
+                raise Unsupported("sum")
+            made = sp.Product(term, bounds) if node.get("product") else sp.Sum(term, bounds)
+            return made.doit()
         if kind == "matrix":
             return sp.Matrix([[self.build(cell) for cell in row] for row in node["rows"]])
         if kind == "det":
@@ -465,7 +502,8 @@ def integral(builder, value, variables, request):
         if number is None:
             raise Unsupported("integral")
         return {"latex": builder.latex(number), "approx": True}
-    return {"latex": builder.latex(simplified(result))}
+    result = simplified(result)
+    return dict({"latex": builder.latex(result)}, **number_of(result))
 
 def numerically(value):
     # The value of what has integrals left in it, to ten digits; None when it is not a number.
@@ -485,6 +523,21 @@ def simplified(value):
     if isinstance(value, sp.MatrixBase):
         return value.applyfunc(sp.simplify)
     return sp.simplify(value)
+
+def number_of(value):
+    # A number's real and imaginary parts, and whether it is a closed form: no function left in it,
+    # as of sin(1), nor a decimal. Nothing for what is not a finite number.
+    if isinstance(value, sp.MatrixBase) or not value.is_number or value.has(sp.Integral, sp.Limit):
+        return {}
+    try:
+        number = complex(value.evalf(17))
+    except Exception:
+        return {}
+    if number.real != number.real or abs(number.real) == float("inf") or abs(number.imag) == float("inf"):
+        return {}
+    # A sum or product SymPy could not work out, as of 1/k^3, is a decimal.
+    closed = not value.atoms(sp.Function) and not value.atoms(sp.Float) and not value.has(sp.Sum, sp.Product)
+    return {"number": [number.real, number.imag], "closed": bool(closed)}
 
 def neat(value):
     # Simplified, or expanded when that is shorter: p^2/(2m) + V rather than one fraction.
@@ -800,8 +853,9 @@ def handle(request):
         return {"latex": name, "order": order}
     if op == "simplify":
         if isinstance(value, sp.MatrixBase):
-            return {"latex": matrix_latex(builder, simplified(value))}
-        return {"latex": builder.latex(simplified(value))}
+            return {"latex": matrix_latex(builder, simplified(value)), "decimals": builder.decimals}
+        result = simplified(value)
+        return dict({"latex": builder.latex(result), "decimals": builder.decimals}, **number_of(result))
     if op == "expand":
         if isinstance(value, sp.MatrixBase):
             return {"latex": builder.latex(value.applyfunc(sp.expand))}

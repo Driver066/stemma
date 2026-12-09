@@ -217,3 +217,60 @@ test('writes the kernel of the matrix before the cursor after it', async () => {
       'Work\n\n$B = \\begin{pmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\end{pmatrix},\\quad \\ker B = \\operatorname{span}\\left\\{\\begin{pmatrix}1\\\\-2\\\\1\\end{pmatrix}\\right\\}$'
     )
 })
+
+test('works out with one key what numbers cannot, after its =, with the matrix named above it', async () => {
+  // Edison's: the determinant of a matrix named on the line above, in the same block.
+  await openNote('Work\n\n$$\nA = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A =\n$$')
+  // From after the closing dollars to the end of the line above them.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$$\nA = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix},\n\\qquad \\det A = -2\n$$')
+})
+
+test('works out math with symbols that have no value with the symbols, and says so', async () => {
+  await openNote('Work\n\n$(x + 1)^2 - x^2 =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$(x + 1)^2 - x^2 = 2 x + 1$')
+  await expect(page.locator('.app-notice')).toContainText('x has no value')
+})
+
+test('gives an exact value when there is one, and every solution of an equation', async () => {
+  await openNote('Work\n\n$\\arctan 1 =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\arctan 1 = \\frac{\\pi}{4}$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$x^2 - 5x + 6 = 0$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$\\arctan 1 = \\frac{\\pi}{4}$\n\n$x^2 - 5x + 6 = 0 \\quad\\Rightarrow\\quad x = 2\\quad\\text{or}\\quad x = 3$')
+})
+
+test('works out a sum to infinity and a function defined above', async () => {
+  await openNote('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} = \\frac{\\pi^{2}}{6}$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$f(x) = x^2 + 1$\n\n$f(3) =$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect
+    .poll(() => readFile('work.md'), { timeout: 30_000 })
+    .toBe('Work\n\n$\\sum_{k=1}^{\\infty} \\frac{1}{k^2} = \\frac{\\pi^{2}}{6}$\n\n$f(x) = x^2 + 1$\n\n$f(3) = 10$')
+
+  // Its derivative at a point, though x has a value: f is put in by SymPy, not taken as a number.
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type("\n\n$x = 5$\n\n$f'(3) =$")
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/\$x = 5\$\n\n\$f'\(3\) = 6\$$/)
+})

@@ -128,6 +128,22 @@ export function significanceOf(
         return fromFigures(valueOf(part), walk(part.radicand, false).figures)
       case 'factorial':
         return isExact(walk(part.operand, false)) ? EXACT : fromFigures(valueOf(part), walk(part.operand, false).figures)
+      case 'sum': {
+        // A sum keeps the last decimal place all its terms have, a product the fewest figures of its factors, as
+        // written out term by term; the index is exact.
+        const { index, lower, upper } = part
+        if (index?.kind !== 'symbol' || !lower || !upper) return EXACT
+        const [from, to] = [valueOf(lower), valueOf(upper)]
+        if (!Number.isInteger(from) || !Number.isInteger(to) || to < from) return EXACT
+        const each = (k: number): Significance =>
+          significanceOf(part.term, new Map(values).set(index.name, k), new Map(known).set(index.name, EXACT))
+        // Those of many terms from the first and the last few, which say as much for the usual terms.
+        const ks = to - from <= 200 ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : [from, from + 1, to - 1, to]
+        const terms = ks.map(each)
+        return part.product
+          ? fromFigures(valueOf(part), Math.min(...terms.map((term) => term.figures)))
+          : fromPlace(valueOf(part), Math.max(...terms.map((term) => term.place)))
+      }
       default:
         return EXACT
     }

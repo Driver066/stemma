@@ -5,7 +5,7 @@ import type { Plan, PlanError, SymbolicCommand, Writing } from '../../../shared/
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { ParseError } from '../../../shared/formulas/expression'
 import { complexAt, complexSymbols, matrixNames, positiveBefore, readPoint } from '../../../shared/symbolic'
-import type { MatrixNames, SymbolicRequest } from '../../../shared/symbolic'
+import type { MatrixNames, SymbolicAnswer, SymbolicRequest } from '../../../shared/symbolic'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
@@ -44,8 +44,22 @@ const ALGEBRA_MESSAGES: Record<string, MessageKey> = {
   'matrix-power': 'symbolic.matrixPower'
 }
 
+/** Why SymPy gave no answer, as a message. */
+export function failureMessage(answer: Extract<SymbolicAnswer, { ok: false }>): string {
+  if (answer.noPython !== undefined) return t('symbolic.noPython', { command: answer.noPython })
+  if (answer.missing) return t('symbolic.missing', { python: answer.python ?? 'python3' })
+  if (answer.timeout) return t('symbolic.timeout')
+  if (answer.unsupported === 'integral') return t('symbolic.noIntegral')
+  if (answer.unsupported === 'limit') return t('symbolic.noLimit')
+  if (answer.unsupported === 'residue' || answer.unsupported === 'series') return t('symbolic.noSeries')
+  if (answer.unsupported === 'legendre') return t('symbolic.noLegendre')
+  if (answer.unsupported && answer.unsupported in ALGEBRA_MESSAGES) return t(ALGEBRA_MESSAGES[answer.unsupported])
+  if (answer.unsupported) return t('symbolic.unsupported', { what: answer.unsupported })
+  return t('symbolic.failed', { error: answer.error ?? '' })
+}
+
 /** Where the command was given: the formula, and the cursor in it. */
-interface Target {
+export interface Target {
   math: MathRange
   pos: number
   /** The text from the formula's start to the cursor, and all of it. */
@@ -55,7 +69,7 @@ interface Target {
   selected?: string
 }
 
-function targetOf(state: EditorState): Target | null {
+export function targetOf(state: EditorState): Target | null {
   const { head, from, to, empty } = state.selection.main
   const math = contextAt(state, head).math ?? (empty ? null : contextAt(state, head === from ? to : from).math)
   if (!math) return null
@@ -68,7 +82,7 @@ function targetOf(state: EditorState): Target | null {
   return { math, pos: head, before: unquote(state.sliceDoc(math.from, head)), whole }
 }
 
-function planMessage(error: PlanError): string {
+export function planMessage(error: PlanError): string {
   switch (error.error) {
     case 'unreadable':
       return error.near ? t('symbolic.unreadableNear', { near: error.near }) : t('symbolic.unreadable')
@@ -90,7 +104,7 @@ function planMessage(error: PlanError): string {
 }
 
 /** The change that writes `writing` for the formula at `target`. */
-function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
+export function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
   if (writing.where === 'cursor') {
     const at = target.pos - (writing.back ?? 0)
     const from = at - (writing.remove ?? 0)
@@ -230,16 +244,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   }
   const answer = await window.stemma.formulas.symbolic(request)
   if (!answer.ok) {
-    if (answer.noPython !== undefined) notify(t('symbolic.noPython', { command: answer.noPython }))
-    else if (answer.missing) notify(t('symbolic.missing', { python: answer.python ?? 'python3' }))
-    else if (answer.timeout) notify(t('symbolic.timeout'))
-    else if (answer.unsupported === 'integral') notify(t('symbolic.noIntegral'))
-    else if (answer.unsupported === 'limit') notify(t('symbolic.noLimit'))
-    else if (answer.unsupported === 'residue' || answer.unsupported === 'series') notify(t('symbolic.noSeries'))
-    else if (answer.unsupported === 'legendre') notify(t('symbolic.noLegendre'))
-    else if (answer.unsupported && answer.unsupported in ALGEBRA_MESSAGES) notify(t(ALGEBRA_MESSAGES[answer.unsupported]))
-    else if (answer.unsupported) notify(t('symbolic.unsupported', { what: answer.unsupported }))
-    else notify(t('symbolic.failed', { error: answer.error ?? '' }))
+    notify(failureMessage(answer))
     return
   }
   const written = plan.write(answer, chosen, bounds)

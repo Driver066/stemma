@@ -1005,6 +1005,9 @@ const en = {
   'evaluate.units': 'The units do not fit: {left} and {right} cannot be added or set equal.',
   'evaluate.noSolution': 'No solution with these values.',
   'evaluate.cannot': 'This has a derivative, integral or sum, so it cannot be worked out with numbers.',
+  'evaluate.symbolic': '{symbols} has no value, so it was worked out with the symbols. For a number, give it one earlier in the note, as in $m = 2$.',
+  'evaluate.symbolic.section':
+    '{symbols} has no value in this section, so it was worked out with the symbols. For a number, give it one earlier in the section, as in $m = 2$, or choose Whole file for Values to use in Settings > Math.',
   'formulas.calculate': 'Calculate',
   'formulas.calculate.hint': 'Fill in every symbol but one, and that one is worked out.',
   'formulas.calculate.equation': 'Equation',
@@ -2439,6 +2442,8 @@ const zhCN: Record<MessageKey, string> = {
   'evaluate.units': '单位对不上：{left} 和 {right} 不能相加，也不能相等。',
   'evaluate.noSolution': '这些数值下没有解。',
   'evaluate.cannot': '式子里有导数、积分或求和，不能代入数值计算。',
+  'evaluate.symbolic': '{symbols} 没有值，按符号算。想要数值，可以在笔记前面写 $m = 2$ 这样的式子给它赋值。',
+  'evaluate.symbolic.section': '{symbols} 在本节没有值，按符号算。想要数值，可以在本节前面给它赋值，或者在「设置 > 公式」把「取值范围」改成整个文件。',
   'formulas.calculate': '代入计算',
   'formulas.calculate.hint': '除一个符号外都填上数值，就会算出剩下的那个。',
   'formulas.calculate.equation': '等式',

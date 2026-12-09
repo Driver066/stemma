@@ -228,6 +228,23 @@ test('works out the math at the cursor with values given earlier in the note', a
   await expect(page.locator('.app-notice')).toContainText('v has no value')
 })
 
+test('reads values given before in the same formula, and a sum spaced out with \\quad as one', async () => {
+  await openNote('$m = 2, \\quad m^2 + 2 \\quad + 3 =$')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2, \\quad m^2 + 2 \\quad + 3 = 9$')
+
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$2 + \\quad 3 =$')
+  await page.keyboard.press('ArrowLeft')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await expect.poll(saved).toBe('$m = 2, \\quad m^2 + 2 \\quad + 3 = 9$\n\n$2 + \\quad 3 = 5$')
+})
+
 test('takes the values of the section, or of the whole file when the settings say so', async () => {
   const evaluate = async (): Promise<void> => {
     await app.evaluate(({ BrowserWindow }) => {
@@ -246,7 +263,13 @@ test('takes the values of the section, or of the whole file when the settings sa
   await openNote('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$')
   await page.keyboard.press('ArrowLeft')
   await evaluate()
+  // Without a value in this section, m is kept as a symbol, when SymPy is there; else only said.
   await expect(page.locator('.app-notice')).toContainText('m has no value in this section')
+  if ((await saved()) !== '$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$') {
+    expect(await saved()).toBe('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g = 9.8 m$')
+    await page.keyboard.press(`${modifier}+Z`)
+    await expect.poll(saved).toBe('$g \\approx 9.8$\n\n## Problem 1\n\n$m = 2$\n\n## Problem 2\n\n$m g =$')
+  }
 
   await scope('Whole file')
   await content().click()

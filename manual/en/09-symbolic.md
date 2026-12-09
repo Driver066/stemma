@@ -2,6 +2,8 @@
 
 Symbolic Math (in the Edit menu, in Markdown > Math and on a right-click on math) works math out exactly with SymPy: simplify, expand, factor, differentiate, integrate, series, limits and residues, solve equations and systems, the inverse, transpose, determinant, rank, row reduced form, kernel, eigenvalues, diagonalization and exponential of matrices, the equations of motion and Hamiltonian of a Lagrangian, and number theory and fields for abstract algebra. Results are exact fractions and roots, written back into the note.
 
+To fill in a result after an equals sign (`\det A =`, `\lim_{x \to 0} \frac{\sin x}{x} =`, `(x+1)^2 - x^2 =`, solving `x^2 - 5x + 6 = 0`), no command needs choosing: [Work Out Result](07-formulas.md#one-key-for-most-math) (Cmd/Ctrl+Shift+E) hands it to SymPy. The commands here are for the rest, as diagonalizing, choosing an unknown to solve for, or differentiating and integrating by a variable.
+
 ## Install SymPy first
 
 Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: run `python3 -m pip install sympy` in a terminal (with that Python in place of `python3`). Where Linux refuses to install into the system's Python, use a virtual environment or `sudo apt install python3-sympy`. Without it, the first use says how to install it.

@@ -102,6 +102,12 @@ export type SymbolicAnswer =
       vectors?: string[]
       /** P and D, or P and J when the matrix cannot be diagonalized, of A = P D P^{-1}, in LaTeX. */
       similar?: { p: string; d: string; jordan: boolean }
+      /** Of Simplify, when the answer is a number: its real and imaginary parts. */
+      number?: [number, number]
+      /** Of Simplify, whether the answer is a closed form, as \frac{\pi}{4} or \sqrt{2}: no function is left in it, as of \sin 1, nor a decimal. */
+      closed?: boolean
+      /** Whether a number with decimals was written: the answer is wanted in decimals then. */
+      decimals?: boolean
     }
   | {
       ok: false
@@ -161,6 +167,51 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
     const fn = match[1]
     placed.push(fn === 'det' ? { kind: 'det', operand: read.sides[0] } : { kind: 'matrixFn', fn: /rank/.test(fn) ? 'rank' : 'trace', operand: read.sides[0] })
     text = `${text.slice(0, match.index)} ${PLACEHOLDER(placed.length - 1)} ${text.slice(close + 1)}`
+  }
+  return text
+}
+
+/**
+ * `\left.` before what is evaluated at a point, as `\left. \frac{d}{dx} x^2 \right|_{x = 3}`; at the start,
+ * the `.` alone, as the formula's statements give it, without `\left`.
+ */
+const EVALUATED = /\\left\s*\.|^\s*\.(?![0-9])/
+
+/**
+ * `\left. f \right|_{x = a}`, f with a put for x, in `text` put in `placed` and replaced by
+ * placeholders, as matrices are: what `f'(a)` of a function the note defines is written as.
+ */
+function evaluatedAt(text: string, placed: Tree[], names?: MatrixNames): string {
+  for (let match = EVALUATED.exec(text); match; match = EVALUATED.exec(text)) {
+    // The \right| that goes with it: \left and \right in between pair up.
+    const pairs = /\\(left|right)(?![a-zA-Z])/g
+    pairs.lastIndex = match.index + match[0].length
+    let depth = 0
+    let close: RegExpExecArray | null = null
+    for (let each = pairs.exec(text); each; each = pairs.exec(text)) {
+      if (each[1] === 'left') depth++
+      else if (depth > 0) depth--
+      else {
+        close = each
+        break
+      }
+    }
+    const bar = close ? /^\\right\s*(?:\||\\vert(?![a-zA-Z]))\s*_\s*\{/.exec(text.slice(close.index)) : null
+    if (!close || !bar) throw new ParseError('evaluated at', match[0])
+    const open = close.index + bar[0].length - 1
+    const end = closing(text, open)
+    if (end === -1) throw new ParseError('evaluated at', text.slice(close.index))
+    const point = /^([^=]+)=(.+)$/s.exec(text.slice(open + 1, end))
+    if (!point) throw new ParseError('evaluated at', text.slice(close.index, end + 1))
+    const variable = parseRelation(point[1].trim()).sides
+    if (variable.length !== 1 || variable[0].kind !== 'symbol') throw new ParseError('variable', point[1].trim())
+    const of = readSymbolic(text.slice(match.index + match[0].length, close.index), names)
+    const at = readSymbolic(point[2], names)
+    if (of.sides.length !== 1 || of.relations.length > 0 || at.sides.length !== 1 || at.relations.length > 0) {
+      throw new ParseError('evaluated at', text.slice(match.index, end + 1))
+    }
+    placed.push({ kind: 'at', of: of.sides[0], by: { kind: 'symbol', name: variable[0].name }, at: at.sides[0] })
+    text = `${text.slice(0, match.index)} {${PLACEHOLDER(placed.length - 1)}} ${text.slice(end + 1)}`
   }
   return text
 }
@@ -232,7 +283,7 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
   if (around) return around
   const matrices: Tree[] = []
   // Transposes and conjugates first, so that those in the cells of a matrix are read too.
-  let text = bracketedFunctions(latex, matrices, names)
+  let text = bracketedFunctions(evaluatedAt(latex, matrices, names), matrices, names)
     .replace(TRANSPOSE, '^{T}')
     .replace(ADJOINT, () => {
       matrices.push({ kind: 'symbol', name: DAGGER })
@@ -314,7 +365,8 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
         Object.values(value).forEach(walk)
         return
       }
-      if (value.kind === 'mod' || value.kind === 'numberTheory') {
+      // Every symbol written, the variable too, for its assumptions: which are free, plans tell apart.
+      if (value.kind === 'mod' || value.kind === 'numberTheory' || value.kind === 'at') {
         Object.values(value).forEach(walk)
         return
       }
@@ -334,7 +386,7 @@ export function readSymbolic(latex: string, names?: MatrixNames): SymbolicMath {
 }
 
 /** What is read apart and stands in the math as a placeholder, as matrices do. */
-const PLACED = new Set(['mod', 'numberTheory', 'det', 'matrixFn'])
+const PLACED = new Set(['mod', 'numberTheory', 'det', 'matrixFn', 'at'])
 
 /** Whether every T in tree is the exponent of a matrix: a transpose. */
 function onlyTransposes(tree: Tree): boolean {
@@ -370,6 +422,171 @@ function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
     else if (isTree(value)) copy[key] = change(value)
   }
   return copy
+}
+
+/** A function a note defines, as `f(x) = x^2 + 1`: its variable and what it is, in LaTeX. */
+export interface FunctionDefinition {
+  variable: string
+  body: string
+}
+
+/** `f(x)`, `g(t)`, `\phi(\theta)` or `h_1(x)`: a function of one variable, as a definition's left side writes it. */
+const DEFINED = /^\s*((?:[A-Za-z]|\\[a-zA-Z]+)(?:\s*_\s*(?:\{[^{}]*\}|[A-Za-z0-9]))?)\s*(?:\\left\s*)?\(\s*([A-Za-z]|\\[a-zA-Z]+)\s*(?:\\right\s*)?\)\s*$/
+/** Commands that are not names of functions a note defines. */
+const NOT_DEFINED = /^\\(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|det|gcd|lcm|max|min|left|right|operatorname|mathrm|text|frac|sqrt)$/
+
+/**
+ * The functions that `texts`, math in the order it is written, define, as `f(x) = x^2 + 1`, by
+ * their names as written: the last that is given for each. With `exceptLast`, not in the last
+ * statement of the last text, the one being worked on.
+ */
+export function definedFunctions(texts: readonly string[], exceptLast = false): Map<string, FunctionDefinition> {
+  const found = new Map<string, FunctionDefinition>()
+  for (const [index, text] of texts.entries()) {
+    if (!text.includes('(')) continue
+    const statements = splitMath(text).statements
+    if (exceptLast && index === texts.length - 1) statements.pop()
+    for (const statement of statements) {
+      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      const match = DEFINED.exec(statement.sides[0].text)
+      if (!match || NOT_DEFINED.test(match[1])) continue
+      // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
+      const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
+      const body = statement.sides[1].text.trim()
+      if (body === '' || match[2] === name) continue
+      // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
+      const definition = { variable: match[2], body }
+      if (found.has(name) && !usesVariable(definition)) continue
+      found.set(name, definition)
+    }
+  }
+  return found
+}
+
+/** Whether a letter at `index` of `text` is a letter of its own: not of a command, as the x of `\\exp`, nor a name, as `\\operatorname{f}`. */
+function standalone(text: string, index: number): boolean {
+  const before = text.slice(0, index)
+  if (/\\[A-Za-z]*$/.test(before)) return false
+  // Not in the braces of a name, as `\\text{max}`.
+  const names = /\\(?:operatorname|mathrm|mathit|mathbf|text|textrm)\s*\{/g
+  let last: RegExpExecArray | null = null
+  for (let match = names.exec(before); match; match = names.exec(before)) last = match
+  if (!last) return true
+  const close = closing(text, last.index + last[0].length - 1)
+  return close !== -1 && close < index
+}
+
+/** Whether `index` of `text` is not in a subscript, as the x of `a_x` or `a_{x1}` is: that is part of another symbol's name. */
+function outsideSubscript(text: string, index: number): boolean {
+  const before = text.slice(0, index)
+  if (/_\s*$/.test(before)) return false
+  const open = before.lastIndexOf('_')
+  if (open === -1) return true
+  const brace = /^_\s*\{/.exec(text.slice(open))
+  if (!brace) return true
+  const close = closing(text, open + brace[0].length - 1)
+  return close !== -1 && close < index
+}
+
+/**
+ * Where a function's variable is in what it is: a letter on its own, as both letters of `xy` are, the
+ * parser reading them as a product, but not one with a subscript or a prime, `x_1` or `x'`; a command, as
+ * `\\theta`, not the start of a longer one.
+ */
+function variablePattern(variable: string): RegExp {
+  const escaped = variable.replace(/\\/g, '\\\\')
+  return new RegExp(variable.startsWith('\\') ? `${escaped}(?![A-Za-z])(?!\\s*[_'])` : `${escaped}(?!\\s*[_'])`, 'g')
+}
+
+/** A name as a pattern that matches its other spellings: `h_1` and `h_{1}`, `h_{12}` and `h_{ 12 }`. */
+function namePattern(name: string): string {
+  const escape = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  const split = /^([^_]+?)\s*_\s*(?:\{\s*([^{}]*?)\s*\}|(.))$/.exec(name)
+  if (!split) return escape(name)
+  const subscript = (split[2] ?? split[3]).trim()
+  const single = /^(?:[A-Za-z0-9]|\\[A-Za-z]+)$/.test(subscript)
+  return `${escape(split[1])}\\s*_\\s*(?:\\{\\s*${escape(subscript)}\\s*\\}${single ? `|${escape(subscript)}(?![A-Za-z0-9])` : ''})`
+}
+
+/** Where a name a note defines is called in `text`, as `f(` or `f\left(`: the indexes of the name and of its bracket. */
+function callsOf(text: string, name: string): { at: number; open: number; order: number }[] {
+  const escaped = namePattern(name)
+  // With primes, `f'(2)`, its derivative.
+  const pattern = new RegExp(`${escaped}\\s*((?:'\\s*)*)(?:\\\\left\\s*)?\\(`, 'g')
+  const found: { at: number; open: number; order: number }[] = []
+  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+    // `xf(1)` is x times f(1); the f of a subscript `a_f(` is not called.
+    if ((!name.startsWith('\\') && !standalone(text, match.index)) || /[_^]\s*$/.test(text.slice(0, match.index))) continue
+    found.push({ at: match.index, open: match.index + match[0].length - 1, order: (match[1].match(/'/g) ?? []).length })
+  }
+  return found
+}
+
+/** Whether a variable the body of a function binds, as k of `\\sum_{k=1}^{3}`, is its own variable or a symbol of the argument. */
+function captures(body: string, variable: string, argument: string): boolean {
+  let bound: string[]
+  let used: string[]
+  try {
+    bound = boundSymbols(readSymbolic(body).sides)
+    used = readSymbolic(argument).symbols
+  } catch (error) {
+    if (!(error instanceof ParseError)) throw error
+    return false
+  }
+  return bound.some((name) => name === symbolName(variable) || used.includes(name))
+}
+
+/** The symbols the trees bind anywhere in them: the variables of integrals, derivatives, limits and sums. */
+function boundSymbols(trees: readonly Tree[]): string[] {
+  const found: string[] = []
+  const walk = (node: Tree): Tree => {
+    for (const name of ownBound(node)) if (!found.includes(name)) found.push(name)
+    return mapTrees(node, walk)
+  }
+  trees.forEach(walk)
+  return found
+}
+
+/** Whether what a function is uses its variable, as `x^2 + 1` does x. */
+function usesVariable({ variable, body }: FunctionDefinition): boolean {
+  const own = variablePattern(variable)
+  for (let match = own.exec(body); match; match = own.exec(body)) {
+    if (outsideSubscript(body, match.index) && (variable.startsWith('\\') || standalone(body, match.index))) return true
+  }
+  return false
+}
+
+/** Whether `text` calls a function that `functions` has, as `f(3)`. */
+export function callsDefined(text: string, functions: ReadonlyMap<string, FunctionDefinition>): boolean {
+  return [...functions.keys()].some((name) => callsOf(text, name).length > 0)
+}
+
+/**
+ * `text` with each call of a function `functions` has, as `f(3)` after `f(x) = x^2 + 1`, put in as
+ * what it is: `{\left(\left({3}\right)^2 + 1\right)}`. Functions defined by others are put in too.
+ */
+export function inlineFunctions(text: string, functions: ReadonlyMap<string, FunctionDefinition> | undefined, depth = 0): string {
+  if (!functions || functions.size === 0 || depth > 4) return text
+  let changed = false
+  for (const [name, { variable, body }] of functions) {
+    // The last first, so that those before stay where they were found; those put in, at the next depth.
+    for (const { at, open, order } of callsOf(text, name).reverse()) {
+      const close = closingParen(text, open)
+      if (close === -1) return text
+      const argument = text.slice(open + 1, close).replace(/\\right\s*$/, '').trim()
+      // Put in as text, the argument would be taken by a variable the body binds, as k by
+      // `\\sum_{k=1}^{3} xk` in f(k); that call is left as it is, and not worked out.
+      if (captures(body, variable, argument)) continue
+      const own = variablePattern(variable)
+      const put = body.replace(own, (written: string, index: number) => (outsideSubscript(body, index) && (variable.startsWith('\\') || standalone(body, index)) ? `{\\left(${argument}\\right)}` : written))
+      // A derivative is taken by the variable, then the argument put in.
+      const d = order === 1 ? '\\frac{d}{d' + variable + '}' : `\\frac{d^{${order}}}{d${variable}^{${order}}}`
+      const derivative = `\\left. ${d} \\left(${body}\\right) \\right|_{${variable} = ${argument}}`
+      text = `${text.slice(0, at)}{${order === 0 ? `\\left(${put}\\right)` : derivative}}${text.slice(close + 1)}`
+      changed = true
+    }
+  }
+  return changed ? inlineFunctions(text, functions, depth + 1) : text
 }
 
 /**
@@ -423,6 +640,8 @@ const NUMBER_THEORY: [RegExp, string][] = [
   [/^\\(?:operatorname|mathrm)\s*\{\s*(?:lcm|lcd)\s*\}/, 'lcm'],
   [/^\\(?:operatorname|mathrm)\s*\{\s*gcd\s*\}/, 'gcd']
 ]
+/** A binomial coefficient, `\binom{n}{k}`, `\dbinom` or `\tbinom`: n and k are the two groups that follow. */
+const BINOMIAL = /^\\[dt]?binom(?![a-zA-Z])\s*\{/
 /** Euler's φ: only of a number, for φ is as often an angle. */
 const TOTIENT = /^\\(?:varphi|phi)\s*(?:\\left\s*)?\(\s*(\d+)\s*(?:\\right\s*)?\)/
 /** Where a relation, or something that ends an expression, is at the top level. */
@@ -478,7 +697,7 @@ function oneSide(text: string, placed: readonly Tree[] = []): Tree {
 }
 
 /**
- * `\gcd(a, b)`, `\operatorname{lcm}(a, b)`, `\varphi(12)` and `a \bmod n`
+ * `\gcd(a, b)`, `\operatorname{lcm}(a, b)`, `\varphi(12)`, `\binom{n}{k}` and `a \bmod n`
  * in `text` put in `placed` and replaced by placeholders, as matrices are.
  */
 function numberTheory(text: string, placed: Tree[]): string {
@@ -491,6 +710,19 @@ function numberTheory(text: string, placed: Tree[]): string {
       placed.push({ kind: 'numberTheory', fn: 'totient', args: [{ kind: 'number', value: Number(totient[1]) }] })
       out += ` ${PLACEHOLDER(placed.length - 1)} `
       i += totient[0].length
+      continue
+    }
+    const binomial = BINOMIAL.exec(rest)
+    if (binomial) {
+      const open = i + binomial[0].length - 1
+      const close = closingParen(text, open)
+      let second = close + 1
+      while (close !== -1 && /\s/.test(text[second] ?? '')) second++
+      const end = close !== -1 && text[second] === '{' ? closingParen(text, second) : -1
+      if (end === -1) throw new ParseError('binomial', binomial[0])
+      placed.push({ kind: 'numberTheory', fn: 'binomial', args: [oneSide(text.slice(open + 1, close)), oneSide(text.slice(second + 1, end))] })
+      out += ` ${PLACEHOLDER(placed.length - 1)} `
+      i = end + 1
       continue
     }
     const named = NUMBER_THEORY.map(([pattern, fn]) => [pattern.exec(rest), fn] as const).find(([match]) => match)
@@ -739,4 +971,78 @@ export function positiveBefore(items: readonly MathItem[], pos: number, place?: 
     if (name && !names.includes(name)) names.push(name)
   }
   return names
+}
+
+/** A transpose or conjugate of what it is a power of: `^\\dagger` always, `^T` of a matrix; `2^T` is a power of T. */
+function isMatrixTranspose(tree: Tree): boolean {
+  if (!isTransposed(tree)) return false
+  return (tree.exponent as Tree).name === DAGGER || hasMatrix(tree.base as Tree)
+}
+
+/** The parts of a tree in which the variable it binds is bound: the integrand of `\\int … dx`, what `\\frac{d}{dx}` and `\\lim_{x \\to a}` act on, the term of `\\sum_{k=1}^{n}`. */
+const BINDS: Record<string, { variable: string[]; within: string[] }> = {
+  integral: { variable: ['over'], within: ['integrand', 'over'] },
+  derivative: { variable: ['by'], within: ['of', 'by'] },
+  limit: { variable: ['by'], within: ['of', 'by'] },
+  residue: { variable: ['by'], within: ['of', 'by'] },
+  sum: { variable: ['index'], within: ['term', 'index'] },
+  at: { variable: ['by'], within: ['of', 'by'] }
+}
+
+/** The symbols a tree binds itself, which no value stands for in the parts where they are bound; see BINDS. */
+function ownBound(tree: Tree): string[] {
+  const binds = BINDS[tree.kind]
+  if (!binds) return []
+  return binds.variable
+    .flatMap((key) => (Array.isArray(tree[key]) ? (tree[key] as unknown[]) : [tree[key]]))
+    .filter((each): each is Tree => isTree(each) && each.kind === 'symbol' && typeof each.name === 'string')
+    .map((each) => each.name as string)
+}
+
+/** Tree with `change` done to each tree in it, told the symbols bound where that tree is. */
+function mapScoped(tree: Tree, bound: ReadonlySet<string>, change: (child: Tree, bound: ReadonlySet<string>) => Tree): Tree {
+  const own = ownBound(tree)
+  const inner = own.length === 0 ? bound : new Set([...bound, ...own])
+  const within = BINDS[tree.kind]?.within ?? []
+  const copy: Tree = { ...tree }
+  for (const [key, value] of Object.entries(tree)) {
+    const scope = within.includes(key) ? inner : bound
+    if (Array.isArray(value)) {
+      copy[key] = value.map((each) =>
+        Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell, scope) : cell)) : isTree(each) ? change(each, scope) : each
+      )
+    } else if (isTree(value)) copy[key] = change(value, scope)
+  }
+  return copy
+}
+
+/**
+ * Tree with the values that `values` has put for their symbols, as 2 for m after `m = 2`; not
+ * where a symbol is bound, as x in `\\int_0^1 x\\,dx` (though in `+ x` after it), nor for the T of a transpose.
+ */
+export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree {
+  if (values.size === 0) return tree
+  const put = (node: Tree, bound: ReadonlySet<string>): Tree => {
+    if (node.kind === 'symbol' && typeof node.name === 'string') {
+      return !bound.has(node.name) && values.has(node.name) ? (values.get(node.name) as Tree) : node
+    }
+    if (isMatrixTranspose(node)) return { ...node, base: put(node.base as Tree, bound) }
+    return mapScoped(node, bound, put)
+  }
+  return put(tree, new Set())
+}
+
+/** The symbols of trees that are not bound where they are (see `withValues`): not i, the imaginary unit, nor the T of a transpose. */
+export function freeSymbols(trees: readonly Tree[]): string[] {
+  const found: string[] = []
+  const walk = (node: Tree, bound: ReadonlySet<string>): Tree => {
+    if (node.kind === 'symbol' && typeof node.name === 'string') {
+      if (!bound.has(node.name) && node.name !== 'i' && node.name !== DAGGER && !found.includes(node.name)) found.push(node.name)
+      return node
+    }
+    if (isMatrixTranspose(node)) return walk(node.base as Tree, bound)
+    return mapScoped(node, bound, walk)
+  }
+  trees.forEach((tree) => walk(tree, new Set()))
+  return found
 }

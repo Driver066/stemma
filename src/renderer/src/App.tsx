@@ -16,7 +16,7 @@ import type { FormulaPanelHandle } from './components/FormulaPanel'
 import { plainText, symbolLatex } from '../../shared/formulas/calculate'
 import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
-import { evaluateAtCursor } from './formulas/insert'
+import { workOut } from './formulas/workOut'
 import { countsSignificantFigures, sigfigsChange } from '../../shared/chemistry/sigfigs'
 import { editDocument } from './editor/registry'
 import type { FileTreeHandle } from './components/FileTree'
@@ -556,15 +556,7 @@ export function App() {
         case 'evaluate-math': {
           const path = noteTarget()
           if (!path) break
-          editDocument(path, (state) => {
-            const evaluated = evaluateAtCursor(state, getSettings().valueScope)
-            if (!evaluated) setNotice(t('evaluate.notInMath'))
-            else {
-              const message = describeResult(evaluated.result)
-              if (message) setNotice(message)
-            }
-            return evaluated?.change ?? null
-          })
+          void workOut(path, (message) => setNotice(message || null), describeResult)
           break
         }
         case 'toggle-sigfigs': {
