@@ -576,7 +576,7 @@ def in_time(builder, value, request):
         return value
     time = builder.symbol("t")
     coordinates, value, _ = coordinates_of(builder, value, request)
-    paths = [sp.Function("q_%d" % index, real=True)(time) for index in range(len(coordinates))]
+    paths = [sp.Function("q_%d" % index, **({"real": True} if q.is_real else {}))(time) for index, (q, _, _) in enumerate(coordinates)]
     onto = {}
     for (q, velocity, acceleration), path in zip(coordinates, paths):
         onto[q] = path
@@ -593,9 +593,7 @@ def in_time(builder, value, request):
     value = value.subs(back).subs({path: q for (q, _, _), path in zip(coordinates, paths)})
     if any(value.has(path) for path in paths):
         raise Unsupported("derivative")
-    # The values the note gives the dots, as 7 for r', which the math before the derivative did not have.
-    given = {builder.build(name): builder.build(each) for name, each in request.get("timeValues", [])}
-    return value.subs(given, simultaneous=True) if given else value
+    return value
 
 def lagrange(builder, value, request):
     time = builder.symbol("t")
@@ -812,13 +810,22 @@ def handle(request):
     variables = [builder.build(each) for each in request.get("vars", [])]
     if request.get("coordinates") and op in ("simplify", "solve", "integrate"):
         builder.timed = lambda value: in_time(builder, value, request)
+        # The dots of a complex coordinate, as z of z z^*, are complex too.
+        for row in request["coordinates"]:
+            if row and row[0].get("name") in builder.complex:
+                builder.complex.update(each.get("name") for each in row)
+    # The values given the dots, put in once every derivative by t is taken: see in_time.
+    def built(node):
+        value = builder.build(node)
+        given = {builder.build(name): builder.build(each) for name, each in request.get("timeValues", [])}
+        return value.subs(given, simultaneous=True) if given and builder.timed is not None else value
     if op == "solve":
         equations = []
         for each in exprs:
             if each["kind"] == "equation":
-                equations.append(sp.Eq(worked(builder.build(each["left"])), worked(builder.build(each["right"]))))
+                equations.append(sp.Eq(worked(built(each["left"])), worked(built(each["right"]))))
             else:
-                equations.append(worked(builder.build(each)))
+                equations.append(worked(built(each)))
         found = sp.solve(equations, variables, dict=True)
         solutions = []
         for solution in found:
@@ -831,7 +838,7 @@ def handle(request):
         modulus = found[0][1]
         residues = ", ".join(str(r) for r, _ in found)
         return {"latex": builder.latex(variables[0]) + r" \equiv " + residues + r" \pmod{" + str(modulus) + "}"}
-    value = builder.build(exprs[0])
+    value = built(exprs[0])
     if op in MATRIX_OPS:
         return matrix_op(builder, worked(value), op)
     if op == "equal":
