@@ -690,9 +690,10 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       const lone = of.kind === 'symbol' ? (of.name as string) : null
       if (lone !== null && lone !== by && !indexes.has(lone) && !(by === TIME && own.includes(base(lone)))) alone ??= lone
     }
-    // The variables bound around a derivative: sum indexes, integration variables, those of limits and other derivatives.
-    // Not that of a value at a point, as r of \\left.\\frac{d}{dt}(r^2)\\right|_{r=2}: put in once the derivative is taken.
-    const binds = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
+    // The variables bound around a derivative: sum indexes, integration variables, those of limits.
+    // Not that of a value at a point, as r of \\left.\\frac{d}{dt}(r^2)\\right|_{r=2}, nor of a derivative around it, as r
+    // of \\frac{\\partial}{\\partial r}(\\frac{d}{dt}(r^2)): those are taken once the derivative by t is.
+    const binds = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue'].includes(node.kind) ? [node.index ?? node.by] : []
     const bound = binds.map((each) => (each as Tree | undefined)?.name).filter((name): name is string => typeof name === 'string' && name !== TIME)
     const inner = bound.length > 0 ? new Set([...indexes, ...bound]) : indexes
     const inTime = within || (node.kind === 'derivative' && (node.by as Tree).name === TIME && !node.partial)

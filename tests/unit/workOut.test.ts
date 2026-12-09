@@ -244,6 +244,8 @@ describe('working out with SymPy what numbers cannot', () => {
     // A value worked out for a dot wins over what it is defined as; t a dot is defined with is an unknown.
     expect.soft(await workOut('\\dot x =', ['a = 2', '\\dot r = a^2', 'a = 3', 'x = r^2'])).toBe(' 8 r')
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 4', ['\\dot r = \\frac{d}{dt}(3t^2)'])).toBe(' \\quad\\Rightarrow\\quad r = 1,\\quad t = \\frac{1}{3}')
+    // A derivative around one by t is taken after it.
+    expect.soft(await workOut('\\frac{\\partial}{\\partial r}\\left(\\frac{d}{dt}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.
     expect.soft(await workOut('\\dot x =', ['\\dot r = v', 'x = r\\dot r', '\\ddot r = a'])).toBe(' a r + v^{2}')
     expect.soft(await workOut('\\dot x =', ['a = 2', 'v = a^2', 'a = 3', '\\dot r = v u', 'x = r^2'])).toBe(' 8 r u')
