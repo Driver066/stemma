@@ -250,6 +250,11 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\sum_{k=1}^{3} y =', ['y = \\frac{d}{dk}(k^2)'])).toBe('error: unreadable')
     expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\frac{d}{dt}(t\\dot s)', '\\dot s = v', '\\ddot s = a'])).toBe(' 2 r \\dot{r}')
     expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{d}{dt}(r^2)\\right) =')).toBe(' 2 r \\ddot{r} + 2 \\dot{r}^{2}')
+    // A sum's index taking a symbol of what a dot is the derivative of; t left by a derivative is an unknown; a dot
+    // defined as one that moves another coordinate, so not put in, is one too.
+    expect.soft(await workOut('\\sum_{r=1}^{3} \\dot x =', ['x = r^2', 'r(t) \\ne 0'])).toBe('error: unreadable')
+    expect.soft(await workOut('\\dot x + a = 12 = a + 6', ['x = 3t^2'])).toBe(' \\quad\\Rightarrow\\quad a = 6,\\quad t = 1')
+    expect.soft(await workOut('\\dot x = 4r', ['x = r^2', '\\dot r = \\dot s', 's = q^2'])).toBe('failed: unknowns')
     // A derivative around one by t is taken after it.
     expect.soft(await workOut('\\frac{\\partial}{\\partial r}\\left(\\frac{d}{dt}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.

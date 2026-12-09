@@ -608,7 +608,8 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   const values = byCanonicalDots(given?.values)
   // `\\dot x` of a symbol defined is its derivative by t, but where it is bound, as by `\\frac{\\partial}{\\partial \\dot x}`;
   // `\\dot x = …` written is taken as it is written.
-  const dotted = (node: Tree): Tree => {
+  // Null where a sum's index would take a symbol of what is put in, as r of \\sum_{r=1}^{3} \\dot x after x = r^2.
+  const dotted = (node: Tree): Tree | null => {
     const derivatives = new Map<string, Tree>()
     for (const name of freeSymbols([node])) {
       const dots = dotsOf(name)
@@ -617,7 +618,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
         derivatives.set(name, { kind: 'derivative', of: definitions.get(dots.base) as Tree, by: symbolTree(TIME), order: dots.order })
       }
     }
-    return withValues(node, derivatives)
+    return capturedBySum(node, derivatives) ? null : withValues(node, derivatives)
   }
   // Spelled as the dots given are, when any are; else as written.
   // As they are sent when a derivative by t is taken, as \\ddot{r}_1 for \\ddot{r_1}.
@@ -628,7 +629,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     let done = from
     for (let round = 0; round < 6 && definitions.size > 0; round++) {
       const next = dotted(done)
-      if (capturedBySum(next, using)) return null
+      if (next === null || capturedBySum(next, using)) return null
       const after = withValues(next, using)
       if (JSON.stringify(after) === JSON.stringify(done)) break
       done = after
@@ -684,7 +685,8 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
           const velocity = dottedNames(coordinate)[0]
           const names = [velocity, dottedNames(velocity)[0]]
           const from = dotsOf(name)?.order ?? 0
-          for (const dot of names.slice(from, from + order)) if (dot && !definitions.has(dot) && !values.has(dot) && !brought.includes(dot)) brought.push(dot)
+          // Those given or defined too: what is put in for them is, once the derivatives are taken, and SymPy keeps those left.
+          for (const dot of names.slice(from, from + order)) if (dot && !brought.includes(dot)) brought.push(dot)
         }
         marked = { ...node, moving: own }
       }
@@ -890,11 +892,12 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     const work = timeWork(moving, trees, given)
     // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
     // With derivatives by t, those of their variables left too, as t of \\frac{d}{dt}(t^3 r): SymPy keeps those still there.
-    const bound = moving.length > 0 ? trees.flatMap(boundVariables) : []
+    // With any derivative, as t of \\dot x after x = 3t^2, which is left once it is taken.
+    const present = moving.length > 0 || trees.some((tree) => derivativeVariables(tree).length > 0)
+    const bound = present ? trees.flatMap(boundVariables) : []
     const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought, ...bound])].filter((name) => !held.includes(name))
     if (units(symbols)) return { error: 'units' }
-    // With derivatives by t, which symbols are left is known once they are taken: SymPy counts them.
-    const present = moving.length > 0
+    // With derivatives, which symbols are left is known once they are taken: SymPy counts them.
     if (symbols.length === 0 || (!present && symbols.length > equations.length)) return { error: 'noEquation' }
     return {
       op: 'solve',
