@@ -183,8 +183,10 @@ describe('working out with SymPy what numbers cannot', () => {
       '\\dot x = \\dot r\\cos\\theta - r\\dot\\theta\\sin\\theta, \\quad \\dot y = \\dot r\\sin\\theta + r\\dot\\theta\\cos\\theta, \\quad \\dot z = \\alpha\\dot r'
     const squared = 'v^{2} = \\dot{x}^{2} + \\dot{y}^{2} + \\dot{z}^{2} ='
     expect.soft(await workOut(squared, [coordinates, speeds])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
-    // Without the dots written, α changes with time too; with those of r and θ written, only they do.
-    expect.soft(await workOut(squared, [coordinates])).toContain('\\dot{\\alpha}')
+    // Without the dots written: coordinates, as r and θ, change with time, and α is a constant.
+    expect.soft(await workOut(squared, [coordinates])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
+    // α changes too when the note says so.
+    expect.soft(await workOut(squared, [coordinates, '\\alpha(t) \\ne 0'])).toContain('\\dot{\\alpha}')
     const kinetic = 'T = \\frac{1}{2} m (\\dot r^2 + r^2 \\dot\\theta^2)'
     expect.soft(await workOut(squared, [coordinates, kinetic])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
     // Worked out at a value of t, in an integral, or with a value given for the dotted symbol.

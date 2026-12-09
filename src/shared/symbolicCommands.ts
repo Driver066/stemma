@@ -585,8 +585,8 @@ interface Put {
  * symbol with a value being worked out there.
  *
  * A derivative by t holds fixed the symbols in it but those the note writes with a dot or as r(t), as in
- * A\\cos(\\omega t); of math without t, as r\\cos\\theta, where the note writes none of them so, every symbol
- * changes with time. A derivative of a symbol alone, as `\\frac{dy}{dx}`, that nothing defines is not taken: it would be 0.
+ * A\\cos(\\omega t); of math without t, as \\alpha r\\cos\\theta, coordinates change with time too (see
+ * `isCoordinate`), as r and θ, and the rest, as α, are constants. A derivative of a symbol alone, as `\\frac{dy}{dx}`, that nothing defines is not taken: it would be 0.
  */
 function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   const definitions = byCanonicalDots(given?.definitions)
@@ -624,10 +624,11 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       const symbols = freeSymbols([of]).filter((name) => name !== by)
       const base = (name: string): string => dotsOf(name)?.base ?? name
       if (by === TIME && !node.partial) {
-        // Every symbol changes with time in math without t, but where the note writes some with a dot: those do.
-        const bases = symbols.map(base)
-        const every = !hasSymbol(of, TIME) && of.kind !== 'symbol' && !bases.some((name) => given?.moving?.has(name))
-        for (const name of bases) if ((every || given?.moving?.has(name)) && !moving.includes(name)) moving.push(name)
+        // What the note writes with a dot or as r(t) changes with time; in math without t, coordinates do too.
+        const coordinates = !hasSymbol(of, TIME) && of.kind !== 'symbol'
+        for (const name of symbols.map(base)) {
+          if ((given?.moving?.has(name) || (coordinates && isCoordinate(name))) && !moving.includes(name)) moving.push(name)
+        }
       }
       if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
     }
@@ -655,6 +656,14 @@ function canonicalDots(tree: Tree): Tree {
 /** What a map gives symbols, its dotted symbols spelled one way and its trees too. */
 function byCanonicalDots(map: ReadonlyMap<string, Tree> | undefined): Map<string, Tree> {
   return new Map([...(map ?? [])].map(([name, tree]) => [canonicalDot(name), canonicalDots(tree)]))
+}
+
+/** Letters coordinates are written with, as textbooks do: x, y, z, r, ρ, θ, φ, s, q, with a subscript too, as x_1. */
+const COORDINATES = new Set(['x', 'y', 'z', 'r', '\\rho', '\\theta', '\\vartheta', '\\phi', '\\varphi', 's', 'q'])
+
+/** Whether a symbol is written as a coordinate is: see COORDINATES. */
+function isCoordinate(name: string): boolean {
+  return COORDINATES.has(name.split(' _ ')[0])
 }
 
 /** Whether tree has the symbol in it anywhere, where something binds it too, as t of `\\frac{d}{dt}(\\cos t)`. */

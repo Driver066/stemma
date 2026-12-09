@@ -123,14 +123,10 @@ $\dot s =$
 
 $\ddot s =$
 
-Coordinates with nothing about time in them: each of their symbols changes with time, unless the note writes the dots of some, as here in $T$; then only those do.
+Coordinates with nothing about time in them: the letters coordinates are written with, as $r$ and $\theta$, change with time, and the others, as $\alpha$, are constants. Write $\alpha(t)$ or $\dot\alpha$ somewhere to have $\alpha$ change too.
 
 $$
 x = r\cos\theta, \quad y = r\sin\theta, \quad z = \alpha r
-$$
-
-$$
-T = \frac{1}{2} m (\dot r^2 + r^2\dot\theta^2)
 $$
 
 $\dot x =$

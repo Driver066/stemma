@@ -277,7 +277,7 @@ test('works out a sum to infinity and a function defined above', async () => {
 
 test('puts in what symbols are defined as, with their derivatives by time', async () => {
   // Edison's: the speed in cylindrical coordinates, the coordinates defined above.
-  const above = 'Coordinates:\n\n$$\nx = r\\cos\\theta, \\quad y = r\\sin\\theta, \\quad z = \\alpha r\n$$\n\n$$\nT = \\frac{1}{2} m (\\dot r^2 + r^2\\dot\\theta^2)\n$$\n\n'
+  const above = 'Coordinates:\n\n$$\nx = r\\cos\\theta, \\quad y = r\\sin\\theta, \\quad z = \\alpha r\n$$\n\n'
   await openNote(`${above}$$\nv^{2} = \\dot{x}^{2} + \\dot{y}^{2} + \\dot{z}^{2} =\n$$`)
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('End')
