@@ -623,31 +623,35 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   put = derivativesAt(withValues(put, unmarked), unmarked)
   const moving: string[] = []
   let alone: string | null = null
-  const visit = (node: Tree, indexes: ReadonlySet<string>): void => {
+  // Each derivative by t is marked with the symbols that change with time in it, sent with it: see `in_time`.
+  const mark = (node: Tree, indexes: ReadonlySet<string>): Tree => {
+    let marked = node
     if (node.kind === 'derivative') {
       const of = node.of as Tree
       const by = (node.by as Tree).name
       // Not a variable bound around it, as k of \\sum_k \\frac{d}{dt}(k^2) or r of \\int … dr, which is no coordinate.
       const symbols = freeSymbols([of]).filter((name) => name !== by && !indexes.has(name))
       const base = (name: string): string => dotsOf(name)?.base ?? name
+      const own: string[] = []
       if (by === TIME && !node.partial) {
         // What the note writes with a dot or as r(t) changes with time; in math without t, coordinates do too.
         const coordinates = !hasSymbol(of, TIME) && of.kind !== 'symbol'
         for (const name of symbols.map(base)) {
-          if ((given?.moving?.has(name) || (coordinates && isCoordinate(name))) && !moving.includes(name)) moving.push(name)
+          if ((given?.moving?.has(name) || (coordinates && isCoordinate(name))) && !own.includes(name)) own.push(name)
         }
+        for (const name of own) if (!moving.includes(name)) moving.push(name)
+        marked = { ...node, moving: own }
       }
-      if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
+      const lone = of.kind === 'symbol' ? (of.name as string) : null
+      if (lone !== null && lone !== by && !indexes.has(lone) && !(by === TIME && own.includes(base(lone)))) alone ??= lone
     }
     // The variables bound around a derivative: sum indexes, integration variables, those of limits and other derivatives.
-    const binds = node.kind === 'integral' ? (node.over as Tree[] | undefined) ?? [] : ['sum', 'limit', 'residue', 'at', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
-    const bound = binds
-      .map((each) => (each as Tree | undefined)?.name)
-      .filter((name): name is string => typeof name === 'string' && name !== TIME)
+    const binds = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue', 'at', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
+    const bound = binds.map((each) => (each as Tree | undefined)?.name).filter((name): name is string => typeof name === 'string' && name !== TIME)
     const inner = bound.length > 0 ? new Set([...indexes, ...bound]) : indexes
-    for (const child of children(node)) visit(child, inner)
+    return mapTrees(marked, (child) => mark(child, inner))
   }
-  visit(put, new Set())
+  put = mark(put, new Set())
   if (alone !== null) return { error: 'undefinedDerivative', near: symbolLatex(alone) }
   const held = [...marked].filter((name) => moving.includes(name))
   put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
@@ -706,7 +710,9 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
         if (JSON.stringify(next) === JSON.stringify(defined)) break
         defined = next
       }
-      const value = defined ? withValues(defined, values) : values.get(name)
+      // Through what putGiven does too, as for \\dot s of s = t^2 in what \\dot r is defined as.
+      const through = defined ? putGiven(defined, given) : undefined
+      const value = through && !('error' in through) ? through.tree : values.get(name)
       return value ? [[each, value]] : []
     })
   )

@@ -204,7 +204,7 @@ class Builder:
             if self.timed is not None and by["kind"] == "symbol" and by["name"] == "t":
                 # Taken now, before it is put in an integral or worked out at a value of t; a partial one
                 # holds the coordinates fixed, before a derivative around it moves them.
-                return made.doit() if node.get("partial") else self.timed(made)
+                return made.doit() if node.get("partial") else self.timed(made, node.get("moving"))
             return made
         if kind == "integral":
             integrand = self.build(node["integrand"])
@@ -568,15 +568,21 @@ def coordinates_of(builder, value, request):
     wanted = request.get("wanted") or len(found)
     return found, value.subs(spellings, simultaneous=True), max(1, min(wanted, len(found)))
 
-def in_time(builder, value, request):
+def in_time(builder, value, request, names=None):
     """
     A derivative by t taken, the symbols of the coordinates changing with time: the derivative of
-    r cos(theta) is r' cos(theta) - r sin(theta) theta', written with dots.
+    r cos(theta) is r' cos(theta) - r sin(theta) theta', written with dots. Only the coordinates named
+    with the derivative change, when it names them: a variable bound around it does not.
     """
     if isinstance(value, sp.MatrixBase) or isinstance(getattr(value, "expr", None), sp.MatrixBase):
         return value
+    rows = request.get("coordinates", [])
+    if names is not None:
+        rows = [row for row in rows if row and row[0].get("name") in names]
+    if not rows:
+        return value
     time = builder.symbol("t")
-    coordinates, value, _ = coordinates_of(builder, value, request)
+    coordinates, value, _ = coordinates_of(builder, value, dict(request, coordinates=rows))
     paths = [sp.Function("q_%d" % index, **({"real": True} if q.is_real else {}))(time) for index, (q, _, _) in enumerate(coordinates)]
     onto = {}
     for (q, velocity, acceleration), path in zip(coordinates, paths):
@@ -810,7 +816,7 @@ def handle(request):
     exprs = request.get("exprs", [])
     variables = [builder.build(each) for each in request.get("vars", [])]
     if request.get("coordinates") and op in ("simplify", "solve", "integrate"):
-        builder.timed = lambda value: in_time(builder, value, request)
+        builder.timed = lambda value, names: in_time(builder, value, request, names)
         # The dots of a complex coordinate, as z of z z^*, are complex too.
         for row in request["coordinates"]:
             if row and row[0].get("name") in builder.complex:
