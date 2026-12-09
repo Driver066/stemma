@@ -536,7 +536,14 @@ export function symbolDefinitions(
         if (!depends || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
         // Kept as written, as x^2 of y = x^2 after x = r^2, for \\frac{dy}{dx}: putGiven puts in what x is where it may.
         // Not when it comes back to the symbol, as y = 3x after x = 2y.
-        const defined = withValues(tree, new Map([...found].filter(([each]) => !valued?.has(each) && dotsOf(each) === null)))
+        // Followed all the way, as z = x + 1 after x = y + 1, y = z + 1.
+        const others = new Map([...found].filter(([each]) => !valued?.has(each) && dotsOf(each) === null))
+        let defined = tree
+        for (let round = 0; round <= others.size; round++) {
+          const next = withValues(defined, others)
+          if (JSON.stringify(next) === JSON.stringify(defined)) break
+          defined = next
+        }
         if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, tree)
       } catch (error) {
         if (!(error instanceof ParseError)) throw error
@@ -654,14 +661,18 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   // a unit or an uncertainty, which is refused (see `units`).
   const inside = new Map([...definitions].filter(([name]) => !waiting.has(name) && !given?.numbersOnly.has(name)))
   let insideFailed = false
-  const throughTime = (node: Tree): Tree => {
-    const mapped = mapTrees(node, throughTime)
+  // Not a symbol bound around it, as k of \\sum_k \\frac{d}{dt}(k^2) after k = t^2.
+  const throughTime = (node: Tree, bound: ReadonlySet<string>): Tree => {
+    const own = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : node.kind in BINDING ? [node[BINDING[node.kind]] as Tree | undefined] : []
+    const names = own.flatMap((each) => (each ? freeSymbols([each]) : []))
+    const inner = names.length > 0 ? new Set([...bound, ...names]) : bound
+    const mapped = mapTrees(node, (child, key) => throughTime(child, boundWithin(node.kind).includes(key) ? inner : bound))
     if (mapped.kind !== 'derivative' || (mapped.by as Tree).name !== TIME || mapped.partial) return mapped
-    const of = expand(mapped.of as Tree, inside)
+    const of = expand(mapped.of as Tree, new Map([...inside].filter(([name]) => !bound.has(name))))
     if (of === null) insideFailed = true
     return of === null ? mapped : { ...mapped, of }
   }
-  if (inside.size > 0 && valued.size > 0) put = throughTime(put)
+  if (inside.size > 0 && valued.size > 0) put = throughTime(put, new Set())
   if (insideFailed) return { error: 'unreadable' }
   // A symbol written with a dot and given a value, as r with \\dot r = 7 and r = 2, keeps its value until the
   // derivatives by t are taken: see `held`.
@@ -724,6 +735,9 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
   return { tree: put, moving, held, brought }
 }
+
+/** The part of a node that names the variable it binds, but an integral's: see `boundWithin`. */
+const BINDING: Record<string, string> = { sum: 'index', limit: 'by', residue: 'by', at: 'by', derivative: 'by' }
 
 /** Whether tree takes a derivative by t, as \\frac{d}{dt}(\\ddot r). */
 function timeTaken(tree: Tree): boolean {
