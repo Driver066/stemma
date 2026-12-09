@@ -806,11 +806,18 @@ function hasTime(tree: Tree): boolean {
  * What the coordinates are sent as, for Work Out Result: see `timeCoordinates`; with the values the note gives
  * their dots, or what it defines them as, as 7 for \\dot r, put in once the derivatives are taken.
  */
-function timeWork(moving: readonly string[], trees: readonly Tree[], given: Given | undefined): { plan: Pick<Plan, 'coordinates'>; symbols: string[] } {
+function timeWork(
+  moving: readonly string[],
+  trees: readonly Tree[],
+  given: Given | undefined
+): { plan: Pick<Plan, 'coordinates'>; symbols: string[]; units?: boolean } {
   if (moving.length === 0) return { plan: {}, symbols: [] }
   const all = timeCoordinates(moving, trees)
   const values = byCanonicalDots(given?.values)
   const definitions = byCanonicalDots(given?.definitions)
+  // A dot whose value has a unit or an uncertainty, as \\dot r = a^2 after a = 2 m: SymPy does not take it.
+  const numbersOnly = new Set([...(given?.numbersOnly ?? [])].map(canonicalDot))
+  const units = all.some((row) => row.some((each) => numbersOnly.has(each.name as string)))
   const put = all.flatMap((row) =>
     row.flatMap((each) => {
       const name = each.name as string
@@ -837,6 +844,7 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
     })
   )
   return {
+    ...(units ? { units } : {}),
     plan: { coordinates: () => ({ all, wanted: 0, ...(put.length > 0 ? { values: put } : {}) }) },
     // The symbols put in, for their assumptions and as unknowns, as w of \\dot z = w; t of \\frac{d}{dt}(3t^2) too.
     symbols: [...new Set(put.flatMap(([, value]) => allSymbols(value)))]
@@ -905,6 +913,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
     // With those what the dots a derivative brings are defined as bring, as v of \\dot r = v.
     const work = timeWork(moving, trees, given)
+    if (work.units) return { error: 'units' }
     // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
     // With derivatives by t, those of their variables left too, as t of \\frac{d}{dt}(t^3 r): SymPy keeps those still there.
     // With any derivative, as t of \\dot x after x = 3t^2, which is left once it is taken.
@@ -946,6 +955,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   const { tree, moving, held } = withGiven
   const symbols = freeSymbols([tree]).filter((name) => !held.includes(name))
   const work = timeWork(moving, [tree], given)
+  if (work.units) return { error: 'units' }
   const written = [...new Set([...read.symbols, ...symbols, ...allSymbols(tree), ...work.symbols])]
   if (units(symbols)) return { error: 'units' }
   const trailingEquals = /\s*=\s*$/.exec(before)

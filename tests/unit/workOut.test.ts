@@ -260,6 +260,8 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\frac{dy}{dx} =', ['x = r^2', 'y = x^2'])).toBe(' 2 x')
     expect.soft(await workOut('\\dot x =', ['t = 2', 'r = t^2', 'x = r^2'])).toBe(' 32')
     expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\sum_{k=1}^{3} v', 'v = k'])).toBe(' 2 r \\dot{r}')
+    // A dot whose value has a unit.
+    expect.soft(await workOut('\\dot x =', ['a = 2\\,\\mathrm{m}', '\\dot r = a^2', 'a = 3', 'x = r^2'])).toBe('error: units')
     // A derivative around one by t is taken after it.
     expect.soft(await workOut('\\frac{\\partial}{\\partial r}\\left(\\frac{d}{dt}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.
