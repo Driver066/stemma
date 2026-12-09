@@ -567,7 +567,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     if (node.kind === 'symbol' && typeof node.name === 'string') {
       const dots = dotsOf(node.name)
       // `\\dot x = …` written is taken as it is written, before the derivative of x.
-      return dots && !definitions.has(node.name) && definitions.has(dots.base) ? { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order } : node
+      return dots && !definitions.has(node.name) && !values.has(node.name) && definitions.has(dots.base) ? { kind: 'derivative', of: symbolTree(dots.base), by: symbolTree(TIME), order: dots.order } : node
     }
     return mapTrees(node, dotted)
   }
@@ -703,6 +703,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   // An integral, worked out numerically when it has no closed form; with no bounds, + C. One with no bounds in
   // a larger expression, as `2\int x\,dx`, is not worked out: its constant would be lost.
+  const timed = moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, [tree]), wanted: 0 }) } : {}
   if (tree.kind === 'integral') {
     const constant = tree.lower === undefined
     return {
@@ -712,6 +713,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       symbols,
       written,
       vars: () => [],
+      ...timed,
       write: (answer) => {
         if (answer.approx) return put(answer.latex ?? '', true)
         if (approxWritten && answer.number) return put(complexLatex(answer.number), true)
@@ -727,7 +729,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     symbols,
     written,
     vars: () => [],
-    ...(moving.length > 0 ? { coordinates: () => ({ all: timeCoordinates(moving, [tree]), wanted: 0 }) } : {}),
+    ...timed,
     write: (answer) => {
       const number = answer.number
       if (number && (approxWritten || answer.decimals || answer.closed === false)) return put(complexLatex(number), !answer.decimals)

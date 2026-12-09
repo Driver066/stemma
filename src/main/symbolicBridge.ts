@@ -83,6 +83,8 @@ class Builder:
         self.keys = set()
         # Whether a number with decimals was written: the answer is given in decimals then.
         self.decimals = False
+        # What takes a derivative by t, as it is built, with the symbols that change with time: see in_time.
+        self.timed = None
 
     def symbol(self, name):
         if name not in self.symbols:
@@ -197,7 +199,12 @@ class Builder:
         if kind == "factorial":
             return sp.factorial(self.build(node["operand"]))
         if kind == "derivative":
-            return sp.Derivative(self.build(node["of"]), (self.build(node["by"]), node["order"]))
+            made = sp.Derivative(self.build(node["of"]), (self.build(node["by"]), node["order"]))
+            by = node["by"]
+            if self.timed is not None and not node.get("partial") and by["kind"] == "symbol" and by["name"] == "t":
+                # Taken now, before it is put in an integral or worked out at a value of t.
+                return self.timed(made)
+            return made
         if kind == "integral":
             integrand = self.build(node["integrand"])
             over = [self.build(each) for each in node["over"]]
@@ -562,10 +569,10 @@ def coordinates_of(builder, value, request):
 
 def in_time(builder, value, request):
     """
-    Value with the derivatives by t in it taken, the symbols of the coordinates changing with time: the
-    derivative of r cos(theta) is r' cos(theta) - r sin(theta) theta', written with dots.
+    A derivative by t taken, the symbols of the coordinates changing with time: the derivative of
+    r cos(theta) is r' cos(theta) - r sin(theta) theta', written with dots.
     """
-    if not request.get("coordinates") or isinstance(value, sp.MatrixBase):
+    if isinstance(value, sp.MatrixBase) or isinstance(getattr(value, "expr", None), sp.MatrixBase):
         return value
     time = builder.symbol("t")
     coordinates, value, _ = coordinates_of(builder, value, request)
@@ -576,12 +583,14 @@ def in_time(builder, value, request):
         onto[velocity] = path.diff(time)
         onto[acceleration] = path.diff(time, 2)
     value = value.subs(onto, simultaneous=True).doit()
+    # A third derivative has no dots to write it with.
+    if any(each.expr in paths and each.derivative_count > 2 for each in value.atoms(sp.Derivative)):
+        raise Unsupported("derivative")
     back = {}
     for (q, velocity, acceleration), path in zip(coordinates, paths):
         back[path.diff(time, 2)] = acceleration
         back[path.diff(time)] = velocity
     value = value.subs(back).subs({path: q for (q, _, _), path in zip(coordinates, paths)})
-    # A third derivative has no dots to write it with.
     if any(value.has(path) for path in paths):
         raise Unsupported("derivative")
     return value
@@ -799,14 +808,15 @@ def handle(request):
     op = request["op"]
     exprs = request.get("exprs", [])
     variables = [builder.build(each) for each in request.get("vars", [])]
+    if request.get("coordinates") and op in ("simplify", "solve", "integrate"):
+        builder.timed = lambda value: in_time(builder, value, request)
     if op == "solve":
         equations = []
         for each in exprs:
             if each["kind"] == "equation":
-                left, right = (worked(in_time(builder, builder.build(each[side]), request)) for side in ("left", "right"))
-                equations.append(sp.Eq(left, right))
+                equations.append(sp.Eq(worked(builder.build(each["left"])), worked(builder.build(each["right"]))))
             else:
-                equations.append(worked(in_time(builder, builder.build(each), request)))
+                equations.append(worked(builder.build(each)))
         found = sp.solve(equations, variables, dict=True)
         solutions = []
         for solution in found:
@@ -857,8 +867,6 @@ def handle(request):
             return plot_point(builder, request, exprs, variables[0])
         except Slow:
             raise Unsupported("slow")
-    if op == "simplify":
-        value = in_time(builder, value, request)
     value = worked(value)
     if op == "series":
         if isinstance(value, sp.MatrixBase):

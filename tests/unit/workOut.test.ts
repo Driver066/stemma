@@ -180,6 +180,12 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut(squared, [coordinates])).toContain('\\dot{\\alpha}')
     const kinetic = 'T = \\frac{1}{2} m (\\dot r^2 + r^2 \\dot\\theta^2)'
     expect.soft(await workOut(squared, [coordinates, kinetic])).toBe(' \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}')
+    // Worked out at a value of t, in an integral, or with a value given for the dotted symbol.
+    expect.soft(await workOut('\\dot x =', ['x = r^2', 'r(t) \\ne 0', 't = 2'])).toBe(' 2 r \\dot{r}')
+    expect.soft(await workOut('\\int_0^1 \\dot x\\,dz =', ['x = r^2', 'r(t) \\ne 0'])).toBe(' 2 r \\dot{r}')
+    expect.soft(await workOut('\\dot x + y =', ['x = 3t^2', '\\dot x = 7'])).toBe(' y + 7')
+    // A third derivative has no dots to write it with.
+    expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
     expect.soft(await workOut('\\sum_{k=1}^{3} y =', ['y = k'])).toBe('error: unreadable')
   }, 60_000)
