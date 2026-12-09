@@ -1050,6 +1050,18 @@ export function withValues(tree: Tree, values: ReadonlyMap<string, Tree>): Tree 
  * Whether putting in `values` would put a symbol where a sum binds it as its index, as k of `y = k` in
  * `\\sum_{k=1}^{n} y`: the sum's k is another than the k y stands for.
  */
+/** The variables of the derivatives in tree, as k of \\frac{d}{dk}(k^2). */
+function derivativeBys(tree: Tree | undefined): string[] {
+  if (!tree) return []
+  const by = tree.kind === 'derivative' && isTree(tree.by) && typeof tree.by.name === 'string' ? [tree.by.name] : []
+  const inner: string[] = []
+  mapTrees(tree, (child) => {
+    inner.push(...derivativeBys(child))
+    return child
+  })
+  return [...by, ...inner]
+}
+
 export function capturedBySum(tree: Tree, values: ReadonlyMap<string, Tree>): boolean {
   let captured = false
   const walk =
@@ -1057,7 +1069,9 @@ export function capturedBySum(tree: Tree, values: ReadonlyMap<string, Tree>): bo
     (node: Tree, bound: ReadonlySet<string>): Tree => {
       if (node.kind === 'symbol' && typeof node.name === 'string') {
         const value = values.get(node.name)
-        if (value && !bound.has(node.name) && freeSymbols([value]).some((name) => indexes.has(name) && bound.has(name))) captured = true
+        // The variable of a derivative in it too, as k of \\frac{d}{dk}(k^2), which is left in what it works out to.
+        const names = value ? [...freeSymbols([value]), ...derivativeBys(value)] : []
+        if (value && !bound.has(node.name) && names.some((name) => indexes.has(name) && bound.has(name))) captured = true
         return node
       }
       return mapScoped(node, bound, walk(node.kind === 'sum' ? new Set([...indexes, ...ownBound(node)]) : indexes))

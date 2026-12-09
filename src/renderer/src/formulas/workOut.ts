@@ -54,7 +54,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
       names = matrixNames(texts, true)
       functions = definedFunctions(texts, true)
       // A symbol with a value worked out keeps it in what others are defined as, as numbers do.
-      definitions = symbolDefinitions(texts, true, functions, new Set(givenBy(numeric.known).values.keys()))
+      definitions = symbolDefinitions(texts, true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
       moving = timeDependent([...texts, target.whole])
     }
     return null

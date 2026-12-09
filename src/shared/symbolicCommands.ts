@@ -640,7 +640,8 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   // as of x = r\\dot r, until it is taken: see `held`. Elsewhere it is put in.
   const waiting = new Set([...definitions.keys()].filter((name) => dotsOf(name) !== null && movingBase(name)))
   // A symbol the note has worked out a value of, as x of r = 2, x = r^2, keeps it, as the numbers do: but its dots.
-  const valued = new Set([...definitions.keys()].filter((name) => values.has(name)))
+  // So does one whose value has a unit or an uncertainty, as x of r = 2 m, x = r^2: SymPy does not take it.
+  const valued = new Set([...definitions.keys()].filter((name) => values.has(name) || given?.numbersOnly.has(name)))
   const first = expand(put, new Map([...definitions].filter(([name]) => !waiting.has(name) && !valued.has(name))))
   if (first === null) return { error: 'unreadable' }
   const kept = new Set(inTimeDerivatives(first).filter((name) => waiting.has(name)))
@@ -670,7 +671,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       const own: string[] = []
       if (by === TIME && !node.partial) {
         // What the note writes with a dot or as r(t) changes with time; in math without t, coordinates do too.
-        const coordinates = !hasSymbol(of, TIME) && of.kind !== 'symbol'
+        const coordinates = !hasTime(of) && of.kind !== 'symbol'
         for (const name of symbols.map(base)) {
           if ((given?.moving?.has(name) || (coordinates && isCoordinate(name))) && !own.includes(name)) own.push(name)
         }
@@ -775,9 +776,14 @@ function isCoordinate(name: string): boolean {
   return COORDINATES.has(name.split(' _ ')[0])
 }
 
-/** Whether tree has the symbol in it anywhere, where something binds it too, as t of `\\frac{d}{dt}(\\cos t)`. */
-function hasSymbol(tree: Tree, name: string): boolean {
-  return (tree.kind === 'symbol' && tree.name === name) || children(tree).some((child) => hasSymbol(child, name))
+/**
+ * Whether tree has t in it, where something binds it too, as of `\\int_0^1 \\cos t\\,dt`: but as what a derivative
+ * is by, as of `\\frac{d}{dt}(r^2)`, which says nothing of what changes with time.
+ */
+function hasTime(tree: Tree): boolean {
+  if (tree.kind === 'symbol') return tree.name === TIME
+  if (tree.kind === 'derivative') return hasTime(tree.of as Tree)
+  return children(tree).some(hasTime)
 }
 
 /** The coordinates the symbols that change with time are sent as: each with its dot, two dots, and the other spellings of its dot in trees. */
@@ -796,7 +802,8 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
       let defined = definitions.get(name)
       // What it is defined as may use what is defined after it, as v = u^2 after \\dot r = v.
       // Not those with a value worked out, as v of v = a^2 when a = 2: putGiven puts their values in.
-      const expanding = new Map([...definitions].filter(([other]) => !values.has(other)))
+      // Nor dots, as \\dot s in \\dot r = \\frac{d}{dt}(t\\dot s): putGiven keeps them for the derivatives by t.
+      const expanding = new Map([...definitions].filter(([other]) => !values.has(other) && !given?.numbersOnly.has(other) && dotsOf(other) === null))
       for (let round = 0; defined && round < 6; round++) {
         const next = withValues(defined, expanding)
         if (JSON.stringify(next) === JSON.stringify(defined)) break

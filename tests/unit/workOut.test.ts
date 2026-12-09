@@ -139,7 +139,7 @@ describe('working out with SymPy what numbers cannot', () => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
     const given = givenBy(quantitiesIn([...earlier, before]))
-    const definitions = symbolDefinitions([...earlier, before], true, functions, new Set(given.values.keys()))
+    const definitions = symbolDefinitions([...earlier, before], true, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
@@ -244,6 +244,12 @@ describe('working out with SymPy what numbers cannot', () => {
     // A value worked out for a dot wins over what it is defined as; t a dot is defined with is an unknown.
     expect.soft(await workOut('\\dot x =', ['a = 2', '\\dot r = a^2', 'a = 3', 'x = r^2'])).toBe(' 8 r')
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 4', ['\\dot r = \\frac{d}{dt}(3t^2)'])).toBe(' \\quad\\Rightarrow\\quad r = 1,\\quad t = \\frac{1}{3}')
+    // Units and uncertainties kept in what a symbol is defined as; a sum's index in a derivative put in; a dot in a dot's
+    // definition kept as it is; a derivative by t inside another moves coordinates too.
+    expect.soft(await workOut('x + z =', ['r = 2\\,\\mathrm{m}', 'x = r^2', 'r = 3'])).toBe('error: units')
+    expect.soft(await workOut('\\sum_{k=1}^{3} y =', ['y = \\frac{d}{dk}(k^2)'])).toBe('error: unreadable')
+    expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\frac{d}{dt}(t\\dot s)', '\\dot s = v', '\\ddot s = a'])).toBe(' 2 r \\dot{r}')
+    expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{d}{dt}(r^2)\\right) =')).toBe(' 2 r \\ddot{r} + 2 \\dot{r}^{2}')
     // A derivative around one by t is taken after it.
     expect.soft(await workOut('\\frac{\\partial}{\\partial r}\\left(\\frac{d}{dt}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.
