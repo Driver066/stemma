@@ -814,13 +814,13 @@ def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
     exprs = request.get("exprs", [])
-    variables = [builder.build(each) for each in request.get("vars", [])]
     if request.get("coordinates") and op in ("simplify", "solve", "integrate"):
         builder.timed = lambda value, names: in_time(builder, value, request, names)
-        # The dots of a complex coordinate, as z of z z^*, are complex too.
+        # The dots of a complex coordinate, as z of z z^*, are complex too: before any is built, as an unknown.
         for row in request["coordinates"]:
             if row and row[0].get("name") in builder.complex:
                 builder.complex.update(each.get("name") for each in row)
+    variables = [builder.build(each) for each in request.get("vars", [])]
     # The values given the dots, put in once every derivative by t is taken: see in_time.
     def built(node):
         value = builder.build(node)

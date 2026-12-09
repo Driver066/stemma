@@ -524,7 +524,9 @@ export function symbolDefinitions(
         if (statement.sides.length > 2 && numberAtEnd(statement.sides.at(-1)?.text ?? '')) continue
         const tree = right.sides[0]
         const symbols = freeSymbols([tree])
-        if (symbols.length === 0 || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
+        // A derivative depends on its variable too, as t of `v = \\frac{d}{dt}(3t^2)`.
+        const depends = symbols.length > 0 || derivativeVariables(tree).length > 0
+        if (!depends || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
         const defined = withValues(tree, found)
         if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, defined)
       } catch (error) {
@@ -618,7 +620,9 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   }
   // A symbol written with a dot and given a value, as r with \\dot r = 7 and r = 2, keeps its value until the
   // derivatives by t are taken: see `held`.
-  const marked = new Set([...(given?.moving ?? [])].filter((name) => values.has(name)))
+  // The dots of such a symbol written with their values, as \\dot r = 7 in x = r\\dot r, are kept too.
+  const movingBase = (name: string): boolean => given?.moving?.has(dotsOf(name)?.base ?? name) ?? false
+  const marked = new Set([...values.keys()].filter(movingBase))
   const unmarked = new Map([...values].filter(([name]) => !marked.has(name)))
   put = derivativesAt(withValues(put, unmarked), unmarked)
   const moving: string[] = []
@@ -647,14 +651,15 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       if (lone !== null && lone !== by && !indexes.has(lone) && !(by === TIME && own.includes(base(lone)))) alone ??= lone
     }
     // The variables bound around a derivative: sum indexes, integration variables, those of limits and other derivatives.
-    const binds = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue', 'at', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
+    // Not that of a value at a point, as r of \\left.\\frac{d}{dt}(r^2)\\right|_{r=2}: put in once the derivative is taken.
+    const binds = node.kind === 'integral' ? ((node.over as Tree[] | undefined) ?? []) : ['sum', 'limit', 'residue', 'derivative'].includes(node.kind) ? [node.index ?? node.by] : []
     const bound = binds.map((each) => (each as Tree | undefined)?.name).filter((name): name is string => typeof name === 'string' && name !== TIME)
     const inner = bound.length > 0 ? new Set([...indexes, ...bound]) : indexes
     return mapTrees(marked, (child) => mark(child, inner))
   }
   put = mark(put, new Set())
   if (alone !== null) return { error: 'undefinedDerivative', near: symbolLatex(alone) }
-  const held = [...marked].filter((name) => moving.includes(name))
+  const held = [...marked].filter((name) => moving.includes(dotsOf(name)?.base ?? name))
   put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
   return { tree: put, moving, held }
 }
@@ -668,6 +673,12 @@ function movesInTime(tree: Tree): boolean {
 function innerVariables(tree: Tree): string[] {
   const own = tree.kind === 'derivative' ? [(tree.by as Tree).name].filter((name): name is string => typeof name === 'string' && name !== TIME) : []
   return [...own, ...children(tree).flatMap(innerVariables)]
+}
+
+/** The variables of the derivatives in tree, t too, as t of \\frac{d}{dt}(3t^2). */
+function derivativeVariables(tree: Tree): string[] {
+  const own = tree.kind === 'derivative' ? [(tree.by as Tree).name].filter((name): name is string => typeof name === 'string') : []
+  return [...own, ...children(tree).flatMap(derivativeVariables)]
 }
 
 /** A dotted symbol spelled one way, as `\\dot{A}_1` for `\\dot{A_1}` too: as the dots of its coordinate are sent. */

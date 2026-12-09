@@ -224,6 +224,10 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.
     expect.soft(await workOut('\\sum_{k=1}^{3} y =', ['y = k'])).toBe('error: unreadable')
+    // A definition by a derivative; a value at a point put in once the derivative is taken; dots with values in a definition.
+    expect.soft(await workOut('v + 1 =', ['v = \\frac{d}{dt}(3t^2)'])).toBe(' 6 t + 1')
+    expect.soft(await workOut('\\left.\\frac{d}{dt}(r^2)\\right|_{r=2} =', ['r(t) \\ne 0'])).toBe(' 4 \\dot{r}')
+    expect.soft(await workOut('\\dot x =', ['x = r\\dot r', 'r = 2', '\\dot r = 7', '\\ddot r = 3'])).toBe(' 55')
   }, 60_000)
 
   it('keeps a complex coordinate complex when it changes with time', async () => {
@@ -232,6 +236,11 @@ describe('working out with SymPy what numbers cannot', () => {
     const coordinates = plan.coordinates?.([])
     const answer = await symbolic({ op: plan.op, exprs: plan.exprs, vars: [], complex: ['z'], coordinates: coordinates?.all }, settings)
     expect(answer.ok && answer.latex).toBe('z \\overline{\\dot{z}} + \\dot{z} \\overline{z}')
+    // The dot of a complex coordinate solved for is complex too, as \\dot z = i of z = 0.
+    const solve = planSymbolic('evaluate', '\\frac{d}{dt}(z^2) = i\\dot z + 1 = 2z', '', undefined, { ...givenBy(quantitiesIn([])), moving: new Set(['z']) })
+    if ('error' in solve) throw new Error(solve.error)
+    const solved = await symbolic({ op: solve.op, exprs: solve.exprs, vars: solve.vars([]), complex: ['z'], coordinates: solve.coordinates?.([]).all }, settings)
+    expect(solved.ok && solved.solutions).toContainEqual([['z', '0'], ['\\dot{z}', 'i']])
     // What a dot is defined as is among the symbols written, for its assumptions.
     const earlier = ['x = z z^*', '\\dot z = w']
     const given = { ...givenBy(quantitiesIn(earlier)), definitions: symbolDefinitions(earlier), moving: timeDependent(earlier) }
