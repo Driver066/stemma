@@ -723,6 +723,9 @@ export const plotPreview: Extension = [
     },
     '.cm-plot-reset': { position: 'absolute', top: '6px', right: '6px' },
     '.cm-plot-actions': { position: 'absolute', top: '6px', right: '40px', display: 'flex', gap: '6px', opacity: '0', transition: 'opacity 120ms' },
+    // Under the lines being edited the picture sits in a padded box: the reset button moves in with the picture,
+    // and the buttons beside it with it, so the two stay on one line.
+    '.cm-plot-preview > .cm-plot-actions': { top: '12px', right: '46px' },
     '.cm-plot:hover .cm-plot-actions': { opacity: '1' },
     '.cm-plot-sliders': { display: 'flex', flexWrap: 'wrap', gap: '4px 18px', margin: '6px 2px 0' },
     '.cm-plot-slider': { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '240px', flex: '1 1 240px' },
