@@ -630,7 +630,8 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       const of = node.of as Tree
       const by = (node.by as Tree).name
       // Not a variable bound around it, as k of \\sum_k \\frac{d}{dt}(k^2) or r of \\int … dr, which is no coordinate.
-      const symbols = freeSymbols([of]).filter((name) => name !== by && !indexes.has(name))
+      // With the variables of derivatives inside it, as r of \\frac{\\partial}{\\partial r}(r^2), which the answer keeps.
+      const symbols = [...new Set([...freeSymbols([of]), ...innerVariables(of)])].filter((name) => name !== by && !indexes.has(name))
       const base = (name: string): string => dotsOf(name)?.base ?? name
       const own: string[] = []
       if (by === TIME && !node.partial) {
@@ -656,6 +657,17 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   const held = [...marked].filter((name) => moving.includes(name))
   put = withValues(put, new Map([...values].filter(([name]) => marked.has(name) && !held.includes(name))))
   return { tree: put, moving, held }
+}
+
+/** Whether tree has a derivative by t in it that moves symbols with time: see `putGiven`. */
+function movesInTime(tree: Tree): boolean {
+  return (tree.kind === 'derivative' && Array.isArray(tree.moving) && tree.moving.length > 0) || children(tree).some(movesInTime)
+}
+
+/** The variables of the derivatives in tree, as r of \\frac{\\partial}{\\partial r}: but t. */
+function innerVariables(tree: Tree): string[] {
+  const own = tree.kind === 'derivative' ? [(tree.by as Tree).name].filter((name): name is string => typeof name === 'string' && name !== TIME) : []
+  return [...own, ...children(tree).flatMap(innerVariables)]
 }
 
 /** A dotted symbol spelled one way, as `\\dot{A}_1` for `\\dot{A_1}` too: as the dots of its coordinate are sent. */
@@ -712,6 +724,8 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
       }
       // Through what putGiven does too, as for \\dot s of s = t^2 in what \\dot r is defined as.
       const through = defined ? putGiven(defined, given) : undefined
+      // Not one that takes a derivative by t itself, as \\dot s of s = q^2: the dot is kept as it is.
+      if (through && !('error' in through) && movesInTime(through.tree)) return []
       const value = through && !('error' in through) ? through.tree : values.get(name)
       return value ? [[each, value]] : []
     })
@@ -781,7 +795,9 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       held.push(...put.held)
     }
     const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
-    const symbols = freeSymbols(trees).filter((name) => !held.includes(name))
+    // With those what the dots a derivative brings are defined as bring, as v of \\dot r = v.
+    const work = timeWork(moving, trees, given)
+    const symbols = [...new Set([...freeSymbols(trees), ...work.symbols])].filter((name) => !held.includes(name))
     if (units(symbols)) return { error: 'units' }
     if (symbols.length === 0 || symbols.length > equations.length) return { error: 'noEquation' }
     return {
@@ -790,7 +806,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       choose: null,
       symbols,
       vars: () => symbols.map(symbolTree),
-      ...timeWork(moving, trees, given).plan,
+      ...work.plan,
       write: (answer) => {
         const text = solutionsLatex(answer)
         return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
