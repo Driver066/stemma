@@ -2,7 +2,24 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1 and 0.8.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2 and 0.8.3 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.8.3: Definitions put in, and derivatives by time
+
+### Work Out Result (⇧⌘E)
+
+- **Symbols defined before are put in:** after `s = 3t^2`, `s + 1 =` gives 3t² + 1. A definition is a single letter (it may carry a dot) set to math with other letters in it, earlier in the note or earlier in the same formula; definitions of definitions are followed through, and ones that come back round to themselves are refused rather than looped. A letter later given a number takes that number instead.
+- **Derivatives by time with dots:** after `s = 3t^2`, `\dot s =` gives 6t and `\ddot s =` gives 6; `\frac{ds}{dt} =` gives 6t too (before, it gave 0). With `t = 2` given as well, `s =` and `\dot s =` both give 12. A dotted letter defined before, as `\dot x = …`, is put in as written.
+- **Coordinates change with time, other letters are constants:** in math without t, as `x = r\cos\theta`, the letters coordinates are usually written with change with time: x, y, z, r, ρ, θ, φ, s and q, with subscripts too. So `\dot x =` gives ṙ cos θ − r θ̇ sin θ, and the first derivative by time in a note needs no dots written before it. Other letters, as α, ω, m or g, are constants. In math with t, as `x = A\cos(\omega t)`, all the other letters are constants. A letter the note writes with a dot, or as α(t), anywhere changes with time either way.
+- **Speed in cylindrical coordinates in one key:** with `x = r\cos\theta`, `y = r\sin\theta`, `z = \alpha r` written before, `v^2 = \dot x^2 + \dot y^2 + \dot z^2 =` gives α²ṙ² + r²θ̇² + ṙ².
+- **A derivative by a letter with a value is taken there:** with `x = 3`, `\frac{d}{dx} x^2 + x =` gives 9 (before, 2x + 3).
+- **No made-up zeros:** the derivative of a letter nothing defines, as `\frac{dy}{dx} =`, is no longer worked out as 0; the status bar says to define it first.
+- **Equations with derivatives:** the unknowns counted are the ones left after the derivatives are taken, so after `x = 3t^2`, `\dot x = 6` gets ⇒ t = 1. With more unknowns than equations, the status bar says which have no value, as before.
+- **Where definitions are not put in:** a letter given a value with units or an uncertainty is not expanded into its definition, since SymPy does not keep units; a definition is not put in where a sum's index or an integral's variable would capture its letters; an integral by t of a coordinate's derivative is declined rather than half worked out.
+
+### Other
+
+- **Manual** (Formulas chapter) and the **sandbox**'s calculation practice updated with definitions and derivatives by time, in both languages.
 
 ## 0.8.2: One key for most math
 
