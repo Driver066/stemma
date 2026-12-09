@@ -228,6 +228,10 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('v + 1 =', ['v = \\frac{d}{dt}(3t^2)'])).toBe(' 6 t + 1')
     expect.soft(await workOut('\\left.\\frac{d}{dt}(r^2)\\right|_{r=2} =', ['r(t) \\ne 0'])).toBe(' 4 \\dot{r}')
     expect.soft(await workOut('\\dot x =', ['x = r\\dot r', 'r = 2', '\\dot r = 7', '\\ddot r = 3'])).toBe(' 55')
+    expect.soft(await workOut('\\dot x =', ['x = r\\dot r', '\\dot r = v', '\\ddot r = a'])).toBe(' a r + v^{2}')
+    // The dot a derivative brings is an unknown too: two, for one equation, are not solved; for two they are.
+    expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r')).toBe('error: noEquation')
+    expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 2')).toBe(' \\quad\\Rightarrow\\quad r = \\frac{1}{2},\\quad \\dot{r} = 2')
   }, 60_000)
 
   it('keeps a complex coordinate complex when it changes with time', async () => {
