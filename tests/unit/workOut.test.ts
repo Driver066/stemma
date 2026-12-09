@@ -255,6 +255,11 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\sum_{r=1}^{3} \\dot x =', ['x = r^2', 'r(t) \\ne 0'])).toBe('error: unreadable')
     expect.soft(await workOut('\\dot x + a = 12 = a + 6', ['x = 3t^2'])).toBe(' \\quad\\Rightarrow\\quad a = 6,\\quad t = 1')
     expect.soft(await workOut('\\dot x = 4r', ['x = r^2', '\\dot r = \\dot s', 's = q^2'])).toBe('failed: unknowns')
+    // A derivative by a symbol another is defined with; what is defined with a value, inside a derivative by t; a sum in a
+    // dot's definition that would take a symbol of what is put in.
+    expect.soft(await workOut('\\frac{dy}{dx} =', ['x = r^2', 'y = x^2'])).toBe(' 2 x')
+    expect.soft(await workOut('\\dot x =', ['t = 2', 'r = t^2', 'x = r^2'])).toBe(' 32')
+    expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\sum_{k=1}^{3} v', 'v = k'])).toBe(' 2 r \\dot{r}')
     // A derivative around one by t is taken after it.
     expect.soft(await workOut('\\frac{\\partial}{\\partial r}\\left(\\frac{d}{dt}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A dot's definition written before what uses it still waits; a value inside a dot's definition wins.

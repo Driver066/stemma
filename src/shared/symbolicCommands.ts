@@ -534,10 +534,10 @@ export function symbolDefinitions(
         // A derivative depends on its variable too, as t of `v = \\frac{d}{dt}(3t^2)`.
         const depends = symbols.length > 0 || derivativeVariables(tree).length > 0
         if (!depends || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
-        // Not those with a value worked out, as x of r = 2, x = r^2 in y = x + z: the value is put in, as numbers do.
-        // Nor dots, as \\dot r = v in x = r\\dot r: what they are defined as waits for the derivatives by t (see putGiven).
+        // Kept as written, as x^2 of y = x^2 after x = r^2, for \\frac{dy}{dx}: putGiven puts in what x is where it may.
+        // Not when it comes back to the symbol, as y = 3x after x = 2y.
         const defined = withValues(tree, new Map([...found].filter(([each]) => !valued?.has(each) && dotsOf(each) === null)))
-        if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, defined)
+        if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, tree)
       } catch (error) {
         if (!(error instanceof ParseError)) throw error
       }
@@ -649,6 +649,19 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   const second = expand(first, new Map([...definitions].filter(([name]) => !kept.has(name) && !valued.has(name))))
   if (second === null) return { error: 'unreadable' }
   put = second
+  // Inside a derivative by t what a symbol is defined as is put in, a value worked out for it or not, as r = t^2 of
+  // x = r^2 after t = 2: its value would be held fixed. Not the dots that wait (see `kept`).
+  const inside = new Map([...definitions].filter(([name]) => !waiting.has(name)))
+  let insideFailed = false
+  const throughTime = (node: Tree): Tree => {
+    const mapped = mapTrees(node, throughTime)
+    if (mapped.kind !== 'derivative' || (mapped.by as Tree).name !== TIME || mapped.partial) return mapped
+    const of = expand(mapped.of as Tree, inside)
+    if (of === null) insideFailed = true
+    return of === null ? mapped : { ...mapped, of }
+  }
+  if (inside.size > 0 && valued.size > 0) put = throughTime(put)
+  if (insideFailed) return { error: 'unreadable' }
   // A symbol written with a dot and given a value, as r with \\dot r = 7 and r = 2, keeps its value until the
   // derivatives by t are taken: see `held`.
   // The dots of such a symbol written with their values, as \\dot r = 7 in x = r\\dot r, are kept too.
@@ -807,6 +820,8 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
       // Nor dots, as \\dot s in \\dot r = \\frac{d}{dt}(t\\dot s): putGiven keeps them for the derivatives by t.
       const expanding = new Map([...definitions].filter(([other]) => !values.has(other) && !given?.numbersOnly.has(other) && dotsOf(other) === null))
       for (let round = 0; defined && round < 6; round++) {
+        // Not where a sum's index would take a symbol of it, as k of v = k in \\dot r = \\sum_k v: left as it is.
+        if (capturedBySum(defined, expanding)) return []
         const next = withValues(defined, expanding)
         if (JSON.stringify(next) === JSON.stringify(defined)) break
         defined = next
