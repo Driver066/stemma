@@ -138,7 +138,7 @@ describe('working out with SymPy what numbers cannot', () => {
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
-    const definitions = symbolDefinitions([...earlier, before], true)
+    const definitions = symbolDefinitions([...earlier, before], true, functions)
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...givenBy(quantitiesIn([...earlier, before])), functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
@@ -194,6 +194,10 @@ describe('working out with SymPy what numbers cannot', () => {
     // The values given the dots that a derivative brings, and a subscript after a dot's braces.
     expect.soft(await workOut('\\dot x + y =', ['x = r^2', '\\dot r = 7'])).toBe(' 14 r + y')
     expect.soft(await workOut('\\dot x =', ['x = A_1\\cos t', '\\dot{A}_1 \\ne 0'])).toContain('\\dot{A}_{1}')
+    // What dots a derivative brings are defined as; t in a derivative inside; a function the note defines.
+    expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = v'])).toBe(' 2 r v')
+    expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{d}{dt}(A\\cos(\\omega t))\\right) =')).toBe(' - A \\omega^{2} \\cos\\left(\\omega t\\right)')
+    expect.soft(await workOut('x + 1 =', ['f(u) = u^2', 'x = f(t)'])).toBe(' t^{2} + 1')
     // A third derivative has no dots to write it with.
     expect.soft(await workOut('\\frac{d^3}{dt^3}(r^2) =', ['r(t) \\ne 0'])).toBe('failed: derivative')
     // y = k is not the k a sum counts with.

@@ -53,7 +53,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
       names = matrixNames(texts, true)
       functions = definedFunctions(texts, true)
-      definitions = symbolDefinitions(texts, true)
+      definitions = symbolDefinitions(texts, true, functions)
       moving = timeDependent([...texts, target.whole])
     }
     return null

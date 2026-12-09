@@ -492,7 +492,11 @@ export interface Given {
  * before are put in; a symbol given a number later is no longer defined. With `exceptLast`, not the last
  * statement of the last text, the one being worked on.
  */
-export function symbolDefinitions(texts: readonly string[], exceptLast = false): Map<string, Tree> {
+export function symbolDefinitions(
+  texts: readonly string[],
+  exceptLast = false,
+  functions?: ReadonlyMap<string, FunctionDefinition>
+): Map<string, Tree> {
   const found = new Map<string, Tree>()
   for (const [index, text] of texts.entries()) {
     if (!text.includes('=')) continue
@@ -513,7 +517,8 @@ export function symbolDefinitions(texts: readonly string[], exceptLast = false):
       if (name === TIME) continue
       found.delete(name)
       try {
-        const right = readSymbolic(statement.sides[1].text.trim())
+        // A function the note defines is put in first, as f(t) after `f(u) = u^2`.
+        const right = readSymbolic(inlineFunctions(statement.sides[1].text.trim(), functions))
         if (right.sides.length !== 1 || right.relations.length > 0) continue
         const tree = right.sides[0]
         const symbols = freeSymbols([tree])
@@ -602,7 +607,7 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
       if (by === TIME && !node.partial) {
         // Every symbol changes with time in math without t, but where the note writes some with a dot: those do.
         const bases = symbols.map(base)
-        const every = !freeSymbols([of]).includes(TIME) && of.kind !== 'symbol' && !bases.some((name) => given?.moving?.has(name))
+        const every = !hasSymbol(of, TIME) && of.kind !== 'symbol' && !bases.some((name) => given?.moving?.has(name))
         for (const name of bases) if ((every || given?.moving?.has(name)) && !moving.includes(name)) moving.push(name)
       }
       if (of.kind === 'symbol' && of.name !== by && !(by === TIME && moving.includes(base(of.name as string)))) alone ??= of.name as string
@@ -614,21 +619,30 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
   return { tree: put, moving }
 }
 
+/** Whether tree has the symbol in it anywhere, where something binds it too, as t of `\\frac{d}{dt}(\\cos t)`. */
+function hasSymbol(tree: Tree, name: string): boolean {
+  return (tree.kind === 'symbol' && tree.name === name) || children(tree).some((child) => hasSymbol(child, name))
+}
+
 /** The coordinates the symbols that change with time are sent as: each with its dot, two dots, and the other spellings of its dot in trees. */
 /**
  * What the coordinates are sent as, for Work Out Result: see `timeCoordinates`; with the values the note gives
- * their dots, as 7 for \\dot r, put in once the derivatives are taken.
+ * their dots, or what it defines them as, as 7 for \\dot r, put in once the derivatives are taken.
  */
-function timeWork(moving: readonly string[], trees: readonly Tree[], values: ReadonlyMap<string, Tree>): Pick<Plan, 'coordinates'> {
+function timeWork(moving: readonly string[], trees: readonly Tree[], given: Given | undefined): Pick<Plan, 'coordinates'> {
   if (moving.length === 0) return {}
   const all = timeCoordinates(moving, trees)
-  const given = all.flatMap((row) =>
+  const values = given?.values ?? new Map<string, Tree>()
+  const definitions = given?.definitions ?? new Map<string, Tree>()
+  const put = all.flatMap((row) =>
     row.slice(1).flatMap((each) => {
-      const value = values.get(each.name as string)
+      const name = each.name as string
+      const defined = definitions.get(name)
+      const value = defined ? withValues(defined, values) : values.get(name)
       return value ? [[each, value]] : []
     })
   )
-  return { coordinates: () => ({ all, wanted: 0, ...(given.length > 0 ? { values: given } : {}) }) }
+  return { coordinates: () => ({ all, wanted: 0, ...(put.length > 0 ? { values: put } : {}) }) }
 }
 
 function timeCoordinates(moving: readonly string[], trees: readonly Tree[]): Tree[][] {
@@ -696,7 +710,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       choose: null,
       symbols,
       vars: () => symbols.map(symbolTree),
-      ...timeWork(moving, trees, values),
+      ...timeWork(moving, trees, given),
       write: (answer) => {
         const text = solutionsLatex(answer)
         return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
@@ -729,7 +743,7 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       : { text: (found.open ? (/\s$/.test(before) ? '' : ' ') : approx ? ' \\approx ' : ' = ') + answer, where: 'cursor' }
   // An integral, worked out numerically when it has no closed form; with no bounds, + C. One with no bounds in
   // a larger expression, as `2\int x\,dx`, is not worked out: its constant would be lost.
-  const timed = timeWork(moving, [tree], values)
+  const timed = timeWork(moving, [tree], given)
   if (tree.kind === 'integral') {
     const constant = tree.lower === undefined
     return {
