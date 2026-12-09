@@ -138,9 +138,10 @@ describe('working out with SymPy what numbers cannot', () => {
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
-    const definitions = symbolDefinitions([...earlier, before], true, functions)
+    const given = givenBy(quantitiesIn([...earlier, before]))
+    const definitions = symbolDefinitions([...earlier, before], true, functions, new Set(given.values.keys()))
     const moving = timeDependent([...earlier, before])
-    const plan = planSymbolic('evaluate', before, before, names, { ...givenBy(quantitiesIn([...earlier, before])), functions, definitions, moving })
+    const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
     const coordinates = plan.coordinates?.([])
     const answer = await symbolic(
@@ -150,7 +151,8 @@ describe('working out with SymPy what numbers cannot', () => {
         vars: plan.vars([]),
         ...(plan.modulus ? { modulus: plan.modulus } : {}),
         ...(coordinates ? { coordinates: coordinates.all } : {}),
-        ...(coordinates?.values ? { timeValues: coordinates.values } : {})
+        ...(coordinates?.values ? { timeValues: coordinates.values } : {}),
+        ...(plan.present ? { present: true } : {})
       },
       settings
     )
@@ -217,7 +219,7 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('\\sum_{k=1}^{3} \\frac{dk}{dt} =')).toBe(' 0')
     expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\dot s', 's = t^2'])).toBe(' 4 r t')
     // Two unknowns, r and v, for one equation: not solved for r alone.
-    expect.soft(await workOut('\\dot x = 4r', ['x = r^2', '\\dot r = v'])).toBe('error: noEquation')
+    expect.soft(await workOut('\\dot x = 4r', ['x = r^2', '\\dot r = v'])).toBe('failed: unknowns')
     expect.soft(await workOut('\\dot x =', ['x = r^2', '\\dot r = \\dot s', 's = q^2'])).toBe(' 2 r \\dot{r}')
     expect.soft(await workOut('\\frac{d}{dt}\\left(\\frac{\\partial}{\\partial r}(r^2)\\right) =', ['r(t) \\ne 0'])).toBe(' 2 \\dot{r}')
     // A third derivative has no dots to write it with.
@@ -235,7 +237,11 @@ describe('working out with SymPy what numbers cannot', () => {
     // Two dots spelled either way are the coordinate's: a third derivative.
     expect.soft(await workOut('\\frac{d}{dt}(\\ddot{r_1}) =')).toBe('failed: derivative')
     // The dot a derivative brings is an unknown too: two, for one equation, are not solved; for two they are.
-    expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r')).toBe('error: noEquation')
+    expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r')).toBe('failed: unknowns')
+    expect.soft(await workOut('\\frac{d}{dt}(\\dot r) = 2')).toBe(' \\quad\\Rightarrow\\quad \\ddot{r} = 2')
+    // A value kept in a definition another uses; a derivative in an integral's bound is outside what it binds.
+    expect.soft(await workOut('y + 1 =', ['r = 2', 'x = r^2', 'r = 3', 'y = x + z'])).toBe(' z + 5')
+    expect.soft(await workOut('\\int_0^{\\frac{d}{dt}(r^2)} 1\\,dr =', ['r(t) \\ne 0'])).toBe(' 2 r \\dot{r}')
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 2')).toBe(' \\quad\\Rightarrow\\quad r = \\frac{1}{2},\\quad \\dot{r} = 2')
   }, 60_000)
 

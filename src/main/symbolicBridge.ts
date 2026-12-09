@@ -833,6 +833,11 @@ def handle(request):
                 equations.append(sp.Eq(worked(built(each["left"])), worked(built(each["right"]))))
             else:
                 equations.append(worked(built(each)))
+        # Only those left once the derivatives by t are taken, as \ddot r of d/dt(\dot r) = 2: no more than the equations.
+        if request.get("present"):
+            variables = [name for name in variables if any(getattr(each, "has", lambda _: False)(name) for each in equations)]
+            if not variables or len(variables) > len(equations):
+                raise Unsupported("unknowns")
         found = sp.solve(equations, variables, dict=True)
         solutions = []
         for solution in found:

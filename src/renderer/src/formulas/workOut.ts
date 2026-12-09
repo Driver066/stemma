@@ -53,7 +53,8 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
       names = matrixNames(texts, true)
       functions = definedFunctions(texts, true)
-      definitions = symbolDefinitions(texts, true, functions)
+      // A symbol with a value worked out keeps it in what others are defined as, as numbers do.
+      definitions = symbolDefinitions(texts, true, functions, new Set(givenBy(numeric.known).values.keys()))
       moving = timeDependent([...texts, target.whole])
     }
     return null
@@ -114,6 +115,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
   const timed = plan.coordinates?.([])
   if (timed) request.coordinates = timed.all
   if (timed?.values) request.timeValues = timed.values
+  if (plan.present) request.present = true
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.

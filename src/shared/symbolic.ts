@@ -74,6 +74,11 @@ export interface SymbolicRequest {
   /** Values of the coordinates' dots, as [\dot r, 7], put in once the derivatives by t are taken. */
   timeValues?: Tree[][]
   /**
+   * For solve: the vars are those it may be solved for; only those still in the equations once the derivatives by t
+   * are taken are, as \ddot r of \frac{d}{dt}(\dot r) = 2, and more of them than equations is unsupported, "unknowns".
+   */
+  present?: boolean
+  /**
    * For plotPoint: a zero of exprs[0] in vars[0], a zero of its derivative, where exprs[0] = exprs[1], or the
    * point at `near`; the solution nearest `near`.
    */
@@ -418,12 +423,12 @@ function isTransposed(tree: Tree): boolean {
   return tree.kind === 'power' && isTree(tree.exponent) && tree.exponent.kind === 'symbol' && (tree.exponent.name === 'T' || tree.exponent.name === DAGGER)
 }
 
-/** A copy of tree with `change` done to each tree in it, the cells of a matrix too. */
-export function mapTrees(tree: Tree, change: (child: Tree) => Tree): Tree {
+/** A copy of tree with `change` done to each tree in it, the cells of a matrix too, told which part of tree it is in. */
+export function mapTrees(tree: Tree, change: (child: Tree, key: string) => Tree): Tree {
   const copy: Tree = { ...tree }
   for (const [key, value] of Object.entries(tree)) {
-    if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell) : cell)) : isTree(each) ? change(each) : each))
-    else if (isTree(value)) copy[key] = change(value)
+    if (Array.isArray(value)) copy[key] = value.map((each) => (Array.isArray(each) ? each.map((cell) => (isTree(cell) ? change(cell, key) : cell)) : isTree(each) ? change(each, key) : each))
+    else if (isTree(value)) copy[key] = change(value, key)
   }
   return copy
 }
@@ -1004,6 +1009,11 @@ function ownBound(tree: Tree): string[] {
 }
 
 /** Tree with `change` done to each tree in it, told the symbols bound where that tree is. */
+/** The parts of a tree where the symbols it binds are bound, as the integrand of an integral but not its bounds; see BINDS. */
+export function boundWithin(kind: string): readonly string[] {
+  return BINDS[kind]?.within ?? []
+}
+
 function mapScoped(tree: Tree, bound: ReadonlySet<string>, change: (child: Tree, bound: ReadonlySet<string>) => Tree): Tree {
   const own = ownBound(tree)
   const inner = own.length === 0 ? bound : new Set([...bound, ...own])

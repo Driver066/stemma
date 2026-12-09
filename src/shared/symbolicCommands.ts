@@ -13,6 +13,7 @@ import {
   isMatrixValued,
   likelyVariable,
   mapTrees,
+  boundWithin,
   readSymbolic,
   symbolLatex,
   symbolTree,
@@ -157,6 +158,8 @@ export interface Plan {
   vars(chosen: readonly string[]): Tree[]
   /** The coordinates sent, those chosen first, each with its dot and two dots; equations are wanted for the chosen. */
   coordinates?(chosen: readonly string[]): { all: Tree[][]; wanted: number; values?: Tree[][] }
+  /** Solved only for the vars left once the derivatives by t are taken: see SymbolicRequest's `present`. */
+  present?: boolean
   /** How the answer is written, with the bounds given as written; a key of the message when there is nothing to write. */
   write(answer: Extract<SymbolicAnswer, { ok: true }>, chosen: readonly string[], bounds?: readonly [string, string]): Writing | { error: 'noSolution' | 'unchanged' }
 }
@@ -495,7 +498,8 @@ export interface Given {
 export function symbolDefinitions(
   texts: readonly string[],
   exceptLast = false,
-  functions?: ReadonlyMap<string, FunctionDefinition>
+  functions?: ReadonlyMap<string, FunctionDefinition>,
+  valued?: ReadonlySet<string>
 ): Map<string, Tree> {
   const found = new Map<string, Tree>()
   for (const [index, text] of texts.entries()) {
@@ -527,7 +531,8 @@ export function symbolDefinitions(
         // A derivative depends on its variable too, as t of `v = \\frac{d}{dt}(3t^2)`.
         const depends = symbols.length > 0 || derivativeVariables(tree).length > 0
         if (!depends || symbols.includes(name) || hasUnit(tree) || hasMatrix(tree)) continue
-        const defined = withValues(tree, found)
+        // Not those with a value worked out, as x of r = 2, x = r^2 in y = x + z: the value is put in, as numbers do.
+        const defined = withValues(tree, new Map([...found].filter(([each]) => !valued?.has(each))))
         if (!freeSymbols([defined]).includes(name) && !capturedBySum(tree, found)) found.set(name, defined)
       } catch (error) {
         if (!(error instanceof ParseError)) throw error
@@ -666,11 +671,15 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
           if ((given?.moving?.has(name) || (coordinates && isCoordinate(name))) && !own.includes(name)) own.push(name)
         }
         for (const name of own) if (!moving.includes(name)) moving.push(name)
-        const order = typeof node.order === 'number' ? node.order : 1
-        for (const name of own) {
-          const velocity = dottedNames(name)[0]
-          const dots = within || order >= 2 ? [velocity, dottedNames(velocity)[0]] : [velocity]
-          for (const dot of dots) if (dot && !definitions.has(dot) && !values.has(dot) && !brought.includes(dot)) brought.push(dot)
+        // Each symbol taken one or two orders further, as \\ddot r of \\dot r: beyond two the answer has none to write.
+        const order = (typeof node.order === 'number' ? node.order : 1) + (within ? 1 : 0)
+        for (const name of symbols) {
+          const coordinate = base(name)
+          if (!own.includes(coordinate)) continue
+          const velocity = dottedNames(coordinate)[0]
+          const names = [velocity, dottedNames(velocity)[0]]
+          const from = dotsOf(name)?.order ?? 0
+          for (const dot of names.slice(from, from + order)) if (dot && !definitions.has(dot) && !values.has(dot) && !brought.includes(dot)) brought.push(dot)
         }
         marked = { ...node, moving: own }
       }
@@ -683,7 +692,8 @@ function putGiven(tree: Tree, given: Given | undefined): Put | PlanError {
     const bound = binds.map((each) => (each as Tree | undefined)?.name).filter((name): name is string => typeof name === 'string' && name !== TIME)
     const inner = bound.length > 0 ? new Set([...indexes, ...bound]) : indexes
     const inTime = within || (node.kind === 'derivative' && (node.by as Tree).name === TIME && !node.partial)
-    return mapTrees(marked, (child) => mark(child, inner, inTime))
+    // Bound only where they bind, as in the integrand of an integral and not its bounds.
+    return mapTrees(marked, (child, key) => mark(child, boundWithin(node.kind).includes(key) ? inner : indexes, inTime))
   }
   put = mark(put, new Set(), false)
   if (alone !== null) return { error: 'undefinedDerivative', near: symbolLatex(alone) }
@@ -865,13 +875,16 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
     const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought])].filter((name) => !held.includes(name))
     if (units(symbols)) return { error: 'units' }
-    if (symbols.length === 0 || symbols.length > equations.length) return { error: 'noEquation' }
+    // With derivatives by t, which symbols are left is known once they are taken: SymPy counts them.
+    const present = moving.length > 0
+    if (symbols.length === 0 || (!present && symbols.length > equations.length)) return { error: 'noEquation' }
     return {
       op: 'solve',
       exprs: equations,
       choose: null,
       symbols,
       written: [...new Set([...symbols, ...trees.flatMap(allSymbols), ...work.symbols])],
+      ...(present ? { present } : {}),
       vars: () => symbols.map(symbolTree),
       ...work.plan,
       write: (answer) => {
