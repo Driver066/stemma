@@ -797,16 +797,18 @@ function timeWork(moving: readonly string[], trees: readonly Tree[], given: Give
       }
       // Through what putGiven does too, as for \\dot s of s = t^2 in what \\dot r is defined as.
       const through = defined ? putGiven(defined, given) : undefined
+      // A value the note worked out wins, as 4 of \\dot r = a^2 when a = 2, as the numbers do.
+      if (values.has(name)) return [[each, values.get(name) as Tree]]
       // Not one that takes a derivative by t itself, as \\dot s of s = q^2: the dot is kept as it is.
       if (through && !('error' in through) && movesInTime(through.tree)) return []
-      const value = through && !('error' in through) ? through.tree : values.get(name)
+      const value = through && !('error' in through) ? through.tree : undefined
       return value ? [[each, value]] : []
     })
   )
   return {
     plan: { coordinates: () => ({ all, wanted: 0, ...(put.length > 0 ? { values: put } : {}) }) },
-    // The symbols put in, for their assumptions, as w of \\dot z = w.
-    symbols: freeSymbols(put.map(([, value]) => value))
+    // The symbols put in, for their assumptions and as unknowns, as w of \\dot z = w; t of \\frac{d}{dt}(3t^2) too.
+    symbols: [...new Set(put.flatMap(([, value]) => allSymbols(value)))]
   }
 }
 
@@ -873,7 +875,9 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     // With those what the dots a derivative brings are defined as bring, as v of \\dot r = v.
     const work = timeWork(moving, trees, given)
     // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
-    const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought])].filter((name) => !held.includes(name))
+    // With derivatives by t, those of their variables left too, as t of \\frac{d}{dt}(t^3 r): SymPy keeps those still there.
+    const bound = moving.length > 0 ? trees.flatMap(boundVariables) : []
+    const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought, ...bound])].filter((name) => !held.includes(name))
     if (units(symbols)) return { error: 'units' }
     // With derivatives by t, which symbols are left is known once they are taken: SymPy counts them.
     const present = moving.length > 0

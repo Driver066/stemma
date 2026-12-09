@@ -207,6 +207,10 @@ class Builder:
                 return made.doit() if node.get("partial") else self.timed(made, node.get("moving"))
             return made
         if kind == "integral":
+            # Over t, of a derivative that moves coordinates with time: their dots are written as symbols, which
+            # the integral would hold fixed, as 2 r \dot r t for r^2.
+            if self.timed is not None and any(each.get("name") == "t" for each in node["over"]) and moves(node["integrand"]):
+                raise Unsupported("integral")
             integrand = self.build(node["integrand"])
             over = [self.build(each) for each in node["over"]]
             if "lower" in node and "upper" in node and len(over) == 1:
@@ -567,6 +571,16 @@ def coordinates_of(builder, value, request):
         raise Unsupported("coordinates")
     wanted = request.get("wanted") or len(found)
     return found, value.subs(spellings, simultaneous=True), max(1, min(wanted, len(found)))
+
+def moves(node):
+    """Whether a tree takes a derivative by t that moves coordinates with time: see in_time."""
+    if isinstance(node, list):
+        return any(moves(each) for each in node)
+    if not isinstance(node, dict):
+        return False
+    if node.get("kind") == "derivative" and node.get("moving"):
+        return True
+    return any(moves(each) for key, each in node.items() if key != "kind")
 
 def in_time(builder, value, request, names=None):
     """

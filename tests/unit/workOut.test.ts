@@ -239,6 +239,11 @@ describe('working out with SymPy what numbers cannot', () => {
     // The dot a derivative brings is an unknown too: two, for one equation, are not solved; for two they are.
     expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r')).toBe('failed: unknowns')
     expect.soft(await workOut('\\frac{d}{dt}(\\dot r) = 2')).toBe(' \\quad\\Rightarrow\\quad \\ddot{r} = 2')
+    // An integral over t of what moves with time is not taken: its dots would be held fixed.
+    expect.soft(await workOut('\\int \\frac{d}{dt}(r^2)\\,dt =', ['r(t) \\ne 0'])).toBe('failed: integral')
+    // A value worked out for a dot wins over what it is defined as; t a dot is defined with is an unknown.
+    expect.soft(await workOut('\\dot x =', ['a = 2', '\\dot r = a^2', 'a = 3', 'x = r^2'])).toBe(' 8 r')
+    expect.soft(await workOut('\\frac{d}{dt}(r^2) = 4r = 4', ['\\dot r = \\frac{d}{dt}(3t^2)'])).toBe(' \\quad\\Rightarrow\\quad r = 1,\\quad t = \\frac{1}{3}')
     // A value kept in a definition another uses; a derivative in an integral's bound is outside what it binds.
     expect.soft(await workOut('y + 1 =', ['r = 2', 'x = r^2', 'r = 3', 'y = x + z'])).toBe(' z + 5')
     expect.soft(await workOut('\\int_0^{\\frac{d}{dt}(r^2)} 1\\,dr =', ['r(t) \\ne 0'])).toBe(' 2 r \\dot{r}')
