@@ -57,7 +57,38 @@ function extendedColor(codes: number[], at: number): [AnsiColor | undefined, num
 
 /** The style after a Select Graphic Rendition sequence (`ESC[…m`). */
 function applySgr(style: AnsiStyle, parameters: string): AnsiStyle {
-  const codes = parameters === '' ? [0] : parameters.split(/[;:]/).map((part) => (part === '' ? 0 : Number(part)))
+  const number = (part: string): number => (part === '' ? 0 : Number(part))
+  // Parameters are separated by ';'. One written with ':' carries its own
+  // subparameters, as `38:2::255:0:0` (a color, with an empty color space)
+  // or `4:3` (a curly underline), and is read as a whole.
+  const groups = parameters === '' ? ['0'] : parameters.split(';')
+  let next: AnsiStyle = { ...style }
+  // Plain codes waiting to be applied, in order with the groups between them.
+  let codes: number[] = []
+  for (const group of groups) {
+    if (!group.includes(':')) {
+      codes.push(number(group))
+      continue
+    }
+    next = applyCodes(next, codes)
+    codes = []
+    const [head, ...rest] = group.split(':').map(number)
+    if (head === 38 || head === 48) {
+      const components = rest[0] === 2 && rest.length >= 5 ? [2, ...rest.slice(2, 5)] : rest
+      const [color] = extendedColor(components, 0)
+      if (color !== undefined) next[head === 38 ? 'fg' : 'bg'] = color
+    } else if (head === 4) {
+      if (rest[0] === 0) delete next.underline
+      else next.underline = true
+    } else if (head !== 58) {
+      next = applyCodes(next, [head])
+    }
+  }
+  return applyCodes(next, codes)
+}
+
+/** The style after plain SGR codes, separated by ';'. */
+function applyCodes(style: AnsiStyle, codes: number[]): AnsiStyle {
   let next: AnsiStyle = { ...style }
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i]

@@ -19,6 +19,11 @@ describe('terminal text', () => {
     expect(ansiRuns('\u001b[38;5;3mx')[0].style.fg).toBe(3)
     expect(ansiRuns('\u001b[38;5;244mx')[0].style.fg).toBe('rgb(128, 128, 128)')
     expect(ansiRuns('\u001b[48;2;10;20;30mx')[0].style.bg).toBe('rgb(10, 20, 30)')
+    // Colors written with ':' subparameters, with or without a color space.
+    expect(ansiRuns('\u001b[1m\u001b[38:2::255:0:0mred')[0].style).toEqual({ bold: true, fg: 'rgb(255, 0, 0)' })
+    expect(ansiRuns('\u001b[48:2:0:128:0mx')[0].style).toEqual({ bg: 'rgb(0, 128, 0)' })
+    expect(ansiRuns('\u001b[38:5:9;4:3mx')[0].style).toEqual({ fg: 9, underline: true })
+    expect(ansiRuns('\u001b[1;31m\u001b[0;38:2::0:0:255;1mx')[0].style).toEqual({ fg: 'rgb(0, 0, 255)', bold: true })
     expect(ansiRuns('\u001b[3;4;9mx\u001b[23;24;29my')).toEqual([
       { text: 'x', style: { italic: true, underline: true, strike: true } },
       { text: 'y', style: {} }
