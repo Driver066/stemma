@@ -16,6 +16,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+\\ | 显示或隐藏侧栏 |
 | Ctrl+Cmd+1–7（Windows 和 Linux：Ctrl+Shift+1–7） | 侧栏：文件、大纲、链接、公式、常数、化学、函数 |
 | Cmd+Opt+\\ | 显示或隐藏右侧的[草稿栏](21-scratchpad.md) |
+| Cmd+Opt+S | 在右侧再开一个视图，[并排看同一个文件](01-getting-started.md#同一文件并排看) |
 | Ctrl+Opt+1–6（Windows 和 Linux：Ctrl+Alt+Shift+1–6） | 草稿栏：画图、计算器、结构式、代码、Markdown、画板；再按一次隐藏 |
 | Cmd+Shift+M | 搜索公式库 |
 | Cmd+Shift+D | 离线文档 |
