@@ -1,6 +1,7 @@
 import { quantitiesIn, resultLatex, splitUncertainty } from '../formulas/calculate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
+import { expandMacros } from '../mathMacros'
 import { complexAt, definedFunctions, matrixNames, positiveSymbol } from '../symbolic'
 import type { MathItem } from './steps'
 import { splitMath } from './structure'
@@ -252,11 +253,15 @@ export function problemContext(items: readonly MathItem[], options: { significan
       functions.delete(name)
       functions.set(name, { kind: 'function', name, variable: definition.variable, body: definition.body, from, offset, given, whole: latex })
     }
+    // Read with the user's own commands written out, as calculations read it: `x \defeq 2` defines x. Places in the
+    // written-out math are not places in the note, so its entries go to the start of the math.
+    const read = expandMacros(latex)
+    const place = (offset: number): number => (read === latex ? offset : 0)
     const occurrences = new Map<string, number>()
-    for (const statement of splitMath(latex).statements) {
+    for (const statement of splitMath(read).statements) {
       if (statement.continues || statement.sides.length < 2) continue
       const { relations } = statement
-      const written = (range: { from: number; to: number }): string => oneLine(wholeText(latex, range.from, range.to))
+      const written = (range: { from: number; to: number }): string => oneLine(wholeText(read, range.from, range.to))
       if (GIVING.has(relations[0])) {
         // `f(x) = …`, a name with brackets after it, defines a function, above; `(x) = 2` gives x a value.
         const left = statement.sides[0].text.replace(/\\(?:left|right)(?![a-zA-Z])/g, '')
@@ -266,12 +271,13 @@ export function problemContext(items: readonly MathItem[], options: { significan
         const joined = relations.findIndex((relation) => !GIVING.has(relation))
         const last = statement.sides[joined === -1 ? statement.sides.length - 1 : joined]
         // From the first side after the relation, which may itself be decorated, as `\overset{\text{def}}{=}`.
-        const definition = oneLine(wholeText(latex, statement.sides[1].from, last.to))
-        if (definition === '') continue
+        const definition = oneLine(wholeText(read, statement.sides[1].from, last.to))
         const name = symbol.name
-        const before = variables.get(name)
+        // Counted as calculations count them, even when there is nothing to show.
         const occurrence = (occurrences.get(name) ?? 0) + 1
         occurrences.set(name, occurrence)
+        if (definition === '') continue
+        const before = variables.get(name)
         variables.delete(name)
         const entry: VariableEntry = {
           kind: matrices.has(name) ? 'matrix' : 'variable',
@@ -281,7 +287,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
           relation: written(statement.relationRanges[0]),
           earlier: before ? before.earlier + 1 : 0,
           from,
-          offset: statement.sides[0].from,
+          offset: place(statement.sides[0].from),
           given,
           whole: latex
         }
@@ -304,7 +310,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
         latex: written(range),
         effect: positive !== null && statement.sides.length === 2 ? 'positive' : 'noted',
         from,
-        offset: range.from,
+        offset: place(range.from),
         given,
         whole: latex
       })

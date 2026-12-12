@@ -7,6 +7,7 @@ import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
 import { splitMath } from '../check/structure'
+import { expandMacros } from '../mathMacros'
 import { formatSignificant, formatUncertain, leastFigures, significanceOf, withFigures } from './significance'
 import type { Significance } from './significance'
 
@@ -297,7 +298,8 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
     // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
   }
   const given: { name: string; sides: Expr[] }[] = []
-  for (const statement of splitMath(latex).statements) {
+  // With the user's own commands written out, as `x \defeq 2` for `x = 2`, as the reading of each side does.
+  for (const statement of splitMath(expandMacros(latex)).statements) {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
@@ -308,7 +310,9 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
       .map((side) => readSide(side.text))
       .filter((side): side is Expr => side !== null)
       .reverse()
-    if (sides.length > 0) given.push({ name: symbol.name, sides })
+    // Kept even with no side that can be read, as `x = \lim_{t \to 0} t`, so that definitions are counted as the
+    // variables panel counts them (see sources).
+    given.push({ name: symbol.name, sides })
   }
   return given
 }

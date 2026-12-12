@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { problemContext } from '../../src/shared/check/context'
+import { setMathMacros } from '../../src/shared/mathMacros'
 import type { MathItem } from '../../src/shared/check/steps'
 
 let at = 0
@@ -123,5 +124,27 @@ describe('the variables and assumptions of a problem', () => {
   it('gives values with their significant figures when the note counts them', () => {
     const items = [item('m = 2.0\\,\\mathrm{kg}'), item('a = 3.00\\,\\mathrm{m/s^2}'), item('F = m a')]
     expect(problemContext(items, { significant: true }).variables.at(-1)?.value).toBe('6.0\\,\\mathrm{N}')
+  })
+
+  it('counts a definition that cannot be worked out, so a later value in the same math is its own', () => {
+    const entry = variable([item('x = \\lim_{t \\to 0} t, \\quad x = 2')], 'x')
+    expect(entry?.definition).toBe('2')
+    expect(entry?.valueFrom).toBeUndefined()
+  })
+
+  it('reads definitions written with your own commands, as calculations do', () => {
+    setMathMacros('\\newcommand{\\defeq}{=}')
+    try {
+      const items = [item('x = 1'), item('x \\defeq 2')]
+      const entry = variable(items, 'x')
+      expect(entry?.definition).toBe('2')
+      expect(entry?.from).toBe(items[1].from)
+      expect(entry?.offset).toBe(0)
+      expect(entry?.valueFrom).toBeUndefined()
+      const pair = variable([item('y = 1, \\quad y \\defeq 3'), item('z = y')], 'z')
+      expect(pair?.value).toBe('3')
+    } finally {
+      setMathMacros('')
+    }
   })
 })
