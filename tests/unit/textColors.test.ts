@@ -117,6 +117,10 @@ describe('giving text a color', () => {
     expect(next.doc.toString()).toBe(`${red}one</span>\n\`\`\`py\nx = 1\n\`\`\`\n$$\nx\n$$\n${red}two</span>`)
   })
 
+  it('leaves the line under a heading alone', () => {
+    expect(color('[Title\n===\ntext]', 'red')).toBe(`[${red}Title</span>\n===\n${red}text</span>]`)
+  })
+
   it('keeps heading and list marks of one line outside the span', () => {
     expect(color('[# Heading]', 'red')).toBe(`# ${red}[Heading]</span>`)
     expect(color('[- item]', 'red')).toBe(`- ${red}[item]</span>`)

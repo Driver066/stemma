@@ -716,6 +716,9 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
 const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
+/** Blocks that centering takes in whole. */
+const WHOLE_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'BlockMath', 'HTMLBlock', 'Table', 'PercentCommentBlock'])
+
 /** Blocks whose lines are not text that a span can go round. */
 const NO_COLOR_BLOCKS = new Set([
   'FencedCode',
@@ -753,6 +756,8 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
     if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
     if (start >= end || !line.text.slice(start, end).trim()) continue
     if (inBlockWithoutColor(state, line.from + start)) continue
+    // The `===` or `---` under a heading stays as it is.
+    if (/^[ \t]*(?:=+|-+)[ \t]*$/.test(line.text.slice(start))) continue
     const cut = cutCrossingSpans(line.text, start, end) ?? { text: line.text, from: start, to: end }
     parts.push({ line, ...cut })
   }
@@ -876,6 +881,23 @@ function toggleCenter(state: EditorState): TransactionSpec {
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
   while (first.number > 1 && joins(first.text, doc.line(first.number - 1).text)) first = doc.line(first.number - 1)
   while (last.number < doc.lines && joins(last.text, doc.line(last.number + 1).text)) last = doc.line(last.number + 1)
+  // A code, math, HTML or table block goes in whole, never cut by a tag.
+  for (let grown = true; grown; ) {
+    grown = false
+    for (const pos of [first.from, last.to]) {
+      for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, pos === first.from ? 1 : -1); node; node = node.parent as typeof node) {
+        if (!WHOLE_BLOCKS.has(node.name)) continue
+        if (node.from < first.from) {
+          first = doc.lineAt(node.from)
+          grown = true
+        }
+        if (node.to > last.to) {
+          last = doc.lineAt(node.to)
+          grown = true
+        }
+      }
+    }
+  }
   // Tags pair only in one container: a stretch over quotes of different
   // depths becomes one block for each run of lines at one depth.
   const runs: { first: number; last: number }[] = []

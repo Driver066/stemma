@@ -157,6 +157,12 @@ describe('centered blocks in the editor', () => {
     )
   })
 
+  it('takes in a whole code block, blank lines and all', () => {
+    expect(center(editor('```py\nx = []1\n\nprint(x)\n```')).doc.toString()).toBe(
+      '<div align="center">\n\n```py\nx = 1\n\nprint(x)\n```\n\n</div>'
+    )
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })
