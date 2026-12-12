@@ -282,6 +282,9 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await treeItem('hw1.md').click()
   const note = editor('notes/hw1.md')
   await expect(note.locator('.cm-content')).toBeFocused()
+  // The list of files has caught up with figure.txt, written just now, once its link shows as one:
+  // the draft reads links against that list.
+  await expect(note.locator('.cm-filelink')).toHaveText('the figure')
 
   // The problem, selected in the note, goes to the end of the draft from the editor's menu.
   // From the start of the line to its end, away from the link in it, which a click would follow.
