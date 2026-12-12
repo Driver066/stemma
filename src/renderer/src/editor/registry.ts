@@ -31,6 +31,8 @@ export interface OpenDocument {
   edit(change: (state: EditorState) => TransactionSpec | null): void
   /** The text in the editor, with `\n` line breaks. */
   text(): string
+  /** The editor's state now, with its selection. Only editors of text have it, not notebooks. */
+  state?(): EditorState
   /** Changes the text in the editor, keeping the cursor; it is saved as edits are. */
   setText(text: string): void
   /**

@@ -33,6 +33,17 @@ The Constants page of the right sidebar (the atom icon, Ctrl+Cmd+5, on Windows a
 > 2. Open [[Constants practice]], put in the Planck constant and the speed of light, then work out the energy of a photon with Cmd/Ctrl+Shift+E: the `$h = …$` that goes in counts as a value given.
 > 3. Open a constant to see its value in other units, and change "Digits that go in" to see what goes in then.
 
+## Variables and assumptions
+
+The Variables and Assumptions page of the right sidebar (the (x) icon, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) follows the cursor and lists the values, functions, matrices, units and conditions given before it, by the rules Work Out Result goes by.
+
+> [!example] Try it
+> 1. Open [[Variables practice]] and put the cursor in each of its four problems in turn: the list follows.
+> 2. In Problem 1, see the values worked out under $F$, $a$ and $t$, and the callout's entries marked Given.
+> 3. In Problem 2, see which value $m$ has once it is given again.
+> 4. In Problem 3, click an entry to go to it, and put a symbol in at the cursor with the button on its right.
+> 5. In Problem 4, switch the menu to Whole file, then back.
+
 ## Putting numbers into a formula
 
 Open a formula in the library to fill in its symbols with values, units allowed, and work out the one left; you are told when the units do not fit. The working can then go into the note.

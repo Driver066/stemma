@@ -975,11 +975,16 @@ export function tidyLatex(latex: string): string {
 export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
   for (const item of visibleBefore(items, pos, place)) {
-    const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(item.latex)
-    const name = match ? symbolName(match[1]) : ''
+    const name = positiveSymbol(item.latex)
     if (name && !names.includes(name)) names.push(name)
   }
   return names
+}
+
+/** The symbol that math such as `$x > 0$` says is positive, by the parser's name, or null. */
+export function positiveSymbol(latex: string): string | null {
+  const match = /^\s*([^<>=]+?)\s*>\s*0\s*$/.exec(latex)
+  return (match && symbolName(match[1])) || null
 }
 
 /** A transpose or conjugate of what it is a power of: `^\\dagger` always, `^T` of a matrix; `2^T` is a power of T. */
