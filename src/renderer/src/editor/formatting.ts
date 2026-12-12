@@ -1,4 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { Tree } from '@lezer/common'
 import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
 import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
@@ -534,7 +535,29 @@ function withoutColors(text: string): string {
  * it already has). With nothing selected, the color span the cursor is in
  * changes; outside one, an empty pair is written with the cursor between.
  */
+/** The note's syntax tree, parsed as far as it can be in a moment. */
+const parsedTrees = new WeakMap<EditorState, Tree>()
+function parsedTree(state: EditorState): Tree {
+  let tree = parsedTrees.get(state)
+  if (!tree) {
+    tree = ensureSyntaxTree(state, state.doc.length, 500) ?? syntaxTree(state)
+    parsedTrees.set(state, tree)
+  }
+  return tree
+}
+
+/**
+ * False if the note is not parsed yet as far as the selection goes, so
+ * that code and math there cannot be told apart from text. (A state with
+ * no language at all, as for a line on its own, has nothing to wait for.)
+ */
+function parsedThroughSelection(state: EditorState): boolean {
+  if (syntaxTree(state) === Tree.empty) return true
+  return parsedTree(state).length >= state.selection.ranges.reduce((end, range) => Math.max(end, range.to), 0)
+}
+
 function textColor(state: EditorState, color: string | null): TransactionSpec {
+  if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
   // Several selections may share a span: one after another, each on the
   // text the ones before it left.
   if (state.selection.ranges.length > 1) {
@@ -761,7 +784,7 @@ const NO_COLOR_INLINE = new Set([...NO_COLOR_BLOCKS, 'InlineCode', 'InlineMath']
 
 /** True if a place is in code, math, HTML or the like, inline or as a block. */
 function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
-  for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent as typeof node) {
+  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, side); node; node = node.parent as typeof node) {
     if (NO_COLOR_INLINE.has(node.name)) return true
   }
   return false
@@ -770,7 +793,7 @@ function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
 /** Inline code or math that a place lies strictly inside, if any. */
 function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from: number; to: number } | null {
   type Node = { name: string; from: number; to: number; parent: unknown }
-  for (let node: Node | null = syntaxTree(state).resolveInner(pos, side) as Node; node; node = node.parent as Node | null) {
+  for (let node: Node | null = parsedTree(state).resolveInner(pos, side) as Node; node; node = node.parent as Node | null) {
     if ((node.name === 'InlineCode' || node.name === 'InlineMath') && node.from < pos && pos < node.to) return node
   }
   return null
@@ -778,7 +801,7 @@ function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from
 
 /** True if a place is in a code, math, HTML or table block, or the like. */
 function inBlockWithoutColor(state: EditorState, pos: number): boolean {
-  for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
     if (NO_COLOR_BLOCKS.has(node.name)) return true
   }
   return false
@@ -871,6 +894,7 @@ export function centeredBlockAt(state: EditorState): ReturnType<typeof centerPai
  * a centered block, takes its tags away again.
  */
 function toggleCenter(state: EditorState): TransactionSpec {
+  if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
   const block = centeredBlockAt(state)
   const { doc } = state
   if (block) {
@@ -913,7 +937,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
   // A blank line inside a code, math, HTML or table block is part of that
   // block, which is centered whole below; in front matter nothing happens.
   const insideWhole = (pos: number): boolean => {
-    for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
       if (WHOLE_BLOCKS.has(node.name) && node.from < pos) return true
     }
     return false
@@ -948,7 +972,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
     const lower = doc.line(lowerNumber)
     if (quoteDepth(lower.text) >= quoteDepth(upper.text) || isBlankLine(lower.text)) return false
     const at = lower.from + (/^[ \t]*/.exec(lower.text)?.[0].length ?? 0)
-    for (let node: { name: string; from: number; parent: unknown } | null = syntaxTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
+    for (let node: { name: string; from: number; parent: unknown } | null = parsedTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
       if (node.name === 'Paragraph') return node.from <= upper.to && node.from < lower.from
     }
     return false
@@ -967,7 +991,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
   for (let grown = true; grown; ) {
     grown = false
     for (const pos of [first.from, last.to]) {
-      for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, pos === first.from ? 1 : -1); node; node = node.parent as typeof node) {
+      for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, pos === first.from ? 1 : -1); node; node = node.parent as typeof node) {
         if (!WHOLE_BLOCKS.has(node.name)) continue
         if (node.from < first.from) {
           first = doc.lineAt(node.from)
@@ -995,7 +1019,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
   let afterBlank = false
   // The block a line is in, of those that stay whole.
   const wholeBlockAt = (pos: number): { from: number; to: number } | null => {
-    for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
       if (WHOLE_BLOCKS.has(node.name)) return node
     }
     return null
@@ -1035,7 +1059,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
       const end = doc.line(run.last)
       let runLead = QUOTE_LEAD.exec(start.text)?.[0] ?? lead
       // The indentation that makes indented code stays off the tags.
-      let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(start.from + runLead.length, 1)
+      let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(start.from + runLead.length, 1)
       while (node && node.name !== 'CodeBlock') node = node.parent as typeof node
       if (node) runLead = runLead.replace(/(?: {4}|\t)$/, '')
       const runBlank = runLead.trimEnd()
