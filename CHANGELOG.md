@@ -2,7 +2,54 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2 and 0.8.3 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.8.4 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.8.4: Back and forward, a sharper outline, colors and centering
+
+### Links, back and forward
+
+- **Back and forward in the editor:** until now only the browser had them, so after following a wiki link there was no way back. Each tab keeps its own history (100 places each way, while the app runs): ⌘⌥← / ⌘⌥→ (Ctrl+Alt+← / → on Windows and Linux), **View > Back / Forward**, the ‹ › buttons at the left end of every tab bar, or a mouse's side buttons. Going back lands on the same cursor and scroll. With a browser tab in front, the same keys go back and forward in the browser.
+- **What counts as a jump:** links (in the editor, in previews and from the context menu), footnote reference ⇄ definition, `[[#heading]]`, F12 or ⌘-click to a definition, and jumps from the search box, outline, links, formulas, functions, output and LaTeX problems. Opening a file from the file tree is not a jump. The history follows renames and drops places in deleted files.
+- **Links open as in Obsidian:** in live preview a click opens the link in the same tab and ⌘-click (Ctrl-click) in a new tab; in the source modes ⌘-click opens it in the same tab and ⌘⌥-click in a new one; the middle button always opens a new tab. The context menu gains **Open Link in New Tab**. A link to a file another tab already shows brings that tab to the front instead of a second copy.
+
+### Outline
+
+- **Headings look as written:** math is typeset (with your own commands), and bold, italic, struck-through and highlighted text and inline code show as such; links show their text. LaTeX section titles map `\textbf`, `\emph`, `\texttt` and `\(…\)` the same way.
+- **Pin:** a pin in the outline's header keeps the outline on that file while you edit others; it follows renames and lets go once no tab has the file open.
+- **Section previews:** hold ⌘ (Ctrl) over a heading to preview its section beside the outline, in the link preview's box, where it can be edited.
+- **Open beside:** ⌥-click a heading, or right-click > **Open Beside**, opens it in a second view of the file on the right. Right-click also has **Go to Heading** and **Copy Link to Heading** (`[[note#heading]]`).
+
+### The same file side by side
+
+- **A second view of a file:** tab menu > **Open Another View on the Right**, **View > Open Another View on the Right** (⌥⌘S), or the outline's Open Beside. For text files (not PDFs, pictures or notebooks). Edits show in both views at once and the file is saved once; closing either view leaves the other working, and the pair comes back after a restart. Commands such as ⇧⌘E act on the view you are in.
+
+### Editing
+
+- **Text color:** eight colors (red, orange, yellow, green, blue, purple, pink, gray) from the format bar's **Text Color** button, **Text Color** in the context menu (the current color is ticked), or **Markdown > Format > Text Color**. Written as `<span style="color: var(--color-red)">…</span>`, the names Obsidian's themes use, with a light and a dark shade. Picking the same color again, or **Default Color**, removes it; with the cursor in colored text, the whole span changes color. Colors over several lines skip code, math, tables and the list or heading marks. PDF export prints the light shade; LaTeX export writes `\textcolor`.
+- **Centering:** ⇧⌘C (Ctrl+Shift+C), **Paragraph > Center** in the context menu (ticked inside a centered block) or the format bar wraps the selection in `<div align="center">` and `</div>` on lines of their own, as GitHub reads them; `<p align="center">`, `text-align: center` and `<center>` are read too. What is between stays Markdown, even without blank lines. Live preview centers the lines and shows each tag as a small label until the cursor reaches it. Works in quotes, callouts and lists. Exports to PDF centered and to LaTeX as a `center` environment.
+- **Paste a web address over selected text** to make a link, `[text](address)`. Not in code, math or an existing link, nor over an address.
+
+### Reading
+
+- **Narrower tabs:** tabs share the strip like VS Code's shrinking tabs, never wider than their names (names over 200 px are cut short, at least 88 px a tab). Settings > **Tab width** > **Always the whole name** brings back full-width tabs.
+- **Inverted PDFs:** a button at the right end of the PDF toolbar inverts the pages for reading in the dark; marks, selections and link boxes keep their colors. A new setting inverts PDFs by default in the dark look; link previews of PDF pages follow it, and the export preview is never inverted.
+- **Formula library previews:** hold ⌘ (Ctrl) over an entry in the formula library (or rest on it, as the link preview setting says) to see the whole formula, its forms and symbols in a box beside the list.
+
+### Notebooks
+
+- **Colored output:** printed output, tracebacks and results show the colors programs write (16 colors, 256 colors and full color; bold, dim, italic, underline), with a light and a dark palette so every color stays readable. Progress bars that rewrite their line with `\r` work as in a terminal.
+- **Chinese in Matplotlib plots:** after a Python kernel starts or restarts, Stemma adds the first Chinese font the system has (PingFang or Hiragino Sans GB on macOS, Microsoft YaHei or SimHei on Windows, Noto Sans CJK or WenQuanYi on Linux) as Matplotlib's fallback, so Chinese titles and labels show instead of boxes; Latin text keeps its font. A Chinese font you set yourself is left alone, and nothing is imported until you import Matplotlib.
+- Retina plots show at their intended size.
+
+### Fixes
+
+- **Structure draft:** clearing it no longer leaves the loading dots and the old drawing showing.
+- **Link preview:** a note with a formula wider than the box no longer wraps all its text at the formula's width with the left edge cut off; the text wraps in the box and the formula scrolls on its own. With a long note name in the title, the name is cut short and the section stays in sight. The main editor in a narrow window benefits too.
+- **Formulas in a quote** are muted with the quote's text (formulas in callouts are unchanged).
+
+### Other
+
+- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings and shortcuts) and **sandbox** (back and forward, outline, color and centering, notebook samples) updated in both languages.
 
 ## 0.8.3: Definitions put in, and derivatives by time
 
