@@ -329,4 +329,10 @@ test('switches a board between light and dark by itself, and keeps boards light 
   await expect(look).toHaveAttribute('aria-pressed', 'false')
   await page.waitForTimeout(1000)
   expect(await read('look.excalidraw')).toBe(before)
+
+  // A board switched by hand goes back to the default when the app's look changes, though boards open light in both.
+  await look.click()
+  await expect(board).toHaveClass(/theme--dark/)
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await expect(board).not.toHaveClass(/theme--dark/)
 })

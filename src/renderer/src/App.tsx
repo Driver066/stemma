@@ -72,7 +72,7 @@ import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
 import { appendToMarkdownDraft, draftIsInFront } from './drafts/markdownDraft'
 import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
-import { goBack, goForward, navigate } from './navigation/navigate'
+import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
@@ -688,7 +688,7 @@ export function App() {
             ref={treeRef}
             root={workspace.root}
             activePath={activePath}
-            onOpenFile={(path, openIn) => void navigate(path, undefined, openIn)}
+            onOpenFile={(path, openIn) => void navigateInTurn(path, undefined, openIn)}
           />
         )
       case 'outline':

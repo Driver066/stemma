@@ -6,7 +6,7 @@ import { findWikiLinks } from '../../../shared/links'
 import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
 import { openWikiLink } from '../links/openLink'
-import { drawsDark, subscribeTheme } from '../theme'
+import { drawingLook, drawsDark, subscribeTheme } from '../theme'
 import { loadExcalidraw } from './excalidraw'
 import type { ExcalidrawModule } from './excalidraw'
 
@@ -86,11 +86,11 @@ function fitTexts(module: ExcalidrawModule, api: ExcalidrawImperativeAPI, settle
 export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: DrawingCanvasProps) {
   const locale = useLocale()
   // Dark in the dark look unless the settings keep boards light; the button on the board switches this one.
-  const darkDefault = useSyncExternalStore(subscribeTheme, drawsDark)
+  const look = useSyncExternalStore(subscribeTheme, drawingLook)
   const [darkChoice, setDarkChoice] = useState<boolean | null>(null)
-  const dark = darkChoice ?? darkDefault
-  // A change of the look, or of the setting, goes for every board again.
-  useEffect(() => setDarkChoice(null), [darkDefault])
+  const dark = darkChoice ?? drawsDark()
+  // A change of the look, or of the setting, goes for every board again, even when boards open as before.
+  useEffect(() => setDarkChoice(null), [look])
   const [module, setModule] = useState<ExcalidrawModule | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   /** The key of what was last told of, or null until the scene put on the board shows there. */

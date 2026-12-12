@@ -42,6 +42,14 @@ export function drawsDark(): boolean {
   return isDarkTheme() && !getSettings().drawingLightInDark
 }
 
+/**
+ * The app's look and the setting for drawing boards together, which
+ * changes whenever either does, even when boards open as they did before.
+ */
+export function drawingLook(): string {
+  return `${isDarkTheme() ? 'dark' : 'light'}:${getSettings().drawingLightInDark}`
+}
+
 function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
