@@ -134,6 +134,16 @@ describe('giving text a color', () => {
     expect(text.startsWith(`${red}Some text, and then some more of it.</span>`)).toBe(true)
   })
 
+  it('never cuts into a link address', () => {
+    expect(color('[⟦docs⟧](https://example.com)', 'red')).toBe(`[${red}[docs]</span>](https://example.com)`)
+    expect(color('[docs](⟦https://example.com⟧)', 'red')).toBe('[docs]([https://example.com])')
+    expect(color('⟦[docs](https://exa⟧mple.com)', 'red')).toBe('[[docs](https://exa]mple.com)')
+    expect(color('⟦a [docs](https://example.com) b⟧', 'red')).toBe(`${red}[a [docs](https://example.com) b]</span>`)
+    expect(color('see ⟦https://example.com⟧ now', 'red')).toBe('see [https://example.com] now')
+    expect(color('see [[No⟦te|alias]]⟧ now', 'red')).toBe('see [[No[te|alias]]] now')
+    expect(color('⟦one\ntwo [docs](https://exa⟧mple.com)', 'red')).toBe(`[${red}one</span>\n${red}two</span>] [docs](https://example.com)`)
+  })
+
   it('keeps block identifiers outside the span', () => {
     expect(color('[Some text ^abc-1]', 'red')).toBe(`${red}[Some text]</span> ^abc-1`)
     expect(color('[one ^a1\ntwo ^b2]', 'red')).toBe(`[${red}one</span> ^a1\n${red}two</span>] ^b2`)

@@ -780,23 +780,51 @@ const NO_COLOR_BLOCKS = new Set([
 ])
 
 /** Places where a color span would change what the text is. */
-const NO_COLOR_INLINE = new Set([...NO_COLOR_BLOCKS, 'InlineCode', 'InlineMath'].filter((name) => name !== 'Table'))
+const NO_COLOR_INLINE = new Set([...NO_COLOR_BLOCKS, 'InlineCode', 'InlineMath', 'URL'].filter((name) => name !== 'Table'))
 
-/** True if a place is in code, math, HTML or the like, inline or as a block. */
+/** Links whose inside, apart from a Markdown link's text, a span must not cut into. */
+const LINKS = new Set(['Link', 'Image', 'Autolink', 'WikiLink', 'Embed'])
+
+type TreeNode = { name: string; from: number; to: number; parent: unknown; firstChild?: TreeNode | null; nextSibling?: TreeNode | null }
+
+/**
+ * True if a span edge here would cut into a link: anywhere inside a wiki
+ * link or autolink, and in a Markdown link or image anywhere after its
+ * text (the `](address "title")` or `][label]` part).
+ */
+function cutsLink(state: EditorState, node: TreeNode, pos: number, side: -1 | 1): boolean {
+  if (pos <= node.from || pos >= node.to) return false
+  if (node.name !== 'Link' && node.name !== 'Image') return true
+  // Where the text ends: the first `]` mark.
+  let textEnd = -1
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'LinkMark' && state.sliceDoc(child.from, child.to) === ']') {
+      textEnd = child.from
+      break
+    }
+  }
+  if (textEnd < 0) return true
+  const textStart = state.sliceDoc(node.from, node.from + 2) === '![' ? node.from + 2 : node.from + 1
+  if (pos < textStart) return true
+  return side === 1 ? pos >= textEnd : pos > textEnd
+}
+
+/** True if a place is in code, math, HTML, a link's address or the like, inline or as a block. */
 function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
-  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, side); node; node = node.parent as typeof node) {
+  for (let node: TreeNode | null = parsedTree(state).resolveInner(pos, side) as TreeNode; node; node = node.parent as TreeNode | null) {
     if (NO_COLOR_INLINE.has(node.name)) return true
+    if (LINKS.has(node.name) && cutsLink(state, node, pos, side)) return true
   }
   return false
 }
 
-/** Inline code or math that a place lies strictly inside, if any. */
+/** The outermost inline code, math or link that a place lies strictly inside, if any. */
 function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from: number; to: number } | null {
-  type Node = { name: string; from: number; to: number; parent: unknown }
-  for (let node: Node | null = parsedTree(state).resolveInner(pos, side) as Node; node; node = node.parent as Node | null) {
-    if ((node.name === 'InlineCode' || node.name === 'InlineMath') && node.from < pos && pos < node.to) return node
+  let atom: TreeNode | null = null
+  for (let node: TreeNode | null = parsedTree(state).resolveInner(pos, side) as TreeNode; node; node = node.parent as TreeNode | null) {
+    if ((node.name === 'InlineCode' || node.name === 'InlineMath' || node.name === 'URL' || LINKS.has(node.name)) && node.from < pos && pos < node.to) atom = node
   }
-  return null
+  return atom
 }
 
 /** True if a place is in a code, math, HTML or table block, or the like. */
