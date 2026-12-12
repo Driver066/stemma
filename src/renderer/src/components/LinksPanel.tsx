@@ -268,7 +268,7 @@ function ContextPreview({ path, place, query }: { path: string; place: LinkPlace
   const ref = useRef<HTMLDivElement>(null)
   // Rendered again when the user's math commands change.
   const { mathMacros } = useSettings()
-  // And when files are added or removed.
+  // And when files are added or removed, or pictures change.
   const [files, setFiles] = useState(0)
   useEffect(() => fileListChanges.subscribe(() => setFiles((count) => count + 1)), [])
   const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, files])
@@ -278,7 +278,8 @@ function ContextPreview({ path, place, query }: { path: string; place: LinkPlace
     element.innerHTML = html
     markQuery(element, query)
     void fillStructures(element, fileVersion)
-  }, [html, query])
+    // A picture, structure or drawing changed on disk is drawn again, though the HTML is the same.
+  }, [html, query, files])
   return <div ref={ref} className="links-context link-preview-body" />
 }
 
