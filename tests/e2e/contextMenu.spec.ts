@@ -168,3 +168,20 @@ test("the note's title keeps the system's editing menu", async () => {
   expect(labels(menu)).not.toContain('Paragraph')
   expect(menu.find((item) => item.label === 'Copy')?.enabled).toBe(true)
 })
+
+test('colored text loses its color from the context menu in one click', async () => {
+  await open('note.md', 'one <span style="color: var(--color-red)">red word</span> two\n\nlast\n')
+  const note = editor('note.md')
+  await note.locator('.cm-line', { hasText: 'last' }).click()
+  const line = note.locator('.cm-line', { hasText: 'two' })
+  // Plain text has no color to take away.
+  const plain = await rightClick(line, [], await pointAt(line, 'one'))
+  expect(plain.find((item) => item.label === 'Format')?.items?.map((item) => item.label)).toContain('Text Color')
+  expect(labels(plain)).not.toContain('Remove Text Color')
+  await note.locator('.cm-line', { hasText: 'last' }).click()
+  // A right-click on the colored words, nothing selected, takes the color of all of them away.
+  const colored = await rightClick(line, ['Remove Text Color'], await pointAt(line, 'word'))
+  const format = colored.find((item) => item.label === 'Format')?.items ?? []
+  expect(format.find((item) => item.label === 'Text Color')?.items?.map((item) => item.label)).toContain('Remove Color')
+  await expect.poll(() => readFile('note.md')).toBe('one red word two\n\nlast\n')
+})

@@ -7,7 +7,7 @@ This is a **temporary folder** of guides and samples for Stemma's features. Chan
 
 ## How to use it
 
-Each folder is named for the feature its files let you try. Open a folder, read its Guide, then follow the steps in it with the sample files. Click files in the tree on the left, or press Cmd/Ctrl+P to find them by name.
+Each folder is named for the feature its files let you try. Open a folder, read its Guide, then follow the steps in it with the sample files. Click a file in the tree on the left to open it in the current tab, or Cmd/Ctrl-click it for a new tab; or press Cmd/Ctrl+P to find files by name.
 
 Outside the sandbox, Manual at the left of the status bar (or F1) explains every feature, and can be searched.
 

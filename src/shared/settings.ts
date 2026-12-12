@@ -214,6 +214,8 @@ export interface Settings {
   tabWidth: TabWidth
   /** Whether PDFs open with their pages inverted, white turned dark, while the app is in its dark look. */
   pdfInvertDark: boolean
+  /** Whether drawing boards stay light, white paper, while the app is in its dark look. */
+  drawingLightInDark: boolean
   /** Whether the status bar counts the words of a note. */
   wordCount: boolean
   /** Whether Tab and Enter in a table line up its columns, as Advanced Tables does. */
@@ -275,6 +277,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fileHistory: true,
   tabWidth: 'shrink',
   pdfInvertDark: false,
+  drawingLightInDark: false,
   wordCount: true,
   tableFormat: true,
   browserSearchEngine: 'google',
@@ -383,6 +386,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     fileHistory: flag(input.fileHistory, base.fileHistory),
     tabWidth: oneOf(TAB_WIDTH_CHOICES, input.tabWidth, base.tabWidth),
     pdfInvertDark: flag(input.pdfInvertDark, base.pdfInvertDark),
+    drawingLightInDark: flag(input.drawingLightInDark, base.drawingLightInDark),
     wordCount: flag(input.wordCount, base.wordCount),
     tableFormat: flag(input.tableFormat, base.tableFormat),
     browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),

@@ -350,6 +350,13 @@ function AppearanceSettings() {
             onChange={(pdfInvertDark) => void updateSettings({ pdfInvertDark })}
           />
         </Setting>
+        <Setting label={t('settings.drawingLightInDark')} hint={t('settings.drawingLightInDark.hint')}>
+          <Switch
+            label={t('settings.drawingLightInDark')}
+            checked={settings.drawingLightInDark}
+            onChange={(drawingLightInDark) => void updateSettings({ drawingLightInDark })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.tabs')}>

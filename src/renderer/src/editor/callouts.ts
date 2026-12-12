@@ -27,6 +27,14 @@ export type Color = CalloutColor
 let kinds: Map<string, CalloutKind> = calloutKinds()
 /** Editors to draw again when the kinds change. */
 const views = new Set<EditorView>()
+/** Others to tell when the kinds change, such as the links panel's rendered contexts. */
+const kindListeners = new Set<() => void>()
+
+/** Calls `listener` whenever the kinds of callout change. Returns an unsubscribe function. */
+export function subscribeCalloutKinds(listener: () => void): () => void {
+  kindListeners.add(listener)
+  return () => kindListeners.delete(listener)
+}
 
 /**
  * Sets the user's own kinds: those read from the vault's Callout Manager
@@ -40,6 +48,7 @@ export function setCustomCallouts(fromVault: CustomCallout[], fromSettings: Cust
   if (same) return
   kinds = next
   for (const view of views) view.dispatch({ effects: kindsChanged.of(null) })
+  for (const listener of [...kindListeners]) listener()
 }
 
 /** The names of every kind there is, for completing `> [!`. */

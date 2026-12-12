@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, page, showPanel, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, showPanel, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -38,9 +38,10 @@ async function menuCommand(command: string): Promise<void> {
   }, command)
 }
 
-async function openHomework(): Promise<void> {
+/** Opens the homework, in a tab of its own when `newTab`, as a click with Cmd (Ctrl) does. */
+async function openHomework(newTab = false): Promise<void> {
   await fs.writeFile(path.join(workspace, 'hw.md'), HOMEWORK)
-  await treeItem('hw.md').click()
+  await treeItem('hw.md').click(newTab ? { modifiers: [modifier] } : undefined)
   await editor('hw.md').getByText('last line').click()
 }
 
@@ -86,7 +87,7 @@ test('lists every open file, the one in front first', async () => {
   await fs.writeFile(path.join(workspace, 'other.md'), OTHER)
   await treeItem('other.md').click()
   await editor('other.md').getByText('other end').click()
-  await openHomework()
+  await openHomework(true)
   await showPanel('problems')
   await expect(items()).toHaveCount(3)
   await problems().getByRole('radio', { name: 'Open files' }).click()

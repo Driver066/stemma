@@ -158,3 +158,40 @@ test('a link to a cell of a notebook opens it in the same tab at that cell', asy
   await expect(tabs()).toHaveText('calc.ipynb')
   await expect(page.locator('.nb-cell[data-cell="two"]')).toHaveAttribute('data-selected', 'true')
 })
+
+test('a click in the file tree opens the file in the same tab, and Cmd-click in a new one', async () => {
+  await write('One.md', '# One\n')
+  await write('Two.md', '# Two\n')
+  await write('Three.md', '# Three\n')
+  await open('One.md')
+  await expect(tabs()).toHaveCount(1)
+
+  // A plain click replaces the file in front, and back returns to it.
+  await treeItem('Two.md').click()
+  await expect(editor('Two.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(1)
+  await expect(tabs()).toHaveText('Two.md')
+  await menu('navigate-back')
+  await expect(editor('One.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(1)
+
+  // Cmd-click (Ctrl-click) and the middle button open a tab of their own.
+  await treeItem('Two.md').click({ modifiers: [modifier] })
+  await expect(editor('Two.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+  await treeItem('Three.md').click({ button: 'middle' })
+  await expect(editor('Three.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(3)
+
+  // A file open already is brought to the front, not opened twice.
+  await treeItem('One.md').click()
+  await expect(editor('One.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(3)
+
+  // So does Open in New Tab in the tree's menu.
+  await write('Four.md', '# Four\n')
+  await chooseFromNextMenu('Open in New Tab')
+  await treeItem('Four.md').click({ button: 'right' })
+  await expect(editor('Four.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(4)
+})

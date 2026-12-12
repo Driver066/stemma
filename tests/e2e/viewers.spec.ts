@@ -60,8 +60,8 @@ test('opens a picture in a tab of its own', async () => {
 
 test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await fs.writeFile(path.join(workspace, 'notes', 'mechanics.pdf'), pdf(['Newton first law', 'Newton second law F = ma', 'Energy']))
-  await treeItem('notes').click()
-  await treeItem('mechanics.pdf').click()
+  await treeItem('notes').click({ modifiers: [modifier] })
+  await treeItem('mechanics.pdf').click({ modifiers: [modifier] })
   const viewer = page.locator('.pdf-panel[data-path="notes/mechanics.pdf"]')
   await expect(viewer.locator('.page')).toHaveCount(3)
   await expect(viewer.locator('.pdf-page-input')).toHaveValue('1')
@@ -80,7 +80,7 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await expect(viewer.locator('.find-count')).toHaveText('No results')
 
   // A note opened next to it, in a split of its own.
-  await treeItem('hw1.md').click()
+  await treeItem('hw1.md').click({ modifiers: [modifier] })
   const tab = page.locator('.dv-tab', { hasText: 'hw1.md' })
   const group = page.locator('.dv-groupview').first()
   const box = (await group.boundingBox())!
@@ -93,8 +93,8 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
 test('stays on its page when another tab comes in front and goes again', async () => {
   const pages = Array.from({ length: 10 }, (_, index) => `Page ${index + 1}`)
   await fs.writeFile(path.join(workspace, 'notes', 'long.pdf'), pdf(pages))
-  await treeItem('notes').click()
-  await treeItem('long.pdf').click()
+  await treeItem('notes').click({ modifiers: [modifier] })
+  await treeItem('long.pdf').click({ modifiers: [modifier] })
   const viewer = page.locator('.pdf-panel[data-path="notes/long.pdf"]')
   await expect(viewer.locator('.page')).toHaveCount(10)
   await viewer.locator('.pdf-page-input').fill('9')
@@ -102,7 +102,7 @@ test('stays on its page when another tab comes in front and goes again', async (
   await expect(viewer.locator('.page[data-page-number="9"]')).toBeInViewport()
 
   // Another file in front of it, in the same group, then the PDF again.
-  await treeItem('hw1.md').click()
+  await treeItem('hw1.md').click({ modifiers: [modifier] })
   await expect(editor('notes/hw1.md')).toBeVisible()
   await page.locator('.dv-tab', { hasText: 'long.pdf' }).click()
   await expect(viewer.locator('.page[data-page-number="9"]')).toBeInViewport()
