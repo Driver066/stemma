@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { EditorSelection } from '@codemirror/state'
-import type { ChangeSpec, EditorState, SelectionRange, TransactionSpec } from '@codemirror/state'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
 import { withLinePrefix } from '../../../shared/formulas/latex'
@@ -558,6 +558,18 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     // Over several lines: each line's text gets its own span, so that no
     // span runs from one paragraph into the next.
     if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color)
+    // A span that starts or ends inside the selection is cut there first,
+    // so that the selection holds whole spans, or lies inside one.
+    const cut = cutCrossingSpans(line.text, from - line.from, to - line.from)
+    if (cut) {
+      const inner = EditorState.create({ doc: cut.text, selection: EditorSelection.single(cut.from, cut.to) })
+      const result = inner.update(textColor(inner, color)).state
+      const { main } = result.selection
+      return {
+        changes: { from: line.from, to: line.to, insert: result.doc.toString() },
+        range: EditorSelection.range(line.from + main.anchor, line.from + main.head)
+      }
+    }
     // A color span right around the text: change it, or take it away.
     const before = COLOR_SPAN_BEFORE.exec(state.sliceDoc(line.from, from))
     if (before && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
@@ -616,6 +628,47 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
   return { ...spec, userEvent: 'input.format' }
 }
 
+/**
+ * Cuts each color span that only partly overlaps `from`–`to` in a line at
+ * the edge of the selection, closing it there and opening it again, so the
+ * part inside becomes a whole span. Null if no span needs it.
+ */
+function cutCrossingSpans(text: string, start: number, end: number): { text: string; from: number; to: number } | null {
+  let from = start
+  let to = end
+  const inserts: { at: number; text: string; inside: boolean }[] = []
+  for (const span of colorSpans(text)) {
+    const opening = text.slice(span.from, span.openTo)
+    const holdsFrom = span.openTo <= from && from <= span.closeFrom
+    const holdsTo = span.openTo <= to && to <= span.closeFrom
+    if (holdsFrom === holdsTo) continue
+    if (holdsFrom && to >= span.to) {
+      // Begins before the selection, ends in it.
+      if (from === span.openTo) from = span.from
+      else inserts.push({ at: from, text: TEXT_COLOR_CLOSE + opening, inside: false })
+    } else if (holdsTo && from <= span.from) {
+      // Begins in the selection, ends after it.
+      if (to === span.closeFrom) to = span.to
+      else inserts.push({ at: to, text: TEXT_COLOR_CLOSE + opening, inside: true })
+    }
+  }
+  if (!inserts.length && from === start && to === end) return null
+  let shiftFrom = 0
+  let shiftTo = 0
+  inserts.sort((a, b) => b.at - a.at)
+  for (const insert of inserts) {
+    text = text.slice(0, insert.at) + insert.text + text.slice(insert.at)
+    // The selection starts after a closing tag put at its start, and ends
+    // after one put at its end: the opening tags go with the text inside.
+    if (insert.inside) shiftTo += TEXT_COLOR_CLOSE.length
+    else {
+      shiftFrom += TEXT_COLOR_CLOSE.length
+      shiftTo += insert.text.length
+    }
+  }
+  return { text, from: from + shiftFrom, to: to + shiftTo }
+}
+
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
 const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
@@ -626,27 +679,42 @@ const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][
 function colorLines(state: EditorState, from: number, to: number, color: string | null): { changes: ChangeSpec; range: SelectionRange } {
   const { doc } = state
   const value = color === null ? null : textColorValue(color)
-  const parts: { from: number; to: number; text: string }[] = []
+  // Each line's part, with the spans that cross its edges cut there.
+  const parts: { line: { from: number; to: number }; text: string; from: number; to: number }[] = []
   for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
     const line = doc.line(number)
-    let start = Math.max(from, line.from)
-    const end = Math.min(to, line.to)
-    if (start === line.from) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
-    if (start < end && state.sliceDoc(start, end).trim()) parts.push({ from: start, to: end, text: state.sliceDoc(start, end) })
+    let start = Math.max(from, line.from) - line.from
+    const end = Math.min(to, line.to) - line.from
+    if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
+    if (start >= end || !line.text.slice(start, end).trim()) continue
+    const cut = cutCrossingSpans(line.text, start, end) ?? { text: line.text, from: start, to: end }
+    parts.push({ line, ...cut })
   }
   const owns = (text: string): boolean => {
     const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
     return !!own && value !== null && own.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
   }
-  const off = value === null || (parts.length > 0 && parts.every((part) => owns(part.text)))
+  const selected = (part: (typeof parts)[number]): string => part.text.slice(part.from, part.to)
+  const off = value === null || (parts.length > 0 && parts.every((part) => owns(selected(part))))
   const open = color === null ? '' : textColorOpen(color)
+  const middles = parts.map((part) => {
+    const plain = withoutColors(selected(part))
+    return off ? plain : open + plain + TEXT_COLOR_CLOSE
+  })
   const changes = state.changes(
-    parts.map((part) => {
-      const plain = withoutColors(part.text)
-      return { from: part.from, to: part.to, insert: off ? plain : open + plain + TEXT_COLOR_CLOSE }
-    })
+    parts.map((part, index) => ({
+      from: part.line.from,
+      to: part.line.to,
+      insert: part.text.slice(0, part.from) + middles[index] + part.text.slice(part.to)
+    }))
   )
-  return { changes, range: EditorSelection.range(changes.mapPos(from, -1), changes.mapPos(to, 1)) }
+  if (!parts.length) return { changes, range: EditorSelection.range(from, to) }
+  // From the start of the first line's new text to the end of the last's.
+  const first = parts[0]
+  const last = parts[parts.length - 1]
+  const start = changes.mapPos(first.line.from, -1) + first.from
+  const end = changes.mapPos(last.line.from, -1) + last.from + middles[middles.length - 1].length
+  return { changes, range: EditorSelection.range(start, end) }
 }
 
 /** The color of the selection's text, if all of it has one color from the menus. */
@@ -722,7 +790,14 @@ function toggleCenter(state: EditorState): TransactionSpec {
   }
   // The whole paragraphs the selection is in.
   // A neighbouring line only joins if it is in the same quote as the line it joins.
-  const partOfParagraph = (text: string): boolean => !isBlankLine(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
+  // A callout's header stays first in its quote, outside the block.
+  const calloutHeader = (text: string): boolean => /^\[![^\]]+\]/.test(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0))
+  const partOfParagraph = (text: string): boolean =>
+    !isBlankLine(text) && !calloutHeader(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
+  if (calloutHeader(first.text) && first.number < last.number) first = doc.line(first.number + 1)
+  else if (calloutHeader(first.text) && first.number < doc.lines && partOfParagraph(doc.line(first.number + 1).text)) {
+    first = last = doc.line(first.number + 1)
+  }
   const quoteDepth = (text: string): number => (QUOTE_LEAD.exec(text)?.[0].match(/>/g) ?? []).length
   const joins = (line: string, neighbour: string): boolean =>
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)

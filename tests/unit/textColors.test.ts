@@ -71,10 +71,19 @@ describe('giving text a color', () => {
     expect(color(`${red}[one] two</span>`, 'none')).toBe(`[one]${red} two</span>`)
   })
 
+  it('cuts a color span that starts or ends inside the selection', () => {
+    expect(color(`${red}a[bc</span> de]f`, 'blue')).toBe(`${red}a</span>${blue}[bc def]</span>`.replace('def]', 'de]') + 'f')
+    expect(color(`${red}a[bc</span> de]f`, 'none')).toBe(`${red}a</span>[bc de]f`)
+    expect(color(`a[b ${red}cd]e</span>`, 'none')).toBe(`a[b cd]${red}e</span>`)
+    expect(color(`a[b ${red}cd]e</span>`, 'blue')).toBe(`a${blue}[b cd]</span>${red}e</span>`)
+    expect(color(`[${red}abc]</span> d`, 'none')).toBe('[abc] d')
+    expect(color(`${red}a[bc</span>\nde]f`, 'none')).toBe(`${red}a</span>[bc\nde]f`)
+  })
+
   it('gives each line of a longer selection its own span', () => {
     expect(color('- [one\n- two\n\nthr]ee', 'red')).toBe(`- [${red}one</span>\n- ${red}two</span>\n\n${red}thr</span>]ee`)
-    expect(color(`[- ${red}one</span>\n- ${red}two</span>]`, 'red')).toBe('[- one\n- two]')
-    expect(color(`[> ${red}one</span>\n> two]`, 'none')).toBe('[> one\n> two]')
+    expect(color(`[- ${red}one</span>\n- ${red}two</span>]`, 'red')).toBe('- [one\n- two]')
+    expect(color(`[> ${red}one</span>\n> two]`, 'none')).toBe('> [one\n> two]')
   })
 
   it('changes the color span the cursor is in, or starts an empty one', () => {

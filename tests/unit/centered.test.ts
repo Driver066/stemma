@@ -85,9 +85,11 @@ describe('a centered block in LaTeX', () => {
 })
 
 /** An editor on `text`, in which `[...]` marks the selection. */
+/** `[...]` marks the selection, or `⟦...⟧` where the text has brackets of its own. */
 function editor(text: string): EditorState {
-  const open = text.indexOf('[')
-  const close = text.indexOf(']')
+  const marks = text.includes('⟦') ? ['⟦', '⟧'] : ['[', ']']
+  const open = text.indexOf(marks[0])
+  const close = text.indexOf(marks[1])
   const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
   const state = EditorState.create({
     doc,
@@ -136,6 +138,11 @@ describe('centered blocks in the editor', () => {
   it('keeps a quote and the text beside it apart', () => {
     expect(shown(center(editor('Intro\n> [quote]')))).toBe('Intro\n> <div align="center">\n>\n> [quote]\n>\n> </div>')
     expect(shown(center(editor('[Intro]\n> quote')))).toBe('<div align="center">\n\n[Intro]\n\n</div>\n> quote')
+  })
+
+  it('leaves the header of a callout first in it', () => {
+    expect(shown(center(editor('> [!note]\n> t⟦⟧ext')))).toBe('> [!note]\n> <div align="center">\n>\n> t[]ext\n>\n> </div>')
+    expect(shown(center(editor('> [!note] Ti⟦⟧tle\n> text')))).toBe('> [!note] Ti[]tle\n> <div align="center">\n>\n> text\n>\n> </div>')
   })
 
   it('takes away a block written without blank lines, at the end of the note', () => {
