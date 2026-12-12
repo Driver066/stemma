@@ -1,8 +1,11 @@
 import DOMPurify from 'dompurify'
 import katex from '../katex'
 import { memo, useMemo } from 'react'
+import type { CSSProperties } from 'react'
+import type { AnsiColor, AnsiRun } from '../../../shared/ansi'
+import { ansiRuns } from '../../../shared/ansi'
 import type { NotebookOutput } from '../../../shared/notebook'
-import { joinText, stripAnsi, terminalText } from '../../../shared/notebook'
+import { joinText } from '../../../shared/notebook'
 import { drawStructures, renderMarkdown } from './markdown'
 
 /**
@@ -49,7 +52,58 @@ function cleanHtml(html: string): string {
   })
 }
 
-function Data({ data }: { data: Bundle }) {
+/** A terminal color as CSS: the sixteen follow the theme, the rest are exact. */
+function cssColor(color: AnsiColor): string {
+  return typeof color === 'number' ? `var(--ansi-${color})` : color
+}
+
+function runStyle({ style }: AnsiRun): { className?: string; style?: CSSProperties } {
+  const classes: string[] = []
+  if (style.bold) classes.push('ansi-bold')
+  if (style.dim) classes.push('ansi-dim')
+  if (style.italic) classes.push('ansi-italic')
+  if (style.underline) classes.push('ansi-underline')
+  if (style.strike) classes.push('ansi-strike')
+  let fg = style.fg === undefined ? undefined : cssColor(style.fg)
+  let bg = style.bg === undefined ? undefined : cssColor(style.bg)
+  if (style.inverse) [fg, bg] = [bg ?? 'var(--surface)', fg ?? 'var(--text)']
+  const css: CSSProperties = {}
+  if (fg) css.color = fg
+  if (bg) css.backgroundColor = bg
+  return {
+    className: classes.length > 0 ? classes.join(' ') : undefined,
+    style: fg || bg ? css : undefined
+  }
+}
+
+/** Text a program wrote for a terminal, in the colors it asked for. */
+function TerminalText({ text }: { text: string }) {
+  const runs = useMemo(() => ansiRuns(text), [text])
+  return (
+    <>
+      {runs.map((run, index) => {
+        const { className, style } = runStyle(run)
+        return className || style ? (
+          <span key={index} className={className} style={style}>
+            {run.text}
+          </span>
+        ) : (
+          run.text
+        )
+      })}
+    </>
+  )
+}
+
+/** The width a kernel asks a picture to be shown at, as a retina plot is drawn at twice its size. */
+function shownWidth(metadata: unknown, mime: string): number | undefined {
+  if (typeof metadata !== 'object' || metadata === null) return undefined
+  const own = (metadata as Bundle)[mime]
+  const width = typeof own === 'object' && own !== null ? (own as Bundle).width : undefined
+  return typeof width === 'number' && width > 0 ? width : undefined
+}
+
+function Data({ data, metadata }: { data: Bundle; metadata?: unknown }) {
   const mime = PREFERRED.find((type) => type in data) ?? Object.keys(data).find((type) => type.startsWith('image/'))
   const html = useMemo(() => {
     if (mime === 'text/html') return cleanHtml(textOf(data[mime]))
@@ -63,16 +117,27 @@ function Data({ data }: { data: Bundle }) {
   }
   if (mime === 'image/svg+xml') {
     const svg = textOf(data[mime])
-    return <img className="nb-image" alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />
+    return (
+      <img
+        className="nb-image"
+        alt=""
+        width={shownWidth(metadata, mime)}
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+      />
+    )
   }
   if (mime.startsWith('image/')) {
     const base64 = textOf(data[mime]).replace(/\s+/g, '')
-    return <img className="nb-image" alt="" src={`data:${mime};base64,${base64}`} />
+    return <img className="nb-image" alt="" width={shownWidth(metadata, mime)} src={`data:${mime};base64,${base64}`} />
   }
   if (mime === 'application/json') {
     return <pre className="nb-text">{JSON.stringify(data[mime], null, 2)}</pre>
   }
-  return <pre className="nb-text">{terminalText(stripAnsi(textOf(data[mime])))}</pre>
+  return (
+    <pre className="nb-text">
+      <TerminalText text={textOf(data[mime])} />
+    </pre>
+  )
 }
 
 function Output({ output }: { output: NotebookOutput }) {
@@ -80,20 +145,20 @@ function Output({ output }: { output: NotebookOutput }) {
     case 'stream':
       return (
         <pre className="nb-text nb-stream" data-stream={String(output.name ?? 'stdout')}>
-          {terminalText(stripAnsi(textOf(output.text)))}
+          <TerminalText text={textOf(output.text)} />
         </pre>
       )
     case 'error': {
       const traceback = Array.isArray(output.traceback) ? output.traceback.map(String).join('\n') : ''
       return (
         <pre className="nb-text nb-error" role="alert">
-          {stripAnsi(traceback) || `${String(output.ename ?? '')}: ${String(output.evalue ?? '')}`}
+          <TerminalText text={traceback || `${String(output.ename ?? '')}: ${String(output.evalue ?? '')}`} />
         </pre>
       )
     }
     case 'execute_result':
     case 'display_data':
-      return typeof output.data === 'object' && output.data !== null ? <Data data={output.data as Bundle} /> : null
+      return typeof output.data === 'object' && output.data !== null ? <Data data={output.data as Bundle} metadata={output.metadata} /> : null
     default:
       return null
   }

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  addSaver,
   discardDocumentsUnder,
   flushAllDocuments,
   flushDocumentsUnder,
   moveDocuments,
   registerDocument,
   revealInDocument,
+  saveFile,
   statusOf,
   subscribeStatus,
   syncDocuments,
@@ -83,6 +85,22 @@ describe('document registry', () => {
     stuck.document.saver.markChanged()
     expect(await flushAllDocuments()).toEqual(['a.md'])
     expect(statusOf('a.md')?.saveState).toBe('conflict')
+  })
+
+  it('saves one file and says whether it is all on disk, PDF marks too', async () => {
+    const stuck = open('a.md', async () => ({ ok: false, reason: 'conflict', mtimeMs: 9 }))
+    const fine = open('b.md')
+    stuck.document.saver.markChanged()
+    fine.document.saver.markChanged()
+    expect(await saveFile('b.md')).toBe(true)
+    expect(fine.writeSpy).toHaveBeenCalledTimes(1)
+    expect(await saveFile('a.md')).toBe(false)
+
+    const stop = addSaver(async () => ['marked.pdf'])
+    expect(await saveFile('marked.pdf')).toBe(false)
+    expect(await saveFile('other.pdf')).toBe(true)
+    stop()
+    expect(await saveFile('marked.pdf')).toBe(true)
   })
 
   it('follows a moved folder', () => {

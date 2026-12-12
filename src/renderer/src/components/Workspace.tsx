@@ -2,7 +2,9 @@ import { DockviewReact, themeDark, themeLight } from 'dockview-react'
 import type { DockviewApi, DockviewReadyEvent, IDockviewPanel } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
-import { forgetMode } from '../editor/modes'
+import { forgetMode, moveMode } from '../editor/modes'
+import { navigationHistory } from '../navigation/navigate'
+import { NavButtons } from './NavButtons'
 import { documentInPanel, focusedEditorAt, revealInDocument, revealInPanel, setStartingView } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
@@ -242,7 +244,40 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           position: active ? { referenceGroup: active.group } : undefined
         })
       },
+      activeTab() {
+        const panel = apiRef.current?.activePanel
+        return panel ? { id: panel.id, path: pathOf(panel), component: panel.api.component } : null
+      },
+      tabOf(path) {
+        return panelFor(path)?.id ?? null
+      },
+      showInTab(tabId, path, target) {
+        const api = apiRef.current
+        if (!api) return null
+        const existing = panelFor(path)
+        if (existing) {
+          existing.api.setActive()
+          if (target) revealIn(existing, path, target)
+          return existing.id
+        }
+        const old = api.getPanel(tabId)
+        const id = crypto.randomUUID()
+        if (target) revealInPanel(id, target)
+        const panel = { id, component: viewerFor(path) ?? 'editor', title: baseName(path), params: { path } }
+        if (!old || pathOf(old) === null) {
+          // A tab that shows no file, such as the settings, stays: the file gets a tab of its own beside it.
+          api.addPanel({ ...panel, position: old ? { referenceGroup: old.group } : undefined })
+          return id
+        }
+        // A new tab in the old one's place: the old file's editor closes, saving what is left.
+        moveMode(old.id, id)
+        navigationHistory.moveTab(old.id, id)
+        api.addPanel({ ...panel, position: { referenceGroup: old.group, index: old.group.panels.indexOf(old) } })
+        old.api.close()
+        return id
+      },
       movePath(from, to) {
+        navigationHistory.movePath(from, to)
         for (const panel of apiRef.current?.panels ?? []) {
           const current = pathOf(panel)
           const moved = current === null ? null : pathAfterMove(current, from, to)
@@ -288,7 +323,10 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     const layoutSubscription = api.onDidLayoutChange(() => saveLayout.current())
     const activeSubscription = api.onDidActivePanelChange(() => onActiveFileChange(activeFile(), api.activePanel?.id ?? null))
     // A closed tab's editing mode is not kept.
-    const removeSubscription = api.onDidRemovePanel((panel) => forgetMode(panel.id))
+    const removeSubscription = api.onDidRemovePanel((panel) => {
+      forgetMode(panel.id)
+      navigationHistory.forgetTab(panel.id)
+    })
     onActiveFileChange(activeFile(), api.activePanel?.id ?? null)
 
     disposers.current = [
@@ -317,6 +355,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       theme={dark ? themeDark : themeLight}
       components={components}
       defaultTabComponent={EditorTab}
+      leftHeaderActionsComponent={NavButtons}
       rightHeaderActionsComponent={ModeButton}
       watermarkComponent={Watermark}
       onReady={onReady}

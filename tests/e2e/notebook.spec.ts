@@ -230,6 +230,34 @@ test('stops running the rest of the notebook at an error', async () => {
   await expect(cell('calc').locator('.nb-output')).toHaveCount(0)
 })
 
+test('shows the colors a program prints, and errors in the colors of IPython', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('old').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  // The kernel's own setup leaves no names behind and takes no count.
+  await page.keyboard.type(
+    'print("\\033[1;32mok\\033[0m plain \\033[38;5;196mred\\033[0m", sorted(n for n in dir() if "stemma" in n)); ' +
+      'print("10%\\r100%")'
+  )
+  await page.keyboard.press(`${modifier}+Enter`)
+  const stream = cell('old').locator('.nb-stream')
+  await expect(stream).toHaveText('ok plain red []\n100%', { timeout: 60_000 })
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]')
+  const ok = stream.locator('span.ansi-bold', { hasText: 'ok' })
+  await expect(ok).toHaveAttribute('style', /var\(--ansi-2\)/)
+  await expect(stream.locator('span', { hasText: 'red' })).toHaveCSS('color', 'rgb(255, 0, 0)')
+
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('1 / 0')
+  await page.keyboard.press(`${modifier}+Enter`)
+  const error = cell('old').locator('.nb-error')
+  await expect(error).toContainText('ZeroDivisionError')
+  expect(await error.locator('span[style*="--ansi-"]').count()).toBeGreaterThan(0)
+  expect(await error.textContent()).not.toContain('\u001b')
+})
+
 test('says how to get Jupyter when the Python of the settings lacks it', async () => {
   test.skip(!python || process.platform === 'win32', 'needs a Python and a shell script to stand for another one')
   test.setTimeout(60_000)

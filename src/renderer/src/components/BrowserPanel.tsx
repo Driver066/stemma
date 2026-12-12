@@ -7,6 +7,7 @@ import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 import { openSettingsPage } from '../browser/tabs'
 import './browser.css'
+import { browserSteps } from '../navigation/navigate'
 
 /**
  * A tab of the built-in browser: an address bar with back, forward and
@@ -299,6 +300,15 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       if (id === contentsId) runKey(key)
     })
   }, [contentsId, runKey])
+
+  // The app's back and forward, while this tab is in front.
+  useEffect(
+    () =>
+      browserSteps.subscribe(({ tabId, direction }) => {
+        if (tabId === api.id) runKey(direction)
+      }),
+    [api, runKey]
+  )
 
   /** The same keys while the tab's own bar has the keyboard. */
   const onKeyDown = (event: ReactKeyboardEvent): void => {

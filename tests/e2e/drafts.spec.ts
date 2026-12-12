@@ -163,6 +163,13 @@ test('draws a structure that stays as a draft and goes into a note', async () =>
   await page.keyboard.press(`${modifier}+End`)
   await bar().getByRole('button', { name: 'Insert into note' }).click()
   await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\.O\n```/)
+
+  // Two clicks clear the canvas at once, with no loading dots left over the drawing.
+  await clear().dblclick()
+  await expect(clear()).toBeDisabled()
+  await expect(panel.locator('[data-canvasmode="molecules-mode"] text').filter({ hasText: /^[NO]$/, visible: true })).toHaveCount(0)
+  await expect(panel.locator('[class*="loadingCircles"]')).toHaveCount(0)
+  await expect.poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'chemistry.json'), 'utf8').catch(() => '')).toBe('')
 })
 
 test('works out calculations that stay as a draft and go into a note', async () => {
@@ -284,6 +291,9 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await treeItem('hw1.md').click()
   const note = editor('notes/hw1.md')
   await expect(note.locator('.cm-content')).toBeFocused()
+  // The list of files has caught up with figure.txt, written just now, once its link shows as one:
+  // the draft reads links against that list.
+  await expect(note.locator('.cm-filelink')).toHaveText('the figure')
 
   // The problem, selected in the note, goes to the end of the draft from the editor's menu.
   // From the start of the line to its end, away from the link in it, which a click would follow.

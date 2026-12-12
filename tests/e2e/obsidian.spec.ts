@@ -167,6 +167,44 @@ test('previews a linked note while the key is held, or on hover', async () => {
   await expect(editor('notes/Newton.md')).toBeVisible()
 })
 
+test('wraps a previewed note at the width of the box beside a wider formula, and keeps the section in its title', async () => {
+  const wide = Array.from({ length: 6 }, () => '\\sum_{i=1}^{n} a_i b_i c_i d_i').join(' + ')
+  const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')
+  const name = '2026-11-10_Dual_Bases_Double_Dual_Naturality_and_the_Four_Subspaces'
+  await write(`${name}.md`, `# Sheet\n\n${words}\n\n$$\n${wide}\n$$\n`)
+  await write('Index.md', `See [[${name}#Sheet]].\n\nLast line\n`)
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await page.mouse.move(5, 5)
+  await index.locator('.cm-wikilink').first().hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.katex-display')).toBeVisible()
+  // The text starts at the box's left edge and wraps inside it; the formula scrolls in its own box.
+  const sizes = await preview.evaluate((box) => {
+    const scroller = box.querySelector('.cm-scroller') as HTMLElement
+    const content = box.querySelector('.cm-content') as HTMLElement
+    const formula = box.querySelector('.cm-math-display') as HTMLElement
+    return { scroller: scroller.clientWidth, scrolls: scroller.scrollWidth, left: content.offsetLeft, content: content.offsetWidth, formula: formula.scrollWidth }
+  })
+  expect(sizes.formula).toBeGreaterThan(sizes.scroller)
+  expect(sizes.left).toBe(0)
+  expect(sizes.content).toBeLessThanOrEqual(sizes.scroller)
+  expect(sizes.scrolls).toBeLessThanOrEqual(sizes.scroller)
+
+  // A long name is cut short so that the section stays in sight; the whole title shows on hover.
+  const title = preview.locator('.link-preview-title')
+  await expect(title).toHaveText(`${name} › Sheet`)
+  await expect(title).toHaveAttribute('title', `${name} › Sheet`)
+  const fits = await title.evaluate((element) => {
+    const name = element.querySelector('.link-preview-name') as HTMLElement
+    const part = element.querySelector('.link-preview-part') as HTMLElement
+    return { cut: name.scrollWidth > name.clientWidth, whole: part.scrollWidth <= part.clientWidth, inside: part.getBoundingClientRect().right <= element.getBoundingClientRect().right }
+  })
+  expect(fits).toEqual({ cut: true, whole: true, inside: true })
+})
+
 test('previews a second link to the same note right after the first', async () => {
   // The first box has the note open; the second must still show it once that box is gone.
   await write('Newton.md', '## Second law\n\nForce is $ma$.\n\n## Third law\n\nEqual and opposite.\n\n^third\n')

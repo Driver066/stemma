@@ -1451,6 +1451,17 @@ function buildMenu(): Menu {
       label: t('menu.view'),
       submenu: [
         {
+          label: t('nav.back'),
+          accelerator: keys('navigate-back'),
+          click: () => sendMenuCommand('navigate-back')
+        },
+        {
+          label: t('nav.forward'),
+          accelerator: keys('navigate-forward'),
+          click: () => sendMenuCommand('navigate-forward')
+        },
+        { type: 'separator' },
+        {
           label: t('menu.toggleSidebar'),
           accelerator: keys('toggle-sidebar'),
           click: () => sendMenuCommand('toggle-sidebar')

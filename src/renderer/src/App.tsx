@@ -68,6 +68,8 @@ import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
 import { appendToMarkdownDraft, draftIsInFront } from './drafts/markdownDraft'
 import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
+import { goBack, goForward, navigate } from './navigation/navigate'
+import type { RevealTarget } from './editor/registry'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -216,6 +218,14 @@ function useLanguageMenu(path: string | null, tabId: string | null): void {
   useEffect(() => {
     window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null })
   }, [language, mode])
+}
+
+/**
+ * Opens a file, at a place if given, from the search box, the sidebar or the
+ * output: going back from there returns to where the tab in front was.
+ */
+function jumpTo(path: string, target?: RevealTarget): void {
+  void navigate(path, target, 'tab')
 }
 
 export function App() {
@@ -648,6 +658,12 @@ export function App() {
         case 'open-manual':
           openManual()
           break
+        case 'navigate-back':
+          goBack()
+          break
+        case 'navigate-forward':
+          goForward()
+          break
         case 'docs-open': {
           // The documentation of the language in front, or the panel as it is.
           const path = workspaceRef.current?.activeFile() ?? null
@@ -698,6 +714,18 @@ export function App() {
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
 
+  // A mouse's back and forward buttons go back and forward, as in a browser.
+  useEffect(() => {
+    const onMouseUp = (event: MouseEvent): void => {
+      if (event.button !== 3 && event.button !== 4) return
+      event.preventDefault()
+      if (event.button === 3) goBack()
+      else goForward()
+    }
+    window.addEventListener('mouseup', onMouseUp)
+    return () => window.removeEventListener('mouseup', onMouseUp)
+  }, [])
+
   // The browser's tabs live in the tab area of an open folder. Without one,
   // a web link opens in the system's browser.
   useEffect(() => {
@@ -733,7 +761,7 @@ export function App() {
           key={`${workspace.root}\n${searching}`}
           contents={searching === 'contents'}
           onClose={() => setSearching(null)}
-          onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+          onOpenFile={jumpTo}
           onOpenSettings={() => workspaceRef.current?.openSettings()}
         />
       )}
@@ -815,7 +843,7 @@ export function App() {
                   key={workspace.root}
                   active={sidebarView === 'outline'}
                   activePath={activePath}
-                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+                  onOpenFile={jumpTo}
                   onOpenBeside={(path, target) => workspaceRef.current?.openView(path, { target, reuse: true })}
                 />
               </div>
@@ -824,7 +852,7 @@ export function App() {
                   key={workspace.root}
                   active={sidebarView === 'links'}
                   activePath={activePath}
-                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+                  onOpenFile={jumpTo}
                 />
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'formulas'}>
@@ -832,7 +860,7 @@ export function App() {
                   ref={formulaRef}
                   key={workspace.root}
                   activePath={activePath}
-                  onOpenFile={(path, line) => workspaceRef.current?.openFile(path, { line })}
+                  onOpenFile={(path, line) => jumpTo(path, { line })}
                 />
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'constants'}>
@@ -846,7 +874,7 @@ export function App() {
                   key={workspace.root}
                   active={sidebarView === 'functions'}
                   activePath={activePath}
-                  onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+                  onOpenFile={jumpTo}
                 />
               </div>
             </aside>
@@ -859,7 +887,7 @@ export function App() {
               root={workspace.root}
               onActiveFileChange={followActiveTab}
             />
-            <OutputPanel onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)} />
+            <OutputPanel onOpenFile={jumpTo} />
           </main>
           {draftsVisible && <SidebarResizer width={draftsWidth} onChange={setDraftsWidth} side="right" usual={DEFAULT_DRAFTS_WIDTH[draftTab]} />}
           {/* Once shown, it stays while hidden, so that a notebook's kernel and a drawing's undo survive. */}

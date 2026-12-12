@@ -182,6 +182,9 @@ export type MenuCommand =
   /** Opens the documentation of the language of the file in front. */
   | 'docs-open'
   | 'open-manual'
+  /** Back and forward in the tab in front: see `renderer/navigation`. */
+  | 'navigate-back'
+  | 'navigate-forward'
   | 'new-browser-tab'
   | 'insert-template'
   | 'file-history'
