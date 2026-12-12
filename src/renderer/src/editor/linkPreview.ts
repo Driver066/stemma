@@ -297,7 +297,7 @@ class PreviewBox {
     box.setAttribute('role', 'tooltip')
     const title = document.createElement(preview.open ? 'button' : 'div')
     title.className = 'link-preview-title'
-    title.textContent = preview.title
+    fillTitle(title, preview.title)
     if (preview.open) {
       const open = preview.open
       title.addEventListener('click', () => {
@@ -672,6 +672,25 @@ fileOpens.subscribe(() => {
 const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean => (isMac ? event.metaKey : event.ctrlKey)
 
 /** How the editor in a box differs from one in a tab. */
+/**
+ * Writes a box's title: the file's name, then the part the link names. A
+ * long name gives way first, cut short at its end, so that the part stays
+ * in sight; the whole title shows on hover.
+ */
+function fillTitle(element: HTMLElement, title: string): void {
+  element.title = title
+  const cut = title.indexOf(' › ')
+  const name = document.createElement('span')
+  name.className = 'link-preview-name'
+  name.textContent = cut < 0 ? title : title.slice(0, cut)
+  element.append(name)
+  if (cut < 0) return
+  const part = document.createElement('span')
+  part.className = 'link-preview-part'
+  part.textContent = title.slice(cut)
+  element.append(part)
+}
+
 const previewTheme = EditorView.theme({
   '&': { height: 'auto', maxHeight: 'var(--link-preview-height)' },
   '.cm-content': { padding: '8px 0 12px', flexBasis: '100%', maxWidth: 'none' },

@@ -1768,6 +1768,13 @@ body.resizing-sidebar * {
   text-overflow: ellipsis;
 }
 
+/* The name gives way before the part the link names, which keeps up to most of the width. */
+.link-preview-title { display: flex; min-width: 0; }
+.link-preview-name,
+.link-preview-part { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.link-preview-name { flex: 0 1 auto; min-width: 2.5em; }
+.link-preview-part { flex: 0 0 auto; max-width: calc(100% - 2.5em); }
+
 button.link-preview-title { cursor: pointer; }
 button.link-preview-title:hover { color: var(--accent); }
 
