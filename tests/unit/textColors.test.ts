@@ -129,6 +129,8 @@ describe('giving text a color', () => {
   it('keeps heading and list marks of one line outside the span', () => {
     expect(color('[# Heading]', 'red')).toBe(`# ${red}[Heading]</span>`)
     expect(color('[- item]', 'red')).toBe(`- ${red}[item]</span>`)
+    expect(color('[# Heading #]', 'red')).toBe(`# ${red}[Heading]</span> #`)
+    expect(color('[## One ##\ntwo]', 'red')).toBe(`## [${red}One</span> ##\n${red}two</span>]`)
   })
 
   it('keeps the marker of a callout outside the span', () => {

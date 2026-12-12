@@ -604,6 +604,8 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     // Heading, list and quote marks in the selection stay outside the span.
     const marks = line.from + (LINE_MARKS.exec(line.text)?.[0].length ?? 0)
     if (from < marks && to > marks) from = marks
+    const closing = line.to - closingHeadingMarks(line.text)
+    if (to > closing && from < closing) to = closing
     // A span that starts or ends inside the selection is cut there first,
     // so that the selection holds whole spans, or lies inside one.
     const cut = cutCrossingSpans(line.text, from - line.from, to - line.from)
@@ -715,6 +717,12 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
   return { text, from: from + shiftFrom, to: to + shiftTo }
 }
 
+/** How long the closing `#` marks of a heading line are, with the space before them. */
+function closingHeadingMarks(text: string): number {
+  if (!/^[ \t]*(?:>[ \t]?)*#{1,6}[ \t]/.test(text)) return 0
+  return /[ \t]+#+[ \t]*$/.exec(text)?.[0].length ?? 0
+}
+
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
 const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
@@ -754,7 +762,7 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
   for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
     const line = doc.line(number)
     let start = Math.max(from, line.from) - line.from
-    const end = Math.min(to, line.to) - line.from
+    const end = Math.min(to, line.to - closingHeadingMarks(line.text)) - line.from
     if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
     if (start >= end || !line.text.slice(start, end).trim()) continue
     if (inBlockWithoutColor(state, line.from + start)) continue
