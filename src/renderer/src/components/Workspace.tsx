@@ -262,8 +262,13 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         }
         const old = api.getPanel(tabId)
         const id = crypto.randomUUID()
-        if (target) revealInPanel(id, target)
-        const panel = { id, component: viewerFor(path) ?? 'editor', title: baseName(path), params: { path } }
+        const component = viewerFor(path) ?? 'editor'
+        // Only an editor of text knows its tab; a notebook takes the place by its path.
+        if (target) {
+          if (component === 'editor') revealInPanel(id, target)
+          else revealInDocument(path, target)
+        }
+        const panel = { id, component, title: baseName(path), params: { path } }
         if (!old || pathOf(old) === null) {
           // A tab that shows no file, such as the settings, stays: the file gets a tab of its own beside it.
           api.addPanel({ ...panel, position: old ? { referenceGroup: old.group } : undefined })
