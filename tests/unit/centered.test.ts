@@ -173,6 +173,11 @@ describe('centered blocks in the editor', () => {
     expect(center(editor('Text\n\n    print([]1)')).doc.toString()).toBe('Text\n\n<div align="center">\n\n    print(1)\n\n</div>')
   })
 
+  it('leaves front matter first in the note', () => {
+    expect(center(editor('[---\ntitle: a\n---\n\nBody]')).doc.toString()).toBe('---\ntitle: a\n---\n\n<div align="center">\n\nBody\n\n</div>')
+    expect(center(editor('---\nti[]tle: a\n---\n\nBody')).doc.toString()).toBe('---\ntitle: a\n---\n\nBody')
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })

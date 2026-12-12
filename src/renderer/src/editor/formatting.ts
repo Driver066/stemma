@@ -898,6 +898,14 @@ function toggleCenter(state: EditorState): TransactionSpec {
       }
     }
   }
+  // Front matter has to stay at the very start of the note.
+  const front = /^---[ \t]*\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, Math.min(doc.length, 20000)))
+  if (front && first.from < front[0].length) {
+    let next = doc.lineAt(front[0].length).number + 1
+    while (next <= last.number && isBlankLine(doc.line(next).text)) next++
+    if (next > last.number) return { userEvent: 'input.format' }
+    first = doc.line(next)
+  }
   // Tags pair only in one container: a stretch over quotes of different
   // depths becomes one block for each run of lines at one depth.
   const runs: { first: number; last: number }[] = []
