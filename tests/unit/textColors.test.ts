@@ -116,6 +116,11 @@ describe('giving text a color', () => {
     expect(color('| a | b |\n| - | - |\n| [c] | d |', 'red')).toBe(`| a | b |\n| - | - |\n| ${red}[c]</span> | d |`)
   })
 
+  it('leaves link definitions alone and footnote labels outside', () => {
+    expect(color('⟦See [docs][a]\n\n[a]: https://example.com⟧', 'red')).toBe(`[${red}See [docs][a]</span>]\n\n[a]: https://example.com`)
+    expect(color('⟦one\n[^1]: note⟧', 'red')).toBe(`[${red}one</span>\n[^1]: ${red}note</span>]`)
+  })
+
   it('leaves code and math blocks in a longer selection alone', () => {
     const state = editor('[one\n```py\nx = 1\n```\n$$\nx\n$$\ntwo]')
     ensureSyntaxTree(state, state.doc.length, 5000)

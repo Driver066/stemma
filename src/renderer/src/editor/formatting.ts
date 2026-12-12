@@ -735,13 +735,14 @@ function lineEndMarks(text: string): number {
 }
 
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
-const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
 /** Blocks that centering takes in whole. */
 const WHOLE_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'BlockMath', 'HTMLBlock', 'Table', 'PercentCommentBlock'])
 
 /** Blocks whose lines are not text that a span can go round. */
 const NO_COLOR_BLOCKS = new Set([
+  'LinkReference',
   'FencedCode',
   'CodeBlock',
   'BlockMath',
