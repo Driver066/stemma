@@ -20,12 +20,12 @@ async function menuCommand(command: string): Promise<void> {
   }, command)
 }
 
-async function openNote(relPath: string, text?: string): Promise<void> {
+async function openNote(relPath: string, text?: string, newTab = false): Promise<void> {
   if (text !== undefined) await fs.writeFile(path.join(workspace, relPath), text)
   for (const folder of relPath.split('/').slice(0, -1)) {
     if ((await treeItem(relPath.split('/').pop()!).count()) === 0) await treeItem(folder).click()
   }
-  await treeItem(relPath.split('/').pop()!).click()
+  await treeItem(relPath.split('/').pop()!).click({ modifiers: newTab ? [modifier] : [] })
   await expect(editor(relPath).first().locator('.cm-content')).toBeVisible()
 }
 
@@ -63,7 +63,7 @@ test('stays on a pinned file while others are edited, until it is closed', async
   await expect(page.locator('.outline-pinned-name')).toHaveText(/week\.md/)
 
   await menuCommand('show-files')
-  await openNote('README.md')
+  await openNote('README.md', undefined, true)
   await menuCommand('show-outline')
   await expect(outline().getByRole('treeitem')).toHaveCount(4)
   // A heading of the pinned file brings its tab back.
@@ -150,9 +150,21 @@ test('previews the section of a heading while Cmd is held over it', async () => 
   const box = page.locator('.link-preview')
   await expect(box).toBeVisible()
   await expect(box.locator('.link-preview-title')).toContainText('week › Bold and old and it')
+  await expect(box.locator('.link-preview-part strong')).toHaveText('Bold')
   await expect(box).toContainText('bold text')
   await expect(box).not.toContainText('hom text')
   await expect(box).not.toContainText('last text')
+  await page.keyboard.up(modifier)
+  await page.mouse.move(600, 500)
+  await expect(box).toHaveCount(0)
+
+  // The math of a heading is typeset in the title too, not shown as its source.
+  const hom = outline().locator('.outline-item', { hasText: 'Stage 2' })
+  await hom.hover()
+  await expect(hom).not.toHaveAttribute('title')
+  await page.keyboard.down(modifier)
+  await expect(box.locator('.link-preview-part .katex')).toHaveCount(1)
+  await expect(box.locator('.link-preview-title')).not.toContainText('$')
   await page.keyboard.up(modifier)
   await page.mouse.move(600, 500)
   await expect(box).toHaveCount(0)

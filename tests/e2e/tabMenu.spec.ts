@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -26,11 +26,11 @@ const shownLabels = (): Promise<string[] | undefined> =>
   app.evaluate(() => (globalThis as { shownLabels?: string[] }).shownLabels)
 
 async function openThree(): Promise<void> {
-  await treeItem('README.md').click()
-  await treeItem('notes').click()
-  await treeItem('hw1.md').click()
-  await treeItem('code').click()
-  await treeItem('util.py').click()
+  await treeItem('README.md').click({ modifiers: [modifier] })
+  await treeItem('notes').click({ modifiers: [modifier] })
+  await treeItem('hw1.md').click({ modifiers: [modifier] })
+  await treeItem('code').click({ modifiers: [modifier] })
+  await treeItem('util.py').click({ modifiers: [modifier] })
   await expect(page.locator('.dv-tab')).toHaveCount(3)
 }
 
@@ -172,20 +172,20 @@ test('the search box finds folders only under Folders, and shows them in the sid
 test('tabs get narrower as more files open, unless the setting keeps whole names', async () => {
   const long = 'a rather long name for the notes of week three.md'
   await fs.writeFile(path.join(workspace, long), 'Week three\n')
-  await treeItem(long).click()
+  await treeItem(long).click({ modifiers: [modifier] })
   const longTab = tab('a rather long name')
   // Alone, a long name is still cut short.
   const name = longTab.locator('.editor-tab-name')
   expect((await name.boundingBox())!.width).toBeLessThanOrEqual(201)
   expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   // A short name is not stretched.
-  await treeItem('README.md').click()
+  await treeItem('README.md').click({ modifiers: [modifier] })
   expect((await tab('README.md').boundingBox())!.width).toBeLessThan(160)
 
   // Many open: each gets narrower, down to a short name, before any leaves the strip.
   for (let index = 1; index <= 9; index++) {
     await fs.writeFile(path.join(workspace, `chapter ${index} notes.md`), `${index}\n`)
-    await treeItem(`chapter ${index} notes.md`).click()
+    await treeItem(`chapter ${index} notes.md`).click({ modifiers: [modifier] })
   }
   await expect(page.locator('.dv-tab')).toHaveCount(11)
   const strip = (await page.locator('.dv-tabs-container').first().boundingBox())!

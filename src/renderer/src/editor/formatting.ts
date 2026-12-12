@@ -52,7 +52,7 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
       // Notes only: the file is made and embedded once the change is made.
       return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
     case 'color':
-      return kind === 'markdown' ? textColor(state, action.color) : null
+      return kind === 'markdown' ? (action.color === null ? removeTextColor(state) : textColor(state, action.color)) : null
     case 'center':
       return kind === 'markdown' ? toggleCenter(state) : null
     case 'drawing':
@@ -202,7 +202,11 @@ export function clearFormatting(state: EditorState): TransactionSpec | null {
       range: EditorSelection.range(from, from + text.length)
     }
   })
-  return { ...spec, userEvent: 'input.format' }
+  // The text's colors go too.
+  const plain = state.update(spec)
+  if (!hasTextColor(plain.state)) return { ...spec, userEvent: 'input.format' }
+  const uncolored = plain.state.update(removeTextColor(plain.state))
+  return { changes: plain.changes.compose(uncolored.changes), selection: uncolored.selection, userEvent: 'input.format' }
 }
 
 /** Parts of a note whose stars and underscores are not styles: code and math. */
@@ -899,6 +903,49 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
   const start = changes.mapPos(first.line.from, -1) + first.from
   const end = changes.mapPos(last.line.from, -1) + last.from + middles[middles.length - 1].length
   return { changes, range: EditorSelection.range(start, end) }
+}
+
+/**
+ * The color spans that a selection range takes in or touches: for a cursor,
+ * those it is in, its tags counted, or right at the edge of; for a range,
+ * those with any of their text or tags in it.
+ */
+function spansTouching(state: EditorState, range: SelectionRange): { line: number; span: ReturnType<typeof colorSpans>[number] }[] {
+  const found: { line: number; span: ReturnType<typeof colorSpans>[number] }[] = []
+  const first = state.doc.lineAt(range.from).number
+  const last = state.doc.lineAt(range.to).number
+  for (let number = first; number <= last; number++) {
+    const line = state.doc.line(number)
+    for (const span of colorSpans(line.text)) {
+      const from = line.from + span.from
+      const to = line.from + span.to
+      if (range.empty ? from <= range.from && range.from <= to : from < range.to && range.from < to) found.push({ line: line.from, span })
+    }
+  }
+  return found
+}
+
+/** Whether there is color to take away from the selection: a color span it touches. */
+export function hasTextColor(state: EditorState): boolean {
+  return state.selection.ranges.some((range) => spansTouching(state, range).length > 0)
+}
+
+/**
+ * Takes the color away from the selected text, cutting the spans it is
+ * part of around it, or, for a cursor, from the whole span the cursor is
+ * in, even on its tags or at its edge, where live preview hides the tags.
+ */
+export function removeTextColor(state: EditorState): TransactionSpec {
+  // A cursor on a tag or at the edge of a span moves into the span first.
+  const ranges = state.selection.ranges.map((range) => {
+    if (!range.empty) return range
+    const around = spansTouching(state, range).pop()
+    if (!around) return range
+    const at = Math.min(Math.max(range.from, around.line + around.span.openTo), around.line + around.span.closeFrom)
+    return EditorSelection.cursor(at)
+  })
+  const inside = state.update({ selection: EditorSelection.create(ranges, state.selection.mainIndex) }).state
+  return textColor(inside, null)
 }
 
 /** The color of the selection's text, if all of it has one color from the menus. */

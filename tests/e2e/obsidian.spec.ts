@@ -196,6 +196,7 @@ test('wraps a previewed note at the width of the box beside a wider formula, and
   // A long name is cut short so that the section stays in sight; the whole title shows on hover.
   const title = preview.locator('.link-preview-title')
   await expect(title).toHaveText(`${name} › Sheet`)
+  await title.hover()
   await expect(title).toHaveAttribute('title', `${name} › Sheet`)
   const fits = await title.evaluate((element) => {
     const name = element.querySelector('.link-preview-name') as HTMLElement
@@ -291,7 +292,8 @@ test('keeps a preview and the note open in a tab in step', async () => {
   await write('Waves.md', '# Waves\n\nAmplitude\n')
   await write('Index.md', 'Read [[Waves]] first.\n\nLast line\n')
   await open('Waves.md')
-  await open('Index.md')
+  await treeItem('Index.md').click({ modifiers: [modifier] })
+  await expect(editor('Index.md').locator('.cm-content')).toBeVisible()
   const index = editor('Index.md')
   await index.locator('.cm-line').last().click()
   await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))

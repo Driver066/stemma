@@ -303,3 +303,36 @@ test('draws an Obsidian drawing again when a vault picture in it changes', async
   await fs.writeFile(path.join(workspace, 'tile.svg'), square('#1971c2'))
   await expect.poll(() => picture.getAttribute('src'), { timeout: 15_000 }).not.toBe(before)
 })
+
+test('switches a board between light and dark by itself, and keeps boards light in the dark look if asked', async () => {
+  await fs.writeFile(path.join(workspace, 'look.excalidraw'), drawing(rectangle('box', 40)))
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await treeItem('look.excalidraw').click()
+  const panel = page.locator('.drawing-panel[data-path="look.excalidraw"]')
+  const board = panel.locator('.excalidraw')
+  await expect(board).toBeVisible({ timeout: 30_000 })
+  await expect(board).toHaveClass(/theme--dark/)
+
+  // The button makes this board light while the app stays dark, and dark again.
+  const look = panel.getByRole('button', { name: 'Dark board' })
+  await expect(look).toHaveAttribute('aria-pressed', 'true')
+  await look.click()
+  await expect(board).not.toHaveClass(/theme--dark/)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await look.click()
+  await expect(board).toHaveClass(/theme--dark/)
+
+  // The setting has every board open light in the dark look; nothing is saved for switching.
+  const before = await read('look.excalidraw')
+  await page.evaluate(() => window.stemma.settings.update({ drawingLightInDark: true }))
+  await expect(board).not.toHaveClass(/theme--dark/)
+  await expect(look).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(1000)
+  expect(await read('look.excalidraw')).toBe(before)
+
+  // A board switched by hand goes back to the default when the app's look changes, though boards open light in both.
+  await look.click()
+  await expect(board).toHaveClass(/theme--dark/)
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await expect(board).not.toHaveClass(/theme--dark/)
+})

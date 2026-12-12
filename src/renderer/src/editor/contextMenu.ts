@@ -16,7 +16,7 @@ import { docsNameAt, lookUpName } from '../languageCommands'
 import { pageCommands } from '../pageCommands'
 import { getSettings, updateSettings } from '../settings'
 import { codeBlockAt } from './codeRun'
-import { applyFormatById, centeredBlockAt, clearFormatting, isWrapped, selectedTextColor, toggleWrap } from './formatting'
+import { applyFormatById, centeredBlockAt, clearFormatting, hasTextColor, isWrapped, removeTextColor, selectedTextColor, toggleWrap } from './formatting'
 import { isProse } from './languages'
 import type { FileKind } from './languages'
 import { modeOf, setMode } from './modes'
@@ -131,6 +131,10 @@ const NOTE_STYLES: { id: string; before: string; after: string }[] = [
 ]
 
 /** Bold, italic and the rest, named "Remove bold" where the selection already is. */
+function removeColorItem(menu: Menu, view: EditorView): void {
+  menu.item(t('editorMenu.removeTextColor'), edit(view, removeTextColor))
+}
+
 function noteFormats(menu: Menu, view: EditorView): void {
   const { state } = view
   const selected = !state.selection.main.empty
@@ -144,6 +148,7 @@ function noteFormats(menu: Menu, view: EditorView): void {
   }
   // A small palette; the color the text has now is ticked.
   const current = selectedTextColor(state)
+  const colored = hasTextColor(state)
   menu.submenu(t('editorMenu.textColor'), (colors) => {
     for (const id of TEXT_COLOR_ENTRIES) {
       colors.item(entryLabel(id), edit(view, (now) => applyFormatById(now, id, 'markdown')), {
@@ -151,10 +156,10 @@ function noteFormats(menu: Menu, view: EditorView): void {
       })
     }
     colors.separator()
-    colors.item(entryLabel('md.color.none'), edit(view, (now) => applyFormatById(now, 'md.color.none', 'markdown')), {
-      enabled: current !== null || selected
-    })
+    colors.item(entryLabel('md.color.none'), edit(view, removeTextColor), { enabled: colored })
   })
+  // Taking a color away is one click, where there is one.
+  if (colored) removeColorItem(menu, view)
   const commented = selected && isWrapped(state, '%%', '%%')
   menu.item(
     commented ? t('editorMenu.remove', { style: t('editorMenu.comment') }) : t('editorMenu.comment'),
@@ -282,7 +287,11 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   const selected = !view.state.selection.main.empty
   // With text selected, its styles are at hand, as the selection is what they are for.
   if (selected) noteFormats(menu, view)
-  else menu.submenu(t('editorMenu.format'), (inner) => noteFormats(inner, view))
+  else {
+    menu.submenu(t('editorMenu.format'), (inner) => noteFormats(inner, view))
+    // In colored text, its color can go without opening the styles.
+    if (hasTextColor(view.state)) removeColorItem(menu, view)
+  }
   menu.separator()
   menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
   menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))

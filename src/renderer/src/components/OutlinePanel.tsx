@@ -158,7 +158,7 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
   const hovered = useRef<{ element: HTMLElement; heading: OutlineHeading } | null>(null)
   const preview = (element: HTMLElement, heading: OutlineHeading): void => {
     if (path === null || getSettings().linkPreview === 'off') return
-    void previewSection(element, path, heading.line, heading.text)
+    void previewSection(element, path, heading.line, heading.markup)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -246,7 +246,12 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
               aria-expanded={parent ? !folded : undefined}
               className="outline-item"
               style={{ paddingLeft: `${(heading.level - top) * 14 + 4}px` }}
-              title={heading.text}
+              onMouseEnter={(event) => {
+                // The whole heading on hover, as plain text, only when the row cuts it short.
+                const text = event.currentTarget.querySelector<HTMLElement>('.outline-text')
+                if (text && text.scrollWidth > text.clientWidth) event.currentTarget.title = heading.text
+                else event.currentTarget.removeAttribute('title')
+              }}
               onClick={(event) => {
                 if (path === null) return
                 if (event.altKey) onOpenBeside(path, { line: heading.line })

@@ -35,6 +35,7 @@ import { documentAt, documentText, isRegistered, registerDocument, subscribeStat
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
 import { navigate } from '../navigation/navigate'
+import { appendHeading } from '../headingText'
 
 /**
  * A preview of what a link leads to, shown in a small floating box while
@@ -86,6 +87,8 @@ interface NotePart {
 
 interface Preview {
   title: string
+  /** True if the part of the title after ` › ` is a heading as written, whose math and styles are shown so. */
+  heading?: boolean
   /** The body: a note in an editor, HTML such as renderNote makes, a message, or a drawing. */
   note?: NotePart
   html?: string
@@ -150,7 +153,8 @@ async function filePreview(path: string | null, target: string, subpath: string 
   switch (previewKind(path)) {
     case 'note': {
       const note = await notePart(path, (text) => previewRange(text, subpath))
-      return note ? { title, note, open } : { title, html: message(t('preview.notFound')), open }
+      const heading = part !== null && !part.startsWith('^')
+      return note ? { title, heading, note, open } : { title, heading, html: message(t('preview.notFound')), open }
     }
     case 'image':
       return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
@@ -303,7 +307,7 @@ class PreviewBox {
     box.setAttribute('role', 'tooltip')
     const title = document.createElement(preview.open ? 'button' : 'div')
     title.className = 'link-preview-title'
-    fillTitle(title, preview.title)
+    fillTitle(title, preview.title, preview.heading === true)
     if (preview.open) {
       const open = preview.open
       title.addEventListener('click', () => {
@@ -687,9 +691,9 @@ let shownSection: { box: PreviewBox; path: string; line: number } | null = null
 /**
  * Shows, to the right of `anchor`, the section of the note or LaTeX file at
  * `path` under its heading on `line`: the outline's preview of a heading,
- * shown while Cmd (Ctrl) is held over it. `title` is the heading's text.
+ * shown while Cmd (Ctrl) is held over it. `markup` is the heading as written.
  */
-export async function previewSection(anchor: HTMLElement, path: string, line: number, title: string): Promise<void> {
+export async function previewSection(anchor: HTMLElement, path: string, line: number, markup: string): Promise<void> {
   if (shownSection && stack[0] === shownSection.box && shownSection.path === path && shownSection.line === line) {
     shownSection.box.anchor = anchor
     keep(0)
@@ -700,7 +704,8 @@ export async function previewSection(anchor: HTMLElement, path: string, line: nu
   if (request !== sectionRequest || !note || !anchor.isConnected || !anchor.matches(':hover')) return
   const name = /\.(md|markdown)$/i.test(path) ? splitExtension(baseName(path)).stem : baseName(path)
   const preview: Preview = {
-    title: `${name} › ${title}`,
+    title: `${name} › ${markup}`,
+    heading: true,
     note,
     html: message(t('preview.notFound')),
     wide: note.kind !== 'markdown',
@@ -737,21 +742,31 @@ const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean =>
 
 /** How the editor in a box differs from one in a tab. */
 /**
- * Writes a box's title: the file's name, then the part the link names. A
- * long name gives way first, cut short at its end, so that the part stays
- * in sight; the whole title shows on hover.
+ * Writes a box's title: the file's name, then the part the link names, a
+ * heading's math typeset when `heading` is set. A long name gives way
+ * first, cut short at its end, so that the part stays in sight; the whole
+ * title shows on hover when some of it is cut.
  */
-function fillTitle(element: HTMLElement, title: string): void {
-  element.title = title
+function fillTitle(element: HTMLElement, title: string, heading: boolean): void {
   const cut = title.indexOf(' › ')
   const name = document.createElement('span')
   name.className = 'link-preview-name'
   name.textContent = cut < 0 ? title : title.slice(0, cut)
   element.append(name)
+  element.addEventListener('mouseenter', () => {
+    const shortened = [...element.children].some((child) => child.scrollWidth > child.clientWidth)
+    if (shortened) element.title = title
+    else element.removeAttribute('title')
+  })
   if (cut < 0) return
   const part = document.createElement('span')
   part.className = 'link-preview-part'
-  part.textContent = title.slice(cut)
+  if (heading) {
+    part.append(' › ')
+    appendHeading(part, title.slice(cut + 3))
+  } else {
+    part.textContent = title.slice(cut)
+  }
   element.append(part)
 }
 

@@ -8,8 +8,10 @@ A color is written `<span style="color: var(--color-red)">…</span>`. It names 
 
 > [!example] Try it
 > 1. Select "the point" in the sentence below and pick Blue under Text Color in the context menu.
-> 2. Pick the same color again and the color goes; Default Color does the same.
-> 3. With the cursor inside colored text, nothing selected, pick another color: the whole stretch changes.
+> 2. With the cursor inside colored text, nothing selected, pick another color: the whole stretch changes.
+> 3. With the cursor still in the colored text, choose Remove Text Color in the context menu: the whole stretch loses its color.
+> 4. Color the whole sentence, then select just two words and choose Remove Text Color: only those words go back to the default color.
+> 5. Picking the same color again also takes it away, and so does Clear Formatting on a selection.
 >
 > Here the point is at the end.
 

@@ -23,6 +23,7 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 - Dragging a drawing from the file tree into a note writes the embed for you.
 - Holding Cmd/Ctrl over a link to a drawing [previews](05-links.md) the whole picture.
 - In the dark theme the board and the pictures in notes take Excalidraw's dark colours. A [PDF](15-pdf.md) of the note has the pictures in their light colours, for paper.
+- The sun and moon button at the top right of a board switches that board alone to light (white paper) or dark, so that you need not turn the whole app light for a white board. The scratchpad's board has it too. The switch holds for that tab and goes back to the default when the theme changes. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
 
 ## Obsidian's drawings
 

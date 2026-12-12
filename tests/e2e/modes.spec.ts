@@ -7,6 +7,7 @@ import {
   chooseFromNextMenu,
   editor,
   launch,
+  modifier,
   page,
   storedSettings,
   treeItem,
@@ -167,12 +168,12 @@ test('switches one tab only and offers the button for notes only', async () => {
   await switchMode('Plain Source')
   await expect(panel()).toHaveAttribute('data-mode', 'source')
 
-  await treeItem('README.md').click()
+  await treeItem('README.md').click({ modifiers: [modifier] })
   await expect(editor('README.md')).toHaveAttribute('data-mode', 'live')
   await expect(modeButton()).toHaveAttribute('data-mode', 'live')
 
-  await treeItem('code').click()
-  await treeItem('util.py').click()
+  await treeItem('code').click({ modifiers: [modifier] })
+  await treeItem('util.py').click({ modifiers: [modifier] })
   await expect(editor('code/util.py')).toBeVisible()
   await expect(modeButton()).toHaveCount(0)
 
@@ -212,7 +213,7 @@ test('forgets a switch on restart but keeps the default chosen in the settings',
 test('a tab switched by hand keeps its mode when the default changes', async () => {
   await openNote()
   await switchMode('Live Preview with Markers')
-  await treeItem('README.md').click()
+  await treeItem('README.md').click({ modifiers: [modifier] })
 
   await openSettings()
   await settingsPage('Editor')

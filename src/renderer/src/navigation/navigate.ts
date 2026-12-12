@@ -122,6 +122,18 @@ export function step(direction: 'back' | 'forward'): Promise<boolean> {
   return next
 }
 
+/**
+ * Opens `path` as navigate does, but only once the opens and steps before
+ * it are done, so that it starts from the tab they left in front: two
+ * quick clicks in the file tree replace the file in one tab one after the
+ * other, rather than both leaving the same tab.
+ */
+export function navigateInTurn(path: string, target: RevealTarget | undefined, openIn: OpenIn): Promise<void> {
+  const next = stepping.then(() => navigate(path, target, openIn))
+  stepping = next.catch(() => undefined)
+  return next
+}
+
 async function stepNow(direction: 'back' | 'forward'): Promise<boolean> {
   const tabs = tabsHandle()
   const tab = tabs?.activeTab()
