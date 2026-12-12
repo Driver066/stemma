@@ -130,6 +130,7 @@ describe('giving text a color', () => {
     expect(color('[# Heading]', 'red')).toBe(`# ${red}[Heading]</span>`)
     expect(color('[- item]', 'red')).toBe(`- ${red}[item]</span>`)
     expect(color('[# Heading #]', 'red')).toBe(`# ${red}[Heading]</span> #`)
+    expect(color('[first  \nsec\\\nthird]', 'red')).toBe(`[${red}first</span>  \n${red}sec</span>\\\n${red}third</span>]`)
     expect(color('[## One ##\ntwo]', 'red')).toBe(`## [${red}One</span> ##\n${red}two</span>]`)
   })
 
