@@ -121,6 +121,16 @@ describe('giving text a color', () => {
     expect(color('⟦one\n[^1]: note⟧', 'red')).toBe(`[${red}one</span>\n[^1]: ${red}note</span>]`)
   })
 
+  it('keeps block identifiers outside the span', () => {
+    expect(color('[Some text ^abc-1]', 'red')).toBe(`${red}[Some text]</span> ^abc-1`)
+    expect(color('[one ^a1\ntwo ^b2]', 'red')).toBe(`[${red}one</span> ^a1\n${red}two</span>] ^b2`)
+  })
+
+  it('keeps inline code over a line break whole', () => {
+    expect(color('[a `b\nc` d]', 'red')).toBe(`[${red}a</span> \`b\nc\` ${red}d</span>]`)
+    expect(color('[one\ntwo `x\ny`]', 'red')).toBe(`[${red}one</span>\n${red}two</span>] \`x\ny\``)
+  })
+
   it('leaves code and math blocks in a longer selection alone', () => {
     const state = editor('[one\n```py\nx = 1\n```\n$$\nx\n$$\ntwo]')
     ensureSyntaxTree(state, state.doc.length, 5000)

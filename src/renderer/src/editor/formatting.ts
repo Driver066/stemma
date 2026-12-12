@@ -721,10 +721,12 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
 
 /**
  * How long the marks at the end of a line are that a span must not take
- * in: a heading's closing `#` marks, or the spaces or backslash of a hard
- * line break (and any trailing spaces).
+ * in: a block identifier (`^abc-1`), a heading's closing `#` marks, or the
+ * spaces or backslash of a hard line break (and any trailing spaces).
  */
 function lineEndMarks(text: string): number {
+  const blockId = /(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/.exec(text)?.[0].length ?? 0
+  if (blockId) return blockId + lineEndMarks(text.slice(0, text.length - blockId))
   if (/^[ \t]*(?:>[ \t]?)*#{1,6}[ \t]/.test(text)) {
     const closing = /[ \t]+#+[ \t]*$/.exec(text)?.[0].length ?? 0
     if (closing) return closing
@@ -765,6 +767,15 @@ function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
   return false
 }
 
+/** Inline code or math that a place lies strictly inside, if any. */
+function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from: number; to: number } | null {
+  type Node = { name: string; from: number; to: number; parent: unknown }
+  for (let node: Node | null = syntaxTree(state).resolveInner(pos, side) as Node; node; node = node.parent as Node | null) {
+    if ((node.name === 'InlineCode' || node.name === 'InlineMath') && node.from < pos && pos < node.to) return node
+  }
+  return null
+}
+
 /** True if a place is in a code, math, HTML or table block, or the like. */
 function inBlockWithoutColor(state: EditorState, pos: number): boolean {
   for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
@@ -785,8 +796,14 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
   for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
     const line = doc.line(number)
     let start = Math.max(from, line.from) - line.from
-    const end = Math.min(to, line.to - lineEndMarks(line.text)) - line.from
+    let end = Math.min(to, line.to - lineEndMarks(line.text)) - line.from
     if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
+    // Inline code or math that runs over a line break stays whole: an edge
+    // inside it moves out past it.
+    const first = inlineAtomAround(state, line.from + start, 1)
+    if (first) start = first.to - line.from + (/^[ \t]*/.exec(line.text.slice(first.to - line.from))?.[0].length ?? 0)
+    const last = inlineAtomAround(state, line.from + end, -1)
+    if (last) end = last.from - line.from - (/[ \t]*$/.exec(line.text.slice(0, last.from - line.from))?.[0].length ?? 0)
     if (start >= end || !line.text.slice(start, end).trim()) continue
     if (inBlockWithoutColor(state, line.from + start)) continue
     // The `===` or `---` under a heading stays as it is.
