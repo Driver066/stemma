@@ -50,6 +50,8 @@ export interface ObsidianParts {
   /** The lines of "Element Links", kept as they are. */
   elementLinks: string[]
   embedded: EmbeddedFile[]
+  /** Anything written below the drawing, after its closing `%%`, kept as it is. */
+  after?: string
 }
 
 export interface DrawingDocument {
@@ -165,7 +167,9 @@ export function parseObsidianDrawing(text: string): DrawingDocument {
   const opening = /(?:^|\r?\n)%%[ \t]*(?:\r?\n)*$/
   const allHidden = opening.test(before)
   if (allHidden) before = before.replace(opening, '\n')
-  const data = text.slice(cut)
+  const data = text.slice(cut, drawing.index + drawing[0].length)
+  // Below the drawing: its closing `%%`, which is written again, then whatever else the note has.
+  const after = text.slice(drawing.index + drawing[0].length).replace(/^[ \t]*\r?\n%%[ \t]*(?:\r?\n|$)/, '')
   const embedded: EmbeddedFile[] = []
   for (const line of section(data, 'Embedded Files')) {
     const match = /^([0-9a-zA-Z_-]+):\s*(.*)$/.exec(line)
@@ -174,7 +178,7 @@ export function parseObsidianDrawing(text: string): DrawingDocument {
   return {
     kind: 'obsidian',
     scene,
-    obsidian: { before, compressed, allHidden, elementLinks: section(data, 'Element Links'), embedded }
+    obsidian: { before, compressed, allHidden, elementLinks: section(data, 'Element Links'), embedded, after }
   }
 }
 
@@ -221,7 +225,7 @@ export function writeObsidianDrawing(parts: ObsidianParts, scene: DrawingScene, 
   if (embedded.length > 0) out.push('## Embedded Files', ...embedded.map((file) => `${file.id}: ${file.written}`), '')
   if (!parts.allHidden) out.push('%%')
   out.push('## Drawing', parts.compressed ? '```compressed-json' : '```json', parts.compressed ? compress(json) : json, '```', '%%', '')
-  return out.join('\n')
+  return out.join('\n') + (parts.after?.trim() ? parts.after : '')
 }
 
 /** Reads a drawing file of either kind. Throws if it holds no drawing. */

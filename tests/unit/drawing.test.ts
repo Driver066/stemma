@@ -161,6 +161,15 @@ describe('Obsidian’s .excalidraw.md', () => {
     expect(written).not.toContain('data:image/png')
   })
 
+  it('keeps what is written below the drawing', () => {
+    const below = '\n## Observations\n\nThe lever balances at 2 m.\n'
+    const text = obsidian(sceneJson([box]), { compressed: false }) + below
+    const document = parseDrawing('Lever.excalidraw.md', text)
+    const written = writeDrawing(document, { ...document.scene, elements: [box, word] })
+    expect(written.endsWith('```\n%%\n' + below)).toBe(true)
+    expect(writeDrawing(parseDrawing('Lever.excalidraw.md', written), parseDrawing('Lever.excalidraw.md', written).scene)).toBe(written)
+  })
+
   it('reads a drawing written with Windows line ends', () => {
     for (const compressed of [true, false]) {
       const text = obsidian(sceneJson([box, word]), { compressed, hidden: true }).replace(/\n/g, '\r\n')
