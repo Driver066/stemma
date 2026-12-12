@@ -1,7 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { drawingName, isEmptyScene, serializeScene } from '../../../shared/drawing'
+import { drawingName, isEmptyScene, isTextNote, serializeScene } from '../../../shared/drawing'
 import type { DrawingScene } from '../../../shared/drawing'
-import { isNote } from '../../../shared/links'
 import { DrawingCanvas } from '../drawing/DrawingCanvas'
 import { saveAttachments } from '../editor/attachments'
 import { editDocument } from '../editor/registry'
@@ -53,7 +52,7 @@ const DrawingDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function Dr
   /** Saves the board as a drawing beside the note in front and embeds it at the cursor. */
   const insertIntoNote = async (): Promise<void> => {
     const scene = drawingDraft.get()
-    if (!activePath || isEmptyScene(scene)) return
+    if (!activePath || !isTextNote(activePath) || isEmptyScene(scene)) return
     try {
       const data = new TextEncoder().encode(serializeScene(scene))
       const [saved] = await saveAttachments([{ name: drawingName(new Date()), data }], activePath)
@@ -69,7 +68,7 @@ const DrawingDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function Dr
     }
   }
 
-  const canInsert = activePath !== null && isNote(activePath) && !empty
+  const canInsert = activePath !== null && isTextNote(activePath) && !empty
 
   return (
     <div className="draft-drawing" ref={root}>
@@ -78,7 +77,7 @@ const DrawingDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function Dr
           type="button"
           className="draft-text-button"
           disabled={!canInsert}
-          title={activePath !== null && isNote(activePath) ? t('drafts.drawing.insertHint') : t('drafts.noNote')}
+          title={activePath !== null && isTextNote(activePath) ? t('drafts.drawing.insertHint') : t('drafts.noNote')}
           onClick={() => void insertIntoNote()}
         >
           {t('drafts.drawing.insert')}

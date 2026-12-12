@@ -69,6 +69,11 @@ export function isObsidianDrawing(path: string): boolean {
   return /\.excalidraw\.md$/i.test(path)
 }
 
+/** Whether `path` is a note that opens as text: a Markdown file, but not an Obsidian drawing, which opens as a board. */
+export function isTextNote(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path) && !isObsidianDrawing(path)
+}
+
 const SOURCE = 'https://github.com/Driver066/stemma'
 
 /** The name of a new drawing made in a note, as Obsidian's plugin names them: `Drawing 20261212153000.excalidraw`. */

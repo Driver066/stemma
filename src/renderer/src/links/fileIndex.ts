@@ -52,6 +52,15 @@ export function resetFiles(workspaceOpen: boolean): void {
   void reload()
 }
 
+/**
+ * Takes the list of files as given, for a page that has no workspace of its
+ * own to watch, such as the one a PDF is printed from.
+ */
+export function takeFileList(next: string[]): void {
+  files = next
+  known = new Set(next)
+}
+
 /** Whether `path` is in the list of files. */
 export function fileExists(path: string): boolean {
   return known.has(path)

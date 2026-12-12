@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
-import { isNote } from '../../shared/links'
+import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
@@ -178,7 +178,7 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
  * and returns false if it cannot be.
  */
 async function prepareExport(path: string | null): Promise<boolean> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('export.onlyNotes'))
     return false
   }
@@ -640,7 +640,7 @@ export function App() {
         }
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
-          if (!path || !isNote(path)) break
+          if (!path || !isTextNote(path)) break
           let selected = ''
           editDocument(path, (state) => {
             selected = state.selection.ranges

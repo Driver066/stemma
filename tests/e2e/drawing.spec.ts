@@ -230,15 +230,10 @@ test('makes a new drawing from the file tree', async () => {
   await expect.poll(async () => (await elementsOf('forces.excalidraw')).length, { timeout: 10_000 }).toBe(1)
 })
 
-test('puts the drawings of a note into its PDF', async () => {
-  const blue = { ...rectangle('box', 40), strokeColor: '#1971c2', strokeWidth: 4 }
-  await fs.writeFile(path.join(workspace, 'box.excalidraw'), drawing(blue))
-  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Problem 1\n\n![[box.excalidraw]]\n')
-  await treeItem('notes').click()
-  await treeItem('hw1.md').click()
-  await editor('notes/hw1.md').locator('.cm-content').click()
-
-  const target = path.join(workspace, 'hw1.pdf')
+/** Exports `note` to `pdf` in the workspace and counts the pixels of its first page that `match`. */
+async function exportAndCount(note: string, pdf: string, match: (red: number, green: number, blue: number) => boolean): Promise<() => Promise<number>> {
+  await editor(note).locator('.cm-content').click()
+  const target = path.join(workspace, pdf)
   await app.evaluate(({ dialog }, chosen) => {
     const original = dialog.showSaveDialog
     dialog.showSaveDialog = (async () => {
@@ -250,22 +245,43 @@ test('puts the drawings of a note into its PDF', async () => {
   const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
   await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('1 page', { timeout: 30_000 })
   await dialog.getByRole('button', { name: 'Export…' }).click()
-  await expect(page.locator('.app-toast')).toHaveText('Exported hw1.pdf.', { timeout: 30_000 })
+  await expect(page.locator('.app-toast')).toHaveText(`Exported ${pdf}.`, { timeout: 30_000 })
+
+  await treeItem(pdf).click()
+  const panel = page.locator(`.pdf-panel[data-path="${pdf}"]`)
+  await expect(panel.locator('.textLayer').first()).toContainText('Problem 1', { timeout: 15_000 })
+  const canvas = panel.locator('.canvasWrapper canvas').first()
+  return () =>
+    canvas.evaluate((element: HTMLCanvasElement, test: string) => {
+      const matches = new Function('r', 'g', 'b', `return (${test})(r, g, b)`) as (r: number, g: number, b: number) => boolean
+      const data = element.getContext('2d')!.getImageData(0, 0, element.width, element.height).data
+      let count = 0
+      for (let at = 0; at < data.length; at += 4) if (matches(data[at], data[at + 1], data[at + 2])) count++
+      return count
+    }, match.toString())
+}
+
+test('puts the drawings of a note into its PDF', async () => {
+  const blue = { ...rectangle('box', 40), strokeColor: '#1971c2', strokeWidth: 4 }
+  await fs.writeFile(path.join(workspace, 'box.excalidraw'), drawing(blue))
+  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Problem 1\n\n![[box.excalidraw]]\n')
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
 
   // The page has the drawing's blue on it, in its light colours.
-  await treeItem('hw1.pdf').click()
-  const canvas = page.locator('.pdf-panel[data-path="hw1.pdf"] .canvasWrapper canvas').first()
-  await expect(page.locator('.pdf-panel[data-path="hw1.pdf"] .textLayer').first()).toContainText('Problem 1', { timeout: 15_000 })
-  await expect
-    .poll(
-      () =>
-        canvas.evaluate((element: HTMLCanvasElement) => {
-          const data = element.getContext('2d')!.getImageData(0, 0, element.width, element.height).data
-          let blue = 0
-          for (let at = 0; at < data.length; at += 4) if (data[at + 2] > 150 && data[at] < 80 && data[at + 1] < 150) blue++
-          return blue
-        }),
-      { timeout: 10_000 }
-    )
-    .toBeGreaterThan(200)
+  const count = await exportAndCount('notes/hw1.md', 'hw1.pdf', (r, g, b) => b > 150 && r < 80 && g < 150)
+  await expect.poll(count, { timeout: 10_000 }).toBeGreaterThan(200)
+})
+
+test('puts the vault pictures of an Obsidian drawing into the PDF', async () => {
+  await fs.writeFile(path.join(workspace, 'red.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#e03131"/></svg>')
+  const image = { ...rectangle('pic', 40), type: 'image', width: 100, height: 100, fileId: 'f00d', status: 'saved', scale: [1, 1] }
+  const scene = JSON.parse(drawing(image)) as Record<string, unknown>
+  const text = ['# Excalidraw Data', '', '## Text Elements', '## Embedded Files', 'f00d: [[red.svg]]', '', '%%', '## Drawing', '```json', JSON.stringify(scene), '```', '%%', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'Picture.excalidraw.md'), text)
+  await fs.writeFile(path.join(workspace, 'hw2.md'), '# Problem 1\n\n![[Picture.excalidraw]]\n')
+  await treeItem('hw2.md').click()
+
+  const count = await exportAndCount('hw2.md', 'hw2.pdf', (r, g, b) => r > 180 && g < 90 && b < 90)
+  await expect.poll(count, { timeout: 10_000 }).toBeGreaterThan(500)
 })

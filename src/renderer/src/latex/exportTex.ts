@@ -1,4 +1,4 @@
-import { isNote } from '../../../shared/links'
+import { isTextNote } from '../../../shared/drawing'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
 import { isExported, noteToTex, plotSources, typesetsCjk } from '../../../shared/texExport'
 import type { TexProfile } from '../../../shared/texProfiles'
@@ -24,7 +24,7 @@ import { writePlotPictures } from './plotPictures'
  * a build that goes wrong shows its problems in the panel below.
  */
 export async function exportTex(path: string | null, { build = false }: { build?: boolean } = {}): Promise<void> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('exportTex.onlyNotes'))
     return
   }
