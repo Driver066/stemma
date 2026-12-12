@@ -77,11 +77,22 @@ export type BarItem =
   | { kind: 'choose'; label: Label; entries: (string | null)[]; icon: BarIcon }
   | { kind: 'separator' }
 
+/**
+ * The drawn icons of the bar. The page draws each with an icon of the
+ * interface's icon library (renderer/src/icons.tsx), so that the bar looks
+ * like the rest of the window.
+ */
+export type BarIconName =
+  | 'bold' | 'italic' | 'strike' | 'underline' | 'highlight' | 'code' | 'mono'
+  | 'heading' | 'section' | 'bullet' | 'ordered' | 'task' | 'quote' | 'callout'
+  | 'link' | 'image' | 'table' | 'codeBlock' | 'hr'
+  | 'environment' | 'reference' | 'center' | 'textColor'
+
 /** How a button looks: a glyph in a style, math typeset by KaTeX, or a drawn icon. */
 export type BarIcon =
   | { text: string; style?: 'bold' | 'italic' | 'strike' | 'underline' | 'mark' | 'mono' | 'serif' }
   | { math: string }
-  | { svg: string }
+  | { icon: BarIconName }
 
 const entries: FormatEntry[] = []
 const byId = new Map<string, FormatEntry>()
@@ -486,28 +497,8 @@ const SYMBOL_IDS = SYMBOLS.map((symbol) => (symbol ? `math.symbol.${symbol[1]}` 
 // The bars
 // ---------------------------------------------------------------------------
 
-const SVG = {
-  bullet: 'M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01',
-  ordered: 'M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5M2 2.8l1-.6v3.3M2 7.2h1.8l-1.8 2h1.8M2 11h1.6l-.8 1 .8 1H2',
-  task: 'M2.5 3h3.5v3.5H2.5zM2.5 9.5h3.5V13H2.5zM3.2 4.8l.9.9 1.5-1.8M8.5 4.8H14M8.5 11.2H14',
-  quote: 'M3 4v8M6.5 5h7M6.5 8h7M6.5 11h5',
-  callout: 'M2.5 3h11v10h-11zM2.5 6h11M4.5 4.5h.01',
-  link: 'M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-.8.8M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.8-.8',
-  image: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 3 3 2-2 3 3M10.5 6h.01',
-  table: 'M2.5 3h11v10h-11zM2.5 6.5h11M2.5 9.8h11M7 3v10',
-  codeBlock: 'M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5l-2 9',
-  hr: 'M2 8h12M4 4.5h8M4 11.5h8',
-  heading: 'M3 3v10M10 3v10M3 8h7M12.5 9.5l1.5-1v4.5',
-  section: 'M3 3v10M10 3v10M3 8h7M12.5 9.5l1.5-1v4.5',
-  environment: 'M3 3.5h4M3 12.5h4M3 3.5v9M9.5 6.5l2 1.5-2 1.5M13 6.5v3',
-  reference: 'M8 2.5a5.5 5.5 0 1 0 3.2 10M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.5 8v1.3c0 1.7 3 1.7 3-.3V8',
-  template: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
-  center: 'M3 4h10M5 8h6M3 12h10',
-  textColor: 'M4.5 11L8 2.5l3.5 8.5M5.7 8h4.6M3 14h10'
-} as const
-
-function icon(name: keyof typeof SVG): BarIcon {
-  return { svg: SVG[name] }
+function icon(name: BarIconName): BarIcon {
+  return { icon: name }
 }
 
 const MATH_BAR: BarItem[] = [
@@ -540,11 +531,11 @@ const MATH_BAR: BarItem[] = [
 ]
 
 export const MARKDOWN_BAR: BarItem[] = [
-  { kind: 'button', entry: 'md.bold', icon: { text: 'B', style: 'bold' } },
-  { kind: 'button', entry: 'md.italic', icon: { text: 'I', style: 'italic' } },
-  { kind: 'button', entry: 'md.strike', icon: { text: 'S', style: 'strike' } },
-  { kind: 'button', entry: 'md.highlight', icon: { text: 'H', style: 'mark' } },
-  { kind: 'button', entry: 'md.code', icon: { text: '</>', style: 'mono' } },
+  { kind: 'button', entry: 'md.bold', icon: icon('bold') },
+  { kind: 'button', entry: 'md.italic', icon: icon('italic') },
+  { kind: 'button', entry: 'md.strike', icon: icon('strike') },
+  { kind: 'button', entry: 'md.highlight', icon: icon('highlight') },
+  { kind: 'button', entry: 'md.code', icon: icon('code') },
   {
     kind: 'choose',
     label: { en: 'Text Color', zh: '文字颜色' },
@@ -588,11 +579,11 @@ export const MARKDOWN_BAR: BarItem[] = [
 ]
 
 export const LATEX_BAR: BarItem[] = [
-  { kind: 'button', entry: 'tex.bold', icon: { text: 'B', style: 'bold' } },
-  { kind: 'button', entry: 'tex.italic', icon: { text: 'I', style: 'italic' } },
-  { kind: 'button', entry: 'tex.underline', icon: { text: 'U', style: 'underline' } },
+  { kind: 'button', entry: 'tex.bold', icon: icon('bold') },
+  { kind: 'button', entry: 'tex.italic', icon: icon('italic') },
+  { kind: 'button', entry: 'tex.underline', icon: icon('underline') },
   { kind: 'button', entry: 'tex.emph', icon: { text: 'E', style: 'italic' } },
-  { kind: 'button', entry: 'tex.mono', icon: { text: 'T', style: 'mono' } },
+  { kind: 'button', entry: 'tex.mono', icon: icon('mono') },
   { kind: 'separator' },
   {
     kind: 'choose',

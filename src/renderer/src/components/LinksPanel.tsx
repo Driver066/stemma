@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Backlink, BacklinkResult, LinkPlace } from '../../../shared/backlinks'
 import { outgoingLinks } from '../../../shared/backlinks'
@@ -107,9 +108,7 @@ function Section(props: { title: string; count: number; children: React.ReactNod
   return (
     <div className="links-section" data-open={open}>
       <button type="button" className="links-section-title" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
-          <path d={open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'} fill="none" stroke="currentColor" strokeWidth="1.6" />
-        </svg>
+        {open ? <ChevronDown size={12} strokeWidth={2.25} /> : <ChevronRight size={12} strokeWidth={2.25} />}
         <span>{props.title}</span>
         <span className="links-count">{props.count}</span>
       </button>

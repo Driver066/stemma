@@ -26,7 +26,7 @@ The Calculator tab of the scratchpad on the right (Ctrl+Opt+2, on Windows and Li
 
 ## Physical constants
 
-The Constants page of the sidebar (the ħ icon, Ctrl+Cmd+5, on Windows and Linux Ctrl+Shift+5) lists the CODATA 2022 values of the constants you use most, with their units and uncertainties.
+The Constants page of the sidebar (the atom icon, Ctrl+Cmd+5, on Windows and Linux Ctrl+Shift+5) lists the CODATA 2022 values of the constants you use most, with their units and uncertainties.
 
 > [!example] Try it
 > 1. Search for `planck`, for the symbol `hbar` or `k_B`, or for `普朗克`.

@@ -1,4 +1,5 @@
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
+import { BookOpen, CircleHelp, FlaskConical, Globe, Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
@@ -128,9 +129,7 @@ export function EditorTab({
         <svg className="editor-tab-dot" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
           <circle cx="8" cy="8" r="3.2" fill="currentColor" />
         </svg>
-        <svg className="editor-tab-cross" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
+        <X className="editor-tab-cross" size={14} />
       </button>
     </div>
   )
@@ -250,69 +249,25 @@ function removeOverflowRow(element: HTMLElement | null): void {
   else list.remove()
 }
 
-/** An open book, for the documentation. */
 /** A question mark in a circle, for the manual. */
 export function HelpIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg className="gear-icon" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="8" cy="8" r="6" />
-      <path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.6.4-1.3.8-1.3 1.7" />
-      <circle cx="8" cy="11.4" r=".35" fill="currentColor" />
-    </svg>
-  )
+  return <CircleHelp className="gear-icon" size={size} />
 }
 
 /** A flask, for the periodic table. */
 function FlaskIcon() {
-  return (
-    <svg className="gear-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 2.5h4M6.8 2.5v4L3.2 12.6c-.4.7.1 1.4.9 1.4h7.8c.8 0 1.3-.7.9-1.4L9.2 6.5v-4M4.6 10h6.8" />
-    </svg>
-  )
+  return <FlaskConical className="gear-icon" />
 }
 
+/** An open book, for the documentation. */
 function BookIcon() {
-  return (
-    <svg className="gear-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
-      <path d="M8 4.2C6.6 3.2 4.6 2.8 2 3v9.3c2.6-.2 4.6.2 6 1.2 1.4-1 3.4-1.4 6-1.2V3c-2.6-.2-4.6.2-6 1.2zM8 4.2v9.3" />
-    </svg>
-  )
+  return <BookOpen className="gear-icon" />
 }
 
 export function GearIcon() {
-  return (
-    <svg
-      className="gear-icon"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    >
-      {/* A cog with eight teeth around a hub. */}
-      <path d="M6.79 3.15L6.92 1.49L9.08 1.49L9.21 3.15L10.58 3.72L11.84 2.63L13.37 4.16L12.28 5.42L12.85 6.79L14.51 6.92L14.51 9.08L12.85 9.21L12.28 10.58L13.37 11.84L11.84 13.37L10.58 12.28L9.21 12.85L9.08 14.51L6.92 14.51L6.79 12.85L5.42 12.28L4.16 13.37L2.63 11.84L3.72 10.58L3.15 9.21L1.49 9.08L1.49 6.92L3.15 6.79L3.72 5.42L2.63 4.16L4.16 2.63L5.42 3.72Z" />
-      <circle cx="8" cy="8" r="2.1" />
-    </svg>
-  )
+  return <Settings className="gear-icon" />
 }
 
 export function GlobeIcon() {
-  return (
-    <svg
-      className="globe-icon"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-    >
-      <circle cx="8" cy="8" r="6.2" />
-      <path d="M1.8 8h12.4M8 1.8c-3.6 3.6-3.6 8.8 0 12.4M8 1.8c3.6 3.6 3.6 8.8 0 12.4" />
-    </svg>
-  )
+  return <Globe className="globe-icon" />
 }

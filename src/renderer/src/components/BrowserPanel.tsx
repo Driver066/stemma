@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -398,9 +399,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           disabled={!canGoBack}
           onClick={() => runKey('back')}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M10 3.5L5.5 8l4.5 4.5" />
-          </svg>
+          <ChevronLeft />
         </button>
         <button
           type="button"
@@ -410,9 +409,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           disabled={!canGoForward}
           onClick={() => runKey('forward')}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M6 3.5l4.5 4.5L6 12.5" />
-          </svg>
+          <ChevronRight />
         </button>
         {loading ? (
           <button
@@ -422,9 +419,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
             title={t('browser.stop')}
             onClick={() => webviewRef.current?.stop()}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-            </svg>
+            <X />
           </button>
         ) : (
           <button
@@ -434,9 +429,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
             title={t('browser.reload')}
             onClick={() => webviewRef.current?.reload()}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2M12.5 3v2.5H10" />
-            </svg>
+            <RotateCw />
           </button>
         )}
         <form
@@ -478,9 +471,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           aria-label={blockedTitle}
           onClick={() => openSettingsPage('browser')}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M8 1.8l5 1.9v3.6c0 3.2-2.1 5.6-5 6.9-2.9-1.3-5-3.7-5-6.9V3.7z" />
-          </svg>
+          <Shield />
           {adBlock.state === 'on' && blocked > 0 && <span className="browser-shield-count">{blocked}</span>}
         </button>
         {contentsId !== null &&
@@ -513,11 +504,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           title={t('browser.more')}
           onClick={() => void showMenu()}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <circle cx="3.5" cy="8" r="1.1" />
-            <circle cx="8" cy="8" r="1.1" />
-            <circle cx="12.5" cy="8" r="1.1" />
-          </svg>
+          <Ellipsis />
         </button>
       </div>
       {googleRejected && (
@@ -561,19 +548,13 @@ export function BrowserPanel({ api, params }: BrowserProps) {
             {matches && findText ? t('browser.findCount', { active: String(matches.active), total: String(matches.total) }) : ''}
           </span>
           <button type="button" className="browser-button" aria-label={t('browser.findPrevious')} onClick={() => find(false, true)}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 10l4-4 4 4" />
-            </svg>
+            <ChevronUp />
           </button>
           <button type="button" className="browser-button" aria-label={t('browser.findNext')} onClick={() => find(true, true)}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 6l4 4 4-4" />
-            </svg>
+            <ChevronDown />
           </button>
           <button type="button" className="browser-button" aria-label={t('browser.findClose')} onClick={closeFind}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-            </svg>
+            <X />
           </button>
         </div>
       )}
