@@ -33,4 +33,4 @@ In a LaTeX file the menu has texdoc, Build PDF, Show Line in PDF, text formattin
 
 1. Right-click the tab of this guide: there is closing (others, to the right, all), Split Right, Rename…, Show in File Sidebar, Reveal in Finder, copying the path and Move to Trash.
 2. Open [[menu_demo.py]], then right-click its tab > Rename…: the name is typed in the tab itself. Make it `menu_demo2.py` and press Enter, and the file tree follows; then change it back. Esc leaves the name as it was.
-3. Hide the sidebar (Cmd/Ctrl+\\), then right-click a tab > Show in File Sidebar: the sidebar comes back, opened down to this folder, with the file selected.
+3. Hide the left sidebar (Cmd/Ctrl+\\), then right-click a tab > Show in File Sidebar: the left sidebar comes back, opened down to this folder, with the file selected.

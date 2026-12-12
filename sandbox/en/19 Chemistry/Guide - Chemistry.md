@@ -6,7 +6,7 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 2. Rest the mouse on any formula, such as $\ce{CuSO4*5H2O}$, to see its molar mass and each element's share. Over the rest of an equation, it shows the molar mass of every species.
 3. Type `cee` in an empty formula to get `\ce{}`, then type `Fe^3+ + e- -> Fe^2+`. In the text, `cee` gives `$\ce{}$` at once.
 4. Click the Chemistry button of the format bar on the right (the one showing H₂O) and try arrows, charges, states and precipitates.
-5. Click the flask icon at the top of the sidebar for Chemistry. Click elements of the periodic table to see what is known of them; search for `iron`, `26`, `Na` or `C6H12O6`; click Insert Atomic Weight to put one into the note.
+5. Click the flask icon at the top of the right sidebar for Chemistry. Click elements of the periodic table to see what is known of them; search for `iron`, `26`, `Na` or `C6H12O6`; click Insert Atomic Weight to put one into the note.
 6. Click Open the Full Table for a large periodic table in a tab.
 
 ## Structures

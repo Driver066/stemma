@@ -23,6 +23,6 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 > 3. Export [[Drawing practice]] to PDF (File > Export to PDF): the pictures are in the PDF, in their light colours for paper.
 
 > [!example] A drawing in the scratchpad
-> 1. Open the scratchpad (Cmd+Opt+\\) and its Drawing Board tab (Ctrl+Opt+6; Windows and Linux: Ctrl+Alt+Shift+6), and sketch away.
+> 1. Open the right sidebar (Cmd+Opt+\\) and its Drawing Board tab (Ctrl+Opt+6; Windows and Linux: Ctrl+Alt+Shift+6), and sketch away.
 > 2. Open [[Drawing practice]], put the cursor on an empty line and press Insert into note in the scratchpad: the sketch is saved as an `.excalidraw` file in the attachment folder and embedded at the cursor.
 > 3. Not inserting loses nothing: the scratchpad's drawing stays after a restart, until the bin is clicked twice.

@@ -115,8 +115,8 @@ test('shows the file of a tab in the file sidebar, opening its folders', async (
   await expect(treeItem('ode.md')).toHaveCount(0)
 
   // The sidebar comes back if it was hidden.
-  await page.getByRole('button', { name: 'Hide sidebar' }).click()
-  await expect(page.locator('.file-tree')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hide left sidebar' }).click()
+  await expect(page.locator('.file-tree')).toBeHidden()
   await chooseFromNextMenu('Show in File Sidebar')
   await tab('ode.md').click({ button: 'right' })
   await expect(treeItem('ode.md')).toBeVisible()

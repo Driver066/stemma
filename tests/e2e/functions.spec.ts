@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { editor, modifier, page, showPanel, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -62,7 +62,7 @@ test('lists the functions of the folder, finds them by their docs, and shows a u
   await write('mech/energy.py', PYTHON)
   await write('mech/fall.c', C)
   await write('work/lab.ipynb', JSON.stringify(NOTEBOOK, null, 1))
-  await page.getByRole('tab', { name: 'Functions' }).click()
+  await showPanel('functions')
 
   await expect(item('kinetic_energy')).toBeVisible({ timeout: 10000 })
   await expect(item('Pendulum.period')).toBeVisible()
@@ -102,7 +102,7 @@ test('lists the functions of the folder, finds them by their docs, and shows a u
 test('lists the functions of the file being edited, as they are typed', async () => {
   await write('calc.py', 'def first():\n    pass\n')
   await treeItem('calc.py').click()
-  await page.getByRole('tab', { name: 'Functions' }).click()
+  await showPanel('functions')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('file')
   await expect(panel().locator('.function-item')).toHaveText([/first/])
 
@@ -121,7 +121,7 @@ test('lists the functions of the file being edited, as they are typed', async ()
 
   await page.getByRole('tab', { name: 'Files' }).click()
   await treeItem('README.md').click()
-  await page.getByRole('tab', { name: 'Functions' }).click()
+  await showPanel('functions')
   await expect(panel()).toContainText('Open a Python, notebook, C or C++ file to list its functions.')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('folder')
 })

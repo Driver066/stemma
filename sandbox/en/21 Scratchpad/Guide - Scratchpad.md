@@ -1,9 +1,9 @@
-The scratchpad on the right of the window holds drafts you use once and throw away: a plot, the calculator, a structure, code, Markdown, a drawing. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
+The drafts are the tabs after the thin line in the right sidebar, for what you use once and throw away: a plot, the calculator, a structure, code, Markdown, a drawing. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
 
 > [!example] Opening it and switching tabs
-> 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows and Linux: Ctrl+Alt+\\): the scratchpad comes out on the right.
-> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides the scratchpad.
-> 3. Drag its left edge to widen it, and double-click the edge for the usual width.
+> 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows and Linux: Ctrl+Alt+\\): the right sidebar comes out; click one of the draft tabs after the thin line.
+> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides the right sidebar.
+> 3. Drag its left edge to widen it, and double-click the edge for the usual width. Each tab keeps its own width.
 
 > [!example] Plot draft
 > 1. Open the Plot Draft tab and type `y = a\sin x`, then on the next line `a = 1`: the picture and a slider for a show below the lines.
@@ -25,6 +25,13 @@ The scratchpad on the right of the window holds drafts you use once and throw aw
 > 3. Select the line worked out in the draft and press Insert selection into note: it goes into the note at its cursor.
 
 > [!example] Saving and clearing
-> 1. While a draft holds something, its tab icon has a small dot and the bin at the top is red.
+> 1. While a draft holds something, its tab icon has a small dot and the bin right of its name is red.
 > 2. Press the save button, left of the bin, to save the draft as a file: code as `.ipynb`, or `.py`, `.cpp` or `.c`; a structure as `.ket`. A file saved in this folder opens in a tab.
 > 3. Click the bin once: it fills red and says "Click again to clear". Only a second click within about a second clears the draft; otherwise the button goes back after a moment and the draft stays.
+
+> [!example] Arranging the sidebar tabs
+> 1. The left sidebar holds only the three tabs for finding your way: Files, Outline and Links. Formulas, Constants, Chemistry, Functions and the drafts are in the right sidebar, with a thin line between kinds.
+> 2. Drag the right sidebar's Calculator tab in front of Formulas: a blue line shows where it goes.
+> 3. Drag the Constants tab onto the left sidebar's row of icons: it moves to the left. Right-click it and choose Move to Right Sidebar to bring it back.
+> 4. Right-click the Functions tab and choose Hide This Tab; then press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7): it comes back, in front.
+> 5. Open Settings > Appearance > Sidebar tabs: choose the side of each tab and whether it shows; Restore Default Layout puts everything back.
