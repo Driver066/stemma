@@ -21,6 +21,10 @@
  * third argument, the IPython kernel of this Python is used whatever kernel
  * specs are installed: a "python3" spec of another Python would otherwise
  * win, and its Python may not have the user's packages.
+ *
+ * A Python kernel is first given SETUP, quietly (no count, no output): it
+ * lets Matplotlib draw Chinese, Japanese and Korean text, which its own
+ * font lacks, with a font of the system, once Matplotlib's fonts load.
  */
 export const KERNEL_BRIDGE = String.raw`
 import json, os, sys, threading, time, queue, traceback
@@ -98,6 +102,98 @@ try:
     program = program_of(spec.argv)
 except Exception:
     display, language, program = name, "python", sys.executable
+
+# Runs in the kernel before anything else, so that plots can show Chinese:
+# Matplotlib's own font has no such characters and draws boxes for them.
+# Matplotlib is not imported for this; the font is added once it loads.
+SETUP = r'''
+def __stemma_setup():
+    import sys
+
+    # Fonts with Chinese (and Japanese, Korean) characters, by the names
+    # Matplotlib knows them by: macOS, Windows, then Linux.
+    wanted = [
+        "PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti", "Arial Unicode MS", "Songti SC",
+        "Microsoft YaHei", "DengXian", "SimHei", "SimSun",
+        "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Source Han Sans CN",
+        "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Droid Sans Fallback",
+        "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Apple SD Gothic Neo", "Malgun Gothic",
+    ]
+
+    def add_fallback(font_manager):
+        import matplotlib
+        params = matplotlib.rcParams
+        families = list(params["font.family"])
+        if any(name in families for name in wanted) or (params["font.sans-serif"] and params["font.sans-serif"][0] in wanted):
+            return
+        present = {entry.name for entry in font_manager.fontManager.ttflist}
+        found = next((name for name in wanted if name in present), None)
+        if found is None:
+            return
+        # A font without a plain weight is used at the nearest, which
+        # Matplotlib would otherwise say below every plot.
+        import logging
+        class Quiet(logging.Filter):
+            def filter(self, record):
+                message = record.getMessage()
+                return not (message.startswith("findfont: Failed to find font weight") and found in message)
+        logging.getLogger("matplotlib.font_manager").addFilter(Quiet())
+        version = tuple(int(part) for part in matplotlib.__version__.split(".")[:2] if part.isdigit())
+        if version >= (3, 6):
+            # Text keeps its usual font; characters it lacks come from this one.
+            params["font.family"] = families + [found]
+        else:
+            params["font.sans-serif"] = [found] + [name for name in params["font.sans-serif"] if name != found]
+            params["axes.unicode_minus"] = False
+
+    def configure(module):
+        try:
+            add_fallback(module)
+        except Exception:
+            pass
+
+    if "matplotlib.font_manager" in sys.modules:
+        configure(sys.modules["matplotlib.font_manager"])
+        return
+
+    import importlib.abc
+
+    class FontHook(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path, target=None):
+            if name != "matplotlib.font_manager":
+                return None
+            if self in sys.meta_path:
+                sys.meta_path.remove(self)
+            from importlib.util import find_spec
+            spec = find_spec(name)
+            loader = getattr(spec, "loader", None)
+            run = getattr(loader, "exec_module", None)
+            if run is None:
+                return spec
+            def exec_module(module):
+                run(module)
+                configure(module)
+            loader.exec_module = exec_module
+            return spec
+
+    sys.meta_path.insert(0, FontHook())
+
+__stemma_setup()
+del __stemma_setup
+'''
+
+# Requests of this bridge's own, whose answers are not anyone's run.
+quiet = set()
+
+def set_up():
+    if str(language).lower() != "python":
+        return
+    try:
+        with runs_lock:
+            quiet.add(client.execute(SETUP, silent=True, store_history=False, allow_stdin=False))
+    except Exception:
+        pass
+
 send({"type": "started", "kernel": {"name": name, "display": display, "language": language, "python": program}})
 
 # Which run each request of the kernel belongs to.
@@ -138,6 +234,13 @@ def watch_iopub():
             continue
         kind = message.get("msg_type")
         content = message.get("content", {})
+        parent = message.get("parent_header", {}).get("msg_id")
+        with runs_lock:
+            is_quiet = parent in quiet
+        if is_quiet:
+            if kind == "status" and content.get("execution_state") == "idle":
+                quiet.discard(parent)
+            continue
         run = run_of(message)
         if kind == "status":
             state = content.get("execution_state")
@@ -221,6 +324,8 @@ def watch_stdin():
 for watcher in (watch_iopub, watch_shell, watch_stdin):
     threading.Thread(target=watcher, daemon=True).start()
 
+set_up()
+
 for line in sys.stdin:
     try:
         command = json.loads(line)
@@ -249,6 +354,7 @@ for line in sys.stdin:
                 if time.time() > deadline or not manager.is_alive():
                     raise RuntimeError("The kernel did not start again.")
                 client.kernel_info()
+            set_up()
             send({"type": "status", "state": "idle"})
         elif op == "shutdown":
             break
