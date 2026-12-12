@@ -2,7 +2,7 @@
 
 ## The function list
 
-The Functions view of the sidebar lists functions (Python, Jupyter notebooks, C, C++):
+The Functions view of the right sidebar lists functions (Python, Jupyter notebooks, C, C++):
 
 - Look in This file or in All files.
 - The search box searches names, signatures and documentation.

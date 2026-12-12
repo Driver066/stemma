@@ -64,7 +64,7 @@ test('the View menu lists every panel of the sidebar with keys of its own', asyn
   const view = await menuItems('View')
   const panels = view.filter((item) => /^Ctrl\+Shift\+\d$|^Ctrl\+CmdOrCtrl\+\d$/.test(item.accelerator ?? ''))
   expect(panels.map((item) => item.label)).toEqual(['Files', 'Outline', 'Links', 'Formulas', 'Constants', 'Chemistry', 'Functions'])
-  expect(view.find((item) => item.label === 'Toggle Sidebar')?.accelerator).toBe('CmdOrCtrl+\\')
+  expect(view.find((item) => item.label === 'Toggle Left Sidebar')?.accelerator).toBe('CmdOrCtrl+\\')
 
   await choose('View', 'Constants')
   await expect(page.locator('.sidebar-tabs [data-view="constants"]')).toHaveAttribute('aria-selected', 'true')

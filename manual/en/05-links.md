@@ -36,7 +36,7 @@ You can always go back:
 
 - Cmd+Opt+Left goes back and Cmd+Opt+Right goes forward (Ctrl+Alt+Left / Right on Windows and Linux); so do the ‹ › at the left end of the tab bar and the side buttons of a mouse. The menu has them under View > Back / Forward.
 - Each tab has a history of its own. Going back shows the file you came from where you were in it: the same cursor and the same part of the page.
-- What counts as a jump: following a link (in a preview too), going between a footnote number and its footnote, F12 to a definition in code, and going to a place from the search box, the Outline, Links, Formulas and Functions sidebars or the output panel. Opening a file from the file tree is not a jump.
+- What counts as a jump: following a link (in a preview too), going between a footnote number and its footnote, F12 to a definition in code, and going to a place from the search box, the Outline, Links, Formulas and Functions tabs or the output panel. Opening a file from the file tree is not a jump.
 - After a jump to another tab (the file was open already, or Cmd+click opened a new tab), going back there brings the first tab to the front again.
 - The history lasts while the app runs; closing a tab drops its history.
 - With a browser tab in front, the same keys go back and forward in the browser.
@@ -81,7 +81,7 @@ Other files, such as archives and videos, show only their name; the title opens 
 
 ## The links panel
 
-The Links view of the sidebar (or View > Links) lists, for the note in front:
+The Links view of the left sidebar (or View > Links) lists, for the note in front:
 
 - **Linked mentions** (backlinks): the notes that link to it;
 - **Outgoing links**: the files it links to;

@@ -38,7 +38,7 @@ Atomic weights are IUPAC's standard atomic weights. Elements with no stable isot
 
 ## Periodic table
 
-The flask icon at the top of the sidebar is Chemistry:
+The flask icon at the top of the right sidebar is Chemistry:
 
 - At its top is the periodic table, colored by kind. Click an element to see its atomic weight, electronegativity, electron configuration, ground term, common oxidation states and place. In a wider sidebar the cells show numbers and weights too.
 - Search by symbol (Fe), number (26), name (iron), or its Chinese name or pinyin initials.

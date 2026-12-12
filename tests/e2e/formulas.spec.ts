@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, showPanel, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -24,7 +24,7 @@ async function openNote(text: string): Promise<void> {
 }
 
 async function showLibrary(): Promise<void> {
-  await page.getByRole('tab', { name: 'Formulas' }).click()
+  await showPanel('formulas')
   await expect(search()).toBeVisible()
 }
 

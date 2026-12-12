@@ -16,7 +16,7 @@ To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#
 
 ## Outline
 
-The Outline view of the sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
+The Outline view of the left sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
 
 - Math in a heading is typeset, and bold, italic, struck-through, highlighted text and inline code show as such; links show their text. So do LaTeX's `\textbf`, `\emph` and the like.
 - Hold Cmd (Ctrl on Windows and Linux) with the mouse on a heading to see a preview of its section on the right; as with the [preview of a link](05-links.md#previews-on-hover), you can click into it to edit. With link previews turned off in the settings, none shows here either.
@@ -25,7 +25,7 @@ The Outline view of the sidebar (View > Outline) lists the headings of the note 
 
 ## The links panel
 
-The Links view of the sidebar lists linked mentions, outgoing links and unlinked mentions, see [Links and pictures](05-links.md#the-links-panel).
+The Links view of the left sidebar lists linked mentions, outgoing links and unlinked mentions, see [Links and pictures](05-links.md#the-links-panel).
 
 ## Templates
 
