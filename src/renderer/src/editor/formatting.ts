@@ -540,7 +540,21 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     let changes = ChangeSet.empty(state.doc.length)
     let ranges = state.selection.ranges.slice()
     const done: SelectionRange[] = []
+    // Cursors in one span change it once, as the first of them does.
+    const spanOf = (range: SelectionRange): number | null => {
+      if (!range.empty) return null
+      const line = state.doc.lineAt(range.from)
+      const span = colorSpans(line.text)
+        .filter((span) => line.from + span.openTo <= range.from && range.from <= line.from + span.closeFrom)
+        .pop()
+      return span ? line.from + span.from : null
+    }
+    const keys = ranges.map(spanOf)
     for (let index = 0; index < ranges.length; index++) {
+      if (keys[index] !== null && keys.indexOf(keys[index]) < index) {
+        done.push(ranges[index])
+        continue
+      }
       const one = current.update({ selection: EditorSelection.create([ranges[index]]) }).state
       const tr = one.update(textColor(one, color))
       // The change cut down to what really differs, so that the other
@@ -697,7 +711,7 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
 }
 
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
-const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
 /**
  * The color of a selection over several lines, one span to a line. If each

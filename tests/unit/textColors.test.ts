@@ -96,6 +96,23 @@ describe('giving text a color', () => {
     expect(next.selection.ranges.map((range) => next.sliceDoc(range.from, range.to))).toEqual(['a', 'f'])
   })
 
+  it('changes a span once for all the cursors in it', () => {
+    const doc = `${red}abcdef</span> x`
+    const at = doc.indexOf('abcdef')
+    const state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.cursor(at + 1), EditorSelection.cursor(at + 5)]),
+      extensions: [EditorState.allowMultipleSelections.of(true)]
+    })
+    const next = state.update(applyFormatById(state, 'md.color.blue', 'markdown')!).state
+    expect(next.doc.toString()).toBe(`${blue}abcdef</span> x`)
+    expect(next.selection.ranges.map((range) => next.sliceDoc(range.from - 1, range.from))).toEqual(['a', 'e'])
+  })
+
+  it('keeps the marker of a callout outside the span', () => {
+    expect(color('⟦> [!note]- Title\n> body⟧', 'red')).toBe(`> [!note]- [${red}Title</span>\n> ${red}body</span>]`)
+  })
+
   it('gives each line of a longer selection its own span', () => {
     expect(color('- [one\n- two\n\nthr]ee', 'red')).toBe(`- [${red}one</span>\n- ${red}two</span>\n\n${red}thr</span>]ee`)
     expect(color(`[- ${red}one</span>\n- ${red}two</span>]`, 'red')).toBe('- [one\n- two]')
