@@ -898,8 +898,23 @@ function toggleCenter(state: EditorState): TransactionSpec {
   const quoteDepth = (text: string): number => (QUOTE_LEAD.exec(text)?.[0].match(/>/g) ?? []).length
   const joins = (line: string, neighbour: string): boolean =>
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
-  while (first.number > 1 && joins(first.text, doc.line(first.number - 1).text)) first = doc.line(first.number - 1)
-  while (last.number < doc.lines && joins(last.text, doc.line(last.number + 1).text)) last = doc.line(last.number + 1)
+  // A plain line right under a quoted one, without `>`, still belongs to
+  // its paragraph in the quote (a lazy continuation).
+  const lazy = (upper: string, lower: string): boolean =>
+    quoteDepth(lower) < quoteDepth(upper) &&
+    partOfParagraph(upper) &&
+    partOfParagraph(lower) &&
+    !/^[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|```|~~~|>)/.test(lower.slice(QUOTE_LEAD.exec(lower)?.[0].length ?? 0))
+  while (first.number > 1) {
+    const previous = doc.line(first.number - 1).text
+    if (!joins(first.text, previous) && !lazy(previous, first.text)) break
+    first = doc.line(first.number - 1)
+  }
+  while (last.number < doc.lines) {
+    const next = doc.line(last.number + 1).text
+    if (!joins(last.text, next) && !lazy(last.text, next)) break
+    last = doc.line(last.number + 1)
+  }
   // A code, math, HTML or table block goes in whole, never cut by a tag.
   for (let grown = true; grown; ) {
     grown = false
@@ -951,6 +966,10 @@ function toggleCenter(state: EditorState): TransactionSpec {
       // A blank line with fewer quote marks ends the quote it follows.
       if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
       afterBlank = true
+      continue
+    }
+    if (run && !afterBlank && !parted && run.last === number - 1 && lazy(doc.line(number - 1).text, text)) {
+      run.last = number
       continue
     }
     // After a blank line, a paragraph indented otherwise is in another list
