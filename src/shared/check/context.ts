@@ -24,6 +24,8 @@ export interface Written {
   offset: number
   /** In a `[!given]` callout. */
   given: boolean
+  /** The whole math it is in, to show if what was taken out of it cannot be typeset. */
+  whole: string
 }
 
 /** A symbol given a value or an expression, as `m = 2\,\mathrm{kg}` or `v = a t`. */
@@ -136,6 +138,20 @@ export function wholeText(latex: string, from: number, to: number): string {
       start = /\\[a-zA-Z]+\s*$/.exec(latex.slice(0, open))?.index ?? open
       continue
     }
+    // A `\right(` without its `\left`, which `splitMath` leaves out of a side, or the other way round.
+    const text = latex.slice(start, end)
+    const lefts = text.match(/\\left(?![a-zA-Z])/g)?.length ?? 0
+    const rights = text.match(/\\right(?![a-zA-Z])/g)?.length ?? 0
+    const left = /\\left\s*$/.exec(latex.slice(0, start))
+    if (rights > lefts && left) {
+      start = left.index
+      continue
+    }
+    const right = /^\s*\\right\s*(?:\\[a-zA-Z]+|\\.|[^\s\\])/.exec(latex.slice(end))
+    if (lefts > rights && right) {
+      end += right[0].length
+      continue
+    }
     // Inside a command's argument, as `v` of `\mathbf{v}`: take in the command and the closing brace.
     const opening = /\\[a-zA-Z]+\s*\{\s*$/.exec(latex.slice(0, start))
     const closing = /^\s*\}/.exec(latex.slice(end))
@@ -225,7 +241,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
   for (const [index, item] of items.entries()) {
     const { latex, from, given } = item
     if (declarationIn(latex)) {
-      units.push({ kind: 'unit', latex: latex.trim(), from, offset: 0, given })
+      units.push({ kind: 'unit', latex: latex.trim(), from, offset: 0, given, whole: latex })
       continue
     }
     const positive = positiveSymbol(latex)
@@ -234,7 +250,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
       if (used?.body !== definition.body || used.variable !== definition.variable) continue
       const offset = Math.max(0, latex.indexOf(name))
       functions.delete(name)
-      functions.set(name, { kind: 'function', name, variable: definition.variable, body: definition.body, from, offset, given })
+      functions.set(name, { kind: 'function', name, variable: definition.variable, body: definition.body, from, offset, given, whole: latex })
     }
     const occurrences = new Map<string, number>()
     for (const statement of splitMath(latex).statements) {
@@ -265,7 +281,8 @@ export function problemContext(items: readonly MathItem[], options: { significan
           earlier: before ? before.earlier + 1 : 0,
           from,
           offset: statement.sides[0].from,
-          given
+          given,
+          whole: latex
         }
         variables.set(name, entry)
         lastDefined.set(entry, { index, occurrence })
@@ -287,7 +304,8 @@ export function problemContext(items: readonly MathItem[], options: { significan
         effect: positive !== null && statement.sides.length === 2 ? 'positive' : 'noted',
         from,
         offset: range.from,
-        given
+        given,
+        whole: latex
       })
     }
   }

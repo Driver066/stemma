@@ -87,7 +87,8 @@ export function readingAt(state: EditorState, scope: ValueScope): Reading {
 }
 
 /** What the note at the cursor says, read again a moment after the cursor moves or the text changes. */
-function useReading(path: string | null, active: boolean, scope: ValueScope): Reading | null {
+/** `macros`, the user's own math commands, only says when to read again: values are worked out with them. */
+function useReading(path: string | null, active: boolean, scope: ValueScope, macros: string): Reading | null {
   const [reading, setReading] = useState<Reading | null>(null)
   useEffect(() => {
     setReading(null)
@@ -111,7 +112,7 @@ function useReading(path: string | null, active: boolean, scope: ValueScope): Re
       clearTimeout(timer)
       unsubscribe()
     }
-  }, [path, active, scope])
+  }, [path, active, scope, macros])
   return reading
 }
 
@@ -129,8 +130,8 @@ function matches(entry: VariableEntry | FunctionEntry | UnitEntry | AssumptionEn
 
 export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPanelProps) {
   useLocale()
-  const { valueScope } = useSettings()
-  const reading = useReading(activePath, active, valueScope)
+  const { valueScope, mathMacros } = useSettings()
+  const reading = useReading(activePath, active, valueScope, mathMacros)
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query.trim())
 
@@ -236,6 +237,7 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
                   <Row
                     key={entry.name}
                     latex={`${entry.name}(${entry.variable}) = ${entry.body}`}
+                    whole={entry.whole}
                     name={entry.name}
                     line={lineOf(entry)}
                     given={entry.given}
@@ -251,7 +253,7 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
               </Group>
               <Group title={t('variables.group.units')} count={groups.units.length} kind="units">
                 {groups.units.map((entry) => (
-                  <Row key={`${entry.from}`} latex={entry.latex} name={entry.latex} line={lineOf(entry)} given={entry.given} onGo={() => go(entry)} />
+                  <Row key={`${entry.from}`} latex={entry.latex} whole={entry.whole} name={entry.latex} line={lineOf(entry)} given={entry.given} onGo={() => go(entry)} />
                 ))}
               </Group>
               <Group title={t('variables.group.assumptions')} count={groups.assumptions.length} kind="assumptions">
@@ -259,6 +261,7 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
                   <Row
                     key={`${entry.from}:${entry.offset}`}
                     latex={entry.latex}
+                    whole={entry.whole}
                     name={entry.latex}
                     line={lineOf(entry)}
                     given={entry.given}
@@ -291,6 +294,8 @@ function Group({ title, count, kind, children }: { title: string; count: number;
 
 interface RowProps {
   latex: string
+  /** The whole math the entry was taken from, shown if `latex` cannot be typeset. */
+  whole: string
   /** What the row is called, for its button and for finding it. */
   name: string
   line: string
@@ -302,12 +307,12 @@ interface RowProps {
   onInsert?(): void
 }
 
-function Row({ latex, name, line, given, note, value, onGo, onInsert }: RowProps) {
+function Row({ latex, whole, name, line, given, note, value, onGo, onInsert }: RowProps) {
   return (
     <li className="formula-item variables-item" data-name={name} title={line} onClick={onGo}>
       <div className="formula-item-head">
         <span className="formula-preview variables-math">
-          <Tex latex={latex} />
+          <Tex latex={latex} fallback={whole.replace(/\n/g, ' ')} />
         </span>
         {onInsert && (
           <button
@@ -357,6 +362,7 @@ function VariableRow({ entry, line, valueLine, onGo, onInsert }: VariableRowProp
   return (
     <Row
       latex={`${entry.symbol} ${entry.relation} ${entry.definition}`}
+      whole={entry.whole}
       name={entry.symbol}
       line={line}
       given={entry.given}

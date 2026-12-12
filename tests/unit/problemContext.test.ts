@@ -52,6 +52,8 @@ describe('the variables and assumptions of a problem', () => {
     const items = [item('x = \\boxed{2}'), item('\\mathbf{v} = \\mathbf{a} t')]
     expect(variable(items, 'x')?.definition).toBe('\\boxed{2}')
     expect(variable([item('y \\overset{\\text{def}}{=} 2')], 'y')?.definition).toBe('2')
+    expect(variable([item('z = \\left(2 + 3\\right)')], 'z')?.definition).toBe('\\left(2 + 3\\right)')
+    expect(variable([item('w = \\left[ a + b \\right]^2')], 'w')?.definition).toBe('\\left[ a + b \\right]^2')
     const v = problemContext(items).variables.at(-1)
     expect(v?.definition).toBe('\\mathbf{a} t')
     expect(v?.symbol).toBe('\\mathbf{v}')
