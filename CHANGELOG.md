@@ -4,7 +4,7 @@
 
 All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.9.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
 
-## 0.9.0: Drawing, back and forward, a sharper outline, new icons
+## 0.9.0: Drawing, back and forward, rearranged sidebars, a sharper outline
 
 ### Drawing (Excalidraw)
 
@@ -13,6 +13,12 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 - **Obsidian's drawings:** `.excalidraw.md` files from Obsidian's Excalidraw plugin open and save in the same format, so the same vault works in both; pictures added to them go into the attachment folder. (LaTeX and embedded notes inside them show as empty boxes for now.)
 - **Drawing board in the scratchpad:** a sixth page, kept between runs; **Insert into note** saves it as a drawing file and embeds it at the cursor. The scratchpad's page keys are now ⌃⌥1–6.
 - **Works offline:** Excalidraw's fonts, the Chinese hand-writing font included, come with the app; nothing is fetched from the network.
+
+### Sidebars
+
+- **Tabs arranged by what they are for:** the left sidebar keeps the tabs that find the way (Files, Outline, Links); the right sidebar holds the resources (Formula library, Constants, Chemistry, Functions) and, after a thin line, the scratchpad's drafts (Plot, Calculator, Structure, Code, Markdown, Drawing board).
+- **Drag a tab** to another place in its row or to the other sidebar; a blue line shows where it lands. A tab's context menu has **Move to Left/Right Sidebar**, **Hide This Tab**, a **Tabs** submenu to show or hide any tab, and **Restore Default Layout**. Settings has a **Sidebar tabs** group with a side and a switch for every tab.
+- The layout is kept in the settings, so every window and every start has it. A tab's View menu item and keys (⌃⌘1–7, ⌃⌥1–6) open it on whichever side it is, showing it again if it was hidden. The title bar buttons and the View menu now say left sidebar and right sidebar.
 
 ### New icons
 
@@ -61,7 +67,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 ### Other
 
-- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings, shortcuts and a new chapter on drawing) and **sandbox** (back and forward, outline, color and centering, notebook samples, a new Drawing folder) updated in both languages.
+- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings, shortcuts, a new section on arranging the sidebar tabs and a new chapter on drawing) and **sandbox** (back and forward, outline, color and centering, notebook samples, a new Drawing folder) updated in both languages.
 
 ## 0.8.3: Definitions put in, and derivatives by time
 
