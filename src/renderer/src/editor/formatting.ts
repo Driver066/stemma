@@ -910,7 +910,17 @@ function toggleCenter(state: EditorState): TransactionSpec {
   let last = lines[lines.length - 1]
   const lead = QUOTE_LEAD.exec(first.text)?.[0] ?? ''
   const blank = lead.trimEnd()
-  if (lines.every((line) => isBlankLine(line.text))) {
+  // A blank line inside a code, math, HTML or table block is part of that
+  // block, which is centered whole below; in front matter nothing happens.
+  const insideWhole = (pos: number): boolean => {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if (WHOLE_BLOCKS.has(node.name) && node.from < pos) return true
+    }
+    return false
+  }
+  const frontMatter = /^---[ \t]*\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, Math.min(doc.length, 20000)))
+  if (lines.every((line) => isBlankLine(line.text)) && frontMatter && first.from < frontMatter[0].length) return { userEvent: 'input.format' }
+  if (lines.every((line) => isBlankLine(line.text)) && !lines.some((line) => insideWhole(line.from))) {
     // Nothing to center yet: an empty centered block, with the cursor inside.
     const insert = `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}\n${blank}\n${lead}${CENTER_CLOSE_TAG}`
     const cursor = first.from + `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}`.length
@@ -971,7 +981,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
     }
   }
   // Front matter has to stay at the very start of the note.
-  const front = /^---[ \t]*\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, Math.min(doc.length, 20000)))
+  const front = frontMatter
   if (front && first.from < front[0].length) {
     let next = doc.lineAt(front[0].length).number + 1
     while (next <= last.number && isBlankLine(doc.line(next).text)) next++

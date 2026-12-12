@@ -163,6 +163,13 @@ describe('centered blocks in the editor', () => {
     )
   })
 
+  it('centers the whole code block from a blank line in it', () => {
+    expect(center(editor('```py\nx = 1\n[]\nprint(x)\n```')).doc.toString()).toBe(
+      '<div align="center">\n\n```py\nx = 1\n\nprint(x)\n```\n\n</div>'
+    )
+    expect(center(editor('---\ntitle: a\n[]\n---\n\nBody')).doc.toString()).toBe('---\ntitle: a\n\n---\n\nBody')
+  })
+
   it('keeps a fence whole when a line in it starts like a quote', () => {
     expect(center(editor('```sh\necho []hi\n> out.txt\n```')).doc.toString()).toBe(
       '<div align="center">\n\n```sh\necho hi\n> out.txt\n```\n\n</div>'
