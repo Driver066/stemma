@@ -10,6 +10,7 @@ import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/
 import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
 import { selectionTouches } from './reading'
+import { rememberJump } from '../navigation/navigate'
 
 /**
  * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
@@ -44,6 +45,7 @@ const labelOf = (state: EditorState, from: number, to: number): string => state.
 export function goToDefinition(view: EditorView, label: string): boolean {
   const definition = view.state.field(footnoteField, false)?.definitions.get(label)
   if (!definition) return false
+  rememberJump(view)
   view.dispatch({
     selection: { anchor: definition.textFrom },
     effects: EditorView.scrollIntoView(definition.from, { y: 'center' })
@@ -56,6 +58,7 @@ export function goToDefinition(view: EditorView, label: string): boolean {
 export function goToReference(view: EditorView, label: string): boolean {
   const reference = view.state.field(footnoteField, false)?.references.find((ref) => ref.label === label)
   if (!reference) return false
+  rememberJump(view)
   view.dispatch({
     selection: { anchor: reference.to },
     effects: EditorView.scrollIntoView(reference.from, { y: 'center' })

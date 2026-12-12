@@ -10,7 +10,7 @@ import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTa
 import { previewRange } from '../../../shared/notePreview'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
-import { fileOpens, openPath } from '../fileOps'
+import { fileOpens } from '../fileOps'
 import { t } from '../i18n'
 import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
@@ -33,6 +33,7 @@ import { isReading, readingField, setReading } from './reading'
 import { documentAt, documentText, registerDocument } from './registry'
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
+import { navigate } from '../navigation/navigate'
 
 /**
  * A preview of what a link leads to, shown in a small floating box while
@@ -258,7 +259,7 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
       // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
       const line = state.doc.lineAt(definition.textFrom).number
-      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => openPath(from, { line })
+      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
       return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {
