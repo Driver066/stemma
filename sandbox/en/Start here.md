@@ -31,14 +31,14 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Context menu|18 Context menu]]: bold or unbold a selection, look up documentation, work out math and edit tables from a right-click, and switch the text width beside the text
 - [[Guide - Chemistry|19 Chemistry]]: chemical formulas and equations (mhchem), the balance check and balancing, molar masses, the periodic table
 - [[Guide - Upper-level math|20 Upper-level math]]: your own math commands, theorems in the formula library, proofs that end with ∎, `\operatorname`, complex analysis: checking, limits, residues, series and pictures; abstract algebra: commutative diagrams, Cayley tables, permutations, modular arithmetic, minimal polynomials and Galois groups
-- [[Guide - Scratchpad|21 Scratchpad]]: the scratchpad on the right for plot, calculator, structure and code drafts, kept after a restart, saved as documents, cleared with two clicks
+- [[Guide - Scratchpad|21 Scratchpad]]: the plot, calculator, structure and code drafts in the right sidebar, and how to drag and hide sidebar tabs, kept after a restart, saved as documents, cleared with two clicks
 
 ## Shortcuts that work everywhere
 
 | Shortcut | What it does |
 | --- | --- |
 | Cmd/Ctrl+P | Go to a file by name |
-| Cmd/Ctrl+\\ | Show or hide the sidebar |
+| Cmd/Ctrl+\\ | Show or hide the left sidebar |
 | Cmd/Ctrl+Shift+F | Search the text of all files |
 | Cmd/Ctrl+, | Settings |
 | Cmd/Ctrl+Shift+M | Formula library |

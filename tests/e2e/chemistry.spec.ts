@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, showPanel, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -53,7 +53,7 @@ test('the chemistry sidebar looks up elements and molar masses and inserts them'
   await openNote('Mass: \n\nlast line\n')
   await panel().getByText('Mass:').click()
   await page.keyboard.press('End')
-  await page.locator('.sidebar-tabs [data-view="chemistry"]').click()
+  await showPanel('chemistry')
   const view = page.locator('.chemistry-panel')
   await view.locator('.chem-search').fill('iron')
   await expect(view.locator('.element-details')).toContainText('55.845')

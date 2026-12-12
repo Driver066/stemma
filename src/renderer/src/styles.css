@@ -681,11 +681,86 @@ body.resizing-sidebar * {
   overflow: hidden;
 }
 
-.sidebar-tabs {
+/* Both side bars (panels/SideBar.tsx): a row of tabs, then the panel in front. */
+.side-bar[hidden] {
+  display: none;
+}
+
+.side-bar-header {
   flex: none;
   display: flex;
+  align-items: flex-start;
   gap: 2px;
   padding: 4px 8px 0;
+}
+
+.drafts > .side-bar-header {
+  padding: 4px 6px 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  min-height: 26px;
+}
+
+.side-tab {
+  position: relative;
+}
+
+/* A thin line between the kinds of panel: finding the way, resources, drafts. */
+.side-tab-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+/* Where a dragged tab would go. */
+.side-tab[data-drop-before]::before,
+.sidebar-tabs[data-drop-end]::after {
+  content: '';
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.side-tab[data-drop-before]::before {
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.side-bar-empty {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.side-bar-close {
+  flex: none;
+}
+
+.settings-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-panel-icon {
+  color: var(--text-muted);
 }
 
 .sidebar-tabs .icon-button[aria-selected='true'] {
@@ -6060,12 +6135,8 @@ button.link-preview-title:hover { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 6px 4px 0;
+  padding: 2px 6px 2px 12px;
   border-bottom: 1px solid var(--border);
-}
-
-.drafts-tabs {
-  padding: 0 4px 0 8px;
 }
 
 .drafts-name {

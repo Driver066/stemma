@@ -1,12 +1,12 @@
 # Scratchpad
 
-The scratchpad on the right of the window holds what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
+The scratchpad is the drafts: tabs of the right sidebar for what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
 ## Opening it
 
-- Click the scratchpad button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Scratchpad.
-- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown (Windows and Linux: Ctrl+Alt+Shift+1–5). Pressing the key of the tab in front hides the scratchpad.
-- Drag its left edge to make it wider; double-click the edge for the usual width.
+- Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar, then click a draft's tab (the ones after the thin line). Draft tabs can be dragged to the left sidebar too; see [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
+- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown (Windows and Linux: Ctrl+Alt+Shift+1–5). Pressing the key of the tab in front hides its sidebar.
+- Drag the right sidebar's left edge to make it wider; double-click the edge for the usual width. Each tab keeps its own width.
 
 ## Drafts stay
 
@@ -15,7 +15,7 @@ The scratchpad on the right of the window holds what you use once and throw away
 
 ## Clearing
 
-- The bin at the top of the scratchpad clears the tab in front. It is grey while the draft is empty and red while it holds something.
+- The bin right of the draft's name clears the tab in front. It is grey while the draft is empty and red while it holds something.
 - It takes two clicks within about a second: the first fills the button red and says "Click again to clear"; without a second click it goes back after a moment, so nothing is lost by accident.
 - Only the tab in front is cleared.
 

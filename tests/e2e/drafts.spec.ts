@@ -47,7 +47,7 @@ async function answerSaveDialog(file: string): Promise<void> {
 test('keeps a code draft through a restart, saves it as a file and clears it with two clicks', async () => {
   // Hidden at first; the title bar's button shows it.
   await expect(bar()).toHaveCount(0)
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   await expect(bar()).toBeVisible()
   await bar().getByRole('tab', { name: 'Code Draft' }).click()
   await expect(clear()).toBeDisabled()
@@ -96,7 +96,7 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
   await expect(bar()).toBeHidden()
   await menu('Code Draft')
   await expect(bar()).toBeVisible()
-  await menu('Toggle Scratchpad')
+  await menu('Toggle Right Sidebar')
   await expect(bar()).toBeHidden()
 })
 
@@ -107,7 +107,7 @@ test('runs Python cells in a kernel started in the open folder', async () => {
   // The Python found on PATH may not have Jupyter (it doesn't on the macOS runner), so use the one that does.
   await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python ?? undefined)
   await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   await bar().getByRole('tab', { name: 'Code Draft' }).click()
   const cell = bar().locator('.nb-cell').first()
   await cell.locator('.cm-content').click()
@@ -119,9 +119,9 @@ test('runs Python cells in a kernel started in the open folder', async () => {
   await page.keyboard.press('Shift+Enter')
   await expect(bar().locator('.nb-cell').nth(1).locator('.nb-outputs')).toContainText('42', { timeout: 30_000 })
   // Hiding the bar keeps the kernel and what it holds.
-  await page.getByRole('button', { name: 'Hide scratchpad' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Hide right sidebar' }).click()
   await expect(bar()).toBeHidden()
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   const third = bar().locator('.nb-cell').nth(2)
   await third.locator('.cm-content').click()
   await page.keyboard.type('x + 1')

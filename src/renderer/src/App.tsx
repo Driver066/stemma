@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Atom, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
@@ -64,7 +63,10 @@ import { bindBrowserTabs } from './browser/tabs'
 import { ManualView } from './components/ManualView'
 import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
-import { DraftBar } from './drafts/DraftBar'
+import { SideBar } from './panels/SideBar'
+import { usePanels } from './panels/panels'
+import { draftOf, draftPanel } from '../../shared/panels'
+import type { PanelId, ViewPanelId } from '../../shared/panels'
 import { DRAFT_TABS } from './drafts/tabs'
 import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
 import { appendToMarkdownDraft, draftIsInFront } from './drafts/markdownDraft'
@@ -116,61 +118,16 @@ function describeResult(result: MathResult): string | null {
 }
 
 
-type SidebarView = 'files' | 'outline' | 'links' | 'formulas' | 'constants' | 'chemistry' | 'functions'
+/** Each panel on the right keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
+const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
+const DEFAULT_VIEW_WIDTH = 340
 
-const SIDEBAR_VIEW_KEY = 'stemma.sidebarView'
-
-function savedSidebarView(): SidebarView {
-  const saved = localStorage.getItem(SIDEBAR_VIEW_KEY)
-  return saved === 'formulas' || saved === 'constants' || saved === 'chemistry' || saved === 'functions' || saved === 'outline' || saved === 'links' ? saved : 'files'
-}
-
-const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
-const DRAFT_TAB_KEY = 'stemma.draftTab'
-/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
-const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
-
-function savedDraftTab(): DraftId {
-  const saved = localStorage.getItem(DRAFT_TAB_KEY)
-  return isDraftId(saved) && DRAFT_TABS.some(({ id }) => id === saved) ? saved : (DRAFT_TABS[0]?.id ?? 'code')
-}
-
-const SIDEBAR_VIEWS: {
-  view: SidebarView
-  label: 'tree.title' | 'outline.title' | 'links.title' | 'formulas.title' | 'constants.title' | 'chem.title' | 'functions.title'
-  Icon: LucideIcon
-}[] = [
-  { view: 'files', label: 'tree.title', Icon: Folder },
-  { view: 'outline', label: 'outline.title', Icon: ListTree },
-  { view: 'links', label: 'links.title', Icon: Link },
-  { view: 'formulas', label: 'formulas.title', Icon: Sigma },
-  { view: 'constants', label: 'constants.title', Icon: Atom },
-  { view: 'chemistry', label: 'chem.title', Icon: FlaskConical },
-  { view: 'functions', label: 'functions.title', Icon: SquareFunction }
-]
-
-/** The switch between the views of the sidebar. */
-function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): void }) {
-  return (
-    <div className="sidebar-tabs" role="tablist" aria-label={t('sidebar.views')}>
-      {SIDEBAR_VIEWS.map(({ view, label, Icon }) => (
-        <button
-          key={view}
-          type="button"
-          role="tab"
-          className="icon-button"
-          data-view={view}
-          aria-selected={props.view === view}
-          title={t(label)}
-          aria-label={t(label)}
-          onClick={() => props.onChange(view)}
-        >
-          <Icon size={16} />
-        </button>
-      ))}
-    </div>
-  )
+/** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
+function rightWidthOf(panel: PanelId | null): [string, number] {
+  const draft = panel === null ? null : draftOf(panel)
+  if (draft !== null) return [RIGHT_WIDTH_KEY + draft, DEFAULT_DRAFT_WIDTH[draft]]
+  return [`${RIGHT_WIDTH_KEY}view.${panel ?? 'none'}`, DEFAULT_VIEW_WIDTH]
 }
 
 /**
@@ -252,27 +209,19 @@ export function App() {
     return () => bindDocsOpener(null)
   }, [workspace])
   const [ready, setReady] = useState(false)
-  const [sidebarVisible, setSidebarVisible] = useState(true)
+  const panels = usePanels()
+  const { show: showPanel, setVisible: setBarVisible } = panels
+  const sidebarVisible = panels.visible.left
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
-  // The scratchpad on the right: whether it shows, and which draft, are remembered across starts.
-  const [draftsVisible, setDraftsVisibleState] = useState(() => localStorage.getItem(DRAFTS_VISIBLE_KEY) === 'true')
-  const setDraftsVisible = useCallback((visible: boolean) => {
-    setDraftsVisibleState(visible)
-    localStorage.setItem(DRAFTS_VISIBLE_KEY, String(visible))
-  }, [])
-  const [draftTab, setDraftTabState] = useState<DraftId>(savedDraftTab)
-  const showDraftTab = useCallback((tab: DraftId) => {
-    setDraftTabState(tab)
-    localStorage.setItem(DRAFT_TAB_KEY, tab)
-  }, [])
-  const [draftFocus, setDraftFocus] = useState(0)
-  const [draftsShown, setDraftsShown] = useState(draftsVisible)
+  const [rightWidthKey, rightUsualWidth] = rightWidthOf(panels.active.right)
+  const [rightWidth, setRightWidth] = useSidebarWidth(rightWidthKey, rightUsualWidth)
+  // Once shown, the right bar stays while hidden, so that a notebook's kernel and a drawing's undo survive.
+  const [rightShown, setRightShown] = useState(panels.visible.right)
   useEffect(() => {
-    if (draftsVisible) setDraftsShown(true)
-  }, [draftsVisible])
-  const draftsRef = useRef({ visible: draftsVisible, tab: draftTab })
-  draftsRef.current = { visible: draftsVisible, tab: draftTab }
-  const [draftsWidth, setDraftsWidth] = useSidebarWidth(DRAFTS_WIDTH_KEY + draftTab, DEFAULT_DRAFTS_WIDTH[draftTab])
+    if (panels.visible.right) setRightShown(true)
+  }, [panels.visible.right])
+  const panelsRef = useRef(panels)
+  panelsRef.current = panels
   const [activePath, setActivePath] = useState<string | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
@@ -291,11 +240,6 @@ export function App() {
   const workspaceRef = useRef<WorkspaceHandle>(null)
   const treeRef = useRef<FileTreeHandle>(null)
   const formulaRef = useRef<FormulaPanelHandle>(null)
-  const [sidebarView, setSidebarView] = useState<SidebarView>(savedSidebarView)
-  const showSidebarView = useCallback((view: SidebarView) => {
-    setSidebarView(view)
-    localStorage.setItem(SIDEBAR_VIEW_KEY, view)
-  }, [])
   // Set when the formula library is asked for, to focus its search once it shows.
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
@@ -334,6 +278,8 @@ export function App() {
       style.removeProperty('--selection-match')
     }
   }, [matchColor])
+  const filesShowing = panels.showing('files')
+  const formulasShowing = panels.showing('formulas')
   // Set when "New File" is chosen while the sidebar is hidden.
   const [pendingNewFile, setPendingNewFile] = useState(false)
   // A file or folder to show in the file tree once it is showing.
@@ -342,18 +288,17 @@ export function App() {
   useEffect(
     () =>
       treeReveals.subscribe((reveal) => {
-        setSidebarVisible(true)
-        showSidebarView('files')
+        showPanel('files')
         setPendingReveal(reveal)
       }),
-    [showSidebarView]
+    [showPanel]
   )
 
   useEffect(() => {
-    if (!pendingReveal || !sidebarVisible || sidebarView !== 'files' || !treeRef.current) return
+    if (!pendingReveal || !filesShowing || !treeRef.current) return
     setPendingReveal(null)
     treeRef.current.reveal(pendingReveal.path, pendingReveal.kind, pendingReveal.rename)
-  }, [pendingReveal, sidebarVisible, sidebarView])
+  }, [pendingReveal, filesShowing])
 
   useEffect(() => setWorkspaceRoot(workspace?.root ?? null), [workspace?.root])
 
@@ -376,16 +321,16 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!pendingNewFile || !sidebarVisible || sidebarView !== 'files') return
+    if (!pendingNewFile || !filesShowing) return
     setPendingNewFile(false)
     treeRef.current?.newFile()
-  }, [pendingNewFile, sidebarVisible, sidebarView])
+  }, [pendingNewFile, filesShowing])
 
   useEffect(() => {
-    if (!pendingFormulaFocus || !sidebarVisible || sidebarView !== 'formulas') return
+    if (!pendingFormulaFocus || !formulasShowing) return
     setPendingFormulaFocus(false)
     formulaRef.current?.focusSearch()
-  }, [pendingFormulaFocus, sidebarVisible, sidebarView])
+  }, [pendingFormulaFocus, formulasShowing])
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
@@ -513,11 +458,10 @@ export function App() {
         case 'show-constants':
         case 'show-chemistry':
         case 'show-functions':
-          setSidebarVisible(true)
-          showSidebarView(command.slice('show-'.length) as SidebarView)
+          showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
-          setDraftsVisible(!draftsRef.current.visible)
+          setBarVisible('right', !panelsRef.current.visible.right)
           break
         case 'save': {
           const path = workspaceRef.current?.activeFile()
@@ -525,7 +469,7 @@ export function App() {
           break
         }
         case 'toggle-sidebar':
-          setSidebarVisible((visible) => !visible)
+          setBarVisible('left', !panelsRef.current.visible.left)
           break
         case 'open-view': {
           const path = workspaceRef.current?.activeFile()
@@ -563,9 +507,8 @@ export function App() {
           break
         }
         case 'new-file':
-          // The name is typed in the sidebar, so make sure it is showing.
-          setSidebarVisible(true)
-          showSidebarView('files')
+          // The name is typed in the file tree, so make sure it is showing.
+          showPanel('files')
           setPendingNewFile(true)
           break
         case 'evaluate-math': {
@@ -650,8 +593,7 @@ export function App() {
             return null
           })
           if (selected.trim() === '') break
-          setDraftsVisible(true)
-          showDraftTab('markdown')
+          showPanel(draftPanel('markdown'))
           void appendToMarkdownDraft(selected, path)
           break
         }
@@ -676,21 +618,14 @@ export function App() {
           workspaceRef.current?.openBrowser()
           break
         case 'formulas':
-          setSidebarVisible(true)
-          showSidebarView('formulas')
+          showPanel('formulas')
           setPendingFormulaFocus(true)
           break
         default: {
           // A draft's key shows its tab, or hides the bar if the tab is showing already.
           const draft = command.startsWith('show-draft-') ? command.slice('show-draft-'.length) : null
           if (isDraftId(draft) && DRAFT_TABS.some(({ id }) => id === draft)) {
-            const { visible, tab } = draftsRef.current
-            if (visible && tab === draft) setDraftsVisible(false)
-            else {
-              setDraftsVisible(true)
-              showDraftTab(draft)
-              setDraftFocus((count) => count + 1)
-            }
+            showPanel(draftPanel(draft), { toggle: true, focus: true })
             break
           }
           // The menu for the language of the file in front, and its documentation.
@@ -710,7 +645,7 @@ export function App() {
     // The menu bar's commands, and the same commands from the editor's context menu.
     const stops = [window.stemma.onMenuCommand(handle), pageCommands.subscribe(handle)]
     return () => stops.forEach((stop) => stop())
-  }, [openFolder, showSidebarView, openManual, setDraftsVisible, showDraftTab])
+  }, [openFolder, openManual, showPanel, setBarVisible])
 
   useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
 
@@ -743,15 +678,58 @@ export function App() {
     }
   }, [])
 
+  /** Draws a panel of a side bar that is not a draft. */
+  const renderView = (panel: ViewPanelId, active: boolean): ReactNode => {
+    if (!workspace) return null
+    switch (panel) {
+      case 'files':
+        return (
+          <FileTree
+            ref={treeRef}
+            root={workspace.root}
+            activePath={activePath}
+            onOpenFile={(path) => workspaceRef.current?.openFile(path)}
+          />
+        )
+      case 'outline':
+        return (
+          <OutlinePanel
+            key={workspace.root}
+            active={active}
+            activePath={activePath}
+            onOpenFile={jumpTo}
+            onOpenBeside={(path, target) => workspaceRef.current?.openView(path, { target, reuse: true })}
+          />
+        )
+      case 'links':
+        return <LinksPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
+      case 'formulas':
+        return (
+          <FormulaPanel
+            ref={formulaRef}
+            key={workspace.root}
+            activePath={activePath}
+            onOpenFile={(path, line) => jumpTo(path, { line })}
+          />
+        )
+      case 'constants':
+        return <ConstantPanel activePath={activePath} />
+      case 'chemistry':
+        return <ChemistryPanel activePath={activePath} onOpenTable={() => workspaceRef.current?.openPeriodicTable()} />
+      case 'functions':
+        return <FunctionPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
+    }
+  }
+
   return (
     <div className="app">
       <TitleBar
         title={workspace?.name ?? null}
         onLeaveSandbox={workspace?.sandbox ? () => void leaveSandbox() : undefined}
         sidebarVisible={sidebarVisible}
-        onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
-        draftsVisible={workspace ? draftsVisible : undefined}
-        onToggleDrafts={() => setDraftsVisible(!draftsVisible)}
+        onToggleSidebar={() => setBarVisible('left', !sidebarVisible)}
+        draftsVisible={workspace ? panels.visible.right : undefined}
+        onToggleDrafts={() => setBarVisible('right', !panels.visible.right)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
         onSearch={workspace ? () => setSearching('all') : undefined}
       />
@@ -826,59 +804,15 @@ export function App() {
       )}
       {workspace && (
         <div className="body">
-          {sidebarVisible && (
-            <aside className="sidebar" style={{ width: sidebarWidth }}>
-              <SidebarTabs view={sidebarView} onChange={showSidebarView} />
-              {/* Both stay mounted, so that each keeps its state while the other shows. */}
-              <div className="sidebar-view" hidden={sidebarView !== 'files'}>
-                <FileTree
-                  ref={treeRef}
-                  root={workspace.root}
-                  activePath={activePath}
-                  onOpenFile={(path) => workspaceRef.current?.openFile(path)}
-                />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'outline'}>
-                <OutlinePanel
-                  key={workspace.root}
-                  active={sidebarView === 'outline'}
-                  activePath={activePath}
-                  onOpenFile={jumpTo}
-                  onOpenBeside={(path, target) => workspaceRef.current?.openView(path, { target, reuse: true })}
-                />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'links'}>
-                <LinksPanel
-                  key={workspace.root}
-                  active={sidebarView === 'links'}
-                  activePath={activePath}
-                  onOpenFile={jumpTo}
-                />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'formulas'}>
-                <FormulaPanel
-                  ref={formulaRef}
-                  key={workspace.root}
-                  activePath={activePath}
-                  onOpenFile={(path, line) => jumpTo(path, { line })}
-                />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'constants'}>
-                <ConstantPanel activePath={activePath} />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'chemistry'}>
-                <ChemistryPanel activePath={activePath} onOpenTable={() => workspaceRef.current?.openPeriodicTable()} />
-              </div>
-              <div className="sidebar-view" hidden={sidebarView !== 'functions'}>
-                <FunctionPanel
-                  key={workspace.root}
-                  active={sidebarView === 'functions'}
-                  activePath={activePath}
-                  onOpenFile={jumpTo}
-                />
-              </div>
-            </aside>
-          )}
+          <SideBar
+            side="left"
+            panels={panels}
+            hidden={!sidebarVisible}
+            width={sidebarWidth}
+            root={workspace.root}
+            activePath={activePath}
+            renderView={renderView}
+          />
           {sidebarVisible && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />}
           <main className="main">
             <Workspace
@@ -889,21 +823,17 @@ export function App() {
             />
             <OutputPanel onOpenFile={jumpTo} />
           </main>
-          {draftsVisible && <SidebarResizer width={draftsWidth} onChange={setDraftsWidth} side="right" usual={DEFAULT_DRAFTS_WIDTH[draftTab]} />}
-          {/* Once shown, it stays while hidden, so that a notebook's kernel and a drawing's undo survive. */}
-          {(draftsVisible || draftsShown) && DRAFT_TABS.length > 0 && (
-            <>
-              <DraftBar
-                hidden={!draftsVisible}
-                root={workspace.root}
-                width={draftsWidth}
-                tab={draftTab}
-                onSelect={showDraftTab}
-                onClose={() => setDraftsVisible(false)}
-                activePath={activePath}
-                focusRequest={draftFocus}
-              />
-            </>
+          {panels.visible.right && <SidebarResizer width={rightWidth} onChange={setRightWidth} side="right" usual={rightUsualWidth} />}
+          {(panels.visible.right || rightShown) && (
+            <SideBar
+              side="right"
+              panels={panels}
+              hidden={!panels.visible.right}
+              width={rightWidth}
+              root={workspace.root}
+              activePath={activePath}
+              renderView={renderView}
+            />
           )}
         </div>
       )}

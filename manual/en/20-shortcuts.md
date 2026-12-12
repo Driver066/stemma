@@ -13,11 +13,11 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+Shift+F | Search the text of all files |
 | Cmd+S | Save |
 | Cmd+, | Settings |
-| Cmd+\\ | Show or hide the sidebar |
-| Ctrl+Cmd+1–7 (Windows and Linux: Ctrl+Shift+1–7) | Sidebar: files, outline, links, formulas, constants, chemistry, functions |
-| Cmd+Opt+\\ | Show or hide the [scratchpad](21-scratchpad.md) on the right |
+| Cmd+\\ | Show or hide the left sidebar |
+| Ctrl+Cmd+1–7 (Windows and Linux: Ctrl+Shift+1–7) | Tabs: files, outline, links, formulas, constants, chemistry, functions (on whichever side they are) |
+| Cmd+Opt+\\ | Show or hide the right sidebar |
 | Cmd+Opt+S | Open another view of the file on the right, to [see the same file side by side](01-getting-started.md#the-same-file-side-by-side) |
-| Ctrl+Opt+1–5 (Windows and Linux: Ctrl+Alt+Shift+1–5) | Scratchpad: plot, calculator, structure, code, Markdown; again to hide it |
+| Ctrl+Opt+1–5 (Windows and Linux: Ctrl+Alt+Shift+1–5) | [Drafts](21-scratchpad.md): plot, calculator, structure, code, Markdown; again to hide it |
 | Cmd+Shift+M | Search the formula library |
 | Cmd+Shift+D | Offline documentation |
 | Cmd+T | New browser tab |

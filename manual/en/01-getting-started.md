@@ -21,14 +21,24 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 
 | Where | What |
 | --- | --- |
-| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the sidebar switch, the scratchpad switch and the settings button |
-| Sidebar | Seven icons at its top switch between Files, Outline, Links, Formulas, Constants, Chemistry and Functions. Cmd/Ctrl+\\ shows or hides it, and View lists each of them with its keys; drag its right edge to widen it |
+| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the left sidebar switch, the right sidebar switch and the settings button |
+| Left sidebar | The tabs for finding your way: Files, Outline and Links. Cmd/Ctrl+\\ shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
-| Scratchpad | On the right, for drafts used once and thrown away: a plot, the calculator, a structure, code. They stay after a restart. Cmd/Ctrl+Opt/Alt+\\ shows or hides it; see [Scratchpad](21-scratchpad.md) |
+| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry and Functions; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, whether the file is saved and Manual; on the right, the word count, the cursor's place and the kind of file |
 
 Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
+
+## Arranging the sidebar tabs
+
+Each icon at the top of a sidebar is a tab. View lists every tab with keys of its own (Files, Outline, Links, Formulas, Constants, Chemistry and Functions are Ctrl+Cmd+1–7, on Windows and Linux Ctrl+Shift+1–7): wherever the tab is, its keys show that sidebar with the tab in front.
+
+- **Reorder:** drag a tab's icon along its row; a blue line shows where it will go.
+- **Move to the other side:** drag the tab onto the other sidebar's row of icons, or right-click it and choose Move to Right Sidebar or Move to Left Sidebar.
+- **Hide:** right-click the tab and choose Hide This Tab. Right-click any tab, or the empty part of a row, for the Tabs submenu: it lists every tab, checked when it shows; click one to show or hide it. Opening a hidden tab with its keys shows it again.
+- **Start over:** Restore Default Layout in the same menu, or Settings > Appearance > Sidebar tabs, where you can also choose each tab's side and whether it shows.
+- The arrangement is the same in every window and stays after a restart. A thin line separates tabs of different kinds (finding your way, resources, drafts).
 
 ## Tabs
 
