@@ -70,3 +70,14 @@ test('pasting a web address over selected text makes a link', async () => {
     .poll(() => readFile('note.md'), { timeout: 5000 })
     .toBe('read the [docs](https://example.com/guide) https://example.com/guide\n')
 })
+
+test('a table in a centered block shows in the middle', async () => {
+  await open('<div align="center">\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n</div>\n\nAfter\n')
+  await panel().locator('.cm-line', { hasText: 'After' }).click()
+  const table = panel().locator('.cm-table-centered table')
+  await expect(table).toBeVisible()
+  const box = await table.boundingBox()
+  const frame = await content().boundingBox()
+  // Further from the left edge than from nothing: about the middle.
+  expect(box!.x - frame!.x).toBeGreaterThan(100)
+})
