@@ -139,3 +139,31 @@ export function noteValuesAt(state: EditorState, pos: number, scope: ValueScope)
   const place: Place = scope === 'file' ? { section: 0 } : placeOf(state, pos)
   return quantitiesIn(visibleBefore(found.items, pos, place).map((item) => item.latex)).values
 }
+
+/**
+ * The headings of the sections of a note, by the numbers `mathItems` and
+ * `placeOf` give them, as written without their marks: `Problem 2` of
+ * `## Problem 2`. Section 0, before the first heading, has none.
+ */
+export function sectionHeadings(state: EditorState, upTo = state.doc.length): Map<number, string> {
+  const { doc } = state
+  const tree = ensureSyntaxTree(state, Math.min(doc.length, upTo + 1), 500) ?? syntaxTree(state)
+  const headings = new Map<number, string>()
+  let section = 0
+  tree.iterate({
+    to: upTo,
+    enter(ref) {
+      if (ref.from > upTo) return false
+      if (CODE.has(ref.name)) return false
+      if (!HEADING.test(ref.name)) return undefined
+      section++
+      const text = doc.sliceString(ref.from, ref.to)
+      const title = ref.name.startsWith('ATX')
+        ? text.replace(/^[ \t]*(?:>[ \t]?)*#+[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '')
+        : text.split('\n')[0].replace(/^[ \t]*(?:>[ \t]?)*/, '')
+      headings.set(section, title.trim())
+      return false
+    }
+  })
+  return headings
+}

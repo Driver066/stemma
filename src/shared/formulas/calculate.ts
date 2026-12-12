@@ -179,6 +179,8 @@ export interface Known {
   writtenAs?: Map<string, WrittenUnit[]>
   /** The values written exactly, with whole numbers and no symbols, as `\frac{1}{3}` or `\sqrt{2}`: as written. */
   exact?: Map<string, Expr>
+  /** Which piece of the math, by its index, gave each value: the last that could be worked out. */
+  sources?: Map<string, number>
 }
 
 /** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
@@ -326,7 +328,8 @@ export function quantitiesIn(math: readonly string[]): Known {
   const exact = new Map<string, Expr>()
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
-  for (const whole of math) {
+  const sources = new Map<string, number>()
+  for (const [index, whole] of math.entries()) {
     const declaration = declarationIn(whole)
     if (declaration) {
       const unit = readSide(declaration.unit)
@@ -379,6 +382,7 @@ export function quantitiesIn(math: readonly string[]): Known {
         }
         significance.set(name, counted)
         values.set(name, value)
+        sources.set(name, index)
         if (exactInput(side) && !alone) exact.set(name, side)
         else exact.delete(name)
         // Worked out from values with an uncertainty, a value has one too.
@@ -391,7 +395,7 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
     }
   }
-  return { values, units, significance, uncertainty, writtenAs, exact }
+  return { values, units, significance, uncertainty, writtenAs, exact, sources }
 }
 
 /** The size of an uncertainty as written, `0.02\,\mathrm{g}`, in SI units; 0 when it cannot be read. */

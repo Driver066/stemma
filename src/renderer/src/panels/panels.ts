@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction } from 'lucide-react'
+import { Atom, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Variable } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
 import type { MessageKey } from '../../../shared/i18n'
@@ -30,7 +30,8 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   formulas: { label: 'formulas.title', Icon: Sigma },
   constants: { label: 'constants.title', Icon: Atom },
   chemistry: { label: 'chem.title', Icon: FlaskConical },
-  functions: { label: 'functions.title', Icon: SquareFunction }
+  functions: { label: 'functions.title', Icon: SquareFunction },
+  variables: { label: 'variables.title', Icon: Variable }
 }
 
 /** The tab of a panel, or undefined for a draft this build does not have. */

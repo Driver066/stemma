@@ -11,6 +11,7 @@ import { ChemistryPanel } from './components/ChemistryPanel'
 import { FormulaPanel } from './components/FormulaPanel'
 import { ConstantPanel } from './components/ConstantPanel'
 import { FunctionPanel } from './components/FunctionPanel'
+import { VariablesPanel } from './components/VariablesPanel'
 import { resetFunctions } from './functions'
 import { bindDocsOpener, openDocs } from './docs/docs'
 import type { FormulaPanelHandle } from './components/FormulaPanel'
@@ -458,6 +459,7 @@ export function App() {
         case 'show-constants':
         case 'show-chemistry':
         case 'show-functions':
+        case 'show-variables':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
@@ -718,6 +720,8 @@ export function App() {
         return <ChemistryPanel activePath={activePath} onOpenTable={() => workspaceRef.current?.openPeriodicTable()} />
       case 'functions':
         return <FunctionPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
+      case 'variables':
+        return <VariablesPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
     }
   }
 

@@ -67,9 +67,25 @@ Earlier values do not only come from earlier formulas: the lines above in the sa
 
 Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
 
-Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule.
+Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule. The [Variables and assumptions](#variables-and-assumptions) page lists the values the cursor's math can use.
 
 With numbers, it reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions, definite integrals, sums and products with whole-number bounds, logarithms to a base (`\log_2 8 =` gives $3$) and angles in degrees (`\sin 30^\circ =` gives $\frac{1}{2}$; `25^\circ C` is a temperature, not an angle); the rest goes to SymPy, as above.
+
+## Variables and assumptions
+
+Halfway through a problem, to see which values were given and what a symbol stands for now, open the Variables and Assumptions page of the right sidebar (the (x) icon, View > Variables and Assumptions, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8). It follows the cursor and lists what the math there can use, by the same rules as Work Out Result above, [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md), so what it shows is what they will take.
+
+- **Values**: each symbol given a value, as it was given last. When the definition does not show the number, as $U = mgh$, the value worked out, with its unit, is under it; a value written as a number, as $m = 2\,\mathrm{kg}$, is not repeated. A symbol given more than once says that the last counts; when the last cannot be worked out (say $h = 2y$ with $y$ unknown), it says which earlier line the value still comes from.
+- **Functions**: defined as $f(x) = x^2 + 1$.
+- **Matrices**: matrices given a name, as $A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}$.
+- **Units given alone**: as $[m] = \mathrm{kg}$.
+- **Conditions**: what is written down as $x > 0$, $0 < t < T$, $n \in \mathbb{Z}$ or $a \neq 0$. The kind $x > 0$ is marked as one that symbolic math takes as positive.
+- In a section about complex numbers (with $i$, $\mathbb{C}$, a conjugate and so on) the top says that $z$, $w$ and $\zeta$ are complex.
+- What is written in a `> [!given]` callout is marked Given.
+
+The line at the top says which values count: this section (with its heading, and the headings above it) or the whole file, and the cursor's line. The menu beside the filter is Values to use from Settings > Math: changing it here changes the setting. With the cursor in a formula, it lists what comes before that formula, as Work Out Result does.
+
+Click an entry to go to where it was written; the button that shows on hover puts the symbol in at the cursor (between `$` in text). With many entries, the filter at the top finds them by symbol or expression.
 
 ## The scientific calculator
 
