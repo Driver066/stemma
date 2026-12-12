@@ -22,7 +22,7 @@ const gone = { id: 'gone', type: 'rectangle', isDeleted: true }
 const picture = { id: 'pic', type: 'image', fileId: 'f1', isDeleted: false }
 const file = { id: 'f1', mimeType: 'image/png', dataURL: 'data:image/png;base64,AAAA', created: 1 }
 
-const sceneJson = (elements: object[], files: object = {}): string =>
+const sceneJson = (elements: unknown[], files: object = {}): string =>
   JSON.stringify({ type: 'excalidraw', version: 2, source: 'test', elements, appState: { viewBackgroundColor: '#fff', zoom: { value: 2 } }, files })
 
 function obsidian(json: string, { compressed = true, hidden = false } = {}): string {
