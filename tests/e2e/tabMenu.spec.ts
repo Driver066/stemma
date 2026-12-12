@@ -167,3 +167,35 @@ test('the search box finds folders only under Folders, and shows them in the sid
   await expect(page.getByRole('radio', { name: 'Notes' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('combobox', { name: 'Search files by name or by text' })).toBeVisible()
 })
+
+test('tabs get narrower as more files open, unless the setting keeps whole names', async () => {
+  const long = 'a rather long name for the notes of week three.md'
+  await fs.writeFile(path.join(workspace, long), 'Week three\n')
+  await treeItem(long).click()
+  const longTab = tab('a rather long name')
+  // Alone, a long name is still cut short.
+  const name = longTab.locator('.editor-tab-name')
+  expect((await name.boundingBox())!.width).toBeLessThanOrEqual(201)
+  expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  // A short name is not stretched.
+  await treeItem('README.md').click()
+  expect((await tab('README.md').boundingBox())!.width).toBeLessThan(160)
+
+  // Many open: each gets narrower, down to a short name, before any leaves the strip.
+  for (let index = 1; index <= 9; index++) {
+    await fs.writeFile(path.join(workspace, `chapter ${index} notes.md`), `${index}\n`)
+    await treeItem(`chapter ${index} notes.md`).click()
+  }
+  await expect(page.locator('.dv-tab')).toHaveCount(11)
+  const strip = (await page.locator('.dv-tabs-container').first().boundingBox())!
+  const widths = await page.locator('.dv-tab').evaluateAll((tabs) => tabs.map((element) => element.getBoundingClientRect().width))
+  for (const each of widths) expect(each).toBeGreaterThanOrEqual(87)
+  if (widths.reduce((sum, each) => sum + each, 0) > strip.width + 1) {
+    // Too many even at their narrowest: they stay at it.
+    for (const each of widths) expect(each).toBeLessThan(90)
+  }
+
+  // The whole name, always, with the setting.
+  await page.evaluate(() => window.stemma.settings.update({ tabWidth: 'full' }))
+  await expect.poll(() => name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false)
+})

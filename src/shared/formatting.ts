@@ -8,6 +8,8 @@
  * `text`, and `${VISUAL}` the text that was selected.
  */
 
+import { TEXT_COLORS } from './textColors'
+
 /** A name in both interface languages. */
 export interface Label {
   en: string
@@ -40,6 +42,13 @@ export type FormatAction =
   | { kind: 'chem'; template: string; selected?: string }
   /** Starts a new structure file, embedded where the cursor is and opened beside to draw in. */
   | { kind: 'structure' }
+  /**
+   * Gives the selected text a color of `shared/textColors.ts`, or with
+   * null takes its color away. The same color again takes it away too.
+   */
+  | { kind: 'color'; color: string | null }
+  /** Centers the paragraphs of the selection (`shared/centered.ts`), or makes them plain again. */
+  | { kind: 'center' }
 
 export type LineStyle =
   | 'paragraph'
@@ -97,6 +106,12 @@ add('md.italic', 'Italic', '斜体', { kind: 'wrap', before: '*', after: '*' }, 
 add('md.strike', 'Strikethrough', '删除线', { kind: 'wrap', before: '~~', after: '~~' }, '~~text~~')
 add('md.highlight', 'Highlight', '高亮', { kind: 'wrap', before: '==', after: '==' }, '==text==')
 add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after: '`' }, '`code`')
+/** The colors text can be given, as `md.color.red` and so on. */
+export const TEXT_COLOR_ENTRIES: string[] = TEXT_COLORS.map(({ id, label }) =>
+  add(`md.color.${id}`, label.en, label.zh, { kind: 'color', color: id })
+)
+add('md.color.none', 'Default Color', '默认颜色', { kind: 'color', color: null })
+add('md.center', 'Center', '居中', { kind: 'center' }, '<div align="center">')
 add('md.paragraph', 'Body Text', '正文', { kind: 'line', style: 'paragraph' })
 for (let level = 1; level <= 6; level++) {
   add(
@@ -487,7 +502,8 @@ const SVG = {
   environment: 'M3 3.5h4M3 12.5h4M3 3.5v9M9.5 6.5l2 1.5-2 1.5M13 6.5v3',
   reference: 'M8 2.5a5.5 5.5 0 1 0 3.2 10M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.5 8v1.3c0 1.7 3 1.7 3-.3V8',
   template: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
-  center: 'M3 4h10M5 8h6M3 12h10'
+  center: 'M3 4h10M5 8h6M3 12h10',
+  textColor: 'M4.5 11L8 2.5l3.5 8.5M5.7 8h4.6M3 14h10'
 } as const
 
 function icon(name: keyof typeof SVG): BarIcon {
@@ -529,6 +545,13 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'button', entry: 'md.strike', icon: { text: 'S', style: 'strike' } },
   { kind: 'button', entry: 'md.highlight', icon: { text: 'H', style: 'mark' } },
   { kind: 'button', entry: 'md.code', icon: { text: '</>', style: 'mono' } },
+  {
+    kind: 'choose',
+    label: { en: 'Text Color', zh: '文字颜色' },
+    icon: icon('textColor'),
+    entries: [...TEXT_COLOR_ENTRIES, null, 'md.color.none']
+  },
+  { kind: 'button', entry: 'md.center', icon: icon('center') },
   { kind: 'separator' },
   {
     kind: 'choose',

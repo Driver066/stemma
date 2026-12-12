@@ -84,6 +84,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'bold', group: 'editing', label: 'shortcuts.bold', keys: [['Mod', 'B']], where: 'editor' },
   { id: 'italic', group: 'editing', label: 'shortcuts.italic', keys: [['Mod', 'I']], where: 'editor' },
   { id: 'heading', group: 'editing', label: 'shortcuts.heading', keys: [['Alt', 'Mod', '1–6']], where: 'app', menu: 0 },
+  { id: 'center', group: 'editing', label: 'shortcuts.center', keys: [['Shift', 'Mod', 'C']], where: 'editor' },
   { id: 'toggle-comment', group: 'editing', label: 'shortcuts.comment', keys: [['Mod', '/']], where: 'editor' },
   { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
 

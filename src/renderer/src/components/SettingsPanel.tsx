@@ -17,11 +17,12 @@ import {
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
+  TAB_WIDTH_CHOICES,
   THEME_CHOICES,
   VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { LanguageChoice, LinkPreview, NoteWidth, Settings, ThemeChoice } from '../../../shared/settings'
+import type { LanguageChoice, LinkPreview, NoteWidth, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
@@ -337,6 +338,29 @@ function AppearanceSettings() {
             {THEME_CHOICES.map((choice) => (
               <option key={choice} value={choice}>
                 {t(`settings.theme.${choice}`)}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        <Setting label={t('settings.pdfInvertDark')} hint={t('settings.pdfInvertDark.hint')}>
+          <Switch
+            label={t('settings.pdfInvertDark')}
+            checked={settings.pdfInvertDark}
+            onChange={(pdfInvertDark) => void updateSettings({ pdfInvertDark })}
+          />
+        </Setting>
+      </Group>
+
+      <Group title={t('settings.group.tabs')}>
+        <Setting label={t('settings.tabWidth')} hint={t('settings.tabWidth.hint')}>
+          <select
+            aria-label={t('settings.tabWidth')}
+            value={settings.tabWidth}
+            onChange={(event) => void updateSettings({ tabWidth: event.target.value as TabWidth })}
+          >
+            {TAB_WIDTH_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.tabWidth.${choice}`)}
               </option>
             ))}
           </select>

@@ -30,6 +30,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+Z / Cmd+Shift+Z | Undo / redo |
 | Cmd+B / Cmd+I | Bold / italic, in notes and in LaTeX |
 | Cmd+Opt+1–6 | Heading 1 to 6 in a note |
+| Cmd+Shift+C | Center paragraphs or a picture in a note; again to undo |
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
 | Cmd+Opt+[ (Windows and Linux: Ctrl+Shift+[) | Fold code |
 | Tab / Shift+Tab | Next / previous blank of a snippet or a formula; next / previous table cell |

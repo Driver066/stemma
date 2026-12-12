@@ -1147,6 +1147,47 @@ body.resizing-sidebar * {
   scrollbar-width: none;
 }
 
+/* The whole of a formula beside the list, while the mouse rests on it. */
+.formula-peek {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(480px, calc(100vw - 16px));
+  max-height: min(70vh, calc(100vh - 16px));
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.formula-peek-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.formula-peek .formula-statement {
+  margin-top: 6px;
+}
+
+.formula-peek-form {
+  margin-top: 6px;
+  overflow-x: auto;
+}
+
+.formula-peek-form .katex-display {
+  margin: 2px 0;
+}
+
+.formula-peek .formula-symbols {
+  margin-top: 6px;
+}
+
 .formula-details {
   margin-top: 8px;
   padding-top: 6px;
@@ -1943,6 +1984,30 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .workspace .dv-tab {
   padding: 0 6px 0 10px;
+}
+
+/*
+ * With the tab width setting on "shrink", tabs get narrower as more are
+ * open, down to a short name with an ellipsis, before any run off the strip.
+ */
+:root[data-tab-width='shrink'] .workspace .dv-tab {
+  /* Equal shares of the strip, none wider than its own name, as VS Code's "shrink" tabs. */
+  flex: 1 1 0;
+  min-width: 88px;
+  max-width: fit-content;
+  overflow: hidden;
+}
+
+:root[data-tab-width='shrink'] .workspace .dv-tab > * {
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+}
+
+:root[data-tab-width='shrink'] .workspace .dv-tab .editor-tab-name {
+  min-width: 0;
+  /* A long name is cut short even with room to spare. */
+  max-width: 200px;
 }
 
 .editor-tab {
@@ -3425,6 +3490,21 @@ button.link-preview-title:hover { color: var(--accent); }
   box-sizing: content-box;
 }
 
+/*
+ * Inverted pages: white paper turns dark and black text light, with hues
+ * kept, as structure pictures are in the dark look. Only the picture of the
+ * page changes; the marks being made, the selection and the boxes of links
+ * stay as they are, and nothing exported or printed is touched.
+ */
+.pdf-panel[data-invert='true'] .pdfViewer .page {
+  background-color: #1f1f1f;
+}
+
+.pdf-panel[data-invert='true'] .pdfViewer .page .canvasWrapper,
+:root[data-pdf-invert='true'] .link-preview-page {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
 /* ---- Notebooks ----------------------------------------------------------- */
 
 .notebook-panel {
@@ -3849,7 +3929,8 @@ button.link-preview-title:hover { color: var(--accent); }
   gap: 4px;
 }
 
-.pdf-tool[aria-pressed='true'] {
+.pdf-tool[aria-pressed='true'],
+.pdf-invert[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text);
 }

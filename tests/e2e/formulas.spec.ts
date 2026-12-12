@@ -331,3 +331,33 @@ test('inserts a theorem as a callout and lists the theorems of notes', async () 
   await expect(result('note:notes/groups.md:1')).toContainText('Lagrange')
   await expect(result('note:notes/groups.md:4')).toContainText('A group is abelian')
 })
+
+test('shows the whole of a formula beside the list while Cmd or Ctrl is held over it', async () => {
+  await showLibrary()
+  await search().fill('kinetic energy')
+  const item = result('physics-1/kinetic-energy')
+  const peek = page.locator('.formula-peek')
+
+  // Resting on it alone shows nothing, as for links.
+  await item.hover()
+  await page.waitForTimeout(600)
+  await expect(peek).toHaveCount(0)
+
+  await page.keyboard.down(modifier)
+  await item.hover({ position: { x: 20, y: 10 } })
+  await expect(peek).toBeVisible()
+  await expect(peek).toHaveAttribute('data-formula', 'physics-1/kinetic-energy')
+  await expect(peek.locator('.katex-display').first()).toBeVisible()
+  await page.keyboard.up(modifier)
+  // Beside the list, not over it.
+  const list = (await library().boundingBox())!
+  expect((await peek.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width)
+
+  await page.mouse.move(list.x + list.width + 400, 5)
+  await expect(peek).toHaveCount(0)
+
+  // With previews on hover, resting is enough.
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await item.hover({ position: { x: 30, y: 10 } })
+  await expect(peek).toBeVisible()
+})

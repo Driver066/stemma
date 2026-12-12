@@ -184,6 +184,7 @@ export function noteToNotebook(text: string, context: NotebookContext): string {
         break
       }
       case 'blockquote_open':
+      case 'center_open':
         blocks(index + 1, close, depth)
         break
       case 'fence': {

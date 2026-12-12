@@ -14,6 +14,7 @@ import { diagramPreview } from './diagramPreview'
 import { smilesPreview } from './structurePreview'
 import { chemBlockPreview } from './chemBlockPreview'
 import { mathMarkTag, mathTag } from './mathSyntax'
+import { centered } from './centered'
 import { obsidianMarkup } from './obsidianMarkup'
 import { wikiLinks } from './wikiLinks'
 
@@ -266,7 +267,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         livePreview(true),
         hideMarkers,
         wikiLinks({ hideMarks: true, images: true }),
-        obsidianMarkup({ hideMarks: true, colored: true })
+        obsidianMarkup({ hideMarks: true, colored: true }),
+        centered(true)
       ]
     case 'live-marks':
       return [
@@ -283,7 +285,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         callouts(false),
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),
-        obsidianMarkup({ hideMarks: false, colored: true })
+        obsidianMarkup({ hideMarks: false, colored: true }),
+        centered(false)
       ]
     case 'source-highlight':
       return [

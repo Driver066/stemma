@@ -1,0 +1,146 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { ensureSyntaxTree } from '@codemirror/language'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { pairCenterTags, readCenterTag } from '../../src/shared/centered'
+import { centerPairs } from '../../src/renderer/src/editor/centerBlocks'
+import { applyFormatById, centeredBlockAt } from '../../src/renderer/src/editor/formatting'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { renderNote } from '../../src/renderer/src/print/renderNote'
+import type { RenderContext } from '../../src/renderer/src/print/renderNote'
+import { noteToTex } from '../../src/shared/texExport'
+import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
+
+describe('the tags of a centered block', () => {
+  it('reads the ways HTML and GitHub center', () => {
+    expect(readCenterTag('<div align="center">')).toEqual({ closing: false, name: 'div' })
+    expect(readCenterTag("<p align='center'>")).toEqual({ closing: false, name: 'p' })
+    expect(readCenterTag('<div align=center>')).toEqual({ closing: false, name: 'div' })
+    expect(readCenterTag('<div style="text-align: center;">')).toEqual({ closing: false, name: 'div' })
+    expect(readCenterTag('  <CENTER>  ')).toEqual({ closing: false, name: 'center' })
+    expect(readCenterTag('</div>')).toEqual({ closing: true, name: 'div' })
+    expect(readCenterTag('</center>')).toEqual({ closing: true, name: 'center' })
+  })
+
+  it('leaves other HTML and tags with more on the line alone', () => {
+    expect(readCenterTag('<div>')).toBeNull()
+    expect(readCenterTag('<div align="right">')).toBeNull()
+    expect(readCenterTag('<div align="center" onclick="x()">')).toBeNull()
+    expect(readCenterTag('<div align="center">text</div>')).toBeNull()
+    expect(readCenterTag('text')).toBeNull()
+  })
+
+  it('pairs each opening tag with the next closing tag of its name in its container', () => {
+    const tag = (closing: boolean, name: string, container = '') => ({ tag: { closing, name }, container })
+    const tags = [tag(false, 'div'), tag(false, 'center'), tag(true, 'center'), tag(true, 'div'), tag(true, 'div')]
+    expect(pairCenterTags(tags)).toEqual([
+      [tags[0], tags[3]],
+      [tags[1], tags[2]]
+    ])
+    // A closing tag in a quote does not close an opening tag outside it.
+    const apart = [tag(false, 'div'), tag(true, 'div', 'quote')]
+    expect(pairCenterTags(apart)).toEqual([])
+  })
+})
+
+const context: RenderContext = {
+  notePath: 'notes/hw1.md',
+  files: ['notes/hw1.md', 'attachments/graph.png'],
+  calloutLook: () => ({ color: 'blue', icon: 'M0 0' }),
+  calloutTitle: (kind) => kind
+}
+
+describe('printing a centered block', () => {
+  it('centers what is between the tags, read as Markdown', () => {
+    const html = renderNote('<div align="center">\n\n![[graph.png]]\n\n</div>\n\nAfter.', context)
+    expect(html).toMatch(/^<div class="note-center">\n<p><img [^>]*graph\.png/)
+    expect(html).toContain('</p>\n</div>\n<p>After.</p>')
+    expect(html).not.toContain('align')
+  })
+
+  it('reads the Markdown between the tags without blank lines too', () => {
+    const html = renderNote('Before\n<div align="center">\n**bold**\n</div>', context)
+    expect(html).toBe('<p>Before</p>\n<div class="note-center">\n<p><strong>bold</strong></p>\n</div>\n')
+  })
+
+  it('centers inside a quote and leaves out a tag without its other half', () => {
+    expect(renderNote('> <div align="center">\n>\n> quoted\n>\n> </div>', context)).toContain(
+      '<blockquote>\n<div class="note-center">\n<p>quoted</p>\n</div>\n</blockquote>'
+    )
+    expect(renderNote('<div align="center">\n\nalone', context)).toBe('<p>alone</p>\n')
+  })
+
+  it('leaves tags in code alone', () => {
+    expect(renderNote('```\n<div align="center">\n```', context)).toContain('&lt;div align=&quot;center&quot;&gt;')
+  })
+})
+
+describe('a centered block in LaTeX', () => {
+  it('is a center environment', () => {
+    const profile = { ...DEFAULT_TEX_PROFILES[0], standalone: false }
+    const tex = noteToTex('<div align="center">\n\nThe end.\n\n</div>', profile, { notePath: 'a.md', files: [], calloutTitle: (kind) => kind })
+    expect(tex).toContain('\\begin{center}\nThe end.\n\\end{center}')
+  })
+})
+
+/** An editor on `text`, in which `[...]` marks the selection. */
+function editor(text: string): EditorState {
+  const open = text.indexOf('[')
+  const close = text.indexOf(']')
+  const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
+  const state = EditorState.create({
+    doc,
+    selection: EditorSelection.single(open, close - 1),
+    extensions: [markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })]
+  })
+  ensureSyntaxTree(state, state.doc.length, 5000)
+  return state
+}
+
+function shown(state: EditorState): string {
+  const { from, to } = state.selection.main
+  const doc = state.doc.toString()
+  return `${doc.slice(0, from)}[${doc.slice(from, to)}]${doc.slice(to)}`
+}
+
+function center(state: EditorState): EditorState {
+  const spec = applyFormatById(state, 'md.center', 'markdown')
+  if (!spec) throw new Error('Nothing to do')
+  const next = state.update(spec).state
+  ensureSyntaxTree(next, next.doc.length, 5000)
+  return next
+}
+
+describe('centered blocks in the editor', () => {
+  it('finds the pairs from the syntax tree, the Markdown between still Markdown', () => {
+    const state = editor('[]<div align="center">\n![[a.png]]\n</div>\n\n```\n<div align="center">\n```')
+    const pairs = centerPairs(state)
+    expect(pairs).toHaveLength(1)
+    expect(state.sliceDoc(pairs[0][0].from, pairs[0][1].to)).toBe('<div align="center">\n![[a.png]]\n</div>')
+  })
+
+  it('centers the paragraph the cursor is in, and takes the tags away again', () => {
+    const state = editor('Intro\n\nOne\nt[]wo\n\nOutro')
+    const centered = center(state)
+    expect(shown(centered)).toBe('Intro\n\n<div align="center">\n\nOne\nt[]wo\n\n</div>\n\nOutro')
+    expect(centeredBlockAt(centered)).not.toBeNull()
+    expect(shown(center(centered))).toBe('Intro\n\nOne\nt[]wo\n\nOutro')
+  })
+
+  it('centers in a quote with its marks, and starts an empty block on a blank line', () => {
+    expect(shown(center(editor('> [pic]')))).toBe('> <div align="center">\n>\n> [pic]\n>\n> </div>')
+    expect(shown(center(editor('a\n\n[]\n\nb')))).toBe('a\n\n<div align="center">\n\n[]\n\n</div>\n\nb')
+  })
+
+  it('takes away a block written without blank lines, at the end of the note', () => {
+    expect(shown(center(editor('<div align="center">\n[x]\n</div>')))).toBe('[x]')
+  })
+})
+
+describe('a centered block in a Mathematica notebook', () => {
+  it('keeps what is centered', async () => {
+    const { noteToNotebook } = await import('../../src/shared/notebookExport')
+    expect(noteToNotebook('<div align="center">\n\nKept text\n\n</div>', { name: 'a' })).toContain('Kept text')
+  })
+})

@@ -10,6 +10,9 @@ import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
 import { drawStructure } from './structureRequest'
+import { centerPairs } from './centerBlocks'
+import { CENTER_CLOSE_TAG, CENTER_OPEN_TAG, readCenterTag } from '../../../shared/centered'
+import { COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
 import type { Expansion } from './snippets/template'
 
 /**
@@ -47,6 +50,10 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
     case 'structure':
       // Notes only: the file is made and embedded once the change is made.
       return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
+    case 'color':
+      return kind === 'markdown' ? textColor(state, action.color) : null
+    case 'center':
+      return kind === 'markdown' ? toggleCenter(state) : null
   }
 }
 
@@ -476,4 +483,194 @@ function callout(state: EditorState, type: string, kind: FileKind): TransactionS
     selection: EditorSelection.cursor(first.from + `> [!${type}]`.length),
     userEvent: 'input.format'
   }
+}
+
+// ---------------------------------------------------------------------------
+// Text color
+// ---------------------------------------------------------------------------
+
+/** A color tag right before a place, as the end of the text before it. */
+const COLOR_SPAN_BEFORE = new RegExp(COLOR_SPAN_OPEN.source.slice(1, -1) + '$', 'i')
+
+/** A `<span …>` or `</span>` tag in a line. */
+const SPAN_TAG = /<span\b[^<>]*>|<\/span\s*>/gi
+
+/**
+ * The color spans of a stretch of text and where each ends: pairs of the
+ * start of the opening tag and the end of the closing tag, with the color.
+ */
+function colorSpans(text: string): { from: number; openTo: number; closeFrom: number; to: number; color: string }[] {
+  const spans: { from: number; openTo: number; closeFrom: number; to: number; color: string }[] = []
+  const open: { from: number; openTo: number; color: string | null }[] = []
+  for (const match of text.matchAll(SPAN_TAG)) {
+    const at = match.index ?? 0
+    if (match[0].startsWith('</')) {
+      const start = open.pop()
+      if (start && start.color !== null) {
+        spans.push({ from: start.from, openTo: start.openTo, closeFrom: at, to: at + match[0].length, color: start.color })
+      }
+    } else {
+      open.push({ from: at, openTo: at + match[0].length, color: COLOR_SPAN_OPEN.exec(match[0])?.[2] ?? null })
+    }
+  }
+  return spans.sort((a, b) => a.from - b.from)
+}
+
+/** The text without the color spans in it, other spans kept. */
+function withoutColors(text: string): string {
+  const cuts = colorSpans(text).flatMap((span) => [
+    [span.from, span.openTo],
+    [span.closeFrom, span.to]
+  ])
+  cuts.sort((a, b) => b[0] - a[0])
+  for (const [from, to] of cuts) text = text.slice(0, from) + text.slice(to)
+  return text
+}
+
+/**
+ * Gives the selection a color, or takes its color away (null, or the color
+ * it already has). With nothing selected, the color span the cursor is in
+ * changes; outside one, an empty pair is written with the cursor between.
+ */
+function textColor(state: EditorState, color: string | null): TransactionSpec {
+  const value = color === null ? null : textColorValue(color)
+  const spec = state.changeByRange((range: SelectionRange) => {
+    const line = state.doc.lineAt(range.from)
+    let { from, to } = range
+    if (range.empty) {
+      // The innermost color span on the line around the cursor.
+      const around = colorSpans(line.text)
+        .filter((span) => line.from + span.openTo <= from && from <= line.from + span.closeFrom)
+        .pop()
+      if (around) {
+        from = line.from + around.openTo
+        to = line.from + around.closeFrom
+      } else if (value === null) {
+        return { range }
+      } else {
+        const open = textColorOpen(color!)
+        return {
+          changes: { from, insert: open + TEXT_COLOR_CLOSE },
+          range: EditorSelection.cursor(from + open.length)
+        }
+      }
+    }
+    // A color span right around the text: change it, or take it away.
+    const before = COLOR_SPAN_BEFORE.exec(state.sliceDoc(line.from, from))
+    if (before && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
+      const openFrom = from - before[0].length
+      if (value === null || before[2].replace(/\s+/g, '') === value.replace(/\s+/g, '')) {
+        return {
+          changes: [
+            { from: openFrom, to: from },
+            { from: to, to: to + TEXT_COLOR_CLOSE.length }
+          ],
+          range: range.empty ? EditorSelection.cursor(range.from - before[0].length) : EditorSelection.range(openFrom, to - before[0].length)
+        }
+      }
+      const open = textColorOpen(color!)
+      const shift = open.length - before[0].length
+      return {
+        changes: { from: openFrom, to: from, insert: open },
+        range: range.empty ? EditorSelection.cursor(range.from + shift) : EditorSelection.range(from + shift, to + shift)
+      }
+    }
+    // The selection holds its own color span whole: the same, inside out.
+    const text = state.sliceDoc(from, to)
+    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
+    const inner = own ? text.slice(own.openTo, own.closeFrom) : text
+    if (own && (value === null || own.color.replace(/\s+/g, '') === value.replace(/\s+/g, ''))) {
+      return { changes: { from, to, insert: inner }, range: EditorSelection.range(from, from + inner.length) }
+    }
+    const plain = withoutColors(inner)
+    if (value === null) return { changes: { from, to, insert: plain }, range: EditorSelection.range(from, from + plain.length) }
+    const open = textColorOpen(color!)
+    return {
+      changes: { from, to, insert: open + plain + TEXT_COLOR_CLOSE },
+      range: EditorSelection.range(from + open.length, from + open.length + plain.length)
+    }
+  })
+  return { ...spec, userEvent: 'input.format' }
+}
+
+/** The color of the selection's text, if all of it has one color from the menus. */
+export function selectedTextColor(state: EditorState): string | null {
+  const { main } = state.selection
+  const line = state.doc.lineAt(main.from)
+  const span = colorSpans(line.text)
+    .filter((span) => line.from + span.openTo <= main.from && main.to <= line.from + span.closeFrom)
+    .pop()
+  return /^var\(--color-([\w-]+)\)$/.exec(span?.color.replace(/\s+/g, '') ?? '')?.[1] ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Centering
+// ---------------------------------------------------------------------------
+
+/** Quote marks and indentation at the start of a line. */
+const QUOTE_LEAD = /^[ \t]*(?:>[ \t]?)*/
+
+/** True if a line has nothing but its quote marks. */
+const isBlankLine = (text: string): boolean => text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0).trim() === ''
+
+/** The innermost centered block that holds all of the main selection, as its two tags. */
+export function centeredBlockAt(state: EditorState): ReturnType<typeof centerPairs>[number] | null {
+  const { from, to } = state.selection.main
+  const holding = centerPairs(state).filter(([open, close]) => open.to <= from && to <= close.from)
+  return holding.pop() ?? null
+}
+
+/**
+ * Centers the paragraphs of the selection: a tag line before and after,
+ * with a blank line between each tag and the text, as CommonMark needs. In
+ * a centered block, takes its tags away again.
+ */
+function toggleCenter(state: EditorState): TransactionSpec {
+  const block = centeredBlockAt(state)
+  const { doc } = state
+  if (block) {
+    const [open, close] = block
+    const openLine = doc.lineAt(open.from)
+    const closeLine = doc.lineAt(close.from)
+    // Each tag goes with its line, and with the blank line that keeps it from the text.
+    let removeFrom = openLine.from
+    let removeTo = Math.min(doc.length, openLine.to + 1)
+    if (openLine.number < doc.lines) {
+      const next = doc.line(openLine.number + 1)
+      if (next.number < closeLine.number && isBlankLine(next.text)) removeTo = Math.min(doc.length, next.to + 1)
+    }
+    let closeFrom = closeLine.from
+    const closeTo = closeLine.to
+    if (closeLine.number > 1) {
+      const previous = doc.line(closeLine.number - 1)
+      if (previous.number > openLine.number && isBlankLine(previous.text) && previous.from >= removeTo) closeFrom = previous.from
+    }
+    // Without a line after the closing tag, the line break before it goes instead.
+    const changes: ChangeSpec[] = [{ from: removeFrom, to: removeTo }]
+    if (closeTo < doc.length) changes.push({ from: closeFrom, to: closeTo + 1 })
+    else changes.push({ from: Math.max(removeTo, closeFrom - 1), to: closeTo })
+    const changeSet = state.changes(changes)
+    return { changes: changeSet, selection: state.selection.map(changeSet), userEvent: 'input.format' }
+  }
+
+  const lines = selectedLines(state).map((number) => doc.line(number))
+  let first = lines[0]
+  let last = lines[lines.length - 1]
+  const lead = QUOTE_LEAD.exec(first.text)?.[0] ?? ''
+  const blank = lead.trimEnd()
+  if (lines.every((line) => isBlankLine(line.text))) {
+    // Nothing to center yet: an empty centered block, with the cursor inside.
+    const insert = `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}\n${blank}\n${lead}${CENTER_CLOSE_TAG}`
+    const cursor = first.from + `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}`.length
+    return { changes: { from: first.from, to: first.to, insert }, selection: EditorSelection.cursor(cursor), userEvent: 'input.format' }
+  }
+  // The whole paragraphs the selection is in.
+  const partOfParagraph = (text: string): boolean => !isBlankLine(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
+  while (first.number > 1 && partOfParagraph(doc.line(first.number - 1).text) && partOfParagraph(first.text)) first = doc.line(first.number - 1)
+  while (last.number < doc.lines && partOfParagraph(doc.line(last.number + 1).text) && partOfParagraph(last.text)) last = doc.line(last.number + 1)
+  const changeSet = state.changes([
+    { from: first.from, insert: `${lead}${CENTER_OPEN_TAG}\n${blank}\n` },
+    { from: last.to, insert: `\n${blank}\n${lead}${CENTER_CLOSE_TAG}` }
+  ])
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), userEvent: 'input.format' }
 }

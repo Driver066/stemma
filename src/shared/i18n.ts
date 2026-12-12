@@ -1445,7 +1445,21 @@ const en = {
   'chem.separator': '; ',
   'chem.balance': 'Balance',
   'chem.balanced': 'Balanced: the same atoms and charge on both sides.',
-  'chem.notChecked': 'Not checked: a step with reagents over the arrow, as organic chemistry writes it.'
+  'chem.notChecked': 'Not checked: a step with reagents over the arrow, as organic chemistry writes it.',
+  'viewer.invert': 'Invert colors',
+  'viewer.invert.hint': 'Invert the pages: white paper turns dark and black text light',
+  'settings.pdfInvertDark': 'Invert PDFs in the dark look',
+  'settings.pdfInvertDark.hint':
+    'While the app is dark, PDF pages open inverted: white paper dark and black text light, with colors keeping their hue. The half-dark button in a PDF\'s toolbar switches it for that tab. Previews of PDF pages follow this setting; exports and printing are never inverted.',
+  'settings.group.tabs': 'Tabs',
+  'settings.tabWidth': 'Tab width',
+  'settings.tabWidth.hint': 'With many files open, tabs can get narrower and shorten long names, rather than run off the tab strip.',
+  'settings.tabWidth.shrink': 'Narrower when many are open',
+  'settings.tabWidth.full': 'Always the whole name',
+  'center.start': 'Centered',
+  'center.end': 'End of centered',
+  'editorMenu.textColor': 'Text Color',
+  'shortcuts.center': 'Center paragraph'
 }
 
 export type MessageKey = keyof typeof en
@@ -2876,7 +2890,21 @@ const zhCN: Record<MessageKey, string> = {
   'chem.separator': '；',
   'chem.balance': '配平',
   'chem.balanced': '已配平：两边原子和电荷都守恒。',
-  'chem.notChecked': '没有检查：箭头上写了试剂的有机反应步骤一般不配平。'
+  'chem.notChecked': '没有检查：箭头上写了试剂的有机反应步骤一般不配平。',
+  'viewer.invert': '反色',
+  'viewer.invert.hint': '反色显示页面：白底黑字变成黑底白字',
+  'settings.pdfInvertDark': '深色主题下 PDF 默认反色',
+  'settings.pdfInvertDark.hint':
+    '应用是深色时，PDF 打开就反色显示：白底变暗、黑字变亮，彩色保持原来的色相。PDF 工具栏上半黑半白的按钮可以单独切换这个标签页。链接悬浮预览里的 PDF 页跟随这个设置；导出和打印永远不反色。',
+  'settings.group.tabs': '标签页',
+  'settings.tabWidth': '标签页宽度',
+  'settings.tabWidth.hint': '打开的文件多时，标签页可以变窄、长文件名用省略号缩短，而不是排到标签栏外面。',
+  'settings.tabWidth.shrink': '文件多时压缩',
+  'settings.tabWidth.full': '总是显示完整文件名',
+  'center.start': '居中',
+  'center.end': '居中结束',
+  'editorMenu.textColor': '文字颜色',
+  'shortcuts.center': '段落居中'
 }
 
 const messages = { en, 'zh-CN': zhCN }

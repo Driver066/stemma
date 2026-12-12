@@ -8,6 +8,8 @@ Stemma reads what notes in an Obsidian vault commonly use, the same way in the e
 | `#tag` | A tag; typing `#` suggests the tags already in the vault |
 | `^block-id` | A block id: `[[note#^block-id]]` links to that block |
 | `<u>underline</u>`, `<br>`, `<sup>`, `<sub>` | Formatting HTML |
+| `<span style="color: var(--color-red)">` | Colored text: see [[Color and centering]] |
+| `<div align="center">` | Centering: see [[Color and centering]] |
 
 > [!example] Try it
 > 1. Hold Cmd/Ctrl with the mouse over a footnote number: its text shows.

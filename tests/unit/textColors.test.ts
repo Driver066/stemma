@@ -1,0 +1,106 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
+import { pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { renderNote } from '../../src/renderer/src/print/renderNote'
+import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
+import { noteToTex } from '../../src/shared/texExport'
+import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
+import { TEXT_COLORS, textColorCss, textColorOf } from '../../src/shared/textColors'
+
+/** An editor on `text`, in which `[...]` marks the selection. */
+function editor(text: string): EditorState {
+  const open = text.indexOf('[')
+  const close = text.indexOf(']')
+  const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
+  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage })] })
+}
+
+function shown(state: EditorState): string {
+  const { from, to } = state.selection.main
+  const doc = state.doc.toString()
+  return `${doc.slice(0, from)}[${doc.slice(from, to)}]${doc.slice(to)}`
+}
+
+const color = (text: string, id: string): string => {
+  const state = editor(text)
+  const spec = applyFormatById(state, `md.color.${id}`, 'markdown')
+  if (!spec) throw new Error('Nothing to do')
+  return shown(state.update(spec).state)
+}
+
+const red = '<span style="color: var(--color-red)">'
+const blue = '<span style="color: var(--color-blue)">'
+
+describe('the colors of the palette', () => {
+  it('are kept by the HTML a note may hold', () => {
+    for (const { id } of TEXT_COLORS) {
+      expect(inlineHtmlStyle('span', ` style="color: var(--color-${id})"`)).toBe(`color: var(--color-${id})`)
+    }
+  })
+
+  it('have a light and a dark shade, the light one for printing', () => {
+    const css = textColorCss()
+    expect(css).toContain('--color-red: #d0312d;')
+    expect(css).toContain(":root[data-theme='dark']:not(.print-page) {")
+    expect(textColorOf('var(--color-blue)')?.light).toBe('#1565c0')
+    expect(textColorOf('var(--color-nope)')).toBeNull()
+  })
+})
+
+describe('giving text a color', () => {
+  it('wraps the selection, and changes or takes away a color already there', () => {
+    expect(color('one [two] three', 'red')).toBe(`one ${red}[two]</span> three`)
+    expect(color(`one ${red}[two]</span> three`, 'blue')).toBe(`one ${blue}[two]</span> three`)
+    expect(color(`one ${red}[two]</span> three`, 'red')).toBe('one [two] three')
+    expect(color(`one ${red}[two]</span> three`, 'none')).toBe('one [two] three')
+    expect(color(`one [${red}two</span>] three`, 'none')).toBe('one [two] three')
+  })
+
+  it('takes the colors inside the selection away before giving it one, other spans kept', () => {
+    expect(color(`[a ${blue}b</span> <span style="background: yellow">c</span>]`, 'red')).toBe(
+      `${red}[a b <span style="background: yellow">c</span>]</span>`
+    )
+  })
+
+  it('changes the color span the cursor is in, or starts an empty one', () => {
+    expect(color(`x ${red}ab[]c</span> y`, 'blue')).toBe(`x ${blue}ab[]c</span> y`)
+    expect(color(`x ${red}ab[]c</span> y`, 'none')).toBe('x ab[]c y')
+    expect(color('x []y', 'green')).toBe('x <span style="color: var(--color-green)">[]</span>y')
+    expect(color('x []y', 'none')).toBe('x []y')
+  })
+
+  it('tells the menu which color the selection has', () => {
+    expect(selectedTextColor(editor(`${red}a[b]c</span>`))).toBe('red')
+    expect(selectedTextColor(editor('a[b]c'))).toBeNull()
+  })
+
+  it('prints and exports to LaTeX in the light shade', () => {
+    const html = renderNote(`A ${red}warning</span>.`, {
+      notePath: 'a.md',
+      files: [],
+      calloutLook: () => ({ color: 'blue', icon: '' }),
+      calloutTitle: (kind) => kind
+    })
+    expect(html).toContain('<span style="color: var(--color-red)">warning</span>')
+    const profile = { ...DEFAULT_TEX_PROFILES[0], standalone: true }
+    const tex = noteToTex(`A ${red}warning</span> and <span style="color: #0a0">ok</span>.`, profile, {
+      notePath: 'a.md',
+      files: [],
+      calloutTitle: (kind) => kind
+    })
+    expect(tex).toContain('A \\textcolor[HTML]{D0312D}{warning} and \\textcolor[HTML]{00AA00}{ok}.')
+    expect(tex).toContain('\\usepackage{xcolor}')
+  })
+})
+
+describe('pasting a web address', () => {
+  it('knows an address alone from other text', () => {
+    expect(pastedAddress(' https://example.com/a?b=1 ')).toBe('https://example.com/a?b=1')
+    expect(pastedAddress('mailto:me@example.com')).toBe('mailto:me@example.com')
+    expect(pastedAddress('see https://example.com')).toBeNull()
+    expect(pastedAddress('example.com')).toBeNull()
+    expect(pastedAddress('https://')).toBeNull()
+  })
+})

@@ -112,6 +112,16 @@ html.print-page #root {
   margin-left: -1.3em;
 }
 
+/* A centered block: pictures and text in the middle, and a table too. */
+.note-center {
+  text-align: center;
+}
+
+.note-center table {
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .print-note .math-block {
   margin: 0.8em 0;
   break-inside: avoid;

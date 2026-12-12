@@ -30,6 +30,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Z / Cmd+Shift+Z | 撤销 / 重做 |
 | Cmd+B / Cmd+I | 加粗 / 斜体，笔记和 LaTeX 里都能用 |
 | Cmd+Opt+1–6 | 笔记里的 1–6 级标题 |
+| Cmd+Shift+C | 让笔记里的段落或图片居中，再按一次取消 |
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
 | Cmd+Opt+[（Windows 和 Linux：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |

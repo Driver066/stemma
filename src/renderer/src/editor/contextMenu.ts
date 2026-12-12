@@ -3,7 +3,7 @@ import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { ContextMenuItem, ContextMenuRole, MenuCommand } from '../../../shared/api'
-import { CALLOUT_TYPES, formatEntry, labelIn } from '../../../shared/formatting'
+import { CALLOUT_TYPES, formatEntry, labelIn, TEXT_COLOR_ENTRIES } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
@@ -16,7 +16,7 @@ import { docsNameAt, lookUpName } from '../languageCommands'
 import { pageCommands } from '../pageCommands'
 import { getSettings, updateSettings } from '../settings'
 import { codeBlockAt } from './codeRun'
-import { applyFormatById, clearFormatting, isWrapped, toggleWrap } from './formatting'
+import { applyFormatById, centeredBlockAt, clearFormatting, isWrapped, selectedTextColor, toggleWrap } from './formatting'
 import { isProse } from './languages'
 import type { FileKind } from './languages'
 import { modeOf, setMode } from './modes'
@@ -142,6 +142,19 @@ function noteFormats(menu: Menu, view: EditorView): void {
       accelerator: shortcut ? keys(shortcut) : undefined
     })
   }
+  // A small palette; the color the text has now is ticked.
+  const current = selectedTextColor(state)
+  menu.submenu(t('editorMenu.textColor'), (colors) => {
+    for (const id of TEXT_COLOR_ENTRIES) {
+      colors.item(entryLabel(id), edit(view, (now) => applyFormatById(now, id, 'markdown')), {
+        checked: current !== null && id === `md.color.${current}`
+      })
+    }
+    colors.separator()
+    colors.item(entryLabel('md.color.none'), edit(view, (now) => applyFormatById(now, 'md.color.none', 'markdown')), {
+      enabled: current !== null || selected
+    })
+  })
   const commented = selected && isWrapped(state, '%%', '%%')
   menu.item(
     commented ? t('editorMenu.remove', { style: t('editorMenu.comment') }) : t('editorMenu.comment'),
@@ -158,6 +171,8 @@ function paragraphs(menu: Menu, view: EditorView): void {
   for (let level = 1; level <= 6; level++) menu.item(entryLabel(`md.h${level}`), apply(`md.h${level}`))
   menu.separator()
   for (const id of ['md.bullet', 'md.ordered', 'md.task', 'md.quote']) menu.item(entryLabel(id), apply(id))
+  menu.separator()
+  menu.item(entryLabel('md.center'), apply('md.center'), { checked: centeredBlockAt(view.state) !== null, accelerator: keys('center') })
 }
 
 function inserts(menu: Menu, view: EditorView): void {

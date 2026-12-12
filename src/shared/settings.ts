@@ -51,6 +51,13 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number]
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
 /**
+ * How wide the tabs above the editor are: each as wide as its whole name
+ * (`full`), or narrower as more are open, down to a short name (`shrink`).
+ */
+export const TAB_WIDTH_CHOICES = ['shrink', 'full'] as const
+export type TabWidth = (typeof TAB_WIDTH_CHOICES)[number]
+
+/**
  * How wide the text of a note is: `readable`, a comfortable measure in the
  * middle, or a percentage of the width the editor has.
  */
@@ -199,6 +206,10 @@ export interface Settings {
   templatesFolder: string
   /** Whether a snapshot of each file is kept as it is saved, to find lost text again. */
   fileHistory: boolean
+  /** How wide the tabs above the editor are when many are open. */
+  tabWidth: TabWidth
+  /** Whether PDFs open with their pages inverted, white turned dark, while the app is in its dark look. */
+  pdfInvertDark: boolean
   /** Whether the status bar counts the words of a note. */
   wordCount: boolean
   /** Whether Tab and Enter in a table line up its columns, as Advanced Tables does. */
@@ -257,6 +268,8 @@ export const DEFAULT_SETTINGS: Settings = {
   calloutManager: true,
   templatesFolder: '',
   fileHistory: true,
+  tabWidth: 'shrink',
+  pdfInvertDark: false,
   wordCount: true,
   tableFormat: true,
   browserSearchEngine: 'google',
@@ -362,6 +375,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     calloutManager: flag(input.calloutManager, base.calloutManager),
     templatesFolder: text(input.templatesFolder, base.templatesFolder).trim().replace(/^\/+|\/+$/g, ''),
     fileHistory: flag(input.fileHistory, base.fileHistory),
+    tabWidth: oneOf(TAB_WIDTH_CHOICES, input.tabWidth, base.tabWidth),
+    pdfInvertDark: flag(input.pdfInvertDark, base.pdfInvertDark),
     wordCount: flag(input.wordCount, base.wordCount),
     tableFormat: flag(input.tableFormat, base.tableFormat),
     browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),

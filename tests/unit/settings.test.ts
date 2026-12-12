@@ -63,6 +63,8 @@ describe('normalizeSettings', () => {
       calloutManager: false,
       templatesFolder: 'Course/Templates',
       fileHistory: false,
+      tabWidth: 'full',
+      pdfInvertDark: true,
       wordCount: false,
       tableFormat: false
     }
