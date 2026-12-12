@@ -716,6 +716,27 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
 /** List, quote and heading marks at the start of a line, which stay outside a span. */
 const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
+/** Blocks whose lines are not text that a span can go round. */
+const NO_COLOR_BLOCKS = new Set([
+  'FencedCode',
+  'CodeBlock',
+  'BlockMath',
+  'HTMLBlock',
+  'CenterTag',
+  'FrontMatter',
+  'Table',
+  'HorizontalRule',
+  'PercentCommentBlock'
+])
+
+/** True if a place is in a code, math, HTML or table block, or the like. */
+function inBlockWithoutColor(state: EditorState, pos: number): boolean {
+  for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    if (NO_COLOR_BLOCKS.has(node.name)) return true
+  }
+  return false
+}
+
 /**
  * The color of a selection over several lines, one span to a line. If each
  * line already has just this color, it is taken away instead.
@@ -731,6 +752,7 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
     const end = Math.min(to, line.to) - line.from
     if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
     if (start >= end || !line.text.slice(start, end).trim()) continue
+    if (inBlockWithoutColor(state, line.from + start)) continue
     const cut = cutCrossingSpans(line.text, start, end) ?? { text: line.text, from: start, to: end }
     parts.push({ line, ...cut })
   }

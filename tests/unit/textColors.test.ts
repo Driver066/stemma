@@ -4,6 +4,7 @@ import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
 import { linkable, linkAddress, linkLabel, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
@@ -17,7 +18,7 @@ function editor(text: string): EditorState {
   const open = text.indexOf(marks[0])
   const close = text.indexOf(marks[1])
   const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
-  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage, extensions: [wikiLinkSyntax] })] })
+  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage, extensions: [wikiLinkSyntax, mathSyntax] })] })
 }
 
 function shown(state: EditorState): string {
@@ -107,6 +108,13 @@ describe('giving text a color', () => {
     const next = state.update(applyFormatById(state, 'md.color.blue', 'markdown')!).state
     expect(next.doc.toString()).toBe(`${blue}abcdef</span> x`)
     expect(next.selection.ranges.map((range) => next.sliceDoc(range.from - 1, range.from))).toEqual(['a', 'e'])
+  })
+
+  it('leaves code and math blocks in a longer selection alone', () => {
+    const state = editor('[one\n```py\nx = 1\n```\n$$\nx\n$$\ntwo]')
+    ensureSyntaxTree(state, state.doc.length, 5000)
+    const next = state.update(applyFormatById(state, 'md.color.red', 'markdown')!).state
+    expect(next.doc.toString()).toBe(`${red}one</span>\n\`\`\`py\nx = 1\n\`\`\`\n$$\nx\n$$\n${red}two</span>`)
   })
 
   it('keeps heading and list marks of one line outside the span', () => {
