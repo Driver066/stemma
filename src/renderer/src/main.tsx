@@ -5,6 +5,7 @@ import './styles.css'
 import { App } from './App'
 import { getLocale } from './i18n'
 import { PrintView } from './print/PrintView'
+import { IconDefaults } from './icons'
 import './theme'
 
 document.documentElement.lang = getLocale()
@@ -14,6 +15,8 @@ const printing = location.hash.startsWith('#print=') ? new URLSearchParams(locat
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {printing ? <PrintView path={printing.get('print') ?? ''} options={printing.get('options')} /> : <App />}
+    <IconDefaults>
+      {printing ? <PrintView path={printing.get('print') ?? ''} options={printing.get('options')} /> : <App />}
+    </IconDefaults>
   </StrictMode>
 )

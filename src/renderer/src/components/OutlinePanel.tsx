@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { outlineOf } from '../../../shared/outline'
 import type { Heading } from '../../../shared/outline'
@@ -117,9 +118,7 @@ export function OutlinePanel({ active, activePath, onOpenFile }: OutlinePanelPro
                   })
                 }}
               >
-                <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
-                  <path d={folded ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
+                {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
               </button>
               <span className="outline-text">{heading.text}</span>
             </li>
