@@ -200,6 +200,18 @@ describe('centered blocks in the editor', () => {
     expect(centerPairs(center(editor('- first\n\n  [second\n\n- third]')))).toHaveLength(2)
   })
 
+  it('centers a list item apart from the paragraph above it in another item', () => {
+    const state = center(editor('- first\n\n  [second\n- third]'))
+    expect(state.doc.toString()).toBe('- first\n\n  <div align="center">\n\n  second\n\n  </div>\n<div align="center">\n\n- third\n\n</div>')
+    expect(centerPairs(state)).toHaveLength(2)
+  })
+
+  it('keeps the header of a callout after other text first in its quote', () => {
+    expect(center(editor('⟦Intro\n\n> [!note] Title\n> Body⟧')).doc.toString()).toBe(
+      '<div align="center">\n\nIntro\n\n</div>\n\n> [!note] Title\n> <div align="center">\n>\n> Body\n>\n> </div>'
+    )
+  })
+
   it('keeps a lazy line of a quote in the quote', () => {
     expect(center(editor('> first\nsec[]ond')).doc.toString()).toBe('> <div align="center">\n>\n> first\nsecond\n>\n> </div>')
     expect(centerPairs(center(editor('> first\nsec[]ond')))).toHaveLength(1)

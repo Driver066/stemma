@@ -1073,6 +1073,13 @@ function toggleCenter(state: EditorState): TransactionSpec {
       run.last = number
       continue
     }
+    // A callout's header stays first in its quote: the run ends before it,
+    // and the callout's body starts one of its own.
+    if (calloutHeader(text)) {
+      parted = true
+      afterBlank = false
+      continue
+    }
     if (isBlankLine(text)) {
       // A blank line with fewer quote marks ends the quote it follows.
       if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
@@ -1086,7 +1093,11 @@ function toggleCenter(state: EditorState): TransactionSpec {
     // After a blank line, a paragraph indented otherwise is in another list
     // item, or out of one: its own block.
     const leadOf = (n: number): string => QUOTE_LEAD.exec(doc.line(n).text)?.[0] ?? ''
-    const sameContainer = run && quoteDepth(doc.line(run.last).text) === quoteDepth(text) && (!afterBlank || leadOf(run.first) === leadOf(number))
+    // A list item that starts less indented than the run is out of the
+    // item the run is in, blank line or not.
+    const newItem = run && /^(?:[-*+]|\d+[.)])(?:[ \t]|$)/.test(text.slice(leadOf(number).length)) && leadOf(number).length < leadOf(run.first).length
+    const sameContainer =
+      run && !newItem && quoteDepth(doc.line(run.last).text) === quoteDepth(text) && (!afterBlank || leadOf(run.first) === leadOf(number))
     if (run && !parted && sameContainer) run.last = number
     else runs.push({ first: number, last: number })
     parted = false
