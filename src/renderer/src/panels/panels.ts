@@ -46,16 +46,23 @@ export function hasPanel(panel: PanelId): boolean {
   return panelInfo(panel) !== undefined
 }
 
+/** Held a view's id before the panels could change sides, and holds any panel's id now. */
 const LEFT_ACTIVE_KEY = 'stemma.sidebarView'
-/** Named for the scratchpad, which the right bar was: it held a draft's id then. */
-const RIGHT_ACTIVE_KEY = 'stemma.draftTab'
+const RIGHT_ACTIVE_KEY = 'stemma.rightPanel'
+/** The scratchpad's draft in front, from when the right bar held only drafts: read once, never written. */
+const LEGACY_DRAFT_KEY = 'stemma.draftTab'
 const RIGHT_VISIBLE_KEY = 'stemma.draftsVisible'
 const ACTIVE_KEYS: Record<Side, string> = { left: LEFT_ACTIVE_KEY, right: RIGHT_ACTIVE_KEY }
 
 function savedActive(side: Side): PanelId | null {
   const saved = localStorage.getItem(ACTIVE_KEYS[side])
-  if (isDraftId(saved)) return draftPanel(saved)
-  return isPanelId(saved) ? saved : null
+  if (isPanelId(saved)) return saved
+  // A draft's id alone, such as "chemistry", is a draft only under the old key: under the others it names a view.
+  if (side === 'right') {
+    const legacy = localStorage.getItem(LEGACY_DRAFT_KEY)
+    if (isDraftId(legacy)) return draftPanel(legacy)
+  }
+  return null
 }
 
 /** The panels a bar shows, leaving out drafts this build lacks. */

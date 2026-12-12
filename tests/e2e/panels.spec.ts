@@ -55,10 +55,14 @@ test('drags a tab to another place and to the other bar, and keeps the arrangeme
     'links',
     'files'
   ])
+  // The resource Chemistry, not the draft of the same name, is in front on the right after a restart.
+  await right().locator('.side-tab[data-panel="chemistry"]').click()
 
   await app.close()
   await launch()
   expect(await tabsOf(left())).toEqual(['constants', 'outline', 'links', 'files'])
+  await expect(right().locator('.side-tab[data-panel="chemistry"]')).toHaveAttribute('aria-selected', 'true')
+  await expect(right().locator('.side-tab[data-panel="draft-chemistry"]')).toHaveAttribute('aria-selected', 'false')
 })
 
 test('moves and hides tabs from their menu, shows them again, and starts over', async () => {
