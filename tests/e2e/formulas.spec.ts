@@ -349,11 +349,13 @@ test('shows the whole of a formula beside the list while Cmd or Ctrl is held ove
   await expect(peek).toHaveAttribute('data-formula', 'physics-1/kinetic-energy')
   await expect(peek.locator('.katex-display').first()).toBeVisible()
   await page.keyboard.up(modifier)
-  // Beside the list, not over it.
+  // Beside the list, not over it: on whichever side has room, so left of the
+  // list in the right sidebar, where the library is by default.
   const list = (await library().boundingBox())!
-  expect((await peek.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width)
+  const box = (await peek.boundingBox())!
+  expect(box.x + box.width <= list.x + 1 || box.x >= list.x + list.width - 1).toBe(true)
 
-  await page.mouse.move(list.x + list.width + 400, 5)
+  await page.mouse.move(5, 5)
   await expect(peek).toHaveCount(0)
 
   // With previews on hover, resting is enough.

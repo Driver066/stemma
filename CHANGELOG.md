@@ -2,7 +2,72 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2 and 0.8.3 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.9.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.9.0: Drawing, back and forward, rearranged sidebars, a sharper outline
+
+### Drawing (Excalidraw)
+
+- **Drawing files:** `.excalidraw` files open in a tab of their own with the full Excalidraw editor, in the app's light or dark look and language, and save themselves a moment after each change. `[[note]]` links in a drawing open in the app. Start one with **New Drawing** in the file tree's menu, or **Markdown > Code, Tables, Dividers and Drawings > New Drawing…**, which makes a drawing in the attachment folder, embeds it at the cursor and opens it beside the note.
+- **Drawings in notes:** `![[x.excalidraw]]` shows the drawing in the note, with an **Edit** button that opens it beside; a drawing changed in its tab updates in the note. Link previews, PDF export and notebook Markdown show drawings too; in the dark look they are turned dark, and PDFs keep them light.
+- **Obsidian's drawings:** `.excalidraw.md` files from Obsidian's Excalidraw plugin open and save in the same format, so the same vault works in both; pictures added to them go into the attachment folder. (LaTeX and embedded notes inside them show as empty boxes for now.)
+- **Drawing board in the scratchpad:** a sixth page, kept between runs; **Insert into note** saves it as a drawing file and embeds it at the cursor. The scratchpad's page keys are now ⌃⌥1–6.
+- **Works offline:** Excalidraw's fonts, the Chinese hand-writing font included, come with the app; nothing is fetched from the network.
+
+### Sidebars
+
+- **Tabs arranged by what they are for:** the left sidebar keeps the tabs that find the way (Files, Outline, Links); the right sidebar holds the resources (Formula library, Constants, Chemistry, Functions) and, after a thin line, the scratchpad's drafts (Plot, Calculator, Structure, Code, Markdown, Drawing board).
+- **Drag a tab** to another place in its row or to the other sidebar; a blue line shows where it lands. A tab's context menu has **Move to Left/Right Sidebar**, **Hide This Tab**, a **Tabs** submenu to show or hide any tab, and **Restore Default Layout**. Settings has a **Sidebar tabs** group with a side and a switch for every tab.
+- The layout is kept in the settings, so every window and every start has it. A tab's View menu item and keys (⌃⌘1–7, ⌃⌥1–6) open it on whichever side it is, showing it again if it was hidden. The title bar buttons and the View menu now say left sidebar and right sidebar.
+
+### New icons
+
+- The interface icons (sidebars, scratchpad, title bar, format bar, tabs and panels) now all come from [Lucide](https://lucide.dev), so they share one grid, one stroke weight and round ends in both looks. The Constants sidebar's icon is now an atom. File icons in the file tree keep their own drawings.
+
+### Links, back and forward
+
+- **Back and forward in the editor:** until now only the browser had them, so after following a wiki link there was no way back. Each tab keeps its own history (100 places each way, while the app runs): ⌘⌥← / ⌘⌥→ (Ctrl+Alt+← / → on Windows and Linux), **View > Back / Forward**, the ‹ › buttons at the left end of every tab bar, or a mouse's side buttons. Going back lands on the same cursor and scroll. With a browser tab in front, the same keys go back and forward in the browser.
+- **What counts as a jump:** links (in the editor, in previews and from the context menu), footnote reference ⇄ definition, `[[#heading]]`, F12 or ⌘-click to a definition, and jumps from the search box, outline, links, formulas, functions, output and LaTeX problems. Opening a file from the file tree is not a jump. The history follows renames and drops places in deleted files.
+- **Links open as in Obsidian:** in live preview a click opens the link in the same tab and ⌘-click (Ctrl-click) in a new tab; in the source modes ⌘-click opens it in the same tab and ⌘⌥-click in a new one; the middle button always opens a new tab. The context menu gains **Open Link in New Tab**. A link to a file another tab already shows brings that tab to the front instead of a second copy.
+
+### Outline
+
+- **Headings look as written:** math is typeset (with your own commands), and bold, italic, struck-through and highlighted text and inline code show as such; links show their text. LaTeX section titles map `\textbf`, `\emph`, `\texttt` and `\(…\)` the same way.
+- **Pin:** a pin in the outline's header keeps the outline on that file while you edit others; it follows renames and lets go once no tab has the file open.
+- **Section previews:** hold ⌘ (Ctrl) over a heading to preview its section beside the outline, in the link preview's box, where it can be edited.
+- **Open beside:** ⌥-click a heading, or right-click > **Open Beside**, opens it in a second view of the file on the right. Right-click also has **Go to Heading** and **Copy Link to Heading** (`[[note#heading]]`).
+
+### The same file side by side
+
+- **A second view of a file:** tab menu > **Open Another View on the Right**, **View > Open Another View on the Right** (⌥⌘S), or the outline's Open Beside. For text files (not PDFs, pictures or notebooks). Edits show in both views at once and the file is saved once; closing either view leaves the other working, and the pair comes back after a restart. Commands such as ⇧⌘E act on the view you are in.
+
+### Editing
+
+- **Text color:** eight colors (red, orange, yellow, green, blue, purple, pink, gray) from the format bar's **Text Color** button, **Text Color** in the context menu (the current color is ticked), or **Markdown > Format > Text Color**. Written as `<span style="color: var(--color-red)">…</span>`, the names Obsidian's themes use, with a light and a dark shade. Picking the same color again, or **Default Color**, removes it; with the cursor in colored text, the whole span changes color. Colors over several lines skip code, math, tables and the list or heading marks. PDF export prints the light shade; LaTeX export writes `\textcolor`.
+- **Centering:** ⇧⌘C (Ctrl+Shift+C), **Paragraph > Center** in the context menu (ticked inside a centered block) or the format bar wraps the selection in `<div align="center">` and `</div>` on lines of their own, as GitHub reads them; `<p align="center">`, `text-align: center` and `<center>` are read too. What is between stays Markdown, even without blank lines. Live preview centers the lines and shows each tag as a small label until the cursor reaches it. Works in quotes, callouts and lists. Exports to PDF centered and to LaTeX as a `center` environment.
+- **Paste a web address over selected text** to make a link, `[text](address)`. Not in code, math or an existing link, nor over an address.
+
+### Reading
+
+- **Narrower tabs:** tabs share the strip like VS Code's shrinking tabs, never wider than their names (names over 200 px are cut short, at least 88 px a tab). Settings > **Tab width** > **Always the whole name** brings back full-width tabs.
+- **Inverted PDFs:** a button at the right end of the PDF toolbar inverts the pages for reading in the dark; marks, selections and link boxes keep their colors. A new setting inverts PDFs by default in the dark look; link previews of PDF pages follow it, and the export preview is never inverted.
+- **Formula library previews:** hold ⌘ (Ctrl) over an entry in the formula library (or rest on it, as the link preview setting says) to see the whole formula, its forms and symbols in a box beside the list.
+
+### Notebooks
+
+- **Colored output:** printed output, tracebacks and results show the colors programs write (16 colors, 256 colors and full color; bold, dim, italic, underline), with a light and a dark palette so every color stays readable. Progress bars that rewrite their line with `\r` work as in a terminal.
+- **Chinese in Matplotlib plots:** after a Python kernel starts or restarts, Stemma adds the first Chinese font the system has (PingFang or Hiragino Sans GB on macOS, Microsoft YaHei or SimHei on Windows, Noto Sans CJK or WenQuanYi on Linux) as Matplotlib's fallback, so Chinese titles and labels show instead of boxes; Latin text keeps its font. A Chinese font you set yourself is left alone, and nothing is imported until you import Matplotlib.
+- Retina plots show at their intended size.
+
+### Fixes
+
+- **Structure draft:** clearing it no longer leaves the loading dots and the old drawing showing.
+- **Link preview:** a note with a formula wider than the box no longer wraps all its text at the formula's width with the left edge cut off; the text wraps in the box and the formula scrolls on its own. With a long note name in the title, the name is cut short and the section stays in sight. The main editor in a narrow window benefits too.
+- **Formulas in a quote** are muted with the quote's text (formulas in callouts are unchanged).
+
+### Other
+
+- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings, shortcuts, a new section on arranging the sidebar tabs and a new chapter on drawing) and **sandbox** (back and forward, outline, color and centering, notebook samples, a new Drawing folder) updated in both languages.
 
 ## 0.8.3: Definitions put in, and derivatives by time
 
