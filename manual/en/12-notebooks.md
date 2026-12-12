@@ -11,6 +11,11 @@
 - The toolbar has Run all, Interrupt, Restart and Clear outputs, and adds, moves and deletes cells. Restart forgets the kernel's variables.
 - A cell that calls `input()` shows a box for the answer below it.
 - Output can be text, pictures, tables, HTML and Markdown.
+- Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place.
+
+## Chinese in plots
+
+Matplotlib's own font has no Chinese, Japanese or Korean characters and draws boxes for them. A Python kernel here adds a font of the system for those characters once Matplotlib loads (PingFang or Hiragino Sans GB on macOS, Microsoft YaHei or SimHei on Windows, Noto Sans CJK or WenQuanYi on Linux), and the rest of the text keeps its usual font. Nothing changes if you already chose such a font in `matplotlibrc` or `rcParams`; setting `font.family` yourself after the import replaces the added font, so list one there too, for example `plt.rcParams["font.family"] = ["serif", "Songti SC"]`.
 
 ## Completion and errors
 

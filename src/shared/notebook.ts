@@ -6,6 +6,8 @@
  * changed. Anything this does not know about is kept as it was.
  */
 
+import { ansiPlain } from './ansi'
+
 export type CellType = 'code' | 'markdown' | 'raw'
 
 /** One output of a code cell, as nbformat stores it, with its text joined. */
@@ -225,21 +227,12 @@ export function stripAnsi(text: string): string {
 }
 
 /**
- * Text written by a program as a terminal shows it: a carriage return goes
- * back to the start of the line, as progress bars use it, and a backspace
- * takes back a character.
+ * Text written by a program as a terminal shows it, without its colors: a
+ * carriage return goes back to the start of the line, as progress bars use
+ * it, and a backspace moves back a character.
  */
 export function terminalText(text: string): string {
-  const lines = text.replace(/\r\n/g, '\n').split('\n')
-  return lines
-    .map((line) => {
-      let shown = ''
-      for (const part of line.split('\r')) shown = part + shown.slice(part.length)
-      // Each backspace takes back the character before it.
-      while (shown.includes('\x08')) shown = shown.replace(/[^\x08]?\x08/, '')
-      return shown
-    })
-    .join('\n')
+  return ansiPlain(text)
 }
 
 /**
