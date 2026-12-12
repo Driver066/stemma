@@ -40,7 +40,11 @@ $E = M c^2 =$
 
 ## Values to use
 
-The $M$ of the section above cannot be used in this one: Values to use under Settings > Math is This section by default. Press Cmd/Ctrl+Shift+E below: M is kept as a symbol (giving $2 M$) and the status bar says M has no value in this section. Undo, set Values to use to Whole file and press it again, and a number is worked out.
+The $M$ of the section above cannot be used in this one: Values to use under Settings > Math is This section by default. A value given in this section can:
+
+$k = 2$
+
+Press Cmd/Ctrl+Shift+E below: $k$ becomes 2 and $M$ is kept as a symbol (giving $2 M$), and the status bar says M has no value in this section. Undo, set Values to use to Whole file and press it again, and a number is worked out ($10$).
 
 $M k =$
 

@@ -327,3 +327,25 @@ test('ends a proof with ∎ unless it has one', async () => {
   await expect(qed).toHaveText('Clear.')
   expect(await qed.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('"■"')
 })
+
+test('mutes the formulas of a plain quote with its text, but not those of a callout', async () => {
+  const note = ['> A quote with $a = b$ in it.', '> $$', '> c = d', '> $$', '', '> [!note]', '> A callout with $e = f$.', '', 'last line', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'callouts.md'), note)
+  await treeItem('callouts.md').click()
+  await panel().getByText('last line').click()
+  const color = (locator: ReturnType<typeof page.locator>) => locator.evaluate((element) => getComputedStyle(element).color)
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--text-muted)'
+    document.body.append(probe)
+    const value = getComputedStyle(probe).color
+    probe.remove()
+    return value
+  })
+  const katex = panel().locator('.cm-content .katex')
+  await expect(katex).toHaveCount(3)
+  expect(await color(lines('').filter({ hasText: 'A quote with' }))).toBe(muted)
+  expect(await color(katex.nth(0))).toBe(muted)
+  expect(await color(katex.nth(1))).toBe(muted)
+  expect(await color(katex.nth(2))).not.toBe(muted)
+})

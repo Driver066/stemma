@@ -163,13 +163,21 @@ const baseTheme: Extension = [baseRules, belowTitleBar]
 const proseTheme = EditorView.theme({
   // The text column sits in the middle, with the line numbers, if they are
   // shown, right beside it instead of at the far edge.
-  '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7', justifyContent: 'center' },
+  // Only while it fits: centring a column wider than the window would push
+  // its left edge out of reach of the scroll bar.
+  '.cm-scroller': { fontFamily: 'var(--font-prose)', lineHeight: '1.7', justifyContent: 'safe center' },
   '.cm-content': {
     flex: '0 1 var(--note-width)',
     maxWidth: 'var(--note-width)',
+    // The text wraps at the column's width even beside a formula or a table
+    // wider than it, which scrolls sideways in its own box instead.
+    minWidth: '0',
     fontSize: 'var(--editor-font-size)'
   },
   '.cm-gutters': { backgroundColor: 'transparent' },
+  // Everything in a quote is muted, typeset formulas too; a callout sets the
+  // color back.
+  '.cm-quote-line, .cm-quote-frame': { color: 'var(--quote-color, var(--text-muted))' },
   '.cm-quote-line': { boxShadow: 'inset 3px 0 0 var(--border-strong)' },
   '.cm-code-line': {
     fontFamily: 'var(--font-mono)',
@@ -185,10 +193,11 @@ const proseTheme = EditorView.theme({
 
 /** A note shown as its source: the same page layout, in a fixed-width font. */
 const sourceTheme = EditorView.theme({
-  '.cm-scroller': { lineHeight: '1.7', justifyContent: 'center' },
+  '.cm-scroller': { lineHeight: '1.7', justifyContent: 'safe center' },
   '.cm-content': {
     flex: '0 1 var(--note-width)',
     maxWidth: 'var(--note-width)',
+    minWidth: '0',
     fontSize: 'calc(var(--editor-font-size) * 0.9)'
   },
   '.cm-gutters': { backgroundColor: 'transparent' }

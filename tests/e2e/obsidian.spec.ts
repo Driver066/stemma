@@ -167,6 +167,32 @@ test('previews a linked note while the key is held, or on hover', async () => {
   await expect(editor('notes/Newton.md')).toBeVisible()
 })
 
+test('wraps a previewed note at the width of the box beside a wider formula', async () => {
+  const wide = Array.from({ length: 6 }, () => '\\sum_{i=1}^{n} a_i b_i c_i d_i').join(' + ')
+  const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')
+  await write('Sheet.md', `# Sheet\n\n${words}\n\n$$\n${wide}\n$$\n`)
+  await write('Index.md', 'See [[Sheet]].\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await page.mouse.move(5, 5)
+  await index.locator('.cm-wikilink').first().hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.katex-display')).toBeVisible()
+  // The text starts at the box's left edge and wraps inside it; the formula scrolls in its own box.
+  const sizes = await preview.evaluate((box) => {
+    const scroller = box.querySelector('.cm-scroller') as HTMLElement
+    const content = box.querySelector('.cm-content') as HTMLElement
+    const formula = box.querySelector('.cm-math-display') as HTMLElement
+    return { scroller: scroller.clientWidth, scrolls: scroller.scrollWidth, left: content.offsetLeft, content: content.offsetWidth, formula: formula.scrollWidth }
+  })
+  expect(sizes.formula).toBeGreaterThan(sizes.scroller)
+  expect(sizes.left).toBe(0)
+  expect(sizes.content).toBeLessThanOrEqual(sizes.scroller)
+  expect(sizes.scrolls).toBeLessThanOrEqual(sizes.scroller)
+})
+
 test('previews a second link to the same note right after the first', async () => {
   // The first box has the note open; the second must still show it once that box is gone.
   await write('Newton.md', '## Second law\n\nForce is $ma$.\n\n## Third law\n\nEqual and opposite.\n\n^third\n')
