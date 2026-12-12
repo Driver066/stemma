@@ -57,7 +57,10 @@ describe('terminal text', () => {
     expect(ansiPlain('ab\bc')).toBe('ac')
     expect(ansiPlain('long line\r\u001b[Kshort')).toBe('short')
     expect(ansiPlain('abcdef\u001b[3G\u001b[0Kx')).toBe('abx')
-    expect(ansiPlain('abc\u001b[2Kd')).toBe('d')
+    // Erasing the whole line leaves the cursor where it was.
+    expect(ansiPlain('abc\u001b[2Kd')).toBe('   d')
+    expect(ansiPlain('abc\r\u001b[2Kd')).toBe('d')
+    expect(ansiPlain('abcd\u001b[3G\u001b[1Kx')).toBe('  xd')
     // A huge cursor position does not fill memory with spaces.
     expect(ansiPlain('\u001b[999999999Gx').length).toBeLessThanOrEqual(1001)
   })

@@ -184,11 +184,14 @@ export function ansiRuns(text: string): AnsiRun[] {
           line.chars.length = Math.min(line.chars.length, column)
           line.styles.length = line.chars.length
         } else if (mode === 2) {
-          line.chars = []
-          line.styles = []
-          column = 0
+          // The cursor stays where it is, after the blanks.
+          line.chars = new Array<string>(column).fill(' ')
+          line.styles = new Array<number>(column).fill(0)
         } else if (mode === 1) {
-          for (let c = 0; c < Math.min(column, line.chars.length); c++) line.chars[c] = ' '
+          for (let c = 0; c <= Math.min(column, line.chars.length - 1); c++) {
+            line.chars[c] = ' '
+            line.styles[c] = 0
+          }
         }
       } else if (final === 'G') {
         column = Math.min(MAX_COLUMN, Math.max(0, (Number(parameters) || 1) - 1))
