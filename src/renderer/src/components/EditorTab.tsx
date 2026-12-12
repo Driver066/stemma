@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
-import { copyPath, notices, renamePath, revealInTree, trashPath } from '../fileOps'
+import { accelerator } from '../../../shared/shortcuts'
+import { copyPath, notices, openPathInView, renamePath, revealInTree, trashPath } from '../fileOps'
+import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
@@ -155,6 +157,10 @@ async function showTabMenu(
     { type: 'separator' },
     { id: 'split-right', label: t('tabMenu.splitRight'), enabled: siblings.length > 1 }
   ]
+  // Text can be shown twice, at two places, both editable.
+  if (path !== null && viewerFor(path) === null) {
+    items.push({ id: 'open-view', label: t('tabMenu.openView'), accelerator: accelerator('open-view', window.stemma.platform) })
+  }
   if (path !== null) {
     items.push(
       { type: 'separator' },
@@ -193,6 +199,9 @@ async function showTabMenu(
       break
     case 'split-right':
       api.moveTo({ group: panel.group, position: 'right' })
+      break
+    case 'open-view':
+      if (path !== null) openPathInView(path, { from: api.id })
       break
     case 'copy-address':
       if (typeof url === 'string') void navigator.clipboard.writeText(url)

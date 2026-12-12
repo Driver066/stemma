@@ -21,6 +21,7 @@ import {
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
+import type { EditorSelection, StateEffect } from '@codemirror/state'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -36,7 +37,7 @@ import { showInPdf } from '../latex/sync'
 import { calloutSuggestions } from '../editor/calloutCompletion'
 import { linkCompletion } from '../editor/linkCompletion'
 import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
-import { applyChange, Followers, replaceText } from '../editor/docSync'
+import { applyChange, Followers, mirrored, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
 import { fileCodeIntelligence } from '../editor/codeIntelligence'
@@ -52,8 +53,19 @@ import { stepCheck } from '../editor/stepCheck'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
-import { registerDocument, updateStatus } from '../editor/registry'
+import {
+  documentChanged,
+  documentInPanel,
+  editorsAt,
+  isRegistered,
+  noteFocus,
+  registerDocument,
+  subscribeStatus,
+  takeStartingView,
+  updateStatus
+} from '../editor/registry'
 import type { OpenDocument } from '../editor/registry'
+import { useDocumentStatus } from '../hooks'
 import { DocumentSaver } from '../editor/saver'
 import { applyFormatById } from '../editor/formatting'
 import { FormatBar } from './FormatBar'
@@ -198,6 +210,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
+  // True while this tab is a second view of a file that another tab saves.
+  const [following, setFollowing] = useState(false)
+  const sharedStatus = useDocumentStatus(following ? path : null)
+  const shownSaveState: SaveState = following ? sharedStatus?.saveState ?? 'saved' : saveState
 
   // The kind-specific extensions live in a compartment so that they can be
   // replaced without rebuilding the editor.
@@ -386,26 +402,56 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         let view: EditorView
         let lastState: SaveState = 'saved'
         const followers = new Followers()
-        const saver = new DocumentSaver({
-          getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
-          write: (content, expectedMtimeMs) =>
-            window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
-          mtimeMs: file.mtimeMs,
-          delayMs: AUTOSAVE_DELAY_MS,
-          onStateChange: (state, message) => {
-            // A save that went through builds a LaTeX document again.
-            if (state === 'saved' && lastState === 'saving') buildAfterSave(currentPath())
-            lastState = state
-            setSaveState(state)
-            setSaveError(message ?? null)
-            updateStatus(openDocument, { saveState: state })
-          }
-        })
+        const makeSaver = (mtimeMs: number): DocumentSaver =>
+          new DocumentSaver({
+            getContent: () => view.state.doc.sliceString(0, undefined, lineBreakRef.current),
+            write: (content, expectedMtimeMs) =>
+              window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
+            mtimeMs,
+            delayMs: AUTOSAVE_DELAY_MS,
+            onStateChange: (state, message) => {
+              // A save that went through builds a LaTeX document again.
+              if (state === 'saved' && lastState === 'saving') buildAfterSave(currentPath())
+              lastState = state
+              setSaveState(state)
+              setSaveError(message ?? null)
+              updateStatus(openDocument, { saveState: state })
+            }
+          })
+
+        // A second view of a file that another tab has open follows that
+        // tab's editor, which saves the file: each change made in one is
+        // made in the other. Should that tab close, this one saves the file.
+        /** The editor followed, while this one follows another. */
+        let source: OpenDocument | null = null
+        let stopFollowing: (() => void) | null = null
+        /** The saver of this editor, once it saves the file itself. */
+        let ownSaver: DocumentSaver | null = null
+        /** The saver of the editor followed, or last followed while this one takes over. */
+        let borrowed: DocumentSaver | null = null
+        /** Set while this editor takes over from a closing tab, until it has a saver of its own. */
+        let takingOver: { edited: boolean } | null = null
+        /** Resolves once a takeover under way, and the save of a tab closed during it, are done. */
+        let settling: Promise<void> = Promise.resolve()
+        /** Called once this editor, closed while taking over, has saved what was typed in it. */
+        let finishClosing: (() => void) | null = null
+        /** Another tab's editor of the file that this one can follow. */
+        const leader = (): OpenDocument | null =>
+          editorsAt(currentPath()).find(
+            (other) =>
+              other !== openDocument &&
+              other.panelId !== undefined &&
+              !other.follower &&
+              !other.closing &&
+              other.follow !== undefined &&
+              other.mirror !== undefined
+          ) ?? null
 
         // Picks up a change made by another program, as long as there are no
         // unsaved edits here. With unsaved edits the next save reports a conflict.
         const syncWithDisk = async (look: number): Promise<void> => {
-          if (disposed || saver.currentState !== 'saved') return
+          const saver = ownSaver
+          if (disposed || !saver || saver.currentState !== 'saved') return
           // What the editor holds when the look at the disk starts. If the
           // user edits or saves while the answer is on its way, the answer
           // is out of date and must not replace the newer text.
@@ -415,7 +461,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             !disposed &&
             saver.currentState === 'saved' &&
             saver.diskMtimeMs === basis &&
-            view.state.doc === text
+            view.state.doc === text &&
+            ownSaver === saver
 
           const mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
           if (!unchanged()) return
@@ -440,7 +487,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         }
         const openDocument: OpenDocument = {
           path: currentPath(),
-          saver,
+          get saver() {
+            // Through the editor followed, which may itself have taken over since.
+            return (ownSaver ?? source?.saver ?? borrowed) as DocumentSaver
+          },
+          panelId: api.id,
           syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0, place }) => {
             const { doc } = view.state
@@ -478,13 +529,23 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           text: () => view.state.doc.toString(),
           setText: (text) => replaceText(view, text),
           follow: (listener) => followers.add(listener),
-          mirror: (changes, before, after) => applyChange(view, changes, before, after)
+          mirror: (changes, before, after) => applyChange(view, changes, before, after),
+          snapshot: () => ({ selection: view.state.selection, scroll: view.scrollSnapshot() }),
+          settled: () => settling
         }
 
+        const first = leader()
+        // A view opened beside another starts where that one is.
+        const startFrom = takeStartingView(api.id)
+        const start = startFrom === undefined ? undefined : (documentInPanel(startFrom)?.snapshot?.() as
+          | { selection: EditorSelection; scroll: StateEffect<unknown> }
+          | undefined)
+        const startText = first ? first.text() : file.content
         view = new EditorView({
           parent: host.current,
           state: EditorState.create({
-            doc: file.content,
+            doc: startText,
+            selection: start && start.selection.main.to <= startText.length ? start.selection : undefined,
             extensions: [
               baseExtensions(),
               kindCompartment.of(
@@ -499,7 +560,14 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               serverCompartment.of([]),
               notePath.of(() => openDocument.path),
               EditorView.updateListener.of((update) => {
-                if (update.docChanged) saver.markChanged()
+                if (update.docChanged) {
+                  if (ownSaver) ownSaver.markChanged()
+                  else if (takingOver) takingOver.edited = true
+                  else if (source && !update.transactions.some((transaction) => transaction.annotation(mirrored))) {
+                    source.mirror?.(update.changes, update.startState.doc, update.state.doc)
+                  }
+                }
+                if (update.focusChanged && view.hasFocus) noteFocus(openDocument)
                 followers.notify(update)
                 if (update.docChanged || update.selectionSet) {
                   const head = update.state.selection.main.head
@@ -516,7 +584,84 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             ]
           })
         })
+        if (start) view.dispatch({ effects: start.scroll })
+
+        /** Follows the editor `next` from now on. */
+        const follow = (next: OpenDocument): void => {
+          stopFollowing?.()
+          source = next
+          borrowed = next.saver
+          openDocument.follower = true
+          setFollowing(true)
+          replaceText(view, next.text(), true)
+          stopFollowing = next.follow?.((changes, before, after) => applyChange(view, changes, before, after)) ?? null
+        }
+
+        /** Saves the file from now on, in place of the closing tab followed so far. */
+        const takeOver = async (): Promise<void> => {
+          const previous = source
+          stopFollowing?.()
+          stopFollowing = null
+          source = null
+          openDocument.follower = false
+          takingOver = { edited: false }
+          // Other views of the file follow this one now.
+          documentChanged()
+          let mtimeMs: number | null | undefined = previous?.saver.diskMtimeMs
+          if (previous) {
+            // What the closing tab had left to save is saved first, after the
+            // takeover it may itself have been in the middle of.
+            await previous.settled?.()
+            await previous.saver.flush().catch(() => undefined)
+            mtimeMs = previous.saver.diskMtimeMs
+          } else {
+            mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
+          }
+          const edited = takingOver.edited || (previous?.saver.isDirty ?? false)
+          takingOver = null
+          ownSaver = makeSaver(mtimeMs ?? 0)
+          borrowed = null
+          if (disposed) {
+            // The tab closed meanwhile: what was typed in it is saved before it goes.
+            const saver = ownSaver
+            if (edited) saver.markChanged()
+            await saver.flush().catch(() => undefined)
+            saver.dispose()
+            finishClosing?.()
+            return
+          }
+          setFollowing(false)
+          if (edited) ownSaver.markChanged()
+          updateStatus(openDocument, { saveState: ownSaver.currentState })
+          // The file may have changed, or gone, meanwhile.
+          void syncWithDisk(0)
+        }
+
+        if (first) {
+          follow(first)
+        } else {
+          ownSaver = makeSaver(file.mtimeMs)
+        }
         const unregister = registerDocument(openDocument)
+        if (first) updateStatus(openDocument, { saveState: first.saver.currentState })
+        // A view that starts where another is shows that cursor and selection from the start.
+        {
+          const { from, to, head } = view.state.selection.main
+          const line = view.state.doc.lineAt(head)
+          updateStatus(openDocument, {
+            line: line.number,
+            column: head - line.from + 1,
+            selection: from === to ? '' : view.state.sliceDoc(from, Math.min(to, from + 500_000))
+          })
+        }
+        // The editor followed may close, or another may become the one to follow.
+        const stopWatching = subscribeStatus(() => {
+          if (disposed || !openDocument.follower) return
+          if (source && isRegistered(source) && !source.follower && source.path === openDocument.path) return
+          const next = leader()
+          if (next) follow(next)
+          else settling = takeOver()
+        })
         viewRef.current = view
         documentRef.current = openDocument
         followPath(view)
@@ -527,8 +672,27 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
 
         cleanup = () => {
           stopFollowingServers()
+          stopWatching()
+          stopFollowing?.()
           viewRef.current = null
           documentRef.current = null
+          const saver = ownSaver
+          if (!saver && takingOver) {
+            // Taking over from a closing tab: it goes once what was typed meanwhile is saved; see `takeOver`.
+            openDocument.closing = true
+            documentChanged()
+            finishClosing = unregister
+            view.destroy()
+            return
+          }
+          if (!saver) {
+            unregister()
+            view.destroy()
+            return
+          }
+          // Another view of the file takes over from here.
+          openDocument.closing = true
+          documentChanged()
           // Save what is left before the panel goes away. The editor state
           // stays readable after the view is destroyed.
           void saver.flush().finally(() => {
@@ -569,7 +733,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Focus the editor when its tab becomes the active one.
   useEffect(() => {
     const subscription = api.onDidActiveChange((event) => {
-      if (event.isActive) viewRef.current?.focus()
+      if (!event.isActive) return
+      viewRef.current?.focus()
+      if (documentRef.current) noteFocus(documentRef.current)
     })
     return () => subscription.dispose()
   }, [api])
@@ -616,11 +782,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     <div
       className="editor-panel"
       data-path={path}
-      data-save-state={saveState}
+      data-save-state={shownSaveState}
+      data-second-view={following || undefined}
       // Only notes have editing modes.
       data-mode={fileKind(path) === 'markdown' ? mode : undefined}
     >
-      {saveState === 'conflict' && (
+      {shownSaveState === 'conflict' && (
         <div className="editor-banner" role="alert">
           <span>{t('editor.conflict')}</span>
           <button type="button" onClick={() => void reloadFromDisk()}>
@@ -631,7 +798,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           </button>
         </div>
       )}
-      {saveState === 'error' && (
+      {shownSaveState === 'error' && (
         <div className="editor-banner" role="alert">
           <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
           <button type="button" onClick={() => void documentRef.current?.saver.flush()}>

@@ -7,7 +7,8 @@ import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
 import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
 import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
-import { previewRange } from '../../../shared/notePreview'
+import { previewRange, sectionRange } from '../../../shared/notePreview'
+import { outlineOf } from '../../../shared/outline'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fileOpens } from '../fileOps'
@@ -30,7 +31,7 @@ import { notePath } from './notePath'
 import { footnoteField, goToDefinition } from './obsidianMarkup'
 import { showOnly } from './previewEditor'
 import { isReading, readingField, setReading } from './reading'
-import { documentAt, documentText, registerDocument } from './registry'
+import { documentAt, documentText, isRegistered, registerDocument, subscribeStatus } from './registry'
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
 import { navigate } from '../navigation/navigate'
@@ -288,10 +289,12 @@ class PreviewBox {
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
     public anchor: HTMLElement,
-    /** The editor the link is in, and where in it the link starts. */
-    readonly view: EditorView,
+    /** The editor the link is in, and where in it the link starts; none for a heading of the outline. */
+    readonly view: EditorView | null,
     public from: number,
-    preview: Preview
+    preview: Preview,
+    /** True to show the box to the right of the anchor rather than below or above it. */
+    private readonly beside = false
   ) {
     const box = document.createElement('div')
     box.className = preview.wide ? 'link-preview link-preview-wide' : 'link-preview'
@@ -402,7 +405,16 @@ class PreviewBox {
     if (source) {
       // The note is open in a tab or another preview: changes there show here.
       const stop = source.follow?.((changes, before, after) => applyChange(editor, changes, before, after))
-      this.finish = () => stop?.()
+      // Once that editor is gone, as when its tab closes or another folder opens, edits here
+      // would reach nothing, so the box goes too.
+      const unwatch = subscribeStatus(() => {
+        const level = levelOfBox(this)
+        if (!isRegistered(source) && level !== -1) void closeFrom(level)
+      })
+      this.finish = () => {
+        stop?.()
+        unwatch()
+      }
       return true
     }
 
@@ -535,6 +547,16 @@ class PreviewBox {
     box.style.maxHeight = ''
     const width = box.offsetWidth
     const natural = box.offsetHeight
+    if (this.beside) {
+      const room = window.innerHeight - 2 * margin
+      const height = Math.min(natural, room)
+      if (natural > room) box.style.maxHeight = `${room}px`
+      const top = Math.min(rect.top, window.innerHeight - margin - height)
+      const left = Math.min(rect.right + gap, window.innerWidth - width - margin)
+      box.style.top = `${Math.max(margin, top)}px`
+      box.style.left = `${Math.max(margin, left)}px`
+      return
+    }
     const below = window.innerHeight - rect.bottom - gap - margin
     const above = rect.top - gap - margin
     const down = below >= natural || below >= above
@@ -644,14 +666,53 @@ function keep(level: number): void {
 }
 
 /** Shows a box at `level`, in place of any box there and above it. */
-function showBox(level: number, anchor: HTMLElement, view: EditorView, from: number, preview: Preview): void {
+function showBox(level: number, anchor: HTMLElement, view: EditorView | null, from: number, preview: Preview, beside = false): boolean {
   // A box being edited is not taken away by pointing at another link.
-  if (highestBusy() >= level) return
+  if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview)
+  const box = new PreviewBox(anchor, view, from, preview, beside)
   stack.push(box)
   document.body.append(box.element)
   box.place()
+  return true
+}
+
+// ------------------------------------------------------ Outline headings
+
+/** The section of the outline shown in the bottom box, if that box shows one. */
+let shownSection: { box: PreviewBox; path: string; line: number } | null = null
+
+/**
+ * Shows, to the right of `anchor`, the section of the note or LaTeX file at
+ * `path` under its heading on `line`: the outline's preview of a heading,
+ * shown while Cmd (Ctrl) is held over it. `title` is the heading's text.
+ */
+export async function previewSection(anchor: HTMLElement, path: string, line: number, title: string): Promise<void> {
+  if (shownSection && stack[0] === shownSection.box && shownSection.path === path && shownSection.line === line) {
+    shownSection.box.anchor = anchor
+    keep(0)
+    return
+  }
+  const request = ++sectionRequest
+  const note = await notePart(path, (text) => sectionRange(text, outlineOf(path, text), line))
+  if (request !== sectionRequest || !note || !anchor.isConnected || !anchor.matches(':hover')) return
+  const name = /\.(md|markdown)$/i.test(path) ? splitExtension(baseName(path)).stem : baseName(path)
+  const preview: Preview = {
+    title: `${name} › ${title}`,
+    note,
+    html: message(t('preview.notFound')),
+    wide: note.kind !== 'markdown',
+    // As a click on the heading in the outline does.
+    open: () => void navigate(path, { line }, 'tab')
+  }
+  if (showBox(0, anchor, null, -1, preview, true)) shownSection = { box: stack[0], path, line }
+}
+let sectionRequest = 0
+
+/** The pointer left a heading of the outline for `into`: its preview goes in a moment, unless the pointer went into it. */
+export function leaveSection(into: EventTarget | null): void {
+  sectionRequest++
+  if (levelOf(into) === -1) hideSoon(0)
 }
 
 // A press outside the boxes closes them; a press in one closes those above it.
