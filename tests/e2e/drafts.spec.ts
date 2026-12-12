@@ -163,6 +163,13 @@ test('draws a structure that stays as a draft and goes into a note', async () =>
   await page.keyboard.press(`${modifier}+End`)
   await bar().getByRole('button', { name: 'Insert into note' }).click()
   await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')).toMatch(/```smiles\nN\.O\n```/)
+
+  // Two clicks clear the canvas at once, with no loading dots left over the drawing.
+  await clear().dblclick()
+  await expect(clear()).toBeDisabled()
+  await expect(panel.locator('[data-canvasmode="molecules-mode"] text').filter({ hasText: /^[NO]$/, visible: true })).toHaveCount(0)
+  await expect(panel.locator('[class*="loadingCircles"]')).toHaveCount(0)
+  await expect.poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'chemistry.json'), 'utf8').catch(() => '')).toBe('')
 })
 
 test('works out calculations that stay as a draft and go into a note', async () => {

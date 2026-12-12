@@ -27,6 +27,17 @@ function blank(ketcher: Ketcher): boolean {
 }
 
 /**
+ * Puts `structure` on Ketcher's canvas. Nothing clears the canvas at once:
+ * Ketcher would take an empty text for SMILES to convert, and if that never
+ * comes back its loading dots stay over the drawing that was cleared.
+ */
+function showStructure(ketcher: Ketcher, structure: string): Promise<void> {
+  if (structure.trim() !== '') return ketcher.setMolecule(structure)
+  ketcher.editor.clear()
+  return Promise.resolve()
+}
+
+/**
  * The structure draft: Ketcher in the scratchpad, as in a structure file's
  * tab, with the electron tools. What is drawn is kept as the draft a
  * moment after each change, and it can go into the note in front as a
@@ -116,8 +127,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
     kept.current = text
     const split = text ? splitElectrons(DRAFT_KET, text) : { structure: '', electrons: null }
     loading.current = true
-    void ketcher
-      .setMolecule(split.structure)
+    void showStructure(ketcher, split.structure)
       .catch((error: unknown) => notices.publish(describeError(error)))
       .finally(() => {
         // Loading is not a change to keep.
