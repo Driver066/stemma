@@ -21,6 +21,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+Shift+D | Offline documentation |
 | Cmd+T | New browser tab |
 | F1 | This manual |
+| Cmd+Opt+Left / Cmd+Opt+Right | [Back / forward](05-links.md#following-links-back-and-forward): to where you were before a link or a jump to a definition |
 
 ## Editing
 

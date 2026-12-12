@@ -1809,6 +1809,13 @@ body.resizing-sidebar * {
   text-overflow: ellipsis;
 }
 
+/* The name gives way before the part the link names, which keeps up to most of the width. */
+.link-preview-title { display: flex; min-width: 0; }
+.link-preview-name,
+.link-preview-part { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.link-preview-name { flex: 0 1 auto; min-width: 2.5em; }
+.link-preview-part { flex: 0 0 auto; max-width: calc(100% - 2.5em); }
+
 button.link-preview-title { cursor: pointer; }
 button.link-preview-title:hover { color: var(--accent); }
 
@@ -2239,6 +2246,26 @@ button.link-preview-title:hover { color: var(--accent); }
   align-items: center;
   height: 100%;
   padding: 0 8px;
+}
+
+/* Back and forward, before the tabs: narrower than the other buttons. */
+.nav-buttons {
+  padding: 0 2px 0 6px;
+  gap: 0;
+}
+
+.nav-buttons .icon-button {
+  width: 22px;
+}
+
+.nav-buttons .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.nav-buttons .icon-button:disabled:hover {
+  background: none;
+  color: var(--text-muted);
 }
 
 /* ---- Settings ----------------------------------------------------------- */
@@ -3842,6 +3869,73 @@ button.link-preview-title:hover { color: var(--accent); }
   border-radius: 4px;
   background: color-mix(in srgb, var(--danger) 9%, transparent);
   color: var(--text);
+}
+
+/*
+ * The sixteen terminal colors of program output (tracebacks, colored
+ * prints), chosen to read on each theme: "white" is a gray on paper and
+ * "black" a gray in the dark, so that no text disappears.
+ */
+:root {
+  --ansi-0: #3e424d;
+  --ansi-1: #c4302b;
+  --ansi-2: #10813a;
+  --ansi-3: #8f6a00;
+  --ansi-4: #1f5fbf;
+  --ansi-5: #a83aa0;
+  --ansi-6: #0b7f8c;
+  --ansi-7: #6f6c64;
+  --ansi-8: #6b6f78;
+  --ansi-9: #e0443b;
+  --ansi-10: #1f9e4c;
+  --ansi-11: #a57d00;
+  --ansi-12: #3b7ee6;
+  --ansi-13: #c050c0;
+  --ansi-14: #12949f;
+  --ansi-15: #8a877e;
+}
+
+:root[data-theme='dark'] {
+  --ansi-0: #8a8f99;
+  --ansi-1: #f0706a;
+  --ansi-2: #5fcf80;
+  --ansi-3: #e5c25c;
+  --ansi-4: #6ea2f7;
+  --ansi-5: #d68ad6;
+  --ansi-6: #4fc6d0;
+  --ansi-7: #d4d1ca;
+  --ansi-8: #a3a7b0;
+  --ansi-9: #ff8f88;
+  --ansi-10: #7fe09b;
+  --ansi-11: #f4d77c;
+  --ansi-12: #93baff;
+  --ansi-13: #e8a6e8;
+  --ansi-14: #78dbe3;
+  --ansi-15: #f2efe9;
+}
+
+.ansi-bold {
+  font-weight: 700;
+}
+
+.ansi-dim {
+  opacity: 0.65;
+}
+
+.ansi-italic {
+  font-style: italic;
+}
+
+.ansi-underline {
+  text-decoration: underline;
+}
+
+.ansi-strike {
+  text-decoration: line-through;
+}
+
+.ansi-underline.ansi-strike {
+  text-decoration: underline line-through;
 }
 
 .nb-image {

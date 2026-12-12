@@ -44,5 +44,12 @@
 > [!bug] A kind of your own
 > Add a kind in the Callouts part of Settings > Editor, then come back and put it in place of `bug`.
 
+A plain quote, without a `[!kind]`, is grey, and so are the formulas in it:
+
+> Momentum is conserved: with no outside force, $\sum p$ stays the same.
+> $$
+> m_1 v_1 + m_2 v_2 = m_1 v_1' + m_2 v_2'
+> $$
+
 Type `> [!` below to see the suggestions:
 

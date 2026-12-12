@@ -443,8 +443,18 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           path: currentPath(),
           saver,
           syncWithDisk: () => void syncWithDisk(0),
-          reveal: ({ line, column = 0, length = 0 }) => {
+          reveal: ({ line, column = 0, length = 0, place }) => {
             const { doc } = view.state
+            if (place) {
+              const clamp = (pos: number): number => Math.min(Math.max(pos, 0), doc.length)
+              const top = doc.lineAt(clamp(place.top)).from
+              view.dispatch({
+                selection: { anchor: clamp(place.anchor), head: clamp(place.head) },
+                effects: EditorView.scrollIntoView(top, { y: 'start' })
+              })
+              view.focus()
+              return
+            }
             const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
             const from = Math.min(target.from + column, target.to)
             view.dispatch({
@@ -452,6 +462,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               effects: EditorView.scrollIntoView(from, { y: 'center' })
             })
             view.focus()
+          },
+          place: () => {
+            const { main } = view.state.selection
+            const rect = view.scrollDOM.getBoundingClientRect()
+            // The first line whose text shows, below anything over the top edge.
+            const top = view.lineBlockAtHeight(rect.top - view.documentTop + 1).from
+            return { anchor: main.anchor, head: main.head, top }
           },
           runRequest,
           edit: (change) => {

@@ -23,6 +23,15 @@ export function setMode(tabId: string, mode: EditingMode): void {
   emit()
 }
 
+/** Gives the tab `to` the mode that tab `from` was switched to, as when a tab is replaced by another. */
+export function moveMode(from: string, to: string): void {
+  const mode = switched.get(from)
+  if (mode === undefined) return
+  switched.delete(from)
+  switched.set(to, mode)
+  emit()
+}
+
 export function forgetMode(tabId: string): void {
   if (switched.delete(tabId)) emit()
 }

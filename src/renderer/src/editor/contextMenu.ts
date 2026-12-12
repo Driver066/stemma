@@ -243,7 +243,10 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
   const { state } = view
   const head = state.selection.main.head
   const link = linkNodeAt(view, head)
-  if (link) menu.item(t('editorMenu.openLink'), () => followLinkAt(view, link.from, link.to))
+  if (link) {
+    menu.item(t('editorMenu.openLink'), () => followLinkAt(view, link.from, link.to))
+    menu.item(t('editorMenu.openLinkNewTab'), () => followLinkAt(view, link.from, link.to, true))
+  }
 
   const context = contextAt(state, head)
   if (context.math) {

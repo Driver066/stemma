@@ -49,8 +49,12 @@ test('shows wiki links as links and follows them to notes and headings', async (
   // The cursor is on the heading's line.
   await expect(page.locator('.status-bar')).toContainText('Ln 5, Col 1')
 
+  // The link opened in the same tab; going back shows the index again.
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await page.locator('.nav-back').click()
+  await expect(index).toBeVisible()
+
   // Following a link to a note that does not exist creates it.
-  await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
   await index.locator('.cm-line').last().click()
   await index.locator('.cm-wikilink-missing').click()
   await expect(editor('Missing note.md')).toBeVisible()

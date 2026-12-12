@@ -39,11 +39,11 @@ export async function showInPdf(file: string, line: number): Promise<void> {
   pdfReveals.publish(reveal)
 }
 
-/** Opens a PDF at the top of page `page`, as a link `[[file.pdf#page=3]]` asks. */
-export function showPdfPage(pdf: string, page: number): void {
+/** Opens a PDF at the top of page `page`, as a link `[[file.pdf#page=3]]` asks; `open` opens its tab. */
+export function showPdfPage(pdf: string, page: number, open: (pdf: string) => void = openPath): void {
   const reveal: PdfReveal = { pdf, page, rects: [] }
   waiting.set(pdf, reveal)
-  openPath(pdf)
+  open(pdf)
   pdfReveals.publish(reveal)
 }
 

@@ -76,6 +76,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'docs-open', group: 'files', label: 'menu.docs', keys: [['Shift', 'Mod', 'D']], where: 'app', menu: 0 },
   { id: 'new-browser-tab', group: 'files', label: 'menu.newBrowserTab', keys: [['Mod', 'T']], where: 'app', menu: 0 },
   { id: 'open-manual', group: 'files', label: 'menu.manual', keys: [['F1']], where: 'app', menu: 0 },
+  // As in Obsidian. Cmd+[ indents in the editor, so it is not taken.
+  { id: 'navigate-back', group: 'files', label: 'nav.back', keys: [['Mod', 'Alt', 'Left']], where: 'app', menu: 0 },
+  { id: 'navigate-forward', group: 'files', label: 'nav.forward', keys: [['Mod', 'Alt', 'Right']], where: 'app', menu: 0 },
 
   // Editing
   { id: 'find', group: 'editing', label: 'shortcuts.find', keys: [['Mod', 'F']], where: 'editor' },
@@ -165,7 +168,7 @@ export function accelerator(id: string, platform: string, digit?: number): strin
   return toAccelerator(mainKeys(id, platform), digit)
 }
 
-const MAC_SYMBOLS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Shift: '⇧', Alt: '⌥', Enter: '↩', Tab: '⇥', Esc: '⎋' }
+const MAC_SYMBOLS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Shift: '⇧', Alt: '⌥', Enter: '↩', Tab: '⇥', Esc: '⎋', Left: '←', Right: '→' }
 
 /**
  * A key combination as the platform writes it: ⇧⌘↩ on a Mac, Ctrl+Shift+Enter

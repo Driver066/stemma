@@ -5,7 +5,9 @@ import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
 import { documentText, editDocument } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { describeError } from '../errors'
-import { diskChanges, notices, openPath } from '../fileOps'
+import { diskChanges, notices } from '../fileOps'
+import { navigate, navigationOrigin } from '../navigation/navigate'
+import type { OpenIn, Origin } from '../navigation/navigate'
 import { t } from '../i18n'
 import { showPdfPage } from '../latex/sync'
 import { refreshFiles, workspaceFiles } from './fileIndex'
@@ -14,15 +16,22 @@ import { vaultConfig } from './obsidianConfig'
 /**
  * Following links: opening the note or file a link names, at the heading
  * or block it names. A wiki link to a note that does not exist yet creates
- * the note, as in Obsidian.
+ * the note, as in Obsidian. As there, a link opens in the tab in front, in
+ * place of its file, unless a new tab is asked for; going back returns.
  */
+
+/** Where a link written in the note at `from` opens. */
+function openInFor(from: string, newTab: boolean): OpenIn {
+  // The scratchpad's draft is beside the tabs, not in one: its links open a tab of their own.
+  return newTab || from === MARKDOWN_DRAFT_PATH ? 'tab' : 'here'
+}
 
 /**
  * Opens `path`, at the place `subpath` names if it is found: a heading or
  * block of a note, a page of a PDF, a function or lines of a code file, or
  * the cell of a notebook.
  */
-async function openAt(path: string, subpath: string | null): Promise<void> {
+async function openAt(path: string, subpath: string | null, openIn: OpenIn, origin: Origin | null): Promise<void> {
   // The scratchpad's Markdown draft is no file: a link to a place in it moves its cursor there.
   if (path === MARKDOWN_DRAFT_PATH) {
     const text = documentText(path)
@@ -37,7 +46,7 @@ async function openAt(path: string, subpath: string | null): Promise<void> {
   }
   const kind = subpath ? previewKind(path) : 'other'
   if (subpath && kind === 'pdf') {
-    showPdfPage(path, pdfPage(subpath))
+    showPdfPage(path, pdfPage(subpath), (pdf) => void navigate(pdf, undefined, openIn, origin))
     return
   }
   if (subpath && (kind === 'note' || kind === 'code' || kind === 'notebook')) {
@@ -45,11 +54,11 @@ async function openAt(path: string, subpath: string | null): Promise<void> {
     if (text === null) text = await window.stemma.fs.read(path).then((file) => file.content, () => null)
     const target = text === null ? null : placeOf(kind, path, text.replace(/\r\n?/g, '\n'), subpath)
     if (target !== null) {
-      openPath(path, target)
+      await navigate(path, target, openIn, origin)
       return
     }
   }
-  openPath(path)
+  await navigate(path, undefined, openIn, origin)
 }
 
 /** Where in a note, code file or notebook `subpath` points, or null. */
@@ -102,8 +111,10 @@ async function createNote(path: string): Promise<string | null> {
   return null
 }
 
-/** Follows `[[target#subpath]]` written in the note at `from`. */
-export async function openWikiLink(target: string, subpath: string | null, from: string): Promise<void> {
+/** Follows `[[target#subpath]]` written in the note at `from`, in a new tab if `newTab`. */
+export async function openWikiLink(target: string, subpath: string | null, from: string, newTab = false): Promise<void> {
+  // Where the link was followed from, before looking up its file takes a moment.
+  const origin = navigationOrigin()
   let path = resolveWikiTarget(target, from, workspaceFiles())
   if (path === null) {
     // The list may lag behind a file that was just made.
@@ -121,11 +132,12 @@ export async function openWikiLink(target: string, subpath: string | null, from:
     }
     await refreshFiles()
   }
-  await openAt(path, subpath)
+  await openAt(path, subpath, openInFor(from, newTab), origin)
 }
 
 /** Follows a Markdown link to a file of the workspace. False if it does not lead to one. */
-export async function openMarkdownLink(address: string, from: string): Promise<boolean> {
+export async function openMarkdownLink(address: string, from: string, newTab = false): Promise<boolean> {
+  const origin = navigationOrigin()
   let path = resolveMarkdownAddress(address, from, workspaceFiles())
   if (path === null) {
     await refreshFiles()
@@ -133,7 +145,7 @@ export async function openMarkdownLink(address: string, from: string): Promise<b
   }
   if (path === null) return false
   const hash = address.indexOf('#')
-  await openAt(path, hash === -1 ? null : decodeURIComponentSafe(address.slice(hash + 1)))
+  await openAt(path, hash === -1 ? null : decodeURIComponentSafe(address.slice(hash + 1)), openInFor(from, newTab), origin)
   return true
 }
 

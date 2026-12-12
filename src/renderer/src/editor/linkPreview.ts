@@ -10,7 +10,7 @@ import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTa
 import { previewRange } from '../../../shared/notePreview'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
-import { fileOpens, openPath } from '../fileOps'
+import { fileOpens } from '../fileOps'
 import { t } from '../i18n'
 import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
@@ -33,6 +33,7 @@ import { isReading, readingField, setReading } from './reading'
 import { documentAt, documentText, registerDocument } from './registry'
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
+import { navigate } from '../navigation/navigate'
 
 /**
  * A preview of what a link leads to, shown in a small floating box while
@@ -258,7 +259,7 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
       // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
       const line = state.doc.lineAt(definition.textFrom).number
-      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => openPath(from, { line })
+      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
       return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {
@@ -297,7 +298,7 @@ class PreviewBox {
     box.setAttribute('role', 'tooltip')
     const title = document.createElement(preview.open ? 'button' : 'div')
     title.className = 'link-preview-title'
-    title.textContent = preview.title
+    fillTitle(title, preview.title)
     if (preview.open) {
       const open = preview.open
       title.addEventListener('click', () => {
@@ -672,6 +673,25 @@ fileOpens.subscribe(() => {
 const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean => (isMac ? event.metaKey : event.ctrlKey)
 
 /** How the editor in a box differs from one in a tab. */
+/**
+ * Writes a box's title: the file's name, then the part the link names. A
+ * long name gives way first, cut short at its end, so that the part stays
+ * in sight; the whole title shows on hover.
+ */
+function fillTitle(element: HTMLElement, title: string): void {
+  element.title = title
+  const cut = title.indexOf(' › ')
+  const name = document.createElement('span')
+  name.className = 'link-preview-name'
+  name.textContent = cut < 0 ? title : title.slice(0, cut)
+  element.append(name)
+  if (cut < 0) return
+  const part = document.createElement('span')
+  part.className = 'link-preview-part'
+  part.textContent = title.slice(cut)
+  element.append(part)
+}
+
 const previewTheme = EditorView.theme({
   '&': { height: 'auto', maxHeight: 'var(--link-preview-height)' },
   '.cm-content': { padding: '8px 0 12px', flexBasis: '100%', maxWidth: 'none' },

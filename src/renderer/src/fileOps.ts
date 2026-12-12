@@ -35,6 +35,30 @@ export interface TabsHandle {
   openBeside(path: string, beside: string): void
   movePath(from: string, to: string): void
   closePath(path: string): void
+  /** The tab in front: its id, the file it shows if any, and what kind of tab it is. */
+  activeTab(): ActiveTab | null
+  /** The id of the tab that shows `path`, or null if no tab does. */
+  tabOf(path: string): string | null
+  /**
+   * Shows `path` in the tab `tabId`, in place of the file it shows, as a
+   * link followed in the same tab does. If another tab shows `path`
+   * already, that tab is brought to the front instead. With `target`, also
+   * goes to that place in the file. Returns the id of the tab that shows
+   * the file now, which is new if the tab was replaced.
+   */
+  showInTab(tabId: string, path: string, target?: RevealTarget): string | null
+}
+
+export interface ActiveTab {
+  id: string
+  path: string | null
+  /** The kind of tab, such as 'editor', 'pdf' or 'browser'. */
+  component: string
+}
+
+/** The tab area, for the modules that change which tab shows what. */
+export function tabsHandle(): TabsHandle | null {
+  return tabs()
 }
 
 let tabs: () => TabsHandle | null = () => null

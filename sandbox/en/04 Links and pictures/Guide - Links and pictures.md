@@ -17,6 +17,17 @@ In live preview, click a link to follow it; in the other modes, Cmd/Ctrl+click.
 > 3. Rename [[Newton's laws]] in the file tree (right-click > Rename), then come back: the links here have followed.
 > 4. With a Chinese input method, `【【` becomes `[[` and `】】` steps out of the link.
 
+## Back and forward
+
+As in Obsidian: a click on a link opens it in **the same tab** (in place of this guide), and Cmd/Ctrl+click opens it in **a new tab**. In a source mode, where a click places the cursor, Cmd/Ctrl+click is the same tab and Cmd+Opt+click (Ctrl+Alt+click) a new tab. A click with the middle mouse button opens a new tab too.
+
+> [!example] Try it
+> 1. Scroll this guide down a little, then click [[Newton's laws#Third law]]: this tab now shows the third law of that note.
+> 2. Press Cmd+Opt+Left (Ctrl+Alt+Left on Windows and Linux), or click the ‹ at the left end of the tab bar: you are back in this guide, with the cursor and the scroll where they were. Cmd+Opt+Right goes forward again.
+> 3. Now Cmd/Ctrl+click [[Momentum]]: it opens in a new tab and this guide stays. Go back from Momentum and this tab comes to the front again.
+> 4. Right-click a link: the menu has Open Link and Open Link in New Tab.
+> 5. Footnotes[^1] count as jumps too: click the number to go to the footnote at the end, then go back.
+
 ## Previews of other files
 
 Links can lead to more than notes. Rest the mouse on the links below (holding Cmd/Ctrl, or with previews on hover) and the preview shows the file itself:
@@ -57,3 +68,5 @@ View > Links opens the links panel in the sidebar:
 - **Unlinked mentions**: notes that write this note's name without linking it.
 
 Open [[Newton's laws]] and look at the links panel: this guide and [[Momentum]] link to it.
+
+[^1]: This is a footnote. Press Cmd+Opt+Left to go back to the text.

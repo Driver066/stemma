@@ -17,6 +17,30 @@
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > Editor if you do not want that.
 
+## Following links, back and forward
+
+As in Obsidian:
+
+| Do | Opens in |
+| --- | --- |
+| Click a link in live preview | The same tab, in place of the note you were reading |
+| Cmd+click a link in live preview | A new tab |
+| Cmd+click a link in a source mode (a plain click places the cursor) | The same tab |
+| Cmd+Opt+click a link in a source mode | A new tab |
+| Click a link with the middle mouse button | A new tab |
+| Right-click a link > Open Link / Open Link in New Tab | The same tab / a new tab |
+
+If the file is open in another tab already, that tab comes to the front instead of a second copy.
+
+You can always go back:
+
+- Cmd+Opt+Left goes back and Cmd+Opt+Right goes forward (Ctrl+Alt+Left / Right on Windows and Linux); so do the ‹ › at the left end of the tab bar and the side buttons of a mouse. The menu has them under View > Back / Forward.
+- Each tab has a history of its own. Going back shows the file you came from where you were in it: the same cursor and the same part of the page.
+- What counts as a jump: following a link (in a preview too), going between a footnote number and its footnote, F12 to a definition in code, and going to a place from the search box, the Outline, Links, Formulas and Functions sidebars or the output panel. Opening a file from the file tree is not a jump.
+- After a jump to another tab (the file was open already, or Cmd+click opened a new tab), going back there brings the first tab to the front again.
+- The history lasts while the app runs; closing a tab drops its history.
+- With a browser tab in front, the same keys go back and forward in the browser.
+
 ## Previews on hover
 
 Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > Editor can show it when the mouse rests there, or never.
