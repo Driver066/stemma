@@ -29,6 +29,21 @@ describe('the variables and assumptions of a problem', () => {
     expect(variable(items, 'v')?.value).toBeUndefined()
   })
 
+  it('works out powers of numbers, but not scientific notation or units', () => {
+    const items = [item('a = 2.5^2'), item('b = (2.5\\,\\mathrm{m})^2'), item('c = 3 \\times 10^{8}'), item('d = 9.8\\,\\mathrm{m\\,s}^{-2}')]
+    expect(variable(items, 'a')?.value).toBe('6.25')
+    expect(variable(items, 'b')?.value).toMatch(/^6\.25/)
+    expect(variable(items, 'c')?.value).toBeUndefined()
+  })
+
+  it('keeps decorations whole', () => {
+    const items = [item('x = \\boxed{2}'), item('\\mathbf{v} = \\mathbf{a} t')]
+    expect(variable(items, 'x')?.definition).toBe('\\boxed{2}')
+    const v = problemContext(items).variables.at(-1)
+    expect(v?.definition).toBe('\\mathbf{a} t')
+    expect(v?.symbol).toBe('\\mathbf{v}')
+  })
+
   it('keeps the last definition, and says when the value comes from an earlier one', () => {
     const items = [item('h = 3\\,\\mathrm{m}'), item('x = 1'), item('x = 4'), item('h = 2y')]
     expect(variable(items, 'x')).toMatchObject({ definition: '4', earlier: 1 })

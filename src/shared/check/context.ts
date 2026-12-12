@@ -101,6 +101,40 @@ function readSide(text: string): Expr | null {
   }
 }
 
+/**
+ * The text of `latex` from `from` to `to`, widened over the decorations
+ * around it that `splitMath` leaves out, as `\boxed{` and `}` of
+ * `\boxed{2}` or `\mathbf{` of `\mathbf{v}`, so that its braces match.
+ */
+export function wholeText(latex: string, from: number, to: number): string {
+  let start = from
+  let end = to
+  for (;;) {
+    let depth = 0
+    for (const char of latex.slice(start, end)) {
+      if (char === '{') depth++
+      else if (char === '}') depth--
+    }
+    if (depth > 0) {
+      // An opening brace without its closing one: take in what follows up to it.
+      const close = latex.indexOf('}', end)
+      if (close === -1) break
+      end = close + 1
+      continue
+    }
+    // Inside a command's argument, as `v` of `\mathbf{v}`: take in the command and the closing brace.
+    const opening = /\\[a-zA-Z]+\s*\{\s*$/.exec(latex.slice(0, start))
+    const closing = /^\s*\}/.exec(latex.slice(end))
+    if (depth === 0 && opening && closing) {
+      start = opening.index
+      end += closing[0].length
+      continue
+    }
+    break
+  }
+  return latex.slice(start, end).trim()
+}
+
 /** The stretch of math a statement covers. */
 function extent(statement: Statement): { from: number; to: number } {
   return { from: statement.sides[0].from, to: statement.sides[statement.sides.length - 1].to }
@@ -125,9 +159,9 @@ function standsAsWritten(expr: Expr): boolean {
       case 'divide':
         return walk(node.left, inPower) && walk(node.right, inPower)
       case 'power':
-        // `10^{8}` of `3 \times 10^{8}` is how the number is written.
-        if (node.base.kind === 'number' && node.base.value === 10) return walk(node.exponent, true)
-        return walk(node.base, inPower) && walk(node.exponent, true)
+        // `10^{8}` of `3 \times 10^{8}` is how the number is written, and `\mathrm{s}^{-2}` a unit; `2.5^2` is worked out.
+        if ((node.base.kind === 'number' && node.base.value === 10) || node.base.kind === 'unit') return walk(node.exponent, true)
+        return false
       default:
         return false
     }
@@ -171,7 +205,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
     for (const statement of splitMath(latex).statements) {
       if (statement.continues || statement.sides.length < 2) continue
       const { relations } = statement
-      const written = (range: { from: number; to: number }): string => latex.slice(range.from, range.to).trim()
+      const written = (range: { from: number; to: number }): string => wholeText(latex, range.from, range.to)
       if (GIVING.has(relations[0])) {
         // `f(x) = …` defines a function, above.
         const symbol = /[(]/.test(statement.sides[0].text) ? null : readSide(statement.sides[0].text)
@@ -179,7 +213,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
         // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
         const joined = relations.findIndex((relation) => !GIVING.has(relation))
         const last = statement.sides[joined === -1 ? statement.sides.length - 1 : joined]
-        const definition = latex.slice(statement.relationRanges[0].to, last.to).trim()
+        const definition = wholeText(latex, statement.relationRanges[0].to, last.to)
         if (definition === '') continue
         const name = symbol.name
         const before = variables.get(name)
