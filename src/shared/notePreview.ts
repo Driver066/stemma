@@ -51,3 +51,23 @@ export function previewRange(note: string, subpath: string | null): PreviewRange
   const next = headings.find((item) => item.line > line && heading !== undefined && item.level <= heading.level)
   return range(line - 1, next ? next.line - 2 : lines.length - 1)
 }
+
+/**
+ * The section of a document under the heading on `line` (counted from 1):
+ * the heading and what follows it, up to the next of `headings` at the same
+ * level or higher. `text` has `\n` line breaks. Null if `line` is past the end.
+ */
+export function sectionRange(text: string, headings: readonly { level: number; line: number }[], line: number): PreviewRange | null {
+  const lines = text.split('\n')
+  if (line < 1 || line > lines.length) return null
+  const offsets: number[] = []
+  for (let index = 0, at = 0; index < lines.length; index++) {
+    offsets.push(at)
+    at += lines[index].length + 1
+  }
+  const heading = headings.find((item) => item.line === line)
+  const next = headings.find((item) => item.line > line && (heading === undefined || item.level <= heading.level))
+  let last = next ? next.line - 2 : lines.length - 1
+  while (last > line - 1 && lines[last].trim() === '') last--
+  return { from: offsets[line - 1], to: offsets[last] + lines[last].length }
+}
