@@ -9,8 +9,9 @@ import type { HeadingPart } from '../../../shared/outline'
 import { macrosVersion } from '../../../shared/mathMacros'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fillStructures } from '../chemistry/structurePictures'
-import { calloutLook, defaultTitle } from '../editor/callouts'
+import { calloutLook, defaultTitle, subscribeCalloutKinds } from '../editor/callouts'
 import { describeError } from '../errors'
+import { createChannel } from '../events'
 import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { getLocale, t, useLocale } from '../i18n'
@@ -211,8 +212,18 @@ function LinePreview({ place, query }: { place: LinkPlace; query: string }) {
 
 /** Rendered contexts, by note, text and highlights: rendering the same place again is quick. */
 const renderedContexts = new Map<string, string>()
-// Pictures and links resolve by the files there are: a file added or removed may change how a context renders.
-fileListChanges.subscribe(() => renderedContexts.clear())
+/**
+ * Contexts render by more than their text: pictures and links by the files
+ * there are (and pictures by their versions), callouts by their kinds. When
+ * any of these changes, rendered contexts are forgotten and shown again.
+ */
+const renderInputs = createChannel<void>()
+const inputsChanged = (): void => {
+  renderedContexts.clear()
+  renderInputs.publish()
+}
+fileListChanges.subscribe(inputsChanged)
+subscribeCalloutKinds(inputsChanged)
 
 function contextHtml(path: string, place: LinkPlace): string {
   // The interface language (callout titles, chemistry words) and the user's math commands are part of how it renders.
@@ -266,13 +277,13 @@ function markQuery(root: HTMLElement, query: string): void {
 /** The lines around a place, rendered as the note reads. */
 function ContextPreview({ path, place, query }: { path: string; place: LinkPlace; query: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  // Rendered again when the user's math commands or the interface language change.
+  // Rendered again when the user's math commands or the interface language change (both are in the cache's key).
   const { mathMacros } = useSettings()
   const locale = useLocale()
-  // And when files are added or removed, or pictures change.
-  const [files, setFiles] = useState(0)
-  useEffect(() => fileListChanges.subscribe(() => setFiles((count) => count + 1)), [])
-  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, locale, files])
+  // And when files, pictures or kinds of callout change.
+  const [inputs, setInputs] = useState(0)
+  useEffect(() => renderInputs.subscribe(() => setInputs((count) => count + 1)), [])
+  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, locale, inputs])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
@@ -280,7 +291,7 @@ function ContextPreview({ path, place, query }: { path: string; place: LinkPlace
     markQuery(element, query)
     void fillStructures(element, fileVersion)
     // A picture, structure or drawing changed on disk is drawn again, though the HTML is the same.
-  }, [html, query, files])
+  }, [html, query, inputs])
   return <div ref={ref} className="links-context link-preview-body" />
 }
 
