@@ -187,7 +187,11 @@ export function DrawingPanel({ params, api }: Props) {
           scene.current = drawing.scene
           mtime.current = file.mtimeMs
           text.current = file.content
-          if (!canvas.current) return
+          if (!canvas.current) {
+            // The board is still loading: it starts with this version.
+            setLoaded(drawing)
+            return
+          }
           const { board, settle } = canvas.current
           // Shown as it is in the file, and not saved again for that.
           settle(drawing.scene)

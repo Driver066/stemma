@@ -1,4 +1,4 @@
-import { isDrawing } from '../../../shared/drawing'
+import { isDrawing, isObsidianDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { createChannel } from '../events'
 import { diskChanges } from '../fileOps'
@@ -80,6 +80,10 @@ diskChanges.subscribe((paths) => {
     for (const path of pictures) {
       if (path === '') epoch++
       else versions.set(path, (versions.get(path) ?? 0) + 1)
+    }
+    // Obsidian's drawings show pictures of the vault, which are drawn into their pictures.
+    if (pictures.some((path) => isImage(path))) {
+      for (const file of files) if (isObsidianDrawing(file)) versions.set(file, (versions.get(file) ?? 0) + 1)
     }
     fileListChanges.publish()
   }

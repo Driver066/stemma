@@ -60,6 +60,9 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
   const last = useRef<string | null>(null)
   /** The scene put on the board, at the start or through the handle, which is no change. */
   const expected = useRef<DrawingScene>(initial)
+  const board = useRef<ExcalidrawImperativeAPI | null>(null)
+  // Until the board is there, a newer scene to start with replaces the one given first.
+  if (board.current === null) expected.current = initial
   const changed = useRef(onChange)
   changed.current = onChange
 
@@ -89,12 +92,13 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
         }}
         theme={dark ? 'dark' : 'light'}
         langCode={locale === 'zh-CN' ? 'zh-CN' : 'en'}
-        excalidrawAPI={(api) =>
+        excalidrawAPI={(api) => {
+          board.current = api
           onReady?.(api, (scene) => {
             expected.current = scene
             last.current = null
           })
-        }
+        }}
         onChange={(elements, appState, files) => {
           const key = changeKey(module, elements, files, appState)
           if (last.current === null) {

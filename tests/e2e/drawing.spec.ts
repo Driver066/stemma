@@ -285,3 +285,21 @@ test('puts the vault pictures of an Obsidian drawing into the PDF', async () => 
   const count = await exportAndCount('hw2.md', 'hw2.pdf', (r, g, b) => r > 180 && g < 90 && b < 90)
   await expect.poll(count, { timeout: 10_000 }).toBeGreaterThan(500)
 })
+
+test('draws an Obsidian drawing again when a vault picture in it changes', async () => {
+  const square = (colour: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${colour}"/></svg>`
+  await fs.writeFile(path.join(workspace, 'tile.svg'), square('#e03131'))
+  const image = { ...rectangle('pic', 40), type: 'image', width: 100, height: 100, fileId: 'f00d', status: 'saved', scale: [1, 1] }
+  const text = ['# Excalidraw Data', '', '## Text Elements', '## Embedded Files', 'f00d: [[tile.svg]]', '', '%%', '## Drawing', '```json', drawing(image), '```', '%%', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'Tile.excalidraw.md'), text)
+  await fs.writeFile(path.join(workspace, 'tiles.md'), '![[Tile.excalidraw]]\n\nthe last line\n')
+  await treeItem('tiles.md').click()
+  const note = editor('tiles.md')
+  await note.getByText('the last line').click()
+  const picture = note.locator('.cm-embed-drawing img')
+  await expect(picture).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
+  const before = await picture.getAttribute('src')
+
+  await fs.writeFile(path.join(workspace, 'tile.svg'), square('#1971c2'))
+  await expect.poll(() => picture.getAttribute('src'), { timeout: 15_000 }).not.toBe(before)
+})
