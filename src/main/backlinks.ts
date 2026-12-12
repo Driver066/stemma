@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { outgoingLinks, unlinkedMentions } from '../shared/backlinks'
-import type { BacklinkResult, LinkPlace } from '../shared/backlinks'
+import { outgoingSpans, placesOf, unlinkedMentions } from '../shared/backlinks'
+import type { BacklinkResult, Span } from '../shared/backlinks'
 import { isNote } from '../shared/links'
 import { baseName, splitExtension } from '../shared/paths'
 import { SEARCH_LIMITS } from './search'
@@ -17,7 +17,8 @@ interface Entry {
   mtimeMs: number
   size: number
   text: string
-  links: Map<string, LinkPlace[]>
+  /** Where its links are, by the files they lead to. */
+  links: Map<string, Span[]>
   /** The file list the links were resolved against. */
   files: readonly string[]
 }
@@ -47,7 +48,7 @@ export class BacklinkIndex {
     if (known && known.mtimeMs === stat.mtimeMs && known.size === stat.size) {
       // Links resolve by the files there are; a file added or removed may change where they lead.
       if (known.files !== files) {
-        known.links = outgoingLinks(known.text, note, files)
+        known.links = outgoingSpans(known.text, note, files)
         known.files = files
       }
       return known
@@ -58,7 +59,7 @@ export class BacklinkIndex {
     } catch {
       return null
     }
-    const fresh: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, text, links: outgoingLinks(text, note, files), files }
+    const fresh: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, text, links: outgoingSpans(text, note, files), files }
     this.entries.set(note, fresh)
     return fresh
   }
@@ -88,10 +89,12 @@ export class BacklinkIndex {
       entries.forEach((entry, index) => {
         const note = batch[index]
         if (!entry || note === target) return
-        const places = entry.links.get(target)
-        if (places) {
-          for (const place of places) if (result.linked.length < MAX_PLACES) result.linked.push({ path: note, ...place })
-        } else if (isNote(target) && result.unlinked.length < MAX_PLACES) {
+        const spans = entry.links.get(target)
+        if (spans && result.linked.length < MAX_PLACES) {
+          for (const place of placesOf(entry.text, spans)) if (result.linked.length < MAX_PLACES) result.linked.push({ path: note, ...place })
+        }
+        // A note that links to it may also name it elsewhere without a link, as Obsidian lists too.
+        if (isNote(target) && result.unlinked.length < MAX_PLACES) {
           for (const place of unlinkedMentions(entry.text, name).slice(0, MAX_PLACES - result.unlinked.length)) {
             result.unlinked.push({ path: note, ...place })
           }

@@ -69,4 +69,14 @@ View > Links opens the links panel in the left sidebar:
 
 Open [[Newton's laws]] and look at the links panel: this guide and [[Momentum]] link to it.
 
+Each place in the links panel reads as the note does: math typeset, and the link to the note in front marked in blue.
+
+> [!example] Try it
+> 1. With Newton's laws open as above, look at the place from [[Momentum]] under Linked mentions: the formula $\vec{p} = m\vec{v}$ on that line is typeset, and the link shows as its text, "Newton's second law", marked in blue.
+> 2. Click the quote button at the top right, Show more context: each place shows its whole paragraph, and the one from [[Momentum]] comes with the display formula below it. Click it again for single lines.
+> 3. Type `a block` in the search box at the top of the panel: under Linked mentions only the link from [[Momentum]] to a block stays, the words found marked in orange. Esc clears it.
+> 4. Click the arrow left of a note's name to fold it; the double arrow at the top right folds or unfolds them all.
+> 5. [[Momentum]] is under Unlinked mentions too: it links to Newton's laws, yet its last line names them without a link.
+> 6. Click any place to open that note with the link selected.
+
 [^1]: This is a footnote. Press Cmd+Opt+Left to go back to the text.
