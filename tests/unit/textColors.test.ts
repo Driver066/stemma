@@ -144,6 +144,11 @@ describe('giving text a color', () => {
     expect(color('⟦one\ntwo [docs](https://exa⟧mple.com)', 'red')).toBe(`[${red}one</span>\n${red}two</span>] [docs](https://example.com)`)
   })
 
+  it('leaves span tags in a code span with backticks in it alone', () => {
+    const code = 'Use ``a`<span style="color: red">x</span>`` here'
+    expect(color(`⟦${code}⟧`, 'none')).toBe(`[${code}]`)
+  })
+
   it('keeps nested list and quote marks outside the span', () => {
     expect(color('⟦- > quoted⟧', 'red')).toBe(`- > ${red}[quoted]</span>`)
     expect(color('⟦> - item\n- > quoted⟧', 'red')).toBe(`> - [${red}item</span>\n- > ${red}quoted</span>]`)
