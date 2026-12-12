@@ -31,7 +31,7 @@ import { notePath } from './notePath'
 import { footnoteField, goToDefinition } from './obsidianMarkup'
 import { showOnly } from './previewEditor'
 import { isReading, readingField, setReading } from './reading'
-import { documentAt, documentText, registerDocument } from './registry'
+import { documentAt, documentText, isRegistered, registerDocument, subscribeStatus } from './registry'
 import type { OpenDocument } from './registry'
 import { DocumentSaver } from './saver'
 
@@ -404,7 +404,16 @@ class PreviewBox {
     if (source) {
       // The note is open in a tab or another preview: changes there show here.
       const stop = source.follow?.((changes, before, after) => applyChange(editor, changes, before, after))
-      this.finish = () => stop?.()
+      // Once that editor is gone, as when its tab closes or another folder opens, edits here
+      // would reach nothing, so the box goes too.
+      const unwatch = subscribeStatus(() => {
+        const level = levelOfBox(this)
+        if (!isRegistered(source) && level !== -1) void closeFrom(level)
+      })
+      this.finish = () => {
+        stop?.()
+        unwatch()
+      }
       return true
     }
 

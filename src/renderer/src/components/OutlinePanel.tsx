@@ -197,7 +197,9 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
     else if (choice === 'link') {
       // With the folder when another note has the same name, as links made elsewhere are.
       const target = wikiTargetFor(path, workspaceFiles())
-      void navigator.clipboard.writeText(`[[${target}#${heading.markup.replace(/\s+\^[\w-]+$/, '')}]]`)
+      // A heading with a block id is reached by the id, which links resolve exactly.
+      const id = /\s\^([\w-]+)$/.exec(heading.markup)?.[1]
+      void navigator.clipboard.writeText(`[[${target}#${id ? `^${id}` : heading.markup.trim()}]]`)
     }
   }
 

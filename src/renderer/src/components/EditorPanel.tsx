@@ -622,6 +622,16 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         }
         const unregister = registerDocument(openDocument)
         if (first) updateStatus(openDocument, { saveState: first.saver.currentState })
+        // A view that starts where another is shows that cursor and selection from the start.
+        {
+          const { from, to, head } = view.state.selection.main
+          const line = view.state.doc.lineAt(head)
+          updateStatus(openDocument, {
+            line: line.number,
+            column: head - line.from + 1,
+            selection: from === to ? '' : view.state.sliceDoc(from, Math.min(to, from + 500_000))
+          })
+        }
         // The editor followed may close, or another may become the one to follow.
         const stopWatching = subscribeStatus(() => {
           if (disposed || !openDocument.follower) return
