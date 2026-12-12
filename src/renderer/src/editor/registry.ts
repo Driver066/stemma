@@ -252,6 +252,20 @@ export async function flushAllDocuments(): Promise<string[]> {
   return [...own, ...others.flat()]
 }
 
+/**
+ * Saves what the tab of `path` has: the document's text, or the marks of a
+ * PDF. Resolves to whether all of it is on disk now.
+ */
+export async function saveFile(path: string): Promise<boolean> {
+  const document = find(path)
+  if (document) {
+    await document.saver.flush()
+    return !document.saver.isDirty
+  }
+  const others = await Promise.all([...otherSavers].map((saver) => saver().catch(() => [path])))
+  return !others.flat().includes(path)
+}
+
 /** Like `flushAllDocuments`, for the documents at or inside `path`. */
 export function flushDocumentsUnder(path: string): Promise<string[]> {
   return flush(under(path))

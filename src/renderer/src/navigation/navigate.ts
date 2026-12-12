@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import { documentAt, flushDocument, hasUnsavedChanges } from '../editor/registry'
+import { documentAt, saveFile } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { createChannel } from '../events'
 import { fileOpens, tabsHandle } from '../fileOps'
@@ -52,12 +52,11 @@ export function navigationOrigin(): Origin | null {
  * Whether the tab showing `path` may give it up for another file: it has
  * nothing left to save, once what it has is saved. A note with a save
  * conflict or a failed save keeps its tab, so that its edits and the
- * buttons to deal with them stay.
+ * buttons to deal with them stay; so does a PDF whose marks could not be
+ * saved.
  */
-async function canLeave(path: string): Promise<boolean> {
-  if (!hasUnsavedChanges(path)) return true
-  await flushDocument(path)
-  return !hasUnsavedChanges(path)
+function canLeave(path: string): Promise<boolean> {
+  return saveFile(path)
 }
 
 /**
@@ -110,8 +109,17 @@ async function stillThere(place: Place): Promise<boolean> {
   return mtime !== null
 }
 
+/** The step under way, if any: the next one waits for it, so that each starts from where the last one ended. */
+let stepping: Promise<unknown> = Promise.resolve()
+
 /** Goes back, or forward, in the tab in front. False if there is nowhere to go. */
-export async function step(direction: 'back' | 'forward'): Promise<boolean> {
+export function step(direction: 'back' | 'forward'): Promise<boolean> {
+  const next = stepping.then(() => stepNow(direction))
+  stepping = next.catch(() => undefined)
+  return next
+}
+
+async function stepNow(direction: 'back' | 'forward'): Promise<boolean> {
   const tabs = tabsHandle()
   const tab = tabs?.activeTab()
   if (!tabs || !tab) return false
