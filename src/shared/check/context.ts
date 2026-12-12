@@ -258,8 +258,9 @@ export function problemContext(items: readonly MathItem[], options: { significan
       const { relations } = statement
       const written = (range: { from: number; to: number }): string => oneLine(wholeText(latex, range.from, range.to))
       if (GIVING.has(relations[0])) {
-        // `f(x) = …` defines a function, above.
-        const symbol = /[(]/.test(statement.sides[0].text) ? null : readSide(statement.sides[0].text)
+        // `f(x) = …`, a name with brackets after it, defines a function, above; `(x) = 2` gives x a value.
+        const left = statement.sides[0].text.replace(/\\(?:left|right)(?![a-zA-Z])/g, '')
+        const symbol = /[A-Za-z0-9}]\s*\(/.test(left) ? null : readSide(statement.sides[0].text)
         if (symbol?.kind !== 'symbol') continue
         // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
         const joined = relations.findIndex((relation) => !GIVING.has(relation))

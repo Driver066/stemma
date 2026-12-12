@@ -62,6 +62,9 @@ describe('the variables and assumptions of a problem', () => {
   it('keeps the last definition, and says when the value comes from an earlier one', () => {
     const items = [item('h = 3\\,\\mathrm{m}'), item('x = 1'), item('x = 4'), item('h = 2y')]
     expect(variable(items, 'x')).toMatchObject({ definition: '4', earlier: 1 })
+    const grouped = [item('x = 1'), item('(x) = 2')]
+    expect(problemContext(grouped).variables).toMatchObject([{ name: 'x', definition: '2', earlier: 1 }])
+    expect(problemContext(grouped).variables[0].valueFrom).toBeUndefined()
     expect(variable(items, 'h')).toMatchObject({ definition: '2y', earlier: 1, value: '3\\,\\mathrm{m}', valueFrom: items[0].from })
     expect(problemContext(items).variables.map((entry) => entry.symbol)).toEqual(['x', 'h'])
   })
