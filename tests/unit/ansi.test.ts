@@ -22,6 +22,9 @@ describe('terminal text', () => {
     // Colors written with ':' subparameters, with or without a color space.
     expect(ansiRuns('\u001b[1m\u001b[38:2::255:0:0mred')[0].style).toEqual({ bold: true, fg: 'rgb(255, 0, 0)' })
     expect(ansiRuns('\u001b[48:2:0:128:0mx')[0].style).toEqual({ bg: 'rgb(0, 128, 0)' })
+    // An underline color is not drawn, and its numbers are not read as other codes.
+    expect(ansiRuns('\u001b[1;31m\u001b[58;2;0;255;0mx')[0].style).toEqual({ bold: true, fg: 1 })
+    expect(ansiRuns('\u001b[58;5;32;4mx')[0].style).toEqual({ underline: true })
     expect(ansiRuns('\u001b[38:5:9;4:3mx')[0].style).toEqual({ fg: 9, underline: true })
     expect(ansiRuns('\u001b[1;31m\u001b[0;38:2::0:0:255;1mx')[0].style).toEqual({ fg: 'rgb(0, 0, 255)', bold: true })
     expect(ansiRuns('\u001b[3;4;9mx\u001b[23;24;29my')).toEqual([

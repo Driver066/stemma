@@ -112,10 +112,11 @@ function applyCodes(style: AnsiStyle, codes: number[]): AnsiStyle {
     else if (code >= 40 && code <= 47) next.bg = code - 40
     else if (code >= 100 && code <= 107) next.bg = code - 100 + 8
     else if (code === 49) delete next.bg
-    else if (code === 38 || code === 48) {
+    else if (code === 38 || code === 48 || code === 58) {
+      // 58 is the underline's color, which is not drawn; its numbers are still taken.
       const [color, used] = extendedColor(codes, i + 1)
       i += used
-      if (color !== undefined) next[code === 38 ? 'fg' : 'bg'] = color
+      if (color !== undefined && code !== 58) next[code === 38 ? 'fg' : 'bg'] = color
     }
   }
   return next
