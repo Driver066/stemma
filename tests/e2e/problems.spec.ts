@@ -98,6 +98,10 @@ test('lists every open file, the one in front first', async () => {
   // A file's problems fold away.
   await files.nth(0).locator('.problems-file-name').click()
   await expect(files.nth(0).locator('.problem-item')).toHaveCount(0)
+  // The file in front alone has no header to unfold it by: it is never folded there.
+  await problems().getByRole('radio', { name: 'This file' }).click()
+  await expect(items()).toHaveCount(3)
+  await problems().getByRole('radio', { name: 'Open files' }).click()
 
   // Choosing a problem of another file opens it there.
   await files.nth(1).locator('.problem-item').click()

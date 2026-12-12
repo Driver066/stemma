@@ -93,7 +93,11 @@ export function problemReporter(document: OpenDocument): Extension {
         emit()
       }
       update(update: ViewUpdate): void {
-        if (update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(setDiagnosticsEffect)))) {
+        // New marks, or checks taken away or added, as when a note is renamed to plain text.
+        const changed = update.transactions.some(
+          (transaction) => transaction.reconfigured || transaction.effects.some((effect) => effect.is(setDiagnosticsEffect))
+        )
+        if (changed) {
           // Read once the update is over: a plugin may not read others' state while it runs.
           clearTimeout(this.timer)
           this.timer = setTimeout(() => this.report(), 0)

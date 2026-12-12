@@ -160,7 +160,8 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
         </div>
       ) : (
         groups.map((group) => {
-          const open = !closed.has(group.path)
+          // Only the list of every open file has headers to fold a file by.
+          const open = scope === 'current' || !closed.has(group.path)
           const groupCount = countProblems(group.problems)
           return (
             <div key={group.path} className="problems-file" data-path={group.path}>
