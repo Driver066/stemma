@@ -33,6 +33,15 @@ export interface TabsHandle {
    * front. A file that is open already is brought to the front of its group.
    */
   openBeside(path: string, beside: string): void
+  /**
+   * Opens another view of a file that is open in a tab, in a split to the
+   * right of it (of the tab `from`, if given), where the same file can be
+   * read and edited at another place. With `reuse`, a view of the file in
+   * another split is brought to the front instead, if there is one. With
+   * `target`, the view goes to that place; else it starts where the tab is.
+   * A file that is not open, or not text, just opens.
+   */
+  openView(path: string, options?: { target?: RevealTarget; reuse?: boolean; from?: string }): void
   movePath(from: string, to: string): void
   closePath(path: string): void
 }
@@ -47,6 +56,12 @@ export function bindTabs(getTabs: () => TabsHandle | null): void {
 export function openPathBeside(path: string, beside: string): void {
   fileOpens.publish(path)
   tabs()?.openBeside(path, beside)
+}
+
+/** Opens another view of a file; see `TabsHandle.openView`. */
+export function openPathInView(path: string, options?: { target?: RevealTarget; reuse?: boolean; from?: string }): void {
+  fileOpens.publish(path)
+  tabs()?.openView(path, options)
 }
 
 /** Opens a file in a tab; see `TabsHandle.openFile`. */

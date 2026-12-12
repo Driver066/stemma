@@ -35,6 +35,18 @@ export interface OpenDocument {
   follow?(listener: ChangeListener): () => void
   /** Makes a change that another editor of the same text made; see `applyChange`. */
   mirror?(changes: ChangeSet, before: Text, after: Text): void
+  /** The tab it is in, for the editor of a tab. */
+  panelId?: string
+  /**
+   * True while it is a second view of a file that another tab has open:
+   * it follows that tab's editor, which saves the file. Such an editor is
+   * only reached for editing and showing places, never for saving.
+   */
+  follower?: boolean
+  /** True once its tab is closing: it saves what is left, while another view of the file takes over. */
+  closing?: boolean
+  /** Where its cursor and scroll position are, for a new view of the file to start at the same place. */
+  snapshot?(): unknown
 }
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
@@ -62,37 +74,118 @@ const documents = new Map<OpenDocument, DocumentStatus>()
 const listeners = new Set<() => void>()
 /** Places to show in documents that are still being opened, by path. */
 const pendingReveals = new Map<string, RevealTarget>()
+/** Places to show in the editors of tabs that are still being opened, by tab. */
+const pendingPanelReveals = new Map<string, RevealTarget>()
+/** When each editor last had the focus, to tell which view of a file the user works in. */
+const focused = new Map<OpenDocument, number>()
+let focusClock = 0
 
 function emit(): void {
   for (const listener of listeners) listener()
 }
 
-/** The open document at `path`, if there is one. */
+/**
+ * The editor that saves the document at `path`, if it is open: of two
+ * views of a file, the one the other follows.
+ */
 export function documentAt(path: string): OpenDocument | undefined {
-  return find(path)
+  return owner(path)
 }
 
-function find(path: string): OpenDocument | undefined {
+function owner(path: string): OpenDocument | undefined {
   for (const document of documents.keys()) {
-    if (document.path === path) return document
+    if (document.path === path && !document.follower && !document.closing) return document
   }
   return undefined
 }
 
+/**
+ * The editor of the document at `path` to edit and show places in: of two
+ * views of a file, the one that had the focus last.
+ */
+function find(path: string): OpenDocument | undefined {
+  let best: OpenDocument | undefined
+  let bestTime = -1
+  for (const document of documents.keys()) {
+    if (document.path !== path || document.closing) continue
+    const time = focused.get(document) ?? -1
+    // Without focus yet, the one that saves comes first.
+    if (best === undefined || time > bestTime || (time === bestTime && best.follower && !document.follower)) {
+      best = document
+      bestTime = time
+    }
+  }
+  return best
+}
+
+/** The editor of the document at `path` that had the focus last, of every view of it. */
+export function focusedEditorAt(path: string): OpenDocument | undefined {
+  return find(path)
+}
+
+/** The editors that save the documents at or inside `path`. */
 function under(path: string): OpenDocument[] {
-  return [...documents.keys()].filter((document) => isSameOrInside(document.path, path))
+  return [...documents.keys()].filter((document) => !document.follower && isSameOrInside(document.path, path))
+}
+
+/** The editors of the document at `path`, every view of it, with the closing ones. */
+export function editorsAt(path: string): OpenDocument[] {
+  return [...documents.keys()].filter((document) => document.path === path)
+}
+
+/** The editor in the tab `panelId`, if it is open. */
+export function documentInPanel(panelId: string): OpenDocument | undefined {
+  for (const document of documents.keys()) {
+    if (document.panelId === panelId) return document
+  }
+  return undefined
+}
+
+/** Tells the registry that `document` has the focus, so that commands reach that view of its file. */
+export function noteFocus(document: OpenDocument): void {
+  if (!documents.has(document)) return
+  const latest = Math.max(-1, ...editorsAt(document.path).map((other) => focused.get(other) ?? -1))
+  if (focused.get(document) === latest && latest !== -1) return
+  focused.set(document, ++focusClock)
+  emit()
+}
+
+/** For each new tab that is a view opened beside another, that other tab, to start at the same place. */
+const startingViews = new Map<string, string>()
+
+/** Has the editor of the new tab `panelId` start where the editor of the tab `fromPanelId` is. */
+export function setStartingView(panelId: string, fromPanelId: string): void {
+  startingViews.set(panelId, fromPanelId)
+}
+
+/** The tab whose place the new tab `panelId` starts at, once; see `setStartingView`. */
+export function takeStartingView(panelId: string): string | undefined {
+  const from = startingViews.get(panelId)
+  startingViews.delete(panelId)
+  return from
+}
+
+/** Whether `document` is registered and its tab not closing. */
+export function isRegistered(document: OpenDocument): boolean {
+  return documents.has(document) && !document.closing
+}
+
+/** Tells the other views of a file that `document`'s tab is closing, or that it now saves the file. */
+export function documentChanged(): void {
+  emit()
 }
 
 export function registerDocument(document: OpenDocument): () => void {
   documents.set(document, { saveState: document.saver.currentState, line: 1, column: 1 })
   emit()
-  const target = pendingReveals.get(document.path)
-  if (target) {
-    pendingReveals.delete(document.path)
-    document.reveal(target)
-  }
+  const own = document.panelId === undefined ? undefined : pendingPanelReveals.get(document.panelId)
+  const target = own ?? pendingReveals.get(document.path)
+  if (own && document.panelId !== undefined) pendingPanelReveals.delete(document.panelId)
+  else if (target) pendingReveals.delete(document.path)
+  if (target) document.reveal(target)
   return () => {
     documents.delete(document)
+    focused.delete(document)
     emit()
   }
 }
@@ -110,6 +203,13 @@ export function updateStatus(document: OpenDocument, change: Partial<DocumentSta
     return
   }
   documents.set(document, next)
+  // The views that follow a file show whether it is saved as the one that saves it does.
+  if (change.saveState !== undefined && !document.follower) {
+    for (const other of editorsAt(document.path)) {
+      const status = documents.get(other)
+      if (other.follower && status) documents.set(other, { ...status, saveState: change.saveState })
+    }
+  }
   emit()
 }
 
@@ -119,7 +219,10 @@ export function subscribeStatus(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** The status of the document at `path`, or undefined if it is not open. */
+/**
+ * The status of the document at `path`, or undefined if it is not open: of
+ * two views of it, the one that had the focus last.
+ */
 export function statusOf(path: string | null): DocumentStatus | undefined {
   const document = path === null ? undefined : find(path)
   return document && documents.get(document)
@@ -133,6 +236,13 @@ export function revealInDocument(path: string, target: RevealTarget): void {
   const document = find(path)
   if (document) document.reveal(target)
   else pendingReveals.set(path, target)
+}
+
+/** Like `revealInDocument`, in the editor of the tab `panelId`. */
+export function revealInPanel(panelId: string, target: RevealTarget): void {
+  const document = documentInPanel(panelId)
+  if (document) document.reveal(target)
+  else pendingPanelReveals.set(panelId, target)
 }
 
 /** What running the document at `path` would run; see `OpenDocument.runRequest`. */
@@ -194,11 +304,11 @@ export function setDocumentText(path: string, text: string): boolean {
 
 /** Whether the document at `path` has changes that are not on disk. */
 export function hasUnsavedChanges(path: string): boolean {
-  return find(path)?.saver.isDirty ?? false
+  return owner(path)?.saver.isDirty ?? false
 }
 
 export function flushDocument(path: string): Promise<void> {
-  return find(path)?.saver.flush() ?? Promise.resolve()
+  return owner(path)?.saver.flush() ?? Promise.resolve()
 }
 
 async function flush(targets: OpenDocument[]): Promise<string[]> {
@@ -227,7 +337,7 @@ export function addSaver(saver: () => Promise<string[]>): () => void {
  */
 export async function flushAllDocuments(): Promise<string[]> {
   const [own, others] = await Promise.all([
-    flush([...documents.keys()]),
+    flush([...documents.keys()].filter((document) => !document.follower)),
     Promise.all([...otherSavers].map((saver) => saver().catch(() => [] as string[])))
   ])
   return [...own, ...others.flat()]
@@ -268,6 +378,8 @@ export function moveDocuments(from: string, to: string): void {
 export function syncDocuments(changedPaths: string[]): void {
   const everything = changedPaths.includes('')
   for (const document of documents.keys()) {
+    // A view that follows another takes the change from it.
+    if (document.follower) continue
     // A change reported for a folder can stand for the files inside it.
     if (everything || changedPaths.some((changed) => isSameOrInside(document.path, changed))) {
       document.syncWithDisk()

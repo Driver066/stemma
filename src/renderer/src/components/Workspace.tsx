@@ -1,9 +1,10 @@
 import { DockviewReact, themeDark, themeLight } from 'dockview-react'
-import type { DockviewApi, DockviewReadyEvent } from 'dockview-react'
+import type { DockviewApi, DockviewReadyEvent, IDockviewPanel } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode } from '../editor/modes'
-import { revealInDocument } from '../editor/registry'
+import { documentInPanel, focusedEditorAt, revealInDocument, revealInPanel, setStartingView } from '../editor/registry'
+import type { RevealTarget } from '../editor/registry'
 import type { TabsHandle } from '../fileOps'
 import { useDarkTheme } from '../theme'
 import { t, useLocale } from '../i18n'
@@ -97,18 +98,40 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     return panel ? pathOf(panel) : null
   }, [])
 
+  /**
+   * The tab to bring to the front for `path`, of the tabs that show it: the
+   * active one, else the one whose editor had the focus last.
+   */
+  const panelFor = useCallback((path: string): IDockviewPanel | undefined => {
+    const api = apiRef.current
+    if (!api) return undefined
+    const active = api.activePanel
+    if (active && pathOf(active) === path) return active
+    const focusedId = focusedEditorAt(path)?.panelId
+    const focused = focusedId === undefined ? undefined : api.getPanel(focusedId)
+    if (focused && pathOf(focused) === path) return focused
+    return api.panels.find((panel) => pathOf(panel) === path)
+  }, [])
+
+  /** Shows `target` in the tab `panel` of `path`, or in the file's editor if the tab has none of its own. */
+  const revealIn = (panel: IDockviewPanel, path: string, target: RevealTarget): void => {
+    if (documentInPanel(panel.id)) revealInPanel(panel.id, target)
+    else revealInDocument(path, target)
+  }
+
   useImperativeHandle(
     ref,
     () => ({
       openFile(path, target, awayFrom) {
         const api = apiRef.current
         if (!api) return
-        if (target) revealInDocument(path, target)
-        const existing = api.panels.find((panel) => pathOf(panel) === path)
+        const existing = panelFor(path)
         if (existing) {
           existing.api.setActive()
+          if (target) revealIn(existing, path, target)
           return
         }
+        if (target) revealInDocument(path, target)
         const away = awayFrom === undefined ? undefined : api.panels.find((panel) => pathOf(panel) === awayFrom)
         const other = away && api.groups.find((group) => group !== away.group)
         api.addPanel({
@@ -144,6 +167,35 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           params: { path },
           position: reference ? { referenceGroup: reference.group, direction: 'right' } : undefined,
           inactive: true
+        })
+      },
+      openView(path, { target, reuse = false, from } = {}) {
+        const api = apiRef.current
+        if (!api) return
+        const given = from === undefined ? undefined : api.getPanel(from)
+        const reference = given && pathOf(given) === path ? given : panelFor(path)
+        // Only text has a second view: an editor follows another editor.
+        if (!reference || (viewerFor(path) ?? 'editor') !== 'editor') {
+          this.openFile(path, target, undefined)
+          return
+        }
+        if (reuse) {
+          const other = api.panels.find((panel) => pathOf(panel) === path && panel.group !== reference.group)
+          if (other) {
+            other.api.setActive()
+            if (target) revealIn(other, path, target)
+            return
+          }
+        }
+        const id = crypto.randomUUID()
+        if (target) revealInPanel(id, target)
+        else setStartingView(id, reference.id)
+        api.addPanel({
+          id,
+          component: 'editor',
+          title: baseName(path),
+          params: { path },
+          position: { referenceGroup: reference.group, direction: 'right' }
         })
       },
       activeFile,
@@ -206,7 +258,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         }
       }
     }),
-    [activeFile, onActiveFileChange]
+    [activeFile, onActiveFileChange, panelFor]
   )
 
   const onReady = (event: DockviewReadyEvent): void => {

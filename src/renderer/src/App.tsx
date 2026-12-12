@@ -517,6 +517,11 @@ export function App() {
         case 'toggle-sidebar':
           setSidebarVisible((visible) => !visible)
           break
+        case 'open-view': {
+          const path = workspaceRef.current?.activeFile()
+          if (path) workspaceRef.current?.openView(path, { from: activeTabRef.current ?? undefined })
+          break
+        }
         case 'settings':
           workspaceRef.current?.openSettings()
           break
@@ -810,6 +815,7 @@ export function App() {
                   active={sidebarView === 'outline'}
                   activePath={activePath}
                   onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}
+                  onOpenBeside={(path, target) => workspaceRef.current?.openView(path, { target, reuse: true })}
                 />
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'links'}>

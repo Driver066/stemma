@@ -63,6 +63,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     menu: 0
   },
   { id: 'toggle-drafts', group: 'files', label: 'menu.toggleDrafts', keys: [['Alt', 'Mod', '\\']], where: 'app', menu: 0 },
+  { id: 'open-view', group: 'files', label: 'menu.openView', keys: [['Alt', 'Mod', 'S']], where: 'app', menu: 0 },
   {
     id: 'draft-tab',
     group: 'files',
