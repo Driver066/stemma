@@ -137,97 +137,102 @@ const MAX_COLUMN = 1000
  * start of its line are left out.
  */
 export function ansiRuns(text: string): AnsiRun[] {
-  // Each line is the characters on it and the style each was written in.
   const styles: AnsiStyle[] = [{}]
   const known = new Map<string, number>([[styleKey({}), 0]])
   let style = 0
-  const lines: { chars: string[]; styles: number[] }[] = [{ chars: [], styles: [] }]
-  let line = lines[0]
-  let column = 0
-
-  const write = (char: string): void => {
-    if (column < line.chars.length) {
-      line.chars[column] = char
-      line.styles[column] = style
-    } else {
-      line.chars.push(char)
-      line.styles.push(style)
-    }
-    column++
-  }
-
-  let i = 0
-  while (i < text.length) {
-    const char = text[i]
-    if (char === '\u001b') {
-      SEQUENCE.lastIndex = i
-      const match = SEQUENCE.exec(text)
-      if (!match) {
-        i++
-        continue
-      }
-      i = SEQUENCE.lastIndex
-      const [, parameters, intermediates, final] = match
-      if (final === 'm' && !intermediates && !parameters?.startsWith('?')) {
-        const next = applySgr(styles[style], parameters ?? '')
-        const key = styleKey(next)
-        let id = known.get(key)
-        if (id === undefined) {
-          id = styles.push(next) - 1
-          known.set(key, id)
-        }
-        style = id
-      } else if (final === 'K') {
-        // Erase in line: to its end (0), to the cursor (1) or all of it (2).
-        const mode = Number(parameters || 0)
-        if (mode === 0) {
-          line.chars.length = Math.min(line.chars.length, column)
-          line.styles.length = line.chars.length
-        } else if (mode === 2) {
-          // The cursor stays where it is, after the blanks.
-          line.chars = new Array<string>(column).fill(' ')
-          line.styles = new Array<number>(column).fill(0)
-        } else if (mode === 1) {
-          for (let c = 0; c <= Math.min(column, line.chars.length - 1); c++) {
-            line.chars[c] = ' '
-            line.styles[c] = 0
-          }
-        }
-      } else if (final === 'G') {
-        column = Math.min(MAX_COLUMN, Math.max(0, (Number(parameters) || 1) - 1))
-        while (line.chars.length < column) {
-          line.chars.push(' ')
-          line.styles.push(0)
-        }
-      }
-      continue
-    }
-    if (char === '\n') {
-      line = { chars: [], styles: [] }
-      lines.push(line)
-      column = 0
-    } else if (char === '\r') {
-      if (text[i + 1] !== '\n') column = 0
-    } else if (char === '\b') {
-      column = Math.max(0, column - 1)
-    } else if (char !== '\u0007') {
-      write(char)
-    }
-    i++
-  }
-
   const runs: AnsiRun[] = []
   const add = (piece: string, id: number): void => {
+    if (piece === '') return
     const last = runs[runs.length - 1]
     if (last && last.style === styles[id]) last.text += piece
     else runs.push({ text: piece, style: styles[id] })
   }
-  lines.forEach((each, index) => {
-    for (let c = 0; c < each.chars.length; c++) add(each.chars[c], each.styles[c])
-    if (index < lines.length - 1) {
-      const last = runs[runs.length - 1]
-      if (last) last.text += '\n'
-      else runs.push({ text: '\n', style: styles[0] })
+
+  const lines = text.split('\n')
+  lines.forEach((source, index) => {
+    if (index > 0) add('\n', style)
+    // A line with nothing a terminal acts on is shown as it is, in one piece.
+    if (!/[\u001b\r\b\u0007]/.test(source)) {
+      add(source, style)
+      return
+    }
+    // Otherwise each character on the line is kept with the style it was written in.
+    let chars: string[] = []
+    let ids: number[] = []
+    let column = 0
+    const write = (char: string): void => {
+      if (column < chars.length) {
+        chars[column] = char
+        ids[column] = style
+      } else {
+        chars.push(char)
+        ids.push(style)
+      }
+      column++
+    }
+    let i = 0
+    while (i < source.length) {
+      const char = source[i]
+      if (char === '\u001b') {
+        SEQUENCE.lastIndex = i
+        const match = SEQUENCE.exec(source)
+        if (!match) {
+          i++
+          continue
+        }
+        i = SEQUENCE.lastIndex
+        const [, parameters, intermediates, final] = match
+        if (final === 'm' && !intermediates && !parameters?.startsWith('?')) {
+          const next = applySgr(styles[style], parameters ?? '')
+          const key = styleKey(next)
+          let id = known.get(key)
+          if (id === undefined) {
+            id = styles.push(next) - 1
+            known.set(key, id)
+          }
+          style = id
+        } else if (final === 'K') {
+          // Erase in line: from the cursor to its end (0), from its start
+          // through the cursor (1), or all of it (2); the cursor stays.
+          const mode = Number(parameters || 0)
+          if (mode === 0) {
+            chars.length = Math.min(chars.length, column)
+            ids.length = chars.length
+          } else if (mode === 2) {
+            chars = new Array<string>(column).fill(' ')
+            ids = new Array<number>(column).fill(0)
+          } else if (mode === 1) {
+            for (let c = 0; c <= Math.min(column, chars.length - 1); c++) {
+              chars[c] = ' '
+              ids[c] = 0
+            }
+          }
+        } else if (final === 'G') {
+          column = Math.min(MAX_COLUMN, Math.max(0, (Number(parameters) || 1) - 1))
+          while (chars.length < column) {
+            chars.push(' ')
+            ids.push(0)
+          }
+        }
+        continue
+      }
+      if (char === '\r') {
+        // Back to the start of the line, unless it ends the line (\r\n).
+        if (i < source.length - 1) column = 0
+      } else if (char === '\b') {
+        column = Math.max(0, column - 1)
+      } else if (char !== '\u0007') {
+        write(char)
+      }
+      i++
+    }
+    // Runs of one style, joined at once rather than a character at a time.
+    let from = 0
+    for (let c = 1; c <= chars.length; c++) {
+      if (c === chars.length || ids[c] !== ids[from]) {
+        add(chars.slice(from, c).join(''), ids[from])
+        from = c
+      }
     }
   })
   return runs

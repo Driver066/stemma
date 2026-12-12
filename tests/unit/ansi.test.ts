@@ -65,6 +65,15 @@ describe('terminal text', () => {
     expect(ansiPlain('\u001b[999999999Gx').length).toBeLessThanOrEqual(1001)
   })
 
+  it('reads long plain output quickly', () => {
+    const line = 'step 12345: loss = 0.0123456789, accuracy = 0.987654321\n'
+    const text = line.repeat(100_000)
+    const start = performance.now()
+    expect(ansiPlain(text)).toBe(text)
+    expect(ansiRuns(text)).toHaveLength(1)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('reads many distinct colors quickly', () => {
     let text = ''
     for (let i = 0; i < 20000; i++) text += `\u001b[38;2;${i % 256};${(i >> 8) % 256};7m#`
