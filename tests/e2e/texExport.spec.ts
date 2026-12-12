@@ -112,8 +112,13 @@ test('exports plots as pictures beside the LaTeX, or as TikZ', async () => {
   const profiles = DEFAULT_TEX_PROFILES.map((profile) => ({ ...profile, plots: 'tikz' as const }))
   await page.evaluate((texExportProfiles) => window.stemma.settings.update({ texExportProfiles }), profiles)
   await expect.poll(async () => ((await storedSettings()).texExportProfiles as { plots?: string }[] | undefined)?.[0]?.plots).toBe('tikz')
-  await menuCommand('export-tex')
-  await expect.poll(() => fs.readFile(path.join(workspace, 'notes', 'fall.tex'), 'utf8')).toContain('\\begin{tikzpicture}')
+  // The window hears of the new settings a moment after they are stored: an export before then still makes pictures.
+  await expect
+    .poll(async () => {
+      await menuCommand('export-tex')
+      return fs.readFile(path.join(workspace, 'notes', 'fall.tex'), 'utf8')
+    })
+    .toContain('\\begin{tikzpicture}')
 })
 
 test('replaces the plot pictures of an earlier export', async () => {
