@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction } from 'lucide-react'
+import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Variable } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
@@ -35,6 +35,7 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   constants: { label: 'constants.title', Icon: Atom },
   chemistry: { label: 'chem.title', Icon: FlaskConical },
   functions: { label: 'functions.title', Icon: SquareFunction },
+  variables: { label: 'variables.title', Icon: Variable },
   problems: { label: 'problems.title', Icon: CircleAlert, Badge: ProblemsBadge }
 }
 

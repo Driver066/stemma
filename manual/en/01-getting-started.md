@@ -25,7 +25,7 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 | Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the left sidebar switch, the right sidebar switch and the settings button |
 | Left sidebar | The tabs for finding your way: Files, Outline and Links. Cmd/Ctrl+\\ shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
-| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry and Functions, and [Problems](08-checking.md#the-problems-panel), which gathers what the checks find; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
+| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry, Functions, and Variables and Assumptions, and [Problems](08-checking.md#the-problems-panel), which gathers what the checks find; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, whether the file is saved and Manual; on the right, the errors and warnings in the file (only when there are any; click to open the problems panel), the word count, the cursor's place and the kind of file |
 
@@ -33,7 +33,7 @@ Click the kind of file at the right of the status bar (such as Python or Markdow
 
 ## Arranging the sidebar tabs
 
-Each icon at the top of a sidebar is a tab. View lists every tab with keys of its own (Files, Outline, Links, Formulas, Constants, Chemistry, Functions and Problems are Ctrl+Cmd+1–8, on Windows and Linux Ctrl+Shift+1–8): wherever the tab is, its keys show that sidebar with the tab in front.
+Each icon at the top of a sidebar is a tab. View lists every tab with keys of its own (Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems are Ctrl+Cmd+1–9, on Windows and Linux Ctrl+Shift+1–9): wherever the tab is, its keys show that sidebar with the tab in front.
 
 - **Reorder:** drag a tab's icon along its row; a blue line shows where it will go.
 - **Move to the other side:** drag the tab onto the other sidebar's row of icons, or right-click it and choose Move to Right Sidebar or Move to Left Sidebar.

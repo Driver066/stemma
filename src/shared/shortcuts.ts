@@ -56,9 +56,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
     id: 'sidebar-panel',
     group: 'files',
     label: 'shortcuts.sidebarPanels',
-    keys: [['Ctrl', 'Shift', '1–8']],
+    keys: [['Ctrl', 'Shift', '1–9']],
     // Shift and a digit make another character on a Mac, which its menus would not match.
-    mac: [['Ctrl', 'Mod', '1–8']],
+    mac: [['Ctrl', 'Mod', '1–9']],
     where: 'app',
     menu: 0
   },

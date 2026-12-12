@@ -529,6 +529,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             view.focus()
           },
           text: () => view.state.doc.toString(),
+          state: () => view.state,
           setText: (text) => replaceText(view, text),
           follow: (listener) => followers.add(listener),
           mirror: (changes, before, after) => applyChange(view, changes, before, after),

@@ -47,6 +47,7 @@ A step that numbers cannot be put into is skipped: one with derivatives Stemma c
 - `:=` marks a definition, shown as ≔, and is not checked. An `x = …` that looks like a definition gets a faint hint; Make definition turns it into `:=`.
 - After a range such as $x > 0$ or $0 < \theta < \pi/2$, only values in the range are tried.
 - A number given as approximate, as $g \approx 9.8$, is used too; steps that use it only need to hold as closely as it is written.
+- Which values and conditions are in play at the cursor: see the [Variables and assumptions](07-formulas.md#variables-and-assumptions) page of the right sidebar.
 
 ## Units
 
@@ -70,7 +71,7 @@ Marked are:
 
 ## The problems panel
 
-The Problems tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) lists together what the checks find:
+The Problems tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the checks find:
 
 - the steps and units marked by the step check and the unit check;
 - chemical equations that do not balance;

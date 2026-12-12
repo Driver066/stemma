@@ -1160,6 +1160,7 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-constants', 'menu.showConstants'],
   ['show-chemistry', 'menu.showChemistry'],
   ['show-functions', 'menu.showFunctions'],
+  ['show-variables', 'menu.showVariables'],
   ['show-problems', 'menu.showProblems']
 ]
 

@@ -20,6 +20,7 @@ describe('the default arrangement of the side bars', () => {
       'constants',
       'chemistry',
       'functions',
+      'variables',
       'problems',
       'draft-plot',
       'draft-calculator',
@@ -64,13 +65,14 @@ describe('reading an arrangement', () => {
       'constants',
       'chemistry',
       'functions',
+      'variables',
       'problems'
     ])
     expect(layout.hidden).toEqual(['links'])
   })
 
   it('puts a new resource after the other resources, not among the drafts', () => {
-    // As saved before the problems panel was there.
+    // As saved before the variables and problems panels were there.
     const layout = normalizePanelLayout({
       left: ['files', 'outline', 'links'],
       right: ['formulas', 'constants', 'chemistry', 'functions', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'],

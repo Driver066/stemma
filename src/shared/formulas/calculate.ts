@@ -7,6 +7,7 @@ import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
 import { splitMath } from '../check/structure'
+import { expandMacros } from '../mathMacros'
 import { formatSignificant, formatUncertain, leastFigures, significanceOf, withFigures } from './significance'
 import type { Significance } from './significance'
 
@@ -179,6 +180,12 @@ export interface Known {
   writtenAs?: Map<string, WrittenUnit[]>
   /** The values written exactly, with whole numbers and no symbols, as `\frac{1}{3}` or `\sqrt{2}`: as written. */
   exact?: Map<string, Expr>
+  /**
+   * Where each value was given: the piece of the math, by its index, and
+   * which of the symbol's definitions in it, counted from 1, as the second
+   * of `x = 1, \quad x = 2`. The last that could be worked out.
+   */
+  sources?: Map<string, { index: number; occurrence: number }>
 }
 
 /** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
@@ -291,7 +298,8 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
     // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
   }
   const given: { name: string; sides: Expr[] }[] = []
-  for (const statement of splitMath(latex).statements) {
+  // With the user's own commands written out, as `x \defeq 2` for `x = 2`, as the reading of each side does.
+  for (const statement of splitMath(expandMacros(latex)).statements) {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
@@ -302,7 +310,9 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
       .map((side) => readSide(side.text))
       .filter((side): side is Expr => side !== null)
       .reverse()
-    if (sides.length > 0) given.push({ name: symbol.name, sides })
+    // Kept even with no side that can be read, as `x = \lim_{t \to 0} t`, so that definitions are counted as the
+    // variables panel counts them (see sources).
+    given.push({ name: symbol.name, sides })
   }
   return given
 }
@@ -326,7 +336,8 @@ export function quantitiesIn(math: readonly string[]): Known {
   const exact = new Map<string, Expr>()
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
-  for (const whole of math) {
+  const sources = new Map<string, { index: number; occurrence: number }>()
+  for (const [index, whole] of math.entries()) {
     const declaration = declarationIn(whole)
     if (declaration) {
       const unit = readSide(declaration.unit)
@@ -345,7 +356,10 @@ export function quantitiesIn(math: readonly string[]): Known {
     // A value with its uncertainty, as `m = 2.50 \pm 0.02\,\mathrm{g}`.
     const split = splitUncertainty(whole)
     const latex = split ? split.value : whole
+    const occurrences = new Map<string, number>()
     for (const { name, sides } of givenIn(latex)) {
+      const occurrence = (occurrences.get(name) ?? 0) + 1
+      occurrences.set(name, occurrence)
       for (const side of sides) {
         let value: number
         try {
@@ -379,6 +393,7 @@ export function quantitiesIn(math: readonly string[]): Known {
         }
         significance.set(name, counted)
         values.set(name, value)
+        sources.set(name, { index, occurrence })
         if (exactInput(side) && !alone) exact.set(name, side)
         else exact.delete(name)
         // Worked out from values with an uncertainty, a value has one too.
@@ -391,7 +406,7 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
     }
   }
-  return { values, units, significance, uncertainty, writtenAs, exact }
+  return { values, units, significance, uncertainty, writtenAs, exact, sources }
 }
 
 /** The size of an uncertainty as written, `0.02\,\mathrm{g}`, in SI units; 0 when it cannot be read. */
