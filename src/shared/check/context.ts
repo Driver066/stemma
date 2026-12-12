@@ -1,4 +1,4 @@
-import { quantitiesIn, resultLatex } from '../formulas/calculate'
+import { quantitiesIn, resultLatex, splitUncertainty } from '../formulas/calculate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { complexAt, definedFunctions, matrixNames, positiveSymbol } from '../symbolic'
@@ -135,6 +135,27 @@ export function wholeText(latex: string, from: number, to: number): string {
   return latex.slice(start, end).trim()
 }
 
+/**
+ * Math as one line, as the panel shows it: the line breaks `\\\\` and
+ * alignment marks `&` of an aligned block are left out, but not those of a
+ * matrix or another environment inside it.
+ */
+export function oneLine(latex: string): string {
+  let out = ''
+  let depth = 0
+  const token = /\\begin\s*\{[^{}]*\}|\\end\s*\{[^{}]*\}|\\\\(?:\s*\[[^\]]*\])?|\\.|&|[^\\&]+/gs
+  for (const [part] of latex.matchAll(token)) {
+    if (part.startsWith('\\begin')) depth++
+    else if (part.startsWith('\\end')) depth = Math.max(0, depth - 1)
+    else if (depth === 0 && (part === '&' || part.startsWith('\\\\'))) {
+      out += ' '
+      continue
+    }
+    out += part
+  }
+  return out.replace(/\s+/g, ' ').trim()
+}
+
 /** The stretch of math a statement covers. */
 function extent(statement: Statement): { from: number; to: number } {
   return { from: statement.sides[0].from, to: statement.sides[statement.sides.length - 1].to }
@@ -205,7 +226,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
     for (const statement of splitMath(latex).statements) {
       if (statement.continues || statement.sides.length < 2) continue
       const { relations } = statement
-      const written = (range: { from: number; to: number }): string => wholeText(latex, range.from, range.to)
+      const written = (range: { from: number; to: number }): string => oneLine(wholeText(latex, range.from, range.to))
       if (GIVING.has(relations[0])) {
         // `f(x) = …` defines a function, above.
         const symbol = /[(]/.test(statement.sides[0].text) ? null : readSide(statement.sides[0].text)
@@ -213,7 +234,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
         // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
         const joined = relations.findIndex((relation) => !GIVING.has(relation))
         const last = statement.sides[joined === -1 ? statement.sides.length - 1 : joined]
-        const definition = wholeText(latex, statement.relationRanges[0].to, last.to)
+        const definition = oneLine(wholeText(latex, statement.relationRanges[0].to, last.to))
         if (definition === '') continue
         const name = symbol.name
         const before = variables.get(name)
@@ -274,9 +295,11 @@ export function problemContext(items: readonly MathItem[], options: { significan
       continue
     }
     if (exact?.has(entry.name)) continue
-    const last = readSide(entry.definition.split(/=|\\approx/).at(-1) ?? '')
-    if (last && standsAsWritten(last) && !uncertainty?.has(entry.name)) continue
-    if (uncertainty?.has(entry.name) && /\\pm/.test(entry.definition)) continue
+    // A value written with its uncertainty, as `2.50 \pm 0.02\,\mathrm{m}`, stands as written if its value does.
+    const split = splitUncertainty(`x = ${entry.definition}`)
+    const nominal = split ? split.value.slice(split.value.indexOf('=') + 1) : entry.definition
+    const last = readSide(nominal.split(/=|\\approx/).at(-1) ?? '')
+    if (last && standsAsWritten(last)) continue
     entry.value = shown
   }
 

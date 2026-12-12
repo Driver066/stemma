@@ -36,6 +36,18 @@ describe('the variables and assumptions of a problem', () => {
     expect(variable(items, 'c')?.value).toBeUndefined()
   })
 
+  it('shows an aligned chain on one line, keeping matrices whole', () => {
+    const items = [item('\\begin{aligned} v &= a t \\\\ &= 6 \\end{aligned}'), item('A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}')]
+    expect(variable(items, 'v')?.definition).toBe('a t = 6')
+    expect(variable(items, 'A')?.definition).toBe('\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}')
+  })
+
+  it('works out a value written with an uncertainty when its value needs working out', () => {
+    const items = [item('t = 3'), item('x = 2 t \\pm 0.1'), item('L = 2.50 \\pm 0.02\\,\\mathrm{m}')]
+    expect(variable(items, 'x')?.value).toMatch(/^6/)
+    expect(variable(items, 'L')?.value).toBeUndefined()
+  })
+
   it('keeps decorations whole', () => {
     const items = [item('x = \\boxed{2}'), item('\\mathbf{v} = \\mathbf{a} t')]
     expect(variable(items, 'x')?.definition).toBe('\\boxed{2}')
