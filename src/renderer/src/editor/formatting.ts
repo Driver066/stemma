@@ -1054,6 +1054,21 @@ function toggleCenter(state: EditorState): TransactionSpec {
         }
       }
     }
+    // Tags before a list item's marker go round the whole item, so that
+    // what comes in it after a blank line stays in it.
+    for (let number = first.number; number <= last.number; number++) {
+      const line = doc.line(number)
+      const at = line.from + (QUOTE_LEAD.exec(line.text)?.[0].length ?? 0)
+      if (!/^(?:[-*+]|\d+[.)])(?:[ \t]|$)/.test(doc.sliceString(at, line.to))) continue
+      for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
+        if (node.name !== 'ListItem' || node.from !== at) continue
+        if (node.to > last.to) {
+          last = doc.lineAt(node.to)
+          grown = true
+        }
+        break
+      }
+    }
   }
   // Front matter has to stay at the very start of the note.
   const front = frontMatter

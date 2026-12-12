@@ -226,6 +226,12 @@ describe('centered blocks in the editor', () => {
     expect(center(editor('[- first\n\n  > quoted]')).doc.toString()).toBe('<div align="center">\n\n- first\n\n  > quoted\n\n</div>')
   })
 
+  it('takes in the rest of a list item when centering its first paragraph', () => {
+    expect(center(editor('- fi[]rst\n\n  > quoted\n\nAfter')).doc.toString()).toBe(
+      '<div align="center">\n\n- first\n\n  > quoted\n\n</div>\n\nAfter'
+    )
+  })
+
   it('centers a list with a nested item as one block', () => {
     expect(center(editor('[- a\n  - b]')).doc.toString()).toBe('<div align="center">\n\n- a\n  - b\n\n</div>')
   })
