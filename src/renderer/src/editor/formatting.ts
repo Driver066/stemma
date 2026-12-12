@@ -754,7 +754,7 @@ function cutCrossingSpans(text: string, start: number, end: number): { text: str
 function lineEndMarks(text: string): number {
   const blockId = /(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/.exec(text)?.[0].length ?? 0
   if (blockId) return blockId + lineEndMarks(text.slice(0, text.length - blockId))
-  if (/^[ \t]*(?:>[ \t]?)*#{1,6}[ \t]/.test(text)) {
+  if (/^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*#{1,6}[ \t]/.test(text)) {
     const closing = /[ \t]+#+[ \t]*$/.exec(text)?.[0].length ?? 0
     if (closing) return closing
   }
@@ -1119,7 +1119,13 @@ function toggleCenter(state: EditorState): TransactionSpec {
     }
     // A callout's header stays first in its quote: the run ends before it,
     // and the callout's body starts one of its own.
+    // (A callout nested in the run's own list item goes in whole with it.)
     if (calloutHeader(text)) {
+      if (run && !parted && nestedDeeper(run.first, number)) {
+        run.last = number
+        afterBlank = false
+        continue
+      }
       parted = true
       afterBlank = false
       continue

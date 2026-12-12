@@ -206,9 +206,9 @@ describe('centered blocks in the editor', () => {
     expect(centerPairs(state)).toHaveLength(2)
   })
 
-  it('keeps the header of a callout after other text first in its quote', () => {
+  it('keeps the header of a callout after other text first in its quote, centering the callout whole', () => {
     expect(center(editor('⟦Intro\n\n> [!note] Title\n> Body⟧')).doc.toString()).toBe(
-      '<div align="center">\n\nIntro\n\n</div>\n\n> [!note] Title\n> <div align="center">\n>\n> Body\n>\n> </div>'
+      '<div align="center">\n\nIntro\n\n> [!note] Title\n> Body\n\n</div>'
     )
   })
 
@@ -229,6 +229,12 @@ describe('centered blocks in the editor', () => {
   it('takes in the rest of a list item when centering its first paragraph', () => {
     expect(center(editor('- fi[]rst\n\n  > quoted\n\nAfter')).doc.toString()).toBe(
       '<div align="center">\n\n- first\n\n  > quoted\n\n</div>\n\nAfter'
+    )
+  })
+
+  it('takes in a callout nested in the list item whole', () => {
+    expect(center(editor('⟦- first\n\n  > [!note] Title\n  > Body⟧')).doc.toString()).toBe(
+      '<div align="center">\n\n- first\n\n  > [!note] Title\n  > Body\n\n</div>'
     )
   })
 

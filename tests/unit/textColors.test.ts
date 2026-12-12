@@ -151,6 +151,10 @@ describe('giving text a color', () => {
     expect(color(`⟦${code}⟧`, 'none')).toBe(`[${code}]`)
   })
 
+  it('keeps the closing marks of a heading in a list item outside the span', () => {
+    expect(color('⟦- # Heading #⟧', 'red')).toBe(`- # ${red}[Heading]</span> #`)
+  })
+
   it('keeps nested list and quote marks outside the span', () => {
     expect(color('⟦- > quoted⟧', 'red')).toBe(`- > ${red}[quoted]</span>`)
     expect(color('⟦> - item\n- > quoted⟧', 'red')).toBe(`> - [${red}item</span>\n- > ${red}quoted</span>]`)
