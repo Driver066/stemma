@@ -984,11 +984,22 @@ function toggleCenter(state: EditorState): TransactionSpec {
   const calloutHeader = (text: string): boolean => /^\[![^\]]+\]/.test(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0))
   const partOfParagraph = (text: string): boolean =>
     !isBlankLine(text) && !calloutHeader(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
-  if (calloutHeader(first.text) && first.number < last.number) first = doc.line(first.number + 1)
-  else if (calloutHeader(first.text) && first.number < doc.lines && partOfParagraph(doc.line(first.number + 1).text)) {
-    first = last = doc.line(first.number + 1)
-  }
   const quoteDepth = (text: string): number => (QUOTE_LEAD.exec(text)?.[0].match(/>/g) ?? []).length
+  if (calloutHeader(first.text)) {
+    // The body starts at the first line in the callout with text, past
+    // any blank `>` lines; a callout with no body stays as it is.
+    const depth = quoteDepth(first.text)
+    let number = first.number + 1
+    while (number <= doc.lines && quoteDepth(doc.line(number).text) >= depth && isBlankLine(doc.line(number).text)) number++
+    const body = number <= doc.lines && quoteDepth(doc.line(number).text) >= depth && partOfParagraph(doc.line(number).text)
+    if (first.number === last.number) {
+      if (!body) return { userEvent: 'input.format' }
+      first = last = doc.line(number)
+    } else {
+      if (number > last.number) return { userEvent: 'input.format' }
+      first = doc.line(number)
+    }
+  }
   const joins = (line: string, neighbour: string): boolean =>
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
   // A plain line right under a quoted one, without `>`, still belongs to

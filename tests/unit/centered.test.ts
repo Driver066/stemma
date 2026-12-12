@@ -163,6 +163,14 @@ describe('centered blocks in the editor', () => {
     )
   })
 
+  it('keeps a callout header first when its body comes after a blank line', () => {
+    expect(center(editor('> [!note] Ti⟦⟧tle\n>\n> Body')).doc.toString()).toBe(
+      '> [!note] Title\n>\n> <div align="center">\n>\n> Body\n>\n> </div>'
+    )
+    expect(center(editor('> [!note] Ti⟦⟧tle\n\nAfter')).doc.toString()).toBe('> [!note] Title\n\nAfter')
+    expect(center(editor('> [!note] Ti⟦⟧tle')).doc.toString()).toBe('> [!note] Title')
+  })
+
   it('centers the whole code block from a blank line in it', () => {
     expect(center(editor('```py\nx = 1\n[]\nprint(x)\n```')).doc.toString()).toBe(
       '<div align="center">\n\n```py\nx = 1\n\nprint(x)\n```\n\n</div>'
