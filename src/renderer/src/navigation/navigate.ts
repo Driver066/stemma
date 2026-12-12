@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import { documentAt, saveFile } from '../editor/registry'
+import { documentAt, documentInPanel, saveFile } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { createChannel } from '../events'
 import { fileOpens, tabsHandle } from '../fileOps'
@@ -13,9 +13,10 @@ import type { Place } from './history'
  * history of its own. A link followed in the same tab replaces the file the
  * tab shows; going back shows the file before it again, at the same place.
  *
- * Only one tab shows a given file. A jump to a file that another tab shows
- * brings that tab to the front, and that tab remembers where the jump came
- * from: going back from it brings the first tab to the front again.
+ * A jump to a file that another tab shows brings that tab to the front, and
+ * that tab remembers where the jump came from: going back from it brings
+ * the first tab to the front again. Of two views of one file, the one in
+ * front or else the one used last is that tab.
  */
 
 export const navigationHistory = new NavigationHistory()
@@ -26,8 +27,10 @@ export type OpenIn = 'here' | 'tab'
 /** A step back or forward asked of a browser tab, which keeps its own history. */
 export const browserSteps = createChannel<{ tabId: string; direction: 'back' | 'forward' }>()
 
-function placeIn(path: string): Place {
-  const at = documentAt(path)?.place?.()
+/** Where the tab `tabId` is in `path`: a second view of a file has a place of its own. */
+function placeIn(path: string, tabId?: string): Place {
+  const own = tabId === undefined ? undefined : documentInPanel(tabId)
+  const at = (own ?? documentAt(path))?.place?.()
   return at ? { path, at } : { path }
 }
 
@@ -45,7 +48,7 @@ export interface Origin {
 export function navigationOrigin(): Origin | null {
   const tab = tabsHandle()?.activeTab()
   if (!tab || tab.path === null) return null
-  return { tabId: tab.id, place: placeIn(tab.path) }
+  return { tabId: tab.id, place: placeIn(tab.path, tab.id) }
 }
 
 /**
@@ -99,7 +102,7 @@ export function rememberJump(view: EditorView): void {
   if (!tab || tab.path === null) return
   const panel = view.dom.closest<HTMLElement>('.editor-panel')
   if (!panel || panel.dataset.path !== tab.path) return
-  navigationHistory.visit(tab.id, placeIn(tab.path))
+  navigationHistory.visit(tab.id, placeIn(tab.path, tab.id))
 }
 
 /** Whether a place's file is still there. The list of files may leave some out, so the disk has the last word. */
@@ -127,7 +130,7 @@ async function stepNow(direction: 'back' | 'forward'): Promise<boolean> {
     browserSteps.publish({ tabId: tab.id, direction })
     return true
   }
-  const leaving = tab.path === null ? null : placeIn(tab.path)
+  const leaving = tab.path === null ? null : placeIn(tab.path, tab.id)
   let place: Place | null
   // A file that was deleted since is skipped.
   do place = navigationHistory.take(tab.id, direction)
