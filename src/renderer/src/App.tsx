@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
-import { isNote } from '../../shared/links'
+import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
@@ -118,9 +118,9 @@ function describeResult(result: MathResult): string | null {
 }
 
 
-/** Each panel on the right keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+/** Each panel on the right keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
+const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 const DEFAULT_VIEW_WIDTH = 340
 
 /** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
@@ -135,7 +135,7 @@ function rightWidthOf(panel: PanelId | null): [string, number] {
  * and returns false if it cannot be.
  */
 async function prepareExport(path: string | null): Promise<boolean> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('export.onlyNotes'))
     return false
   }
@@ -583,7 +583,7 @@ export function App() {
         }
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
-          if (!path || !isNote(path)) break
+          if (!path || !isTextNote(path)) break
           let selected = ''
           editDocument(path, (state) => {
             selected = state.selection.ranges

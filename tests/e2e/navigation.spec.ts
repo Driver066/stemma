@@ -141,3 +141,20 @@ test('a note that cannot be saved keeps its tab, and the link opens a new one', 
   await page.locator('.editor-panel[data-path="Index.md"] .editor-banner button').last().click()
   await expect(page.locator('.editor-panel[data-path="Index.md"]')).toHaveAttribute('data-save-state', 'saved')
 })
+
+test('a link to a cell of a notebook opens it in the same tab at that cell', async () => {
+  const cell = (id: string, source: string) => ({ cell_type: 'code', id, metadata: {}, source: [source], outputs: [], execution_count: null })
+  const notebook = {
+    cells: [cell('one', 'a = 1'), cell('two', 'b = 2'), cell('three', 'c = 3')],
+    metadata: {},
+    nbformat: 4,
+    nbformat_minor: 5
+  }
+  await write('calc.ipynb', JSON.stringify(notebook))
+  await write('Index.md', 'See [[calc.ipynb#cell=2]].\n')
+  await open('Index.md')
+  await editor('Index.md').locator('.cm-wikilink').click()
+  await expect(tabs()).toHaveCount(1)
+  await expect(tabs()).toHaveText('calc.ipynb')
+  await expect(page.locator('.nb-cell[data-cell="two"]')).toHaveAttribute('data-selected', 'true')
+})

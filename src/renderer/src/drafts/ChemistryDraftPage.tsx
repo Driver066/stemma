@@ -1,7 +1,7 @@
 import type { Ketcher } from 'ketcher-core'
 import { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { joinElectrons, splitElectrons } from '../../../shared/chemistry/electrons'
-import { isNote } from '../../../shared/links'
+import { isTextNote } from '../../../shared/drawing'
 import { ElectronToolbar } from '../chemistry/ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from '../chemistry/electronLayer'
 import type { HotkeyLayer } from '../chemistry/hotkeyLayer'
@@ -208,7 +208,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   }
 
   const ketcherEditor = useMemo(() => <KetcherEditor onInit={onInit} />, [])
-  const canInsert = activePath !== null && isNote(activePath)
+  const canInsert = activePath !== null && isTextNote(activePath)
 
   return (
     <div className="draft-chemistry">

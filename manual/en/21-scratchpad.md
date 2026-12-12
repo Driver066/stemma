@@ -1,11 +1,11 @@
 # Scratchpad
 
-The scratchpad is the drafts: tabs of the right sidebar for what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
+The scratchpad is the drafts: tabs of the right sidebar for what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, a sketch, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
 ## Opening it
 
 - Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar, then click a draft's tab (the ones after the thin line). Draft tabs can be dragged to the left sidebar too; see [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
-- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown (Windows and Linux: Ctrl+Alt+Shift+1–5). Pressing the key of the tab in front hides its sidebar.
+- Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown, 6 drawing board (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides its sidebar.
 - Drag the right sidebar's left edge to make it wider; double-click the edge for the usual width. Each tab keeps its own width.
 
 ## Drafts stay
@@ -30,6 +30,7 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 | Structure | A Ketcher file (`.ket`), with its lone pairs and arrows |
 | Code | A notebook (`.ipynb`), or for a program a `.py`, `.cpp` or `.c` file |
 | Markdown | A note (`.md`) |
+| Drawing board | A drawing (`.excalidraw`) |
 
 The draft stays after it is saved; clear it when you are done.
 
@@ -58,3 +59,7 @@ A note of its own beside the one you are writing, edited as notes are: math, sni
 - **Work things out**: [Work Out Result](07-formulas.md#work-out-result) (Cmd/Ctrl+Shift+E), [symbolic math](09-symbolic.md) and Plot Math act on the draft while it has the focus, with the values given earlier in the draft, so a rough calculation does not clutter the note. Its right-click menu has them too, and [step checking](08-checking.md) marks wrong steps as in a note.
 - "Insert into note" puts the selection, or the whole draft if nothing is selected, into the note in front at the cursor.
 - Links in the draft are read as if it were a note at the top of the open folder.
+
+## Drawing board
+
+An Excalidraw board, as in a [drawing](22-drawing.md)'s tab, for a sketch that needs no file. "Insert into note" saves it as an `.excalidraw` file in the attachment folder of the note in front and embeds it at the cursor.

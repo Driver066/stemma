@@ -24,7 +24,8 @@ describe('the default arrangement of the side bars', () => {
       'draft-calculator',
       'draft-chemistry',
       'draft-code',
-      'draft-markdown'
+      'draft-markdown',
+      'draft-drawing'
     ])
     expect(DEFAULT_PANEL_LAYOUT.hidden).toEqual([])
     expect([...DEFAULT_PANEL_LAYOUT.left, ...DEFAULT_PANEL_LAYOUT.right].sort()).toEqual([...ALL_PANELS].sort())
@@ -59,7 +60,8 @@ describe('reading an arrangement', () => {
       'draft-plot',
       'draft-calculator',
       'draft-chemistry',
-      'draft-markdown'
+      'draft-markdown',
+      'draft-drawing'
     ])
     expect(layout.hidden).toEqual(['links'])
   })

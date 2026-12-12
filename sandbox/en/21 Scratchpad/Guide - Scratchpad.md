@@ -1,8 +1,8 @@
-The drafts are the tabs after the thin line in the right sidebar, for what you use once and throw away: a plot, the calculator, a structure, code, Markdown. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
+The drafts are the tabs after the thin line in the right sidebar, for what you use once and throw away: a plot, the calculator, a structure, code, Markdown, a drawing. Drafts belong to no folder, so what you write there stays after this sandbox is deleted.
 
 > [!example] Opening it and switching tabs
 > 1. Click the button at the top right, left of the settings button, or press Cmd+Opt+\\ (Windows and Linux: Ctrl+Alt+\\): the right sidebar comes out; click one of the draft tabs after the thin line.
-> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–5 (Windows and Linux: Ctrl+Alt+Shift+1–5). Pressing the key of the tab in front hides the right sidebar.
+> 2. The icons at its top switch tabs. Each tab has its own key: Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides the right sidebar.
 > 3. Drag its left edge to widen it, and double-click the edge for the usual width. Each tab keeps its own width.
 
 > [!example] Plot draft

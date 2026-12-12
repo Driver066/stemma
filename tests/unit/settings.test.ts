@@ -26,7 +26,7 @@ describe('normalizeSettings', () => {
       updateLinks: false,
       searchExclude: 'Attachments\n*.png',
       formatBar: false,
-      panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown'], hidden: ['links'] },
+      panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'], hidden: ['links'] },
       linkPreview: 'hover',
       matchColor: '#ffcc00',
       mathSnippets: false,

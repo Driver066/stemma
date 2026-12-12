@@ -21,7 +21,8 @@ test('keeps the panels that find the way on the left and the resources and draft
     'draft-calculator',
     'draft-chemistry',
     'draft-code',
-    'draft-markdown'
+    'draft-markdown',
+    'draft-drawing'
   ])
   // A line between the kinds: resources, then drafts.
   await expect(right().locator('.side-tab-divider')).toHaveCount(1)

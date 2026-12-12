@@ -13,6 +13,7 @@ import {
   wikiTargetFor
 } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
+import { drawingName, emptyDrawing, isDrawing } from '../../../shared/drawing'
 import { describeError } from '../errors'
 import { diskChanges, notices, openPathBeside } from '../fileOps'
 import { t } from '../i18n'
@@ -20,7 +21,7 @@ import { refreshFiles, workspaceFiles } from '../links/fileIndex'
 import { vaultConfig } from '../links/obsidianConfig'
 import type { VaultConfig } from '../links/obsidianConfig'
 import { notePath } from './notePath'
-import { drawStructure } from './structureRequest'
+import { drawStructure, startDrawing } from './structureRequest'
 
 /**
  * Pictures and other files pasted or dropped into a note are saved in the
@@ -43,7 +44,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
 
 /** How a link to `path` is written in the note at `from`, embedded or not. */
 function linkTo(path: string, from: string, config: VaultConfig): string {
-  const embed = isImage(path) || isStructureFile(path) || /\.pdf$/i.test(path)
+  const embed = isImage(path) || isStructureFile(path) || isDrawing(path) || /\.pdf$/i.test(path)
   if (config.useMarkdownLinks) {
     // A plain link needs text of its own, or live preview would show nothing.
     const label = embed ? '' : baseName(path).replace(/[[\]]/g, '')
@@ -196,6 +197,16 @@ function onDrop(event: DragEvent, view: EditorView): boolean {
   return true
 }
 
+/**
+ * Saves files in the attachment folder of the note at `from`, as a paste
+ * would, and gives their paths with the way the note links to them.
+ */
+export async function saveAttachments(files: { name: string; data: Uint8Array }[], from: string): Promise<{ path: string; link: string }[]> {
+  const config = await vaultConfig()
+  const saved = await saveFiles(files, from, config)
+  return saved.map((path) => ({ path, link: linkTo(path, from, config) }))
+}
+
 /** A structure with nothing in it yet, in Ketcher's own format. */
 const EMPTY_STRUCTURE = '{"root":{"nodes":[]}}\n'
 
@@ -212,11 +223,26 @@ function startStructure(view: EditorView): void {
   })()
 }
 
+/** A new drawing, made where the cursor is and opened beside the note, as a structure is. */
+function startNewDrawing(view: EditorView): void {
+  const from = view.state.facet(notePath)()
+  const { main } = view.state.selection
+  const id = holdPlace(view, main.from, main.to)
+  void (async () => {
+    const config = await vaultConfig()
+    const data = new TextEncoder().encode(emptyDrawing())
+    const saved = await saveFiles([{ name: drawingName(new Date()), data }], from, config)
+    insertLinks(view, saved, config, id)
+    if (saved[0]) openPathBeside(saved[0], from)
+  })()
+}
+
 /** Pasting and dropping files into a note. */
 export const attachments: Extension = [places, EditorView.updateListener.of((update) => {
   for (const transaction of update.transactions) {
     // After this update: a new one may not start inside it.
     if (transaction.effects.some((effect) => effect.is(drawStructure))) setTimeout(() => startStructure(update.view))
+    if (transaction.effects.some((effect) => effect.is(startDrawing))) setTimeout(() => startNewDrawing(update.view))
   }
 }), EditorView.domEventHandlers({
   paste: onPaste,

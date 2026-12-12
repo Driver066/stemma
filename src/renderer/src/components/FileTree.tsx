@@ -41,7 +41,7 @@ type Listing = { entries: DirEntry[] } | { error: string }
 
 /** The name that is being typed in the tree, for a new entry or a rename. */
 type Editing =
-  | { mode: 'create'; dir: string; kind: EntryKind }
+  | { mode: 'create'; dir: string; kind: EntryKind; extension?: string }
   | { mode: 'rename'; path: string; kind: EntryKind }
 
 /** New files without an extension become notes. */
@@ -162,9 +162,10 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     return selected.kind === 'dir' ? selected.path : parentDir(selected.path)
   }
 
-  const startCreate = (dir: string, kind: EntryKind): void => {
+  /** Asks for the name of a new entry; a file typed without an extension gets `extension`. */
+  const startCreate = (dir: string, kind: EntryKind, extension = DEFAULT_EXTENSION): void => {
     expand(dir)
-    setEditing({ mode: 'create', dir, kind })
+    setEditing({ mode: 'create', dir, kind, extension })
   }
 
   const reveal = (path: string, kind: EntryKind, rename = false): void => {
@@ -203,7 +204,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     }
     if (editing.mode === 'create') {
       if (editing.kind === 'file' && splitExtension(name).extension === '') {
-        name += DEFAULT_EXTENSION
+        name += editing.extension ?? DEFAULT_EXTENSION
       }
       if (!isValidName(name)) return t('error.invalid-name')
       const path = joinPath(editing.dir, name)
@@ -224,6 +225,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     const dir = entry === null ? '' : entry.kind === 'dir' ? entry.path : parentDir(entry.path)
     const items: ContextMenuItem[] = [
       { id: 'new-file', label: t('tree.newFile') },
+      { id: 'new-drawing', label: t('tree.newDrawing') },
       { id: 'new-folder', label: t('tree.newFolder') }
     ]
     if (entry) {
@@ -242,6 +244,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     }
     const choice = await window.stemma.showContextMenu(items)
     if (choice === 'new-file') startCreate(dir, 'file')
+    else if (choice === 'new-drawing') startCreate(dir, 'file', '.excalidraw')
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })

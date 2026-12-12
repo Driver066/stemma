@@ -1,9 +1,10 @@
 import { lazy } from 'react'
-import { Calculator, ChartSpline, CodeXml, Hexagon, NotebookPen } from 'lucide-react'
+import { Calculator, ChartSpline, CodeXml, Hexagon, NotebookPen, PencilLine } from 'lucide-react'
 import { DRAFT_IDS, DRAFT_LABELS, DRAFT_ORDER } from '../../../shared/drafts'
 import { calculatorDraft } from '../calculator/draft'
 import { chemistryDraft } from './chemistryDraft'
 import { codeDraft } from './codeDraft'
+import { drawingDraft } from './drawingDraft'
 import { markdownDraft } from './markdownDraft'
 import { plotDraft } from './plotDraft'
 import type { DraftTab } from './types'
@@ -47,6 +48,13 @@ const TABS: DraftTab[] = [
     Icon: NotebookPen,
     draft: markdownDraft,
     Page: lazy(() => import('./MarkdownDraftPage'))
+  },
+  {
+    id: 'drawing',
+    label: DRAFT_LABELS.drawing,
+    Icon: PencilLine,
+    draft: drawingDraft,
+    Page: lazy(() => import('./DrawingDraftPage'))
   }
 ]
 
