@@ -97,6 +97,9 @@ export interface MarkdownLink {
   /** Where the address is written, without its angle brackets. */
   from: number
   to: number
+  /** Where the whole link is written, from its `[` (or `!`) to its `)`. */
+  start: number
+  end: number
   /** The address as written. */
   address: string
 }
@@ -113,7 +116,7 @@ export function findMarkdownLinks(text: string): MarkdownLink[] {
     const address = bracketed ? written.slice(1, -1) : written
     if (address === '' || address.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(address)) continue
     const from = (match.indices as [number, number][])[1][0] + (bracketed ? 1 : 0)
-    links.push({ from, to: from + address.length, address })
+    links.push({ from, to: from + address.length, start: match.index, end: match.index + match[0].length, address })
   }
   return links
 }

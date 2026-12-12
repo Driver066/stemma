@@ -173,7 +173,9 @@ export function placesOf(text: string, spans: readonly Span[]): LinkPlace[] {
   for (const span of spans) {
     const line = lineAt(starts, span[0])
     const end = Math.min(span[1], starts[line - 1] + lines[line - 1].length)
-    byLine.set(line, [...(byLine.get(line) ?? []), [span[0], end]])
+    const onLine = byLine.get(line)
+    if (onLine) onLine.push([span[0], end])
+    else byLine.set(line, [[span[0], end]])
   }
   const places: LinkPlace[] = []
   for (const [line, lineSpans] of byLine) {
@@ -181,11 +183,16 @@ export function placesOf(text: string, spans: readonly Span[]): LinkPlace[] {
     const inLine = lineSpans.map(([from, to]): Span => [from - start, to - start])
     const preview = cutLine(lines[line - 1], inLine[0][0], inLine)
     const [from, to] = contextLines(lines, line - 1, head)
-    let context = lines.slice(from, to).join('\n').replace(/\r$/gm, '')
+    const written = lines.slice(from, to).join('\n')
+    // The \r of Windows line breaks is left out, and offsets move back past those before them.
+    let context = written.replace(/\r$/gm, '')
     let contextHits: Span[]
     if (context.length <= CONTEXT_LENGTH) {
-      const offset = starts[from]
-      contextHits = lineSpans.map(([a, b]): Span => [a - offset, b - offset])
+      const at = (offset: number): number => {
+        const inContext = offset - starts[from]
+        return inContext - (written.slice(0, inContext).match(/\r(?=\n)/g)?.length ?? 0)
+      }
+      contextHits = lineSpans.map(([a, b]): Span => [at(a), at(b)])
     } else {
       const cut = cutLine(lines[line - 1], inLine[0][0], inLine, CONTEXT_LENGTH)
       context = cut.text
@@ -213,14 +220,17 @@ export function outgoingSpans(text: string, from: string, files: readonly string
   const found = new Map<string, Span[]>()
   const add = (target: string | null, span: Span): void => {
     if (target === null || target === from) return
-    found.set(target, [...(found.get(target) ?? []), span])
+    const spans = found.get(target)
+    if (spans) spans.push(span)
+    else found.set(target, [span])
   }
   for (const link of findWikiLinks(text)) {
     // `[[#heading]]` leads inside the note itself.
     if (link.target.trim() === '') continue
     add(resolveWikiTarget(link.target, from, files), [link.from, link.to])
   }
-  for (const link of findMarkdownLinks(text)) add(resolveMarkdownAddress(link.address, from, files), [link.from, link.to])
+  // The whole link is highlighted, not only its address.
+  for (const link of findMarkdownLinks(text)) add(resolveMarkdownAddress(link.address, from, files), [link.start, link.end])
   for (const spans of found.values()) spans.sort((a, b) => a[0] - b[0])
   return found
 }

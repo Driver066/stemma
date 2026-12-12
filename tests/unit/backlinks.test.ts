@@ -75,6 +75,20 @@ describe('showing a place', () => {
     expect(before.context.slice(...before.contextHits[0])).toBe('[[Newton]]')
   })
 
+  it('highlights a whole Markdown link, not its address', () => {
+    const [place] = outgoingLinks('See [the laws](Kepler.md) and ![orbit](../pics/orbit.png).', 'notes/hw1.md', files).get('notes/Kepler.md')!
+    expect(place.preview.slice(...place.hits[0])).toBe('[the laws](Kepler.md)')
+    expect(place.context.slice(...place.contextHits[0])).toBe('[the laws](Kepler.md)')
+  })
+
+  it('keeps context highlights in place with Windows line breaks', () => {
+    const text = 'First line\r\nSee [[Kepler]] here\r\nlast\r\n'
+    const at = text.indexOf('[[Kepler]]')
+    const [place] = placesOf(text, [[at, at + 10]])
+    expect(place.context).toBe('First line\nSee [[Kepler]] here\nlast')
+    expect(place.context.slice(...place.contextHits[0])).toBe('[[Kepler]]')
+  })
+
   it('takes only the line in front matter, and stops at a quote\'s empty line', () => {
     const text = '---\nrelated: "[[Kepler]]"\ntags: x\n---\n> [!note]\n> one\n>\n> two [[Kepler]]\n> three'
     const offsets = [...text.matchAll(/\[\[Kepler\]\]/g)].map((match): [number, number] => [match.index, match.index + 10])

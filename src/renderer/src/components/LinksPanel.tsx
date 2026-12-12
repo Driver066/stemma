@@ -6,6 +6,7 @@ import { filterGroups, HIT_CLOSE, HIT_MARKERS, HIT_OPEN, markHits, outgoingLinks
 import { isNote } from '../../../shared/links'
 import { headingParts } from '../../../shared/outline'
 import type { HeadingPart } from '../../../shared/outline'
+import { macrosVersion } from '../../../shared/mathMacros'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fillStructures } from '../chemistry/structurePictures'
 import { calloutLook, defaultTitle } from '../editor/callouts'
@@ -15,6 +16,7 @@ import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { renderNote } from '../print/renderNote'
+import { useSettings } from '../settings'
 import { FileIcon } from './FileIcon'
 import { Tex } from './Tex'
 
@@ -211,7 +213,8 @@ function LinePreview({ place, query }: { place: LinkPlace; query: string }) {
 const renderedContexts = new Map<string, string>()
 
 function contextHtml(path: string, place: LinkPlace): string {
-  const key = `${path}\u0000${JSON.stringify(place.contextHits)}\u0000${place.context}`
+  // The user's math commands are part of how it renders.
+  const key = `${macrosVersion()}\u0000${path}\u0000${JSON.stringify(place.contextHits)}\u0000${place.context}`
   let html = renderedContexts.get(key)
   if (html === undefined) {
     html = renderNote(markHits(place.context, place.contextHits), {
@@ -261,7 +264,9 @@ function markQuery(root: HTMLElement, query: string): void {
 /** The lines around a place, rendered as the note reads. */
 function ContextPreview({ path, place, query }: { path: string; place: LinkPlace; query: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const html = useMemo(() => contextHtml(path, place), [path, place])
+  // Rendered again when the user's math commands change.
+  const { mathMacros } = useSettings()
+  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
@@ -358,6 +363,13 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
   // Notes folded or unfolded one by one, against how all of them are; forgotten when another file opens.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => setToggled(new Set()), [activePath])
+  // What a search finds is shown unfolded, until the button folds it all.
+  const [unfoldFound, setUnfoldFound] = useState(true)
+  const searching = query.trim() !== ''
+  useEffect(() => {
+    setToggled(new Set())
+    setUnfoldFound(true)
+  }, [searching])
 
   const groups: Record<SectionId, Group[]> = useMemo(
     () => ({
@@ -375,9 +387,9 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
     }),
     [groups, query]
   )
-  const searching = query.trim() !== ''
-  // While searching, what it finds is shown unfolded, unless folded by hand.
-  const isCollapsed = (key: string): boolean => (searching ? false : allCollapsed) !== toggled.has(key)
+  // How all notes are folded now, which the button turns over.
+  const foldedAll = searching && unfoldFound ? false : allCollapsed
+  const isCollapsed = (key: string): boolean => foldedAll !== toggled.has(key)
   const toggle = (key: string): void => {
     const next = new Set(toggled)
     if (next.has(key)) next.delete(key)
@@ -422,14 +434,15 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
           <button
             type="button"
             className="outline-pin"
-            aria-label={allCollapsed ? t('links.expandAll') : t('links.collapseAll')}
-            title={allCollapsed ? t('links.expandAll') : t('links.collapseAll')}
+            aria-label={foldedAll ? t('links.expandAll') : t('links.collapseAll')}
+            title={foldedAll ? t('links.expandAll') : t('links.collapseAll')}
             onClick={() => {
-              setAllCollapsed(!allCollapsed)
+              setAllCollapsed(!foldedAll)
+              setUnfoldFound(false)
               setToggled(new Set())
             }}
           >
-            {allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}
+            {foldedAll ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}
           </button>
         </span>
       </div>

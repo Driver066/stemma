@@ -80,6 +80,11 @@ test('typesets the places of links, searches them, folds them by note and shows 
   await expect(linked.locator('.links-match')).toHaveText('again')
   await search.fill('week3')
   await expect(linked.locator('.links-note-name')).toHaveText('week3')
+  // What a search finds still folds with the button.
+  await links.getByRole('button', { name: 'Fold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(0)
+  await links.getByRole('button', { name: 'Unfold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(1)
   await search.press('Escape')
   await expect(linked.locator('.links-place')).toHaveCount(3)
 
