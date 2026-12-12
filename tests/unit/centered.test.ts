@@ -190,6 +190,10 @@ describe('centered blocks in the editor', () => {
     expect(centerPairs(center(editor('> first\nsec[]ond')))).toHaveLength(1)
   })
 
+  it('does not take a line under a quoted heading into the quote', () => {
+    expect(center(editor('> # Heading\npla[]in')).doc.toString()).toBe('> # Heading\n<div align="center">\n\nplain\n\n</div>')
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })

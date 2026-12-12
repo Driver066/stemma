@@ -580,6 +580,8 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
   const spec = state.changeByRange((range: SelectionRange) => {
     const line = state.doc.lineAt(range.from)
     let { from, to } = range
+    // Code, math and the like are left as they are.
+    if (state.doc.lineAt(to).number === line.number && (noColorAt(state, from, 1) || noColorAt(state, to, -1))) return { range }
     if (range.empty) {
       // The innermost color span on the line around the cursor.
       const around = colorSpans(line.text)
@@ -751,6 +753,17 @@ const NO_COLOR_BLOCKS = new Set([
   'PercentCommentBlock'
 ])
 
+/** Places where a color span would change what the text is. */
+const NO_COLOR_INLINE = new Set([...NO_COLOR_BLOCKS, 'InlineCode', 'InlineMath'].filter((name) => name !== 'Table'))
+
+/** True if a place is in code, math, HTML or the like, inline or as a block. */
+function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
+  for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent as typeof node) {
+    if (NO_COLOR_INLINE.has(node.name)) return true
+  }
+  return false
+}
+
 /** True if a place is in a code, math, HTML or table block, or the like. */
 function inBlockWithoutColor(state: EditorState, pos: number): boolean {
   for (let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
@@ -900,19 +913,26 @@ function toggleCenter(state: EditorState): TransactionSpec {
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
   // A plain line right under a quoted one, without `>`, still belongs to
   // its paragraph in the quote (a lazy continuation).
-  const lazy = (upper: string, lower: string): boolean =>
-    quoteDepth(lower) < quoteDepth(upper) &&
-    partOfParagraph(upper) &&
-    partOfParagraph(lower) &&
-    !/^[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|```|~~~|>)/.test(lower.slice(QUOTE_LEAD.exec(lower)?.[0].length ?? 0))
+  // The syntax tree says whether the lower line goes on a paragraph that
+  // started above it.
+  const lazy = (upperNumber: number, lowerNumber: number): boolean => {
+    const upper = doc.line(upperNumber)
+    const lower = doc.line(lowerNumber)
+    if (quoteDepth(lower.text) >= quoteDepth(upper.text) || isBlankLine(lower.text)) return false
+    const at = lower.from + (/^[ \t]*/.exec(lower.text)?.[0].length ?? 0)
+    for (let node: { name: string; from: number; parent: unknown } | null = syntaxTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
+      if (node.name === 'Paragraph') return node.from <= upper.to && node.from < lower.from
+    }
+    return false
+  }
   while (first.number > 1) {
     const previous = doc.line(first.number - 1).text
-    if (!joins(first.text, previous) && !lazy(previous, first.text)) break
+    if (!joins(first.text, previous) && !lazy(first.number - 1, first.number)) break
     first = doc.line(first.number - 1)
   }
   while (last.number < doc.lines) {
     const next = doc.line(last.number + 1).text
-    if (!joins(last.text, next) && !lazy(last.text, next)) break
+    if (!joins(last.text, next) && !lazy(last.number, last.number + 1)) break
     last = doc.line(last.number + 1)
   }
   // A code, math, HTML or table block goes in whole, never cut by a tag.
@@ -968,7 +988,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
       afterBlank = true
       continue
     }
-    if (run && !afterBlank && !parted && run.last === number - 1 && lazy(doc.line(number - 1).text, text)) {
+    if (run && !afterBlank && !parted && run.last === number - 1 && lazy(number - 1, number)) {
       run.last = number
       continue
     }

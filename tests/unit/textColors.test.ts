@@ -110,6 +110,12 @@ describe('giving text a color', () => {
     expect(next.selection.ranges.map((range) => next.sliceDoc(range.from - 1, range.from))).toEqual(['a', 'e'])
   })
 
+  it('leaves code alone when the selection or cursor is in it', () => {
+    expect(color('```py\n[x = 1]\n```', 'red')).toBe('```py\n[x = 1]\n```')
+    expect(color('a `[co]de` b', 'red')).toBe('a `[co]de` b')
+    expect(color('| a | b |\n| - | - |\n| [c] | d |', 'red')).toBe(`| a | b |\n| - | - |\n| ${red}[c]</span> | d |`)
+  })
+
   it('leaves code and math blocks in a longer selection alone', () => {
     const state = editor('[one\n```py\nx = 1\n```\n$$\nx\n$$\ntwo]')
     ensureSyntaxTree(state, state.doc.length, 5000)
