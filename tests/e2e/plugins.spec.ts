@@ -48,13 +48,66 @@ test('shows the notes that link to the one in front and those that only name it'
   await menuCommand('show-links')
   const links = page.getByRole('region', { name: 'Links' })
   await expect(links.locator('.links-section').nth(0)).toContainText('week2')
-  await expect(links.locator('.links-section').nth(0)).toContainText('Builds on [[hw1]]')
+  // The line reads as the note does, the link to hw1 highlighted.
+  await expect(links.locator('.links-section').nth(0)).toContainText('Builds on hw1 and README.')
+  await expect(links.locator('.links-section').nth(0).locator('.links-hit')).toHaveText('hw1')
+  await expect(links.locator('.links-section').nth(2).locator('.links-hit')).toHaveText('hw1')
   await expect(links.locator('.links-section').nth(2)).toContainText('todo')
   await links.locator('.links-note-name', { hasText: 'week2' }).click()
   await expect(editor('notes/week2.md').locator('.cm-content')).toBeVisible()
   // Now the outgoing links of week2.
   await expect(links.locator('.links-section').nth(1)).toContainText('hw1')
   await expect(links.locator('.links-section').nth(1)).toContainText('README')
+})
+
+test('typesets the places of links, searches them, folds them by note and shows more context', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'week2.md'), 'Energy: $E = mc^2$, see [[hw1]].\n\nLater **again** [[hw1|the homework]].\n')
+  await fs.writeFile(path.join(workspace, 'notes', 'week3.md'), 'First line\nAlso [[hw1]] here\n$$\nF = ma\n$$\n')
+  await openNote('notes/hw1.md')
+  await menuCommand('show-links')
+  const links = page.getByRole('region', { name: 'Links' })
+  const linked = links.locator('.links-section').nth(0)
+  await expect(linked.locator('.links-note')).toHaveCount(2)
+  await expect(linked.locator('.links-place')).toHaveCount(3)
+  // Math is typeset and the link is highlighted, with its own text.
+  await expect(linked.locator('.links-place').first().locator('.katex')).toBeVisible()
+  await expect(linked.locator('.links-hit')).toHaveText(['hw1', 'the homework', 'hw1'])
+
+  // A search keeps the places with its words, and marks them.
+  const search = links.getByRole('searchbox', { name: 'Search links and notes' })
+  await search.fill('again')
+  await expect(linked.locator('.links-place')).toHaveCount(1)
+  await expect(linked.locator('.links-match')).toHaveText('again')
+  await search.fill('week3')
+  await expect(linked.locator('.links-note-name')).toHaveText('week3')
+  // What a search finds still folds with the button.
+  await links.getByRole('button', { name: 'Fold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(0)
+  await links.getByRole('button', { name: 'Unfold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(1)
+  await search.press('Escape')
+  await expect(linked.locator('.links-place')).toHaveCount(3)
+
+  // Notes fold one by one, and all at once.
+  await linked.getByRole('button', { name: 'Fold week2' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(1)
+  await links.getByRole('button', { name: 'Fold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(0)
+  await links.getByRole('button', { name: 'Unfold all notes' }).click()
+  await expect(linked.locator('.links-place')).toHaveCount(3)
+
+  // More context shows the paragraph, its formula typeset.
+  await links.getByRole('button', { name: 'Show more context' }).click()
+  const third = linked.locator('.links-note', { hasText: 'week3' }).locator('.links-place')
+  await expect(third).toContainText('First line')
+  await expect(third.locator('.katex-display')).toBeVisible()
+  await expect(third.locator('.links-hit')).toHaveText('hw1')
+
+  // Opening a place selects the link.
+  await third.click()
+  await expect(editor('notes/week3.md').locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 2')
+  await links.getByRole('button', { name: 'Show more context' }).click()
 })
 
 test('suggests callout kinds after > [! and takes kinds from Callout Manager', async () => {

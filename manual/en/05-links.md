@@ -86,3 +86,10 @@ The Links view of the left sidebar (or View > Links) lists, for the note in fron
 - **Linked mentions** (backlinks): the notes that link to it;
 - **Outgoing links**: the files it links to;
 - **Unlinked mentions**: notes that name it without a link.
+
+Each place reads as the note does: math typeset, bold and highlights shown, links as their text, and the link to the note in front (or the mention of its name) marked in blue. Clicking a place opens that note with the link selected.
+
+- **Search**: the box at the top keeps only the places that have its words; when a note's name has them, all of that note stays. The words found are marked in orange; Esc clears the box.
+- **Fold by note**: the arrow left of each note's name folds or unfolds its places; the double arrow at the top right of the panel folds or unfolds them all, and is remembered.
+- **Show more context**: the quote button at the top right shows each place's whole paragraph (up to 4 lines either way) in place of its line, with lists, callouts and display math as they are. Click it again for single lines.
+- A note that already links to the note in front still lists, under Unlinked mentions, the places where it names it without a link. The name inside math or code does not count.
