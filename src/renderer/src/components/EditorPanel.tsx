@@ -431,6 +431,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         let borrowed: DocumentSaver | null = null
         /** Set while this editor takes over from a closing tab, until it has a saver of its own. */
         let takingOver: { edited: boolean } | null = null
+        /** Resolves once a takeover under way, and the save of a tab closed during it, are done. */
+        let settling: Promise<void> = Promise.resolve()
         /** Called once this editor, closed while taking over, has saved what was typed in it. */
         let finishClosing: (() => void) | null = null
         /** Another tab's editor of the file that this one can follow. */
@@ -511,7 +513,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           setText: (text) => replaceText(view, text),
           follow: (listener) => followers.add(listener),
           mirror: (changes, before, after) => applyChange(view, changes, before, after),
-          snapshot: () => ({ selection: view.state.selection, scroll: view.scrollSnapshot() })
+          snapshot: () => ({ selection: view.state.selection, scroll: view.scrollSnapshot() }),
+          settled: () => settling
         }
 
         const first = leader()
@@ -589,7 +592,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           documentChanged()
           let mtimeMs: number | null | undefined = previous?.saver.diskMtimeMs
           if (previous) {
-            // What the closing tab had left to save is saved first.
+            // What the closing tab had left to save is saved first, after the
+            // takeover it may itself have been in the middle of.
+            await previous.settled?.()
             await previous.saver.flush().catch(() => undefined)
             mtimeMs = previous.saver.diskMtimeMs
           } else {
@@ -603,10 +608,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             // The tab closed meanwhile: what was typed in it is saved before it goes.
             const saver = ownSaver
             if (edited) saver.markChanged()
-            void saver.flush().finally(() => {
-              saver.dispose()
-              finishClosing?.()
-            })
+            await saver.flush().catch(() => undefined)
+            saver.dispose()
+            finishClosing?.()
             return
           }
           setFollowing(false)
@@ -639,7 +643,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           if (source && isRegistered(source) && !source.follower && source.path === openDocument.path) return
           const next = leader()
           if (next) follow(next)
-          else void takeOver()
+          else settling = takeOver()
         })
         viewRef.current = view
         documentRef.current = openDocument

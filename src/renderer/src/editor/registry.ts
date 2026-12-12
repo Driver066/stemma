@@ -47,6 +47,8 @@ export interface OpenDocument {
   closing?: boolean
   /** Where its cursor and scroll position are, for a new view of the file to start at the same place. */
   snapshot?(): unknown
+  /** Resolves once it is done taking over saving from a closing tab, with its own last save if it closed meanwhile. */
+  settled?(): Promise<void>
 }
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
