@@ -147,17 +147,17 @@ export function DrawingPanel({ params, api }: Props) {
   useEffect(() => {
     // Before the window closes or another folder opens, what is drawn is saved, and the file named if it could not be.
     const removeSaver = addSaver(async () => {
-      if (pending.current !== null) {
-        clearTimeout(pending.current)
-        await save()
-      } else await saving.current
+      if (pending.current !== null) clearTimeout(pending.current)
+      await saving.current
+      // Tried again if a save before failed, which may work now.
+      if (dirty.current) await save()
       return failed.current ? [pathNow()] : []
     })
     return () => {
       removeSaver()
       // What is not saved yet is saved when the tab closes.
-      if (pending.current !== null) {
-        clearTimeout(pending.current)
+      if (pending.current !== null || dirty.current) {
+        if (pending.current !== null) clearTimeout(pending.current)
         void save()
       }
     }

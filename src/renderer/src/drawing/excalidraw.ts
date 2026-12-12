@@ -56,7 +56,9 @@ export function mimeTypeOf(path: string): string | null {
 async function withEmbeddedFiles(path: string, document: DrawingDocument): Promise<DrawingScene> {
   const embedded = document.obsidian?.embedded ?? []
   if (embedded.length === 0) return document.scene
-  const files = workspaceFiles()
+  // Asked for directly while the index is not filled yet, as when tabs come back at startup.
+  const known = workspaceFiles()
+  const files = known.length > 0 ? known : await window.stemma.fs.files().catch(() => [])
   const loaded: Record<string, DrawingImage> = { ...document.scene.files }
   await Promise.all(
     embedded.map(async ({ id, written }) => {

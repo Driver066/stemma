@@ -16,16 +16,26 @@ import { loadExcalidraw, readDrawing } from './excalidraw'
 type Picture = string | null
 
 const pictures = new Map<string, Promise<Picture>>()
+/** The pictures that are made, which alone may be let go. */
+const made = new Set<Promise<Picture>>()
 /** Pictures kept at once: older ones are let go, and made again if wanted. */
 const KEPT = 60
+/** How long a picture let go stays readable, for the `<img>`s still loading it. */
+const LET_GO_MS = 30_000
 
 function remember(key: string, picture: Promise<Picture>): Promise<Picture> {
   pictures.set(key, picture)
-  picture.catch(() => pictures.delete(key))
-  while (pictures.size > KEPT) {
-    const [oldest, kept] = pictures.entries().next().value as [string, Promise<Picture>]
+  picture.then(
+    () => made.add(picture),
+    () => pictures.delete(key)
+  )
+  // The oldest made pictures go first; one still being made is wanted by someone.
+  for (const [oldest, kept] of pictures) {
+    if (pictures.size <= KEPT) break
+    if (!made.has(kept)) continue
     pictures.delete(oldest)
-    void kept.then((url) => url && URL.revokeObjectURL(url), () => undefined)
+    made.delete(kept)
+    void kept.then((url) => url && setTimeout(() => URL.revokeObjectURL(url), LET_GO_MS))
   }
   return picture
 }
