@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { EditorSelection, EditorState } from '@codemirror/state'
+import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
 import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
@@ -533,6 +533,33 @@ function withoutColors(text: string): string {
  * changes; outside one, an empty pair is written with the cursor between.
  */
 function textColor(state: EditorState, color: string | null): TransactionSpec {
+  // Several selections may share a span: one after another, each on the
+  // text the ones before it left.
+  if (state.selection.ranges.length > 1) {
+    let current = state
+    let changes = ChangeSet.empty(state.doc.length)
+    let ranges = state.selection.ranges.slice()
+    const done: SelectionRange[] = []
+    for (let index = 0; index < ranges.length; index++) {
+      const one = current.update({ selection: EditorSelection.create([ranges[index]]) }).state
+      const tr = one.update(textColor(one, color))
+      // The change cut down to what really differs, so that the other
+      // selections in a span it rewrote keep their place.
+      const before = current.doc.toString()
+      const after = tr.state.doc.toString()
+      let start = 0
+      while (start < before.length && start < after.length && before[start] === after[start]) start++
+      let end = 0
+      while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
+      const step = ChangeSet.of({ from: start, to: before.length - end, insert: after.slice(start, after.length - end) }, before.length)
+      changes = changes.compose(step)
+      for (let at = 0; at < done.length; at++) done[at] = done[at].map(step)
+      done.push(tr.state.selection.main)
+      ranges = ranges.map((range, at) => (at > index ? range.map(step) : range))
+      current = current.update({ changes: step, selection: tr.state.selection }).state
+    }
+    return { changes, selection: EditorSelection.create(done, state.selection.mainIndex), userEvent: 'input.format' }
+  }
   const value = color === null ? null : textColorValue(color)
   const spec = state.changeByRange((range: SelectionRange) => {
     const line = state.doc.lineAt(range.from)
@@ -810,9 +837,27 @@ function toggleCenter(state: EditorState): TransactionSpec {
     partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
   while (first.number > 1 && joins(first.text, doc.line(first.number - 1).text)) first = doc.line(first.number - 1)
   while (last.number < doc.lines && joins(last.text, doc.line(last.number + 1).text)) last = doc.line(last.number + 1)
-  const changeSet = state.changes([
-    { from: first.from, insert: `${lead}${CENTER_OPEN_TAG}\n${blank}\n` },
-    { from: last.to, insert: `\n${blank}\n${lead}${CENTER_CLOSE_TAG}` }
-  ])
+  // Tags pair only in one container: a stretch over quotes of different
+  // depths becomes one block for each run of lines at one depth.
+  const runs: { first: number; last: number }[] = []
+  for (let number = first.number; number <= last.number; number++) {
+    const text = doc.line(number).text
+    if (isBlankLine(text)) continue
+    const run = runs[runs.length - 1]
+    if (run && quoteDepth(doc.line(run.last).text) === quoteDepth(text)) run.last = number
+    else runs.push({ first: number, last: number })
+  }
+  const changeSet = state.changes(
+    runs.flatMap((run) => {
+      const start = doc.line(run.first)
+      const end = doc.line(run.last)
+      const runLead = QUOTE_LEAD.exec(start.text)?.[0] ?? lead
+      const runBlank = runLead.trimEnd()
+      return [
+        { from: start.from, insert: `${runLead}${CENTER_OPEN_TAG}\n${runBlank}\n` },
+        { from: end.to, insert: `\n${runBlank}\n${runLead}${CENTER_CLOSE_TAG}` }
+      ]
+    })
+  )
   return { changes: changeSet, selection: state.selection.map(changeSet, 1), userEvent: 'input.format' }
 }

@@ -58,6 +58,25 @@ export function linkable(state: EditorState, range: SelectionRange): boolean {
   return !inside
 }
 
+/**
+ * The selected text as a link's label: brackets without their other half,
+ * and a backslash at the end, would end the label early, so they are escaped.
+ */
+export function linkLabel(text: string): string {
+  const open: number[] = []
+  const lone = new Set<number>()
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] === '\\') at++
+    else if (text[at] === '[') open.push(at)
+    else if (text[at] === ']' && open.pop() === undefined) lone.add(at)
+  }
+  for (const at of open) lone.add(at)
+  let label = ''
+  for (let at = 0; at < text.length; at++) label += lone.has(at) ? '\\' + text[at] : text[at]
+  const trailing = /\\+$/.exec(label)?.[0].length ?? 0
+  return trailing % 2 === 1 ? label + '\\' : label
+}
+
 /** `(`, `)`, `<`, `>` and spaces in the address would end the link early. */
 const ESCAPES: Record<string, string> = { '(': '%28', ')': '%29', '<': '%3C', '>': '%3E', ' ': '%20' }
 export const linkAddress = (address: string): string => address.replace(/[()<> ]/g, (mark) => ESCAPES[mark])
@@ -74,7 +93,7 @@ export const pasteLink: Extension = EditorView.domEventHandlers({
     const target = linkAddress(address)
     view.dispatch(
       state.changeByRange((range) => {
-        const text = `[${state.sliceDoc(range.from, range.to)}](${target})`
+        const text = `[${linkLabel(state.sliceDoc(range.from, range.to))}](${target})`
         return { changes: { from: range.from, to: range.to, insert: text }, range: EditorSelection.cursor(range.from + text.length) }
       }),
       { userEvent: 'input.paste', scrollIntoView: true }

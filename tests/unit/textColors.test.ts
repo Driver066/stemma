@@ -3,7 +3,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
-import { linkable, linkAddress, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { linkable, linkAddress, linkLabel, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
 import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
@@ -83,6 +83,19 @@ describe('giving text a color', () => {
     expect(color(`${red}a[bc</span>\nde]f`, 'none')).toBe(`${red}a</span>[bc\nde]f`)
   })
 
+  it('colors several selections in one span, each once', () => {
+    const doc = `${red}abcdef</span>`
+    const at = doc.indexOf('abcdef')
+    const state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.range(at, at + 1), EditorSelection.range(at + 5, at + 6)]),
+      extensions: [EditorState.allowMultipleSelections.of(true)]
+    })
+    const next = state.update(applyFormatById(state, 'md.color.blue', 'markdown')!).state
+    expect(next.doc.toString()).toBe(`${blue}a</span>${red}bcde</span>${blue}f</span>`)
+    expect(next.selection.ranges.map((range) => next.sliceDoc(range.from, range.to))).toEqual(['a', 'f'])
+  })
+
   it('gives each line of a longer selection its own span', () => {
     expect(color('- [one\n- two\n\nthr]ee', 'red')).toBe(`- [${red}one</span>\n- ${red}two</span>\n\n${red}thr</span>]ee`)
     expect(color(`[- ${red}one</span>\n- ${red}two</span>]`, 'red')).toBe('- [one\n- two]')
@@ -139,6 +152,13 @@ describe('pasting a web address', () => {
     expect(can('⟦see [docs](https://old.example) now⟧')).toBe(false)
     expect(can('⟦a `code` b⟧')).toBe(false)
     expect(can('⟦a ![[pic.png]] b⟧')).toBe(false)
+  })
+
+  it('escapes what would end the label early', () => {
+    expect(linkLabel('a]b')).toBe('a\\]b')
+    expect(linkLabel('[a] b [c')).toBe('[a] b \\[c')
+    expect(linkLabel('a\\')).toBe('a\\\\')
+    expect(linkLabel('a\\]')).toBe('a\\]')
   })
 
   it('escapes what would end the link early', () => {

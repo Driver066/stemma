@@ -145,6 +145,12 @@ describe('centered blocks in the editor', () => {
     expect(shown(center(editor('> [!note] Ti⟦⟧tle\n> text')))).toBe('> [!note] Ti[]tle\n> <div align="center">\n>\n> text\n>\n> </div>')
   })
 
+  it('centers a quote and the text after it as two blocks', () => {
+    expect(center(editor('[> quote\n\nplain]')).doc.toString()).toBe(
+      '> <div align="center">\n>\n> quote\n>\n> </div>\n\n<div align="center">\n\nplain\n\n</div>'
+    )
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })
