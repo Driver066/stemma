@@ -3,6 +3,8 @@ import cjkFriendly from 'markdown-it-cjk-friendly'
 import type { StateBlock, StateCore, StateInline, Token } from 'markdown-it'
 import footnotes from 'markdown-it-footnote'
 import highlights from 'markdown-it-mark'
+import { pairCenterTags, readCenterTag } from './centered'
+import type { CenterTag } from './centered'
 import { inlineHtmlStyle, readInlineTag } from './inlineHtml'
 import { findWikiLinks, maskCode } from './links'
 import { keptBars } from './tableRows'
@@ -19,8 +21,10 @@ import { keptBars } from './tableRows'
  * `content`), `wiki_link` and `wiki_embed` with the link as `meta.link`,
  * `hashtag` with the tag as `content`, and `html_format` with
  * `meta: { name, closing, style }` for formatting HTML (`<br>` has the name
- * `br`). Footnotes and highlights come with the tokens of
- * markdown-it-footnote and markdown-it-mark. Block ids are left out.
+ * `br`), and `center_open` and `center_close` around a centered block
+ * (centered.ts), which render as `<div class="note-center">`. Footnotes and
+ * highlights come with the tokens of markdown-it-footnote and
+ * markdown-it-mark. Block ids are left out.
  */
 
 export function noteParser(): ReturnType<typeof MarkdownIt> {
@@ -30,6 +34,8 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   md.inline.ruler.before('escape', 'math', inlineMath)
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  md.block.ruler.before('html_block', 'center_tag', centerTag, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  md.core.ruler.after('block', 'center_pairs', pairCenters)
   md.core.ruler.after('normalize', 'keep_bars', keepBars)
   md.core.ruler.after('block', 'callout_titles', calloutTitles)
   md.core.ruler.push('restore_bars', restoreBars)
@@ -285,6 +291,52 @@ function blockMath(state: StateBlock, startLine: number, endLine: number, silent
   token.map = [startLine, line + 1]
   state.line = line + 1
   return true
+}
+
+// -------------------------------------------------------- Centered blocks
+
+/** A line that is only the tag that starts or ends a centered block. */
+function centerTag(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
+  if (state.sCount[startLine] - state.blkIndent >= 4) return false
+  const tag = readCenterTag(state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]))
+  if (!tag) return false
+  if (silent) return true
+  const token = state.push('center_tag', '', 0)
+  token.meta = { ...tag }
+  token.block = true
+  token.map = [startLine, startLine + 1]
+  state.line = startLine + 1
+  return true
+}
+
+/**
+ * Turns each pair of tags in one container into `center_open` and
+ * `center_close` around what they hold. A tag without its other half is left out.
+ */
+function pairCenters(state: StateCore): void {
+  const tokens = state.tokens
+  if (!tokens.some((token) => token.type === 'center_tag')) return
+  const tags: { tag: CenterTag; container: string; token: Token }[] = []
+  const containers: number[] = []
+  tokens.forEach((token, index) => {
+    if (token.type === 'center_tag') tags.push({ tag: token.meta as unknown as CenterTag, container: String(containers.at(-1) ?? -1), token })
+    else if (token.nesting === 1) containers.push(index)
+    else if (token.nesting === -1) containers.pop()
+  })
+  const paired = new Set<Token>()
+  for (const [open, close] of pairCenterTags(tags)) {
+    paired.add(open.token).add(close.token)
+    open.token.type = 'center_open'
+    open.token.nesting = 1
+    close.token.type = 'center_close'
+    close.token.nesting = -1
+    for (const token of [open.token, close.token]) token.tag = 'div'
+    open.token.attrSet('class', 'note-center')
+    const from = tokens.indexOf(open.token)
+    const to = tokens.indexOf(close.token)
+    for (let index = from + 1; index < to; index++) tokens[index].level++
+  }
+  state.tokens = tokens.filter((token) => token.type !== 'center_tag' || paired.has(token))
 }
 
 // ------------------------------------------------------------ Wiki links

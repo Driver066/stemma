@@ -12,6 +12,8 @@ Stemma 能读 Obsidian 库里常见的写法，在编辑器、导出的 PDF 和 
 | `^block-id` | 块 ID，可以用 `[[笔记#^block-id]]` 链到这一块 |
 | `- [ ] 待办`、`- [x] 完成` | 任务列表 |
 | `<u>下划线</u>`、`<br>`、`<sup>`、`<sub>`、`<span style>` | 常用的格式 HTML |
+| `<span style="color: var(--color-red)">` | 彩色文字，见[编辑笔记](02-editing.md#文字颜色) |
+| 单独一行的 `<div align="center">` 和 `</div>` | 居中，见[编辑笔记](02-editing.md#居中) |
 | `【【` | 用中文输入法打两个 `【` 变成 `[[` |
 
 ## 分页

@@ -8,8 +8,9 @@ import type { FileKind } from './languages'
 /**
  * Mod-B and Mod-I: bold and italic, in notes and in LaTeX, as in Obsidian
  * and in word processors. They come before the editor's own Mod-I, which
- * selects the enclosing piece of syntax. The keys are listed under `bold`
- * and `italic` in `shared/shortcuts.ts`.
+ * selects the enclosing piece of syntax. Shift-Mod-C centers paragraphs of
+ * a note. The keys are listed under `bold`, `italic` and `center` in
+ * `shared/shortcuts.ts`.
  */
 export function formatKeys(kind: FileKind): Extension {
   const prefix = kind === 'markdown' ? 'md' : kind === 'latex' ? 'tex' : null
@@ -24,7 +25,9 @@ export function formatKeys(kind: FileKind): Extension {
   return Prec.high(
     keymap.of([
       { key: 'Mod-b', run: apply('bold') },
-      { key: 'Mod-i', run: apply('italic') }
+      { key: 'Mod-i', run: apply('italic') },
+      // Centering is a note's own; LaTeX has its center environment in the menus.
+      ...(kind === 'markdown' ? [{ key: 'Shift-Mod-c', run: apply('center') }] : [])
     ])
   )
 }

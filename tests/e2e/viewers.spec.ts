@@ -332,3 +332,29 @@ test('frames a dot made with the pen around the dot', async () => {
     expect(Math.abs(y - at.y)).toBeLessThan(2)
   }
 })
+
+test('inverts the pages of a PDF from its toolbar, and by itself in the dark look', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'paper.pdf'), pdf(['Inverted']))
+  await treeItem('notes').click()
+  await treeItem('paper.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="notes/paper.pdf"]')
+  await expect(viewer.locator('.canvasWrapper')).toHaveCount(1, { timeout: 10000 })
+  const filter = () => viewer.locator('.canvasWrapper').evaluate((element) => getComputedStyle(element).filter)
+  expect(await filter()).toBe('none')
+
+  const invert = viewer.getByRole('button', { name: 'Invert colors' })
+  await invert.click()
+  await expect(invert).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(filter).toContain('invert(0.88)')
+  // Only the picture of the page: the text layer and marks stay as they are.
+  expect(await viewer.locator('.textLayer').evaluate((element) => getComputedStyle(element).filter)).toBe('none')
+  await invert.click()
+  await expect.poll(filter).toBe('none')
+
+  // In the dark look with the setting on, it opens inverted; the button still switches it.
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark', pdfInvertDark: true }))
+  await expect(invert).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(filter).toContain('invert(0.88)')
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await expect(invert).toHaveAttribute('aria-pressed', 'false')
+})

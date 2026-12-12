@@ -1,4 +1,13 @@
-import { CALLOUT_TYPES, CHEMISTRY_ENTRIES, NOTE_CHEMISTRY_ENTRIES, CPP_TEMPLATES, describeEntry, formatEntry, PYTHON_TEMPLATES } from './formatting'
+import {
+  CALLOUT_TYPES,
+  CHEMISTRY_ENTRIES,
+  NOTE_CHEMISTRY_ENTRIES,
+  CPP_TEMPLATES,
+  describeEntry,
+  formatEntry,
+  PYTHON_TEMPLATES,
+  TEXT_COLOR_ENTRIES
+} from './formatting'
 import type { MessageKey, Translate } from './i18n'
 import { EDITING_MODES } from './settings'
 import { accelerator, mainKeys, showKeys } from './shortcuts'
@@ -107,7 +116,13 @@ export function runLabels(language: MenuLanguage | null): { run: MessageKey; che
 }
 
 /** The aids that the editor gives keys of their own, by the shortcut that names the keys. */
-const KEYED_AIDS: Record<string, string> = { 'md.bold': 'bold', 'md.italic': 'italic', 'tex.bold': 'bold', 'tex.italic': 'italic' }
+const KEYED_AIDS: Record<string, string> = {
+  'md.bold': 'bold',
+  'md.italic': 'italic',
+  'md.center': 'center',
+  'tex.bold': 'bold',
+  'tex.italic': 'italic'
+}
 
 /** Items that insert aids, with the keys of those that have them. */
 function withKeys(specs: MenuSpec[], platform: string): MenuSpec[] {
@@ -292,7 +307,11 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     {
       kind: 'submenu',
       label: t('langMenu.md.format'),
-      items: withKeys(inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale), platform)
+      items: [
+        ...withKeys(inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code'], locale), platform),
+        { kind: 'submenu', label: t('editorMenu.textColor'), items: inserts([...TEXT_COLOR_ENTRIES, null, 'md.color.none'], locale) },
+        ...withKeys(inserts(['md.center', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale), platform)
+      ]
     },
     {
       kind: 'submenu',

@@ -15,7 +15,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Math and snippets|02 Math and snippets]]: typeset math, the preview and colors while you type it, LaTeX Suite style snippets, Tab stops
 - [[Guide - Callouts|03 Callouts]]: kinds of callout, folding, callouts in callouts, code and math in callouts
 - [[Guide - Links and pictures|04 Links and pictures]]: `[[wiki links]]` followed and completed, links updated on rename, pictures shown and pasted, previews on hover, backlinks
-- [[Guide - Obsidian syntax|05 Obsidian syntax]]: footnotes, highlights, comments, tags, block ids, HTML
+- [[Guide - Obsidian syntax|05 Obsidian syntax]]: footnotes, highlights, comments, tags, block ids, HTML, text color, centering
 - [[Guide - Tables|06 Tables]]: tables in live preview, lining up with Tab, adding rows and columns, math in tables
 - [[Guide - Formula library and calculation|07 Formula library and calculation]]: searching and inserting formulas, your own formulas, working out and checking math with units, the scientific calculator
 - [[Guide - Running code|08 Running code]]: running Python, C and C++ with one key, input, errors linked to their line, code blocks in notes, terminals, completion
