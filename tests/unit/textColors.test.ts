@@ -114,6 +114,8 @@ describe('giving text a color', () => {
     expect(color('```py\n[x = 1]\n```', 'red')).toBe('```py\n[x = 1]\n```')
     expect(color('a `[co]de` b', 'red')).toBe('a `[co]de` b')
     expect(color('| a | b |\n| - | - |\n| [c] | d |', 'red')).toBe(`| a | b |\n| - | - |\n| ${red}[c]</span> | d |`)
+    expect(color('[| a | b |]\n| - | - |\n| c | d |', 'red')).toBe('[| a | b |]\n| - | - |\n| c | d |')
+    expect(color('| [a \\| b] |\n| - |\n| c |', 'red')).toBe(`| ${red}[a \\| b]</span> |\n| - |\n| c |`)
   })
 
   it('leaves link definitions alone and footnote labels outside', () => {

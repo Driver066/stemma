@@ -605,6 +605,8 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     let { from, to } = range
     // Code, math and the like are left as they are.
     if (state.doc.lineAt(to).number === line.number && (noColorAt(state, from, 1) || noColorAt(state, to, -1))) return { range }
+    // In a table, a span stays within one cell: over a `|` it would change the row's cells.
+    if (state.doc.lineAt(to).number === line.number && inTable(state, from) && /(?:^|[^\\])\|/.test(state.sliceDoc(from, to))) return { range }
     if (range.empty) {
       // The innermost color span on the line around the cursor.
       const around = colorSpans(line.text)
@@ -825,6 +827,14 @@ function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from
     if ((node.name === 'InlineCode' || node.name === 'InlineMath' || node.name === 'URL' || LINKS.has(node.name)) && node.from < pos && pos < node.to) atom = node
   }
   return atom
+}
+
+/** True if a place is in a table. */
+function inTable(state: EditorState, pos: number): boolean {
+  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    if (node.name === 'Table') return true
+  }
+  return false
 }
 
 /** True if a place is in a code, math, HTML or table block, or the like. */
@@ -1073,6 +1083,13 @@ function toggleCenter(state: EditorState): TransactionSpec {
     }
     return { from: 0, to: doc.length }
   }
+  // A line in a list item or quote within the run's own container, which
+  // the run's tags go round whole even after a blank line.
+  const nestedDeeper = (runFirst: number, n: number): boolean => {
+    const outer = containerOf(runFirst)
+    const inner = containerOf(n)
+    return inner.from >= outer.from && inner.to <= outer.to && (inner.from !== outer.from || inner.to !== outer.to)
+  }
   for (let number = first.number; number <= last.number; number++) {
     const line = doc.line(number)
     const text = line.text
@@ -1113,7 +1130,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
       run &&
       !newItem &&
       inside(containerOf(run.first), containerOf(number)) &&
-      (!afterBlank || leadOf(run.first) === leadOf(number))
+      (!afterBlank || leadOf(run.first) === leadOf(number) || nestedDeeper(run.first, number))
     if (run && !parted && sameContainer) run.last = number
     else runs.push({ first: number, last: number })
     parted = false
