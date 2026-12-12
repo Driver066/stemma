@@ -109,6 +109,11 @@ describe('giving text a color', () => {
     expect(next.selection.ranges.map((range) => next.sliceDoc(range.from - 1, range.from))).toEqual(['a', 'e'])
   })
 
+  it('keeps heading and list marks of one line outside the span', () => {
+    expect(color('[# Heading]', 'red')).toBe(`# ${red}[Heading]</span>`)
+    expect(color('[- item]', 'red')).toBe(`- ${red}[item]</span>`)
+  })
+
   it('keeps the marker of a callout outside the span', () => {
     expect(color('⟦> [!note]- Title\n> body⟧', 'red')).toBe(`> [!note]- [${red}Title</span>\n> ${red}body</span>]`)
   })

@@ -599,6 +599,9 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     // Over several lines: each line's text gets its own span, so that no
     // span runs from one paragraph into the next.
     if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color)
+    // Heading, list and quote marks in the selection stay outside the span.
+    const marks = line.from + (LINE_MARKS.exec(line.text)?.[0].length ?? 0)
+    if (from < marks && to > marks) from = marks
     // A span that starts or ends inside the selection is cut there first,
     // so that the selection holds whole spans, or lies inside one.
     const cut = cutCrossingSpans(line.text, from - line.from, to - line.from)
@@ -854,12 +857,18 @@ function toggleCenter(state: EditorState): TransactionSpec {
   // Tags pair only in one container: a stretch over quotes of different
   // depths becomes one block for each run of lines at one depth.
   const runs: { first: number; last: number }[] = []
+  let parted = false
   for (let number = first.number; number <= last.number; number++) {
     const text = doc.line(number).text
-    if (isBlankLine(text)) continue
     const run = runs[runs.length - 1]
-    if (run && quoteDepth(doc.line(run.last).text) === quoteDepth(text)) run.last = number
+    if (isBlankLine(text)) {
+      // A blank line with fewer quote marks ends the quote it follows.
+      if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
+      continue
+    }
+    if (run && !parted && quoteDepth(doc.line(run.last).text) === quoteDepth(text)) run.last = number
     else runs.push({ first: number, last: number })
+    parted = false
   }
   const changeSet = state.changes(
     runs.flatMap((run) => {
