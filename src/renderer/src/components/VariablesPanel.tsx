@@ -7,7 +7,7 @@ import type { AssumptionEntry, FunctionEntry, ProblemContext, UnitEntry, Variabl
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { Place, ValueScope } from '../../../shared/check/scope'
 import type { MathItem } from '../../../shared/check/steps'
-import { countsSignificantFigures } from '../../../shared/chemistry/sigfigs'
+import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { mathItems, placeOf, sectionHeadings } from '../editor/noteMath'
 import { editDocument, focusedEditorAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
@@ -32,9 +32,6 @@ interface VariablesPanelProps {
   activePath: string | null
   onOpenFile(path: string, target: RevealTarget): void
 }
-
-/** How much of the note's start is read for its front matter, which says whether it counts significant figures. */
-const FRONT_MATTER_READ = 4000
 
 function isNote(path: string | null): path is string {
   return path !== null && /\.(md|markdown)$/i.test(path)

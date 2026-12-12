@@ -146,6 +146,10 @@ export function problemContext(items: readonly MathItem[], options: { significan
   const matrices = matrixNames(texts)
   const variables = new Map<string, VariableEntry>()
   const functions = new Map<string, FunctionEntry>()
+  // As symbolic math reads them, in order: `f(x) = 10` after f is defined is an equation, not f again.
+  const functionsUsed = definedFunctions(texts)
+  /** Where each variable's last definition is: the math's index, and which of the symbol's definitions in it. */
+  const lastDefined = new Map<VariableEntry, { index: number; occurrence: number }>()
   const units: UnitEntry[] = []
   const assumptions: AssumptionEntry[] = []
 
@@ -157,10 +161,13 @@ export function problemContext(items: readonly MathItem[], options: { significan
     }
     const positive = positiveSymbol(latex)
     for (const [name, definition] of definedFunctions([latex])) {
+      const used = functionsUsed.get(name)
+      if (used?.body !== definition.body || used.variable !== definition.variable) continue
       const offset = Math.max(0, latex.indexOf(name))
       functions.delete(name)
       functions.set(name, { kind: 'function', name, variable: definition.variable, body: definition.body, from, offset, given })
     }
+    const occurrences = new Map<string, number>()
     for (const statement of splitMath(latex).statements) {
       if (statement.continues || statement.sides.length < 2) continue
       const { relations } = statement
@@ -176,8 +183,10 @@ export function problemContext(items: readonly MathItem[], options: { significan
         if (definition === '') continue
         const name = symbol.name
         const before = variables.get(name)
+        const occurrence = (occurrences.get(name) ?? 0) + 1
+        occurrences.set(name, occurrence)
         variables.delete(name)
-        variables.set(name, {
+        const entry: VariableEntry = {
           kind: matrices.has(name) ? 'matrix' : 'variable',
           name,
           symbol: written(statement.sides[0]),
@@ -186,10 +195,10 @@ export function problemContext(items: readonly MathItem[], options: { significan
           earlier: before ? before.earlier + 1 : 0,
           from,
           offset: statement.sides[0].from,
-          given,
-          // Filled in below, once every definition is read.
-          valueFrom: index
-        })
+          given
+        }
+        variables.set(name, entry)
+        lastDefined.set(entry, { index, occurrence })
         continue
       }
       const condition = relations.some(
@@ -215,8 +224,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
 
   const { values, units: dimensions, significance, uncertainty, writtenAs, exact, sources } = known
   for (const entry of variables.values()) {
-    const defined = entry.valueFrom!
-    entry.valueFrom = undefined
+    const defined = lastDefined.get(entry)!
     const value = values.get(entry.name)
     const source = sources?.get(entry.name)
     if (value === undefined || source === undefined || entry.kind === 'matrix') continue
@@ -225,10 +233,10 @@ export function problemContext(items: readonly MathItem[], options: { significan
       uncertainty: uncertainty?.get(entry.name),
       written: writtenAs?.get(entry.name)
     })
-    if (source !== defined) {
+    if (source.index !== defined.index || source.occurrence !== defined.occurrence) {
       // The last definition could not be worked out: the value is that of an earlier one.
       entry.value = shown
-      entry.valueFrom = items[source].from
+      entry.valueFrom = items[source.index].from
       continue
     }
     if (exact?.has(entry.name)) continue

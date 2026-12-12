@@ -179,8 +179,12 @@ export interface Known {
   writtenAs?: Map<string, WrittenUnit[]>
   /** The values written exactly, with whole numbers and no symbols, as `\frac{1}{3}` or `\sqrt{2}`: as written. */
   exact?: Map<string, Expr>
-  /** Which piece of the math, by its index, gave each value: the last that could be worked out. */
-  sources?: Map<string, number>
+  /**
+   * Where each value was given: the piece of the math, by its index, and
+   * which of the symbol's definitions in it, counted from 1, as the second
+   * of `x = 1, \quad x = 2`. The last that could be worked out.
+   */
+  sources?: Map<string, { index: number; occurrence: number }>
 }
 
 /** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
@@ -328,7 +332,7 @@ export function quantitiesIn(math: readonly string[]): Known {
   const exact = new Map<string, Expr>()
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
-  const sources = new Map<string, number>()
+  const sources = new Map<string, { index: number; occurrence: number }>()
   for (const [index, whole] of math.entries()) {
     const declaration = declarationIn(whole)
     if (declaration) {
@@ -348,7 +352,10 @@ export function quantitiesIn(math: readonly string[]): Known {
     // A value with its uncertainty, as `m = 2.50 \pm 0.02\,\mathrm{g}`.
     const split = splitUncertainty(whole)
     const latex = split ? split.value : whole
+    const occurrences = new Map<string, number>()
     for (const { name, sides } of givenIn(latex)) {
+      const occurrence = (occurrences.get(name) ?? 0) + 1
+      occurrences.set(name, occurrence)
       for (const side of sides) {
         let value: number
         try {
@@ -382,7 +389,7 @@ export function quantitiesIn(math: readonly string[]): Known {
         }
         significance.set(name, counted)
         values.set(name, value)
-        sources.set(name, index)
+        sources.set(name, { index, occurrence })
         if (exactInput(side) && !alone) exact.set(name, side)
         else exact.delete(name)
         // Worked out from values with an uncertainty, a value has one too.

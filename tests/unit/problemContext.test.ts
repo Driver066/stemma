@@ -36,6 +36,18 @@ describe('the variables and assumptions of a problem', () => {
     expect(problemContext(items).variables.map((entry) => entry.symbol)).toEqual(['x', 'h'])
   })
 
+  it('tells which of two definitions in one formula the value comes from', () => {
+    const items = [item('x = 1, \\quad x = 2y')]
+    expect(variable(items, 'x')).toMatchObject({ definition: '2y', earlier: 1, value: '1', valueFrom: items[0].from })
+  })
+
+  it('keeps a function that a later equation does not define again, as symbolic math does', () => {
+    const items = [item('f(x) = x^2 + 1'), item('f(x) = 10')]
+    expect(problemContext(items).functions).toMatchObject([{ name: 'f', body: 'x^2 + 1', from: items[0].from }])
+    const again = [item('f(x) = x^2 + 1'), item('f(x) = x^3')]
+    expect(problemContext(again).functions).toMatchObject([{ name: 'f', body: 'x^3', from: again[1].from }])
+  })
+
   it('reads several definitions in one formula, each where it is', () => {
     const items = [item('p = 2, \\quad q = 3p')]
     const { variables } = problemContext(items)
