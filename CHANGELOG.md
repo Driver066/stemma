@@ -2,9 +2,21 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.8.4 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.9.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
 
-## 0.8.4: Back and forward, a sharper outline, colors and centering
+## 0.9.0: Drawing, back and forward, a sharper outline, new icons
+
+### Drawing (Excalidraw)
+
+- **Drawing files:** `.excalidraw` files open in a tab of their own with the full Excalidraw editor, in the app's light or dark look and language, and save themselves a moment after each change. `[[note]]` links in a drawing open in the app. Start one with **New Drawing** in the file tree's menu, or **Markdown > Code, Tables, Dividers and Drawings > New Drawing…**, which makes a drawing in the attachment folder, embeds it at the cursor and opens it beside the note.
+- **Drawings in notes:** `![[x.excalidraw]]` shows the drawing in the note, with an **Edit** button that opens it beside; a drawing changed in its tab updates in the note. Link previews, PDF export and notebook Markdown show drawings too; in the dark look they are turned dark, and PDFs keep them light.
+- **Obsidian's drawings:** `.excalidraw.md` files from Obsidian's Excalidraw plugin open and save in the same format, so the same vault works in both; pictures added to them go into the attachment folder. (LaTeX and embedded notes inside them show as empty boxes for now.)
+- **Drawing board in the scratchpad:** a sixth page, kept between runs; **Insert into note** saves it as a drawing file and embeds it at the cursor. The scratchpad's page keys are now ⌃⌥1–6.
+- **Works offline:** Excalidraw's fonts, the Chinese hand-writing font included, come with the app; nothing is fetched from the network.
+
+### New icons
+
+- The interface icons (sidebars, scratchpad, title bar, format bar, tabs and panels) now all come from [Lucide](https://lucide.dev), so they share one grid, one stroke weight and round ends in both looks. The Constants sidebar's icon is now an atom. File icons in the file tree keep their own drawings.
 
 ### Links, back and forward
 
@@ -49,7 +61,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 ### Other
 
-- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings and shortcuts) and **sandbox** (back and forward, outline, color and centering, notebook samples) updated in both languages.
+- **Manual** (links, outline, the same file side by side, text formatting, PDFs, notebooks, formulas, settings, shortcuts and a new chapter on drawing) and **sandbox** (back and forward, outline, color and centering, notebook samples, a new Drawing folder) updated in both languages.
 
 ## 0.8.3: Definitions put in, and derivatives by time
 
