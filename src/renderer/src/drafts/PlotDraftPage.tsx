@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, keymap } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { isNote } from '../../../shared/links'
+import { isTextNote } from '../../../shared/drawing'
 import { languageSupport } from '../editor/languages'
 import { plotPreview } from '../editor/plotPreview'
 import { editDocument } from '../editor/registry'
@@ -123,7 +123,7 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
       return { changes: { from, to, insert: block }, selection: { anchor: from + block.length }, scrollIntoView: true }
     })
   }
-  const canInsert = activePath !== null && isNote(activePath) && !empty
+  const canInsert = activePath !== null && isTextNote(activePath) && !empty
 
   return (
     <div className="draft-plot">
@@ -132,7 +132,7 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
           type="button"
           className="draft-text-button"
           disabled={!canInsert}
-          title={activePath !== null && isNote(activePath) ? t('drafts.plot.insertHint') : t('drafts.noNote')}
+          title={activePath !== null && isTextNote(activePath) ? t('drafts.plot.insertHint') : t('drafts.noNote')}
           onClick={insertIntoNote}
         >
           {t('drafts.plot.insert')}
