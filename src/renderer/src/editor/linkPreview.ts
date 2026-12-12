@@ -259,7 +259,7 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
       // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
       const line = state.doc.lineAt(definition.textFrom).number
-      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => navigate(from, { line }, 'here')
+      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
       return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {

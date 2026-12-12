@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import { documentAt } from '../editor/registry'
+import { documentAt, flushDocument, hasUnsavedChanges } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { createChannel } from '../events'
 import { fileOpens, tabsHandle } from '../fileOps'
@@ -31,26 +31,53 @@ function placeIn(path: string): Place {
   return at ? { path, at } : { path }
 }
 
-/** The tab in front and the place it shows, if it shows a file. */
-function current(): { tabId: string; place: Place } | null {
+/** Where a jump starts: the tab in front and the place it shows. */
+export interface Origin {
+  tabId: string
+  place: Place
+}
+
+/**
+ * The tab in front and the place it shows, if it shows a file. A link
+ * takes it at once, before it looks up its file, so that a switch of tab
+ * meanwhile does not change where the link opens.
+ */
+export function navigationOrigin(): Origin | null {
   const tab = tabsHandle()?.activeTab()
   if (!tab || tab.path === null) return null
   return { tabId: tab.id, place: placeIn(tab.path) }
 }
 
 /**
- * Opens `path`, at `target` if given, and remembers where the tab in front
- * was so that going back returns there. With 'here' the file replaces the
- * one in the tab in front; with 'tab' it opens in a tab of its own, or in
- * the tab that shows it already.
+ * Whether the tab showing `path` may give it up for another file: it has
+ * nothing left to save, once what it has is saved. A note with a save
+ * conflict or a failed save keeps its tab, so that its edits and the
+ * buttons to deal with them stay.
  */
-export function navigate(path: string, target: RevealTarget | undefined, openIn: OpenIn): void {
+async function canLeave(path: string): Promise<boolean> {
+  if (!hasUnsavedChanges(path)) return true
+  await flushDocument(path)
+  return !hasUnsavedChanges(path)
+}
+
+/**
+ * Opens `path`, at `target` if given, and remembers where the tab of
+ * `from` was so that going back returns there. With 'here' the file
+ * replaces the one in that tab, unless that one cannot be saved; with
+ * 'tab' it opens in a tab of its own, or in the tab that shows it already.
+ */
+export async function navigate(
+  path: string,
+  target: RevealTarget | undefined,
+  openIn: OpenIn,
+  from: Origin | null = navigationOrigin()
+): Promise<void> {
   const tabs = tabsHandle()
   if (!tabs) return
-  const from = current()
   fileOpens.publish(path)
+  const replace = openIn === 'here' && from !== null && (from.place.path === path || tabs.tabOf(path) !== null || (await canLeave(from.place.path)))
   let shownIn: string | null
-  if (openIn === 'here' && from) {
+  if (replace && from) {
     shownIn = tabs.showInTab(from.tabId, path, target)
   } else {
     tabs.openFile(path, target)
@@ -76,8 +103,15 @@ export function rememberJump(view: EditorView): void {
   navigationHistory.visit(tab.id, placeIn(tab.path))
 }
 
+/** Whether a place's file is still there. The list of files may leave some out, so the disk has the last word. */
+async function stillThere(place: Place): Promise<boolean> {
+  if (fileExists(place.path) || documentAt(place.path) !== undefined) return true
+  const mtime = await window.stemma.fs.mtime(place.path).catch(() => null)
+  return mtime !== null
+}
+
 /** Goes back, or forward, in the tab in front. False if there is nowhere to go. */
-export function step(direction: 'back' | 'forward'): boolean {
+export async function step(direction: 'back' | 'forward'): Promise<boolean> {
   const tabs = tabsHandle()
   const tab = tabs?.activeTab()
   if (!tabs || !tab) return false
@@ -85,14 +119,25 @@ export function step(direction: 'back' | 'forward'): boolean {
     browserSteps.publish({ tabId: tab.id, direction })
     return true
   }
-  // A file that was deleted since is skipped.
-  const place = navigationHistory.take(tab.id, direction, (place) => fileExists(place.path) || documentAt(place.path) !== undefined)
-  if (!place) return false
   const leaving = tab.path === null ? null : placeIn(tab.path)
-  const shownIn = tabs.showInTab(tab.id, place.path, place.at ? { line: 1, place: place.at } : undefined)
+  let place: Place | null
+  // A file that was deleted since is skipped.
+  do place = navigationHistory.take(tab.id, direction)
+  while (place !== null && !(await stillThere(place)))
+  if (!place) return false
+  const target = place.at ? { line: 1, place: place.at } : undefined
+  // A note that cannot be saved keeps its tab: the place opens in a tab of its own.
+  const replace = tab.path === null || tab.path === place.path || tabs.tabOf(place.path) !== null || (await canLeave(tab.path))
+  let shownIn: string | null
+  if (replace) {
+    shownIn = tabs.showInTab(tab.id, place.path, target)
+  } else {
+    tabs.openFile(place.path, target)
+    shownIn = tabs.tabOf(place.path)
+  }
   if (shownIn !== null && leaving) navigationHistory.stepped(shownIn, direction, leaving)
   return true
 }
 
-export const goBack = (): boolean => step('back')
-export const goForward = (): boolean => step('forward')
+export const goBack = (): void => void step('back')
+export const goForward = (): void => void step('forward')

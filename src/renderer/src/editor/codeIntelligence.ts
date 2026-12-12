@@ -176,7 +176,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
           other.focus()
           return
         }
-        navigate(owner, target, 'tab')
+        void navigate(owner, target, 'tab')
       }
     }
   }
@@ -185,7 +185,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
   if (path === null) return null
   return {
     label: t('code.definedIn', { file: path, line: String(line + 1) }),
-    go: () => navigate(path, { line: line + 1, column: location.range.start.character }, 'tab')
+    go: () => void navigate(path, { line: line + 1, column: location.range.start.character }, 'tab')
   }
 }
 

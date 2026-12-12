@@ -225,7 +225,7 @@ function useLanguageMenu(path: string | null, tabId: string | null): void {
  * output: going back from there returns to where the tab in front was.
  */
 function jumpTo(path: string, target?: RevealTarget): void {
-  navigate(path, target, 'tab')
+  void navigate(path, target, 'tab')
 }
 
 export function App() {

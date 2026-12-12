@@ -23,7 +23,7 @@ export function NavButtons({ activePanel }: IDockviewHeaderActionsProps) {
   const go = (direction: 'back' | 'forward'): void => {
     // The buttons act on their own bar's tab, which may not be the one with the keyboard.
     if (!activePanel.api.isActive) activePanel.api.setActive()
-    step(direction)
+    void step(direction)
   }
   const back = `${t('nav.back')} (${BACK_KEY})`
   const forward = `${t('nav.forward')} (${FORWARD_KEY})`

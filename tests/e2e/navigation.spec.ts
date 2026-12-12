@@ -119,3 +119,25 @@ test('a jump to a footnote and to a heading of the same note can be taken back',
   await expect(status()).toContainText('Ln 7')
   await expect(tabs()).toHaveCount(1)
 })
+
+test('a note that cannot be saved keeps its tab, and the link opens a new one', async () => {
+  await write('Target.md', '# Target\n')
+  await write('Index.md', 'See [[Target]].\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await index.locator('.cm-content').press('End')
+  await index.locator('.cm-content').pressSequentially(' edited')
+  // Another program changes the file before the edit is saved: the save meets a conflict.
+  await write('Index.md', 'Changed elsewhere\n\nSee [[Target]].\n')
+  await expect(page.locator('.editor-panel[data-path="Index.md"]')).toHaveAttribute('data-save-state', 'conflict', { timeout: 10_000 })
+
+  await index.locator('.cm-wikilink').click()
+  await expect(editor('Target.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+  await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+  await expect(index.locator('.cm-content')).toContainText('Last line edited')
+  // Settled, so that the app can quit without asking.
+  await page.locator('.editor-panel[data-path="Index.md"] .editor-banner button').last().click()
+  await expect(page.locator('.editor-panel[data-path="Index.md"]')).toHaveAttribute('data-save-state', 'saved')
+})
