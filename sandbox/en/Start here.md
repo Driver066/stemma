@@ -25,7 +25,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - PDF|12 PDF]]: reading, searching and marking PDFs, exporting a note to PDF
 - [[Guide - Organizing notes|13 Organizing notes]]: search, outline, links panel, templates, file history
 - [[Guide - Browser|14 Browser]]: the built-in browser, ad blocking, extensions
-- [[Guide - Checking working|15 Checking working]]: step-by-step checks of working, Given callouts, := definitions, unit checks
+- [[Guide - Checking working|15 Checking working]]: step-by-step checks of working, Given callouts, := definitions, unit checks, the problems panel
 - [[Guide - Symbolic math|16 Symbolic math]]: simplify, differentiate, integrate, solve and matrices with SymPy
 - [[Guide - Plotting|17 Plotting]]: plot blocks that draw graphs, curves, equations and vector fields, with sliders for parameters
 - [[Guide - Context menu|18 Context menu]]: bold or unbold a selection, look up documentation, work out math and edit tables from a right-click, and switch the text width beside the text

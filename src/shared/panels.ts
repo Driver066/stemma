@@ -4,14 +4,14 @@ import type { DraftId } from './drafts'
 /**
  * The panels of the two side bars. The left bar holds the panels that find
  * the way around the folder (files, outline, links); the knowledge and
- * calculation resources (formulas, constants, chemistry, functions) and
- * the scratchpad's drafts sit on the right. Each panel can be dragged to
+ * calculation resources (formulas, constants, chemistry, functions), the
+ * problems the checks found, and the scratchpad's drafts sit on the right. Each panel can be dragged to
  * another place, to the other bar, or hidden; the arrangement is kept in
  * the settings as a PanelLayout.
  */
 
 /** The panels that were the left sidebar's views; their ids are the View menu's `show-<id>`. */
-export type ViewPanelId = 'files' | 'outline' | 'links' | 'formulas' | 'constants' | 'chemistry' | 'functions'
+export type ViewPanelId = 'files' | 'outline' | 'links' | 'formulas' | 'constants' | 'chemistry' | 'functions' | 'problems'
 
 export type DraftPanelId = `draft-${DraftId}`
 
@@ -20,7 +20,7 @@ export type PanelId = ViewPanelId | DraftPanelId
 export type Side = 'left' | 'right'
 
 /** The view panels in the View menu's order, which gives each its key. */
-export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions']
+export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'problems']
 
 /** The panels that find the way: they belong on the left. */
 export const NAVIGATION_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links']
@@ -70,7 +70,9 @@ function defaultSide(panel: PanelId): Side {
 /**
  * Turns anything, such as settings written by hand or by another version,
  * into a valid arrangement: unknown and repeated panels are dropped, and a
- * panel that is missing (a new one) goes at the end of its default side.
+ * panel that is missing (a new one) goes on its default side after the
+ * last panel of its kind there, or at the end if it has none, so that a
+ * new resource does not land among the drafts.
  */
 export function normalizePanelLayout(raw: unknown): PanelLayout {
   const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
@@ -89,7 +91,14 @@ export function normalizePanelLayout(raw: unknown): PanelLayout {
   if (!Array.isArray(input.left) && !Array.isArray(input.right)) return clone(DEFAULT_PANEL_LAYOUT)
   const layout: PanelLayout = { left: list(input.left), right: list(input.right), hidden: [] }
   for (const panel of ALL_PANELS) {
-    if (!seen.has(panel)) layout[defaultSide(panel)].push(panel)
+    if (seen.has(panel)) continue
+    const list = layout[defaultSide(panel)]
+    const kind = panelKind(panel)
+    let last = -1
+    list.forEach((other, index) => {
+      if (panelKind(other) === kind) last = index
+    })
+    list.splice(last === -1 ? list.length : last + 1, 0, panel)
   }
   const hidden = Array.isArray(input.hidden) ? input.hidden.filter(isPanelId) : []
   layout.hidden = ALL_PANELS.filter((panel) => hidden.includes(panel))

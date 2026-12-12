@@ -1159,7 +1159,8 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-formulas', 'menu.showFormulas'],
   ['show-constants', 'menu.showConstants'],
   ['show-chemistry', 'menu.showChemistry'],
-  ['show-functions', 'menu.showFunctions']
+  ['show-functions', 'menu.showFunctions'],
+  ['show-problems', 'menu.showProblems']
 ]
 
 /** Sends a command of the menus to the page of `target`, or of the window in front. */

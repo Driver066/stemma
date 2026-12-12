@@ -1,0 +1,238 @@
+import { ChevronDown, ChevronRight, CircleX, Info, Lightbulb, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { countProblems, groupProblems } from '../../../shared/problems'
+import type { Problem, ProblemCount, ProblemSeverity } from '../../../shared/problems'
+import type { MessageKey } from '../../../shared/i18n'
+import { baseName, splitExtension } from '../../../shared/paths'
+import type { RevealTarget } from '../editor/registry'
+import { t, useLocale } from '../i18n'
+import { useSettings } from '../settings'
+import { useOpenProblems } from '../problems/store'
+import { FileIcon } from './FileIcon'
+
+/**
+ * The problems panel: what the checks found wrong, gathered from every
+ * check that marks the text: the step check and the unit check, the
+ * chemistry check, a language server's diagnostics for code (in code files
+ * and in a note's code blocks), and the last LaTeX build. It lists the file
+ * in front, or every open file; choosing a problem goes to it.
+ */
+
+export type ProblemScope = 'current' | 'open'
+
+const SCOPE_KEY = 'stemma.problems.scope'
+const NOTES_KEY = 'stemma.problems.notes'
+
+function savedScope(): ProblemScope {
+  return localStorage.getItem(SCOPE_KEY) === 'open' ? 'open' : 'current'
+}
+
+const SCOPE_EVENT = 'stemma-problems-scope'
+
+/** Has the panel list the file in front, as the PDF export does before showing it. */
+export function showCurrentFileProblems(): void {
+  localStorage.setItem(SCOPE_KEY, 'current')
+  window.dispatchEvent(new Event(SCOPE_EVENT))
+}
+
+const SEVERITY_ICONS = { error: CircleX, warning: TriangleAlert, info: Info, hint: Lightbulb }
+
+export function SeverityIcon({ severity, size = 14 }: { severity: ProblemSeverity; size?: number }) {
+  const Icon = SEVERITY_ICONS[severity]
+  return <Icon size={size} className="problem-icon" data-severity={severity} aria-hidden="true" />
+}
+
+/** "2 errors and 1 warning", leaving out what there is none of. */
+export function countText(count: ProblemCount, notes = false): string {
+  const parts: string[] = []
+  if (count.errors > 0) parts.push(count.errors === 1 ? t('problems.oneError') : t('problems.errors', { count: String(count.errors) }))
+  if (count.warnings > 0) parts.push(count.warnings === 1 ? t('problems.oneWarning') : t('problems.warnings', { count: String(count.warnings) }))
+  if (notes && count.notes > 0) parts.push(count.notes === 1 ? t('problems.oneNote') : t('problems.notesCount', { count: String(count.notes) }))
+  return parts.join(t('problems.and'))
+}
+
+const isNotebook = (path: string): boolean => /\.ipynb$/i.test(path)
+const isNoteFile = (path: string): boolean => /\.md$/i.test(path)
+
+interface ProblemsPanelProps {
+  activePath: string | null
+  onOpenFile(path: string, target?: RevealTarget): void
+  onOpenSettings(): void
+}
+
+export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: ProblemsPanelProps) {
+  useLocale()
+  const [scope, setScopeState] = useState<ProblemScope>(savedScope)
+  const [notes, setNotesState] = useState(() => localStorage.getItem(NOTES_KEY) === 'true')
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  const { checkSteps, checkUnits, checkChemistry } = useSettings()
+  const all = useOpenProblems()
+
+  // The PDF export asks for the file in front when it sends the user here.
+  useEffect(() => {
+    const follow = (): void => setScopeState(savedScope())
+    window.addEventListener(SCOPE_EVENT, follow)
+    return () => window.removeEventListener(SCOPE_EVENT, follow)
+  }, [])
+
+  const setScope = (next: ProblemScope): void => {
+    localStorage.setItem(SCOPE_KEY, next)
+    setScopeState(next)
+  }
+  const setNotes = (next: boolean): void => {
+    localStorage.setItem(NOTES_KEY, String(next))
+    setNotesState(next)
+  }
+
+  const shown = scope === 'current' ? new Map(activePath !== null && all.has(activePath) ? [[activePath, all.get(activePath)!]] : []) : all
+  const groups = groupProblems(shown, activePath, notes)
+  const listed: Problem[] = groups.flatMap((group) => group.problems)
+  const count = countProblems([...shown.values()].flat())
+
+  const off = [
+    !checkSteps && t('steps.source'),
+    !checkUnits && t('units.source'),
+    !checkChemistry && t('chem.source')
+  ].filter((name): name is string => typeof name === 'string')
+
+  const reveal = (problem: Problem): void =>
+    onOpenFile(problem.path, { line: problem.line, column: problem.column, length: problem.length })
+
+  let empty: string | null = null
+  if (listed.length === 0) {
+    if (scope === 'current' && activePath === null) empty = t('problems.noFile')
+    else if (scope === 'current' && activePath !== null && isNotebook(activePath)) empty = t('problems.notebook')
+    else empty = t(scope === 'current' ? 'problems.none' : 'problems.noneOpen')
+  }
+
+  return (
+    <section className="problems-panel" aria-label={t('problems.title')}>
+      <div className="formula-header problems-header">
+        <span>{t('problems.title')}</span>
+        <span className="problems-summary" role="status">
+          {count.errors > 0 && (
+            <span className="problems-summary-item" data-severity="error" title={countText({ ...count, warnings: 0 })}>
+              <SeverityIcon severity="error" size={12} />
+              {count.errors}
+            </span>
+          )}
+          {count.warnings > 0 && (
+            <span className="problems-summary-item" data-severity="warning" title={countText({ ...count, errors: 0 })}>
+              <SeverityIcon severity="warning" size={12} />
+              {count.warnings}
+            </span>
+          )}
+        </span>
+      </div>
+      <div className="problems-controls">
+        <div className="problems-scope" role="radiogroup" aria-label={t('problems.scope')}>
+          {(['current', 'open'] as const).map((each) => (
+            <button
+              key={each}
+              type="button"
+              role="radio"
+              aria-checked={scope === each}
+              className="problems-scope-button"
+              onClick={() => setScope(each)}
+            >
+              {t(each === 'current' ? 'problems.current' : 'problems.open')}
+            </button>
+          ))}
+        </div>
+        <label className="problems-notes" title={t('problems.notesHint')}>
+          <input type="checkbox" checked={notes} onChange={(event) => setNotes(event.target.checked)} />
+          {t('problems.notes')}
+          {count.notes > 0 && <span className="problems-notes-count">{count.notes}</span>}
+        </label>
+      </div>
+      {empty !== null ? (
+        <div className="problems-empty">
+          <p className="muted">{empty}</p>
+          <p className="muted problems-about">{t('problems.about')}</p>
+          {off.length > 0 && (activePath === null || scope === 'open' || isNoteFile(activePath)) && (
+            <p className="muted problems-about">
+              {t('problems.off', { checks: off.join(t('problems.and')) })}{' '}
+              <button type="button" className="problems-link" onClick={onOpenSettings}>
+                {t('problems.settings')}
+              </button>
+            </p>
+          )}
+        </div>
+      ) : (
+        groups.map((group) => {
+          const open = !closed.has(group.path)
+          const groupCount = countProblems(group.problems)
+          return (
+            <div key={group.path} className="problems-file" data-path={group.path}>
+              {scope === 'open' && (
+                <button
+                  type="button"
+                  className="problems-file-name"
+                  title={group.path}
+                  aria-expanded={open}
+                  onClick={() => {
+                    const next = new Set(closed)
+                    if (open) next.add(group.path)
+                    else next.delete(group.path)
+                    setClosed(next)
+                  }}
+                >
+                  {open ? <ChevronDown size={12} strokeWidth={2.25} /> : <ChevronRight size={12} strokeWidth={2.25} />}
+                  <FileIcon name={baseName(group.path)} />
+                  <span className="problems-file-label">
+                    {isNoteFile(group.path) ? splitExtension(baseName(group.path)).stem : baseName(group.path)}
+                  </span>
+                  <span className="problems-file-count">{countText(groupCount, notes)}</span>
+                </button>
+              )}
+              {open && (
+                <ul className="problems-list">
+                  {group.problems.map((problem, index) => (
+                    <li key={`${problem.from}:${problem.to}:${index}`}>
+                      <button
+                        type="button"
+                        className="problem-item"
+                        data-severity={problem.severity}
+                        title={t('problems.place', { line: String(problem.line), column: String(problem.column + 1) })}
+                        onClick={() => reveal(problem)}
+                      >
+                        <SeverityIcon severity={problem.severity} />
+                        <span className="problem-body">
+                          <span className="problem-message">{problem.message}</span>
+                          <span className="problem-meta">
+                            {problem.source !== null && <span className="problem-source">{problem.source}</span>}
+                            <span className="problem-place">
+                              {t(`problems.severity.${problem.severity}` as MessageKey)} · {problem.line}:{problem.column + 1}
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )
+        })
+      )}
+    </section>
+  )
+}
+
+/** The count on the panel's tab: the errors and warnings of the file in front. */
+export function ProblemsBadge({ activePath }: { activePath: string | null }) {
+  const all = useOpenProblems()
+  const problems = activePath === null ? [] : (all.get(activePath) ?? [])
+  const count = countProblems(problems)
+  const total = count.errors + count.warnings
+  if (total === 0) return null
+  return (
+    <span
+      className="side-tab-badge"
+      data-severity={count.errors > 0 ? 'error' : 'warning'}
+      title={t('problems.badge', { count: String(total) })}
+    >
+      {total > 99 ? '99+' : total}
+    </span>
+  )
+}

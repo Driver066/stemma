@@ -68,6 +68,23 @@ Marked are:
 - a quantity with units inside sin, ln or an exponent;
 - a symbol whose units change (most likely one letter used for two quantities).
 
+## The problems panel
+
+The Problems tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) lists together what the checks find:
+
+- the steps and units marked by the step check and the unit check;
+- chemical equations that do not balance;
+- what the language servers of Python and C++ find, in code files and in a note's code blocks;
+- the errors and warnings of the last LaTeX build.
+
+To use it:
+
+- Choose This file at the top for the file in front, or Open files for every open tab, grouped by file with the file in front first. Files that are not open are not checked and not listed.
+- Each entry says what is wrong, which check found it, and its line and column. Click one to go there with it selected.
+- Red is an error, orange a warning. Tick Notes to list the gray hints as well, such as "looks like a definition", and why a step was not checked.
+- The number at the corner of the tab's icon counts the errors and warnings in the file in front; the status bar shows them too, and a click there opens the panel.
+- When a note still has errors or warnings, Export to PDF says so at the top of its dialog, with how many and which checks found them. Show Problems closes the dialog and opens the panel; the note can also be exported as it is.
+
 ## Turning it off
 
 Under Settings > Math, Checking has a switch for steps and one for units, and Values to use, which the checks share with working out math and symbolic math.

@@ -20,6 +20,7 @@ describe('the default arrangement of the side bars', () => {
       'constants',
       'chemistry',
       'functions',
+      'problems',
       'draft-plot',
       'draft-calculator',
       'draft-chemistry',
@@ -50,20 +51,32 @@ describe('reading an arrangement', () => {
       right: ['draft-code', 'formulas', 'links'],
       hidden: ['links', 'what']
     })
-    expect(layout.left).toEqual(['files', 'formulas', 'outline'])
+    // A missing panel goes after the last of its kind on its side, or at the end.
+    expect(layout.left).toEqual(['files', 'outline', 'formulas'])
     expect(layout.right).toEqual([
       'draft-code',
-      'links',
-      'constants',
-      'chemistry',
-      'functions',
       'draft-plot',
       'draft-calculator',
       'draft-chemistry',
       'draft-markdown',
-      'draft-drawing'
+      'draft-drawing',
+      'links',
+      'constants',
+      'chemistry',
+      'functions',
+      'problems'
     ])
     expect(layout.hidden).toEqual(['links'])
+  })
+
+  it('puts a new resource after the other resources, not among the drafts', () => {
+    // As saved before the problems panel was there.
+    const layout = normalizePanelLayout({
+      left: ['files', 'outline', 'links'],
+      right: ['formulas', 'constants', 'chemistry', 'functions', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'],
+      hidden: []
+    })
+    expect(layout).toEqual(DEFAULT_PANEL_LAYOUT)
   })
 
   it('falls back to the default for anything that is not an arrangement', () => {
