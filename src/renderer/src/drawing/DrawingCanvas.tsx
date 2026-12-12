@@ -19,9 +19,22 @@ export interface DrawingCanvasProps {
   /** What the board starts with. Read once: a new scene goes in through the handle. */
   initial: DrawingScene
   onChange(scene: DrawingScene): void
-  onReady?(api: ExcalidrawImperativeAPI): void
+  /**
+   * Hands over the board, and a way to say that a scene put on it through
+   * the handle is no change of the user's.
+   */
+  onReady?(api: ExcalidrawImperativeAPI, settle: (scene: DrawingScene) => void): void
   /** The note whose links a link on the board is read from, as Obsidian reads them. */
   linksFrom?: string
+}
+
+/** The elements still on the board, by id, to know a scene again after Excalidraw has taken it in. */
+function idsOf(elements: readonly unknown[]): string {
+  return (elements as { id: string; isDeleted?: boolean }[])
+    .filter((element) => element.isDeleted !== true)
+    .map((element) => element.id)
+    .sort()
+    .join(' ')
 }
 
 /** What a scene's change shows in: its elements, its pictures and its background. */
@@ -34,7 +47,10 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
   const dark = useDarkTheme()
   const [module, setModule] = useState<ExcalidrawModule | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
+  /** The key of what was last told of, or null until the scene put on the board shows there. */
   const last = useRef<string | null>(null)
+  /** The scene put on the board, at the start or through the handle, which is no change. */
+  const expected = useRef<DrawingScene>(initial)
   const changed = useRef(onChange)
   changed.current = onChange
 
@@ -64,13 +80,25 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
         }}
         theme={dark ? 'dark' : 'light'}
         langCode={locale === 'zh-CN' ? 'zh-CN' : 'en'}
-        excalidrawAPI={(api) => {
-          // What is there at the start is no change.
-          last.current = changeKey(module, initial.elements, initial.files, initial.appState.viewBackgroundColor)
-          onReady?.(api)
-        }}
+        excalidrawAPI={(api) =>
+          onReady?.(api, (scene) => {
+            expected.current = scene
+            last.current = null
+          })
+        }
         onChange={(elements, appState, files) => {
           const key = changeKey(module, elements, files, appState.viewBackgroundColor)
+          if (last.current === null) {
+            // Excalidraw gives the elements of a scene it takes in new versions, so what it holds once the
+            // scene is in is the start, not a change: nothing is saved for only opening a drawing.
+            const scene = expected.current
+            if (idsOf(elements) === idsOf(scene.elements)) {
+              last.current = key
+              return
+            }
+            // Not in yet.
+            if (elements.length === 0 && scene.elements.length > 0) return
+          }
           if (key === last.current) return
           last.current = key
           changed.current({

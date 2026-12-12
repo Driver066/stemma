@@ -51,7 +51,7 @@ export function DrawingPanel({ params, api }: Props) {
   const [loaded, setLoaded] = useState<LoadedDrawing | { failed: string } | null>(null)
   const document = useRef<DrawingDocument | null>(null)
   const scene = useRef<DrawingScene | null>(null)
-  const canvas = useRef<ExcalidrawImperativeAPI | null>(null)
+  const canvas = useRef<{ board: ExcalidrawImperativeAPI; settle: (scene: DrawingScene) => void } | null>(null)
   const mtime = useRef(0)
   /** The text last written to or read from the file. */
   const text = useRef<string | null>(null)
@@ -173,8 +173,10 @@ export function DrawingPanel({ params, api }: Props) {
           scene.current = drawing.scene
           mtime.current = file.mtimeMs
           text.current = file.content
-          const board = canvas.current
-          if (!board) return
+          if (!canvas.current) return
+          const { board, settle } = canvas.current
+          // Shown as it is in the file, and not saved again for that.
+          settle(drawing.scene)
           board.addFiles(Object.values(drawing.scene.files) as never)
           board.updateScene({
             elements: drawing.scene.elements as never,
@@ -200,7 +202,7 @@ export function DrawingPanel({ params, api }: Props) {
           {t('drawing.cannotOpen', { file: baseName(path), error: loaded.failed })}
         </p>
       ) : (
-        <DrawingCanvas initial={loaded.scene} onChange={changed} onReady={(board) => (canvas.current = board)} linksFrom={path} />
+        <DrawingCanvas initial={loaded.scene} onChange={changed} onReady={(board, settle) => (canvas.current = { board, settle })} linksFrom={path} />
       )}
     </div>
   )

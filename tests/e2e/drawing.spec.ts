@@ -98,6 +98,22 @@ test('opens a drawing in a tab and saves what is drawn to it', async () => {
   expect(saved.type).toBe('excalidraw')
 })
 
+test('leaves a drawing as it is when it is only opened, or changed elsewhere', async () => {
+  // Written by hand, as Obsidian or excalidraw.com would, not as the app writes it.
+  const text = drawing(rectangle('box', 40), label('word', 'mass'))
+  await fs.writeFile(path.join(workspace, 'kept.excalidraw'), text)
+  await treeItem('kept.excalidraw').click()
+  await expect(page.locator('.drawing-panel[data-path="kept.excalidraw"] .excalidraw')).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  expect(await read('kept.excalidraw')).toBe(text)
+
+  // A change made elsewhere shows, and is not written again.
+  const changed = drawing(rectangle('box', 200), label('word', 'mass'))
+  await fs.writeFile(path.join(workspace, 'kept.excalidraw'), changed)
+  await page.waitForTimeout(2500)
+  expect(await read('kept.excalidraw')).toBe(changed)
+})
+
 test('shows a drawing embedded in a note, and the drawing as it is changed', async () => {
   await fs.writeFile(path.join(workspace, 'box.excalidraw'), drawing(rectangle('box', 40), label('word', 'force')))
   await fs.writeFile(path.join(workspace, 'notes', 'free body.md'), '# Free body\n\n![[box.excalidraw]]\n\nSee [[box.excalidraw]].\n\nlast line\n')
