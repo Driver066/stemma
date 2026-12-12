@@ -812,6 +812,7 @@ export function App() {
               </div>
               <div className="sidebar-view" hidden={sidebarView !== 'outline'}>
                 <OutlinePanel
+                  key={workspace.root}
                   active={sidebarView === 'outline'}
                   activePath={activePath}
                   onOpenFile={(path, target) => workspaceRef.current?.openFile(path, target)}

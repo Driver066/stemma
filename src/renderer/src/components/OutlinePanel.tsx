@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
-import { headingParts, outlineOf } from '../../../shared/outline'
+import { headingParts, outlineOf, plainHeading } from '../../../shared/outline'
 import type { HeadingPart, OutlineHeading } from '../../../shared/outline'
 import { wikiTargetFor } from '../../../shared/links'
 import { baseName, pathAfterMove } from '../../../shared/paths'
@@ -124,6 +124,21 @@ function HeadingText({ parts }: { parts: HeadingPart[] }) {
   return <>{parts.map(show)}</>
 }
 
+/**
+ * A link to the heading `markup` of the note at `path`: a wiki link, named
+ * with its folder when another note has the same name; by its block id if
+ * it has one; and as a Markdown link from the workspace's top, with the
+ * heading encoded, when the heading has characters that end a wiki link.
+ */
+export function headingLink(path: string, markup: string): string {
+  const id = /\s\^([\w-]+)$/.exec(markup)?.[1]
+  if (id) return `[[${wikiTargetFor(path, workspaceFiles())}#^${id}]]`
+  const heading = markup.trim()
+  if (!/[|[\]#^]/.test(heading)) return `[[${wikiTargetFor(path, workspaceFiles())}#${heading}]]`
+  const address = '/' + path.split('/').map(encodeURIComponent).join('/')
+  return `[${plainHeading(heading).replace(/[[\]]/g, '\\$&')}](${address}#${encodeURIComponent(heading)})`
+}
+
 function PinIcon({ pinned }: { pinned: boolean }) {
   return (
     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
@@ -195,11 +210,7 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
     if (choice === 'go') onOpenFile(path, { line: heading.line })
     else if (choice === 'beside') onOpenBeside(path, { line: heading.line })
     else if (choice === 'link') {
-      // With the folder when another note has the same name, as links made elsewhere are.
-      const target = wikiTargetFor(path, workspaceFiles())
-      // A heading with a block id is reached by the id, which links resolve exactly.
-      const id = /\s\^([\w-]+)$/.exec(heading.markup)?.[1]
-      void navigator.clipboard.writeText(`[[${target}#${id ? `^${id}` : heading.markup.trim()}]]`)
+      void navigator.clipboard.writeText(headingLink(path, heading.markup))
     }
   }
 

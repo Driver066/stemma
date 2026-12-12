@@ -42,6 +42,17 @@ test('shows math and formatting in the headings', async () => {
   await expect(items.nth(2).locator('strong')).toHaveText('Bold')
   await expect(items.nth(2).locator('del')).toHaveText('old')
   await expect(items.nth(2).locator('em')).toHaveText('it')
+
+  // Copying a link to a heading: a wiki link, or a Markdown link when the heading has a |.
+  const clipboard = (): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText())
+  await chooseFromNextMenu('Copy Link to Heading')
+  await items.nth(3).click({ button: 'right' })
+  await expect.poll(clipboard).toBe('[[week#Last]]')
+  await fs.appendFile(path.join(workspace, 'notes/week.md'), '\n## Norm $|x|$\n')
+  await expect(items).toHaveCount(5)
+  await chooseFromNextMenu('Copy Link to Heading')
+  await items.nth(4).click({ button: 'right' })
+  await expect.poll(clipboard).toBe('[Norm $|x|$](/notes/week.md#Norm%20%24%7Cx%7C%24)')
 })
 
 test('stays on a pinned file while others are edited, until it is closed', async () => {

@@ -486,7 +486,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         const openDocument: OpenDocument = {
           path: currentPath(),
           get saver() {
-            return (ownSaver ?? borrowed) as DocumentSaver
+            // Through the editor followed, which may itself have taken over since.
+            return (ownSaver ?? source?.saver ?? borrowed) as DocumentSaver
           },
           panelId: api.id,
           syncWithDisk: () => void syncWithDisk(0),
