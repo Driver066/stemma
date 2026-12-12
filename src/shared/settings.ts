@@ -17,6 +17,8 @@ import type { TexProfile } from './texProfiles'
 import { SEARCH_ENGINES } from './browser'
 import type { SearchEngine } from './browser'
 import { VALUE_SCOPES } from './check/scope'
+import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
+import type { PanelLayout } from './panels'
 import type { ValueScope } from './check/scope'
 
 /**
@@ -93,6 +95,8 @@ export interface Settings {
   updateLinks: boolean
   /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
   formatBar: boolean
+  /** Which panels the left and right bars hold, in which order, and which are hidden. */
+  panelLayout: PanelLayout
   /**
    * Folders and files the search box leaves out, one per line: a path, a
    * pattern with `*`, or a regular expression between slashes. The vault's
@@ -224,6 +228,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateLinks: true,
   searchExclude: '',
   formatBar: true,
+  panelLayout: DEFAULT_PANEL_LAYOUT,
   linkPreview: 'modifier',
   matchColor: null,
   mathSnippets: true,
@@ -318,6 +323,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         ? input.searchExclude
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
+    panelLayout: input.panelLayout === undefined ? base.panelLayout : normalizePanelLayout(input.panelLayout),
     linkPreview: oneOf(LINK_PREVIEW_CHOICES, input.linkPreview, base.linkPreview),
     matchColor:
       input.matchColor === null

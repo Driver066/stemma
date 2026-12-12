@@ -154,7 +154,7 @@ test('takes the underlines away when the code they were in is gone', async () =>
 
 test("completes the scratchpad's cells through pyright, and goes to a definition in another cell", async () => {
   test.setTimeout(90000)
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   const bar = page.locator('.drafts')
   await bar.getByRole('tab', { name: 'Code Draft' }).click()
   await bar.locator('.nb-cell').first().locator('.cm-content').click()
@@ -183,7 +183,7 @@ test("completes the scratchpad's cells through pyright, and goes to a definition
 
 test('leaves no list open in a cell that was left before it came', async () => {
   test.setTimeout(60000)
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   const bar = page.locator('.drafts')
   await bar.getByRole('tab', { name: 'Code Draft' }).click()
   await bar.locator('.nb-cell').last().locator('.cm-content').click()

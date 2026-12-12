@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, showPanel, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -23,7 +23,7 @@ async function openFile(name: string, text: string): Promise<void> {
 }
 
 async function showConstants(): Promise<void> {
-  await page.getByRole('tab', { name: 'Constants' }).click()
+  await showPanel('constants')
   await expect(search()).toBeVisible()
 }
 

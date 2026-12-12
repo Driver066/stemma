@@ -9,7 +9,7 @@
 
 ## Outline
 
-View > Outline lists the headings of the note in front in the sidebar; click one to go there. Math, bold, italic and struck-through text in a heading show as they do in the note.
+View > Outline lists the headings of the note in front in the left sidebar; click one to go there. Math, bold, italic and struck-through text in a heading show as they do in the note.
 
 > [!example] Try it
 > 1. Open [[Long note]] and show the outline: the formulas after "1.2 Acceleration" and "3.2 The work-energy theorem" are typeset, "Newton's" in 2.1 is bold, and "4.2 Collisions" has struck-through and italic words.

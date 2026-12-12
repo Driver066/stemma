@@ -1,6 +1,6 @@
 ## The formula library
 
-Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sidebar. It holds the formulas of calculus, university physics, intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods, lab data analysis, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
+Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the right sidebar. It holds the formulas of calculus, university physics, intermediate and theoretical mechanics, electrodynamics, quantum mechanics, mathematical methods, lab data analysis, analysis, and linear algebra with differential equations, each with a name, aliases, several forms, and the meaning and unit of every symbol.
 
 > [!example] Try it
 > 1. Search for `kinetic`, `F=ma` or `Gauss`, or for `error propagation` and `hydrogen` in the upper-level packs. You can also search by the formula itself.
@@ -13,7 +13,7 @@ Mark a formula in any note with `> [!formula] Name`, and it shows in the library
 
 ## The scientific calculator
 
-The Calculator tab of the scratchpad on the right (Ctrl+Opt+2, on Windows and Linux Ctrl+Alt+Shift+2) is a scientific calculator at hand, and what it worked out is still there after a restart.
+The Calculator draft tab of the right sidebar (Ctrl+Opt+2, on Windows and Linux Ctrl+Alt+Shift+2) is a scientific calculator at hand, and what it worked out is still there after a restart.
 
 > [!example] Try it
 > 1. Type `2sin(30) + √2` and press Enter, then `×3` and Enter: a line that starts with an operator goes on from the last result (Ans).
@@ -25,7 +25,7 @@ The Calculator tab of the scratchpad on the right (Ctrl+Opt+2, on Windows and Li
 
 ## Physical constants
 
-The Constants page of the sidebar (the atom icon, Ctrl+Cmd+5, on Windows and Linux Ctrl+Shift+5) lists the CODATA 2022 values of the constants you use most, with their units and uncertainties.
+The Constants page of the right sidebar (the atom icon, Ctrl+Cmd+5, on Windows and Linux Ctrl+Shift+5) lists the CODATA 2022 values of the constants you use most, with their units and uncertainties.
 
 > [!example] Try it
 > 1. Search for `planck`, for the symbol `hbar` or `k_B`, or for `普朗克`.

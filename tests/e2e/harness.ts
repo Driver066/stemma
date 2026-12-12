@@ -36,6 +36,13 @@ export async function launch(locale = 'en'): Promise<void> {
   await page.waitForSelector('.file-tree')
 }
 
+/** Brings a panel of the side bars to the front, as its View menu item does. */
+export async function showPanel(panel: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, name) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', `show-${name}`)
+  }, panel)
+}
+
 export function editor(file: string) {
   return page.locator(`.editor-panel[data-path="${file}"]`)
 }

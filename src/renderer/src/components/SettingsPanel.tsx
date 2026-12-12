@@ -1,6 +1,7 @@
 import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
+import { PanelSettings } from '../panels/PanelSettings'
 import { createElement, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
@@ -377,6 +378,8 @@ function AppearanceSettings() {
           />
         </Setting>
       </Group>
+
+      <PanelSettings />
     </>
   )
 }

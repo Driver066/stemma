@@ -204,7 +204,7 @@ test('draws in the scratchpad and puts the drawing into the note in front', asyn
   await note.locator('.cm-content').click()
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+End`)
 
-  await page.getByRole('button', { name: 'Show scratchpad' }).click()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
   const bar = page.locator('.drafts')
   await bar.getByRole('tab', { name: 'Drawing Board' }).click()
   await drawRectangle(bar.locator('.draft-drawing-board'), { x: 0, y: 60 })

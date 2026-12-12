@@ -61,7 +61,7 @@ Where pasted pictures go is set by `.obsidian/app.json` at the root of the sandb
 
 ## Backlinks
 
-View > Links opens the links panel in the sidebar:
+View > Links opens the links panel in the left sidebar:
 
 - **Linked mentions**: the notes that link to this one;
 - **Outgoing links**: the files this note links to;
