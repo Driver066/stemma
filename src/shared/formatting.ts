@@ -123,7 +123,7 @@ add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after
 export const TEXT_COLOR_ENTRIES: string[] = TEXT_COLORS.map(({ id, label }) =>
   add(`md.color.${id}`, label.en, label.zh, { kind: 'color', color: id })
 )
-add('md.color.none', 'Default Color', '默认颜色', { kind: 'color', color: null })
+add('md.color.none', 'Remove Color', '去掉颜色', { kind: 'color', color: null })
 add('md.center', 'Center', '居中', { kind: 'center' }, '<div align="center">')
 add('md.paragraph', 'Body Text', '正文', { kind: 'line', style: 'paragraph' })
 for (let level = 1; level <= 6; level++) {

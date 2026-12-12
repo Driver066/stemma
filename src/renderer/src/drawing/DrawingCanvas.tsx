@@ -1,11 +1,12 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useRef, useState } from 'react'
+import { Moon, Sun } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DrawingScene } from '../../../shared/drawing'
 import { findWikiLinks } from '../../../shared/links'
 import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
 import { openWikiLink } from '../links/openLink'
-import { useDarkTheme } from '../theme'
+import { drawsDark, subscribeTheme } from '../theme'
 import { loadExcalidraw } from './excalidraw'
 import type { ExcalidrawModule } from './excalidraw'
 
@@ -51,9 +52,45 @@ function changeKey(module: ExcalidrawModule, elements: readonly unknown[], files
   return `${module.hashElementsVersion(elements as never)}:${Object.keys(files).length}:${kept}`
 }
 
+/**
+ * Measures the text on the board again, now that its fonts are in. A
+ * drawing written elsewhere, by hand or where other fonts were measured,
+ * may give its text a box too small for these fonts, and the board cuts
+ * the text at the box's edge. The new sizes are no change of the user's:
+ * `settle` is told of the scene first, so that only opening a drawing
+ * writes nothing.
+ */
+function fitTexts(module: ExcalidrawModule, api: ExcalidrawImperativeAPI, settle: (scene: DrawingScene) => void): void {
+  const elements = api.getSceneElementsIncludingDeleted()
+  const editing = api.getAppState().editingTextElement?.id
+  const fitted = new Map(module.restoreElements(elements, null, { repairBindings: true, refreshDimensions: true }).map((element) => [element.id, element]))
+  let changed = false
+  const next = elements.map((element) => {
+    if (element.type !== 'text' || element.isDeleted || element.id === editing) return element
+    const fit = fitted.get(element.id)
+    if (!fit || fit.type !== 'text') return element
+    if (Math.abs(fit.width - element.width) < 0.5 && Math.abs(fit.height - element.height) < 0.5 && fit.text === element.text) return element
+    changed = true
+    return module.newElementWith(element, { x: fit.x, y: fit.y, width: fit.width, height: fit.height, text: fit.text })
+  })
+  if (!changed) return
+  const state = api.getAppState()
+  settle({
+    elements: next as unknown as Record<string, unknown>[],
+    appState: { viewBackgroundColor: state.viewBackgroundColor, gridSize: state.gridSize, gridStep: state.gridStep, gridModeEnabled: state.gridModeEnabled },
+    files: api.getFiles() as unknown as DrawingScene['files']
+  })
+  api.updateScene({ elements: next, captureUpdate: module.CaptureUpdateAction.NEVER })
+}
+
 export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: DrawingCanvasProps) {
   const locale = useLocale()
-  const dark = useDarkTheme()
+  // Dark in the dark look unless the settings keep boards light; the button on the board switches this one.
+  const darkDefault = useSyncExternalStore(subscribeTheme, drawsDark)
+  const [darkChoice, setDarkChoice] = useState<boolean | null>(null)
+  const dark = darkChoice ?? darkDefault
+  // A change of the look, or of the setting, goes for every board again.
+  useEffect(() => setDarkChoice(null), [darkDefault])
   const [module, setModule] = useState<ExcalidrawModule | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   /** The key of what was last told of, or null until the scene put on the board shows there. */
@@ -65,6 +102,29 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
   if (board.current === null) expected.current = initial
   const changed = useRef(onChange)
   changed.current = onChange
+  /** Says that a scene put on the board through the handle is no change of the user's. */
+  const settle = (scene: DrawingScene): void => {
+    expected.current = scene
+    last.current = null
+  }
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+
+  // Once the fonts the text needs are in, and whenever more come in, the text is measured with them.
+  useEffect(() => {
+    if (!api || !module) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const fit = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => fitTexts(module, api, settle), 50)
+    }
+    void document.fonts.ready.then(fit)
+    document.fonts.addEventListener('loadingdone', fit)
+    return () => {
+      clearTimeout(timer)
+      document.fonts.removeEventListener('loadingdone', fit)
+    }
+    // settle only touches refs.
+  }, [api, module])
 
   useEffect(() => {
     let current = true
@@ -92,12 +152,10 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
         }}
         theme={dark ? 'dark' : 'light'}
         langCode={locale === 'zh-CN' ? 'zh-CN' : 'en'}
-        excalidrawAPI={(api) => {
-          board.current = api
-          onReady?.(api, (scene) => {
-            expected.current = scene
-            last.current = null
-          })
+        excalidrawAPI={(handle) => {
+          board.current = handle
+          setApi(handle)
+          onReady?.(handle, settle)
         }}
         onChange={(elements, appState, files) => {
           const key = changeKey(module, elements, files, appState)
@@ -127,6 +185,18 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
           event.preventDefault()
           void openWikiLink(wiki.target, wiki.heading, linksFrom, false)
         }}
+        renderTopRightUI={() => (
+          <button
+            type="button"
+            className="drawing-look"
+            aria-pressed={dark}
+            aria-label={t('drawing.darkBoard')}
+            title={dark ? t('drawing.toLight') : t('drawing.toDark')}
+            onClick={() => setDarkChoice(!dark)}
+          >
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        )}
         UIOptions={{
           canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: { saveFileToDisk: true } }
         }}

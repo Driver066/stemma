@@ -22,11 +22,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 100,
-      "version": 1,
-      "versionNonce": 101,
+      "version": 4,
+      "versionNonce": 1955000869,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "points": [
@@ -43,7 +43,8 @@
       "startBinding": null,
       "endBinding": null,
       "startArrowhead": null,
-      "endArrowhead": null
+      "endArrowhead": null,
+      "index": "a0"
     },
     {
       "id": "block",
@@ -66,13 +67,14 @@
         "type": 3
       },
       "seed": 102,
-      "version": 1,
-      "versionNonce": 103,
+      "version": 4,
+      "versionNonce": 825519787,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
-      "locked": false
+      "locked": false,
+      "index": "a1"
     },
     {
       "id": "weight",
@@ -95,11 +97,11 @@
         "type": 2
       },
       "seed": 104,
-      "version": 1,
-      "versionNonce": 105,
+      "version": 4,
+      "versionNonce": 2106549637,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "points": [
@@ -117,14 +119,15 @@
       "endBinding": null,
       "startArrowhead": null,
       "endArrowhead": "arrow",
-      "elbowed": false
+      "elbowed": false,
+      "index": "a2"
     },
     {
       "id": "weightLabel",
       "type": "text",
       "x": 262,
       "y": 330,
-      "width": 111.6,
+      "width": 95.33992004394531,
       "height": 25,
       "angle": 0,
       "strokeColor": "#e03131",
@@ -138,11 +141,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 106,
-      "version": 1,
-      "versionNonce": 107,
+      "version": 5,
+      "versionNonce": 1906794827,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "text": "weight mg",
@@ -153,7 +156,8 @@
       "verticalAlign": "top",
       "containerId": null,
       "autoResize": true,
-      "lineHeight": 1.25
+      "lineHeight": 1.25,
+      "index": "a3"
     },
     {
       "id": "normal",
@@ -176,11 +180,11 @@
         "type": 2
       },
       "seed": 108,
-      "version": 1,
-      "versionNonce": 109,
+      "version": 4,
+      "versionNonce": 1743940837,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "points": [
@@ -198,14 +202,15 @@
       "endBinding": null,
       "startArrowhead": null,
       "endArrowhead": "arrow",
-      "elbowed": false
+      "elbowed": false,
+      "index": "a4"
     },
     {
       "id": "normalLabel",
       "type": "text",
       "x": 262,
       "y": 112,
-      "width": 99.2,
+      "width": 80.679931640625,
       "height": 25,
       "angle": 0,
       "strokeColor": "#2f9e44",
@@ -219,11 +224,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 110,
-      "version": 1,
-      "versionNonce": 111,
+      "version": 5,
+      "versionNonce": 409141227,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "text": "normal N",
@@ -234,7 +239,8 @@
       "verticalAlign": "top",
       "containerId": null,
       "autoResize": true,
-      "lineHeight": 1.25
+      "lineHeight": 1.25,
+      "index": "a5"
     },
     {
       "id": "push",
@@ -257,11 +263,11 @@
         "type": 2
       },
       "seed": 112,
-      "version": 1,
-      "versionNonce": 113,
+      "version": 4,
+      "versionNonce": 1396541509,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "points": [
@@ -279,14 +285,15 @@
       "endBinding": null,
       "startArrowhead": null,
       "endArrowhead": "arrow",
-      "elbowed": false
+      "elbowed": false,
+      "index": "a6"
     },
     {
       "id": "pushLabel",
       "type": "text",
       "x": 60,
       "y": 214,
-      "width": 74.4,
+      "width": 65.11994934082031,
       "height": 25,
       "angle": 0,
       "strokeColor": "#f08c00",
@@ -300,11 +307,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 114,
-      "version": 1,
-      "versionNonce": 115,
+      "version": 5,
+      "versionNonce": 795986571,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "text": "push F",
@@ -315,7 +322,8 @@
       "verticalAlign": "top",
       "containerId": null,
       "autoResize": true,
-      "lineHeight": 1.25
+      "lineHeight": 1.25,
+      "index": "a7"
     },
     {
       "id": "friction",
@@ -338,11 +346,11 @@
         "type": 2
       },
       "seed": 116,
-      "version": 1,
-      "versionNonce": 117,
+      "version": 4,
+      "versionNonce": 290338725,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "points": [
@@ -360,14 +368,15 @@
       "endBinding": null,
       "startArrowhead": null,
       "endArrowhead": "arrow",
-      "elbowed": false
+      "elbowed": false,
+      "index": "a8"
     },
     {
       "id": "frictionLabel",
       "type": "text",
       "x": 360,
       "y": 256,
-      "width": 124,
+      "width": 89.93988037109375,
       "height": 25,
       "angle": 0,
       "strokeColor": "#9c36b5",
@@ -381,11 +390,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 118,
-      "version": 1,
-      "versionNonce": 119,
+      "version": 5,
+      "versionNonce": 462307627,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "text": "friction f",
@@ -396,14 +405,15 @@
       "verticalAlign": "top",
       "containerId": null,
       "autoResize": true,
-      "lineHeight": 1.25
+      "lineHeight": 1.25,
+      "index": "a9"
     },
     {
       "id": "title",
       "type": "text",
       "x": 40,
       "y": 40,
-      "width": 312.48,
+      "width": 244.41299438476562,
       "height": 35,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -417,11 +427,11 @@
       "frameId": null,
       "roundness": null,
       "seed": 120,
-      "version": 1,
-      "versionNonce": 121,
+      "version": 5,
+      "versionNonce": 1548876549,
       "isDeleted": false,
-      "boundElements": null,
-      "updated": 1,
+      "boundElements": [],
+      "updated": 1797113932039,
       "link": null,
       "locked": false,
       "text": "A block on a floor",
@@ -432,10 +442,14 @@
       "verticalAlign": "top",
       "containerId": null,
       "autoResize": true,
-      "lineHeight": 1.25
+      "lineHeight": 1.25,
+      "index": "aA"
     }
   ],
   "appState": {
+    "gridSize": 20,
+    "gridStep": 5,
+    "gridModeEnabled": false,
     "viewBackgroundColor": "#ffffff"
   },
   "files": {}

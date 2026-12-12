@@ -688,7 +688,7 @@ export function App() {
             ref={treeRef}
             root={workspace.root}
             activePath={activePath}
-            onOpenFile={(path) => workspaceRef.current?.openFile(path)}
+            onOpenFile={(path, openIn) => void navigate(path, undefined, openIn)}
           />
         )
       case 'outline':

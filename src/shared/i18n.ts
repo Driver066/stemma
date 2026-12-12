@@ -317,6 +317,7 @@ const en = {
   'tree.newFile': 'New File',
   'tree.newDrawing': 'New Drawing',
   'tree.newFolder': 'New Folder',
+  'tree.openInNewTab': 'Open in New Tab',
   'tree.rename': 'Rename',
   'tree.trash': 'Move to Trash',
   'tree.revealMac': 'Reveal in Finder',
@@ -1385,6 +1386,9 @@ const en = {
   'drawing.empty': 'An empty drawing. Click Edit to draw on it.',
   'drawing.cannotShow': 'The drawing could not be shown: {error}',
   'drawing.edit': 'Edit',
+  'drawing.darkBoard': 'Dark board',
+  'drawing.toLight': 'Show this board light, on white paper',
+  'drawing.toDark': 'Show this board dark',
   'electrons.toolbar': 'Electrons and arrows',
   'electrons.auto': 'Lone pairs',
   'electrons.autoTitle': 'Show the lone pairs of every atom, counted from its valence electrons, charge, bonds and hydrogens',
@@ -1489,6 +1493,9 @@ const en = {
   'settings.pdfInvertDark': 'Invert PDFs in the dark look',
   'settings.pdfInvertDark.hint':
     'While the app is dark, PDF pages open inverted: white paper dark and black text light, with colors keeping their hue. The half-dark button in a PDF\'s toolbar switches it for that tab. Previews of PDF pages follow this setting; exports and printing are never inverted.',
+  'settings.drawingLightInDark': 'Light drawing boards in the dark look',
+  'settings.drawingLightInDark.hint':
+    'While the app is dark, drawing boards still open light, on white paper. The sun and moon button at the top right of a board switches it for that board. Drawings shown in notes follow the app\'s look either way.',
   'settings.group.tabs': 'Tabs',
   'settings.tabWidth': 'Tab width',
   'settings.tabWidth.hint': 'With many files open, tabs can get narrower and shorten long names, rather than run off the tab strip.',
@@ -1497,6 +1504,7 @@ const en = {
   'center.start': 'Centered',
   'center.end': 'End of centered',
   'editorMenu.textColor': 'Text Color',
+  'editorMenu.removeTextColor': 'Remove Text Color',
   'shortcuts.center': 'Center paragraph'
 }
 
@@ -1817,6 +1825,7 @@ const zhCN: Record<MessageKey, string> = {
   'tree.newFile': '新建文件',
   'tree.newDrawing': '新建画板',
   'tree.newFolder': '新建文件夹',
+  'tree.openInNewTab': '在新标签页打开',
   'tree.rename': '重命名',
   'tree.trash': '移到废纸篓',
   'tree.revealMac': '在访达中显示',
@@ -2869,6 +2878,9 @@ const zhCN: Record<MessageKey, string> = {
   'drawing.empty': '空画板。点「编辑」开始画。',
   'drawing.cannotShow': '画板显示不出来：{error}',
   'drawing.edit': '编辑',
+  'drawing.darkBoard': '深色画板',
+  'drawing.toLight': '这块画板改用浅色（白底）',
+  'drawing.toDark': '这块画板改用深色',
   'electrons.toolbar': '电子和箭头',
   'electrons.auto': '孤对电子',
   'electrons.autoTitle': '按价电子、电荷、键和氢的个数，自动显示每个原子的孤对电子',
@@ -2972,6 +2984,9 @@ const zhCN: Record<MessageKey, string> = {
   'settings.pdfInvertDark': '深色主题下 PDF 默认反色',
   'settings.pdfInvertDark.hint':
     '应用是深色时，PDF 打开就反色显示：白底变暗、黑字变亮，彩色保持原来的色相。PDF 工具栏上半黑半白的按钮可以单独切换这个标签页。链接悬浮预览里的 PDF 页跟随这个设置；导出和打印永远不反色。',
+  'settings.drawingLightInDark': '深色主题下画板用浅色',
+  'settings.drawingLightInDark.hint':
+    '应用是深色时，画板仍然以白底的浅色打开。画板右上角的太阳/月亮按钮可以单独切换这块画板。笔记里嵌入的画跟随应用的主题，不受影响。',
   'settings.group.tabs': '标签页',
   'settings.tabWidth': '标签页宽度',
   'settings.tabWidth.hint': '打开的文件多时，标签页可以变窄、长文件名用省略号缩短，而不是排到标签栏外面。',
@@ -2980,6 +2995,7 @@ const zhCN: Record<MessageKey, string> = {
   'center.start': '居中',
   'center.end': '居中结束',
   'editorMenu.textColor': '文字颜色',
+  'editorMenu.removeTextColor': '去掉文字颜色',
   'shortcuts.center': '段落居中'
 }
 

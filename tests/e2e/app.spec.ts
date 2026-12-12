@@ -51,10 +51,10 @@ test('saves at once on the Save menu command', async () => {
 })
 
 test('opens each file in one tab and reuses it', async () => {
-  await page.getByRole('treeitem', { name: 'README.md' }).click()
-  await page.getByRole('treeitem', { name: 'code' }).click()
-  await page.getByRole('treeitem', { name: 'util.py' }).click()
-  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  await page.getByRole('treeitem', { name: 'README.md' }).click({ modifiers: [modifier] })
+  await page.getByRole('treeitem', { name: 'code' }).click({ modifiers: [modifier] })
+  await page.getByRole('treeitem', { name: 'util.py' }).click({ modifiers: [modifier] })
+  await page.getByRole('treeitem', { name: 'README.md' }).click({ modifiers: [modifier] })
 
   await expect(page.locator('.dv-tab')).toHaveCount(2)
   await expect(editor('README.md')).toBeVisible()
@@ -73,7 +73,7 @@ test('takes a tab closed from the overflow list out of the list', async () => {
   )
   for (const name of names) await fs.writeFile(path.join(workspace, name), `# ${name}\n`)
   for (const name of names) {
-    await page.getByRole('treeitem', { name, exact: true }).click()
+    await page.getByRole('treeitem', { name, exact: true }).click({ modifiers: [modifier] })
     await expect(editor(name)).toBeVisible()
   }
 

@@ -2,7 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
+import { applyFormatById, clearFormatting, hasTextColor, removeTextColor, selectedTextColor } from '../../src/renderer/src/editor/formatting'
 import { linkable, linkAddress, linkLabel, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
@@ -82,6 +82,33 @@ describe('giving text a color', () => {
     expect(color(`a[b ${red}cd]e</span>`, 'blue')).toBe(`a${blue}[b cd]</span>${red}e</span>`)
     expect(color(`[${red}abc]</span> d`, 'none')).toBe('[abc] d')
     expect(color(`${red}a[bc</span>\nde]f`, 'none')).toBe(`${red}a</span>[bc\nde]f`)
+  })
+
+  it('takes the color of a whole span away from a cursor in it, on its tags or at its edge', () => {
+    const at = (doc: string, offset: number): EditorState =>
+      EditorState.create({ doc, selection: EditorSelection.cursor(offset), extensions: [markdown({ base: markdownLanguage })] })
+    const doc = `one ${red}two</span> three`
+    for (const offset of [4, 6, doc.indexOf('two') + 1, doc.indexOf('</span>'), doc.indexOf(' three')]) {
+      const state = at(doc, offset)
+      expect(hasTextColor(state)).toBe(true)
+      expect(state.update(removeTextColor(state)).state.doc.toString()).toBe('one two three')
+    }
+    const outside = at(doc, 1)
+    expect(hasTextColor(outside)).toBe(false)
+    expect(outside.update(removeTextColor(outside)).state.doc.toString()).toBe(doc)
+  })
+
+  it('knows when a selection touches colored text', () => {
+    expect(hasTextColor(editor(`[one] ${red}two</span>`))).toBe(false)
+    expect(hasTextColor(editor(`[one ${red}t]wo</span>`))).toBe(true)
+    expect(hasTextColor(editor(`[one\n${red}two</span>]`))).toBe(true)
+  })
+
+  it('clears colors along with the other styles', () => {
+    const state = editor(`[**one** ${red}two</span>]`)
+    expect(shown(state.update(clearFormatting(state)!).state)).toBe('[one two]')
+    const part = editor(`${red}one [two] three</span>`)
+    expect(shown(part.update(clearFormatting(part)!).state)).toBe(`${red}one </span>[two]${red} three</span>`)
   })
 
   it('colors several selections in one span, each once', () => {

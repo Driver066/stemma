@@ -37,6 +37,11 @@ export function invertsPdfs(): boolean {
   return isDarkTheme() && getSettings().pdfInvertDark
 }
 
+/** Whether drawing boards open dark: in the dark look, unless the settings keep them light. */
+export function drawsDark(): boolean {
+  return isDarkTheme() && !getSettings().drawingLightInDark
+}
+
 function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'

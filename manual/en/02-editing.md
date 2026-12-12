@@ -49,7 +49,9 @@ In Python and C++ files the menu has Look Up (aliases become the real module nam
 Select text and pick a color with the Text Color button of the format bar, Text Color in the context menu, or Markdown > Format > Text Color: red, orange, yellow, green, blue, purple, pink or gray. The note holds `<span style="color: var(--color-red)">text</span>`.
 
 - The colors are variables with a shade for the light look and one for the dark, so they read well on both; exports to PDF and LaTeX take the light shades. Obsidian's themes use the same names.
-- Picking the color text already has, or Default Color, takes the color away; another color replaces it.
+- To take a color away, put the cursor in the colored text (nothing selected), or select the part to clear, and choose Remove Text Color in the context menu. It shows only where there is a color to remove; Remove Color in the Text Color submenu, the format bar and the Markdown menu does the same. With only part of a colored stretch selected, only that part loses its color and the rest keeps it.
+- Clear Formatting takes away the colors of the selected text too.
+- Picking the color text already has takes the color away as well; another color replaces it.
 - With the cursor in colored text and nothing selected, the whole colored stretch changes.
 
 ## Centering

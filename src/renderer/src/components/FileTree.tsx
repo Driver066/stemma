@@ -34,8 +34,16 @@ interface FileTreeProps {
   /** Changes whenever a different folder is opened. */
   root: string
   activePath: string | null
-  onOpenFile(path: string): void
+  /**
+   * Opens a file: with 'here' in place of the file in the tab in front, as
+   * a plain click does; with 'tab' in a tab of its own, as Cmd-click (Ctrl
+   * on Windows and Linux), a click of the middle button or the menu's
+   * "Open in New Tab" do.
+   */
+  onOpenFile(path: string, openIn: 'here' | 'tab'): void
 }
+
+const isMac = /Mac/.test(navigator.platform)
 
 type Listing = { entries: DirEntry[] } | { error: string }
 
@@ -212,7 +220,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       if (error !== null) return error
       setEditing(null)
       setSelected({ path, kind: editing.kind })
-      if (editing.kind === 'file') onOpenFile(path)
+      if (editing.kind === 'file') onOpenFile(path, 'tab')
       return null
     }
     const error = await renamePath(editing.path, name)
@@ -231,6 +239,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     if (entry) {
       items.push(
         { type: 'separator' },
+        ...(entry.kind === 'file' ? [{ id: 'open-tab', label: t('tree.openInNewTab') }, { type: 'separator' as const }] : []),
         { id: 'rename', label: t('tree.rename') },
         { id: 'trash', label: t('tree.trash') },
         { type: 'separator' },
@@ -247,6 +256,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     else if (choice === 'new-drawing') startCreate(dir, 'file', '.excalidraw')
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
+    else if (choice === 'open-tab') activate(entry, 'tab')
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
     else if (choice === 'trash') void trashPath(entry.path)
     else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)
@@ -254,10 +264,10 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     else if (choice === 'copy-relative-path') copyPath(entry.path, false)
   }
 
-  const activate = (entry: DirEntry): void => {
+  const activate = (entry: DirEntry, openIn: 'here' | 'tab' = 'here'): void => {
     setSelected({ path: entry.path, kind: entry.kind })
     if (entry.kind === 'dir') toggle(entry.path)
-    else onOpenFile(entry.path)
+    else onOpenFile(entry.path, openIn)
   }
 
   const onRowKeyDown = (event: KeyboardEvent<HTMLElement>, entry: DirEntry): void => {
@@ -270,7 +280,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     switch (event.key) {
       case 'Enter':
       case ' ':
-        activate(entry)
+        activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')
         break
       case 'ArrowDown':
         moveFocus(1)
@@ -399,7 +409,14 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             style={{ paddingLeft: indent(depth) }}
             title={entry.name}
             draggable={!renaming}
-            onClick={() => !renaming && activate(entry)}
+            onClick={(event) => !renaming && activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')}
+            onMouseDown={(event) => {
+              // The middle button would start scrolling instead.
+              if (event.button === 1) event.preventDefault()
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1 && !renaming && entry.kind === 'file') activate(entry, 'tab')
+            }}
             onKeyDown={(event) => onRowKeyDown(event, entry)}
             onContextMenu={(event: MouseEvent) => {
               event.preventDefault()
