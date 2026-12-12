@@ -1,3 +1,4 @@
+import { PanelLeft, PanelRight, Search } from 'lucide-react'
 import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
 
@@ -44,10 +45,7 @@ export function TitleBar({
         aria-pressed={sidebarVisible}
         onClick={onToggleSidebar}
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M6 3v10" stroke="currentColor" strokeWidth="1.3" />
-        </svg>
+        <PanelLeft />
       </button>
       <div className="title-bar-center">
         {title !== null && onSearch ? (
@@ -60,10 +58,7 @@ export function TitleBar({
             title={t('quickOpen.placeholder')}
             onClick={onSearch}
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M10.2 10.2l3.3 3.3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-            </svg>
+            <Search size={14} />
             <span className="search-button-name">{title}</span>
           </button>
         ) : (
@@ -88,10 +83,7 @@ export function TitleBar({
           style={{ visibility: draftsVisible === undefined ? 'hidden' : 'visible' }}
           onClick={onToggleDrafts}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-            <path d="M10 3v10" stroke="currentColor" strokeWidth="1.3" />
-          </svg>
+          <PanelRight />
         </button>
         <button
           type="button"

@@ -3,7 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
-import { isNote } from '../../../shared/links'
+import { isTextNote } from '../../../shared/drawing'
 import { draftNoteExtensions, editorBaseExtensions } from '../components/EditorPanel'
 import { showEditorMenu } from '../editor/contextMenu'
 import { replaceText } from '../editor/docSync'
@@ -149,7 +149,7 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
     void showEditorMenu({ view: editor, kind: 'markdown', tabId: null, beside })
   }
 
-  const noteInFront = activePath !== null && isNote(activePath)
+  const noteInFront = activePath !== null && isTextNote(activePath)
 
   return (
     <div className="draft-markdown">

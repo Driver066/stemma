@@ -1,3 +1,4 @@
+import { AppWindow, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { RecentFolder } from '../../../shared/api'
@@ -61,10 +62,7 @@ export function RecentFolders({ onOpen }: RecentFoldersProps) {
               aria-label={`${t('welcome.recentNewWindow')}: ${folder.name}`}
               onClick={() => onOpen(folder.path, true)}
             >
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <rect x="2" y="4.5" width="9.5" height="9" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
-                <path d="M6 2.5h6.4c.9 0 1.6.7 1.6 1.6V10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              </svg>
+              <AppWindow size={14} />
             </button>
             <button
               type="button"
@@ -73,9 +71,7 @@ export function RecentFolders({ onOpen }: RecentFoldersProps) {
               aria-label={`${t('welcome.recentRemove')}: ${folder.name}`}
               onClick={() => void window.stemma.workspace.forgetRecent(folder.path)}
             >
-              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              </svg>
+              <X size={12} />
             </button>
           </li>
         ))}

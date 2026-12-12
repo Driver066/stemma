@@ -1,3 +1,4 @@
+import { isDrawing, isObsidianDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { createChannel } from '../events'
 import { diskChanges } from '../fileOps'
@@ -18,7 +19,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 /** Published after the list of files changed, or a picture or PDF changed on disk. */
 export const fileListChanges = createChannel<void>()
 
-/** Counts the changes of each picture, structure file and PDF seen on disk, so that a changed one is loaded again. */
+/** Counts the changes of each picture, structure file, drawing and PDF seen on disk, so that a changed one is loaded again. */
 const versions = new Map<string, number>()
 let epoch = 0
 
@@ -45,8 +46,19 @@ async function reload(): Promise<void> {
 /** Starts over for another workspace, or none. */
 export function resetFiles(workspaceOpen: boolean): void {
   hasWorkspace = workspaceOpen
+  // Another folder's files may have the same paths: pictures made of this one's are not shown for them.
+  epoch++
   clearTimeout(timer)
   void reload()
+}
+
+/**
+ * Takes the list of files as given, for a page that has no workspace of its
+ * own to watch, such as the one a PDF is printed from.
+ */
+export function takeFileList(next: string[]): void {
+  files = next
+  known = new Set(next)
 }
 
 /** Whether `path` is in the list of files. */
@@ -62,12 +74,16 @@ export function refreshFiles(): Promise<void> {
 
 diskChanges.subscribe((paths) => {
   if (!hasWorkspace) return
-  // Structure files too, which notes show as pictures.
-  const pictures = paths.filter((path) => path === '' || isImage(path) || isStructureFile(path) || /\.pdf$/i.test(path))
+  // Structure files and drawings too, which notes show as pictures.
+  const pictures = paths.filter((path) => path === '' || isImage(path) || isStructureFile(path) || isDrawing(path) || /\.pdf$/i.test(path))
   if (pictures.length > 0) {
     for (const path of pictures) {
       if (path === '') epoch++
       else versions.set(path, (versions.get(path) ?? 0) + 1)
+    }
+    // Obsidian's drawings show pictures of the vault, which are drawn into their pictures.
+    if (pictures.some((path) => isImage(path))) {
+      for (const file of files) if (isObsidianDrawing(file)) versions.set(file, (versions.get(file) ?? 0) + 1)
     }
     fileListChanges.publish()
   }

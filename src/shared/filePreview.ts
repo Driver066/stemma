@@ -1,21 +1,24 @@
 import { functionSourceOf, functionsOf } from './functions'
 import type { FunctionEntry } from './functions'
+import { isDrawing } from './drawing'
 import { isImage, isNote, isStructureFile } from './links'
 import type { PreviewRange } from './notePreview'
 
 /**
  * What the preview of a link shows of a file that is not a note: a
- * picture of a structure, a page of a PDF, the cells of a notebook, or the
+ * picture of a structure or a drawing, a page of a PDF, the cells of a notebook, or the
  * text of a code file, all of it or the function or lines the link names.
  */
 
-export type PreviewKind = 'note' | 'image' | 'structure' | 'pdf' | 'notebook' | 'code' | 'other'
+export type PreviewKind = 'note' | 'image' | 'structure' | 'drawing' | 'pdf' | 'notebook' | 'code' | 'other'
 
 /** Files whose text a preview shows, highlighted as an editor tab would. */
 const TEXT_FILES =
   /\.(py|pyi|pyw|c|h|cc|cpp|cxx|hh|hpp|hxx|ino|cu|tex|sty|cls|bib|txt|text|csv|tsv|json|jsonc|js|mjs|cjs|ts|tsx|jsx|java|kt|rs|go|swift|rb|lua|jl|r|m|f|for|f90|f95|f03|sh|bash|zsh|fish|ps1|bat|toml|ya?ml|ini|cfg|conf|xml|html?|css|scss|sql|log|gitignore|env|plt|gp|dat)$/i
 
 export function previewKind(path: string): PreviewKind {
+  // Before notes: an Obsidian drawing is a note by its extension.
+  if (isDrawing(path)) return 'drawing'
   if (isNote(path)) return 'note'
   if (isImage(path)) return 'image'
   if (isStructureFile(path)) return 'structure'

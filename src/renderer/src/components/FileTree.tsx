@@ -1,3 +1,5 @@
+import { ChevronRight, FilePlus, FolderPlus, RotateCw } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
@@ -39,7 +41,7 @@ type Listing = { entries: DirEntry[] } | { error: string }
 
 /** The name that is being typed in the tree, for a new entry or a rename. */
 type Editing =
-  | { mode: 'create'; dir: string; kind: EntryKind }
+  | { mode: 'create'; dir: string; kind: EntryKind; extension?: string }
   | { mode: 'rename'; path: string; kind: EntryKind }
 
 /** New files without an extension become notes. */
@@ -160,9 +162,10 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     return selected.kind === 'dir' ? selected.path : parentDir(selected.path)
   }
 
-  const startCreate = (dir: string, kind: EntryKind): void => {
+  /** Asks for the name of a new entry; a file typed without an extension gets `extension`. */
+  const startCreate = (dir: string, kind: EntryKind, extension = DEFAULT_EXTENSION): void => {
     expand(dir)
-    setEditing({ mode: 'create', dir, kind })
+    setEditing({ mode: 'create', dir, kind, extension })
   }
 
   const reveal = (path: string, kind: EntryKind, rename = false): void => {
@@ -201,7 +204,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     }
     if (editing.mode === 'create') {
       if (editing.kind === 'file' && splitExtension(name).extension === '') {
-        name += DEFAULT_EXTENSION
+        name += editing.extension ?? DEFAULT_EXTENSION
       }
       if (!isValidName(name)) return t('error.invalid-name')
       const path = joinPath(editing.dir, name)
@@ -222,6 +225,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     const dir = entry === null ? '' : entry.kind === 'dir' ? entry.path : parentDir(entry.path)
     const items: ContextMenuItem[] = [
       { id: 'new-file', label: t('tree.newFile') },
+      { id: 'new-drawing', label: t('tree.newDrawing') },
       { id: 'new-folder', label: t('tree.newFolder') }
     ]
     if (entry) {
@@ -240,6 +244,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     }
     const choice = await window.stemma.showContextMenu(items)
     if (choice === 'new-file') startCreate(dir, 'file')
+    else if (choice === 'new-drawing') startCreate(dir, 'file', '.excalidraw')
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
@@ -453,17 +458,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       <div className="file-tree-header">
         <span>{t('tree.title')}</span>
         <span className="file-tree-actions">
-          <HeaderButton label={t('tree.newFile')} onClick={() => startCreate(targetDir(), 'file')}>
-            <path d="M4 1.8h5l3 3v9.4H4z M9 1.8v3h3" />
-            <path d="M8 7.5v4M6 9.5h4" />
-          </HeaderButton>
-          <HeaderButton label={t('tree.newFolder')} onClick={() => startCreate(targetDir(), 'dir')}>
-            <path d="M1.8 4.2c0-.6.4-1 1-1h3l1.4 1.5h6c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z" />
-            <path d="M8 7.2v3.6M6.2 9h3.6" />
-          </HeaderButton>
-          <HeaderButton label={t('tree.refresh')} onClick={refresh}>
-            <path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v2.5h-2.5" />
-          </HeaderButton>
+          <HeaderButton label={t('tree.newFile')} icon={FilePlus} onClick={() => startCreate(targetDir(), 'file')} />
+          <HeaderButton label={t('tree.newFolder')} icon={FolderPlus} onClick={() => startCreate(targetDir(), 'dir')} />
+          <HeaderButton label={t('tree.refresh')} icon={RotateCw} onClick={refresh} />
         </span>
       </div>
       <ul role="tree" className="tree-root">
@@ -477,7 +474,8 @@ function indent(depth: number): number {
   return 8 + depth * 14
 }
 
-function HeaderButton(props: { label: string; onClick(): void; children: React.ReactNode }) {
+function HeaderButton(props: { label: string; icon: LucideIcon; onClick(): void }) {
+  const Icon = props.icon
   return (
     <button
       type="button"
@@ -486,19 +484,7 @@ function HeaderButton(props: { label: string; onClick(): void; children: React.R
       aria-label={props.label}
       onClick={props.onClick}
     >
-      <svg
-        viewBox="0 0 16 16"
-        width="14"
-        height="14"
-        aria-hidden="true"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {props.children}
-      </svg>
+      <Icon size={15} />
     </button>
   )
 }
@@ -507,16 +493,7 @@ function HeaderButton(props: { label: string; onClick(): void; children: React.R
 function RowIcon({ kind, name, open }: { kind: EntryKind; name: string; open: boolean }) {
   if (kind === 'file') return <FileIcon name={name} />
   return (
-    <svg
-      className="tree-chevron"
-      viewBox="0 0 16 16"
-      width="12"
-      height="12"
-      aria-hidden="true"
-      style={{ transform: open ? 'rotate(90deg)' : undefined }}
-    >
-      <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <ChevronRight className="tree-chevron" size={12} strokeWidth={2.25} style={{ transform: open ? 'rotate(90deg)' : undefined }} />
   )
 }
 

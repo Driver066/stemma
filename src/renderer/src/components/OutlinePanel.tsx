@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight, Pin } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { headingParts, outlineOf, plainHeading } from '../../../shared/outline'
@@ -140,11 +141,7 @@ export function headingLink(path: string, markup: string): string {
 }
 
 function PinIcon({ pinned }: { pinned: boolean }) {
-  return (
-    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
-      <path d="M9.6 1.8l4.6 4.6-1.5.6-2.4 2.4-.3 3-1.1 1.1-2.4-2.4L3.3 14.7l-.9.3.3-.9 3.6-3.6-2.4-2.4L5 7l3-.3 2.4-2.4z" />
-    </svg>
-  )
+  return <Pin size={13} className={pinned ? 'icon-filled' : undefined} />
 }
 
 export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: OutlinePanelProps) {
@@ -281,9 +278,7 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
                   })
                 }}
               >
-                <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
-                  <path d={folded ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
+                {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
               </button>
               <span className="outline-text">
                 <HeadingText parts={parts[index] ?? []} />

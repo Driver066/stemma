@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
 import { matchesFunction, parseDoc } from '../../../shared/docstrings'
@@ -228,9 +229,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
                     go(result)
                   }}
                 >
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
-                  </svg>
+                  <ArrowRight size={14} />
                 </button>
               </div>
               <div className="function-signature">{entry.signature}</div>

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useSyncExternalStore } from 'react'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
@@ -37,9 +38,7 @@ export function NavButtons({ activePanel }: IDockviewHeaderActionsProps) {
         disabled={!navigationHistory.canGoBack(activePanel.id)}
         onClick={() => go('back')}
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 3.5L5.5 8l4.5 4.5" />
-        </svg>
+        <ChevronLeft />
       </button>
       <button
         type="button"
@@ -49,9 +48,7 @@ export function NavButtons({ activePanel }: IDockviewHeaderActionsProps) {
         disabled={!navigationHistory.canGoForward(activePanel.id)}
         onClick={() => go('forward')}
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 3.5L10.5 8 6 12.5" />
-        </svg>
+        <ChevronRight />
       </button>
     </div>
   )

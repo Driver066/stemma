@@ -156,6 +156,8 @@ async function filePreview(path: string | null, target: string, subpath: string 
       return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
     case 'structure':
       return { title: baseName(path), html: `<img class="structure-picture" data-structure-file="${escape(path)}" alt="">`, open }
+    case 'drawing':
+      return { title: baseName(path), html: `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="">`, wide: true, open }
     case 'pdf': {
       const page = pdfPage(subpath)
       const pageTitle = subpath ? `${baseName(path)} › ${t('preview.page', { page: String(page) })}` : baseName(path)
@@ -334,7 +336,7 @@ class PreviewBox {
       return
     }
     body.innerHTML = preview.html ?? message(t('preview.notFound'))
-    void fillStructures(body, fileVersion)
+    void fillStructures(body, fileVersion).then(() => this.place())
     // Pictures change the box's size once they load.
     for (const image of body.querySelectorAll('img')) image.addEventListener('load', () => this.place())
   }

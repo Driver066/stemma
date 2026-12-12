@@ -1,3 +1,4 @@
+import { fillDrawings } from '../drawing/pictures'
 import { describeError } from '../errors'
 import { t } from '../i18n'
 import { readStructureFile, structurePicture } from './indigo'
@@ -50,10 +51,15 @@ function message(text: string): HTMLElement {
 
 /**
  * Draws the structures in HTML made by renderNote: `<img>`s that name a
- * file (`data-structure-file`) or hold SMILES (`data-smiles`). Resolves when
- * all are drawn or have failed.
+ * file (`data-structure-file`) or hold SMILES (`data-smiles`), and the
+ * drawings it embeds (`data-drawing-file`). Resolves when all are drawn or
+ * have failed.
  */
 export async function fillStructures(root: ParentNode, versionOf: (path: string) => number = () => 0): Promise<void> {
+  await Promise.all([fillStructurePictures(root, versionOf), fillDrawings(root, versionOf)])
+}
+
+async function fillStructurePictures(root: ParentNode, versionOf: (path: string) => number): Promise<void> {
   const images = [...root.querySelectorAll<HTMLImageElement>('img[data-structure-file], img[data-smiles]')]
   await Promise.all(
     images.map((image) => {

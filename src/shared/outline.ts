@@ -232,7 +232,11 @@ export function headingParts(source: string): HeadingPart[] {
 
 /** A LaTeX section title as Markdown, so that the outline shows it the same way. */
 export function texTitleMarkup(title: string): string {
-  let text = title.replace(/\\\((.*?)\\\)/g, (_, math: string) => `$${math}$`)
+  // Math keeps its LaTeX, which goes to KaTeX as it is: it is set aside while the text is converted.
+  const math: string[] = []
+  let text = title
+    .replace(/\\\((.*?)\\\)/g, (_, inner: string) => `$${inner}$`)
+    .replace(/\$\$[\s\S]*?\$\$|(?<!\\)\$(?:\\.|[^$\\])+\$/g, (span) => `\u0000${math.push(span) - 1}\u0000`)
   // Innermost first, so that nested commands come out too.
   for (let round = 0; round < 5; round++) {
     const before = text
@@ -243,5 +247,5 @@ export function texTitleMarkup(title: string): string {
       .replace(/\\(?:sout|st)\{([^{}]*)\}/g, '~~$1~~')
     if (text === before) break
   }
-  return text
+  return text.replace(/\u0000(\d+)\u0000/g, (_, index: string) => math[Number(index)])
 }

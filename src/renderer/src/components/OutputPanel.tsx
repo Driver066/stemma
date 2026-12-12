@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { joinPath, parentDir } from '../../../shared/paths'
@@ -224,9 +225,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           aria-label={t('output.close')}
           onClick={() => setOutputOpen(false)}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
+          <X size={14} />
         </button>
       </header>
       {view === 'terminal' && <TerminalView />}

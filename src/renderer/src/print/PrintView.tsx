@@ -9,6 +9,7 @@ import { getSettings } from '../settings'
 import './print.css'
 import { layoutDiagrams } from '../diagramLayout'
 import { fillStructures } from '../chemistry/structurePictures'
+import { takeFileList } from '../links/fileIndex'
 import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
 import { t } from '../i18n'
@@ -36,6 +37,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
         // The vault's own kinds of callout, as the editor shows them.
         await loadCalloutKinds()
         const [file, files] = await Promise.all([window.stemma.fs.read(path), window.stemma.fs.files()])
+        // Drawings find the vault's pictures they show in the list.
+        takeFileList(files)
         const plotValues = valuesInOrder(await notePlotValues(file.content, getSettings().valueScope))
         const html = renderNote(file.content, {
           notePath: path,

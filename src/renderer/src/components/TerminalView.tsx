@@ -1,3 +1,4 @@
+import { Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { t, useLocale } from '../i18n'
 import { attachTerminal, closeTerminal, fitTerminal, newTerminal, selectTerminal, useTerminals } from '../terminal/terminals'
@@ -20,9 +21,7 @@ export function TerminalTabs() {
             aria-label={t('terminal.kill')}
             onClick={() => closeTerminal(tab.id)}
           >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+            <X size={12} />
           </button>
         </span>
       ))}
@@ -33,9 +32,7 @@ export function TerminalTabs() {
         aria-label={t('terminal.new')}
         onClick={() => void newTerminal()}
       >
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
+        <Plus size={14} />
       </button>
     </div>
   )

@@ -6,3 +6,6 @@ import { StateEffect } from '@codemirror/state'
  * Carried out by the attachments extension.
  */
 export const drawStructure = StateEffect.define<null>()
+
+/** Asks for a new drawing where the cursor is, as drawStructure asks for a structure. */
+export const startDrawing = StateEffect.define<null>()

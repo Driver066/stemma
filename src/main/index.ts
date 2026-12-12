@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
-import { promises as fs } from 'node:fs'
+import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
@@ -1831,6 +1831,15 @@ protocol.registerSchemesAsPrivileged([
 /** The folders of pdf.js that its viewer loads data from. */
 const PDFJS_FOLDERS = new Set(['cmaps', 'standard_fonts', 'wasm', 'iccs'])
 
+/** Excalidraw's fonts in node_modules, where it is installed: not in the packaged app, which has them beside the page. */
+function excalidrawFonts(): string | null {
+  try {
+    return path.join(path.dirname(require.resolve('@excalidraw/excalidraw/package.json')), 'dist/prod/fonts')
+  } catch {
+    return null
+  }
+}
+
 /** Where a stemma-file:// address leads on disk, or null if it leads nowhere it may. */
 async function fileForUrl(url: URL): Promise<string | null> {
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
@@ -1842,6 +1851,15 @@ async function fileForUrl(url: URL): Promise<string | null> {
     return root ? resolveInside(root, parts.join('/')) : null
   }
   if (url.host === 'docs' && parts.length > 1) return docsFile(docsHost(), parts[0], parts.slice(1))
+  if (url.host === 'excalidraw' && parts[0] === 'fonts') {
+    // The drawing editor's fonts: copied beside the page when it is built, in node_modules while it is developed.
+    for (const folder of [path.join(__dirname, '../renderer/excalidraw/fonts'), excalidrawFonts()]) {
+      if (folder === null) continue
+      const file = path.resolve(folder, ...parts.slice(1))
+      if (file.startsWith(folder + path.sep) && existsSync(file)) return file
+    }
+    return null
+  }
   if (url.host === 'pdfjs' && PDFJS_FOLDERS.has(parts[0])) {
     // Checked after decoding, since an encoded slash would hide a `..`.
     const folder = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), parts[0])

@@ -27,6 +27,10 @@ describe('the outline', () => {
       { level: 1, text: 'The \\textbf{dual} of \\(V\\)', line: 1, markup: 'The **dual** of $V$' }
     ])
     expect(texTitleMarkup('\\emph{a \\texttt{b}}')).toBe('*a `b`*')
+    // Math keeps its LaTeX for KaTeX.
+    expect(texTitleMarkup('The $\\textbf{v}$ vector')).toBe('The $\\textbf{v}$ vector')
+    expect(texTitleMarkup('\\(\\texttt{abc}\\) and \\textbf{$x$ bold}')).toBe('$\\texttt{abc}$ and **$x$ bold**')
+    expect(texTitleMarkup('$$\\emph{a}$$ costs \\$5')).toBe('$$\\emph{a}$$ costs \\$5')
   })
 
   it('parses headings into math, code and marked runs', () => {

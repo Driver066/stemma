@@ -1,3 +1,4 @@
+import { ArrowRightToLine, BookOpen, Check, CodeXml, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -33,9 +34,7 @@ function RunButtons({ path }: { path: string }) {
         aria-label={t('run.check')}
         onClick={() => runActive(path, 'check')}
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3.5 8.5l3 3 6-7" />
-        </svg>
+        <Check />
       </button>
       <button
         type="button"
@@ -44,9 +43,7 @@ function RunButtons({ path }: { path: string }) {
         aria-label={t('run.run')}
         onClick={() => runActive(path, 'run')}
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M5 3.2v9.6l7.6-4.8z" fill="currentColor" />
-        </svg>
+        <Play className="icon-filled" />
       </button>
     </>
   )
@@ -79,9 +76,7 @@ function BuildButton({ path }: { path: string }) {
           aria-label={t('tex.showInPdf')}
           onClick={() => void showInPdf(path, statusOf(path)?.line ?? 1)}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2 8h9M8 5l3 3-3 3M13.5 3v10" />
-          </svg>
+          <ArrowRightToLine />
         </button>
       )}
       {build?.running ? (
@@ -93,9 +88,7 @@ function BuildButton({ path }: { path: string }) {
           aria-label={t('tex.stop')}
           onClick={() => stopBuild(build.root)}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
-          </svg>
+          <Square className="icon-filled" size={14} />
         </button>
       ) : (
         <button
@@ -105,9 +98,7 @@ function BuildButton({ path }: { path: string }) {
           aria-label={t('tex.build')}
           onClick={() => void buildTex(path)}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M5 3.2v9.6l7.6-4.8z" fill="currentColor" />
-          </svg>
+          <Play className="icon-filled" />
         </button>
       )}
     </>
@@ -166,6 +157,9 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
 
   const label = t('mode.button', { mode: t(`mode.${mode}`) })
   const preview = mode === 'live' || mode === 'live-marks'
+  // A dot in the corner while the syntax marks show. Drawn on Lucide's 24-unit grid.
+  const dot =
+    mode === 'live-marks' || mode === 'source-highlight' ? <circle cx="20" cy="4" r="2.6" fill="var(--accent)" stroke="none" /> : null
   return (
     <div className="tab-bar-actions">
       <button
@@ -177,28 +171,13 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
         aria-haspopup="menu"
         onClick={() => void choose()}
       >
-        <svg
-          viewBox="0 0 16 16"
-          width="16"
-          height="16"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {preview ? (
-            // An open book: the note as it reads.
-            <path d="M8 4.2C6.6 3.2 4.6 3 2.5 3.3v8.6c2.1-.3 4.1-.1 5.5.9 1.4-1 3.4-1.2 5.5-.9V3.3C11.4 3 9.4 3.2 8 4.2zM8 4.2v8.6" />
-          ) : (
-            // Angle brackets: the note as it is written.
-            <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" />
-          )}
-          {(mode === 'live-marks' || mode === 'source-highlight') && (
-            <circle cx="13" cy="3" r="1.6" fill="var(--accent)" stroke="none" />
-          )}
-        </svg>
+        {preview ? (
+          // An open book: the note as it reads.
+          <BookOpen>{dot}</BookOpen>
+        ) : (
+          // Angle brackets: the note as it is written.
+          <CodeXml>{dot}</CodeXml>
+        )}
       </button>
     </div>
   )

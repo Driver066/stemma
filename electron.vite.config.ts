@@ -1,18 +1,35 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import { readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { cpSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { Plugin } from 'vite'
 
 // Indigo's worker, which Ketcher's engine starts under a name with a hash in it.
 const indigo = resolve('node_modules/ketcher-standalone/dist/binaryWasm')
 const indigoWorker = readdirSync(indigo).find((name) => /^indigoWorker-\w+\.js$/.test(name))
 if (!indigoWorker) throw new Error(`No Indigo worker in ${indigo}`)
 
+/**
+ * Excalidraw's fonts, which it loads by address rather than importing them,
+ * copied beside the built page: the main process serves them to it as
+ * stemma-file://excalidraw/fonts/…, and from node_modules while developing.
+ */
+function excalidrawFonts(): Plugin {
+  return {
+    name: 'stemma-excalidraw-fonts',
+    apply: 'build',
+    writeBundle(options) {
+      if (!options.dir) return
+      cpSync(resolve('node_modules/@excalidraw/excalidraw/dist/prod/fonts'), join(options.dir, 'excalidraw/fonts'), { recursive: true })
+    }
+  }
+}
+
 export default defineConfig({
   main: {},
   preload: {},
   renderer: {
-    plugins: [react()],
+    plugins: [react(), excalidrawFonts()],
     // Indigo's worker is a module, and its WebAssembly a file beside it.
     worker: { format: 'es' },
     resolve: {

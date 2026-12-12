@@ -1,3 +1,4 @@
+import { Save, Trash2, X } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { baseName } from '../../../shared/paths'
 import type { DraftId } from '../../../shared/drafts'
@@ -12,14 +13,6 @@ export const CLEAR_WINDOW_MS = 1200
 
 function useEmpty(draft: Draft): boolean {
   return useSyncExternalStore(draft.subscribe, draft.isEmpty)
-}
-
-function Icon({ path }: { path: string }) {
-  return (
-    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
-      <path d={path} />
-    </svg>
-  )
 }
 
 function TabButton(props: { tab: DraftTab; selected: boolean; onSelect(): void }) {
@@ -37,7 +30,7 @@ function TabButton(props: { tab: DraftTab; selected: boolean; onSelect(): void }
       aria-label={t(tab.label)}
       onClick={props.onSelect}
     >
-      <Icon path={tab.icon} />
+      <tab.Icon size={16} />
     </button>
   )
 }
@@ -77,7 +70,7 @@ function ClearButton({ draft }: { draft: Draft }) {
         timer.current = setTimeout(disarm, CLEAR_WINDOW_MS)
       }}
     >
-      <Icon path="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" />
+      <Trash2 size={16} />
       {armed && <span className="draft-clear-hint">{t('drafts.clearAgain')}</span>}
     </button>
   )
@@ -112,7 +105,7 @@ function SaveButton({ draft }: { draft: Draft }) {
       aria-label={t('drafts.saveAs')}
       onClick={() => void saveAs(draft)}
     >
-      <Icon path="M3 2.5h8l2 2v9H3zM5.5 2.5v3.5h5V2.5M5 13.5V9.5h6v4" />
+      <Save size={16} />
     </button>
   )
 }
@@ -170,7 +163,7 @@ export function DraftBar({ hidden, root, width, tab, onSelect, onClose, activePa
           <SaveButton draft={current.draft} />
           <ClearButton draft={current.draft} />
           <button type="button" className="icon-button" title={t('drafts.close')} aria-label={t('drafts.close')} onClick={onClose}>
-            <Icon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+            <X size={16} />
           </button>
         </div>
       </div>

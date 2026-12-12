@@ -1,5 +1,7 @@
+import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
-import { useEffect, useMemo, useState } from 'react'
+import { createElement, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { parseMathMacros } from '../../../shared/mathMacros'
@@ -52,15 +54,15 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   shortcuts: 'settings.shortcuts'
 }
 
-const ICONS: Record<Category, string> = {
-  general: 'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
-  editor: 'M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5zM9.5 4l2 2',
-  appearance: 'M2.5 13.5L6.5 3h1l4 10.5M4 9.5h7M12.5 13.5h1',
-  math: 'M12 3H4l4.5 5L4 13h8',
-  run: 'M5 3.5v9l7.5-4.5z',
-  latex: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4',
-  browser: 'M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8zM1.8 8h12.4M8 1.8c-3.6 3.6-3.6 8.8 0 12.4M8 1.8c3.6 3.6 3.6 8.8 0 12.4',
-  shortcuts: 'M2 4.5h12v7H2zM4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6'
+const ICONS: Record<Category, LucideIcon> = {
+  general: Settings2,
+  editor: PenLine,
+  appearance: Palette,
+  math: Sigma,
+  run: Play,
+  latex: FileText,
+  browser: Globe,
+  shortcuts: Keyboard
 }
 
 const CATEGORY_KEY = SETTINGS_CATEGORY_KEY
@@ -113,9 +115,7 @@ export function SettingsPanel() {
                   document.getElementById(`settings-tab-${next}`)?.focus()
                 }}
               >
-                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                  <path d={ICONS[name]} />
-                </svg>
+                {createElement(ICONS[name])}
                 {t(CATEGORY_TITLES[name])}
               </button>
             </li>

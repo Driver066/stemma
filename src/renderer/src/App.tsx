@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Atom, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
-import { isNote } from '../../shared/links'
+import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
@@ -125,9 +127,9 @@ function savedSidebarView(): SidebarView {
 
 const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
 const DRAFT_TAB_KEY = 'stemma.draftTab'
-/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
+const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 
 function savedDraftTab(): DraftId {
   const saved = localStorage.getItem(DRAFT_TAB_KEY)
@@ -137,22 +139,22 @@ function savedDraftTab(): DraftId {
 const SIDEBAR_VIEWS: {
   view: SidebarView
   label: 'tree.title' | 'outline.title' | 'links.title' | 'formulas.title' | 'constants.title' | 'chem.title' | 'functions.title'
-  icon: string
+  Icon: LucideIcon
 }[] = [
-  { view: 'files', label: 'tree.title', icon: 'M2 3.5h4l1.5 1.5H14v7.5H2z' },
-  { view: 'outline', label: 'outline.title', icon: 'M2.5 4h11M5 8h8.5M7.5 12h6' },
-  { view: 'links', label: 'links.title', icon: 'M7 9a2.8 2.8 0 004 0l2-2a2.8 2.8 0 00-4-4l-.8.8M9 7a2.8 2.8 0 00-4 0l-2 2a2.8 2.8 0 004 4l.8-.8' },
-  { view: 'formulas', label: 'formulas.title', icon: 'M12 3H4l4.5 5L4 13h8' },
-  { view: 'constants', label: 'constants.title', icon: 'M5.5 2.5v11M5.5 8.5c.8-1.7 4.8-1.9 5.2.3v4.7M3.5 5h5' },
-  { view: 'chemistry', label: 'chem.title', icon: 'M6 2.5h4M6.8 2.5v4L3.2 12.6c-.4.7.1 1.4.9 1.4h7.8c.8 0 1.3-.7.9-1.4L9.2 6.5v-4M4.6 10h6.8' },
-  { view: 'functions', label: 'functions.title', icon: 'M6 2.5C4.5 2.5 4.5 3.5 4.5 5v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5V11c0 1.5 0 2.5 1.5 2.5M10 2.5c1.5 0 1.5 1 1.5 2.5v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5V11c0 1.5 0 2.5-1.5 2.5' }
+  { view: 'files', label: 'tree.title', Icon: Folder },
+  { view: 'outline', label: 'outline.title', Icon: ListTree },
+  { view: 'links', label: 'links.title', Icon: Link },
+  { view: 'formulas', label: 'formulas.title', Icon: Sigma },
+  { view: 'constants', label: 'constants.title', Icon: Atom },
+  { view: 'chemistry', label: 'chem.title', Icon: FlaskConical },
+  { view: 'functions', label: 'functions.title', Icon: SquareFunction }
 ]
 
 /** The switch between the views of the sidebar. */
 function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): void }) {
   return (
     <div className="sidebar-tabs" role="tablist" aria-label={t('sidebar.views')}>
-      {SIDEBAR_VIEWS.map(({ view, label, icon }) => (
+      {SIDEBAR_VIEWS.map(({ view, label, Icon }) => (
         <button
           key={view}
           type="button"
@@ -164,9 +166,7 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
           aria-label={t(label)}
           onClick={() => props.onChange(view)}
         >
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
-            <path d={icon} />
-          </svg>
+          <Icon size={16} />
         </button>
       ))}
     </div>
@@ -178,7 +178,7 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
  * and returns false if it cannot be.
  */
 async function prepareExport(path: string | null): Promise<boolean> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('export.onlyNotes'))
     return false
   }
@@ -640,7 +640,7 @@ export function App() {
         }
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
-          if (!path || !isNote(path)) break
+          if (!path || !isTextNote(path)) break
           let selected = ''
           editDocument(path, (state) => {
             selected = state.selection.ranges

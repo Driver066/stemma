@@ -1,3 +1,4 @@
+import { ArrowDownToLine, Copy } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
@@ -149,15 +150,10 @@ function EntryRow(props: {
         </button>
         <span className="calc-entry-actions">
           <button type="button" className="icon-button" title={t('calc.insert')} aria-label={t('calc.insert')} onClick={props.onInsert}>
-            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" />
-            </svg>
+            <ArrowDownToLine size={14} />
           </button>
           <button type="button" className="icon-button" title={t('calc.copy')} aria-label={t('calc.copy')} onClick={props.onCopy}>
-            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
-              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-              <path d="M10.5 3.5v-.5a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h.5" />
-            </svg>
+            <Copy size={14} />
           </button>
         </span>
       </div>

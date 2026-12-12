@@ -6,6 +6,7 @@ import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { createTranslator } from '../../../shared/i18n'
 import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
+import { isDrawing } from '../../../shared/drawing'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
@@ -67,6 +68,13 @@ function structureTag(path: string, alt: string, sizeText: string | null): strin
   const size = imageSize(sizeText)
   const style = size ? ` style="width:${size.width}px"` : ''
   return `<img class="structure-picture" data-structure-file="${escape(path)}" alt="${escape(alt)}"${style}>`
+}
+
+/** A drawing's picture, drawn by fillStructures (with Excalidraw) once the HTML is on the page. */
+function drawingTag(path: string, alt: string, sizeText: string | null): string {
+  const size = imageSize(sizeText)
+  const style = size ? ` style="width:${size.width}px"` : ''
+  return `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="${escape(alt)}"${style}>`
 }
 
 /** A ```smiles block as its pictures, drawn by fillStructures as structure files are. */
@@ -257,6 +265,10 @@ export function renderNote(text: string, context: RenderContext): string {
       const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
       return structureTag(path, alt, link.alias)
     }
+    if (path !== null && isDrawing(path)) {
+      const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
+      return drawingTag(path, alt, link.alias)
+    }
     return `<span class="internal-link">${escape(link.alias || link.target)}</span>`
   }
   const defaultImage = md.renderer.rules.image!
@@ -281,6 +293,7 @@ export function renderNote(text: string, context: RenderContext): string {
     const path = resolveMarkdownAddress(src, context.notePath, context.files)
     if (path === null) return defaultImage(tokens, index, options, env, self)
     if (isStructureFile(path)) return structureTag(path, shownAlt, size ? alt : null)
+    if (isDrawing(path)) return drawingTag(path, shownAlt, size ? alt : null)
     return imageTag(workspaceFileUrl(path), shownAlt, size ? alt : null)
   }
   // Links to the note's own files lead nowhere in a PDF: their text remains.

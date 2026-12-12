@@ -1,4 +1,4 @@
-import { isNote } from '../../../shared/links'
+import { isTextNote } from '../../../shared/drawing'
 import { isExportedNotebook, noteToNotebook } from '../../../shared/notebookExport'
 import { baseName, joinPath, parentDir, splitExtension } from '../../../shared/paths'
 import { flushDocument, hasUnsavedChanges } from '../editor/registry'
@@ -14,7 +14,7 @@ import { getSettings } from '../settings'
  * name that an export did not make is left alone.
  */
 export async function exportNotebook(path: string | null): Promise<void> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('exportNotebook.onlyNotes'))
     return
   }

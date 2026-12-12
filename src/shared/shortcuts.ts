@@ -68,8 +68,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     id: 'draft-tab',
     group: 'files',
     label: 'shortcuts.draftTabs',
-    keys: [['Ctrl', 'Alt', 'Shift', '1–5']],
-    mac: [['Ctrl', 'Alt', '1–5']],
+    keys: [['Ctrl', 'Alt', 'Shift', '1–6']],
+    mac: [['Ctrl', 'Alt', '1–6']],
     where: 'app',
     menu: 0
   },

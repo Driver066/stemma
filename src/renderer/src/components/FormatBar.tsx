@@ -4,6 +4,7 @@ import type { BarIcon, BarItem } from '../../../shared/formatting'
 import type { ContextMenuItem } from '../../../shared/api'
 import { t, useLocale } from '../i18n'
 import { Tex } from './Tex'
+import { BAR_ICONS } from '../icons'
 
 interface FormatBarProps {
   kind: 'markdown' | 'latex'
@@ -13,12 +14,9 @@ interface FormatBarProps {
 
 function Icon({ icon }: { icon: BarIcon }) {
   if ('math' in icon) return <Tex latex={icon.math} />
-  if ('svg' in icon) {
-    return (
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-        <path d={icon.svg} />
-      </svg>
-    )
+  if ('icon' in icon) {
+    const Drawn = BAR_ICONS[icon.icon]
+    return <Drawn size={16} />
   }
   return (
     <span className="format-glyph" data-style={icon.style}>

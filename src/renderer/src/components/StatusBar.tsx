@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { countedText, countWords } from '../../../shared/wordCount'
 import type { Count } from '../../../shared/wordCount'
@@ -74,13 +75,13 @@ export function StatusBar({ activePath, onOpenManual }: { activePath: string | n
       {activePath !== null && status && (
         <>
           <span className="status-save" data-state={status.saveState} role="status">
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              {status.saveState === 'saved' ? (
-                <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              ) : (
+            {status.saveState === 'saved' ? (
+              <Check size={12} strokeWidth={2.5} />
+            ) : (
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                 <circle cx="8" cy="8" r="3.4" fill="currentColor" />
-              )}
-            </svg>
+              </svg>
+            )}
             {t(`status.${status.saveState}`)}
           </span>
           <span className="status-spacer" />
