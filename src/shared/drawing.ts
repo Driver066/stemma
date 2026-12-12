@@ -134,9 +134,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 /** Where the drawing's data starts: "# Excalidraw Data" now, "# Text Elements" in older files. */
-const DATA_START = /^(?:# Excalidraw Data|#{1,2} Text Elements)[ \t]*$/m
+const DATA_START = /^(?:# Excalidraw Data|#{1,2} Text Elements)[ \t]*\r?$/m
 /** The JSON, compressed or not, in a fenced block under "## Drawing" (or "# Drawing" in older files). */
-const DRAWING = /^#{1,2} Drawing[ \t]*\r?\n+```(compressed-json|json)[ \t]*\r?\n([\s\S]*?)\r?\n```/m
+const DRAWING = /^#{1,2} Drawing[ \t]*(?:\r?\n)+```(compressed-json|json)[ \t]*\r?\n([\s\S]*?)\r?\n```/m
 
 /** The lines of a section of the data, such as "Embedded Files", up to the next heading or `%%`. */
 function section(data: string, name: string): string[] {
@@ -156,8 +156,10 @@ export function parseObsidianDrawing(text: string): DrawingDocument {
   const cut = start ? start.index : drawing.index
   let before = text.slice(0, cut)
   // An opening `%%` just above the data belongs to it.
-  const allHidden = /(?:^|\n)%%[ \t]*\n*$/.test(before)
-  if (allHidden) before = before.replace(/(?:^|\n)%%[ \t]*\n*$/, '\n')
+  // Windows line ends too.
+  const opening = /(?:^|\r?\n)%%[ \t]*(?:\r?\n)*$/
+  const allHidden = opening.test(before)
+  if (allHidden) before = before.replace(opening, '\n')
   const data = text.slice(cut)
   const embedded: EmbeddedFile[] = []
   for (const line of section(data, 'Embedded Files')) {

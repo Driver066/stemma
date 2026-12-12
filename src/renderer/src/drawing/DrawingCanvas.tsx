@@ -37,9 +37,18 @@ function idsOf(elements: readonly unknown[]): string {
     .join(' ')
 }
 
-/** What a scene's change shows in: its elements, its pictures and its background. */
-function changeKey(module: ExcalidrawModule, elements: readonly unknown[], files: object, background: unknown): string {
-  return `${module.hashElementsVersion(elements as never)}:${Object.keys(files).length}:${String(background)}`
+/** What of the board's settings is kept in the file. */
+interface KeptState {
+  viewBackgroundColor?: unknown
+  gridModeEnabled?: unknown
+  gridSize?: unknown
+  gridStep?: unknown
+}
+
+/** What a scene's change shows in: its elements, its pictures, its background and its grid. */
+function changeKey(module: ExcalidrawModule, elements: readonly unknown[], files: object, state: KeptState): string {
+  const kept = [state.viewBackgroundColor, state.gridModeEnabled, state.gridSize, state.gridStep].map(String).join(':')
+  return `${module.hashElementsVersion(elements as never)}:${Object.keys(files).length}:${kept}`
 }
 
 export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: DrawingCanvasProps) {
@@ -87,7 +96,7 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
           })
         }
         onChange={(elements, appState, files) => {
-          const key = changeKey(module, elements, files, appState.viewBackgroundColor)
+          const key = changeKey(module, elements, files, appState)
           if (last.current === null) {
             // Excalidraw gives the elements of a scene it takes in new versions, so what it holds once the
             // scene is in is the start, not a change: nothing is saved for only opening a drawing.

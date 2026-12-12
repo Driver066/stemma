@@ -46,6 +46,8 @@ async function reload(): Promise<void> {
 /** Starts over for another workspace, or none. */
 export function resetFiles(workspaceOpen: boolean): void {
   hasWorkspace = workspaceOpen
+  // Another folder's files may have the same paths: pictures made of this one's are not shown for them.
+  epoch++
   clearTimeout(timer)
   void reload()
 }

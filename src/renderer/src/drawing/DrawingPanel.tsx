@@ -58,6 +58,8 @@ export function DrawingPanel({ params, api }: Props) {
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saving = useRef<Promise<void>>(Promise.resolve())
   const failed = useRef(false)
+  /** Whether what is drawn is not in the file yet: waiting, being saved, or refused. */
+  const dirty = useRef(false)
 
   const pathNow = (): string => (api.getParameters() as { path?: string } | undefined)?.path ?? path
 
@@ -114,16 +116,21 @@ export function DrawingPanel({ params, api }: Props) {
     try {
       await savePictures(target, kind, drawn)
       const next = writeDrawing(kind, drawn)
-      if (next === text.current) {
+      // Saved, unless more was drawn meanwhile, which a later save takes.
+      const saved = (): void => {
         failed.current = false
-        return
+        if (scene.current === drawn) dirty.current = false
       }
+      if (next === text.current) return saved()
       const result = await window.stemma.fs.write(target, next, mtime.current)
-      failed.current = !result.ok
       if (result.ok) {
         mtime.current = result.mtimeMs
         text.current = next
-      } else notices.publish(t('drawing.saveConflict', { file: baseName(target) }))
+        saved()
+      } else {
+        failed.current = true
+        notices.publish(t('drawing.saveConflict', { file: baseName(target) }))
+      }
     } catch (error) {
       failed.current = true
       notices.publish(t('drawing.saveFailed', { file: baseName(target), error: describeError(error) }))
@@ -163,12 +170,13 @@ export function DrawingPanel({ params, api }: Props) {
         const target = pathNow()
         if (!paths.some((changed) => changed === '' || changed === target)) return
         void (async () => {
+          // What is drawn here and not saved, even if the save was refused, is not lost to the file's version.
           await saving.current
-          if (pending.current !== null) return
+          if (dirty.current) return
           const file = await window.stemma.fs.read(target).catch(() => null)
-          if (!file || file.mtimeMs === mtime.current || file.content === text.current || pending.current !== null) return
+          if (!file || file.mtimeMs === mtime.current || file.content === text.current || dirty.current) return
           const drawing = await fromText(target, file.content).catch(() => null)
-          if (!drawing || pending.current !== null) return
+          if (!drawing || dirty.current) return
           document.current = drawing.document
           scene.current = drawing.scene
           mtime.current = file.mtimeMs
@@ -189,6 +197,7 @@ export function DrawingPanel({ params, api }: Props) {
 
   const changed = (next: DrawingScene): void => {
     scene.current = next
+    dirty.current = true
     if (pending.current !== null) clearTimeout(pending.current)
     pending.current = setTimeout(() => void save(), SAVE_DELAY_MS)
   }

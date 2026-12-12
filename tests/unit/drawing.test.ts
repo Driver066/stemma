@@ -160,4 +160,19 @@ describe('Obsidian’s .excalidraw.md', () => {
     expect(written).not.toContain('\n%%\n## Drawing')
     expect(written).not.toContain('data:image/png')
   })
+
+  it('reads a drawing written with Windows line ends', () => {
+    for (const compressed of [true, false]) {
+      const text = obsidian(sceneJson([box, word]), { compressed, hidden: true }).replace(/\n/g, '\r\n')
+      const document = parseDrawing('Lever.excalidraw.md', text)
+      expect(document.scene.elements.map((element) => element.id)).toEqual(['box', 'word'])
+      expect(document.obsidian?.allHidden).toBe(true)
+      expect(document.obsidian?.embedded.map((entry) => entry.id)).toEqual(['f1', 'f2'])
+      const written = writeDrawing(document, document.scene)
+      expect(written.match(/^# Excalidraw Data/gm)).toHaveLength(1)
+      expect(written.match(/^%%/gm)).toHaveLength(2)
+      expect(written).toContain('A note written above the drawing.')
+      expect(written).not.toContain('\n%%\n## Drawing')
+    }
+  })
 })
