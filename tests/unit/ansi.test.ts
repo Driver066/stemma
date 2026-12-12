@@ -50,6 +50,18 @@ describe('terminal text', () => {
     expect(ansiPlain('long line\r\u001b[Kshort')).toBe('short')
     expect(ansiPlain('abcdef\u001b[3G\u001b[0Kx')).toBe('abx')
     expect(ansiPlain('abc\u001b[2Kd')).toBe('d')
+    // A huge cursor position does not fill memory with spaces.
+    expect(ansiPlain('\u001b[999999999Gx').length).toBeLessThanOrEqual(1001)
+  })
+
+  it('reads many distinct colors quickly', () => {
+    let text = ''
+    for (let i = 0; i < 20000; i++) text += `\u001b[38;2;${i % 256};${(i >> 8) % 256};7m#`
+    const start = performance.now()
+    const runs = ansiRuns(text)
+    expect(runs).toHaveLength(20000)
+    expect(runs[300].style).toEqual({ fg: 'rgb(44, 1, 7)' })
+    expect(performance.now() - start).toBeLessThan(2000)
   })
 
   it('leaves out sequences it does not draw', () => {

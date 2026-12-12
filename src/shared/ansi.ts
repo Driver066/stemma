@@ -90,11 +90,14 @@ function applySgr(style: AnsiStyle, parameters: string): AnsiStyle {
   return next
 }
 
-function sameStyle(a: AnsiStyle, b: AnsiStyle): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof AnsiStyle>
-  for (const key of keys) if (a[key] !== b[key]) return false
-  return true
+/** One string per style, so that a style seen before is found at once. */
+function styleKey(style: AnsiStyle): string {
+  const flags = [style.bold, style.dim, style.italic, style.underline, style.strike, style.inverse]
+  return `${style.fg ?? ''}|${style.bg ?? ''}|${flags.map((flag) => (flag ? 1 : 0)).join('')}`
 }
+
+/** The farthest a cursor-position sequence may move along a line, so that a huge one cannot fill memory. */
+const MAX_COLUMN = 1000
 
 /**
  * Text as a terminal shows it, in runs of one style each. Lines end with
@@ -104,6 +107,7 @@ function sameStyle(a: AnsiStyle, b: AnsiStyle): boolean {
 export function ansiRuns(text: string): AnsiRun[] {
   // Each line is the characters on it and the style each was written in.
   const styles: AnsiStyle[] = [{}]
+  const known = new Map<string, number>([[styleKey({}), 0]])
   let style = 0
   const lines: { chars: string[]; styles: number[] }[] = [{ chars: [], styles: [] }]
   let line = lines[0]
@@ -134,8 +138,13 @@ export function ansiRuns(text: string): AnsiRun[] {
       const [, parameters, intermediates, final] = match
       if (final === 'm' && !intermediates && !parameters?.startsWith('?')) {
         const next = applySgr(styles[style], parameters ?? '')
-        const known = styles.findIndex((seen) => sameStyle(seen, next))
-        style = known >= 0 ? known : styles.push(next) - 1
+        const key = styleKey(next)
+        let id = known.get(key)
+        if (id === undefined) {
+          id = styles.push(next) - 1
+          known.set(key, id)
+        }
+        style = id
       } else if (final === 'K') {
         // Erase in line: to its end (0), to the cursor (1) or all of it (2).
         const mode = Number(parameters || 0)
@@ -150,7 +159,7 @@ export function ansiRuns(text: string): AnsiRun[] {
           for (let c = 0; c < Math.min(column, line.chars.length); c++) line.chars[c] = ' '
         }
       } else if (final === 'G') {
-        column = Math.max(0, Number(parameters || 1) - 1)
+        column = Math.min(MAX_COLUMN, Math.max(0, (Number(parameters) || 1) - 1))
         while (line.chars.length < column) {
           line.chars.push(' ')
           line.styles.push(0)
