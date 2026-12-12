@@ -40,7 +40,7 @@ While a Python or C++ file is in front, the menu bar has a Python or C++ menu (c
 
 In code files and in the code of notes, notebooks and the scratchpad:
 
-- What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why.
+- What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why. The [problems panel](08-checking.md#the-problems-panel) lists it too.
 - Resting the mouse on a name shows its signature and documentation, and where it is defined (click that line to go there).
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.

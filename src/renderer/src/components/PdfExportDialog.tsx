@@ -16,6 +16,9 @@ import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
 import { loadPdfJs, PDFJS_DATA } from './FileViewers'
+import { countText, SeverityIcon } from './ProblemsPanel'
+import { countProblems, problemSources, warnsBeforeExport } from '../../../shared/problems'
+import { useProblemsAt } from '../problems/store'
 
 /** The preview is laid out again this long after the last change. */
 const PREVIEW_DELAY_MS = 450
@@ -30,13 +33,42 @@ interface PdfExportDialogProps {
   onCancel(): void
   /** Called with the choices once the user asks to export. */
   onExport(options: PdfExportOptions): void
+  /** Closes the dialog and shows the problems the checks found in the note. */
+  onShowProblems(): void
+}
+
+/**
+ * Says, above the choices, that the checks found errors or warnings in the
+ * note, with which checks found them, and offers to show them. The note
+ * can still be exported.
+ */
+function ProblemWarning({ path, onShow }: { path: string; onShow(): void }) {
+  const problems = useProblemsAt(path)
+  if (!warnsBeforeExport(problems)) return null
+  const count = countProblems(problems)
+  const sources = problemSources(problems)
+  const text = sources.length > 0
+    ? t('problems.export', { problems: countText(count), sources: sources.join(t('problems.and')) })
+    : t('problems.exportNoSource', { problems: countText(count) })
+  return (
+    <div className="pdf-export-problems" role="alert" data-severity={count.errors > 0 ? 'error' : 'warning'}>
+      <SeverityIcon severity={count.errors > 0 ? 'error' : 'warning'} size={16} />
+      <div className="pdf-export-problems-text">
+        <span>{text}</span>
+        <span className="muted">{t('problems.exportAnyway')}</span>
+      </div>
+      <button type="button" className="dialog-button" onClick={onShow}>
+        {t('problems.exportShow')}
+      </button>
+    </div>
+  )
 }
 
 /**
  * The choices for exporting a note to PDF, beside a preview of the pages
  * that updates as they change. It opens with the choices used last.
  */
-export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogProps) {
+export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: PdfExportDialogProps) {
   useLocale()
   const [choices, setChoices] = useState<PdfExportOptions>(() => normalizePdfExport(getSettings().pdfExport))
   const change = (patch: Partial<PdfExportOptions>): void =>
@@ -79,6 +111,7 @@ export function PdfExportDialog({ path, onCancel, onExport }: PdfExportDialogPro
               onExport(choices)
             }}
           >
+            <ProblemWarning path={path} onShow={onShowProblems} />
             <Group title={t('pdfDialog.paper')}>
               <Row label={t('pdfDialog.pageSize')}>
                 <select

@@ -33,11 +33,12 @@ interface TabProps {
   selected: boolean
   /** The tab is the place a dragged tab would go before. */
   dropBefore: boolean
+  activePath: string | null
   onSelect(): void
   onMenu(): void
 }
 
-function Tab({ panel, selected, dropBefore, onSelect, onMenu }: TabProps) {
+function Tab({ panel, selected, dropBefore, activePath, onSelect, onMenu }: TabProps) {
   const info = panelInfo(panel)
   const tab = draftTab(panel)
   if (!info) return null
@@ -72,6 +73,7 @@ function Tab({ panel, selected, dropBefore, onSelect, onMenu }: TabProps) {
       }}
     >
       <info.Icon size={16} />
+      {info.Badge && <info.Badge activePath={activePath} />}
     </button>
   )
   return tab ? <DraftDot tab={tab}>{button}</DraftDot> : button(false)
@@ -226,6 +228,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
                 panel={panel}
                 selected={panel === current}
                 dropBefore={drop === panel}
+                activePath={activePath}
                 onSelect={() => panels.show(panel)}
                 onMenu={() => void menu(panel)}
               />

@@ -18,6 +18,7 @@ test('keeps the panels that find the way on the left and the resources and draft
     'chemistry',
     'functions',
     'variables',
+    'problems',
     'draft-plot',
     'draft-calculator',
     'draft-chemistry',

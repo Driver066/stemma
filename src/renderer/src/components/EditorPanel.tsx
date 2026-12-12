@@ -51,6 +51,7 @@ import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { stepCheck } from '../editor/stepCheck'
+import { problemReporter } from '../problems/store'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
 import type { LineBreak } from '../editor/lineBreaks'
@@ -561,6 +562,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               ),
               serverCompartment.of([]),
               notePath.of(() => openDocument.path),
+              problemReporter(openDocument),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) {
                   if (ownSaver) ownSaver.markChanged()

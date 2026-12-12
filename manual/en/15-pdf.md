@@ -29,6 +29,6 @@ Open a note and choose File > Export to PDF…. The dialog shows the pages as yo
 - PDF bookmarks from the headings;
 - whether the file name is the title, and whether the properties show below it.
 
-The options are remembered for next time. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
+The options are remembered for next time. When the step, unit, chemistry or code checks still find errors or warnings in the note, the dialog says so at the top; Show Problems opens the [problems panel](08-checking.md#the-problems-panel), or export it as it is. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
 
 For a PDF typeset by LaTeX, use [Export to LaTeX and Build PDF](14-latex.md#exporting-a-note-to-latex).

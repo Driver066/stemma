@@ -38,6 +38,7 @@ import { followCalloutSettings, loadCalloutKinds } from './editor/calloutSources
 import { retypesetMath } from './editor/mathPreview'
 import { LinksPanel } from './components/LinksPanel'
 import { OutlinePanel } from './components/OutlinePanel'
+import { ProblemsPanel, showCurrentFileProblems } from './components/ProblemsPanel'
 import { HistoryDialog } from './components/HistoryDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { fileKind } from './editor/languages'
@@ -460,6 +461,7 @@ export function App() {
         case 'show-chemistry':
         case 'show-functions':
         case 'show-variables':
+        case 'show-problems':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
@@ -722,6 +724,15 @@ export function App() {
         return <FunctionPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
       case 'variables':
         return <VariablesPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
+      case 'problems':
+        return (
+          <ProblemsPanel
+            key={workspace.root}
+            activePath={activePath}
+            onOpenFile={jumpTo}
+            onOpenSettings={() => workspaceRef.current?.openSettings()}
+          />
+        )
     }
   }
 
@@ -762,6 +773,11 @@ export function App() {
         <PdfExportDialog
           path={exporting}
           onCancel={closeExport}
+          onShowProblems={() => {
+            setExporting(null)
+            showCurrentFileProblems()
+            showPanel('problems')
+          }}
           onExport={(options) => {
             setExporting(null)
             void exportPdf(exporting, options).then((written) => {
@@ -841,7 +857,14 @@ export function App() {
           )}
         </div>
       )}
-      <StatusBar activePath={workspace ? activePath : null} onOpenManual={() => openManual()} />
+      <StatusBar
+        activePath={workspace ? activePath : null}
+        onOpenManual={() => openManual()}
+        onOpenProblems={() => {
+          showCurrentFileProblems()
+          showPanel('problems')
+        }}
+      />
       <CommandPromptDialog />
       <SymbolPicker />
     </div>

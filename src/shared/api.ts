@@ -196,6 +196,7 @@ export type MenuCommand =
   | 'show-chemistry'
   | 'show-functions'
   | 'show-variables'
+  | 'show-problems'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */

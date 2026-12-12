@@ -10,6 +10,9 @@ import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { HelpIcon } from './EditorTab'
+import { countText, SeverityIcon } from './ProblemsPanel'
+import { countProblems } from '../../../shared/problems'
+import { useProblemsAt } from '../problems/store'
 
 /**
  * The strip at the bottom of the window. It opens the manual, and says, for
@@ -58,7 +61,36 @@ function useSigfigs(path: string | null): boolean {
 
 const number = (value: number): string => value.toLocaleString()
 
-export function StatusBar({ activePath, onOpenManual }: { activePath: string | null; onOpenManual(): void }) {
+interface StatusBarProps {
+  activePath: string | null
+  onOpenManual(): void
+  /** Shows the problems panel. */
+  onOpenProblems(): void
+}
+
+/** The errors and warnings the checks found in the file in front, if any; a click shows them. */
+function ProblemCount({ path, onOpen }: { path: string; onOpen(): void }) {
+  const count = countProblems(useProblemsAt(path))
+  if (count.errors + count.warnings === 0) return null
+  return (
+    <button type="button" className="status-language status-problems" title={t('problems.statusHint')} aria-label={countText(count)} onClick={onOpen}>
+      {count.errors > 0 && (
+        <span className="problems-summary-item" data-severity="error">
+          <SeverityIcon severity="error" size={12} />
+          {count.errors}
+        </span>
+      )}
+      {count.warnings > 0 && (
+        <span className="problems-summary-item" data-severity="warning">
+          <SeverityIcon severity="warning" size={12} />
+          {count.warnings}
+        </span>
+      )}
+    </button>
+  )
+}
+
+export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
   const { wordCount } = useSettings()
@@ -99,6 +131,7 @@ export function StatusBar({ activePath, onOpenManual }: { activePath: string | n
                       : t('status.words', { count: number(count.words) })}
                 </span>
               )}
+              <ProblemCount path={activePath} onOpen={onOpenProblems} />
               {sigfigs && activePath !== null && (
                 <button
                   type="button"

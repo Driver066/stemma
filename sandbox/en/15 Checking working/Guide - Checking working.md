@@ -37,6 +37,16 @@ A derivative is skipped when the note does not say enough to work it out, such a
 
 With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly by SymPy before it is marked unequal, and one it proves right is not marked.
 
+## The problems panel
+
+The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the step check, the unit check, the chemistry check, the code checkers and LaTeX builds find.
+
+7. Open [[Homework sample]], then the Problems tab of the right sidebar: the steps marked in it are all listed, red for errors and orange for warnings, each with the check that found it and its line. The number at the corner of the tab's icon and the count in the status bar are the same number.
+8. Click one: the editor goes to that step and selects it.
+9. Open [[Problems panel sample]] too, and choose **Open files** at the top of the panel: the problems of both notes are listed by file, the one in front first. The problems panel sample has a wrong step, an unbalanced chemical equation (orange), and, with pyright installed, a misspelled name in its code.
+10. Tick **Notes**: gray hints are listed as well, such as "looks like a definition", and why a step was not checked.
+11. In [[Homework sample]], choose File > Export to PDF…: the top of the dialog says the note still has errors and which checks found them. **Show Problems** goes back to the panel; the note can also be exported as it is.
+
 ## Turning it off
 
 Under Settings > Math > Checking, **Check the working step by step** and **Check units** turn the two checks off one by one. **Values to use** there is shared with working out math (Cmd/Ctrl+Shift+E) and symbolic math.
