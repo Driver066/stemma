@@ -13,7 +13,7 @@ import { calloutLook, defaultTitle } from '../editor/callouts'
 import { describeError } from '../errors'
 import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
-import { t, useLocale } from '../i18n'
+import { getLocale, t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { renderNote } from '../print/renderNote'
 import { useSettings } from '../settings'
@@ -215,8 +215,8 @@ const renderedContexts = new Map<string, string>()
 fileListChanges.subscribe(() => renderedContexts.clear())
 
 function contextHtml(path: string, place: LinkPlace): string {
-  // The user's math commands are part of how it renders.
-  const key = `${macrosVersion()}\u0000${path}\u0000${JSON.stringify(place.contextHits)}\u0000${place.context}`
+  // The interface language (callout titles, chemistry words) and the user's math commands are part of how it renders.
+  const key = `${getLocale()}\u0000${macrosVersion()}\u0000${path}\u0000${JSON.stringify(place.contextHits)}\u0000${place.context}`
   let html = renderedContexts.get(key)
   if (html === undefined) {
     html = renderNote(markHits(place.context, place.contextHits), {
@@ -266,12 +266,13 @@ function markQuery(root: HTMLElement, query: string): void {
 /** The lines around a place, rendered as the note reads. */
 function ContextPreview({ path, place, query }: { path: string; place: LinkPlace; query: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  // Rendered again when the user's math commands change.
+  // Rendered again when the user's math commands or the interface language change.
   const { mathMacros } = useSettings()
+  const locale = useLocale()
   // And when files are added or removed, or pictures change.
   const [files, setFiles] = useState(0)
   useEffect(() => fileListChanges.subscribe(() => setFiles((count) => count + 1)), [])
-  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, files])
+  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, locale, files])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
