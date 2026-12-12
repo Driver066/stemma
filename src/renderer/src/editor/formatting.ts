@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { EditorSelection } from '@codemirror/state'
-import type { ChangeSpec, EditorState, SelectionRange, TransactionSpec } from '@codemirror/state'
+import { Tree } from '@lezer/common'
+import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
+import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
 import { formatEntry } from '../../../shared/formatting'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
 import { withLinePrefix } from '../../../shared/formulas/latex'
@@ -10,6 +11,9 @@ import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
 import { drawStructure, startDrawing } from './structureRequest'
+import { centerPairs } from './centerBlocks'
+import { CENTER_CLOSE_TAG, CENTER_OPEN_TAG, readCenterTag } from '../../../shared/centered'
+import { COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
 import type { Expansion } from './snippets/template'
 
 /**
@@ -47,6 +51,10 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
     case 'structure':
       // Notes only: the file is made and embedded once the change is made.
       return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
+    case 'color':
+      return kind === 'markdown' ? textColor(state, action.color) : null
+    case 'center':
+      return kind === 'markdown' ? toggleCenter(state) : null
     case 'drawing':
       return kind === 'markdown' ? { effects: startDrawing.of(null) } : null
   }
@@ -478,4 +486,694 @@ function callout(state: EditorState, type: string, kind: FileKind): TransactionS
     selection: EditorSelection.cursor(first.from + `> [!${type}]`.length),
     userEvent: 'input.format'
   }
+}
+
+// ---------------------------------------------------------------------------
+// Text color
+// ---------------------------------------------------------------------------
+
+/** A color tag right before a place, as the end of the text before it. */
+const COLOR_SPAN_BEFORE = new RegExp(COLOR_SPAN_OPEN.source.slice(1, -1) + '$', 'i')
+
+/** A `<span …>` or `</span>` tag in a line. */
+const SPAN_TAG = /<span\b[^<>]*>|<\/span\s*>/gi
+
+/**
+ * The color spans of a stretch of text and where each ends: pairs of the
+ * start of the opening tag and the end of the closing tag, with the color.
+ */
+function colorSpans(text: string): { from: number; openTo: number; closeFrom: number; to: number; color: string }[] {
+  const spans: { from: number; openTo: number; closeFrom: number; to: number; color: string }[] = []
+  const open: { from: number; openTo: number; color: string | null }[] = []
+  // Tags written out in inline code or math are text, not color.
+  const masked = text.replace(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|\$(?:\\.|[^$\\\n])+\$/g, (literal) => ' '.repeat(literal.length))
+  for (const match of masked.matchAll(SPAN_TAG)) {
+    const at = match.index ?? 0
+    if (match[0].startsWith('</')) {
+      const start = open.pop()
+      if (start && start.color !== null) {
+        spans.push({ from: start.from, openTo: start.openTo, closeFrom: at, to: at + match[0].length, color: start.color })
+      }
+    } else {
+      open.push({ from: at, openTo: at + match[0].length, color: COLOR_SPAN_OPEN.exec(match[0])?.[2] ?? null })
+    }
+  }
+  return spans.sort((a, b) => a.from - b.from)
+}
+
+/** The text without the color spans in it, other spans kept. */
+function withoutColors(text: string): string {
+  const cuts = colorSpans(text).flatMap((span) => [
+    [span.from, span.openTo],
+    [span.closeFrom, span.to]
+  ])
+  cuts.sort((a, b) => b[0] - a[0])
+  for (const [from, to] of cuts) text = text.slice(0, from) + text.slice(to)
+  return text
+}
+
+/**
+ * Gives the selection a color, or takes its color away (null, or the color
+ * it already has). With nothing selected, the color span the cursor is in
+ * changes; outside one, an empty pair is written with the cursor between.
+ */
+/** The note's syntax tree, parsed as far as it can be in a moment. */
+const parsedTrees = new WeakMap<EditorState, Tree>()
+function parsedTree(state: EditorState): Tree {
+  let tree = parsedTrees.get(state)
+  if (!tree) {
+    tree = ensureSyntaxTree(state, state.doc.length, 500) ?? syntaxTree(state)
+    parsedTrees.set(state, tree)
+  }
+  return tree
+}
+
+/**
+ * False if the note is not parsed yet as far as the selection goes, so
+ * that code and math there cannot be told apart from text. (A state with
+ * no language at all, as for a line on its own, has nothing to wait for.)
+ */
+function parsedThroughSelection(state: EditorState): boolean {
+  if (syntaxTree(state) === Tree.empty) return true
+  return parsedTree(state).length >= state.selection.ranges.reduce((end, range) => Math.max(end, range.to), 0)
+}
+
+function textColor(state: EditorState, color: string | null): TransactionSpec {
+  if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
+  // Several selections may share a span: one after another, each on the
+  // text the ones before it left.
+  if (state.selection.ranges.length > 1) {
+    let current = state
+    let changes = ChangeSet.empty(state.doc.length)
+    let ranges = state.selection.ranges.slice()
+    const done: SelectionRange[] = []
+    // Cursors in one span change it once, as the first of them does.
+    const spanOf = (range: SelectionRange): number | null => {
+      if (!range.empty) return null
+      const line = state.doc.lineAt(range.from)
+      const span = colorSpans(line.text)
+        .filter((span) => line.from + span.openTo <= range.from && range.from <= line.from + span.closeFrom)
+        .pop()
+      return span ? line.from + span.from : null
+    }
+    const keys = ranges.map(spanOf)
+    for (let index = 0; index < ranges.length; index++) {
+      if (keys[index] !== null && keys.indexOf(keys[index]) < index) {
+        done.push(ranges[index])
+        continue
+      }
+      const one = current.update({ selection: EditorSelection.create([ranges[index]]) }).state
+      const tr = one.update(textColor(one, color))
+      // The change cut down to what really differs, so that the other
+      // selections in a span it rewrote keep their place.
+      const before = current.doc.toString()
+      const after = tr.state.doc.toString()
+      let start = 0
+      while (start < before.length && start < after.length && before[start] === after[start]) start++
+      let end = 0
+      while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
+      const step = ChangeSet.of({ from: start, to: before.length - end, insert: after.slice(start, after.length - end) }, before.length)
+      changes = changes.compose(step)
+      for (let at = 0; at < done.length; at++) done[at] = done[at].map(step)
+      done.push(tr.state.selection.main)
+      ranges = ranges.map((range, at) => (at > index ? range.map(step) : range))
+      current = current.update({ changes: step, selection: tr.state.selection }).state
+    }
+    return { changes, selection: EditorSelection.create(done, state.selection.mainIndex), userEvent: 'input.format' }
+  }
+  const value = color === null ? null : textColorValue(color)
+  const spec = state.changeByRange((range: SelectionRange) => {
+    const line = state.doc.lineAt(range.from)
+    let { from, to } = range
+    // Code, math and the like are left as they are.
+    if (state.doc.lineAt(to).number === line.number && (noColorAt(state, from, 1) || noColorAt(state, to, -1))) return { range }
+    // In a table, a span stays within one cell: over a `|` it would change the row's cells.
+    if (state.doc.lineAt(to).number === line.number && inTable(state, from) && /(?:^|[^\\])\|/.test(state.sliceDoc(from, to))) return { range }
+    if (range.empty) {
+      // The innermost color span on the line around the cursor.
+      const around = colorSpans(line.text)
+        .filter((span) => line.from + span.openTo <= from && from <= line.from + span.closeFrom)
+        .pop()
+      if (around) {
+        from = line.from + around.openTo
+        to = line.from + around.closeFrom
+      } else if (value === null) {
+        return { range }
+      } else {
+        const open = textColorOpen(color!)
+        return {
+          changes: { from, insert: open + TEXT_COLOR_CLOSE },
+          range: EditorSelection.cursor(from + open.length)
+        }
+      }
+    }
+    // Over several lines: each line's text gets its own span, so that no
+    // span runs from one paragraph into the next.
+    if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color)
+    // Heading, list and quote marks in the selection stay outside the span.
+    const marks = line.from + (LINE_MARKS.exec(line.text)?.[0].length ?? 0)
+    if (from < marks && to > marks) from = marks
+    const closing = line.to - lineEndMarks(line.text)
+    if (to > closing && from < closing) to = closing
+    // A span that starts or ends inside the selection is cut there first,
+    // so that the selection holds whole spans, or lies inside one.
+    const cut = cutCrossingSpans(line.text, from - line.from, to - line.from)
+    if (cut) {
+      const inner = EditorState.create({ doc: cut.text, selection: EditorSelection.single(cut.from, cut.to) })
+      const result = inner.update(textColor(inner, color)).state
+      const { main } = result.selection
+      return {
+        changes: { from: line.from, to: line.to, insert: result.doc.toString() },
+        range: EditorSelection.range(line.from + main.anchor, line.from + main.head)
+      }
+    }
+    // A color span right around the text: change it, or take it away.
+    const before = COLOR_SPAN_BEFORE.exec(state.sliceDoc(line.from, from))
+    if (before && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
+      const openFrom = from - before[0].length
+      if (value === null || before[2].replace(/\s+/g, '') === value.replace(/\s+/g, '')) {
+        return {
+          changes: [
+            { from: openFrom, to: from },
+            { from: to, to: to + TEXT_COLOR_CLOSE.length }
+          ],
+          range: range.empty ? EditorSelection.cursor(range.from - before[0].length) : EditorSelection.range(openFrom, to - before[0].length)
+        }
+      }
+      const open = textColorOpen(color!)
+      const shift = open.length - before[0].length
+      return {
+        changes: { from: openFrom, to: from, insert: open },
+        range: range.empty ? EditorSelection.cursor(range.from + shift) : EditorSelection.range(from + shift, to + shift)
+      }
+    }
+    // Part of a longer color span: that span is cut around the selection.
+    const enclosing = colorSpans(line.text)
+      .filter((span) => line.from + span.openTo <= from && to <= line.from + span.closeFrom)
+      .pop()
+    if (enclosing) {
+      const spanFrom = line.from + enclosing.from
+      const spanTo = line.from + enclosing.to
+      const oldOpen = line.text.slice(enclosing.from, enclosing.openTo)
+      const left = state.sliceDoc(line.from + enclosing.openTo, from)
+      const right = state.sliceDoc(to, line.from + enclosing.closeFrom)
+      const plain = withoutColors(state.sliceDoc(from, to))
+      const same = value !== null && enclosing.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
+      const open = value === null || same ? '' : textColorOpen(color!)
+      const head = (left ? oldOpen + left + TEXT_COLOR_CLOSE : '') + open
+      const insert = head + plain + (open ? TEXT_COLOR_CLOSE : '') + (right ? oldOpen + right + TEXT_COLOR_CLOSE : '')
+      return {
+        changes: { from: spanFrom, to: spanTo, insert },
+        range: EditorSelection.range(spanFrom + head.length, spanFrom + head.length + plain.length)
+      }
+    }
+    // The selection holds its own color span whole: the same, inside out.
+    const text = state.sliceDoc(from, to)
+    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
+    const inner = own ? text.slice(own.openTo, own.closeFrom) : text
+    if (own && (value === null || own.color.replace(/\s+/g, '') === value.replace(/\s+/g, ''))) {
+      return { changes: { from, to, insert: inner }, range: EditorSelection.range(from, from + inner.length) }
+    }
+    const plain = withoutColors(inner)
+    if (value === null) return { changes: { from, to, insert: plain }, range: EditorSelection.range(from, from + plain.length) }
+    const open = textColorOpen(color!)
+    return {
+      changes: { from, to, insert: open + plain + TEXT_COLOR_CLOSE },
+      range: EditorSelection.range(from + open.length, from + open.length + plain.length)
+    }
+  })
+  return { ...spec, userEvent: 'input.format' }
+}
+
+/**
+ * Cuts each color span that only partly overlaps `from`–`to` in a line at
+ * the edge of the selection, closing it there and opening it again, so the
+ * part inside becomes a whole span. Null if no span needs it.
+ */
+function cutCrossingSpans(text: string, start: number, end: number): { text: string; from: number; to: number } | null {
+  let from = start
+  let to = end
+  const inserts: { at: number; text: string; inside: boolean }[] = []
+  for (const span of colorSpans(text)) {
+    const opening = text.slice(span.from, span.openTo)
+    const holdsFrom = span.openTo <= from && from <= span.closeFrom
+    const holdsTo = span.openTo <= to && to <= span.closeFrom
+    if (holdsFrom === holdsTo) continue
+    if (holdsFrom && to >= span.to) {
+      // Begins before the selection, ends in it.
+      if (from === span.openTo) from = span.from
+      else inserts.push({ at: from, text: TEXT_COLOR_CLOSE + opening, inside: false })
+    } else if (holdsTo && from <= span.from) {
+      // Begins in the selection, ends after it.
+      if (to === span.closeFrom) to = span.to
+      else inserts.push({ at: to, text: TEXT_COLOR_CLOSE + opening, inside: true })
+    }
+  }
+  if (!inserts.length && from === start && to === end) return null
+  let shiftFrom = 0
+  let shiftTo = 0
+  inserts.sort((a, b) => b.at - a.at)
+  for (const insert of inserts) {
+    text = text.slice(0, insert.at) + insert.text + text.slice(insert.at)
+    // The selection starts after a closing tag put at its start, and ends
+    // after one put at its end: the opening tags go with the text inside.
+    if (insert.inside) shiftTo += TEXT_COLOR_CLOSE.length
+    else {
+      shiftFrom += TEXT_COLOR_CLOSE.length
+      shiftTo += insert.text.length
+    }
+  }
+  return { text, from: from + shiftFrom, to: to + shiftTo }
+}
+
+/**
+ * How long the marks at the end of a line are that a span must not take
+ * in: a block identifier (`^abc-1`), a heading's closing `#` marks, or the
+ * spaces or backslash of a hard line break (and any trailing spaces).
+ */
+function lineEndMarks(text: string): number {
+  const blockId = /(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/.exec(text)?.[0].length ?? 0
+  if (blockId) return blockId + lineEndMarks(text.slice(0, text.length - blockId))
+  if (/^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*#{1,6}[ \t]/.test(text)) {
+    const closing = /[ \t]+#+[ \t]*$/.exec(text)?.[0].length ?? 0
+    if (closing) return closing
+  }
+  const spaces = /[ \t]*$/.exec(text)?.[0].length ?? 0
+  const backslashes = /\\+$/.exec(text.slice(0, text.length - spaces))?.[0].length ?? 0
+  return spaces + (backslashes % 2 === 1 ? 1 : 0)
+}
+
+/** List, quote and heading marks at the start of a line, nested in any order, which stay outside a span. */
+const LINE_MARKS = /^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+
+/** Blocks that centering takes in whole. */
+const WHOLE_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'BlockMath', 'HTMLBlock', 'Table', 'PercentCommentBlock'])
+
+/** Blocks whose lines are not text that a span can go round. */
+const NO_COLOR_BLOCKS = new Set([
+  'LinkReference',
+  'FencedCode',
+  'CodeBlock',
+  'BlockMath',
+  'HTMLBlock',
+  'CenterTag',
+  'FrontMatter',
+  'Table',
+  'HorizontalRule',
+  'PercentCommentBlock'
+])
+
+/** Places where a color span would change what the text is. */
+const NO_COLOR_INLINE = new Set([...NO_COLOR_BLOCKS, 'InlineCode', 'InlineMath', 'URL'].filter((name) => name !== 'Table'))
+
+/** Links whose inside, apart from a Markdown link's text, a span must not cut into. */
+const LINKS = new Set(['Link', 'Image', 'Autolink', 'WikiLink', 'Embed'])
+
+type TreeNode = { name: string; from: number; to: number; parent: unknown; firstChild?: TreeNode | null; nextSibling?: TreeNode | null }
+
+/**
+ * True if a span edge here would cut into a link: anywhere inside a wiki
+ * link or autolink, and in a Markdown link or image anywhere after its
+ * text (the `](address "title")` or `][label]` part).
+ */
+function cutsLink(state: EditorState, node: TreeNode, pos: number, side: -1 | 1): boolean {
+  if (pos <= node.from || pos >= node.to) return false
+  if (node.name !== 'Link' && node.name !== 'Image') return true
+  // Where the text ends: the first `]` mark.
+  let textEnd = -1
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'LinkMark' && state.sliceDoc(child.from, child.to) === ']') {
+      textEnd = child.from
+      break
+    }
+  }
+  if (textEnd < 0) return true
+  const textStart = state.sliceDoc(node.from, node.from + 2) === '![' ? node.from + 2 : node.from + 1
+  if (pos < textStart) return true
+  return side === 1 ? pos >= textEnd : pos > textEnd
+}
+
+/** True if a place is in code, math, HTML, a link's address or the like, inline or as a block. */
+function noColorAt(state: EditorState, pos: number, side: -1 | 1): boolean {
+  for (let node: TreeNode | null = parsedTree(state).resolveInner(pos, side) as TreeNode; node; node = node.parent as TreeNode | null) {
+    if (NO_COLOR_INLINE.has(node.name)) return true
+    if (LINKS.has(node.name) && cutsLink(state, node, pos, side)) return true
+  }
+  return false
+}
+
+/** The outermost inline code, math or link that a place lies strictly inside, if any. */
+function inlineAtomAround(state: EditorState, pos: number, side: -1 | 1): { from: number; to: number } | null {
+  let atom: TreeNode | null = null
+  for (let node: TreeNode | null = parsedTree(state).resolveInner(pos, side) as TreeNode; node; node = node.parent as TreeNode | null) {
+    if ((node.name === 'InlineCode' || node.name === 'InlineMath' || node.name === 'URL' || LINKS.has(node.name)) && node.from < pos && pos < node.to) atom = node
+  }
+  return atom
+}
+
+/** True if a place is in a table. */
+function inTable(state: EditorState, pos: number): boolean {
+  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    if (node.name === 'Table') return true
+  }
+  return false
+}
+
+/** True if a place is in a code, math, HTML or table block, or the like. */
+function inBlockWithoutColor(state: EditorState, pos: number): boolean {
+  for (let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+    if (NO_COLOR_BLOCKS.has(node.name)) return true
+  }
+  return false
+}
+
+/**
+ * The color of a selection over several lines, one span to a line. If each
+ * line already has just this color, it is taken away instead.
+ */
+function colorLines(state: EditorState, from: number, to: number, color: string | null): { changes: ChangeSpec; range: SelectionRange } {
+  const { doc } = state
+  const value = color === null ? null : textColorValue(color)
+  // Each line's part, with the spans that cross its edges cut there.
+  const parts: { line: { from: number; to: number }; text: string; from: number; to: number }[] = []
+  for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
+    const line = doc.line(number)
+    let start = Math.max(from, line.from) - line.from
+    let end = Math.min(to, line.to - lineEndMarks(line.text)) - line.from
+    if (start === 0) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
+    // Inline code or math that runs over a line break stays whole: an edge
+    // inside it moves out past it.
+    const first = inlineAtomAround(state, line.from + start, 1)
+    if (first) start = first.to - line.from + (/^[ \t]*/.exec(line.text.slice(first.to - line.from))?.[0].length ?? 0)
+    const last = inlineAtomAround(state, line.from + end, -1)
+    if (last) end = last.from - line.from - (/[ \t]*$/.exec(line.text.slice(0, last.from - line.from))?.[0].length ?? 0)
+    if (start >= end || !line.text.slice(start, end).trim()) continue
+    if (inBlockWithoutColor(state, line.from + start)) continue
+    // The `===` or `---` under a heading stays as it is.
+    if (/^[ \t]*(?:=+|-+)[ \t]*$/.test(line.text.slice(start))) continue
+    const cut = cutCrossingSpans(line.text, start, end) ?? { text: line.text, from: start, to: end }
+    parts.push({ line, ...cut })
+  }
+  const owns = (text: string): boolean => {
+    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
+    return !!own && value !== null && own.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
+  }
+  const selected = (part: (typeof parts)[number]): string => part.text.slice(part.from, part.to)
+  const off = value === null || (parts.length > 0 && parts.every((part) => owns(selected(part))))
+  const open = color === null ? '' : textColorOpen(color)
+  const middles = parts.map((part) => {
+    const plain = withoutColors(selected(part))
+    return off ? plain : open + plain + TEXT_COLOR_CLOSE
+  })
+  const changes = state.changes(
+    parts.map((part, index) => ({
+      from: part.line.from,
+      to: part.line.to,
+      insert: part.text.slice(0, part.from) + middles[index] + part.text.slice(part.to)
+    }))
+  )
+  if (!parts.length) return { changes, range: EditorSelection.range(from, to) }
+  // From the start of the first line's new text to the end of the last's.
+  const first = parts[0]
+  const last = parts[parts.length - 1]
+  const start = changes.mapPos(first.line.from, -1) + first.from
+  const end = changes.mapPos(last.line.from, -1) + last.from + middles[middles.length - 1].length
+  return { changes, range: EditorSelection.range(start, end) }
+}
+
+/** The color of the selection's text, if all of it has one color from the menus. */
+export function selectedTextColor(state: EditorState): string | null {
+  const { main } = state.selection
+  const line = state.doc.lineAt(main.from)
+  const span = colorSpans(line.text)
+    .filter((span) => line.from + span.openTo <= main.from && main.to <= line.from + span.closeFrom)
+    .pop()
+  return /^var\(--color-([\w-]+)\)$/.exec(span?.color.replace(/\s+/g, '') ?? '')?.[1] ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Centering
+// ---------------------------------------------------------------------------
+
+/** Quote marks and indentation at the start of a line. */
+const QUOTE_LEAD = /^[ \t]*(?:>[ \t]?)*/
+
+/** True if a line has nothing but its quote marks. */
+const isBlankLine = (text: string): boolean => text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0).trim() === ''
+
+/** The innermost centered block that holds all of the main selection, as its two tags. */
+export function centeredBlockAt(state: EditorState): ReturnType<typeof centerPairs>[number] | null {
+  const { from, to } = state.selection.main
+  const holding = centerPairs(state).filter(([open, close]) => open.to <= from && to <= close.from)
+  return holding.pop() ?? null
+}
+
+/**
+ * Centers the paragraphs of the selection: a tag line before and after,
+ * with a blank line between each tag and the text, as CommonMark needs. In
+ * a centered block, takes its tags away again.
+ */
+function toggleCenter(state: EditorState): TransactionSpec {
+  if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
+  const block = centeredBlockAt(state)
+  const { doc } = state
+  if (block) {
+    const [open, close] = block
+    const openLine = doc.lineAt(open.from)
+    const closeLine = doc.lineAt(close.from)
+    // Each tag goes with its line, and with the blank line that keeps it from the text.
+    let removeFrom = openLine.from
+    let removeTo = Math.min(doc.length, openLine.to + 1)
+    if (openLine.number < doc.lines) {
+      const next = doc.line(openLine.number + 1)
+      if (next.number < closeLine.number && isBlankLine(next.text)) removeTo = Math.min(doc.length, next.to + 1)
+    }
+    // A list marker before the opening tag stays, and the text comes up to it.
+    if (!/^[ \t>]*$/.test(doc.sliceString(openLine.from, open.from))) {
+      removeFrom = open.from
+      let line = doc.line(openLine.number + 1)
+      while (line.number < closeLine.number && isBlankLine(line.text)) line = doc.line(line.number + 1)
+      removeTo = line.number < closeLine.number ? line.from + (/^[ \t>]*/.exec(line.text)?.[0].length ?? 0) : openLine.to
+    }
+    let closeFrom = closeLine.from
+    const closeTo = closeLine.to
+    if (closeLine.number > 1) {
+      const previous = doc.line(closeLine.number - 1)
+      if (previous.number > openLine.number && isBlankLine(previous.text) && previous.from >= removeTo) closeFrom = previous.from
+    }
+    // Without a line after the closing tag, the line break before it goes instead.
+    const changes: ChangeSpec[] = [{ from: removeFrom, to: removeTo }]
+    if (closeTo < doc.length) changes.push({ from: closeFrom, to: closeTo + 1 })
+    else changes.push({ from: Math.max(removeTo, closeFrom - 1), to: closeTo })
+    const changeSet = state.changes(changes)
+    return { changes: changeSet, selection: state.selection.map(changeSet), userEvent: 'input.format' }
+  }
+
+  const lines = selectedLines(state).map((number) => doc.line(number))
+  let first = lines[0]
+  let last = lines[lines.length - 1]
+  const lead = QUOTE_LEAD.exec(first.text)?.[0] ?? ''
+  const blank = lead.trimEnd()
+  // A blank line inside a code, math, HTML or table block is part of that
+  // block, which is centered whole below; in front matter nothing happens.
+  const insideWhole = (pos: number): boolean => {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if (WHOLE_BLOCKS.has(node.name) && node.from < pos) return true
+    }
+    return false
+  }
+  const frontMatter = /^---[ \t]*\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, Math.min(doc.length, 20000)))
+  if (lines.every((line) => isBlankLine(line.text)) && frontMatter && first.from < frontMatter[0].length) return { userEvent: 'input.format' }
+  if (lines.every((line) => isBlankLine(line.text)) && !lines.some((line) => insideWhole(line.from))) {
+    // Nothing to center yet: an empty centered block, with the cursor inside.
+    const insert = `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}\n${blank}\n${lead}${CENTER_CLOSE_TAG}`
+    const cursor = first.from + `${lead}${CENTER_OPEN_TAG}\n${blank}\n${lead}`.length
+    return { changes: { from: first.from, to: first.to, insert }, selection: EditorSelection.cursor(cursor), userEvent: 'input.format' }
+  }
+  // The whole paragraphs the selection is in.
+  // A neighbouring line only joins if it is in the same quote as the line it joins.
+  // A callout's header stays first in its quote, outside the block.
+  const calloutHeader = (text: string): boolean => /^\[![^\]]+\]/.test(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0))
+  const partOfParagraph = (text: string): boolean =>
+    !isBlankLine(text) && !calloutHeader(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
+  const quoteDepth = (text: string): number => (QUOTE_LEAD.exec(text)?.[0].match(/>/g) ?? []).length
+  if (calloutHeader(first.text)) {
+    // The body starts at the first line in the callout with text, past
+    // any blank `>` lines; a callout with no body stays as it is.
+    const depth = quoteDepth(first.text)
+    let number = first.number + 1
+    while (number <= doc.lines && quoteDepth(doc.line(number).text) >= depth && isBlankLine(doc.line(number).text)) number++
+    const body = number <= doc.lines && quoteDepth(doc.line(number).text) >= depth && partOfParagraph(doc.line(number).text)
+    if (first.number === last.number) {
+      if (!body) return { userEvent: 'input.format' }
+      first = last = doc.line(number)
+    } else {
+      if (number > last.number) return { userEvent: 'input.format' }
+      first = doc.line(number)
+    }
+  }
+  const joins = (line: string, neighbour: string): boolean =>
+    partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
+  // A plain line right under a quoted one, without `>`, still belongs to
+  // its paragraph in the quote (a lazy continuation).
+  // The syntax tree says whether the lower line goes on a paragraph that
+  // started above it.
+  const lazy = (upperNumber: number, lowerNumber: number): boolean => {
+    const upper = doc.line(upperNumber)
+    const lower = doc.line(lowerNumber)
+    if (quoteDepth(lower.text) >= quoteDepth(upper.text) || isBlankLine(lower.text)) return false
+    const at = lower.from + (/^[ \t]*/.exec(lower.text)?.[0].length ?? 0)
+    for (let node: { name: string; from: number; parent: unknown } | null = parsedTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
+      if (node.name === 'Paragraph') return node.from <= upper.to && node.from < lower.from
+    }
+    return false
+  }
+  while (first.number > 1) {
+    const previous = doc.line(first.number - 1).text
+    if (!joins(first.text, previous) && !lazy(first.number - 1, first.number)) break
+    first = doc.line(first.number - 1)
+  }
+  while (last.number < doc.lines) {
+    const next = doc.line(last.number + 1).text
+    if (!joins(last.text, next) && !lazy(last.number, last.number + 1)) break
+    last = doc.line(last.number + 1)
+  }
+  // A code, math, HTML or table block goes in whole, never cut by a tag.
+  for (let grown = true; grown; ) {
+    grown = false
+    for (const pos of [first.from, last.to]) {
+      for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, pos === first.from ? 1 : -1); node; node = node.parent as typeof node) {
+        if (!WHOLE_BLOCKS.has(node.name)) continue
+        if (node.from < first.from) {
+          first = doc.lineAt(node.from)
+          grown = true
+        }
+        if (node.to > last.to) {
+          last = doc.lineAt(node.to)
+          grown = true
+        }
+      }
+    }
+    // Tags before a list item's marker go round the whole item, so that
+    // what comes in it after a blank line stays in it.
+    for (let number = first.number; number <= last.number; number++) {
+      const line = doc.line(number)
+      const at = line.from + (QUOTE_LEAD.exec(line.text)?.[0].length ?? 0)
+      if (!/^(?:[-*+]|\d+[.)])(?:[ \t]|$)/.test(doc.sliceString(at, line.to))) continue
+      for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(at, 1); node; node = node.parent as typeof node) {
+        if (node.name !== 'ListItem' || node.from !== at) continue
+        if (node.to > last.to) {
+          last = doc.lineAt(node.to)
+          grown = true
+        }
+        break
+      }
+    }
+  }
+  // Front matter has to stay at the very start of the note.
+  const front = frontMatter
+  if (front && first.from < front[0].length) {
+    let next = doc.lineAt(front[0].length).number + 1
+    while (next <= last.number && isBlankLine(doc.line(next).text)) next++
+    if (next > last.number) return { userEvent: 'input.format' }
+    first = doc.line(next)
+  }
+  // Tags pair only in one container: a stretch over quotes of different
+  // depths becomes one block for each run of lines at one depth.
+  const runs: { first: number; last: number }[] = []
+  let parted = false
+  let afterBlank = false
+  // The block a line is in, of those that stay whole.
+  const wholeBlockAt = (pos: number): { from: number; to: number } | null => {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if (WHOLE_BLOCKS.has(node.name)) return node
+    }
+    return null
+  }
+  // The list item or quote that tags at the start of a line's text would
+  // be in (a list item's own marker is outside it), or the whole note.
+  const containerOf = (n: number): { from: number; to: number } => {
+    const line = doc.line(n)
+    const pos = line.from + (QUOTE_LEAD.exec(line.text)?.[0].length ?? 0)
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if ((node.name === 'ListItem' || node.name === 'Blockquote') && node.from < pos) return node
+    }
+    return { from: 0, to: doc.length }
+  }
+  // A line in a list item or quote within the run's own container, which
+  // the run's tags go round whole even after a blank line.
+  const nestedDeeper = (runFirst: number, n: number): boolean => {
+    const outer = containerOf(runFirst)
+    const inner = containerOf(n)
+    return inner.from >= outer.from && inner.to <= outer.to && (inner.from !== outer.from || inner.to !== outer.to)
+  }
+  for (let number = first.number; number <= last.number; number++) {
+    const line = doc.line(number)
+    const text = line.text
+    const run = runs[runs.length - 1]
+    // A line within such a block goes with the block's first line.
+    const block = wholeBlockAt(line.from + (QUOTE_LEAD.exec(text)?.[0].length ?? 0))
+    if (run && block && block.from < line.from && run.last >= doc.lineAt(block.from).number) {
+      run.last = number
+      continue
+    }
+    // A callout's header stays first in its quote: the run ends before it,
+    // and the callout's body starts one of its own.
+    // (A callout nested in the run's own list item goes in whole with it.)
+    if (calloutHeader(text)) {
+      if (run && !parted && nestedDeeper(run.first, number)) {
+        run.last = number
+        afterBlank = false
+        continue
+      }
+      parted = true
+      afterBlank = false
+      continue
+    }
+    if (isBlankLine(text)) {
+      // A blank line with fewer quote marks ends the quote it follows.
+      if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
+      afterBlank = true
+      continue
+    }
+    if (run && !afterBlank && !parted && run.last === number - 1 && lazy(number - 1, number)) {
+      run.last = number
+      continue
+    }
+    // After a blank line, a paragraph indented otherwise is in another list
+    // item, or out of one: its own block.
+    const leadOf = (n: number): string => QUOTE_LEAD.exec(doc.line(n).text)?.[0] ?? ''
+    // A list item that starts less indented than the run is out of the
+    // item the run is in, blank line or not.
+    const newItem = run && /^(?:[-*+]|\d+[.)])(?:[ \t]|$)/.test(text.slice(leadOf(number).length)) && leadOf(number).length < leadOf(run.first).length
+    // Nor may a line join that is out of the list item or quote the run's
+    // tags go in, as a heading after a list item's paragraph is.
+    const inside = (outer: { from: number; to: number }, inner: { from: number; to: number }): boolean => inner.from >= outer.from && inner.to <= outer.to
+    const sameContainer =
+      run &&
+      !newItem &&
+      inside(containerOf(run.first), containerOf(number)) &&
+      (!afterBlank || leadOf(run.first) === leadOf(number) || nestedDeeper(run.first, number))
+    if (run && !parted && sameContainer) run.last = number
+    else runs.push({ first: number, last: number })
+    parted = false
+    afterBlank = false
+  }
+  const changeSet = state.changes(
+    runs.flatMap((run) => {
+      const start = doc.line(run.first)
+      const end = doc.line(run.last)
+      let runLead = QUOTE_LEAD.exec(start.text)?.[0] ?? lead
+      // The indentation that makes indented code stays off the tags.
+      let node: { name: string; parent: unknown } | null = parsedTree(state).resolveInner(start.from + runLead.length, 1)
+      while (node && node.name !== 'CodeBlock') node = node.parent as typeof node
+      if (node) runLead = runLead.replace(/(?: {4}|\t)$/, '')
+      const runBlank = runLead.trimEnd()
+      return [
+        { from: start.from, insert: `${runLead}${CENTER_OPEN_TAG}\n${runBlank}\n` },
+        { from: end.to, insert: `\n${runBlank}\n${runLead}${CENTER_CLOSE_TAG}` }
+      ]
+    })
+  )
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), userEvent: 'input.format' }
 }

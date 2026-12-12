@@ -44,6 +44,34 @@ At full width there is no space beside the text; the same choices are under View
 
 In Python and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
 
+## Text color
+
+Select text and pick a color with the Text Color button of the format bar, Text Color in the context menu, or Markdown > Format > Text Color: red, orange, yellow, green, blue, purple, pink or gray. The note holds `<span style="color: var(--color-red)">text</span>`.
+
+- The colors are variables with a shade for the light look and one for the dark, so they read well on both; exports to PDF and LaTeX take the light shades. Obsidian's themes use the same names.
+- Picking the color text already has, or Default Color, takes the color away; another color replaces it.
+- With the cursor in colored text and nothing selected, the whole colored stretch changes.
+
+## Centering
+
+Markdown cannot center by itself. As on GitHub, Stemma centers what is between `<div align="center">` and `</div>` on lines of their own, with Markdown as usual inside, such as pictures, math and bold:
+
+```
+<div align="center">
+
+![[picture.png]]
+
+</div>
+```
+
+- Cmd/Ctrl+Shift+C, Paragraph > Center in the context menu, or the centering button of the format bar puts the two tags around the paragraph the cursor is in, or the selected paragraphs; again takes them away. It works in quotes and callouts too.
+- In live preview, a tag shows as a small "Centered" or "End of centered" while the cursor is not on its line.
+- It is centered in an exported PDF as well, and exported to LaTeX as a `center` environment. `<p align="center">`, `<div style="text-align: center">` and `<center>` are read too.
+
+## Pasting a web address makes a link
+
+Select text in a note and paste a web address (starting with `https://`, `http://` or `mailto:`): the text becomes the link `[text](address)`. With nothing selected, over an address, or in code and math, it is pasted as it is.
+
 ## Tables
 
 Tables show as a grid in Live Preview, and as their source while the cursor is in them.

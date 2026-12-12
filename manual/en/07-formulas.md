@@ -6,6 +6,7 @@ Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sideb
 
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.
+- The list is narrow and cuts long formulas and theorems short: hold Cmd/Ctrl with the mouse over one, and the whole of it, its forms and symbols show beside the list. With Preview links set to "When the mouse rests on a link" under Settings > Editor no key is needed; with "Never" it does not show.
 - Click a formula to insert it at the cursor. Each symbol it brings is a Tab stop: type to replace it, and every place the symbol appears changes together; Tab goes to the next symbol.
 - Whether vectors are written with arrows or in bold is chosen under Vectors in Settings > Math.
 

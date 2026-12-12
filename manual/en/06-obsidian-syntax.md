@@ -12,6 +12,8 @@ Stemma reads what Obsidian vaults commonly use, the same way in the editor and i
 | `^block-id` | A block id, so that `[[note#^block-id]]` can link to the block |
 | `- [ ] to do`, `- [x] done` | Task lists |
 | `<u>underline</u>`, `<br>`, `<sup>`, `<sub>`, `<span style>` | The usual formatting HTML |
+| `<span style="color: var(--color-red)">` | Colored text: see [Editing notes](02-editing.md#text-color) |
+| `<div align="center">` and `</div>` on lines of their own | Centering: see [Editing notes](02-editing.md#centering) |
 | `【【` | Two `【` typed with a Chinese input method become `[[` |
 
 ## Page breaks

@@ -6,6 +6,7 @@ Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the sideb
 > 1. Search for `kinetic`, `F=ma` or `Gauss`, or for `error propagation` and `hydrogen` in the upper-level packs. You can also search by the formula itself.
 > 2. Click a formula to insert it into [[Calculation practice]]. Each of its symbols is a Tab stop: type to replace it, and every copy of the symbol changes together.
 > 3. Switch vectors to bold under Settings > Math and insert it again to see the difference.
+> 4. Search for `induction` and hold Cmd/Ctrl with the mouse over Mathematical induction: the whole formula, its forms and symbols show beside the list, also what the list cuts short. With Preview links set to "When the mouse rests on a link" under Settings > Editor, resting is enough.
 
 ## Your own formulas
 

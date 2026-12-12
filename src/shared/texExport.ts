@@ -12,6 +12,7 @@ import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
 import { parseMathMacros, preambleLines } from './mathMacros'
 import { isDiagramFence } from './diagram'
+import { textColorOf } from './textColors'
 import type { TexProfile } from './texProfiles'
 
 /**
@@ -124,6 +125,16 @@ function mathTex(math: string): string {
 /** A color such as #2f7fe0 for xcolor's HTML model. */
 const htmlColor = (hex: string): string => hex.slice(1).toUpperCase()
 
+/** A CSS color for xcolor's HTML model: one from the menus, or `#rgb` and `#rrggbb`; null for others. */
+function texColor(value: string): string | null {
+  const css = value.trim()
+  const listed = textColorOf(css)
+  if (listed) return htmlColor(listed.light)
+  if (/^#[0-9a-f]{6}$/i.test(css)) return htmlColor(css)
+  if (/^#[0-9a-f]{3}$/i.test(css)) return htmlColor(`#${[...css.slice(1)].map((digit) => digit + digit).join('')}`)
+  return null
+}
+
 /** The path of a workspace file as seen from a folder of the workspace. */
 function relativePath(fromDir: string, to: string): string {
   const from = fromDir === '' || fromDir === '.' ? [] : fromDir.split('/')
@@ -202,6 +213,8 @@ class Writer {
         return this.table(tokens, index, close)
       case 'html_block':
         return escapeTex(token.content.trim())
+      case 'center_open':
+        return `\\begin{center}\n${this.blocks(tokens, index + 1, close)}\n\\end{center}`
       default:
         return ''
     }
@@ -472,7 +485,11 @@ class Writer {
     if (!tag) return ''
     if (tag.name === 'br') return '\\\\\n'
     if (tag.closing) return '}'
-    return HTML_COMMANDS[tag.name] ?? '{'
+    const command = HTML_COMMANDS[tag.name]
+    if (command) return command
+    // `<span style="color: …">` in its color, the light shade for one from the menus.
+    const color = texColor(/(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(tag.style)?.[1] ?? '')
+    return color ? `\\textcolor[HTML]{${color}}{` : '{'
   }
 
   /**

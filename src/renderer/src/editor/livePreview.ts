@@ -9,6 +9,7 @@ import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
+import { centerPairs } from './centerBlocks'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 import { t } from '../i18n'
@@ -190,13 +191,16 @@ class TableWidget extends WidgetType {
     /** Where each line of the table starts in the document, and its text. */
     readonly lines: { from: number; text: string }[],
     readonly note: string,
-    readonly frame: Frame
+    readonly frame: Frame,
+    /** In a centered block: the table goes in the middle too. */
+    readonly centered = false
   ) {
     super()
   }
 
   eq(other: TableWidget): boolean {
     return (
+      other.centered === this.centered &&
       other.source === this.source &&
       other.note === this.note &&
       other.lines[0]?.from === this.lines[0]?.from &&
@@ -211,7 +215,7 @@ class TableWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const holder = document.createElement('div')
-    holder.className = 'cm-table-preview'
+    holder.className = this.centered ? 'cm-table-preview cm-table-centered' : 'cm-table-preview'
     holder.innerHTML = renderNote(this.source, {
       notePath: this.note,
       files: workspaceFiles(),
@@ -335,6 +339,8 @@ function buildBlocks(state: EditorState): DecorationSet {
   const { doc } = state
   const decorations: Range<Decoration>[] = []
   const note = state.facet(notePath)()
+  // The centered blocks, found when the first table needs them.
+  let centers: ReturnType<typeof centerPairs> | undefined
   syntaxTree(state).iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
@@ -359,8 +365,10 @@ function buildBlocks(state: EditorState): DecorationSet {
         // In a quote or a callout the table continues its box.
         const inQuote = first.from !== ref.from && /^[ \t]*>/.test(first.text)
         const frame = inQuote ? frameAt(state, last.from + Math.min(1, last.length)) : null
+        centers ??= centerPairs(state)
+        const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
-          Decoration.replace({ widget: new TableWidget(source, lines, note, frame), block: true }).range(
+          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered), block: true }).range(
             first.from,
             last.to
           )
@@ -415,6 +423,7 @@ const theme = EditorView.baseTheme({
   '.cm-table-preview': { padding: '6px 24px', overflowX: 'auto', cursor: 'text' },
   '.cm-callout-frame > .cm-table-preview, .cm-quote-frame > .cm-table-preview': { padding: '2px 0 0' },
   '.cm-table-preview table': { borderCollapse: 'collapse', margin: '0' },
+  '.cm-table-centered table': { marginLeft: 'auto', marginRight: 'auto' },
   '.cm-table-preview th, .cm-table-preview td': {
     border: '1px solid var(--border-strong)',
     padding: '4px 10px',

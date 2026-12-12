@@ -1,5 +1,6 @@
 import { Tag, tags } from '@lezer/highlight'
 import type { BlockContext, InlineContext, LeafBlock, LeafBlockParser, Line, MarkdownConfig } from '@lezer/markdown'
+import { readCenterTag } from '../../../shared/centered'
 
 /**
  * Teaches the Markdown parser the rest of what Obsidian writes besides wiki
@@ -16,6 +17,10 @@ import type { BlockContext, InlineContext, LeafBlock, LeafBlockParser, Line, Mar
  *   reference and disappears.
  * - Tags such as `#topic/sub` (`HashTag`).
  * - Block ids, as in `text ^abc123` at the end of a line (`BlockId`).
+ * - The tags of a centered block, such as `<div align="center">` and
+ *   `</div>` on lines of their own (`CenterTag`, see `shared/centered.ts`).
+ *   Each is a block of its own line, rather than the start of an HTML block
+ *   that runs on to the next blank line, so what is between is Markdown.
  */
 
 export const highlightTag = Tag.define()
@@ -23,6 +28,7 @@ export const commentTag = Tag.define()
 export const footnoteTag = Tag.define()
 export const hashTagTag = Tag.define()
 export const blockIdTag = Tag.define()
+export const centerTagTag = Tag.define()
 
 const EQUALS = 61
 const PERCENT = 37
@@ -31,6 +37,7 @@ const CLOSE = 93
 const CARET = 94
 const HASH = 35
 const NEWLINE = 10
+const LESS_THAN = 60
 
 const isSpace = (text: string): boolean => /^\s?$/.test(text)
 
@@ -92,6 +99,20 @@ function parseCommentBlock(cx: BlockContext, line: Line): boolean {
     }
   }
   cx.addElement(cx.elt('PercentCommentBlock', from, cx.prevLineEnd()))
+  return true
+}
+
+// ------------------------------------------------------- Centered blocks
+
+/** A line that is only a tag of a centered block. */
+const isCenterTag = (line: Line): boolean => line.next === LESS_THAN && readCenterTag(line.text.slice(line.pos)) !== null
+
+function parseCenterTag(cx: BlockContext, line: Line): boolean {
+  if (line.indent - line.baseIndent >= 4 || !isCenterTag(line)) return false
+  const from = cx.lineStart + line.pos
+  const to = cx.lineStart + line.text.length
+  cx.nextLine()
+  cx.addElement(cx.elt('CenterTag', from, to))
   return true
 }
 
@@ -200,7 +221,8 @@ export const obsidianSyntax: MarkdownConfig = {
     { name: 'FootnoteMark', style: tags.processingInstruction },
     { name: 'FootnoteLabel' },
     { name: 'HashTag', style: hashTagTag },
-    { name: 'BlockId', style: blockIdTag }
+    { name: 'BlockId', style: blockIdTag },
+    { name: 'CenterTag', block: true, style: centerTagTag }
   ],
   parseInline: [
     { name: 'PercentComment', parse: parseInlineComment, before: 'Link' },
@@ -215,6 +237,13 @@ export const obsidianSyntax: MarkdownConfig = {
       name: 'PercentCommentBlock',
       parse: parseCommentBlock,
       before: 'FencedCode'
+    },
+    {
+      name: 'CenterTag',
+      parse: parseCenterTag,
+      // A tag right under a line of text still ends its paragraph.
+      endLeaf: (_cx, line) => isCenterTag(line),
+      before: 'HTMLBlock'
     },
     {
       name: 'FootnoteDefinition',

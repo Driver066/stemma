@@ -8,6 +8,8 @@
  * `text`, and `${VISUAL}` the text that was selected.
  */
 
+import { TEXT_COLORS } from './textColors'
+
 /** A name in both interface languages. */
 export interface Label {
   en: string
@@ -40,6 +42,13 @@ export type FormatAction =
   | { kind: 'chem'; template: string; selected?: string }
   /** Starts a new structure file, embedded where the cursor is and opened beside to draw in. */
   | { kind: 'structure' }
+  /**
+   * Gives the selected text a color of `shared/textColors.ts`, or with
+   * null takes its color away. The same color again takes it away too.
+   */
+  | { kind: 'color'; color: string | null }
+  /** Centers the paragraphs of the selection (`shared/centered.ts`), or makes them plain again. */
+  | { kind: 'center' }
   /** Starts a new drawing (an Excalidraw board), embedded where the cursor is and opened beside to draw in. */
   | { kind: 'drawing' }
 
@@ -110,6 +119,12 @@ add('md.italic', 'Italic', '斜体', { kind: 'wrap', before: '*', after: '*' }, 
 add('md.strike', 'Strikethrough', '删除线', { kind: 'wrap', before: '~~', after: '~~' }, '~~text~~')
 add('md.highlight', 'Highlight', '高亮', { kind: 'wrap', before: '==', after: '==' }, '==text==')
 add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after: '`' }, '`code`')
+/** The colors text can be given, as `md.color.red` and so on. */
+export const TEXT_COLOR_ENTRIES: string[] = TEXT_COLORS.map(({ id, label }) =>
+  add(`md.color.${id}`, label.en, label.zh, { kind: 'color', color: id })
+)
+add('md.color.none', 'Default Color', '默认颜色', { kind: 'color', color: null })
+add('md.center', 'Center', '居中', { kind: 'center' }, '<div align="center">')
 add('md.paragraph', 'Body Text', '正文', { kind: 'line', style: 'paragraph' })
 for (let level = 1; level <= 6; level++) {
   add(
@@ -524,6 +539,13 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'button', entry: 'md.strike', icon: icon('strike') },
   { kind: 'button', entry: 'md.highlight', icon: icon('highlight') },
   { kind: 'button', entry: 'md.code', icon: icon('code') },
+  {
+    kind: 'choose',
+    label: { en: 'Text Color', zh: '文字颜色' },
+    icon: icon('textColor'),
+    entries: [...TEXT_COLOR_ENTRIES, null, 'md.color.none']
+  },
+  { kind: 'button', entry: 'md.center', icon: icon('center') },
   { kind: 'separator' },
   {
     kind: 'choose',
