@@ -339,7 +339,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     {
       kind: 'submenu',
       label: t('langMenu.md.blocks'),
-      items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null, 'md.table', 'md.hr'], locale)
+      items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null, 'md.table', 'md.hr', null, 'md.drawing'], locale)
     },
     {
       kind: 'submenu',

@@ -220,6 +220,7 @@ A bar on the right (`⌥⌘\` on a Mac, `Ctrl+Alt+\` elsewhere) holds drafts for
 - **Plot draft:** the lines of a plot block, drawn below as you type.
 - **Structure draft:** the structure editor, for a molecule you want to look at.
 - **Code draft:** Python cells in a kernel, or a short Python, C or C++ program.
+- **Drawing board:** an Excalidraw board for a quick sketch.
 
 ### Hand in a clean PDF
 
@@ -236,6 +237,7 @@ Open your vault as it is. `[[links]]` are clickable, complete as you type and fo
 
 ### And also
 
+- Free drawing with Excalidraw built in: `.excalidraw` files open as a whiteboard, show as pictures in the notes that embed them and in their PDFs, and Obsidian's `.excalidraw.md` drawings open and save as they are.
 - Open several folders, each in a window of its own, and get back to recent ones from File > Open Recent.
 - Panes you can split and arrange freely, tabs with a right-click menu, file icons for many kinds of file, and four ways to edit a note, from a live preview that hides Markdown marks to plain source.
 - A right-click menu in the editor that offers what fits where you click: formatting, Work Out Result and Symbolic Math on a formula, documentation for a name in code.

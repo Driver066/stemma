@@ -10,7 +10,7 @@ import { contextAt, openCommands } from './snippets/context'
 import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
-import { drawStructure } from './structureRequest'
+import { drawStructure, startDrawing } from './structureRequest'
 import { centerPairs } from './centerBlocks'
 import { CENTER_CLOSE_TAG, CENTER_OPEN_TAG, readCenterTag } from '../../../shared/centered'
 import { COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
@@ -55,6 +55,8 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
       return kind === 'markdown' ? textColor(state, action.color) : null
     case 'center':
       return kind === 'markdown' ? toggleCenter(state) : null
+    case 'drawing':
+      return kind === 'markdown' ? { effects: startDrawing.of(null) } : null
   }
 }
 

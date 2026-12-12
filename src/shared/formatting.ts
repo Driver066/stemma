@@ -49,6 +49,8 @@ export type FormatAction =
   | { kind: 'color'; color: string | null }
   /** Centers the paragraphs of the selection (`shared/centered.ts`), or makes them plain again. */
   | { kind: 'center' }
+  /** Starts a new drawing (an Excalidraw board), embedded where the cursor is and opened beside to draw in. */
+  | { kind: 'drawing' }
 
 export type LineStyle =
   | 'paragraph'
@@ -146,6 +148,7 @@ add(
 )
 add('md.wikilink', 'Link to Note', '双链', { kind: 'insert', template: '[[$1]]$0', selected: '[[${VISUAL}]]$0' }, '[[note]]')
 add('md.embed', 'Embed Image or Note', '嵌入图片或笔记', { kind: 'insert', template: '![[$1]]$0' }, '![[file]]')
+add('md.drawing', 'New Drawing…', '新建画板…', { kind: 'drawing' }, '![[….excalidraw]]')
 add(
   'md.table',
   'Table',

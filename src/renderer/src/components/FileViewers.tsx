@@ -2,6 +2,7 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
+import { isDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
@@ -22,7 +23,9 @@ import { invertsPdfs, subscribeTheme } from '../theme'
 type ViewerProps = IDockviewPanelProps<{ path: string }>
 
 /** Whether a file opens in a viewer tab, and which. */
-export function viewerFor(path: string): 'image' | 'pdf' | 'notebook' | 'structure' | null {
+export function viewerFor(path: string): 'image' | 'pdf' | 'notebook' | 'structure' | 'drawing' | null {
+  // Before notes: an Obsidian drawing is a note by its extension.
+  if (isDrawing(path)) return 'drawing'
   if (isImage(path)) return 'image'
   if (isStructureFile(path)) return 'structure'
   if (/\.pdf$/i.test(path)) return 'pdf'

@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
-import { isNote } from '../../shared/links'
+import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
@@ -127,9 +127,9 @@ function savedSidebarView(): SidebarView {
 
 const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
 const DRAFT_TAB_KEY = 'stemma.draftTab'
-/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
+const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 
 function savedDraftTab(): DraftId {
   const saved = localStorage.getItem(DRAFT_TAB_KEY)
@@ -178,7 +178,7 @@ function SidebarTabs(props: { view: SidebarView; onChange(view: SidebarView): vo
  * and returns false if it cannot be.
  */
 async function prepareExport(path: string | null): Promise<boolean> {
-  if (path === null || !isNote(path)) {
+  if (path === null || !isTextNote(path)) {
     notices.publish(t('export.onlyNotes'))
     return false
   }
@@ -640,7 +640,7 @@ export function App() {
         }
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
-          if (!path || !isNote(path)) break
+          if (!path || !isTextNote(path)) break
           let selected = ''
           editDocument(path, (state) => {
             selected = state.selection.ranges
