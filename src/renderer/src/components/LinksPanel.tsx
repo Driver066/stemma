@@ -14,7 +14,7 @@ import { describeError } from '../errors'
 import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
-import { fileVersion, workspaceFiles } from '../links/fileIndex'
+import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import { renderNote } from '../print/renderNote'
 import { useSettings } from '../settings'
 import { FileIcon } from './FileIcon'
@@ -211,6 +211,8 @@ function LinePreview({ place, query }: { place: LinkPlace; query: string }) {
 
 /** Rendered contexts, by note, text and highlights: rendering the same place again is quick. */
 const renderedContexts = new Map<string, string>()
+// Pictures and links resolve by the files there are: a file added or removed may change how a context renders.
+fileListChanges.subscribe(() => renderedContexts.clear())
 
 function contextHtml(path: string, place: LinkPlace): string {
   // The user's math commands are part of how it renders.
@@ -266,7 +268,10 @@ function ContextPreview({ path, place, query }: { path: string; place: LinkPlace
   const ref = useRef<HTMLDivElement>(null)
   // Rendered again when the user's math commands change.
   const { mathMacros } = useSettings()
-  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros])
+  // And when files are added or removed.
+  const [files, setFiles] = useState(0)
+  useEffect(() => fileListChanges.subscribe(() => setFiles((count) => count + 1)), [])
+  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, files])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return

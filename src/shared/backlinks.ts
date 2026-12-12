@@ -161,14 +161,26 @@ function closingFormula(lines: readonly string[], at: number): number {
   return -1
 }
 
+/** A note's lines and where they start, worked out once for all the places in it. */
+export interface NoteLines {
+  starts: number[]
+  lines: string[]
+  /** The line after the front matter, counted from 0. */
+  head: number
+}
+
+export function noteLines(text: string): NoteLines {
+  const lines = text.split('\n')
+  return { starts: lineStarts(text), lines, head: frontMatterEnd(lines) }
+}
+
 /**
  * The places of `spans` (offsets in `text`, in order), one for each line
- * they are on, with each line's spans together.
+ * they are on, with each line's spans together. `note` is the note's
+ * lines, when they are already worked out.
  */
-export function placesOf(text: string, spans: readonly Span[]): LinkPlace[] {
-  const starts = lineStarts(text)
-  const lines = text.split('\n')
-  const head = frontMatterEnd(lines)
+export function placesOf(text: string, spans: readonly Span[], note: NoteLines = noteLines(text)): LinkPlace[] {
+  const { starts, lines, head } = note
   const byLine = new Map<number, Span[]>()
   for (const span of spans) {
     const line = lineAt(starts, span[0])
@@ -237,7 +249,8 @@ export function outgoingSpans(text: string, from: string, files: readonly string
 
 /** Where the note at `from` links to other files of the workspace: each target path with the places of its links. */
 export function outgoingLinks(text: string, from: string, files: readonly string[]): Map<string, LinkPlace[]> {
-  return new Map([...outgoingSpans(text, from, files)].map(([target, spans]) => [target, placesOf(text, spans)]))
+  const note = noteLines(text)
+  return new Map([...outgoingSpans(text, from, files)].map(([target, spans]) => [target, placesOf(text, spans, note)]))
 }
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
