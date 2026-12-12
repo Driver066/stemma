@@ -1,3 +1,4 @@
+import { isDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { createChannel } from '../events'
 import { diskChanges } from '../fileOps'
@@ -18,7 +19,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 /** Published after the list of files changed, or a picture or PDF changed on disk. */
 export const fileListChanges = createChannel<void>()
 
-/** Counts the changes of each picture, structure file and PDF seen on disk, so that a changed one is loaded again. */
+/** Counts the changes of each picture, structure file, drawing and PDF seen on disk, so that a changed one is loaded again. */
 const versions = new Map<string, number>()
 let epoch = 0
 
@@ -62,8 +63,8 @@ export function refreshFiles(): Promise<void> {
 
 diskChanges.subscribe((paths) => {
   if (!hasWorkspace) return
-  // Structure files too, which notes show as pictures.
-  const pictures = paths.filter((path) => path === '' || isImage(path) || isStructureFile(path) || /\.pdf$/i.test(path))
+  // Structure files and drawings too, which notes show as pictures.
+  const pictures = paths.filter((path) => path === '' || isImage(path) || isStructureFile(path) || isDrawing(path) || /\.pdf$/i.test(path))
   if (pictures.length > 0) {
     for (const path of pictures) {
       if (path === '') epoch++

@@ -7,20 +7,21 @@ import type { MessageKey } from './i18n'
  * same draft.
  */
 
-export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code' | 'markdown'
+export type DraftId = 'plot' | 'calculator' | 'chemistry' | 'code' | 'markdown' | 'drawing'
 
 /** Every draft the bar may have, in its order. */
-export const DRAFT_ORDER: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown']
+export const DRAFT_ORDER: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing']
 
 /** The drafts the bar has. */
-export const DRAFT_IDS: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown']
+export const DRAFT_IDS: readonly DraftId[] = ['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing']
 
 export const DRAFT_LABELS: Record<DraftId, MessageKey> = {
   plot: 'drafts.plot',
   calculator: 'drafts.calculator',
   chemistry: 'drafts.chemistry',
   code: 'drafts.code',
-  markdown: 'drafts.markdown'
+  markdown: 'drafts.markdown',
+  drawing: 'drafts.drawing'
 }
 
 /**

@@ -60,6 +60,7 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "@playwright/test": "1.63.0",
     "@types/adm-zip": "^0.5.8",
     "@types/markdown-it-footnote": "^3.0.4",
@@ -77,6 +78,7 @@
     "ketcher-macromolecules": "^3.21.0",
     "ketcher-react": "^3.21.0",
     "ketcher-standalone": "^3.21.0",
+    "lz-string": "^1.5.0",
     "openchemlib": "^9.26.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

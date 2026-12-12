@@ -16,7 +16,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+\\ | Show or hide the sidebar |
 | Ctrl+Cmd+1–7 (Windows and Linux: Ctrl+Shift+1–7) | Sidebar: files, outline, links, formulas, constants, chemistry, functions |
 | Cmd+Opt+\\ | Show or hide the [scratchpad](21-scratchpad.md) on the right |
-| Ctrl+Opt+1–5 (Windows and Linux: Ctrl+Alt+Shift+1–5) | Scratchpad: plot, calculator, structure, code, Markdown; again to hide it |
+| Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6) | Scratchpad: plot, calculator, structure, code, Markdown, drawing board; again to hide it |
 | Cmd+Shift+M | Search the formula library |
 | Cmd+Shift+D | Offline documentation |
 | Cmd+T | New browser tab |

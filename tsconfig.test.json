@@ -21,6 +21,7 @@
   "include": [
     "tests/**/*",
     "src/shared/**/*",
-    "src/renderer/src/ketcher.d.ts"
+    "src/renderer/src/ketcher.d.ts",
+    "src/renderer/src/excalidraw.d.ts"
   ]
 }

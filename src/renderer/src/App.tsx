@@ -125,9 +125,9 @@ function savedSidebarView(): SidebarView {
 
 const DRAFTS_VISIBLE_KEY = 'stemma.draftsVisible'
 const DRAFT_TAB_KEY = 'stemma.draftTab'
-/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools. */
+/** Each draft keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const DRAFTS_WIDTH_KEY = 'stemma.draftsWidth.'
-const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420 }
+const DEFAULT_DRAFTS_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 
 function savedDraftTab(): DraftId {
   const saved = localStorage.getItem(DRAFT_TAB_KEY)
