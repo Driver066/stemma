@@ -121,6 +121,11 @@ describe('giving text a color', () => {
     expect(color('[Title\n===\ntext]', 'red')).toBe(`[${red}Title</span>\n===\n${red}text</span>]`)
   })
 
+  it('leaves span tags written out in inline code alone', () => {
+    expect(color('⟦Use `<span style="color: red">x</span>` here⟧', 'none')).toBe('[Use `<span style="color: red">x</span>` here]')
+    expect(color('⟦Use `<span style="color: red">x</span>` here⟧', 'blue')).toBe(`${blue}[Use \`<span style="color: red">x</span>\` here]</span>`)
+  })
+
   it('keeps heading and list marks of one line outside the span', () => {
     expect(color('[# Heading]', 'red')).toBe(`# ${red}[Heading]</span>`)
     expect(color('[- item]', 'red')).toBe(`- ${red}[item]</span>`)

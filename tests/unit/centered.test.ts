@@ -178,6 +178,13 @@ describe('centered blocks in the editor', () => {
     expect(center(editor('---\nti[]tle: a\n---\n\nBody')).doc.toString()).toBe('---\ntitle: a\n---\n\nBody')
   })
 
+  it('centers two list items apart', () => {
+    expect(center(editor('- first\n\n  [second\n\n- third]')).doc.toString()).toBe(
+      '- first\n\n  <div align="center">\n\n  second\n\n  </div>\n\n<div align="center">\n\n- third\n\n</div>'
+    )
+    expect(centerPairs(center(editor('- first\n\n  [second\n\n- third]')))).toHaveLength(2)
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })

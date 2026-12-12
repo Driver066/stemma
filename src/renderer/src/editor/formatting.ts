@@ -502,7 +502,9 @@ const SPAN_TAG = /<span\b[^<>]*>|<\/span\s*>/gi
 function colorSpans(text: string): { from: number; openTo: number; closeFrom: number; to: number; color: string }[] {
   const spans: { from: number; openTo: number; closeFrom: number; to: number; color: string }[] = []
   const open: { from: number; openTo: number; color: string | null }[] = []
-  for (const match of text.matchAll(SPAN_TAG)) {
+  // Tags written out in inline code or math are text, not color.
+  const masked = text.replace(/(`+)[^`]+?\1|\$[^$\n]+\$/g, (literal) => ' '.repeat(literal.length))
+  for (const match of masked.matchAll(SPAN_TAG)) {
     const at = match.index ?? 0
     if (match[0].startsWith('</')) {
       const start = open.pop()
@@ -910,6 +912,7 @@ function toggleCenter(state: EditorState): TransactionSpec {
   // depths becomes one block for each run of lines at one depth.
   const runs: { first: number; last: number }[] = []
   let parted = false
+  let afterBlank = false
   // The block a line is in, of those that stay whole.
   const wholeBlockAt = (pos: number): { from: number; to: number } | null => {
     for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
@@ -930,11 +933,17 @@ function toggleCenter(state: EditorState): TransactionSpec {
     if (isBlankLine(text)) {
       // A blank line with fewer quote marks ends the quote it follows.
       if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
+      afterBlank = true
       continue
     }
-    if (run && !parted && quoteDepth(doc.line(run.last).text) === quoteDepth(text)) run.last = number
+    // After a blank line, a paragraph indented otherwise is in another list
+    // item, or out of one: its own block.
+    const leadOf = (n: number): string => QUOTE_LEAD.exec(doc.line(n).text)?.[0] ?? ''
+    const sameContainer = run && quoteDepth(doc.line(run.last).text) === quoteDepth(text) && (!afterBlank || leadOf(run.first) === leadOf(number))
+    if (run && !parted && sameContainer) run.last = number
     else runs.push({ first: number, last: number })
     parted = false
+    afterBlank = false
   }
   const changeSet = state.changes(
     runs.flatMap((run) => {
