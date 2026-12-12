@@ -122,6 +122,20 @@ export function wholeText(latex: string, from: number, to: number): string {
       end = close + 1
       continue
     }
+    if (depth < 0) {
+      // A closing brace without its opening one, as of `\mathbf{a} t` from `a`: take in what comes before, with its command.
+      let open = -1
+      for (let i = start - 1, level = 0; i >= 0; i--) {
+        if (latex[i] === '}') level++
+        else if (latex[i] === '{' && level-- === 0) {
+          open = i
+          break
+        }
+      }
+      if (open === -1) break
+      start = /\\[a-zA-Z]+\s*$/.exec(latex.slice(0, open))?.index ?? open
+      continue
+    }
     // Inside a command's argument, as `v` of `\mathbf{v}`: take in the command and the closing brace.
     const opening = /\\[a-zA-Z]+\s*\{\s*$/.exec(latex.slice(0, start))
     const closing = /^\s*\}/.exec(latex.slice(end))
@@ -234,7 +248,8 @@ export function problemContext(items: readonly MathItem[], options: { significan
         // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
         const joined = relations.findIndex((relation) => !GIVING.has(relation))
         const last = statement.sides[joined === -1 ? statement.sides.length - 1 : joined]
-        const definition = oneLine(wholeText(latex, statement.relationRanges[0].to, last.to))
+        // From the first side after the relation, which may itself be decorated, as `\overset{\text{def}}{=}`.
+        const definition = oneLine(wholeText(latex, statement.sides[1].from, last.to))
         if (definition === '') continue
         const name = symbol.name
         const before = variables.get(name)

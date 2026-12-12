@@ -51,6 +51,7 @@ describe('the variables and assumptions of a problem', () => {
   it('keeps decorations whole', () => {
     const items = [item('x = \\boxed{2}'), item('\\mathbf{v} = \\mathbf{a} t')]
     expect(variable(items, 'x')?.definition).toBe('\\boxed{2}')
+    expect(variable([item('y \\overset{\\text{def}}{=} 2')], 'y')?.definition).toBe('2')
     const v = problemContext(items).variables.at(-1)
     expect(v?.definition).toBe('\\mathbf{a} t')
     expect(v?.symbol).toBe('\\mathbf{v}')
