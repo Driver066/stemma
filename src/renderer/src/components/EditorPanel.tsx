@@ -431,6 +431,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         let borrowed: DocumentSaver | null = null
         /** Set while this editor takes over from a closing tab, until it has a saver of its own. */
         let takingOver: { edited: boolean } | null = null
+        /** Called once this editor, closed while taking over, has saved what was typed in it. */
+        let finishClosing: (() => void) | null = null
         /** Another tab's editor of the file that this one can follow. */
         const leader = (): OpenDocument | null =>
           editorsAt(currentPath()).find(
@@ -592,11 +594,20 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           } else {
             mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
           }
-          if (disposed) return
           const edited = takingOver.edited || (previous?.saver.isDirty ?? false)
           takingOver = null
           ownSaver = makeSaver(mtimeMs ?? 0)
           borrowed = null
+          if (disposed) {
+            // The tab closed meanwhile: what was typed in it is saved before it goes.
+            const saver = ownSaver
+            if (edited) saver.markChanged()
+            void saver.flush().finally(() => {
+              saver.dispose()
+              finishClosing?.()
+            })
+            return
+          }
           setFollowing(false)
           if (edited) ownSaver.markChanged()
           updateStatus(openDocument, { saveState: ownSaver.currentState })
@@ -634,6 +645,14 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           viewRef.current = null
           documentRef.current = null
           const saver = ownSaver
+          if (!saver && takingOver) {
+            // Taking over from a closing tab: it goes once what was typed meanwhile is saved; see `takeOver`.
+            openDocument.closing = true
+            documentChanged()
+            finishClosing = unregister
+            view.destroy()
+            return
+          }
           if (!saver) {
             unregister()
             view.destroy()

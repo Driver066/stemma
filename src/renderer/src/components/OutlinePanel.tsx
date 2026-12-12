@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { headingParts, outlineOf } from '../../../shared/outline'
 import type { HeadingPart, OutlineHeading } from '../../../shared/outline'
-import { baseName, pathAfterMove, splitExtension } from '../../../shared/paths'
+import { wikiTargetFor } from '../../../shared/links'
+import { baseName, pathAfterMove } from '../../../shared/paths'
+import { workspaceFiles } from '../links/fileIndex'
 import { documentText, editorsAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { leaveSection, previewSection } from '../editor/linkPreview'
@@ -193,8 +195,9 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
     if (choice === 'go') onOpenFile(path, { line: heading.line })
     else if (choice === 'beside') onOpenBeside(path, { line: heading.line })
     else if (choice === 'link') {
-      const name = splitExtension(baseName(path)).stem
-      void navigator.clipboard.writeText(`[[${name}#${heading.markup.replace(/\s+\^[\w-]+$/, '')}]]`)
+      // With the folder when another note has the same name, as links made elsewhere are.
+      const target = wikiTargetFor(path, workspaceFiles())
+      void navigator.clipboard.writeText(`[[${target}#${heading.markup.replace(/\s+\^[\w-]+$/, '')}]]`)
     }
   }
 
