@@ -902,9 +902,23 @@ function toggleCenter(state: EditorState): TransactionSpec {
   // depths becomes one block for each run of lines at one depth.
   const runs: { first: number; last: number }[] = []
   let parted = false
+  // The block a line is in, of those that stay whole.
+  const wholeBlockAt = (pos: number): { from: number; to: number } | null => {
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if (WHOLE_BLOCKS.has(node.name)) return node
+    }
+    return null
+  }
   for (let number = first.number; number <= last.number; number++) {
-    const text = doc.line(number).text
+    const line = doc.line(number)
+    const text = line.text
     const run = runs[runs.length - 1]
+    // A line within such a block goes with the block's first line.
+    const block = wholeBlockAt(line.from + (QUOTE_LEAD.exec(text)?.[0].length ?? 0))
+    if (run && block && block.from < line.from && run.last >= doc.lineAt(block.from).number) {
+      run.last = number
+      continue
+    }
     if (isBlankLine(text)) {
       // A blank line with fewer quote marks ends the quote it follows.
       if (run && quoteDepth(text) < quoteDepth(doc.line(run.last).text)) parted = true
@@ -918,7 +932,11 @@ function toggleCenter(state: EditorState): TransactionSpec {
     runs.flatMap((run) => {
       const start = doc.line(run.first)
       const end = doc.line(run.last)
-      const runLead = QUOTE_LEAD.exec(start.text)?.[0] ?? lead
+      let runLead = QUOTE_LEAD.exec(start.text)?.[0] ?? lead
+      // The indentation that makes indented code stays off the tags.
+      let node: { name: string; parent: unknown } | null = syntaxTree(state).resolveInner(start.from + runLead.length, 1)
+      while (node && node.name !== 'CodeBlock') node = node.parent as typeof node
+      if (node) runLead = runLead.replace(/(?: {4}|\t)$/, '')
       const runBlank = runLead.trimEnd()
       return [
         { from: start.from, insert: `${runLead}${CENTER_OPEN_TAG}\n${runBlank}\n` },

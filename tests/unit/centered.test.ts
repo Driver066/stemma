@@ -163,6 +163,16 @@ describe('centered blocks in the editor', () => {
     )
   })
 
+  it('keeps a fence whole when a line in it starts like a quote', () => {
+    expect(center(editor('```sh\necho []hi\n> out.txt\n```')).doc.toString()).toBe(
+      '<div align="center">\n\n```sh\necho hi\n> out.txt\n```\n\n</div>'
+    )
+  })
+
+  it('puts the tags of indented code outside its indentation', () => {
+    expect(center(editor('Text\n\n    print([]1)')).doc.toString()).toBe('Text\n\n<div align="center">\n\n    print(1)\n\n</div>')
+  })
+
   it('keeps the list marker before an opening tag when it takes the tags away', () => {
     expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
   })
