@@ -35,15 +35,27 @@ const NOT_HERE = new Set([
   'FrontMatter'
 ])
 
-function linkable(state: EditorState, range: SelectionRange): boolean {
+export function linkable(state: EditorState, range: SelectionRange): boolean {
   const text = state.sliceDoc(range.from, range.to)
   if (range.empty || text.includes('\n') || pastedAddress(text) !== null) return false
+  const tree = syntaxTree(state)
   for (const pos of [range.from, range.to]) {
-    for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, pos === range.from ? 1 : -1); node; node = node.parent) {
+    for (let node: SyntaxNode | null = tree.resolveInner(pos, pos === range.from ? 1 : -1); node; node = node.parent) {
       if (NOT_HERE.has(node.name)) return false
     }
   }
-  return true
+  // Nor a link, code or math wholly inside the selection: links can't nest.
+  let inside = false
+  tree.iterate({
+    from: range.from,
+    to: range.to,
+    enter: (node) => {
+      if (inside) return false
+      if (NOT_HERE.has(node.name) && node.to > range.from && node.from < range.to) inside = true
+      return undefined
+    }
+  })
+  return !inside
 }
 
 /** `(`, `)`, `<`, `>` and spaces in the address would end the link early. */

@@ -763,6 +763,13 @@ function toggleCenter(state: EditorState): TransactionSpec {
       const next = doc.line(openLine.number + 1)
       if (next.number < closeLine.number && isBlankLine(next.text)) removeTo = Math.min(doc.length, next.to + 1)
     }
+    // A list marker before the opening tag stays, and the text comes up to it.
+    if (!/^[ \t>]*$/.test(doc.sliceString(openLine.from, open.from))) {
+      removeFrom = open.from
+      let line = doc.line(openLine.number + 1)
+      while (line.number < closeLine.number && isBlankLine(line.text)) line = doc.line(line.number + 1)
+      removeTo = line.number < closeLine.number ? line.from + (/^[ \t>]*/.exec(line.text)?.[0].length ?? 0) : openLine.to
+    }
     let closeFrom = closeLine.from
     const closeTo = closeLine.to
     if (closeLine.number > 1) {

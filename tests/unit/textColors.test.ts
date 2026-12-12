@@ -1,20 +1,23 @@
+import { ensureSyntaxTree } from '@codemirror/language'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
-import { linkAddress, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { linkable, linkAddress, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
 import { noteToTex } from '../../src/shared/texExport'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
 import { TEXT_COLORS, textColorCss, textColorOf } from '../../src/shared/textColors'
 
-/** An editor on `text`, in which `[...]` marks the selection. */
+/** An editor on `text`, in which `[...]` marks the selection, or `⟦...⟧` where the text has brackets. */
 function editor(text: string): EditorState {
-  const open = text.indexOf('[')
-  const close = text.indexOf(']')
+  const marks = text.includes('⟦') ? ['⟦', '⟧'] : ['[', ']']
+  const open = text.indexOf(marks[0])
+  const close = text.indexOf(marks[1])
   const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
-  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage })] })
+  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage, extensions: [wikiLinkSyntax] })] })
 }
 
 function shown(state: EditorState): string {
@@ -124,6 +127,18 @@ describe('pasting a web address', () => {
     expect(pastedAddress('see https://example.com')).toBeNull()
     expect(pastedAddress('example.com')).toBeNull()
     expect(pastedAddress('https://')).toBeNull()
+  })
+
+  it('makes a link only of plain text, not of text with a link or code in it', () => {
+    const can = (text: string): boolean => {
+      const state = editor(text)
+      ensureSyntaxTree(state, state.doc.length, 5000)
+      return linkable(state, state.selection.main)
+    }
+    expect(can('see [the docs] now')).toBe(true)
+    expect(can('⟦see [docs](https://old.example) now⟧')).toBe(false)
+    expect(can('⟦a `code` b⟧')).toBe(false)
+    expect(can('⟦a ![[pic.png]] b⟧')).toBe(false)
   })
 
   it('escapes what would end the link early', () => {

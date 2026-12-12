@@ -145,6 +145,10 @@ describe('centered blocks in the editor', () => {
     expect(shown(center(editor('> [!note] Ti⟦⟧tle\n> text')))).toBe('> [!note] Ti[]tle\n> <div align="center">\n>\n> text\n>\n> </div>')
   })
 
+  it('keeps the list marker before an opening tag when it takes the tags away', () => {
+    expect(shown(center(editor('- <div align="center">\n\n  te[]xt\n\n  </div>\n- next')))).toBe('- te[]xt\n- next')
+  })
+
   it('takes away a block written without blank lines, at the end of the note', () => {
     expect(shown(center(editor('<div align="center">\n[x]\n</div>')))).toBe('[x]')
   })
