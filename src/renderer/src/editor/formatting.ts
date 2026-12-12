@@ -555,6 +555,9 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
         }
       }
     }
+    // Over several lines: each line's text gets its own span, so that no
+    // span runs from one paragraph into the next.
+    if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color)
     // A color span right around the text: change it, or take it away.
     const before = COLOR_SPAN_BEFORE.exec(state.sliceDoc(line.from, from))
     if (before && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
@@ -575,6 +578,26 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
         range: range.empty ? EditorSelection.cursor(range.from + shift) : EditorSelection.range(from + shift, to + shift)
       }
     }
+    // Part of a longer color span: that span is cut around the selection.
+    const enclosing = colorSpans(line.text)
+      .filter((span) => line.from + span.openTo <= from && to <= line.from + span.closeFrom)
+      .pop()
+    if (enclosing) {
+      const spanFrom = line.from + enclosing.from
+      const spanTo = line.from + enclosing.to
+      const oldOpen = line.text.slice(enclosing.from, enclosing.openTo)
+      const left = state.sliceDoc(line.from + enclosing.openTo, from)
+      const right = state.sliceDoc(to, line.from + enclosing.closeFrom)
+      const plain = withoutColors(state.sliceDoc(from, to))
+      const same = value !== null && enclosing.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
+      const open = value === null || same ? '' : textColorOpen(color!)
+      const head = (left ? oldOpen + left + TEXT_COLOR_CLOSE : '') + open
+      const insert = head + plain + (open ? TEXT_COLOR_CLOSE : '') + (right ? oldOpen + right + TEXT_COLOR_CLOSE : '')
+      return {
+        changes: { from: spanFrom, to: spanTo, insert },
+        range: EditorSelection.range(spanFrom + head.length, spanFrom + head.length + plain.length)
+      }
+    }
     // The selection holds its own color span whole: the same, inside out.
     const text = state.sliceDoc(from, to)
     const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
@@ -591,6 +614,39 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     }
   })
   return { ...spec, userEvent: 'input.format' }
+}
+
+/** List, quote and heading marks at the start of a line, which stay outside a span. */
+const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+
+/**
+ * The color of a selection over several lines, one span to a line. If each
+ * line already has just this color, it is taken away instead.
+ */
+function colorLines(state: EditorState, from: number, to: number, color: string | null): { changes: ChangeSpec; range: SelectionRange } {
+  const { doc } = state
+  const value = color === null ? null : textColorValue(color)
+  const parts: { from: number; to: number; text: string }[] = []
+  for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
+    const line = doc.line(number)
+    let start = Math.max(from, line.from)
+    const end = Math.min(to, line.to)
+    if (start === line.from) start += LINE_MARKS.exec(line.text)?.[0].length ?? 0
+    if (start < end && state.sliceDoc(start, end).trim()) parts.push({ from: start, to: end, text: state.sliceDoc(start, end) })
+  }
+  const owns = (text: string): boolean => {
+    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
+    return !!own && value !== null && own.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
+  }
+  const off = value === null || (parts.length > 0 && parts.every((part) => owns(part.text)))
+  const open = color === null ? '' : textColorOpen(color)
+  const changes = state.changes(
+    parts.map((part) => {
+      const plain = withoutColors(part.text)
+      return { from: part.from, to: part.to, insert: off ? plain : open + plain + TEXT_COLOR_CLOSE }
+    })
+  )
+  return { changes, range: EditorSelection.range(changes.mapPos(from, -1), changes.mapPos(to, 1)) }
 }
 
 /** The color of the selection's text, if all of it has one color from the menus. */
@@ -665,9 +721,13 @@ function toggleCenter(state: EditorState): TransactionSpec {
     return { changes: { from: first.from, to: first.to, insert }, selection: EditorSelection.cursor(cursor), userEvent: 'input.format' }
   }
   // The whole paragraphs the selection is in.
+  // A neighbouring line only joins if it is in the same quote as the line it joins.
   const partOfParagraph = (text: string): boolean => !isBlankLine(text) && readCenterTag(text.slice(QUOTE_LEAD.exec(text)?.[0].length ?? 0)) === null
-  while (first.number > 1 && partOfParagraph(doc.line(first.number - 1).text) && partOfParagraph(first.text)) first = doc.line(first.number - 1)
-  while (last.number < doc.lines && partOfParagraph(doc.line(last.number + 1).text) && partOfParagraph(last.text)) last = doc.line(last.number + 1)
+  const quoteDepth = (text: string): number => (QUOTE_LEAD.exec(text)?.[0].match(/>/g) ?? []).length
+  const joins = (line: string, neighbour: string): boolean =>
+    partOfParagraph(line) && partOfParagraph(neighbour) && quoteDepth(line) === quoteDepth(neighbour)
+  while (first.number > 1 && joins(first.text, doc.line(first.number - 1).text)) first = doc.line(first.number - 1)
+  while (last.number < doc.lines && joins(last.text, doc.line(last.number + 1).text)) last = doc.line(last.number + 1)
   const changeSet = state.changes([
     { from: first.from, insert: `${lead}${CENTER_OPEN_TAG}\n${blank}\n` },
     { from: last.to, insert: `\n${blank}\n${lead}${CENTER_CLOSE_TAG}` }

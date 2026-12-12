@@ -46,7 +46,8 @@ function linkable(state: EditorState, range: SelectionRange): boolean {
 }
 
 /** `(`, `)`, `<`, `>` and spaces in the address would end the link early. */
-const linkAddress = (address: string): string => address.replace(/[()<> ]/g, (mark) => encodeURIComponent(mark))
+const ESCAPES: Record<string, string> = { '(': '%28', ')': '%29', '<': '%3C', '>': '%3E', ' ': '%20' }
+export const linkAddress = (address: string): string => address.replace(/[()<> ]/g, (mark) => ESCAPES[mark])
 
 export const pasteLink: Extension = EditorView.domEventHandlers({
   paste(event, view) {

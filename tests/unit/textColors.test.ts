@@ -2,7 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { applyFormatById, selectedTextColor } from '../../src/renderer/src/editor/formatting'
-import { pastedAddress } from '../../src/renderer/src/editor/pasteLink'
+import { linkAddress, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
 import { noteToTex } from '../../src/shared/texExport'
@@ -64,6 +64,19 @@ describe('giving text a color', () => {
     )
   })
 
+  it('cuts a longer color span around a part of it that is selected', () => {
+    expect(color(`${red}one [two] three</span>`, 'none')).toBe(`${red}one </span>[two]${red} three</span>`)
+    expect(color(`${red}one [two] three</span>`, 'blue')).toBe(`${red}one </span>${blue}[two]</span>${red} three</span>`)
+    expect(color(`${red}one [two] three</span>`, 'red')).toBe(`${red}one </span>[two]${red} three</span>`)
+    expect(color(`${red}[one] two</span>`, 'none')).toBe(`[one]${red} two</span>`)
+  })
+
+  it('gives each line of a longer selection its own span', () => {
+    expect(color('- [one\n- two\n\nthr]ee', 'red')).toBe(`- [${red}one</span>\n- ${red}two</span>\n\n${red}thr</span>]ee`)
+    expect(color(`[- ${red}one</span>\n- ${red}two</span>]`, 'red')).toBe('[- one\n- two]')
+    expect(color(`[> ${red}one</span>\n> two]`, 'none')).toBe('[> one\n> two]')
+  })
+
   it('changes the color span the cursor is in, or starts an empty one', () => {
     expect(color(`x ${red}ab[]c</span> y`, 'blue')).toBe(`x ${blue}ab[]c</span> y`)
     expect(color(`x ${red}ab[]c</span> y`, 'none')).toBe('x ab[]c y')
@@ -102,5 +115,10 @@ describe('pasting a web address', () => {
     expect(pastedAddress('see https://example.com')).toBeNull()
     expect(pastedAddress('example.com')).toBeNull()
     expect(pastedAddress('https://')).toBeNull()
+  })
+
+  it('escapes what would end the link early', () => {
+    expect(linkAddress('https://en.wikipedia.org/wiki/Function_(mathematics)')).toBe('https://en.wikipedia.org/wiki/Function_%28mathematics%29')
+    expect(linkAddress('https://a.org/x y<z>')).toBe('https://a.org/x%20y%3Cz%3E')
   })
 })

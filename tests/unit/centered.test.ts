@@ -133,6 +133,11 @@ describe('centered blocks in the editor', () => {
     expect(shown(center(editor('a\n\n[]\n\nb')))).toBe('a\n\n<div align="center">\n\n[]\n\n</div>\n\nb')
   })
 
+  it('keeps a quote and the text beside it apart', () => {
+    expect(shown(center(editor('Intro\n> [quote]')))).toBe('Intro\n> <div align="center">\n>\n> [quote]\n>\n> </div>')
+    expect(shown(center(editor('[Intro]\n> quote')))).toBe('<div align="center">\n\n[Intro]\n\n</div>\n> quote')
+  })
+
   it('takes away a block written without blank lines, at the end of the note', () => {
     expect(shown(center(editor('<div align="center">\n[x]\n</div>')))).toBe('[x]')
   })
