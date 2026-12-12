@@ -20,12 +20,14 @@ import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { StructureEmbedWidget } from './structurePreview'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
+import { linkClick } from './linkClick'
 
 /**
  * Links between notes in the editor. Wiki links are shown as links, dimmer
  * when the note they name does not exist. In live preview their brackets
  * are hidden while the cursor is elsewhere, and a click follows them; in
- * every mode Cmd-click (Ctrl-click on Windows and Linux) does. Markdown
+ * every mode Cmd-click (Ctrl-click on Windows and Linux) does: see
+ * `linkClick` for which opens a new tab. Markdown
  * links to files of the workspace are followed the same way, and so are
  * links to web pages (`[text](https://…)`, `<https://…>` and bare
  * addresses), which open in the browser.
@@ -295,18 +297,22 @@ export function linkNodeAt(view: EditorView, pos: number): SyntaxNode | null {
   return null
 }
 
-/** Follows the link written between `from` and `to`. True if it was a link that can be followed. */
-export function followLinkAt(view: EditorView, from: number, to: number): boolean {
+/**
+ * Follows the link written between `from` and `to`: in the tab in front, in
+ * place of its file, or with `newTab` in a tab of its own. True if it was a
+ * link that can be followed.
+ */
+export function followLinkAt(view: EditorView, from: number, to: number, newTab = false): boolean {
   const text = view.state.doc.sliceString(from, to)
   const notePathNow = view.state.facet(notePath)()
   const [wiki] = findWikiLinks(text)
   if (wiki && wiki.from === 0) {
-    void openWikiLink(wiki.target, wiki.heading, notePathNow)
+    void openWikiLink(wiki.target, wiki.heading, notePathNow, newTab)
     return true
   }
   const [markdown] = findMarkdownLinks(text)
   if (markdown) {
-    void openMarkdownLink(markdown.address, notePathNow)
+    void openMarkdownLink(markdown.address, notePathNow, newTab)
     return true
   }
   return false
@@ -317,14 +323,18 @@ const isMac = /Mac/.test(navigator.platform)
 function clickHandler(hideMarks: boolean): Extension {
   return EditorView.domEventHandlers({
     mousedown(event, view) {
-      if (event.button !== 0 || event.shiftKey || event.altKey) return false
       const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
         '.cm-wikilink, .cm-filelink, .cm-weblink'
       )
       if (!element) return false
-      const withKey = isMac ? event.metaKey : event.ctrlKey
       const rendered = hideMarks && element.closest('.cm-link-rendered') !== null
-      if (!withKey && !rendered) return false
+      const withKey = isMac ? event.metaKey : event.ctrlKey
+      const where = linkClick(
+        { button: event.button, shiftKey: event.shiftKey, altKey: event.altKey, withKey },
+        hideMarks,
+        rendered
+      )
+      if (where === null) return false
       const web = element.closest<HTMLElement>('.cm-weblink')?.dataset.url
       if (web) {
         // The app's window sends it to a tab of the browser, or to the system's browser.
@@ -334,7 +344,7 @@ function clickHandler(hideMarks: boolean): Extension {
       }
       const pos = view.posAtDOM(element)
       const node = linkNodeAt(view, pos)
-      if (!node || !followLinkAt(view, node.from, node.to)) return false
+      if (!node || !followLinkAt(view, node.from, node.to, where === 'tab')) return false
       event.preventDefault()
       return true
     }

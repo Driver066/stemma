@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+async function write(relPath: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(path.join(workspace, relPath)), { recursive: true })
+  await fs.writeFile(path.join(workspace, relPath), text)
+}
+
+async function open(file: string): Promise<void> {
+  await treeItem(path.basename(file)).click()
+  await expect(editor(file).locator('.cm-content')).toBeVisible()
+}
+
+/** Sends a command of the menu bar, as its keys would. */
+async function menu(command: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, name) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', name)
+  }, command)
+}
+
+const tabs = () => page.locator('.dv-tab')
+const status = () => page.locator('.status-bar')
+
+const lines = (count: number, word: string) =>
+  Array.from({ length: count }, (_, index) => `${word} ${index + 1}`).join('\n\n')
+
+test('a link opens in the same tab, and back and forward return to where the tab was', async () => {
+  await write('Target.md', `# Target\n\n${lines(10, 'Target line')}\n`)
+  await write('Index.md', `${lines(30, 'Line')}\n\nSee [[Target]].\n\n${lines(10, 'More')}\n`)
+  await open('Index.md')
+  const index = editor('Index.md')
+  const back = page.locator('.nav-back')
+  const forward = page.locator('.nav-forward')
+  await expect(back).toBeDisabled()
+  await expect(forward).toBeDisabled()
+
+  // Far down the note: the cursor on a line, then the link below it.
+  await index.locator('.cm-scroller').evaluate((element) => (element.scrollTop = element.scrollHeight))
+  await index.locator('.cm-line', { hasText: /^Line 28$/ }).click()
+  await expect(status()).toContainText('Ln 55')
+  await index.locator('.cm-wikilink').click()
+  const target = editor('Target.md')
+  await expect(target).toBeVisible()
+  await expect(tabs()).toHaveCount(1)
+  await expect(tabs()).toHaveText('Target.md')
+  await expect(back).toBeEnabled()
+
+  await menu('navigate-back')
+  await expect(index).toBeVisible()
+  await expect(tabs()).toHaveCount(1)
+  // The cursor is where it was, and the note scrolled as it was.
+  await expect(status()).toContainText('Ln 55')
+  await expect(index.locator('.cm-line', { hasText: /^Line 28$/ })).toBeInViewport()
+  await expect(index.locator('.cm-line', { hasText: /^Line 1$/ })).not.toBeInViewport()
+  await expect(forward).toBeEnabled()
+
+  await forward.click()
+  await expect(target).toBeVisible()
+  await expect(forward).toBeDisabled()
+  await back.click()
+  await expect(index).toBeVisible()
+})
+
+test('Cmd-click opens a new tab, and going back from it brings the first tab to the front', async () => {
+  await write('Target.md', '# Target\n')
+  await write('Index.md', 'See [[Target]].\n\nLast line\n')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-line').last().click()
+  await index.locator('.cm-wikilink').click({ modifiers: [modifier] })
+  await expect(editor('Target.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+
+  await menu('navigate-back')
+  await expect(index).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+  await menu('navigate-forward')
+  await expect(editor('Target.md')).toBeVisible()
+})
+
+test('in source mode Cmd-click opens the same tab and Cmd-Option-click a new one', async () => {
+  await write('One.md', '# One\n')
+  await write('Two.md', '# Two\n')
+  await write('Index.md', 'See [[One]] and [[Two]].\n')
+  await open('Index.md')
+  await chooseFromNextMenu('Plain Source')
+  await page.locator('.mode-button').click()
+  const index = editor('Index.md')
+  await index.locator('.cm-wikilink', { hasText: '[[One]]' }).click({ modifiers: [modifier] })
+  await expect(editor('One.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(1)
+  // The tab keeps its mode.
+  await expect(page.locator('.editor-panel[data-path="One.md"]')).toHaveAttribute('data-mode', 'source')
+
+  await menu('navigate-back')
+  await expect(index).toBeVisible()
+  await index.locator('.cm-wikilink', { hasText: '[[Two]]' }).click({ modifiers: [modifier, 'Alt'] })
+  await expect(editor('Two.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+})
+
+test('a jump to a footnote and to a heading of the same note can be taken back', async () => {
+  await write('Notes.md', `Text with a note[^a] and [[#End]].\n\n${lines(30, 'Line')}\n\n## End\n\nThe end\n\n[^a]: The footnote.\n`)
+  await open('Notes.md')
+  const notes = editor('Notes.md')
+  await notes.locator('.cm-line', { hasText: /^Line 3$/ }).click()
+  await notes.locator('.cm-wikilink').click()
+  await expect(status()).toContainText('Ln 63')
+  await menu('navigate-back')
+  await expect(status()).toContainText('Ln 7')
+
+  await notes.locator('.cm-footnote-widget-ref').click()
+  await expect(status()).toContainText('Ln 67')
+  await menu('navigate-back')
+  await expect(status()).toContainText('Ln 7')
+  await expect(tabs()).toHaveCount(1)
+})

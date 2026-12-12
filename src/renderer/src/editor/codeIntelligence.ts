@@ -7,7 +7,6 @@ import type { EditorState, Extension } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, showTooltip, ViewPlugin } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
 import type { RunLanguage } from '../../../shared/run'
-import { openPath } from '../fileOps'
 import { t } from '../i18n'
 import {
   connectAll,
@@ -27,6 +26,7 @@ import {
 import type { Documentation, Embedded, NotebookCode } from './embeddedCode'
 import { onHiddenDiagnostics, onServersChange, sameFile, serverRoot } from './languageServer'
 import type { PublishedDiagnostics } from './languageServer'
+import { navigate, rememberJump } from '../navigation/navigate'
 
 /**
  * What VS Code calls IntelliSense, besides completion, for code files and
@@ -151,6 +151,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
       return {
         label: t('code.definedHere', { line: String(view.state.doc.lineAt(pos).number) }),
         go: () => {
+          rememberJump(view)
           view.dispatch({ selection: EditorSelection.cursor(pos), effects: EditorView.scrollIntoView(pos, { y: 'center' }) })
           view.focus()
         }
@@ -175,7 +176,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
           other.focus()
           return
         }
-        void openPath(owner, target)
+        navigate(owner, target, 'tab')
       }
     }
   }
@@ -184,7 +185,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
   if (path === null) return null
   return {
     label: t('code.definedIn', { file: path, line: String(line + 1) }),
-    go: () => openPath(path, { line: line + 1, column: location.range.start.character })
+    go: () => navigate(path, { line: line + 1, column: location.range.start.character }, 'tab')
   }
 }
 

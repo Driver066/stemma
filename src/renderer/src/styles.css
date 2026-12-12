@@ -2176,6 +2176,26 @@ button.link-preview-title:hover { color: var(--accent); }
   padding: 0 8px;
 }
 
+/* Back and forward, before the tabs: narrower than the other buttons. */
+.nav-buttons {
+  padding: 0 2px 0 6px;
+  gap: 0;
+}
+
+.nav-buttons .icon-button {
+  width: 22px;
+}
+
+.nav-buttons .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.nav-buttons .icon-button:disabled:hover {
+  background: none;
+  color: var(--text-muted);
+}
+
 /* ---- Settings ----------------------------------------------------------- */
 
 .settings {

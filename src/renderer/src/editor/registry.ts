@@ -14,6 +14,11 @@ export interface OpenDocument {
   /** Selects a place in the text, scrolls to it and focuses the editor. */
   reveal(target: RevealTarget): void
   /**
+   * Where the editor is now: its selection and the line at the top, for
+   * going back to it later. Only editors of text have it, not notebooks.
+   */
+  place?(): EditorPlace
+  /**
    * What running the document would run: the whole file, or in a note the
    * code block that holds the cursor, or with `codeLine` the block whose
    * code starts on that line. Null if there is nothing to run.
@@ -46,6 +51,20 @@ export interface RevealTarget {
   length?: number
   /** In a notebook, the cell that `line` is in, counted from 0. */
   cell?: number
+  /**
+   * A place that the editor was in before, given by `OpenDocument.place`:
+   * it is shown as it was, with the same line at the top, in place of
+   * `line` and `column`, by editors that have it.
+   */
+  place?: EditorPlace
+}
+
+/** Where an editor of text was: see `OpenDocument.place`. */
+export interface EditorPlace {
+  anchor: number
+  head: number
+  /** The start of the line at the top of the editor. */
+  top: number
 }
 
 /** What the tab and the status bar show about a document. */
