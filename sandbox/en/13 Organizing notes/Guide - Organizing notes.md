@@ -9,7 +9,17 @@
 
 ## Outline
 
-View > Outline lists the headings of the note in front in the sidebar; click one to go there. Try it on [[Long note]].
+View > Outline lists the headings of the note in front in the sidebar; click one to go there. Math, bold, italic and struck-through text in a heading show as they do in the note.
+
+> [!example] Try it
+> 1. Open [[Long note]] and show the outline: the formulas after "1.2 Acceleration" and "3.2 The work-energy theorem" are typeset, "Newton's" in 2.1 is bold, and "4.2 Collisions" has struck-through and italic words.
+> 2. Hold Cmd/Ctrl with the mouse on "3. Energy": a preview of that section shows on the right.
+> 3. Scroll to the end of the note, then click "1.1 Displacement and velocity" in the outline with Opt/Alt held: a new view opens on the right at that section, while the left one stays at the end. Type a few words on the right and they show on the left too.
+> 4. Click the pin at the right of the outline's title, then open this folder's guide: the outline still shows Long note. Close both of Long note's tabs and the pin lets go.
+
+## The same file side by side
+
+Besides opening it from the outline, you can right-click a tab and choose Open Another View on the Right, or press Cmd/Ctrl+Opt/Alt+S. The two views scroll on their own and have their own cursors; both can be edited and the file is saved once. Close either one and the other goes on saving.
 
 ## Links panel
 

@@ -123,6 +123,8 @@ export type MenuCommand =
   | 'open-folder'
   | 'open-sandbox'
   | 'toggle-sidebar'
+  /** Another view of the file in front, in a split to the right of it. */
+  | 'open-view'
   | 'new-file'
   | 'settings'
   | 'quick-open'

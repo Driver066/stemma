@@ -36,10 +36,20 @@ Right-click a tab:
 
 - Close, Close Other Tabs, Close Tabs to the Right and Close All Tabs act on the tabs of that one split.
 - Split Right moves the tab into a new split on the right (when its split has more than one tab).
+- Open Another View on the Right shows the same file again in a new split on the right, see [The same file side by side](#the-same-file-side-by-side) below.
 - A file's tab also has Rename… (type the new name in the tab itself, Enter to keep it, Esc to give up; links to the file change with it), Show in File Sidebar (opens the sidebar and the folders above the file, and selects it), Reveal in Finder, Copy Path, Copy Relative Path and Move to Trash.
 - A web page's tab also has Copy Address.
 
 A middle click on a tab closes it too.
+
+## The same file side by side
+
+When you are reading the end of a file and want to look at a place near its start, open a second view of the same file on the right:
+
+- Right-click its tab and choose Open Another View on the Right, or choose View > Open Another View on the Right (Cmd+Opt+S). The new view starts where the tab was; each view scrolls on its own and has a cursor of its own.
+- In the [outline](16-organizing.md#outline), click a heading with Opt held (Alt on Windows and Linux), or right-click it and choose Open Beside: the view beside goes straight to that section. If a view of the file is already beside, that one is used rather than a new one.
+
+Both views can be edited. What you type in one shows in the other at once, and the file is saved once. Close either one and the other goes on editing and saving. Notes, code and LaTeX files can be opened twice like this; PDFs, pictures and notebooks cannot.
 
 ## The sandbox
 

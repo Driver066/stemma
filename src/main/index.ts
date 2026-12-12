@@ -1494,6 +1494,12 @@ function buildMenu(): Menu {
         ),
         { type: 'separator' },
         {
+          label: t('menu.openView'),
+          accelerator: keys('open-view'),
+          click: () => sendMenuCommand('open-view')
+        },
+        { type: 'separator' },
+        {
           label: t('menu.docs'),
           accelerator: keys('docs-open'),
           click: () => sendMenuCommand('docs-open')

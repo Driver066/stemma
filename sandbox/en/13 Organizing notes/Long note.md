@@ -8,7 +8,7 @@ This chapter is about kinematics.
 
 Notes on displacement and velocity go here. Change or delete anything, then find it again with File > File History….
 
-### 1.2 Acceleration
+### 1.2 Acceleration $a = \dfrac{dv}{dt}$
 
 Notes on acceleration go here. Change or delete anything, then find it again with File > File History….
 
@@ -20,7 +20,7 @@ Notes on projectile motion go here. Change or delete anything, then find it agai
 
 This chapter is about dynamics.
 
-### 2.1 Newton's laws
+### 2.1 **Newton's** laws
 
 Notes on Newton's laws go here. Change or delete anything, then find it again with File > File History….
 
@@ -40,7 +40,7 @@ This chapter is about energy.
 
 Notes on work go here. Change or delete anything, then find it again with File > File History….
 
-### 3.2 The work-energy theorem
+### 3.2 The work-energy theorem $W = \Delta K$
 
 Notes on the work-energy theorem go here. Change or delete anything, then find it again with File > File History….
 
@@ -56,7 +56,7 @@ This chapter is about momentum.
 
 Notes on impulse go here. Change or delete anything, then find it again with File > File History….
 
-### 4.2 Collisions
+### 4.2 Collisions: ~~only~~ elastic and *inelastic*
 
 Notes on collisions go here. Change or delete anything, then find it again with File > File History….
 
@@ -68,7 +68,7 @@ Notes on center of mass go here. Change or delete anything, then find it again w
 
 This chapter is about rotation.
 
-### 5.1 Moment of inertia
+### 5.1 Moment of inertia $I = \sum_i m_i r_i^2$
 
 Notes on moment of inertia go here. Change or delete anything, then find it again with File > File History….
 

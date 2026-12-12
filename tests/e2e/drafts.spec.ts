@@ -286,6 +286,8 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await fs.writeFile(path.join(workspace, 'notes', 'figure.txt'), 'a block on a string')
   await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), '# Homework 1\n\nA block of mass $m = 2$ hangs from [[README]], as in [the figure](figure.txt).\n')
   await treeItem('notes').click()
+  // The link to the figure is carried over only once the app knows the file, written just now.
+  await expect(treeItem('figure.txt')).toBeVisible()
   await treeItem('hw1.md').click()
   const note = editor('notes/hw1.md')
   await expect(note.locator('.cm-content')).toBeFocused()

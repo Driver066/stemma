@@ -45,6 +45,7 @@ test('a file tab has a menu with closing, the file tree and file actions', async
     'Close Tabs to the Right (off)',
     'Close All Tabs',
     'Split Right',
+    'Open Another View on the Right',
     'Rename…',
     'Show in File Sidebar',
     expect.stringMatching(/^(Reveal in Finder|Show in File Manager)$/),
