@@ -9,6 +9,8 @@ Stemma 能读 Obsidian 库里常见的写法，在编辑器、导出的 PDF 和 
 | `^block-id` | 块 ID，可以用 `[[笔记#^block-id]]` 链到这一块 |
 | `<u>下划线</u>`、`<br>`、`<sup>`、`<sub>` | 常用的格式 HTML |
 | `【【` | 用中文输入法打两个 `【` 变成 `[[` |
+| `<span style="color: var(--color-red)">` | 彩色文字，见 [[颜色与居中]] |
+| `<div align="center">` | 居中，见 [[颜色与居中]] |
 
 > [!example] 试一试
 > 1. 按住 Cmd/Ctrl 把鼠标停在脚注编号上，会浮出脚注内容。

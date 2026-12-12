@@ -8,6 +8,7 @@ Click a PDF in the file tree to open it in a tab.
 - Type a page number in the toolbar to go there; the toolbar zooms too.
 - Web links in the PDF open in the built-in browser; links inside the document (such as its contents) go to their page.
 - Drag the PDF's tab beside a note to write on the left and read on the right.
+- The half-dark Invert colors button at the right of the toolbar turns white paper dark and black text light, colors keeping their hue. Only what is shown changes: marks work as before, exports and printing are not affected, and previews of PDF pages from links follow the setting below. With "Invert PDFs in the dark look" on under Settings > Appearance, PDFs open inverted while the app is dark.
 
 ## Marking PDFs
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { getSettings, subscribeSettings } from './settings'
+import { textColorCss } from '../../shared/textColors'
 
 /**
  * Whether the app looks light or dark. The main process also hands the choice
@@ -31,10 +32,28 @@ export function useDarkTheme(): boolean {
   return useSyncExternalStore(subscribeTheme, isDarkTheme)
 }
 
+/** Whether PDFs open with their pages inverted, as the settings ask in the dark look. */
+export function invertsPdfs(): boolean {
+  return isDarkTheme() && getSettings().pdfInvertDark
+}
+
 function mark(): void {
+  const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
-  if (document.documentElement.dataset.theme !== look) document.documentElement.dataset.theme = look
+  if (root.theme !== look) root.theme = look
+  // Previews of PDF pages follow the setting; a PDF's tab can also be switched by itself.
+  const invert = String(invertsPdfs())
+  if (root.pdfInvert !== invert) root.pdfInvert = invert
+  // How wide the tabs above the editor are.
+  const tabWidth = getSettings().tabWidth
+  if (root.tabWidth !== tabWidth) root.tabWidth = tabWidth
 }
 
 mark()
 subscribeTheme(mark)
+
+// The colors text in a note is given, for each look.
+const textColors = document.createElement('style')
+textColors.dataset.stemma = 'text-colors'
+textColors.textContent = textColorCss()
+document.head.append(textColors)

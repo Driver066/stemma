@@ -37,6 +37,7 @@ import { showInPdf } from '../latex/sync'
 import { calloutSuggestions } from '../editor/calloutCompletion'
 import { linkCompletion } from '../editor/linkCompletion'
 import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
+import { pasteLink } from '../editor/pasteLink'
 import { applyChange, Followers, mirrored, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -146,7 +147,7 @@ function kindExtensions(
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, tableEditing] : [],
+    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, tableEditing, pasteLink] : [],
     kind === 'markdown' && (settings.checkSteps || settings.checkUnits)
       ? stepCheck(() => {
           const now = getSettings()

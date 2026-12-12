@@ -65,6 +65,8 @@ test('opens each file in one tab and reuses it', async () => {
 })
 
 test('takes a tab closed from the overflow list out of the list', async () => {
+  // Full-width tabs, so that they overflow (narrower tabs fit more).
+  await page.evaluate(() => window.stemma.settings.update({ tabWidth: 'full' }))
   const names = Array.from(
     { length: 10 },
     (_, i) => `MATH_5520H_Midterm2_Chapter_${i + 1}_Solutions.md`

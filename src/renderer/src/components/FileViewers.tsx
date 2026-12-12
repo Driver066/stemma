@@ -1,5 +1,5 @@
 import type { IDockviewPanelProps } from 'dockview-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
 import { isDrawing } from '../../../shared/drawing'
@@ -12,6 +12,7 @@ import { t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
 import type { PdfReveal } from '../latex/sync'
+import { invertsPdfs, subscribeTheme } from '../theme'
 
 /**
  * Tabs for files that are looked at rather than edited: pictures and PDFs.
@@ -276,6 +277,12 @@ export function PdfPanel(props: ViewerProps) {
   const [tool, setTool] = useState<Tool>('none')
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0])
+  /** Whether the pages show inverted, as the settings have it in the dark look unless switched here. */
+  const invertDefault = useSyncExternalStore(subscribeTheme, invertsPdfs)
+  const [invertChoice, setInvertChoice] = useState<boolean | null>(null)
+  const inverted = invertChoice ?? invertDefault
+  // Switching the look, or the setting, sets the tab as it says again.
+  useEffect(() => setInvertChoice(null), [invertDefault])
   /** The tool and colours now, for a document that finishes loading later. */
   const tools = useRef({ tool, highlightColor, inkColor })
   tools.current = { tool, highlightColor, inkColor }
@@ -647,7 +654,7 @@ export function PdfPanel(props: ViewerProps) {
   }
 
   return (
-    <div className="pdf-panel" data-path={path} data-tool={tool} onKeyDown={onKeyDown} tabIndex={-1} ref={panel}>
+    <div className="pdf-panel" data-path={path} data-tool={tool} data-invert={inverted} onKeyDown={onKeyDown} tabIndex={-1} ref={panel}>
       <div className="pdf-toolbar">
         <input
           ref={findField}
@@ -761,6 +768,16 @@ export function PdfPanel(props: ViewerProps) {
         >
           {t('viewer.fitWidth')}
         </button>
+        <button
+          type="button"
+          className="pdf-button pdf-invert"
+          aria-pressed={inverted}
+          aria-label={t('viewer.invert')}
+          title={t('viewer.invert.hint')}
+          onClick={() => setInvertChoice(!inverted)}
+        >
+          <InvertIcon />
+        </button>
       </div>
       {error !== null && (
         <p className="pdf-error muted" role="alert">
@@ -790,6 +807,16 @@ export function PdfPanel(props: ViewerProps) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** A circle half dark: pages shown inverted. */
+function InvertIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor" />
+    </svg>
   )
 }
 

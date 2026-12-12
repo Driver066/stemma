@@ -1,5 +1,7 @@
 import { CornerDownLeft } from 'lucide-react'
-import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { pick } from '../../../shared/formulas/model'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
 import { applyNotation } from '../../../shared/formulas/latex'
@@ -11,7 +13,7 @@ import { FormulaCalculator } from './FormulaCalculator'
 import { Tex } from './Tex'
 import { PACKS, useLibrary } from '../formulas/library'
 import { t, useLocale } from '../i18n'
-import { useSettings } from '../settings'
+import { getSettings, useSettings } from '../settings'
 
 /**
  * The formula library in the sidebar: search by name, alias, pinyin
@@ -39,6 +41,16 @@ function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
 }
 
+const isMac = /Mac/.test(navigator.platform)
+
+/** Whether Cmd (Ctrl on Windows and Linux), which shows previews of links, is held. */
+const modifierHeld = (event: { metaKey: boolean; ctrlKey: boolean }): boolean => (isMac ? event.metaKey : event.ctrlKey)
+
+/** How long the mouse rests on a formula before its preview shows, as for links. */
+const PEEK_DELAY = { hover: 450, key: 60 }
+/** How long a preview stays after the mouse leaves, so that it can move into it. */
+const PEEK_HIDE_DELAY = 200
+
 export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(function FormulaPanel(
   { activePath, onOpenFile },
   ref
@@ -54,6 +66,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const deferredQuery = useDeferredValue(query)
+  const peek = usePeek()
 
   useImperativeHandle(ref, () => ({
     focusSearch() {
@@ -237,8 +250,12 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
               onClick={() => {
                 setSelected(formula.id)
                 setOpen(expanded ? null : formula.id)
+                peek.hide()
               }}
               onDoubleClick={() => insert(formula)}
+              // An open formula shows all of itself already.
+              onMouseMove={(event) => (expanded ? peek.leave() : peek.hover(event, formula.id))}
+              onMouseLeave={peek.leave}
             >
               <div className="formula-item-head">
                 <span className="formula-name">{name}</span>
@@ -286,9 +303,188 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
           <li className="tree-note">{t('formulas.more', { count: String(results.length - shown.length) })}</li>
         )}
       </ul>
+      {peek.shown &&
+        (() => {
+          const formula = shown.find((candidate) => candidate.id === peek.shown?.id)
+          return formula && open !== formula.id ? (
+            <FormulaPeek
+              formula={formula}
+              anchor={peek.shown.anchor}
+              locale={locale}
+              notation={vectorNotation}
+              packName={packName(formula)}
+              onEnter={peek.keep}
+              onLeave={peek.leave}
+            />
+          ) : null
+        })()}
     </section>
   )
 })
+
+/**
+ * When a formula's preview shows: as links' previews do, the mouse resting
+ * on it with Cmd (Ctrl) held, or on its own, as the link preview setting says.
+ */
+function usePeek(): {
+  shown: { id: string; anchor: HTMLElement } | null
+  hover(event: ReactMouseEvent<HTMLElement>, id: string): void
+  leave(): void
+  keep(): void
+  hide(): void
+} {
+  const [shown, setShown] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const hovered = useRef<{ id: string; anchor: HTMLElement } | null>(null)
+  const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const shownRef = useRef(shown)
+  shownRef.current = shown
+
+  const clear = (timer: typeof showTimer): void => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+  }
+  const show = (): void => {
+    clear(showTimer)
+    clear(hideTimer)
+    if (hovered.current?.anchor.isConnected) setShown({ ...hovered.current })
+  }
+
+  useEffect(() => {
+    // Pressing the key while the mouse rests on a formula shows its preview.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        clear(showTimer)
+        setShown(null)
+        return
+      }
+      if (event.key !== (isMac ? 'Meta' : 'Control') || getSettings().linkPreview !== 'modifier') return
+      if (hovered.current && shownRef.current?.id !== hovered.current.id) show()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      clear(showTimer)
+      clear(hideTimer)
+    }
+  }, [])
+
+  return {
+    shown,
+    hover(event, id) {
+      const anchor = event.currentTarget
+      clear(hideTimer)
+      if (hovered.current?.id !== id) {
+        clear(showTimer)
+        hovered.current = { id, anchor }
+        if (shownRef.current && shownRef.current.id !== id) setShown(null)
+      }
+      if (shownRef.current?.id === id) return
+      const mode = getSettings().linkPreview
+      if (mode === 'off' || (mode === 'modifier' && !modifierHeld(event))) return
+      if (showTimer.current === null) showTimer.current = setTimeout(show, mode === 'modifier' ? PEEK_DELAY.key : PEEK_DELAY.hover)
+    },
+    leave() {
+      hovered.current = null
+      clear(showTimer)
+      if (hideTimer.current === null) {
+        hideTimer.current = setTimeout(() => {
+          hideTimer.current = null
+          setShown(null)
+        }, PEEK_HIDE_DELAY)
+      }
+    },
+    keep() {
+      clear(hideTimer)
+    },
+    hide() {
+      clear(showTimer)
+      clear(hideTimer)
+      setShown(null)
+    }
+  }
+}
+
+/**
+ * The whole of a formula in a box beside the list, where the list's narrow
+ * column cuts a long formula or statement short.
+ */
+function FormulaPeek(props: {
+  formula: Formula
+  anchor: HTMLElement
+  locale: string
+  notation: VectorNotation
+  packName: string
+  onEnter(): void
+  onLeave(): void
+}) {
+  const { formula, anchor, locale, notation } = props
+  const box = useRef<HTMLDivElement>(null)
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
+
+  // Beside the formula, on whichever side has room, and kept inside the window.
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    const item = anchor.getBoundingClientRect()
+    const { width, height } = element.getBoundingClientRect()
+    const margin = 8
+    const right = item.right + margin
+    const left = right + width <= window.innerWidth - margin ? right : Math.max(margin, item.left - margin - width)
+    const top = Math.max(margin, Math.min(item.top, window.innerHeight - margin - height))
+    setPlace({ left, top })
+  }, [anchor, formula])
+
+  const name = pick(formula.name, locale)
+  const other = pick(formula.name, locale.startsWith('zh') ? 'en' : 'zh')
+  return createPortal(
+    <div
+      ref={box}
+      className="formula-peek"
+      role="tooltip"
+      data-formula={formula.id}
+      style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}
+      onMouseEnter={props.onEnter}
+      onMouseLeave={props.onLeave}
+    >
+      <div className="formula-peek-name">{name}</div>
+      <div className="formula-meta">
+        {formula.kind && <span className="formula-kind">{t(`callout.${formula.kind}`)}</span>}
+        {other !== name && <span>{other}</span>}
+        <span>{props.packName}</span>
+      </div>
+      {formula.statement && (
+        <StatementText className="formula-statement" text={applyNotation(pick(formula.statement, locale), notation)} />
+      )}
+      {formula.forms.map((form, index) => (
+        <div key={index} className="formula-peek-form">
+          {form.label && <span className="formula-form-label">{pick(form.label, locale)}</span>}
+          <Tex latex={formText(form, notation)} display />
+        </div>
+      ))}
+      {formula.symbols.length > 0 && (
+        <table className="formula-symbols">
+          <tbody>
+            {formula.symbols.map((symbol) => (
+              <tr key={symbol.latex}>
+                <td>
+                  <Tex latex={formText({ latex: symbol.latex }, notation)} />
+                </td>
+                <td>
+                  {pick(symbol.meaning, locale)}
+                  {symbol.value !== undefined && <Value value={symbol.value} />}
+                </td>
+                <td className="formula-unit">{symbol.unit && symbol.unit !== '1' ? symbol.unit : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {formula.note && <p className="formula-note">{pick(formula.note, locale)}</p>}
+    </div>,
+    document.body
+  )
+}
 
 /** A constant's value, with a power of ten when it is very large or small. */
 function Value({ value }: { value: number }) {
