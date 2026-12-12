@@ -506,7 +506,7 @@ function colorSpans(text: string): { from: number; openTo: number; closeFrom: nu
   const spans: { from: number; openTo: number; closeFrom: number; to: number; color: string }[] = []
   const open: { from: number; openTo: number; color: string | null }[] = []
   // Tags written out in inline code or math are text, not color.
-  const masked = text.replace(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|\$[^$\n]+\$/g, (literal) => ' '.repeat(literal.length))
+  const masked = text.replace(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|\$(?:\\.|[^$\\\n])+\$/g, (literal) => ' '.repeat(literal.length))
   for (const match of masked.matchAll(SPAN_TAG)) {
     const at = match.index ?? 0
     if (match[0].startsWith('</')) {

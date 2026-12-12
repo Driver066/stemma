@@ -155,6 +155,11 @@ describe('giving text a color', () => {
     expect(color('⟦- # Heading #⟧', 'red')).toBe(`- # ${red}[Heading]</span> #`)
   })
 
+  it('leaves span tags in math with an escaped dollar alone', () => {
+    const math = 'Before $a+\\$<span style="color: red">x</span>$ after'
+    expect(color(`⟦${math}⟧`, 'none')).toBe(`[${math}]`)
+  })
+
   it('keeps nested list and quote marks outside the span', () => {
     expect(color('⟦- > quoted⟧', 'red')).toBe(`- > ${red}[quoted]</span>`)
     expect(color('⟦> - item\n- > quoted⟧', 'red')).toBe(`> - [${red}item</span>\n- > ${red}quoted</span>]`)
