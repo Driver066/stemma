@@ -212,6 +212,16 @@ describe('centered blocks in the editor', () => {
     )
   })
 
+  it('centers a heading apart from the list item paragraph above it', () => {
+    const state = center(editor('- first\n\n  [second\n# Heading]'))
+    expect(state.doc.toString()).toBe('- first\n\n  <div align="center">\n\n  second\n\n  </div>\n<div align="center">\n\n# Heading\n\n</div>')
+    expect(centerPairs(state)).toHaveLength(2)
+  })
+
+  it('centers a list with a nested item as one block', () => {
+    expect(center(editor('[- a\n  - b]')).doc.toString()).toBe('<div align="center">\n\n- a\n  - b\n\n</div>')
+  })
+
   it('keeps a lazy line of a quote in the quote', () => {
     expect(center(editor('> first\nsec[]ond')).doc.toString()).toBe('> <div align="center">\n>\n> first\nsecond\n>\n> </div>')
     expect(centerPairs(center(editor('> first\nsec[]ond')))).toHaveLength(1)

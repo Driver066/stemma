@@ -1,4 +1,4 @@
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, Extension, SelectionRange } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -38,7 +38,10 @@ const NOT_HERE = new Set([
 export function linkable(state: EditorState, range: SelectionRange): boolean {
   const text = state.sliceDoc(range.from, range.to)
   if (range.empty || text.includes('\n') || pastedAddress(text) !== null) return false
-  const tree = syntaxTree(state)
+  // The note has to be parsed through the selection to tell code and links
+  // there from text; if it can't be in a moment, the paste stays plain.
+  const tree = ensureSyntaxTree(state, range.to, 200) ?? syntaxTree(state)
+  if (tree.length < range.to) return false
   for (const pos of [range.from, range.to]) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, pos === range.from ? 1 : -1); node; node = node.parent) {
       if (NOT_HERE.has(node.name)) return false

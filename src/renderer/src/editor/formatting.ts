@@ -759,8 +759,8 @@ function lineEndMarks(text: string): number {
   return spaces + (backslashes % 2 === 1 ? 1 : 0)
 }
 
-/** List, quote and heading marks at the start of a line, which stay outside a span. */
-const LINE_MARKS = /^[ \t]*(?:>[ \t]?)*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+/** List, quote and heading marks at the start of a line, nested in any order, which stay outside a span. */
+const LINE_MARKS = /^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
 /** Blocks that centering takes in whole. */
 const WHOLE_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'BlockMath', 'HTMLBlock', 'Table', 'PercentCommentBlock'])
@@ -1063,6 +1063,16 @@ function toggleCenter(state: EditorState): TransactionSpec {
     }
     return null
   }
+  // The list item or quote that tags at the start of a line's text would
+  // be in (a list item's own marker is outside it), or the whole note.
+  const containerOf = (n: number): { from: number; to: number } => {
+    const line = doc.line(n)
+    const pos = line.from + (QUOTE_LEAD.exec(line.text)?.[0].length ?? 0)
+    for (let node: { name: string; from: number; to: number; parent: unknown } | null = parsedTree(state).resolveInner(pos, 1); node; node = node.parent as typeof node) {
+      if ((node.name === 'ListItem' || node.name === 'Blockquote') && node.from < pos) return node
+    }
+    return { from: 0, to: doc.length }
+  }
   for (let number = first.number; number <= last.number; number++) {
     const line = doc.line(number)
     const text = line.text
@@ -1096,8 +1106,15 @@ function toggleCenter(state: EditorState): TransactionSpec {
     // A list item that starts less indented than the run is out of the
     // item the run is in, blank line or not.
     const newItem = run && /^(?:[-*+]|\d+[.)])(?:[ \t]|$)/.test(text.slice(leadOf(number).length)) && leadOf(number).length < leadOf(run.first).length
+    // Nor may a line join that is out of the list item or quote the run's
+    // tags go in, as a heading after a list item's paragraph is.
+    const inside = (outer: { from: number; to: number }, inner: { from: number; to: number }): boolean => inner.from >= outer.from && inner.to <= outer.to
     const sameContainer =
-      run && !newItem && quoteDepth(doc.line(run.last).text) === quoteDepth(text) && (!afterBlank || leadOf(run.first) === leadOf(number))
+      run &&
+      !newItem &&
+      inside(containerOf(run.first), containerOf(number)) &&
+      quoteDepth(doc.line(run.last).text) === quoteDepth(text) &&
+      (!afterBlank || leadOf(run.first) === leadOf(number))
     if (run && !parted && sameContainer) run.last = number
     else runs.push({ first: number, last: number })
     parted = false
