@@ -309,12 +309,21 @@ export function hasUnsavedChanges(path: string): boolean {
   return owner(path)?.saver.isDirty ?? false
 }
 
-export function flushDocument(path: string): Promise<void> {
-  return owner(path)?.saver.flush() ?? Promise.resolve()
+export async function flushDocument(path: string): Promise<void> {
+  const document = owner(path)
+  if (!document) return
+  // A view taking over saving from a closing tab has its own saver only once that is done.
+  await document.settled?.()
+  await document.saver.flush()
 }
 
 async function flush(targets: OpenDocument[]): Promise<string[]> {
-  await Promise.all(targets.map((document) => document.saver.flush()))
+  await Promise.all(
+    targets.map(async (document) => {
+      await document.settled?.()
+      await document.saver.flush()
+    })
+  )
   return targets.filter((document) => document.saver.isDirty).map((document) => document.path)
 }
 
