@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, RefAttributes } from 'react'
 import type { DraftId } from '../../../shared/drafts'
 import type { MessageKey } from '../../../shared/i18n'
@@ -59,8 +60,8 @@ export interface DraftTab {
   id: DraftId
   /** The tab's name, shown as its tooltip and in the menu. */
   label: MessageKey
-  /** A 16×16 SVG path, drawn as a stroke like the left sidebar's icons. */
-  icon: string
+  /** Its icon, from the interface's icon library like the left sidebar's. */
+  Icon: LucideIcon
   draft: Draft
   /** The page: it may be lazy, and is mounted the first time the tab shows. */
   Page: ComponentType<DraftPageProps & RefAttributes<DraftPageHandle>>

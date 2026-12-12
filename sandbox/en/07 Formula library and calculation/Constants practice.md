@@ -1,4 +1,4 @@
-Open the Constants page of the sidebar (the ħ icon, or View > Constants).
+Open the Constants page of the sidebar (the atom icon, or View > Constants).
 
 ## The energy of a photon
 
