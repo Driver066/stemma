@@ -583,7 +583,14 @@ function outOfReachIn(written: string, complexMath = false): string | null {
   const text = complexMath ? withConjugates(expandMacros(written)) : expandMacros(written)
   for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, ...(complexMath ? [] : [LOG]), OPERATOR, MATRIX]) {
     const match = pattern.exec(text)
-    if (match) return match[0].trim()
+    if (!match) continue
+    // Primes with what they are of, as `y''`, not `''` alone.
+    if (pattern === DERIVATIVE && match[0].includes("'")) {
+      const of = /(?:\\[a-zA-Z]+|[a-zA-Z])(?:_\{[^{}]*\}|_[a-zA-Z0-9])?\s*$/.exec(text.slice(0, match.index))?.[0] ?? ''
+      const more = /^'*/.exec(text.slice(match.index + match[0].length))?.[0] ?? ''
+      return `${of}${match[0]}${more}`.replace(/\s+/g, '').replace(/\($/, '')
+    }
+    return match[0].trim()
   }
   const bracket = BRACKET.exec(text.replace(/\\sqrt\s*\[[^\]]*\]/g, ''))
   if (bracket) return bracket[0]
@@ -780,10 +787,47 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   return plus?.kind === 'holds' ? minus : plus
 }
 
+/**
+ * Derivatives written with primes of functions the section defines, as `V''(r_c)` after `V(r) = c r^4`: each as a
+ * function of its own, worked out from the definition, by the names they are read as. Null when there are none.
+ */
+function primedFunctions(texts: readonly string[], knowledge: Knowledge): Map<string, Fact> | null {
+  const noted = new Set<string>()
+  for (const text of texts) readSide(text, new Set(), (name) => noted.add(name))
+  const found = new Map<string, Fact>()
+  for (const name of noted) {
+    const primes = /^(.*?)((?:\s*')+)$/.exec(name)
+    if (!primes) continue
+    const base = primes[1].trim()
+    const order = (primes[2].match(/'/g) ?? []).length
+    const fact = knowledge.facts.get(base)
+    // One that cannot be read so, as y' of `y'(0) = 1` with y not given, leaves them all as they were.
+    if (order > 3 || fact?.param === undefined || !knownFunction(base, knowledge)) return null
+    const by: Expr = { kind: 'symbol', name: fact.param }
+    try {
+      const expr = resolveDerivatives({ kind: 'derivative', of: fact.expr, by, order, partial: true }, derivativeContext(knowledge, [fact.expr], ''))
+      found.set(name, { ...fact, expr })
+    } catch (error) {
+      if (!(error instanceof UnknownDerivative)) throw error
+      return null
+    }
+  }
+  return found.size > 0 ? found : null
+}
+
+/** `text` without the primes before brackets, as of `V''(r_c)`, once primedFunctions has read them all. */
+function unprimed(text: string): string {
+  return text.replace(/'+(?=\s*\()/g, '')
+}
+
 /** Checks one step without a sign before both sides: whether `left` and `right` are equal. */
 function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
   const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
-  const reach = outOfReachIn(left.text, complexMath) ?? outOfReachIn(right.text, complexMath)
+  // `V''(r_c)` of a function the section defines is its derivative there: read so, the primes before its brackets are no bar.
+  const primedFacts = DERIVATIVE.test(`${left.text} ${right.text}`) ? primedFunctions([left.text, right.text], knowledge) : null
+  if (primedFacts) knowledge = { ...knowledge, facts: new Map([...knowledge.facts, ...primedFacts]) }
+  const reachable = (text: string): string => (primedFacts ? unprimed(text) : text)
+  const reach = outOfReachIn(reachable(left.text), complexMath) ?? outOfReachIn(reachable(right.text), complexMath)
   if (reach !== null) return skip('command', reach)
   // A symbol on its own that nothing gives a value to names what is on the other side, as `K_{max}`.
   // Such a step could only hold by chance.
@@ -835,7 +879,8 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
     const after = freeSymbols(knowledge, standRight)
     if (swapsSymbols(knowledge, before, after)) return skip('symbols')
     // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
-    const primed = (name: string): boolean => name.endsWith("'") && knowledge.facts.has(name.replace(/[\s']+$/, ''))
+    // Not one worked out above, as `V''(r_c)`.
+    const primed = (name: string): boolean => name.endsWith("'") && !primedFacts?.has(name) && knowledge.facts.has(name.replace(/[\s']+$/, ''))
     if ([...symbolsIn(plainLeft), ...symbolsIn(plainRight)].some(primed)) return null
     // `\approx` between expressions is an approximation that holds when something is small:
     // only an approximate number is checked.
@@ -1689,7 +1734,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         }
         // A side that cannot be read with numbers, as `v^{\mathsf T} v = 1 + 1 = 0`, may change what the rest means.
         const complexMath = isComplexMath(statement.sides.map((side) => side.text).join(' '), knowledge, item.latex)
-        const reach = pairs.length === 0 ? null : statement.sides.map((side) => outOfReachIn(side.text, complexMath)).find((found) => found !== null)
+        const texts = statement.sides.map((side) => side.text)
+        const primed = pairs.length > 0 && DERIVATIVE.test(texts.join(' ')) ? primedFunctions(texts, knowledge) : null
+        const reach = pairs.length === 0 ? null : texts.map((text) => outOfReachIn(primed ? unprimed(text) : text, complexMath)).find((found) => found !== null)
         if (reach) {
           skipped?.push({ from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to, reason: 'command', detail: reach })
           pairs.length = 0

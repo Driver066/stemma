@@ -98,6 +98,8 @@ export class ParseError extends Error {
 /** A unit as written in LaTeX, `kg\cdot m/s^{2}` or `N\,m`, in the plain form `parseUnit` reads, `kg*m/s^2`. */
 export function unitText(latex: string): string {
   return latex
+    // `\mathrm{\frac{J}{m^4}}`: a fraction is a quotient.
+    .replace(/\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, '($1)/($2)')
     .replace(/\\(?:,|;|:|!|\s|quad)/g, ' ')
     .replace(/\\cdot|\\times|·/g, '*')
     .replace(/\\Omega|Ω/g, 'Ohm')

@@ -127,6 +127,16 @@ describe('steps that work out a physics problem', () => {
     const started = performance.now()
     marks(display('\\sin x = 0.5 \\implies \\cos(2x) = 0.5'))
     expect(performance.now() - started).toBeLessThan(500)
+    // Derivatives with primes of a function the section defines, at a value: worked out from it.
+    const quartic = ['> [!given]', '> $V(r) = cr^4$, $c = 1.00 \\, \\mathrm{J / m^4}$', '> $r_{c} = 2\\,\\mathrm{m}$', '']
+    const taylor = (k: string): string[] => [
+      ...quartic,
+      ...display(`V(r) \\approx V(r_{c}) + \\frac{1}{2} V''(r_{c}) \\cdot r^2 = 16 \\,\\mathrm{J} + \\frac{1}{2} \\cdot ${k} \\,\\mathrm{\\frac{J}{m^4}}\\cdot 4 \\,\\mathrm{m^2} \\cdot r^2`)
+    ]
+    expect(marks(taylor('12'))).toEqual([])
+    expect(marks(taylor('10'))).toHaveLength(1)
+    expect(marks([...quartic, ...display("y = V'(r_{c}) = 32\\,\\mathrm{J/m}")])).toEqual([])
+    expect(marks([...quartic, ...display("y = V'(r_{c}) = 30\\,\\mathrm{J/m}")])).toEqual(['unequal: 30\\,\\mathrm{J/m}'])
     // Moved across `<`, a sign would turn it: not read.
     expect(marks(display('x^2 < 1 \\implies \\pm x < 1'))).toEqual([])
     expect(marks(display('x^2 < 1 \\implies x < \\pm 1'))).toEqual([])
