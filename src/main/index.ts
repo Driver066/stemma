@@ -8,6 +8,8 @@ import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, RecentFolder, WorkspaceInfo } from '../shared/api'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator } from '../shared/shortcuts'
+import { menuEntries } from './menuEntries'
+import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
@@ -1018,6 +1020,20 @@ function registerIpc(): void {
     const menu = state ? currentLanguageMenu(state) : null
     if (state && menu) Menu.buildFromTemplate(menuTemplate(menu.items, state)).popup({ window: state.window })
   })
+  ipcMain.handle(IPC.menuEntries, (event) => {
+    const menu = Menu.getApplicationMenu()
+    if (!menu) return []
+    const { entries, items } = menuEntries(menu.items, process.platform)
+    paletteItems.set(event.sender.id, items)
+    return entries
+  })
+  ipcMain.on(IPC.menuRun, (event, id: unknown) => {
+    const item = paletteItems.get(event.sender.id)?.get(asString(id)) as Electron.MenuItem | undefined
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!item || !window) return
+    // As a click on it would: an item with a role carries it out on this window.
+    item.click({ triggeredByAccelerator: false }, window, event.sender)
+  })
   ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
     if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
     const absolute = await localized(() => resolveInside(requireWorkspace(event.sender), asString(file)))
@@ -1204,6 +1220,9 @@ function lookForPythons(root: string | null): void {
     refreshMenu()
   })
 }
+
+/** The menu items the command palette of each page listed last, by the page's id and the item's place. */
+const paletteItems = new Map<number, Map<string, MenuItemLike>>()
 
 let menuRefresh: NodeJS.Immediate | null = null
 
@@ -1452,6 +1471,12 @@ function buildMenu(): Menu {
     {
       label: t('menu.view'),
       submenu: [
+        {
+          label: t('menu.commandPalette'),
+          accelerator: keys('command-palette'),
+          click: () => sendMenuCommand('command-palette')
+        },
+        { type: 'separator' },
         {
           label: t('nav.back'),
           accelerator: keys('navigate-back'),
@@ -1767,6 +1792,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     state.stopWatching?.()
     state.stopWatching = null
     windows.delete(page)
+    paletteItems.delete(page)
     if (lastFocused === state) lastFocused = null
     const left = state.root
     // The last window's folder stays kept, to show again when the app is opened.

@@ -31,6 +31,16 @@ Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), an
 
 Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
 
+## The command palette
+
+When you cannot remember which menu has a command or what its keys are, press Cmd/Ctrl+Shift+P (or View > Command Palette…) and type its name.
+
+- What it finds: every command of the menu bar that can be chosen now (also the Python, C++, Markdown or LaTeX menu of the file in front, the recent folders, every sidebar tab and draft), the pages of the settings, and every section of this manual.
+- How it searches: best first, a name equal to what you typed, then one that starts with it, one with a word that starts with it, and one that contains it. You can type just the first letters of the words (`wkout` finds Work Out Result). With the interface in Chinese, names also match the first letters of their pinyin, or the whole syllables. With words separated by spaces, each has to match, either the name or the menus above it: `symbolic simp` finds Edit > Symbolic Math > Simplify.
+- Each row shows the menus it is under and, if it has some, its keys, so you pick them up as you go.
+- Arrow keys choose, Return runs, Esc closes. With nothing typed, the commands you used last come first.
+- Among equally good matches, commands come before settings pages, and those before manual sections.
+
 ## Arranging the sidebar tabs
 
 Each icon at the top of a sidebar is a tab. View lists every tab with keys of its own (Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems are Ctrl+Cmd+1–9, on Windows and Linux Ctrl+Shift+1–9): wherever the tab is, its keys show that sidebar with the tab in front.
