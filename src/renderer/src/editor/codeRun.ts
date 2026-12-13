@@ -32,20 +32,27 @@ export interface CodeBlock {
 
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
 export function stripper(prefix: string): (line: string) => string {
-  const quotes = (prefix.match(/>/g) ?? []).length
-  // The lines of a block in a list item are indented to the item's text,
-  // which starts after the marker: as wide as all of the prefix after the quotes.
-  const indent = prefix.replace(/^(?:[ \t]*>[ \t]?)*/, '').length
+  // The containers of the fence, outermost first: a quote mark, or a list
+  // marker (or indentation) whose lines go on indented as wide as it is, as
+  // in `> - ` and `- > ` alike.
+  const parts: (number | 'quote')[] = []
+  for (const part of prefix.match(/[ \t]*>[ \t]?|[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))?[ \t]*/g) ?? []) {
+    if (part === '') continue
+    parts.push(part.includes('>') ? 'quote' : part.length)
+  }
   return (line) => {
     let text = line
-    for (let count = 0; count < quotes; count++) {
-      const quote = /^[ \t]*>[ \t]?/.exec(text)
-      if (!quote) break
-      text = text.slice(quote[0].length)
+    for (const part of parts) {
+      if (part === 'quote') {
+        const quote = /^[ \t]*>[ \t]?/.exec(text)
+        if (quote) text = text.slice(quote[0].length)
+        continue
+      }
+      let removed = 0
+      while (removed < part && (text[removed] === ' ' || text[removed] === '\t')) removed++
+      text = text.slice(removed)
     }
-    let removed = 0
-    while (removed < indent && (text[removed] === ' ' || text[removed] === '\t')) removed++
-    return text.slice(removed)
+    return text
   }
 }
 

@@ -210,6 +210,9 @@ describe('code blocks of a note', () => {
     expect(codeBlocksIn(marked)[0].code).toBe('if x:\n    y()\n')
     const quotedList = state('> 1. ```py\n>    print(1)\n>    ```\n')
     expect(codeBlocksIn(quotedList)[0].code).toBe('print(1)\n')
+    // A quote inside a list item: the code keeps its own indentation.
+    const listedQuote = state('- > ```py\n  > def f():\n  >     return 1\n  > ```\n')
+    expect(codeBlocksIn(listedQuote)[0].code).toBe('def f():\n    return 1\n')
   })
 
   it('finds the block at the cursor or by its first line of code', () => {
