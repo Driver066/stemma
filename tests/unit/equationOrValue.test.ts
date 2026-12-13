@@ -211,5 +211,18 @@ describe('what review found', () => {
   it('defines with \\coloneqq for symbolic math', () => {
     expect(symbolDefinitions(['E = 1', 'E \\coloneqq V_0 x^2']).has('E')).toBe(true)
   })
+
+  it('checks with the values given before it, not after', () => {
+    const { checks } = problemContext([item('x = 1'), item('x \\overset{?}{=} 1'), item('x = 2'), item('E = 1, \\quad E > 0')])
+    expect(checks.map((entry) => [entry.verdict, entry.values])).toEqual([
+      ['holds', '1 = 1'],
+      ['holds', '1 > 0']
+    ])
+  })
+
+  it('allows no more rounding for a function than its result needs', () => {
+    const { checks } = problemContext([item('\\ln(10^{12}) \\overset{?}{=} 0'), item('\\sin(10^{12}) \\overset{?}{=} 1')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['fails', 'fails'])
+  })
 })
 

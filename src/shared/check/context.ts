@@ -190,7 +190,8 @@ function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
       return below === 0 ? own() : magnitude(expr.left, values) / below
     }
     case 'call':
-      return Math.max(own(), magnitude(expr.argument, values))
+      // The rounding of the argument, as π of `\\sin \\pi`, but no more than of numbers about 1: `\\ln(10^{12})` is 27.6.
+      return Math.max(own(), Math.min(magnitude(expr.argument, values), 1))
     default:
       return own()
   }
@@ -346,9 +347,10 @@ export function problemContext(items: readonly MathItem[], options: { significan
   const results: ResultEntry[] = []
   const equationAt = new Set((known.equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
   /** A side's value and unit, with the functions the note defines put in, as V(x_0); null when it has no value. */
-  const valueOf = (text: string): { value: number; dimension: Dimension | null; scale: number } | null => {
-    const side = readSide(inlineFunctions(text, functionsUsed))
+  const valueOf = (text: string, at: Before): { value: number; dimension: Dimension | null; scale: number } | null => {
+    const side = readSide(inlineFunctions(text, at.functions))
     if (!side) return null
+    const known = at.known
     try {
       const value = evaluate(side, known.values)
       if (typeof value !== 'number' || !Number.isFinite(value)) return null
@@ -365,12 +367,21 @@ export function problemContext(items: readonly MathItem[], options: { significan
       return null
     }
   }
-  /** Whether a relation of values holds, as `V(x_0) \le E`: see CheckEntry. */
-  const check = (statement: Statement, read: string, latex: string, from: number, offset: number, given: boolean, whole: string): CheckEntry => {
+  /** What is given before a statement, in the math before it and in its own math before it: what a check there takes. */
+  type Before = { known: ReturnType<typeof quantitiesIn>; functions: ReturnType<typeof definedFunctions> }
+  const beforeStatement = (index: number, read: string, statement: Statement): Before => {
+    const earlier = texts.slice(0, index)
+    const own = read.slice(0, statement.sides[0].from).trim()
+    if (own !== '') earlier.push(own)
+    return { known: quantitiesIn(earlier), functions: definedFunctions(earlier) }
+  }
+  /** Whether a relation of values holds, as `V(x_0) \le E`, with what is given before it: see CheckEntry. */
+  const check = (statement: Statement, read: string, index: number, latex: string, from: number, offset: number, given: boolean, whole: string): CheckEntry => {
+    const at = beforeStatement(index, read, statement)
     /** The relation as written, as `\\ne` of `\\overset{?}{\\ne}`. */
     const relationText = (at: number): string => read.slice(statement.relationRanges[at].from, statement.relationRanges[at].to)
     const entry: CheckEntry = { kind: 'check', latex, verdict: 'unknown', from, offset, given, whole }
-    const sides = statement.sides.map((side) => valueOf(side.text))
+    const sides = statement.sides.map((side) => valueOf(side.text, at))
     if (sides.some((side) => side === null)) return entry
     const numbers = sides as { value: number; dimension: Dimension | null; scale: number }[]
     // Of one unit: a side with a unit is not compared with one whose unit is not known (a symbol given a plain
@@ -424,7 +435,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
           const symbol = readSide(statement.sides[0].text)
           if (symbol?.kind === 'symbol') occurrences.set(symbol.name, (occurrences.get(symbol.name) ?? 0) + 1)
         }
-        checks.push(check(statement, read, written(range), from, place(range.from), given, latex))
+        checks.push(check(statement, read, index, written(range), from, place(range.from), given, latex))
         continue
       }
       if (GIVING.has(relations[0])) {
@@ -483,7 +494,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
       // About symbols: `2 < 3` says nothing of the problem.
       if (!statement.sides.some((side) => symbolsIn(readSide(side.text) ?? { kind: 'number', value: 0 }).length > 0)) continue
       // Of values all given already, as `V(x_0) \le E`: a check of the working, not a condition on the problem.
-      const seen = check(statement, read, written(range), from, place(range.from), given, latex)
+      const seen = check(statement, read, index, written(range), from, place(range.from), given, latex)
       if (seen.verdict !== 'unknown' || seen.values !== undefined) {
         checks.push(seen)
         continue
