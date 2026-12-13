@@ -1680,6 +1680,10 @@ const en = {
   'settings.drawingLightInDark': 'Light drawing boards in the dark look',
   'settings.drawingLightInDark.hint':
     'While the app is dark, drawing boards still open light, on white paper. The sun and moon button at the top right of a board switches it for that board. Drawings shown in notes follow the app\'s look either way.',
+  'settings.structureLightInDark': 'Light structure editor in the dark look',
+  'settings.structureLightInDark.hint':
+    'While the app is dark, the structure editor (Ketcher) still opens light, on white. The half-filled circle in its top toolbar switches one editor by itself. Structures shown in notes follow the app\'s look either way.',
+  'structure.lookButton': 'Light or dark canvas',
   'settings.group.tabs': 'Tabs',
   'settings.tabWidth': 'Tab width',
   'settings.tabWidth.hint': 'With many files open, tabs can get narrower and shorten long names, rather than run off the tab strip.',
@@ -3355,6 +3359,10 @@ const zhCN: Record<MessageKey, string> = {
   'settings.drawingLightInDark': '深色主题下画板用浅色',
   'settings.drawingLightInDark.hint':
     '应用是深色时，画板仍然以白底的浅色打开。画板右上角的太阳/月亮按钮可以单独切换这块画板。笔记里嵌入的画跟随应用的主题，不受影响。',
+  'settings.structureLightInDark': '深色主题下结构式编辑器用浅色',
+  'settings.structureLightInDark.hint':
+    '应用是深色时，结构式编辑器（Ketcher）仍然以白底的浅色打开。它顶部工具栏里半黑半白的圆形按钮可以单独切换这一个编辑器。笔记里显示的结构式跟随应用的主题，不受影响。',
+  'structure.lookButton': '切换浅色/深色画布',
   'settings.group.tabs': '标签页',
   'settings.tabWidth': '标签页宽度',
   'settings.tabWidth.hint': '打开的文件多时，标签页可以变窄、长文件名用省略号缩短，而不是排到标签栏外面。',

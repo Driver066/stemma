@@ -54,6 +54,10 @@ Structure files open in the structure editor, Ketcher: `.ket` (Ketcher's own), `
 - The arrow button of the left toolbar opens all the arrows: equilibrium, retrosynthesis and free curved ones. For mechanism arrows that stay on their atoms, see below. Radicals, isotopes and charges are in the properties of an atom: double-click it.
 - Undo, redo and zoom are in the top toolbar. Its structure tools hold Layout, Clean Up, Aromatize and Calculate CIP, which marks stereocenters R or S. The cube shows the structure in 3D.
 
+### Dark and light
+
+While the app is dark, the structure editor is dark too: its white turns near black, bonds and carbon turn light, and each element keeps its colour, made light enough to read on the dark canvas (light elements such as chlorine, sulfur and fluorine do not go dark). The half-filled circle next to the cube in the top toolbar switches this one editor between light and dark, in the scratchpad's structure page as well; a change of the theme or of the setting puts every editor back as the setting says. To keep a white canvas in the dark theme, turn on "Light structure editor in the dark look" under Settings > Appearance. Structures drawn in notes and exported PDFs are not affected.
+
 ### Lone pairs, charges and curved arrows
 
 What Ketcher does not draw is on the strip at the bottom right of the editor:
