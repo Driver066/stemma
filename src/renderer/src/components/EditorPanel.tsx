@@ -214,6 +214,9 @@ setCellExtensions((marks, main, start) => {
     pasteLink,
     cellTheme(marks)
   ]
+}, () => {
+  const settings = getSettings()
+  return `${settings.mathSnippets} ${settings.codeCompletion}`
 })
 
 export { baseExtensions as editorBaseExtensions }

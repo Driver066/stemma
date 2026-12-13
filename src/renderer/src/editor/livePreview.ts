@@ -249,7 +249,8 @@ class TableDom {
   update(widget: TableWidget): void {
     // Formatting marks shown or hidden anew: a cell editor made for that, in the same cell.
     if (this.host && widget.marks !== this.widget.marks) {
-      const focused = this.host.editor?.hasFocus ?? false
+      const editor = this.host.editor
+      const focused = (editor?.hasFocus || editor?.dom.contains(document.activeElement)) ?? false
       this.host.destroy()
       this.host = this.makeHost(widget.marks)
       this.host.wantsFocus = focused

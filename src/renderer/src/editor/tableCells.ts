@@ -111,15 +111,22 @@ function inOpenMath(text: string, pos: number): boolean {
  */
 type CellExtensions = (marks: boolean, main: EditorView, start: () => number) => Extension
 let cellExtensions: CellExtensions = () => []
+/** What the extensions depend on, as the settings that choose them: when it changes, they are made anew. */
+let cellExtensionsKey: () => string = () => ''
 
-/** Makes the cell editor of `main`, if a cell is being edited, anew: after the settings change. */
+/**
+ * Makes the cell editor of `main`, if a cell is being edited, anew, when
+ * what its extensions depend on has changed since it was made.
+ */
 export function refreshCells(main: EditorView): void {
-  hosts.get(main)?.refresh()
+  const host = hosts.get(main)
+  if (host?.editor && host.key !== cellExtensionsKey()) host.refresh()
 }
 
 /** Sets the cell editor's extensions; EditorPanel does, as for the editor of a link preview. */
-export function setCellExtensions(extensions: CellExtensions): void {
+export function setCellExtensions(extensions: CellExtensions, key: () => string): void {
   cellExtensions = extensions
+  cellExtensionsKey = key
 }
 
 /** Where to put the cursor in the next cell editor of a note: the point of the press that opened it. */
@@ -137,6 +144,8 @@ export class CellHost {
   editor: EditorView | null = null
   place: CellPlace | null = null
   element: HTMLElement | null = null
+  /** What the cell editor's extensions depended on when it was made (cellExtensionsKey). */
+  key = ''
   /** Whether the cell editor had the focus before the table was drawn anew. */
   wantsFocus = false
 
@@ -167,6 +176,7 @@ export class CellHost {
 
   open(element: HTMLElement, place: CellPlace, focus: boolean): void {
     this.close(true, false)
+    this.key = cellExtensionsKey()
     const text = this.main.state.doc.sliceString(place.from, place.to)
     this.place = place
     this.element = element
@@ -223,7 +233,8 @@ export class CellHost {
 
   /** The table was drawn anew: the editor's cell is gone, and `syncCells` opens it in the new one. */
   detach(): void {
-    this.wantsFocus = this.editor?.hasFocus ?? false
+    // The DOM's focus, since `hasFocus` also asks whether the window has it.
+    this.wantsFocus = (this.editor?.hasFocus || this.editor?.dom.contains(document.activeElement)) ?? false
     this.editor?.destroy()
     this.editor = null
     this.element = null
