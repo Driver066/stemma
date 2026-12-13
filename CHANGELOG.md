@@ -2,7 +2,74 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0 and 0.9.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1 and 0.10.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.10.0: Command palette, spelling and grammar, Jupyter menu, replace in files, saving by hand
+
+### Saving by hand (a change from earlier versions)
+
+- **Save automatically is now a setting, and it starts off,** also after updating from an earlier version. Edits wait for **Save** (⌘S or Ctrl+S); the tab shows a dot and the status bar says *Unsaved changes*. **File > Save All** is new. To go back to saving as you type, turn on **Settings > General > Saving > Save automatically**; turning it on saves what is pending.
+- **Questions on closing:** closing a tab with unsaved edits asks *Save / Don't Save / Cancel* (the close button, the middle button, and the tab menu's Close, Close Others, Close to the Right and Close All, asked once for all of them). There is no question when another view of the same file stays open: the edits stay there, unsaved. Closing the window, quitting, opening another folder or the sandbox ask once for every unsaved file, and Cancel keeps the window open and stops a quit.
+- A link that would replace the tab in front opens a new tab instead when the file in front has unsaved edits, so nothing is saved without asking.
+- Drawings, structures, PDF marks and edits made in link previews still save themselves whatever the setting. Running code, building LaTeX and exporting a PDF still save the files they use first.
+- **File History by kind of file:** in the same group, **Keep history of** has checkboxes for notes (the only one on at first), LaTeX, code, notebooks, drawings (`.excalidraw.md` too), structures (`.ket .mol .rxn .sdf .cdxml`) and other text files. The File History switch moved here from Settings > Editor. Restoring a snapshot into an open notebook now really replaces its content.
+
+### Command palette
+
+- **⇧⌘P or Ctrl+Shift+P** (**View > Command Palette…**) finds, by name, every menu-bar command that can be chosen now (including the Python, C++, Markdown, LaTeX or Jupyter menu of the file in front, recent folders, sidebar tabs and drafts), every page of the settings, and every chapter and section of the manual.
+- **Pinyin and initials:** Chinese names match by pinyin initials or whole syllables (`scjg` or `suanchu` finds 算出结果; characters with two readings match both, so `cz` and `zz` find 重做). English names match letters in order from the starts of words (`wkout` finds Work Out Result). Words split by spaces can also match the menus a command is in (`symbolic simp`).
+- Each row shows its menus and its keys. Commands come before settings and manual sections; recently used commands get a small boost and are listed first when nothing is typed. The chosen command runs where the cursor was, so editor commands such as Work Out Result act on the note.
+
+### English spelling and grammar check
+
+- **Offline, with Harper:** English spelling and grammar are checked on the computer; nothing is sent anywhere. It checks Markdown notes (paragraphs, headings, table cells), Python and C++ comments and docstrings, and notebook Markdown cells and code-cell comments.
+- **Left alone:** formulas, inline and fenced code, link targets, URLs, emails, front matter, HTML, tags, and words that look like code (`snake_case`, camelCase, paths, `\commands`); in a code file, names used in its code are not flagged in its comments. **Chinese is never checked or marked**, and a formula or link inside a sentence doesn't cause a false "missing word". About 470 STEM and tool words the checker didn't know (eigenspace, enthalpy, nullptr, Ketcher…) are added.
+- **Marks:** a red wavy line for spelling, blue for grammar, dotted for style hints. The card offers up to 3 suggestions and **Add to dictionary** (spelling) or **Turn off this kind** (grammar); the context menu lists up to 6 suggestions.
+- **Problems panel:** the findings appear as **Spelling** and **Grammar**, which can be hidden; notebook findings name their cell, and a click shows that cell.
+- **Settings > Editor > English spelling and grammar:** switches for spelling, grammar and code comments, the English spelling standard (American, British, Canadian, Australian, Indian), your dictionary, and the grammar hints you turned off, each with **Turn back on**. Noisy rules are off at first.
+- Fixed: in code files, the Python code check's marks and other marks no longer replace each other.
+
+### Jupyter menu
+
+- **A Jupyter menu** in the menu bar whenever a notebook is in front (the status bar's *Jupyter Notebook* label opens the same menu, handy on Windows and Linux).
+- **Run:** Run Cell (F5), Run and Select Next (⇧↩), Run and Insert Below (⌥↩), Run All, and the new **Run All Above**, **Run Up to This Cell** and **Run This Cell and Below**.
+- **Kernel:** Interrupt (Shift+F5), Restart Kernel, the new **Restart Kernel and Clear Outputs** and **Restart Kernel and Run All**, and Choose Kernel….
+- **Cell:** insert code or Markdown above or below, change to code, Markdown or raw, **Split Cell at Cursor** (Ctrl+Shift+-, as in Jupyter), **Merge with Cell Below / Above** (Shift+M in command mode), move, delete, undo delete; clear this cell's output or all outputs.
+- **Export as Python Script (.py):** writes a `# %%` script beside the notebook, with Markdown as comments and IPython-only lines commented out; it won't overwrite a file of the same name that it didn't write.
+- **Fixed:** after a kernel restart, cells run right away could lose their output.
+
+### Outline for notebooks and PDFs, and a PDF bookmark editor
+
+- **Notebooks:** the outline lists the headings of Markdown cells, and each code cell one level under the heading above it, named by its first line and run count (`[4] g = 9.8`). A click selects the cell and scrolls to it; the selected cell's entry is highlighted. A button in the outline's title hides or shows code cells (remembered). New headings show up as you type.
+- **PDFs:** a PDF's bookmarks are listed by depth with their page numbers; bold and italic bookmarks keep their style, and bookmarks the PDF keeps closed start folded. A click goes there, and the bookmark of the page you are reading is highlighted and follows scrolling. Pinning the outline works for notebooks and PDFs too.
+- **Editing bookmarks:** the pencil in the outline's title (or **Edit bookmarks** on a bookmark's menu) turns a PDF's outline into an editor, also for a PDF with no bookmarks yet. **Add a bookmark here** adds one after the selected one, leading to the place you are reading, with its title ready to type. Rename with a double-click, Enter or F2; Tab and Shift+Tab change the level; Alt+↑/↓ move it among its neighbours; type a page number or use **Lead to the Current Place**; Delete removes it (with what is under it); ⌘Z undoes. **Save to PDF** writes it all into the file, keeping your marks and everything about the bookmarks you didn't change; **Cancel** leaves the file as it was. Encrypted PDFs are not changed.
+
+### Replace in files, formatting, heading path, spaces between Chinese and English
+
+- **Replace in files** (⇧⌘H or Ctrl+Shift+H, **File > Replace in Files…**): the search box that searches the text of files gets a **Replace with** field and **Aa / ab / .\*** switches (match case, whole word, regular expression), which also work for plain searching. Every match is listed by file with a preview (red goes, green comes); replace or leave out each match or each file, or **Replace All**. Regular expressions can use `$1`, `$<name>`, `$&` and `$$`. Open files are changed in their editor, so ⌘Z there undoes it, and **Undo** in the box puts every file of the last replacement back. Notebooks are searched but not replaced in. The box remembers what you typed while the app runs.
+- **Format code:** ⇧⌥F or Shift+Alt+F, or **Edit > Format Code**, formats a Python or C++ file, or in a note the Python, C or C++ code block at the cursor (inside quotes and lists too). New settings: **Python formatter** (automatic, ruff or black) and **Format code when pressing Save**.
+- **Heading path:** once a note or `.tex` file is scrolled, a strip at the top of the editor shows the headings the top line is under, with math typeset; a click goes there. Setting **Show the heading path while scrolling** (on).
+- **Add Spaces Between Chinese and English** (**Edit** menu, the Markdown menu, and the context menu of a selection that needs it), for the selection or the whole note. It leaves front matter, code, math, comments, HTML, links, URLs, tags and footnote references alone, keeps `100%`, `C++` and `C#` whole, and one Undo takes it all back. Setting **Space Chinese and English when pressing Save** (off).
+- "When pressing Save" means pressing ⌘S or Ctrl+S, never the saving that follows typing.
+
+### Format bar buttons of your choice
+
+- **Settings > Editor**, under the format bar: one layout for notes and one for LaTeX files. Drag rows or use their arrows to reorder; × removes a button; **Add a button…** offers the bar's own buttons and every aid inside its lists (α from Greek Letters, Heading 2, Red, ≤, LaTeX Figure…) as a button of its own; there are divider lines and **Restore the default buttons**.
+- **Right-click on the bar:** remove that button, or **Customize the Format Bar…**, which opens the settings there. A bar you never changed still gets new default buttons in later versions.
+
+### Structure editor in the dark look
+
+- **Ketcher is dark in the dark look,** with its dialogs and context menu; element colors (Cl, S, F…) are adjusted so they read as usual on the dark canvas.
+- **Light or dark button** in each structure editor's toolbar (in structure tabs and the scratchpad's structure page), as on drawing boards; it goes back to the setting when the look changes. New setting **Appearance > Light structure editor in the dark look**.
+
+### Environment check
+
+- **Settings > General > Environment** (also **Help > Check Environment…**) looks for what Stemma's features need: Python, Jupyter (ipykernel and jupyter_client), SymPy, Matplotlib with NumPy, the C and C++ compilers, LaTeX as the settings choose it, and clangd. Each row says what it is for and what was found.
+- **How to install** gives steps for macOS (Homebrew, MacTeX), Windows (winget, MSYS2, MiKTeX) or Linux (apt), with copy buttons; package commands name the Python the settings use, and use a virtual environment where the system refuses `pip install`.
+
+### Also
+
+- The manual and the sandbox (both languages) describe all of the above, with new practice: sandbox folder 23 (command palette and format bar), a Jupyter menu practice notebook, bookmarks in the sample PDFs, replace practice, messy code to format, and spelling samples. The English manual and sandbox now use American spelling throughout.
 
 ## 0.9.1: Problems, variables and a better links panel
 
