@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, RecentFolder, UnsavedChoice, WorkspaceInfo } from '../shared/api'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
-import { accelerator } from '../shared/shortcuts'
+import { accelerator, shortcutOfAccelerator } from '../shared/shortcuts'
 import { menuEntries } from './menuEntries'
 import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
@@ -68,7 +68,7 @@ import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
 import { historyKindOf } from '../shared/historyKinds'
 import { checkEnvironment } from './environmentCheck'
-import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
+import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, LEARNING_PATH, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { DraftStore, saveDraftAs } from './drafts'
 import { DRAFT_IDS, DRAFT_LABELS, draftDigit } from '../shared/drafts'
@@ -553,7 +553,7 @@ function registerIpc(): void {
 
   // The sandbox is never remembered as the last workspace, so that leaving
   // it, or the next start, returns to the folder that was open before.
-  ipcMain.handle(IPC.workspaceSandbox, async (event) => {
+  ipcMain.handle(IPC.workspaceSandbox, async (event, start?: unknown) => {
     const state = stateOf(event.sender)
     if (!state) throw new Error('No window')
     const language = sandboxLanguage(locale)
@@ -562,7 +562,7 @@ function registerIpc(): void {
     // Set first, so that the windows kept for the next start show it in place of the sandbox.
     state.beforeSandbox = before
     setWorkspace(state, root)
-    return { ...workspaceInfo(root), startFile: START_NOTE[language] }
+    return { ...workspaceInfo(root), startFile: (start === 'learning-path' ? LEARNING_PATH : START_NOTE)[language] }
   })
 
   ipcMain.handle(IPC.workspaceLeaveSandbox, async (event) => {
@@ -1768,11 +1768,38 @@ function buildMenu(): Menu {
         {
           label: t('menu.checkEnvironment'),
           click: () => sendMenuCommand('check-environment')
+        },
+        { type: 'separator' },
+        {
+          label: t('menu.resetExercises'),
+          click: () => void resetExercises()
         }
       ]
     }
   ]
-  return Menu.buildFromTemplate(template)
+  return Menu.buildFromTemplate(tellShortcuts(template))
+}
+
+/**
+ * Lets each item of the menu bar tell the window in front when it was
+ * chosen by its key, so that the exercises can count the shortcut.
+ */
+function tellShortcuts(items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  for (const item of items) {
+    if (Array.isArray(item.submenu)) tellShortcuts(item.submenu)
+    const { click } = item
+    if (!click) continue
+    item.click = (menuItem, window, event) => {
+      // Tests and other code click items without an event.
+      if (event?.triggeredByAccelerator && menuItem?.accelerator) {
+        const id = shortcutOfAccelerator(menuItem.accelerator, process.platform)
+        const state = frontWindow()
+        if (id && state) sendTo(state, IPC.menuShortcut, id)
+      }
+      click(menuItem, window, event)
+    }
+  }
+  return items
 }
 
 // ---------------------------------------------------------------------------
@@ -1793,6 +1820,21 @@ function applyTheme(): void {
 
 function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#1c1b1a' : '#f6f5f2'
+}
+
+/** Asks, then has the window in front forget which exercises were done. */
+async function resetExercises(): Promise<void> {
+  const state = frontWindow()
+  if (!state) return
+  const { response } = await dialog.showMessageBox(state.window, {
+    type: 'question',
+    buttons: [t('exercise.reset'), t('dialog.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('exercise.resetConfirm'),
+    detail: t('exercise.resetDetail')
+  })
+  if (response === 0) sendMenuCommand('reset-exercises', state)
 }
 
 /** Asks whether to save the changes to `files` before they close: save, don't save, or cancel. */

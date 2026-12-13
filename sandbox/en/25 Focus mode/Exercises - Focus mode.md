@@ -1,0 +1,19 @@
+Do what each exercise says and it turns green. Keep [[Focus practice]] open beside this note (right-click its tab > Open to the Side) to see what each step does there. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+> [!exercise] Turn focus mode on %%key focus-mode%% %%setting focusMode = true%%
+> Click in [[Focus practice]] and press Cmd+Opt+F. The status bar says Focus: Block and everything but the paragraph of the cursor dims. Move through the math, the callout and the list with the arrow keys.
+
+> [!exercise] Focus on a section %%key focus-unit%% %%setting focusUnit = "section"%%
+> Press Cmd+Opt+Shift+F until the status bar says Focus: Section: everything under the cursor's heading stays bright, the smaller headings below it too.
+
+> [!exercise] Focus on a line, from the menu %%setting focusUnit = "line"%%
+> Choose View > Focus On > Line. (Clicking Focus: … in the status bar goes through the units as well.)
+
+> [!exercise] Typewriter scrolling %%setting typewriterScroll = true%%
+> Turn on View > Typewriter Scrolling, then press Enter a few times at the end of [[Focus practice]] and type: the line you type on stays in the middle.
+
+> [!exercise] A method in Python %%opened focus_demo.py%% %%setting focusUnit = "block"%%
+> Go back to Block (Cmd+Opt+Shift+F, or the status bar), open [[focus_demo.py]] and put the cursor in the method `grow`: only that method stays bright.
+
+> [!exercise] LaTeX, then off %%opened focus_demo.tex%% %%setting focusMode = false%%
+> Open [[focus_demo.tex]] and put the cursor in the `equation` environment: the paragraph and the whole environment light together. Then press Cmd+Opt+F to turn focus mode off.

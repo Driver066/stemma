@@ -26,3 +26,5 @@ They are in Settings > Editor > Focus mode too, and every window and tab shares 
 10. Press Cmd/Ctrl+Opt/Alt+F to turn it off when done.
 
 Notebooks, link previews and the scratchpad are not dimmed.
+
+Then open [[Exercises - Focus mode]]: each exercise checks itself.

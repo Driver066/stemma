@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
 import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
+import { recordCommand } from '../exercises/facts'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { isTexFile } from '../../../shared/latex'
@@ -147,6 +148,8 @@ export async function startRun(request: RunRequest): Promise<void> {
  * the code block that holds the cursor.
  */
 export function runActive(path: string | null, action: RunAction): void {
+  // The run button counts as the command, for the sandbox's exercises.
+  recordCommand(action)
   // A LaTeX document runs by being built.
   if (path !== null && isTexFile(path) && action === 'run') {
     void buildTex(path)

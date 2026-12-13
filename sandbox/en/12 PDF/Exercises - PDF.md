@@ -1,0 +1,39 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+## Reading PDFs
+
+> [!exercise] Open a PDF %%opened sample.pdf%%
+> Click [[sample.pdf]] in the file tree: it opens in a tab. Type a page number in the box on the toolbar to go there.
+
+> [!exercise] Search a PDF %%event pdf-find%%
+> In the PDF press Cmd+F and search for "momentum"; press Enter for the next match.
+
+> [!exercise] Highlighter and pen %%event pdf-marks%%
+> Mark some text with the highlighter on the toolbar, or write with the pen: the change is saved into the PDF by itself. Select a mark to delete it with the bin button.
+
+> [!exercise] Invert %%event pdf-invert%%
+> Click the half-black, half-white Invert button at the right end of the toolbar: black text on white turns white on black. Click it again to turn it back.
+
+> [!exercise] Invert by default in the dark look %%setting pdfInvertDark = true%%
+> Under Settings > Appearance, turn on inverting PDFs by default in the dark look. You may turn it off afterwards: the exercise is remembered.
+
+> [!exercise] A PDF's outline %%event panel:outline%%
+> With the PDF in front, open View > Outline: it lists the bookmarks with their pages. Click "2. Energy" to go to page 3.
+
+> [!exercise] Edit the bookmarks %%event pdf-bookmarks%%
+> Click the pencil in the outline's title: double-click "Contents" and rename it, or go to page 4 and press the bookmark-with-a-plus button to add one, then press Save to PDF.
+
+## Exporting a note to PDF
+
+> [!exercise] Export a note %%event pdf-exported%%
+> Open [[Export sample]] and choose File > Export to PDF…: set the options while the preview shows the pages, then press Export.
+
+> [!exercise] The file name in the header %%setting-has pdfExport {title}%%
+> Export again, with `{title}` (the file name) in the header, and the footer left as `{page} / {pages}`. `|` splits it into left, middle and right.
+
+> [!exercise] A page break %%re /^\\newpage[ \t]*$/m%%
+> Write `\newpage` on a line of its own below, then export this note to PDF with page breaks only at marks: what comes after the mark starts a new page.
+
+This paragraph comes before the page break.
+
+This paragraph should be on a new page.

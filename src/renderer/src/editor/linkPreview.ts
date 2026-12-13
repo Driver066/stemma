@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { syntaxTree } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -680,6 +681,7 @@ function showBox(level: number, anchor: HTMLElement, view: EditorView | null, fr
   stack.push(box)
   document.body.append(box.element)
   box.place()
+  recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
   return true
 }
 

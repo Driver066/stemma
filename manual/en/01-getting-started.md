@@ -7,7 +7,7 @@ Stemma is an editor for math, physics and programming homework: notes are Markdo
 
 ## Opening a folder
 
-Stemma works on a folder. Choose one with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.
+Stemma works on a folder. Until one is open, the welcome page has a [getting-started guide](23-exercises.md#the-welcome-guide) that helps you choose the language and look, check what is installed and start the sandbox. Choose a folder with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.
 
 - Recent folders: File > Open Recent lists them, and so does the welcome page while no folder is open; click one to open it. On a Mac, right-click Stemma in the Dock to open one in a new window. A folder that is gone is taken off the list when you click it; hover over a row and click its × to take it off, or empty the list with File > Open Recent > Clear Recently Opened.
 - Several windows: File > New Window (Cmd/Ctrl+Shift+N) opens another window, and each window opens a folder of its own, such as math homework in one and physics notes in another. On the welcome page, Cmd/Ctrl-click a recent folder, or click the window icon at its right, to open it in a new window. A folder opens in one window only: if another window shows it already, that window comes to the front. The windows open when you quit open again at the next start.
@@ -74,7 +74,7 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 ## The sandbox
 
-File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then try it. The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. It uses your own settings, so settings you change there stay changed.
+File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then do its Exercises, which check themselves and turn green when done. Its Learning path says which to do first; see [Exercises and the welcome guide](23-exercises.md). The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. It uses your own settings, so settings you change there stay changed.
 
 ## Checking what is installed
 

@@ -1,0 +1,70 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". To really run code you need Python and a C/C++ compiler (Help > Check Environment…); formatting needs ruff or black, and clang-format. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+## Running with one key
+
+> [!exercise] Run Python %%did run in greet.py%%
+> Open [[greet.py]] and click the run button in the tab bar, or press Cmd+Enter. It asks for your name: type it in the output panel below and press Enter.
+
+> [!exercise] Go to the line of an error %%did run in error_demo.py%%
+> Run [[error_demo.py]]: the file and line in the error can be clicked, and take you to that line.
+
+> [!exercise] Check without running %%did check in error_demo.py%%
+> In error_demo.py press F6 (or Cmd+Shift+Enter) to only check it.
+
+> [!exercise] Run C %%did run in primes.c%%
+> Run [[primes.c]] (linked with the math library).
+
+> [!exercise] Run C++ and type input %%did run in stats.cpp%%
+> Run [[stats.cpp]] and type a few numbers in the output panel.
+
+> [!exercise] Stop a run %%did stop-run%%
+> Run greet.py again, don't answer, and press Shift+F5 to stop it.
+
+> [!exercise] A code block in a note %%did run in Exercises - Running code.md%%
+> Put the cursor in the code block below and press Cmd+Enter (or click the run button at its top right).
+
+```python
+for k in range(1, 4):
+    print(k, k ** 2)
+```
+
+> [!exercise] See which interpreter is used %%did settings%%
+> Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). The Python menu of the menu bar can switch interpreters too.
+
+## Formatting code
+
+> [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%
+> Open [[messy_format.py]] and press Opt+Shift+F (Edit > Format Code): indents, spaces and brackets are tidied.
+
+> [!exercise] Format a C++ file %%did format-code in messy_format.cpp%%
+> Open [[messy_format.cpp]] and format it the same way.
+
+> [!exercise] Format one code block %%re /return 3\.14159 \* r \* r/%%
+> Put the cursor in the code block below and press Opt+Shift+F: only this block is tidied.
+
+```python
+def area(r):return 3.14159*r*r
+print(area( 2 ))
+```
+
+> [!exercise] Format on save %%setting formatOnSave = true%%
+> Turn on Format code when pressing Save under Settings > Run. You may turn it off afterwards: the exercise is remembered.
+
+## Terminals
+
+> [!exercise] Open a terminal %%did toggle-terminal%%
+> Press Ctrl+` (Ctrl on a Mac too) for a terminal; its folder is this sandbox.
+
+> [!exercise] Run in a terminal %%did new-terminal%%
+> Press Ctrl+Shift+` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
+
+## Completion
+
+> [!exercise] Complete a name of a module %%file greet.py re /math\.sqrt\(/%%
+> Open [[greet.py]], type `import math` and Enter on a new last line, then `math.sq`: pick `sqrt` from the list, then type `(` to see its parameters. Beside the list is the documentation of the item highlighted.
+
+> [!exercise] Find a name by its word starts %%file messy_format.py re /^print\(kinetic_energy\(/m%%
+> Open [[messy_format.py]] and type `print(ke` on a new last line: completion finds `kinetic_energy` by the starts of its words. Pick it and finish the line.
+
+> [!exercise] Point at a name %%key go-to-definition in messy_format.py%%
+> In messy_format.py point at `kinetic_energy` to see its documentation, then press F12 (or hold Cmd and click it) to go to its definition.

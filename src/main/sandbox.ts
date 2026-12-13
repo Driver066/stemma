@@ -40,6 +40,12 @@ export const START_NOTE: Record<SandboxLanguage, string> = {
   'zh-CN': '从这里开始.md'
 }
 
+/** The note that lists the exercises in the order to do them. */
+export const LEARNING_PATH: Record<SandboxLanguage, string> = {
+  en: 'Learning path.md',
+  'zh-CN': '学习路线.md'
+}
+
 export interface SandboxOptions {
   /** Where the sample files are, with a folder per language. */
   source: string
