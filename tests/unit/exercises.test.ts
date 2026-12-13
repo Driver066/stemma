@@ -97,6 +97,14 @@ describe('finding exercises', () => {
     expect(exerciseDone(second, note, 'a.md', facts())).toBe(true)
   })
 
+  it('reads a note with Windows line endings, as read from disk', () => {
+    const windows = note.replace(/\n/g, '\r\n')
+    const found = findExercises(windows)
+    expect(found.map((exercise) => exercise.title)).toEqual(['Bold it', 'Second'])
+    expect(found[0].checks).toHaveLength(2)
+    expect(exerciseDone(found[1], windows, 'a.md', facts())).toBe(true)
+  })
+
   it('leaves the checks out of the note that checks of the whole note read', () => {
     const text = '> [!exercise] Write it %%note-has ANSWER%% %%note-re /^ANSWER$/m%%\n> Write ANSWER on a line of its own.\n\n'
     const [exercise] = findExercises(text)

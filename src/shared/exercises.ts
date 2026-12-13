@@ -111,7 +111,8 @@ export interface Exercise {
   answerTo: number
 }
 
-const CALLOUT_LINE = /^[ \t]*>[ \t]?\[!exercise\][+-]?[ \t]*(.*)$/i
+// A file read from disk may end its lines with CR LF.
+const CALLOUT_LINE = /^[ \t]*>[ \t]?\[!exercise\][+-]?[ \t]*(.*?)\r?$/i
 const COMMENT = /%%([\s\S]*?)%%/g
 const HEADING = /^#{1,2}[ \t]/
 const KEYWORD = /^([a-z-]+)(?:[ \t]+([\s\S]*))?$/
