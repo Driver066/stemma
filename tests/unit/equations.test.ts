@@ -73,6 +73,12 @@ describe('equation numbers', () => {
     expect(typesets(plan.display[0])).toBe(true)
   })
 
+  it('sees the environment past comments before and after it', () => {
+    const plan = planEquations(['% energy\n\\begin{align}\na &= b \\label{a}\\\\\nc &= d \\label{b}\n\\end{align}\n% done', 'x \\label{x}'], 'latex')
+    expect([...plan.labels]).toEqual([['a', '1'], ['b', '2'], ['x', '3']])
+    expect(typesets(plan.display[0])).toBe(true)
+  })
+
   it('puts the number after a comment on a line of its own', () => {
     const plan = planEquations(['a = b \\label{c} % why'], 'latex')
     expect(plan.display[0]).toBe('a = b  % why\n\\tag{1}')

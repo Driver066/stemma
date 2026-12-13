@@ -56,6 +56,11 @@ describe('moving an item of a list', () => {
     expect(move('3) a\n4) b\n   - x\n5) c\n', item(0, 0), { line: 4, indent: 0 })).toBe('3) b\n   - x\n4) c\n5) a\n')
   })
 
+  it('moves what is under an item along when its number changes width', () => {
+    expect(move('8. a\n9. b\n   - child\n10. c\n', item(3, 3), { line: 0, indent: 0 })).toBe('8. c\n9. a\n10. b\n    - child\n')
+    expect(move('9. a\n10. b\n    more of b\n', item(0, 0), { line: 3, indent: 0 })).toBe('9. b\n   more of b\n10. a\n')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

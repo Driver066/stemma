@@ -56,7 +56,11 @@ function reindent(lines: string[], by: number): string[] {
 }
 
 /** The lines of the list whose items at `indent` are on or around line `at`: from its first line, and its items there. */
-function listAround(lines: readonly string[], at: number, indent: number): { start: number; items: RegExpExecArray[]; at: number[] } {
+function listAround(
+  lines: readonly string[],
+  at: number,
+  indent: number
+): { start: number; end: number; items: RegExpExecArray[]; at: number[] } {
   const isItem = (index: number): RegExpExecArray | null => {
     const match = ORDERED_ITEM.exec(lines[index] ?? '')
     return match && match[1].length === indent ? match : null
@@ -68,14 +72,15 @@ function listAround(lines: readonly string[], at: number, indent: number): { sta
   while (start > 0 && inList(start - 1)) start--
   const items: RegExpExecArray[] = []
   const places: number[] = []
-  for (let index = start; index < lines.length && inList(index); index++) {
-    const match = isItem(index)
+  let end = start
+  for (; end < lines.length && inList(end); end++) {
+    const match = isItem(end)
     if (match) {
       items.push(match)
-      places.push(index)
+      places.push(end)
     }
   }
-  return { start, items, at: places }
+  return { start, end, items, at: places }
 }
 
 /** The number the numbered list around line `at` starts with, or null if there is none there. */
@@ -90,7 +95,16 @@ function renumber(lines: string[], at: number, indent: number, start: number | n
   let number = start ?? (list.items[0] ? Number(list.items[0][2]) : 1)
   list.items.forEach((match, index) => {
     const line = list.at[index]
-    lines[line] = match[1] + String(number) + lines[line].slice(match[1].length + match[2].length)
+    const written = String(number)
+    lines[line] = match[1] + written + lines[line].slice(match[1].length + match[2].length)
+    // A number of another width moves what is indented under the item with it.
+    const by = written.length - match[2].length
+    const next = list.at[index + 1] ?? list.end
+    if (by !== 0) {
+      for (let under = line + 1; under < next; under++) {
+        if (indentOf(lines[under]) > indent) lines[under] = reindent([lines[under]], by)[0]
+      }
+    }
     number++
   })
 }

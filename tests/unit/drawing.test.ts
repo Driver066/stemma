@@ -196,4 +196,16 @@ describe('formulas on Obsidian drawings', () => {
     expect(embeddedFormula('$$ $$')).toBeNull()
     expect(formulaEntry(' a+b ')).toBe('$$a+b$$')
   })
+
+  it('keeps a formula of several lines when the drawing is read and written again', () => {
+    const tex = '\\begin{align}\na &= b \\\\\nc: d &= e\n\\end{align}'
+    const document = parseDrawing('a.excalidraw.md', obsidian(sceneJson([box])))
+    const written = writeDrawing(document, document.scene, [{ id: 'f3', written: formulaEntry(tex) }])
+    const again = parseDrawing('a.excalidraw.md', written)
+    const embedded = again.obsidian?.embedded ?? []
+    const entry = embedded.find((file) => file.id === 'f3')
+    expect(entry && embeddedFormula(entry.written)).toBe(tex)
+    expect(embedded.map((file) => file.id)).toEqual(['f1', 'f2', 'f3'])
+    expect(writeDrawing(again, again.scene)).toBe(written)
+  })
 })

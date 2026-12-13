@@ -171,9 +171,20 @@ export function parseObsidianDrawing(text: string): DrawingDocument {
   // Below the drawing: its closing `%%`, which is written again, then whatever else the note has.
   const after = text.slice(drawing.index + drawing[0].length).replace(/^[ \t]*\r?\n%%[ \t]*(?:\r?\n|$)/, '')
   const embedded: EmbeddedFile[] = []
+  // A formula can run over several lines, up to the line that closes its `$$`.
+  let open: EmbeddedFile | null = null
   for (const line of section(data, 'Embedded Files')) {
+    if (open) {
+      open.written += `\n${line.trimEnd()}`
+      if (/\$\$\s*$/.test(line)) open = null
+      continue
+    }
     const match = /^([0-9a-zA-Z_-]+):\s*(.*)$/.exec(line)
-    if (match) embedded.push({ id: match[1], written: match[2].trim() })
+    if (!match) continue
+    const file = { id: match[1], written: match[2].trim() }
+    embedded.push(file)
+    const closed = file.written.length >= 4 && file.written.endsWith('$$')
+    if (file.written.startsWith('$$') && !closed) open = file
   }
   return {
     kind: 'obsidian',

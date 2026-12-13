@@ -88,7 +88,8 @@ interface Layout {
  * does not end a row; `%` starts a comment up to the end of the line.
  */
 function layout(tex: string): Layout {
-  const start = /^\s*\\begin\s*\{([a-zA-Z]+\*?)\}/.exec(tex)
+  // Blank and comments around the environment do not count.
+  const start = /^(?:\s|%[^\n]*(?:\n|$))*\\begin\s*\{([a-zA-Z]+\*?)\}/.exec(tex)
   const none: Layout = { environment: null, bodyFrom: 0, bodyTo: tex.length, rows: [{ from: 0, to: tex.length }] }
   if (!start) return none
   const name = start[1]
@@ -123,7 +124,7 @@ function layout(tex: string): Layout {
         environments--
         if (environments === 0) {
           // The environment must be the whole formula.
-          const end = new RegExp(String.raw`^\\end\s*\{${name.replace('*', '\\*')}\}\s*$`).exec(tex.slice(at))
+          const end = new RegExp(String.raw`^\\end\s*\{${name.replace('*', '\\*')}\}(?:\s|%[^\n]*(?:\n|$))*$`).exec(tex.slice(at))
           if (!end || braces !== 0) return none
           rows.push({ from: rowFrom, to: at })
           return { environment: name, bodyFrom, bodyTo: at, rows }
