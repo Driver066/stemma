@@ -451,28 +451,31 @@ const NOT_DEFINED = /^\\(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|sinh|cos
  */
 export function definedFunctions(texts: readonly string[], exceptLast = false): Map<string, FunctionDefinition> {
   const found = new Map<string, FunctionDefinition>()
-  for (const [index, text] of texts.entries()) {
-    if (!text.includes('(')) continue
-    const statements = splitMath(text).statements
-    if (exceptLast && index === texts.length - 1) statements.pop()
-    for (const statement of statements) {
-      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
-      // Not a check, anywhere in the statement, nor an equation said outright, as `f(x) = x^3 \\overset{?}{=} 8`.
-      const said = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
-      if (said.includes('check') || said[0] === 'equation') continue
-      const match = DEFINED.exec(statement.sides[0].text)
-      if (!match || NOT_DEFINED.test(match[1])) continue
-      // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
-      const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
-      const body = statement.sides[1].text.trim()
-      if (body === '' || match[2] === name) continue
-      // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
-      const definition = { variable: match[2], body }
-      if (found.has(name) && !usesVariable(definition)) continue
-      found.set(name, definition)
-    }
-  }
+  for (const [index, text] of texts.entries()) addDefinedFunctions(found, text, exceptLast && index === texts.length - 1)
   return found
+}
+
+/** Adds to `found` the functions that `text`, written after what `found` came from, defines; see `definedFunctions`. */
+export function addDefinedFunctions(found: Map<string, FunctionDefinition>, text: string, exceptLast = false): void {
+  if (!text.includes('(')) return
+  const statements = splitMath(text).statements
+  if (exceptLast) statements.pop()
+  for (const statement of statements) {
+    if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+    // Not a check, anywhere in the statement, nor an equation said outright, as `f(x) = x^3 \\overset{?}{=} 8`.
+    const said = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
+    if (said.includes('check') || said[0] === 'equation') continue
+    const match = DEFINED.exec(statement.sides[0].text)
+    if (!match || NOT_DEFINED.test(match[1])) continue
+    // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
+    const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
+    const body = statement.sides[1].text.trim()
+    if (body === '' || match[2] === name) continue
+    // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
+    const definition = { variable: match[2], body }
+    if (found.has(name) && !usesVariable(definition)) continue
+    found.set(name, definition)
+  }
 }
 
 /** Whether a letter at `index` of `text` is a letter of its own: not of a command, as the x of `\\exp`, nor a name, as `\\operatorname{f}`. */

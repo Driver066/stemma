@@ -306,7 +306,8 @@ function givenIn(latex: string): Giving[] {
     try {
       const { sides, relations } = parseRelation(latex.replace(/\\(?:coloneqq|equiv)(?![a-zA-Z])/g, ':='))
       if (sides.length >= 2 && sides[0].kind === 'symbol' && relations.every((relation) => GIVING.has(relation))) {
-        const intent = /:=|\\coloneqq|\\equiv(?![a-zA-Z])/.test(latex) ? 'define' : null
+        // With the user's own commands written out, as `\\defeq` for `:=`.
+        const intent = /:=|\\coloneqq|\\equiv(?![a-zA-Z])/.test(expandMacros(latex)) ? 'define' : null
         return [{ name: sides[0].name, sides: sides.slice(1).reverse(), intent }]
       }
     } catch {
@@ -357,7 +358,7 @@ interface Giving {
  * given. Later values win. A value written with `\pm` keeps its
  * uncertainty, and every value its significant figures.
  */
-export function quantitiesIn(math: readonly string[]): Known {
+export function quantitiesIn(math: readonly string[], before?: (index: number, known: Known) => void): Known {
   const values = new Map<string, number>()
   const units = new Map<string, Dimension>()
   const significance = new Map<string, Significance>()
@@ -369,6 +370,8 @@ export function quantitiesIn(math: readonly string[]): Known {
   const sources = new Map<string, { index: number; occurrence: number }>()
   const equations: { index: number; occurrence: number; name: string }[] = []
   for (const [index, whole] of math.entries()) {
+    // What is given before each piece of math, for who asks: the maps as they are, to copy what is needed.
+    before?.(index, { values, units, significance, uncertainty, writtenAs, exact, sources, equations })
     const declaration = declarationIn(whole)
     if (declaration) {
       const unit = readSide(declaration.unit)

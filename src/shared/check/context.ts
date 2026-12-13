@@ -1,11 +1,13 @@
 import { quantitiesIn, resultLatex, splitUncertainty } from '../formulas/calculate'
+import type { Known } from '../formulas/calculate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { expandMacros } from '../mathMacros'
 import { evaluate } from '../formulas/evaluate'
 import { DIMENSIONLESS, dimensionOf, DimensionError, sameDimension } from '../formulas/units'
 import type { Dimension } from '../formulas/units'
-import { complexAt, definedFunctions, inlineFunctions, matrixNames, positiveSymbol } from '../symbolic'
+import { addDefinedFunctions, complexAt, definedFunctions, inlineFunctions, matrixNames, positiveSymbol } from '../symbolic'
+import type { FunctionDefinition } from '../symbolic'
 import type { MathItem } from './steps'
 import { relationIntent, splitMath, writtenAsCall } from './structure'
 import type { Relation, Statement } from './structure'
@@ -137,6 +139,12 @@ const GIVING = new Set(['=', ':=', '\\approx'])
 const ORDER = new Set(['<', '\\le', '>', '\\ge'])
 /** Relations of a condition that the step check does not tell apart, by how they are written. */
 const CONDITION = /^\\(?:neq?|in|notin)$/
+
+/** What is given before a statement: values and units, and functions. */
+interface Before {
+  known: Known
+  functions: Map<string, FunctionDefinition>
+}
 
 const RELATION_LATEX: Partial<Record<Relation, string>> = { '=': '=', '\\approx': '\\approx', '<': '<', '\\le': '\\le', '>': '>', '\\ge': '\\ge' }
 
@@ -332,7 +340,18 @@ function standsAsWritten(expr: Expr): boolean {
  */
 export function problemContext(items: readonly MathItem[], options: { significant?: boolean } = {}): ProblemContext {
   const texts = items.map((item) => item.latex)
-  const known = quantitiesIn(texts)
+  // What is given before each piece of math that may hold a check or a condition, read once as the math is read.
+  const mayCheck = new Set(texts.flatMap((text, index) => (/[<>]|\\(?:le|ge|leq|geq|leqslant|geqslant|neq?|overset|stackrel)(?![a-zA-Z])/.test(text) ? [index] : [])))
+  const snapshots = new Map<number, Before>()
+  const functionsSoFar = new Map<string, FunctionDefinition>()
+  const known = quantitiesIn(texts, (index, so) => {
+    if (index > 0) addDefinedFunctions(functionsSoFar, texts[index - 1])
+    if (!mayCheck.has(index)) return
+    snapshots.set(index, {
+      known: { ...so, values: new Map(so.values), units: new Map(so.units) },
+      functions: new Map(functionsSoFar)
+    })
+  })
   const matrices = matrixNames(texts)
   const variables = new Map<string, VariableEntry>()
   const functions = new Map<string, FunctionEntry>()
@@ -368,10 +387,12 @@ export function problemContext(items: readonly MathItem[], options: { significan
     }
   }
   /** What is given before a statement, in the math before it and in its own math before it: what a check there takes. */
-  type Before = { known: ReturnType<typeof quantitiesIn>; functions: ReturnType<typeof definedFunctions> }
   const beforeStatement = (index: number, read: string, statement: Statement): Before => {
-    const earlier = texts.slice(0, index)
     const own = read.slice(0, statement.sides[0].from).trim()
+    const before = snapshots.get(index)
+    // Its own math before it gives nothing, as is most often so: what was read once.
+    if (before && !/=|\\(?:approx|coloneqq|equiv)(?![a-zA-Z])/.test(own)) return before
+    const earlier = texts.slice(0, index)
     if (own !== '') earlier.push(own)
     return { known: quantitiesIn(earlier), functions: definedFunctions(earlier) }
   }
@@ -390,12 +411,11 @@ export function problemContext(items: readonly MathItem[], options: { significan
     if (units.some((dimension) => !sameDimension(dimension, units[0]))) return entry
     const withUnit = units.find((dimension) => !sameDimension(dimension, DIMENSIONLESS))
     if (withUnit && numbers.some((side) => side.dimension === null && side.value !== 0)) return entry
-    const scale = Math.max(...numbers.map((side) => side.scale))
     const shown = numbers.map(({ value, dimension }) => resultLatex(value, dimension))
     entry.values = shown.reduce((text, side, at) => `${text} ${RELATION_LATEX[statement.relations[at - 1]] ?? relationText(at - 1)} ${side}`)
     let verdict: boolean | null = true
     for (const [at, relation] of statement.relations.entries()) {
-      const holds = compare(relation, relationText(at), numbers[at].value, numbers[at + 1].value, scale)
+      const holds = compare(relation, relationText(at), numbers[at].value, numbers[at + 1].value, Math.max(numbers[at].scale, numbers[at + 1].scale))
       if (holds === null) verdict = null
       else if (verdict !== null) verdict = verdict && holds
     }

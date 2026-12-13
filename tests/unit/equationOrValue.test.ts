@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { problemContext } from '../../src/shared/check/context'
 import type { MathItem } from '../../src/shared/check/steps'
 import { quantitiesIn } from '../../src/shared/formulas/calculate'
+import { setMathMacros } from '../../src/shared/mathMacros'
 import { relationIntent, splitMath } from '../../src/shared/check/structure'
 import { symbolDefinitions } from '../../src/shared/symbolicCommands'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
@@ -223,6 +224,28 @@ describe('what review found', () => {
   it('allows no more rounding for a function than its result needs', () => {
     const { checks } = problemContext([item('\\ln(10^{12}) \\overset{?}{=} 0'), item('\\sin(10^{12}) \\overset{?}{=} 1')])
     expect(checks.map((entry) => entry.verdict)).toEqual(['fails', 'fails'])
+  })
+
+  it('allows rounding by the two sides compared, not by the largest of a chain', () => {
+    const { checks } = problemContext([item('a = 1'), item('a \\overset{?}{=} 1 = 2 < 10^{12}'), item('1 \\overset{?}{<} 2 < 10^{12}')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['fails', 'holds'])
+  })
+
+  it('reads a definition through the user own commands', () => {
+    setMathMacros('\\newcommand{\\defeq}{:=}')
+    try {
+      expect(quantitiesIn(['E = 1', 'E \\defeq 2y']).equations).toEqual([])
+    } finally {
+      setMathMacros('')
+    }
+  })
+
+  it('reads a long note once', () => {
+    const many = [item('x = 1'), ...Array.from({ length: 1200 }, (_, at) => item(`x < ${at + 2}`))]
+    const start = performance.now()
+    const { checks } = problemContext(many)
+    expect(checks).toHaveLength(1200)
+    expect(performance.now() - start).toBeLessThan(3000)
   })
 })
 
