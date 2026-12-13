@@ -47,6 +47,14 @@ describe('addCjkSpaces', () => {
     expect(addCjkSpaces('- ```python\n  name = "中文abc"\n  ```\n正文abc')).toBe('- ```python\n  name = "中文abc"\n  ```\n正文 abc')
     expect(addCjkSpaces('1. ```\n   中文abc\n   ```\n正文abc')).toBe('1. ```\n   中文abc\n   ```\n正文 abc')
   })
+
+  it('leaves indented code and reference link destinations alone', () => {
+    expect(addCjkSpaces('段落abc\n\n    name = "中文abc"\n\n正文abc')).toBe('段落 abc\n\n    name = "中文abc"\n\n正文 abc')
+    expect(addCjkSpaces('段落\n\n\tx = "中文abc"')).toBe('段落\n\n\tx = "中文abc"')
+    // Indented under a list item, it is the item's own text.
+    expect(addCjkSpaces('- 项目\n\n    续写abc')).toBe('- 项目\n\n    续写 abc')
+    expect(addCjkSpaces('[doc]: notes/中文abc.md\n\n看[doc]了解abc')).toBe('[doc]: notes/中文abc.md\n\n看[doc]了解 abc')
+  })
 })
 
 describe('cjkSpacePositions', () => {

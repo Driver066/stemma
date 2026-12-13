@@ -44,6 +44,8 @@ import type { DocsHost } from './docs'
 import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
 import { listFiles, listFolders, searchText } from './search'
+import { bounded, RegexTooSlow } from './boundedRegex'
+import { findInText, searchPattern } from '../shared/textSearch'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
 import type { SnippetStore } from './userSnippets'
@@ -749,6 +751,20 @@ function registerIpc(): void {
       return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind, options })
     })
   )
+
+  ipcMain.handle(IPC.fsFindText, (_event, text: unknown, query: unknown, options: unknown, replacement: unknown) => {
+    const raw = (typeof options === 'object' && options !== null ? options : {}) as Record<string, unknown>
+    const given = { caseSensitive: raw.caseSensitive === true, wholeWord: raw.wholeWord === true, regex: raw.regex === true }
+    const pattern = searchPattern(asString(query), given)
+    if (pattern === null) return []
+    const replace = asString(replacement)
+    try {
+      return bounded(() => findInText(asString(text), pattern, { replace, regex: given.regex }))
+    } catch (error) {
+      if (error instanceof RegexTooSlow) return null
+      throw error
+    }
+  })
 
   ipcMain.handle(IPC.fsFolders, (event) => localized(() => listFolders(requireWorkspace(event.sender))))
 

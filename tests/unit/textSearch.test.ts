@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { applyReplacements, findInText, patternProblem, searchPattern } from '../../src/shared/textSearch'
-import { matchLines } from '../../src/main/search'
+import { matchLines, searchText } from '../../src/main/search'
+import { RegexTooSlow } from '../../src/main/boundedRegex'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 
 const find = (text: string, query: string, options = {}, replace?: string) => {
   const pattern = searchPattern(query, options)
@@ -46,6 +50,9 @@ describe('findInText', () => {
     const found = find('$\\vec{v}$ $\\vec{F}$', '\\\\vec\\{(\\w)\\}', { regex: true }, '\\mathbf{$1}')
     expect(found.map((match) => match.replacement)).toEqual(['\\mathbf{v}', '\\mathbf{F}'])
     expect(find('ab', '(?<first>a)(b)', { regex: true }, '$2$<first>-$&-$$')[0].replacement).toBe('ba-ab-$')
+    // As in String.replace: `$<name>` stays as written when the pattern names no groups.
+    expect(find('foo', '(foo)', { regex: true }, '$<name>')[0].replacement).toBe('$<name>')
+    expect(find('foo', '(?<x>f)?oo', { regex: true }, '[$<x>]')[0].replacement).toBe('[f]')
   })
 
   it('keeps a plain replacement as written, $ and all', () => {
@@ -84,4 +91,19 @@ describe('matchLines for replacing', () => {
     expect(matches).toHaveLength(5)
     expect(more).toBe(true)
   })
+
+  it('stops a regular expression that backtracks for ever', async () => {
+    const text = 'a'.repeat(40) + '!'
+    const started = Date.now()
+    expect(() => matchLines('a.md', text, '(a+)+$', { regex: true })).toThrow(RegexTooSlow)
+    expect(Date.now() - started).toBeLessThan(5000)
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-slow-'))
+    try {
+      await fs.writeFile(path.join(root, 'a.md'), text)
+      const result = await searchText(root, '(a+)+$', () => false, { options: { regex: true } })
+      expect(result.tooSlow).toBe(true)
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  }, 15000)
 })

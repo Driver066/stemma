@@ -122,7 +122,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
   const files = useMemo(() => kept.filter((path) => isOfKind(path, kind)), [kept, kind])
   const [allFolders, setFolders] = useState<string[]>([])
   const folders = useMemo(() => allFolders.filter((path) => !isExcluded(path, exclude)), [allFolders, exclude])
-  const [text, setText] = useState<{ query: string; matches: TextMatch[]; truncated: boolean }>({
+  const [text, setText] = useState<{ query: string; matches: TextMatch[]; truncated: boolean; tooSlow?: boolean }>({
     query: '',
     matches: [],
     truncated: false
@@ -553,6 +553,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
             )
           })}
           {problem !== null && <div className="quick-open-empty">{t('replace.badPattern', { message: problem })}</div>}
+          {problem === null && text.tooSlow && <div className="quick-open-empty">{t('replace.tooSlow')}</div>}
           {results.length === 0 && !searching && problem === null && (
             <div className="quick-open-empty">
               {contents && needle.length < minimum ? t('quickOpen.typeMore') : t('quickOpen.noResults')}

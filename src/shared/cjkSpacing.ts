@@ -5,6 +5,8 @@
  * tags, HTML and front matter are left as written.
  */
 
+import { maskIndentedCode } from './links'
+
 const CJK = /[⺀-⻿⼀-⿟぀-ゟ゠-ヺー-ヿ㄀-ㄯ㈀-㋿㐀-䶿一-鿿豈-﫿]/
 
 /** Latin letters (with their accented forms), Greek letters and digits. */
@@ -53,7 +55,7 @@ export function protectedRanges(text: string): [number, number][] {
     if (to <= from) return
     const part = text.slice(from, to)
     const pattern =
-      /%%[\s\S]*?%%|(`+)[\s\S]*?\1|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\\n])*?(?<=[^\s\\])\$|<[A-Za-z/!][^>\n]*>|!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)|[a-z][a-z0-9+.-]*:\/\/[^\s<>()]+|www\.[^\s<>()]+|\[\^[^\]\n]*\]|\[![^\]\n]*\]|(?<![^\s(（])#[^\s#]+|\^[A-Za-z0-9-]+(?=\s*$)/gm
+      /^(?:[ \t]*>[ \t]?)*[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<[^>\n]*>|\S+)|%%[\s\S]*?%%|(`+)[\s\S]*?\1|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\\n])*?(?<=[^\s\\])\$|<[A-Za-z/!][^>\n]*>|!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)|[a-z][a-z0-9+.-]*:\/\/[^\s<>()]+|www\.[^\s<>()]+|\[\^[^\]\n]*\]|\[![^\]\n]*\]|(?<![^\s(（])#[^\s#]+|\^[A-Za-z0-9-]+(?=\s*$)/gm
     for (let match = pattern.exec(part); match; match = pattern.exec(part)) {
       ranges.push([from + match.index, from + match.index + match[0].length])
     }
@@ -103,6 +105,14 @@ export function protectedRanges(text: string): [number, number][] {
   if (fence !== null) ranges.push([fenceStart, textEnd])
   else if (mathStart !== -1) ranges.push([mathStart, textEnd])
   else inline(proseStart, textEnd)
+  // Code indented by four spaces or a tab after a blank line, outside a list.
+  const masked = maskIndentedCode(text)
+  let lineStart = 0
+  for (const line of text.split('\n')) {
+    const lineEnd = lineStart + line.length
+    if (line.trim() !== '' && masked.slice(lineStart, lineEnd).trim() === '') ranges.push([lineStart, lineEnd])
+    lineStart = lineEnd + 1
+  }
   return ranges.sort((a, b) => a[0] - b[0])
 }
 

@@ -5,6 +5,7 @@ import type { TextMatch, TextSearchResult } from '../shared/api'
 import { isExcluded, isOfKind } from '../shared/fileSearch'
 import type { SearchKind } from '../shared/fileSearch'
 import { findInText, searchPattern } from '../shared/textSearch'
+import { bounded, RegexTooSlow } from './boundedRegex'
 import type { TextSearchOptions } from '../shared/textSearch'
 import { isHiddenPath } from './workspace'
 
@@ -128,7 +129,8 @@ export interface MatchOptions extends TextSearchOptions {
  * Finds the lines of one file's text that contain `needle`, ignoring case
  * unless asked not to. `more` is true if the file has more matching lines
  * than are returned. With `every`, each match in a line is its own, and a
- * file gives many more of them, as many as replacing would change.
+ * file gives many more of them, as many as replacing would change. Throws
+ * RegexTooSlow when a regular expression takes too long on the file.
  */
 export function matchLines(
   relPath: string,
@@ -140,7 +142,10 @@ export function matchLines(
   if (pattern === null) return { matches: [], more: false }
   const perFile = options.every ? SEARCH_LIMITS.replaceMatchesPerFile : SEARCH_LIMITS.matchesPerFile
   // One more than is returned, to tell whether there are more.
-  const found = findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: perFile + 1, firstPerLine: !options.every })
+  const find = (): ReturnType<typeof findInText> =>
+    findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: perFile + 1, firstPerLine: !options.every })
+  // A pattern the user wrote may backtrack for ever: it gets a time limit.
+  const found = options.regex ? bounded(find) : find()
   const lines = text.split(/\r\n|\r|\n/)
   const matches: TextMatch[] = []
   let lastLine = 0
@@ -197,7 +202,13 @@ export async function searchText(
     } catch {
       continue
     }
-    const found = matchLines(relPath, text, needle, options)
+    let found: ReturnType<typeof matchLines>
+    try {
+      found = matchLines(relPath, text, needle, options)
+    } catch (error) {
+      if (error instanceof RegexTooSlow) return { matches, truncated, tooSlow: true }
+      throw error
+    }
     if (found.more) truncated = true
     for (const match of found.matches) {
       if (matches.length === total) return { matches, truncated: true }

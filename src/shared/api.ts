@@ -6,7 +6,7 @@
  */
 
 import type { SearchKind } from './fileSearch'
-import type { TextSearchOptions } from './textSearch'
+import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
@@ -126,6 +126,8 @@ export interface TextSearchResult {
   matches: TextMatch[]
   /** True if there were more matching lines than are returned. */
   truncated: boolean
+  /** True if the search stopped because its regular expression took too long. */
+  tooSlow?: boolean
 }
 
 export type MenuCommand =
@@ -322,6 +324,12 @@ export interface StemmaApi {
      * search cancels one that is still running, which then resolves empty.
      */
     search(query: string, scope?: { exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
+    /**
+     * Every match of `query` in `text`, each with what `replacement` turns it
+     * into: found here, where a regular expression that takes too long can be
+     * stopped. Null when it took too long.
+     */
+    findText(text: string, query: string, options: TextSearchOptions, replacement: string): Promise<FoundText[] | null>
   }
   /**
    * Subscribes to changes on disk inside the workspace, whoever made them.
@@ -586,6 +594,7 @@ export const IPC = {
   fsFiles: 'fs:files',
   fsFolders: 'fs:folders',
   fsSearch: 'fs:search',
+  fsFindText: 'fs:find-text',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',
   settingsGet: 'settings:get',

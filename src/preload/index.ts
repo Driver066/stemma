@@ -58,7 +58,8 @@ const api: StemmaApi = {
     reveal: (file) => ipcRenderer.invoke(IPC.fsReveal, file),
     files: () => ipcRenderer.invoke(IPC.fsFiles),
     folders: () => ipcRenderer.invoke(IPC.fsFolders),
-    search: (query, scope) => ipcRenderer.invoke(IPC.fsSearch, query, scope)
+    search: (query, scope) => ipcRenderer.invoke(IPC.fsSearch, query, scope),
+    findText: (text, query, options, replacement) => ipcRenderer.invoke(IPC.fsFindText, text, query, options, replacement)
   },
   onFilesChanged(listener) {
     const handler = (_event: Electron.IpcRendererEvent, paths: string[]): void => listener(paths)

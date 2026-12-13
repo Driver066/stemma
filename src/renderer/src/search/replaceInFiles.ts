@@ -157,7 +157,14 @@ export async function replaceInFiles(
       outcome.failed.push(target.path)
       continue
     }
-    const found = findInText(read.text, pattern, { replace: replacement, regex: options.regex })
+    // A regular expression is matched where it can be stopped if it takes too long.
+    const found = options.regex
+      ? await window.stemma.fs.findText(read.text, query, options, replacement)
+      : findInText(read.text, pattern, { replace: replacement, regex: false })
+    if (found === null) {
+      outcome.failed.push(target.path)
+      continue
+    }
     // The matches as the search found them, if the file still has them there.
     const wanted = target.only && new Map(target.only.map((match) => [matchKey(target.path, match), match.text]))
     const chosen = found.filter((match) => {

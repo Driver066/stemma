@@ -65,7 +65,8 @@ export function replacementFor(match: RegExpExecArray, replace: string, regex: b
     if (kind === '&') return match[0]
     if (kind === '`') return match.input.slice(0, match.index)
     if (kind === "'") return match.input.slice(match.index + match[0].length)
-    if (name !== undefined) return match.groups?.[name] ?? ''
+    // Without named groups in the pattern, `$<name>` stays as written.
+    if (name !== undefined) return match.groups ? (match.groups[name] ?? '') : whole
     if (digits !== undefined) {
       // `$12` is group 12 if there is one, or else group 1 followed by "2".
       const groups = match.length - 1
