@@ -44,6 +44,13 @@ export function protectedRanges(text: string): [number, number][] {
     ranges.push([0, front[0].length])
     offset = front[0].length
   }
+  // Code in HTML elements: the `$$` in it is not math, and it stays as written.
+  const blank = (span: string): string => span.replace(/[^\n]/g, ' ')
+  const htmlCode = /<(pre|code|kbd|samp|script|style|textarea|tt)\b[^>]*>[\s\S]*?<\/\1\s*>/gi
+  for (const match of text.slice(offset).matchAll(htmlCode)) {
+    ranges.push([offset + match.index, offset + match.index + match[0].length])
+  }
+  const unmathed = text.replace(htmlCode, blank)
   // Fenced code and block math, line by line; the rest is searched for inline marks.
   const lines = text.slice(offset).split('\n')
   let fence: string | null = null
@@ -87,7 +94,7 @@ export function protectedRanges(text: string): [number, number][] {
       } else {
         // `$$` that opens block math and does not close on the same line;
         // `$$` inside inline code is not math.
-        const plain = line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length))
+        const plain = unmathed.slice(position, end).replace(/(`+)[^`]*?\1/g, blank)
         const at = plain.indexOf('$$')
         if (at !== -1 && !plain.slice(at + 2).includes('$$')) {
           inline(proseStart, position + at)

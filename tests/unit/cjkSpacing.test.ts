@@ -52,6 +52,8 @@ describe('addCjkSpaces', () => {
 
   it('leaves indented code and reference link destinations alone', () => {
     expect(addCjkSpaces('<pre><code>print("中文abc")</code></pre>看abc')).toBe('<pre><code>print("中文abc")</code></pre>看 abc')
+    expect(addCjkSpaces('<pre>print("中文abc $$")</pre>正文abc')).toBe('<pre>print("中文abc $$")</pre>正文 abc')
+    expect(addCjkSpaces('<pre>\nx = "中文abc $$"\n</pre>\n正文abc')).toBe('<pre>\nx = "中文abc $$"\n</pre>\n正文 abc')
     expect(addCjkSpaces('按<KBD>Ctrl键a</KBD>和<span>文字abc</span>')).toBe('按<KBD>Ctrl键a</KBD>和<span>文字 abc</span>')
     expect(addCjkSpaces('[文档](notes/(draft)中文abc.md)看abc')).toBe('[文档](notes/(draft)中文abc.md)看 abc')
     expect(addCjkSpaces('运行`print("中文abc $$")`再看abc')).toBe('运行`print("中文abc $$")`再看 abc')
