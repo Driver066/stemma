@@ -14,7 +14,8 @@ import {
   parseDuration,
   pomodoroLeft,
   sessionsToday,
-  settle
+  settle,
+  stepValue
 } from '../../src/shared/timer'
 import type { TimerAction, TimerState } from '../../src/shared/timer'
 import { createTranslator } from '../../src/shared/i18n'
@@ -243,5 +244,17 @@ describe('what a notification says', () => {
     expect(alarmText({ kind: 'countdown', at: 0, duration: 90 * S }, prefs, en)).toEqual({ title: 'Countdown finished', body: '1 min 30 s is up.' })
     expect(alarmText({ kind: 'pomodoro', at: 0, finished: 'focus', next: 'long', started: false }, prefs, zh)).toEqual({ title: '专注结束', body: '该长休息了（15 分钟）。' })
     expect(alarmText({ kind: 'pomodoro', at: 0, finished: 'short', next: 'focus', started: true }, prefs, en).body).toBe('The next focus session (25 min) has started.')
+  })
+})
+
+describe('the steppers of the pomodoro lengths', () => {
+  it('go by whole steps, and to the bottom below the first', () => {
+    expect(stepValue(25, -1, 5, 1, 180)).toBe(20)
+    expect(stepValue(23, -1, 5, 1, 180)).toBe(20)
+    expect(stepValue(23, 1, 5, 1, 180)).toBe(25)
+    expect(stepValue(5, -1, 5, 1, 180)).toBe(1)
+    expect(stepValue(1, 1, 5, 1, 180)).toBe(5)
+    expect(stepValue(180, 1, 5, 1, 180)).toBe(180)
+    expect(stepValue(4, 1, 1, 1, 12)).toBe(5)
   })
 })

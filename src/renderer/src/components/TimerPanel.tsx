@@ -1,4 +1,5 @@
-import { Flag, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { Bell, BellOff, Brain, Flag, Hourglass, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Timer, Volume2, VolumeX } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import {
@@ -15,6 +16,7 @@ import {
   POMODORO_PHASES,
   PREF_LIMITS,
   sessionsToday,
+  stepValue,
   TIMER_KINDS
 } from '../../../shared/timer'
 import type { PomodoroPhase, TimerKind, TimerPrefs, TimerState } from '../../../shared/timer'
@@ -53,6 +55,8 @@ export function showTimerKind(kind: TimerKind): void {
   kindRequests.publish(kind)
 }
 
+const KIND_ICONS: Record<TimerKind, LucideIcon> = { stopwatch: Timer, countdown: Hourglass, pomodoro: Brain }
+
 function savedKind(): TimerKind {
   return TIMER_KINDS.find((kind) => kind === localStorage.getItem(KIND_KEY)) ?? 'pomodoro'
 }
@@ -87,25 +91,54 @@ export function TimerPanel({ active }: TimerPanelProps) {
     else if (key === 'r') timerAct({ type: 'reset', timer: kind })
   }
 
+  const { sound, notify } = state.prefs
   return (
     // Takes the focus when clicked anywhere, for the keys.
     <div className="timer-panel" tabIndex={-1} onKeyDown={onKeyDown}>
-      <div className="draft-segmented timer-kinds" role="radiogroup" aria-label={t('timer.title')}>
-        {TIMER_KINDS.map((each) => (
-          <button key={each} type="button" role="radio" aria-checked={kind === each} data-kind={each} onClick={() => choose(each)}>
-            {t(KIND_LABELS[each])}
-            {kind !== each && isRunning(runOf(state, each)) && <span className="timer-running-dot" aria-label={t('timer.running')} />}
-          </button>
-        ))}
+      <div className="timer-kinds" role="tablist" aria-label={t('timer.title')}>
+        {TIMER_KINDS.map((each) => {
+          const Icon = KIND_ICONS[each]
+          return (
+            <button key={each} type="button" role="tab" className="timer-kind" aria-selected={kind === each} data-kind={each} onClick={() => choose(each)}>
+              <Icon size={17} />
+              <span>{t(KIND_LABELS[each])}</span>
+              {kind !== each && isRunning(runOf(state, each)) && <span className="timer-running-dot" aria-label={t('timer.running')} />}
+            </button>
+          )
+        })}
       </div>
       {kind === 'stopwatch' && <Stopwatch state={state} active={active} />}
       {kind === 'countdown' && <Countdown state={state} active={active} />}
       {kind === 'pomodoro' && <Pomodoro state={state} active={active} />}
-      <div className="timer-general">
-        <Check label={t('timer.sound')} checked={state.prefs.sound} onChange={(sound) => timerAct({ type: 'prefs', prefs: { sound } })} />
-        <Check label={t('timer.notify')} checked={state.prefs.notify} onChange={(notify) => timerAct({ type: 'prefs', prefs: { notify } })} />
+      <div className="timer-footer">
+        <ChipToggle
+          on={sound}
+          label={t('timer.soundShort')}
+          hint={t('timer.sound')}
+          onIcon={<Volume2 size={13} />}
+          offIcon={<VolumeX size={13} />}
+          onChange={(next) => timerAct({ type: 'prefs', prefs: { sound: next } })}
+        />
+        <ChipToggle
+          on={notify}
+          label={t('timer.notifyShort')}
+          hint={t('timer.notify')}
+          onIcon={<Bell size={13} />}
+          offIcon={<BellOff size={13} />}
+          onChange={(next) => timerAct({ type: 'prefs', prefs: { notify: next } })}
+        />
       </div>
     </div>
+  )
+}
+
+/** A small chip that turns something on and off; its tooltip says what, and whether it is on. */
+function ChipToggle({ on, label, hint, onIcon, offIcon, onChange }: { on: boolean; label: string; hint: string; onIcon: ReactNode; offIcon: ReactNode; onChange(on: boolean): void }) {
+  return (
+    <button type="button" className="timer-chip" aria-pressed={on} title={`${hint}${t(on ? 'timer.toggleOn' : 'timer.toggleOff')}`} onClick={() => onChange(!on)}>
+      {on ? onIcon : offIcon}
+      <span>{label}</span>
+    </button>
   )
 }
 
@@ -121,19 +154,23 @@ function toggle(state: TimerState, kind: TimerKind): void {
   }
 }
 
-function StartButton({ state, kind, primary = true }: { state: TimerState; kind: TimerKind; primary?: boolean }) {
+/** The big round button that starts and pauses. */
+function StartButton({ state, kind }: { state: TimerState; kind: TimerKind }) {
   const running = isRunning(runOf(state, kind))
   const resumes = !running && runOf(state, kind).banked > 0 && !(kind === 'countdown' && state.countdown.endedAt !== null)
   const label = t(running ? 'timer.pause' : resumes ? 'timer.resume' : 'timer.start')
   return (
-    <button
-      type="button"
-      className={primary ? 'timer-button timer-primary' : 'timer-button'}
-      data-action={running ? 'pause' : 'start'}
-      onClick={() => toggle(state, kind)}
-    >
-      {running ? <Pause size={15} /> : <Play size={15} />}
-      {label}
+    <button type="button" className="timer-round timer-main" data-action={running ? 'pause' : 'start'} aria-label={label} title={label} onClick={() => toggle(state, kind)}>
+      {running ? <Pause size={20} fill="currentColor" strokeWidth={0} /> : <Play size={20} fill="currentColor" strokeWidth={0} className="timer-play" />}
+    </button>
+  )
+}
+
+/** A smaller round button beside the start button. */
+function SideButton({ label, hint, action, disabled, onClick, children }: { label: string; hint?: string; action: string; disabled?: boolean; onClick(): void; children: ReactNode }) {
+  return (
+    <button type="button" className="timer-round timer-side" data-action={action} aria-label={label} title={hint ?? label} disabled={disabled} onClick={onClick}>
+      {children}
     </button>
   )
 }
@@ -141,64 +178,13 @@ function StartButton({ state, kind, primary = true }: { state: TimerState; kind:
 function ResetButton({ state, kind }: { state: TimerState; kind: TimerKind }) {
   const fresh = kind === 'pomodoro' ? !isActive(state, kind) && state.pomodoro.phase === 'focus' && state.pomodoro.round === 0 : !isActive(state, kind)
   return (
-    <button type="button" className="timer-button" data-action="reset" disabled={fresh} title={t('timer.resetHint')} onClick={() => timerAct({ type: 'reset', timer: kind })}>
-      <RotateCcw size={14} />
-      {t('timer.reset')}
-    </button>
+    <SideButton label={t('timer.reset')} action="reset" disabled={fresh} onClick={() => timerAct({ type: 'reset', timer: kind })}>
+      <RotateCcw size={16} />
+    </SideButton>
   )
 }
 
-function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
-  const { run, laps } = state.stopwatch
-  const running = isRunning(run)
-  const now = useNow(running, active ? 100 : 1000)
-  const time = elapsed(run, now)
-  // Newest first, each with the time since the one before.
-  const rows = [...laps, ...(running || run.banked > 0 ? [time] : [])]
-    .map((at, index, all) => ({ index, at, split: at - (index > 0 ? all[index - 1] : 0), current: index === laps.length }))
-    .reverse()
-  return (
-    <section className="timer-page" data-kind="stopwatch">
-      <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
-        {formatClock(time, { tenths: true })}
-      </div>
-      <div className="timer-buttons">
-        <StartButton state={state} kind="stopwatch" />
-        <button type="button" className="timer-button" data-action="lap" disabled={!running} onClick={() => {
-          timerAct({ type: 'lap' })
-          recordEvent('timer:lap')
-        }}>
-          <Flag size={14} />
-          {t('timer.lap')}
-        </button>
-        <ResetButton state={state} kind="stopwatch" />
-      </div>
-      {laps.length > 0 && (
-        <table className="timer-laps">
-          <thead>
-            <tr>
-              <th>{t('timer.lapNumber')}</th>
-              <th>{t('timer.lapSplit')}</th>
-              <th>{t('timer.lapTotal')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.index} data-current={row.current || undefined}>
-                <td>{row.index + 1}</td>
-                <td>{formatClock(row.split, { tenths: true })}</td>
-                <td>{formatClock(row.at, { tenths: true })}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <p className="timer-hint muted">{t('timer.keysHint')}</p>
-    </section>
-  )
-}
-
-/** A ring that empties as the time runs out, around the clock. */
+/** A ring around the clock: it empties as the time runs out, or goes round once a minute for the stopwatch. */
 function Ring({ fraction, phase, children }: { fraction: number; phase?: string; children: ReactNode }) {
   const radius = 54
   const length = 2 * Math.PI * radius
@@ -221,105 +207,106 @@ function Ring({ fraction, phase, children }: { fraction: number; phase?: string;
   )
 }
 
+function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
+  const { run, laps } = state.stopwatch
+  const running = isRunning(run)
+  const now = useNow(running, active ? 100 : 1000)
+  const time = elapsed(run, now)
+  const splits = laps.map((at, index) => at - (index > 0 ? laps[index - 1] : 0))
+  // With three laps or more, the fastest and the slowest are marked.
+  const marked = splits.length >= 3
+  const fastest = marked ? Math.min(...splits) : null
+  const slowest = marked ? Math.max(...splits) : null
+  const rows = [...laps, ...(running || run.banked > 0 ? [time] : [])]
+    .map((at, index, all) => ({ index, at, split: at - (index > 0 ? all[index - 1] : 0), current: index === laps.length }))
+    .reverse()
+  return (
+    <section className="timer-page" data-kind="stopwatch">
+      <Ring fraction={(time % 60_000) / 60_000}>
+        <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
+          {formatClock(time, { tenths: true })}
+        </div>
+        {laps.length > 0 && <div className="timer-under">{t('timer.lapCount', { count: String(laps.length) })}</div>}
+      </Ring>
+      <div className="timer-controls">
+        <ResetButton state={state} kind="stopwatch" />
+        <StartButton state={state} kind="stopwatch" />
+        <SideButton
+          label={t('timer.lap')}
+          action="lap"
+          disabled={!running}
+          onClick={() => {
+            timerAct({ type: 'lap' })
+            recordEvent('timer:lap')
+          }}
+        >
+          <Flag size={16} />
+        </SideButton>
+      </div>
+      {laps.length > 0 && (
+        <ol className="timer-laps" aria-label={t('timer.laps')}>
+          {rows.map((row) => (
+            <li
+              key={row.index}
+              data-current={row.current || undefined}
+              data-mark={!row.current && row.split === fastest ? 'fastest' : !row.current && row.split === slowest ? 'slowest' : undefined}
+            >
+              <span className="timer-lap-name">{t('timer.lapName', { count: String(row.index + 1) })}</span>
+              <span className="timer-lap-split">{formatClock(row.split, { tenths: true })}</span>
+              <span className="timer-lap-total">{formatClock(row.at, { tenths: true })}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="timer-hint">{t('timer.keysHint')}</p>
+    </section>
+  )
+}
+
 function Countdown({ state, active }: { state: TimerState; active: boolean }) {
   const { countdown } = state
   const running = isRunning(countdown.run)
   const now = useNow(running, active ? 200 : 1000)
   const left = countdownLeft(state, now)
   const ended = countdown.endedAt !== null
-  const [text, setText] = useState(() => formatDuration(countdown.duration))
-  const [invalid, setInvalid] = useState(false)
-  const editing = useRef(false)
-  /** Enter or Escape has dealt with the field already when it loses the focus. */
-  const handled = useRef(false)
-  /** Something was typed since the field took the focus: only then does leaving it set the length, which resets the countdown. */
-  const edited = useRef(false)
-  // The field follows the length when it changes elsewhere, unless it is being typed in.
-  useEffect(() => {
-    if (!editing.current) setText(formatDuration(countdown.duration))
-  }, [countdown.duration])
-
-  const apply = (): boolean => {
-    const ms = parseDuration(text)
-    if (ms === null) {
-      setInvalid(true)
-      return false
-    }
-    setInvalid(false)
-    if (ms !== countdown.duration || isActive(state, 'countdown')) timerAct({ type: 'set-duration', ms })
-    setText(formatDuration(ms))
-    return true
-  }
-
+  const [typing, setTyping] = useState(false)
   return (
     <section className="timer-page" data-kind="countdown" data-ended={ended || undefined}>
       <Ring fraction={countdown.duration > 0 ? left / countdown.duration : 0}>
-        <div className="timer-clock" role="timer" aria-live="off" data-state={ended ? 'ended' : running ? 'running' : 'stopped'}>
-          {formatClock(left)}
-        </div>
-        <div className="timer-under">{ended ? t('timer.timeUp') : t('timer.of', { duration: formatClock(countdown.duration) })}</div>
-      </Ring>
-      <div className="timer-buttons">
-        <StartButton state={state} kind="countdown" />
-        <button
-          type="button"
-          className="timer-button"
-          data-action="add-minute"
-          title={ended ? t('timer.snoozeHint') : undefined}
-          onClick={() => timerAct({ type: 'add-time', ms: 60_000 })}
-        >
-          {t('timer.addMinute')}
-        </button>
-        <ResetButton state={state} kind="countdown" />
-      </div>
-      <div className="timer-field">
-        <label htmlFor="timer-duration">{t('timer.length')}</label>
-        <input
-          id="timer-duration"
-          className="formula-search"
-          value={text}
-          spellCheck={false}
-          aria-invalid={invalid || undefined}
-          placeholder={t('timer.lengthPlaceholder')}
-          disabled={running}
-          onFocus={() => {
-            editing.current = true
-            edited.current = false
-          }}
-          onChange={(event) => {
-            setText(event.target.value)
-            setInvalid(false)
-            edited.current = true
-          }}
-          onBlur={() => {
-            editing.current = false
-            if (handled.current || !edited.current) {
-              handled.current = false
-              return
-            }
-            if (!apply()) setText(formatDuration(countdown.duration))
-            setInvalid(false)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              // Unchanged, it starts or resumes the countdown as it is.
-              if (!edited.current || apply()) {
+        {typing ? (
+          <LengthField
+            duration={countdown.duration}
+            onDone={(start) => {
+              setTyping(false)
+              if (start) {
                 timerAct({ type: 'start', timer: 'countdown' })
                 recordEvent('timer:countdown')
-                handled.current = true
-                event.currentTarget.blur()
               }
-            } else if (event.key === 'Escape') {
-              setText(formatDuration(countdown.duration))
-              setInvalid(false)
-              handled.current = true
-              event.currentTarget.blur()
-            }
-          }}
-        />
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="timer-clock timer-clock-button"
+            role="timer"
+            aria-live="off"
+            data-state={ended ? 'ended' : running ? 'running' : 'stopped'}
+            disabled={running}
+            title={running ? undefined : t('timer.typeHint')}
+            onClick={() => setTyping(true)}
+          >
+            {formatClock(left)}
+          </button>
+        )}
+        <div className="timer-under">{ended ? t('timer.timeUp') : typing ? t('timer.lengthPlaceholder') : t('timer.of', { duration: formatClock(countdown.duration) })}</div>
+      </Ring>
+      <div className="timer-controls">
+        <ResetButton state={state} kind="countdown" />
+        <StartButton state={state} kind="countdown" />
+        <SideButton label={t('timer.addMinute')} hint={ended ? t('timer.snoozeHint') : undefined} action="add-minute" onClick={() => timerAct({ type: 'add-time', ms: 60_000 })}>
+          <span className="timer-plus-one">+1</span>
+        </SideButton>
       </div>
-      {invalid && <p className="timer-error">{t('timer.lengthInvalid')}</p>}
       <div className="timer-presets" role="group" aria-label={t('timer.presets')}>
         {COUNTDOWN_PRESETS.map((minutes) => (
           <button
@@ -328,18 +315,79 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
             className="timer-preset"
             aria-pressed={countdown.duration === minutes * 60_000}
             disabled={running}
-            onClick={() => {
-              timerAct({ type: 'set-duration', ms: minutes * 60_000 })
-              setText(String(minutes))
-              setInvalid(false)
-            }}
+            onClick={() => timerAct({ type: 'set-duration', ms: minutes * 60_000 })}
           >
-            {t('timer.minutesShort', { count: String(minutes) })}
+            {minutes >= 60 && minutes % 60 === 0 ? t('timer.hoursShort', { count: String(minutes / 60) }) : t('timer.minutesShort', { count: String(minutes) })}
           </button>
         ))}
       </div>
-      <p className="timer-hint muted">{t('timer.lengthHint')}</p>
+      <p className="timer-hint">{t('timer.lengthHint')}</p>
     </section>
+  )
+}
+
+/**
+ * The clock of the countdown, made a field to type a length in. Return sets
+ * the length, if it was changed, and starts; Escape leaves it as it was;
+ * leaving the field sets the length only if something was typed.
+ */
+function LengthField({ duration, onDone }: { duration: number; onDone(start: boolean): void }) {
+  const [text, setText] = useState(() => formatDuration(duration))
+  const [invalid, setInvalid] = useState(false)
+  const edited = useRef(false)
+  const finished = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
+
+  /** Sets the length typed; false if it is not one. */
+  const apply = (): boolean => {
+    const ms = parseDuration(text)
+    if (ms === null) {
+      setInvalid(true)
+      return false
+    }
+    timerAct({ type: 'set-duration', ms })
+    return true
+  }
+  const finish = (start: boolean): void => {
+    finished.current = true
+    onDone(start)
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        className="timer-clock timer-length"
+        value={text}
+        spellCheck={false}
+        aria-label={t('timer.length')}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => {
+          setText(event.target.value)
+          setInvalid(false)
+          edited.current = true
+        }}
+        onBlur={() => {
+          if (finished.current) return
+          if (edited.current) apply()
+          finish(false)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            // Unchanged, it starts or resumes the countdown as it is.
+            if (!edited.current || apply()) finish(true)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            finish(false)
+          }
+        }}
+      />
+      {invalid && <div className="timer-error" role="alert">{t('timer.lengthInvalid')}</div>}
+    </>
   )
 }
 
@@ -358,7 +406,7 @@ function Pomodoro({ state, active }: { state: TimerState; active: boolean }) {
   )
   return (
     <section className="timer-page" data-kind="pomodoro" data-phase={pomodoro.phase}>
-      <div className="draft-segmented timer-phases" role="radiogroup" aria-label={t('timer.phase')}>
+      <div className="timer-phases" role="radiogroup" aria-label={t('timer.phase')}>
         {POMODORO_PHASES.map((phase) => (
           <button
             key={phase}
@@ -376,96 +424,85 @@ function Pomodoro({ state, active }: { state: TimerState; active: boolean }) {
         <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
           {formatClock(left)}
         </div>
-        <div className="timer-under">{t(PHASE_LABELS[pomodoro.phase])}</div>
+        <div className="timer-dots" title={t('timer.roundHint', { count: String(prefs.longEvery) })}>
+          {dots.map((dot, index) => (
+            <span key={index} className="timer-dot" data-state={dot} />
+          ))}
+        </div>
       </Ring>
-      <div className="timer-dots" title={t('timer.roundHint', { count: String(prefs.longEvery) })}>
-        {dots.map((dot, index) => (
-          <span key={index} className="timer-dot" data-state={dot} />
-        ))}
-      </div>
-      <div className="timer-buttons">
-        <StartButton state={state} kind="pomodoro" />
-        <button type="button" className="timer-button" data-action="skip" title={t('timer.skipHint')} onClick={() => timerAct({ type: 'skip' })}>
-          <SkipForward size={14} />
-          {t('timer.skip')}
-        </button>
+      <div className="timer-controls">
         <ResetButton state={state} kind="pomodoro" />
+        <StartButton state={state} kind="pomodoro" />
+        <SideButton label={t('timer.skipLabel')} hint={t('timer.skipHint')} action="skip" onClick={() => timerAct({ type: 'skip' })}>
+          <SkipForward size={16} />
+        </SideButton>
       </div>
-      <p className="timer-today">
-        {today.sessions === 0
-          ? t('timer.todayNone')
-          : t('timer.today', { count: String(today.sessions), minutes: String(today.minutes) })}
-      </p>
-      <button type="button" className="timer-prefs-toggle" aria-expanded={showPrefs} onClick={() => setShowPrefs(!showPrefs)}>
-        {t('timer.prefs')}
-      </button>
-      {showPrefs && <PomodoroPrefsForm prefs={prefs} />}
+      <div className="timer-today" data-none={today.sessions === 0 || undefined}>
+        {today.sessions === 0 ? (
+          t('timer.todayNone')
+        ) : (
+          <>
+            <span className="timer-today-label">{t('timer.todayLabel')}</span>
+            <span className="timer-today-value">{t('timer.todaySessions', { count: String(today.sessions) })}</span>
+            <span className="timer-today-value">{t('timer.todayMinutes', { minutes: String(today.minutes) })}</span>
+          </>
+        )}
+      </div>
+      <div className="timer-prefs-card" data-open={showPrefs || undefined}>
+        <button type="button" className="timer-prefs-toggle" aria-expanded={showPrefs} onClick={() => setShowPrefs(!showPrefs)}>
+          <span>{t('timer.prefs')}</span>
+          <span className="timer-prefs-summary">
+            {showPrefs ? '' : t('timer.prefsSummary', { focus: String(prefs.focusMinutes), short: String(prefs.shortMinutes), long: String(prefs.longMinutes) })}
+          </span>
+        </button>
+        {showPrefs && <PomodoroPrefsForm prefs={prefs} />}
+      </div>
     </section>
   )
 }
 
-const PREF_FIELDS: { key: keyof typeof PREF_LIMITS; label: MessageKey; unit: MessageKey }[] = [
-  { key: 'focusMinutes', label: 'timer.phase.focus', unit: 'timer.minutesUnit' },
-  { key: 'shortMinutes', label: 'timer.phase.short', unit: 'timer.minutesUnit' },
-  { key: 'longMinutes', label: 'timer.phase.long', unit: 'timer.minutesUnit' },
-  { key: 'longEvery', label: 'timer.longEvery', unit: 'timer.sessionsUnit' }
+const PREF_FIELDS: { key: keyof typeof PREF_LIMITS; label: MessageKey; unit: MessageKey; step: number }[] = [
+  { key: 'focusMinutes', label: 'timer.phase.focus', unit: 'timer.minutesUnit', step: 5 },
+  { key: 'shortMinutes', label: 'timer.phase.short', unit: 'timer.minutesUnit', step: 1 },
+  { key: 'longMinutes', label: 'timer.phase.long', unit: 'timer.minutesUnit', step: 5 },
+  { key: 'longEvery', label: 'timer.longEvery', unit: 'timer.sessionsUnit', step: 1 }
 ]
 
 function PomodoroPrefsForm({ prefs }: { prefs: TimerPrefs }) {
   return (
     <div className="timer-prefs">
-      {PREF_FIELDS.map(({ key, label, unit }) => (
-        <label key={key} className="timer-pref">
-          <span>{t(label)}</span>
-          <NumberField
-            value={prefs[key]}
-            min={PREF_LIMITS[key].min}
-            max={PREF_LIMITS[key].max}
-            name={key}
-            onChange={(value) => timerAct({ type: 'prefs', prefs: { [key]: value } })}
-          />
-          <span className="muted">{t(unit)}</span>
-        </label>
-      ))}
-      <Check label={t('timer.autoStart')} checked={prefs.autoStart} onChange={(autoStart) => timerAct({ type: 'prefs', prefs: { autoStart } })} />
+      {PREF_FIELDS.map(({ key, label, unit, step }) => {
+        const { min, max } = PREF_LIMITS[key]
+        const value = prefs[key]
+        const set = (direction: 1 | -1): void => timerAct({ type: 'prefs', prefs: { [key]: stepValue(value, direction, step, min, max) } })
+        return (
+          <div key={key} className="timer-pref" data-pref={key}>
+            <span className="timer-pref-label">{t(label)}</span>
+            <div className="timer-stepper">
+              <button type="button" aria-label={t('timer.less', { name: t(label) })} disabled={value <= min} onClick={() => set(-1)}>
+                <Minus size={13} />
+              </button>
+              <span className="timer-stepper-value" data-value={value}>
+                {value}
+                <small>{t(unit)}</small>
+              </span>
+              <button type="button" aria-label={t('timer.more', { name: t(label) })} disabled={value >= max} onClick={() => set(1)}>
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+        )
+      })}
+      <label className="timer-pref timer-switch-row">
+        <span className="timer-pref-label">{t('timer.autoStart')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="timer-switch"
+          checked={prefs.autoStart}
+          onChange={(event) => timerAct({ type: 'prefs', prefs: { autoStart: event.target.checked } })}
+        />
+      </label>
     </div>
-  )
-}
-
-/** A number typed in, taken when it is left or Enter is pressed, and only if it is one. */
-function NumberField({ value, min, max, name, onChange }: { value: number; min: number; max: number; name: string; onChange(value: number): void }) {
-  const [text, setText] = useState(String(value))
-  useEffect(() => setText(String(value)), [value])
-  const commit = (): void => {
-    const number = Number(text)
-    if (text.trim() !== '' && Number.isFinite(number)) {
-      const clamped = Math.min(max, Math.max(min, Math.round(number)))
-      if (clamped !== value) onChange(clamped)
-      setText(String(clamped))
-    } else setText(String(value))
-  }
-  return (
-    <input
-      type="number"
-      className="timer-number"
-      name={name}
-      min={min}
-      max={max}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit()
-      }}
-    />
-  )
-}
-
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
-  return (
-    <label className="timer-check">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span>{label}</span>
-    </label>
   )
 }

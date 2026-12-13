@@ -506,3 +506,13 @@ export function alarmText(alarm: TimerAlarm, prefs: PomodoroPrefs, t: Translate)
     body: t(alarm.started ? 'timer.alarm.focusStarted' : 'timer.alarm.focusNext', { duration: next })
   }
 }
+
+/**
+ * The value a step up or down goes to: the next multiple of the step, so
+ * that 23 goes to 20 or 25, and the bottom of the range below the first
+ * multiple, so that 5 minutes go down to 1.
+ */
+export function stepValue(value: number, direction: 1 | -1, step: number, min: number, max: number): number {
+  const next = direction > 0 ? Math.floor(value / step) * step + step : Math.ceil(value / step) * step - step
+  return Math.min(max, Math.max(min, next))
+}

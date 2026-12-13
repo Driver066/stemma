@@ -5,7 +5,8 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 ## Opening it
 
 - Choose View > Timer, or click the Timer tab of the right sidebar (the clock, after Problems). The tab can be dragged to the left sidebar or hidden from its context menu; see [arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
-- Stopwatch, Countdown and Pomodoro at the top switch between the three. While a timer runs on another page, its name has a small dot.
+- The three tabs with icons at the top, Stopwatch, Countdown and Pomodoro, switch between the three. While a timer runs on another page, its icon has a small blinking dot.
+- Each page has a ring with the time in the middle and three round buttons below it. The big one in the middle starts and pauses, the one on the left resets, and the one on the right does that timer's own thing: Lap, Add a minute or Skip. Hover over a button to see its name.
 - While any timer runs, the Timer tab has a dot too; once a countdown has run out the dot turns red until you start or reset it.
 
 ## They keep running
@@ -16,36 +17,36 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 
 ## Stopwatch
 
-- Start, Pause, Resume and Reset do what they say.
-- Lap notes the time; the table below lists each lap, newest first, with its split and the total; the lap under way is grey. Handy for how long each problem took.
+- The big button starts, pauses and resumes; the left one sets it back to zero. The ring goes round once a minute.
+- The flag on the right, Lap, notes the time. The list below shows each lap, newest first, with its split and the total; the lap under way is grey. From three laps on, the fastest is green and the slowest red. Handy for how long each problem took.
 - With the panel clicked, the keyboard works too: Space starts and pauses, L takes a lap, R resets (not while typing in a field).
 
 ## Countdown
 
-- Pick a length (1, 3, 5, 10, 15, 25, 30, 45, 60 or 90 minutes), or type one in the Length field:
+- Pick a length below the buttons (1, 3, 5, 10, 15, 25, 30 or 45 minutes, an hour or 90 minutes), or **click the time in the ring**, which turns into a field, and type one:
   - a number alone is minutes: `25`, `2.5`
   - a clock time: `1:30` (a minute and a half), `1:00:00` (an hour)
   - amounts with units: `1h 20m`, `90s`, `2 min 30 sec`, `1 hour and 5 minutes`
 
-  From a second up to a day. Return in the field starts it.
-- The ring shrinks as the time runs out, with the length under the clock. "+1 min" adds a minute to a running countdown; once it has run out, it counts down one more minute, like a snooze.
+  From a second up to a day. Return starts it and Escape leaves the length as it was; clicking elsewhere without typing changes nothing either.
+- The ring shrinks as the time runs out, with the length under the clock. "+1" on the right adds a minute to a running countdown; once it has run out, it counts down one more minute, like a snooze.
 - When the time is up, it chimes three times and a notice says "Countdown finished: 25 min is up."; with Stemma in the background, the system shows a notification as well, which brings the timer back when clicked.
 
 ## Pomodoro
 
 A pomodoro timer takes turns between focus and breaks: by default 25 minutes of focus, a 5-minute short break, and after every 4 focus sessions a 15-minute long break.
 
-- Start starts the phase shown; when it ends, it chimes and says what comes next. By default the next phase waits for Start; turn on "Start the next phase by itself" to have it follow on its own.
-- Focus, Short break and Long break at the top switch the phase, starting it from the top.
-- The dots under the ring are this round's focus sessions: filled when done, half filled for the one under way.
-- Skip ends the phase now and goes on to the next; a focus session skipped is not counted.
-- Reset starts the phase over; pressed again before the phase has started, it goes back to the round's first focus session.
-- Below, how many focus sessions you finished today and for how many minutes, by the date each ended; the count starts again each day.
-- "Lengths and rounds" opens the minutes of focus, short and long breaks and how often the long break comes. A change counts at once, also for the phase under way.
+- The big button starts the phase shown; when it ends, it chimes and says what comes next. By default the next phase waits for you to start it; turn on "Start the next phase by itself" to have it follow on its own.
+- Focus, Short break and Long break at the top switch the phase, starting it from the top. Focus is blue and the breaks green, and the ring and the button take the color.
+- The dots under the time are this round's focus sessions: filled when done, half filled for the one under way.
+- Skip, on the right, ends the phase now and goes on to the next; a focus session skipped is not counted.
+- Reset, on the left, starts the phase over; pressed again before the phase has started, it goes back to the round's first focus session.
+- Under the buttons, how many focus sessions you finished today and for how many minutes, by the date each ended; the count starts again each day.
+- "Lengths and rounds" shows only "25 / 5 / 15 min" until it is opened. Opened, − and + set the minutes of focus, short and long breaks (focus and long breaks by 5 minutes, and from 5 down to 1) and how often the long break comes, with the switch for starting the next phase by itself at the bottom. A change counts at once, also for the phase under way.
 
 ## Chime and notifications
 
-The two switches at the bottom of the panel are shared by all three timers:
+Chime and Notify, the two small buttons at the bottom of the panel, turn these on and off for all three timers; when off, their icon is struck through and they fade:
 
-- **Chime when time is up**: three soft tones, in the window in front. Falling when focus ends, rising when a break ends, one note for a countdown, so you can tell them apart by ear.
-- **Notify when Stemma is in the background**: with Stemma in front, only the notice in the window tells you; with another app in front, the system shows a notification. On macOS you may have to allow Stemma's notifications in System Settings > Notifications the first time.
+- **Chime**: three soft tones, in the window in front. Falling when focus ends, rising when a break ends, one note for a countdown, so you can tell them apart by ear.
+- **Notify**: with Stemma in front, only the notice in the window tells you; with another app in front, the system shows a notification. On macOS you may have to allow Stemma's notifications in System Settings > Notifications the first time.

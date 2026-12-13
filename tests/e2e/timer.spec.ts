@@ -10,14 +10,14 @@ const status = (kind: string) => page.locator(`.status-bar .status-timer[data-ki
 test('times with a stopwatch, which goes on with the panel away and shows in the status bar', async () => {
   await showPanel('timer')
   await expect(right().getByRole('tab', { name: 'Timer' })).toHaveAttribute('aria-selected', 'true')
-  await panel().getByRole('radio', { name: 'Stopwatch' }).click()
+  await panel().getByRole('tab', { name: 'Stopwatch' }).click()
   const clock = panel().locator('.timer-page[data-kind="stopwatch"] .timer-clock')
   await expect(clock).toHaveText('0:00.0')
   await panel().getByRole('button', { name: 'Start' }).click()
   await expect(status('stopwatch')).toBeVisible()
   await expect(clock).not.toHaveText('0:00.0')
   await panel().getByRole('button', { name: 'Lap' }).click()
-  await expect(panel().locator('.timer-laps tbody tr')).toHaveCount(2)
+  await expect(panel().locator('.timer-laps li')).toHaveCount(2)
 
   // Another panel in front: the stopwatch still counts, and its status item brings it back.
   await showPanel('constants')
@@ -43,7 +43,9 @@ test('times with a stopwatch, which goes on with the panel away and shows in the
 
 test('counts down a length typed in, then chimes, says so and snoozes', async () => {
   await showPanel('timer')
-  await panel().getByRole('radio', { name: 'Countdown' }).click()
+  await panel().getByRole('tab', { name: 'Countdown' }).click()
+  // The clock becomes a field when clicked.
+  await panel().locator('.timer-clock-button').click()
   const field = panel().getByRole('textbox', { name: 'Length' })
   await field.fill('soon')
   await field.press('Enter')
@@ -57,14 +59,15 @@ test('counts down a length typed in, then chimes, says so and snoozes', async ()
   await expect(panel().locator('.timer-under')).toHaveText("Time's up")
   await expect(right().locator('.side-tab[data-panel="timer"] .side-tab-dot[data-ended]')).toBeVisible()
 
-  await panel().getByRole('button', { name: '+1 min' }).click()
+  await panel().getByRole('button', { name: 'Add a minute' }).click()
   await expect(panel().locator('.timer-clock')).toHaveText(/^(1:00|0:5\d)$/)
   // Visiting the length field without typing in it keeps the time a paused countdown has left.
   await page.waitForTimeout(2200)
   await panel().getByRole('button', { name: 'Pause' }).click()
   const left = await panel().locator('.timer-clock').textContent()
   expect(left).not.toBe('1:00')
-  await field.click()
+  await panel().locator('.timer-clock-button').click()
+  await expect(field).toBeFocused()
   await panel().getByRole('button', { name: 'Resume' }).click()
   await expect(panel().getByRole('button', { name: 'Pause' })).toBeVisible()
   await expect(panel().locator('.timer-clock')).not.toHaveText('1:00')
@@ -74,13 +77,13 @@ test('counts down a length typed in, then chimes, says so and snoozes', async ()
 
 test('takes turns between focus and breaks, and keeps the timers over a restart', async () => {
   await showPanel('timer')
-  await panel().getByRole('radio', { name: 'Pomodoro' }).click()
+  await panel().getByRole('tab', { name: 'Pomodoro' }).click()
   const page_ = panel().locator('.timer-page[data-kind="pomodoro"]')
   await expect(page_.locator('.timer-clock')).toHaveText('25:00')
   await panel().getByRole('button', { name: 'Lengths and rounds' }).click()
-  const focus = panel().locator('input[name="focusMinutes"]')
-  await focus.fill('10')
-  await focus.press('Enter')
+  const less = panel().getByRole('button', { name: 'Focus: less' })
+  for (let i = 0; i < 3; i++) await less.click()
+  await expect(panel().locator('[data-pref="focusMinutes"] .timer-stepper-value')).toHaveAttribute('data-value', '10')
   await expect(page_.locator('.timer-clock')).toHaveText('10:00')
   await panel().getByRole('button', { name: 'Start' }).click()
   await expect(status('pomodoro')).toBeVisible()
