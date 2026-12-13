@@ -4,10 +4,11 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { exerciseDone, findExercises } from '../../../shared/exercises'
 import type { Exercise } from '../../../shared/exercises'
-import { findWikiLinks } from '../../../shared/links'
-import { baseName, splitExtension } from '../../../shared/paths'
+import { findWikiLinks, resolveWikiTarget } from '../../../shared/links'
+import { splitExtension } from '../../../shared/paths'
 import { currentFacts, factChanges, keepProgress, noteProgress, progressChanges } from '../exercises/store'
 import { t } from '../i18n'
+import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
 import { isReading, selectionTouches } from './reading'
 
@@ -26,9 +27,14 @@ const recheck = StateEffect.define<null>()
 
 export type ExerciseState = 'done' | 'before' | 'open'
 
-/** The name a note's progress is kept by: its file name without the extension. */
+/**
+ * The name a note's progress is kept by: its workspace-relative path without
+ * the extension, so that notes of the same name in two folders stay apart,
+ * and the sandbox, made afresh each time, keeps the same names.
+ */
 export function progressName(path: string): string {
-  return splitExtension(baseName(path)).stem
+  const slash = path.lastIndexOf('/') + 1
+  return path.slice(0, slash) + splitExtension(path.slice(slash)).stem
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */
@@ -139,8 +145,9 @@ function build(view: EditorView, hide: boolean): DecorationSet {
         continue
       }
       const link = findWikiLinks(line.text)[0]
-      if (!link) continue
-      const progress = noteProgress(progressName(link.target))
+      const target = link ? resolveWikiTarget(link.target, path, workspaceFiles()) : null
+      if (target === null) continue
+      const progress = noteProgress(progressName(target))
       if (!progress || progress.total === 0) continue
       decorations.push(
         Decoration.widget({ widget: new ProgressWidget(progress.done.length, progress.total), side: 2 }).range(line.to)

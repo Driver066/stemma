@@ -11,9 +11,9 @@ A body of mass $m = 2\,\mathrm{kg}$ falls from a height $h = 3\,\mathrm{m}$, wit
 > Put the cursor on the empty line below, search the formula library for "kinetic energy", and click it to insert it.
 
 > [!exercise] Replace the symbols with Tab %%re /U = 5 ?\\?,? ?g ?h/%%
-> Put the cursor on the empty line below and insert "Potential energy" (its first form, $U = m g h$). Each symbol inserted is a tab stop: type `5` to replace $m$, then press Esc to leave.
+> Put the cursor on the empty line below and insert "Potential energy" (its first form, $U = m g h$). Each symbol inserted is a tab stop: press Tab once to go from $U$ to $m$, type `5` to replace it, then press Esc to leave.
 > > [!tip]- Hint
-> > Once inserted, $m$ is selected already: typing replaces it, and Tab goes to the next symbol.
+> > Once inserted, $U$ is selected: typing would replace it. Tab goes to the next symbol, $m$.
 
 > [!exercise] A formula of your own %%re /\[!formula\][^\n]*\n>[^\n]*\$/%%
 > Write a formula of your own below: first a line `> [!formula] Name`, then a line `> $$…$$` or `> $…$`. Then search the formula library for its name: it is under My notes.
