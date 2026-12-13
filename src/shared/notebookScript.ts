@@ -14,9 +14,16 @@ export function isExportedScript(text: string): boolean {
   return text.startsWith(SCRIPT_MARK)
 }
 
-/** A line that only IPython understands: `%magic`, `!shell` and `name?` help. */
+/**
+ * A line that only IPython understands: `%magic`, `!shell`, `name?` help, and
+ * the output of either taken into names, as `files = !ls`.
+ */
 function ipythonOnly(line: string): boolean {
-  return /^\s*(?:%|!)/.test(line) || /^\s*[\w.]+\?{1,2}\s*$/.test(line)
+  return (
+    /^\s*(?:%|!)/.test(line) ||
+    /^\s*[\w.]+\?{1,2}\s*$/.test(line) ||
+    /^\s*[\w.]+(?:\s*,\s*[\w.]+)*\s*=\s*[%!]/.test(line)
+  )
 }
 
 /** Cell magics whose body is still Python: only their first line needs to go. */

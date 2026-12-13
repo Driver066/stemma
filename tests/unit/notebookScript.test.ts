@@ -40,6 +40,9 @@ describe('a notebook as a script', () => {
   it('comments out what only IPython runs', () => {
     const script = notebookToScript([{ cell_type: 'code', source: '%matplotlib inline\n!pip install sympy\nnp.linspace?\nx = 1 % 2' }], 'a.ipynb')
     expect(script).toContain('# %matplotlib inline\n# !pip install sympy\n# np.linspace?\nx = 1 % 2')
+    expect(notebookToScript([{ cell_type: 'code', source: 'files = !ls\nhere = %pwd\nok = a != b' }], 'a.ipynb')).toContain(
+      '# files = !ls\n# here = %pwd\nok = a != b'
+    )
   })
 
   it('comments out a whole cell that a cell magic hands to another language', () => {
@@ -83,5 +86,14 @@ describe('merging cells with pictures', () => {
     const cell = { rest: { attachments: { 'a.png': png('A'), 'b.png': png('B') } } }
     expect(attachmentsFor('![x](attachment:b.png)', cell)).toEqual({ 'b.png': png('B') })
     expect(attachmentsFor('no pictures', cell)).toBeNull()
+  })
+
+  it('finds references that URL-encode the name, and keeps them encoded', () => {
+    const merged = mergedAttachments(
+      { rest: { attachments: { 'plot one.png': png('A') } } },
+      { rest: { attachments: { 'plot one.png': png('B') } }, source: '![p](attachment:plot%20one.png)' }
+    )
+    expect(merged.source).toBe('![p](attachment:plot%20one-2.png)')
+    expect(attachmentsFor('![p](attachment:plot%20one.png)', { rest: { attachments: { 'plot one.png': png('A') } } })).toEqual({ 'plot one.png': png('A') })
   })
 })

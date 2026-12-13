@@ -278,11 +278,19 @@ type Attachments = Record<string, unknown>
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** The whole references `attachment:name`, ending where a link or an HTML attribute does. */
-const referencePattern = (name: string): RegExp => new RegExp(`attachment:${escapeRegExp(name)}(?=[)\\s"'>]|$)`, 'g')
+/**
+ * The whole references `attachment:name`, ending where a link or an HTML
+ * attribute does, with the name as it is or URL-encoded (`plot%20one.png`),
+ * as Markdown links write names with spaces.
+ */
+function referencePattern(name: string): RegExp {
+  const forms = [...new Set([name, encodeURI(name), encodeURIComponent(name)])].map(escapeRegExp)
+  return new RegExp(`attachment:(${forms.join('|')})(?=[)\\s"'>]|$)`, 'g')
+}
 
 function renameAttachment(source: string, from: string, to: string): string {
-  return source.replace(referencePattern(from), `attachment:${to}`)
+  // A reference that was encoded stays encoded.
+  return source.replace(referencePattern(from), (_whole, written: string) => `attachment:${written === from ? to : encodeURI(to)}`)
 }
 
 /**
