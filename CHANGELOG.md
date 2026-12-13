@@ -2,7 +2,105 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1 and 0.10.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0 and 0.11.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.11.0: Focus mode, tables edited in their cells, self-checking exercises, numbered equations, and the GPL
+
+### A new license (a change from earlier versions)
+
+- **Stemma is now free software under the GNU General Public License, version 3 or (at your option) any later version** (`GPL-3.0-or-later`). The copyright holder is **Xiaocheng Zhu**. `LICENSE` holds the full GPL text, and the README's License section has the standard notice.
+- **Versions up to and including 0.10.0 were released under the MIT License, and those releases keep it.** Only 0.11.0 and later are under the GPL.
+- **About Stemma** now shows "Copyright © 2026 Xiaocheng Zhu" and a line naming the license, in the language of the interface (on Linux with a link to the repository); on macOS the copyright is also in the app's information.
+- Contributions are taken under the same license (see `CONTRIBUTING.md`). Every package Stemma uses has a license that goes with the GPL-3.0, and the works in `THIRD-PARTY-NOTICES.md` keep their notices.
+
+### Focus mode
+
+- **⌥⌘F or Ctrl+Alt+F** (**View > Focus Mode**) leaves the part you are writing as it is and dims the rest of the file.
+- **Three ranges,** switched with **⌥⇧⌘F or Ctrl+Alt+Shift+F**, **View > Focus On**, or a click on *Focus: Block* in the status bar:
+  - **Line:** the line the cursor is on.
+  - **Block** (at first): in a note, a paragraph, heading, block of math, code block, table, a whole callout or quote, or a list item with the items under it. In a LaTeX file, a paragraph grown to hold whole environments. In Python and C++, the function or class the cursor is in (with its decorators or `template` line); outside any, the lines around it up to a blank line.
+  - **Section:** everything under the cursor's heading, subheadings included (`\section` and the like in LaTeX; in code, the outermost class or function, or the code between definitions).
+- Typeset math, plots and tables outside the range dim too.
+- **Typewriter scrolling** (**View > Typewriter Scrolling**, off at first) keeps the line being typed in the middle of the editor; a click elsewhere doesn't move the text, and it waits while an input method is composing.
+- Settings in **Settings > Editor > Focus mode**. It is shared by all windows and works in notes, LaTeX and code files, not in notebooks, link previews or the scratchpad.
+
+### Tables edited right in their cells
+
+- **In Live Preview, a click on a table cell opens a small editor in that cell** while the rest of the table stays typeset, as in Obsidian. Before, a click showed the whole table's source.
+- What you type goes into the note at once and into its undo history (⌘Z in a cell undoes in the note). Formulas, links and formatting in the cell look as they do in the note, with their source shown while the cursor is in them; math snippets and completion work in cells, and so do the table commands (**Markdown > Table**, the context menu), the format bar and the formula library.
+- **Keys:** Tab and Shift+Tab go to the next and previous cell, lining the table up (Tab in the last cell adds a row); Enter goes to the cell below, adding a row after the last; Shift+Enter writes `<br>`; the arrow keys go to the next cell at a cell's ends and leave the table past its edges; Esc leaves the table. ↓ from the line above a table (↑ from below) goes into its cells. A snippet's tab stops come before the cell's Tab.
+- A `|` you type is written `\|` outside math so it stays in its cell; pasted lines are joined with spaces.
+- Tables in callouts work the same way. The source modes still show the source.
+- Fixed: Tab and Enter in a table's header row did nothing when the table began on the first line of the note.
+
+### Self-checking exercises and a getting-started guide
+
+- **Every feature folder of the sandbox has exercises that check themselves,** in both languages: 384 in each, from 01 to 25. An exercise shows *To do*, then turns green with *Done* once you have done what it asks (typed something, pressed a shortcut, used a command, opened a panel, changed a setting, made a file…); *Done before* marks one you did in an earlier sandbox.
+- **Learning path** (**Learning path.md** in the sandbox, linked from **Start here**) orders the notes in five stages and shows how many exercises of each are done.
+- **New sandbox folder 24 Shortcuts:** one exercise for every shortcut Stemma has (63), with sample `.py`, `.tex` and `.ipynb` files to practise on.
+- The status bar shows **Exercises 3/12** for the note in front; a click goes to the next one not done. **Help > Reset Exercise Progress…** starts them all again (your notes are not changed).
+- **You can write your own:** an exercise is a callout `> [!exercise] Title` with its checks in a `%%…%%` comment on the title line, hidden while you read. The manual's new chapter 23, *Exercises and the welcome guide*, lists every kind of check.
+- **Getting started** on the welcome page, in four steps above the recent folders: choose the language and the look (and **All Settings…**); see what this computer has (the environment check, with buttons to choose Python, compilers and LaTeX); **Start the Learning Path** in the sandbox; open your own folder. **Hide** puts it away and it can be shown again.
+- Settings now open with no folder open too (in place of the welcome page, with ← Back), so **Help > Check Environment…** works before any folder is open.
+
+### Numbered equations, dragging blocks, resizing pictures, formulas on drawings
+
+- **Numbered display math:** new setting **Settings > Math > Number display math**: *As in LaTeX* (at first: each row of `equation`, `align`, `gather` and `alignat`, and any display formula with a `\label`), *All*, or *None*. `\notag` and `\nonumber` drop a row's number, `\tag{…}` gives it a text of its own, and starred environments are never numbered.
+- **References:** `\eqref{name}` shows "(3)" and `\ref{name}` shows "3", in math or in the text. In Live Preview a reference in the text is a link to its formula; an unknown name shows a red **(??)**. The **Problems** panel lists references to unknown labels and labels used twice (the **Equations** check). PDF export numbers the same way, and LaTeX export keeps `\label`, `\eqref` and `\ref` and puts a labeled formula in an `equation` environment.
+- **Drag blocks to move them** (in Live Preview and Live Preview with Markers): a six-dot handle appears beside the block under the pointer, and a blue line shows where it will go. Paragraphs, headings, lists, quotes and callouts, code, display math and tables move between blocks with the blank lines kept. List items move with the items under them, into any list and to the depth the pointer shows; numbered lists are renumbered. One ⌘Z undoes it; Esc cancels a drag.
+- **Resize pictures by dragging:** pictures, structures and drawings embedded in a note have a corner handle; letting go writes the width as Obsidian does (`![[a.png|240]]`, `![alt|240](a.png)`), keeping any caption.
+- **Formulas on drawings:** the `$$…$$` formulas of an Obsidian Excalidraw drawing used to be empty boxes; they are now typeset (with MathJax, as Obsidian's Excalidraw plugin does) on the board, in notes that embed it and in PDFs. A new **Σ** button on the board adds a formula, with a live preview, or changes the one selected; on Obsidian drawings it is saved so that Obsidian keeps it as a formula.
+- Fixed: a 2 px sideways scroll bar under numbered `align` blocks.
+
+### Work Out Result and the step check solve more
+
+- **Solving before `\implies v =`:** after `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =`, Work Out Result (⇧⌘E or Ctrl+Shift+E) solves the equation for v with the values the note gives, units included, and writes only the value: `2.309\,\mathrm{m/s}`. The next line can use the v just found. With symbols that have no value, as `E = \frac{1}{2} m v^2 \implies v =`, SymPy solves for v and writes both solutions. After `\approx` the result is a decimal.
+- **Every solution, exactly:** an equation with several real roots gives them all (`r = 1.172 \quad\text{or}\quad r = 6.828`), and when its numbers are exact SymPy writes them exactly (`4 - 2\sqrt{2}` or `2\sqrt{2} + 4`); `\approx` keeps decimals.
+- **Functions with units:** after `V(x) = V_0\left[\left(\frac{x}{a}\right)^2 - 1\right]^2` with values in J and m, `V(x_0) =` now gives `0\,\mathrm{J}` (`0.00\,\mathrm{J}` with significant figures on). A quantity written in one letter with no value, as `V = -\frac{\kappa}{r}`, can be called at that letter with a subscript or prime: `V(r_0) =`.
+- **Lines that go on:** a line that begins with `=` or `\approx` is read with the lines above it, back to the last `\\`.
+- **Leading ±:** `\pm \frac{\sqrt{6}}{2} \approx` gives `\pm 1.225`. An uncertainty such as `2.0 \pm 0.1` is untouched.
+- **Step check:** `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 3\,\mathrm{m/s}` is marked as not following from what comes before ⇒, while the right value is not: a value solved for is put back into the equation before it (with `v = \pm 4`, both signs must hold). Steps whose two sides begin with `\pm` are compared without it. A function the section defines, called at a value with a unit (`V(x_0) = 1.00\,\mathrm{J}`), is worked out and checked. Tried on a real vault of 543 notes: no new false findings.
+
+### Values, equations, solutions and checks
+
+- **Stemma now tells them apart** when it reads the values a note gives (for Work Out Result, the step check and the **Variables and assumptions** panel):
+  - `V(x_0) = …` and `f(2) = …` say what a function gives at a point; they give V and f no value.
+  - A symbol that already has a value, set equal to math with an unknown (`E = V(x)` after `E = 1.00\,\mathrm{J}`), is an **equation** to solve: E keeps its value. Without a value before, it is a definition as before (`F = m a`). In the step check, only a number from the note's **Given** stays this way; a number worked out is replaced by the new definition.
+  - `x = \pm\sqrt{2}\,\mathrm{m}` is a **solution**, each case listed, not 1 m with an uncertainty.
+  - An inequality (`<`, `\le`, `>`, `\ge`, `\ne`) whose sides all work out is a **check**: the panel says *Holds* or *Does not hold* with the values of both sides. With an unknown, it stays a condition (`x > 0`).
+- **Say it outright:** `:=`, `\coloneqq` and `\overset{\text{def}}{=}` always give a value (SymPy uses them too); `\overset{!}{=}` is always an equation; `\overset{?}{=}`, `\overset{?}{\le}` and the like are always a check (`\stackrel` works too).
+- The **Variables and assumptions** panel has new groups: **Equations**, **Solutions** and **Checks** (✓ / ✗ / ?).
+
+### Status bar
+
+- **Notebooks:** Edit or Command mode, *Cell 3 of 12* with the cell's kind and its run number (a click asks for a cell to go to), the line and column and the selection in edit mode, *1 running* / *2 waiting*, and the kernel with its state (a click opens the kernel chooser). The problems count shows for notebooks too.
+- **Notes, code, LaTeX and text files:** the size of the selection after the position, *(120 selected, 3 lines)*, or *3 cursors*; a click on the position asks for a line or `line:column` (**Go to Line**); the line ending, LF or CRLF; for LaTeX, the engine that will build it (from `% !TeX program` or the settings) or *Main file: main.tex* for a file with `% !TeX root`.
+- **PDFs:** the zoom and *Page 3 of 12* (a click asks for a page). **Pictures:** width × height. Structures and drawings show their kind.
+
+### Settings, tidied, with a search
+
+- **Search settings:** a box above the list of pages searches every page (but Keyboard shortcuts, which has its own filter). Every word typed must be found in a setting's name, explanation, group or page, so "save" lists everything that happens on Save; Chinese names also match pinyin initials (`zdbc` finds 自动保存). The results are the real controls, so you can change them right there; **Open this page** shows a result in its place, and Esc clears the search.
+- **Grouped by what they do:** **General > Saving** now holds everything done when pressing Save (spacing Chinese and English, formatting code); a new group **General > Files and links** holds updating links, link previews, the templates folder and what search leaves out; English spelling and grammar has its own page, **Spelling and grammar**; **Show the format bar** sits with the format bar's buttons; Math and LaTeX have named groups (**Typing math**, **Math commands**, **Building**); the Python formatter is under **Run > Python**. The group "Word count, templates and history" is gone. The manual's settings chapter has a table of what moved.
+
+### Typing math
+
+- **Tab in `align` and matrices leaves brackets first:** in an environment with cells, Tab goes to the next snippet stop, else leaves the bracket the cursor is in (if it closes in the same cell; `\left … \right` counts as one), else goes into an empty `{}` still ahead in the cell (`\frac{x}{}`), and only then writes ` & `. This holds for `align`, `aligned`, `alignat`, `split`, `cases`, `array` and all matrices; `gather` has no cells, so Tab there no longer writes `&`. With **Tab leaves brackets and formulas** off, Tab writes `&` at once as before. When several brackets are open, Tab leaves one at a time.
+- **One cursor after an environment name:** after `beg`, Enter goes on to the next stop like Tab, and moving away leaves only the main cursor (before, both cursors stayed and kept typing in two places).
+- **Primes:** typing `''` in math (`V''`) no longer adds a third `'`. Quotes are not paired inside math or anywhere in a `.tex` file; brackets still are, and quotes still pair in text and code.
+
+### Spelling: words of science
+
+- The words the spelling check knows from the start grow from about 470 to about 1,750, by field: math (adjoint, monic, indicial…), physics, chemistry, programming, people's names (Lipschitz, Sturm, Liouville, Frobenius…) and short forms (Thm, iff, WLOG, RREF, IVP, det…). They were picked from about 690 real course notes so that real slips such as "Lioville" stay marked.
+- A known word (from this list, **My dictionary** or the code's own names) is no longer marked by other rules either, such as splitting "adjoint" into "ad joint" or calling "equalities" a mass noun. Names at the start of a sentence are left alone.
+
+### Fixes
+
+- **PDF pen over marks:** a stroke begun on a mark already on the page (one saved in the PDF, or the one just drawn) now draws and is saved; before, it only selected or dragged that mark. A click on a mark still selects it, to recolor or delete it.
+- **↑ under plots no longer skips lines:** under a plot, commutative diagram, chemistry table, structure or a formula preview, ↑ on the empty lines jumped straight above the picture, and a selection below one was drawn off from its text. Every line below such a block is now where the editor expects it.
+
+### Also
+
+- The manual and the sandbox (both languages) describe all of the above: new sandbox folders 24 Shortcuts and 25 Focus mode, practice for tables, dragging, resizing, numbered equations, formulas on drawings, solving after `\implies`, values versus equations, Tab in `align` and words of science, and a new manual chapter 23 on exercises and the welcome guide.
 
 ## 0.10.0: Command palette, spelling and grammar, Jupyter menu, replace in files, saving by hand
 
