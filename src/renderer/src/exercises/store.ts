@@ -125,6 +125,8 @@ export function keepProgress(name: string, titles: readonly string[], doneNow: r
 /** Forgets every exercise done. */
 export function resetProgress(): void {
   localStorage.removeItem(PROGRESS_KEY)
+  // Keys pressed and commands run so far would count every such exercise as done again at once.
+  resetRecorded()
   progressChanges.publish('reset')
 }
 
