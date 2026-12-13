@@ -10,6 +10,7 @@ import {
   isSandbox,
   removeLeftSandboxes,
   removeSandbox,
+  LEARNING_PATH,
   sandboxLanguage,
   START_NOTE
 } from '../../src/main/sandbox'
@@ -21,7 +22,7 @@ const SOURCE = path.join(__dirname, '../../sandbox')
 const LANGUAGES: SandboxLanguage[] = ['en', 'zh-CN']
 
 /** Links in the samples that lead nowhere on purpose: following them makes the note. */
-const NEW_NOTES = new Set(['A new note', '一篇新笔记'])
+const NEW_NOTES = new Set(['A new note', '一篇新笔记', 'A note made here', '练习新建的笔记'])
 
 let temp: string
 
@@ -119,6 +120,7 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
   it('open on a note that exists, with a guide in every folder', async () => {
     const files = await filesIn(root)
     expect(files).toContain(START_NOTE[language])
+    expect(files).toContain(LEARNING_PATH[language])
     const folders = (await fs.readdir(root, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .map((entry) => entry.name)
@@ -169,7 +171,7 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
 
   it('have notebooks that read as JSON', async () => {
     const notebooks = (await filesIn(root)).filter((file) => file.endsWith('.ipynb'))
-    expect(notebooks).toHaveLength(2)
+    expect(notebooks).toHaveLength(3)
     for (const notebook of notebooks) {
       const parsed = JSON.parse(await fs.readFile(path.join(root, notebook), 'utf8')) as { nbformat: number }
       expect(parsed.nbformat).toBe(4)

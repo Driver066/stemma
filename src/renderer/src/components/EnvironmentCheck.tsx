@@ -13,7 +13,7 @@ export const ENVIRONMENT_CHECK_ID = 'environment-check'
  * are on this computer, with how to install each one that is missing. The
  * check runs when the page opens and again on Check Again.
  */
-export function EnvironmentCheck() {
+export function EnvironmentCheck({ inGuide = false }: { inGuide?: boolean }) {
   useLocale()
   const [report, setReport] = useState<EnvironmentReport | null>(null)
   const [checking, setChecking] = useState(true)
@@ -36,28 +36,44 @@ export function EnvironmentCheck() {
   useEffect(() => check(), [check])
 
   const missing = report?.items.filter((item) => !item.found).length ?? 0
+  const card = (
+    <div className="settings-card env-check" aria-busy={checking}>
+      <div className="env-check-summary">
+        <span role="status">
+          {checking
+            ? t('envCheck.checking')
+            : !report
+              ? t('envCheck.failed')
+              : missing === 0
+                ? t('envCheck.allFound')
+                : t('envCheck.someMissing', { count: String(missing) })}
+        </span>
+        <button type="button" className="settings-button" onClick={() => check()} disabled={checking}>
+          <RefreshCw size={14} aria-hidden="true" />
+          {t('envCheck.again')}
+        </button>
+      </div>
+      {inGuide ? (
+        // On the welcome page the list waits behind a click, so that the page stays short.
+        report && (
+          <details className="env-check-more">
+            <summary>{t('envCheck.showItems')}</summary>
+            {report.items.map((item) => (
+              <EnvironmentRow key={item.id} item={item} report={report} />
+            ))}
+          </details>
+        )
+      ) : (
+        report?.items.map((item) => <EnvironmentRow key={item.id} item={item} report={report} />)
+      )}
+    </div>
+  )
+  if (inGuide) return card
   return (
     <section className="settings-group" id={ENVIRONMENT_CHECK_ID}>
       <h3>{t('envCheck.title')}</h3>
       <p className="settings-hint settings-group-hint">{t('envCheck.hint')}</p>
-      <div className="settings-card env-check" aria-busy={checking}>
-        <div className="env-check-summary">
-          <span role="status">
-            {checking
-              ? t('envCheck.checking')
-              : !report
-                ? t('envCheck.failed')
-                : missing === 0
-                  ? t('envCheck.allFound')
-                  : t('envCheck.someMissing', { count: String(missing) })}
-          </span>
-          <button type="button" className="settings-button" onClick={() => check()} disabled={checking}>
-            <RefreshCw size={14} aria-hidden="true" />
-            {t('envCheck.again')}
-          </button>
-        </div>
-        {report?.items.map((item) => <EnvironmentRow key={item.id} item={item} report={report} />)}
-      </div>
+      {card}
     </section>
   )
 }

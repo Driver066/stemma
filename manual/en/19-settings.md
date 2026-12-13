@@ -1,6 +1,6 @@
 # Settings
 
-Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab. Changes take effect at once and are saved on their own.
+Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab; while no folder is open, they take the place of the welcome page, with ← Back to return. Changes take effect at once and are saved on their own.
 
 | Section | Has |
 | --- | --- |

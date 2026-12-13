@@ -1,0 +1,133 @@
+import { _electron as electron, expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, base, editor, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+
+/** Exercises that check themselves, and the welcome page's guide that leads to them. */
+
+useWorkspace()
+
+const NOTE = [
+  '> [!exercise] Make a word bold %%has **word**%%',
+  '> Make "word" below bold.',
+  '',
+  'A word here.',
+  '',
+  '> [!exercise] Bold with the keys %%key bold in practice.md%%',
+  '> Press Cmd/Ctrl+B.',
+  '',
+  '> [!exercise] The command palette %%key command-palette%%',
+  '> Press Cmd/Ctrl+Shift+P.',
+  '',
+  '> [!exercise] The outline %%did show-outline%%',
+  '> Show the outline.',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('practice.md')
+const badges = () => panel().locator('.cm-exercise-badge')
+const status = () => page.locator('.status-exercises')
+
+async function send(channel: string, value: string): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, [name, argument]) => BrowserWindow.getAllWindows()[0].webContents.send(name, argument),
+    [channel, value] as const
+  )
+}
+
+test('checks each exercise as it is done, and counts them in the status bar', async () => {
+  await fs.writeFile(path.join(workspace, 'practice.md'), NOTE)
+  await treeItem('practice.md').click()
+  await panel().getByText('last line').click()
+  await expect(badges()).toHaveText(['○ To do', '○ To do', '○ To do', '○ To do'])
+  // The checks are hidden while the cursor is elsewhere.
+  await expect(panel()).not.toContainText('%%has')
+  await expect(status()).toHaveText('Exercises 0/4')
+
+  // The answer, the text below the first exercise: select "word" and bold it
+  // with the keys, which does both exercises.
+  await panel().getByText('A word here.').click()
+  await page.keyboard.press('Home')
+  for (let step = 0; step < 2; step++) await page.keyboard.press('ArrowRight')
+  for (let step = 0; step < 4; step++) await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press(`${modifier}+B`)
+  await expect(badges().nth(0)).toHaveText('✓ Done')
+  await expect(badges().nth(1)).toHaveText('✓ Done')
+  await expect(panel().locator('.cm-exercise-done').first()).toBeVisible()
+  await expect(status()).toHaveText('Exercises 2/4')
+
+  // A shortcut of the menus, and a command, however it was given.
+  await send('menu:shortcut', 'command-palette')
+  await expect(badges().nth(2)).toHaveText('✓ Done')
+  await page.keyboard.press('Escape')
+  await send('menu:command', 'show-outline')
+  await expect(badges().nth(3)).toHaveText('✓ Done')
+  await expect(status()).toHaveText('✓ Exercises 4/4')
+
+  // Remembered, for the next time the note is opened.
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('stemma.exercises') ?? '{}') as Record<string, { done: string[] }>)
+  // Kept by the folder and the note's path in it.
+  const key = Object.keys(stored).find((name) => name.endsWith('|practice'))
+  expect(key).toBeDefined()
+  expect(key?.startsWith('|')).toBe(false)
+  expect(stored[key ?? '']?.done).toHaveLength(4)
+})
+
+test('leads from the welcome page to settings and the learning path', async () => {
+  await app.close()
+  const packaged = process.env.STEMMA_APP
+  const closed = await electron.launch({
+    ...(packaged ? { executablePath: packaged } : {}),
+    args: [...(packaged ? [] : ['.']), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    env: {
+      ...process.env,
+      STEMMA_WORKSPACE: path.join(base, 'not-there'),
+      STEMMA_USER_DATA: path.join(base, 'user-data-guide'),
+      STEMMA_LOCALE: 'en'
+    }
+  })
+  try {
+    const window = await closed.firstWindow()
+    const guide = window.locator('.welcome-guide')
+    await expect(guide).toBeVisible()
+    await expect(guide.locator('.welcome-guide-steps > li')).toHaveCount(4)
+    // The environment check, with its list behind a click.
+    const check = guide.locator('.env-check')
+    await expect(check.getByRole('status')).not.toHaveText('Checking…', { timeout: 60_000 })
+    await expect(check.locator('.env-check-row').first()).toBeHidden()
+    await check.getByText('Show each program').click()
+    await expect(check.locator('.env-check-row[data-item="python"]')).toBeVisible()
+
+    // The settings open without a folder, and close again.
+    await guide.getByRole('button', { name: 'Choose LaTeX…' }).click()
+    await expect(window.locator('.settings-standalone')).toBeVisible()
+    await expect(window.locator('.settings-standalone')).toContainText('LaTeX')
+    await window.getByRole('button', { name: '← Back' }).click()
+    await expect(guide).toBeVisible()
+
+    // Put away, and brought back.
+    await guide.getByRole('button', { name: 'Hide' }).click()
+    await expect(guide).toBeHidden()
+    await window.getByRole('button', { name: 'Show the getting-started guide' }).click()
+    await expect(guide).toBeVisible()
+
+    // The sandbox opens on its learning path.
+    await guide.getByRole('button', { name: 'Start the Learning Path' }).click()
+    await expect(window.locator('.sandbox-badge')).toBeVisible()
+    await expect(window.locator('.editor-panel[data-path="Learning path.md"]')).toContainText('Stage 1')
+  } finally {
+    await closed.close()
+  }
+})
+
+test('is in Chinese for a Chinese interface', async () => {
+  await app.close()
+  await launch('zh-CN')
+  await fs.writeFile(path.join(workspace, 'practice.md'), NOTE)
+  await treeItem('practice.md').click()
+  await panel().getByText('last line').click()
+  await expect(badges().first()).toHaveText('○ 待做')
+  await expect(status()).toHaveText('练习 0/4')
+})

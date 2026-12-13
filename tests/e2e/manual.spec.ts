@@ -50,7 +50,7 @@ test('opens the manual from the status bar, searches it and follows its links', 
       ?.items.find((item) => item.label === 'Help')
       ?.submenu?.items.map((item) => item.label)
   )
-  expect(help).toEqual(['Stemma Manual', 'Check Environment…'])
+  expect(help).toEqual(['Stemma Manual', 'Check Environment…', '', 'Reset Exercise Progress…'])
 })
 
 test('is written in Chinese for a Chinese interface', async () => {

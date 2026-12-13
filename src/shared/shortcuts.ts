@@ -217,3 +217,22 @@ export function manualKeys(keys: readonly Key[], mac: boolean): string {
     .map((key) => names[key] ?? (key === '`' ? '\\`' : key))
     .join('+')
 }
+
+/**
+ * The shortcut whose keys a menu item's accelerator is, on this platform:
+ * for the exercises, which count a shortcut once its menu item is chosen by
+ * its key. Null for an accelerator that is not in the table.
+ */
+export function shortcutOfAccelerator(given: string, platform: string): string | null {
+  // The same keys in any order.
+  const normal = (accelerator: string): string => accelerator.toLowerCase().split('+').sort().join('+')
+  const wanted = normal(given)
+  for (const found of SHORTCUTS) {
+    for (const keys of keysOf(found, platform)) {
+      const range = keys.map((key) => /^(\d)–(\d)$/.exec(key)).find(Boolean)
+      const digits = range ? Array.from({ length: Number(range[2]) - Number(range[1]) + 1 }, (_, i) => Number(range[1]) + i) : [undefined]
+      if (digits.some((digit) => normal(toAccelerator(keys, digit)) === wanted)) return found.id
+    }
+  }
+  return null
+}

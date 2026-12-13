@@ -1,0 +1,39 @@
+每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。快捷键按 Mac 写；Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
+
+## 阅读 PDF
+
+> [!exercise] 打开 PDF %%opened 示例.pdf%%
+> 在文件树里点 [[示例.pdf]]，它在标签页里打开。在工具栏的页码框里输入页码跳页。
+
+> [!exercise] 搜索 PDF 里的文字 %%event pdf-find%%
+> 在 PDF 里按 Cmd+F，搜「动量」，按回车跳到下一处。
+
+> [!exercise] 荧光笔和画笔 %%event pdf-marks%%
+> 用工具栏上的荧光笔划一段文字，或者用画笔写几笔：改动会自动存回 PDF。选中一个标记，可以用垃圾桶按钮删掉。
+
+> [!exercise] 反色 %%event pdf-invert%%
+> 点工具栏最右边半黑半白的「反色」按钮：白底黑字变成黑底白字。再点一次换回来。
+
+> [!exercise] 深色主题下默认反色 %%setting pdfInvertDark = true%%
+> 在「设置 > 外观」里打开「深色主题下 PDF 默认反色」。试完可以关掉，这道题已经记下了。
+
+> [!exercise] PDF 的大纲 %%event panel:outline%%
+> PDF 在前面时打开「视图 > 大纲」：列出书签和页码。点「2. 能量」跳到第 3 页。
+
+> [!exercise] 编辑书签 %%event pdf-bookmarks%%
+> 点大纲标题栏上的铅笔：双击「目录」改个名字，或者翻到第 4 页点带加号的书签按钮加一个，最后点「存回 PDF」。
+
+## 把笔记导出为 PDF
+
+> [!exercise] 导出一篇笔记 %%event pdf-exported%%
+> 打开 [[导出示例]]，用「文件 > 导出为 PDF…」：一边调选项一边看分页预览，点「导出」。
+
+> [!exercise] 页眉写上文件名 %%setting-has pdfExport {title}%%
+> 再导出一次，在页眉里写 `{title}`（文件名），页脚保持 `{page} / {pages}`。用 `|` 可以分成左、中、右。
+
+> [!exercise] 分页标记 %%re /^\\newpage[ \t]*$/m%%
+> 在下面单独一行写 `\newpage`，再把这篇练习导出成 PDF，「分页」选「只在标记处分页」：标记后面的内容从新的一页开始。
+
+这一段在分页标记前面。
+
+这一段应该在新的一页。
