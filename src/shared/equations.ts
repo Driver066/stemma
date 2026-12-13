@@ -193,7 +193,7 @@ export function planEquations(formulas: readonly string[], choice: EquationNumbe
         const text = tex.slice(row.from, row.to)
         const facts = rowFacts(text)
         // An empty row after a last `\\` gets no number.
-        const empty = index === parts.length - 1 && index > 0 && text.trim() === ''
+        const empty = index === parts.length - 1 && index > 0 && text.replace(/(^|[^\\])%[^\n]*/g, '$1').trim() === ''
         let mark = ''
         if (facts.tag !== null) label(facts.labels, facts.tag)
         else if (facts.noNumber) mark = ''

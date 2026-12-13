@@ -90,6 +90,10 @@ describe('moving an item of a list', () => {
     expect(move('1. a\n2. b\n20) c\n21) d\n\n- x', item(1, 1), { line: 5, indent: 0 })).toBe('1. a\n20) c\n21) d\n\n2. b\n- x')
   })
 
+  it('keeps a line that goes on with an item’s text in the list', () => {
+    expect(move('1. a\ncontinuation\n2. b\n3. c', item(0, 1), { line: 4, indent: 0, end: true })).toBe('1. b\n2. c\n3. a\ncontinuation')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

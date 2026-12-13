@@ -33,6 +33,10 @@ export interface DropPlace {
 }
 
 const ORDERED_ITEM = /^([ \t]*)(\d{1,9})([.)])(?=[ \t]|$)/
+/** Any item, bullet or numbered, at any depth. */
+const ANY_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$)/
+/** A line that starts a block of its own: a heading, a quote, a fence, a table row or a rule. */
+const BLOCK_START = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|>|```|~~~|\||(?:[-*_][ \t]*){3,}$)/
 /** An item's marker: its blank (1), the marker (2), and for a number, its digits (3) and `.` or `)` (4). */
 const MARKER = /^([ \t]*)([-*+]|(\d{1,9})([.)]))(?=[ \t]|$)/
 
@@ -81,7 +85,14 @@ function listAround(
     const match = new RegExp(`^[ \\t]{${indent}}([-*+]|\\d{1,9}([.)]))(?=[ \\t]|$)`).exec(lines[index] ?? '')
     return match ? (match[2] ?? match[1]) : null
   }
-  const near = (index: number): boolean => blank(lines[index]) || indentOf(lines[index] ?? '') > indent
+  // A line right under an item's text that starts nothing of its own goes on
+  // with that text, however far in it is ("lazy" continuation).
+  const lazy = (index: number): boolean => {
+    const line = lines[index]
+    if (line === undefined || index === 0 || blank(line) || blank(lines[index - 1])) return false
+    return !ANY_ITEM.test(line) && !BLOCK_START.test(line)
+  }
+  const near = (index: number): boolean => blank(lines[index]) || indentOf(lines[index] ?? '') > indent || lazy(index)
   const from = Math.min(at, lines.length - 1)
   let marker: string | null = null
   for (let index = from; index >= 0 && marker === null; index--) {
@@ -99,6 +110,8 @@ function listAround(
   }
   let start = from
   while (start > 0 && inList(start - 1)) start--
+  // A list starts with its first item, not with the text above it.
+  while (marker !== null && start < from && markerOf(start) !== marker) start++
   const items: RegExpExecArray[] = []
   const places: number[] = []
   let end = start

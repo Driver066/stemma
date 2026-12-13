@@ -88,6 +88,13 @@ describe('equation numbers', () => {
     expect(typesets(plan.display[0])).toBe(true)
   })
 
+  it('numbers no last row that holds only a comment', () => {
+    const plan = planEquations(['\\begin{align}a &= b \\\\ % last row\n\\end{align}', 'x \\label{x}'], 'latex')
+    expect(plan.display[0].match(/\\tag/g)).toHaveLength(1)
+    expect(plan.labels.get('x')).toBe('2')
+    expect(typesets(plan.display[0])).toBe(true)
+  })
+
   it('sees the environment past comments before and after it', () => {
     const plan = planEquations(['% energy\n\\begin{align}\na &= b \\label{a}\\\\\nc &= d \\label{b}\n\\end{align}\n% done', 'x \\label{x}'], 'latex')
     expect([...plan.labels]).toEqual([['a', '1'], ['b', '2'], ['x', '3']])
