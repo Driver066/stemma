@@ -357,7 +357,7 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await expect(bar().locator('.draft-markdown-hint')).toBeVisible()
 })
 
-test('a table cell being edited in the Markdown draft has the draft\'s menu', async () => {
+test('a table cell being edited in the Markdown draft has the draft\'s menu and takes changed settings', async () => {
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
   await bar().getByRole('tab', { name: 'Markdown Draft' }).click()
   const draft = bar().locator('.draft-markdown')
@@ -375,4 +375,15 @@ test('a table cell being edited in the Markdown draft has the draft\'s menu', as
   await expect
     .poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'markdown.json'), 'utf8').catch(() => ''))
     .toContain('| **word** | y |')
+
+  // Math snippets turned off: `mk` stays as typed in the cell.
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
+  await page.waitForTimeout(300)
+  await expect(active).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await expect
+    .poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'markdown.json'), 'utf8').catch(() => ''))
+    .toContain('| **word** mk | y |')
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
 })

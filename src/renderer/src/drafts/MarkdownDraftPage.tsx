@@ -9,6 +9,7 @@ import { showEditorMenu } from '../editor/contextMenu'
 import { replaceText } from '../editor/docSync'
 import { languageSupport } from '../editor/languages'
 import { notePath } from '../editor/notePath'
+import { refreshCells } from '../editor/tableCells'
 import { editDocument, registerScratchEditor } from '../editor/registry'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
@@ -115,7 +116,11 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
 
   // The settings that change how a note is edited change the draft too.
   useEffect(() => {
-    view.current?.dispatch({ effects: kind.reconfigure(draftNoteExtensions(language.current)) })
+    const editor = view.current
+    if (!editor) return
+    editor.dispatch({ effects: kind.reconfigure(draftNoteExtensions(language.current)) })
+    // A table cell being edited takes the new settings too.
+    refreshCells(editor)
   }, [kind, editingMode, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry])
 
   /** Puts the selection, or the whole draft, into the note in front at its cursor. */
