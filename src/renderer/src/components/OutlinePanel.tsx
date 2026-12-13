@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronRight, Pin } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
-import { headingParts, outlineOf, plainHeading } from '../../../shared/outline'
-import type { HeadingPart, OutlineHeading } from '../../../shared/outline'
+import { currentItem, headingParts, outlineOf, plainHeading } from '../../../shared/outline'
+import type { HeadingPart, OutlineHeading, OutlineItem } from '../../../shared/outline'
 import { wikiTargetFor } from '../../../shared/links'
 import { baseName, pathAfterMove } from '../../../shared/paths'
 import { workspaceFiles } from '../links/fileIndex'
@@ -13,6 +13,8 @@ import { moves } from '../fileOps'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
+import { outlineSourceAt, subscribeOutlineSources } from '../outlineSources'
+import type { OutlineSource } from '../outlineSources'
 import { Tex } from './Tex'
 
 /**
@@ -23,6 +25,10 @@ import { Tex } from './Tex'
  * over a heading previews its section. The outline can be pinned to the
  * file it shows, so that it stays while other files are edited, until
  * that file is closed.
+ *
+ * A notebook gives the headings of its Markdown cells and its code cells,
+ * and a PDF its bookmarks, with the page each leads to: their tabs give
+ * them through `outlineSources`.
  */
 
 interface OutlinePanelProps {
@@ -64,8 +70,114 @@ function useLiveOutline(path: string | null, active: boolean): OutlineHeading[] 
   return headings
 }
 
+/** What the tab showing a notebook or a PDF gives for the outline: its entries, and where the reader is. */
+interface SourceOutline {
+  /** The file it is the outline of. */
+  path: string
+  source: OutlineSource
+  items: OutlineItem[] | null
+  place: { cell?: number; page?: number }
+}
+
+/** The outline that the tab showing the file at `path` gives, kept up to date; null if no tab gives one. */
+function useSourceOutline(path: string | null, active: boolean): SourceOutline | null {
+  const [outline, setOutline] = useState<SourceOutline | null>(null)
+  useEffect(() => {
+    setOutline(null)
+    if (!active || path === null) return
+    let source: OutlineSource | undefined
+    let stopSource = (): void => undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): void => {
+      if (source) setOutline({ path, source, items: source.items(), place: source.place() })
+    }
+    const find = (): void => {
+      const found = outlineSourceAt(path)
+      if (found === source) return
+      stopSource()
+      source = found
+      if (!found) {
+        stopSource = () => undefined
+        setOutline(null)
+        return
+      }
+      // Typing in a cell changes the cells at each key: the outline follows a moment later.
+      stopSource = found.subscribe(() => {
+        clearTimeout(timer)
+        timer = setTimeout(read, 150)
+      })
+      read()
+    }
+    find()
+    const stopSources = subscribeOutlineSources(find)
+    return () => {
+      clearTimeout(timer)
+      stopSource()
+      stopSources()
+    }
+  }, [path, active])
+  return outline
+}
+
+/**
+ * A row of the outline: a heading of a note or a LaTeX file, or an entry
+ * that a notebook or a PDF gives. `key` names it across changes, for
+ * folding it.
+ */
+interface Row {
+  key: string
+  level: number
+  text: string
+  markup: string | null
+  kind: OutlineItem['kind']
+  /** A heading's line, in a note or a LaTeX file. */
+  line?: number
+  count?: number | null
+  page?: number | null
+  closed?: boolean
+  bold?: boolean
+  italic?: boolean
+}
+
+const headingRow = (heading: OutlineHeading): Row => ({
+  key: `l${heading.line}`,
+  level: heading.level,
+  text: heading.text,
+  markup: heading.markup,
+  kind: 'heading',
+  line: heading.line
+})
+
+const itemRow = (item: OutlineItem, index: number): Row => ({
+  // Cells keep their place as others are typed in; bookmarks keep theirs until the outline is edited.
+  key: item.cell !== undefined ? `c${item.cell}:${item.line ?? 0}` : `b${index}`,
+  level: item.level,
+  text: item.text,
+  markup: item.markup ?? null,
+  kind: item.kind,
+  count: item.count,
+  page: item.page,
+  closed: item.closed,
+  bold: item.bold,
+  italic: item.italic
+})
+
+/** Whether the outline of a notebook lists its code cells, as last chosen. */
+const CODE_CELLS_KEY = 'stemma.outline.codeCells'
+function useCodeCells(): [boolean, (shown: boolean) => void] {
+  const [shown, setShown] = useState(() => localStorage.getItem(CODE_CELLS_KEY) !== '0')
+  return [
+    shown,
+    (value) => {
+      localStorage.setItem(CODE_CELLS_KEY, value ? '1' : '0')
+      setShown(value)
+    }
+  ]
+}
+
 /** Whether a tab still has the file at `path` open. */
-const isOpen = (path: string): boolean => editorsAt(path).some((document) => document.panelId !== undefined && !document.closing)
+const isOpen = (path: string): boolean =>
+  editorsAt(path).some((document) => document.panelId !== undefined && !document.closing) || outlineSourceAt(path) !== undefined
 
 /**
  * The file the outline is pinned to, or null: it follows the file when it
@@ -93,9 +205,11 @@ function usePin(): [string | null, (path: string | null) => void] {
     }
     check()
     const stopStatus = subscribeStatus(check)
+    const stopSources = subscribeOutlineSources(check)
     return () => {
       stopMoves()
       stopStatus()
+      stopSources()
       clearTimeout(timer)
     }
   }, [pinned])
@@ -148,22 +262,52 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
   useLocale()
   const [pinned, setPinned] = usePin()
   const path = pinned ?? activePath
-  const headings = useLiveOutline(path, active)
-  const status = useDocumentStatus(active ? path : null)
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
-  useEffect(() => setCollapsed(new Set()), [path])
-  const parts = useMemo(() => headings?.map((heading) => headingParts(heading.markup)) ?? [], [headings])
+  const read = useSourceOutline(path, active)
+  // Right after the file changes, the outline of the last one is still there for a moment.
+  const given = read?.path === path ? read : null
+  const headings = useLiveOutline(given ? null : path, active)
+  const status = useDocumentStatus(active && !given ? path : null)
+  const [codeCells, setCodeCells] = useCodeCells()
+  const notebook = path !== null && /\.ipynb$/i.test(path)
+  const pdf = path !== null && /\.pdf$/i.test(path)
+
+  // The entries, with each one's index among those the tab gives, to go to it.
+  const all = useMemo((): { row: Row; index: number }[] | null => {
+    if (given) {
+      if (given.items === null) return null
+      return given.items.map((item, index) => ({ row: itemRow(item, index), index })).filter(({ row }) => codeCells || row.kind !== 'code')
+    }
+    return headings?.map((heading, index) => ({ row: headingRow(heading), index })) ?? null
+  }, [given, headings, codeCells])
+  const parts = useMemo(
+    () => all?.map(({ row }) => (row.markup !== null ? headingParts(row.markup) : [{ kind: 'text' as const, text: row.text }])) ?? [],
+    [all]
+  )
+
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // A PDF's bookmarks start open or closed as the PDF has them, once they are read.
+  const seeded = useRef<string | null>(null)
+  useEffect(() => {
+    setCollapsed(new Set())
+    seeded.current = null
+  }, [path])
+  useEffect(() => {
+    if (!given?.items || path === null || seeded.current === path) return
+    seeded.current = path
+    const closed = all?.filter(({ row }) => row.closed).map(({ row }) => row.key) ?? []
+    if (closed.length > 0) setCollapsed(new Set(closed))
+  }, [given, all, path])
 
   // The heading under the pointer, so that pressing Cmd (Ctrl) there previews it.
-  const hovered = useRef<{ element: HTMLElement; heading: OutlineHeading } | null>(null)
-  const preview = (element: HTMLElement, heading: OutlineHeading): void => {
-    if (path === null || getSettings().linkPreview === 'off') return
-    void previewSection(element, path, heading.line, heading.markup)
+  const hovered = useRef<{ element: HTMLElement; row: Row } | null>(null)
+  const preview = (element: HTMLElement, row: Row): void => {
+    if (path === null || row.line === undefined || row.markup === null || getSettings().linkPreview === 'off') return
+    void previewSection(element, path, row.line, row.markup)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const now = hovered.current
-      if (now && event.key === (isMac ? 'Meta' : 'Control') && now.element.isConnected) preview(now.element, now.heading)
+      if (now && event.key === (isMac ? 'Meta' : 'Control') && now.element.isConnected) preview(now.element, now.row)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -171,43 +315,70 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
 
   const cursorLine = status?.line ?? 0
   const current = useMemo(() => {
+    if (!all) return -1
+    if (given?.items) {
+      const at = currentItem(given.items, given.place)
+      // A code cell that is not listed marks the heading above it.
+      let found = -1
+      all.forEach(({ index }, position) => {
+        if (index <= at) found = position
+      })
+      return at === -1 ? -1 : found
+    }
     let found = -1
-    headings?.forEach((heading, index) => {
-      if (heading.line <= cursorLine) found = index
+    all.forEach(({ row }, position) => {
+      if ((row.line ?? 0) <= cursorLine) found = position
     })
     return found
-  }, [headings, cursorLine])
+  }, [all, given, cursorLine])
 
-  // The levels relative to the shallowest heading, so that a note starting at ## is not indented.
-  const top = headings && headings.length > 0 ? Math.min(...headings.map((heading) => heading.level)) : 1
-  const hasChildren = (index: number): boolean =>
-    headings !== null && index + 1 < headings.length && headings[index + 1].level > headings[index].level
+  // The levels relative to the shallowest entry, so that a note starting at ## is not indented.
+  const top = all && all.length > 0 ? Math.min(...all.map(({ row }) => row.level)) : 1
+  const hasChildren = (position: number): boolean =>
+    all !== null && position + 1 < all.length && all[position + 1].row.level > all[position].row.level
 
   let hiddenUnder: number | null = null
-  const rows: { heading: OutlineHeading; index: number }[] = []
-  headings?.forEach((heading, index) => {
-    if (hiddenUnder !== null && heading.level > hiddenUnder) return
-    hiddenUnder = collapsed.has(heading.line) ? heading.level : null
-    rows.push({ heading, index })
+  const rows: { row: Row; index: number; position: number }[] = []
+  all?.forEach(({ row, index }, position) => {
+    if (hiddenUnder !== null && row.level > hiddenUnder) return
+    hiddenUnder = collapsed.has(row.key) ? row.level : null
+    rows.push({ row, index, position })
   })
 
   let empty: string | null = null
   if (path === null) empty = t('outline.noFile')
-  else if (headings !== null && headings.length === 0) empty = t('outline.none')
+  else if (all !== null && all.length === 0) {
+    if (pdf) empty = t('outline.noBookmarks')
+    else if (notebook) empty = given?.items?.length ? t('outline.noHeadings') : t('outline.noCells')
+    else empty = t('outline.none')
+  }
 
-  const showMenu = async (event: ReactMouseEvent, heading: OutlineHeading): Promise<void> => {
+  const go = (row: Row, index: number, beside: boolean): void => {
+    if (path === null) return
+    if (given) given.source.go(index)
+    else if (row.line === undefined) return
+    else if (beside) onOpenBeside(path, { line: row.line })
+    else onOpenFile(path, { line: row.line })
+  }
+
+  const showMenu = async (event: ReactMouseEvent, row: Row, index: number): Promise<void> => {
     event.preventDefault()
     if (path === null) return
+    if (given) {
+      const choice = await window.stemma.showContextMenu([{ id: 'go', label: t(pdf ? 'outline.goToBookmark' : 'outline.goTo') }])
+      if (choice === 'go') go(row, index, false)
+      return
+    }
     const note = /\.(md|markdown)$/i.test(path)
     const choice = await window.stemma.showContextMenu([
       { id: 'go', label: t('outline.goTo') },
       { id: 'beside', label: t('outline.openBeside') },
       ...(note ? [{ type: 'separator' as const }, { id: 'link', label: t('outline.copyLink') }] : [])
     ])
-    if (choice === 'go') onOpenFile(path, { line: heading.line })
-    else if (choice === 'beside') onOpenBeside(path, { line: heading.line })
-    else if (choice === 'link') {
-      void navigator.clipboard.writeText(headingLink(path, heading.markup))
+    if (choice === 'go') go(row, index, false)
+    else if (choice === 'beside') go(row, index, true)
+    else if (choice === 'link' && row.markup !== null) {
+      void navigator.clipboard.writeText(headingLink(path, row.markup))
     }
   }
 
@@ -220,6 +391,18 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           {t('outline.title')}
           {pinnedName !== null && <span className="outline-pinned-name"> · {pinnedName}</span>}
         </span>
+        {notebook && given && (
+          <button
+            type="button"
+            className="outline-pin outline-code-cells"
+            aria-pressed={codeCells}
+            aria-label={t('outline.codeCells')}
+            title={t('outline.codeCells')}
+            onClick={() => setCodeCells(!codeCells)}
+          >
+            <SquareCode size={13} />
+          </button>
+        )}
         <button
           type="button"
           className="outline-pin"
@@ -234,33 +417,30 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
       </div>
       {empty && <p className="outline-empty muted">{empty}</p>}
       <ul className="outline-list" role="tree" aria-label={t('outline.title')}>
-        {rows.map(({ heading, index }) => {
-          const parent = hasChildren(index)
-          const folded = collapsed.has(heading.line)
+        {rows.map(({ row, index, position }) => {
+          const parent = hasChildren(position)
+          const folded = collapsed.has(row.key)
           return (
             <li
-              key={`${heading.line}:${heading.text}`}
+              key={`${row.key}:${row.text}`}
               role="treeitem"
-              aria-level={heading.level - top + 1}
-              aria-current={index === current ? 'location' : undefined}
+              aria-level={row.level - top + 1}
+              aria-current={position === current ? 'location' : undefined}
               aria-expanded={parent ? !folded : undefined}
               className="outline-item"
-              style={{ paddingLeft: `${(heading.level - top) * 14 + 4}px` }}
+              data-kind={row.kind}
+              style={{ paddingLeft: `${(row.level - top) * 14 + 4}px` }}
               onMouseEnter={(event) => {
                 // The whole heading on hover, as plain text, only when the row cuts it short.
                 const text = event.currentTarget.querySelector<HTMLElement>('.outline-text')
-                if (text && text.scrollWidth > text.clientWidth) event.currentTarget.title = heading.text
+                if (text && text.scrollWidth > text.clientWidth) event.currentTarget.title = row.text
                 else event.currentTarget.removeAttribute('title')
               }}
-              onClick={(event) => {
-                if (path === null) return
-                if (event.altKey) onOpenBeside(path, { line: heading.line })
-                else onOpenFile(path, { line: heading.line })
-              }}
-              onContextMenu={(event) => void showMenu(event, heading)}
+              onClick={(event) => go(row, index, event.altKey)}
+              onContextMenu={(event) => void showMenu(event, row, index)}
               onMouseMove={(event) => {
-                hovered.current = { element: event.currentTarget, heading }
-                if (modifierHeld(event)) preview(event.currentTarget, heading)
+                hovered.current = { element: event.currentTarget, row }
+                if (modifierHeld(event)) preview(event.currentTarget, row)
               }}
               onMouseLeave={(event) => {
                 hovered.current = null
@@ -277,17 +457,30 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
                   event.stopPropagation()
                   setCollapsed((before) => {
                     const next = new Set(before)
-                    if (next.has(heading.line)) next.delete(heading.line)
-                    else next.add(heading.line)
+                    if (next.has(row.key)) next.delete(row.key)
+                    else next.add(row.key)
                     return next
                   })
                 }}
               >
                 {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
               </button>
-              <span className="outline-text">
-                <HeadingText parts={parts[index] ?? []} />
+              {row.kind === 'code' && row.count != null && (
+                <span className="outline-count" aria-hidden="true">
+                  [{row.count}]
+                </span>
+              )}
+              <span
+                className="outline-text"
+                style={row.bold || row.italic ? { fontWeight: row.bold ? 600 : undefined, fontStyle: row.italic ? 'italic' : undefined } : undefined}
+              >
+                {row.kind === 'code' ? (
+                  <code>{row.text || t('outline.emptyCell')}</code>
+                ) : (
+                  <HeadingText parts={parts[position] ?? []} />
+                )}
               </span>
+              {row.kind === 'bookmark' && typeof row.page === 'number' && <span className="outline-page">{row.page}</span>}
             </li>
           )
         })}

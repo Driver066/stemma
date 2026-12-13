@@ -35,6 +35,8 @@ import { Outputs } from './outputs'
 import { reportProblems } from '../problems/store'
 import { getSettings, subscribeSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
+import { notebookOutline } from '../../../shared/outline'
+import { outlineSourcesChanged, registerOutlineSource, sourceListeners } from '../outlineSources'
 
 /** Edits are saved this long after the last change, as in other files. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -147,6 +149,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const clearOnNext = useRef(new Set<string>()).current
   const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
   const lastKey = useRef<{ key: string; at: number } | null>(null)
+  // The outline panel hears of each change to the cells and of each cell selected.
+  const outlineChanges = useRef(sourceListeners()).current
+  const goToRef = useRef<(index: number) => void>(() => undefined)
 
   const pathRef = useRef(path)
   pathRef.current = path
@@ -187,6 +192,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     }
     saverRef.current?.markChanged()
     checkSpelling()
+    outlineChanges.emit()
   }, [])
 
   const changeCell = useCallback(
@@ -205,6 +211,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setSelected((id) => (id && notebook.cells.some((cell) => cell.id === id) ? id : (notebook.cells[0]?.id ?? null)))
     setEditing(null)
     checkSpelling()
+    outlineChanges.emit()
   }
 
   // ------------------------------------------------------------ Loading
@@ -270,11 +277,19 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         documentRef.current = openDocument
         const unregister = registerDocument(openDocument)
         checkSpelling()
+        const unregisterOutline = registerOutlineSource({
+          path: currentPath,
+          items: () => notebookOutline(cellsRef.current),
+          place: () => ({ cell: cellsRef.current.findIndex((cell) => cell.id === selectedRef.current) }),
+          go: (index) => goToRef.current(index),
+          subscribe: outlineChanges.subscribe
+        })
         setLoad({ kind: 'ready' })
         cleanup = () => {
           documentRef.current = null
           clearTimeout(spellTimer.current)
           reportProblems(openDocument, null)
+          unregisterOutline()
           void saver.flush().finally(() => {
             saver.dispose()
             unregister()
@@ -293,7 +308,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   useEffect(() => {
     api.setTitle(baseName(path))
+    outlineSourcesChanged()
   }, [api, path])
+
+  useEffect(() => outlineChanges.emit(), [selected])
 
   // ------------------------------------------------------------- Kernel
 
@@ -600,6 +618,30 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       view.focus()
     }
     place(30)
+  }
+
+  /**
+   * Shows an entry of the outline: selects its cell, without editing it,
+   * and scrolls to the cell, or in a Markdown cell shown as text to the heading.
+   */
+  goToRef.current = (index: number): void => {
+    const item = notebookOutline(cellsRef.current)[index]
+    const cell = item?.cell === undefined ? undefined : cellsRef.current[item.cell]
+    api.setActive()
+    if (!item || !cell) return
+    focusCell(cell.id, false)
+    const element = container.current?.querySelector<HTMLElement>(`[data-cell="${cell.id}"]`)
+    if (!element) return
+    let target: HTMLElement = element
+    if (item.kind === 'heading') {
+      // The headings before this one in the same cell, as the cell shows them, tell which heading on the page it is.
+      const before = notebookOutline(cellsRef.current).filter(
+        (other, at) => other.kind === 'heading' && other.cell === item.cell && at < index
+      ).length
+      const shown = element.querySelectorAll<HTMLElement>('.nb-markdown h1, .nb-markdown h2, .nb-markdown h3, .nb-markdown h4, .nb-markdown h5, .nb-markdown h6')[before]
+      if (shown) target = shown
+    }
+    target.scrollIntoView({ block: 'start' })
   }
 
   const insertCell = (type: CellType, where: 'above' | 'below', edit = true): void => {
