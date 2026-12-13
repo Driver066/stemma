@@ -99,6 +99,12 @@ test('a match taken off the list stays off when an earlier one on its line is re
   await lines().nth(1).hover()
   await lines().nth(1).getByRole('button', { name: 'Leave this match out' }).click()
   await expect(lines()).toHaveCount(1)
+  // A new replacement text keeps it off the list.
+  await replaceField().fill('Y')
+  await expect(lines().first().locator('ins')).toHaveText('Y')
+  await replaceField().fill('X')
+  await expect(lines().first().locator('ins')).toHaveText('X')
+  await expect(lines()).toHaveCount(1)
   await lines().first().hover()
   await lines().first().getByRole('button', { name: 'Replace', exact: true }).click()
   await expect.poll(() => readFile('notes/foo.md')).toBe('X foo\n')

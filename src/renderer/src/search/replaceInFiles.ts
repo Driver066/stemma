@@ -29,6 +29,8 @@ export interface ReplacedFile {
    * and after, so that matches left out of replacing stay left out.
    */
   moves: [string, string][]
+  /** Which folder it is in, as `folderChanged` counts them. */
+  folder: number
 }
 
 export interface ReplaceOutcome {
@@ -141,15 +143,53 @@ export function moveKeys(skipped: ReadonlySet<string>, files: readonly ReplacedF
   return new Set([...skipped].map((key) => moves.get(key) ?? key))
 }
 
+/**
+ * The paths here are the open folder's: a replacement must finish before
+ * another folder opens, and its files cannot be undone in another folder.
+ */
+let folder = 0
+const running = new Set<Promise<unknown>>()
+
+/** Called once another folder is open: what was replaced before stays as it is. */
+export function folderChanged(): void {
+  folder++
+}
+
+/** Resolves once every replacement or undo that is under way has finished. */
+export async function replacementsSettled(): Promise<void> {
+  await Promise.allSettled([...running])
+}
+
+function tracked<T>(work: Promise<T>): Promise<T> {
+  running.add(work)
+  void work.finally(() => running.delete(work)).catch(() => undefined)
+  return work
+}
+
 /** Replaces the matches of `query` in each target file with `replacement`. */
-export async function replaceInFiles(
+export function replaceInFiles(
+  query: string,
+  replacement: string,
+  options: TextSearchOptions,
+  targets: readonly ReplaceTarget[]
+): Promise<ReplaceOutcome> {
+  return tracked(replaceAll(query, replacement, options, targets))
+}
+
+async function replaceAll(
   query: string,
   replacement: string,
   options: TextSearchOptions,
   targets: readonly ReplaceTarget[]
 ): Promise<ReplaceOutcome> {
   const outcome: ReplaceOutcome = { files: [], count: 0, failed: [] }
+  const startedIn = folder
   for (const target of targets) {
+    // Another folder opened meanwhile: its files are not the ones that were found.
+    if (folder !== startedIn) {
+      outcome.failed.push(target.path)
+      continue
+    }
     const pattern = searchPattern(query, options)
     if (pattern === null) break
     const read = await readText(target.path)
@@ -176,6 +216,10 @@ export async function replaceInFiles(
     if (chosen.length === 0) continue
     const stretches = chosen.map((match: FoundText) => ({ from: match.from, to: match.to, replacement: match.replacement ?? '' }))
     const after = applyReplacements(read.text, stretches)
+    if (folder !== startedIn) {
+      outcome.failed.push(target.path)
+      continue
+    }
     const written = await writeText(
       target.path,
       read.text,
@@ -186,7 +230,7 @@ export async function replaceInFiles(
       outcome.failed.push(target.path)
       continue
     }
-    outcome.files.push({ path: target.path, before: read.text, after, moves: movesOf(target.path, after, found, chosen) })
+    outcome.files.push({ path: target.path, before: read.text, after, moves: movesOf(target.path, after, found, chosen), folder: startedIn })
     outcome.count += chosen.length
   }
   await saveOpen(outcome.files)
@@ -197,12 +241,19 @@ export async function replaceInFiles(
  * Takes back a replacement: each file goes back to what it was, unless it
  * changed since. Resolves to the files that could not be taken back.
  */
-export async function undoReplace(files: readonly ReplacedFile[]): Promise<string[]> {
+export function undoReplace(files: readonly ReplacedFile[]): Promise<string[]> {
+  return tracked(undoAll(files))
+}
+
+async function undoAll(files: readonly ReplacedFile[]): Promise<string[]> {
   const failed: string[] = []
+  const undone: ReplacedFile[] = []
   for (const file of files) {
-    if (!(await writeText(file.path, file.after, file.before))) failed.push(file.path)
+    // A file of a folder that is no longer open is not this folder's file of that name.
+    if (file.folder !== folder || !(await writeText(file.path, file.after, file.before))) failed.push(file.path)
+    else undone.push(file)
   }
-  await saveOpen(files)
+  await saveOpen(undone)
   return failed
 }
 

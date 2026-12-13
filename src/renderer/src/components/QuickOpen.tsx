@@ -196,11 +196,12 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
       clearTimeout(timer)
     }
   }, [needle, minimum, kind, excludeKey, folderMode, problem, optionsKey, textKey])
-  // A new search starts with every match in it again.
+  // A new search starts with every match in it again; a new replacement text keeps what was left out.
+  const matchingKey = JSON.stringify(options)
   useEffect(() => {
     setSkipped(new Set())
     setSkippedFiles(new Set())
-  }, [needle, optionsKey, kind])
+  }, [needle, matchingKey, kind])
 
   const results = useMemo((): Result[] => {
     if (folderMode) {

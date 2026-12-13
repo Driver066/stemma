@@ -85,14 +85,16 @@ export function protectedRanges(text: string): [number, number][] {
         fence = opening[1]
         fenceStart = position
       } else {
-        // `$$` that opens block math and does not close on the same line.
-        const at = line.indexOf('$$')
-        if (at !== -1 && !line.slice(at + 2).includes('$$')) {
+        // `$$` that opens block math and does not close on the same line;
+        // `$$` inside inline code is not math.
+        const plain = line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length))
+        const at = plain.indexOf('$$')
+        if (at !== -1 && !plain.slice(at + 2).includes('$$')) {
           inline(proseStart, position + at)
           mathStart = position + at
         } else if (at !== -1) {
           // Block math on one line.
-          const close = line.indexOf('$$', at + 2) + 2
+          const close = plain.indexOf('$$', at + 2) + 2
           inline(proseStart, position + at)
           ranges.push([position + at, position + close])
           proseStart = position + close

@@ -43,6 +43,7 @@ import { HistoryDialog } from './components/HistoryDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { fileKind } from './editor/languages'
 import { QuickOpen } from './components/QuickOpen'
+import { folderChanged, replacementsSettled } from './search/replaceInFiles'
 import { TemplatePicker } from './components/TemplatePicker'
 import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
@@ -351,6 +352,8 @@ export function App() {
    */
   const switchFolder = useCallback(
     async (open: () => Promise<WorkspaceInfo | null | undefined>): Promise<void> => {
+      // A replacement across the folder's files finishes there first.
+      await replacementsSettled()
       const unsaved = await flushAllDocuments()
       if (unsaved.length > 0) {
         setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
@@ -364,6 +367,7 @@ export function App() {
         return
       }
       if (info === undefined) return
+      folderChanged()
       resetOutput()
       resetBuilds()
       resetOwnFormulas()
