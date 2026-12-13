@@ -246,6 +246,7 @@ class TableDom {
    */
   update(widget: TableWidget): void {
     const before = this.widget.cells
+    const alignedBefore = this.widget.aligns
     this.widget = widget
     const after = widget.cells
     const sameShape = before.length === after.length && before.every((cells, row) => cells.length === after[row].length)
@@ -255,6 +256,19 @@ class TableDom {
       return
     }
     let fresh: HTMLElement | null = null
+    // A column aligned anew, from the table menu: every cell takes its new alignment, the edited one too.
+    if (widget.aligns !== alignedBefore) {
+      const typeset = (fresh = this.typeset())
+      after.forEach((cells, row) =>
+        cells.forEach((_, column) => {
+          const style = this.cell(typeset, row, column)?.getAttribute('style')
+          const element = this.cell(this.holder, row, column)
+          if (!element) return
+          if (style) element.setAttribute('style', style)
+          else element.removeAttribute('style')
+        })
+      )
+    }
     after.forEach((cells, row) =>
       cells.forEach((text, column) => {
         if (text === before[row][column] || this.host?.isEditing(row, column)) return
@@ -305,6 +319,8 @@ const tableDoms = new WeakMap<HTMLElement, TableDom>()
 class TableWidget extends WidgetType {
   /** The text of each cell, by row as the table shows them (no delimiter row). */
   readonly cells: string[][]
+  /** The columns' alignments, as text to compare. */
+  readonly aligns: string
 
   constructor(
     readonly source: string,
@@ -320,7 +336,9 @@ class TableWidget extends WidgetType {
     readonly marks: boolean
   ) {
     super()
-    this.cells = parseTable(lines.map((line) => line.text))?.rows ?? []
+    const table = parseTable(lines.map((line) => line.text))
+    this.cells = table?.rows ?? []
+    this.aligns = (table?.aligns ?? []).join()
   }
 
   eq(other: TableWidget): boolean {

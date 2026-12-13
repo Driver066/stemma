@@ -7,7 +7,8 @@ import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { notePath } from './notePath'
 import { moveTableCell, tableLineUp } from './tableEditing'
-import { cellAt, cellOfTable, escapeCellBars, rowAt, rowCount } from './tablePlaces'
+import { cellAt, cellOfTable, escapeInserted, rowAt, rowCount } from './tablePlaces'
+import { startedStops } from './snippets/tabstops'
 import type { CellPlace, CellTable } from './tablePlaces'
 
 export type { CellPlace, CellTable }
@@ -227,11 +228,10 @@ export class CellHost {
       EditorView.inputHandler.of((view, from, to, text) => {
         if (view.composing || !text.includes('|')) return false
         const doc = view.state.doc.toString()
-        const after = doc.slice(0, from) + text + doc.slice(to)
+        // A formula being typed, whose closing dollar is yet to come.
         if (inOpenMath(doc, from)) return false
-        const escaped = escapeCellBars(after)
-        if (escaped === after) return false
-        const insert = escapeCellBars(text)
+        const insert = escapeInserted(doc, from, to, text)
+        if (insert === text) return false
         view.dispatch({
           changes: { from, to, insert },
           selection: { anchor: from + insert.length },
@@ -240,7 +240,10 @@ export class CellHost {
         return true
       }),
       // A cell is one line: pasted lines join with spaces, and their bars stay in the cell.
-      EditorView.clipboardInputFilter.of((text) => escapeCellBars(text.replace(/\r?\n/g, ' '))),
+      EditorView.clipboardInputFilter.of((text, state) => {
+        const { from, to } = state.selection.main
+        return escapeInserted(state.doc.toString(), from, to, text.replace(/\r?\n/g, ' '))
+      }),
       EditorState.transactionFilter.of((transaction) => {
         if (!transaction.docChanged || transaction.newDoc.lines === 1) return transaction
         const changes: ChangeSpec[] = []
@@ -458,28 +461,44 @@ function syncCells(update: ViewUpdate): void {
   const text = doc.sliceString(place.from, place.to)
   const spec: TransactionSpec = { annotations: fromNote.of(true) }
   if (editor.state.doc.toString() !== text) spec.changes = { from: 0, to: editor.state.doc.length, insert: text }
+  // The stops of a formula put in from the library, for Tab in the cell.
+  const stops = ownChange ? [] : startedStops(update.transactions, start, text.length)
+  if (stops.length > 0) spec.effects = stops
   const clamp = (pos: number): number => Math.max(0, Math.min(pos - start, text.length))
   const anchor = clamp(selection.anchor)
   const head = clamp(selection.head)
   const current = editor.state.selection.main
-  if (spec.changes || current.anchor !== anchor || current.head !== head) {
+  if (spec.changes || spec.effects || current.anchor !== anchor || current.head !== head) {
     editor.dispatch({ ...spec, selection: EditorSelection.single(anchor, head) })
   }
 }
 
-/** The note gets the focus while a cell is being edited, as after a menu or the format bar: back to the cell. */
-function focusCell(update: ViewUpdate): void {
-  if (!update.focusChanged || !update.view.hasFocus) return
-  const view = update.view
-  setTimeout(() => {
-    if (view.hasFocus && view.state.field(cellTable, false)) hosts.get(view)?.focus()
-  })
-}
+/**
+ * The note gets the focus while a cell is being edited, as after a menu
+ * command or the format bar: back to the cell. (The DOM's focus event,
+ * since the note's `hasFocus` also asks whether the window has the focus.)
+ */
+const focusCell = EditorView.domEventHandlers({
+  focus(_event, view) {
+    if (!view.state.field(cellTable, false) || !hosts.get(view)?.editor) return false
+    setTimeout(() => {
+      if (view.root.activeElement === view.contentDOM && view.state.field(cellTable, false)) hosts.get(view)?.focus()
+    })
+    return false
+  }
+})
 
 /** Starts editing the table's cells at a press on a cell, the cursor at the press. */
 export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
   const place = cellOfTable(view.state.doc, table, row, column)
-  if (!place) return
+  if (!place) {
+    // A row it cannot edit cell by cell, as one without its outer bars: its source to edit.
+    const { doc } = view.state
+    const number = Math.min(doc.lineAt(table.from).number + (row === 0 ? 0 : row + 1), doc.lineAt(table.to).number)
+    view.dispatch({ selection: { anchor: doc.line(number).from }, userEvent: 'select.pointer' })
+    view.focus()
+    return
+  }
   pendingPoints.set(view, point)
   goToCell(view, place, 'end', { effects: editCells.of(table) })
 }
@@ -513,9 +532,7 @@ const editingTheme = EditorView.baseTheme({
 /** Editing tables in their cells, for live preview. */
 export const tableCells: Extension = [
   cellTable,
-  EditorView.updateListener.of((update) => {
-    syncCells(update)
-    focusCell(update)
-  }),
+  EditorView.updateListener.of(syncCells),
+  focusCell,
   editingTheme
 ]

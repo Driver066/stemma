@@ -1,6 +1,6 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellOfTable, escapeCellBars } from '../../src/renderer/src/editor/tablePlaces'
+import { cellAt, cellOfTable, escapeInserted } from '../../src/renderer/src/editor/tablePlaces'
 
 const doc = Text.of(['above', '', '| 量 | 值 |', '| --- | --- |', '| 速度 |  |', '> x'])
 const table = { from: doc.line(3).from, to: doc.line(5).to }
@@ -29,9 +29,28 @@ describe('table cells', () => {
   })
 
   it('writes the bars that would divide a cell as \\|, but not those in math', () => {
-    expect(escapeCellBars('a|b')).toBe('a\\|b')
-    expect(escapeCellBars('$|x|$ and |')).toBe('$|x|$ and \\|')
-    expect(escapeCellBars('a\\|b')).toBe('a\\|b')
-    expect(escapeCellBars('[[note|shown]]')).toBe('[[note|shown]]')
+    expect(escapeInserted('', 0, 0, 'a|b')).toBe('a\\|b')
+    expect(escapeInserted('', 0, 0, '$|x|$ and |')).toBe('$|x|$ and \\|')
+    expect(escapeInserted('', 0, 0, 'a\\|b')).toBe('a\\|b')
+    expect(escapeInserted('', 0, 0, '[[note|shown]]')).toBe('[[note|shown]]')
+    // Into a formula: an absolute value, not a norm.
+    expect(escapeInserted('$x$', 1, 2, '|v|')).toBe('|v|')
+    expect(escapeInserted('ab', 1, 1, '|')).toBe('\\|')
+  })
+})
+
+describe('the stops of a formula put into a cell', () => {
+  it('are moved to the cell editor, relative to the cell', async () => {
+    const { EditorState } = await import('@codemirror/state')
+    const { insertExpansion, startedStops, tabstopField } = await import('../../src/renderer/src/editor/snippets/tabstops')
+    const { parseTemplate } = await import('../../src/renderer/src/editor/snippets/template')
+    const note = EditorState.create({ doc: '| a | b |', extensions: tabstopField })
+    // Into the second cell, at 6.
+    const transaction = note.update(insertExpansion(note, 6, 7, parseTemplate('\\frac{$0}{$1}$2')))
+    const cell = EditorState.create({ doc: transaction.newDoc.sliceString(6, transaction.newDoc.length - 2), extensions: tabstopField })
+    const effects = startedStops([transaction], 6, cell.doc.length)
+    expect(effects).toHaveLength(1)
+    const moved = cell.update({ effects, selection: { anchor: 6 } }).state
+    expect(moved.field(tabstopField)?.groups.map((group) => group.ranges[0].from)).toEqual([6, 8, 9])
   })
 })

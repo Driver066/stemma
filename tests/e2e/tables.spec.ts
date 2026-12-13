@@ -163,3 +163,33 @@ test('writes formulas in a cell with the math snippets, whose Tab comes first', 
   await expect(table().locator('tr')).toHaveCount(4)
   await expect(table().locator('tr').nth(3).locator('td').nth(0)).toHaveClass(/cm-table-cell-active/)
 })
+
+test('shows the alignment chosen from the menu, and keeps a bar pasted into a formula', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '3' }).click()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:table:align-right')
+  })
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveAttribute('style', /right/)
+  await expect(active()).toHaveAttribute('style', /right/)
+
+  // A formula, and |v| pasted into it: an absolute value, not a norm.
+  await page.keyboard.press('End')
+  await page.keyboard.type(' $x$')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await app.evaluate(({ clipboard }) => clipboard.writeText('|v|'))
+  await page.keyboard.press(`${mod}+v`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$ *\|/)
+  // Outside math, a pasted bar stays in the cell.
+  await page.keyboard.press('End')
+  await page.keyboard.press(`${mod}+v`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$\\\|v\\\| *\|/)
+})
+
+test('shows the source of a table without outer bars when a cell is pressed', async () => {
+  await openNote('a | b\n--- | ---\n1 | 2\n\nlast line\n')
+  await table().locator('td').first().click()
+  await expect(panel().locator('.cm-line', { hasText: '1 | 2' })).toBeVisible()
+  await expect(table()).toHaveCount(0)
+})

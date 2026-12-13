@@ -82,14 +82,16 @@ export function rowCount(doc: Text, table: CellTable): number {
 }
 
 /**
- * Bars in text put into a cell that would divide it, written `\|`; bars
- * inside math stay as they are.
+ * `text` put into a cell between `from` and `to` of its text, with its bars
+ * that would divide the cell written `\|`. Whether a bar is in math is told
+ * by the whole cell as it will read, so that a bar pasted into a formula,
+ * as `|v|` into `$x$`, stays as it is.
  */
-export function escapeCellBars(text: string): string {
-  const line = `|${text}|`
-  const bars = cellBars(line, 0).filter((bar) => bar > 0 && bar < line.length - 1)
+export function escapeInserted(cell: string, from: number, to: number, text: string): string {
+  const line = `|${cell.slice(0, from)}${text}${cell.slice(to)}|`
+  const start = 1 + from
+  const bars = cellBars(line, 0).filter((bar) => bar >= start && bar < start + text.length)
   let out = text
-  for (const bar of bars.reverse()) out = `${out.slice(0, bar - 1)}\\${out.slice(bar - 1)}`
+  for (const bar of bars.reverse()) out = `${out.slice(0, bar - start)}\\${out.slice(bar - start)}`
   return out
 }
-
