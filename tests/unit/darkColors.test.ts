@@ -29,6 +29,12 @@ describe('colours in a dark structure editor', () => {
     expect(r2).toBeGreaterThan(g2 + 60)
   })
 
+  it('keeps a purple purple, though its hue is a red with more blue than green', () => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(filtered(forDarkCanvas('#940094')).slice(at, at + 2), 16))
+    expect(r).toBeGreaterThan(g + 60)
+    expect(b).toBeGreaterThan(g + 60)
+  })
+
   it('leaves greys to the filter', () => {
     expect(forDarkCanvas('#333333')).toBe('#333333')
     expect(forDarkCanvas('#000000')).toBe('#000000')

@@ -66,10 +66,12 @@ function lightened([r, g, b]: Rgb): Rgb {
   if (max === rn) hue = ((gn - bn) / (max - min)) % 6
   else if (max === gn) hue = (bn - rn) / (max - min) + 2
   else hue = (rn - gn) / (max - min) + 4
+  // `%` keeps the sign: a red with more blue than green comes out below 0.
+  hue = ((hue % 6) + 6) % 6
   const chroma = (1 - Math.abs(2 * LEAST_LIGHTNESS - 1)) * saturation
   const x = chroma * (1 - Math.abs((hue % 2) - 1))
   const m = LEAST_LIGHTNESS - chroma / 2
-  const sector = Math.floor((hue + 6) % 6)
+  const sector = Math.floor(hue)
   const parts: Rgb = [
     [chroma, x, 0],
     [x, chroma, 0],
