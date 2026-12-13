@@ -1,4 +1,4 @@
-import { evaluate, EvalError, isVector, solveFor } from './evaluate'
+import { evaluate, EvalError, isVector, solveFor, solveForEvery } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
@@ -524,8 +524,8 @@ export type MathResult =
   /** A value worked out, with the text to insert after the cursor. */
   /** `exactWanted`: worked out from exact numbers, its value is no fraction, as π/4: an exact form may be found for it. */
   | { kind: 'value'; value: number; text: string; exactWanted?: boolean }
-  /** An equation whose one symbol without a value was worked out, with the text to insert. */
-  | { kind: 'solved'; unknown: string; value: number; text: string }
+  /** An equation whose one symbol without a value was worked out, with the text to insert; `answer` is its value alone. */
+  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string; exactWanted?: boolean }
   /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
   | { kind: 'check'; equal: boolean; sides: string[]; units: 'agree' | 'disagree' | 'unknown' }
   | { kind: 'failure'; reason: 'unreadable'; near?: string; unknownUnit?: boolean }
@@ -697,7 +697,50 @@ function failureOf(error: unknown): MathResult {
 export function evaluateMath(
   source: string,
   known: Known | ReadonlyMap<string, number>,
-  options: { significant?: boolean } = {}
+  options: { significant?: boolean; decimal?: boolean } = {}
+): MathResult {
+  return withSign(source, (text) => evaluateOne(text, known, options))
+}
+
+/**
+ * Math whose last expression starts with `\\pm` or `\\mp`, as `\\pm \\frac{\\sqrt{6}}{2} \\approx`, worked out
+ * with each sign: `\\pm 1.225` when the two are opposites. Else as `work` does it.
+ */
+function withSign(source: string, work: (text: string) => MathResult): MathResult {
+  const trimmed = source.trimEnd()
+  const body = trimmed.replace(/(?:=|\\approx)$/, '')
+  // Where the last expression starts: after the last relation, or at the start.
+  const relation = /(?:=|\\approx)(?![\s\S]*(?:=|\\approx))/.exec(body)
+  const start = relation ? relation.index + relation[0].length : 0
+  const sign = /^\s*\\(pm|mp)(?![a-zA-Z])/.exec(body.slice(start))
+  if (!sign) return work(source)
+  const signed = (put: string): string => source.slice(0, start) + put + source.slice(start + sign[0].length)
+  const plus = work(signed(' '))
+  const minus = work(signed(' -'))
+  // A failure says why; an equation, as `x = \\pm 2`, is no value of its own.
+  if (plus.kind === 'failure') return plus
+  if (minus.kind === 'failure') return minus
+  if (plus.kind !== 'value' || minus.kind !== 'value') return work(source)
+  // Not opposites, as `\\pm 1 + 2`: two values, which are not written as one.
+  // Compared with both sizes, so that small values in SI units, as `\\pm 1\\,\\mathrm{eV} + 1\\,\\mathrm{eV}`, are held to it too.
+  const scale = Math.max(Math.abs(plus.value), Math.abs(minus.value))
+  if (scale > 0 && Math.abs(plus.value + minus.value) > 1e-9 * scale) return { kind: 'failure', reason: 'cannot-work-out' }
+  // `\\pm` before what is positive; `\\mp` before 0 is `\\pm`.
+  const [positive, flip] = plus.value >= 0 ? [plus, false] : [minus, true]
+  const symbol = (sign[1] === 'pm') !== flip || positive.value === 0 ? '\\pm' : '\\mp'
+  return { ...positive, value: plus.value, text: positive.text.replace(/^(\s*(?:= |\\approx )?)/, `$1${symbol} `) }
+}
+
+/** Whether `x` is nearer 1 than `other`, as solveFor reckons it: positive before negative, then on a log scale. */
+function nearer(x: number, other: number): boolean {
+  const distance = (value: number): number => (value > 0 ? 0 : 1000) + Math.abs(Math.log(Math.abs(value) || 1e-300))
+  return distance(x) < distance(other)
+}
+
+function evaluateOne(
+  source: string,
+  known: Known | ReadonlyMap<string, number>,
+  options: { significant?: boolean; decimal?: boolean }
 ): MathResult {
   const note: Known =
     known instanceof Map ? { values: known as Map<string, number>, units: new Map<string, Dimension>() } : (known as Known)
@@ -761,17 +804,27 @@ export function evaluateMath(
       const unknown = missing[0]
       // Units that cannot agree, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`, are said before solving.
       const unit = unitOfUnknown(sides, unknown, units)
-      const value = solveFor(sides, unknown, values)
+      // Every solution, as 4 - 2\\sqrt{2} and 4 + 2\\sqrt{2} of `-\\frac{9}{2} r^2 + 36 r - 36 = 0`.
+      const { roots, unsure } = solveForEvery(sides, unknown, values)
+      // Of one, the one nearest 1, as before; of a pair ±a, as v of `8 = \\frac{1}{2} v^2`, a, as a speed is.
+      const value = roots.length > 1 ? roots.reduce((best, x) => (nearer(x, best) ? x : best)) : roots[0]
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
-      const spread = propagate(
-        (given) => {
-          const solved = solveFor(sides, unknown, given)
-          return typeof solved === 'number' ? solved : NaN
-        },
-        values,
-        new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
-      )
+      const uncertain = new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
+      /** How uncertain the solution at `x` is: each solution of `x^2 - a x + b = 0` moves its own way with a. */
+      const spreadAt = (x: number): number => {
+        if (uncertain.size === 0) return 0
+        const spread = propagate(
+          (given) => {
+            const solved = solveFor(sides, unknown, given, x)
+            return typeof solved === 'number' ? solved : NaN
+          },
+          values,
+          uncertain
+        )
+        // A root the sides touch, which solveFor does not look for: given without one.
+        return Number.isFinite(spread) ? spread : 0
+      }
       // An unknown alone on one side, as `m = 100.0 + 0.01`, keeps what the other side works out to, by the
       // rules of its operations; elsewhere the fewest figures of what goes in.
       const counted = note.significance ?? new Map<string, Significance>()
@@ -781,15 +834,22 @@ export function evaluateMath(
         : alone >= 0
           ? significanceOf(sides[1 - alone], values, counted).figures
           : Math.min(...sides.map((side) => leastFigures(side, counted)))
-      const exact = !options.significant && sides.every((side) => exactInput(side, [unknown])) ? exactLatex(value) : null
-      const result = exact ?? resultLatex(value, unit, { figures, uncertainty: spread, written })
+      const exactly = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown]))
+      const kept = roots.filter((x) => !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y)))
+      const each = kept.length > 1 ? kept : [value]
+      const exacts = each.map((x) => (exactly ? exactLatex(x) : null))
+      const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: spreadAt(x), written }))
+      const result = results.join(` \\quad\\text{or}\\quad ${symbolLatex(unknown)} ${options.decimal ? '\\approx' : '='} `)
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
       const text =
         first.kind === 'symbol' && first.name === unknown
           ? ` = ${result}`
           : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
-      return { kind: 'solved', unknown, value, text }
+      // Exact numbers whose solutions are no fractions, as 4 ± 2\\sqrt{2}: an exact form may be found for them.
+      // So too where roots may be missed, as close together: SymPy finds them all.
+      const exactWanted = exactly && (unsure || exacts.some((found) => found === null))
+      return { kind: 'solved', unknown, value: each[0], text, answer: result, ...(exactWanted ? { exactWanted: true } : {}) }
     }
 
     const sideValues = sides.map((side) => evaluate(side, values))
@@ -816,6 +876,52 @@ export function evaluateMath(
     }
     return failureOf(error)
   }
+}
+
+/**
+ * `wanted`, as `v =` of `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =`, worked out from the
+ * equation before it, which holds it: the equation is solved for it, whatever value the note gave it
+ * earlier, as it is what the equation leads to. Its value alone goes after the `=`. Null when `wanted`
+ * is not one symbol before a trailing `=` or `\approx`, or the equation does not hold it; a failure,
+ * as other symbols without a value, when it cannot be solved. With it, the values it was solved with:
+ * those given, but not the symbol's own.
+ */
+export function solveLedTo(
+  equation: string,
+  wanted: string,
+  known: Known,
+  options: { significant?: boolean } = {}
+): { result: MathResult; known: Known } | null {
+  const open = /^(.*?)\s*(?:=|\\approx)\s*$/s.exec(wanted)
+  if (!open) return null
+  let name: string
+  try {
+    const { sides } = parseRelation(open[1].trim())
+    if (sides.length !== 1 || sides[0].kind !== 'symbol') return null
+    name = sides[0].name
+    const read = parseRelation(equation.trim())
+    if (read.sides.length < 2 || read.relations.some((relation) => relation !== '=')) return null
+    if (!read.sides.some((side) => symbolsIn(side).includes(name))) return null
+  } catch {
+    return null
+  }
+  const without = <T>(map: Map<string, T> | undefined): Map<string, T> | undefined =>
+    map && new Map([...map].filter(([key]) => key !== name))
+  const given: Known = {
+    ...known,
+    values: without(known.values)!,
+    units: without(known.units)!,
+    significance: without(known.significance),
+    uncertainty: without(known.uncertainty),
+    writtenAs: without(known.writtenAs),
+    exact: without(known.exact),
+    sources: without(known.sources)
+  }
+  // After `\\approx`, the decimal, as of math that ends with it.
+  const result = evaluateMath(equation, given, { ...options, decimal: /\\approx\s*$/.test(wanted) })
+  if (result.kind === 'failure') return { result, known: given }
+  if (result.kind !== 'solved') return null
+  return { result: { ...result, text: `${/\s$/.test(wanted) ? '' : ' '}${result.answer}` }, known: given }
 }
 
 export interface Equation {

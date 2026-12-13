@@ -3,7 +3,7 @@ import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
 import type { FunctionDefinition, MatrixNames, SymbolicRequest, Tree } from '../../../shared/symbolic'
-import { givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
+import { beforeSolved, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
@@ -50,11 +50,16 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const items = scoped(mathItems(state), scope)
       positive = positiveBefore(items, target.math.from, place)
       complex = complexAt(items, target.math.from, target.whole, place)
-      const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
+      const earlier = visibleBefore(items, target.math.from, place).map((item) => item.latex)
+      const texts = [...earlier, target.before]
       names = matrixNames(texts, true)
-      functions = definedFunctions(texts, true)
-      // A symbol with a value worked out keeps it in what others are defined as, as numbers do.
-      definitions = symbolDefinitions(texts, true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
+      // A symbol with a value worked out keeps it in what others are defined as, as numbers do. What an
+      // equation solved for a symbol in it says, as `a = b` of `a = b \implies b =`, defines nothing: it is solved.
+      const own = beforeSolved(target.before, definedFunctions(texts, true))
+      // Nor a function, as f of `f(x) = x + 1 \implies x =`.
+      functions = definedFunctions([...earlier, own], own === target.before)
+      // Cut there, the math holds no open statement to leave out.
+      definitions = symbolDefinitions([...earlier, own], own === target.before, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
       moving = timeDependent([...texts, target.whole])
     }
     return null
@@ -82,7 +87,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
       return state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false }
     })
   }
-  const exactWanted = result.kind === 'value' && result.exactWanted === true
+  const exactWanted = (result.kind === 'value' || result.kind === 'solved') && result.exactWanted === true
   // A function the note defines, as f(3) after `f(x) = x^2 + 1`, is put in by SymPy, on either side of an
   // equation: numbers would take f for a value, or solve for it.
   const statement = at ? splitMath(at.before.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1) : undefined
@@ -96,8 +101,10 @@ export async function workOut(path: string, notify: (message: string) => void, d
   }
   const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions, definitions, moving })
   if ('error' in plan) {
-    // Not numbers' reading of a function the note defines, as a value of f; nor 0 for the derivative of y, which nothing defines.
-    if (calls || plan.error === 'undefinedDerivative') notify(planMessage(plan))
+    // A function the note defines called with quantities with units, as V(x_0) of `V_0 = 4.00\,\mathrm{J}`: numbers put it in.
+    // Not else numbers' reading of it; nor 0 for the derivative of y, which nothing defines.
+    if (calls && found.change && plan.error === 'units') withNumbers()
+    else if (calls || plan.error === 'undefinedDerivative') notify(planMessage(plan))
     else withNumbers()
     return
   }
@@ -119,7 +126,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.
-    const exact = answer.ok && answer.number && answer.closed && !answer.decimals && !sameMath(tidyLatex(answer.latex ?? ''), found.expression)
+    // Solutions, as 4 - 2\\sqrt{2} or 4 + 2\\sqrt{2}: exact when no decimal was written.
+    const solutions = answer.ok && plan.op === 'solve' && (answer.solutions?.length ?? 0) > 0 && !answer.decimals
+    const exact = solutions || (answer.ok && answer.number && answer.closed && !answer.decimals && !sameMath(tidyLatex(answer.latex ?? ''), found.expression))
     if (!exact) {
       withNumbers()
       return
@@ -158,3 +167,4 @@ export async function workOut(path: string, notify: (message: string) => void, d
 
 /** Why numbers could not work something out that SymPy may. */
 const SYMPY_CAN: ReadonlySet<string> = new Set(['unreadable', 'missing', 'too-many-unknowns', 'not-a-number', 'no-solution', 'cannot-work-out'])
+

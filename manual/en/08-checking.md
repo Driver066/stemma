@@ -11,6 +11,10 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - Click Ignore: `%%nocheck%%` is written after the math, and it is not checked again.
 - An orange mark means the step holds only sometimes, as $\sqrt{x^2} = x$ holds only for positive $x$. Click Assume positive to add $x > 0$ to the problem's givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
+- A value solved for after `\implies`, as $8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 2.309\,\mathrm{m/s}$, is put back into the equation before it to see whether it holds; with $v = \pm 4$, both signs must. A case supposed that leads to a contradiction, as $m = 2 \implies m = 3$, is not checked.
+- A step whose sides both start with `\pm`, as $\pm \frac{\sqrt{6}}{2} \approx \pm 1.225$, is compared without it.
+- A function the section defines, worked out at a value with a unit, is checked too: given $V(x) = V_0 \left[ (x/a)^2 - 1 \right]^2$, $V_0$, $a$ and $x_0 = 2.00\,\mathrm{m}$, $V(x_0) = 1.00\,\mathrm{J}$ is marked. When the function has letters nothing gives values to, as $y(x) = \alpha \sin x + \beta \cos x$, $y(0) = y(1) = 0$ is a condition on $\alpha$ and $\beta$, and is not checked.
+- So are its derivatives written with primes: given $V(r) = cr^4$, $c$ and $r_c$, $V''(r_c)$ is the derivative of the definition at $r_c$ ($12 c r_c^2$). Primes on a function nothing defines, as $y''$, are still not checked, and the hint names what they are on.
 
 ## Derivatives
 

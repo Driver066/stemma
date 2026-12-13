@@ -4,7 +4,7 @@ import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
 import { definedFunctions, freeSymbols, inlineFunctions, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
-import { complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
+import { beforeSolved, complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
 
 /** A Python with SymPy, by its full path. */
 function sympyPython(): string {
@@ -137,9 +137,10 @@ describe('working out with SymPy what numbers cannot', () => {
   /** What Work Out Result writes for `before`, the formula up to the cursor, with the math before it. */
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
-    const functions = definedFunctions([...earlier, before], true)
     const given = givenBy(quantitiesIn([...earlier, before]))
-    const definitions = symbolDefinitions([...earlier, before], true, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
+    const own = beforeSolved(before, definedFunctions([...earlier, before], true))
+    const functions = definedFunctions([...earlier, own], own === before)
+    const definitions = symbolDefinitions([...earlier, own], own === before, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
@@ -392,5 +393,35 @@ describe('working out with SymPy what numbers cannot', () => {
   it('works out logarithms to a base and angles in degrees exactly', async () => {
     expect(await workOut('\\cos 45^\\circ =')).toBe(' \\frac{\\sqrt{2}}{2}')
     expect(await workOut('\\log_2 10 =')).toMatch(/^-2  \\approx 3\.32/)
+  }, 60_000)
+
+  it('solves the equation before a symbol alone for it, as `… \\implies v =`', async () => {
+    expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v =')).toBe(' - \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
+    // Whatever v was before: it is what the equation leads to.
+    expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v = ', ['v = 3'])).toBe('- \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
+    expect.soft(await workOut('m g h = \\frac{1}{2} m v^2 \\implies h =', ['g = 10'])).toBe(' \\frac{v^{2}}{20}')
+    // What another symbol alone was defined as before is put in; what the equation itself says is not.
+    expect.soft(await workOut('a = b \\implies a =', ['b = t^2'])).toBe(' t^{2}')
+    expect.soft(await workOut('a = b \\implies b =', ['a = t^2'])).toBe(' t^{2}')
+    // The symbol solved for is found in implicit products too.
+    expect(beforeSolved('E = mv^2 \\implies v =')).toBe('')
+    // Every solution, exactly.
+    expect.soft(await workOut('-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =')).toBe(' 4 - 2 \\sqrt{2}\\quad\\text{or}\\quad r = 2 \\sqrt{2} + 4')
+    expect.soft(await workOut('a = u^2, \\quad a = b \\implies b =')).toBe(' u^{2}')
+    expect.soft(await workOut('(x - 2)\\left(x - \\frac{201}{100}\\right)(x - 4) = 0 \\implies x =')).toBe(' 2\\quad\\text{or}\\quad x = \\frac{201}{100}\\quad\\text{or}\\quad x = 4')
+    // An equation that says what f is is solved, not put in with what f was before.
+    expect.soft(await workOut('f(x) = a x + 1 \\implies x =', ['f(x) = 2 a x'])).toBe(' \\frac{1}{a}')
+    expect.soft(await workOut('E = f(v) \\implies v =', ['E = 4 u^2', 'f(x) = x^2'])).toMatch(/2 u/)
+    expect(beforeSolved('x = 3, \\quad y =')).toBe('x = 3, \\quad y =')
+    // With a function the note defines in it.
+    expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2', 'E = 16'])).toBe(' -4\\quad\\text{or}\\quad v = 4')
+    expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2'])).toBe(' - \\sqrt{E}\\quad\\text{or}\\quad v = \\sqrt{E}')
+    // A function called with quantities with units is not SymPy's: numbers work it out.
+    const well = ['V(x) = V_0\\left[\\left(\\frac{x}{a}\\right)^2 - 1\\right]^2, V_0 = 4.00\\,\\mathrm{J}, a = 2.00\\,\\mathrm{m}', 'x_0 = 2.00\\,\\mathrm{m}']
+    expect.soft(await workOut('V(x_{0}) =', well)).toBe('error: units')
+    // A dotted symbol spelled as the equation's are once put in.
+    expect.soft(await workOut('a = \\dot{x_1}^2 \\implies \\dot{x_1} =', ['z = t^2'])).toContain('\\sqrt{a}')
+    // Not when the symbol is not in it: worked out as before.
+    expect.soft(await workOut('a = b + c \\implies x =')).toBe('error: unchanged')
   }, 60_000)
 })
