@@ -914,10 +914,11 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   // equation solved for it, whatever the note gave it before, its solutions written after the `=`.
   const led = found.open && found.statement.length === 1 && found.ring === undefined ? statements.at(-2) : undefined
   if (led && led.sides.length >= 2 && led.relations.every((relation) => relation === '=')) {
-    // What cannot be read so, as `f(2)` that may be f of 2 or f times 2, is worked out as before.
+    // Functions the note defines put in, as planEquation does; what cannot be read so, as `f(2)` that may be f of 2
+    // or f times 2, is worked out as before.
     const read = (text: string): ReturnType<typeof readSymbolic> | null => {
       try {
-        return readSymbolic(text, names)
+        return readSymbolic(inlineFunctions(text, given?.functions), names)
       } catch {
         return null
       }

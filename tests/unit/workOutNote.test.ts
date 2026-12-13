@@ -120,6 +120,8 @@ describe('a function the note defines, called with quantities with units', () =>
     expect(workedOut(well('V(x_{0}) =|'))).toBe(' 0\\,\\mathrm{J}')
     expect(workedOut(well('V(1.00\\,\\mathrm{m}) =|'))).toBe(' 2.25\\,\\mathrm{J}')
     expect(workedOut(well('E - V(1.00\\,\\mathrm{m}) =|'))).toBe(' -1.25\\,\\mathrm{J}')
+    // And in the equation a symbol is worked out from.
+    expect(workedOut(well('E = V(x) \\implies x =|'))).toMatch(/\\mathrm\{m\}$/)
   })
 
   it('keeps significant figures where the note counts them', () => {
