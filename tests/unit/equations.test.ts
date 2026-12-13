@@ -80,6 +80,14 @@ describe('equation numbers', () => {
     expect(typesets(plan.display[0])).toBe(true)
   })
 
+  it('reads a tag with braces in braces, and numbers past it', () => {
+    const plan = planEquations(['\\begin{align}a &= b \\tag{\\text{A\\textbf{B}}}\\label{x}\\\\ c &= d \\label{y}\\end{align}'], 'latex')
+    expect(plan.labels.get('x')).toBe('\\text{A\\textbf{B}}')
+    expect(plan.labels.get('y')).toBe('1')
+    expect(plan.display[0].match(/\\tag/g)).toHaveLength(2)
+    expect(typesets(plan.display[0])).toBe(true)
+  })
+
   it('sees the environment past comments before and after it', () => {
     const plan = planEquations(['% energy\n\\begin{align}\na &= b \\label{a}\\\\\nc &= d \\label{b}\n\\end{align}\n% done', 'x \\label{x}'], 'latex')
     expect([...plan.labels]).toEqual([['a', '1'], ['b', '2'], ['x', '3']])

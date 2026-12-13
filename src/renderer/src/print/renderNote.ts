@@ -51,6 +51,8 @@ export interface RenderContext {
    * one table of it; otherwise the text's own display math is numbered.
    */
   equationLabels?: ReadonlyMap<string, string>
+  /** With those labels: the text's display formulas in order, numbered as in the note. */
+  equationDisplay?: readonly string[]
 }
 
 const escape = (text: string): string =>
@@ -260,7 +262,11 @@ export function renderNote(text: string, context: RenderContext): string {
   const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
   const numbered = (content: string): string => {
     const at = shown++
-    return display[at] === content && !context.equationLabels ? plan.display[at] : resolveReferences(content, labels())
+    if (context.equationLabels) {
+      const given = context.equationDisplay
+      return given && given.length === display.length && given[at] !== undefined ? given[at] : resolveReferences(content, labels())
+    }
+    return display[at] === content ? plan.display[at] : resolveReferences(content, labels())
   }
   md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
   md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
@@ -324,8 +330,9 @@ export function renderNote(text: string, context: RenderContext): string {
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
   obsidianRules(md)
 
-  const env = {}
-  const tokens = md.parse(withoutHidden(text), env)
+  const source = withoutHidden(text)
+  let env = {}
+  let tokens = md.parse(source, env)
   const collect = (list: Token[]): void => {
     for (const token of list) {
       if (token.type === 'math_block' || token.type === 'math_display') display.push(token.content)
@@ -334,6 +341,12 @@ export function renderNote(text: string, context: RenderContext): string {
   }
   collect(tokens)
   plan = planEquations(display)
+  // Callout titles are written out while the note is parsed: with a
+  // reference in one, parse again now that the numbers are known.
+  if (/\[!/.test(source) && /\\(?:eq)?ref\s*\{/.test(source)) {
+    env = {}
+    tokens = md.parse(source, env)
+  }
   return md.renderer.render(tokens, md.options, env)
 }
 

@@ -197,7 +197,9 @@ class TableWidget extends WidgetType {
     /** In a centered block: the table goes in the middle too. */
     readonly centered = false,
     /** What references show, by label, as the note numbers its equations. */
-    readonly labels?: ReadonlyMap<string, string>
+    readonly labels?: ReadonlyMap<string, string>,
+    /** The table's display formulas, numbered as in the note. */
+    readonly display: readonly string[] = []
   ) {
     super()
   }
@@ -212,6 +214,7 @@ class TableWidget extends WidgetType {
     return (
       other.centered === this.centered &&
       other.references === this.references &&
+      other.display.join('\n') === this.display.join('\n') &&
       other.source === this.source &&
       other.note === this.note &&
       other.lines[0]?.from === this.lines[0]?.from &&
@@ -233,7 +236,8 @@ class TableWidget extends WidgetType {
       calloutLook,
       calloutTitle: defaultTitle,
       translate: t,
-      equationLabels: this.labels
+      equationLabels: this.labels,
+      equationDisplay: this.display
     })
     void fillStructures(holder, fileVersion).then(() => view.requestMeasure())
     editOnPress(view, holder, (event) => {
@@ -354,7 +358,15 @@ function buildBlocks(state: EditorState): DecorationSet {
   // The centered blocks, found when the first table needs them.
   let centers: ReturnType<typeof centerPairs> | undefined
   // References in tables show the numbers of the whole note's equations.
-  const labels = state.field(equationField, false)?.plan.labels
+  const numbers = state.field(equationField, false)
+  const labels = numbers?.plan.labels
+  // And its display formulas the numbers they have in the note.
+  const displayIn = (from: number, to: number): string[] => {
+    if (!numbers) return []
+    const found: [number, string][] = []
+    for (const [at, index] of numbers.index) if (at >= from && at < to) found.push([at, numbers.plan.display[index]])
+    return found.sort((a, b) => a[0] - b[0]).map(([, tex]) => tex)
+  }
   syntaxTree(state).iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
@@ -382,7 +394,7 @@ function buildBlocks(state: EditorState): DecorationSet {
         centers ??= centerPairs(state)
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
-          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered, labels), block: true }).range(
+          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered, labels, displayIn(first.from, last.to)), block: true }).range(
             first.from,
             last.to
           )

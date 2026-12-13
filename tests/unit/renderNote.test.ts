@@ -131,4 +131,20 @@ describe('numbered equations in print', () => {
     expect(html).not.toContain('katex-error')
     expect(html).toContain('<span class="equation-ref">(2)</span>')
   })
+
+  it('writes a reference in a callout title with its number', () => {
+    const html = render('> [!note] See \\eqref{x}\n> Text.\n\n$$x \\label{x}$$')
+    expect(html).toContain('<span class="equation-ref">(1)</span>')
+    expect(html).not.toContain('(??)')
+  })
+
+  it('uses the note’s numbers when given them, as a table of the note does', () => {
+    const html = renderNote('| a | b |\n| --- | --- |\n| $$y$$ | \\eqref{x} |', {
+      ...context,
+      equationLabels: new Map([['x', '7']]),
+      equationDisplay: ['y \\tag{8}']
+    })
+    expect(html).toContain('<span class="equation-ref">(7)</span>')
+    expect(html.match(/class="katex-tag"/g)).toHaveLength(1)
+  })
 })

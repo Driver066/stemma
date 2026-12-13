@@ -26,6 +26,7 @@ const NOTE = [
   '| Law | Where |',
   '| --- | --- |',
   '| Newton | \\eqref{eq:newton} and $\\ref{eq:rows}$ |',
+  '| Table | $$x \\label{eq:table}$$ |',
   '',
   'Not \\eqref{eq:none}.',
   '',
@@ -49,7 +50,8 @@ test('numbers display math as LaTeX does, and shows references as numbers', asyn
   await expect(panel().locator('.cm-equation-ref-missing')).toHaveText('(??)')
   // A table shows the numbers of the whole note's formulas too.
   await expect(panel().locator('.cm-table-preview .equation-ref')).toHaveText('(1)')
-  await expect(panel().locator('.cm-table-preview .katex')).toHaveText('3')
+  await expect(panel().locator('.cm-table-preview .katex').first()).toHaveText('3')
+  await expect(panel().locator('.cm-table-preview .katex-tag')).toHaveText('(4)')
 
   // A click on a reference goes to its formula, whose source then shows.
   await references.first().click()

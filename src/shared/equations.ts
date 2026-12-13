@@ -56,7 +56,21 @@ const UNNUMBERED = new Set(['equation*', 'align*', 'gather*', 'alignat*', 'tikzc
 
 const LABEL = /\\label\s*\{([^{}]*)\}/g
 const NO_NUMBER = /\\(?:notag|nonumber)(?![a-zA-Z])/
-const TAG = /\\tag(\*?)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/
+const TAG = /\\tag\*?\s*\{/g
+
+/** The text of the first `\tag{…}` (or `\tag*{…}`) in `code`, braces inside it and all, or null. */
+function tagIn(code: string): string | null {
+  for (const match of code.matchAll(TAG)) {
+    let depth = 1
+    for (let at = match.index + match[0].length; at < code.length; at++) {
+      const char = code[at]
+      if (char === '\\') at++
+      else if (char === '{') depth++
+      else if (char === '}' && --depth === 0) return code.slice(match.index + match[0].length, at)
+    }
+  }
+  return null
+}
 
 /** A `\eqref{name}` or `\ref{name}`: which of the two (group 1) and the name (group 2). */
 export const REFERENCE = /\\(eqref|ref)\s*\{([^{}\n]*)\}/g
@@ -142,8 +156,8 @@ function layout(tex: string): Layout {
 function rowFacts(text: string): { labels: string[]; noNumber: boolean; tag: string | null } {
   // A comment may hold anything; it says nothing.
   const code = text.replace(/(^|[^\\])%[^\n]*/g, '$1')
-  const tag = TAG.exec(code)
-  return { labels: labelsIn(code), noNumber: NO_NUMBER.test(code), tag: tag ? tag[2].trim() : null }
+  const tag = tagIn(code)
+  return { labels: labelsIn(code), noNumber: NO_NUMBER.test(code), tag: tag === null ? null : tag.trim() }
 }
 
 export interface EquationPlan {
