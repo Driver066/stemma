@@ -163,16 +163,37 @@ function compare(relation: Relation, written: string, a: number, b: number, scal
   }
 }
 
-/** The largest size of a number or a value an expression is worked out from, as π of `\\sin \\pi`. */
+/**
+ * The size of the numbers an expression is worked out from, for how much rounding to allow, as π of
+ * `\\sin \\pi` or 0.3 of `0.1 + 0.2 - 0.3`: what is added or taken a function of counts on its own, what
+ * is multiplied counts as the product, so `1 \\times 10^{-19}` is of the size 10^{-19}.
+ */
 function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
-  if (expr.kind === 'number') return Math.abs(expr.value)
-  if (expr.kind === 'constant') return expr.name === 'pi' ? Math.PI : Math.E
-  if (expr.kind === 'symbol') return Math.abs(values.get(expr.name) ?? 0)
-  let largest = 0
-  for (const part of Object.values(expr)) {
-    if (typeof part === 'object' && part !== null && 'kind' in part) largest = Math.max(largest, magnitude(part as Expr, values))
+  const own = (): number => {
+    try {
+      const value = evaluate(expr, values)
+      return typeof value === 'number' && Number.isFinite(value) ? Math.abs(value) : 0
+    } catch {
+      return 0
+    }
   }
-  return largest
+  switch (expr.kind) {
+    case 'add':
+    case 'subtract':
+      return Math.max(own(), magnitude(expr.left, values), magnitude(expr.right, values))
+    case 'negate':
+      return magnitude(expr.operand, values)
+    case 'multiply':
+      return magnitude(expr.left, values) * magnitude(expr.right, values)
+    case 'divide': {
+      const below = magnitude(expr.right, values)
+      return below === 0 ? own() : magnitude(expr.left, values) / below
+    }
+    case 'call':
+      return Math.max(own(), magnitude(expr.argument, values))
+    default:
+      return own()
+  }
 }
 
 /** Reads one side of a relation alone; null when it does not read. */

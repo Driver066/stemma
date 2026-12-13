@@ -197,4 +197,19 @@ describe('what review found', () => {
     const { checks } = problemContext([item('\\sin \\pi \\overset{?}{=} 0'), item('0.1 + 0.2 - 0.3 \\overset{?}{=} 0'), item('E = 1.6 \\times 10^{-19}'), item('E \\overset{?}{=} 0')])
     expect(checks.map((entry) => entry.verdict)).toEqual(['holds', 'holds', 'fails'])
   })
+
+  it('allows for rounding by the size of what is multiplied, not by its exponent', () => {
+    const { checks } = problemContext([item('1 \\times 10^{-19} \\overset{?}{=} 2 \\times 10^{-19}'), item('1 \\times 10^{-19} \\overset{?}{=} 0')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['fails', 'fails'])
+  })
+
+  it('takes a check later in a chain for no function definition', () => {
+    const { checks } = problemContext([item('f(x) = x^2'), item('x = 2'), item('f(x) = x^3 \\overset{?}{=} 8')])
+    expect(checks).toMatchObject([{ verdict: 'fails' }])
+  })
+
+  it('defines with \\coloneqq for symbolic math', () => {
+    expect(symbolDefinitions(['E = 1', 'E \\coloneqq V_0 x^2']).has('E')).toBe(true)
+  })
 })
+

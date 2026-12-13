@@ -457,9 +457,9 @@ export function definedFunctions(texts: readonly string[], exceptLast = false): 
     if (exceptLast && index === texts.length - 1) statements.pop()
     for (const statement of statements) {
       if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
-      // Not a check nor an equation said outright, as `f(x) \\overset{?}{=} x^3`.
-      const intent = relationIntent(text, statement.relationRanges[0], statement.relations[0])
-      if (intent === 'check' || intent === 'equation') continue
+      // Not a check, anywhere in the statement, nor an equation said outright, as `f(x) = x^3 \\overset{?}{=} 8`.
+      const said = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
+      if (said.includes('check') || said[0] === 'equation') continue
       const match = DEFINED.exec(statement.sides[0].text)
       if (!match || NOT_DEFINED.test(match[1])) continue
       // `h_1` and `h_{1}` are one name, kept as `h_{1}`.

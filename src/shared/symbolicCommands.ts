@@ -508,7 +508,7 @@ export function symbolDefinitions(
   // Equations, which define nothing, as E = V(x) after E = 1\\,\\mathrm{J}, x unknown: as numbers read them.
   const equations = new Set((quantitiesIn(texts).equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
   for (const [index, text] of texts.entries()) {
-    if (!text.includes('=')) continue
+    if (!text.includes('=') && !/\\coloneqq(?![a-zA-Z])/.test(text)) continue
     const statements = splitMath(text).statements
     if (exceptLast && index === texts.length - 1) statements.pop()
     const occurrences = new Map<string, number>()
