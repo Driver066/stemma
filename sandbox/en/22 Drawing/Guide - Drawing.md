@@ -17,6 +17,12 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 > 2. Change something and look at the file: it is still in the plugin's format (the properties at the top, the words under `## Text Elements` and the compressed drawing are kept), so Obsidian opens it as before.
 > 3. A note can embed it as `![[Lever (Obsidian).excalidraw]]`, without `.md`, as in Obsidian. Pictures put on an Obsidian drawing are kept as files of the vault, as the plugin keeps them.
 
+> [!example] Formulas on a board
+> 1. Open [[Falling body (Obsidian).excalidraw.md]]: the two formulas on the right are LaTeX as Obsidian's Excalidraw plugin keeps it (the `$$…$$` under `## Embedded Files` in the file), set as pictures.
+> 2. Click the Σ button at the top right of the board, write `F = ma`, watch the preview below, and press Cmd/Ctrl+Enter (or click Add): the formula goes in the middle of the board, to move and scale.
+> 3. Select a formula and click Σ: the box holds its LaTeX. Change it and click Change: the formula is replaced where it is, at the same scale.
+> 4. A formula added to an Obsidian drawing is kept as the plugin keeps formulas, `$$…$$`, so it is a formula in Obsidian too; on an `.excalidraw` board it is kept as a picture with its LaTeX in the element, to change later. Formulas show where a note embeds the board, and in its PDF.
+
 > [!example] Dark look, link previews and PDF
 > 1. Switch to the dark theme in the settings: the board and the pictures in notes turn to their dark colors, as Excalidraw's own dark look does.
 > 2. Open [[Free body.excalidraw]] and click the sun button at the top right of the board: only this board goes back to light, on white paper, while the app stays dark; click it again (the moon) to make it dark. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.

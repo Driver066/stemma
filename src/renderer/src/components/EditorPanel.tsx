@@ -51,6 +51,7 @@ import { tableEditing } from '../editor/tableEditing'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
+import { equationCheck } from '../editor/equationNumbers'
 import { stepCheck } from '../editor/stepCheck'
 import { exercises } from '../editor/exercises'
 import { fileEdited } from '../exercises/store'
@@ -163,6 +164,7 @@ function kindExtensions(
         })
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
+    kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // Exercises that check themselves, as in the sandbox; not in previews, which only show a note.
     kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks') : [],

@@ -52,6 +52,11 @@ html.print-page #root {
   margin: 0.6em 0;
 }
 
+/* \eqref{…} in the text, and one whose label no formula has. */
+.equation-ref-missing {
+  color: #c62828;
+}
+
 .print-note a,
 .print-note .internal-link {
   color: #2f6fd0;

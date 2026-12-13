@@ -50,6 +50,25 @@ Under Settings > Math you can:
 - turn off Use the snippets that come with Stemma, to use only your own;
 - turn off Use math snippets, to expand none.
 
+## Numbered equations and references
+
+Display math is numbered as LaTeX numbers it, with the number at the right of the formula:
+
+| Written | Gives |
+| --- | --- |
+| `\label{eq:newton}` in a display formula | A number for the formula, as (1) |
+| The environments `equation`, `align`, `gather`, `alignat` | Numbered without `\label`; `align` and the like number each row |
+| `\notag` or `\nonumber` at the end of a row | No number for that row |
+| `\tag{★}` | A text of its own for the number, which takes no number |
+| Starred environments, as `align*` | No numbers |
+| `\eqref{eq:newton}` in the text or in math | "(1)" |
+| `\ref{eq:newton}` | "1" |
+
+- Formulas are numbered in the order of the note, and numbered again as formulas come and go.
+- In Live Preview, a click on a number in the text goes to its formula. A name no formula has shows a red (??); a name two formulas share refers to the first. The [problems panel](08-checking.md#the-problems-panel) lists both.
+- Settings > Math > Number display math: As in LaTeX (the table above, at first); All, for every display formula (but rows with `\notag`, starred environments and commutative diagrams); or None, not even `align`.
+- [Exports to PDF](15-pdf.md#exporting-a-note-to-pdf) have the numbers and references as the editor shows them. [Exports to LaTeX](14-latex.md#exporting-a-note-to-latex) keep `\label`, `\eqref` and `\ref`, and put a display formula with a `\label` in an `equation` environment, for LaTeX to number.
+
 ## Definitions in math
 
 `:=` means a definition. It shows as ≔, also in exported PDF and LaTeX, and [Checking working](08-checking.md) reads it.
