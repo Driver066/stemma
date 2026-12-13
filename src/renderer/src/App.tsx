@@ -850,7 +850,15 @@ export function App() {
         draftsVisible={workspace ? panels.visible.right : undefined}
         onToggleDrafts={() => setBarVisible('right', !panels.visible.right)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
-        onSearch={workspace ? () => setSearching('all') : undefined}
+        onSearch={
+          workspace
+            ? () => {
+                // The same as Cmd+P, for the sandbox's exercises.
+                recordCommand('quick-open')
+                setSearching('all')
+              }
+            : undefined
+        }
       />
       {palette && (
         <CommandPalette
