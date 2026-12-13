@@ -132,6 +132,8 @@ export interface CommandPrompt {
   hint: string
   value: string
   submit(command: string): void
+  /** The text of the button that submits it, "Run" unless given. */
+  action?: string
 }
 
 let prompt: CommandPrompt | null = null
@@ -140,6 +142,11 @@ const promptListeners = new Set<() => void>()
 function setPrompt(next: CommandPrompt | null): void {
   prompt = next
   for (const listener of [...promptListeners]) listener()
+}
+
+/** Asks for a line of text in the prompt box, as for a number to go to from the status bar. */
+export function openPrompt(next: CommandPrompt): void {
+  setPrompt(next)
 }
 
 export function closePrompt(): void {

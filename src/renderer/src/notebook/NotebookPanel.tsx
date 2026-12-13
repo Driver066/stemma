@@ -37,6 +37,7 @@ import { getSettings, subscribeSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
 import { notebookOutline } from '../../../shared/outline'
 import { outlineSourcesChanged, registerOutlineSource, sourceListeners } from '../outlineSources'
+import { publishDetail } from '../statusDetails'
 
 /** Edits are saved this long after the last change, as in other files. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -975,6 +976,51 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     (notebookRef.current?.metadata.kernelspec as { display_name?: string } | undefined)?.display_name ??
     'Python'
 
+  // The status bar shows which cell is selected, how it is being worked on and what the kernel does.
+  const statusOwner = useRef({}).current
+  // Kept out of the state: typing in a cell must not draw the notebook again.
+  const cursorRef = useRef<{ cell: string; line: number; column: number; selected: number } | null>(null)
+  const statusRef = useRef<() => void>(() => undefined)
+  statusRef.current = (): void => {
+    if (load.kind !== 'ready') return
+    const list = cellsRef.current
+    const index = list.findIndex((cell) => cell.id === selected)
+    const cell = index === -1 ? undefined : list[index]
+    const states = Object.values(running)
+    const typing = editing !== null && editing === selected && cursorRef.current?.cell === editing ? cursorRef.current : null
+    publishDetail(statusOwner, path, {
+      kind: 'notebook',
+      mode: editing !== null ? 'edit' : 'command',
+      cell: index + 1,
+      cells: list.length,
+      cellType: cell?.cell_type ?? null,
+      executionCount: cell?.cell_type === 'code' ? (cell.execution_count ?? null) : null,
+      ...(typing ? { line: typing.line, column: typing.column, selected: typing.selected } : {}),
+      running: states.filter((state) => state === 'running').length,
+      queued: states.filter((state) => state === 'queued').length,
+      kernel: kernelState,
+      kernelName: kernelLabel,
+      goToCell: (at) => {
+        const target = cellsRef.current[at]
+        if (!target) return
+        api.setActive()
+        focusCell(target.id, false)
+      },
+      chooseKernel: () => void chooseKernel()
+    })
+  }
+  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, path])
+  useEffect(() => {
+    // Of two tabs of one notebook, the status bar follows the one in front.
+    const subscription = api.onDidActiveChange(({ isActive }) => {
+      if (isActive) statusRef.current()
+    })
+    return () => {
+      subscription.dispose()
+      publishDetail(statusOwner, '', null)
+    }
+  }, [api])
+
   return (
     <div className="notebook-panel editor-panel" data-path={path} data-save-state={saveState} data-kernel={kernelState}>
       <div className="nb-toolbar" role="toolbar" aria-label={t('notebook.toolbar')}>
@@ -1110,6 +1156,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       onFocus={() => {
                         setSelected(cell.id)
                         setEditing(cell.id)
+                      }}
+                      onCursor={(line, column, selected) => {
+                        cursorRef.current = { cell: cell.id, line, column, selected }
+                        statusRef.current()
                       }}
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}

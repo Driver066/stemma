@@ -68,7 +68,7 @@ import {
   takeStartingView,
   updateStatus
 } from '../editor/registry'
-import type { OpenDocument } from '../editor/registry'
+import type { DocumentStatus, OpenDocument } from '../editor/registry'
 import { useDocumentStatus } from '../hooks'
 import { DocumentSaver } from '../editor/saver'
 import { applyFormatById } from '../editor/formatting'
@@ -187,6 +187,30 @@ export function draftNoteExtensions(language: Extension): Extension[] {
 }
 
 export { baseExtensions as editorBaseExtensions }
+
+/** Where the cursor is and what is selected, for the status bar. */
+function cursorStatus(state: EditorState, lineBreak: LineBreak): Partial<DocumentStatus> {
+  const { main, ranges } = state.selection
+  const line = state.doc.lineAt(main.head)
+  let selectedChars = 0
+  let selectedLines = 0
+  for (const range of ranges) {
+    if (range.empty) continue
+    selectedChars += range.to - range.from
+    selectedLines += state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number + 1
+  }
+  return {
+    line: line.number,
+    column: main.head - line.from + 1,
+    // Enough to count the words of any selection worth counting.
+    selection: main.empty ? '' : state.sliceDoc(main.from, Math.min(main.to, main.from + 500_000)),
+    selectedChars,
+    selectedLines,
+    ranges: ranges.length,
+    lines: state.doc.lines,
+    lineBreak
+  }
+}
 
 /** The title shown above a note: its file name without the extension. */
 function titleOf(path: string): string {
@@ -586,15 +610,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                 if (update.focusChanged && view.hasFocus) noteFocus(openDocument)
                 followers.notify(update)
                 if (update.docChanged || update.selectionSet) {
-                  const head = update.state.selection.main.head
-                  const line = update.state.doc.lineAt(head)
-                  const { from, to } = update.state.selection.main
-                  updateStatus(openDocument, {
-                    line: line.number,
-                    column: head - line.from + 1,
-                    // Enough to count the words of any selection worth counting.
-                    selection: from === to ? '' : update.state.sliceDoc(from, Math.min(to, from + 500_000))
-                  })
+                  updateStatus(openDocument, cursorStatus(update.state, lineBreakRef.current))
                 }
               })
             ]
@@ -662,15 +678,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         const unregister = registerDocument(openDocument)
         if (first) updateStatus(openDocument, { saveState: first.saver.currentState })
         // A view that starts where another is shows that cursor and selection from the start.
-        {
-          const { from, to, head } = view.state.selection.main
-          const line = view.state.doc.lineAt(head)
-          updateStatus(openDocument, {
-            line: line.number,
-            column: head - line.from + 1,
-            selection: from === to ? '' : view.state.sliceDoc(from, Math.min(to, from + 500_000))
-          })
-        }
+        updateStatus(openDocument, cursorStatus(view.state, lineBreakRef.current))
         // The editor followed may close, or another may become the one to follow.
         const stopWatching = subscribeStatus(() => {
           if (disposed || !openDocument.follower) return
