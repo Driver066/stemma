@@ -91,8 +91,11 @@ test('shows tables, in callouts too, and edits their cells in place', async () =
   await expect(panel().locator('.cm-line', { hasText: '| 日期 |' })).toHaveCount(0)
   await expect(tables).toHaveCount(2)
 
-  // In the callout too.
+  // In the callout too, once the first table is left and drawn as it was.
+  await page.keyboard.press('Escape')
+  await expect(panel().locator('.cm-table-cell-active')).toHaveCount(0)
   await panel().locator('.cm-callout-frame .cm-table-preview td').last().click()
+  await expect(panel().locator('.cm-callout-frame .cm-table-cell-active .cm-editor')).toHaveCount(1)
   await page.keyboard.press('End')
   await page.keyboard.type('0')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('> | 分值 | 17000 |')

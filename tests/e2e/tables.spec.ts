@@ -370,7 +370,7 @@ test('scrolls a long table to the cell moved to', async () => {
   await expect(active()).toBeInViewport()
 })
 
-test('goes sideways into the empty cells of a short row, and edits a table with mixed bars as its source', async () => {
+test('goes sideways into the empty cells of a short row', async () => {
   await openNote('| A | B |\n| --- | --- |\n| x |\n| a | b |\n\nlast line\n')
   await table().locator('td', { hasText: /^a$/ }).click()
   await page.keyboard.press('Home')
@@ -378,8 +378,9 @@ test('goes sideways into the empty cells of a short row, and edits a table with 
   await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
   await page.keyboard.type('y')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y |\n| a | b |')
+})
 
-  await page.keyboard.press('Escape')
+test('edits a table with a line lacking its outer bars as its source', async () => {
   await openNote('| A | B |\n--- | ---\n| x | y |\n\nlast line\n')
   await table().locator('td', { hasText: /^x$/ }).click()
   await expect(active()).toHaveCount(0)
