@@ -54,6 +54,10 @@ export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
 
+/** What formats Python: the first of ruff and black that is installed, or one of them. */
+export const PYTHON_FORMATTERS = ['auto', 'ruff', 'black'] as const
+export type PythonFormatter = (typeof PYTHON_FORMATTERS)[number]
+
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
 /**
@@ -106,6 +110,10 @@ export interface Settings {
   updateLinks: boolean
   /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
   formatBar: boolean
+  /** Whether a note or LaTeX file shows the path of headings above the line at the top while it is scrolled. */
+  headingPath: boolean
+  /** Whether Cmd+S also puts spaces between Chinese and Latin text in a note. */
+  cjkSpacingOnSave: boolean
   /** The buttons of the format bar of notes and of LaTeX files, in order; null for a bar as it comes. */
   formatBarLayout: FormatBarLayouts
   /** Which panels the left and right bars hold, in which order, and which are hidden. */
@@ -181,6 +189,10 @@ export interface Settings {
    * full path. Empty finds `python3` or `python` by itself.
    */
   pythonPath: string
+  /** Which formatter formats Python: the first one found of ruff and black, or one of them. */
+  pythonFormatter: PythonFormatter
+  /** Whether Cmd+S also formats a Python or C++ file. */
+  formatOnSave: boolean
   /** The C++ compiler, as a command or a full path. Empty finds one by itself. */
   cppCompiler: string
   /** The options for compiling C++, such as `-std=c++17 -O2 -Wall`. */
@@ -254,6 +266,8 @@ export const DEFAULT_SETTINGS: Settings = {
   updateLinks: true,
   searchExclude: '',
   formatBar: true,
+  headingPath: true,
+  cjkSpacingOnSave: false,
   formatBarLayout: DEFAULT_FORMAT_BAR_LAYOUTS,
   panelLayout: DEFAULT_PANEL_LAYOUT,
   linkPreview: 'modifier',
@@ -273,6 +287,8 @@ export const DEFAULT_SETTINGS: Settings = {
   matrixShortcuts: true,
   removeSnippetWhitespace: true,
   pythonPath: '',
+  pythonFormatter: 'auto',
+  formatOnSave: false,
   cppCompiler: '',
   cppFlags: DEFAULT_CPP_FLAGS,
   cCompiler: '',
@@ -355,6 +371,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         ? input.searchExclude
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
+    headingPath: flag(input.headingPath, base.headingPath),
+    cjkSpacingOnSave: flag(input.cjkSpacingOnSave, base.cjkSpacingOnSave),
     formatBarLayout: input.formatBarLayout === undefined ? base.formatBarLayout : normalizeLayouts(input.formatBarLayout),
     panelLayout: input.panelLayout === undefined ? base.panelLayout : normalizePanelLayout(input.panelLayout),
     linkPreview: oneOf(LINK_PREVIEW_CHOICES, input.linkPreview, base.linkPreview),
@@ -383,6 +401,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     pythonPath: text(input.pythonPath, base.pythonPath),
+    pythonFormatter: oneOf(PYTHON_FORMATTERS, input.pythonFormatter, base.pythonFormatter),
+    formatOnSave: flag(input.formatOnSave, base.formatOnSave),
     cppCompiler: text(input.cppCompiler, base.cppCompiler),
     cppFlags: text(input.cppFlags, base.cppFlags),
     cCompiler: text(input.cCompiler, base.cCompiler),

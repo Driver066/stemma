@@ -9,6 +9,9 @@ import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
 import { applyFormatById } from './editor/formatting'
+import { codeBlockAt, continuationPrefix } from './editor/codeRun'
+import type { CodeBlock } from './editor/codeRun'
+import { cjkSpacingChange } from './editor/cjkSpacing'
 import { fileKind } from './editor/languages'
 import { setMode } from './editor/modes'
 import { inTableRow, tableEdit } from './editor/tableCommands'
@@ -281,27 +284,108 @@ function commandChange(state: EditorState, command: typeof toggleComment): Trans
   return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
 }
 
-async function formatFile(path: string, language: 'python' | 'cpp'): Promise<void> {
+async function formatFile(path: string, language: 'python' | 'cpp', quiet = false): Promise<void> {
   const text = documentText(path)
   if (text === null) return
+  const formatted = await formatWith(language, text, path, quiet)
+  if (formatted === null) return
+  // Typing while the formatter ran would be lost.
+  if (documentText(path) !== text) return
+  // As an edit of the user's, so that Undo takes it back.
+  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text))
+  if (!quiet) toasts.publish(t('langMenu.format.done', { tool: formatted.tool }))
+}
+
+/**
+ * The code formatted, or null after saying why it could not be. `path` is
+ * where the formatter looks for its settings, such as pyproject.toml or
+ * .clang-format. Quietly, a formatter that is not installed says nothing.
+ */
+async function formatWith(
+  language: 'python' | 'cpp',
+  text: string,
+  path: string,
+  quiet: boolean
+): Promise<{ text: string; tool: string } | null> {
   try {
     const result = await window.stemma.code.format(language, text, path)
-    if (!result.ok) {
-      notices.publish(
-        result.tool === null
-          ? t('langMenu.format.missing', { tools: result.message })
-          : t('langMenu.format.failed', { tool: result.tool, message: result.message.split('\n').slice(0, 6).join('\n') })
-      )
-      return
+    if (result.ok) return result
+    if (result.tool === null) {
+      if (!quiet) notices.publish(t('langMenu.format.missing', { tools: result.message }))
+    } else {
+      notices.publish(t('langMenu.format.failed', { tool: result.tool, message: result.message.split('\n').slice(0, 6).join('\n') }))
     }
-    // Typing while the formatter ran would be lost.
-    if (documentText(path) !== text) return
-    // As an edit of the user's, so that Undo takes it back.
-    if (result.text !== text) editDocument(path, (state) => replaceChange(state, result.text))
-    toasts.publish(t('langMenu.format.done', { tool: result.tool }))
   } catch (error) {
     notices.publish(describeError(error))
   }
+  return null
+}
+
+/**
+ * Formats the code block of a note that holds the cursor, if it is Python,
+ * C++ or C, keeping the quote marks or list indentation its lines have.
+ */
+async function formatBlock(path: string): Promise<void> {
+  let block: CodeBlock | null = null
+  editDocument(path, (state) => {
+    block = codeBlockAt(state, state.selection.main.head)
+    return null
+  })
+  const found = block as CodeBlock | null
+  if (found === null || found.language === null) {
+    toasts.publish(t('format.noBlock'))
+    return
+  }
+  const language = found.language === 'python' ? 'python' : 'cpp'
+  const extension = { python: 'py', cpp: 'cpp', c: 'c' }[found.language]
+  const dir = parentDir(path)
+  // A name beside the note, so that the formatter finds the settings of its folder.
+  const place = `${dir === '' ? '' : `${dir}/`}stemma-code-block.${extension}`
+  const before = documentText(path)
+  const result = await formatWith(language, found.code, place, false)
+  if (result === null || documentText(path) !== before) return
+  const code = result.text.replace(/\n+$/, '')
+  if (`${code}\n` === found.code) {
+    toasts.publish(t('langMenu.format.done', { tool: result.tool }))
+    return
+  }
+  editDocument(path, (state) => {
+    const fence = state.doc.line(found.fenceLine)
+    const continued = continuationPrefix(found.prefix)
+    const lines = code.split('\n').map((line) => (line === '' ? continued.trimEnd() : continued + line))
+    const lastCode = found.codeLine + found.code.replace(/\n$/, '').split('\n').length - 1
+    const hasCode = found.code !== ''
+    const from = hasCode ? state.doc.line(found.codeLine).from : fence.to
+    const to = hasCode ? state.doc.line(Math.min(lastCode, state.doc.lines)).to : fence.to
+    return {
+      changes: { from, to, insert: (hasCode ? '' : '\n') + lines.join('\n') },
+      userEvent: 'input.format'
+    }
+  })
+  toasts.publish(t('langMenu.format.done', { tool: result.tool }))
+}
+
+/**
+ * Formats the file in front: a whole Python or C++ file, or in a note the
+ * code block that holds the cursor.
+ */
+export function formatCodeIn(path: string | null): void {
+  if (path === null) return
+  const kind = fileKind(path)
+  if (kind === 'python' || kind === 'cpp') void formatFile(path, kind)
+  else if (kind === 'markdown') void formatBlock(path)
+  else toasts.publish(t('format.notCode'))
+}
+
+/**
+ * What Cmd+S does before saving, as the settings ask: formats a Python or
+ * C++ file, or puts spaces between Chinese and Latin text in a note.
+ */
+export async function beforeSave(path: string): Promise<void> {
+  const kind = fileKind(path)
+  const settings = getSettings()
+  if ((kind === 'python' || kind === 'cpp') && settings.formatOnSave) await formatFile(path, kind, true)
+  if (kind === 'markdown' && settings.cjkSpacingOnSave) editDocument(path, (state) => cjkSpacingChange(state, true))
 }
 
 /** The change that turns the editor's text into `next`, touching only the part that differs. */

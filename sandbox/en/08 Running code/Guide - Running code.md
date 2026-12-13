@@ -17,6 +17,22 @@ Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctr
 
 Which Python and which C and C++ compilers are used is chosen under Settings > Run, which lists conda and pyenv environments and a virtual environment in the folder too. The Python and C++ menus in the menu bar also switch the interpreter or the C++ standard, format code and insert common code.
 
+## Formatting code
+
+Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
+
+> [!example] Try it
+> 1. Open `messy_format.py` and press Opt/Alt+Shift+F: indentation, spaces and brackets are tidied up. Press Cmd/Ctrl+Z to take it back, then do it again.
+> 2. Open `messy_format.cpp` and format it the same way.
+> 3. Put the cursor in the code block below and press Opt/Alt+Shift+F: only this block is formatted, and the `>` at the start of its lines stays.
+>
+> ```python
+> def area(r):return 3.14159*r*r
+> print(area( 2 ))
+> ```
+>
+> 4. To format each time you press Cmd/Ctrl+S, turn on Format code when pressing Save in Settings > Run.
+
 ## Terminals
 
 Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 greet.py`.

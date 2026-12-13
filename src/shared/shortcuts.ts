@@ -50,6 +50,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'command-palette', group: 'files', label: 'menu.commandPalette', keys: [['Shift', 'Mod', 'P']], where: 'app', menu: 0 },
   { id: 'quick-open', group: 'files', label: 'menu.goToFile', keys: [['Mod', 'P']], where: 'app', menu: 0 },
   { id: 'search-contents', group: 'files', label: 'menu.searchContents', keys: [['Shift', 'Mod', 'F']], where: 'app', menu: 0 },
+  { id: 'replace-in-files', group: 'files', label: 'menu.replaceInFiles', keys: [['Shift', 'Mod', 'H']], where: 'app', menu: 0 },
   { id: 'save', group: 'files', label: 'menu.save', keys: [['Mod', 'S']], where: 'app', menu: 0 },
   { id: 'settings', group: 'files', label: 'menu.settings', keys: [['Mod', ',']], where: 'app', menu: 0 },
   { id: 'toggle-sidebar', group: 'files', label: 'menu.toggleSidebar', keys: [['Mod', '\\']], where: 'app', menu: 0 },
@@ -91,6 +92,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'heading', group: 'editing', label: 'shortcuts.heading', keys: [['Alt', 'Mod', '1–6']], where: 'app', menu: 0 },
   { id: 'center', group: 'editing', label: 'shortcuts.center', keys: [['Shift', 'Mod', 'C']], where: 'editor' },
   { id: 'toggle-comment', group: 'editing', label: 'shortcuts.comment', keys: [['Mod', '/']], where: 'editor' },
+  // As in VS Code.
+  { id: 'format-code', group: 'editing', label: 'menu.formatCode', keys: [['Shift', 'Alt', 'F']], where: 'app', menu: 0 },
   { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
 
   // Math
