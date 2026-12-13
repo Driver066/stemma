@@ -196,6 +196,41 @@ describe('the check with Harper', () => {
     )
   })
 
+  it('leaves the words of real course notes alone, in math, physics, chemistry and code', async () => {
+    const doc = [
+      '# Sturm–Liouville problems',
+      '',
+      'Lipschitz continuity gives a unique solution by Picard iteration. The adjoint of $L$ is self-adjoint, so the eigenvalues are real.',
+      'Adjoint operators on a finite-dimensional space have an ONB of eigenvectors. Thm 3 holds iff the polynomial is monic.',
+      'The indicial equation of a regular singular point gives two roots. Linear functionals form the dual space, and these equalities hold pointwise.',
+      'WLOG the matrix is in RREF; then det and min are taken entrywise over the antidiagonal and the result is nonvanishing.',
+      '',
+      'Equipotential surfaces of a monatomic gas; the macrostate has more microstates. Quantons show interference, as de Broglie said.',
+      'The Amperian loop is a rectangle, and bremsstrahlung comes from the deuteron in an ohmic resistor.',
+      '',
+      'Markovnikov addition to the alkene gives a carbocation; the enolate is a nucleophile in the aldol reaction, and VSEPR predicts a trigonal shape.',
+      '',
+      'Pass kwargs to the dataframe; the ndarray uses linspace and argmax, and stdout gets the result from the HDBSCAN clustering.'
+    ].join('\n')
+    expect((await checkNote(doc)).map((finding) => finding.text)).toEqual([])
+  })
+
+  it('knows every word of its list, at the start of a sentence too', async () => {
+    const doc = STEM_WORDS.map((word) => `${word} is here. We read ${word} again.`).join('\n\n')
+    expect((await checkNote(doc)).map((finding) => finding.text)).toEqual([])
+  }, 120_000)
+
+  it('still marks a slip in a word of science', async () => {
+    const findings = await checkNote('Lioville proved it. The adjiont operator has an eigenvaule.')
+    expect(findings.map((finding) => finding.text)).toEqual(['Lioville', 'adjiont', 'eigenvaule'])
+  })
+
+  it("does not split or otherwise mark a word of the user's dictionary", async () => {
+    const options: SpellOptions = { ...OPTIONS, words: new Set(['colback']) }
+    expect(await checkNote('The colback option sets the color.', options)).toEqual([])
+    expect((await checkNote('The colback option sets the color.')).map((finding) => finding.text)).toEqual(['colback'])
+  })
+
   it('still corrects a name it knows with accents', async () => {
     const findings = await checkNote('We solve the Schrodinger equation.')
     expect(findings.map((finding) => finding.suggestions[0])).toEqual(['Schrödinger'])
@@ -253,7 +288,8 @@ describe("the sandbox's samples", () => {
         ['spelling', 'experment'],
         ['grammar', 'has'],
         ['grammar', 'a'],
-        ['spelling', 'decsent']
+        ['spelling', 'decsent'],
+        ['spelling', 'adjiont']
       ])
       const state = codeState(readFileSync(code, 'utf8'), 'python')
       const { pieces, known } = codePieces(state, 'python')
