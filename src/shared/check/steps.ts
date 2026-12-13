@@ -1237,10 +1237,11 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   const a = ends(given)
   const b = ends(then)
   if (!a || !b) return null
-  // `x = \pm 2`: x is 2 or -2. Both sides so signed are as without; a sign before what was led from is not read.
+  // `x = \pm 2`: x is 2 or -2. A sign before what was led from is not read.
   if (signOf(a.left.text).sign || signOf(a.right.text).sign) return null
   let [thenLeft, thenRight] = [signOf(b.left.text), signOf(b.right.text)]
-  if (thenLeft.sign && thenRight.sign) [thenLeft, thenRight] = [{ ...thenLeft, sign: null }, { ...thenRight, sign: null }]
+  // Both signed, as `\pm x = \pm 1 + 2`: which sign goes with which is not read.
+  if (thenLeft.sign && thenRight.sign) return null
   /** As written, the side with the sign. */
   const signedText = thenLeft.sign ? b.left.text : b.right.text
   if (thenLeft.sign) [thenLeft, thenRight] = [thenRight, thenLeft]
@@ -1720,7 +1721,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       }
       // What the statement tells the rest of the section: not `V(x_0) = 4\\,\\mathrm{J}`, a function the section defines
       // worked out at a value, which leaves V as it was.
-      const evaluated = !statement.continues && statement.sides.length >= 2 && definedAtValue(statement.sides[0].text, knowledge)
+      // A definition written as one, with `:=`, still replaces it.
+      const evaluated =
+        !statement.continues && statement.sides.length >= 2 && statement.relations[0] === '=' && definedAtValue(statement.sides[0].text, knowledge)
       const found = evaluated ? null : factOf(statement)
       if (found) {
         const leadsTo = s > 0 && links[s - 1] !== 'none'
