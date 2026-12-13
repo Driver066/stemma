@@ -34,7 +34,7 @@ async function openSettings(): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
   })
-  await page.getByRole('tab', { name: 'Editor' }).click()
+  await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
 }
 
 test('marks misspelled English words and grammar, never Chinese, math, code or links, and lists them as problems', async () => {

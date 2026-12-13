@@ -53,7 +53,7 @@ Stemma also checks English spelling and grammar, on your computer with Harper an
 
 12. Open [[Spelling and grammar sample]]: under the first heading, "experment" is red, and "has" and "a" are blue. In the paragraph with Chinese, only "decsent" is marked; the Chinese, Sylow and Noether are not. Nothing under "What is not checked" is marked, though its math, code and link hold misspellings.
 13. Point at "experment": the card says it may be misspelled and offers "experiment". Click it to fix the word.
-14. Right-click "decsent": the menu starts with the suggestions, then Add "decsent" to Dictionary. Add it: the mark goes, here and in every note. Settings > Editor > English spelling and grammar > My dictionary now lists it; delete the line there to take it out again.
+14. Right-click "decsent": the menu starts with the suggestions, then Add "decsent" to Dictionary. Add it: the mark goes, here and in every note. Settings > Spelling and grammar > My dictionary now lists it; delete the line there to take it out again.
 15. Point at the blue "has": the card offers "have", and **Turn off this kind** turns off suggestions of that kind; they come back with Turn back on under Suggestions turned off in the same settings.
 16. Open `spelling_sample.py` in this folder: in its comments, "windw" and "lastt" are marked, but "averge" and "valuez" are not, since the code uses them as names; the string and the commented-out line of code are not checked.
 
@@ -61,4 +61,4 @@ Stemma also checks English spelling and grammar, on your computer with Harper an
 
 Under Settings > Math > Checking, **Check the working step by step** and **Check units** turn the two checks off one by one. **Values to use** there is shared with working out math (Cmd/Ctrl+Shift+E) and symbolic math.
 
-Under Settings > Editor > English spelling and grammar, **Check spelling**, **Check grammar** and **Check comments in code** turn off one by one, and **Spelling** chooses American (the default), British or another English.
+Under Settings > Spelling and grammar, **Check spelling**, **Check grammar** and **Check comments in code** turn off one by one, and **Spelling** chooses American (the default), British or another English.
