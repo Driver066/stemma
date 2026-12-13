@@ -142,7 +142,8 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
     const target = event.target as HTMLElement
     if (!editor || event.defaultPrevented || target.closest('input, textarea, select, .cm-panels, .cm-tooltip')) return
     const editable = target.closest('[contenteditable]:not([contenteditable="false"])')
-    if (editable && editable !== editor.contentDOM) return
+    // A table cell being edited has the draft's menu: the draft's cursor is in the cell.
+    if (editable && editable !== editor.contentDOM && !editable.closest('.cm-table-cell-active')) return
     event.preventDefault()
     const beside = !editor.contentDOM.contains(target)
     if (beside) editor.focus()

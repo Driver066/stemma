@@ -492,3 +492,14 @@ test('stops editing cells when the table is gone from the note on disk', async (
   await expect(table()).toHaveCount(0)
   await expect(panel().locator('.cm-editor.cm-table-cells-editing')).toHaveCount(0)
 })
+
+test('reads a cell starting with a fence as text in the table, with its formula still math', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| ``` $x$ | y |\n\nlast line\n')
+  await editCell(table().locator('td').first())
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  // Inside the formula: the commands of math are offered, as in a formula of the note.
+  await page.keyboard.type(' + \\alp')
+  await expect(page.locator('.cm-tooltip-autocomplete').getByRole('option').first()).toHaveText(/^\\alpha/)
+  await page.keyboard.press('Escape')
+})

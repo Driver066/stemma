@@ -1,6 +1,7 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, isolateHistory, redo, undo } from '@codemirror/commands'
-import { language, syntaxTree } from '@codemirror/language'
+import { Language, language, syntaxTree } from '@codemirror/language'
+import type { MarkdownParser } from '@lezer/markdown'
 import { searchKeymap } from '@codemirror/search'
 import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
 import type { ChangeSpec, Extension, Text, TransactionSpec } from '@codemirror/state'
@@ -154,6 +155,24 @@ const pendingPoints = new WeakMap<EditorView, { x: number; y: number }>()
 /** The table shown with cells to edit in each note, at most one. */
 const hosts = new WeakMap<EditorView, CellHost>()
 
+const inlineLanguages = new WeakMap<Language, Language>()
+
+/**
+ * The note's Markdown read as one cell reads it: inline only. A cell that
+ * starts with ``` or # is text in the table, not a code block or a heading.
+ */
+function inlineOnly(lang: Language): Language {
+  // The names of the block parsers are there at run time but missing from the types.
+  const parser = lang.parser as Partial<MarkdownParser> & { blockNames?: readonly string[] }
+  if (!parser.blockNames || !parser.configure) return lang
+  let inline = inlineLanguages.get(lang)
+  if (!inline) {
+    inline = new Language(lang.data, parser.configure({ remove: [...parser.blockNames] }), [], lang.name)
+    inlineLanguages.set(lang, inline)
+  }
+  return inline
+}
+
 /**
  * The cell editor of a table shown in a note, in the cell being edited.
  * The table's widget makes it; `syncCells` puts it in the cell that the
@@ -306,7 +325,7 @@ export class CellHost {
       // The note's snippets, completion and look; the snippets' Tab and Enter come first.
       cellExtensions(this.marks, main, () => this.place?.from ?? main.state.selection.main.from),
       Prec.high(keymap.of(cellKeys(main, this))),
-      lang ? lang.extension : [],
+      lang ? inlineOnly(lang).extension : [],
       notePath.of(main.state.facet(notePath)),
       // For what looks through the whole note, as links to its own headings do.
       noteCell.of({ main, start: () => this.place?.from ?? 0 }),

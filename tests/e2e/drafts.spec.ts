@@ -356,3 +356,23 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await clear().click()
   await expect(bar().locator('.draft-markdown-hint')).toBeVisible()
 })
+
+test('a table cell being edited in the Markdown draft has the draft\'s menu', async () => {
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
+  await bar().getByRole('tab', { name: 'Markdown Draft' }).click()
+  const draft = bar().locator('.draft-markdown')
+  await draft.locator('.cm-content').click()
+  // In one piece, past the keys that line up a table being typed.
+  await page.keyboard.insertText('| A | B |\n| --- | --- |\n| word | y |\n\nend')
+  const cell = draft.locator('.cm-table-preview td', { hasText: 'word' })
+  await cell.click()
+  const active = draft.locator('.cm-table-cell-active .cm-content')
+  await expect(active).toBeFocused()
+  await page.keyboard.press(`${modifier}+a`)
+  await chooseFromNextMenu('Bold')
+  await active.click({ button: 'right' })
+  await expect(active).toHaveText('**word**')
+  await expect
+    .poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'markdown.json'), 'utf8').catch(() => ''))
+    .toContain('| **word** | y |')
+})
