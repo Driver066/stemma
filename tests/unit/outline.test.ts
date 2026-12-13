@@ -115,6 +115,7 @@ describe('the outline of a notebook or a PDF', () => {
       [2, 'Quoted', 4],
       [1, 'Results', 6]
     ])
+    expect(notebookOutline([{ cell_type: 'markdown', source: '%%\n# Hidden\n%%\n\n# Shown' }]).map((item) => item.text)).toEqual(['Shown'])
     expect(items[1].markup).toBe('Setup **one**')
     // The selected cell marks the last entry at or before it.
     expect(currentItem(items, { cell: 1 })).toBe(1)

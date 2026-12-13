@@ -1,6 +1,6 @@
 import { headingsOf } from './links'
 import type { Heading } from './links'
-import { noteParser } from './noteMarkdown'
+import { noteParser, withoutHidden } from './noteMarkdown'
 
 /**
  * The outline of a document: its headings, in order, with their level and
@@ -311,11 +311,13 @@ let parser: ReturnType<typeof noteParser> | null = null
 /**
  * The headings of a Markdown cell as the notebook shows them, in the order
  * they appear on the page: `#` headings, underlined ones, and headings in
- * quotes and callouts too, so that the n-th one is the n-th on the page.
+ * quotes and callouts too, and not those in comments, so that the n-th
+ * one is the n-th on the page.
  */
 export function renderedHeadings(source: string): Heading[] {
   parser ??= noteParser()
-  const tokens = parser.parse(source, {})
+  // As the cell is rendered: without front matter and %%comments%%. Lines then count in what is left.
+  const tokens = parser.parse(withoutHidden(source), {})
   const headings: Heading[] = []
   tokens.forEach((token, index) => {
     if (token.type !== 'heading_open') return
