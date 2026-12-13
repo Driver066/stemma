@@ -1,0 +1,150 @@
+/**
+ * Moving a block of a note to another place, as its drag handle does in the
+ * editor (blockDrag.ts): a block of the note's top level (a paragraph, a
+ * heading, a whole list, a quote, a code block, a formula, a table) between
+ * other such blocks, or an item of a list (with what is indented under it)
+ * before or after another item, at that item's depth.
+ *
+ * Lines are counted from 0. A block keeps a blank line around it at the top
+ * level; an item takes the indentation of its new place, and numbered lists
+ * that the move touches are numbered again from their first number.
+ */
+
+export type BlockKind = 'block' | 'item'
+
+export interface MovedBlock {
+  kind: BlockKind
+  /** Its first and last lines. */
+  first: number
+  last: number
+  /** For an item, how far in its marker is, in characters. */
+  indent: number
+}
+
+export interface DropPlace {
+  /** The line it goes in front of; the number of lines for the end of the note. */
+  line: number
+  /** For an item, how far in it goes. */
+  indent: number
+}
+
+const ORDERED_ITEM = /^([ \t]*)(\d{1,9})([.)])(?=[ \t]|$)/
+
+const blank = (line: string | undefined): boolean => line === undefined || line.trim() === ''
+const indentOf = (line: string): number => /^[ \t]*/.exec(line)?.[0].length ?? 0
+
+/** True if dropping `block` at `place` leaves the note as it is, or puts the block inside itself. */
+export function isNoMove(lines: readonly string[], block: MovedBlock, place: DropPlace): boolean {
+  if (place.line > block.first && place.line <= block.last) return true
+  if (block.kind === 'item') return (place.line === block.first || place.line === block.last + 1) && place.indent === block.indent
+  if (place.line === block.first) return true
+  // Right after the block, past the blank lines that follow it, is where it already is.
+  let after = block.last + 1
+  while (after < lines.length && blank(lines[after])) after++
+  return place.line >= block.last + 1 && place.line <= after
+}
+
+/** Lines moved `by` characters in, or out as far as they have blank to lose. */
+function reindent(lines: string[], by: number): string[] {
+  if (by === 0) return lines
+  return lines.map((line) => {
+    if (blank(line)) return line
+    if (by > 0) return ' '.repeat(by) + line
+    const lead = indentOf(line)
+    return line.slice(Math.min(lead, -by))
+  })
+}
+
+/** The lines of the list whose items at `indent` are on or around line `at`: from its first line, and its items there. */
+function listAround(lines: readonly string[], at: number, indent: number): { start: number; items: RegExpExecArray[]; at: number[] } {
+  const isItem = (index: number): RegExpExecArray | null => {
+    const match = ORDERED_ITEM.exec(lines[index] ?? '')
+    return match && match[1].length === indent ? match : null
+  }
+  const anyItem = (index: number): boolean => new RegExp(`^[ \\t]{${indent}}(?:[-*+]|\\d{1,9}[.)])(?=[ \\t]|$)`).test(lines[index] ?? '')
+  // A line of the list: one of its items, a blank line, or a line further in.
+  const inList = (index: number): boolean => anyItem(index) || blank(lines[index]) || indentOf(lines[index]) > indent
+  let start = Math.min(at, lines.length - 1)
+  while (start > 0 && inList(start - 1)) start--
+  const items: RegExpExecArray[] = []
+  const places: number[] = []
+  for (let index = start; index < lines.length && inList(index); index++) {
+    const match = isItem(index)
+    if (match) {
+      items.push(match)
+      places.push(index)
+    }
+  }
+  return { start, items, at: places }
+}
+
+/** The number the numbered list around line `at` starts with, or null if there is none there. */
+function listStart(lines: readonly string[], at: number, indent: number): number | null {
+  const [first] = listAround(lines, at, indent).items
+  return first ? Number(first[2]) : null
+}
+
+/** Numbers again the numbered list whose items at `indent` are on or around line `at`, from `start` (its first item's number if not given). */
+function renumber(lines: string[], at: number, indent: number, start: number | null): void {
+  const list = listAround(lines, at, indent)
+  let number = start ?? (list.items[0] ? Number(list.items[0][2]) : 1)
+  list.items.forEach((match, index) => {
+    const line = list.at[index]
+    lines[line] = match[1] + String(number) + lines[line].slice(match[1].length + match[2].length)
+    number++
+  })
+}
+
+/**
+ * The note's lines with `block` moved to `place`, and the line it now starts
+ * on; null if the move changes nothing.
+ */
+export function moveBlock(source: readonly string[], block: MovedBlock, place: DropPlace): { lines: string[]; first: number } | null {
+  if (isNoMove(source, block, place)) return null
+  const lines = [...source]
+  let moved = lines.slice(block.first, block.last + 1)
+  if (block.kind === 'item') {
+    moved = reindent(moved, place.indent - block.indent)
+    // Numbered lists keep the number they start with.
+    const leftStart = listStart(lines, block.first, block.indent)
+    lines.splice(block.first, moved.length)
+    const at = place.line > block.last ? place.line - moved.length : place.line
+    const sameList =
+      place.indent === block.indent &&
+      listAround(lines, Math.min(at, lines.length - 1), place.indent).start === listAround(lines, Math.min(block.first, lines.length - 1), block.indent).start
+    const joinedStart = sameList ? leftStart : listStart(lines, Math.min(at, lines.length - 1), place.indent)
+    lines.splice(at, 0, ...moved)
+    // Where it was, and where it is now.
+    const was = block.first > at ? block.first + moved.length : block.first
+    if (was < lines.length) renumber(lines, was, block.indent, leftStart)
+    renumber(lines, at, place.indent, joinedStart)
+    return { lines, first: at }
+  }
+
+  // Out of its place, with the blank lines after it, or before it at the end.
+  let from = block.first
+  let to = block.last + 1
+  while (to < lines.length && blank(lines[to])) to++
+  if (to >= lines.length) {
+    to = lines.length
+    while (from > 0 && blank(lines[from - 1])) from--
+  }
+  // The note's own blank lines at its very end stay there.
+  const trailing: string[] = []
+  if (to === lines.length) {
+    for (let index = lines.length - 1; index > block.last && blank(lines[index]); index--) trailing.push(lines[index])
+  }
+  lines.splice(from, to - from, ...trailing)
+  let at = place.line >= to ? place.line - (to - from) + trailing.length : place.line
+  if (place.line >= source.length) {
+    // At the end, after the last line that is not blank.
+    at = lines.length
+    while (at > 0 && blank(lines[at - 1])) at--
+    const inserted = at > 0 ? ['', ...moved] : moved
+    lines.splice(at, 0, ...inserted)
+    return { lines, first: at + inserted.length - moved.length }
+  }
+  const inserted = [...(at > 0 && !blank(lines[at - 1]) ? [''] : []), ...moved, ...(blank(lines[at]) ? [] : [''])]
+  lines.splice(at, 0, ...inserted)
+  return { lines, first: at + (inserted[0] === '' && moved[0] !== '' ? 1 : 0) }
+}
