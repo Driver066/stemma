@@ -41,23 +41,46 @@ export async function confirmCloseTabs(tabs: readonly ClosingTab[]): Promise<boo
   return settle(files)
 }
 
+/** What leaving the folder does with unsaved edits; see `settleBeforeLeaving`. */
+export interface Leaving {
+  /** The files that could not be saved. */
+  unsaved: string[]
+  /**
+   * The files whose edits the user chose not to save. They stay unsaved
+   * until `giveUp` is called, once the folder is really left, so that a
+   * switch cancelled or failed afterwards keeps them.
+   */
+  discarded: string[]
+}
+
 /**
  * Before the window closes or another folder opens: asks, when saving by
  * itself is off, about every file with unsaved edits; then saves what is
- * to be kept. Resolves to the files still not saved, or null if the user
- * cancels.
+ * to be kept. Resolves to null if the user cancels.
  */
-export async function settleBeforeLeaving(): Promise<string[] | null> {
+export async function settleBeforeLeaving(): Promise<Leaving | null> {
+  let discarded: string[] = []
   if (!autoSaveOn()) {
     const files = [...new Set(unsavedDocuments())]
     if (files.length > 0) {
       const choice = await window.stemma.askUnsaved(files)
       if (choice === 'cancel') return null
-      if (choice === 'discard') files.forEach(discardDocument)
+      if (choice === 'discard') discarded = files
     }
   }
   // Drawings, structures and the marks on PDFs are saved as they change, whatever the setting.
-  return flushAllDocuments()
+  const unsaved = await flushAllDocuments(new Set(discarded))
+  return { unsaved, discarded }
+}
+
+/** Before the window closes: the files that could not be saved, or null to keep it open. Edits not to be saved go with the page. */
+export async function settleBeforeClosing(): Promise<string[] | null> {
+  return (await settleBeforeLeaving())?.unsaved ?? null
+}
+
+/** Gives up the edits of `files`, now that the folder they are in is left: their editors close without saving them. */
+export function giveUp(files: readonly string[]): void {
+  files.forEach(discardDocument)
 }
 
 /** Asks about `files`, then saves or gives them up. Resolves to whether they may close. */

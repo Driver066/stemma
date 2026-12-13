@@ -29,7 +29,7 @@ import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { autoSaveChanged, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
-import { settleBeforeLeaving } from './editor/unsaved'
+import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
 import { describeError } from './errors'
 import { bindTabs, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
 import type { TreeReveal } from './fileOps'
@@ -351,10 +351,10 @@ export function App() {
    */
   const switchFolder = useCallback(
     async (open: () => Promise<WorkspaceInfo | null | undefined>): Promise<void> => {
-      const unsaved = await settleBeforeLeaving()
-      if (unsaved === null) return
-      if (unsaved.length > 0) {
-        setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+      const leaving = await settleBeforeLeaving()
+      if (leaving === null) return
+      if (leaving.unsaved.length > 0) {
+        setNotice(t('app.unsavedNotice', { files: leaving.unsaved.map(baseName).join(', ') }))
         return
       }
       let info: WorkspaceInfo | null | undefined
@@ -365,6 +365,8 @@ export function App() {
         return
       }
       if (info === undefined) return
+      // Left for good: the edits the user chose not to save go, rather than being saved as their tabs close.
+      giveUp(leaving.discarded)
       resetOutput()
       resetBuilds()
       resetOwnFormulas()
@@ -658,7 +660,7 @@ export function App() {
     return () => stops.forEach((stop) => stop())
   }, [openFolder, openManual, showPanel, setBarVisible])
 
-  useEffect(() => window.stemma.onBeforeClose(settleBeforeLeaving), [])
+  useEffect(() => window.stemma.onBeforeClose(settleBeforeClosing), [])
 
   // Edits not saved yet are saved soon once saving by itself is turned on.
   useEffect(() => {

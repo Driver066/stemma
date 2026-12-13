@@ -369,13 +369,13 @@ export function addSaver(saver: () => Promise<string[]>): () => void {
 }
 
 /**
- * Saves every open document, and the marks on open PDFs. Resolves to the
- * paths that still have unsaved changes afterwards, because of a conflict or
- * a failed write.
+ * Saves every open document but those at the paths `except`, and the marks
+ * on open PDFs. Resolves to the paths that still have unsaved changes
+ * afterwards, because of a conflict or a failed write.
  */
-export async function flushAllDocuments(): Promise<string[]> {
+export async function flushAllDocuments(except: ReadonlySet<string> = new Set()): Promise<string[]> {
   const [own, others] = await Promise.all([
-    flush([...documents.keys()].filter((document) => !document.follower)),
+    flush([...documents.keys()].filter((document) => !document.follower && !except.has(document.path))),
     Promise.all([...otherSavers].map((saver) => saver().catch(() => [] as string[])))
   ])
   return [...own, ...others.flat()]

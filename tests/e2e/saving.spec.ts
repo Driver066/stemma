@@ -139,6 +139,22 @@ test('asks before the window closes with unsaved edits', async () => {
   await expect.poll(() => readFile('notes/hw1.md')).toBe(`${ORIGINAL}Window edits`)
 })
 
+test('keeps edits given up for another folder when no folder is picked after all', async () => {
+  await saveByHand()
+  await typeInHomework('Still mine')
+  await answerUnsaved(1)
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as unknown as typeof dialog.showOpenDialog
+  })
+  await menuCommand('open-folder')
+  await expect.poll(asked).toEqual(['Save the changes to “hw1.md”?'])
+  // The picker was cancelled: the folder stays open, and so do the edits, still to be saved.
+  await page.waitForTimeout(500)
+  await expect(tab()).toHaveAttribute('data-unsaved', 'true')
+  await menuCommand('save')
+  await expect.poll(() => readFile('notes/hw1.md')).toBe(`${ORIGINAL}Still mine`)
+})
+
 test('keeps the history of notes only, unless more kinds are picked', async () => {
   await treeItem('code').click()
   await treeItem('util.py').click()
