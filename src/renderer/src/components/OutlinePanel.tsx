@@ -461,9 +461,9 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
               >
                 {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
               </button>
-              {row.kind === 'code' && (
+              {row.kind === 'code' && row.count != null && (
                 <span className="outline-count" aria-hidden="true">
-                  [{row.count ?? ' '}]
+                  [{row.count}]
                 </span>
               )}
               <span
