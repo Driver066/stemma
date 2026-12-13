@@ -169,7 +169,7 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
 
   it('have notebooks that read as JSON', async () => {
     const notebooks = (await filesIn(root)).filter((file) => file.endsWith('.ipynb'))
-    expect(notebooks).toHaveLength(1)
+    expect(notebooks).toHaveLength(2)
     for (const notebook of notebooks) {
       const parsed = JSON.parse(await fs.readFile(path.join(root, notebook), 'utf8')) as { nbformat: number }
       expect(parsed.nbformat).toBe(4)

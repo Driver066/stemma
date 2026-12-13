@@ -128,6 +128,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'cell-markdown', group: 'notebooks', label: 'shortcuts.cell.markdown', keys: [['M']], where: 'other' },
   { id: 'cell-code', group: 'notebooks', label: 'shortcuts.cell.code', keys: [['Y']], where: 'other' },
   { id: 'cell-delete', group: 'notebooks', label: 'shortcuts.cell.delete', keys: [['DD']], where: 'other' },
+  { id: 'cell-raw', group: 'notebooks', label: 'shortcuts.cell.raw', keys: [['R']], where: 'other' },
+  { id: 'cell-undo-delete', group: 'notebooks', label: 'shortcuts.cell.undoDelete', keys: [['Z']], where: 'other' },
+  { id: 'cell-merge', group: 'notebooks', label: 'shortcuts.cell.merge', keys: [['Shift', 'M']], where: 'other' },
+  { id: 'cell-interrupt', group: 'notebooks', label: 'shortcuts.cell.interrupt', keys: [['II']], where: 'other' },
+  { id: 'cell-restart', group: 'notebooks', label: 'shortcuts.cell.restart', keys: [['00']], where: 'other' },
+  { id: 'cell-split', group: 'notebooks', label: 'shortcuts.cell.split', keys: [['Ctrl', 'Shift', '-']], where: 'other' },
 
   // Browser
   { id: 'browser-address', group: 'browser', label: 'browser.address', keys: [['Mod', 'L']], where: 'other' },

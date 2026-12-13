@@ -118,8 +118,10 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
           </span>
           <span className="status-spacer" />
           {/\.ipynb$/i.test(activePath) ? (
-            // A notebook has cells, not one text with a cursor in it.
-            <span>{t('kind.notebook')}</span>
+            // A notebook has cells, not one text with a cursor in it. The button offers the Jupyter menu.
+            <button type="button" className="status-language" title={t('langMenu.statusHint')} onClick={() => window.stemma.menu.popupLanguage()}>
+              {t('kind.notebook')}
+            </button>
           ) : (
             <>
               {count && (

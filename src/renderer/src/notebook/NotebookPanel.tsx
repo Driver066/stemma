@@ -13,17 +13,20 @@ import {
   serializeNotebook
 } from '../../../shared/notebook'
 import type { CellType, Notebook, NotebookCell, NotebookOutput } from '../../../shared/notebook'
-import { baseName } from '../../../shared/paths'
+import type { NotebookAction } from '../../../shared/languageMenu'
+import { isExportedScript, notebookToScript } from '../../../shared/notebookScript'
+import { baseName, joinPath, parentDir, splitExtension } from '../../../shared/paths'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
 import { describeError } from '../errors'
-import { notices } from '../fileOps'
+import { notices, openPath, toasts } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { resyncOwner } from '../editor/embeddedCode'
 import { CellEditor } from './CellEditor'
+import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
@@ -111,6 +114,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   // Remounts every cell when the notebook is read again from disk.
   const [generation, setGeneration] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
   const [editing, setEditing] = useState<string | null>(null)
   // Markdown cells being edited instead of shown.
   const [unrendered, setUnrendered] = useState<ReadonlySet<string>>(new Set())
@@ -625,6 +630,172 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       list.map((cell) => (cell.cell_type === 'code' ? { ...cell, outputs: [], execution_count: null } : cell))
     )
 
+  const clearCellOutputs = (id: string): void =>
+    changeCell(id, (cell) => (cell.cell_type === 'code' ? { ...cell, outputs: [], execution_count: null } : cell))
+
+  /** The ids of the cells before the selected one, up to it, or from it on. */
+  const cellsAround = (which: 'above' | 'to-here' | 'below'): string[] => {
+    const ids = cellsRef.current.map((cell) => cell.id)
+    const index = ids.indexOf(selectedRef.current ?? '')
+    if (index === -1) return which === 'below' ? ids : []
+    if (which === 'above') return ids.slice(0, index)
+    if (which === 'to-here') return ids.slice(0, index + 1)
+    return ids.slice(index)
+  }
+
+  /** Puts `text` in a cell, through its editor when it has one so that the editor keeps it. */
+  const setSource = (id: string, text: string): void => {
+    const view = views.get(id)
+    if (view && view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+    changeCell(id, (cell) => ({ ...cell, source: text }))
+  }
+
+  /**
+   * Splits a cell at its editor's cursor, as Jupyter does: the text after it,
+   * or a selection and the text after that, go into new cells of the same
+   * kind below. The outputs no longer belong to any part, and go.
+   */
+  const splitCell = (id: string): void => {
+    const cell = cellsRef.current.find((value) => value.id === id)
+    const view = views.get(id)
+    if (!cell || !view) {
+      notices.publish(t('langMenu.nb.splitWhere'))
+      return
+    }
+    const text = view.state.doc.toString()
+    const { from, to } = view.state.selection.main
+    const trim = (part: string): string => part.replace(/^\n+|\n+$/g, '')
+    const parts = (from === to ? [text.slice(0, from), text.slice(from)] : [text.slice(0, from), text.slice(from, to), text.slice(to)]).map(trim)
+    // A cursor at the very start or end leaves an empty part, which Jupyter keeps as an empty cell too.
+    const taken = new Set(cellsRef.current.map((value) => value.id))
+    const added = parts.slice(1).map((part) => {
+      const fresh = newCell(cell.cell_type, part, taken)
+      taken.add(fresh.id)
+      return fresh
+    })
+    setSource(id, parts[0])
+    clearCellOutputs(id)
+    changeCells((list) => {
+      const index = list.findIndex((value) => value.id === id)
+      return [...list.slice(0, index + 1), ...added, ...list.slice(index + 1)]
+    })
+    if (cell.cell_type === 'markdown') setUnrendered((set) => new Set([...set, ...added.map((value) => value.id)]))
+    focusCell(added[0].id, true, 'start')
+  }
+
+  /** Joins the selected cell with the one below or above it, keeping the kind of the upper one. */
+  const mergeCells = (id: string, direction: 1 | -1): void => {
+    const index = cellsRef.current.findIndex((value) => value.id === id)
+    const otherIndex = index + direction
+    if (index === -1 || otherIndex < 0 || otherIndex >= cellsRef.current.length) return
+    const [upper, lower] = direction === 1 ? [cellsRef.current[index], cellsRef.current[otherIndex]] : [cellsRef.current[otherIndex], cellsRef.current[index]]
+    const text = [upper.source, lower.source].filter((part) => part.trim()).join('\n\n')
+    setSource(upper.id, text)
+    clearCellOutputs(upper.id)
+    changeCells((list) => list.filter((value) => value.id !== lower.id))
+    focusCell(upper.id, false)
+  }
+
+  /** Writes the notebook beside itself as a Python script with `# %%` cells, and opens it. */
+  const exportPython = async (): Promise<void> => {
+    const path = currentPath()
+    const target = joinPath(parentDir(path), `${splitExtension(baseName(path)).stem}.py`)
+    try {
+      const there = (await window.stemma.fs.mtime(target)) !== null
+      const existing = there ? await window.stemma.fs.read(target) : null
+      if (existing && !isExportedScript(existing.content)) {
+        notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
+        return
+      }
+      const written = await window.stemma.fs.write(target, notebookToScript(cellsRef.current, baseName(path)), existing?.mtimeMs)
+      if (!written.ok) {
+        notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
+        return
+      }
+      toasts.publish(t('langMenu.nb.exported', { file: baseName(target) }))
+      openPath(target)
+    } catch (error) {
+      notices.publish(describeError(error))
+    }
+  }
+
+  /** What the Jupyter menu asks for, on the selected cell. */
+  const menuAction = (action: NotebookAction): void => {
+    const id = selectedRef.current
+    const needsCell = !['run-all', 'interrupt', 'restart', 'restart-clear', 'restart-run-all', 'choose-kernel', 'clear-all', 'export-python', 'undo-delete', 'insert-code-below', 'insert-markdown-below', 'run-below'].includes(action)
+    if (needsCell && (id === null || !cellsRef.current.some((cell) => cell.id === id))) {
+      notices.publish(t('langMenu.nb.noCell'))
+      return
+    }
+    const cell = id ?? ''
+    switch (action) {
+      case 'run-next':
+        return keysFor(cell).run('next')
+      case 'run':
+        return keysFor(cell).run('stay')
+      case 'run-insert':
+        return keysFor(cell).run('insert')
+      case 'run-all':
+        return runCells(cellsRef.current.map((value) => value.id))
+      case 'run-above':
+        return runCells(cellsAround('above'))
+      case 'run-to-here':
+        return runCells(cellsAround('to-here'))
+      case 'run-below':
+        return runCells(cellsAround('below'))
+      case 'interrupt':
+        return interrupt()
+      case 'restart':
+        return restart()
+      case 'restart-clear':
+        restart()
+        return clearOutputs()
+      case 'restart-run-all':
+        // The kernel takes the runs once it has started again.
+        restart()
+        return runCells(cellsRef.current.map((value) => value.id))
+      case 'choose-kernel':
+        return void chooseKernel()
+      case 'insert-code-above':
+        return insertCell('code', 'above')
+      case 'insert-code-below':
+        return insertCell('code', 'below')
+      case 'insert-markdown-above':
+        return insertCell('markdown', 'above')
+      case 'insert-markdown-below':
+        return insertCell('markdown', 'below')
+      case 'to-code':
+        return changeType(cell, 'code')
+      case 'to-markdown':
+        return changeType(cell, 'markdown')
+      case 'to-raw':
+        return changeType(cell, 'raw')
+      case 'split':
+        return splitCell(cell)
+      case 'merge-below':
+        return mergeCells(cell, 1)
+      case 'merge-above':
+        return mergeCells(cell, -1)
+      case 'move-up':
+        return moveCell(cell, -1)
+      case 'move-down':
+        return moveCell(cell, 1)
+      case 'delete':
+        return deleteCell(cell)
+      case 'undo-delete':
+        return undoDelete()
+      case 'clear-cell':
+        return clearCellOutputs(cell)
+      case 'clear-all':
+        return clearOutputs()
+      case 'export-python':
+        return void exportPython()
+    }
+  }
+  const menuActionRef = useRef(menuAction)
+  menuActionRef.current = menuAction
+  useEffect(() => bindNotebook(api.id, currentPath, (action) => menuActionRef.current(action)), [api.id])
+
   /** The keys of each cell's editor. */
   const keysFor = (id: string): CellKeys => ({
     run(then) {
@@ -655,6 +826,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       if (!next) return false
       focusCell(next.id, true, direction === 1 ? 'start' : 'end')
       return true
+    },
+    split() {
+      splitCell(id)
     }
   })
 
@@ -682,6 +856,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       if (index < cellsRef.current.length - 1) focusCell(cellsRef.current[index + 1].id, false)
     } else if (key === 'a' && !mod) insertCell('code', 'above')
     else if (key === 'b' && !mod) insertCell('code', 'below')
+    else if (key === 'M' && event.shiftKey && !mod) mergeCells(selected, 1)
     else if (key === 'm' && !mod) changeType(selected, 'markdown')
     else if (key === 'y' && !mod) changeType(selected, 'code')
     else if (key === 'r' && !mod) changeType(selected, 'raw')

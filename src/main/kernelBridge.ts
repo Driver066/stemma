@@ -237,6 +237,8 @@ def watch_iopub():
         parent = message.get("parent_header", {}).get("msg_id")
         with runs_lock:
             is_quiet = parent in quiet
+            if parent in probes:
+                iopub_heard.set()
         if is_quiet:
             if kind == "status" and content.get("execution_state") == "idle":
                 quiet.discard(parent)
@@ -286,6 +288,13 @@ def end(run, idle=False, status=None):
 # the restart cannot wait for the answer itself as wait_for_ready() would:
 # a watcher could take it first.
 restarted = threading.Event()
+
+# A restarted kernel publishes on the same port, but the subscription takes a
+# moment to join it again, and what the kernel publishes before is lost: the
+# outputs of a cell run right after a restart. So the restart also waits to
+# hear the kernel on that channel, about a request of its own.
+probes = set()
+iopub_heard = threading.Event()
 
 def watch_shell():
     while not stopping.is_set():
@@ -354,6 +363,16 @@ for line in sys.stdin:
                 if time.time() > deadline or not manager.is_alive():
                     raise RuntimeError("The kernel did not start again.")
                 client.kernel_info()
+            iopub_heard.clear()
+            while True:
+                with runs_lock:
+                    probes.add(client.kernel_info())
+                if iopub_heard.wait(0.5):
+                    break
+                if time.time() > deadline or not manager.is_alive():
+                    raise RuntimeError("The kernel did not start again.")
+            with runs_lock:
+                probes.clear()
             set_up()
             send({"type": "status", "state": "idle"})
         elif op == "shutdown":

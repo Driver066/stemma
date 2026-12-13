@@ -77,7 +77,13 @@ The Run menu names F5 and F6 as the file in front does: Run File and Check Synta
 | Shift+Enter | Run and move to the next cell |
 | Cmd+Enter | Run and stay |
 | Opt+Enter | Run and add a cell below |
-| Esc, then `A` / `B` / `M` / `Y` / `DD` | Command mode: cell above / cell below / Markdown / code / delete |
+| Esc, then `A` / `B` / `M` / `Y` / `R` / `DD` | Command mode: cell above / cell below / Markdown / code / raw / delete |
+| Esc, then `Z` / `Shift+M` | Command mode: undo a deletion / merge with the cell below |
+| Esc, then `II` / `00` | Command mode: interrupt / restart the kernel |
+| Ctrl+Shift+- | Split the cell at the cursor (Ctrl on a Mac too) |
+| F5 / Shift+F5 | Run the selected cell / interrupt the kernel |
+
+Everything else (run up to this cell, run this cell and below, restart and run all, clear outputs, export as .py and more) is in the **Jupyter** menu of the menu bar: see [Notebooks](12-notebooks.md#the-jupyter-menu).
 
 ## Browser
 
