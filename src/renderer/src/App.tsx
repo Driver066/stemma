@@ -191,6 +191,9 @@ function jumpTo(path: string, target?: RevealTarget): void {
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
+  /** The folder open now, for a switch to tell whether it really leaves it. */
+  const rootRef = useRef<string | null>(null)
+  rootRef.current = workspace?.root ?? null
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
@@ -366,7 +369,8 @@ export function App() {
       }
       if (info === undefined) return
       // Left for good: the edits the user chose not to save go, rather than being saved as their tabs close.
-      giveUp(leaving.discarded)
+      // Picking the folder open already leaves its tabs open, with the edits still to be saved.
+      if ((info?.root ?? null) !== rootRef.current) giveUp(leaving.discarded)
       resetOutput()
       resetBuilds()
       resetOwnFormulas()
