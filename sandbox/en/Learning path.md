@@ -17,36 +17,37 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 5. [[Exercises - Tables]]: lining up by itself, adding, deleting and moving rows and columns, math in tables
 6. [[Exercises - Organizing notes]]: search, replacing in files, the outline, a second view, templates, saving and file history
 7. [[Exercises - Command palette and format bar]]: commands, settings pages and the manual by name; arranging the format bar
-8. [[Exercises - File and window shortcuts]]: the command palette, going to a file, search, the sidebars
+8. [[Exercises - Focus mode]]: dimming all but the line, block or section you write, typewriter scrolling
+9. [[Exercises - File and window shortcuts]]: the command palette, going to a file, search, the sidebars
 
 ## Stage 2: math and physics
 
-9. [[Exercises - Math and snippets]]: typeset math, command completion, snippets, Tab, matrices
-10. [[Exercises - Formula library and calculation]]: the formula library, formulas of your own, working out, the calculator, constants, variables and assumptions
-11. [[Exercises - Checking working]]: step-by-step checks, givens and definitions, units, the problems panel, English spelling
-12. [[Exercises - Symbolic math]]: simplify, expand, derivatives and integrals, solving, series, matrices, Lagrangians
-13. [[Exercises - Plotting]]: graphs, ranges, intersections, sliders, regions, phase planes, plotting from math
-14. [[Exercises - Editing and math shortcuts]]: find, undo, headings, working out, keys in matrices
+10. [[Exercises - Math and snippets]]: typeset math, command completion, snippets, Tab, matrices
+11. [[Exercises - Formula library and calculation]]: the formula library, formulas of your own, working out, the calculator, constants, variables and assumptions
+12. [[Exercises - Checking working]]: step-by-step checks, givens and definitions, units, the problems panel, English spelling
+13. [[Exercises - Symbolic math]]: simplify, expand, derivatives and integrals, solving, series, matrices, Lagrangians
+14. [[Exercises - Plotting]]: graphs, ranges, intersections, sliders, regions, phase planes, plotting from math
+15. [[Exercises - Editing and math shortcuts]]: find, undo, headings, working out, keys in matrices
 
 ## Stage 3: code
 
-15. [[Exercises - Running code]]: running with one key, checking, code blocks in notes, formatting, terminals, completion
-16. [[Exercises - Notebooks]]: running cells, edit and command mode, the Jupyter menu, the outline
-17. [[Exercises - Functions and documentation]]: the function index, usage cards, offline documentation
-18. [[Exercises - Running and LaTeX shortcuts]]: running, checking, terminals, going to a definition
-19. [[Exercises - Notebook shortcuts]]: edit mode and command mode of cells
+16. [[Exercises - Running code]]: running with one key, checking, code blocks in notes, formatting, terminals, completion
+17. [[Exercises - Notebooks]]: running cells, edit and command mode, the Jupyter menu, the outline
+18. [[Exercises - Functions and documentation]]: the function index, usage cards, offline documentation
+19. [[Exercises - Running and LaTeX shortcuts]]: running, checking, terminals, going to a definition
+20. [[Exercises - Notebook shortcuts]]: edit mode and command mode of cells
 
 ## Stage 4: output and tools
 
-20. [[Exercises - LaTeX]]: building, errors on their lines, SyncTeX, exporting to LaTeX
-21. [[Exercises - PDF]]: search, the highlighter, inverting, bookmarks, exporting to PDF and page breaks
-22. [[Exercises - Context menu]]: formatting, paragraphs, math, tables, code files, tabs
-23. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
-24. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
-25. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
-26. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
+21. [[Exercises - LaTeX]]: building, errors on their lines, SyncTeX, exporting to LaTeX
+22. [[Exercises - PDF]]: search, the highlighter, inverting, bookmarks, exporting to PDF and page breaks
+23. [[Exercises - Context menu]]: formatting, paragraphs, math, tables, code files, tabs
+24. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
+25. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
+26. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
+27. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
 
 ## Stage 5: if you need them
 
-27. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
-28. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
+28. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
+29. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations

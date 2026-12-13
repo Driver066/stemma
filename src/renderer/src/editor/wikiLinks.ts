@@ -23,6 +23,7 @@ import { DrawingEmbedWidget } from './drawingPreview'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 import { linkClick } from './linkClick'
+import { addResizeHandle, onResizeHandle } from './imageResize'
 
 /**
  * Links between notes in the editor. Wiki links are shown as links, dimmer
@@ -101,12 +102,13 @@ class ImageWidget extends WidgetType {
       view.requestMeasure()
     })
     wrap.append(image)
+    addResizeHandle(view, wrap, image, this.below)
     return wrap
   }
 
   // A click on the picture puts the cursor there, so that its source shows.
-  ignoreEvent(): boolean {
-    return false
+  ignoreEvent(event: Event): boolean {
+    return onResizeHandle(event)
   }
 }
 
@@ -371,7 +373,38 @@ const theme = EditorView.baseTheme({
   '.cm-embed-structure': { position: 'relative', display: 'inline-block', verticalAlign: 'bottom' },
   '.cm-embed-structure img': { display: 'block', maxWidth: '100%' },
   '.cm-embed-drawing': { position: 'relative', display: 'inline-block', verticalAlign: 'bottom', maxWidth: '100%' },
-  '.cm-embed-drawing img': { display: 'block', maxWidth: '100%' }
+  '.cm-embed-drawing img': { display: 'block', maxWidth: '100%' },
+  // A picture with the handle that resizes it, which shows while the pointer is on the picture.
+  '.cm-image-frame': { position: 'relative', display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom' },
+  '.cm-image-resize': {
+    position: 'absolute',
+    right: '2px',
+    bottom: '2px',
+    width: '14px',
+    height: '14px',
+    borderRight: '3px solid var(--accent)',
+    borderBottom: '3px solid var(--accent)',
+    borderBottomRightRadius: '4px',
+    cursor: 'nwse-resize',
+    opacity: '0',
+    transition: 'opacity 120ms',
+    touchAction: 'none'
+  },
+  '.cm-image-frame:hover .cm-image-resize, .cm-image-resizing .cm-image-resize': { opacity: '1' },
+  '.cm-image-resizing img': { outline: '1px dashed var(--accent)', outlineOffset: '1px' },
+  '.cm-image-size': {
+    position: 'absolute',
+    right: '22px',
+    bottom: '4px',
+    padding: '1px 6px',
+    borderRadius: '4px',
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)',
+    color: 'var(--text-muted)',
+    fontSize: '11px',
+    fontFamily: 'var(--font-mono)',
+    pointerEvents: 'none'
+  }
 })
 
 /** Wiki links, file links and embedded pictures in a note. */

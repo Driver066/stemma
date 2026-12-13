@@ -6,6 +6,7 @@ import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { createTranslator } from '../../../shared/i18n'
 import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
+import { isTexReference, planEquations, referenceText, resolveReferences } from '../../../shared/equations'
 import { isDrawing } from '../../../shared/drawing'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
@@ -45,6 +46,13 @@ export interface RenderContext {
   plotValues?(source: string): ReadonlyMap<string, number>
   /** Words in the interface language, for what chemistry blocks work out; English when not given. */
   translate?: Translate
+  /**
+   * What references show, by label, when the text is part of a note, such as
+   * one table of it; otherwise the text's own display math is numbered.
+   */
+  equationLabels?: ReadonlyMap<string, string>
+  /** With those labels: the text's display formulas in order, numbered as in the note. */
+  equationDisplay?: readonly string[]
 }
 
 const escape = (text: string): string =>
@@ -246,9 +254,41 @@ export function renderNote(text: string, context: RenderContext): string {
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
     chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)
-  md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
-  md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
-  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`
+  // Display math is numbered in the order the note has it, as the editor
+  // numbers it (equations.ts). The note is parsed below, once links are
+  // checked as they should be; until then formulas are only gathered.
+  const display: string[] = []
+  let plan = planEquations([])
+  // The numbered TeX of each formula, in the order they are written out:
+  // callout titles while the note is parsed, then the rest as gathered.
+  let prepared: string[] | null = null
+  let shown = 0
+  const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
+  const numbered = (content: string): string => {
+    if (context.equationLabels) {
+      // Part of a note (a table): its formulas in order, as the note numbers them.
+      const at = shown++
+      const given = context.equationDisplay
+      return given && given.length === display.length && given[at] !== undefined ? given[at] : resolveReferences(content, labels())
+    }
+    if (prepared === null) {
+      // A callout title, written out while the note is parsed.
+      display.push(content)
+      return resolveReferences(content, labels())
+    }
+    const at = shown++
+    return display[at] === content && prepared[at] !== undefined ? prepared[at] : resolveReferences(content, labels())
+  }
+  md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
+  md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
+  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(numbered(tokens[index].content), true)}</div>\n`
+  md.renderer.rules.eq_ref = (tokens, index) => {
+    const { kind, name } = tokens[index].meta as { kind: string; name: string }
+    const shownText = referenceText(kind, name, labels())
+    // A tag of its own may be TeX, typeset as the formula's number is.
+    const shown = isTexReference(shownText) ? tex(`\\text{${shownText}}`, false) : escape(shownText)
+    return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${shown}</span>`
+  }
   md.renderer.rules.wiki_link = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }
     const shown = link.alias || [link.target, link.heading].filter(Boolean).join(' › ')
@@ -303,7 +343,78 @@ export function renderNote(text: string, context: RenderContext): string {
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
   obsidianRules(md)
 
-  return md.render(withoutHidden(text))
+  const source = withoutHidden(text)
+  let env = {}
+  let tokens = md.parse(source, env)
+  const titles = display.length
+  // The line each formula is on, where the parser kept it: not for callout
+  // titles, nor for footnotes, which it moves to the end.
+  const lines: (number | null)[] = display.map(() => null)
+  const collect = (list: Token[], line: number | null): void => {
+    for (const token of list) {
+      const here = token.map ? token.map[0] : token.block ? null : line
+      if (token.type === 'math_block' || token.type === 'math_display') {
+        display.push(token.content)
+        lines.push(here)
+      }
+      if (token.children) collect(token.children, here)
+    }
+  }
+  collect(tokens, null)
+  const order = sourceOrder(source, display, lines)
+  plan = planEquations(order.map((at) => display[at]))
+  const ready: string[] = []
+  order.forEach((at, index) => {
+    ready[at] = plan.display[index]
+  })
+  prepared = ready
+  shown = 0
+  // Callout titles are written out while the note is parsed: with a formula
+  // or a reference in one, parse again now that the numbers are known.
+  if (titles > 0 || (/\[!/.test(source) && /\\(?:eq)?ref\s*\{/.test(source))) {
+    env = {}
+    tokens = md.parse(source, env)
+  }
+  return md.renderer.render(tokens, md.options, env)
+}
+
+/**
+ * The formulas' indexes in the order the note has them: by the line the
+ * parser says each is on, else where it is found written out in the note,
+ * else just after the formula before it.
+ */
+function sourceOrder(source: string, formulas: readonly string[], lines: readonly (number | null)[]): number[] {
+  const lineStarts = [0]
+  for (let at = source.indexOf('\n'); at !== -1; at = source.indexOf('\n', at + 1)) lineStarts.push(at + 1)
+  const lineOf = (offset: number): number => {
+    let line = 0
+    while (line + 1 < lineStarts.length && lineStarts[line + 1] <= offset) line++
+    return line
+  }
+  // The lines where the parser already placed a formula, by its source:
+  // a formula placed by searching is not one of those.
+  const placed = new Map<string, Set<number>>()
+  formulas.forEach((tex, index) => {
+    const line = lines[index]
+    if (line !== null) placed.set(tex, (placed.get(tex) ?? new Set()).add(line))
+  })
+  const searched = new Map<string, number>()
+  const places: number[] = []
+  let last = 0
+  formulas.forEach((tex, index) => {
+    const line = lines[index]
+    let place = line !== null ? (lineStarts[line] ?? last) : -1
+    if (place === -1) {
+      const written = `$$${tex}$$`
+      let found = source.indexOf(written, searched.get(written) ?? 0)
+      while (found !== -1 && placed.get(tex)?.has(lineOf(found))) found = source.indexOf(written, found + 1)
+      if (found !== -1) searched.set(written, found + 1)
+      place = found === -1 ? last : found
+    }
+    last = place
+    places[index] = place
+  })
+  return formulas.map((_tex, index) => index).sort((a, b) => places[a] - places[b] || a - b)
 }
 
 /** The note's front matter as a table of its properties, or nothing if it has none. */

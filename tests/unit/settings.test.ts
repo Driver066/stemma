@@ -27,6 +27,9 @@ describe('normalizeSettings', () => {
       searchExclude: 'Attachments\n*.png',
       formatBar: false,
       headingPath: false,
+      focusMode: true,
+      focusUnit: 'section',
+      typewriterScroll: true,
       cjkSpacingOnSave: true,
       formatBarLayout: { markdown: ['math.greek.alpha', '|', 'md.bold'], latex: null },
       panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'], hidden: ['links'] },
@@ -37,6 +40,7 @@ describe('normalizeSettings', () => {
       mathMacros: '\\DeclareMathOperator{\\Hom}{Hom}',
       checkUnits: false,
       valueScope: 'file',
+      equationNumbers: 'all',
       checkChemistry: false,
       spellCheck: false,
       grammarCheck: false,
@@ -276,5 +280,13 @@ describe('settings file', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('equation numbering setting', () => {
+  it('numbers as LaTeX does at first, and keeps only known choices', () => {
+    expect(normalizeSettings({}).equationNumbers).toBe('latex')
+    expect(normalizeSettings({ equationNumbers: 'off' }).equationNumbers).toBe('off')
+    expect(normalizeSettings({ equationNumbers: 'some' }).equationNumbers).toBe('latex')
   })
 })

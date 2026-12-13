@@ -1,3 +1,4 @@
+import { labelsIn } from './equations'
 import type { Token } from 'markdown-it'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
 import type { WikiLink } from './links'
@@ -355,6 +356,10 @@ class Writer {
     const content = mathTex(raw)
     const math = content.trim()
     if (OWN_ENVIRONMENT.test(math)) return math
+    // A formula with a label is numbered, so that \eqref finds it (equations.ts).
+    if (labelsIn(math).length > 0 && !/\\(?:notag|nonumber)(?![a-zA-Z])/.test(math)) {
+      return `\\begin{equation}\n${math}\n\\end{equation}`
+    }
     switch (this.profile.displayMath) {
       case 'equation':
       case 'equation*':
@@ -465,6 +470,10 @@ class Writer {
           break
         case 'hashtag':
           out += escapeTex(token.content)
+          break
+        case 'eq_ref':
+          // LaTeX numbers the formulas itself.
+          out += token.content
           break
         case 'footnote_ref':
           out += this.footnote(token)

@@ -46,11 +46,13 @@ import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
+import { focusMode } from '../editor/focus'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
+import { equationCheck } from '../editor/equationNumbers'
 import { stepCheck } from '../editor/stepCheck'
 import { exercises } from '../editor/exercises'
 import { fileEdited } from '../exercises/store'
@@ -152,6 +154,8 @@ function kindExtensions(
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
     // The headings the top line is under, once the file is scrolled.
     (kind === 'markdown' || kind === 'latex') && settings.headingPath && !inPreview ? headingPath : [],
+    // The rest of the text dimmed around the part being written.
+    settings.focusMode && !inPreview ? focusMode({ kind, unit: settings.focusUnit, typewriter: settings.typewriterScroll }) : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
@@ -163,6 +167,7 @@ function kindExtensions(
         })
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
+    kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // Exercises that check themselves, as in the sandbox; not in previews, which only show a note.
     kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks') : [],
@@ -241,6 +246,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     valueScope,
     checkChemistry,
     headingPath: showHeadingPath,
+    focusMode: focusOn,
+    focusUnit,
+    typewriterScroll,
     formatBar: showFormatBar
   } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
@@ -766,7 +774,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath])
+  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

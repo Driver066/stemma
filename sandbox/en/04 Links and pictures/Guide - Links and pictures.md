@@ -56,6 +56,7 @@ Pictures from the web show as well: `![](https://...)`.
 > - Take a screenshot and paste it (Cmd/Ctrl+V) into this note: it is saved in this folder's `attachments` and linked.
 > - Drag a picture from the file tree into a note: a link is written.
 > - Click `projectile.png` in the file tree: it opens in a tab of its own.
+> - Point at the picture above: a blue corner shows at its bottom right. Drag it to make the picture wider or narrower; the width shows beside it. When you let go, the width is written into the source, as `![[projectile.png|240]]`, the way Obsidian writes it. For the Markdown picture, the `|300` changes. Cmd/Ctrl+Z undoes it.
 
 Where pasted pictures go is set by `.obsidian/app.json` at the root of the sandbox (`./attachments` is an `attachments` folder beside the note), the setting Obsidian reads.
 

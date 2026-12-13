@@ -1,0 +1,245 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { StateField } from '@codemirror/state'
+import type { EditorState, Range } from '@codemirror/state'
+import { linter } from '@codemirror/lint'
+import type { Diagnostic } from '@codemirror/lint'
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import type { SyntaxNode } from '@lezer/common'
+import { isTexReference, labelsIn, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
+import type { EquationPlan } from '../../../shared/equations'
+import { t } from '../i18n'
+import katex from '../katex'
+import { macrosChanged } from './noteMath'
+import { selectionTouches } from './reading'
+
+/**
+ * The numbers of a note's display math in the editor (equations.ts says
+ * which formulas get one), and `\eqref{…}` and `\ref{…}` written in the
+ * text, shown as the number they refer to while the cursor is elsewhere.
+ * A click on such a number goes to its formula.
+ */
+
+/** A formula's TeX, without the quote marks of lines inside a quote, and whether it is display math. */
+export function formulaSource(state: EditorState, node: SyntaxNode): { tex: string; display: boolean } | null {
+  const marks = node.getChildren('MathMark')
+  if (marks.length !== 2) return null
+  const { doc } = state
+  const pieces: [number, number][] = []
+  let at = marks[0].to
+  for (const quote of node.getChildren('QuoteMark')) {
+    if (quote.from < at || quote.to > marks[1].from) continue
+    pieces.push([at, quote.from])
+    at = /[ \t]/.test(doc.sliceString(quote.to, quote.to + 1)) ? quote.to + 1 : quote.to
+  }
+  pieces.push([at, marks[1].from])
+  const tex = pieces.map(([start, end]) => doc.sliceString(start, end)).join('')
+  if (tex.trim() === '') return null
+  return { tex, display: marks[0].to - marks[0].from === 2 }
+}
+
+interface Numbers {
+  plan: EquationPlan
+  /** The index in the plan of each display formula, by where it starts. */
+  index: Map<number, number>
+  /** Where the formula that has each label starts. */
+  places: Map<string, number>
+}
+
+function numbersOf(state: EditorState): Numbers {
+  // All of the note, so that the numbers count every formula before; a long
+  // note still being parsed is numbered again when its tree is complete.
+  const tree = ensureSyntaxTree(state, state.doc.length, 40) ?? syntaxTree(state)
+  const formulas: string[] = []
+  const index = new Map<number, number>()
+  const froms: number[] = []
+  tree.iterate({
+    enter(ref) {
+      if (ref.name !== 'InlineMath' && ref.name !== 'BlockMath') return
+      const source = formulaSource(state, ref.node)
+      if (source?.display) {
+        index.set(ref.from, formulas.length)
+        froms.push(ref.from)
+        formulas.push(source.tex)
+      }
+      return false
+    }
+  })
+  const plan = planEquations(formulas)
+  const places = new Map<string, number>()
+  formulas.forEach((tex, at) => {
+    for (const name of labelsIn(tex)) if (!places.has(name)) places.set(name, froms[at])
+  })
+  return { plan, index, places }
+}
+
+export const equationField = StateField.define<Numbers>({
+  create: numbersOf,
+  update(value, transaction) {
+    return transaction.docChanged ||
+      syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+      transaction.effects.some((effect) => effect.is(macrosChanged))
+      ? numbersOf(transaction.state)
+      : value
+  }
+})
+
+/**
+ * The TeX to typeset for the formula at `from`: for display math with its
+ * number, and for any math with its references written out.
+ */
+export function numberedTex(state: EditorState, from: number, tex: string, display: boolean): string {
+  const numbers = state.field(equationField, false)
+  if (!numbers) return tex
+  const at = display ? numbers.index.get(from) : undefined
+  return at !== undefined ? (numbers.plan.display[at] ?? tex) : resolveReferences(tex, numbers.plan.labels)
+}
+
+/** What `\eqref{…}` or `\ref{…}` in the text shows, and where its formula is. */
+class ReferenceWidget extends WidgetType {
+  constructor(
+    readonly text: string,
+    readonly target: number | null
+  ) {
+    super()
+  }
+
+  eq(other: ReferenceWidget): boolean {
+    return other.text === this.text && other.target === this.target
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const span = document.createElement('span')
+    span.className = this.target === null ? 'cm-equation-ref cm-equation-ref-missing' : 'cm-equation-ref'
+    // A tag of its own may be TeX, typeset as the formula's number is.
+    if (isTexReference(this.text)) katex.render(`\\text{${this.text}}`, span, { throwOnError: false, strict: false, trust: false })
+    else span.textContent = this.text
+    span.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      if (this.target === null) {
+        // Nowhere to go: the source shows, to be put right.
+        view.dispatch({ selection: { anchor: view.posAtDOM(span) + 1 } })
+      } else {
+        view.dispatch({ selection: { anchor: this.target }, effects: EditorView.scrollIntoView(this.target, { y: 'center' }) })
+      }
+      view.focus()
+    })
+    return span
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
+
+/** True if the text before a command ends in an odd run of backslashes, so the command's own is escaped. */
+function escaped(before: string): boolean {
+  return (/\\*$/.exec(before)?.[0].length ?? 0) % 2 === 1
+}
+
+/** Kinds of node whose text is not prose, where `\eqref` is not a reference. */
+const NOT_PROSE = /^(?:InlineCode|FencedCode|CodeBlock|InlineMath|BlockMath|HTMLBlock|PercentComment|PercentCommentBlock|FrontMatter|URL|WikiLink|Embed)$/
+
+function buildReferences(view: EditorView): DecorationSet {
+  const { state } = view
+  const numbers = state.field(equationField, false)
+  if (!numbers) return Decoration.none
+  const decorations: Range<Decoration>[] = []
+  for (const { from, to } of view.visibleRanges) {
+    const text = state.doc.sliceString(from, to)
+    for (const match of text.matchAll(REFERENCE)) {
+      // A replacement cannot span lines from a view plugin.
+      if (match[0].includes('\n')) continue
+      const start = from + (match.index ?? 0)
+      if (escaped(state.doc.sliceString(Math.max(0, start - 64), start))) continue
+      const end = start + match[0].length
+      let prose = true
+      for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1); node; node = node.parent) {
+        if (NOT_PROSE.test(node.name)) {
+          prose = false
+          break
+        }
+      }
+      if (!prose || selectionTouches(state, start, end)) continue
+      const name = match[2].trim()
+      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), numbers.places.get(name) ?? null)
+      decorations.push(Decoration.replace({ widget }).range(start, end))
+    }
+  }
+  return Decoration.set(decorations, true)
+}
+
+/** `\eqref{…}` and `\ref{…}` in the text, as the numbers they refer to. */
+export const equationReferences = [
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+      constructor(view: EditorView) {
+        this.decorations = buildReferences(view)
+      }
+      update(update: ViewUpdate): void {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.selectionSet ||
+          update.startState.field(equationField, false) !== update.state.field(equationField, false)
+        ) {
+          this.decorations = buildReferences(update.view)
+        }
+      }
+    },
+    { decorations: (plugin) => plugin.decorations }
+  ),
+  EditorView.baseTheme({
+    '.cm-equation-ref': { color: 'var(--accent)', cursor: 'pointer' },
+    '.cm-equation-ref:hover': { textDecoration: 'underline' },
+    '.cm-equation-ref-missing': { color: 'var(--danger)' }
+  })
+]
+
+/** Kinds of node where nothing is a reference or a label: code, comments and front matter. */
+const UNCHECKED = /^(?:InlineCode|FencedCode|CodeBlock|HTMLBlock|PercentComment|PercentCommentBlock|FrontMatter)$/
+
+/**
+ * Marks references to a label no formula has, and a label that a formula
+ * before already has, for the problems panel too.
+ */
+function checkEquations(state: EditorState): Diagnostic[] {
+  const numbers = state.field(equationField, false)
+  if (!numbers) return []
+  const tree = syntaxTree(state)
+  const checked = (at: number): boolean => {
+    for (let node: SyntaxNode | null = tree.resolveInner(at, 1); node; node = node.parent) {
+      if (UNCHECKED.test(node.name)) return false
+    }
+    return true
+  }
+  const text = state.doc.toString()
+  const found: Diagnostic[] = []
+  const source = t('equations.source')
+  for (const match of text.matchAll(REFERENCE)) {
+    const name = match[2].trim()
+    const from = match.index ?? 0
+    if (escaped(text.slice(Math.max(0, from - 64), from))) continue
+    if (numbers.plan.labels.has(name) || !checked(from)) continue
+    found.push({ from, to: from + match[0].length, severity: 'warning', source, message: t('equations.missing', { name }) })
+  }
+  const seen = new Set<string>()
+  for (const match of text.matchAll(/\\label\s*\{([^{}]*)\}/g)) {
+    const name = match[1].trim()
+    const from = match.index ?? 0
+    if (name === '' || !checked(from)) continue
+    // Not one in a TeX comment.
+    if (/(^|[^\\])%/.test(text.slice(text.lastIndexOf('\n', from - 1) + 1, from))) continue
+    // Only labels in display math count; one there twice is marked the second time.
+    const at = numbers.places.get(name)
+    if (at === undefined) continue
+    if (seen.has(name)) found.push({ from, to: from + match[0].length, severity: 'warning', source, message: t('equations.repeated', { name }) })
+    seen.add(name)
+  }
+  return found
+}
+
+/** Marks for references and labels that do not add up. */
+export const equationCheck = [equationField, linter((view) => checkEquations(view.state), { delay: 600 })]

@@ -10,7 +10,8 @@ import { fileKind } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
 import type { DocumentStatus, RevealTarget } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
-import { useSettings } from '../settings'
+import { updateSettings, useSettings } from '../settings'
+import { nextFocusUnit } from '../../../shared/settings'
 import { menuLanguageOf, openPrompt } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -315,7 +316,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }
   useLocale()
   const status = useDocumentStatus(activePath)
   const detail = useStatusDetail(activePath)
-  const { wordCount, texEngine, texTool } = useSettings()
+  const { wordCount, texEngine, texTool, focusMode, focusUnit } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
@@ -376,6 +377,17 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }
                     </span>
                   )}
                   <ProblemCount path={activePath} onOpen={onOpenProblems} />
+                  {focusMode && (
+                    // Says that the dimming is focus mode, and goes on to the next unit when clicked.
+                    <button
+                      type="button"
+                      className="status-language status-focus"
+                      title={t('status.focusHint')}
+                      onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
+                    >
+                      {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
+                    </button>
+                  )}
                   {exercises && (
                     <button
                       type="button"

@@ -5,6 +5,7 @@ import { filePicture, showDrawing } from '../drawing/pictures'
 import { openPathBeside } from '../fileOps'
 import { t } from '../i18n'
 import { notePath } from './notePath'
+import { addResizeHandle, onResizeHandle } from './imageResize'
 
 /**
  * A drawing embedded in a note with `![[name.excalidraw]]` (or an
@@ -55,12 +56,13 @@ export class DrawingEmbedWidget extends WidgetType {
     image.draggable = false
     if (this.width !== null) image.style.width = `${this.width}px`
     wrap.append(image, tools)
+    addResizeHandle(view, wrap, image, this.below)
     void showDrawing(image, filePicture(this.path, this.version), () => view.requestMeasure())
     return wrap
   }
 
   // A click on the picture puts the cursor there, so that its source shows.
   ignoreEvent(event: Event): boolean {
-    return event.target instanceof HTMLButtonElement
+    return event.target instanceof HTMLButtonElement || onResizeHandle(event)
   }
 }
