@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { applyTimerAction, asTimerAction, nextDeadline, normalizeTimerState, settle } from '../shared/timer'
+import { actAndSettle, asTimerAction, nextDeadline, normalizeTimerState, settle } from '../shared/timer'
 import type { TimerAlarm, TimerState } from '../shared/timer'
 
 /**
@@ -57,8 +57,11 @@ export class TimerService {
   /** Carries out an action sent from a page, and returns the state after it. */
   act(raw: unknown): TimerState {
     const action = asTimerAction(raw)
-    this.state = applyTimerAction(this.state, action, this.now())
+    const { state, alarms } = actAndSettle(this.state, action, this.now())
+    this.state = state
     this.changed()
+    // What ended on the way rings too, as a phase made shorter than it has run, or one due before its timeout came.
+    if (alarms.length > 0) this.hooks.alarm(alarms[alarms.length - 1], this.state)
     return this.state
   }
 

@@ -256,9 +256,23 @@ function cleanPrefs(prefs: Partial<TimerPrefs>, base: TimerPrefs): TimerPrefs {
   return result
 }
 
-/** The state after an action at `now`. What came due before it is settled first. */
+/** The state after an action at `now`. What came due before it is settled first, and what it brings due after. */
 export function applyTimerAction(before: TimerState, action: TimerAction, now: number): TimerState {
-  const state = settle(before, now).state
+  return actAndSettle(before, action, now).state
+}
+
+/**
+ * The state after an action at `now`, and what ended on the way: what was
+ * due before the action, which the main process may not have looked at yet,
+ * and what the action itself ends, as a phase made shorter than it has run.
+ */
+export function actAndSettle(before: TimerState, action: TimerAction, now: number): { state: TimerState; alarms: TimerAlarm[] } {
+  const first = settle(before, now)
+  const after = settle(act(first.state, action, now), now)
+  return { state: after.state, alarms: [...first.alarms, ...after.alarms] }
+}
+
+function act(state: TimerState, action: TimerAction, now: number): TimerState {
   switch (action.type) {
     case 'start': {
       if (action.timer === 'stopwatch') return { ...state, stopwatch: { ...state.stopwatch, run: start(state.stopwatch.run, now) } }
@@ -319,9 +333,8 @@ export function applyTimerAction(before: TimerState, action: TimerAction, now: n
       return { ...state, pomodoro: { ...state.pomodoro, phase: action.phase, run: { ...STOPPED } } }
     }
     case 'prefs': {
-      const prefs = cleanPrefs(action.prefs ?? {}, state.prefs)
-      // A phase that the new length has already passed ends now, as it would have.
-      return settle({ ...state, prefs }, now).state
+      // A phase that the new length has already passed ends now, as it would have: see actAndSettle.
+      return { ...state, prefs: cleanPrefs(action.prefs ?? {}, state.prefs) }
     }
   }
 }

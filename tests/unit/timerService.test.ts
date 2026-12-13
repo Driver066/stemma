@@ -63,6 +63,18 @@ describe('the timers of the main process', () => {
     service.dispose()
   })
 
+  it('rings for a phase that a shorter length ends at once', async () => {
+    const alarms: TimerAlarm[] = []
+    const service = make(alarms)
+    await service.load()
+    service.act({ type: 'start', timer: 'pomodoro' })
+    now += 90_000
+    service.act({ type: 'prefs', prefs: { focusMinutes: 1 } })
+    expect(alarms).toEqual([{ kind: 'pomodoro', at: now - 30_000, finished: 'focus', next: 'short', started: false }])
+    expect(service.get().pomodoro.phase).toBe('short')
+    service.dispose()
+  })
+
   it('refuses an action it does not know', async () => {
     const service = make()
     await service.load()
