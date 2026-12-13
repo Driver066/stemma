@@ -48,8 +48,8 @@ interface Numbers {
   places: Map<string, number>
   /** The display formulas' TeX and where each starts, in order. */
   formulas: { tex: string; from: number }[]
-  /** In a table cell's editor: where in the note the labels of formulas outside the cell are. */
-  away: Map<string, number>
+  /** In a table cell's editor: the labels of formulas outside the cell, in the note. */
+  away: Set<string>
 }
 
 /** The display formulas of `state`'s own text, in order. */
@@ -98,13 +98,13 @@ function numbersOf(state: EditorState): Numbers {
   const index = new Map<number, number>()
   own.forEach((formula, at) => index.set(formula.from, before.length + at))
   const places = new Map<string, number>()
-  const away = new Map<string, number>()
+  const away = new Set<string>()
   formulas.forEach((formula, at) => {
     const mine = at >= before.length && at < before.length + own.length
     for (const name of labelsIn(formula.tex)) {
       if (places.has(name) || away.has(name)) continue
       if (mine) places.set(name, formula.from)
-      else away.set(name, formula.from)
+      else away.add(name)
     }
   })
   return { plan, index, places, formulas: own, away }
@@ -137,8 +137,12 @@ class ReferenceWidget extends WidgetType {
   constructor(
     readonly text: string,
     readonly target: number | null,
-    /** Whether `target` is in the note around a table cell's editor, not in the editor. */
-    readonly away = false
+    /**
+     * The label, when its formula is in the note around a table cell's
+     * editor rather than in the editor: looked up in the note when clicked,
+     * as the note's positions move with each edit of the cell.
+     */
+    readonly away: string | null = null
   ) {
     super()
   }
@@ -156,10 +160,12 @@ class ReferenceWidget extends WidgetType {
     span.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
-      const cell = this.away ? view.state.facet(noteCell) : null
-      if (cell && this.target !== null) {
+      const cell = this.away === null ? null : view.state.facet(noteCell)
+      if (cell) {
         // A formula outside the table cell: in the note, which leaves the table.
-        cell.main.dispatch({ selection: { anchor: this.target }, effects: EditorView.scrollIntoView(this.target, { y: 'center' }) })
+        const target = cell.main.state.field(equationField, false)?.places.get(this.away!)
+        if (target === undefined) return
+        cell.main.dispatch({ selection: { anchor: target }, effects: EditorView.scrollIntoView(target, { y: 'center' }) })
         cell.main.focus()
       } else if (this.target === null) {
         // Nowhere to go: the source shows, to be put right.
@@ -208,8 +214,8 @@ function buildReferences(view: EditorView): DecorationSet {
       if (!prose || selectionTouches(state, start, end)) continue
       const name = match[2].trim()
       const here = numbers.places.get(name)
-      const away = here === undefined ? numbers.away.get(name) : undefined
-      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), here ?? away ?? null, away !== undefined)
+      const away = here === undefined && numbers.away.has(name)
+      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), here ?? null, away ? name : null)
       decorations.push(Decoration.replace({ widget }).range(start, end))
     }
   }
