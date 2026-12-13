@@ -393,4 +393,13 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(await workOut('\\cos 45^\\circ =')).toBe(' \\frac{\\sqrt{2}}{2}')
     expect(await workOut('\\log_2 10 =')).toMatch(/^-2  \\approx 3\.32/)
   }, 60_000)
+
+  it('solves the equation before a symbol alone for it, as `… \\implies v =`', async () => {
+    expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v =')).toBe(' - \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
+    // Whatever v was before: it is what the equation leads to.
+    expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v = ', ['v = 3'])).toBe('- \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
+    expect.soft(await workOut('m g h = \\frac{1}{2} m v^2 \\implies h =', ['g = 10'])).toBe(' \\frac{v^{2}}{20}')
+    // Not when the symbol is not in it: worked out as before.
+    expect.soft(await workOut('a = b + c \\implies x =')).toBe('error: unchanged')
+  }, 60_000)
 })

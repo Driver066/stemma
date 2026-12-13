@@ -24,6 +24,12 @@ With $F = 10\,\mathrm{N}$, find the acceleration (cursor at the end):
 
 $F = m a$
 
+To get one symbol out of an equation, write `\implies v =` after it, put the cursor after the last `=` and press Cmd/Ctrl+Shift+E: the equation before it is solved. The $v$ worked out under "Giving symbols values" above does not count here:
+
+$$
+8\,\mathrm{J} = \frac{1}{2} \cdot m \cdot v^2 \implies v =
+$$
+
 ## Inserting a formula
 
 Insert "Kinetic energy" from the formula library here, then Tab through it to put in the values above:
@@ -78,6 +84,10 @@ $\arctan 1 =$
 Symbols without a value are worked out as symbols, and the status bar says which have none:
 
 $(x + 1)^2 - x^2 =$
+
+When the equation has symbols without a value, the symbol after `\implies` is solved for with them (both solutions written):
+
+$p = \frac{1}{2} \rho u^2 \implies u =$
 
 With the cursor at the end of an equation, every solution:
 

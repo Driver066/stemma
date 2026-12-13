@@ -2,7 +2,7 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
-import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
+import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
@@ -96,7 +96,9 @@ export function insertStatement(state: EditorState, kind: StatementKind, name: s
  * note gave symbols earlier, as in `$m = 2$`, taken from the math that
  * `scope` lets it use (see `evaluateMath` and `visibleBefore`), and from
  * this formula before it: its lines above, and what its line says before
- * the last statement, as `m = 2` of `m = 2, \quad m^2 =`. A value goes in
+ * the last statement, as `m = 2` of `m = 2, \quad m^2 =`. A symbol alone
+ * after an equation that holds it, as v of `8 = \frac{1}{2} M v^2 \implies v =`,
+ * is what that equation is solved for (see `solveLedTo`). A value goes in
  * at the cursor; a check of an equation, or why nothing could be worked
  * out, comes back without a change. `known` is what the note says about
  * its symbols there, `expression` the last side worked out. Null outside math.
@@ -122,7 +124,11 @@ export function evaluateAtCursor(
   const statements = splitMath(source).statements
   const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
   const next = given >= 0 ? statements[given + 1] : undefined
+  // The equation before it, as `8\,\mathrm{J} = \frac{1}{2} M v^2` of `… \implies v =`: what a symbol alone is worked out from.
+  let led: string | null = null
   if (next && !next.continues && next.sides.length > 0) {
+    const sides = statements[given].sides
+    led = source.slice(sides[0].from, sides[sides.length - 1].to)
     earlier.push(source.slice(0, next.sides[0].from))
     source = source.slice(next.sides[0].from)
   }
@@ -131,7 +137,7 @@ export function evaluateAtCursor(
   const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
   const known = quantitiesIn([...before, ...earlier.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))])
-  const result = evaluateMath(source, known, { significant })
+  const result = (led !== null ? solveLedTo(led, source, known, { significant }) : null) ?? evaluateMath(source, known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

@@ -471,8 +471,8 @@ export type MathResult =
   /** A value worked out, with the text to insert after the cursor. */
   /** `exactWanted`: worked out from exact numbers, its value is no fraction, as π/4: an exact form may be found for it. */
   | { kind: 'value'; value: number; text: string; exactWanted?: boolean }
-  /** An equation whose one symbol without a value was worked out, with the text to insert. */
-  | { kind: 'solved'; unknown: string; value: number; text: string }
+  /** An equation whose one symbol without a value was worked out, with the text to insert; `answer` is its value alone. */
+  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string }
   /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
   | { kind: 'check'; equal: boolean; sides: string[]; units: 'agree' | 'disagree' | 'unknown' }
   | { kind: 'failure'; reason: 'unreadable'; near?: string; unknownUnit?: boolean }
@@ -736,7 +736,7 @@ export function evaluateMath(
         first.kind === 'symbol' && first.name === unknown
           ? ` = ${result}`
           : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
-      return { kind: 'solved', unknown, value, text }
+      return { kind: 'solved', unknown, value, text, answer: result }
     }
 
     const sideValues = sides.map((side) => evaluate(side, values))
@@ -763,6 +763,49 @@ export function evaluateMath(
     }
     return failureOf(error)
   }
+}
+
+/**
+ * `wanted`, as `v =` of `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =`, worked out from the
+ * equation before it, which holds it: the equation is solved for it, whatever value the note gave it
+ * earlier, as it is what the equation leads to. Its value alone goes after the `=`. Null when `wanted`
+ * is not one symbol before a trailing `=` or `\approx`, or the equation does not hold it; a failure,
+ * as other symbols without a value, when it cannot be solved.
+ */
+export function solveLedTo(
+  equation: string,
+  wanted: string,
+  known: Known,
+  options: { significant?: boolean } = {}
+): MathResult | null {
+  const open = /^(.*?)\s*(?:=|\\approx)\s*$/s.exec(wanted)
+  if (!open) return null
+  let name: string
+  try {
+    const { sides } = parseRelation(open[1].trim())
+    if (sides.length !== 1 || sides[0].kind !== 'symbol') return null
+    name = sides[0].name
+    const read = parseRelation(equation.trim())
+    if (read.sides.length < 2 || read.relations.some((relation) => relation !== '=')) return null
+    if (!read.sides.some((side) => symbolsIn(side).includes(name))) return null
+  } catch {
+    return null
+  }
+  const without = <T>(map: Map<string, T> | undefined): Map<string, T> | undefined =>
+    map && new Map([...map].filter(([key]) => key !== name))
+  const given: Known = {
+    ...known,
+    values: without(known.values)!,
+    units: without(known.units)!,
+    significance: without(known.significance),
+    uncertainty: without(known.uncertainty),
+    writtenAs: without(known.writtenAs),
+    exact: without(known.exact),
+    sources: without(known.sources)
+  }
+  const result = evaluateMath(equation, given, options)
+  if (result.kind !== 'solved') return result.kind === 'failure' ? result : null
+  return { ...result, text: `${/\s$/.test(wanted) ? '' : ' '}${result.answer}` }
 }
 
 export interface Equation {

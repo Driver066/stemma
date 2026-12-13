@@ -1,0 +1,75 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { evaluateAtCursor } from '../../src/renderer/src/formulas/insert'
+import { quantitiesIn, solveLedTo } from '../../src/shared/formulas/calculate'
+import type { ValueScope } from '../../src/shared/check/scope'
+
+/** What Work Out Result's numbers write at `|` of `doc`, or why they cannot. */
+function workedOut(doc: string, scope: ValueScope = 'section'): string {
+  const head = doc.indexOf('|')
+  const state = EditorState.create({
+    doc: doc.replace('|', ''),
+    selection: EditorSelection.cursor(head),
+    extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+  })
+  const found = evaluateAtCursor(state, scope)
+  if (!found) return 'not in math'
+  const { result } = found
+  if (result.kind === 'value' || result.kind === 'solved') return result.text
+  return result.kind === 'failure' ? `${result.reason}${'missing' in result ? ` ${result.missing.join(', ')}` : ''}` : result.kind
+}
+
+const note = (last: string): string =>
+  [
+    '# 1. A collision',
+    '> [!given] 已知',
+    '> $m = 1\\,\\mathrm{kg}$',
+    '> $M = 3\\,\\mathrm{kg}$',
+    '',
+    '## 1.1 The lighter moves first',
+    '$$',
+    '8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot 1\\,\\mathrm{kg} \\cdot v^2 \\implies v = 4\\,\\mathrm{m/s}',
+    '$$',
+    '$$',
+    'm \\cdot v = (m + M) \\cdot v_c \\implies v_c = \\frac{m \\cdot v}{m + M} = 1\\,\\mathrm{m/s}',
+    '$$',
+    '',
+    '## 1.2 The heavier moves first',
+    '$$',
+    last,
+    '$$'
+  ].join('\n')
+
+describe('a symbol alone after the equation it is worked out from', () => {
+  it('is what the equation is solved for, as `… \\implies v =`', () => {
+    const heavier = note('8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = |')
+    expect(workedOut(heavier)).toBe('2.309\\,\\mathrm{m/s}')
+    expect(workedOut(heavier.replace('v = |', 'v =|'))).toBe(' 2.309\\,\\mathrm{m/s}')
+    // Not the value v had in another section, when the whole file is read.
+    expect(workedOut(heavier, 'file')).toBe('2.309\\,\\mathrm{m/s}')
+  })
+
+  it('uses what was worked out just before, not what the symbol was earlier', () => {
+    const solved = note('8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = 2.309\\,\\mathrm{m/s}')
+    const momentum = `${solved}\n$$\nM \\cdot v = (m + M) \\cdot v_{c} \\implies v_{c} = |\n$$`
+    expect(workedOut(momentum)).toBe('1.732\\,\\mathrm{m/s}')
+    expect(workedOut(momentum, 'file')).toBe('1.732\\,\\mathrm{m/s}')
+  })
+
+  it('is not the equation when the symbol is not in it', () => {
+    expect(workedOut('$$\nx = 3, \\quad x^2 =|\n$$')).toBe(' 9')
+    expect(workedOut('$$\nx = 3, \\quad y = 2x, \\quad y =|\n$$')).toBe(' 6')
+    expect(workedOut('$$\nx = 3 \\implies y = 2x, \\quad x =|\n$$')).toBe(' 3')
+    expect(solveLedTo('x = 3', 'y =', quantitiesIn([]))).toBeNull()
+    expect(solveLedTo('x = 3', 'x^2 =', quantitiesIn([]))).toBeNull()
+    expect(solveLedTo('x < 3', 'x =', quantitiesIn([]))).toBeNull()
+  })
+
+  it('says which symbols have no value, for SymPy to solve with', () => {
+    expect(workedOut('$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe('too-many-unknowns E, m, v')
+    expect(solveLedTo('v^2 = 16', 'v =', quantitiesIn(['v = 7']))).toMatchObject({ kind: 'solved', text: ' 4' })
+  })
+})
