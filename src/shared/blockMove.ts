@@ -196,7 +196,9 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
       if (anchor >= at) anchor += moved.length
       renumber(lines, anchor, block.indent, leftStart)
     }
-    renumber(lines, at, place.indent, joinedStart)
+    // Numbering the list it left can move the list it is in now, under a
+    // number that changed width: its depth is where its marker is now.
+    renumber(lines, at, indentOf(lines[at]), joinedStart)
     return { lines, first: at }
   }
 

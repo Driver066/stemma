@@ -28,7 +28,7 @@ const NOTE = [
   '| Newton | \\eqref{eq:newton} and $\\ref{eq:rows}$ |',
   '| Table | $$x \\label{eq:table}$$ |',
   '',
-  'Not \\eqref{eq:none}.',
+  'Not \\eqref{eq:none}, and written out: \\\\eqref{eq:newton}.',
   '',
   'last line',
   ''

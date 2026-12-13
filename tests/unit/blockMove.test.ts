@@ -94,6 +94,10 @@ describe('moving an item of a list', () => {
     expect(move('1. a\ncontinuation\n2. b\n3. c', item(0, 1), { line: 4, indent: 0, end: true })).toBe('1. b\n2. c\n3. a\ncontinuation')
   })
 
+  it('numbers the sublist it joins after the list it left moved it', () => {
+    expect(move('9. a\n10. b\n    1. child\n    2. child2', item(0, 0), { line: 2, indent: 4 })).toBe('9. b\n   1. a\n   2. child\n   3. child2')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

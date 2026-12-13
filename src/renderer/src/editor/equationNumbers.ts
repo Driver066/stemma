@@ -133,6 +133,11 @@ class ReferenceWidget extends WidgetType {
   }
 }
 
+/** True if the text before a command ends in an odd run of backslashes, so the command's own is escaped. */
+function escaped(before: string): boolean {
+  return (/\\*$/.exec(before)?.[0].length ?? 0) % 2 === 1
+}
+
 /** Kinds of node whose text is not prose, where `\eqref` is not a reference. */
 const NOT_PROSE = /^(?:InlineCode|FencedCode|CodeBlock|InlineMath|BlockMath|HTMLBlock|PercentComment|PercentCommentBlock|FrontMatter|URL|WikiLink|Embed)$/
 
@@ -147,6 +152,7 @@ function buildReferences(view: EditorView): DecorationSet {
       // A replacement cannot span lines from a view plugin.
       if (match[0].includes('\n')) continue
       const start = from + (match.index ?? 0)
+      if (escaped(state.doc.sliceString(Math.max(0, start - 64), start))) continue
       const end = start + match[0].length
       let prose = true
       for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1); node; node = node.parent) {
@@ -215,6 +221,7 @@ function checkEquations(state: EditorState): Diagnostic[] {
   for (const match of text.matchAll(REFERENCE)) {
     const name = match[2].trim()
     const from = match.index ?? 0
+    if (escaped(text.slice(Math.max(0, from - 64), from))) continue
     if (numbers.plan.labels.has(name) || !checked(from)) continue
     found.push({ from, to: from + match[0].length, severity: 'warning', source, message: t('equations.missing', { name }) })
   }
