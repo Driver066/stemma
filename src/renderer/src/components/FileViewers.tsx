@@ -282,6 +282,8 @@ export function PdfPanel(props: ViewerProps) {
   /** The page number being typed in the toolbar, while it is. */
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
+  /** While bookmarks are written into the file, until it loads anew: no marking then, as the marks would be lost. */
+  const [rewriting, setRewriting] = useState(false)
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0])
   /** Whether the pages show inverted, as the settings have it in the dark look unless switched here. */
@@ -415,6 +417,7 @@ export function PdfPanel(props: ViewerProps) {
         viewerRef.current = viewer
         busRef.current = eventBus
         setPage({ page: 1, pages: document.numPages })
+        setRewriting(false)
         stopOutline = giveOutline(document, viewer, linkService, eventBus, () => disposed, keeper.rewrite)
       } catch (cause) {
         if (!disposed) setError(describeError(cause))
@@ -469,6 +472,7 @@ export function PdfPanel(props: ViewerProps) {
       save: async (nodes, count) => {
         // No new marks while the file is written: they would be lost when it loads anew.
         setTool('none')
+        setRewriting(true)
         try {
           editors.current?.endCurrentEditing()
         } catch {
@@ -484,6 +488,7 @@ export function PdfPanel(props: ViewerProps) {
           }
         })
         if (failure === null && !disposed()) setReloads((value) => value + 1)
+        else setRewriting(false)
         return failure
       }
     }
@@ -839,6 +844,7 @@ export function PdfPanel(props: ViewerProps) {
               className="pdf-button pdf-tool"
               data-tool={name}
               aria-pressed={tool === name}
+              disabled={rewriting}
               title={t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}
               onClick={() => setTool((current) => (current === name ? 'none' : name))}
             >
