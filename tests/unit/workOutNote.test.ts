@@ -82,3 +82,30 @@ describe('a symbol alone after the equation it is worked out from', () => {
     expect(workedOut('$$\n3x = 1 \\implies x \\approx|\n$$')).toBe(' 0.3333')
   })
 })
+
+describe('a function the note defines, called with quantities with units', () => {
+  const well = (last: string, front = ''): string =>
+    [
+      front,
+      '## 2. A double well',
+      '> [!given] 已知',
+      '> $m = 2.00\\,\\mathrm{kg}$',
+      '> $V(x) = V_0\\left[\\left(\\frac{x}{a}\\right)^2 - 1\\right]^2, V_0 = 4.00\\,\\mathrm{J}, a = 2.00\\,\\mathrm{m}$',
+      '> $E = 1.00\\,\\mathrm{J}$',
+      '> $x_0 = 2.00\\,\\mathrm{m}$',
+      '',
+      '$$',
+      last,
+      '$$'
+    ].join('\n')
+
+  it('is put in and worked out with the units', () => {
+    expect(workedOut(well('V(x_{0}) =|'))).toBe(' 0\\,\\mathrm{J}')
+    expect(workedOut(well('V(1.00\\,\\mathrm{m}) =|'))).toBe(' 2.25\\,\\mathrm{J}')
+    expect(workedOut(well('E - V(1.00\\,\\mathrm{m}) =|'))).toBe(' -1.25\\,\\mathrm{J}')
+  })
+
+  it('keeps significant figures where the note counts them', () => {
+    expect(workedOut(well('V(x_{0}) =|', '---\nsigfigs: true\n---'))).toBe(' 0.00\\,\\mathrm{J}')
+  })
+})

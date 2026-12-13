@@ -5,6 +5,7 @@ import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
+import { callsDefined, definedFunctions, inlineFunctions } from '../../../shared/symbolic'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
@@ -142,7 +143,11 @@ export function evaluateAtCursor(
   const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
   const solved = led && ledKnown ? solveLedTo(led.equation, source, ledKnown, { significant }) : null
   const known = solved && ledKnown ? ledKnown : quantitiesIn([...before, ...assigning(earlier)])
-  const result = solved ?? evaluateMath(source, known, { significant })
+  // Functions the note defines, as V of `V(x) = V_0 (x/a)^2`, put in where they are called, as `V(x_0) =`: worked out
+  // with the units and figures of what goes in. SymPy, which keeps neither, works them out too, exactly.
+  const functions = definedFunctions([...before, ...earlier])
+  const called = callsDefined(source, functions) ? inlineFunctions(source, functions) : source
+  const result = solved ?? evaluateMath(called, known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

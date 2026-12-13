@@ -96,8 +96,10 @@ export async function workOut(path: string, notify: (message: string) => void, d
   }
   const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions, definitions, moving })
   if ('error' in plan) {
-    // Not numbers' reading of a function the note defines, as a value of f; nor 0 for the derivative of y, which nothing defines.
-    if (calls || plan.error === 'undefinedDerivative') notify(planMessage(plan))
+    // A function the note defines called with quantities with units, as V(x_0) of `V_0 = 4.00\,\mathrm{J}`: numbers put it in.
+    // Not else numbers' reading of it; nor 0 for the derivative of y, which nothing defines.
+    if (calls && found.change && plan.error === 'units') withNumbers()
+    else if (calls || plan.error === 'undefinedDerivative') notify(planMessage(plan))
     else withNumbers()
     return
   }

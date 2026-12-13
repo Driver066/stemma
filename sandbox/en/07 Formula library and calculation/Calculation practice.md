@@ -10,6 +10,12 @@ Its speed when it lands:
 
 $v = \sqrt{2 g h} =$
 
+A function defined before works with quantities with units too:
+
+$E_p(y) = m g y$
+
+$E_p(h) =$
+
 ## Checking equations
 
 Put the cursor at the end of an equation and press Cmd/Ctrl+Shift+E:
