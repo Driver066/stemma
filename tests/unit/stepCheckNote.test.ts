@@ -114,12 +114,33 @@ describe('checks and marked equations in working', () => {
 })
 
 describe('equations to solve in working', () => {
-  it('keep the number a symbol has, as calculations do', () => {
-    const doc = (result: string): string => ['$x = 1$', '', '$x = 2y$', '', '$y = 2$', '', `$z = x + 1 = ${result}$`].join('\n')
+  it('keep a number given, as calculations do', () => {
+    const doc = (result: string): string =>
+      ['> [!given] Given', '> $x = 1$', '', '$x = 2y$', '', '$y = 2$', '', `$z = x + 1 = ${result}$`].join('\n')
     expect(marked(doc('2')).some((each) => each.startsWith('unequal'))).toBe(false)
     expect(marked(doc('5'))).toContain('unequal: 5')
     // Said to be a definition, it gives x anew.
-    const defined = ['$x = 1$', '', '$x := 2y$', '', '$y = 2$', '', '$z = x + 1 = 5$'].join('\n')
+    const defined = ['> [!given] Given', '> $x = 1$', '', '$x := 2y$', '', '$y = 2$', '', '$z = x + 1 = 5$'].join('\n')
     expect(marked(defined).some((each) => each.startsWith('unequal'))).toBe(false)
+  })
+
+  it('take a letter named anew after a number worked out, as math reuses its letters', () => {
+    // `y \equiv 0`, a solution, and then y named anew; then a Bernoulli substitution of it.
+    const doc = [
+      '### First-order equations',
+      '',
+      "*Example:* $y'=2xy$, $y(0)=3$. If $y\\neq0$: $\\frac{dy}{y}=2x\\,dx$, $\\log|y|=x^2+C$, $y=Ae^{x^2}$ ($A\\neq0$). The $y\\equiv0$ divided out is a solution too, $A=0$. The initial value gives $A=3$: $y=3e^{x^2}$.",
+      '',
+      "*Example:* $y'+2y=e^x$. $\\mu=e^{2x}$, $(e^{2x}y)'=e^{3x}$, $e^{2x}y=\\frac{e^{3x}}3+C$, $y=\\frac{e^x}{3}+Ce^{-2x}$.",
+      '',
+      "**Bernoulli.** $y'+p(x)y=q(x)y^n$, $n\\neq0,1$. Let $u=y^{1-n}$ ($y\\neq0$), then",
+      '$$',
+      "u'=(1-n)y^{-n}y'=(1-n)y^{-n}\\bigl(qy^n-py\\bigr)=(1-n)(q-pu),",
+      '$$',
+      'a linear equation in $u$.',
+      '',
+      "*Example:* $y'+y=y^3$ ($n=3$). $u=y^{-2}$, $u'=-2y^{-3}(y^3-y)=-2+2u$, so $u'-2u=-2$."
+    ].join('\n')
+    expect(marked(doc).filter((each) => !each.startsWith('definition'))).toEqual([])
   })
 })

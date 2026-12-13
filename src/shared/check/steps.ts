@@ -137,6 +137,8 @@ interface Fact {
    * Steps that use it hold only as closely.
    */
   approx?: number
+  /** Given in the note's Given, as `> [!given]`: a number there stays when an equation to solve names it. */
+  given?: boolean
 }
 
 const SAMPLES = 8
@@ -1636,8 +1638,10 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
       const checking = intents.includes('check')
       let found = checking || intents[0] === 'equation' ? null : factOf(statement)
-      // `x = 2y` after x is a number, with y unknown, is an equation to solve, as calculations read it: x stays.
-      if (found && !found.definition && intents[0] !== 'define' && numeric(found.name, knowledge.facts) && !numeric(found.fact.expr, knowledge.facts)) {
+      // `E = V(x)` after E is given a number, with x unknown, is an equation to solve, as calculations read it: E
+      // stays. A number worked out is not kept so: math reuses its letters, as `y = (t/3)^3` after the solution
+      // `y = 0`, and the letter is named anew.
+      if (found && !found.definition && intents[0] !== 'define' && knowledge.facts.get(found.name)?.given && numeric(found.name, knowledge.facts) && !numeric(found.fact.expr, knowledge.facts)) {
         found = null
       }
       if (found) {
@@ -1657,6 +1661,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           const range = statement.relationRanges[0]
           findings.push({ kind: 'definition', from: item.from + range.from, to: item.from + range.to, symbol: found.name })
         }
+        if (item.given) found.fact.given = true
         knowledge.facts.set(found.name, found.fact)
         knowledge.forgotten.delete(found.name)
         // A number worked out, as `n = 2` in an example, is soon a name for something else.
