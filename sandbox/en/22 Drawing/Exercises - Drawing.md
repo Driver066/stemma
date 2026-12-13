@@ -34,7 +34,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > In [[Drawing practice]] hold Cmd and point at the link on the "Link preview" line: the preview shows the whole drawing.
 
 > [!exercise] Light boards in the dark look %%setting drawingLightInDark = true%%
-> Turn on Settings > Appearance > Light drawing boards in the dark look (or click the sun button at the top right of a board, for that board only). You may turn it off afterwards: the exercise is remembered.
+> Turn on Settings > Appearance > Light drawing boards in the dark look. You may turn it off afterwards: the exercise is remembered.
 
 ## The drawing in the scratchpad
 

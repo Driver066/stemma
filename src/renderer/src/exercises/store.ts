@@ -152,6 +152,9 @@ const CODES: Record<string, string> = {
 /** The key of an event without its modifiers, as the table of shortcuts writes it. */
 function keyName(event: KeyboardEvent): string | null {
   const { code } = event
+  // A letter as the layout gives it, as the notebook and the menus read it; on AZERTY, M is not where a US M is.
+  // With Opt the key is another character, so the physical key is used then.
+  if (/^[a-z]$/i.test(event.key)) return event.key.toUpperCase()
   if (/^Key[A-Z]$/.test(code)) return code.slice(3)
   if (/^Digit\d$/.test(code)) return code.slice(5)
   if (/^F\d{1,2}$/.test(code)) return code
