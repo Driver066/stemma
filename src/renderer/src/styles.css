@@ -4367,6 +4367,128 @@ button.link-preview-title:hover { color: var(--accent); }
   background: var(--border);
 }
 
+/* A button of the format bar for one of the text colors. */
+.format-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.format-short {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+/* ---- Format bar settings --------------------------------------------------- */
+
+.format-bar-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.format-bar-settings-top,
+.format-bar-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.format-bar-settings-top .settings-button {
+  margin-left: auto;
+}
+
+.format-bar-rows {
+  max-height: 360px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.format-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 5px;
+  user-select: none;
+}
+
+.format-bar-row:hover {
+  background: var(--hover);
+}
+
+.format-bar-row[data-over='before'] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.format-bar-row[data-over='after'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.format-bar-grip {
+  flex: none;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.format-bar-row-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  color: var(--text);
+}
+
+.format-bar-row-icon .formula-math {
+  font-size: 13px;
+}
+
+.format-bar-row-line {
+  width: 18px;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.format-bar-row[data-separator] .format-bar-row-name {
+  color: var(--text-muted);
+}
+
+.format-bar-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.format-bar-row-note {
+  margin-left: 8px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.format-bar-row-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+
+.format-bar-row:hover .format-bar-row-actions,
+.format-bar-row:focus-within .format-bar-row-actions {
+  opacity: 1;
+}
+
 /* ---- Command prompt ----------------------------------------------------- */
 
 .command-prompt-backdrop {

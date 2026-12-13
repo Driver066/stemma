@@ -18,6 +18,8 @@ import { SEARCH_ENGINES } from './browser'
 import type { SearchEngine } from './browser'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
+import { DEFAULT_FORMAT_BAR_LAYOUTS, normalizeLayouts } from './formatBarLayout'
+import type { FormatBarLayouts } from './formatBarLayout'
 import type { PanelLayout } from './panels'
 import type { ValueScope } from './check/scope'
 
@@ -102,6 +104,8 @@ export interface Settings {
   updateLinks: boolean
   /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
   formatBar: boolean
+  /** The buttons of the format bar of notes and of LaTeX files, in order; null for a bar as it comes. */
+  formatBarLayout: FormatBarLayouts
   /** Which panels the left and right bars hold, in which order, and which are hidden. */
   panelLayout: PanelLayout
   /**
@@ -243,6 +247,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateLinks: true,
   searchExclude: '',
   formatBar: true,
+  formatBarLayout: DEFAULT_FORMAT_BAR_LAYOUTS,
   panelLayout: DEFAULT_PANEL_LAYOUT,
   linkPreview: 'modifier',
   matchColor: null,
@@ -342,6 +347,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         ? input.searchExclude
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
+    formatBarLayout: input.formatBarLayout === undefined ? base.formatBarLayout : normalizeLayouts(input.formatBarLayout),
     panelLayout: input.panelLayout === undefined ? base.panelLayout : normalizePanelLayout(input.panelLayout),
     linkPreview: oneOf(LINK_PREVIEW_CHOICES, input.linkPreview, base.linkPreview),
     matchColor:
