@@ -18,10 +18,10 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 > 3. A note can embed it as `![[Lever (Obsidian).excalidraw]]`, without `.md`, as in Obsidian. Pictures put on an Obsidian drawing are kept as files of the vault, as the plugin keeps them.
 
 > [!example] Dark look, link previews and PDF
-> 1. Switch to the dark theme in the settings: the board and the pictures in notes turn to their dark colours, as Excalidraw's own dark look does.
+> 1. Switch to the dark theme in the settings: the board and the pictures in notes turn to their dark colors, as Excalidraw's own dark look does.
 > 2. Open [[Free body.excalidraw]] and click the sun button at the top right of the board: only this board goes back to light, on white paper, while the app stays dark; click it again (the moon) to make it dark. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
 > 3. In [[Drawing practice]], hold Cmd/Ctrl and point at the `[[Free body.excalidraw]]` link on its "Link preview" line: the preview shows the whole picture.
-> 4. Export [[Drawing practice]] to PDF (File > Export to PDF): the pictures are in the PDF, in their light colours for paper.
+> 4. Export [[Drawing practice]] to PDF (File > Export to PDF): the pictures are in the PDF, in their light colors for paper.
 
 > [!example] A drawing in the scratchpad
 > 1. Open the right sidebar (Cmd+Opt+\\) and its Drawing Board tab (Ctrl+Opt+6; Windows and Linux: Ctrl+Alt+Shift+6), and sketch away.

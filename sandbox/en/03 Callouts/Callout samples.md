@@ -44,7 +44,7 @@
 > [!bug] A kind of your own
 > Add a kind in the Callouts part of Settings > Editor, then come back and put it in place of `bug`.
 
-A plain quote, without a `[!kind]`, is grey, and so are the formulas in it:
+A plain quote, without a `[!kind]`, is gray, and so are the formulas in it:
 
 > Momentum is conserved: with no outside force, $\sum p$ stays the same.
 > $$

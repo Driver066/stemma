@@ -1,6 +1,6 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import { cpSync, readdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -25,11 +25,28 @@ function excalidrawFonts(): Plugin {
   }
 }
 
+/**
+ * The WebAssembly of Harper, the spelling and grammar checker, copied beside
+ * the built page: its worker loads it from stemma-file://harper/, which the
+ * main process serves from there, and from node_modules while developing.
+ */
+function harperWasm(): Plugin {
+  return {
+    name: 'stemma-harper-wasm',
+    apply: 'build',
+    writeBundle(options) {
+      if (!options.dir) return
+      mkdirSync(join(options.dir, 'harper'), { recursive: true })
+      copyFileSync(resolve('node_modules/harper.js/dist/harper_wasm_bg.wasm'), join(options.dir, 'harper/harper_wasm_bg.wasm'))
+    }
+  }
+}
+
 export default defineConfig({
   main: {},
   preload: {},
   renderer: {
-    plugins: [react(), excalidrawFonts()],
+    plugins: [react(), excalidrawFonts(), harperWasm()],
     // Indigo's worker is a module, and its WebAssembly a file beside it.
     worker: { format: 'es' },
     resolve: {

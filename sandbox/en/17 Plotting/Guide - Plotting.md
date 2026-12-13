@@ -11,7 +11,7 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 | `(\cos 3t, \sin 2t)` | a curve by its parameter t |
 | `x^2 + y^2 = 4` | an equation in x and y |
 | `\vec F = (-y, x)` | a vector field |
-| `P = (1, 2)` | a point, labelled P |
+| `P = (1, 2)` | a point, labeled P |
 | `\ddot\theta = -\sin\theta` | a phase portrait, with a path through each point |
 | `y > x^2` | a region, shaded; dashed where its edge is not part of it |
 | `y = \begin{cases} x^2 & x < 0 \\ 2x & x \ge 0 \end{cases}` | a function by cases |
@@ -69,7 +69,7 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 ## Points on the lines
 
 - Move the pointer near a line: it snaps to the line and shows the coordinates of the point there.
-- Grey dots mark the line's zeros, highest and lowest points, where it crosses the axes and where it meets the other lines. Near one, the pointer snaps to it and names it.
+- Gray dots mark the line's zeros, highest and lowest points, where it crosses the axes and where it meets the other lines. Near one, the pointer snaps to it and names it.
 - Where SymPy can, a point of a graph $y = f(x)$ is given exactly, as $\frac{\pi}{4}$, with the decimals beside it.
 - Click to keep a point on the picture, and click its dot again to take it away. **+** on its label writes it into the block as a point.
 

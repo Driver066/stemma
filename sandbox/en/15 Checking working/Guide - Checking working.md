@@ -39,7 +39,7 @@ With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly
 
 ## The problems panel
 
-The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the step check, the unit check, the chemistry check, the code checkers and LaTeX builds find.
+The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the step check, the unit check, the chemistry check, the spelling and grammar check, the code checkers and LaTeX builds find.
 
 7. Open [[Homework sample]], then the Problems tab of the right sidebar: the steps marked in it are all listed, red for errors and orange for warnings, each with the check that found it and its line. The number at the corner of the tab's icon and the count in the status bar are the same number.
 8. Click one: the editor goes to that step and selects it.
@@ -47,6 +47,18 @@ The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ct
 10. Tick **Notes**: gray hints are listed as well, such as "looks like a definition", and why a step was not checked.
 11. In [[Homework sample]], choose File > Export to PDF…: the top of the dialog says the note still has errors and which checks found them. **Show Problems** goes back to the panel; the note can also be exported as it is.
 
+## English spelling and grammar
+
+Stemma also checks English spelling and grammar, on your computer with Harper and without going online: misspelled words get a red wavy line, grammar mistakes a blue one, and both are listed in the problems panel. Chinese is never checked, nor math, code or links. In a paragraph with Chinese in it, only the spelling of the English words is checked.
+
+12. Open [[Spelling and grammar sample]]: under the first heading, "experment" is red, and "has" and "a" are blue. In the paragraph with Chinese, only "decsent" is marked; the Chinese, Sylow and Noether are not. Nothing under "What is not checked" is marked, though its math, code and link hold misspellings.
+13. Point at "experment": the card says it may be misspelled and offers "experiment". Click it to fix the word.
+14. Right-click "decsent": the menu starts with the suggestions, then Add "decsent" to Dictionary. Add it: the mark goes, here and in every note. Settings > Editor > English spelling and grammar > My dictionary now lists it; delete the line there to take it out again.
+15. Point at the blue "has": the card offers "have", and **Turn off this kind** turns off suggestions of that kind; they come back with Turn back on under Suggestions turned off in the same settings.
+16. Open `spelling_sample.py` in this folder: in its comments, "windw" and "lastt" are marked, but "averge" and "valuez" are not, since the code uses them as names; the string and the commented-out line of code are not checked.
+
 ## Turning it off
 
 Under Settings > Math > Checking, **Check the working step by step** and **Check units** turn the two checks off one by one. **Values to use** there is shared with working out math (Cmd/Ctrl+Shift+E) and symbolic math.
+
+Under Settings > Editor > English spelling and grammar, **Check spelling**, **Check grammar** and **Check comments in code** turn off one by one, and **Spelling** chooses American (the default), British or another English.

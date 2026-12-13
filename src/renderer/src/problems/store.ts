@@ -72,6 +72,22 @@ export function resetProblems(): void {
   emit()
 }
 
+/**
+ * Reports what was found in a document whose marks are not read from one
+ * editor, as a notebook's, whose cells each have their own: these
+ * problems stand for it until it reports again or closes (null).
+ */
+export function reportProblems(document: OpenDocument, problems: Problem[] | null): void {
+  const before = reported.get(document)
+  if (problems === null) {
+    if (reported.delete(document)) emit()
+    return
+  }
+  if (before && same(before, problems)) return
+  reported.set(document, problems)
+  emit()
+}
+
 /** How long after an edit the marks are read again: they move with the text meanwhile. */
 const EDIT_DELAY_MS = 300
 
@@ -126,7 +142,8 @@ function same(a: readonly Problem[], b: readonly Problem[]): boolean {
         problem.column === other.column &&
         problem.severity === other.severity &&
         problem.message === other.message &&
-        problem.source === other.source
+        problem.source === other.source &&
+        problem.cell === other.cell
       )
     })
   )
