@@ -43,6 +43,9 @@ describe('addCjkSpaces', () => {
   it('works inside quotes, lists and callouts', () => {
     expect(addCjkSpaces('> [!note] 标题abc\n> 内容abc')).toBe('> [!note] 标题 abc\n> 内容 abc')
     expect(addCjkSpaces('- 第1项\n- 第2项')).toBe('- 第 1 项\n- 第 2 项')
+    // A code block that starts on a list item's line is code too.
+    expect(addCjkSpaces('- ```python\n  name = "中文abc"\n  ```\n正文abc')).toBe('- ```python\n  name = "中文abc"\n  ```\n正文 abc')
+    expect(addCjkSpaces('1. ```\n   中文abc\n   ```\n正文abc')).toBe('1. ```\n   中文abc\n   ```\n正文 abc')
   })
 })
 

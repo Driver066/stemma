@@ -85,7 +85,8 @@ export function replacementFor(match: RegExpExecArray, replace: string, regex: b
 export function findInText(
   text: string,
   pattern: RegExp,
-  options: { replace?: string; regex?: boolean; limit?: number } = {}
+  /** `firstPerLine` keeps only the first match of each line. */
+  options: { replace?: string; regex?: boolean; limit?: number; firstPerLine?: boolean } = {}
 ): FoundText[] {
   const found: FoundText[] = []
   const limit = options.limit ?? Infinity
@@ -112,7 +113,7 @@ export function findInText(
         text: match[0],
         ...(options.replace !== undefined ? { replacement: replacementFor(match, options.replace, options.regex ?? false) } : {})
       })
-      if (found.length >= limit) break
+      if (found.length >= limit || options.firstPerLine) break
     }
     if (!lineBreak) break
     start = lineBreak.index + lineBreak[0].length

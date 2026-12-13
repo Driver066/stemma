@@ -139,7 +139,8 @@ export function matchLines(
   const pattern = searchPattern(needle, options)
   if (pattern === null) return { matches: [], more: false }
   const perFile = options.every ? SEARCH_LIMITS.replaceMatchesPerFile : SEARCH_LIMITS.matchesPerFile
-  const found = findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: options.every ? perFile + 1 : undefined })
+  // One more than is returned, to tell whether there are more.
+  const found = findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: perFile + 1, firstPerLine: !options.every })
   const lines = text.split(/\r\n|\r|\n/)
   const matches: TextMatch[] = []
   let lastLine = 0
@@ -172,7 +173,10 @@ export async function searchText(
   scope: { exclude?: readonly string[]; kind?: SearchKind; options?: MatchOptions } = {}
 ): Promise<TextSearchResult> {
   const needle = query.slice(0, SEARCH_LIMITS.query)
-  if (needle.trim() === '' && !scope.options?.regex) return { matches: [], truncated: false }
+  // Spaces alone are searched for only when replacing them, or in a pattern.
+  if (needle === '' || (needle.trim() === '' && scope.options?.replace === undefined && !scope.options?.regex)) {
+    return { matches: [], truncated: false }
+  }
   const options = scope.options ?? {}
   const total = options.every ? SEARCH_LIMITS.replaceMatches : SEARCH_LIMITS.matches
   const matches: TextMatch[] = []

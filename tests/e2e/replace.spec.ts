@@ -90,6 +90,30 @@ test('replaces with a regular expression, one match at a time, and keeps the fie
   await expect(page.locator('[data-toggle="regex"]')).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a match taken off the list stays off when an earlier one on its line is replaced', async () => {
+  await fs.writeFile(path.join(workspace, 'notes', 'foo.md'), 'foo foo\n')
+  await menu('replace-in-files')
+  await searchField().fill('foo')
+  await replaceField().fill('X')
+  await expect(lines()).toHaveCount(2)
+  await lines().nth(1).hover()
+  await lines().nth(1).getByRole('button', { name: 'Leave this match out' }).click()
+  await expect(lines()).toHaveCount(1)
+  await lines().first().hover()
+  await lines().first().getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect.poll(() => readFile('notes/foo.md')).toBe('X foo\n')
+  await expect(page.locator('.quick-open-summary')).toContainText('Replaced 1 matches')
+  await expect(lines()).toHaveCount(0)
+  await page.getByRole('button', { name: 'Replace All' }).click({ force: true })
+  await expect.poll(() => readFile('notes/foo.md')).toBe('X foo\n')
+  // Undo brings the first match back, and the second is still left out.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => readFile('notes/foo.md')).toBe('foo foo\n')
+  await expect(lines()).toHaveCount(1)
+  await expect(lines().first().locator('del')).toHaveCount(1)
+  await expect(lines().first()).toContainText('fooX foo')
+})
+
 test('matches case and whole words when asked to, in the box that searches the text', async () => {
   await fs.writeFile(path.join(workspace, 'notes', 'words.md'), 'Mass mass massive\n')
   await menu('search-contents')

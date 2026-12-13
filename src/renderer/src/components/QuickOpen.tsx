@@ -12,7 +12,7 @@ import { vaultConfig } from '../links/obsidianConfig'
 import { recentFiles } from '../links/recentFiles'
 import { useSettings } from '../settings'
 import { revealInTree } from '../fileOps'
-import { matchKey, replaceInFiles, undoReplace } from '../search/replaceInFiles'
+import { matchKey, moveKeys, replaceInFiles, undoReplace } from '../search/replaceInFiles'
 import type { ReplacedFile, ReplaceTarget } from '../search/replaceInFiles'
 import { FileIcon, FolderIcon } from './FileIcon'
 import { showKeys } from '../../../shared/shortcuts'
@@ -229,19 +229,25 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
     try {
       const outcome = await replaceInFiles(needle, replacement, options, targets)
       setStatus({ kind: 'replaced', count: outcome.count, files: outcome.files, failed: outcome.failed })
+      // Matches left out stay left out where the replacing moved them.
+      setSkipped((now) => moveKeys(now, outcome.files))
     } finally {
       setBusy(false)
       setRound((count) => count + 1)
     }
   }
   const replaceOne = (match: TextMatch): void => void replaceIn([{ path: match.path, only: [match] }])
-  const replaceFile = (path: string): void => void replaceIn([{ path, skip: skipped }])
-  const replaceAll = (): void => void replaceIn(shownFiles.map((path) => ({ path, skip: skipped })))
+  // Only the matches listed, which leaves out those past the limits of the list as well as those taken off it.
+  const listedIn = (path: string): TextMatch[] => shownMatches.filter((match) => match.path === path)
+  const replaceFile = (path: string): void => void replaceIn([{ path, only: listedIn(path) }])
+  const replaceAll = (): void => void replaceIn(shownFiles.map((path) => ({ path, only: listedIn(path) })))
   const undo = async (files: ReplacedFile[]): Promise<void> => {
     if (busy) return
     setBusy(true)
     try {
-      setStatus({ kind: 'undone', failed: await undoReplace(files) })
+      const failed = await undoReplace(files)
+      setStatus({ kind: 'undone', failed })
+      setSkipped((now) => moveKeys(now, files.filter((file) => !failed.includes(file.path)), true))
     } finally {
       setBusy(false)
       setRound((count) => count + 1)

@@ -24,6 +24,11 @@ export interface ReplacedFile {
   path: string
   before: string
   after: string
+  /**
+   * Where the matches that were not replaced moved to, by `matchKey` before
+   * and after, so that matches left out of replacing stay left out.
+   */
+  moves: [string, string][]
 }
 
 export interface ReplaceOutcome {
@@ -91,6 +96,51 @@ function differingPart(current: string, next: string): { from: number; to: numbe
   return { from: start, to: currentEnd, insert: next.slice(start, nextEnd) }
 }
 
+/** Line number and column, counted from 1 and 0, of each place in `text`. */
+function placer(text: string): (offset: number) => { line: number; column: number } {
+  const starts = [0]
+  for (const lineBreak of text.matchAll(/\r\n|\r|\n/g)) starts.push((lineBreak.index ?? 0) + lineBreak[0].length)
+  return (offset) => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const middle = (low + high + 1) >> 1
+      if (starts[middle] <= offset) low = middle
+      else high = middle - 1
+    }
+    return { line: low + 1, column: offset - starts[low] }
+  }
+}
+
+/** Where each match that was not replaced is in the text after replacing. */
+function movesOf(path: string, after: string, found: readonly FoundText[], chosen: readonly FoundText[]): [string, string][] {
+  const replaced = new Set(chosen)
+  const place = placer(after)
+  const moves: [string, string][] = []
+  let shift = 0
+  for (const match of found) {
+    if (replaced.has(match)) {
+      shift += (match.replacement ?? '').length - (match.to - match.from)
+      continue
+    }
+    const from = matchKey(path, match)
+    const to = matchKey(path, place(match.from + shift))
+    if (from !== to) moves.push([from, to])
+  }
+  return moves
+}
+
+/**
+ * Moves the keys of `skipped` as the files changed: forward after replacing,
+ * or back again after undoing.
+ */
+export function moveKeys(skipped: ReadonlySet<string>, files: readonly ReplacedFile[], back = false): Set<string> {
+  const moves = new Map<string, string>()
+  for (const file of files) for (const [from, to] of file.moves) moves.set(back ? to : from, back ? from : to)
+  if (moves.size === 0) return new Set(skipped)
+  return new Set([...skipped].map((key) => moves.get(key) ?? key))
+}
+
 /** Replaces the matches of `query` in each target file with `replacement`. */
 export async function replaceInFiles(
   query: string,
@@ -108,11 +158,13 @@ export async function replaceInFiles(
       continue
     }
     const found = findInText(read.text, pattern, { replace: replacement, regex: options.regex })
+    // The matches as the search found them, if the file still has them there.
+    const wanted = target.only && new Map(target.only.map((match) => [matchKey(target.path, match), match.text]))
     const chosen = found.filter((match) => {
-      if (target.skip?.has(matchKey(target.path, match))) return false
-      if (!target.only) return true
-      // A match as the search found it, if the file still has it there.
-      return target.only.some((wanted) => wanted.line === match.line && wanted.column === match.column && (wanted.text ?? match.text) === match.text)
+      const key = matchKey(target.path, match)
+      if (target.skip?.has(key)) return false
+      if (!wanted) return true
+      return wanted.has(key) && (wanted.get(key) ?? match.text) === match.text
     })
     if (chosen.length === 0) continue
     const stretches = chosen.map((match: FoundText) => ({ from: match.from, to: match.to, replacement: match.replacement ?? '' }))
@@ -127,7 +179,7 @@ export async function replaceInFiles(
       outcome.failed.push(target.path)
       continue
     }
-    outcome.files.push({ path: target.path, before: read.text, after })
+    outcome.files.push({ path: target.path, before: read.text, after, moves: movesOf(target.path, after, found, chosen) })
     outcome.count += chosen.length
   }
   await saveOpen(outcome.files)

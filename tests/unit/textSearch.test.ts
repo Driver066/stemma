@@ -75,7 +75,13 @@ describe('matchLines for replacing', () => {
     ])
   })
 
-  it('still gives one match a line when only searching', () => {
+  it('still gives one match a line when only searching, and looks no further than it needs to', () => {
     expect(matchLines('a.md', 'x x\nx', 'x').matches).toHaveLength(2)
+    const pattern = searchPattern('aa')
+    if (!pattern) throw new Error('no pattern')
+    expect(findInText('a'.repeat(1000), pattern, { firstPerLine: true, limit: 6 })).toHaveLength(1)
+    const { matches, more } = matchLines('a.md', 'aa\n'.repeat(1000), 'aa')
+    expect(matches).toHaveLength(5)
+    expect(more).toBe(true)
   })
 })
