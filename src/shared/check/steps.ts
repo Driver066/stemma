@@ -370,15 +370,15 @@ class Checker {
     for (const name of symbols) visit(name)
     // Functions defined by facts bring their symbols too.
     if (useFacts) {
-      for (const [name, fact] of knowledge.facts) {
-        if (fact.param === undefined) continue
-        // Those of a function the step calls, as V_0 of `V(x) = V_0 x^2`, take the values the section gives them.
-        const called = functions.has(name)
-        for (const inner of symbolsIn(fact.expr)) {
-          if (inner === fact.param) continue
-          if (called) visit(inner)
-          else if (!derived.includes(inner)) base.add(inner)
-        }
+      // Those of a function the step calls, as V_0 of `V(x) = V_0 x^2`, take the values the section gives them:
+      // first, so that another function with the same letter does not leave it to be sampled.
+      const params = [...knowledge.facts].filter(([, fact]) => fact.param !== undefined)
+      for (const [name, fact] of params) {
+        if (functions.has(name)) for (const inner of symbolsIn(fact.expr)) if (inner !== fact.param) visit(inner)
+      }
+      for (const [name, fact] of params) {
+        if (functions.has(name)) continue
+        for (const inner of symbolsIn(fact.expr)) if (inner !== fact.param && !derived.includes(inner)) base.add(inner)
       }
     }
     return { base: [...base], derived }
@@ -767,13 +767,21 @@ function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): D
 }
 
 /** Checks one step: whether `left` and `right` are equal. */
-function checkStep(checker: Checker, knowledge: Knowledge, written: Side, other: Side, relation: Relation, whole: string) {
+function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
-  // `\pm \frac{\sqrt{6}}{2} \approx \pm 1.225`: both sides with the same sign are as without it.
-  const [leftSign, rightSign] = [signOf(written.text), signOf(other.text)]
-  const signed = leftSign.sign !== null && leftSign.sign === rightSign.sign
-  const left = signed ? { ...written, text: leftSign.text } : written
-  const right = signed ? { ...other, text: rightSign.text } : other
+  // `\pm \frac{\sqrt{6}}{2} \approx \pm 1.225`: both sides with the same sign hold with each sign, read as written,
+  // so that `\pm 1 + 2 = \pm 3` is wrong for the minus.
+  const [leftSign, rightSign] = [signOf(left.text), signOf(right.text)]
+  if (leftSign.sign === null || leftSign.sign !== rightSign.sign) return checkPlainStep(checker, knowledge, left, right, relation, whole)
+  const plus = checkPlainStep(checker, knowledge, { ...left, text: leftSign.text }, { ...right, text: rightSign.text }, relation, whole)
+  const minus = checkPlainStep(checker, knowledge, { ...left, text: withMinus(left.text) }, { ...right, text: withMinus(right.text) }, relation, whole)
+  if (plus?.kind === 'fails') return plus
+  if (minus?.kind === 'fails') return minus
+  return plus?.kind === 'holds' ? minus : plus
+}
+
+/** Checks one step without a sign before both sides: whether `left` and `right` are equal. */
+function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
   const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
   const reach = outOfReachIn(left.text, complexMath) ?? outOfReachIn(right.text, complexMath)
   if (reach !== null) return skip('command', reach)

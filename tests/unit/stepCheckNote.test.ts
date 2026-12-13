@@ -123,6 +123,9 @@ describe('steps that work out a physics problem', () => {
     expect(marks(display('(x - 2)^2 = 1 \\implies x = \\pm 1 + 3'))).toEqual(['not-implied: x = \\pm 1 + 3'])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.225'))).toEqual([])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.5'))).toEqual(['unequal: \\pm 1.5'])
+    // Each sign, read as written: for the minus, `\\pm 1 + 2` is 1.
+    expect(marks(display('y = \\pm 1 + 2 = \\pm 3'))).toEqual(['unequal: \\pm 3'])
+    expect(marks(display('y = \\pm 2 \\cdot 3 = \\pm 6'))).toEqual([])
   })
 
   it('works out a function the section defines, at a value with a unit', () => {
@@ -135,6 +138,8 @@ describe('steps that work out a physics problem', () => {
     ]
     expect(marks([...well, ...display('V(x_0) = 0\\,\\mathrm{J}')])).toEqual([])
     expect(marks([...well, ...display('V(x_0) = 1.00\\,\\mathrm{J}')])).toEqual(['unequal: 1.00\\,\\mathrm{J}'])
+    // Another function with the same letter, defined first, does not leave it unknown.
+    expect(marks([...display('a = 2'), '', ...display('g(x) = a x'), '', ...display('f(x) = a x'), '', '> [!given]', '> $x_0 = 2\\,\\mathrm{m}$', '', ...display('f(x_0) = 4\\,\\mathrm{m}')])).toEqual([])
     // Worked out at one value, the function is still what it was at the next.
     const two = [...well.slice(0, -1), '> $x_1 = 4.00\\,\\mathrm{m}$', '']
     expect(marks([...two, ...display('V(x_0) = 0\\,\\mathrm{J}'), '', ...display('V(x_1) = 36.0\\,\\mathrm{J}')])).toEqual([])

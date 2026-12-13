@@ -402,6 +402,9 @@ describe('working out with SymPy what numbers cannot', () => {
     // What another symbol alone was defined as before is put in; what the equation itself says is not.
     expect.soft(await workOut('a = b \\implies a =', ['b = t^2'])).toBe(' t^{2}')
     expect.soft(await workOut('a = b \\implies b =', ['a = t^2'])).toBe(' t^{2}')
+    // The symbol solved for is found in implicit products too.
+    expect(beforeSolved('E = mv^2 \\implies v =')).toBe('')
+    expect(beforeSolved('x = 3, \\quad y =')).toBe('x = 3, \\quad y =')
     // With a function the note defines in it.
     expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2', 'E = 16'])).toBe(' -4\\quad\\text{or}\\quad v = 4')
     expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2'])).toBe(' - \\sqrt{E}\\quad\\text{or}\\quad v = \\sqrt{E}')

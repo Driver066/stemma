@@ -1342,9 +1342,17 @@ export function beforeSolved(before: string): string {
   const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
   const [led, last] = [statements.at(-2), statements.at(-1)]
   if (!led || !last || led.sides.length < 2 || last.sides.length !== 1) return before
-  const name = last.sides[0].text.trim()
-  if (!/^(?:[a-zA-Z]|\\[a-zA-Z]+(?:\{[^{}]*\})?)(?:_\{?[\w\\ ]+\}?)?$/.test(name)) return before
-  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
-  const holds = led.sides.some((side) => new RegExp(`(?<![\\\\a-zA-Z])${escaped}(?![a-zA-Z])`).test(side.text))
+  // Read as symbols, so that v is in `m v^2` written `mv^2` too; what cannot be read so is all kept.
+  const read = (text: string): ReturnType<typeof readSymbolic> | null => {
+    try {
+      return readSymbolic(text)
+    } catch {
+      return null
+    }
+  }
+  const alone = read(last.sides[0].text)
+  const wanted = alone && alone.sides.length === 1 && alone.sides[0].kind === 'symbol' ? alone.symbols[0] : undefined
+  if (wanted === undefined) return before
+  const holds = led.sides.some((side) => read(side.text)?.symbols.some((name) => name === wanted || canonicalDot(name) === canonicalDot(wanted)))
   return holds ? before.slice(0, led.sides[0].from) : before
 }
