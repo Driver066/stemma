@@ -259,3 +259,16 @@ describe('what review found', () => {
   })
 })
 
+
+describe('checks and marked equations name no matrix', () => {
+  it('keeps the matrix a check compares', async () => {
+    const { matrixNames } = await import('../../src/shared/symbolic')
+    const texts = [
+      'A = \\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}',
+      'A \\overset{?}{=} \\begin{pmatrix}2&0\\\\0&2\\end{pmatrix}',
+      'A \\overset{!}{=} \\begin{pmatrix}3&0\\\\0&3\\end{pmatrix}'
+    ]
+    const once = matrixNames(texts.slice(0, 1)).get('A')
+    expect(matrixNames(texts).get('A')).toEqual(once)
+  })
+})

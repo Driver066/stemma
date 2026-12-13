@@ -620,6 +620,9 @@ export function matrixNames(texts: readonly string[], exceptLast = false): Map<s
       if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
       const name = statement.sides[0].text.trim()
       if (!isMatrixName(name)) continue
+      // A check, `A \overset{?}{=} …`, or an equation marked `\overset{!}{=}`, names nothing.
+      const intents = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
+      if (intents.includes('check') || intents[0] === 'equation') continue
       for (const side of statement.sides.slice(1)) {
         try {
           const read = readSymbolic(side.text.trim(), found)
