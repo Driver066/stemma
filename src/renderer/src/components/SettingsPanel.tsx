@@ -18,6 +18,7 @@ import {
   DEFAULT_C_FLAGS,
   DEFAULT_MATCH_COLOR,
   EDITING_MODES,
+  FOCUS_UNITS,
   FONT_SIZE,
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
@@ -28,7 +29,7 @@ import {
   VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
+import type { FocusUnit, LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
 import { HISTORY_KINDS } from '../../../shared/historyKinds'
 import type { HistoryKind } from '../../../shared/historyKinds'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
@@ -512,6 +513,8 @@ function EditorSettings() {
 
       <FormatBarSettings />
 
+      <FocusSettings />
+
       <CalloutSettings />
 
       <Group title={t('settings.group.typing')}>
@@ -534,6 +537,44 @@ function EditorSettings() {
         </Setting>
       </Group>
     </>
+  )
+}
+
+/** Focus mode: whether it is on, how much it leaves bright, and typewriter scrolling. */
+function FocusSettings() {
+  const settings = useSettings()
+  const platform = window.stemma.platform
+  const keyOf = (id: string): string => showKeys(mainKeys(id, platform), platform)
+  return (
+    <Group title={t('settings.group.focus')}>
+      <Setting label={t('settings.focusMode')} hint={t('settings.focusMode.hint', { key: keyOf('focus-mode') })}>
+        <Switch
+          label={t('settings.focusMode')}
+          checked={settings.focusMode}
+          onChange={(focusMode) => void updateSettings({ focusMode })}
+        />
+      </Setting>
+      <Setting label={t('settings.focusUnit')} hint={t('settings.focusUnit.hint', { key: keyOf('focus-unit') })}>
+        <select
+          aria-label={t('settings.focusUnit')}
+          value={settings.focusUnit}
+          onChange={(event) => void updateSettings({ focusUnit: event.target.value as FocusUnit })}
+        >
+          {FOCUS_UNITS.map((unit) => (
+            <option key={unit} value={unit}>
+              {t(`focus.unit.${unit}`)}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.typewriterScroll')} hint={t('settings.typewriterScroll.hint')}>
+        <Switch
+          label={t('settings.typewriterScroll')}
+          checked={settings.typewriterScroll}
+          onChange={(typewriterScroll) => void updateSettings({ typewriterScroll })}
+        />
+      </Setting>
+    </Group>
   )
 }
 

@@ -36,6 +36,8 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Opt+1–6 | 笔记里的 1–6 级标题 |
 | Cmd+Shift+C | 让笔记里的段落或图片居中，再按一次取消 |
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
+| Cmd+Opt+F | [专注模式](02-editing.md#专注模式)：开或关，其余文字变暗 |
+| Cmd+Opt+Shift+F | 切换专注范围：行、块、节 |
 | Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、C++ 文件，或笔记里光标所在的代码块 |
 | Cmd+Opt+[（Windows 和 Linux：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |
@@ -48,7 +50,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Shift+E | 算出结果：算光标前的式子 |
 | Cmd+Opt+E | 化简（符号计算） |
 | Cmd+Opt+P | 画图 |
-| 矩阵里 Tab / Enter / Shift+Enter | 下一格 / 换行 / 跳出环境 |
+| 矩阵里 Tab / Enter / Shift+Enter | 先跳出括号或跳进空的 `{}`，没有再到下一格 / 换行 / 跳出环境 |
 | 在公式里选中后按 `U` `O` `B` `C` `S` | 包起来：下大括号、上大括号、下方加字、删除线、根号 |
 
 ## 运行

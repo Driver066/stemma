@@ -8484,6 +8484,27 @@ mark.links-match {
   text-decoration: underline;
 }
 
+/* ---- Focus mode ------------------------------------------------------------ */
+
+:root {
+  --focus-dim: 0.3;
+}
+
+:root[data-theme='dark'] {
+  --focus-dim: 0.34;
+}
+
+/* The lines away from the part being written, with the math, plots and tables among them. */
+.cm-focus-mode .cm-focus-dim,
+.cm-focus-mode .cm-content > [data-focus-dim] {
+  opacity: var(--focus-dim);
+}
+
+/* The line numbers step back too, apart from the cursor's. */
+.cm-focus-mode .cm-gutterElement:not(.cm-activeLineGutter) {
+  opacity: 0.55;
+}
+
 /* The exercises of the note in front, in the status bar. */
 .status-exercises[data-done='true'] {
   color: var(--icon-green);
