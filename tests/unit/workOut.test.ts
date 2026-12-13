@@ -399,6 +399,8 @@ describe('working out with SymPy what numbers cannot', () => {
     // Whatever v was before: it is what the equation leads to.
     expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v = ', ['v = 3'])).toBe('- \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
     expect.soft(await workOut('m g h = \\frac{1}{2} m v^2 \\implies h =', ['g = 10'])).toBe(' \\frac{v^{2}}{20}')
+    // What another symbol alone was defined as before is put in; what the equation itself says is not.
+    expect.soft(await workOut('a = b \\implies a =', ['b = t^2'])).toBe(' t^{2}')
     // A function called with quantities with units is not SymPy's: numbers work it out.
     const well = ['V(x) = V_0\\left[\\left(\\frac{x}{a}\\right)^2 - 1\\right]^2, V_0 = 4.00\\,\\mathrm{J}, a = 2.00\\,\\mathrm{m}', 'x_0 = 2.00\\,\\mathrm{m}']
     expect.soft(await workOut('V(x_{0}) =', well)).toBe('error: units')

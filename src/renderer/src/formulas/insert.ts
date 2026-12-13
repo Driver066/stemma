@@ -142,12 +142,13 @@ export function evaluateAtCursor(
   const assigning = (texts: string[]): string[] => texts.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))
   const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
   const solved = led && ledKnown ? solveLedTo(led.equation, source, ledKnown, { significant }) : null
-  const known = solved && ledKnown ? ledKnown : quantitiesIn([...before, ...assigning(earlier)])
+  // Its own value, figures and all, left out of what SymPy is given too.
+  const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
   // Functions the note defines, as V of `V(x) = V_0 (x/a)^2`, put in where they are called, as `V(x_0) =`: worked out
   // with the units and figures of what goes in. SymPy, which keeps neither, works them out too, exactly.
   const functions = definedFunctions([...before, ...earlier])
   const called = callsDefined(source, functions) ? inlineFunctions(source, functions) : source
-  const result = solved ?? evaluateMath(called, known, { significant })
+  const result = solved?.result ?? evaluateMath(called, known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

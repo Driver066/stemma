@@ -770,14 +770,15 @@ export function evaluateMath(
  * equation before it, which holds it: the equation is solved for it, whatever value the note gave it
  * earlier, as it is what the equation leads to. Its value alone goes after the `=`. Null when `wanted`
  * is not one symbol before a trailing `=` or `\approx`, or the equation does not hold it; a failure,
- * as other symbols without a value, when it cannot be solved.
+ * as other symbols without a value, when it cannot be solved. With it, the values it was solved with:
+ * those given, but not the symbol's own.
  */
 export function solveLedTo(
   equation: string,
   wanted: string,
   known: Known,
   options: { significant?: boolean } = {}
-): MathResult | null {
+): { result: MathResult; known: Known } | null {
   const open = /^(.*?)\s*(?:=|\\approx)\s*$/s.exec(wanted)
   if (!open) return null
   let name: string
@@ -805,8 +806,9 @@ export function solveLedTo(
   }
   // After `\\approx`, the decimal, as of math that ends with it.
   const result = evaluateMath(equation, given, { ...options, decimal: /\\approx\s*$/.test(wanted) })
-  if (result.kind !== 'solved') return result.kind === 'failure' ? result : null
-  return { ...result, text: `${/\s$/.test(wanted) ? '' : ' '}${result.answer}` }
+  if (result.kind === 'failure') return { result, known: given }
+  if (result.kind !== 'solved') return null
+  return { result: { ...result, text: `${/\s$/.test(wanted) ? '' : ' '}${result.answer}` }, known: given }
 }
 
 export interface Equation {

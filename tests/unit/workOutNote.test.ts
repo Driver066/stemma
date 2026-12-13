@@ -72,7 +72,10 @@ describe('a symbol alone after the equation it is worked out from', () => {
 
   it('says which symbols have no value, for SymPy to solve with', () => {
     expect(workedOut('$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe('too-many-unknowns E, m, v')
-    expect(solveLedTo('v^2 = 16', 'v =', quantitiesIn(['v = 7']))).toMatchObject({ kind: 'solved', text: ' 4' })
+    const solved = solveLedTo('v^2 = 16', 'v =', quantitiesIn(['v = 7', 'u = 2']))
+    expect(solved?.result).toMatchObject({ kind: 'solved', text: ' 4' })
+    // What SymPy is given, without v's value.
+    expect([...(solved?.known.values.keys() ?? [])]).toEqual(['u'])
   })
 
   it('takes nothing from the equation itself, and gives a decimal after \\approx', () => {
@@ -80,6 +83,20 @@ describe('a symbol alone after the equation it is worked out from', () => {
     expect(workedOut('$m = 2$, $E = 16$, $v = 3$\n\n$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe(' 4')
     expect(workedOut('$$\n3x = 1 \\implies x =|\n$$')).toBe(' \\frac{1}{3}')
     expect(workedOut('$$\n3x = 1 \\implies x \\approx|\n$$')).toBe(' 0.3333')
+  })
+
+  it('gives SymPy no figures of the value it had before', () => {
+    const doc = '---\nsigfigs: true\n---\n$v = 3.00\\,\\mathrm{m/s}$\n\n$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$'
+    const head = doc.indexOf('|')
+    const state = EditorState.create({
+      doc: doc.replace('|', ''),
+      selection: EditorSelection.cursor(head),
+      extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+    })
+    const found = evaluateAtCursor(state, 'section')
+    expect(found?.result.kind).toBe('failure')
+    expect(found?.known.significance?.has('v')).toBe(false)
+    expect(found?.known.values.has('v')).toBe(false)
   })
 })
 

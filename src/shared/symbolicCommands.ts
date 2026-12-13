@@ -930,7 +930,13 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
       const others = <T>(map: ReadonlyMap<string, T> | undefined, left: readonly string[] = [only]): Map<string, T> | undefined =>
         map && new Map([...map].filter(([name]) => !left.some((each) => each === name || canonicalDot(each) === canonicalDot(name))))
       // Nor what the equation itself defines, as E of `E = \\frac{1}{2} m v^2`, which would leave nothing to solve.
-      const alone = readSides.flatMap((each) => (each && each.sides.length === 1 && each.sides[0].kind === 'symbol' ? each.symbols : []))
+      // A symbol alone on a side, whose definition is what another side says: not one written before, as b of `a = b` after `b = t^2`.
+      const alone = readSides.flatMap((each, index) => {
+        if (!each || each.sides.length !== 1 || each.sides[0].kind !== 'symbol') return []
+        const defined = given?.definitions?.get(each.symbols[0])
+        const said = (other: (typeof readSides)[number]): boolean => JSON.stringify(other?.sides[0]) === JSON.stringify(defined)
+        return defined && readSides.some((other, at) => at !== index && said(other)) ? each.symbols : []
+      })
       const without: Given = {
         ...(given ?? { values: new Map(), numbersOnly: new Set() }),
         values: others(given?.values) ?? new Map(),
