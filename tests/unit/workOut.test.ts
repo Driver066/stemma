@@ -405,6 +405,8 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('a = b \\implies b =', ['a = t^2'])).toBe(' t^{2}')
     // The symbol solved for is found in implicit products too.
     expect(beforeSolved('E = mv^2 \\implies v =')).toBe('')
+    // Every solution, exactly.
+    expect.soft(await workOut('-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =')).toBe(' 4 - 2 \\sqrt{2}\\quad\\text{or}\\quad r = 2 \\sqrt{2} + 4')
     expect.soft(await workOut('a = u^2, \\quad a = b \\implies b =')).toBe(' u^{2}')
     expect.soft(await workOut('E = f(v) \\implies v =', ['E = 4 u^2', 'f(x) = x^2'])).toMatch(/2 u/)
     expect(beforeSolved('x = 3, \\quad y =')).toBe('x = 3, \\quad y =')

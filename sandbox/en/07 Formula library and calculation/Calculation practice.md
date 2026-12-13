@@ -27,6 +27,10 @@ E_{tot} = U + W(r_0)
 =
 $$
 
+An equation with several solutions gets them all, exact when its numbers are; for decimals, end with `\approx` instead of `=`:
+
+$-\frac{9}{2} q^2 + 36 q - 36 = 0 \implies q =$
+
 ## Checking equations
 
 Put the cursor at the end of an equation and press Cmd/Ctrl+Shift+E:

@@ -424,18 +424,56 @@ function bisect(f: (x: number) => Residual, a: number, b: number, fa: number): n
 
 /** A zero of `f` near `guess`, found by stepping outwards on both sides until the sign changes. */
 export function findRoot(f: (x: number) => Residual, guess: number): number {
+  const found = rootsNear(f, guess)
+  if (found.length === 0) throw new EvalError('no solution found')
+  return found.reduce((best, each) => (each.distance < best.distance ? each : best)).x
+}
+
+/**
+ * Every real value of `unknown` that makes the two sides of an equation equal, from least to greatest, as
+ * `2 - \\sqrt{2}` and `2 + \\sqrt{2}` of `x^2 - 4x + 2 = 0`: those `solveFor` chooses from. Throws as it does.
+ */
+export function solveForAll(sides: readonly Expr[], unknown: string, values: ReadonlyMap<string, Value>, guess = 1): number[] {
+  const single = (): number[] => {
+    const one = solveFor(sides, unknown, values, guess)
+    return typeof one === 'number' ? [one] : []
+  }
+  if (sides.length !== 2) return single()
+  const [left, right] = sides
+  const named = [...symbolsIn(left), ...symbolsIn(right)]
+  if (!named.includes(unknown) || named.some((name) => name !== unknown && !values.has(name))) return single()
+  if (sides.some((side, i) => side.kind === 'symbol' && side.name === unknown && !symbolsIn(sides[1 - i]).includes(unknown))) return single()
+  const residual = (x: number): Residual => {
+    const at = new Map(values).set(unknown, x)
+    const [l, r] = [valueOf(left, at), valueOf(right, at)]
+    if (isVector(l) || isVector(r)) return { y: NaN, scale: 0 }
+    return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
+  }
+  const at = new Map(values).set(unknown, guess)
+  if (isVector(valueOf(left, at)) || isVector(valueOf(right, at))) return single()
+  // More finely than solveFor steps, so that roots close together, as 2 and 3, are told apart.
+  const roots: number[] = []
+  for (const { x } of rootsNear(residual, guess, 1 / 16).sort((a, b) => a.x - b.x)) {
+    const last = roots.at(-1)
+    if (last === undefined || Math.abs(x - last) > 1e-6 * Math.max(Math.abs(x), Math.abs(last), 1e-12)) roots.push(x)
+  }
+  return roots.length > 0 ? roots : single()
+}
+
+/** The zeros of `f`, stepping out from `guess` on a log scale on both sides of 0, each with how far it is from `guess`. */
+function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x: number; distance: number }[] {
   const start = guess === 0 ? 1 : guess
   /** How far from the guess a point is, on a log scale; the other sign counts as far. */
   const distanceOf = (x: number): number =>
     Math.abs(Math.log(Math.abs(x / start) || 1e-300)) + (Math.sign(x) === Math.sign(start) ? 0 : 1000)
   const candidates: number[] = [start, -start]
   // Points spread out on a log scale, on both sides of zero, nearest first.
-  for (let power = -12; power <= 15; power += 0.25) {
+  for (let power = -12; power <= 15; power += step) {
     candidates.push(10 ** power * Math.sign(start), -(10 ** power) * Math.sign(start))
   }
   candidates.push(0)
   const sorted = [...new Set(candidates)].sort((a, b) => a - b)
-  let best: { x: number; distance: number } | null = null
+  const found: { x: number; distance: number }[] = []
   let previous: { x: number; y: number } | null = null
   for (const x of sorted) {
     const { y, scale } = f(x)
@@ -446,19 +484,16 @@ export function findRoot(f: (x: number) => Residual, guess: number): number {
     // Close enough for the size of the sides, so that small quantities such
     // as forces of 1e-13 N are not all taken for zero.
     if (Math.abs(y) <= TOLERANCE * scale) {
-      const distance = distanceOf(x)
-      if (!best || distance < best.distance) best = { x, distance }
+      found.push({ x, distance: distanceOf(x) })
     } else if (previous && Math.sign(previous.y) !== Math.sign(y)) {
       const root = bisect(f, previous.x, x, previous.y)
       const value = f(root).y
       // A sign change across a pole is not a solution.
       if (Number.isFinite(value) && Math.abs(value) < 1e-6 * Math.max(Math.abs(previous.y), Math.abs(y))) {
-        const distance = distanceOf(root)
-        if (!best || distance < best.distance) best = { x: root, distance }
+        found.push({ x: root, distance: distanceOf(root) })
       }
     }
     previous = { x, y }
   }
-  if (!best) throw new EvalError('no solution found')
-  return best.x
+  return found
 }

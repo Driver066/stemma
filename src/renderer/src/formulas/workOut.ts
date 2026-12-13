@@ -86,7 +86,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
       return state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false }
     })
   }
-  const exactWanted = result.kind === 'value' && result.exactWanted === true
+  const exactWanted = (result.kind === 'value' || result.kind === 'solved') && result.exactWanted === true
   // A function the note defines, as f(3) after `f(x) = x^2 + 1`, is put in by SymPy, on either side of an
   // equation: numbers would take f for a value, or solve for it.
   const statement = at ? splitMath(at.before.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1) : undefined
@@ -125,7 +125,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
   const answer = await window.stemma.formulas.symbolic(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.
-    const exact = answer.ok && answer.number && answer.closed && !answer.decimals && !sameMath(tidyLatex(answer.latex ?? ''), found.expression)
+    // Solutions, as 4 - 2\\sqrt{2} or 4 + 2\\sqrt{2}: exact when no decimal was written.
+    const solutions = answer.ok && plan.op === 'solve' && (answer.solutions?.length ?? 0) > 0 && !answer.decimals
+    const exact = solutions || (answer.ok && answer.number && answer.closed && !answer.decimals && !sameMath(tidyLatex(answer.latex ?? ''), found.expression))
     if (!exact) {
       withNumbers()
       return

@@ -179,3 +179,30 @@ describe('an orbit problem, as Edison wrote it', () => {
     expect(workedOut(orbit(['\\begin{aligned}', 'a &= m \\\\', '&= m =|', '\\end{aligned}']))).toBe(' 2\\,\\mathrm{kg}')
   })
 })
+
+describe('an equation with more than one solution', () => {
+  it('gives each, and asks for exact forms when the numbers are exact', () => {
+    const quadratic = '$$\n-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =|\n$$'
+    expect(workedOut(quadratic)).toBe(' 1.172 \\quad\\text{or}\\quad r = 6.828')
+    expect(exactWanted(quadratic)).toBe(true)
+    expect(workedOut(quadratic.replace('r =|', 'r \\approx|'))).toBe(' 1.172 \\quad\\text{or}\\quad r \\approx 6.828')
+    expect(exactWanted(quadratic.replace('r =|', 'r \\approx|'))).toBe(false)
+    expect(workedOut('$x^2 - 5x + 6 = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 3')
+    expect(exactWanted('$x^2 - 5x + 6 = 0 \\implies x =|$')).toBe(false)
+    // A pair ±a gives a, as a speed is.
+    expect(workedOut('$8 = \\frac{1}{2} v^2 \\implies v =|$')).toBe(' 4')
+    // Both, though one is before the throw: which is meant is for the writer to say.
+    expect(workedOut('$0 = 5 t - \\frac{1}{2} \\cdot 9.8 \\cdot t^2 + 1 \\implies t =|$')).toBe(' -0.1713 \\quad\\text{or}\\quad t = 1.192')
+  })
+})
+
+function exactWanted(doc: string): boolean {
+  const head = doc.indexOf('|')
+  const state = EditorState.create({
+    doc: doc.replace('|', ''),
+    selection: EditorSelection.cursor(head),
+    extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+  })
+  const result = evaluateAtCursor(state, 'section')?.result
+  return result !== undefined && 'exactWanted' in result && result.exactWanted === true
+}

@@ -1,4 +1,4 @@
-import { evaluate, EvalError, isVector, solveFor } from './evaluate'
+import { evaluate, EvalError, isVector, solveFor, solveForAll } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
@@ -472,7 +472,7 @@ export type MathResult =
   /** `exactWanted`: worked out from exact numbers, its value is no fraction, as π/4: an exact form may be found for it. */
   | { kind: 'value'; value: number; text: string; exactWanted?: boolean }
   /** An equation whose one symbol without a value was worked out, with the text to insert; `answer` is its value alone. */
-  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string }
+  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string; exactWanted?: boolean }
   /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
   | { kind: 'check'; equal: boolean; sides: string[]; units: 'agree' | 'disagree' | 'unknown' }
   | { kind: 'failure'; reason: 'unreadable'; near?: string; unknownUnit?: boolean }
@@ -678,6 +678,12 @@ function withSign(source: string, work: (text: string) => MathResult): MathResul
   return { ...positive, value: plus.value, text: positive.text.replace(/^(\s*(?:= |\\approx )?)/, `$1${symbol} `) }
 }
 
+/** Whether `x` is nearer 1 than `other`, as solveFor reckons it: positive before negative, then on a log scale. */
+function nearer(x: number, other: number): boolean {
+  const distance = (value: number): number => (value > 0 ? 0 : 1000) + Math.abs(Math.log(Math.abs(value) || 1e-300))
+  return distance(x) < distance(other)
+}
+
 function evaluateOne(
   source: string,
   known: Known | ReadonlyMap<string, number>,
@@ -745,7 +751,10 @@ function evaluateOne(
       const unknown = missing[0]
       // Units that cannot agree, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`, are said before solving.
       const unit = unitOfUnknown(sides, unknown, units)
-      const value = solveFor(sides, unknown, values)
+      // Every solution, as 4 - 2\\sqrt{2} and 4 + 2\\sqrt{2} of `-\\frac{9}{2} r^2 + 36 r - 36 = 0`.
+      const roots = solveForAll(sides, unknown, values)
+      // Of one, the one nearest 1, as before; of a pair ±a, as v of `8 = \\frac{1}{2} v^2`, a, as a speed is.
+      const value = roots.length > 1 ? roots.reduce((best, x) => (nearer(x, best) ? x : best)) : roots[0]
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
       const spread = propagate(
@@ -765,15 +774,21 @@ function evaluateOne(
         : alone >= 0
           ? significanceOf(sides[1 - alone], values, counted).figures
           : Math.min(...sides.map((side) => leastFigures(side, counted)))
-      const exact = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown])) ? exactLatex(value) : null
-      const result = exact ?? resultLatex(value, unit, { figures, uncertainty: spread, written })
+      const exactly = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown]))
+      const kept = roots.filter((x) => !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y)))
+      const each = kept.length > 1 ? kept : [value]
+      const exacts = each.map((x) => (exactly ? exactLatex(x) : null))
+      const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: each.length > 1 ? undefined : spread, written }))
+      const result = results.join(` \\quad\\text{or}\\quad ${symbolLatex(unknown)} ${options.decimal ? '\\approx' : '='} `)
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
       const text =
         first.kind === 'symbol' && first.name === unknown
           ? ` = ${result}`
           : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
-      return { kind: 'solved', unknown, value, text, answer: result }
+      // Exact numbers whose solutions are no fractions, as 4 ± 2\\sqrt{2}: an exact form may be found for them.
+      const exactWanted = exactly && exacts.some((found) => found === null)
+      return { kind: 'solved', unknown, value: each[0], text, answer: result, ...(exactWanted ? { exactWanted: true } : {}) }
     }
 
     const sideValues = sides.map((side) => evaluate(side, values))
