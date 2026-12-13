@@ -148,6 +148,8 @@ export type MenuCommand =
   | 'save'
   | 'save-all'
   | 'check-environment'
+  /** Forgets which exercises of the sandbox were done; asked first by the main process. */
+  | 'reset-exercises'
   | 'open-folder'
   | 'open-sandbox'
   | 'toggle-sidebar'
@@ -275,8 +277,8 @@ export interface StemmaApi {
     current(): Promise<WorkspaceInfo | null>
     /** Shows the folder picker. Resolves to null if the user cancels. */
     pick(): Promise<WorkspaceInfo | null>
-    /** Opens a new sandbox in the interface language. */
-    openSandbox(): Promise<WorkspaceInfo>
+    /** Opens a new sandbox in the interface language, on its guide or on its learning path. */
+    openSandbox(start?: 'guide' | 'learning-path'): Promise<WorkspaceInfo>
     /**
      * Leaves the sandbox, which is deleted, for the folder that was open
      * before it, or for none.
@@ -504,6 +506,8 @@ export interface StemmaApi {
   }
   /** Subscribes to application menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void
+  /** Subscribes to the shortcuts of `shared/shortcuts.ts` that chose a menu item by its key, for the exercises. */
+  onMenuShortcut(listener: (id: string) => void): () => void
   menu: {
     /** Tells the menu bar what is in front, so that it shows the menu for its language. */
     setContext(context: MenuContext): void
@@ -632,6 +636,7 @@ export const IPC = {
   settingsUpdate: 'settings:update',
   settingsChanged: 'settings:changed',
   menuCommand: 'menu:command',
+  menuShortcut: 'menu:shortcut',
   menuContext: 'menu:context',
   menuPopupLanguage: 'menu:popup-language',
   menuEntries: 'menu:entries',

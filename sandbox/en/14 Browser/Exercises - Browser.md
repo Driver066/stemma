@@ -1,0 +1,29 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". These need the internet. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd.
+
+## Browsing
+
+> [!exercise] A new browser tab %%did new-browser-tab%%
+> Press Cmd+T (File > New Browser Tab) for an empty web tab.
+
+> [!exercise] Open a page %%event browser-page%%
+> Type an address in the address bar and press Enter, or type words to search for and press Enter.
+
+> [!exercise] A link in a note %%event browser-page%%
+> Come back to this note and click [Euler's formula (Wikipedia)](https://en.wikipedia.org/wiki/Euler%27s_formula): it opens in the built-in browser.
+
+> [!exercise] Find in the page %%key browser-find%%
+> Click the page, press Cmd+F and find "complex". Press Esc to close the box.
+
+> [!exercise] Back and forward %%key browser-back%% %%key browser-forward%%
+> Click a link on the page, press Cmd+[ to go back, then Cmd+] to go forward.
+
+> [!exercise] Reload %%key browser-reload%%
+> Press Cmd+R to reload the page.
+
+## Settings
+
+> [!exercise] Another search engine %%setting browserSearchEngine = "bing"%%
+> Under Settings > Browser switch the search engine to Bing, then search for a word in the address bar. You may switch back afterwards: the exercise is remembered.
+
+> [!exercise] Ad blocking %%setting browserAdBlock = false%%
+> Under Settings > Browser turn off blocking ads and trackers, and see how the same page differs. Turn it back on afterwards: the exercise is remembered.

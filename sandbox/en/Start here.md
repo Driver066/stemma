@@ -5,9 +5,12 @@ This is a **temporary folder** of guides and samples for Stemma's features. Chan
 >
 > Settings are not part of the sandbox: it uses your own settings and snippets, and settings you change here stay changed. If you have changed the defaults, some things may look a little different from what the guides say.
 
+> [!tip] Start with the learning path
+> Open [[Learning path]]: it lists the Exercises of each feature in the order we suggest. Each exercise is checked by itself and turns green when you have done it, and the bottom right of the status bar says how many of the page in front are done.
+
 ## How to use it
 
-Each folder is named for the feature its files let you try. Open a folder, read its Guide, then follow the steps in it with the sample files. Click a file in the tree on the left to open it in the current tab, or Cmd/Ctrl-click it for a new tab; or press Cmd/Ctrl+P to find files by name.
+Each folder is named for the feature its files let you try. Open a folder, read its Guide first, then do its Exercises, or follow the steps in the Guide with the sample files. Click a file in the tree on the left to open it in the current tab, or Cmd/Ctrl-click it for a new tab; or press Cmd/Ctrl+P to find files by name.
 
 Outside the sandbox, Manual at the left of the status bar (or F1) explains every feature, and can be searched.
 
@@ -37,6 +40,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Scratchpad|21 Scratchpad]]: the plot, calculator, structure and code drafts in the right sidebar, and how to drag and hide sidebar tabs, kept after a restart, saved as documents, cleared with two clicks
 - [[Guide - Drawing|22 Drawing]]: free drawing with Excalidraw built in, drawings embedded in notes, Obsidian's drawings opened and saved, pictures in PDFs
 - [[Guide - Command palette and format bar|23 Command palette and format bar]]: find any command, settings page or manual section by name; choose and order the buttons of the format bar
+- [[Guide - Shortcuts|24 Shortcuts]]: press every shortcut once; the right keys turn the exercise green
 
 ## Shortcuts that work everywhere
 

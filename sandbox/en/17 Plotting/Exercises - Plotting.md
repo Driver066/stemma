@@ -1,0 +1,72 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". A ` ```plot ` code block has one thing to draw on each line, written as math is but without `$`. The picture shows once the cursor leaves the block; double-click it to get back to the lines. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+## Plotting functions
+
+> [!exercise] A first plot %%re /^```plot\n[^`]*y = [^`]*\n```/m%%
+> Write a plot code block below, with one line `y = \sin x`. Move the cursor out of it to see the picture.
+> > [!tip]- Hint
+> > ````
+> > ```plot
+> > y = \sin x
+> > ```
+> > ````
+
+> [!exercise] A range %%re /x \\in \[0, ?2\\pi\]/%%
+> Add a line `x \in [0, 2\pi]` to the block below: only that part of the x axis is drawn, with ticks at multiples of π.
+
+```plot
+y = \cos x
+```
+
+> [!exercise] Two lines and where they meet %%re /^```plot\n(?=[^`]*y = x\^2)(?=[^`]*y = x \+ 2)/m%%
+> Write a block below with two lines, `y = x^2` and `y = x + 2`. Point near where they cross: the label says Intersection, with the coordinates.
+
+> [!exercise] A point into the block %%re /^[A-Z] = \(0, ?-2\)/m%%
+> Click the lowest point of the parabola in the picture below, then the **+** on its label: a line with the point is added to the block.
+
+```plot
+y = x^2 - 2
+```
+
+## Parameters and sliders
+
+> [!exercise] Drag a slider %%re /^a = (?!1\s*$)-?[\d.]+\s*$/m%%
+> The picture below has a slider for a. Drag it: when you let go, the new value is written into the block.
+
+```plot
+y = a \sin x
+a = 1
+```
+
+> [!exercise] A slider for a missing symbol %%re /^k = 1/m%%
+> $k$ has no value in the block below, so red text and an "Add a slider for k" button show under the picture. Click it.
+
+```plot
+y = \sin(k x)
+```
+
+## Regions, phase planes and styles
+
+> [!exercise] A solid edge %%re /x\^2 \+ y\^2 \\le 4/%%
+> Change `<` below to `\le`: the edge turns from dashed to solid.
+
+```plot
+x^2 + y^2 < 4
+```
+
+> [!exercise] A phase plane %%re /\\ddot\{?\\theta\}? = -\\sin ?\\theta/%%
+> Write a block below with one line `\ddot\theta = -\sin\theta`: the pendulum's phase plane is drawn.
+
+> [!exercise] Another line style %%re /\\text\{dashed\}/%%
+> Add `, \quad \text{dashed}` after the line in the block below.
+
+```plot
+y = e^{-x}
+```
+
+## Plotting from math
+
+> [!exercise] Plot from math %%did plot-math%%
+> Put the cursor in the math below and press Opt+Cmd+P (Markdown > Math > Plot Math): a plot block for it appears under it, with a slider for $\omega$, which has no value.
+
+$x(t) = \cos(\omega t)$

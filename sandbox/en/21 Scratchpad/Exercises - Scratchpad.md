@@ -1,0 +1,48 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". The drafts are the tabs right of the thin line in the right sidebar. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+## Opening and switching
+
+> [!exercise] Open the right sidebar %%did toggle-drafts%%
+> Press Cmd+Opt+\ (Windows and Linux: Ctrl+Alt+\): the right sidebar comes out; press it again to close it.
+
+> [!exercise] Switch drafts with keys %%key draft-tab%%
+> Press Ctrl+Opt+1 to 6 (Windows and Linux: Ctrl+Alt+Shift+1 to 6) to switch between the draft tabs. Pressing the key of the tab in front closes the sidebar.
+
+## The plot draft
+
+> [!exercise] Plot in a draft %%event panel:draft-plot%%
+> Switch to the Plot Draft, type `y = a\sin x`, and `a = 1` on the next line: the picture shows below, with a slider for a.
+
+> [!exercise] A plot into the note %%re /^```plot\n[^`]*\\sin x/m%%
+> Put the cursor on the empty line below and press Insert into note in the plot draft: the picture goes in as a plot code block.
+
+## The code draft
+
+> [!exercise] Run code in a draft %%event panel:draft-code%%
+> Switch to the Code Draft, type `x = 6 * 7` in its notebook and press Shift+Enter; then type `x` in the next cell and press Shift+Enter to see `42`.
+
+## The structure draft
+
+> [!exercise] Draw a structure %%event panel:draft-chemistry%%
+> Switch to the Structure Draft and draw a benzene ring (or any structure).
+
+> [!exercise] A structure into the note %%re /^```smiles\n/m%%
+> Put the cursor on the empty line below and press Insert into note in the scratchpad: the structure goes in as a smiles code block.
+
+## The Markdown draft
+
+> [!exercise] Copy to the Markdown draft %%did copy-to-draft%%
+> Select the paragraph below that starts with "Problem", right-click and choose Copy to Markdown Draft: the scratchpad opens with the problem at the end of the Markdown draft.
+
+Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slope of height $h = 5\,\mathrm{m}$. Take $g = 9.8\,\mathrm{m/s^2}$. Find its speed at the bottom.
+
+> [!exercise] Rough work in the draft, back into the note %%re /v = \\sqrt\{2 ?g ?h\} = ?[\d.]+/%%
+> On a new line of the draft type `$v = \sqrt{2gh} =$`, put the cursor before the last `$` and press Cmd+Shift+E: the result is written in the draft. Select that line and press Insert selection into note: it goes onto the empty line below (put the note's cursor there first).
+
+## Arranging the sidebar tabs
+
+> [!exercise] Hide a tab %%setting-has panelLayout "hidden":["functions"%%
+> Right-click the Functions tab of the right sidebar > Hide This Tab. Then press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7): it comes back, in front, and the exercise is remembered.
+
+> [!exercise] Restore the default layout %%did settings%%
+> Press Cmd+, for Settings > Appearance > Sidebar tabs: choose the side of each tab and whether it shows; Restore Default Layout puts everything back.

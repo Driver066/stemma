@@ -112,4 +112,4 @@ Fixing:
 
 Under Settings > Math, Checking has a switch for steps and one for units, and Values to use, which the checks share with working out math and symbolic math.
 
-English spelling and grammar has its own group under Settings > Editor: Check spelling, Check grammar and Check comments in code each turn off by themselves; Spelling chooses American, British or another English (American by default, as color rather than colour); My dictionary holds your words, one per line, and can be edited there; and the kinds of grammar suggestion turned off with Turn off this kind are listed under Suggestions turned off, each with Turn back on.
+English spelling and grammar has its own page, Settings > Spelling and grammar: Check spelling, Check grammar and Check comments in code each turn off by themselves; Spelling chooses American, British or another English (American by default, as color rather than colour); My dictionary holds your words, one per line, and can be edited there; and the kinds of grammar suggestion turned off with Turn off this kind are listed under Suggestions turned off, each with Turn back on.

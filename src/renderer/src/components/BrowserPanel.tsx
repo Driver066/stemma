@@ -1,3 +1,4 @@
+import { recordEvent, recordKey } from '../exercises/facts'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,6 +16,21 @@ import { browserSteps } from '../navigation/navigate'
  * reload, the ad blocker's count, the extensions' buttons, and the page in
  * a `<webview>`, which keeps the page in a process of its own.
  */
+
+
+/** The browser's keys, by the shortcut of `shared/shortcuts.ts` they are, for the exercises. */
+const KEY_SHORTCUTS: Partial<Record<BrowserKey, string>> = {
+  location: 'browser-address',
+  reload: 'browser-reload',
+  find: 'browser-find',
+  back: 'browser-back',
+  forward: 'browser-forward'
+}
+
+function countKey(key: BrowserKey): void {
+  const id = KEY_SHORTCUTS[key]
+  if (id) recordKey(id)
+}
 
 export interface BrowserParams {
   url: string
@@ -137,6 +153,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     const onNavigate = (event: Event): void => {
       const { url: next, isMainFrame } = event as Event & { url: string; isMainFrame?: boolean }
       if (isMainFrame === false) return
+      if (/^https?:/.test(next)) recordEvent('browser-page')
       setUrl(next)
       api.updateParameters({ url: next })
     }
@@ -298,7 +315,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   useEffect(() => {
     if (contentsId === null) return
     return window.stemma.browser.onKey((id, key) => {
-      if (id === contentsId) runKey(key)
+      if (id !== contentsId) return
+      countKey(key)
+      runKey(key)
     })
   }, [contentsId, runKey])
 
@@ -319,6 +338,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     const key = keys[event.key.toLowerCase()]
     if (!key) return
     event.preventDefault()
+    countKey(key)
     runKey(key)
   }
 

@@ -1,0 +1,66 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Look at the marks in Live Preview: a bar left of display math, a wavy line under inline math; in the source, point at one to see why. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+
+## Checking step by step
+
+> [!exercise] Fix a step %%re /b\^2 \+ 2 ?b ?c \+ c\^2/%%
+> The last step below is marked: point at it to see for which numbers the two sides differ. Fix it.
+
+$$
+a = (b + c)^2 = b^2 + c^2
+$$
+
+> [!exercise] Ignore one %%re /%{2}nocheck%{2}/%%
+> The momentum below is wrong, but say you want to keep it for now: in the source, point at the wavy line and click Ignore. A mark not to check it again goes after the math.
+
+The momentum is $p = mv = 2mv$.
+
+> [!exercise] True only for positive numbers %%re /x > 0/%%
+> The step $\sqrt{x^2} = x$ is orange: it holds only when $x$ is positive. Point at it and click Assume positive: $x > 0$ is added to the Given below (or write it yourself).
+
+> [!given]
+> $x \in \mathbb{R}$
+
+$$
+y = \sqrt{x^2} = x
+$$
+
+> [!exercise] Make it a definition %%re /k := 2/%%
+> `:=` makes a definition, which is not checked and shows as ≔. Change `k = 2` below to `k := 2`.
+
+$k = 2$
+
+## Checking units
+
+> [!exercise] Units that differ %%re /m v\^2 \+ m ?g ?h/%%
+> The Given has the units, and $E$ below is marked, as J and N cannot be added. Put in the missing $h$.
+
+> [!given]
+> $[m] = \mathrm{kg}$, $[v] = \mathrm{m/s}$, $[g] = \mathrm{m/s^2}$, $[h] = \mathrm{m}$
+
+$$
+E = \frac12 m v^2 + mg
+$$
+
+> [!exercise] Units of your own %%re /\[F\] = /%% %%re /F = m ?a/%%
+> Write `$[F] = \mathrm{N}$` and `$[a] = \mathrm{m/s^2}$` below, then `$F = m a$`: with the $[m]$ of the last exercise the units agree, and nothing is marked. Change $[F]$ to `\mathrm{J}` to see what happens, then change it back.
+
+## The problems panel
+
+> [!exercise] Open the problems panel %%event panel:problems%%
+> Press Ctrl+Cmd+9 (Windows and Linux: Ctrl+Shift+9) for the Problems tab of the right sidebar: everything marked in this note is listed; click one to go there. Tick Hints to see the gray hints too.
+
+> [!exercise] Every open file %%opened Problems panel sample.md%%
+> Open [[Problems panel sample]] and choose Open files at the top of the problems panel: the problems of both notes are listed, by file.
+
+## English spelling and grammar
+
+> [!exercise] Fix a spelling %%has This experiment%%
+> "experment" below has a red wavy line: point at it and click the suggested "experiment".
+
+This experment shows how the pendulum swings.
+
+> [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
+> In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. Settings > Editor > English spelling and grammar > My dictionary lists it; delete the line there to take it out again.
+
+> [!exercise] Spelling in code comments %%opened spelling_sample.py%%
+> Open [[spelling_sample.py]]: "windw" and "lastt" in its comments are marked, but "averge", used as a name in the code, is not.

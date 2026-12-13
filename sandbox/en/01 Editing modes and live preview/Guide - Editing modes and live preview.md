@@ -32,7 +32,7 @@ Edit > Add Spaces Between Chinese and English puts spaces between Chinese and La
 > 1. Open [[Markdown practice]] and scroll to the section Spaces between Chinese and English at the end.
 > 2. Use Edit > Add Spaces Between Chinese and English: 用Python算了3次 becomes 用 Python 算了 3 次, while `print(1)` and $x$ stay as they are. Press Cmd/Ctrl+Z to take it back.
 > 3. Select one line only, right-click it and choose Add Spaces Between Chinese and English: only that line changes.
-> 4. To have it done each time you press Cmd/Ctrl+S, turn on Space Chinese and English when pressing Save in Settings > Editor.
+> 4. To have it done each time you press Cmd/Ctrl+S, turn on Space Chinese and English when pressing Save in Settings > General > Saving.
 
 ## The Markdown menu
 

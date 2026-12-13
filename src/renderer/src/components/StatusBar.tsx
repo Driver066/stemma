@@ -8,7 +8,7 @@ import { countedText, countWords } from '../../../shared/wordCount'
 import type { Count } from '../../../shared/wordCount'
 import { fileKind } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
-import type { DocumentStatus } from '../editor/registry'
+import type { DocumentStatus, RevealTarget } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
 import { useSettings } from '../settings'
 import { menuLanguageOf, openPrompt } from '../languageCommands'
@@ -21,6 +21,45 @@ import { useProblemsAt } from '../problems/store'
 import { parsePlace, useStatusDetail } from '../statusDetails'
 import type { ImageDetail, NotebookDetail, PdfDetail } from '../statusDetails'
 import { viewerFor } from './FileViewers'
+import { exerciseStates } from '../editor/exercises'
+import { factChanges } from '../exercises/facts'
+
+/** How many exercises the note at `path` has and has done, and the line of the next one to do; null without any. */
+function useExercises(path: string | null): { done: number; total: number; next: number | null } | null {
+  const [found, setFound] = useState<{ done: number; total: number; next: number | null } | null>(null)
+  useEffect(() => {
+    setFound(null)
+    if (path === null || fileKind(path) !== 'markdown') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): void => {
+      const text = documentText(path)
+      if (text === null) return
+      const states = exerciseStates(text, path)
+      if (states.length === 0) {
+        setFound(null)
+        return
+      }
+      const next = states.find(({ state }) => state !== 'done')
+      setFound({
+        done: states.filter(({ state }) => state === 'done').length,
+        total: states.length,
+        next: next ? text.slice(0, next.exercise.lineFrom).split('\n').length : null
+      })
+    }
+    const later = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(read, 200)
+    }
+    read()
+    const stops = [subscribeStatus(later), factChanges.subscribe(later)]
+    return () => {
+      clearTimeout(timer)
+      stops.forEach((stop) => stop())
+    }
+  }, [path])
+  return found
+}
+
 
 /**
  * The strip at the bottom of the window. It opens the manual, and says, for
@@ -76,6 +115,8 @@ interface StatusBarProps {
   onOpenManual(): void
   /** Shows the problems panel. */
   onOpenProblems(): void
+  /** Shows a place in a file, such as the next exercise to do. */
+  onOpenAt(path: string, target: RevealTarget): void
 }
 
 /** The errors and warnings the checks found in the file in front, if any; a click shows them. */
@@ -270,7 +311,7 @@ function ImageItems({ detail }: { detail: ImageDetail }) {
   )
 }
 
-export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBarProps) {
+export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
   const detail = useStatusDetail(activePath)
@@ -278,6 +319,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
+  const exercises = useExercises(activePath)
   const tex = useTexDirectives(activePath)
   const viewer = activePath === null ? null : viewerFor(activePath)
   const isNotebook = viewer === 'notebook'
@@ -334,6 +376,18 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
                     </span>
                   )}
                   <ProblemCount path={activePath} onOpen={onOpenProblems} />
+                  {exercises && (
+                    <button
+                      type="button"
+                      className="status-language status-exercises"
+                      data-done={exercises.done === exercises.total}
+                      title={exercises.next === null ? t('exercise.allDone', { total: String(exercises.total) }) : t('exercise.statusHint')}
+                      onClick={() => exercises.next !== null && onOpenAt(activePath, { line: exercises.next })}
+                    >
+                      {exercises.done === exercises.total ? '✓ ' : ''}
+                      {t('exercise.status', { done: String(exercises.done), total: String(exercises.total) })}
+                    </button>
+                  )}
                   {sigfigs && (
                     <button
                       type="button"

@@ -13,6 +13,7 @@ import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
 import type { PdfReveal } from '../latex/sync'
 import { invertsPdfs, subscribeTheme } from '../theme'
+import { recordEvent } from '../exercises/facts'
 import { bookmarkTree } from '../../../shared/bookmarks'
 import { pdfOutline } from '../../../shared/outline'
 import type { OutlineItem, PdfBookmark } from '../../../shared/outline'
@@ -529,6 +530,7 @@ export function PdfPanel(props: ViewerProps) {
             throw cause
           }
         })
+        if (failure === null) recordEvent('pdf-bookmarks')
         if (failure === null && !disposed()) setReloads((value) => value + 1)
         else setRewriting(false)
         return failure
@@ -604,6 +606,7 @@ export function PdfPanel(props: ViewerProps) {
             mtime = result.mtimeMs
             savedHash = hash
             ownWrites.current.add(result.mtimeMs)
+            recordEvent('pdf-marks')
           } else {
             notices.publish(t('viewer.marksNotSaved', { file: baseName(target) }))
           }
@@ -749,6 +752,7 @@ export function PdfPanel(props: ViewerProps) {
 
   const find = (type: '' | 'again', findPrevious = false, text = query): void => {
     if (text === '') setFound(null)
+    else recordEvent('pdf-find')
     busRef.current?.dispatch('find', {
       source: null,
       type,
@@ -962,7 +966,10 @@ export function PdfPanel(props: ViewerProps) {
           aria-pressed={inverted}
           aria-label={t('viewer.invert')}
           title={t('viewer.invert.hint')}
-          onClick={() => setInvertChoice(!inverted)}
+          onClick={() => {
+            if (!inverted) recordEvent('pdf-invert')
+            setInvertChoice(!inverted)
+          }}
         >
           <InvertIcon />
         </button>
