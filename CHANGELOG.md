@@ -26,6 +26,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 - **Selections under nested callouts:** when a callout inside another callout was the first line drawn, a selection over several lines was drawn a nesting step to the right of the text on its middle and last lines. It now follows the text. The heading path at the top lines up the same way.
 - **Plot buttons:** the **Mathematica** and **Edit** buttons of a plot block sat 6 px above its reset button since 0.11.0; they are on one line again.
+- **Notes keep their scroll position:** going back to a tab (for example after ⌘-clicking a link that opened a new tab) showed the note from the top. It now shows where you left it, unless you jumped to another place in it meanwhile.
 
 ## 0.11.0: Focus mode, tables edited in their cells, self-checking exercises, numbered equations, and the GPL
 
