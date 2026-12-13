@@ -79,7 +79,6 @@ export async function lintTexts(texts: readonly string[], config: HarperConfig):
       // The settings changed meanwhile: these are the old setup's findings, and the caller checks again.
       if (configured !== setup) return texts.map(() => [])
       missing.forEach((text, index) => found.set(text, lints[index] ?? []))
-      while (found.size > KEPT) found.delete(found.keys().next().value as string)
     }
   } catch (error) {
     if (configured === setup) configured = null
@@ -89,5 +88,14 @@ export async function lintTexts(texts: readonly string[], config: HarperConfig):
     }
     return texts.map(() => [])
   }
-  return texts.map((text) => found.get(text) ?? [])
+  const result = texts.map((text) => found.get(text) ?? [])
+  // Keep the texts just asked for, oldest others go first: the limit only affects later reuse.
+  for (const text of texts) {
+    const lints = found.get(text)
+    if (lints === undefined) continue
+    found.delete(text)
+    found.set(text, lints)
+  }
+  while (found.size > KEPT) found.delete(found.keys().next().value as string)
+  return result
 }
