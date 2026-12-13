@@ -1811,5 +1811,23 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'exercises', { x: 0, y: 0, width: WIDTH, height: 480 })
     })
+
+    test('timer', async () => {
+      await start(locale)
+      await openFile(sample.physics, sample.homeworkFile)
+      await cursorAtEnd(homework)
+      await command('show-timer')
+      const panel = page.locator('.timer-panel')
+      await expect(panel).toBeVisible()
+      // A stopwatch going in the status bar, and a pomodoro under way in the panel.
+      await panel.getByRole('tab', { name: t('timer.stopwatch') }).click()
+      await panel.getByRole('button', { name: t('timer.start') }).click()
+      await panel.getByRole('tab', { name: t('timer.pomodoro') }).click()
+      await panel.getByRole('button', { name: t('timer.start') }).click()
+      await expect(page.locator('.status-bar .status-timer[data-kind="pomodoro"]')).toBeVisible()
+      await page.waitForTimeout(3200)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'timer')
+    })
   })
 }

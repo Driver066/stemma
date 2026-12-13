@@ -99,7 +99,7 @@ Python, C and C++ run beside your notes with one key, Jupyter notebooks open as 
 
 ### For every note
 
-Whatever you study, notes get tables edited right in their cells, blocks you drag to move, focus mode and typewriter scrolling, a command palette that understands pinyin initials, search and replace across files, link previews, one panel for everything the checks find, a scratchpad, Excalidraw drawings, PDFs to read, mark and export, and a browser in a tab. Your Obsidian vault opens as it is.
+Whatever you study, notes get tables edited right in their cells, blocks you drag to move, focus mode and typewriter scrolling, a stopwatch, countdown and pomodoro timer, a command palette that understands pinyin initials, search and replace across files, link previews, one panel for everything the checks find, a scratchpad, Excalidraw drawings, PDFs to read, mark and export, and a browser in a tab. Your Obsidian vault opens as it is.
 
 **[Writing and the workspace →](docs/en/writing.md)**
 

@@ -6,6 +6,7 @@ What every note gets, whatever you study: an editor that reads like the finished
 
 - [Writing](#writing)
 - [Focus](#focus)
+- [Timing your work](#timing-your-work)
 - [Finding your way](#finding-your-way)
 - [At home in your Obsidian vault](#at-home-in-your-obsidian-vault)
 - [Checks in one place](#checks-in-one-place)
@@ -37,6 +38,18 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 - **Focus mode** (⌥⌘F, or Ctrl+Alt+F) leaves the part you are writing as it is and dims the rest: the line, the block (a paragraph, formula, list item, or in code the function you are in), or the whole section under the heading.
 - **Typewriter scrolling** keeps the line you are typing in the middle of the editor.
 - A **heading path** at the top of the editor shows which section you are in once you scroll, with math typeset, and takes you back up with a click.
+
+## Timing your work
+
+![A pomodoro under way in the Timer tab of the right sidebar, with a stopwatch and the pomodoro both showing in the status bar](../images/en/timer.png)
+
+The **Timer** tab of the right sidebar (View > Timer) has three timers that can run at once:
+
+- A **stopwatch** with laps, newest first, the fastest green and the slowest red: handy for how long each problem took.
+- A **countdown** from a preset (1 minute to 90 minutes) or a length you type, as `25`, `1:30` or `1h 20m`, with +1 for one more minute.
+- A **pomodoro** timer: 25 minutes of focus, 5-minute breaks and a 15-minute break after every fourth, all adjustable, with the focus sessions you finished today counted.
+- Stemma keeps the time, not the window: timers go on when you switch tabs, hide the sidebar or close the window, and the stopwatch even through a restart. The **status bar** shows each one that runs; click it to come back.
+- A soft **chime** and a system **notification** tell you when time is up, each of which you can turn off.
 
 ## Finding your way
 
