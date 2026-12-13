@@ -376,7 +376,10 @@ test('draws a selection over several lines along the text, even below a nested c
       .evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect()).filter((rect) => rect.width > 0).map((rect) => rect.left)
       )
-  // The first line's piece, the second line's, and the last line's: all start where the text does.
-  await expect.poll(async () => (await pieces()).length).toBe(3)
-  for (const left of await pieces()) expect(Math.abs(left - textLeft)).toBeLessThan(1)
+  // The first line's piece, the second line's, and the last line's: all start
+  // where the text does. The layer is drawn a frame after the key, so wait for
+  // it: until then it can still show the selection from the end of "first".
+  const offsets = async () =>
+    (await pieces()).map((left) => (Math.abs(left - textLeft) < 1 ? 0 : Math.round(left - textLeft)))
+  await expect.poll(offsets).toEqual([0, 0, 0])
 })
