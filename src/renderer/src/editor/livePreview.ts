@@ -412,7 +412,9 @@ const blocks = StateField.define<DecorationSet>({
   update(value, transaction) {
     return transaction.docChanged ||
       transaction.selection ||
-      syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+      syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+      // Tables show the note's equation numbers, which a setting can change.
+      transaction.startState.field(equationField, false) !== transaction.state.field(equationField, false)
       ? buildBlocks(transaction.state)
       : value
   },

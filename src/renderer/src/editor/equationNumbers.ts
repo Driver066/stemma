@@ -6,7 +6,7 @@ import type { Diagnostic } from '@codemirror/lint'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { isTexReference, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
+import { isTexReference, labelsIn, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
 import type { EquationPlan } from '../../../shared/equations'
 import { t } from '../i18n'
 import katex from '../katex'
@@ -68,10 +68,7 @@ function numbersOf(state: EditorState): Numbers {
   const plan = planEquations(formulas)
   const places = new Map<string, number>()
   formulas.forEach((tex, at) => {
-    for (const match of tex.matchAll(/\\label\s*\{([^{}]*)\}/g)) {
-      const name = match[1].trim()
-      if (name && !places.has(name)) places.set(name, froms[at])
-    }
+    for (const name of labelsIn(tex)) if (!places.has(name)) places.set(name, froms[at])
   })
   return { plan, index, places }
 }
@@ -226,6 +223,8 @@ function checkEquations(state: EditorState): Diagnostic[] {
     const name = match[1].trim()
     const from = match.index ?? 0
     if (name === '' || !checked(from)) continue
+    // Not one in a TeX comment.
+    if (/(^|[^\\])%/.test(text.slice(text.lastIndexOf('\n', from - 1) + 1, from))) continue
     // Only labels in display math count; one there twice is marked the second time.
     const at = numbers.places.get(name)
     if (at === undefined) continue

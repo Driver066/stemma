@@ -95,6 +95,13 @@ describe('equation numbers', () => {
     expect(typesets(plan.display[0])).toBe(true)
   })
 
+  it('takes no label from a comment', () => {
+    expect(labelsIn('x % \\label{energy}\n+ y \\label{real}')).toEqual(['real'])
+    const plan = planEquations(['x % \\label{energy}', 'y \\label{energy}'], 'latex')
+    expect(plan.labels.get('energy')).toBe('1')
+    expect(repeatedLabels(['x % \\label{energy}', 'y \\label{energy}'])).toEqual([])
+  })
+
   it('sees the environment past comments before and after it', () => {
     const plan = planEquations(['% energy\n\\begin{align}\na &= b \\label{a}\\\\\nc &= d \\label{b}\n\\end{align}\n% done', 'x \\label{x}'], 'latex')
     expect([...plan.labels]).toEqual([['a', '1'], ['b', '2'], ['x', '3']])

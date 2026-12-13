@@ -71,9 +71,12 @@ test('numbers every formula, or none, as the setting says', async () => {
   await page.evaluate(() => window.stemma.settings.update({ equationNumbers: 'all' }))
   await expect(tags()).toHaveText(['(1)', '(2)', /^\(3\)\s*\(4\)\W*$/])
   await expect(panel().locator('.cm-equation-ref')).toHaveText(['(1)', '4', '(??)'])
+  // Tables follow the setting too.
+  await expect(panel().locator('.cm-table-preview .katex-tag')).toHaveText('(5)')
 
   await page.evaluate(() => window.stemma.settings.update({ equationNumbers: 'off' }))
   await expect(tags()).toHaveCount(0)
+  await expect(panel().locator('.cm-table-preview .katex-tag')).toHaveCount(0)
   // KaTeX's own numbers for align are kept away too.
   await expect(panel().locator('.eqn-num')).toHaveCount(0)
 })

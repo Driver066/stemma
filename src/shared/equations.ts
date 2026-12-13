@@ -75,9 +75,14 @@ function tagIn(code: string): string | null {
 /** A `\eqref{name}` or `\ref{name}`: which of the two (group 1) and the name (group 2). */
 export const REFERENCE = /\\(eqref|ref)\s*\{([^{}\n]*)\}/g
 
-/** The labels written in `tex`, in order. */
+/** `tex` without its comments, from an unescaped `%` to the end of its line. */
+export function withoutComments(tex: string): string {
+  return tex.replace(/(^|[^\\])%[^\n]*/g, '$1')
+}
+
+/** The labels written in `tex` (not in its comments), in order. */
 export function labelsIn(tex: string): string[] {
-  return [...tex.matchAll(LABEL)].map((match) => match[1].trim()).filter((name) => name !== '')
+  return [...withoutComments(tex).matchAll(LABEL)].map((match) => match[1].trim()).filter((name) => name !== '')
 }
 
 interface Row {
@@ -155,7 +160,7 @@ function layout(tex: string): Layout {
 /** What a row says about its number. */
 function rowFacts(text: string): { labels: string[]; noNumber: boolean; tag: string | null } {
   // A comment may hold anything; it says nothing.
-  const code = text.replace(/(^|[^\\])%[^\n]*/g, '$1')
+  const code = withoutComments(text)
   const tag = tagIn(code)
   return { labels: labelsIn(code), noNumber: NO_NUMBER.test(code), tag: tag === null ? null : tag.trim() }
 }
@@ -193,7 +198,7 @@ export function planEquations(formulas: readonly string[], choice: EquationNumbe
         const text = tex.slice(row.from, row.to)
         const facts = rowFacts(text)
         // An empty row after a last `\\` gets no number.
-        const empty = index === parts.length - 1 && index > 0 && text.replace(/(^|[^\\])%[^\n]*/g, '$1').trim() === ''
+        const empty = index === parts.length - 1 && index > 0 && withoutComments(text).trim() === ''
         let mark = ''
         if (facts.tag !== null) label(facts.labels, facts.tag)
         else if (facts.noNumber) mark = ''
