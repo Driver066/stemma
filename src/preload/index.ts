@@ -293,7 +293,7 @@ const api: StemmaApi = {
     get: () => ipcRenderer.invoke(IPC.timerGet),
     act: (action) => ipcRenderer.invoke(IPC.timerAct, action),
     onChange: (listener) => listen<[TimerState]>(IPC.timerChanged, listener),
-    onAlarm: (listener) => listen<[TimerAlarm]>(IPC.timerAlarm, listener)
+    onAlarm: (listener) => listen<[TimerAlarm, TimerState]>(IPC.timerAlarm, listener)
   },
   pdf: {
     exportNote: (file, options) => ipcRenderer.invoke(IPC.pdfExport, file, options),

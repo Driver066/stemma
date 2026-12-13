@@ -21,8 +21,8 @@ function set(next: TimerState, first = false): void {
   for (const listener of [...listeners]) listener()
 }
 
-/** Starts listening to the main process, once. */
-function begin(): void {
+/** Starts listening to the main process, once; also before anything shows the timers. */
+export function begin(): void {
   if (started) return
   started = true
   const api = (window as { stemma?: typeof window.stemma }).stemma?.timer
@@ -43,6 +43,12 @@ function subscribe(listener: () => void): () => void {
 
 export function getTimerState(): TimerState {
   return state
+}
+
+/** Takes the timers as the main process sent them with an alarm, which are the newest. */
+export function takeTimerState(next: TimerState): void {
+  begin()
+  set(next)
 }
 
 /** The timers, drawn again when they change. */

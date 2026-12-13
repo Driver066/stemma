@@ -232,6 +232,8 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
   const editing = useRef(false)
   /** Enter or Escape has dealt with the field already when it loses the focus. */
   const handled = useRef(false)
+  /** Something was typed since the field took the focus: only then does leaving it set the length, which resets the countdown. */
+  const edited = useRef(false)
   // The field follows the length when it changes elsewhere, unless it is being typed in.
   useEffect(() => {
     if (!editing.current) setText(formatDuration(countdown.duration))
@@ -282,14 +284,16 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
           disabled={running}
           onFocus={() => {
             editing.current = true
+            edited.current = false
           }}
           onChange={(event) => {
             setText(event.target.value)
             setInvalid(false)
+            edited.current = true
           }}
           onBlur={() => {
             editing.current = false
-            if (handled.current) {
+            if (handled.current || !edited.current) {
               handled.current = false
               return
             }
@@ -299,7 +303,8 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              if (apply()) {
+              // Unchanged, it starts or resumes the countdown as it is.
+              if (!edited.current || apply()) {
                 timerAct({ type: 'start', timer: 'countdown' })
                 recordEvent('timer:countdown')
                 handled.current = true

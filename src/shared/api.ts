@@ -568,8 +568,8 @@ export interface StemmaApi {
     act(action: TimerAction): Promise<TimerState>
     /** Calls `listener` whenever the timers change, in any window or as one ends. */
     onChange(listener: (state: TimerState) => void): () => void
-    /** Calls `listener` when a timer ends, in the window in front only: it plays the chime. */
-    onAlarm(listener: (alarm: TimerAlarm) => void): () => void
+    /** Calls `listener` when a timer ends, with the timers after it, in the window in front only: it plays the chime. */
+    onAlarm(listener: (alarm: TimerAlarm, state: TimerState) => void): () => void
   }
   pdf: {
     /**

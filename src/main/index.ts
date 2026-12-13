@@ -485,6 +485,25 @@ function supersede(): (sender: Electron.WebContents) => () => boolean {
 // IPC
 // ---------------------------------------------------------------------------
 
+/**
+ * Opens a window when none is left, as when the Dock icon is clicked: on
+ * the folder of the window closed last, or else the one opened last. A
+ * command, if given, goes to its page once it has loaded.
+ */
+async function reopenWindow(command?: MenuCommand): Promise<void> {
+  if (windows.size > 0) return
+  const state = await stateStore().load()
+  const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
+  let folder: string | null = null
+  for (const candidate of candidates) {
+    if (!isSandbox(candidate) && (await isDirectory(candidate))) {
+      folder = candidate
+      break
+    }
+  }
+  if (windows.size === 0) createWindow(folder, command ? { command } : {})
+}
+
 let timers: TimerService | null = null
 const shownNotifications = new Set<Notification>()
 
@@ -504,7 +523,8 @@ function timerService(): TimerService {
  */
 function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
   const front = frontWindow()
-  if (front) sendTo(front, IPC.timerAlarm, alarm)
+  // With the state, so that a page that has not read the timers yet goes by their preferences.
+  if (front) sendTo(front, IPC.timerAlarm, alarm, state)
   if (!state.prefs.notify || BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
   const { title, body } = alarmText(alarm, state.prefs, t)
   // The page plays the chime; without a window to play it, the system's sound stands in.
@@ -515,7 +535,11 @@ function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
   notification.on('click', () => {
     shownNotifications.delete(notification)
     const target = frontWindow()
-    if (!target) return
+    // On a Mac the timers go on with every window closed: the click opens one.
+    if (!target) {
+      void reopenWindow('show-timer')
+      return
+    }
     focusWindow(target)
     sendMenuCommand('show-timer', target)
   })
@@ -2238,20 +2262,7 @@ void app.whenReady().then(async () => {
   if (folders.length === 0) createWindow(null)
   for (const folder of folders) createWindow(folder)
 
-  app.on('activate', async () => {
-    if (windows.size > 0) return
-    // As when the app starts: the folder of the window closed last, or else the one opened last.
-    const state = await stateStore().load()
-    const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
-    let folder: string | null = null
-    for (const candidate of candidates) {
-      if (!isSandbox(candidate) && (await isDirectory(candidate))) {
-        folder = candidate
-        break
-      }
-    }
-    if (windows.size === 0) createWindow(folder)
-  })
+  app.on('activate', () => void reopenWindow())
 })
 
 // Starting the app again, as from the Start menu, opens a new window of the running one.

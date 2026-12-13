@@ -86,7 +86,7 @@ import { goBack, goForward, navigate, navigateInTurn } from './navigation/naviga
 import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
 import { playChime } from './timer/chime'
-import { getTimerState } from './timer/store'
+import { begin as watchTimers, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
 import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
@@ -348,10 +348,12 @@ export function App() {
   }, [])
 
   // A timer ended: this window is in front, so it chimes and says so.
+  useEffect(() => watchTimers(), [])
   useEffect(
     () =>
-      window.stemma.timer.onAlarm((alarm) => {
-        const { prefs } = getTimerState()
+      window.stemma.timer.onAlarm((alarm, state) => {
+        takeTimerState(state)
+        const { prefs } = state
         if (prefs.sound) playChime(alarm.kind === 'countdown' ? 'countdown' : alarm.finished === 'focus' ? 'focus-end' : 'break-end')
         const { title, body } = alarmText(alarm, prefs, t)
         setNotice(t('timer.alarm.notice', { title, body }))
