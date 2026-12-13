@@ -1,6 +1,7 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, redo, undo } from '@codemirror/commands'
 import { language, syntaxTree } from '@codemirror/language'
+import { searchKeymap } from '@codemirror/search'
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
 import type { ChangeSpec, Extension, TransactionSpec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
@@ -66,6 +67,15 @@ export const cellTable = StateField.define<CellTable | null>({
   provide: (field) =>
     EditorView.editorAttributes.from(field, (value): Record<string, string> => (value ? { class: 'cm-table-cells-editing' } : {}))
 })
+
+/** Whether a dollar that is not escaped comes at or after `pos`. */
+function closesLater(text: string, pos: number): boolean {
+  for (let index = 0; index < text.length; index++) {
+    if (text[index] === '\\') index++
+    else if (text[index] === '$' && index >= pos) return true
+  }
+  return false
+}
 
 /** Whether `pos` in a cell's text comes after an opening dollar that nothing has closed yet. */
 function inOpenMath(text: string, pos: number): boolean {
@@ -147,9 +157,11 @@ export class CellHost {
     if (point) {
       editor.requestMeasure({
         read: () => editor.posAtCoords(point),
-        write: (pos) => {
-          if (pos !== null && this.editor === editor) editor.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' })
-        }
+        // Not during the measuring, where the editor cannot take a transaction.
+        write: (pos) =>
+          queueMicrotask(() => {
+            if (pos !== null && this.editor === editor) editor.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' })
+          })
       })
     }
   }
@@ -202,11 +214,15 @@ export class CellHost {
     transaction.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
       changes.push({ from: fromA + offset, to: toA + offset, insert: inserted.toString() })
     })
-    const { anchor, head } = editor.state.selection.main
+    // Every range, for the linked stops of a snippet, which are edited together.
+    const { selection } = editor.state
     const userEvent = transaction.annotation(Transaction.userEvent)
     this.main.dispatch({
       changes,
-      selection: EditorSelection.single(anchor + offset, head + offset),
+      selection: EditorSelection.create(
+        selection.ranges.map((range) => EditorSelection.range(range.anchor + offset, range.head + offset)),
+        selection.mainIndex
+      ),
       annotations: fromCell.of(true),
       ...(userEvent ? { userEvent } : {})
     })
@@ -221,6 +237,7 @@ export class CellHost {
       Prec.high(keymap.of(cellKeys(main, this))),
       lang ? lang.extension : [],
       notePath.of(main.state.facet(notePath)),
+      EditorState.allowMultipleSelections.of(true),
       EditorView.lineWrapping,
       drawSelection(),
       closeBrackets(),
@@ -228,8 +245,17 @@ export class CellHost {
       EditorView.inputHandler.of((view, from, to, text) => {
         if (view.composing || !text.includes('|')) return false
         const doc = view.state.doc.toString()
-        // A formula being typed, whose closing dollar is yet to come.
-        if (inOpenMath(doc, from)) return false
+        // A bar in a formula being typed, whose closing dollar is yet to come:
+        // the dollar comes now, so that the bar stays in the formula and the cell.
+        if (inOpenMath(doc, from)) {
+          if (closesLater(doc, to)) return false
+          view.dispatch({
+            changes: { from, to, insert: `${text}$` },
+            selection: { anchor: from + text.length },
+            userEvent: 'input.type'
+          })
+          return true
+        }
         const insert = escapeInserted(doc, from, to, text)
         if (insert === text) return false
         view.dispatch({
@@ -285,6 +311,24 @@ const cellTheme = EditorView.theme({
   '&.cm-editor .cm-cursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' }
 })
 
+/**
+ * The cell at a row and column, adding empty cells to a row that is short
+ * of it, which the table shows as empty (GitHub Markdown pads short rows).
+ */
+function cellMade(main: EditorView, table: CellTable, row: number, column: number): CellPlace | null {
+  const { doc } = main.state
+  const number = doc.lineAt(table.from).number + (row === 0 ? 0 : row + 1)
+  if (number > doc.lineAt(table.to).number) return null
+  const line = doc.line(number)
+  const parsed = rowAt(line)
+  if (!parsed) return null
+  const missing = column - (parsed.bars.length - 2)
+  if (missing <= 0) return cellOfTable(doc, table, row, column)
+  const insert = '  |'.repeat(missing)
+  main.dispatch({ changes: { from: parsed.bars[parsed.bars.length - 1] + 1, insert }, userEvent: 'input' })
+  return cellOfTable(main.state.doc, { from: table.from, to: table.to + insert.length }, row, column)
+}
+
 /** Moves the note's cursor into a cell of the table, which opens the cell editor there. */
 function goToCell(main: EditorView, place: CellPlace, select: 'end' | 'start' | 'all', extra: TransactionSpec = {}): void {
   const anchor = select === 'end' ? place.to : place.from
@@ -324,7 +368,7 @@ function cellBelow(main: EditorView, host: CellHost): boolean {
   const table = main.state.field(cellTable, false)
   if (!table) return false
   const { doc } = main.state
-  const below = cellOfTable(doc, table, place.row + 1, place.column)
+  const below = place.row + 1 < rowCount(doc, table) ? cellMade(main, table, place.row + 1, place.column) : null
   if (below) {
     goToCell(main, below, 'end')
     return true
@@ -353,7 +397,7 @@ function cellVertical(main: EditorView, host: CellHost, view: EditorView, down: 
   if (!table) return false
   const target = place.row + (down ? 1 : -1)
   if (target < 0 || target >= rowCount(main.state.doc, table)) return leaveTable(main, down)
-  const next = cellOfTable(main.state.doc, table, target, place.column)
+  const next = cellMade(main, table, target, place.column)
   if (!next) return leaveTable(main, down)
   goToCell(main, next, 'end')
   return true
@@ -387,7 +431,16 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
 }
 
 function cellKeys(main: EditorView, host: CellHost): Parameters<typeof keymap.of>[0] {
+  // Find and go-to-line are the note's: the find bar searches the whole note.
+  const search = searchKeymap
+    .filter((binding) => binding.key === 'Mod-f' || binding.key === 'F3' || binding.key === 'Mod-g' || binding.key === 'Mod-Alt-g')
+    .map((binding) => ({
+      ...binding,
+      run: binding.run && (() => binding.run!(main)),
+      shift: binding.shift && (() => binding.shift!(main))
+    }))
   return [
+    ...search,
     { key: 'Tab', run: () => moveTableCell(main, true) },
     { key: 'Shift-Tab', run: () => moveTableCell(main, false) },
     { key: 'Enter', run: () => cellBelow(main, host) },
@@ -465,11 +518,16 @@ function syncCells(update: ViewUpdate): void {
   const stops = ownChange ? [] : startedStops(update.transactions, start, text.length)
   if (stops.length > 0) spec.effects = stops
   const clamp = (pos: number): number => Math.max(0, Math.min(pos - start, text.length))
-  const anchor = clamp(selection.anchor)
-  const head = clamp(selection.head)
-  const current = editor.state.selection.main
-  if (spec.changes || spec.effects || current.anchor !== anchor || current.head !== head) {
-    editor.dispatch({ ...spec, selection: EditorSelection.single(anchor, head) })
+  // The note's ranges in the cell; a range elsewhere in the note has no place in it.
+  const all = view.state.selection
+  const inside = all.ranges.filter((range) => range.to >= place.from && range.from <= place.to)
+  const ranges = (inside.length > 0 ? inside : [all.main]).map((range) =>
+    EditorSelection.range(clamp(range.anchor), clamp(range.head))
+  )
+  const mainIndex = Math.max(0, inside.indexOf(all.main))
+  const wanted = EditorSelection.create(ranges, mainIndex)
+  if (spec.changes || spec.effects || !editor.state.selection.eq(wanted)) {
+    editor.dispatch({ ...spec, selection: wanted })
   }
 }
 
@@ -490,7 +548,9 @@ const focusCell = EditorView.domEventHandlers({
 
 /** Starts editing the table's cells at a press on a cell, the cursor at the press. */
 export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
-  const place = cellOfTable(view.state.doc, table, row, column)
+  // Its last line, by number, which the cells added to a short row do not change.
+  const lastLine = view.state.doc.lineAt(table.to).number
+  const place = cellMade(view, table, row, column)
   if (!place) {
     // A row it cannot edit cell by cell, as one without its outer bars: its source to edit.
     const { doc } = view.state
@@ -500,7 +560,9 @@ export function pressCell(view: EditorView, table: CellTable, row: number, colum
     return
   }
   pendingPoints.set(view, point)
-  goToCell(view, place, 'end', { effects: editCells.of(table) })
+  // The table as it is now, after cells were added to a short row.
+  const grown = { from: table.from, to: view.state.doc.line(lastLine).to }
+  goToCell(view, place, 'end', { effects: editCells.of(grown) })
 }
 
 /** Starts editing the cells of the table at `pos` from the keyboard, in its first cell or its last row's. */

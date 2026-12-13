@@ -193,3 +193,33 @@ test('shows the source of a table without outer bars when a cell is pressed', as
   await expect(panel().locator('.cm-line', { hasText: '1 | 2' })).toBeVisible()
   await expect(table()).toHaveCount(0)
 })
+
+test('adds the cells a short row lacks, and types a formula with bars letter by letter', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x |\n\nlast line\n')
+  // The row shows an empty second cell; a press there edits it, not x.
+  await table().locator('tr').nth(1).locator('td').nth(1).click()
+  await page.keyboard.type('y ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y  |')
+  // An unfinished formula gets its closing dollar with the first bar, so the bar stays in the cell.
+  for (const key of ['$', '|', 'x', '|']) await page.keyboard.type(key)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ok')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y $|x|$ ok |')
+  await expect(table().locator('tr').nth(1).locator('td')).toHaveCount(2)
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+})
+
+test('opens the find bar from a cell, and edits linked snippet stops together', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '3' }).click()
+  await page.keyboard.press(`${mod}+f`)
+  await expect(panel().locator('.find-bar')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await table().locator('td', { hasText: '3' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('outer')
+  await page.keyboard.type('a')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('$\\ket{a} \\bra{a}')
+})
