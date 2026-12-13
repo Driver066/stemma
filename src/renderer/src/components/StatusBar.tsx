@@ -5,7 +5,8 @@ import type { Count } from '../../../shared/wordCount'
 import { fileKind } from '../editor/languages'
 import { documentText, editDocument, subscribeStatus } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
-import { useSettings } from '../settings'
+import { updateSettings, useSettings } from '../settings'
+import { nextFocusUnit } from '../../../shared/settings'
 import { menuLanguageOf } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -93,7 +94,7 @@ function ProblemCount({ path, onOpen }: { path: string; onOpen(): void }) {
 export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
-  const { wordCount } = useSettings()
+  const { wordCount, focusMode, focusUnit } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
@@ -134,6 +135,17 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
                 </span>
               )}
               <ProblemCount path={activePath} onOpen={onOpenProblems} />
+              {focusMode && (
+                // Says that the dimming is focus mode, and goes on to the next unit when clicked.
+                <button
+                  type="button"
+                  className="status-language status-focus"
+                  title={t('status.focusHint')}
+                  onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
+                >
+                  {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
+                </button>
+              )}
               {sigfigs && activePath !== null && (
                 <button
                   type="button"

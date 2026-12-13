@@ -18,7 +18,7 @@ import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
 import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
-import { DEFAULT_SETTINGS } from '../shared/settings'
+import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
 import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
@@ -170,6 +170,41 @@ let t: Translate = createTranslator(locale)
 
 function settingsFile(): string {
   return path.join(app.getPath('userData'), 'settings.json')
+}
+
+let settingsWriter: ((settings: Settings) => Promise<void>) | null = null
+
+/** Writes the settings to their file, one write after another; made once the app knows where. */
+function storeSettings(): (settings: Settings) => Promise<void> {
+  settingsWriter ??= createSettingsWriter(settingsFile())
+  return settingsWriter
+}
+
+/**
+ * Applies a change to the settings, from the settings screen or the menu,
+ * tells every window, and stores them.
+ */
+async function changeSettings(change: unknown): Promise<Settings> {
+  // Applied before anything is awaited, so that two changes arriving close
+  // together build on each other instead of one undoing the other.
+  const before = settings
+  settings = applyChange(settings, change)
+  const stored = settings
+  // A server reads these when it starts, so it starts again with the new ones.
+  if (stored.pythonPath !== before.pythonPath) stopServer('python')
+  if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
+  if (stored.autoImport !== before.autoImport) stopServers()
+  browserSettingsChanged(before, stored)
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC.settingsChanged, stored)
+  }
+  followLocale()
+  if (stored.theme !== before.theme) applyTheme()
+  refreshMenu()
+  await storeSettings()(stored).catch((error: unknown) => {
+    console.error('Could not store the settings:', error)
+  })
+  return stored
 }
 
 function stateFile(): string {
@@ -554,29 +589,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.chemDrawClipboard, () => chemDrawOnClipboard())
 
-  const storeSettings = createSettingsWriter(settingsFile())
-  ipcMain.handle(IPC.settingsUpdate, async (_event, change: unknown) => {
-    // Applied before anything is awaited, so that two changes arriving close
-    // together build on each other instead of one undoing the other.
-    const before = settings
-    settings = applyChange(settings, change)
-    const stored = settings
-    // A server reads these when it starts, so it starts again with the new ones.
-    if (stored.pythonPath !== before.pythonPath) stopServer('python')
-    if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
-    if (stored.autoImport !== before.autoImport) stopServers()
-    browserSettingsChanged(before, stored)
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send(IPC.settingsChanged, stored)
-    }
-    followLocale()
-    if (stored.theme !== before.theme) applyTheme()
-    refreshMenu()
-    await storeSettings(stored).catch((error: unknown) => {
-      console.error('Could not store the settings:', error)
-    })
-    return stored
-  })
+  ipcMain.handle(IPC.settingsUpdate, (_event, change: unknown) => changeSettings(change))
 
   ipcMain.handle(IPC.fsList, (event, dir: unknown) =>
     localized(() => listDir(requireWorkspace(event.sender), asString(dir)))
@@ -1601,6 +1614,39 @@ function buildMenu(): Menu {
           label: t('menu.toggleSidebar'),
           accelerator: keys('toggle-sidebar'),
           click: () => sendMenuCommand('toggle-sidebar')
+        },
+        { type: 'separator' },
+        {
+          label: t('menu.focusMode'),
+          type: 'checkbox',
+          checked: settings.focusMode,
+          accelerator: keys('focus-mode'),
+          click: () => void changeSettings({ focusMode: !settings.focusMode })
+        },
+        {
+          label: t('menu.focusUnit'),
+          submenu: FOCUS_UNITS.map(
+            (unit): MenuItemConstructorOptions => ({
+              label: t(`focus.unit.${unit}`),
+              type: 'radio',
+              checked: settings.focusUnit === unit,
+              // Choosing what to focus on is choosing to focus.
+              click: () => void changeSettings({ focusMode: true, focusUnit: unit })
+            })
+          )
+        },
+        {
+          label: t('menu.focusUnitNext'),
+          accelerator: keys('focus-unit'),
+          // Turns focus mode on as it is when it is off, and goes to the next unit when it is on.
+          click: () =>
+            void changeSettings(settings.focusMode ? { focusUnit: nextFocusUnit(settings.focusUnit) } : { focusMode: true })
+        },
+        {
+          label: t('menu.typewriterScroll'),
+          type: 'checkbox',
+          checked: settings.typewriterScroll,
+          click: () => void changeSettings({ typewriterScroll: !settings.typewriterScroll })
         },
         { type: 'separator' },
         ...SIDEBAR_PANELS.map(

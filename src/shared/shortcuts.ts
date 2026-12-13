@@ -94,6 +94,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'toggle-comment', group: 'editing', label: 'shortcuts.comment', keys: [['Mod', '/']], where: 'editor' },
   // As in VS Code.
   { id: 'format-code', group: 'editing', label: 'menu.formatCode', keys: [['Shift', 'Alt', 'F']], where: 'app', menu: 0 },
+  { id: 'focus-mode', group: 'editing', label: 'menu.focusMode', keys: [['Alt', 'Mod', 'F']], where: 'app', menu: 0 },
+  { id: 'focus-unit', group: 'editing', label: 'menu.focusUnitNext', keys: [['Shift', 'Alt', 'Mod', 'F']], where: 'app', menu: 0 },
   { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
 
   // Math

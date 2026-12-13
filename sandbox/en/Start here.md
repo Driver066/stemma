@@ -37,6 +37,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Scratchpad|21 Scratchpad]]: the plot, calculator, structure and code drafts in the right sidebar, and how to drag and hide sidebar tabs, kept after a restart, saved as documents, cleared with two clicks
 - [[Guide - Drawing|22 Drawing]]: free drawing with Excalidraw built in, drawings embedded in notes, Obsidian's drawings opened and saved, pictures in PDFs
 - [[Guide - Command palette and format bar|23 Command palette and format bar]]: find any command, settings page or manual section by name; choose and order the buttons of the format bar
+- [[Guide - Focus mode|24 Focus mode]]: the line, block or section you are writing stays as it is and the rest dims; typewriter scrolling keeps the line you type on in the middle
 
 ## Shortcuts that work everywhere
 

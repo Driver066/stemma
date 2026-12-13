@@ -114,6 +114,20 @@ Edit > Add Spaces Between Chinese and English (also in the Markdown menu) puts a
 
 Once a note or LaTeX file is scrolled, a strip at the top of the editor shows the headings the top line is under, such as Chapter 2 › Forces › Friction, with their math typeset. Click a heading to go to it. Near a heading, while it is still in sight, the strip does not show. To do without it, turn off Show the heading path while scrolling in Settings > Editor.
 
+## Focus mode
+
+For long writing, focus mode leaves the part you are writing as it is and dims the rest of the file, so that the eye stays on it.
+
+- Turn it on and off with View > Focus Mode, or Cmd+Opt+F. While it is on, the status bar says so, as in Focus: Block.
+- It has three units. Cmd+Opt+Shift+F goes from one to the next (and turns focus mode on first if it is off), as does clicking the status bar; View > Focus On picks one directly:
+  - **Line**: only the line of the cursor.
+  - **Block** (the default): a paragraph, a heading, a block of math (`$$ … $$`), a code block, a table, a whole callout or quote; in a list, the item at the cursor with the items indented under it.
+  - **Section**: everything under the cursor's heading, with the smaller headings below it; the text before the first heading is a section of its own.
+- In a LaTeX file a block is a paragraph (between blank lines), grown to hold the whole of any environment it starts or ends, such as `\begin{equation}`; sections follow `\section`, `\subsection` and the like.
+- In a Python or C++ file a block is the function or class the cursor is in (the innermost, with its decorators or `template` line), and a section the outermost class or function. Outside any, a block is the lines without a blank line between them, and a section the code between the definitions before and after it.
+- **Typewriter scrolling**: turned on in View > Typewriter Scrolling or in the settings, it keeps the line you are typing on in the middle of the editor in focus mode. Clicking somewhere does not make the text jump.
+- All three are in Settings > Editor > Focus mode, and every window and tab shares them. Notebooks, link previews and the scratchpad are not dimmed.
+
 ## Saving
 
 Files are not saved by themselves unless you ask for it: a file with unsaved changes shows a dot in place of its tab's ×, and the left of the status bar says Unsaved changes. Cmd/Ctrl+S saves the file in front; File > Save All saves every open file.
