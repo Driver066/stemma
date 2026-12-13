@@ -67,6 +67,7 @@ describe('normalizeSettings', () => {
       tabWidth: 'full',
       pdfInvertDark: true,
       drawingLightInDark: true,
+      structureLightInDark: true,
       wordCount: false,
       tableFormat: false
     }
