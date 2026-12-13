@@ -97,7 +97,22 @@ Tables show as a grid in Live Preview, and as their source while the cursor is i
 
 ## Find and replace
 
-Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search).
+Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search); to replace in many files, see [Replace in files](16-organizing.md#replace-in-files).
+
+## Spaces between Chinese and English
+
+Edit > Add Spaces Between Chinese and English (also in the Markdown menu) puts a space between Chinese and Latin letters or digits: 用Python算3次 becomes 用 Python 算 3 次.
+
+- With text selected, only the selection changes; otherwise the whole note does. Right-clicking selected text offers it too, when the selection lacks such spaces.
+- Words such as `100%`, `C++` and `C#` stay whole, and the space comes after them.
+- Marks of bold, italic, highlight and strikethrough are stepped over, and the space goes outside them: 这是**bold**文字 becomes 这是 **bold** 文字.
+- Code, math (`$...$`, `$$...$$`), link addresses, wikilinks, tags, HTML tags, comments and the properties at the top (front matter) are left as they are.
+- One Cmd/Ctrl+Z takes all of it back.
+- To have it done each time you save, turn on Space Chinese and English when pressing Save in Settings > Editor. Only pressing Cmd/Ctrl+S does it; the saving that follows typing never changes your words.
+
+## Heading path
+
+Once a note or LaTeX file is scrolled, a strip at the top of the editor shows the headings the top line is under, such as Chapter 2 › Forces › Friction, with their math typeset. Click a heading to go to it. Near a heading, while it is still in sight, the strip does not show. To do without it, turn off Show the heading path while scrolling in Settings > Editor.
 
 ## Saving
 

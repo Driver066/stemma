@@ -10,7 +10,19 @@ Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
 - Leave out folders… keeps folders out of search (also Leave out of search under Settings > Editor).
 - Before you type, it lists the files you opened last.
 
-Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names.
+Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names. The `Aa`, `ab` and `.*` buttons beside the field match case, whole words and a regular expression.
+
+## Replace in files
+
+Cmd/Ctrl+Shift+H (File > Replace in Files…), or the small arrow at the left of the box that searches the text of the files, adds a Replace with field below it:
+
+- Every match is listed, grouped by file. Each line shows on red what goes and on green what comes in its place, so you see the result before replacing.
+- With the mouse over a line (or the line picked with the arrow keys), Replace on its right replaces just that match, and × takes it off the list so that it stays as it is. The two buttons on a file's row do the same for the whole file.
+- Replace All replaces every match still listed. Cmd/Ctrl+Enter replaces the match picked, Cmd/Ctrl+Shift+Enter all of them.
+- Afterwards the box says how many were replaced; Undo there puts every file of that replacement back (a file changed since is left alone and named). Files open in an editor are changed there, so Cmd/Ctrl+Z in that file takes the change back too.
+- With the regular expression on, Replace with can use `$1`, `$2` and `$<name>` for what the groups matched, `$&` for the whole match and `$$` for a `$`. Replacing `\\vec\{(\w)\}` with `\mathbf{$1}` turns every `\vec{v}` into `\mathbf{v}`.
+- Matches are found within a line. Notebooks (`.ipynb`) are searched but not replaced in here: open one and change its cells.
+- Closed and opened again with Cmd/Ctrl+Shift+H, the box still has what you searched for, the replacement and the options, so you can look at a file and come back.
 
 To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#find-and-replace).
 

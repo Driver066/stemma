@@ -45,6 +45,7 @@ import { fileCodeIntelligence } from '../editor/codeIntelligence'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
+import { headingPath } from '../editor/headingPath'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
 import { formatKeys } from '../editor/formatKeys'
@@ -146,6 +147,8 @@ function kindExtensions(
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
+    // The headings the top line is under, once the file is scrolled.
+    (kind === 'markdown' || kind === 'latex') && settings.headingPath && !inPreview ? headingPath : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
@@ -208,6 +211,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     checkUnits,
     valueScope,
     checkChemistry,
+    headingPath: showHeadingPath,
     formatBar: showFormatBar
   } = useSettings()
   // The line ending of the file on disk. The editor works with plain "\n".
@@ -531,6 +535,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             if (spec) view.dispatch(spec)
             view.focus()
           },
+          editInPlace: (change) => {
+            const spec = change(view.state)
+            if (spec) view.dispatch(spec)
+          },
           text: () => view.state.doc.toString(),
           state: () => view.state,
           setText: (text) => replaceText(view, text),
@@ -729,7 +737,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry])
+  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

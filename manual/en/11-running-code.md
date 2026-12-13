@@ -26,6 +26,16 @@ Settings > Run chooses which Python, which C and which C++ compiler to use, and 
 
 While a Python or C++ file is in front, the menu bar has a Python or C++ menu (clicking the language in the status bar opens it too): change the interpreter or the C++ standard, format the code, insert common code, look things up in the documentation.
 
+## Formatting code
+
+Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File on the right-click menu lays code out in one consistent style:
+
+- Python is formatted with ruff, or black if ruff is not installed; C++ and C with clang-format. Without them you are told what to install (such as `pip install ruff` or `brew install clang-format`). Python Formatter in Settings > Run can pick only ruff or only black.
+- The tools follow the settings of the file's folder: `pyproject.toml`, `ruff.toml`, `.clang-format`.
+- In a note, with the cursor in a ` ```python `, ` ```cpp ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
+- Formatting is an edit like any other: Cmd/Ctrl+Z takes it back.
+- To format each time you save, turn on Format code when pressing Save in Settings > Run. Only pressing Cmd/Ctrl+S does it, not the saving that follows typing.
+
 ## Completion and hover
 
 - Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.

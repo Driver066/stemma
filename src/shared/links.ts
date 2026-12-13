@@ -45,7 +45,7 @@ export function maskCode(text: string): string {
  * Masks blocks indented by four spaces or a tab that follow a blank line,
  * unless they continue a list item, where such lines are part of the item.
  */
-function maskIndentedCode(text: string): string {
+export function maskIndentedCode(text: string): string {
   const lines = text.split('\n')
   const indented = (line: string): boolean => /^(?: {4}|\t)/.test(line)
   const listItem = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/

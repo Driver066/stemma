@@ -166,7 +166,7 @@ function formattersFor(language: 'python' | 'cpp', settings: Settings): Formatte
     return [{ name: 'clang-format', command: 'clang-format', args: (file) => [`--assume-filename=${file}`] }]
   }
   const python = settings.pythonPath.trim()
-  return [
+  const all: Formatter[] = [
     { name: 'ruff', command: 'ruff', args: (file) => ['format', '--stdin-filename', file, '-'] },
     { name: 'black', command: 'black', args: (file) => ['-q', '--stdin-filename', file, '-'] },
     // Installed in the chosen Python, though not on the PATH.
@@ -177,6 +177,8 @@ function formattersFor(language: 'python' | 'cpp', settings: Settings): Formatte
         ]
       : [])
   ]
+  const chosen = settings.pythonFormatter
+  return chosen === 'auto' ? all : all.filter((formatter) => formatter.name === chosen)
 }
 
 function runWithInput(
