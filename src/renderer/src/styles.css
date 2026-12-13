@@ -8274,6 +8274,22 @@ mark.links-match {
   font-size: 11px;
 }
 
+/* Whether a check holds: a tick, a cross, or a question mark when it cannot tell. */
+.variables-verdict {
+  align-items: center;
+  gap: 0 6px;
+}
+
+.variables-verdict[data-verdict='holds'] > svg,
+.variables-verdict[data-verdict='holds'] > span {
+  color: var(--icon-green);
+}
+
+.variables-verdict[data-verdict='fails'] > svg,
+.variables-verdict[data-verdict='fails'] > span {
+  color: var(--danger);
+}
+
 .variables-badge {
   padding: 0 5px;
   border-radius: 4px;

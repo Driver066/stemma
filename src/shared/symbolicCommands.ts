@@ -1,7 +1,7 @@
 import { dotsOf, dottedNames, undotted } from './check/derivatives'
-import { splitMath } from './check/structure'
-import { ParseError, symbolName } from './formulas/expression'
-import { formatNumber } from './formulas/calculate'
+import { splitMath, writtenAsCall } from './check/structure'
+import { ParseError, parseRelation, symbolName } from './formulas/expression'
+import { formatNumber, quantitiesIn } from './formulas/calculate'
 import type { Known } from './formulas/calculate'
 import {
   capturedBySum,
@@ -505,12 +505,26 @@ export function symbolDefinitions(
   const found = new Map<string, Tree>()
   // Matrices named in the note, as A of d = \\det A: a definition with one is no definition of a number.
   const names = matrixNames(texts, exceptLast)
+  // Equations, which define nothing, as E = V(x) after E = 1\\,\\mathrm{J}, x unknown: as numbers read them.
+  const equations = new Set((quantitiesIn(texts).equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
   for (const [index, text] of texts.entries()) {
     if (!text.includes('=')) continue
     const statements = splitMath(text).statements
     if (exceptLast && index === texts.length - 1) statements.pop()
+    const occurrences = new Map<string, number>()
     for (const statement of statements) {
-      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      // Counted as numbers count what gives symbols values.
+      const giving = equations.size > 0 && !statement.continues && statement.sides.length >= 2 && ['=', ':=', '\\approx'].includes(statement.relations[0])
+      const counted = giving && !writtenAsCall(statement.sides[0].text) ? numbersName(statement.sides[0].text) : null
+      if (counted !== null) {
+        const occurrence = (occurrences.get(counted) ?? 0) + 1
+        occurrences.set(counted, occurrence)
+        if (equations.has(`${index} ${occurrence} ${counted}`)) continue
+      }
+      // `:=` written as such defines too, as `E := V_0 x^2` after E had a value; not `\\equiv`, a congruence as often.
+      const relation = statement.relationRanges[0] ? text.slice(statement.relationRanges[0].from, statement.relationRanges[0].to).trim() : ''
+      const defines = statement.relations[0] === '=' || (statement.relations[0] === ':=' && (relation === ':=' || relation === '\\coloneqq'))
+      if (statement.sides.length < 2 || !defines) continue
       let name: string
       try {
         const left = readSymbolic(statement.sides[0].text.trim())
@@ -551,6 +565,16 @@ export function symbolDefinitions(
     }
   }
   return found
+}
+
+/** The name numbers read a symbol alone by, as `v _ { 0 }` of `v_0`; null when the math is not one symbol. */
+function numbersName(text: string): string | null {
+  try {
+    const { sides, relations } = parseRelation(text)
+    return relations.length === 0 && sides.length === 1 && sides[0].kind === 'symbol' ? sides[0].name : null
+  } catch {
+    return null
+  }
 }
 
 /** Whether math is a number, as 2 of `x = y = 2`, with no symbol in it. */

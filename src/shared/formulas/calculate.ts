@@ -6,7 +6,8 @@ import { BASE, checkDimensions, DimensionError, dimensionOf, dimensionUnitLatex,
 import type { Dimension } from './units'
 import { findSymbols } from './latex'
 import { declarationIn } from '../check/units'
-import { splitMath } from '../check/structure'
+import { relationIntent, splitMath, writtenAsCall } from '../check/structure'
+import type { Intent } from '../check/structure'
 import { expandMacros } from '../mathMacros'
 import { formatSignificant, formatUncertain, leastFigures, significanceOf, withFigures } from './significance'
 import type { Significance } from './significance'
@@ -186,6 +187,13 @@ export interface Known {
    * of `x = 1, \quad x = 2`. The last that could be worked out.
    */
   sources?: Map<string, { index: number; occurrence: number }>
+  /**
+   * What reads as giving a symbol a value but is an equation, as `E = V(x)`
+   * after E was given a value, with x unknown: by the piece of math and
+   * the symbol's definition in it, counted as `sources` counts them. They
+   * give nothing. See `isEquation`.
+   */
+  equations?: { index: number; occurrence: number; name: string }[]
 }
 
 /** A unit as written in a note: `\mathrm{mL}`, or `\mathrm{g}/\mathrm{mol}`. */
@@ -264,6 +272,8 @@ export function splitUncertainty(latex: string): { value: string; uncertainty: s
   right = right.replace(/^\\left\s*\(\s*(.*?)\s*\\right\s*\)$/s, '$1').replace(/^\(\s*(.*?)\s*\)$/s, '$1')
   const parts = right.split('\\pm')
   if (parts.length !== 2) return null
+  // `x = \\pm\\sqrt{2}`, two values, has no value before `\\pm`; nor is `a = 1 \\implies x = \\pm 2` one value of a.
+  if (parts[0].trim() === '' || /=|\\(?:implies|Rightarrow|Longrightarrow|iff|therefore|quad|qquad)(?![a-zA-Z])/.test(parts[0])) return null
   return { value: `${match[1]} ${parts[0].trim()}${power}${unitText}`, uncertainty: `${parts[1].trim()}${power}${unitText}` }
 }
 
@@ -287,22 +297,32 @@ function readSide(text: string): Expr | null {
  * from the last side back. Several can share the math, as in
  * `m = 2, \quad g = 9.8`.
  */
-function givenIn(latex: string): { name: string; sides: Expr[] }[] {
-  // The math as one relation, which reads units written in \text too.
-  try {
-    const { sides, relations } = parseRelation(latex.replace(/\\(?:coloneqq|equiv)(?![a-zA-Z])/g, ':='))
-    if (sides.length >= 2 && sides[0].kind === 'symbol' && relations.every((relation) => GIVING.has(relation))) {
-      return [{ name: sides[0].name, sides: sides.slice(1).reverse() }]
+function givenIn(latex: string): Giving[] {
+  // The math as one relation, which reads units written in \text too. Not `V(x_0) = 0`, the value of a function at a
+  // point, which the parser reads as V: read below, where it is left out.
+  const head = latex.split(/:=|=|\\approx|\\coloneqq|\\equiv/)[0]
+  if (!writtenAsCall(head)) {
+    try {
+      const { sides, relations } = parseRelation(latex.replace(/\\(?:coloneqq|equiv)(?![a-zA-Z])/g, ':='))
+      if (sides.length >= 2 && sides[0].kind === 'symbol' && relations.every((relation) => GIVING.has(relation))) {
+        const intent = /:=|\\coloneqq|\\equiv(?![a-zA-Z])/.test(latex) ? 'define' : null
+        return [{ name: sides[0].name, sides: sides.slice(1).reverse(), intent }]
+      }
+    } catch {
+      // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
     }
-  } catch {
-    // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
   }
-  const given: { name: string; sides: Expr[] }[] = []
+  const given: Giving[] = []
   // With the user's own commands written out, as `x \defeq 2` for `x = 2`, as the reading of each side does.
-  for (const statement of splitMath(expandMacros(latex)).statements) {
+  const read = expandMacros(latex)
+  for (const statement of splitMath(read).statements) {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
+    const intent = relationIntent(read, statement.relationRanges[0], statement.relations[0])
+    // `V(x_0) = 0`, `f(2) = 4`: the value of a function at a point, not of V nor f. Not counted, as the variables
+    // panel does not count it.
+    if (writtenAsCall(statement.sides[0].text)) continue
     // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
     const joined = statement.relations.findIndex((relation) => !GIVING.has(relation))
     const sides = statement.sides
@@ -312,9 +332,16 @@ function givenIn(latex: string): { name: string; sides: Expr[] }[] {
       .reverse()
     // Kept even with no side that can be read, as `x = \lim_{t \to 0} t`, so that definitions are counted as the
     // variables panel counts them (see sources).
-    given.push({ name: symbol.name, sides })
+    given.push({ name: symbol.name, sides, intent })
   }
   return given
+}
+
+/** What a piece of math gives a symbol (see `givenIn`), and what its writer says the relation is. */
+interface Giving {
+  name: string
+  sides: Expr[]
+  intent: Intent | null
 }
 
 /**
@@ -337,6 +364,7 @@ export function quantitiesIn(math: readonly string[]): Known {
   /** Units given alone, as `[m] = \mathrm{kg}`, with how many SI units one of them is: `[E] = \mathrm{eV}` is 1.6e-19 J. */
   const declared = new Map<string, { dimension: Dimension; scale: number }>()
   const sources = new Map<string, { index: number; occurrence: number }>()
+  const equations: { index: number; occurrence: number; name: string }[] = []
   for (const [index, whole] of math.entries()) {
     const declaration = declarationIn(whole)
     if (declaration) {
@@ -357,9 +385,13 @@ export function quantitiesIn(math: readonly string[]): Known {
     const split = splitUncertainty(whole)
     const latex = split ? split.value : whole
     const occurrences = new Map<string, number>()
-    for (const { name, sides } of givenIn(latex)) {
+    for (const { name, sides, intent } of givenIn(latex)) {
       const occurrence = (occurrences.get(name) ?? 0) + 1
       occurrences.set(name, occurrence)
+      if (isEquation(name, sides, intent, values)) {
+        equations.push({ index, occurrence, name })
+        continue
+      }
       for (const side of sides) {
         let value: number
         try {
@@ -406,7 +438,22 @@ export function quantitiesIn(math: readonly string[]): Known {
       }
     }
   }
-  return { values, units, significance, uncertainty, writtenAs, exact, sources }
+  return { values, units, significance, uncertainty, writtenAs, exact, sources, equations }
+}
+
+/**
+ * Whether what reads as giving `name` a value is an equation instead, to
+ * be solved, which gives it nothing: when its writer says so, as
+ * `E \overset{!}{=} V(x)` (or says it is a check, `\overset{?}{=}`); or,
+ * when the writer does not say, as with plain `=`, when the symbol has a
+ * value already and every side uses a symbol that has none, as `E = V(x)`
+ * after `E = 1\,\mathrm{J}`, with x unknown. `E := V(x)` always gives E.
+ * Without a value before, `E = V(x)` defines E, as `F = m a` defines F.
+ */
+function isEquation(name: string, sides: readonly Expr[], intent: Intent | null, values: ReadonlyMap<string, number>): boolean {
+  if (intent === 'equation' || intent === 'check') return true
+  if (intent === 'define' || !values.has(name) || sides.length === 0) return false
+  return sides.every((side) => symbolsIn(side).some((used) => !values.has(used)))
 }
 
 /** The size of an uncertainty as written, `0.02\,\mathrm{g}`, in SI units; 0 when it cannot be read. */

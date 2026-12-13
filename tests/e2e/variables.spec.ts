@@ -90,3 +90,47 @@ test('asks for a note when the file is not one', async () => {
   await expect(panel()).toContainText('Open a note')
   await page.keyboard.press(`${modifier}+W`)
 })
+
+test('tells equations, checks and solutions from values and conditions', async () => {
+  const well = [
+    '# A double well',
+    '',
+    '> [!given] Given',
+    '> $V_0 = 4.00\\,\\mathrm{J}$, $a = 2.00\\,\\mathrm{m}$, $x_0 = 2.00\\,\\mathrm{m}$, $E = 1.00\\,\\mathrm{J}$',
+    '',
+    '$V(x) = V_0 \\left[\\left(\\frac{x}{a}\\right)^2 - 1\\right]^2$',
+    '',
+    '$V(x_0) = 4\\,\\mathrm{J} \\cdot (0)^2 = 0\\,\\mathrm{J}$',
+    '',
+    'Since $V(x_0) \\le E$, it can be reached.',
+    '',
+    '$E = V(x)$',
+    '',
+    '$\\left(\\frac{x}{a}\\right)^2 = \\frac{1}{2} \\implies x = \\pm\\sqrt{2}\\,\\mathrm{m}$',
+    '',
+    '$\\left(\\frac{x}{a}\\right)^2 = \\frac{3}{2} \\implies x = \\pm\\sqrt{6}\\,\\mathrm{m}$',
+    '',
+    '$x > 0$',
+    '',
+    'end of the well'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'well.md'), well)
+  await treeItem('well.md').click()
+  await editor('well.md').locator('.cm-line', { hasText: 'end of the well' }).click()
+  await page.keyboard.press('End')
+  await showPanel('variables')
+  await panel().getByRole('combobox', { name: 'Values to use' }).selectOption('section')
+
+  // E stays the value given; E = V(x) is an equation to solve.
+  await expect(entry('E')).toContainText('1.00')
+  await expect(entry('E')).not.toContainText('before')
+  await expect(panel().locator('[data-group="equations"] .variables-item')).toHaveCount(1)
+  await expect(panel().locator('[data-group="equations"]')).toContainText('an equation to solve')
+  // V(x_0) ≤ E is a check, which holds; x > 0 is a condition.
+  await expect(panel().locator('[data-group="checks"] .variables-verdict')).toHaveAttribute('data-verdict', 'holds')
+  await expect(panel().locator('[data-group="assumptions"] .variables-item')).toHaveCount(1)
+  // Both cases' solutions are listed, neither as a value of x.
+  await expect(panel().locator('[data-group="results"] .variables-item')).toHaveCount(2)
+  await expect(entry('x')).toHaveCount(0)
+  if (process.env.STEMMA_SHOTS) await page.screenshot({ path: process.env.STEMMA_SHOTS })
+})
