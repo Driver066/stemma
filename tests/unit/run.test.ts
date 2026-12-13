@@ -11,7 +11,7 @@ import {
 } from '../../src/shared/run'
 
 vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
-const { codeBlockAt, codeBlocksIn, codeBlockStartingAt } = await import(
+const { codeBlockAt, codeBlocksIn, codeBlockStartingAt, continuationPrefix } = await import(
   '../../src/renderer/src/editor/codeRun'
 )
 const { pathRewriter } = await import('../../src/main/runner')
@@ -213,6 +213,16 @@ describe('code blocks of a note', () => {
     // A quote inside a list item: the code keeps its own indentation.
     const listedQuote = state('- > ```py\n  > def f():\n  >     return 1\n  > ```\n')
     expect(codeBlocksIn(listedQuote)[0].code).toBe('def f():\n    return 1\n')
+    const nested = state('- - ```py\n    x = 1\n    ```\n')
+    expect(codeBlocksIn(nested)[0].code).toBe('x = 1\n')
+  })
+
+  it('goes on after a fence with quote marks kept and list markers turned into spaces', () => {
+    expect(continuationPrefix('- > ')).toBe('  > ')
+    expect(continuationPrefix('> 1. ')).toBe('>    ')
+    expect(continuationPrefix('- - ')).toBe('    ')
+    expect(continuationPrefix('> > ')).toBe('> > ')
+    expect(continuationPrefix('  ')).toBe('  ')
   })
 
   it('finds the block at the cursor or by its first line of code', () => {

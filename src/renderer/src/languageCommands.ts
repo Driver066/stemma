@@ -9,7 +9,7 @@ import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
 import { applyFormatById } from './editor/formatting'
-import { codeBlockAt } from './editor/codeRun'
+import { codeBlockAt, continuationPrefix } from './editor/codeRun'
 import type { CodeBlock } from './editor/codeRun'
 import { cjkSpacingChange } from './editor/cjkSpacing'
 import { fileKind } from './editor/languages'
@@ -361,15 +361,6 @@ async function formatBlock(path: string): Promise<void> {
     }
   })
   toasts.publish(t('langMenu.format.done', { tool: result.tool }))
-}
-
-/**
- * The prefix of the lines after a fence that opens with `prefix`: quote marks
- * stay wherever they are, and each list marker becomes spaces as wide, so
- * `- > ` goes on as `  > ` and `> 1. ` as `>    `.
- */
-export function continuationPrefix(prefix: string): string {
-  return prefix.replace(/((?:^|>)[ \t]*)([-*+]|\d{1,9}[.)])(?=[ \t]|$)/g, (_whole, lead: string, marker: string) => lead + ' '.repeat(marker.length))
 }
 
 /**

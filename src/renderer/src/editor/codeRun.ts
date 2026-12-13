@@ -31,15 +31,28 @@ export interface CodeBlock {
 }
 
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
+/**
+ * The containers of a fence's prefix, outermost first: a quote mark, or a
+ * list marker (or indentation) whose lines go on indented as wide as it is,
+ * as in `> - `, `- > ` and `- - ` alike.
+ */
+function prefixParts(prefix: string): string[] {
+  return (prefix.match(/[ \t]*>[ \t]?|[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))?[ \t]*/g) ?? []).filter((part) => part !== '')
+}
+
+/**
+ * The prefix of the lines after a fence that opens with `prefix`: quote marks
+ * stay where they are, and each list marker becomes spaces as wide, so
+ * `- > ` goes on as `  > `, `> 1. ` as `>    ` and `- - ` as four spaces.
+ */
+export function continuationPrefix(prefix: string): string {
+  return prefixParts(prefix)
+    .map((part) => (part.includes('>') ? part : ' '.repeat(part.length)))
+    .join('')
+}
+
 export function stripper(prefix: string): (line: string) => string {
-  // The containers of the fence, outermost first: a quote mark, or a list
-  // marker (or indentation) whose lines go on indented as wide as it is, as
-  // in `> - ` and `- > ` alike.
-  const parts: (number | 'quote')[] = []
-  for (const part of prefix.match(/[ \t]*>[ \t]?|[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))?[ \t]*/g) ?? []) {
-    if (part === '') continue
-    parts.push(part.includes('>') ? 'quote' : part.length)
-  }
+  const parts = prefixParts(prefix).map((part): number | 'quote' => (part.includes('>') ? 'quote' : part.length))
   return (line) => {
     let text = line
     for (const part of parts) {
