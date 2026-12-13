@@ -1,11 +1,16 @@
 import { quantitiesIn, resultLatex, splitUncertainty } from '../formulas/calculate'
+import type { Known } from '../formulas/calculate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
-import type { Expr } from '../formulas/expression'
+import type { Expr, ParseOptions } from '../formulas/expression'
 import { expandMacros } from '../mathMacros'
-import { complexAt, definedFunctions, matrixNames, positiveSymbol } from '../symbolic'
+import { evaluate } from '../formulas/evaluate'
+import { DIMENSIONLESS, dimensionOf, DimensionError, sameDimension } from '../formulas/units'
+import type { Dimension } from '../formulas/units'
+import { addDefinedFunctions, complexAt, definedFunctions, inlineFunctions, matrixNames, positiveSymbol } from '../symbolic'
+import type { FunctionDefinition } from '../symbolic'
 import type { MathItem } from './steps'
-import { splitMath } from './structure'
-import type { Statement } from './structure'
+import { relationIntent, splitMath, writtenAsCall } from './structure'
+import type { Relation, Statement } from './structure'
 import { declarationIn } from './units'
 
 /**
@@ -53,6 +58,17 @@ export interface VariableEntry extends Written {
   earlier: number
 }
 
+/**
+ * Solutions found, written with `\\pm` or `\\mp`, as `x = \\pm\\sqrt{2}\\,\\mathrm{m}`: two values, a result
+ * of the working, not a value put in where the symbol is used. Each is listed, as for the cases of a problem.
+ */
+export interface ResultEntry extends Written {
+  kind: 'result'
+  latex: string
+  /** The symbol as written, as `x`. */
+  symbol: string
+}
+
 /** A function defined in the note, as `f(x) = x^2 + 1`. */
 export interface FunctionEntry extends Written {
   kind: 'function'
@@ -79,11 +95,42 @@ export interface AssumptionEntry extends Written {
   effect: 'positive' | 'noted'
 }
 
+/**
+ * What reads as giving a symbol a value but is an equation, to be solved:
+ * `E = V(x)` after E was given a value, with x unknown, or written as one,
+ * `E \overset{!}{=} V(x)`. It does not change E.
+ */
+export interface EquationEntry extends Written {
+  kind: 'equation'
+  latex: string
+  /** The symbol as written, as `E`. */
+  symbol: string
+  /** Written as an equation, with `\overset{!}{=}`, rather than read as one. */
+  written: boolean
+}
+
+/**
+ * A relation of values already given, to see whether it holds, as
+ * `V(x_0) \le E` with V, x_0 and E given, or one written as a check,
+ * `a \overset{?}{=} b`: not a condition that the tools take.
+ */
+export interface CheckEntry extends Written {
+  kind: 'check'
+  latex: string
+  /** `holds`, `fails`, or `unknown` when a side has no value or the sides have different units. */
+  verdict: 'holds' | 'fails' | 'unknown'
+  /** The relation with the values of its sides, as `0\,\mathrm{J} \le 1\,\mathrm{J}`; undefined when a side has none. */
+  values?: string
+}
+
 export interface ProblemContext {
   variables: VariableEntry[]
   functions: FunctionEntry[]
   units: UnitEntry[]
   assumptions: AssumptionEntry[]
+  equations: EquationEntry[]
+  checks: CheckEntry[]
+  results: ResultEntry[]
   /** The math works with complex numbers: z, w and ζ are complex, `\arg` and `\operatorname{Log}` take branches. */
   complex: boolean
 }
@@ -93,10 +140,82 @@ const ORDER = new Set(['<', '\\le', '>', '\\ge'])
 /** Relations of a condition that the step check does not tell apart, by how they are written. */
 const CONDITION = /^\\(?:neq?|in|notin)$/
 
+/** What is given before a statement: values and units, and functions. */
+interface Before {
+  known: Known
+  functions: Map<string, FunctionDefinition>
+}
+
+const RELATION_LATEX: Partial<Record<Relation, string>> = { '=': '=', '\\approx': '\\approx', '<': '<', '\\le': '\\le', '>': '>', '\\ge': '\\ge' }
+
+/** Whether `a relation b` holds, a little loosely for `=`, `\\le` and `\\ge`; null when it cannot tell, as for `\\in`. */
+function compare(relation: Relation, written: string, a: number, b: number, scale = 0): boolean | null {
+  // Rounding is to the size of the numbers worked with, as π of `\\sin \\pi = 0`, not of the result.
+  const near = Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), scale, 1e-300)
+  switch (relation) {
+    case '=':
+    case ':=':
+      return near
+    case '\\approx':
+      return Math.abs(a - b) <= 0.05 * Math.max(Math.abs(a), Math.abs(b))
+    case '<':
+      return a < b && !near
+    case '\\le':
+      return a <= b || near
+    case '>':
+      return a > b && !near
+    case '\\ge':
+      return a >= b || near
+    default:
+      return /^\\neq?$/.test(written.trim()) ? !near : null
+  }
+}
+
+/** Functions whose zeros come from where their argument is, rounded: sines and cosines. */
+const PERIODIC = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc'])
+
+/**
+ * The size of the numbers an expression is worked out from, for how much rounding to allow, as π of
+ * `\\sin \\pi` or 0.3 of `0.1 + 0.2 - 0.3`: what is added or taken a function of counts on its own, what
+ * is multiplied counts as the product, so `1 \\times 10^{-19}` is of the size 10^{-19}.
+ */
+function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
+  const own = (): number => {
+    try {
+      const value = evaluate(expr, values)
+      return typeof value === 'number' && Number.isFinite(value) ? Math.abs(value) : 0
+    } catch {
+      return 0
+    }
+  }
+  switch (expr.kind) {
+    case 'add':
+    case 'subtract':
+      return Math.max(own(), magnitude(expr.left, values), magnitude(expr.right, values))
+    case 'negate':
+      return magnitude(expr.operand, values)
+    case 'multiply':
+      return magnitude(expr.left, values) * magnitude(expr.right, values)
+    case 'divide': {
+      const below = magnitude(expr.right, values)
+      return below === 0 ? own() : magnitude(expr.left, values) / below
+    }
+    case 'call':
+      // A sine or cosine is 0 where its argument, rounded, is a multiple of π, as `\\sin \\pi`: the argument's rounding
+      // counts, but no more than of numbers about 1, which is what these give. Other functions, as `\\exp(-30)`, by the result.
+      return PERIODIC.has(expr.fn) ? Math.max(own(), Math.min(magnitude(expr.argument, values), 1)) : own()
+    default:
+      return own()
+  }
+}
+
+/** For reading math in which no symbol is a function. */
+const NO_FUNCTIONS = { functions: new Set<string>() }
+
 /** Reads one side of a relation alone; null when it does not read. */
-function readSide(text: string): Expr | null {
+function readSide(text: string, options?: ParseOptions): Expr | null {
   try {
-    const { sides, relations } = parseRelation(text)
+    const { sides, relations } = parseRelation(text, [], options)
     return relations.length === 0 && sides.length === 1 ? sides[0] : null
   } catch (error) {
     if (error instanceof ParseError) return null
@@ -228,7 +347,18 @@ function standsAsWritten(expr: Expr): boolean {
  */
 export function problemContext(items: readonly MathItem[], options: { significant?: boolean } = {}): ProblemContext {
   const texts = items.map((item) => item.latex)
-  const known = quantitiesIn(texts)
+  // What is given before each piece of math that may hold a check or a condition, read once as the math is read.
+  const mayCheck = new Set(texts.flatMap((text, index) => (/[<>]|\\(?:le|ge|leq|geq|leqslant|geqslant|neq?|overset|stackrel)(?![a-zA-Z])/.test(text) ? [index] : [])))
+  const snapshots = new Map<number, Before>()
+  const functionsSoFar = new Map<string, FunctionDefinition>()
+  const known = quantitiesIn(texts, (index, so) => {
+    if (index > 0) addDefinedFunctions(functionsSoFar, texts[index - 1])
+    if (!mayCheck.has(index)) return
+    snapshots.set(index, {
+      known: { ...so, values: new Map(so.values), units: new Map(so.units) },
+      functions: new Map(functionsSoFar)
+    })
+  })
   const matrices = matrixNames(texts)
   const variables = new Map<string, VariableEntry>()
   const functions = new Map<string, FunctionEntry>()
@@ -238,6 +368,69 @@ export function problemContext(items: readonly MathItem[], options: { significan
   const lastDefined = new Map<VariableEntry, { index: number; occurrence: number }>()
   const units: UnitEntry[] = []
   const assumptions: AssumptionEntry[] = []
+  const equations: EquationEntry[] = []
+  const checks: CheckEntry[] = []
+  const results: ResultEntry[] = []
+  const equationAt = new Set((known.equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
+  /** A side's value and unit, with the functions the note defines put in, as V(x_0); null when it has no value. */
+  const valueOf = (text: string, at: Before): { value: number; dimension: Dimension | null; scale: number } | null => {
+    // With the functions the note defines put in, brackets after a symbol multiply it, as `a(3)`: nothing is passed over.
+    const side = readSide(inlineFunctions(text, at.functions), NO_FUNCTIONS)
+    if (!side) return null
+    const known = at.known
+    try {
+      const value = evaluate(side, known.values)
+      if (typeof value !== 'number' || !Number.isFinite(value)) return null
+      let dimension: Dimension | null = null
+      try {
+        dimension = dimensionOf(side, known.units)
+      } catch (error) {
+        // Things of different units added, as metres and seconds: nothing to check.
+        if (error instanceof DimensionError) return null
+        throw error
+      }
+      return { value, dimension, scale: Math.max(Math.abs(value), magnitude(side, known.values)) }
+    } catch {
+      return null
+    }
+  }
+  /** What is given before a statement, in the math before it and in its own math before it: what a check there takes. */
+  const beforeStatement = (index: number, read: string, statement: Statement): Before => {
+    const own = read.slice(0, statement.sides[0].from).trim()
+    const before = snapshots.get(index)
+    // Its own math before it gives nothing, as is most often so: what was read once.
+    if (before && !/=|\\(?:approx|coloneqq|equiv)(?![a-zA-Z])/.test(own)) return before
+    const earlier = texts.slice(0, index)
+    if (own !== '') earlier.push(own)
+    return { known: quantitiesIn(earlier), functions: definedFunctions(earlier) }
+  }
+  /** Whether a relation of values holds, as `V(x_0) \le E`, with what is given before it: see CheckEntry. */
+  const check = (statement: Statement, read: string, index: number, latex: string, from: number, offset: number, given: boolean, whole: string): CheckEntry => {
+    const at = beforeStatement(index, read, statement)
+    /** The relation as written, as `\\ne` of `\\overset{?}{\\ne}`. */
+    const relationText = (at: number): string => read.slice(statement.relationRanges[at].from, statement.relationRanges[at].to)
+    const entry: CheckEntry = { kind: 'check', latex, verdict: 'unknown', from, offset, given, whole }
+    const sides = statement.sides.map((side) => valueOf(side.text, at))
+    if (sides.some((side) => side === null)) return entry
+    const numbers = sides as { value: number; dimension: Dimension | null; scale: number }[]
+    // Of one unit: a side with a unit is not compared with one whose unit is not known (a symbol given a plain
+    // number, as b of `b = 1`), save 0, which is 0 in any unit.
+    const units = numbers.map((side) => side.dimension).filter((dimension): dimension is Dimension => dimension !== null)
+    if (units.some((dimension) => !sameDimension(dimension, units[0]))) return entry
+    const withUnit = units.find((dimension) => !sameDimension(dimension, DIMENSIONLESS))
+    if (withUnit && numbers.some((side) => side.dimension === null && side.value !== 0)) return entry
+    const shown = numbers.map(({ value, dimension }) => resultLatex(value, dimension))
+    entry.values = shown.reduce((text, side, at) => `${text} ${RELATION_LATEX[statement.relations[at - 1]] ?? relationText(at - 1)} ${side}`)
+    let verdict: boolean | null = true
+    for (const [at, relation] of statement.relations.entries()) {
+      const holds = compare(relation, relationText(at), numbers[at].value, numbers[at + 1].value, Math.max(numbers[at].scale, numbers[at + 1].scale))
+      if (holds === null) verdict = null
+      else if (verdict !== null) verdict = verdict && holds
+    }
+    entry.verdict = verdict === null ? 'unknown' : verdict ? 'holds' : 'fails'
+    if (verdict === null) entry.values = undefined
+    return entry
+  }
 
   for (const [index, item] of items.entries()) {
     const { latex, from, given } = item
@@ -262,10 +455,20 @@ export function problemContext(items: readonly MathItem[], options: { significan
       if (statement.continues || statement.sides.length < 2) continue
       const { relations } = statement
       const written = (range: { from: number; to: number }): string => oneLine(wholeText(read, range.from, range.to))
+      const intents = relations.map((relation, at) => relationIntent(read, statement.relationRanges[at], relation))
+      const range = extent(statement)
+      if (intents.includes('check')) {
+        // Counted as calculations count what gives a symbol a value, as `x \\overset{?}{=} 2` is to them.
+        if (GIVING.has(relations[0]) && !writtenAsCall(statement.sides[0].text)) {
+          const symbol = readSide(statement.sides[0].text)
+          if (symbol?.kind === 'symbol') occurrences.set(symbol.name, (occurrences.get(symbol.name) ?? 0) + 1)
+        }
+        checks.push(check(statement, read, index, written(range), from, place(range.from), given, latex))
+        continue
+      }
       if (GIVING.has(relations[0])) {
         // `f(x) = …`, a name with brackets after it, defines a function, above; `(x) = 2` gives x a value.
-        const left = statement.sides[0].text.replace(/\\(?:left|right)(?![a-zA-Z])/g, '')
-        const symbol = /[A-Za-z0-9}]\s*\(/.test(left) ? null : readSide(statement.sides[0].text)
+        const symbol = writtenAsCall(statement.sides[0].text) ? null : readSide(statement.sides[0].text)
         if (symbol?.kind !== 'symbol') continue
         // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
         const joined = relations.findIndex((relation) => !GIVING.has(relation))
@@ -277,6 +480,23 @@ export function problemContext(items: readonly MathItem[], options: { significan
         const occurrence = (occurrences.get(name) ?? 0) + 1
         occurrences.set(name, occurrence)
         if (definition === '') continue
+        if (equationAt.has(`${index} ${occurrence} ${name}`)) {
+          equations.push({
+            kind: 'equation',
+            latex: written(range),
+            symbol: written(statement.sides[0]),
+            written: intents[0] === 'equation',
+            from,
+            offset: place(range.from),
+            given,
+            whole: latex
+          })
+          continue
+        }
+        if (/^\\[mp][pm](?![a-zA-Z])/.test(definition.split(/=|\\approx/).at(-1)?.trim() ?? '')) {
+          results.push({ kind: 'result', latex: written(range), symbol: written(statement.sides[0]), from, offset: place(range.from), given, whole: latex })
+          continue
+        }
         const before = variables.get(name)
         variables.delete(name)
         const entry: VariableEntry = {
@@ -301,7 +521,12 @@ export function problemContext(items: readonly MathItem[], options: { significan
       if (!condition || relations.some((relation) => GIVING.has(relation))) continue
       // About symbols: `2 < 3` says nothing of the problem.
       if (!statement.sides.some((side) => symbolsIn(readSide(side.text) ?? { kind: 'number', value: 0 }).length > 0)) continue
-      const range = extent(statement)
+      // Of values all given already, as `V(x_0) \le E`: a check of the working, not a condition on the problem.
+      const seen = check(statement, read, index, written(range), from, place(range.from), given, latex)
+      if (seen.verdict !== 'unknown' || seen.values !== undefined) {
+        checks.push(seen)
+        continue
+      }
       // Written again, a condition is listed once, where it was written last.
       const again = assumptions.findIndex((other) => other.latex === written(range))
       if (again !== -1) assumptions.splice(again, 1)
@@ -348,6 +573,9 @@ export function problemContext(items: readonly MathItem[], options: { significan
     functions: [...functions.values()].sort((a, b) => a.from - b.from || a.offset - b.offset),
     units,
     assumptions,
+    equations,
+    checks,
+    results,
     complex: items.some((item) => complexAt([], 0, item.latex))
   }
 }

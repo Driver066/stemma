@@ -144,3 +144,14 @@ describe('checking units', () => {
     expect(marked(list)).toEqual(['units-terms: m + m^2 (kg | kg²)'])
   })
 })
+
+describe('checks and marked equations', () => {
+  it('compare their sides and define no unit', () => {
+    const found = marked(items('x = 1\\,\\mathrm{m}', 'x \\overset{?}{=} 1\\,\\mathrm{s}', 'y = x + 1\\,\\mathrm{s}'))
+    expect(found.some((each) => each.startsWith('units-changed'))).toBe(false)
+    expect(found.filter((each) => each.startsWith('units-sides'))).toHaveLength(1)
+    expect(found.some((each) => each.startsWith('units-terms'))).toBe(true)
+    const marking = marked(items('x = 1\\,\\mathrm{m}', 'x \\overset{!}{=} 2t', 'y = x + 1\\,\\mathrm{s}'))
+    expect(marking.some((each) => each.startsWith('units-terms'))).toBe(true)
+  })
+})

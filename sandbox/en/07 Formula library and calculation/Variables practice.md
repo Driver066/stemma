@@ -40,3 +40,33 @@ Put the cursor here: the function, the matrix, the unit given alone and the cond
 This section does not see the values of Problems 2 and 3: the top of the page says "This section: Problem 4: which values count", and $m$ is 1.5 kg again (from before the first heading).
 
 Switch the page's menu from This section to Whole file: the values of the earlier problems all show, and $m$ becomes 3 kg. Switch it back afterwards (it is Values to use under Settings > Math).
+
+## Problem 5: a value or an equation, a condition or a check
+
+A double well: $V_0 = 4.00\,\mathrm{J}$, $a = 2.00\,\mathrm{m}$, starting at $x_0 = 2.00\,\mathrm{m}$ with energy $E = 1.00\,\mathrm{J}$, and $V(x) = V_0 \left[\left(\frac{x}{a}\right)^2 - 1\right]^2$.
+
+First the potential where it starts: $V(x_0) = 4\,\mathrm{J} \cdot (0)^2 = 0\,\mathrm{J}$
+
+Since $V(x_0) \le E$, the start can be reached. Set the potential equal to the energy for the turning points:
+
+$E = V(x)$
+
+Put the cursor here and look at the Variables and Assumptions page:
+
+- $V(x_0) = 0\,\mathrm{J}$ is the value of a function at a point: it gives $V$ no value.
+- $E = V(x)$ is under Equations: $E$ was 1.00 J already and $x$ on the right has no value, so it is an equation to solve for $x$, and $E$ stays 1.00 J.
+- $V(x_0) \le E$ is under Checks, marked Holds with $0\,\mathrm{J} \le 1\,\mathrm{J}$: all its symbols have values, so it is a check, not a condition of the problem.
+
+Press Cmd/Ctrl+Shift+E after the equals sign below: it uses $E = 1.00\,\mathrm{J}$.
+
+$\frac{E}{V_0} =$
+
+Two cases to solve:
+
+Case 1: $\left(\frac{x}{a}\right)^2 = \frac{1}{2} \implies x = \pm\sqrt{2}\,\mathrm{m}$
+
+Case 2: $\left(\frac{x}{a}\right)^2 = \frac{3}{2} \implies x = \pm\sqrt{6}\,\mathrm{m}$
+
+Put the cursor here: both are under Solutions, results rather than values of $x$, the later not in place of the earlier. To go on with one, give it a name of its own, as $x_1 = \sqrt{2}\,\mathrm{m}$.
+
+Then try saying it outright: change `$E = V(x)$` to `$E := V(x)$` and it goes back under Values (always a value); `$E \overset{!}{=} V(x)$` is always an equation; change `$V(x_0) \le E$` to `$V(x_0) \overset{?}{>} E$` and the check says Does not hold.

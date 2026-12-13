@@ -4,7 +4,7 @@ import { DIMENSIONLESS, DimensionError, dimensionOf, formatDimension, parseUnit,
 import type { Dimension } from '../formulas/units'
 import { AMBIGUOUS_SLASH } from './steps'
 import type { MathItem } from './steps'
-import { plainMath, splitMath } from './structure'
+import { plainMath, relationIntent, splitMath } from './structure'
 import type { Side } from './structure'
 
 /**
@@ -203,8 +203,11 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
         // A side from earlier math is compared with, but marked where it is.
         if (previous) sides.unshift({ side: previous, own: s > 0 })
       }
-      // What a symbol alone on the left is defined as.
-      const defined = !statement.continues && statement.sides.length > 1 ? loneSymbol(statement.sides[0]) : null
+      // What a symbol alone on the left is defined as. A check, `x \overset{?}{=} …`, or an equation marked
+      // `\overset{!}{=}` defines nothing: its sides are only compared.
+      const intents = statement.relations.map((relation, at) => relationIntent(item.latex, statement.relationRanges[at], relation))
+      const defining = !intents.includes('check') && intents[0] !== 'equation'
+      const defined = defining && !statement.continues && statement.sides.length > 1 ? loneSymbol(statement.sides[0]) : null
       let reference: Dimension | null = null
       let wrong = false
       for (const [index, { side, own }] of sides.entries()) {

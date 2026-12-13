@@ -67,6 +67,27 @@ Earlier values do not only come from earlier formulas: the lines above in the sa
 
 Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
 
+### Values, equations and checks
+
+The same `=` can give a symbol a value or state an equation to solve; the same `\le` can be a condition of the problem or just a check of values already known. Stemma tells them apart by how they are written:
+
+- **A value**: one symbol on the left, and a right side that works out to a number (`E = 1.00\,\mathrm{J}`, `U = m g h`), or a symbol with no value yet (`F = m a`, a definition).
+- **An equation**: the symbol on the left has a value already and the right side uses a symbol that has none, as `E = V(x)` after $E = 1.00\,\mathrm{J}$, with $x$ unknown. It is an equation to solve for $x$: $E$ stays 1.00 J, and the math after it goes on using that value.
+- **The value of a function at a point**: `V(x_0) = 0\,\mathrm{J}` or `f(2) = 4` gives $V$ or $f$ no value.
+- **A result**: `x = \pm\sqrt{2}\,\mathrm{m}`, with ±, is two solutions, a conclusion: it is not put in for $x$ in the math after it. When a problem is worked in cases, each case's result is listed, the later not in place of the earlier. To go on with one of them, give it a name of its own, as `x_1 = \sqrt{2}\,\mathrm{m}`.
+- **A check**: an inequality (`<`, `\le`, `>`, `\ge`, `\ne`) whose symbols all have values (functions are put in), as `V(x_0) \le E`: the Variables and Assumptions page says whether it holds ✓ or not ✗, with the values of its sides.
+- **A condition**: an inequality with a symbol that has no value, as $x > 0$ or $0 < t < T$: a condition of the problem, which symbolic math uses ($x > 0$ makes $x$ positive).
+
+When that is not what you mean, say it in how you write it:
+
+| Written | Means |
+| --- | --- |
+| `E := V(x)` (or `\coloneqq`, `\overset{\text{def}}{=}`) | Always a value or definition: $E$ is $V(x)$ from here on |
+| `E \overset{!}{=} V(x)` | Always an equation: it gives nothing a value |
+| `a \overset{?}{=} b`, `V(x_0) \overset{?}{\le} E` | Always a check: whether it holds, never a condition; "cannot tell" when a side has no value |
+
+`\stackrel{!}{=}` and `\stackrel{?}{=}` work as well; they typeset as an equals sign with ! or ? above it.
+
 Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule. The [Variables and assumptions](#variables-and-assumptions) page lists the values the cursor's math can use.
 
 With numbers, it reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions, definite integrals, sums and products with whole-number bounds, logarithms to a base (`\log_2 8 =` gives $3$) and angles in degrees (`\sin 30^\circ =` gives $\frac{1}{2}$; `25^\circ C` is a temperature, not an angle); the rest goes to SymPy, as above.
@@ -75,11 +96,14 @@ With numbers, it reads numbers, symbols, quantities with units, the four operati
 
 Halfway through a problem, to see which values were given and what a symbol stands for now, open the Variables and Assumptions page of the right sidebar (the (x) icon, View > Variables and Assumptions, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8). It follows the cursor and lists what the math there can use, by the same rules as Work Out Result above, [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md), so what it shows is what they will take.
 
-- **Values**: each symbol given a value, as it was given last. When the definition does not show the number, as $U = mgh$, the value worked out, with its unit, is under it; a value written as a number, as $m = 2\,\mathrm{kg}$, is not repeated. A symbol given more than once says that the last counts; when the last cannot be worked out (say $h = 2y$ with $y$ unknown), it says which earlier line the value still comes from.
+- **Values**: each symbol given a value, as it was given last. When the definition does not show the number, as $U = mgh$, the value worked out, with its unit, is under it; a value written as a number, as $m = 2\,\mathrm{kg}$, is not repeated. A symbol given more than once says that the last counts; when the last cannot be worked out (say $h := 2y$ with $y$ unknown), it says which earlier line the value still comes from.
 - **Functions**: defined as $f(x) = x^2 + 1$.
 - **Matrices**: matrices given a name, as $A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}$.
 - **Units given alone**: as $[m] = \mathrm{kg}$.
-- **Conditions**: what is written down as $x > 0$, $0 < t < T$, $n \in \mathbb{Z}$ or $a \neq 0$. The kind $x > 0$ is marked as one that symbolic math takes as positive.
+- **Equations**: what reads like a value but is an equation, as $E = V(x)$ after $E$ was given, marked as one to solve that leaves $E$ as it is (see [Values, equations and checks](#values-equations-and-checks)).
+- **Solutions**: results with two values, as $x = \pm\sqrt{2}\,\mathrm{m}$, each listed where it was written, not as values.
+- **Checks**: inequalities whose symbols all have values, as $V(x_0) \le E$, and what is written with `\overset{?}{…}`: whether each holds ✓, does not ✗ or cannot be told, with the values of its sides.
+- **Conditions**: what is written down with a symbol that has no value, as $x > 0$, $0 < t < T$, $n \in \mathbb{Z}$ or $a \neq 0$. The kind $x > 0$ is marked as one that symbolic math takes as positive.
 - In a section about complex numbers (with $i$, $\mathbb{C}$, a conjugate and so on) the top says that $z$, $w$ and $\zeta$ are complex.
 - What is written in a `> [!given]` callout is marked Given.
 

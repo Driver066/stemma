@@ -11,7 +11,7 @@ import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivat
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import type { Range, Signs } from './sampling'
-import { splitMath } from './structure'
+import { relationIntent, splitMath } from './structure'
 import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
 import type { Dimension } from '../formulas/unitTable'
 import type { Relation, Side, Statement } from './structure'
@@ -1420,6 +1420,16 @@ function equationOf(statement: Statement): Equation | null {
   return { left, right }
 }
 
+/** Whether `what`, a symbol by name or an expression, comes to a number by the facts known, as values do in calculations. */
+function numeric(what: string | Expr, facts: ReadonlyMap<string, Fact>, depth = 0): boolean {
+  if (depth > 8) return false
+  if (typeof what === 'string') {
+    const fact = facts.get(what)
+    return fact !== undefined && fact.param === undefined && numeric(fact.expr, facts, depth + 1)
+  }
+  return symbolsIn(what).every((name) => numeric(name, facts, depth + 1))
+}
+
 /** Whether the symbol `name` is written in any of `later`. */
 function usedIn(name: string, later: readonly string[]): boolean {
   const needle = ` ${name} `
@@ -1621,8 +1631,15 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           }
         }
       }
-      // What the statement tells the rest of the section.
-      const found = factOf(statement)
+      // What the statement tells the rest of the section. A check, `x \overset{?}{=} 2`, tells it nothing; an
+      // equation marked `\overset{!}{=}` gives no value, as the Variables panel reads them.
+      const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
+      const checking = intents.includes('check')
+      let found = checking || intents[0] === 'equation' ? null : factOf(statement)
+      // `x = 2y` after x is a number, with y unknown, is an equation to solve, as calculations read it: x stays.
+      if (found && !found.definition && intents[0] !== 'define' && numeric(found.name, knowledge.facts) && !numeric(found.fact.expr, knowledge.facts)) {
+        found = null
+      }
       if (found) {
         const leadsTo = s > 0 && links[s - 1] !== 'none'
         if (
@@ -1646,7 +1663,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         if (!item.given && !found.definition && symbolsIn(found.fact.expr).length === 0) expiring.set(found.name, { fact: found.fact, until: index + NUMBER_LIFE })
         else expiring.delete(found.name)
       }
-      const equation = equationOf(statement)
+      const equation = checking ? null : equationOf(statement)
       if (equation) knowledge.equations.push(equation)
     }
     const lastStatement = statements.at(-1)

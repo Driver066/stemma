@@ -1,6 +1,7 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import { aboutComplexNumbers } from './check/steps'
-import { splitMath } from './check/structure'
+import { relationIntent, splitMath } from './check/structure'
+import { quantitiesIn } from './formulas/calculate'
 import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
 import type { Place } from './check/scope'
@@ -451,25 +452,32 @@ const NOT_DEFINED = /^\\(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|sinh|cos
  */
 export function definedFunctions(texts: readonly string[], exceptLast = false): Map<string, FunctionDefinition> {
   const found = new Map<string, FunctionDefinition>()
-  for (const [index, text] of texts.entries()) {
-    if (!text.includes('(')) continue
-    const statements = splitMath(text).statements
-    if (exceptLast && index === texts.length - 1) statements.pop()
-    for (const statement of statements) {
-      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
-      const match = DEFINED.exec(statement.sides[0].text)
-      if (!match || NOT_DEFINED.test(match[1])) continue
-      // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
-      const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
-      const body = statement.sides[1].text.trim()
-      if (body === '' || match[2] === name) continue
-      // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
-      const definition = { variable: match[2], body }
-      if (found.has(name) && !usesVariable(definition)) continue
-      found.set(name, definition)
-    }
-  }
+  for (const [index, text] of texts.entries()) addDefinedFunctions(found, text, exceptLast && index === texts.length - 1)
   return found
+}
+
+/** Adds to `found` the functions that `text`, written after what `found` came from, defines; see `definedFunctions`. */
+export function addDefinedFunctions(found: Map<string, FunctionDefinition>, text: string, exceptLast = false): void {
+  if (!text.includes('(')) return
+  const statements = splitMath(text).statements
+  if (exceptLast) statements.pop()
+  for (const statement of statements) {
+    if (statement.sides.length < 2 || (statement.relations[0] !== '=' && statement.relations[0] !== ':=')) continue
+    // Not a check, anywhere in the statement, nor an equation said outright, as `f(x) = x^3 \\overset{?}{=} 8`.
+    const said = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
+    if (said.includes('check') || said[0] === 'equation') continue
+    const match = DEFINED.exec(statement.sides[0].text)
+    if (!match || NOT_DEFINED.test(match[1])) continue
+    // `h_1` and `h_{1}` are one name, kept as `h_{1}`.
+    const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
+    const body = statement.sides[1].text.trim()
+    if (body === '' || match[2] === name) continue
+    // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is, and so is
+    // `f(x) := 10`, said to be a definition.
+    const definition = { variable: match[2], body }
+    if (found.has(name) && !usesVariable(definition) && said[0] !== 'define') continue
+    found.set(name, definition)
+  }
 }
 
 /** Whether a letter at `index` of `text` is a letter of its own: not of a command, as the x of `\\exp`, nor a name, as `\\operatorname{f}`. */
@@ -614,6 +622,9 @@ export function matrixNames(texts: readonly string[], exceptLast = false): Map<s
       if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
       const name = statement.sides[0].text.trim()
       if (!isMatrixName(name)) continue
+      // A check, `A \overset{?}{=} …`, or an equation marked `\overset{!}{=}`, names nothing.
+      const intents = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
+      if (intents.includes('check') || intents[0] === 'equation') continue
       for (const side of statement.sides.slice(1)) {
         try {
           const read = readSymbolic(side.text.trim(), found)
@@ -974,9 +985,14 @@ export function tidyLatex(latex: string): string {
  */
 export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
-  for (const item of visibleBefore(items, pos, place)) {
+  const visible = visibleBefore(items, pos, place)
+  for (const [index, item] of visible.entries()) {
     const name = positiveSymbol(item.latex)
-    if (name && !names.includes(name)) names.push(name)
+    if (!name || names.includes(name)) continue
+    // `x > 0` after x is given a number is a check of it, as the Variables panel reads it, which may fail: not
+    // something to assume.
+    if (quantitiesIn(visible.slice(0, index).map((each) => each.latex)).values.has(name)) continue
+    names.push(name)
   }
   return names
 }
