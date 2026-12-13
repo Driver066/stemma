@@ -2,9 +2,11 @@ import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { ValueScope } from '../../../shared/check/scope'
-import { evaluateMath, quantitiesIn } from '../../../shared/formulas/calculate'
+import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
+import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled } from '../../../shared/symbolic'
+import type { FunctionDefinition } from '../../../shared/symbolic'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
@@ -96,7 +98,9 @@ export function insertStatement(state: EditorState, kind: StatementKind, name: s
  * note gave symbols earlier, as in `$m = 2$`, taken from the math that
  * `scope` lets it use (see `evaluateMath` and `visibleBefore`), and from
  * this formula before it: its lines above, and what its line says before
- * the last statement, as `m = 2` of `m = 2, \quad m^2 =`. A value goes in
+ * the last statement, as `m = 2` of `m = 2, \quad m^2 =`. A symbol alone
+ * after an equation that holds it, as v of `8 = \frac{1}{2} M v^2 \implies v =`,
+ * is what that equation is solved for (see `solveLedTo`). A value goes in
  * at the cursor; a check of an equation, or why nothing could be worked
  * out, comes back without a change. `known` is what the note says about
  * its symbols there, `expression` the last side worked out. Null outside math.
@@ -117,12 +121,29 @@ export function evaluateAtCursor(
   let source = parts.pop()!.replace(/&/g, '')
   // This formula before it: the lines above, without their quote marks, and the line before its last break.
   const earlier = [(state.sliceDoc(math.from, start).replace(/\n[ \t]*(?:>[ \t]?)*/g, '\n') + parts.join('\\\\')).replace(/&/g, '')]
+  // A line that goes on from the one above, as `=` under `E = \frac{1}{2} m v^2 + V(r_0)`: one statement with it,
+  // since the last line break, `\\`.
+  if (parts.length === 0 && /^\s*(?:=|\\approx)/.test(source)) {
+    const above = earlier[0].lastIndexOf('\\\\')
+    const cut = above === -1 ? 0 : above + 2
+    const carried = earlier[0].slice(cut)
+    if (carried.trim() !== '' && !/\\begin\s*\{/.test(carried)) {
+      earlier[0] = earlier[0].slice(0, cut)
+      source = `${carried.replace(/\s+$/, '')} ${source.replace(/^\s+/, '')}`
+    }
+  }
   // What follows the last statement with a relation on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is
   // worked out alone; spacing between what has none, as in `2 + \quad 3 =`, does not part a sum.
   const statements = splitMath(source).statements
   const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
   const next = given >= 0 ? statements[given + 1] : undefined
+  // The equation before it, as `8\,\mathrm{J} = \frac{1}{2} M v^2` of `… \implies v =`: what a symbol alone is worked out from.
+  let led: { equation: string; before: string } | null = null
   if (next && !next.continues && next.sides.length > 0) {
+    const sides = statements[given].sides
+    // What the line says before it, without it: values it would give, as E of `E = \frac{1}{2} m v^2` from an
+    // earlier v, are not what v is solved with.
+    led = { equation: source.slice(sides[0].from, sides[sides.length - 1].to), before: source.slice(0, sides[0].from) }
     earlier.push(source.slice(0, next.sides[0].from))
     source = source.slice(next.sides[0].from)
   }
@@ -130,8 +151,29 @@ export function evaluateAtCursor(
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
   const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
-  const known = quantitiesIn([...before, ...earlier.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))])
-  const result = evaluateMath(source, known, { significant })
+  const assigning = (texts: string[]): string[] => texts.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))
+  const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
+  // Functions the note defines, as V of `V(x) = V_0 (x/a)^2`, put in where they are called, as `V(x_0) =`: worked out
+  // with the units and figures of what goes in. SymPy, which keeps neither, works them out too, exactly.
+  const defined = definedFunctions([...before, ...earlier])
+  // Not what the equation solved says itself, as f of `f(x) = x + 1 \implies x =`, which is solved, not a definition.
+  const solving = led ? definedFunctions([...before, earlier[0], led.before]) : defined
+  // And what it writes in terms of one letter with no value, as V of `V = -\frac{\kappa}{r}`, called at it, as `V(r_0)`.
+  const plainKnown = quantitiesIn([...before, ...assigning(earlier)])
+  const unknownIn = (body: string): readonly string[] => {
+    const worked = evaluateMath(`${body} =`, plainKnown)
+    return worked.kind === 'failure' && 'missing' in worked ? worked.missing.map((name) => name.replace(/\s+/g, '')) : []
+  }
+  const called = quantitiesCalled([source, led?.equation ?? ''].join(' '), [...before, ...earlier], unknownIn)
+  const using = (found: Map<string, FunctionDefinition>) => {
+    const functions = new Map([...called, ...found])
+    return (text: string): string => (callsDefined(text, functions) ? inlineFunctions(text, functions) : text)
+  }
+  const solved = led && ledKnown ? solveLedTo(using(solving)(led.equation), source, ledKnown, { significant }) : null
+  const inlined = using(defined)
+  // Its own value, figures and all, left out of what SymPy is given too.
+  const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
+  const result = solved?.result ?? evaluateMath(inlined(source), known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

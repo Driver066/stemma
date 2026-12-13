@@ -1,0 +1,248 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { evaluateAtCursor } from '../../src/renderer/src/formulas/insert'
+import { quantitiesIn, solveLedTo } from '../../src/shared/formulas/calculate'
+import type { ValueScope } from '../../src/shared/check/scope'
+
+/** What Work Out Result's numbers write at `|` of `doc`, or why they cannot. */
+function workedOut(doc: string, scope: ValueScope = 'section'): string {
+  const head = doc.indexOf('|')
+  const state = EditorState.create({
+    doc: doc.replace('|', ''),
+    selection: EditorSelection.cursor(head),
+    extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+  })
+  const found = evaluateAtCursor(state, scope)
+  if (!found) return 'not in math'
+  const { result } = found
+  if (result.kind === 'value' || result.kind === 'solved') return result.text
+  return result.kind === 'failure' ? `${result.reason}${'missing' in result ? ` ${result.missing.join(', ')}` : ''}` : result.kind
+}
+
+const note = (last: string): string =>
+  [
+    '# 1. A collision',
+    '> [!given] 已知',
+    '> $m = 1\\,\\mathrm{kg}$',
+    '> $M = 3\\,\\mathrm{kg}$',
+    '',
+    '## 1.1 The lighter moves first',
+    '$$',
+    '8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot 1\\,\\mathrm{kg} \\cdot v^2 \\implies v = 4\\,\\mathrm{m/s}',
+    '$$',
+    '$$',
+    'm \\cdot v = (m + M) \\cdot v_c \\implies v_c = \\frac{m \\cdot v}{m + M} = 1\\,\\mathrm{m/s}',
+    '$$',
+    '',
+    '## 1.2 The heavier moves first',
+    '$$',
+    last,
+    '$$'
+  ].join('\n')
+
+describe('a symbol alone after the equation it is worked out from', () => {
+  it('is what the equation is solved for, as `… \\implies v =`', () => {
+    const heavier = note('8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = |')
+    expect(workedOut(heavier)).toBe('2.309\\,\\mathrm{m/s}')
+    expect(workedOut(heavier.replace('v = |', 'v =|'))).toBe(' 2.309\\,\\mathrm{m/s}')
+    // Not the value v had in another section, when the whole file is read.
+    expect(workedOut(heavier, 'file')).toBe('2.309\\,\\mathrm{m/s}')
+  })
+
+  it('uses what was worked out just before, not what the symbol was earlier', () => {
+    const solved = note('8 \\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = 2.309\\,\\mathrm{m/s}')
+    const momentum = `${solved}\n$$\nM \\cdot v = (m + M) \\cdot v_{c} \\implies v_{c} = |\n$$`
+    expect(workedOut(momentum)).toBe('1.732\\,\\mathrm{m/s}')
+    expect(workedOut(momentum, 'file')).toBe('1.732\\,\\mathrm{m/s}')
+  })
+
+  it('is not the equation when the symbol is not in it', () => {
+    expect(workedOut('$$\nx = 3, \\quad x^2 =|\n$$')).toBe(' 9')
+    expect(workedOut('$$\nx = 3, \\quad y = 2x, \\quad y =|\n$$')).toBe(' 6')
+    // In it, the equation is what it is worked out from, with what is given before it.
+    expect(workedOut('$$\nx = 3 \\implies y = 2x, \\quad x =|\n$$')).toBe('too-many-unknowns y, x')
+    expect(workedOut('$$\ny = 6 \\implies y = 2x, \\quad x =|\n$$')).toBe(' 3')
+    expect(solveLedTo('x = 3', 'y =', quantitiesIn([]))).toBeNull()
+    expect(solveLedTo('x = 3', 'x^2 =', quantitiesIn([]))).toBeNull()
+    expect(solveLedTo('x < 3', 'x =', quantitiesIn([]))).toBeNull()
+  })
+
+  it('says which symbols have no value, for SymPy to solve with', () => {
+    expect(workedOut('$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe('too-many-unknowns E, m, v')
+    const solved = solveLedTo('v^2 = 16', 'v =', quantitiesIn(['v = 7', 'u = 2']))
+    expect(solved?.result).toMatchObject({ kind: 'solved', text: ' 4' })
+    // What SymPy is given, without v's value.
+    expect([...(solved?.known.values.keys() ?? [])]).toEqual(['u'])
+  })
+
+  it('takes nothing from the equation itself, and gives a decimal after \\approx', () => {
+    // E is not what the equation makes of the earlier v.
+    expect(workedOut('$m = 2$, $E = 16$, $v = 3$\n\n$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe(' 4')
+    expect(workedOut('$$\n3x = 1 \\implies x =|\n$$')).toBe(' \\frac{1}{3}')
+    expect(workedOut('$$\n3x = 1 \\implies x \\approx|\n$$')).toBe(' 0.3333')
+  })
+
+  it('gives SymPy no figures of the value it had before', () => {
+    const doc = '---\nsigfigs: true\n---\n$v = 3.00\\,\\mathrm{m/s}$\n\n$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$'
+    const head = doc.indexOf('|')
+    const state = EditorState.create({
+      doc: doc.replace('|', ''),
+      selection: EditorSelection.cursor(head),
+      extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+    })
+    const found = evaluateAtCursor(state, 'section')
+    expect(found?.result.kind).toBe('failure')
+    expect(found?.known.significance?.has('v')).toBe(false)
+    expect(found?.known.values.has('v')).toBe(false)
+  })
+})
+
+describe('a function the note defines, called with quantities with units', () => {
+  const well = (last: string, front = ''): string =>
+    [
+      front,
+      '## 2. A double well',
+      '> [!given] 已知',
+      '> $m = 2.00\\,\\mathrm{kg}$',
+      '> $V(x) = V_0\\left[\\left(\\frac{x}{a}\\right)^2 - 1\\right]^2, V_0 = 4.00\\,\\mathrm{J}, a = 2.00\\,\\mathrm{m}$',
+      '> $E = 1.00\\,\\mathrm{J}$',
+      '> $x_0 = 2.00\\,\\mathrm{m}$',
+      '',
+      '$$',
+      last,
+      '$$'
+    ].join('\n')
+
+  it('is put in and worked out with the units', () => {
+    expect(workedOut(well('V(x_{0}) =|'))).toBe(' 0\\,\\mathrm{J}')
+    expect(workedOut(well('V(1.00\\,\\mathrm{m}) =|'))).toBe(' 2.25\\,\\mathrm{J}')
+    expect(workedOut(well('E - V(1.00\\,\\mathrm{m}) =|'))).toBe(' -1.25\\,\\mathrm{J}')
+    // And in the equation a symbol is worked out from.
+    expect(workedOut(well('E = V(x) \\implies x =|'))).toMatch(/\\mathrm\{m\}$/)
+  })
+
+  it('keeps significant figures where the note counts them', () => {
+    expect(workedOut(well('V(x_{0}) =|', '---\nsigfigs: true\n---'))).toBe(' 0.00\\,\\mathrm{J}')
+  })
+})
+
+describe('math that starts with \\pm', () => {
+  it('is worked out with both signs', () => {
+    expect(workedOut('$$\n\\left( \\frac{x}{a} \\right)^2 = \\frac{3}{2} \\implies \\frac{x}{a} =\n\\pm \\frac{\\sqrt{ 6 }}{2} \\approx|\n$$')).toBe(' \\pm 1.225')
+    expect(workedOut('$\\pm \\sqrt{2} =|$')).toBe(' \\pm 1.414')
+    expect(workedOut('$\\mp 3 \\cdot 2 =|$')).toBe(' \\mp 6')
+    expect(workedOut('$y = \\pm 2\\,\\mathrm{m} \\cdot 3 =|$')).toBe(' \\pm 6\\,\\mathrm{m}')
+    expect(workedOut('$\\pm \\sqrt{2}|$')).toBe(' = \\pm 1.414')
+    // Not opposites: not written as one.
+    expect(workedOut('$\\pm 1 + 2 =|$')).toBe('cannot-work-out')
+    expect(workedOut('$\\pm 1\\,\\mathrm{eV} + 1\\,\\mathrm{eV} \\approx|$')).toBe('cannot-work-out')
+    // An uncertainty is not a sign.
+    expect(workedOut("$a = 2.0 \\pm 0.1$\n\n$2 a =|$")).toMatch(/\\pm/)
+  })
+})
+
+describe('an orbit problem, as Edison wrote it', () => {
+  const orbit = (last: string[]): string =>
+    [
+      '# 4. An inverse-square orbit with inward launch velocity',
+      '',
+      '> [!given] 已知',
+      '> $m = 2.00\\,\\mathrm{kg}$',
+      '> $V = -\\frac{\\kappa}{r}$, $\\kappa = 36.0\\,\\mathrm{J \\cdot m}$',
+      '> $r_0 = 4.00\\,\\mathrm{m}$, $v_{r,0} = -1.50\\,\\frac{\\mathrm{m}}{\\mathrm{s}}$, $v_{\\theta,0} = +1.50\\,\\frac{\\mathrm{m}}{\\mathrm{s}}$',
+      '',
+      'Find the energy:',
+      '',
+      '$$',
+      ...last,
+      '$$'
+    ].join('\n')
+
+  it('works out a line that goes on from the one above, with V of r at r_0', () => {
+    const energy = 'E = \\frac{1}{2} m \\cdot (v_{r, 0}^2 + v_{\\theta, 0}^2) + V(r_{0})'
+    expect(workedOut(orbit([energy, '=|']))).toBe(' -4.5\\,\\mathrm{J}')
+    expect(workedOut(orbit([`${energy} =|`]))).toBe(' -4.5\\,\\mathrm{J}')
+    expect(workedOut(orbit(['V(r_0) =|']))).toBe(' -9\\,\\mathrm{J}')
+    // Not from a check or an equation said outright.
+    for (const said of ['?', '!']) {
+      expect(workedOut(orbit([`V \\overset{${said}}{=} -\\frac{2\\kappa}{r} \\\\`, 'V(r_0) =|']))).toBe(' -9\\,\\mathrm{J}')
+    }
+  })
+
+  it('reads a name before brackets as a product otherwise', () => {
+    // m has a value: m(…) is m times.
+    expect(workedOut(orbit(['m(v_{r,0} + 1\\,\\mathrm{m/s}) =|']))).toBe(' -1\\,\\mathrm{kg\\cdot m/s}')
+    // Not at r marked: V(2) is not V at r = 2.
+    expect(workedOut(orbit(['V(2) =|']))).not.toBe(' -18\\,\\mathrm{J}')
+  })
+
+  it('does not join lines across a line break', () => {
+    expect(workedOut(orbit(['\\begin{aligned}', 'a &= m \\\\', '&= m =|', '\\end{aligned}']))).toBe(' 2\\,\\mathrm{kg}')
+  })
+})
+
+describe('an equation with more than one solution', () => {
+  it('gives each, and asks for exact forms when the numbers are exact', () => {
+    const quadratic = '$$\n-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =|\n$$'
+    expect(workedOut(quadratic)).toBe(' 1.172 \\quad\\text{or}\\quad r = 6.828')
+    expect(exactWanted(quadratic)).toBe(true)
+    expect(workedOut(quadratic.replace('r =|', 'r \\approx|'))).toBe(' 1.172 \\quad\\text{or}\\quad r \\approx 6.828')
+    expect(exactWanted(quadratic.replace('r =|', 'r \\approx|'))).toBe(false)
+    expect(workedOut('$x^2 - 5x + 6 = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 3')
+    expect(exactWanted('$x^2 - 5x + 6 = 0 \\implies x =|$')).toBe(false)
+    // A pair ±a gives a, as a speed is.
+    expect(workedOut('$8 = \\frac{1}{2} v^2 \\implies v =|$')).toBe(' 4')
+    // Both, though one is before the throw: which is meant is for the writer to say.
+    expect(workedOut('$0 = 5 t - \\frac{1}{2} \\cdot 9.8 \\cdot t^2 + 1 \\implies t =|$')).toBe(' -0.1713 \\quad\\text{or}\\quad t = 1.192')
+  })
+
+  it('finds a root the sides touch without crossing', () => {
+    expect(workedOut('$(x - 2)^2 (x - 3)(x - 4) = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 3 \\quad\\text{or}\\quad x = 4')
+    expect(workedOut('$x^2 - 2.4 x + 1.44 = 0 \\implies x \\approx|$')).toBe(' 1.2')
+    // Where it only comes near zero, nothing.
+    expect(workedOut('$x^2 + 1 = 0 \\implies x =|$')).toBe('no-solution')
+    expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x =|$')).toBe('no-solution')
+    // Two roots in one step of the search, looked for more finely; with exact numbers SymPy is asked too, as
+    // some could still be missed.
+    expect(workedOut('$(x - 2)(x - 2.01)(x - 4) = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 2.01 \\quad\\text{or}\\quad x = 4')
+    expect(exactWanted('$(x - 2)\\left(x - \\frac{201}{100}\\right)(x - 4) = 0 \\implies x =|$')).toBe(true)
+    expect(exactWanted('$(x - 2)^2 (x - 3)(x - 4) = 0 \\implies x =|$')).toBe(true)
+    // Not where it changes sign across a pole.
+    expect(workedOut('$\\frac{(x - 2)(x - 2.01)(x - 2.03)}{x - 1.9} = 0 \\implies x =|$')).toBe(
+      ' 2 \\quad\\text{or}\\quad x = 2.01 \\quad\\text{or}\\quad x = 2.03'
+    )
+    expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x \\approx|$')).toBe('no-solution')
+    expect(workedOut('$(x - 1000)^2 = 0 \\implies x =|$')).toBe(' 1000')
+    expect(workedOut('$(x - 0.001)^2 (x + 5) = 0 \\implies x \\approx|$')).toBe(' -5 \\quad\\text{or}\\quad x \\approx 0.001')
+  })
+
+  it('keeps one solution of an equation with very many', () => {
+    expect(workedOut('$\\sin x = 0.5 \\implies x \\approx|$')).not.toContain('\\text{or}')
+  })
+
+  it('gives each solution its own uncertainty', () => {
+    expect(workedOut('---\nsigfigs: true\n---\n\n$a = 4.0 \\pm 0.1$\n\n$x^2 - a x + 3 = 0 \\implies x \\approx|$')).toBe(
+      ' 1.00 \\pm 0.05 \\quad\\text{or}\\quad x \\approx 3.00 \\pm 0.15'
+    )
+  })
+
+  it('solves an equation that says what a function is, not with what it said before', () => {
+    expect(workedOut('$f(x) = 2x$\n\n$f(x) = x + 1 \\implies x =|$')).toBe(' 1')
+    // Called after it, as before, with what it said before.
+    expect(workedOut('$f(x) = 2x$\n\n$y = 1, \\quad f(3) =|$')).toBe(' 6')
+  })
+})
+
+function exactWanted(doc: string): boolean {
+  const head = doc.indexOf('|')
+  const state = EditorState.create({
+    doc: doc.replace('|', ''),
+    selection: EditorSelection.cursor(head),
+    extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
+  })
+  const result = evaluateAtCursor(state, 'section')?.result
+  return result !== undefined && 'exactWanted' in result && result.exactWanted === true
+}

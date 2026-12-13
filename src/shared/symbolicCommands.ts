@@ -932,49 +932,44 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
   if (!found.open && found.statement.length >= 2 && found.ring === undefined) {
     const statement = splitMath(before).statements.at(-1)
     if (!statement || statement.relations.some((relation) => relation !== '=')) return { error: 'noEquation' }
-    const trees: Tree[] = []
-    const moving: string[] = []
-    const held: string[] = []
-    const brought: string[] = []
-    for (const side of found.statement) {
-      const read = readSymbolic(inlineFunctions(side, given?.functions), names)
-      if (read.sides.length !== 1) return { error: 'unreadable', near: side }
-      if (hasUnit(read.sides[0])) return { error: 'units' }
-      // Equations of matrices, as `A = \begin{pmatrix}…`, name them; they are not solved.
-      if (isMatrixValued(read.sides[0])) return { error: 'noEquation' }
-      const put = putGiven(read.sides[0], given)
-      if ('error' in put) return put
-      trees.push(put.tree)
-      for (const name of put.moving) if (!moving.includes(name)) moving.push(name)
-      held.push(...put.held)
-      brought.push(...put.brought)
-    }
-    const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
-    // With those what the dots a derivative brings are defined as bring, as v of \\dot r = v.
-    const work = timeWork(moving, trees, given)
-    if (work.units) return { error: 'units' }
-    // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
-    // With derivatives by t, those of their variables left too, as t of \\frac{d}{dt}(t^3 r): SymPy keeps those still there.
-    // With any derivative, as t of \\dot x after x = 3t^2, which is left once it is taken.
-    const present = moving.length > 0 || trees.some((tree) => derivativeVariables(tree).length > 0)
-    const bound = present ? trees.flatMap(boundVariables) : []
-    const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought, ...bound])].filter((name) => !held.includes(name))
-    if (units(symbols)) return { error: 'units' }
-    // With derivatives, which symbols are left is known once they are taken: SymPy counts them.
-    if (symbols.length === 0 || (!present && symbols.length > equations.length)) return { error: 'noEquation' }
-    return {
-      op: 'solve',
-      exprs: equations,
-      choose: null,
-      symbols,
-      written: [...new Set([...symbols, ...trees.flatMap(allSymbols), ...work.symbols])],
-      ...(present ? { present } : {}),
-      vars: () => symbols.map(symbolTree),
-      ...work.plan,
-      write: (answer) => {
-        const text = solutionsLatex(answer)
-        return text === null ? { error: 'noSolution' } : { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
+    return planEquation(found.statement, names, given)
+  }
+  // A symbol alone after an equation that holds it, as v of `E = \\frac{1}{2} m v^2 \\implies v =`: the
+  // equation solved for it, whatever the note gave it before, its solutions written after the `=`.
+  const led = found.open && found.statement.length === 1 && found.ring === undefined ? statements.at(-2) : undefined
+  if (led && led.sides.length >= 2 && led.relations.every((relation) => relation === '=')) {
+    // Functions the note defines put in, as planEquation does; what cannot be read so, as `f(2)` that may be f of 2
+    // or f times 2, is worked out as before.
+    const read = (text: string): ReturnType<typeof readSymbolic> | null => {
+      try {
+        return readSymbolic(inlineFunctions(text, given?.functions), names)
+      } catch {
+        return null
       }
+    }
+    const wanted = read(found.text)
+    const only = wanted && wanted.sides.length === 1 && wanted.sides[0].kind === 'symbol' ? wanted.symbols[0] : undefined
+    const sides = led.sides.map((side) => side.text.trim())
+    const readSides = only !== undefined && sides.every((side) => side !== '') ? sides.map(read) : []
+    if (only !== undefined && readSides.length > 0 && readSides.every((each) => each !== null) && readSides.some((each) => each?.symbols.includes(only))) {
+      const others = <T>(map: ReadonlyMap<string, T> | undefined, left: readonly string[] = [only]): Map<string, T> | undefined =>
+        map && new Map([...map].filter(([name]) => !left.some((each) => each === name || canonicalDot(each) === canonicalDot(name))))
+      // Nor what the equation itself defines, as E of `E = \\frac{1}{2} m v^2`, which would leave nothing to solve.
+      // A symbol alone on a side, whose definition is what another side says: not one written before, as b of `a = b` after `b = t^2`.
+      const alone = readSides.flatMap((each, index) => {
+        if (!each || each.sides.length !== 1 || each.sides[0].kind !== 'symbol') return []
+        const defined = given?.definitions?.get(each.symbols[0])
+        const said = (other: (typeof readSides)[number]): boolean => JSON.stringify(other?.sides[0]) === JSON.stringify(defined)
+        return defined && readSides.some((other, at) => at !== index && said(other)) ? each.symbols : []
+      })
+      const without: Given = {
+        ...(given ?? { values: new Map(), numbersOnly: new Set() }),
+        values: others(given?.values) ?? new Map(),
+        numbersOnly: new Set([...(given?.numbersOnly ?? [])].filter((name) => name !== only && canonicalDot(name) !== canonicalDot(only))),
+        definitions: others(given?.definitions, [only, ...alone])
+      }
+      const plan = planEquation(sides, names, without, { name: only, spaced: /\s$/.test(before) })
+      if (!('error' in plan) || plan.error === 'units') return plan
     }
   }
   // Modulo n and over F_p, as Simplify does them, with the values given put in.
@@ -1042,6 +1037,73 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
         return { error: 'unchanged' }
       }
       return put(latex, false)
+    }
+  }
+}
+
+/**
+ * An equation of `sides`, solved: for the symbols without a value, when there are no more of them than
+ * equations, `\\quad\\Rightarrow\\quad x = 2 \\quad\\text{or}\\quad x = 3` written after it; or, with
+ * `wanted`, for that symbol alone, its solutions written at the cursor after its `=`, as `2 \\quad\\text{or}\\quad v = -2`.
+ */
+function planEquation(
+  sides: readonly string[],
+  names: MatrixNames | undefined,
+  given: Given | undefined,
+  wanted?: { name: string; spaced: boolean }
+): Plan | PlanError {
+  const units = (symbols: readonly string[]): boolean => symbols.some((name) => given?.numbersOnly.has(name))
+  const trees: Tree[] = []
+  const moving: string[] = []
+  const held: string[] = []
+  const brought: string[] = []
+  for (const side of sides) {
+    const read = readSymbolic(inlineFunctions(side, given?.functions), names)
+    if (read.sides.length !== 1) return { error: 'unreadable', near: side }
+    if (hasUnit(read.sides[0])) return { error: 'units' }
+    // Equations of matrices, as `A = \begin{pmatrix}…`, name them; they are not solved.
+    if (isMatrixValued(read.sides[0])) return { error: 'noEquation' }
+    const put = putGiven(read.sides[0], given)
+    if ('error' in put) return put
+    trees.push(put.tree)
+    for (const name of put.moving) if (!moving.includes(name)) moving.push(name)
+    held.push(...put.held)
+    brought.push(...put.brought)
+  }
+  const equations = trees.slice(1).map((right, index): Tree => ({ kind: 'equation', left: trees[index], right }))
+  // With those what the dots a derivative brings are defined as bring, as v of \\dot r = v.
+  const work = timeWork(moving, trees, given)
+  if (work.units) return { error: 'units' }
+  // With the dots the derivatives bring, as \\dot r of \\frac{d}{dt}(r^2) = 4r: unknowns too.
+  // With derivatives by t, those of their variables left too, as t of \\frac{d}{dt}(t^3 r): SymPy keeps those still there.
+  // With any derivative, as t of \\dot x after x = 3t^2, which is left once it is taken.
+  const present = moving.length > 0 || trees.some((tree) => derivativeVariables(tree).length > 0)
+  const bound = present ? trees.flatMap(boundVariables) : []
+  const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought, ...bound])].filter((name) => !held.includes(name))
+  if (units(symbols)) return { error: 'units' }
+  // Spelled as the equation's dotted symbols are once put in, as \\dot{x}_1 for \\dot{x_1}.
+  const target = wanted === undefined ? undefined : symbols.includes(wanted.name) ? wanted.name : canonicalDot(wanted.name)
+  if (target !== undefined && !symbols.includes(target)) return { error: 'noEquation' }
+  // With derivatives, which symbols are left is known once they are taken: SymPy counts them.
+  if (symbols.length === 0 || (wanted === undefined && !present && symbols.length > equations.length)) return { error: 'noEquation' }
+  return {
+    op: 'solve',
+    exprs: equations,
+    choose: null,
+    symbols,
+    written: [...new Set([...symbols, ...trees.flatMap(allSymbols), ...work.symbols])],
+    ...(present ? { present } : {}),
+    vars: () => (wanted !== undefined ? [symbolTree(target as string)] : symbols.map(symbolTree)),
+    ...work.plan,
+    write: (answer) => {
+      const text = solutionsLatex(answer)
+      if (text === null) return { error: 'noSolution' }
+      // After `v =`, the first solution's value, the others named.
+      if (wanted !== undefined) {
+        const named = `${tidyLatex((answer.solutions ?? [])[0]?.[0]?.[0] ?? '')} = `
+        return { text: (wanted.spaced ? '' : ' ') + (text.startsWith(named) ? text.slice(named.length) : text), where: 'cursor' }
+      }
+      return { text: ` \\quad\\Rightarrow\\quad ${text}`, where: 'cursor' }
     }
   }
 }
@@ -1294,4 +1356,28 @@ function children(tree: Tree): Tree[] {
 
 function isTree(value: unknown): value is Tree {
   return typeof value === 'object' && value !== null && 'kind' in value
+}
+
+/**
+ * The math before the cursor up to the equation it ends by solving, as `a = b` of `a = b \\implies b =`:
+ * there a symbol alone follows an equation that holds it. Else all of it, whose last statement is what is worked out.
+ */
+export function beforeSolved(before: string, functions?: ReadonlyMap<string, FunctionDefinition>): string {
+  const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
+  const [led, last] = [statements.at(-2), statements.at(-1)]
+  if (!led || !last || led.sides.length < 2 || last.sides.length !== 1) return before
+  // Read as symbols, so that v is in `m v^2` written `mv^2` too; what cannot be read so is all kept.
+  const read = (text: string): ReturnType<typeof readSymbolic> | null => {
+    try {
+      return readSymbolic(text)
+    } catch {
+      return null
+    }
+  }
+  const alone = read(last.sides[0].text)
+  const wanted = alone && alone.sides.length === 1 && alone.sides[0].kind === 'symbol' ? alone.symbols[0] : undefined
+  if (wanted === undefined) return before
+  // With the functions the note defines put in, as v of `E = f(v)`.
+  const holds = led.sides.some((side) => read(inlineFunctions(side.text, functions))?.symbols.some((name) => name === wanted || canonicalDot(name) === canonicalDot(wanted)))
+  return holds ? before.slice(0, led.sides[0].from) : before
 }

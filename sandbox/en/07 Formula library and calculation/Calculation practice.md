@@ -10,6 +10,27 @@ Its speed when it lands:
 
 $v = \sqrt{2 g h} =$
 
+A function defined before works with quantities with units too:
+
+$E_p(y) = m g y$
+
+$E_p(h) =$
+
+In $W = -\frac{\kappa}{r}$ only $r$ has no value, with $\kappa = 36.0\,\mathrm{J \cdot m}$ and $r_0 = 4.00\,\mathrm{m}$. Called at $r$ with a subscript, it is taken as a function of $r$:
+
+$W(r_0) =$
+
+A long formula broken over lines, with only `=` on the next line: put the cursor after it and press Cmd/Ctrl+Shift+E, and it is worked out with the line above:
+
+$$
+E_{tot} = U + W(r_0)
+=
+$$
+
+An equation with several solutions gets them all, exact when its numbers are; for decimals, end with `\approx` instead of `=`:
+
+$-\frac{9}{2} q^2 + 36 q - 36 = 0 \implies q =$
+
 ## Checking equations
 
 Put the cursor at the end of an equation and press Cmd/Ctrl+Shift+E:
@@ -23,6 +44,12 @@ $1\,\mathrm{N} = 1\,\mathrm{kg}$
 With $F = 10\,\mathrm{N}$, find the acceleration (cursor at the end):
 
 $F = m a$
+
+To get one symbol out of an equation, write `\implies v =` after it, put the cursor after the last `=` and press Cmd/Ctrl+Shift+E: the equation before it is solved. The $v$ worked out under "Giving symbols values" above does not count here:
+
+$$
+8\,\mathrm{J} = \frac{1}{2} \cdot m \cdot v^2 \implies v =
+$$
 
 ## Inserting a formula
 
@@ -78,6 +105,10 @@ $\arctan 1 =$
 Symbols without a value are worked out as symbols, and the status bar says which have none:
 
 $(x + 1)^2 - x^2 =$
+
+When the equation has symbols without a value, the symbol after `\implies` is solved for with them (both solutions written):
+
+$p = \frac{1}{2} \rho u^2 \implies u =$
 
 With the cursor at the end of an equation, every solution:
 
