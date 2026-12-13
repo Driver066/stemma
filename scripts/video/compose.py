@@ -10,6 +10,9 @@ the next, adds a title and an end card, and has ffmpeg encode the result.
 
     python3 scripts/video/compose.py --locale zh-CN
 
+Without --locale it makes the video of each language in STEMMA_VIDEO_LOCALES,
+the languages that were recorded: both, unless that says otherwise.
+
 Needs Pillow, NumPy and ffmpeg.
 """
 
@@ -396,7 +399,7 @@ def blend(a: Image.Image, b: Image.Image, t: float) -> Image.Image:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--locale', default='zh-CN', choices=sorted(TEXT))
+    parser.add_argument('--locale', choices=sorted(TEXT), help='one language (default: those of STEMMA_VIDEO_LOCALES, or both)')
     parser.add_argument('--frames', type=Path, default=ROOT / 'video-out', help='where the recorded scenes are')
     parser.add_argument('--out', type=Path, help='the video to write (default: video-out/stemma-<locale>.mp4)')
     parser.add_argument('--scenes', nargs='*', help='only these scenes, for a look at part of the video')
@@ -408,12 +411,28 @@ def main() -> None:
 
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not installed')
-    folder = args.frames / args.locale
-    scenes = [Scene(p) for p in sorted(folder.iterdir()) if (p / 'frames.json').exists() and (not args.scenes or p.name in args.scenes)]
+    if args.locale:
+        locales = [args.locale]
+    else:
+        # The languages the recorder was told to record.
+        locales = [name.strip() for name in os.environ.get('STEMMA_VIDEO_LOCALES', 'zh-CN,en').split(',') if name.strip()]
+        unknown = [name for name in locales if name not in TEXT]
+        if unknown:
+            sys.exit(f'STEMMA_VIDEO_LOCALES names {", ".join(unknown)}: the video is made in {" and ".join(sorted(TEXT))}')
+        if len(locales) > 1 and (args.out or args.stills):
+            sys.exit('--out and --stills are for one language: say which with --locale')
+    for locale in locales:
+        compose(args, locale)
+
+
+def compose(args: argparse.Namespace, locale: str) -> None:
+    """Makes the video of one language."""
+    folder = args.frames / locale
+    scenes = [Scene(p) for p in sorted(folder.iterdir()) if (p / 'frames.json').exists() and (not args.scenes or p.name in args.scenes)] if folder.is_dir() else []
     if not scenes:
         sys.exit(f'No scenes in {folder}: run `npm run video` first')
-    out = args.out or args.frames / f'stemma-{args.locale}.mp4'
-    renderer = Renderer(args.locale)
+    out = args.out or args.frames / f'stemma-{locale}.mp4'
+    renderer = Renderer(locale)
 
     title = 0 if args.no_cards else 3 * BAR
     end = 0 if args.no_cards else 4 * BAR
@@ -424,7 +443,7 @@ def main() -> None:
         timeline.append({'scene': scene.name, 'start': at, 'frames': len(scene)})
         at += len(scene)
     total = at + end
-    (args.frames / f'timeline-{args.locale}.json').write_text(json.dumps({'fps': FPS, 'bar': BAR, 'title': title, 'end': end, 'total': total, 'scenes': timeline}, indent=1))
+    (args.frames / f'timeline-{locale}.json').write_text(json.dumps({'fps': FPS, 'bar': BAR, 'title': title, 'end': end, 'total': total, 'scenes': timeline}, indent=1))
     print(f'{len(scenes)} scenes, {total} frames, {total / FPS:.1f} s')
 
     silent = out.with_suffix('.silent.mp4')
@@ -485,7 +504,7 @@ def main() -> None:
     if not music and not args.no_music:
         from music import write_music  # Beside this script.
 
-        music = args.frames / f'music-{args.locale}.wav'
+        music = args.frames / f'music-{locale}.wav'
         write_music(music, total / FPS, BAR / FPS, [entry['start'] / FPS for entry in timeline] + [(total - end) / FPS])
     if music:
         seconds = total / FPS
