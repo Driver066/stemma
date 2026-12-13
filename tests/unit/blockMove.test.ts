@@ -86,6 +86,10 @@ describe('moving an item of a list', () => {
     expect(move('- a\n- b\n\n* c', item(0, 0), { line: 3, indent: 0 })).toBe('- b\n\n* a\n* c')
   })
 
+  it('numbers the list it left from an item it kept, not the list after it', () => {
+    expect(move('1. a\n2. b\n20) c\n21) d\n\n- x', item(1, 1), { line: 5, indent: 0 })).toBe('1. a\n20) c\n21) d\n\n2. b\n- x')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

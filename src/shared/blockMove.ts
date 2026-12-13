@@ -156,7 +156,7 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
     const leftStart = listStart(lines, block.first, block.indent)
     // Whether the list it leaves keeps an item of its own (at its depth).
     const left = listAround(lines, block.first, block.indent)
-    const leftKeepsItems = left.at.some((line) => line < block.first || line > block.last)
+    const kept = left.at.find((line) => line < block.first || line > block.last)
     // The list it joins, found before anything moves: the one whose item is
     // at the place, or, at the end of a list, the one just above it.
     const itemAt = (line: number): boolean =>
@@ -177,9 +177,12 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
     lines.splice(block.first, moved.length)
     const at = place.line > block.last ? place.line - moved.length : place.line
     lines.splice(at, 0, ...moved)
-    // Where it was, and where it is now.
-    const was = block.first > at ? block.first + moved.length : block.first
-    if (leftKeepsItems && was < lines.length) renumber(lines, was, block.indent, leftStart)
+    // The list it left, found by an item it kept, and the list it is in now.
+    if (kept !== undefined) {
+      let anchor = kept > block.last ? kept - moved.length : kept
+      if (anchor >= at) anchor += moved.length
+      renumber(lines, anchor, block.indent, leftStart)
+    }
     renumber(lines, at, place.indent, joinedStart)
     return { lines, first: at }
   }
