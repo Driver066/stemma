@@ -2,7 +2,48 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.9.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0 and 0.9.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.9.1: Problems, variables and a better links panel
+
+### Problems panel
+
+- **Every check's findings in one tab:** a new **Problems** panel (right sidebar, after Functions; **View > Problems**, ⌃⌘9 or Ctrl+Shift+9) lists what the step check, unit check, chemistry check, the Python and C++ code checks (in code files and in note code blocks) and LaTeX builds have found, each with the check's name and its line and column. A click goes there and selects it.
+- **This file or open files:** a switch at the top shows the problems of the file in front, or of every open file grouped by file (the file in front first, each group foldable). The choice is remembered.
+- **Notes:** hints and the reasons a step was not checked are left out unless **Notes** is ticked, so the list and the counts are about errors and warnings.
+- **Counts:** the tab shows how many errors and warnings the file in front has, and the status bar has an errors/warnings button that opens the panel. With nothing to list, the panel says which checks are turned off in Settings.
+- **A warning before PDF export:** when the note still has errors or warnings, the export dialog says so at the top and names the checks that found them ("This note still has 2 errors and 1 warning, found by Step check and Unit check"). **Show Problems** closes the dialog and opens the panel; **Export** still exports.
+- Notebook cells keep their own marks and are not gathered yet, and files that are not open are not checked.
+
+### Variables and assumptions panel
+
+- **What the math at the cursor can use:** a new **Variables and Assumptions** panel (right sidebar; **View > Variables and Assumptions**, ⌃⌘8 or Ctrl+Shift+8) follows the cursor and lists the values, functions and conditions given before it, read by the same rules as Work Out Result (⇧⌘E), the step check and symbolic math, and the **Values to use** setting (this section or the whole file).
+- **Values:** each symbol as it was last given; under a definition that doesn't show its value, such as `U = m g h`, the worked-out value with its unit and significant figures. A symbol given several times says that the last one counts; when the last definition can't be worked out, it says which earlier line the value still comes from.
+- **Functions, matrices and units:** `f(x) = …` functions, named matrices, and units given on their own, as `[E] = \mathrm{eV}`.
+- **Conditions:** `x > 0`, `0 < t < T`, `n \in \mathbb{Z}`, `a \neq 0`; a symbol taken as positive by symbolic math is marked so. Sections in complex-number mode say so at the top, and entries from `[!given]` callouts are marked **Given**.
+- The header names the section (with the headings above it) or the whole file, and the cursor's line; its menu switches the **Values to use** setting. A filter box narrows the list. Click an entry to go to where it was given; its button inserts the symbol at the cursor.
+
+### Links panel
+
+- **Links marked in each place:** the link to the note in front, or the mention of its name, is marked in blue, every one on the line and not only the first. Opening a place selects that link.
+- **Places read as the note does:** math is typeset, bold, italic, struck-through and highlighted text show as such, links show their text, and the list, quote, callout and heading marks at the start of the line are left off.
+- **Show more context** (a header button, remembered): each place shows its whole paragraph, up to four lines either way, and a display formula just after it, as in "by Newton's second law," followed by its `$$…$$`.
+- **Search:** a box at the top keeps the places whose text has the words, or every place of a note whose name has them; matches are marked in orange, and Esc clears the box. It searches all three sections.
+- **Fold by note:** an arrow before each note's name folds its places, and a header button folds or unfolds them all (remembered).
+- **Unlinked mentions** now also list notes that link to the note somewhere else, as Obsidian does, and skip the name inside math, so a note called `sin` no longer matches every `\sin`.
+
+### From trying 0.9.0
+
+- **Math in preview titles:** the ⌘-hover preview of an outline heading and the preview of a link to a heading typeset the heading's math and formatting in their title, instead of showing `$\operatorname{Hom}(V,W)$`. The tooltip of a title or an outline row only appears when the text is cut short.
+- **Light or dark drawing boards:** a sun/moon button at the top right of every drawing board (in its tab and in the scratchpad) shows that board light or dark whatever the app's look. The choice is per board and resets when the look changes, as with inverted PDFs. A new setting, **Appearance > Light drawing boards in the dark look**, makes light boards the default in the dark.
+- **Text no longer cut off on drawing boards:** text whose stored size was measured elsewhere (by hand, or with other fonts) was cut at its box edge on the board though the picture in a note was right. Boards now measure their text again once the fonts are in; opening a drawing still writes nothing to it.
+- **The file tree opens files in the current tab,** as links do: a click shows the file in place of the one in front and goes into back and forward. ⌘-click (Ctrl-click), the middle button, ⌘+Enter and the new **Open in New Tab** menu item open a new tab. A file already open is brought to the front, and new files still open in a new tab.
+- **Removing text color:** **Remove Text Color** in the context menu wherever the cursor or the selection touches colored text (at the top level next to Format with nothing selected, among the styles with a selection). With the cursor in colored text, on its tags or at its edge, the whole span loses its color; a selection cuts the color out of only what is selected. **Clear Formatting** removes colors too, and **Default Color** is now called **Remove Color**.
+
+### Also
+
+- The sidebar tabs are a little narrower, so the right sidebar's twelve tabs fit one row. A panel that is new in a version goes next to its kind on its default side, not at the end of the drafts.
+- The manual and the sandbox (in both languages) describe all of the above, with new practice notes for the variables and problems panels.
 
 ## 0.9.0: Drawing, back and forward, rearranged sidebars, a sharper outline
 

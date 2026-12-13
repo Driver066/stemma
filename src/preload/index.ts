@@ -186,7 +186,9 @@ const api: StemmaApi = {
   },
   menu: {
     setContext: (context) => ipcRenderer.send(IPC.menuContext, context),
-    popupLanguage: () => ipcRenderer.send(IPC.menuPopupLanguage)
+    popupLanguage: () => ipcRenderer.send(IPC.menuPopupLanguage),
+    entries: () => ipcRenderer.invoke(IPC.menuEntries),
+    run: (id) => ipcRenderer.send(IPC.menuRun, id)
   },
   code: {
     format: (language, text, file) => ipcRenderer.invoke(IPC.codeFormat, language, text, file),

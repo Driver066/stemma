@@ -13,6 +13,17 @@
 - Output can be text, pictures, tables, HTML and Markdown.
 - Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place.
 
+## The Jupyter menu
+
+With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter Notebook" in the status bar at the bottom right opens the same menu, which is the way on Windows). "This cell" is the selected one, with the colored bar at its left.
+
+- **Running**: Run Cell (F5), Run Cell and Select Next (Shift+Enter), Run Cell and Insert Below (Opt/Alt+Enter); Run All Cells, **Run All Above** (without this cell), **Run Up to This Cell** (with it), **Run This Cell and Below**.
+- **The kernel**: Interrupt (`II`, or Shift+F5), Restart (`00`), **Restart Kernel and Clear Outputs**, **Restart Kernel and Run All**, Choose Kernel.
+- The **Cell** submenu: insert a code or Markdown cell above or below; change it to code, Markdown or raw; **Split Cell at Cursor** (Ctrl+Shift+-, Ctrl on a Mac too; a selection splits it in three); **Merge with Cell Below / Above** (`Shift+M` merges with the one below; the merged cell keeps the upper cell's kind and loses its output); move up or down; delete, and undo a deletion (`Z`).
+- **Clear This Cell's Output** and **Clear All Outputs**.
+- **Export as Python Script (.py)**: writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
+- **Documentation**: Python's offline documentation, the standard library, NumPy and the Jupyter notebook guide.
+
 ## Chinese in plots
 
 Matplotlib's own font has no Chinese, Japanese or Korean characters and draws boxes for them. A Python kernel here adds a font of the system for those characters once Matplotlib loads (PingFang or Hiragino Sans GB on macOS, Microsoft YaHei or SimHei on Windows, Noto Sans CJK or WenQuanYi on Linux), and the rest of the text keeps its usual font. Nothing changes if you already chose such a font in `matplotlibrc` or `rcParams`; setting `font.family` yourself after the import replaces the added font, so list one there too, for example `plt.rcParams["font.family"] = ["serif", "Songti SC"]`.
@@ -36,10 +47,14 @@ As in Jupyter: Esc goes to command mode, Enter back to editing.
 | In command mode | Does |
 | --- | --- |
 | `A` / `B` | Add a cell above / below |
-| `M` / `Y` | Make it Markdown / code |
+| `M` / `Y` / `R` | Make it Markdown / code / raw |
 | `DD` | Delete the cell |
+| `Z` | Undo a deletion |
+| `Shift+M` | Merge with the cell below |
 | `II` | Interrupt the kernel |
 | `00` | Restart the kernel |
 | Up and down arrows | To the cell above / below |
+
+While editing a cell, Ctrl+Shift+- splits it at the cursor.
 
 Markdown cells typeset math and callouts as notes do.

@@ -273,3 +273,66 @@ export function attachmentUrl(attachments: unknown, name: string): string | null
   const svg = text((bundle as Record<string, unknown>)['image/svg+xml'])
   return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null
 }
+
+type Attachments = Record<string, unknown>
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * The whole references `attachment:name`, ending where a link or an HTML
+ * attribute does, with the name as it is or URL-encoded (`plot%20one.png`),
+ * as Markdown links write names with spaces.
+ */
+function referencePattern(name: string): RegExp {
+  const forms = [...new Set([name, encodeURI(name), encodeURIComponent(name)])].map(escapeRegExp)
+  return new RegExp(`attachment:(${forms.join('|')})(?=[)\\s"'>]|$)`, 'g')
+}
+
+function renameAttachment(source: string, from: string, to: string): string {
+  // A reference that was encoded stays encoded.
+  return source.replace(referencePattern(from), (_whole, written: string) => `attachment:${written === from ? to : encodeURI(to)}`)
+}
+
+/**
+ * The pictures of a cell that `source`, a part of its text, refers to: for
+ * the cells that splitting a Markdown cell makes. Null when it refers to none.
+ */
+export function attachmentsFor(source: string, cell: Pick<NotebookCell, 'rest'>): Attachments | null {
+  const all = attachmentsOf(cell)
+  if (!all) return null
+  const used = Object.entries(all).filter(([name]) => referencePattern(name).test(source))
+  return used.length ? Object.fromEntries(used) : null
+}
+
+const attachmentsOf = (cell: Pick<NotebookCell, 'rest'>): Attachments | null => {
+  const value = cell.rest.attachments
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Attachments) : null
+}
+
+/**
+ * The pictures that two Markdown cells carry in themselves (`attachment:name`
+ * in their text), for the cell that merging them makes: the lower cell's
+ * pictures come along, renamed where the upper one has a picture of that
+ * name, with the lower text's references renamed too. Null when neither has any.
+ */
+export function mergedAttachments(
+  upper: Pick<NotebookCell, 'rest'>,
+  lower: Pick<NotebookCell, 'rest' | 'source'>
+): { source: string; attachments: Attachments | null } {
+  const above = attachmentsOf(upper)
+  const below = attachmentsOf(lower)
+  if (!below) return { source: lower.source, attachments: above }
+  const attachments: Attachments = { ...(above ?? {}) }
+  let source = lower.source
+  for (const [name, data] of Object.entries(below)) {
+    let given = name
+    if (name in attachments && JSON.stringify(attachments[name]) !== JSON.stringify(data)) {
+      const dot = name.lastIndexOf('.')
+      const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+      for (let number = 2; given in attachments || given in below; number++) given = `${stem}-${number}${extension}`
+      source = renameAttachment(source, name, given)
+    }
+    attachments[given] = data
+  }
+  return { source, attachments }
+}

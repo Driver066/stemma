@@ -118,6 +118,19 @@ export interface TextSearchResult {
   truncated: boolean
 }
 
+/** An item of the menu bar, as the command palette lists it. */
+export interface MenuEntry {
+  /** Valid until the entries are asked for again. */
+  id: string
+  label: string
+  /** The menus above it, outermost first. */
+  path: string[]
+  /** Its keys as the platform writes them, if it has some. */
+  shortcut: string | null
+  /** For an item with a check mark: whether it is checked. */
+  checked?: boolean
+}
+
 export type MenuCommand =
   | 'save'
   | 'open-folder'
@@ -128,6 +141,8 @@ export type MenuCommand =
   | 'new-file'
   | 'settings'
   | 'quick-open'
+  /** The command palette: every command of the menus, the pages of the settings and the manual, searched by name. */
+  | 'command-palette'
   /** The search box, searching only the text of the files. */
   | 'search-contents'
   | 'run'
@@ -460,6 +475,10 @@ export interface StemmaApi {
     setContext(context: MenuContext): void
     /** Shows the menu for the language in front under the pointer. */
     popupLanguage(): void
+    /** The items of the menu bar that can be chosen now, for the command palette. */
+    entries(): Promise<MenuEntry[]>
+    /** Chooses an item that `entries` gave, as a click on it would. */
+    run(id: string): void
   }
   code: {
     /** Formats code of the file at `path` with the formatter that is installed. */
@@ -578,6 +597,8 @@ export const IPC = {
   menuCommand: 'menu:command',
   menuContext: 'menu:context',
   menuPopupLanguage: 'menu:popup-language',
+  menuEntries: 'menu:entries',
+  menuRun: 'menu:run',
   codeFormat: 'code:format',
   codeTexdoc: 'code:texdoc',
   beforeClose: 'app:before-close',
