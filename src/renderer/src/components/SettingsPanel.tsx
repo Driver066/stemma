@@ -45,6 +45,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 /** The pages of the settings, in the order of the list on the left. */
 const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'browser', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
+export const SETTINGS_PAGES: readonly string[] = CATEGORIES
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
   general: 'settings.general',
@@ -56,6 +57,7 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   browser: 'settings.browser',
   shortcuts: 'settings.shortcuts'
 }
+export const SETTINGS_PAGE_TITLES: Record<string, MessageKey> = CATEGORY_TITLES
 
 const ICONS: Record<Category, LucideIcon> = {
   general: Settings2,

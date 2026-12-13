@@ -2,7 +2,7 @@
   "name": "stemma",
   "productName": "Stemma",
   "desktopName": "stemma.desktop",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "A local-first editor for math, physics, and programming coursework",
   "license": "MIT",
@@ -81,6 +81,7 @@
     "ketcher-standalone": "^3.21.0",
     "lz-string": "^1.5.0",
     "openchemlib": "^9.26.0",
+    "pinyin-pro": "^3.29.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

@@ -44,6 +44,7 @@ import { PdfExportDialog } from './components/PdfExportDialog'
 import { fileKind } from './editor/languages'
 import { QuickOpen } from './components/QuickOpen'
 import { folderChanged, replacementsSettled } from './search/replaceInFiles'
+import { CommandPalette } from './components/CommandPalette'
 import { TemplatePicker } from './components/TemplatePicker'
 import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
@@ -255,6 +256,8 @@ export function App() {
   const [templating, setTemplating] = useState<string | null>(null)
   /** File History, open on the file in front (or none): undefined while closed. */
   const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
+  /** Whether the command palette is open. */
+  const [palette, setPalette] = useState(false)
   const closeExport = useCallback(() => setExporting(null), [])
   /** Whether the manual shows in place of the welcome page, while no folder is open. */
   const [manualAlone, setManualAlone] = useState(false)
@@ -504,6 +507,10 @@ export function App() {
           break
         case 'quick-open':
           setSearching('all')
+          break
+        case 'command-palette':
+          setSearching(null)
+          setPalette(true)
           break
         case 'search-contents':
           setSearching('contents')
@@ -770,6 +777,15 @@ export function App() {
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
         onSearch={workspace ? () => setSearching('all') : undefined}
       />
+      {palette && (
+        <CommandPalette
+          // The menus of another folder are another list.
+          key={workspace?.root ?? ''}
+          hasFolder={!!workspace}
+          onClose={() => setPalette(false)}
+          onOpenManual={(request) => openManual(request)}
+        />
+      )}
       {workspace && searching && (
         <QuickOpen
           // Results belong to one folder; a new folder starts a new search.

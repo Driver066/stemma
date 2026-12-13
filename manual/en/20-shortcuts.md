@@ -9,6 +9,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+N | New file |
 | Cmd+Shift+N | New window |
 | Cmd+O | Open a folder |
+| Cmd+Shift+P | [Command palette](01-getting-started.md#the-command-palette): find any command, settings page or manual section by name |
 | Cmd+P | Go to a file, search names and text |
 | Cmd+Shift+F | Search the text of all files |
 | Cmd+Shift+H | [Replace in files](16-organizing.md#replace-in-files) |

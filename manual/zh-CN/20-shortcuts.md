@@ -9,6 +9,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+N | 新建文件 |
 | Cmd+Shift+N | 新建窗口 |
 | Cmd+O | 打开文件夹 |
+| Cmd+Shift+P | [命令面板](01-getting-started.md#命令面板)：按名字找任何命令、设置页和手册章节，可打拼音首字母 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
 | Cmd+Shift+F | 只搜所有文件的内容 |
 | Cmd+Shift+H | [在文件中替换](16-organizing.md#在文件中替换) |
