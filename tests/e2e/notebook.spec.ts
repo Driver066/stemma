@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { chooseFromNextMenu, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -300,4 +300,90 @@ test('switches the kernel to a Python picked from the kernel name, keeping the c
   const picked = JSON.parse((await page.evaluate(() => localStorage.getItem('stemma.notebookPythons'))) ?? '{}') as Record<string, string>
   expect(Object.keys(picked)).toEqual([expect.stringMatching(/.\u0000falling\.ipynb$/)])
   await expect.poll(async () => (await stored()).metadata.kernelspec.name).toBe('python3')
+})
+
+/** Chooses an item of the menu bar, by the command it sends. */
+async function menu(command: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', name), command)
+}
+
+test('the Jupyter menu splits, merges and exports cells', async () => {
+  await openNotebook()
+  // The menu bar has the Jupyter menu while the notebook is in front.
+  await expect
+    .poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []))
+    .toContain('Jupyter')
+
+  // Split the third cell after its first line, then merge the parts again.
+  const editorOf = cell('calc').locator('.cm-content')
+  await editorOf.click()
+  await page.keyboard.press(`${modifier}+Home`)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Control+Shift+Minus')
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+  await expect(cellAt(2).locator('.cm-content')).toHaveText('t = 2')
+  await expect(cellAt(3).locator('.cm-content')).toContainText('print("falls"')
+  await expect(cellAt(3).locator('.cm-content')).toBeFocused()
+  await cellAt(2).click()
+  await menu('lang:nb:merge-below')
+  await expect(page.locator('.nb-cell')).toHaveCount(3)
+  await expect(cellAt(2).locator('.cm-content')).toContainText('t = 2')
+  await expect(cellAt(2).locator('.cm-content')).toContainText('g * t')
+
+  // Clear one cell's output, and change a cell's kind from the Cell submenu.
+  await cell('old').click()
+  await menu('lang:nb:clear-cell')
+  await expect(cell('old').locator('.nb-stream')).toHaveCount(0)
+  await menu('lang:nb:insert-markdown-above')
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+  await expect(cellAt(1)).toHaveAttribute('data-type', 'markdown')
+  await page.keyboard.type('Notes')
+  await page.keyboard.press('Escape')
+  await menu('lang:nb:to-raw')
+  await expect(cellAt(1)).toHaveAttribute('data-type', 'raw')
+
+  // Export as a script beside it, with # %% cells, and open it.
+  await menu('lang:nb:export-python')
+  await expect.poll(() => readFile('falling.py'), { timeout: 10_000 }).toContain('# %%\ng = 9.8')
+  const script = (await readFile('falling.py')) ?? ''
+  expect(script).toContain('# %% [markdown]\n# # Falling')
+  expect(script).toContain('# %% [raw]\n# Notes')
+  await expect(page.locator('.editor-panel[data-path="falling.py"]')).toBeVisible()
+  // A file of that name that the menu did not write is left alone.
+  await fs.writeFile(path.join(workspace, 'falling.py'), 'mine = True\n')
+  await page.getByRole('tab', { name: 'falling.ipynb' }).click()
+  await cell('old').click()
+  await menu('lang:nb:export-python')
+  await expect(page.getByText('falling.py is already there')).toBeVisible()
+  expect(await readFile('falling.py')).toBe('mine = True\n')
+})
+
+test('the Jupyter menu runs up to the selected cell, and restarts and runs everything', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await cell('old').click()
+  await menu('lang:nb:run-to-here')
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+  await cell('calc').click()
+  await menu('lang:nb:run-below')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
+
+  // Restart and run all: the counts start again at 1.
+  await menu('lang:nb:restart-run-all')
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+
+  // Restart and clear: no outputs are left.
+  await menu('lang:nb:restart-clear')
+  await expect(page.locator('.nb-output, .nb-stream')).toHaveCount(0)
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+
+  // F5 runs the selected cell.
+  await cell('old').click()
+  await menu('run')
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
 })

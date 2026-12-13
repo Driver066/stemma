@@ -20,7 +20,7 @@ import type { EditingMode, Settings } from './settings'
  * menus do. Commands that start with `lang:` are the menu's own.
  */
 
-export const MENU_LANGUAGES = ['python', 'cpp', 'markdown', 'latex'] as const
+export const MENU_LANGUAGES = ['python', 'cpp', 'markdown', 'latex', 'notebook'] as const
 export type MenuLanguage = (typeof MENU_LANGUAGES)[number]
 
 /** What the page tells the main process about the file in front. */
@@ -74,7 +74,49 @@ export const MENU_TITLES: Record<MenuLanguage, string> = {
   python: 'Python',
   cpp: 'C++',
   markdown: 'Markdown',
-  latex: 'LaTeX'
+  latex: 'LaTeX',
+  notebook: 'Jupyter'
+}
+
+/**
+ * What the Jupyter menu asks the notebook in front to do, as `lang:nb:<action>`.
+ * "Here" is the selected cell.
+ */
+export const NOTEBOOK_ACTIONS = [
+  'run-next',
+  'run',
+  'run-insert',
+  'run-all',
+  'run-above',
+  'run-to-here',
+  'run-below',
+  'interrupt',
+  'restart',
+  'restart-clear',
+  'restart-run-all',
+  'choose-kernel',
+  'insert-code-above',
+  'insert-code-below',
+  'insert-markdown-above',
+  'insert-markdown-below',
+  'to-code',
+  'to-markdown',
+  'to-raw',
+  'split',
+  'merge-below',
+  'merge-above',
+  'move-up',
+  'move-down',
+  'delete',
+  'undo-delete',
+  'clear-cell',
+  'clear-all',
+  'export-python'
+] as const
+export type NotebookAction = (typeof NOTEBOOK_ACTIONS)[number]
+
+export function isNotebookAction(value: string): value is NotebookAction {
+  return (NOTEBOOK_ACTIONS as readonly string[]).includes(value)
 }
 
 const SEPARATOR: MenuSpec = { kind: 'separator' }
@@ -110,6 +152,8 @@ export function runLabels(language: MenuLanguage | null): { run: MessageKey; che
       return { run: 'editorMenu.runBlock', check: 'run.checkBlock' }
     case 'latex':
       return { run: 'langMenu.tex.build', check: 'menu.checkCode' }
+    case 'notebook':
+      return { run: 'langMenu.nb.run', check: 'menu.checkCode' }
     default:
       return { run: 'menu.runCode', check: 'menu.checkCode' }
   }
@@ -485,6 +529,75 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
   ]
 }
 
+/**
+ * An item whose keys only work in a notebook's command mode, single letters
+ * that no menu may take: they are named in the label, on every system.
+ */
+function commandModeItem(command: string, label: string, keys: string, platform: string): MenuSpec {
+  return item(command, `${label}  (${showKeys(mainKeys(keys, platform), platform)})`)
+}
+
+function notebookMenu({ t, platform }: MenuInput): MenuSpec[] {
+  const nb = (action: NotebookAction): string => `lang:nb:${action}`
+  const label = (action: NotebookAction): string => t(`langMenu.nb.${action}` as MessageKey)
+  return [
+    editorItem(nb('run-next'), label('run-next'), 'cell-run-next', platform),
+    shownItem(nb('run'), label('run'), 'run', platform),
+    editorItem(nb('run-insert'), label('run-insert'), 'cell-run-insert', platform),
+    SEPARATOR,
+    item(nb('run-all'), label('run-all')),
+    item(nb('run-above'), label('run-above')),
+    item(nb('run-to-here'), label('run-to-here')),
+    item(nb('run-below'), label('run-below')),
+    SEPARATOR,
+    commandModeItem(nb('interrupt'), label('interrupt'), 'cell-interrupt', platform),
+    commandModeItem(nb('restart'), label('restart'), 'cell-restart', platform),
+    item(nb('restart-clear'), label('restart-clear')),
+    item(nb('restart-run-all'), label('restart-run-all')),
+    item(nb('choose-kernel'), label('choose-kernel')),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.nb.cells'),
+      items: [
+        commandModeItem(nb('insert-code-above'), label('insert-code-above'), 'cell-above', platform),
+        commandModeItem(nb('insert-code-below'), label('insert-code-below'), 'cell-below', platform),
+        item(nb('insert-markdown-above'), label('insert-markdown-above')),
+        item(nb('insert-markdown-below'), label('insert-markdown-below')),
+        SEPARATOR,
+        commandModeItem(nb('to-code'), label('to-code'), 'cell-code', platform),
+        commandModeItem(nb('to-markdown'), label('to-markdown'), 'cell-markdown', platform),
+        commandModeItem(nb('to-raw'), label('to-raw'), 'cell-raw', platform),
+        SEPARATOR,
+        editorItem(nb('split'), label('split'), 'cell-split', platform),
+        commandModeItem(nb('merge-below'), label('merge-below'), 'cell-merge', platform),
+        item(nb('merge-above'), label('merge-above')),
+        SEPARATOR,
+        item(nb('move-up'), label('move-up')),
+        item(nb('move-down'), label('move-down')),
+        SEPARATOR,
+        commandModeItem(nb('delete'), label('delete'), 'cell-delete', platform),
+        commandModeItem(nb('undo-delete'), label('undo-delete'), 'cell-undo-delete', platform)
+      ]
+    },
+    item(nb('clear-cell'), label('clear-cell')),
+    item(nb('clear-all'), label('clear-all')),
+    SEPARATOR,
+    item(nb('export-python'), label('export-python')),
+    SEPARATOR,
+    {
+      kind: 'submenu',
+      label: t('langMenu.docs'),
+      items: [
+        item('docs-open', t('langMenu.python.docsOpen')),
+        item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
+        item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy')),
+        item('lang:open-url:https://jupyterlab.readthedocs.io/en/stable/user/notebook.html', t('langMenu.nb.docsJupyter'))
+      ]
+    }
+  ]
+}
+
 /** The menu for the language of the file in front, or null if it has none. */
 export function languageMenu(input: MenuInput): LanguageMenu | null {
   const { language } = input.context
@@ -496,6 +609,8 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
         ? cppMenu(input)
         : language === 'markdown'
           ? markdownMenu(input)
-          : latexMenu(input)
+          : language === 'notebook'
+            ? notebookMenu(input)
+            : latexMenu(input)
   return { label: MENU_TITLES[language], items }
 }

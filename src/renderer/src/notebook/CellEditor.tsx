@@ -24,6 +24,8 @@ export interface CellKeys {
   leave(): void
   /** Up on the first line or Down on the last: on to the cell above or below. */
   move(direction: -1 | 1): boolean
+  /** Ctrl+Shift+Minus, as in Jupyter: split the cell at the cursor. */
+  split?(): void
 }
 
 interface Props {
@@ -85,6 +87,14 @@ export function CellEditor({ type, initial, placeholderText, onChange, onFocus, 
         { key: 'Mod-Enter', run: () => (handlers.current.keys.run('stay'), true) },
         { key: 'Alt-Enter', run: () => (handlers.current.keys.run('insert'), true) },
         { key: 'Escape', run: () => (handlers.current.keys.leave(), true) },
+        {
+          key: 'Ctrl-Shift--',
+          run: () => {
+            const { split } = handlers.current.keys
+            split?.()
+            return split !== undefined
+          }
+        },
         {
           key: 'ArrowUp',
           run: (view) => {
