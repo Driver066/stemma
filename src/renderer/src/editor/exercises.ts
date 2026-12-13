@@ -203,9 +203,11 @@ export function exercises(hide: boolean): Extension {
           }
           this.stops = [
             factChanges.subscribe(again),
-            progressChanges.subscribe(() => {
-              // Only a note that shows the progress of others draws again when it changes.
-              if (view.state.doc.toString().includes(PROGRESS_MARKER)) again()
+            progressChanges.subscribe((kind) => {
+              // A note draws again when the progress is forgotten; otherwise only a
+              // note that shows the progress of others does, as its own changes come
+              // from drawing itself.
+              if (kind === 'reset' || view.state.doc.toString().includes(PROGRESS_MARKER)) again()
             })
           ]
         }

@@ -97,6 +97,13 @@ describe('finding exercises', () => {
     expect(exerciseDone(second, note, 'a.md', facts())).toBe(true)
   })
 
+  it('leaves the checks out of the note that checks of the whole note read', () => {
+    const text = '> [!exercise] Write it %%note-has ANSWER%% %%note-re /^ANSWER$/m%%\n> Write ANSWER on a line of its own.\n\n'
+    const [exercise] = findExercises(text)
+    expect(exerciseDone(exercise, text, 'a.md', facts())).toBe(false)
+    expect(exerciseDone(exercise, `${text}ANSWER\n`, 'a.md', facts())).toBe(true)
+  })
+
   it('never counts an exercise with a check that cannot be read as done', () => {
     const [exercise] = findExercises('> [!exercise] Broken %%re /(/%%\n\nanything')
     expect(exercise.broken).toEqual(['re /(/'])

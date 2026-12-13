@@ -19,7 +19,9 @@ export { factChanges, recordCommand, recordEvent, recordKey, setFrontFile } from
 
 /** Another folder, or none: what was done in the last one no longer counts. */
 export function resetFacts(): void {
+  generation++
   texts.clear()
+  reading.clear()
   resetRecorded()
 }
 
@@ -28,6 +30,8 @@ export function resetFacts(): void {
 /** The text of files that checks read, by path; null for one that could not be read. */
 const texts = new Map<string, string | null>()
 const reading = new Set<string>()
+/** Counts folder changes, so that a read begun in another folder is dropped. */
+let generation = 0
 
 function fileText(path: string): string | null | undefined {
   // An open file's text, saved or not, is what the user sees.
@@ -36,17 +40,16 @@ function fileText(path: string): string | null | undefined {
   if (texts.has(path)) return texts.get(path)
   if (!reading.has(path)) {
     reading.add(path)
+    const started = generation
+    const settle = (text: string | null): void => {
+      if (started !== generation) return
+      reading.delete(path)
+      texts.set(path, text)
+      changed()
+    }
     void window.stemma.fs.read(path).then(
-      (content) => {
-        reading.delete(path)
-        texts.set(path, content.content)
-        changed()
-      },
-      () => {
-        reading.delete(path)
-        texts.set(path, null)
-        changed()
-      }
+      (content) => settle(content.content),
+      () => settle(null)
     )
   }
   return undefined
@@ -76,7 +79,7 @@ export interface NoteProgress {
 
 type Progress = Record<string, NoteProgress>
 
-export const progressChanges = createChannel<void>()
+export const progressChanges = createChannel<'kept' | 'reset'>()
 
 function readProgress(): Progress {
   try {
@@ -102,16 +105,17 @@ export function keepProgress(name: string, titles: readonly string[], doneNow: r
   const progress = readProgress()
   const before = progress[name]
   const done = [...new Set([...(before?.done ?? []), ...doneNow])].filter((title) => titles.includes(title))
-  if (before && before.total === titles.length && before.done.length === done.length) return
+  const same = before && before.total === titles.length && before.done.length === done.length && done.every((title) => before.done.includes(title))
+  if (same) return
   progress[name] = { total: titles.length, done }
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
-  progressChanges.publish()
+  progressChanges.publish('kept')
 }
 
 /** Forgets every exercise done. */
 export function resetProgress(): void {
   localStorage.removeItem(PROGRESS_KEY)
-  progressChanges.publish()
+  progressChanges.publish('reset')
 }
 
 // ------------------------------------------------------------ Keys

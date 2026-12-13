@@ -61,6 +61,18 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A link's preview shown, and a preview inside a preview. */
   'link-preview',
   'link-preview-nested',
+  /** In a PDF: text searched, marks saved into the file, pages inverted, bookmarks written. */
+  'pdf-find',
+  'pdf-marks',
+  'pdf-invert',
+  'pdf-bookmarks',
+  /** A note exported to PDF. */
+  'pdf-exported',
+  /** A web page opened in the built-in browser. */
+  'browser-page',
+  /** A page of the settings, or a section of the manual, opened from the command palette. */
+  'palette:setting',
+  'palette:manual',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
   ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems'].map((panel) => `panel:${panel}`),
   ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].map((draft) => `panel:draft-${draft}`)
@@ -312,7 +324,8 @@ export function checkHolds(check: ExerciseCheck, answer: string, text: string, n
     case 'key':
       return facts.keys.some((key) => key.id === check.shortcut && fileOk(check.file, key.file))
     case 'did':
-      return facts.commands.some((command) => command.id === check.command && fileOk(check.file, command.file))
+      // A shortcut of the same name is that command given by its keys.
+      return [...facts.commands, ...facts.keys].some((done) => done.id === check.command && fileOk(check.file, done.file))
     case 'opened':
       return facts.opened.some((name) => nameMatches(check.file, name))
     case 'event':
@@ -374,13 +387,24 @@ export function filesRead(exercises: readonly Exercise[], note: string, files: r
 export function exerciseDone(exercise: Exercise, text: string, note: string, facts: ExerciseFacts): boolean | null {
   if (exercise.broken.length > 0) return false
   const answer = text.slice(exercise.answerFrom, exercise.answerTo)
+  let whole: string | null = null
   let unknown = false
   for (const check of exercise.checks) {
-    const holds = checkHolds(check, answer, text, note, facts)
+    // Checks of the whole note leave out the checks themselves, which would otherwise hold at once.
+    if ((check.kind === 'note-has' || check.kind === 'note-re') && whole === null) whole = withoutChecks(text)
+    const holds = checkHolds(check, answer, whole ?? text, note, facts)
     if (holds === false) return false
     if (holds === null) unknown = true
   }
   return unknown ? null : true
+}
+
+/** The note without the checks on the title lines of its exercises. */
+function withoutChecks(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => (CALLOUT_LINE.test(line) ? line.replace(/%%[^\n]*?%%/g, '') : line))
+    .join('\n')
 }
 
 export { baseName as exerciseBaseName }
