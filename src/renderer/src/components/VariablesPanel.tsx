@@ -214,9 +214,7 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
             </select>
           </div>
           {reading && (
-            <p className="variables-scope" data-scope={reading.scope}>
-              {scopeText} · {t('variables.cursor', { line: String(reading.cursorLine) })}
-            </p>
+            <ScopeLine scope={reading.scope} headings={reading.headings} text={scopeText} line={reading.cursorLine} />
           )}
           {emptyNote && <p className="tree-note">{t('variables.empty')}</p>}
           {reading && total === 0 && deferredQuery !== '' && <p className="tree-note">{t('variables.noMatch')}</p>}
@@ -377,6 +375,27 @@ function Row({ latex, whole, name, line, given, note, value, onGo, onInsert }: R
         </div>
       )}
     </li>
+  )
+}
+
+/**
+ * What the panel reads, and the line of the cursor. A heading too long for the panel loses its start, not its end
+ * or the line: the nearest heading and the line are what tell where the cursor is.
+ */
+function ScopeLine({ scope, headings, text, line }: { scope: string; headings: readonly string[]; text: string; line: number }) {
+  const cursor = t('variables.cursor', { line: String(line) })
+  const named = scope === 'section' && headings.length > 0
+  const [before, after = ''] = named ? t('variables.scope.section', { heading: '\u0000' }).split('\u0000') : [text]
+  return (
+    <p className="variables-scope" data-scope={scope} title={`${text} · ${cursor}`}>
+      {named && before !== '' && <span className="variables-scope-fixed">{before}</span>}
+      <span className="variables-scope-heading">
+        <span className="variables-scope-text">{named ? headings.join(' › ') : text}</span>
+      </span>
+      <span className="variables-scope-fixed">
+        {after} · {cursor}
+      </span>
+    </p>
   )
 }
 

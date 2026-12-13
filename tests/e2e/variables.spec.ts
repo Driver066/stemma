@@ -134,3 +134,44 @@ test('tells equations, checks and solutions from values and conditions', async (
   await expect(entry('x')).toHaveCount(0)
   if (process.env.STEMMA_SHOTS) await page.screenshot({ path: process.env.STEMMA_SHOTS })
 })
+
+test('shows a long formula whole and the line of a long heading in a narrow panel', async () => {
+  const orbit = [
+    '# 4. An inverse-square orbit with inward launch velocity and a heading too long for the panel',
+    '',
+    '> [!given] Given',
+    '> $m = 2.00\\,\\mathrm{kg}$, $\\kappa = 36.0\\,\\mathrm{J \\cdot m}$, $r_0 = 4.00\\,\\mathrm{m}$, $v_{r,0} = -1.50\\,\\mathrm{m/s}$, $v_{\\theta,0} = 1.50\\,\\mathrm{m/s}$',
+    '',
+    '$V = -\\frac{\\kappa}{r}$',
+    '',
+    '$E = \\frac{1}{2} m \\cdot (v_{r,0}^2 + v_{\\theta,0}^2) - \\frac{\\kappa}{r_0} = 1\\,\\mathrm{kg} \\cdot 4.5\\,\\mathrm{m^2/s^2} - 9\\,\\mathrm{J} = -4.5\\,\\mathrm{J}$',
+    '',
+    'end of the orbit'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'orbit.md'), orbit)
+  await treeItem('orbit.md').click()
+  await editor('orbit.md').locator('.cm-line', { hasText: 'end of the orbit' }).click()
+  await page.keyboard.press('End')
+  await showPanel('variables')
+  await panel().getByRole('combobox', { name: 'Values to use' }).selectOption('section')
+  await expect(entry('E')).toBeVisible()
+
+  // The formula breaks over lines rather than running out of the panel.
+  const math = entry('E').locator('.variables-math')
+  const fits = await math.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
+  expect(fits).toBe(true)
+  const tall = await math.evaluate((element) => element.getBoundingClientRect().height)
+  expect(tall).toBeGreaterThan(30)
+  // The heading loses its start; the line of the cursor stays.
+  const scope = panel().locator('.variables-scope')
+  await expect(scope.locator('.variables-scope-fixed').last()).toBeVisible()
+  const clipped = await scope.locator('.variables-scope-heading').evaluate((element) => element.scrollWidth > element.clientWidth)
+  expect(clipped).toBe(true)
+  const line = await scope.locator('.variables-scope-fixed').last().evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const outer = (element.parentElement as HTMLElement).getBoundingClientRect()
+    return box.right <= outer.right + 1
+  })
+  expect(line).toBe(true)
+  if (process.env.STEMMA_SHOTS) await panel().screenshot({ path: process.env.STEMMA_SHOTS.replace(/\.png$/, '-narrow.png') })
+})
