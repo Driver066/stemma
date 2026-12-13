@@ -7,7 +7,7 @@ Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
 - File names and what files say are searched together: file names first, then the lines that match.
 - Below the box you can keep to one kind: notes, PDFs, pictures or code. These all search files only.
 - The last one, Folders, searches folder names alone (empty folders too). Choosing one opens nothing: the folder is opened and selected in the file sidebar on the left. The box opens searching files again next time. Tab also steps through these.
-- Leave out folders… keeps folders out of search (also Leave out of search under Settings > Editor).
+- Leave out folders… keeps folders out of search (also Leave out of search under Settings > General > Files and links).
 - Before you type, it lists the files you opened last.
 
 Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names. The `Aa`, `ab` and `.*` buttons beside the field match case, whole words and a regular expression.
@@ -66,7 +66,7 @@ Edit > Insert Template… inserts a template at the cursor:
 - the template's properties are merged into the note's;
 - Stemma comes with two templates, for homework and for lecture notes.
 
-The templates folder is set under Templates folder in Settings > Editor; without it, the setting of Obsidian's Templates plugin (`.obsidian/templates.json`) is read.
+The templates folder is set under Templates folder in Settings > General > Files and links; without it, the setting of Obsidian's Templates plugin (`.obsidian/templates.json`) is read.
 
 ## File history
 
