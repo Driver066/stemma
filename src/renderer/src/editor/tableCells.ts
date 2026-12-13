@@ -260,7 +260,9 @@ export class CellHost {
     })
     // Every range, for the linked stops of a snippet, which are edited together.
     const { selection } = editor.state
-    const userEvent = transaction.annotation(Transaction.userEvent)
+    // Not as a pointer's selection, which the note would put in the DOM, taking the focus from the cell.
+    const own = transaction.annotation(Transaction.userEvent)
+    const userEvent = own === 'select.pointer' ? 'select' : own
     this.main.dispatch({
       changes,
       selection: EditorSelection.create(
