@@ -6,7 +6,7 @@ import type { EditorState } from '@codemirror/state'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
 import type { ServerLanguage } from '../../../shared/languageServer'
-import { fileUri } from './fileUris'
+import { fileUri, sameFile } from './fileUris'
 
 export { fileUri, sameFile } from './fileUris'
 
@@ -169,7 +169,8 @@ function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
     ...base,
     notificationHandlers: {
       'textDocument/publishDiagnostics': (client: LSPClient, params: PublishedDiagnostics) => {
-        const file = client.workspace.getFile(params.uri)
+        // Pyright writes a Windows path back otherwise than it was sent, so the file is found by sameFile.
+        const file = client.workspace.getFile(params.uri) ?? client.workspace.files.find((open) => sameFile(open.uri, params.uri))
         if (!file || (params.version != null && params.version !== file.version)) return false
         const view = file.getView()
         const plugin = view && LSPPlugin.get(view)
