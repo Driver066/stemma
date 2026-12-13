@@ -101,3 +101,48 @@ describe('the math of a note', () => {
     }
   })
 })
+
+describe('steps that work out a physics problem', () => {
+  const given = ['# 1', '> [!given] Given', '> $m = 1\\,\\mathrm{kg}$', '> $M = 3\\,\\mathrm{kg}$', '']
+  /** What a note's last display marks, past its definitions. */
+  const marks = (lines: string[]): string[] => marked(lines.join('\n')).filter((line) => !line.startsWith('definition'))
+  const display = (latex: string): string[] => ['$$', latex, '$$']
+
+  it('checks the value an equation is solved for, written after \\implies', () => {
+    expect(marks([...given, ...display('8\\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = 2.309\\,\\mathrm{m/s}')])).toEqual([])
+    expect(marks([...given, ...display('8\\,\\mathrm{J} = \\frac{1}{2} \\cdot M \\cdot v^2 \\implies v = 3\\,\\mathrm{m/s}')])).toEqual([
+      'not-implied: v = 3\\,\\mathrm{m/s}'
+    ])
+  })
+
+  it('takes both signs of \\pm', () => {
+    expect(marks(display('8 = \\frac{1}{2} v^2 \\implies v = \\pm 4'))).toEqual([])
+    expect(marks(display('8 = \\frac{1}{2} v^2 \\implies v = \\pm 5'))).toEqual(['not-implied: v = \\pm 5'])
+    expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.225'))).toEqual([])
+    expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.5'))).toEqual(['unequal: \\pm 1.5'])
+  })
+
+  it('works out a function the section defines, at a value with a unit', () => {
+    const well = [
+      '# 2',
+      '> [!given] Given',
+      '> $V(x) = V_0 \\left[ \\left( \\frac{x}{a} \\right)^2 - 1 \\right]^2$, $V_0 = 4.00\\,\\mathrm{J}$, $a = 2.00\\,\\mathrm{m}$',
+      '> $x_0 = 2.00\\,\\mathrm{m}$',
+      ''
+    ]
+    expect(marks([...well, ...display('V(x_0) = 0\\,\\mathrm{J}')])).toEqual([])
+    expect(marks([...well, ...display('V(x_0) = 1.00\\,\\mathrm{J}')])).toEqual(['unequal: 1.00\\,\\mathrm{J}'])
+    const energy = [...well.slice(0, -1), '> $E = 4.00\\,\\mathrm{J}$', '']
+    expect(marks([...energy, ...display('K = E - V(x_0) = 4.00\\,\\mathrm{J}')])).toEqual([])
+    expect(marks([...energy, ...display('K = E - V(x_0) = 3.00\\,\\mathrm{J}')])).toEqual(['unequal: 3.00\\,\\mathrm{J}'])
+  })
+
+  it('leaves alone a case supposed and a factor dropped', () => {
+    expect(marks(display('m = 2 \\implies m = 3'))).toEqual([])
+    expect(marks(display('(1 + \\lambda^2) v = 0 \\implies \\lambda^2 = -1'))).toEqual([])
+    // What a function is at a number more often says what the function is.
+    expect(marks([...display('f(x) = x^2'), '', ...display('f(1) = 2')])).toEqual([])
+    // A function with unknowns in it: `y(0) = y(1)` is a condition on them.
+    expect(marks([...display('y(x) = \\alpha \\sin x + \\beta \\cos x'), '', 'so that $y(0) = y(1) = 0$.'])).toEqual([])
+  })
+})

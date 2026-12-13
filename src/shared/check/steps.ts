@@ -346,7 +346,12 @@ class Checker {
   }
 
   /** The symbols facts bring in, and the facts to work out, in order. */
-  private closure(symbols: readonly string[], knowledge: Knowledge, useFacts: boolean): { base: string[]; derived: string[] } {
+  private closure(
+    symbols: readonly string[],
+    knowledge: Knowledge,
+    useFacts: boolean,
+    functions: ReadonlySet<string> = new Set()
+  ): { base: string[]; derived: string[] } {
     const base = new Set<string>()
     const derived: string[] = []
     const visiting = new Set<string>()
@@ -365,9 +370,15 @@ class Checker {
     for (const name of symbols) visit(name)
     // Functions defined by facts bring their symbols too.
     if (useFacts) {
-      for (const fact of knowledge.facts.values()) {
+      for (const [name, fact] of knowledge.facts) {
         if (fact.param === undefined) continue
-        for (const inner of symbolsIn(fact.expr)) if (inner !== fact.param && !derived.includes(inner)) base.add(inner)
+        // Those of a function the step calls, as V_0 of `V(x) = V_0 x^2`, take the values the section gives them.
+        const called = functions.has(name)
+        for (const inner of symbolsIn(fact.expr)) {
+          if (inner === fact.param) continue
+          if (called) visit(inner)
+          else if (!derived.includes(inner)) base.add(inner)
+        }
       }
     }
     return { base: [...base], derived }
@@ -378,7 +389,7 @@ class Checker {
     const symbols = constraint
       ? [...new Set([...trial.symbols, ...symbolsIn(constraint.left), ...symbolsIn(constraint.right)])]
       : trial.symbols
-    const { base, derived } = this.closure(symbols, knowledge, useFacts)
+    const { base, derived } = this.closure(symbols, knowledge, useFacts, trial.functions)
     const sampled = constraint ? base.filter((name) => name !== constraint.unknown) : base
     let valid = 0
     let failed = 0
@@ -504,7 +515,7 @@ class Checker {
    * equation solved for each symbol it shares with the claim.
    */
   private constrained(trial: Trial, knowledge: Knowledge): Mode[] {
-    const reach = new Set(this.closure(trial.symbols, knowledge, true).base)
+    const reach = new Set(this.closure(trial.symbols, knowledge, true, trial.functions).base)
     const modes: Mode[] = []
     for (const equation of knowledge.equations.slice(-EQUATIONS).reverse()) {
       const own = this.closure([...symbolsIn(equation.left), ...symbolsIn(equation.right)], knowledge, true).base
@@ -527,7 +538,7 @@ class Checker {
   }
 
   private weigh(trial: Trial, knowledge: Knowledge, deep: boolean): Verdict | { kind: 'negative'; names: string[] } {
-    const withFacts = this.closure(trial.symbols, knowledge, true).derived.length > 0 ||
+    const withFacts = this.closure(trial.symbols, knowledge, true, trial.functions).derived.length > 0 ||
       [...trial.functions].some((name) => knowledge.facts.get(name)?.param !== undefined)
     const modes: Mode[] = withFacts ? [{ facts: false }, { facts: true }] : [{ facts: false }]
     // The example shown comes from the mode that knows most: with the facts put in.
@@ -548,7 +559,7 @@ class Checker {
       const verdict = this.run(trial, knowledge, mode, { kind: 'positive' }, mode.constraint ? QUICK : {})
       if (verdict.kind === 'fails' && verdict.sample && !mode.constraint) positive = verdict.sample
       if (verdict.kind !== 'holds') continue
-      const { base } = this.closure(trial.symbols, knowledge, mode.facts)
+      const { base } = this.closure(trial.symbols, knowledge, mode.facts, trial.functions)
       const free = base.filter((name) => !knowledge.ranges.has(name) && !isVectorName(name) && name !== mode.constraint?.unknown)
       const names = free.filter(
         (name) => this.run(trial, knowledge, mode, { kind: 'negative', names: new Set([name]) }).kind === 'fails'
@@ -756,8 +767,13 @@ function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): D
 }
 
 /** Checks one step: whether `left` and `right` are equal. */
-function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
+function checkStep(checker: Checker, knowledge: Knowledge, written: Side, other: Side, relation: Relation, whole: string) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
+  // `\pm \frac{\sqrt{6}}{2} \approx \pm 1.225`: both sides with the same sign are as without it.
+  const [leftSign, rightSign] = [signOf(written.text), signOf(other.text)]
+  const signed = leftSign.sign !== null && leftSign.sign === rightSign.sign
+  const left = signed ? { ...written, text: leftSign.text } : written
+  const right = signed ? { ...other, text: rightSign.text } : other
   const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
   const reach = outOfReachIn(left.text, complexMath) ?? outOfReachIn(right.text, complexMath)
   if (reach !== null) return skip('command', reach)
@@ -803,8 +819,12 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   if (plainLeft && plainRight) {
     // `-\frac{13.6}{4} = -3.40\ \text{eV}`: a side without units has them in the head of the writer.
     if (carriesUnits(plainLeft, knowledge) !== carriesUnits(plainRight, knowledge)) return null
-    const before = freeSymbols(knowledge, plainLeft)
-    const after = freeSymbols(knowledge, plainRight)
+    // Functions the section defines, as V of `V(x) = V_0 x^2`, called: what the sides stand on once read as calls.
+    const defined = new Set([...applicable].filter((name) => knownFunction(name, knowledge)))
+    const called = defined.size > 0 ? [readSide(left.text, defined), readSide(right.text, defined)] : []
+    const [standLeft, standRight] = called[0] && called[1] ? [called[0], called[1]] : [plainLeft, plainRight]
+    const before = freeSymbols(knowledge, standLeft)
+    const after = freeSymbols(knowledge, standRight)
     if (swapsSymbols(knowledge, before, after)) return skip('symbols')
     // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
     const primed = (name: string): boolean => name.endsWith("'") && knowledge.facts.has(name.replace(/[\s']+$/, ''))
@@ -817,7 +837,10 @@ function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Si
   /** Whether some way of reading the step could not be told: then it is not marked. */
   let undecided = false
   let read = false
+  // A function the section defines in full, called, is read as that function: not as a product, which has no value.
+  const definedFunctions = [...applicable].filter((name) => knownFunction(name, knowledge))
   for (const functions of readings([...applicable])) {
+    if (definedFunctions.some((name) => !functions.has(name))) continue
     let l = readSide(left.text, functions)
     let r = readSide(right.text, functions)
     if (!l || !r) continue
@@ -1169,6 +1192,11 @@ function ends(statement: Statement): { left: Side; right: Side; relation: Relati
   const left = statement.sides[0]
   const right = statement.sides[statement.sides.length - 1]
   if ([...relations].every((relation) => relation === '=' || relation === ':=')) return { left, right, relation: '=' }
+  // `x = \pm\frac{\sqrt{6}}{2} \approx \pm 1.225`: what is exact is what is led to; what comes after, a step.
+  const approx = statement.relations.indexOf('\\approx')
+  if (approx >= 1 && statement.relations.every((relation) => relation === '=' || relation === ':=' || relation === '\\approx')) {
+    return { left, right: statement.sides[approx], relation: '=' }
+  }
   if (statement.relations.length === 1 && ['<', '>', '\\le', '\\ge'].includes(statement.relations[0])) {
     return { left, right, relation: statement.relations[0] }
   }
@@ -1201,7 +1229,12 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   const a = ends(given)
   const b = ends(then)
   if (!a || !b) return null
-  const texts = [a.left.text, a.right.text, b.left.text, b.right.text]
+  // `x = \pm 2`: x is 2 or -2. Both sides so signed are as without; a sign before what was led from is not read.
+  if (signOf(a.left.text).sign || signOf(a.right.text).sign) return null
+  let [thenLeft, thenRight] = [signOf(b.left.text), signOf(b.right.text)]
+  if (thenLeft.sign && thenRight.sign) [thenLeft, thenRight] = [{ ...thenLeft, sign: null }, { ...thenRight, sign: null }]
+  if (thenLeft.sign) [thenLeft, thenRight] = [thenRight, thenLeft]
+  const texts = [a.left.text, a.right.text, thenLeft.text, thenRight.text]
   if (texts.some(outOfReach)) return null
   const none = new Set<string>()
   let applied = false
@@ -1211,6 +1244,8 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   const [al, ar, bl, br] = texts.map((text) => readSide(text, none, note))
   // Functions are not read in implications: `y(x)` would be a product.
   if (!al || !ar || !bl || !br || applied) return null
+  /** The right side of what is led to, with each sign `\pm` gives it. */
+  const rights: Expr[] = thenRight.sign ? [br, { kind: 'negate', operand: br }] : [br]
   const symbols = [...new Set([al, ar, bl, br].flatMap((expr) => symbolsIn(expr)))]
   if (symbols.includes('i')) return null
   // `m = 2 \Rightarrow m = 3`: a case supposed, and where it leads, in words.
@@ -1221,7 +1256,16 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   if ([...after].some((name) => !before.has(name))) return null
   // `m = 2 \Rightarrow m = 3` sets out a contradiction; `(1 + \lambda^2) v = 0 \Rightarrow \lambda^2 = -1`
   // drops what is taken to be nonzero. Either way a condition comes out, and leans on words.
-  if ((isCondition(bl, br, knowledge) || isCondition(br, bl, knowledge)) && ([...before].some((name) => !after.has(name)) || isCondition(al, ar, knowledge) || isCondition(ar, al, knowledge))) return null
+  // Unless it is what the first is solved for, as `8 = \frac{1}{2} M v^2 \Rightarrow v = 2.309`: the same unknowns, a value found.
+  // Not from `… = 0`, which may hold whatever the unknown is, as `(1 + \lambda^2) v = 0` with v = 0.
+  const zero = [al, ar].some((side) => symbolsIn(side).length === 0 && constant(texts[side === al ? 0 : 1]) === 0)
+  const solved = !zero && before.size > 0 && before.size === after.size && [...before].every((name) => after.has(name))
+  if (
+    !solved &&
+    (isCondition(bl, br, knowledge) || isCondition(br, bl, knowledge)) &&
+    ([...before].some((name) => !after.has(name)) || isCondition(al, ar, knowledge) || isCondition(ar, al, knowledge))
+  )
+    return null
   const tol = tolerance(texts, false)
   const equation = a.relation === '=' && b.relation === '='
   const inequality = a.relation !== '=' && b.relation !== '='
@@ -1229,17 +1273,23 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
     // `… \Rightarrow x = expr`: the x found must make the first equation hold.
     if (bl.kind === 'symbol' && !symbolsIn(br).includes(bl.name) && symbolsIn(al).concat(symbolsIn(ar)).includes(bl.name)) {
       const unknown = bl.name
+      const holdsAt = (values: Map<string, Value>, fns: Functions, right: Expr): boolean | null => {
+        const at = new Map(values).set(unknown, evaluateValue(right, values, fns))
+        return equal(evaluateValue(al, at, fns), evaluateValue(ar, at, fns), tol)
+      }
       const trial: Trial = {
         symbols: symbols.filter((name) => name !== unknown),
         functions: none,
         samples: SAMPLES,
         failures: (failed, valid) => failed >= 2 && failed * 2 >= valid,
+        // With `\pm`, each value found must.
         claim: (values, fns) => {
-          const at = new Map(values).set(unknown, evaluateValue(br, values, fns))
-          return equal(evaluateValue(al, at, fns), evaluateValue(ar, at, fns), tol)
+          const each = rights.map((right) => holdsAt(values, fns, right))
+          return each.includes(false) ? false : each.includes(null) ? null : true
         },
         describe: (values, fns) => {
-          const at = new Map(values).set(unknown, evaluateValue(br, values, fns))
+          const wrong = rights.find((right) => holdsAt(values, fns, right) === false) ?? br
+          const at = new Map(values).set(unknown, evaluateValue(wrong, values, fns))
           return { values: shown(at, symbols), left: plainValue(evaluateValue(al, at, fns)), right: plainValue(evaluateValue(ar, at, fns)) }
         }
       }
@@ -1265,7 +1315,8 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
             }
             solved = true
             const at = new Map(values).set(unknown, root)
-            if (equal(evaluateValue(bl, at, fns), evaluateValue(br, at, fns), Math.max(tol, 1e-6))) return true
+            // With `\pm`, one of its signs.
+            if (rights.some((right) => equal(evaluateValue(bl, at, fns), evaluateValue(right, at, fns), Math.max(tol, 1e-6)))) return true
           }
           return solved ? false : null
         }
@@ -1296,6 +1347,13 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
     return checker.judge(trial, knowledge)
   }
   return null
+}
+
+/** A side that starts with `\pm` or `\mp`, as `\pm 2`: what follows it, spaced as it was, and which sign; else as it is. */
+function signOf(text: string): { text: string; sign: 'pm' | 'mp' | null } {
+  const found = /^(\s*)\\(pm|mp)(?![a-zA-Z])/.exec(text)
+  if (!found) return { text, sign: null }
+  return { text: found[1] + ' '.repeat(found[0].length - found[1].length) + text.slice(found[0].length), sign: found[2] as 'pm' | 'mp' }
 }
 
 /** A number written with only numbers and constants, as `0`, `1` or `\frac{\pi}{2}`; null otherwise. */
@@ -1360,6 +1418,26 @@ function symbolNames(text: string): string[] | null {
     names.push(expr.name)
   }
   return names.length > 0 ? names : null
+}
+
+/**
+ * Whether `name` is a function the section defines with nothing else unknown in it, as V of `V(x) = V_0 x^2`
+ * with V_0 given; not y of `y(x) = \\alpha \\operatorname{Ai}(x)`, where `y(0) = y(1)` is a condition on alpha.
+ */
+function knownFunction(name: string, knowledge: Knowledge): boolean {
+  const fact = knowledge.facts.get(name)
+  if (fact?.param === undefined) return false
+  return [...freeSymbols(knowledge, fact.expr)].every((inner) => inner === fact.param)
+}
+
+/** Whether `text` is a function the section defines, called at a value: `V(x_0)` after `V(x) = …` and `x_0 = 2`. */
+function definedAtValue(text: string, knowledge: Knowledge): boolean {
+  const functions = new Set([...knowledge.facts.keys()].filter((name) => knownFunction(name, knowledge)))
+  if (functions.size === 0) return false
+  const read = readSide(text, functions)
+  if (read?.kind !== 'apply' || !functions.has(read.fn) || freeSymbols(knowledge, read.argument).size > 0) return false
+  // At a quantity with a unit, as x_0 of `x_0 = 2.00\,\mathrm{m}`: `f(0) = 1` or `L(n) = …` more often says what f is.
+  return carriesUnits(read.argument, knowledge)
 }
 
 /** A fact a statement states: `x = …` or `F(t) = …`, with the last side that can be read. */
@@ -1547,7 +1625,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           const first = statement.relations.findIndex((relation) => relation === '=' || relation === ':=' || relation === '\\approx')
           // A derivative worked out, as `\frac{\partial L}{\partial \theta} = -mgl\sin\theta`, is working from the start.
           const derived = first >= 0 && statement.relations[first] === '=' && readSide(statement.sides[first].text, new Set())?.kind === 'derivative'
-          for (let i = derived ? first : first + 1; i < statement.relations.length; i++) {
+          // So is a function the section defines at a value, as `V(x_0) = 0\,\mathrm{J}` after `V(x) = …` and `x_0 = 2`.
+          const worked = derived || (first >= 0 && statement.relations[first] === '=' && definedAtValue(statement.sides[first].text, knowledge))
+          for (let i = worked ? first : first + 1; i < statement.relations.length; i++) {
             // `q_1 = q_2 = q` lists what is equal: a symbol nothing gives a value to starts no step.
             const alone = readSide(statement.sides[i].text, new Set())
             if (alone?.kind === 'symbol') continue

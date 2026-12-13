@@ -9,6 +9,16 @@ $$
 a = (b + c)^2 = b^2 + c^2
 $$
 
+> [!exercise] Check a value solved for %%re /v = 2\.3/%%
+> A $v$ solved for after `\implies` is put back into the equation before it. The $v$ below is worked out wrong and marked: work it out again from the given $M$ (Shift+Cmd+E lets Stemma do it) and fix it.
+
+> [!given]
+> $M = 3\,\mathrm{kg}$
+
+$$
+8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 3\,\mathrm{m/s}
+$$
+
 > [!exercise] Ignore one %%re /%{2}nocheck%{2}/%%
 > The momentum below is wrong, but say you want to keep it for now: in the source, point at the wavy line and click Ignore. A mark not to check it again goes after the math.
 
