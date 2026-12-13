@@ -51,10 +51,17 @@ function platformOf(platform: string): Platform {
   return platform === 'darwin' || platform === 'win32' ? platform : 'linux'
 }
 
-/** How a command names a program at `path`: quoted if it has spaces. */
+/**
+ * How a command names a program at `path`, so that the shell reads it as
+ * it is: left bare when it holds only plain characters, otherwise in single
+ * quotes (PowerShell's `&` runs a quoted path; a quote inside is doubled
+ * there, and closed, escaped and reopened in a POSIX shell).
+ */
 function quoted(path: string, platform: Platform): string {
-  if (!/\s/.test(path)) return path
-  return platform === 'win32' ? `& "${path}"` : `"${path}"`
+  const plain = platform === 'win32' ? /^[\w.:\\/-]+$/ : /^[\w@%+=:,./-]+$/
+  if (plain.test(path)) return path
+  if (platform === 'win32') return `& '${path.replace(/'/g, "''")}'`
+  return `'${path.replace(/'/g, `'\\''`)}'`
 }
 
 /**

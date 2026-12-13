@@ -15,7 +15,15 @@ describe('installGuide', () => {
     expect(installGuide('jupyter', report)[0].command).toBe('/opt/miniconda3/bin/python -m pip install ipykernel jupyter_client')
     // A path with spaces is quoted, for PowerShell as it needs.
     expect(installGuide('sympy', { ...report, platform: 'win32', python: 'C:\\Program Files\\Python313\\python.exe' })[0].command).toBe(
-      '& "C:\\Program Files\\Python313\\python.exe" -m pip install sympy'
+      "& 'C:\\Program Files\\Python313\\python.exe' -m pip install sympy"
+    )
+    // Quotes, dollar signs and backticks reach the shell as they are.
+    expect(installGuide('sympy', { ...report, python: "/home/O'Connor/venv/bin/python" })[0].command).toBe(
+      "'/home/O'\\''Connor/venv/bin/python' -m pip install sympy"
+    )
+    expect(installGuide('sympy', { ...report, python: '/opt/$py `x`/python' })[0].command).toBe("'/opt/$py `x`/python' -m pip install sympy")
+    expect(installGuide('sympy', { ...report, platform: 'win32', python: "C:\\Users\\O'Connor\\python.exe" })[0].command).toBe(
+      "& 'C:\\Users\\O''Connor\\python.exe' -m pip install sympy"
     )
     expect(installGuide('sympy', { ...report, python: null })).toEqual([{ text: 'needPython' }])
   })
