@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergedAttachments } from '../../src/shared/notebook'
+import { attachmentsFor, mergedAttachments } from '../../src/shared/notebook'
 import { isExportedScript, notebookToScript } from '../../src/shared/notebookScript'
 
 describe('a notebook as a script', () => {
@@ -69,5 +69,19 @@ describe('merging cells with pictures', () => {
 
   it('changes nothing when the lower cell has none', () => {
     expect(mergedAttachments({ rest: {} }, { rest: {}, source: 'x' })).toEqual({ source: 'x', attachments: null })
+  })
+
+  it('renames only whole references, not names that merely start the same', () => {
+    const merged = mergedAttachments(
+      { rest: { attachments: { 'plot.png': png('A') } } },
+      { rest: { attachments: { 'plot.png': png('B'), 'plot.png.extra': png('C') } }, source: '![a](attachment:plot.png) ![b](attachment:plot.png.extra)' }
+    )
+    expect(merged.source).toBe('![a](attachment:plot-2.png) ![b](attachment:plot.png.extra)')
+  })
+
+  it('gives each part of a split cell the pictures it shows', () => {
+    const cell = { rest: { attachments: { 'a.png': png('A'), 'b.png': png('B') } } }
+    expect(attachmentsFor('![x](attachment:b.png)', cell)).toEqual({ 'b.png': png('B') })
+    expect(attachmentsFor('no pictures', cell)).toBeNull()
   })
 })

@@ -6,6 +6,7 @@ import type { ContextMenuItem } from '../../../shared/api'
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
 import {
   appendOutput,
+  attachmentsFor,
   kernelNameOf,
   mergedAttachments,
   newCell,
@@ -669,12 +670,19 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const parts = (from === to ? [text.slice(0, from), text.slice(from)] : [text.slice(0, from), text.slice(from, to), text.slice(to)]).map(trim)
     // A cursor at the very start or end leaves an empty part, which Jupyter keeps as an empty cell too.
     const taken = new Set(cellsRef.current.map((value) => value.id))
+    // Each part keeps the pictures it shows, which a Markdown cell carries in itself.
+    const withPictures = (part: string): Record<string, unknown> => {
+      const attachments = attachmentsFor(part, cell)
+      const { attachments: _all, ...rest } = cell.rest
+      return attachments ? { ...rest, attachments } : rest
+    }
     const added = parts.slice(1).map((part) => {
-      const fresh = newCell(cell.cell_type, part, taken)
+      const fresh = { ...newCell(cell.cell_type, part, taken), rest: cell.cell_type === 'markdown' ? withPictures(part) : {} }
       taken.add(fresh.id)
       return fresh
     })
     setSource(id, parts[0])
+    if (cell.cell_type === 'markdown' && cell.rest.attachments) changeCell(id, (value) => ({ ...value, rest: withPictures(parts[0]) }))
     clearCellOutputs(id)
     changeCells((list) => {
       const index = list.findIndex((value) => value.id === id)

@@ -276,6 +276,26 @@ export function attachmentUrl(attachments: unknown, name: string): string | null
 
 type Attachments = Record<string, unknown>
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The whole references `attachment:name`, ending where a link or an HTML attribute does. */
+const referencePattern = (name: string): RegExp => new RegExp(`attachment:${escapeRegExp(name)}(?=[)\\s"'>]|$)`, 'g')
+
+function renameAttachment(source: string, from: string, to: string): string {
+  return source.replace(referencePattern(from), `attachment:${to}`)
+}
+
+/**
+ * The pictures of a cell that `source`, a part of its text, refers to: for
+ * the cells that splitting a Markdown cell makes. Null when it refers to none.
+ */
+export function attachmentsFor(source: string, cell: Pick<NotebookCell, 'rest'>): Attachments | null {
+  const all = attachmentsOf(cell)
+  if (!all) return null
+  const used = Object.entries(all).filter(([name]) => referencePattern(name).test(source))
+  return used.length ? Object.fromEntries(used) : null
+}
+
 const attachmentsOf = (cell: Pick<NotebookCell, 'rest'>): Attachments | null => {
   const value = cell.rest.attachments
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Attachments) : null
@@ -302,7 +322,7 @@ export function mergedAttachments(
       const dot = name.lastIndexOf('.')
       const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
       for (let number = 2; given in attachments || given in below; number++) given = `${stem}-${number}${extension}`
-      source = source.split(`attachment:${name}`).join(`attachment:${given}`)
+      source = renameAttachment(source, name, given)
     }
     attachments[given] = data
   }
