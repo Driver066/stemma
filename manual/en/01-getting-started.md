@@ -76,6 +76,25 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then try it. The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. It uses your own settings, so settings you change there stay changed.
 
+## Checking what is installed
+
+Notes, math, plots and PDF export need nothing else installed. Running code, notebooks, symbolic math and building LaTeX use programs on your computer, and Stemma does not take for granted that they are there. Help > Check Environment… (the same as Settings > General > Environment) checks each one:
+
+| Item | Used for |
+| --- | --- |
+| Python | Running Python files and code blocks; the three items below are installed into this Python |
+| Jupyter kernel (ipykernel) | Notebooks |
+| SymPy | [Symbolic math](09-symbolic.md), and Work Out Result for what numbers cannot do |
+| Matplotlib and NumPy | Pictures in notebooks and Python code (optional) |
+| C++ compiler, C compiler | Running C++ and C (clang on a Mac, gcc on Windows and Linux) |
+| LaTeX | Building `.tex` files to PDF (with latexmk or Tectonic, as chosen under Settings > LaTeX) |
+| clangd | Completions and errors as you type in C and C++ (optional) |
+
+- What is found shows its version or path; what is not is red. Open How to install for the steps on this computer (macOS, Windows or Linux): commands have a copy button, and web pages open in the system's browser.
+- Commands that install Python packages name the full path of the Python chosen under Settings > Run, so that the packages go where Stemma looks. If pip says the environment is externally managed (Homebrew's Python, or a recent Linux's own), make a virtual environment as shown, and choose it in the settings.
+- Press Check Again once something is installed. A newly installed compiler or LaTeX is sometimes found only after quitting and opening Stemma again.
+- Which Python and compilers are used is chosen under Settings > Run; see [Running code](11-running-code.md).
+
 ## Language and appearance
 
 - Choose the interface language under Settings > General (follow the system, 中文 or English); it changes at once. This manual, the sandbox and the offline documentation follow the interface language.

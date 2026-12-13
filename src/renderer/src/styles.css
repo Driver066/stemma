@@ -8017,3 +8017,123 @@ mark.links-match {
   flex: none;
   color: var(--text-faint);
 }
+
+/* Settings > General > Environment: what is installed, and how to install the rest. */
+.env-check-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.env-check-summary .settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.env-check-summary .settings-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.env-check-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.env-check-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.env-check-row:last-child {
+  border-bottom: none;
+}
+
+.env-check-row .settings-control {
+  max-width: 45%;
+  min-width: 0;
+}
+
+.env-check-row .settings-tool[data-found='true'] {
+  color: var(--text-muted);
+}
+
+.env-check-guide {
+  margin-top: 6px;
+}
+
+.env-check-guide summary {
+  cursor: pointer;
+  color: var(--accent);
+  width: fit-content;
+}
+
+.env-check-guide ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.env-check-guide li > span:first-child {
+  display: block;
+}
+
+.env-check-command {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.env-check-command code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.env-check-copy,
+.env-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.env-check-copy {
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.env-check-copy:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.env-check-link {
+  margin-top: 4px;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.env-check-link:hover {
+  text-decoration: underline;
+}

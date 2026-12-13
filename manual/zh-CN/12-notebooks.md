@@ -3,7 +3,7 @@
 `.ipynb` 文件以单元格的形式打开，在 Jupyter 内核里运行，保存的格式和 Jupyter 写的一样。
 
 > [!warning] 需要 ipykernel
-> 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`；Linux 不让这样装时，用虚拟环境或 `sudo apt install python3-ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。
+> 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`；Linux 不让这样装时，用虚拟环境或 `sudo apt install python3-ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。装没装可以用「帮助 > 检查运行环境…」看，那里有安装命令。
 
 ## 运行
 

@@ -63,6 +63,12 @@ export async function findTexTool(settings: Settings): Promise<TexToolInfo> {
   }
 }
 
+/** Where the TeX engine that latexmk runs is, or null if it is not there. */
+export async function findTexEngine(settings: Settings): Promise<string | null> {
+  const env = await environment()
+  return locate(settings.texEngine, [env.PATH ?? '', ...EXTRA_PATH].join(path.delimiter))
+}
+
 interface Build {
   id: number
   /** The workspace path of the document. */

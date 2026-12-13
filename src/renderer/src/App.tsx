@@ -66,7 +66,8 @@ import { plotAtCursor } from './formulas/plot'
 import { cayleyAtCursor } from './formulas/cayley'
 import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
-import { bindBrowserTabs } from './browser/tabs'
+import { bindBrowserTabs, openSettingsPage } from './browser/tabs'
+import { ENVIRONMENT_CHECK_ID } from './components/EnvironmentCheck'
 import { ManualView } from './components/ManualView'
 import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
@@ -518,6 +519,15 @@ export function App() {
         }
         case 'settings':
           workspaceRef.current?.openSettings()
+          break
+        case 'check-environment':
+          if (!workspaceRef.current) {
+            setNotice(t('envCheck.noFolder'))
+            break
+          }
+          openSettingsPage('general')
+          // Once the page is there, its environment group comes into view.
+          setTimeout(() => document.getElementById(ENVIRONMENT_CHECK_ID)?.scrollIntoView({ block: 'start' }), 100)
           break
         case 'quick-open':
           setSearching('all')

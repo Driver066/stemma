@@ -76,6 +76,25 @@ Stemma 以文件夹为单位工作。用「文件 > 打开文件夹…」（Cmd/
 
 「文件 > 打开测试沙盒」会在临时文件夹里放一套样例并打开，每个功能一个文件夹，先读里面的「说明」再动手。沙盒在你点标题栏的「退出」、打开别的文件夹或退出 Stemma 时整个删除。沙盒用的是你自己的设置，在那里改的设置会保留。
 
+## 检查运行环境
+
+写笔记、公式、画图、导出 PDF 不需要装别的东西。运行代码、Notebook、符号计算、编译 LaTeX 要用到电脑上的程序，Stemma 不会假设它们都装好了。「帮助 > 检查运行环境…」（也就是「设置 > 通用 > 运行环境」）会逐项检查：
+
+| 项目 | 用于 |
+| --- | --- |
+| Python | 运行 Python 文件和代码块；下面三项都装在这个 Python 里 |
+| Jupyter 内核（ipykernel） | Notebook |
+| SymPy | [符号计算](09-symbolic.md)，以及「算出结果」里数值算不了的部分 |
+| Matplotlib 和 NumPy | Notebook 和 Python 代码里画图（可选） |
+| C++ 编译器、C 编译器 | 运行 C++ 和 C（Mac 上是 clang，Windows、Linux 上是 gcc） |
+| LaTeX | 把 `.tex` 编译成 PDF（看「设置 > LaTeX」选的是 latexmk 还是 Tectonic） |
+| clangd | 写 C 和 C++ 时的补全和错误提示（可选） |
+
+- 找到的显示版本或路径；没找到的标红，点「安装方法」看这台电脑（macOS、Windows 或 Linux）上怎么装，命令旁边有复制按钮，网页链接在系统浏览器里打开。
+- 装 Python 包的命令写的是「设置 > 运行」里选的那个 Python 的完整路径，保证装到 Stemma 用的地方。pip 报 externally-managed-environment（Homebrew 或较新 Linux 自带的 Python）时，照提示建一个虚拟环境，再在设置里选它。
+- 装好后点「重新检查」。刚装的编译器、LaTeX 有时要退出再打开 Stemma 才找得到。
+- 用哪个 Python、编译器在「设置 > 运行」里选，见[运行代码](11-running-code.md)。
+
 ## 语言和外观
 
 - 界面语言在「设置 > 通用」里选（跟随系统、中文、English），切换后立即生效。这份手册、沙盒和下载的离线文档也跟着界面语言走。
