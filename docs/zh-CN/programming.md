@@ -1,0 +1,77 @@
+# 用 Stemma 写代码
+
+[English](../en/programming.md) · [返回 README](../../README.zh-CN.md)
+
+如果你学计算机，或者理科课程要写 Python 和 C++，Stemma 能帮你做这些：一个键在笔记旁边运行代码；Jupyter notebook 按单元格打开；补全和报错来自真正的语言服务器；文档离线也能查；你写过的每个函数都列出来并配上用法卡片，几周后也能马上找回来。
+
+- [笔记旁边直接跑代码](#笔记旁边直接跑代码)
+- [补全、报错和跳转到定义](#补全报错和跳转到定义)
+- [Jupyter notebook](#jupyter-notebook)
+- [找回自己写过的函数](#找回自己写过的函数)
+- [离线文档](#离线文档)
+- [整理代码](#整理代码)
+- [笔记里的代码](#笔记里的代码)
+
+不分语言、每个文件都有的功能见[写作和工作区](writing.md)。
+
+## 笔记旁边直接跑代码
+
+![在编辑器里运行一个 Python 文件，输出显示在下方面板](../images/zh-CN/code.png)
+
+- 按 **Cmd/Ctrl+Enter**（或 F5）运行 Python、C、C++ 文件；Cmd/Ctrl+Shift+Enter 只检查语法或编译。程序的输出显示在下方的输出面板里。
+- 程序读键盘输入时可以直接在输出面板里输入；报错里的文件名和行号可以点，跳到那一行。
+- 在「设置 > 运行」里**选择 Python**：会列出 conda、pyenv 环境和文件夹自己的 `.venv`。C 和 C++ 的编译器和参数也在这里选，C++ 标准也可以在 C++ 菜单里换。
+- 同一个面板里有**终端**（Ctrl+\`），想开几个开几个，在当前文件夹里，程序和颜色和系统终端一样。
+- 「帮助 > 检查运行环境…」列出这台电脑有哪些编译器、Python 包和语言服务器，缺的给出安装命令。
+
+## 补全、报错和跳转到定义
+
+![输入 np.linsp 后提示 NumPy 的 linspace，列表旁边显示它的签名](../images/zh-CN/completion.png)
+
+- Python 由 **pyright**（随应用附带）、C 和 C++ 由 **clangd** 提供补全、函数签名、输入参数时的提示，以及鼠标悬停时的文档。NumPy 这类装好的库也能补全。
+- 按单词开头匹配（`lsp` 找到 `linspace`，`ke` 找到 `kinetic_energy`），上次选过的排在前面。
+- 选中一个还没导入的模块里的名字，会自动在顶部加上 `import` 或 `#include`。
+- 语言服务器发现的问题会画下划线，并和其他检查的结果一起列在**「问题」**面板里。F12 或 Cmd/Ctrl+单击跳到定义（同一文件、另一个单元格或另一个文件），Cmd+Opt+←（Ctrl+Alt+←）回来。
+- 注释和 docstring 里的英文拼写会离线检查，代码里用到的名字不会被当成拼错。
+
+## Jupyter notebook
+
+![深色主题下的 Jupyter notebook，里面有一张 Matplotlib 图](../images/zh-CN/notebook.png)
+
+- `.ipynb` 文件按单元格打开，在你自己的 Python 的内核里运行，保存格式和 Jupyter 一致，在 Jupyter 和 VS Code 里打开还是原样。
+- **和 Jupyter 一样的快捷键**：Shift+Enter，Esc 后按 A、B、M、Y、DD、Z、II、00，Ctrl+Shift+- 拆分单元格。
+- **Jupyter 菜单**：运行上方所有、运行到这里、运行这个及下方、重启内核并全部运行、拆分合并单元格，以及**导出为 Python 脚本**（写成 `# %%` 分隔的脚本，VS Code、PyCharm 和 Spyder 都按单元格读）。
+- 丰富的输出：图片、表格、HTML、Markdown，以及程序打印的终端颜色，进度条原地刷新。**Matplotlib 图里的中文**不用另外设置就能显示。
+- Markdown 单元格和笔记一样排版公式和 callout。代码单元格能补全其他单元格定义的名字。
+
+![notebook 旁边的左侧栏是它的大纲，列出标题和每个代码单元格的第一行和运行序号](../images/zh-CN/notebook-outline.png)
+
+- **大纲**列出 notebook 的标题和代码单元格（显示第一行和运行序号）；状态栏显示模式、「第 3 个单元格，共 12 个」和内核状态，点一下可以跳到某个单元格或换内核。
+
+## 找回自己写过的函数
+
+![函数侧栏显示 projectile_range 的用法卡片，包括参数、返回值、公式和示例](../images/zh-CN/functions.png)
+
+- **「函数」**视图列出文件夹里所有的函数，Python 文件、notebook、C 和 C++ 都算，可以按名字、签名或文档里的字词搜索。
+- Google、NumPy、reStructuredText 风格的 docstring，以及 C 和 C++ 里 Doxygen、Javadoc 风格的注释，会变成**用法卡片**：参数、返回值、异常和示例分开列，`$…$` 公式会排版。
+- 点一下跳到定义（notebook 里跳到所在单元格）。在笔记里用 `[[projectile.py#projectile_range]]` 链接到它，按住 Cmd（Ctrl）悬停在链接上可以预览代码。
+
+## 离线文档
+
+- **「视图 > 文档」**（Cmd/Ctrl+Shift+D）第一次会下载和你的 Python 版本对应的 Python 文档和 cppreference，之后不联网也能搜索和阅读。中文界面下，有中文版的就下载中文版。
+- 装在 Python 里的库，比如 `numpy.linspace`，直接读它自己的 docstring，不用下载。
+- 在代码里的名字上右键，选**「查文档」**打开对应的页面。
+
+## 整理代码
+
+- **格式化代码**（⇧⌥F，其他系统 Shift+Alt+F）：Python 用 ruff 或 black，C 和 C++ 用 clang-format，按你的 `pyproject.toml`、`ruff.toml` 或 `.clang-format` 来。可以设置成每次保存时自动格式化。
+- **专注模式**让光标所在的函数或类之外的部分都变暗。
+- **在文件中替换**：支持正则表达式，每处改动都有预览，一次撤销全部还原。
+- Python 和 C++ 菜单里可以插入常用代码，换解释器或 C++ 标准。
+
+## 笔记里的代码
+
+- 笔记里的 `` ```python ``、`` ```c ``、`` ```cpp `` 代码块右上角有运行按钮，Cmd/Ctrl+Enter 运行光标所在的代码块。补全和报错照样有，代码块能认出前面代码块里定义的东西。
+- 草稿栏里有**代码草稿**：在内核里跑的 Python 单元格，或者一小段 Python、C、C++ 程序，不清空就一直留着。
+
+更多内容见使用手册的[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数和文档](../../manual/zh-CN/13-functions-and-docs.md)几章。

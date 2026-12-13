@@ -8,7 +8,7 @@ import { createTranslator } from '../../src/shared/i18n'
 import type { Locale } from '../../src/shared/i18n'
 
 /**
- * Takes the pictures in the README, in English and in Chinese, into
+ * Takes the pictures in the README and the subject pages of docs/, in English and in Chinese, into
  * docs/images/<locale>. Each picture starts the app afresh on a sample folder
  * of coursework. Run with `npm run screenshots` after `npm run build`.
  */
@@ -638,6 +638,288 @@ const EXTRA: Record<Locale, Extra> = {
   }
 }
 
+/** The notes of the pictures in docs/, one per picture. */
+interface DocsNotes {
+  equationsFile: string
+  equationsNote: string
+  variablesFile: string
+  variablesNote: string
+  unitsFile: string
+  unitsNote: string
+  lagrangianFile: string
+  lagrangianNote: string
+  tableFile: string
+  tableNote: string
+  problemsFile: string
+  problemsNote: string
+  exercisesFile: string
+  exercisesNote: string
+  palette: string
+}
+
+const DOCS: Record<Locale, DocsNotes> = {
+  en: {
+    equationsFile: 'Heat equation.md',
+    equationsNote: [
+      'Separating variables in $u_t = k u_{xx}$ with $u = X(x)\\,T(t)$ gives',
+      '',
+      '$$',
+      '\\begin{align}',
+      "X'' + \\lambda X &= 0 \\label{eq:space} \\\\",
+      "T' + k \\lambda T &= 0 \\label{eq:time}",
+      '\\end{align}',
+      '$$',
+      '',
+      'With $X(0) = X(L) = 0$, equation \\eqref{eq:space} has solutions other than zero only for',
+      '',
+      '$$',
+      '\\lambda_n = \\left(\\frac{n\\pi}{L}\\right)^2, \\qquad X_n(x) = \\sin\\frac{n\\pi x}{L} \\label{eq:modes}',
+      '$$',
+      '',
+      'and \\eqref{eq:time} gives $T_n(t) = e^{-k \\lambda_n t}$.',
+      '',
+      '> [!theorem] Superposition',
+      '> If $u_1$ and $u_2$ solve the heat equation with these boundary values, so does $a u_1 + b u_2$.',
+      '',
+      '> [!proof]',
+      '> The equation and the boundary values are linear in $u$.',
+      '',
+      ''
+    ].join('\n'),
+    variablesFile: 'Problem set 4.md',
+    variablesNote: [
+      '## Problem 3',
+      '',
+      '> [!given]',
+      '> $A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}$, $n \\in \\mathbb{Z}$ and $x > 0$.',
+      '',
+      '$f(x) = x^2 \\ln x$, $\\quad a = 3$, $\\quad b := 2a + 1$',
+      '',
+      '$y^2 = 2 \\implies y = \\pm\\sqrt{2}$',
+      '',
+      '$f(a) \\overset{?}{\\le} 10$',
+      '',
+      ''
+    ].join('\n'),
+    unitsFile: 'Block on an incline.md',
+    unitsNote: [
+      '> [!given]',
+      '> $[m] = \\mathrm{kg}$, $[g] = \\mathrm{m/s^2}$, $[L] = \\mathrm{m}$, $[v] = \\mathrm{m/s}$, $[\\theta] = [\\mu] = 1$',
+      '',
+      'A block slides a length $L$ down a slope with friction. Its energy at the bottom:',
+      '',
+      '$$',
+      '\\frac{1}{2} m v^2 = m g L \\sin\\theta - \\mu m g \\cos\\theta',
+      '$$',
+      '',
+      ''
+    ].join('\n'),
+    lagrangianFile: 'Pendulum.md',
+    lagrangianNote: [
+      'A pendulum of length $l$, its angle $\\theta$ from the vertical:',
+      '',
+      '$$',
+      'L = \\frac{1}{2} m l^2 \\dot\\theta^2 + m g l \\cos\\theta',
+      '$$',
+      '',
+      '',
+      '## Phase portrait',
+      '',
+      '```plot',
+      '\\ddot\\theta = -\\sin\\theta',
+      'A = (0, 1)',
+      'B = (0, 1.9)',
+      'C = (-2\\pi, 2.4)',
+      '\\theta \\in [-2\\pi, 2\\pi]',
+      '```',
+      '',
+      ''
+    ].join('\n'),
+    tableFile: 'Lab 2 - Free fall.md',
+    tableNote: [
+      '## Measurements',
+      '',
+      'A ball dropped from $h = 2.00\\,\\mathrm{m}$, timed three times:',
+      '',
+      '| Trial | $t$ (s) | $h$ (m) | $g = 2h/t^2$ (m/s²) |',
+      '| --- | --- | --- | --- |',
+      '| 1 | 0.64 | 2.00 | 9.77 |',
+      '| 2 | 0.63 | 2.00 |  |',
+      '| 3 | 0.65 | 2.00 | 9.47 |',
+      '',
+      'last line',
+      ''
+    ].join('\n'),
+    problemsFile: 'HW 6.md',
+    problemsNote: [
+      '## Problem 1',
+      '',
+      '$$',
+      'a = (b + c)^2 = b^2 + c^2',
+      '$$',
+      '',
+      '## Problem 2',
+      '',
+      '$[m] = \\mathrm{kg}$, $[v] = \\mathrm{m/s}$, $[g] = \\mathrm{m/s^2}$',
+      '',
+      'The energy of the ball is recieved from the fall:',
+      '',
+      '$$',
+      'E = \\frac12 m v^2 + m g',
+      '$$',
+      '',
+      'Burning: $\\ce{2H2 + O2 -> H2O}$',
+      '',
+      ''
+    ].join('\n'),
+    exercisesFile: 'Exercises - Formatting.md',
+    exercisesNote: [
+      '> [!exercise] Make a word bold %%has **important**%%',
+      '> Make "important" in the sentence below bold.',
+      '',
+      'This sentence is **important**.',
+      '',
+      '> [!exercise] Work out a value %%re /f\\(3\\) = 10/%%',
+      '> Put the cursor after the last equals sign and press Work Out Result.',
+      '',
+      '$f(x) = x^2 + 1$, so $f(3) = $',
+      '',
+      ''
+    ].join('\n'),
+    palette: 'wkout'
+  },
+  'zh-CN': {
+    equationsFile: '热方程.md',
+    equationsNote: [
+      '对 $u_t = k u_{xx}$ 分离变量，设 $u = X(x)\\,T(t)$，得',
+      '',
+      '$$',
+      '\\begin{align}',
+      "X'' + \\lambda X &= 0 \\label{eq:space} \\\\",
+      "T' + k \\lambda T &= 0 \\label{eq:time}",
+      '\\end{align}',
+      '$$',
+      '',
+      '在 $X(0) = X(L) = 0$ 下，方程 \\eqref{eq:space} 只有在',
+      '',
+      '$$',
+      '\\lambda_n = \\left(\\frac{n\\pi}{L}\\right)^2, \\qquad X_n(x) = \\sin\\frac{n\\pi x}{L} \\label{eq:modes}',
+      '$$',
+      '',
+      '时有非零解，再由 \\eqref{eq:time} 得 $T_n(t) = e^{-k \\lambda_n t}$。',
+      '',
+      '> [!theorem] 叠加原理',
+      '> 若 $u_1$、$u_2$ 满足热方程和这组边界条件，则 $a u_1 + b u_2$ 也满足。',
+      '',
+      '> [!proof]',
+      '> 方程和边界条件对 $u$ 都是线性的。',
+      '',
+      ''
+    ].join('\n'),
+    variablesFile: '习题 4.md',
+    variablesNote: [
+      '## 第 3 题',
+      '',
+      '> [!given]',
+      '> $A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}$，$n \\in \\mathbb{Z}$，$x > 0$。',
+      '',
+      '$f(x) = x^2 \\ln x$，$\\quad a = 3$，$\\quad b := 2a + 1$',
+      '',
+      '$y^2 = 2 \\implies y = \\pm\\sqrt{2}$',
+      '',
+      '$f(a) \\overset{?}{\\le} 10$',
+      '',
+      ''
+    ].join('\n'),
+    unitsFile: '斜面上的物块.md',
+    unitsNote: [
+      '> [!given]',
+      '> $[m] = \\mathrm{kg}$，$[g] = \\mathrm{m/s^2}$，$[L] = \\mathrm{m}$，$[v] = \\mathrm{m/s}$，$[\\theta] = [\\mu] = 1$',
+      '',
+      '物块沿有摩擦的斜面滑下长度 $L$，到底部时的能量：',
+      '',
+      '$$',
+      '\\frac{1}{2} m v^2 = m g L \\sin\\theta - \\mu m g \\cos\\theta',
+      '$$',
+      '',
+      ''
+    ].join('\n'),
+    lagrangianFile: '单摆.md',
+    lagrangianNote: [
+      '摆长为 $l$ 的单摆，$\\theta$ 是摆线和竖直方向的夹角：',
+      '',
+      '$$',
+      'L = \\frac{1}{2} m l^2 \\dot\\theta^2 + m g l \\cos\\theta',
+      '$$',
+      '',
+      '',
+      '## 相图',
+      '',
+      '```plot',
+      '\\ddot\\theta = -\\sin\\theta',
+      'A = (0, 1)',
+      'B = (0, 1.9)',
+      'C = (-2\\pi, 2.4)',
+      '\\theta \\in [-2\\pi, 2\\pi]',
+      '```',
+      '',
+      ''
+    ].join('\n'),
+    tableFile: '实验 2 - 自由落体.md',
+    tableNote: [
+      '## 测量数据',
+      '',
+      '小球从 $h = 2.00\\,\\mathrm{m}$ 处落下，计时三次：',
+      '',
+      '| 次数 | $t$ (s) | $h$ (m) | $g = 2h/t^2$ (m/s²) |',
+      '| --- | --- | --- | --- |',
+      '| 1 | 0.64 | 2.00 | 9.77 |',
+      '| 2 | 0.63 | 2.00 |  |',
+      '| 3 | 0.65 | 2.00 | 9.47 |',
+      '',
+      'last line',
+      ''
+    ].join('\n'),
+    problemsFile: '作业 6.md',
+    problemsNote: [
+      '## 第 1 题',
+      '',
+      '$$',
+      'a = (b + c)^2 = b^2 + c^2',
+      '$$',
+      '',
+      '## 第 2 题',
+      '',
+      '$[m] = \\mathrm{kg}$，$[v] = \\mathrm{m/s}$，$[g] = \\mathrm{m/s^2}$',
+      '',
+      'The energy of the ball is recieved from the fall:',
+      '',
+      '$$',
+      'E = \\frac12 m v^2 + m g',
+      '$$',
+      '',
+      '燃烧：$\\ce{2H2 + O2 -> H2O}$',
+      '',
+      ''
+    ].join('\n'),
+    exercisesFile: '练习 - 格式.md',
+    exercisesNote: [
+      '> [!exercise] 把一个词加粗 %%has **重要**%%',
+      '> 把下面这句话里的「重要」加粗。',
+      '',
+      '这句话很**重要**。',
+      '',
+      '> [!exercise] 算出一个值 %%re /f\\(3\\) = 10/%%',
+      '> 把光标放在最后一个等号后面，按「算出结果」。',
+      '',
+      '$f(x) = x^2 + 1$，所以 $f(3) = $',
+      '',
+      ''
+    ].join('\n'),
+    palette: 'scjg'
+  }
+}
+
 function notebook(intro: string[], picture: string, title: string): string {
   const lines = (text: string): string[] => text.split('\n').map((line, i, all) => (i < all.length - 1 ? `${line}\n` : line))
   return JSON.stringify(
@@ -730,7 +1012,8 @@ async function start(
   await fs.mkdir(path.join(base, 'user-data'), { recursive: true })
   await fs.writeFile(
     path.join(base, 'user-data', 'settings.json'),
-    JSON.stringify({ theme, language: locale, pythonPath: PYTHON, formatBar: false, ...settings })
+    // Saved as typed, so that what the app writes can be read from the files.
+    JSON.stringify({ theme, language: locale, pythonPath: PYTHON, formatBar: false, autoSave: true, ...settings })
   )
   app = await electron.launch({
     args: ['.', `--force-device-scale-factor=${SCALE}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
@@ -1383,6 +1666,168 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const dialog = page.getByRole('dialog')
       await expect(dialog.locator('.pdf-export-pages canvas').first()).toBeVisible({ timeout: 30_000 })
       await shoot(locale, 'pdf-export')
+    })
+
+    // The pictures of the subject pages in docs/.
+
+    test('equations', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', {}, [[docs.equationsFile, docs.equationsNote]])
+      await openFile(docs.equationsFile)
+      const panel = editor(docs.equationsFile)
+      await cursorAtEnd(docs.equationsFile)
+      await expect(panel.locator('.katex .tag, .cm-math-tag, .eqn-num').first()).toBeVisible({ timeout: 20_000 }).catch(() => undefined)
+      await page.mouse.move(2, HEIGHT - 2)
+      const box = (await panel.boundingBox())!
+      const content = (await panel.locator('.cm-content').boundingBox())!
+      await shoot(locale, 'equations', { x: box.x, y: box.y, width: box.width, height: Math.min(content.y + content.height - box.y + 8, HEIGHT - box.y) })
+    })
+
+    test('variables', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', { pythonPath: PYTHON }, [[docs.variablesFile, docs.variablesNote]])
+      await openFile(docs.variablesFile)
+      await cursorAtEnd(docs.variablesFile)
+      await command('show-variables')
+      const panel = page.locator('.variables-panel')
+      await expect(panel.locator('.variables-item[data-name="b"]')).toBeVisible({ timeout: 20_000 })
+      await page.waitForTimeout(1500)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'variables', { x: 0, y: 0, width: WIDTH, height: 640 })
+    })
+
+    test('units', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', {}, [[docs.unitsFile, docs.unitsNote]])
+      await openFile(docs.unitsFile)
+      const panel = editor(docs.unitsFile)
+      await cursorAtEnd(docs.unitsFile)
+      await expect(panel.locator('.cm-math-flagged')).toHaveCount(1, { timeout: 20_000 })
+      await placeCursor(docs.unitsFile, lineOf(docs.unitsNote, '\\frac{1}{2} m v^2'))
+      const mark = panel.locator('.cm-lintRange-error, .cm-lintRange-warning').first()
+      await expect(mark).toBeVisible()
+      const box = (await panel.boundingBox())!
+      // A screenshot of part of the window takes the tooltip away: take the window, then cut it.
+      const full = path.join(os.tmpdir(), `units-${locale}.png`)
+      await mark.hover()
+      await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: full })
+      const clip = { x: box.x, y: box.y, width: box.width, height: 400 }
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', full, '-vf', `crop=${[clip.width, clip.height, clip.x, clip.y].map((n) => Math.round(n * SCALE)).join(':')}`, path.join(ROOT, 'docs', 'images', locale, 'units.png')])
+    })
+
+    test('lagrangian', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', { pythonPath: PYTHON }, [[docs.lagrangianFile, docs.lagrangianNote]])
+      await openFile(docs.lagrangianFile)
+      const file = docs.lagrangianFile
+      const read = (): Promise<string> => fs.readFile(path.join(workspace, file), 'utf8')
+      const line = lineOf(docs.lagrangianNote, 'L = ')
+      let before = await read()
+      await placeCursor(file, line)
+      await command('symbolic-hamilton')
+      await expect.poll(read, { timeout: 60_000 }).not.toBe(before)
+      before = await read()
+      await placeCursor(file, line)
+      await command('symbolic-lagrange')
+      await expect.poll(read, { timeout: 60_000 }).not.toBe(before)
+      await cursorAtEnd(file)
+      await expect(editor(file).locator('.cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      await editor(file).locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'lagrangian')
+    })
+
+    test('focus mode', async () => {
+      await start(locale, 'light', { focusMode: true })
+      await openFile(sample.physics, sample.homeworkFile)
+      await cursorAtEnd(homework)
+      await placeCursor(homework, lineOf(sample.homework, '$y = v_0'))
+      await expect(editor(homework).locator('.cm-focus-dim').first()).toBeAttached()
+      await editor(homework).locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
+      await page.waitForTimeout(800)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'focus-mode')
+    })
+
+    test('table editing', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', {}, [[docs.tableFile, docs.tableNote]])
+      await openFile(docs.tableFile)
+      const panel = editor(docs.tableFile)
+      await panel.getByText('last line').click()
+      const table = panel.locator('.cm-table-preview table')
+      await expect(table).toBeVisible({ timeout: 20_000 })
+      await table.locator('tr').nth(2).locator('td').nth(3).click()
+      await expect(panel.locator('.cm-table-cell-active .cm-content')).toBeFocused()
+      await page.keyboard.type('10.0')
+      await page.mouse.move(2, HEIGHT - 2)
+      const box = (await panel.boundingBox())!
+      await shoot(locale, 'table-editing', { x: box.x, y: box.y, width: Math.min(box.width, 900), height: 360 })
+    })
+
+    test('command palette', async () => {
+      await start(locale)
+      await openFile(sample.physics, sample.homeworkFile)
+      await cursorAtEnd(homework)
+      await command('command-palette')
+      const palette = page.getByRole('dialog', { name: /Command Palette|命令面板/ })
+      await palette.getByRole('combobox').fill(DOCS[locale].palette)
+      await expect(palette.getByRole('option').first()).toBeVisible()
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'command-palette', { x: 0, y: 0, width: WIDTH, height: 520 })
+    })
+
+    test('problems', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', {}, [[docs.problemsFile, docs.problemsNote]])
+      await openFile(docs.problemsFile)
+      await cursorAtEnd(docs.problemsFile)
+      await command('show-problems')
+      const items = page.locator('.problems-panel .problem-item')
+      await expect(items).toHaveCount(4, { timeout: 30_000 }).catch(() => undefined)
+      await expect(items.first()).toBeVisible()
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'problems', { x: 0, y: 0, width: WIDTH, height: 600 })
+    })
+
+    test('notebook outline', async () => {
+      await start(locale)
+      await openFile('code', 'lab3.ipynb')
+      await expect(page.locator('.nb-kernel-state')).toBeVisible({ timeout: 20_000 })
+      await command('show-outline')
+      await page.waitForTimeout(800)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'notebook-outline')
+    })
+
+    test('exercises', async () => {
+      const docs = DOCS[locale]
+      await start(locale, 'light', {}, [[docs.exercisesFile, docs.exercisesNote]])
+      await openFile(docs.exercisesFile)
+      await cursorAtEnd(docs.exercisesFile)
+      await page.waitForTimeout(1000)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'exercises', { x: 0, y: 0, width: WIDTH, height: 480 })
+    })
+
+    test('timer', async () => {
+      await start(locale)
+      await openFile(sample.physics, sample.homeworkFile)
+      await cursorAtEnd(homework)
+      await command('show-timer')
+      const panel = page.locator('.timer-panel')
+      await expect(panel).toBeVisible()
+      // A stopwatch going in the status bar, and a pomodoro under way in the panel.
+      await panel.getByRole('tab', { name: t('timer.stopwatch') }).click()
+      await panel.getByRole('button', { name: t('timer.start') }).click()
+      await panel.getByRole('tab', { name: t('timer.pomodoro') }).click()
+      await panel.getByRole('button', { name: t('timer.start') }).click()
+      await expect(page.locator('.status-bar .status-timer[data-kind="pomodoro"]')).toBeVisible()
+      await page.waitForTimeout(3200)
+      await page.mouse.move(2, HEIGHT - 2)
+      await shoot(locale, 'timer')
     })
   })
 }
