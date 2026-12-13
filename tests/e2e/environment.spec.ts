@@ -38,7 +38,7 @@ test('says how to install what is missing, with commands to copy', async () => {
 
   const latex = group.locator('.env-check-row[data-item="latex"]')
   await latex.getByText('How to install').click()
-  await expect(latex.locator('.env-check-guide')).toContainText('Tectonic')
+  await expect(latex.locator('.env-check-guide')).toContainText(/tectonic/i)
   await python.getByText('How to install').click()
   const command = python.locator('.env-check-command').first()
   await command.getByRole('button', { name: 'Copy command' }).click()
