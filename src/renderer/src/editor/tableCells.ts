@@ -14,6 +14,7 @@ import { equationField } from './equationNumbers'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
 import { startedStops } from './snippets/tabstops'
+import { mathBrackets } from './mathBrackets'
 import type { CellPlace, CellTable } from './tablePlaces'
 
 export type { CellPlace, CellTable }
@@ -333,6 +334,8 @@ export class CellHost {
       EditorView.lineWrapping,
       drawSelection(),
       closeBrackets(),
+      // Quotes as in the rest of the note: never in math, in text as the setting says.
+      mathBrackets,
       keymap.of([...closeBracketsKeymap, ...defaultKeymap]),
       EditorView.inputHandler.of((view, from, to, text) => {
         if (view.composing) return false
