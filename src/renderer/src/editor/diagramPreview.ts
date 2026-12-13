@@ -127,8 +127,17 @@ const diagramField = StateField.define<DecorationSet>({
 export const diagramPreview: Extension = [
   diagramField,
   EditorView.baseTheme({
-    '.cm-diagram': { margin: '6px 0 10px', textAlign: 'center', color: 'var(--text)', cursor: 'pointer' },
-    '.cm-diagram-preview': { padding: '8px', borderRadius: '8px', backgroundColor: 'var(--hover)', cursor: 'default' },
+    // Room above and below as padding or a clear border, never a margin, which the editor leaves out of its heights.
+    '.cm-diagram': { padding: '6px 0 10px', textAlign: 'center', color: 'var(--text)', cursor: 'pointer' },
+    '.cm-diagram-preview': {
+      padding: '8px',
+      borderTop: '6px solid transparent',
+      borderBottom: '10px solid transparent',
+      backgroundClip: 'padding-box',
+      borderRadius: '8px / 14px 14px 18px 18px',
+      backgroundColor: 'var(--hover)',
+      cursor: 'default'
+    },
     '.cm-diagram-preview .diagram-label-on': { backgroundColor: 'var(--hover)' },
     '.cm-diagram-figure': { display: 'flex', justifyContent: 'center' },
     '.cm-diagram-problem': { color: 'var(--danger)', fontSize: '12px', marginTop: '4px', textAlign: 'left' }

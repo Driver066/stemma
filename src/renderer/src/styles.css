@@ -7224,7 +7224,8 @@ mark.links-match {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px 24px;
-  margin: 6px 0 10px;
+  /* Padding, not a margin, which the editor leaves out of its heights. */
+  padding: 6px 0 10px;
   font-family: var(--font-ui, inherit);
   font-size: 13px;
   cursor: pointer;
@@ -7263,9 +7264,9 @@ mark.links-match {
 
 /* ```ice, ```reagents and ```calibration blocks, worked out. */
 .cm-chem-block {
-  margin: 6px 0 10px;
-  /* In line with the text, which .cm-line pads. */
-  padding: 0 24px;
+  /* Room above and below as padding, never a margin, which the editor leaves out of its heights.
+     In line with the text, which .cm-line pads. */
+  padding: 6px 24px 10px;
   overflow-x: auto;
   cursor: pointer;
 }
