@@ -194,28 +194,47 @@ const DEFINITIONS = new Set([
 /** Nodes that hold a definition with what belongs to it: its decorators, or its template line. */
 const WRAPPERS = new Set(['DecoratedStatement', 'TemplateDeclaration'])
 
-/** A definition with what is written before it and belongs to it. */
+/** The definition a node holds, as a child, when it is a wrapper or a C++ declaration such as `class A { … };`. */
+function heldDefinition(node: SyntaxNode): SyntaxNode | null {
+  if (!WRAPPERS.has(node.name) && node.name !== 'Declaration') return null
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (DEFINITIONS.has(child.name)) return child
+    const inner = heldDefinition(child)
+    if (inner) return inner
+  }
+  return null
+}
+
+/** A definition with what is written around it and belongs to it: decorators, a template line, a declaration's `;`. */
 function wrapped(node: SyntaxNode): SyntaxNode {
   let whole = node
-  while (whole.parent && WRAPPERS.has(whole.parent.name)) whole = whole.parent
+  while (whole.parent && (WRAPPERS.has(whole.parent.name) || whole.parent.name === 'Declaration')) whole = whole.parent
   return whole
 }
 
-/** The functions and classes `pos` is in, the innermost first. */
+/** The functions and classes `pos` is in, the innermost first, also when it is on their decorators or template line. */
 function definitionsAt(tree: Tree, pos: number): SyntaxNode[] {
   const found: SyntaxNode[] = []
+  const add = (node: SyntaxNode): void => {
+    const whole = wrapped(node)
+    if (!found.some((each) => each.from === whole.from && each.to === whole.to)) found.push(whole)
+  }
   for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
-    if (DEFINITIONS.has(node.name)) found.push(wrapped(node))
+    if (DEFINITIONS.has(node.name)) add(node)
+    else {
+      const held = heldDefinition(node)
+      if (held) add(held)
+    }
   }
   return found
 }
 
-/** The top-level functions and classes of a file, or of the namespace a position is in. */
+/** The top-level functions and classes of a file, those in its C++ namespaces too. */
 function topDefinitions(tree: Tree): SyntaxNode[] {
   const found: SyntaxNode[] = []
   const visit = (parent: SyntaxNode, depth: number): void => {
     for (let node = parent.firstChild; node; node = node.nextSibling) {
-      if (DEFINITIONS.has(node.name) || WRAPPERS.has(node.name)) found.push(node)
+      if (DEFINITIONS.has(node.name) || heldDefinition(node)) found.push(node)
       // The definitions in a C++ namespace count as being at the top.
       else if (node.name === 'NamespaceDefinition' && depth < 4) {
         const body = node.getChild('CompoundStatement') ?? node.getChild('DeclarationList')
@@ -342,15 +361,27 @@ function dimmer(part: StateField<FocusRange>) {
   )
 }
 
+/** How long after a press of the mouse a moved cursor counts as placed by it. */
+const POINTER_GRACE_MS = 600
+
 /** Keeps the line of the cursor in the middle of the editor as the text changes or the cursor moves by key. */
 const typewriter = ViewPlugin.fromClass(
   class {
     private frame = 0
-    constructor(private readonly view: EditorView) {}
+    /** When the mouse was last pressed in the editor, as widgets that place the cursor do not say it was a click. */
+    private pressed = -Infinity
+    private readonly onPress = (): void => {
+      this.pressed = performance.now()
+    }
+    constructor(private readonly view: EditorView) {
+      // Caught on the way down, before a picture of math or a plot handles the press itself.
+      view.dom.addEventListener('mousedown', this.onPress, true)
+    }
     update(update: ViewUpdate): void {
       if (!update.docChanged && !update.selectionSet) return
       // A click places the cursor where the eye already is; the text should not move from under it.
       if (update.transactions.some((tr) => tr.isUserEvent('select.pointer'))) return
+      if (!update.docChanged && performance.now() - this.pressed < POINTER_GRACE_MS) return
       if (!update.view.hasFocus || this.frame) return
       this.frame = requestAnimationFrame(() => {
         this.frame = 0
@@ -362,6 +393,7 @@ const typewriter = ViewPlugin.fromClass(
     }
     destroy(): void {
       cancelAnimationFrame(this.frame)
+      this.view.dom.removeEventListener('mousedown', this.onPress, true)
     }
   }
 )

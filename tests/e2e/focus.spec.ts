@@ -146,3 +146,26 @@ test('keeps the line being typed in the middle with typewriter scrolling', async
     )
     .toBeLessThan(0.1)
 })
+
+test('leaves the text where it is when a formula is clicked with typewriter scrolling', async () => {
+  const filler = (from: number) => Array.from({ length: 30 }, (_, index) => `Line ${from + index}.`).join('\n\n')
+  await fs.writeFile(path.join(workspace, 'notes', 'math.md'), `${filler(1)}\n\n$$\nE = mc^2\n$$\n\n${filler(31)}\n`)
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true, typewriterScroll: true }))
+  await treeItem('notes').click()
+  await treeItem('math.md').click()
+  const note = editor('notes/math.md')
+  await note.locator('.cm-line', { hasText: 'Line 1.' }).click()
+  const scroller = note.locator('.cm-scroller')
+  const formula = note.locator('.cm-math-display')
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight * 0.3
+  })
+  await expect(formula).toBeVisible()
+  await page.waitForTimeout(300)
+  const before = await scroller.evaluate((element) => element.scrollTop)
+  await formula.click()
+  // The source of the formula opens where it was clicked, without the text being moved to center it.
+  await expect(note.locator('.cm-line', { hasText: 'E = mc^2' })).toBeVisible()
+  await page.waitForTimeout(400)
+  expect(Math.abs((await scroller.evaluate((element) => element.scrollTop)) - before)).toBeLessThan(40)
+})

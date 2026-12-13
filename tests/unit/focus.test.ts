@@ -207,6 +207,26 @@ describe('focus mode in code', () => {
   })
 })
 
+describe('focus mode on what comes before a definition and around C++ classes', () => {
+  it('takes the whole function from its decorator line or template line', async () => {
+    const py = '@ca|che\ndef area(r):\n    s = r * r\n\n    return s\n\nprint(area(2))\n'
+    expect(await bright('python', 'block', py)).toBe('@cache\ndef area(r):\n    s = r * r\n\n    return s')
+    const cpp = 'templ|ate <typename T>\nT twice(T x) {\n  T y = x;\n\n  return y + y;\n}\n\nint main() { return 0; }\n'
+    expect(await bright('cpp', 'block', cpp)).toBe('template <typename T>\nT twice(T x) {\n  T y = x;\n\n  return y + y;\n}')
+  })
+
+  it('takes a C++ class with its semicolon, and stops the code between definitions at it', async () => {
+    const CPP = 'int a = 1;\nint b = 2;\n\nclass P {\n  int f;\n};\n\nint c = 3;\n'
+    const at = (text: string): string => {
+      const i = CPP.indexOf(text) + text.length
+      return CPP.slice(0, i) + '|' + CPP.slice(i)
+    }
+    expect(await bright('cpp', 'block', at('int f'))).toBe('class P {\n  int f;\n};')
+    expect(await bright('cpp', 'section', at('int b'))).toBe('int a = 1;\nint b = 2;')
+    expect(await bright('cpp', 'section', at('int c'))).toBe('int c = 3;')
+  })
+})
+
 describe('the settings of focus mode', () => {
   it('goes through the units in turn', () => {
     expect(nextFocusUnit('line')).toBe('block')
