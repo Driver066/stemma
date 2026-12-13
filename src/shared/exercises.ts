@@ -74,7 +74,13 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'palette:setting',
   'palette:manual',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
-  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems'].map((panel) => `panel:${panel}`),
+  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer'].map((panel) => `panel:${panel}`),
+  /** A timer started, by its kind; a lap taken on the stopwatch; a countdown run out. */
+  'timer:stopwatch',
+  'timer:countdown',
+  'timer:pomodoro',
+  'timer:lap',
+  'timer:countdown-end',
   ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].map((draft) => `panel:draft-${draft}`)
 ]
 

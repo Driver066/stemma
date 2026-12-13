@@ -82,6 +82,37 @@ test('Cmd-click opens a new tab, and going back from it brings the first tab to 
   await expect(editor('Target.md')).toBeVisible()
 })
 
+test('a note keeps where it was scrolled to while another tab is in front', async () => {
+  await write('Target.md', `# Target\n\n${lines(10, 'Target line')}\n`)
+  await write('Index.md', `${lines(30, 'Line')}\n\nSee [[Target]].\n\n${lines(10, 'More')}\n`)
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-scroller').evaluate((element) => (element.scrollTop = element.scrollHeight))
+  const link = index.locator('.cm-wikilink')
+  await link.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await expect(link).toBeInViewport()
+  await expect(index.locator('.cm-line', { hasText: /^Line 1$/ })).not.toBeInViewport()
+  await link.click({ modifiers: [modifier] })
+  await expect(editor('Target.md')).toBeVisible()
+  await expect(tabs()).toHaveCount(2)
+
+  // Back to the note by its tab: it shows the link, not the top of the file.
+  await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+  await expect(index).toBeVisible()
+  await expect(link).toBeInViewport()
+  await expect(index.locator('.cm-line', { hasText: /^Line 1$/ })).not.toBeInViewport()
+
+  // And again after a scroll elsewhere.
+  const scroller = index.locator('.cm-scroller')
+  await scroller.evaluate((element) => (element.scrollTop = 300))
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(300)
+  await page.locator('.dv-tab', { hasText: 'Target.md' }).click()
+  await expect(editor('Target.md')).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+  await expect(index).toBeVisible()
+  await expect.poll(() => scroller.evaluate((element) => Math.round(element.scrollTop))).toBe(300)
+})
+
 test('in source mode Cmd-click opens the same tab and Cmd-Option-click a new one', async () => {
   await write('One.md', '# One\n')
   await write('Two.md', '# Two\n')

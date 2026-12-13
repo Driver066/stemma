@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Variable } from 'lucide-react'
+import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Timer, Variable } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
@@ -17,6 +17,7 @@ import {
 import type { PanelId, PanelLayout, Side, ViewPanelId } from '../../../shared/panels'
 import { DRAFT_TABS } from '../drafts/tabs'
 import { ProblemsBadge } from '../components/ProblemsPanel'
+import { TimerBadge } from '../components/TimerStatus'
 import { updateSettings, useSettings, getSettings } from '../settings'
 
 /** How a panel's tab looks. */
@@ -36,7 +37,8 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   chemistry: { label: 'chem.title', Icon: FlaskConical },
   functions: { label: 'functions.title', Icon: SquareFunction },
   variables: { label: 'variables.title', Icon: Variable },
-  problems: { label: 'problems.title', Icon: CircleAlert, Badge: ProblemsBadge }
+  problems: { label: 'problems.title', Icon: CircleAlert, Badge: ProblemsBadge },
+  timer: { label: 'timer.title', Icon: Timer, Badge: TimerBadge }
 }
 
 /** The tab of a panel, or undefined for a draft this build does not have. */

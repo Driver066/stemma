@@ -25,7 +25,7 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 | Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the left sidebar switch, the right sidebar switch and the settings button |
 | Left sidebar | The tabs for finding your way: Files, Outline and Links. Cmd/Ctrl+\\ shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
-| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry, Functions, and Variables and Assumptions, and [Problems](08-checking.md#the-problems-panel), which gathers what the checks find; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
+| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry, Functions, Variables and Assumptions, [Problems](08-checking.md#the-problems-panel), which gathers what the checks find, and the [Timer](24-timer.md) (stopwatch, countdown, pomodoro); then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, Manual and whether the file is saved; on the right, what there is to know about the file in front: errors and warnings, the word count, the cursor's place, the kind of file and more, depending on the kind of file (see [The status bar](#the-status-bar) below) |
 
@@ -33,7 +33,7 @@ Click the kind of file at the right of the status bar (such as Python or Markdow
 
 ## The status bar
 
-The strip at the bottom of the window. On the left, Manual and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
+The strip at the bottom of the window. On the left, Manual, the [timers](24-timer.md#they-keep-running) that run and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
 
 - **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
   - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.
