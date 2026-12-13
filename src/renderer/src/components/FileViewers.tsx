@@ -460,11 +460,15 @@ export function PdfPanel(props: ViewerProps) {
       },
       pages: () => document.numPages,
       show: (page, top) => {
+        // The PDF is shown in front, as the bookmark being edited leads to it.
+        props.api.setActive()
         const view = viewer.getPageView(page - 1) as PageView | undefined
         const left = view ? view.viewport.viewBox[0] : null
         viewer.scrollPageIntoView({ pageNumber: page, destArray: top == null ? undefined : [null, { name: 'XYZ' }, left, top, null] })
       },
       save: async (nodes, count) => {
+        // No new marks while the file is written: they would be lost when it loads anew.
+        setTool('none')
         try {
           editors.current?.endCurrentEditing()
         } catch {
@@ -532,10 +536,14 @@ export function PdfPanel(props: ViewerProps) {
     let mtime = loadedMtime
     let timer: ReturnType<typeof setTimeout> | null = null
     let stopped = false
+    /** While the file is written anew, and after, when it is loaded again: this document no longer saves. */
+    let rewriting = false
+    let retired = false
     const dirty = (): boolean => storage.serializable.hash !== savedHash
     const save = (): Promise<void> => {
       if (timer !== null) clearTimeout(timer)
       timer = null
+      if (rewriting || retired) return saving.current
       const { hash } = storage.serializable
       if (hash === savedHash || hash === writingHash) return saving.current
       writingHash = hash
@@ -562,7 +570,7 @@ export function PdfPanel(props: ViewerProps) {
       return saving.current
     }
     const changed = (): void => {
-      if (stopped) return
+      if (stopped || rewriting || retired) return
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => void save(), SAVE_DELAY_MS)
     }
@@ -581,7 +589,7 @@ export function PdfPanel(props: ViewerProps) {
     // Before the window closes or another folder opens: the pen strokes
     // being made too, and the file named if its marks could not be saved.
     const removeSaver = addSaver(async () => {
-      if (stopped) return []
+      if (stopped || retired) return []
       if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
       try {
         editors.current?.endCurrentEditing()
@@ -598,6 +606,7 @@ export function PdfPanel(props: ViewerProps) {
     const rewrite = (change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null> => {
       if (timer !== null) clearTimeout(timer)
       timer = null
+      rewriting = true
       const target = pathNow()
       const done = saving.current.then(async (): Promise<string | null> => {
         try {
@@ -608,9 +617,14 @@ export function PdfPanel(props: ViewerProps) {
           mtime = result.mtimeMs
           savedHash = hash
           ownWrites.current.add(result.mtimeMs)
+          // The document loads anew from what was written; this one must not write over it.
+          retired = true
           return null
         } catch (cause) {
           return describeError(cause)
+        } finally {
+          rewriting = false
+          if (!retired && dirty()) changed()
         }
       })
       saving.current = done.then(() => undefined)

@@ -39,6 +39,8 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
+  /** Set while the file is written: nothing changes then, as the save would drop it. */
+  const locked = useRef(false)
 
   const flat = useMemo(() => flattenBookmarks(nodes), [nodes])
   const changed = !sameBookmarks(nodes, start.nodes)
@@ -46,20 +48,24 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
 
   /** Makes a change that Undo can take back. */
   const change = (next: BookmarkNode[]): void => {
-    if (sameBookmarks(next, nodes)) return
+    if (locked.current || sameBookmarks(next, nodes)) return
     setHistory((past) => [...past.slice(-99), nodes])
     setNodes(next)
     setFailure(null)
   }
   const undo = (): void => {
     const last = history[history.length - 1]
-    if (!last) return
+    if (!last || locked.current) return
     setHistory((past) => past.slice(0, -1))
     setNodes(last)
     if (!flattenBookmarks(last).some((entry) => entry.node.id === selected)) setSelected(flattenBookmarks(last)[0]?.node.id ?? null)
   }
 
+  const rename = (id: string | null): void => {
+    if (!locked.current || id === null) setRenaming(id)
+  }
   const add = (child: boolean): void => {
+    if (locked.current) return
     const here = editing.here()
     const node: BookmarkNode = {
       id: bookmarkId(),
@@ -72,9 +78,10 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
     }
     change(insertBookmark(nodes, node, selected, child && selected !== null))
     setSelected(node.id)
-    setRenaming(node.id)
+    rename(node.id)
   }
   const remove = (id: string): void => {
+    if (locked.current) return
     const next = deleteBookmark(nodes, id)
     const after = flattenBookmarks(next)
     change(next)
@@ -94,9 +101,13 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
   }
 
   const save = async (): Promise<void> => {
+    if (locked.current) return
+    locked.current = true
+    setRenaming(null)
     setSaving(true)
     setFailure(null)
     const why = await editing.save(nodes, start.count)
+    locked.current = false
     setSaving(false)
     if (why === null) onDone()
     else setFailure(t('bookmarks.failed', { reason: why }))
@@ -135,7 +146,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
     else if (event.key === 'ArrowUp') index > 0 && select(flat[index - 1].node.id)
     else if (event.key === 'ArrowDown') index < flat.length - 1 && select(flat[index + 1].node.id)
     else if (event.key === 'Tab') change(event.shiftKey ? outdentBookmark(nodes, selected) : indentBookmark(nodes, selected))
-    else if (event.key === 'Enter' || event.key === 'F2') setRenaming(selected)
+    else if (event.key === 'Enter' || event.key === 'F2') rename(selected)
     else if (event.key === 'Delete' || event.key === 'Backspace') remove(selected)
     else handled = false
     if (handled) event.preventDefault()
@@ -143,6 +154,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
 
   const showMenu = async (event: ReactMouseEvent, id: string): Promise<void> => {
     event.preventDefault()
+    if (locked.current) return
     setSelected(id)
     const choice = await window.stemma.showContextMenu([
       { id: 'rename', label: t('bookmarks.rename') },
@@ -158,7 +170,8 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
       { type: 'separator' },
       { id: 'delete', label: t('bookmarks.delete') }
     ])
-    if (choice === 'rename') setRenaming(id)
+    if (locked.current) return
+    if (choice === 'rename') rename(id)
     else if (choice === 'retarget') retarget(id)
     else if (choice === 'add') {
       const here = editing.here()
@@ -173,7 +186,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
       }
       change(insertBookmark(nodes, node, id))
       setSelected(node.id)
-      setRenaming(node.id)
+      rename(node.id)
     } else if (choice === 'child') {
       const here = editing.here()
       const node: BookmarkNode = {
@@ -187,7 +200,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
       }
       change(insertBookmark(nodes, node, id, true))
       setSelected(node.id)
-      setRenaming(node.id)
+      rename(node.id)
     } else if (choice === 'indent') change(indentBookmark(nodes, id))
     else if (choice === 'outdent') change(outdentBookmark(nodes, id))
     else if (choice === 'up') change(moveBookmark(nodes, id, -1))
@@ -202,7 +215,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
   )
 
   return (
-    <div className="bookmark-editor" onKeyDown={onKeyDown}>
+    <div className="bookmark-editor" aria-busy={saving || undefined}>
       <div className="bookmark-tools" role="toolbar" aria-label={t('bookmarks.title')}>
         {tool(t('bookmarks.add'), <BookmarkPlus size={14} />, () => add(false))}
         {tool(
@@ -224,7 +237,14 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
         {tool(t('bookmarks.undo'), <Undo2 size={14} />, undo, history.length === 0)}
       </div>
       <p className="bookmark-hint muted">{flat.length === 0 ? t('bookmarks.empty') : t('bookmarks.hint')}</p>
-      <ul className="outline-list bookmark-list" role="tree" aria-label={t('bookmarks.title')} ref={list} tabIndex={0}>
+      <ul
+        className="outline-list bookmark-list"
+        role="tree"
+        aria-label={t('bookmarks.title')}
+        ref={list}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+      >
         {flat.map(({ node, level }) => (
           <li
             key={node.id}
@@ -237,7 +257,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
               if (renaming !== node.id) select(node.id)
               list.current?.focus({ preventScroll: true })
             }}
-            onDoubleClick={() => setRenaming(node.id)}
+            onDoubleClick={() => rename(node.id)}
             onContextMenu={(event) => void showMenu(event, node.id)}
           >
             {renaming === node.id ? (
@@ -275,6 +295,7 @@ export function BookmarkEditor({ editing, onDone }: BookmarkEditorProps) {
               inputMode="numeric"
               key={`${node.id}:${node.page}`}
               defaultValue={node.page ?? ''}
+              readOnly={saving}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur()
