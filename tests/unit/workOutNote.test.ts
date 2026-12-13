@@ -128,3 +128,17 @@ describe('a function the note defines, called with quantities with units', () =>
     expect(workedOut(well('V(x_{0}) =|', '---\nsigfigs: true\n---'))).toBe(' 0.00\\,\\mathrm{J}')
   })
 })
+
+describe('math that starts with \\pm', () => {
+  it('is worked out with both signs', () => {
+    expect(workedOut('$$\n\\left( \\frac{x}{a} \\right)^2 = \\frac{3}{2} \\implies \\frac{x}{a} =\n\\pm \\frac{\\sqrt{ 6 }}{2} \\approx|\n$$')).toBe(' \\pm 1.225')
+    expect(workedOut('$\\pm \\sqrt{2} =|$')).toBe(' \\pm 1.414')
+    expect(workedOut('$\\mp 3 \\cdot 2 =|$')).toBe(' \\mp 6')
+    expect(workedOut('$y = \\pm 2\\,\\mathrm{m} \\cdot 3 =|$')).toBe(' \\pm 6\\,\\mathrm{m}')
+    expect(workedOut('$\\pm \\sqrt{2}|$')).toBe(' = \\pm 1.414')
+    // Not opposites: not written as one.
+    expect(workedOut('$\\pm 1 + 2 =|$')).toBe('cannot-work-out')
+    // An uncertainty is not a sign.
+    expect(workedOut("$a = 2.0 \\pm 0.1$\n\n$2 a =|$")).toMatch(/\\pm/)
+  })
+})

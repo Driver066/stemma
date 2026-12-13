@@ -646,6 +646,41 @@ export function evaluateMath(
   known: Known | ReadonlyMap<string, number>,
   options: { significant?: boolean; decimal?: boolean } = {}
 ): MathResult {
+  return withSign(source, (text) => evaluateOne(text, known, options))
+}
+
+/**
+ * Math whose last expression starts with `\\pm` or `\\mp`, as `\\pm \\frac{\\sqrt{6}}{2} \\approx`, worked out
+ * with each sign: `\\pm 1.225` when the two are opposites. Else as `work` does it.
+ */
+function withSign(source: string, work: (text: string) => MathResult): MathResult {
+  const trimmed = source.trimEnd()
+  const body = trimmed.replace(/(?:=|\\approx)$/, '')
+  // Where the last expression starts: after the last relation, or at the start.
+  const relation = /(?:=|\\approx)(?![\s\S]*(?:=|\\approx))/.exec(body)
+  const start = relation ? relation.index + relation[0].length : 0
+  const sign = /^\s*\\(pm|mp)(?![a-zA-Z])/.exec(body.slice(start))
+  if (!sign) return work(source)
+  const signed = (put: string): string => source.slice(0, start) + put + source.slice(start + sign[0].length)
+  const plus = work(signed(' '))
+  const minus = work(signed(' -'))
+  // A failure says why; an equation, as `x = \\pm 2`, is no value of its own.
+  if (plus.kind === 'failure') return plus
+  if (minus.kind === 'failure') return minus
+  if (plus.kind !== 'value' || minus.kind !== 'value') return work(source)
+  // Not opposites, as `\\pm 1 + 2`: two values, which are not written as one.
+  if (Math.abs(plus.value + minus.value) > 1e-12 * Math.max(1, Math.abs(plus.value))) return { kind: 'failure', reason: 'cannot-work-out' }
+  // `\\pm` before what is positive; `\\mp` before 0 is `\\pm`.
+  const [positive, flip] = plus.value >= 0 ? [plus, false] : [minus, true]
+  const symbol = (sign[1] === 'pm') !== flip || positive.value === 0 ? '\\pm' : '\\mp'
+  return { ...positive, value: plus.value, text: positive.text.replace(/^(\s*(?:= |\\approx )?)/, `$1${symbol} `) }
+}
+
+function evaluateOne(
+  source: string,
+  known: Known | ReadonlyMap<string, number>,
+  options: { significant?: boolean; decimal?: boolean }
+): MathResult {
   const note: Known =
     known instanceof Map ? { values: known as Map<string, number>, units: new Map<string, Dimension>() } : (known as Known)
   const { values, units } = note
