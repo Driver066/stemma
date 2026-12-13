@@ -137,6 +137,11 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   await page.mouse.wheel(0, -40)
   await page.keyboard.up('Control')
   await expect(plot.locator('.cm-plot-reset')).toBeVisible()
+  // The reset button is on one line with the buttons beside it.
+  const reset = (await plot.locator('.cm-plot-reset').boundingBox())!
+  const copy = (await plot.locator('.cm-plot-copy').boundingBox())!
+  expect(Math.abs(copy.y - reset.y)).toBeLessThan(1)
+  expect(copy.x + copy.width).toBeLessThan(reset.x)
   await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
   // A hand that moves a little while pressing + still adds the point.
   const add = (await plot.locator('.cm-plot-label-add').boundingBox())!
