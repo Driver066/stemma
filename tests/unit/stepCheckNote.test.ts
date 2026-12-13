@@ -101,3 +101,14 @@ describe('the math of a note', () => {
     }
   })
 })
+
+describe('checks and marked equations in working', () => {
+  it('take no value from a check or a marked equation', () => {
+    const plain = marked(['$x = 1$', '', '$x = 2$', '', '$y = x + 1 = 3$'].join('\n'))
+    expect(plain.some((each) => each.startsWith('unequal'))).toBe(false)
+    const checked = marked(['$x = 1$', '', '$x \\overset{?}{=} 2$', '', '$y = x + 1 = 3$'].join('\n'))
+    expect(checked).toContain('unequal: 3')
+    const marking = marked(['$x = 1$', '', '$x \\overset{!}{=} 2$', '', '$y = x + 1 = 3$'].join('\n'))
+    expect(marking).toContain('unequal: 3')
+  })
+})

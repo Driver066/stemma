@@ -11,7 +11,7 @@ import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivat
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import type { Range, Signs } from './sampling'
-import { splitMath } from './structure'
+import { relationIntent, splitMath } from './structure'
 import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
 import type { Dimension } from '../formulas/unitTable'
 import type { Relation, Side, Statement } from './structure'
@@ -1621,8 +1621,11 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           }
         }
       }
-      // What the statement tells the rest of the section.
-      const found = factOf(statement)
+      // What the statement tells the rest of the section. A check, `x \overset{?}{=} 2`, tells it nothing; an
+      // equation marked `\overset{!}{=}` gives no value, as the Variables panel reads them.
+      const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
+      const checking = intents.includes('check')
+      const found = checking || intents[0] === 'equation' ? null : factOf(statement)
       if (found) {
         const leadsTo = s > 0 && links[s - 1] !== 'none'
         if (
@@ -1646,7 +1649,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         if (!item.given && !found.definition && symbolsIn(found.fact.expr).length === 0) expiring.set(found.name, { fact: found.fact, until: index + NUMBER_LIFE })
         else expiring.delete(found.name)
       }
-      const equation = equationOf(statement)
+      const equation = checking ? null : equationOf(statement)
       if (equation) knowledge.equations.push(equation)
     }
     const lastStatement = statements.at(-1)
