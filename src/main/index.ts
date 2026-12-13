@@ -67,6 +67,7 @@ import { watchWorkspace } from './watcher'
 import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
 import { historyKindOf } from '../shared/historyKinds'
+import { checkEnvironment } from './environmentCheck'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { DraftStore, saveDraftAs } from './drafts'
@@ -934,6 +935,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.texTool, () => findTexTool(settings))
+  ipcMain.handle(IPC.environmentCheck, () => checkEnvironment(settings))
 
   ipcMain.handle(IPC.terminalCreate, async (event, cols: unknown, rows: unknown, dir: unknown) => {
     // The terminals live in the panel of an open folder.
@@ -1716,6 +1718,10 @@ function buildMenu(): Menu {
           label: t('menu.manual'),
           accelerator: keys('open-manual'),
           click: () => sendMenuCommand('open-manual')
+        },
+        {
+          label: t('menu.checkEnvironment'),
+          click: () => sendMenuCommand('check-environment')
         }
       ]
     }

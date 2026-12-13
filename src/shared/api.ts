@@ -6,6 +6,7 @@
  */
 
 import type { SearchKind } from './fileSearch'
+import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { MenuContext } from './languageMenu'
@@ -146,6 +147,7 @@ export interface MenuEntry {
 export type MenuCommand =
   | 'save'
   | 'save-all'
+  | 'check-environment'
   | 'open-folder'
   | 'open-sandbox'
   | 'toggle-sidebar'
@@ -355,6 +357,8 @@ export interface StemmaApi {
    * The listener gets the changed paths; '' means anything may have changed.
    */
   onFilesChanged(listener: (paths: string[]) => void): () => void
+  /** Looks for the programs that features use: Python and its packages, compilers, LaTeX, clangd. */
+  checkEnvironment(): Promise<EnvironmentReport>
   /** Shows a native context menu at the pointer. Resolves to the chosen id, or null. */
   showContextMenu(items: ContextMenuItem[]): Promise<string | null>
   /** Asks whether to save the unsaved changes to `files`, which are about to close. */
@@ -672,6 +676,7 @@ export const IPC = {
   texBuild: 'tex:build',
   texStop: 'tex:stop',
   texTool: 'tex:tool',
+  environmentCheck: 'environment:check',
   texToPdf: 'tex:to-pdf',
   texToSource: 'tex:to-source',
   texEvent: 'tex:event',

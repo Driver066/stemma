@@ -36,6 +36,7 @@ import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
+import { EnvironmentCheck } from './EnvironmentCheck'
 import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
 
 /** The keys of Save, as the menu shows them. */
@@ -196,6 +197,7 @@ function GeneralSettings() {
         </Setting>
       </Group>
       <SavingSettings />
+      <EnvironmentCheck />
     </>
   )
 }
