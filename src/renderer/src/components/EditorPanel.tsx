@@ -48,7 +48,7 @@ import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
-import { setCellExtensions } from '../editor/tableCells'
+import { refreshCells, setCellExtensions } from '../editor/tableCells'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
@@ -377,6 +377,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     })
     // The title field may only exist since the line above, so it is set after it.
     view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+    // A table cell being edited takes the new settings too.
+    refreshCells(view)
     connectServer(view)
   }
 

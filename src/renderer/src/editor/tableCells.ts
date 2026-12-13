@@ -112,6 +112,11 @@ function inOpenMath(text: string, pos: number): boolean {
 type CellExtensions = (marks: boolean, main: EditorView, start: () => number) => Extension
 let cellExtensions: CellExtensions = () => []
 
+/** Makes the cell editor of `main`, if a cell is being edited, anew: after the settings change. */
+export function refreshCells(main: EditorView): void {
+  hosts.get(main)?.refresh()
+}
+
 /** Sets the cell editor's extensions; EditorPanel does, as for the editor of a link preview. */
 export function setCellExtensions(extensions: CellExtensions): void {
   cellExtensions = extensions
@@ -145,6 +150,14 @@ export class CellHost {
     readonly restore: (element: HTMLElement, row: number, column: number) => void
   ) {
     hosts.set(main, this)
+  }
+
+  /** A new cell editor in the same cell, with the extensions as the settings now give them. */
+  refresh(): void {
+    if (!this.editor) return
+    this.detach()
+    // An update of the note, with nothing in it, opens the cell again (syncCells).
+    this.main.dispatch({})
   }
 
   /** The cell being edited, if it is (row, column). */
@@ -457,6 +470,40 @@ function cellBelow(main: EditorView, host: CellHost): boolean {
   return true
 }
 
+/**
+ * Tab and Shift+Tab: the next or previous cell the table shows, selected,
+ * made if a short row lacks it; past the last, a new row. The table is
+ * lined up first, if the settings ask for it.
+ */
+function cellTab(main: EditorView, host: CellHost, forward: boolean): boolean {
+  tableLineUp(main)
+  const place = host.place
+  const table = main.state.field(cellTable, false)
+  if (!place || !table) return moveTableCell(main, forward)
+  const { doc } = main.state
+  const shown = (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
+  let row = place.row
+  let column = place.column + (forward ? 1 : -1)
+  if (column >= shown) {
+    row++
+    column = 0
+  } else if (column < 0) {
+    row--
+    column = shown - 1
+  }
+  if (row < 0) return true
+  if (row >= rowCount(doc, table)) {
+    const last = doc.lineAt(table.to)
+    const parsed = rowAt(last)
+    if (!parsed) return true
+    main.dispatch({ changes: { from: last.to, insert: `\n${parsed.prefix}|${'  |'.repeat(shown)}` }, userEvent: 'input' })
+  }
+  const now = main.state.field(cellTable, false)
+  const next = now && cellMade(main, now, row, column)
+  if (next) goToCell(main, next, 'all')
+  return true
+}
+
 /** Up and Down: the cell above or below, or out of the table past its edge. */
 function cellVertical(main: EditorView, host: CellHost, view: EditorView, down: boolean): boolean {
   const place = host.place
@@ -516,8 +563,8 @@ function cellKeys(main: EditorView, host: CellHost): Parameters<typeof keymap.of
     }))
   return [
     ...search,
-    { key: 'Tab', run: () => moveTableCell(main, true) },
-    { key: 'Shift-Tab', run: () => moveTableCell(main, false) },
+    { key: 'Tab', run: () => cellTab(main, host, true) },
+    { key: 'Shift-Tab', run: () => cellTab(main, host, false) },
     { key: 'Enter', run: () => cellBelow(main, host) },
     {
       key: 'Shift-Enter',

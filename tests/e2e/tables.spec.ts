@@ -385,3 +385,25 @@ test('goes sideways into the empty cells of a short row, and edits a table with 
   await expect(active()).toHaveCount(0)
   await expect(panel().locator('.cm-line', { hasText: '| x | y |' })).toBeVisible()
 })
+
+test('tabs through the empty cells of a short row, and takes changed settings in the cell being edited', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ tableFormat: false }))
+  await openNote('| A | B |\n| --- | --- |\n| x |\n| a | b |\n\nlast line\n')
+  await table().locator('td', { hasText: /^x$/ }).click()
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('y')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y |\n| a | b |')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+
+  // Math snippets turned off: `mk` stays as typed in the cell.
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false, tableFormat: true }))
+  await page.waitForTimeout(300)
+  await expect(active()).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y mk |')
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
+})
