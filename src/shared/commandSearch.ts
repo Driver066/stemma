@@ -203,3 +203,8 @@ function range(from: number, to: number): number[] {
   for (let index = from; index < to; index++) marks.push(index)
   return marks
 }
+
+/** Whether `term`, in lower case, is the pinyin of some Chinese in `text`: its first letters, or whole syllables, together. */
+export function matchesPinyin(text: string, term: string): boolean {
+  return LETTERS.test(term) && CJK.test(text) && pinyinIn(text.toLowerCase(), term) !== null
+}
