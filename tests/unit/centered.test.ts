@@ -97,7 +97,9 @@ function editor(text: string): EditorState {
     extensions: [markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })]
   })
   ensureSyntaxTree(state, state.doc.length, 5000)
-  return state
+  // The state's own tree is the one from its creation, which a slow machine may not have
+  // parsed to the end in its first few milliseconds: the next state takes the parse finished above.
+  return state.update({}).state
 }
 
 function shown(state: EditorState): string {
@@ -111,7 +113,7 @@ function center(state: EditorState): EditorState {
   if (!spec) throw new Error('Nothing to do')
   const next = state.update(spec).state
   ensureSyntaxTree(next, next.doc.length, 5000)
-  return next
+  return next.update({}).state
 }
 
 describe('centered blocks in the editor', () => {
