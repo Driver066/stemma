@@ -377,8 +377,10 @@ test('a table cell being edited in the Markdown draft has the draft\'s menu and 
     .toContain('| **word** | y |')
 
   // Math snippets turned off: `mk` stays as typed in the cell.
+  const before = await active.elementHandle()
   await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
-  await page.waitForTimeout(300)
+  // The cell's editor is made again with the new settings, and has the focus again.
+  await expect.poll(() => before!.evaluate((element) => element.isConnected)).toBe(false)
   await expect(active).toBeFocused()
   await page.keyboard.press('End')
   await page.keyboard.type(' mk')

@@ -434,6 +434,8 @@ test('a snippet in a cell is an undo step of its own, and a search onto the deli
 })
 
 test('shows the column that lining up adds to the header, and steps over the dollar put in for a bar without snippets', async () => {
+  // Off from the start: a change of settings remakes the cell's editor, which would race the keys below.
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
   await openNote('| A | B |\n| --- | --- |\n| x | y | z |\n| p | q |\n\nlast line\n')
   await editCell(table().locator('td', { hasText: /^y$/ }))
   await page.keyboard.press('Tab')
@@ -441,8 +443,6 @@ test('shows the column that lining up adds to the header, and steps over the dol
   await expect(table().locator('th')).toHaveCount(3)
   await expect(active()).toHaveText('z')
 
-  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
-  await page.waitForTimeout(300)
   await editCell(table().locator('tr').nth(2).locator('td').first())
   await page.keyboard.press('End')
   for (const key of [' ', '$', '|', 'x', '|', '$', ' ', 'k']) await page.keyboard.type(key)
