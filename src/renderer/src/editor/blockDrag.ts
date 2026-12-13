@@ -79,15 +79,15 @@ function placesFor(view: EditorView, block: MovedBlock): Place[] {
   const tree = fullTree(state)
   const places: Place[] = []
   const seen = new Set<string>()
-  const add = (line: number, indent: number, marker: number | null = null): void => {
-    const key = `${line}:${indent}`
+  const add = (line: number, indent: number, marker: number | null = null, end = false): void => {
+    const key = `${line}:${indent}:${end}`
     if (seen.has(key)) return
     seen.add(key)
     const top =
       line >= state.doc.lines ? view.lineBlockAt(state.doc.length).bottom : view.lineBlockAt(state.doc.line(line + 1).from).top
     // The blank before the items it goes among, tabs and all.
     const prefix = marker === null ? undefined : state.doc.sliceString(marker - indent, marker)
-    places.push({ line, indent, prefix, top, left: marker === null ? null : (view.coordsAtPos(marker)?.left ?? null) })
+    places.push({ line, indent, prefix, end, top, left: marker === null ? null : (view.coordsAtPos(marker)?.left ?? null) })
   }
   if (block.kind === 'block') {
     let start = 0
@@ -113,7 +113,7 @@ function placesFor(view: EditorView, block: MovedBlock): Place[] {
           const last = ref.node.lastChild
           if (last?.name === 'ListItem') {
             const line = state.doc.lineAt(last.from)
-            add(lastLine(state, ref.node) + 1, last.from - line.from, last.from)
+            add(lastLine(state, ref.node) + 1, last.from - line.from, last.from, true)
           }
         }
         return undefined

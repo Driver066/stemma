@@ -63,7 +63,7 @@ describe('moving an item of a list', () => {
 
   it('leaves the numbers of another list alone', () => {
     expect(move('1. a\n2. b\n\n- divider\n\n20. c\n21. d', item(1, 1), { line: 0, indent: 0 })).toBe('1. b\n2. a\n\n- divider\n\n20. c\n21. d')
-    expect(move('1. a\n2. b\n1) c\n2) d', item(0, 0), { line: 2, indent: 0 })).toBe('1. b\n2. a\n1) c\n2) d')
+    expect(move('1. a\n2. b\n1) c\n2) d', item(0, 0), { line: 2, indent: 0, end: true })).toBe('1. b\n2. a\n1) c\n2) d')
   })
 
   it('leaves the next list alone when the item was the only one of its list', () => {
@@ -77,6 +77,13 @@ describe('moving an item of a list', () => {
 
   it('does not drop an item at the end of its own sublist', () => {
     expect(move('10. a\n    - aa\n11. b', item(0, 1), { line: 2, indent: 4 })).toBeNull()
+  })
+
+  it('keeps the start of a list when an item goes to its end, before a list of another kind', () => {
+    expect(move('1. a\n2. b\n20) c\n21) d', item(0, 0), { line: 2, indent: 0, end: true })).toBe('1. b\n2. a\n20) c\n21) d')
+    // Before the first item of the other list, it joins that list, with its kind of marker.
+    expect(move('1. a\n2. b\n20) c\n21) d', item(0, 0), { line: 2, indent: 0 })).toBe('1. b\n20) a\n21) c\n22) d')
+    expect(move('- a\n- b\n\n* c', item(0, 0), { line: 3, indent: 0 })).toBe('- b\n\n* a\n* c')
   })
 
   it('numbers the list it left too', () => {

@@ -259,6 +259,11 @@ export function referenceText(kind: string, name: string, labels: ReadonlyMap<st
   return kind === 'eqref' ? `(${shown})` : shown
 }
 
+/** True if a reference's text is TeX to typeset (a tag such as `\textbf{A}` or `$*$`), not plain text. */
+export function isTexReference(text: string): boolean {
+  return /[\\$^_{}]/.test(text)
+}
+
 /** Math with its references written as their text and its labels taken out. */
 export function resolveReferences(tex: string, labels: ReadonlyMap<string, string>): string {
   if (!tex.includes('\\')) return tex

@@ -28,9 +28,13 @@ export interface DropPlace {
   indent: number
   /** For an item, the blank before the items it goes among, as written (with any tabs); spaces if not given. */
   prefix?: string
+  /** For an item, true at the end of a list (after its last item), where another list may start on the same line. */
+  end?: boolean
 }
 
 const ORDERED_ITEM = /^([ \t]*)(\d{1,9})([.)])(?=[ \t]|$)/
+/** An item's marker: its blank (1), the marker (2), and for a number, its digits (3) and `.` or `)` (4). */
+const MARKER = /^([ \t]*)([-*+]|(\d{1,9})([.)]))(?=[ \t]|$)/
 
 const blank = (line: string | undefined): boolean => line === undefined || line.trim() === ''
 const indentOf = (line: string): number => /^[ \t]*/.exec(line)?.[0].length ?? 0
@@ -153,12 +157,25 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
     // Whether the list it leaves keeps an item of its own (at its depth).
     const left = listAround(lines, block.first, block.indent)
     const leftKeepsItems = left.at.some((line) => line < block.first || line > block.last)
+    // The list it joins, found before anything moves: the one whose item is
+    // at the place, or, at the end of a list, the one just above it.
+    const itemAt = (line: number): boolean =>
+      new RegExp(`^[ \\t]{${place.indent}}(?:[-*+]|\\d{1,9}[.)])(?=[ \\t]|$)`).test(source[line] ?? '')
+    const target = !place.end && itemAt(place.line) ? place.line : Math.max(0, place.line - 1)
+    // It takes the kind of marker of the list it joins: its bullet, or the `.` or `)` after its number.
+    let markerLine = target
+    while (markerLine > 0 && !itemAt(markerLine) && (blank(source[markerLine]) || indentOf(source[markerLine]) > place.indent)) markerLine--
+    const theirs = itemAt(markerLine) ? MARKER.exec(source[markerLine]) : null
+    const ours = MARKER.exec(moved[0])
+    if (theirs && ours && ours[1].length === place.indent) {
+      const bullet = (match: RegExpExecArray): boolean => /^[-*+]$/.test(match[2])
+      if (bullet(theirs) && bullet(ours)) moved[0] = ours[1] + theirs[2] + moved[0].slice(ours[0].length)
+      else if (!bullet(theirs) && !bullet(ours)) moved[0] = ours[1] + ours[3] + theirs[4] + moved[0].slice(ours[0].length)
+    }
+    const sameList = place.indent === block.indent && listAround(source, target, place.indent).start === left.start
+    const joinedStart = sameList ? leftStart : listStart(source, target, place.indent)
     lines.splice(block.first, moved.length)
     const at = place.line > block.last ? place.line - moved.length : place.line
-    const sameList =
-      place.indent === block.indent &&
-      listAround(lines, Math.min(at, lines.length - 1), place.indent).start === listAround(lines, Math.min(block.first, lines.length - 1), block.indent).start
-    const joinedStart = sameList ? leftStart : listStart(lines, Math.min(at, lines.length - 1), place.indent)
     lines.splice(at, 0, ...moved)
     // Where it was, and where it is now.
     const was = block.first > at ? block.first + moved.length : block.first

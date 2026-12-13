@@ -6,7 +6,7 @@ import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { createTranslator } from '../../../shared/i18n'
 import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
-import { planEquations, referenceText, resolveReferences } from '../../../shared/equations'
+import { isTexReference, planEquations, referenceText, resolveReferences } from '../../../shared/equations'
 import { isDrawing } from '../../../shared/drawing'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
@@ -285,7 +285,9 @@ export function renderNote(text: string, context: RenderContext): string {
   md.renderer.rules.eq_ref = (tokens, index) => {
     const { kind, name } = tokens[index].meta as { kind: string; name: string }
     const shownText = referenceText(kind, name, labels())
-    return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${escape(shownText)}</span>`
+    // A tag of its own may be TeX, typeset as the formula's number is.
+    const shown = isTexReference(shownText) ? tex(`\\text{${shownText}}`, false) : escape(shownText)
+    return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${shown}</span>`
   }
   md.renderer.rules.wiki_link = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }

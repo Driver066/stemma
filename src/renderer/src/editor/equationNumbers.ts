@@ -6,9 +6,10 @@ import type { Diagnostic } from '@codemirror/lint'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
+import { isTexReference, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
 import type { EquationPlan } from '../../../shared/equations'
 import { t } from '../i18n'
+import katex from '../katex'
 import { macrosChanged } from './noteMath'
 import { selectionTouches } from './reading'
 
@@ -113,7 +114,9 @@ class ReferenceWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const span = document.createElement('span')
     span.className = this.target === null ? 'cm-equation-ref cm-equation-ref-missing' : 'cm-equation-ref'
-    span.textContent = this.text
+    // A tag of its own may be TeX, typeset as the formula's number is.
+    if (isTexReference(this.text)) katex.render(`\\text{${this.text}}`, span, { throwOnError: false, strict: false, trust: false })
+    else span.textContent = this.text
     span.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()

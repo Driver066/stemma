@@ -153,6 +153,14 @@ describe('numbered equations in print', () => {
     expect(shown.indexOf('(1)')).toBeLessThan(shown.indexOf('(2)'))
   })
 
+  it('typesets a reference to a formula whose tag is TeX', () => {
+    const html = render('$$x \\tag{\\textbf{A}} \\label{x}$$\n\nSee \\eqref{x}.')
+    const reference = /<span class="equation-ref">([\s\S]*?)<\/span>\.?<\/p>/.exec(html)?.[1] ?? ''
+    expect(reference).toContain('katex')
+    expect(text(reference)).not.toContain('\\textbf')
+    expect(text(reference)).toContain('(A)')
+  })
+
   it('uses the note’s numbers when given them, as a table of the note does', () => {
     const html = renderNote('| a | b |\n| --- | --- |\n| $$y$$ | \\eqref{x} |', {
       ...context,
