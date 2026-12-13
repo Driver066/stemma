@@ -1,3 +1,4 @@
+import { recordKey } from '../../exercises/facts'
 import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, Prec } from '@codemirror/state'
 import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
@@ -152,6 +153,8 @@ export function onType(
       scopeOf(state, main.from, context)
     )
     if (template === null) return null
+    // The exercises count wrapping a selection as the shortcut it is.
+    recordKey('wrap')
     const visual = state.sliceDoc(main.from, main.to)
     const fitted = shaped(template, context, aids, state.sliceDoc(main.to, main.to + 1))
     return [

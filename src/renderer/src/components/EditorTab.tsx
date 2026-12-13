@@ -1,4 +1,5 @@
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
+import { recordCommand } from '../exercises/facts'
 import { BookOpen, CircleHelp, FlaskConical, Globe, Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -201,7 +202,10 @@ async function showTabMenu(
       api.moveTo({ group: panel.group, position: 'right' })
       break
     case 'open-view':
-      if (path !== null) openPathInView(path, { from: api.id })
+      if (path !== null) {
+        recordCommand('open-view')
+        openPathInView(path, { from: api.id })
+      }
       break
     case 'copy-address':
       if (typeof url === 'string') void navigator.clipboard.writeText(url)

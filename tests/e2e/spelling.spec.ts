@@ -34,7 +34,7 @@ async function openSettings(): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
   })
-  await page.getByRole('tab', { name: 'Editor' }).click()
+  await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
 }
 
 test('marks misspelled English words and grammar, never Chinese, math, code or links, and lists them as problems', async () => {
@@ -139,4 +139,23 @@ test('lists the spelling of a notebook by cell, and goes to it', async () => {
   const intro = page.locator('.nb-cell[data-cell="intro"] .cm-editor')
   await expect(intro).toBeVisible()
   await expect(intro.locator('.cm-spell-mark')).toHaveText(['distnace'], { timeout: 20_000 })
+})
+
+test("leaves another check's tooltip open when the spelling results come in", async () => {
+  // Every check's marks are set together, and the spelling comes a moment after the others.
+  // That used to close the tooltip of a chemistry mark by itself, with the pointer still on it.
+  await fs.writeFile(path.join(workspace, 'chem.md'), 'Burning: $\\ce{C3H8 + O2 -> CO2 + H2O}$\n\nlast line\n')
+  await treeItem('chem.md').click()
+  const note = editor('chem.md')
+  await note.getByText('last line').click()
+  await note.getByText('Burning:').click()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 'Burning: $'.length + 2; i++) await page.keyboard.press('ArrowRight')
+  const mark = note.locator('.cm-lintRange-warning').first()
+  await expect(mark).toBeVisible()
+  await mark.hover()
+  const tooltip = page.locator('.cm-tooltip-lint')
+  await expect(tooltip).toContainText('This equation is not balanced')
+  await page.waitForTimeout(4000)
+  await expect(tooltip).toContainText('This equation is not balanced')
 })

@@ -53,6 +53,8 @@ import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { stepCheck } from '../editor/stepCheck'
+import { exercises } from '../editor/exercises'
+import { fileEdited } from '../exercises/store'
 import { spellCheck } from '../editor/spellCheck'
 import { problemReporter } from '../problems/store'
 import type { FileKind } from '../editor/languages'
@@ -83,6 +85,7 @@ import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { retranslate, t, translate, useLocale } from '../i18n'
 import { startRun } from '../run/runs'
+import { recordCommand } from '../exercises/facts'
 import { getSettings, useSettings } from '../settings'
 
 /** Edits are saved this long after the last keystroke. */
@@ -162,6 +165,8 @@ function kindExtensions(
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
     kind === 'markdown' ? chemistryHover : [],
+    // Exercises that check themselves, as in the sandbox; not in previews, which only show a note.
+    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
     inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
@@ -311,6 +316,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const runExtensions = useRef({
     note: codeRun({
       run(block, action) {
+        // The block's own button counts as the command, for the sandbox's exercises.
+        recordCommand(action)
         const request = blockRequest(block, action)
         if (request) void startRun(request)
       }
@@ -612,6 +619,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               problemReporter(openDocument),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) {
+                  fileEdited(openDocument.path)
                   if (ownSaver) ownSaver.markChanged()
                   else if (takingOver) takingOver.edited = true
                   else if (source && !update.transactions.some((transaction) => transaction.annotation(mirrored))) {

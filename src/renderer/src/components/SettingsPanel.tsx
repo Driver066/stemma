@@ -1,9 +1,9 @@
-import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } from 'lucide-react'
+import { FileText, Globe, Keyboard, Palette, PenLine, Play, Search, Settings2, Sigma, SpellCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
 import { PanelSettings } from '../panels/PanelSettings'
 import { FormatBarSettings } from './FormatBarSettings'
-import { createElement, useEffect, useMemo, useState } from 'react'
+import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { parseMathMacros } from '../../../shared/mathMacros'
@@ -31,6 +31,7 @@ import type { LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings,
 import { HISTORY_KINDS } from '../../../shared/historyKinds'
 import type { HistoryKind } from '../../../shared/historyKinds'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
+import { searchTerms, settingMatches, termRanges } from '../../../shared/settingsSearch'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
@@ -52,13 +53,14 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 }
 
 /** The pages of the settings, in the order of the list on the left. */
-const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'browser', 'shortcuts'] as const
+const CATEGORIES = ['general', 'editor', 'spelling', 'appearance', 'math', 'run', 'latex', 'browser', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
 export const SETTINGS_PAGES: readonly string[] = CATEGORIES
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
   general: 'settings.general',
   editor: 'settings.editor',
+  spelling: 'settings.spelling',
   appearance: 'settings.appearance',
   math: 'settings.math',
   run: 'settings.run',
@@ -71,6 +73,7 @@ export const SETTINGS_PAGE_TITLES: Record<string, MessageKey> = CATEGORY_TITLES
 const ICONS: Record<Category, LucideIcon> = {
   general: Settings2,
   editor: PenLine,
+  spelling: SpellCheck,
   appearance: Palette,
   math: Sigma,
   run: Play,
@@ -86,13 +89,19 @@ function savedCategory(): Category {
   return CATEGORIES.includes(saved as Category) ? (saved as Category) : 'general'
 }
 
+/** The pages the search looks through: the shortcuts have a list and a filter of their own. */
+const SEARCHED = CATEGORIES.filter((name) => name !== 'shortcuts')
+
 /** The settings screen: a list of pages on the left. Every change is stored and applied at once. */
 export function SettingsPanel() {
   useLocale()
   const [category, setCategory] = useState<Category>(savedCategory)
+  const [query, setQuery] = useState('')
+  const searching = searchTerms(query).length > 0
 
   const choose = (next: Category): void => {
     setCategory(next)
+    setQuery('')
     localStorage.setItem(CATEGORY_KEY, next)
   }
 
@@ -100,7 +109,9 @@ export function SettingsPanel() {
   useEffect(
     () =>
       settingsPageRequests.subscribe((next) => {
-        if (CATEGORIES.includes(next as Category)) setCategory(next as Category)
+        if (!CATEGORIES.includes(next as Category)) return
+        setCategory(next as Category)
+        setQuery('')
       }),
     []
   )
@@ -109,6 +120,24 @@ export function SettingsPanel() {
     <div className="settings">
       <nav className="settings-nav" aria-label={t('settings.title')}>
         <h1>{t('settings.title')}</h1>
+        <label className="settings-search">
+          <Search size={14} aria-hidden />
+          <input
+            type="search"
+            aria-label={t('settings.search')}
+            placeholder={t('settings.search')}
+            value={query}
+            spellCheck={false}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query !== '') {
+                event.preventDefault()
+                event.stopPropagation()
+                setQuery('')
+              }
+            }}
+          />
+        </label>
         <ul role="tablist" aria-orientation="vertical">
           {CATEGORIES.map((name) => (
             <li key={name}>
@@ -116,7 +145,7 @@ export function SettingsPanel() {
                 type="button"
                 role="tab"
                 id={`settings-tab-${name}`}
-                aria-selected={category === name}
+                aria-selected={!searching && category === name}
                 aria-controls="settings-page"
                 className="settings-nav-item"
                 onClick={() => choose(name)}
@@ -137,19 +166,130 @@ export function SettingsPanel() {
         </ul>
       </nav>
       <div className="settings-scroll">
-        <div
-          className="settings-page"
-          id="settings-page"
-          role="tabpanel"
-          aria-labelledby={`settings-tab-${category}`}
-          data-category={category}
-        >
-          <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
-          <CategoryPage category={category} />
-        </div>
+        {searching ? (
+          <SearchResults query={query} onOpen={choose} />
+        ) : (
+          <div
+            className="settings-page"
+            id="settings-page"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${category}`}
+            data-category={category}
+          >
+            <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+            <CategoryPage category={category} />
+          </div>
+        )}
       </div>
     </div>
   )
+}
+
+/**
+ * Every page at once, with only the settings that match the search left
+ * showing. They are the settings themselves, so they can be changed here.
+ */
+function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category): void }) {
+  const root = useRef<HTMLDivElement>(null)
+  const [found, setFound] = useState(true)
+  useLayoutEffect(() => {
+    const element = root.current
+    if (!element) return
+    const terms = searchTerms(query)
+    // Pages fill in later too, as tools are looked for, so the search runs again when they change.
+    const observer = new MutationObserver(() => apply())
+    const apply = (): void => {
+      observer.disconnect()
+      setFound(filterSettings(element, terms))
+      markMatches(element, terms)
+      observer.observe(element, { childList: true, subtree: true, characterData: true })
+    }
+    apply()
+    return () => {
+      observer.disconnect()
+      CSS.highlights?.delete(SEARCH_HIGHLIGHT)
+    }
+  }, [query])
+  return (
+    <div className="settings-page settings-results" id="settings-page" ref={root} data-category="search">
+      {SEARCHED.map((page) => (
+        <section key={page} className="settings-result-page" data-page={page}>
+          <h2 className="settings-result-title">
+            {createElement(ICONS[page], { size: 16 })}
+            <span>{t(CATEGORY_TITLES[page])}</span>
+            <button type="button" className="settings-link" onClick={() => onOpen(page)}>
+              {t('settings.search.open')}
+            </button>
+          </h2>
+          <CategoryPage category={page} />
+        </section>
+      ))}
+      {!found && <p className="settings-search-none">{t('settings.search.none', { query: query.trim() })}</p>}
+    </div>
+  )
+}
+
+const ROW = '.settings-row, .settings-option'
+
+/**
+ * Hides the settings, groups and pages under `root` that do not match. A
+ * group whose title, or the title of its page, matches keeps all its
+ * settings. Returns whether any matched.
+ */
+function filterSettings(root: HTMLElement, terms: readonly string[]): boolean {
+  let any = false
+  for (const page of root.querySelectorAll<HTMLElement>('.settings-result-page')) {
+    const pageTitle = page.querySelector('.settings-result-title span')?.textContent ?? ''
+    let pageAny = false
+    for (const group of page.querySelectorAll<HTMLElement>('.settings-group')) {
+      const title = group.querySelector(':scope > h3')?.textContent ?? ''
+      // The explanation of a group does not count: it says too much to find the group by.
+      const whole = settingMatches(terms, title, [pageTitle])
+      let groupAny = whole
+      for (const row of group.querySelectorAll<HTMLElement>(ROW)) {
+        // A setting inside another goes with it.
+        if (row.parentElement?.closest(ROW)) continue
+        const name = row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
+        const text = row.querySelector('.settings-label')?.textContent ?? row.textContent ?? ''
+        const shown = whole || settingMatches(terms, name, [text, title, pageTitle])
+        row.hidden = !shown
+        groupAny ||= shown
+      }
+      group.hidden = !groupAny
+      pageAny ||= groupAny
+      // The last setting left showing in a card has no line under it.
+      for (const card of group.querySelectorAll<HTMLElement>(':scope > .settings-card')) {
+        const rows = [...card.querySelectorAll<HTMLElement>(':scope > .settings-row')]
+        const last = rows.filter((row) => !row.hidden).at(-1)
+        for (const row of rows) row.toggleAttribute('data-last-shown', row === last)
+      }
+    }
+    page.hidden = !pageAny
+    any ||= pageAny
+  }
+  return any
+}
+
+const SEARCH_HIGHLIGHT = 'settings-search'
+
+/** Marks what was typed where it is written in the names and explanations left showing. */
+function markMatches(root: HTMLElement, terms: readonly string[]): void {
+  if (!CSS.highlights) return
+  const highlight = new Highlight()
+  const places = root.querySelectorAll<HTMLElement>('.settings-group > h3, .settings-label, .settings-option-name, .settings-option .settings-hint')
+  for (const place of places) {
+    if (place.closest('[hidden]')) continue
+    const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const [start, end] of termRanges(node.textContent ?? '', terms)) {
+        const range = new Range()
+        range.setStart(node, start)
+        range.setEnd(node, end)
+        highlight.add(range)
+      }
+    }
+  }
+  CSS.highlights.set(SEARCH_HIGHLIGHT, highlight)
 }
 
 function CategoryPage({ category }: { category: Category }) {
@@ -158,6 +298,8 @@ function CategoryPage({ category }: { category: Category }) {
       return <GeneralSettings />
     case 'editor':
       return <EditorSettings />
+    case 'spelling':
+      return <SpellingSettings />
     case 'appearance':
       return <AppearanceSettings />
     case 'math':
@@ -198,6 +340,50 @@ function GeneralSettings() {
         </Setting>
       </Group>
       <SavingSettings />
+      <Group title={t('settings.group.files')}>
+        <Setting label={t('settings.updateLinks')} hint={t('settings.updateLinks.hint')}>
+          <Switch
+            label={t('settings.updateLinks')}
+            checked={settings.updateLinks}
+            onChange={(updateLinks) => void updateSettings({ updateLinks })}
+          />
+        </Setting>
+        <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint')}>
+          <select
+            aria-label={t('settings.linkPreview')}
+            value={settings.linkPreview}
+            onChange={(event) => void updateSettings({ linkPreview: event.target.value as LinkPreview })}
+          >
+            {LINK_PREVIEW_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.linkPreview.${choice}`, { key: MODIFIER_KEY })}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        <Setting label={t('settings.templatesFolder')} hint={t('settings.templatesFolder.hint')}>
+          <input
+            type="text"
+            className="settings-text"
+            aria-label={t('settings.templatesFolder')}
+            value={settings.templatesFolder}
+            placeholder="Templates"
+            spellCheck={false}
+            onChange={(event) => void updateSettings({ templatesFolder: event.target.value })}
+          />
+        </Setting>
+        <Setting label={t('settings.searchExclude')} hint={t('settings.searchExclude.hint')} stacked>
+          <textarea
+            className="settings-textarea"
+            aria-label={t('settings.searchExclude')}
+            value={settings.searchExclude}
+            rows={4}
+            placeholder={'Attachments\n*.png\n/^Pasted image/'}
+            spellCheck={false}
+            onChange={(event) => void updateSettings({ searchExclude: event.target.value })}
+          />
+        </Setting>
+      </Group>
       <EnvironmentCheck />
     </>
   )
@@ -219,6 +405,20 @@ function SavingSettings() {
           label={t('settings.autoSave')}
           checked={settings.autoSave}
           onChange={(autoSave) => void updateSettings({ autoSave })}
+        />
+      </Setting>
+      <Setting label={t('settings.cjkSpacingOnSave')} hint={t('settings.cjkSpacingOnSave.hint')}>
+        <Switch
+          label={t('settings.cjkSpacingOnSave')}
+          checked={settings.cjkSpacingOnSave}
+          onChange={(cjkSpacingOnSave) => void updateSettings({ cjkSpacingOnSave })}
+        />
+      </Setting>
+      <Setting label={t('settings.formatOnSave')} hint={t('settings.formatOnSave.hint')}>
+        <Switch
+          label={t('settings.formatOnSave')}
+          checked={settings.formatOnSave}
+          onChange={(formatOnSave) => void updateSettings({ formatOnSave })}
         />
       </Setting>
       <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
@@ -286,31 +486,6 @@ function EditorSettings() {
             onChange={(noteLineNumbers) => void updateSettings({ noteLineNumbers })}
           />
         </Setting>
-        <Setting label={t('settings.updateLinks')} hint={t('settings.updateLinks.hint')}>
-          <Switch
-            label={t('settings.updateLinks')}
-            checked={settings.updateLinks}
-            onChange={(updateLinks) => void updateSettings({ updateLinks })}
-          />
-        </Setting>
-        <Setting label={t('settings.searchExclude')} hint={t('settings.searchExclude.hint')} stacked>
-          <textarea
-            className="settings-textarea"
-            aria-label={t('settings.searchExclude')}
-            value={settings.searchExclude}
-            rows={4}
-            placeholder={'Attachments\n*.png\n/^Pasted image/'}
-            spellCheck={false}
-            onChange={(event) => void updateSettings({ searchExclude: event.target.value })}
-          />
-        </Setting>
-        <Setting label={t('settings.formatBar')} hint={t('settings.formatBar.hint')}>
-          <Switch
-            label={t('settings.formatBar')}
-            checked={settings.formatBar}
-            onChange={(formatBar) => void updateSettings({ formatBar })}
-          />
-        </Setting>
         <Setting label={t('settings.headingPath')} hint={t('settings.headingPath.hint')}>
           <Switch
             label={t('settings.headingPath')}
@@ -318,31 +493,6 @@ function EditorSettings() {
             onChange={(headingPath) => void updateSettings({ headingPath })}
           />
         </Setting>
-        <Setting label={t('settings.cjkSpacingOnSave')} hint={t('settings.cjkSpacingOnSave.hint')}>
-          <Switch
-            label={t('settings.cjkSpacingOnSave')}
-            checked={settings.cjkSpacingOnSave}
-            onChange={(cjkSpacingOnSave) => void updateSettings({ cjkSpacingOnSave })}
-          />
-        </Setting>
-        <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint')}>
-          <select
-            aria-label={t('settings.linkPreview')}
-            value={settings.linkPreview}
-            onChange={(event) => void updateSettings({ linkPreview: event.target.value as LinkPreview })}
-          >
-            {LINK_PREVIEW_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {t(`settings.linkPreview.${choice}`, { key: MODIFIER_KEY })}
-              </option>
-            ))}
-          </select>
-        </Setting>
-      </Group>
-
-      {settings.formatBar && <FormatBarSettings />}
-
-      <Group title={t('settings.group.notesExtra')}>
         <Setting label={t('settings.wordCount')} hint={t('settings.wordCount.hint')}>
           <Switch
             label={t('settings.wordCount')}
@@ -357,18 +507,9 @@ function EditorSettings() {
             onChange={(tableFormat) => void updateSettings({ tableFormat })}
           />
         </Setting>
-        <Setting label={t('settings.templatesFolder')} hint={t('settings.templatesFolder.hint')}>
-          <input
-            type="text"
-            className="settings-text"
-            aria-label={t('settings.templatesFolder')}
-            value={settings.templatesFolder}
-            placeholder="Templates"
-            spellCheck={false}
-            onChange={(event) => void updateSettings({ templatesFolder: event.target.value })}
-          />
-        </Setting>
       </Group>
+
+      <FormatBarSettings />
 
       <CalloutSettings />
 
@@ -391,8 +532,6 @@ function EditorSettings() {
           <ServerStatus />
         </Setting>
       </Group>
-
-      <SpellingSettings />
     </>
   )
 }
@@ -438,22 +577,6 @@ function AppearanceSettings() {
         </Setting>
       </Group>
 
-      <Group title={t('settings.group.tabs')}>
-        <Setting label={t('settings.tabWidth')} hint={t('settings.tabWidth.hint')}>
-          <select
-            aria-label={t('settings.tabWidth')}
-            value={settings.tabWidth}
-            onChange={(event) => void updateSettings({ tabWidth: event.target.value as TabWidth })}
-          >
-            {TAB_WIDTH_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {t(`settings.tabWidth.${choice}`)}
-              </option>
-            ))}
-          </select>
-        </Setting>
-      </Group>
-
       <Group title={t('settings.group.text')}>
         <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>
           <input
@@ -470,9 +593,6 @@ function AppearanceSettings() {
         <Setting label={t('settings.noteWidth')} hint={t('settings.noteWidth.hint')} stacked>
           <NoteWidthControl width={settings.noteWidth} />
         </Setting>
-      </Group>
-
-      <Group title={t('settings.group.colors')}>
         <Setting label={t('settings.matchColor')} hint={t('settings.matchColor.hint')}>
           {settings.matchColor !== null && (
             <button type="button" className="settings-button" onClick={() => void updateSettings({ matchColor: null })}>
@@ -486,6 +606,23 @@ function AppearanceSettings() {
             value={settings.matchColor ?? DEFAULT_MATCH_COLOR}
             onChange={(event) => void updateSettings({ matchColor: event.target.value })}
           />
+        </Setting>
+      </Group>
+
+
+      <Group title={t('settings.group.tabs')}>
+        <Setting label={t('settings.tabWidth')} hint={t('settings.tabWidth.hint')}>
+          <select
+            aria-label={t('settings.tabWidth')}
+            value={settings.tabWidth}
+            onChange={(event) => void updateSettings({ tabWidth: event.target.value as TabWidth })}
+          >
+            {TAB_WIDTH_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.tabWidth.${choice}`)}
+              </option>
+            ))}
+          </select>
         </Setting>
       </Group>
 
@@ -551,7 +688,7 @@ function MathSettings() {
   const settings = useSettings()
   return (
     <>
-      <Group>
+      <Group title={t('settings.group.mathInput')}>
         <Setting label={t('settings.mathSnippets')} hint={t('settings.mathSnippets.hint')}>
           <Switch
             label={t('settings.mathSnippets')}
@@ -575,6 +712,8 @@ function MathSettings() {
             />
           </Setting>
         ))}
+      </Group>
+      <Group title={t('settings.group.mathMacros')}>
         <MacroSetting value={settings.mathMacros} />
       </Group>
       <Group title={t('settings.group.checks')}>
@@ -837,6 +976,19 @@ function RunSettings() {
         <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
           <ToolPicker language="python" settingKey="pythonPath" label={t('settings.python')} placeholder="python3" tool={tools?.python} />
         </Setting>
+        <Setting label={t('settings.pythonFormatter')} hint={t('settings.pythonFormatter.hint')}>
+          <select
+            aria-label={t('settings.pythonFormatter')}
+            value={settings.pythonFormatter}
+            onChange={(event) => void updateSettings({ pythonFormatter: event.target.value as PythonFormatter })}
+          >
+            {PYTHON_FORMATTERS.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice === 'auto' ? t('settings.pythonFormatter.auto') : choice}
+              </option>
+            ))}
+          </select>
+        </Setting>
       </Group>
       <Group title="C++">
         <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
@@ -872,28 +1024,6 @@ function RunSettings() {
           )}
         </Setting>
       </Group>
-      <Group title={t('settings.group.formatting')}>
-        <Setting label={t('settings.pythonFormatter')} hint={t('settings.pythonFormatter.hint')}>
-          <select
-            aria-label={t('settings.pythonFormatter')}
-            value={settings.pythonFormatter}
-            onChange={(event) => void updateSettings({ pythonFormatter: event.target.value as PythonFormatter })}
-          >
-            {PYTHON_FORMATTERS.map((choice) => (
-              <option key={choice} value={choice}>
-                {choice === 'auto' ? t('settings.pythonFormatter.auto') : choice}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        <Setting label={t('settings.formatOnSave')} hint={t('settings.formatOnSave.hint')}>
-          <Switch
-            label={t('settings.formatOnSave')}
-            checked={settings.formatOnSave}
-            onChange={(formatOnSave) => void updateSettings({ formatOnSave })}
-          />
-        </Setting>
-      </Group>
     </>
   )
 }
@@ -922,7 +1052,7 @@ function LatexSettings() {
   const settings = useSettings()
   const tool = useTexTool(settings.texTool, settings.texCommand)
   return (
-    <Group>
+    <Group title={t('settings.group.build')}>
       <Setting label={t('settings.texTool')} hint={t('settings.texTool.hint')}>
         <select
           aria-label={t('settings.texTool')}

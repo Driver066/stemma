@@ -13,6 +13,45 @@ import { HelpIcon } from './EditorTab'
 import { countText, SeverityIcon } from './ProblemsPanel'
 import { countProblems } from '../../../shared/problems'
 import { useProblemsAt } from '../problems/store'
+import { exerciseStates } from '../editor/exercises'
+import { factChanges } from '../exercises/facts'
+import type { RevealTarget } from '../editor/registry'
+
+/** How many exercises the note at `path` has and has done, and the line of the next one to do; null without any. */
+function useExercises(path: string | null): { done: number; total: number; next: number | null } | null {
+  const [found, setFound] = useState<{ done: number; total: number; next: number | null } | null>(null)
+  useEffect(() => {
+    setFound(null)
+    if (path === null || fileKind(path) !== 'markdown') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): void => {
+      const text = documentText(path)
+      if (text === null) return
+      const states = exerciseStates(text, path)
+      if (states.length === 0) {
+        setFound(null)
+        return
+      }
+      const next = states.find(({ state }) => state !== 'done')
+      setFound({
+        done: states.filter(({ state }) => state === 'done').length,
+        total: states.length,
+        next: next ? text.slice(0, next.exercise.lineFrom).split('\n').length : null
+      })
+    }
+    const later = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(read, 200)
+    }
+    read()
+    const stops = [subscribeStatus(later), factChanges.subscribe(later)]
+    return () => {
+      clearTimeout(timer)
+      stops.forEach((stop) => stop())
+    }
+  }, [path])
+  return found
+}
 
 /**
  * The strip at the bottom of the window. It opens the manual, and says, for
@@ -66,6 +105,8 @@ interface StatusBarProps {
   onOpenManual(): void
   /** Shows the problems panel. */
   onOpenProblems(): void
+  /** Shows a place in a file, such as the next exercise to do. */
+  onOpenAt(path: string, target: RevealTarget): void
 }
 
 /** The errors and warnings the checks found in the file in front, if any; a click shows them. */
@@ -90,13 +131,14 @@ function ProblemCount({ path, onOpen }: { path: string; onOpen(): void }) {
   )
 }
 
-export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBarProps) {
+export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
   const { wordCount } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
+  const exercises = useExercises(activePath)
   return (
     <footer className="status-bar">
       {/* Always there, also before a folder is open. */}
@@ -134,6 +176,18 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
                 </span>
               )}
               <ProblemCount path={activePath} onOpen={onOpenProblems} />
+              {exercises && activePath !== null && (
+                <button
+                  type="button"
+                  className="status-language status-exercises"
+                  data-done={exercises.done === exercises.total}
+                  title={exercises.next === null ? t('exercise.allDone', { total: String(exercises.total) }) : t('exercise.statusHint')}
+                  onClick={() => exercises.next !== null && onOpenAt(activePath, { line: exercises.next })}
+                >
+                  {exercises.done === exercises.total ? '✓ ' : ''}
+                  {t('exercise.status', { done: String(exercises.done), total: String(exercises.total) })}
+                </button>
+              )}
               {sigfigs && activePath !== null && (
                 <button
                   type="button"

@@ -66,7 +66,9 @@ import { plotAtCursor } from './formulas/plot'
 import { cayleyAtCursor } from './formulas/cayley'
 import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
-import { bindBrowserTabs, openSettingsPage } from './browser/tabs'
+import { bindBrowserTabs, openSettingsPage, SETTINGS_CATEGORY_KEY, settingsPageRequests } from './browser/tabs'
+import { SettingsPanel } from './components/SettingsPanel'
+import { WelcomeGuide } from './components/WelcomeGuide'
 import { ENVIRONMENT_CHECK_ID } from './components/EnvironmentCheck'
 import { ManualView } from './components/ManualView'
 import { followActiveFile } from './chemistry/target'
@@ -82,6 +84,7 @@ import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
+import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -237,6 +240,7 @@ export function App() {
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
     followActiveFile(path)
+    setFrontFile(path)
     setActivePath(path)
     setActiveTabId(tabId)
     noteOpened(path)
@@ -271,7 +275,24 @@ export function App() {
   const openManual = useCallback((request?: ManualRequest) => {
     if (request) requestChapter(request)
     if (workspaceRef.current) workspaceRef.current.openManual()
-    else setManualAlone(true)
+    else {
+      setSettingsAlone(false)
+      setManualAlone(true)
+    }
+  }, [])
+  /** The settings in place of the welcome page, while no folder is open. */
+  const [settingsAlone, setSettingsAlone] = useState(false)
+  /** Opens the settings on a page: in a tab with a folder open, else in place of the welcome page. */
+  const openSettingsAt = useCallback((page: string, scrollTo?: string) => {
+    if (workspaceRef.current) openSettingsPage(page)
+    else {
+      localStorage.setItem(SETTINGS_CATEGORY_KEY, page)
+      settingsPageRequests.publish(page)
+      setManualAlone(false)
+      setSettingsAlone(true)
+    }
+    // Once the page is there, the group asked for comes into view.
+    if (scrollTo) setTimeout(() => document.getElementById(scrollTo)?.scrollIntoView({ block: 'start' }), 100)
   }, [])
 
   useEffect(() => {
@@ -348,6 +369,7 @@ export function App() {
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
       openRecentList(info?.root ?? null)
+      setProgressScope(info)
       setWorkspace(info)
       setReady(true)
     })
@@ -385,6 +407,7 @@ export function App() {
       resetBuilds()
       resetOwnFormulas()
       resetFunctions()
+      resetFacts()
       setNotice(null)
       setActivePath(null)
       openRecentList(info?.root ?? null)
@@ -392,6 +415,7 @@ export function App() {
       setExporting(null)
       setTemplating(null)
       setHistoryOf(undefined)
+      setProgressScope(info)
       setWorkspace(info)
     },
     []
@@ -399,7 +423,10 @@ export function App() {
 
   // A folder opened from the manual's page leaves the page.
   useEffect(() => {
-    if (workspace) setManualAlone(false)
+    if (workspace) {
+      setManualAlone(false)
+      setSettingsAlone(false)
+    }
   }, [workspace])
 
   // The sandbox opens on its guide to itself, once the folder's tabs are there.
@@ -411,7 +438,10 @@ export function App() {
     () => switchFolder(async () => (await window.stemma.workspace.pick()) ?? undefined),
     [switchFolder]
   )
-  const openSandbox = useCallback(() => switchFolder(() => window.stemma.workspace.openSandbox()), [switchFolder])
+  const openSandbox = useCallback(
+    (start?: 'guide' | 'learning-path') => switchFolder(() => window.stemma.workspace.openSandbox(start)),
+    [switchFolder]
+  )
   /** Opens a recent folder here, or in a window of its own, which leaves this one as it is. */
   const openRecent = useCallback(
     (path: string, newWindow = false) => {
@@ -518,16 +548,15 @@ export function App() {
           break
         }
         case 'settings':
-          workspaceRef.current?.openSettings()
+          if (workspaceRef.current) workspaceRef.current.openSettings()
+          else openSettingsAt(localStorage.getItem(SETTINGS_CATEGORY_KEY) ?? 'general')
           break
         case 'check-environment':
-          if (!workspaceRef.current) {
-            setNotice(t('envCheck.noFolder'))
-            break
-          }
-          openSettingsPage('general')
-          // Once the page is there, its environment group comes into view.
-          setTimeout(() => document.getElementById(ENVIRONMENT_CHECK_ID)?.scrollIntoView({ block: 'start' }), 100)
+          openSettingsAt('general', ENVIRONMENT_CHECK_ID)
+          break
+        case 'reset-exercises':
+          resetProgress()
+          toasts.publish(t('exercise.resetDone'))
           break
         case 'quick-open':
           setSearching('all')
@@ -707,11 +736,18 @@ export function App() {
       }
     }
     // The menu bar's commands, and the same commands from the editor's context menu.
-    const stops = [window.stemma.onMenuCommand(handle), pageCommands.subscribe(handle)]
+    const counted = (command: MenuCommand): void => {
+      recordCommand(command)
+      handle(command)
+    }
+    const stops = [window.stemma.onMenuCommand(counted), pageCommands.subscribe(counted)]
     return () => stops.forEach((stop) => stop())
-  }, [openFolder, openManual, showPanel, setBarVisible])
+  }, [openFolder, openManual, openSettingsAt, showPanel, setBarVisible])
 
   useEffect(() => window.stemma.onBeforeClose(settleBeforeClosing), [])
+
+  // What the exercises of the sandbox check: the shortcuts pressed, the files, the settings.
+  useEffect(() => watchExercises(), [])
 
   // Edits not saved yet are saved soon once saving by itself is turned on.
   useEffect(() => {
@@ -816,7 +852,15 @@ export function App() {
         draftsVisible={workspace ? panels.visible.right : undefined}
         onToggleDrafts={() => setBarVisible('right', !panels.visible.right)}
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
-        onSearch={workspace ? () => setSearching('all') : undefined}
+        onSearch={
+          workspace
+            ? () => {
+                // The same as Cmd+P, for the sandbox's exercises.
+                recordCommand('quick-open')
+                setSearching('all')
+              }
+            : undefined
+        }
       />
       {palette && (
         <CommandPalette
@@ -861,6 +905,7 @@ export function App() {
           onExport={(options) => {
             setExporting(null)
             void exportPdf(exporting, options).then((written) => {
+              if (written) recordEvent('pdf-exported')
               if (written && options.openAfter) workspaceRef.current?.openFile(written)
             })
           }}
@@ -884,7 +929,17 @@ export function App() {
           <ManualView onClose={() => setManualAlone(false)} />
         </main>
       )}
-      {ready && !workspace && !manualAlone && (
+      {ready && !workspace && settingsAlone && !manualAlone && (
+        <main className="settings-standalone">
+          <div className="settings-standalone-bar">
+            <button type="button" className="manual-back" onClick={() => setSettingsAlone(false)}>
+              {t('manual.back')}
+            </button>
+          </div>
+          <SettingsPanel />
+        </main>
+      )}
+      {ready && !workspace && !manualAlone && !settingsAlone && (
         <main className="welcome">
           <h1>Stemma</h1>
           <p className="muted">{t('welcome.tagline')}</p>
@@ -899,6 +954,7 @@ export function App() {
           >
             {t('welcome.openSandbox')}
           </button>
+          <WelcomeGuide onOpenSettings={(page) => openSettingsAt(page)} onOpenSandbox={() => void openSandbox('learning-path')} />
           <RecentFolders onOpen={(path, newWindow) => void openRecent(path, newWindow)} />
         </main>
       )}
@@ -940,6 +996,7 @@ export function App() {
       <StatusBar
         activePath={workspace ? activePath : null}
         onOpenManual={() => openManual()}
+        onOpenAt={jumpTo}
         onOpenProblems={() => {
           showCurrentFileProblems()
           showPanel('problems')
