@@ -26,6 +26,16 @@
 
 打开 Python 或 C++ 文件时，菜单栏多出 Python 或 C++ 菜单（点状态栏的语言名也能打开）：换解释器、C++ 标准、格式化代码、插入常用代码、查文档。
 
+## 格式化代码
+
+Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代码」、右键「格式化文件」，把代码按统一的风格重新排版：
+
+- Python 用 ruff，没装就用 black；C++ 和 C 用 clang-format。都没装时会提示安装（比如 `pip install ruff`、`brew install clang-format`）。「设置 > 运行」的「Python 格式化工具」可以指定只用 ruff 或只用 black。
+- 工具会读文件所在文件夹的设置：`pyproject.toml`、`ruff.toml`、`.clang-format`。
+- 笔记里光标在 ` ```python `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。
+- 格式化是一次普通的编辑，Cmd/Ctrl+Z 撤销。
+- 想按保存时自动格式化，在「设置 > 运行」里打开「按保存时格式化代码」。只有按 Cmd/Ctrl+S 时才格式化，打字后的自动保存不会。
+
 ## 补全和悬停
 
 - Python 用应用自带的 pyright 补全：打 `math.sq` 提示 `sqrt`，打 `(` 后显示参数，鼠标停在名字上显示文档。装了的第三方库（如 numpy）也能补全。

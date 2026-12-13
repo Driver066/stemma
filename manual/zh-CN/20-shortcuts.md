@@ -12,6 +12,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Shift+P | [命令面板](01-getting-started.md#命令面板)：按名字找任何命令、设置页和手册章节，可打拼音首字母 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
 | Cmd+Shift+F | 只搜所有文件的内容 |
+| Cmd+Shift+H | [在文件中替换](16-organizing.md#在文件中替换) |
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏左侧栏 |
@@ -35,6 +36,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Opt+1–6 | 笔记里的 1–6 级标题 |
 | Cmd+Shift+C | 让笔记里的段落或图片居中，再按一次取消 |
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
+| Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、C++ 文件，或笔记里光标所在的代码块 |
 | Cmd+Opt+[（Windows 和 Linux：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |
 

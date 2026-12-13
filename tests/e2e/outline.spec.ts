@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, chooseFromNextMenu, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { pdf } from './pdfs'
 
 /**
  * The outline: headings formatted as in the text, pinning it to a file,
@@ -168,4 +169,115 @@ test('previews the section of a heading while Cmd is held over it', async () => 
   await page.keyboard.up(modifier)
   await page.mouse.move(600, 500)
   await expect(box).toHaveCount(0)
+})
+
+const NOTEBOOK = {
+  cells: [
+    { cell_type: 'markdown', id: 'm1', metadata: {}, source: ['# Falling $g$\n', '\n', 'text\n', '\n', '## Data'] },
+    { cell_type: 'code', execution_count: 4, id: 'c1', metadata: {}, outputs: [], source: ['\n', 'g = 9.8\n', 'print(g)'] },
+    ...Array.from({ length: 12 }, (_, index) => ({
+      cell_type: 'code',
+      execution_count: null,
+      id: `f${index}`,
+      metadata: {},
+      outputs: [],
+      source: [`x${index} = ${index}\n`, '\n'.repeat(4)]
+    })),
+    { cell_type: 'markdown', id: 'm2', metadata: {}, source: ['# Results'] },
+    { cell_type: 'code', execution_count: null, id: 'c2', metadata: {}, outputs: [], source: ['result = 1'] }
+  ],
+  metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
+  nbformat: 4,
+  nbformat_minor: 5
+}
+
+test("lists a notebook's headings and code cells, and goes to them", async () => {
+  await fs.writeFile(path.join(workspace, 'fall.ipynb'), JSON.stringify(NOTEBOOK, null, 1))
+  await treeItem('fall.ipynb').click()
+  await expect(page.locator('.notebook-panel')).toBeVisible()
+  await menuCommand('show-outline')
+  const items = outline().getByRole('treeitem')
+  await expect(items).toHaveCount(17)
+  await expect(items.nth(0).locator('.katex')).toBeVisible()
+  await expect(items.nth(1)).toHaveText('Data')
+  await expect(items.nth(2)).toHaveText('[4]g = 9.8')
+  await expect(items.nth(2)).toHaveAttribute('aria-level', '3')
+  await expect(items.nth(0)).toHaveAttribute('aria-current', 'location')
+
+  // Going to a heading selects its cell, without editing it, and brings it into view.
+  await outline().locator('.outline-text', { hasText: 'Results' }).click()
+  const results = page.locator('.nb-cell[data-cell="m2"]')
+  await expect(results).toHaveAttribute('data-selected', 'true')
+  await expect(results.locator('.nb-markdown h1')).toBeInViewport()
+  await expect(items.nth(15)).toHaveAttribute('aria-current', 'location')
+  await outline().locator('.outline-text', { hasText: 'result = 1' }).click()
+  await expect(page.locator('.nb-cell[data-cell="c2"]')).toHaveAttribute('data-selected', 'true')
+  await expect(items.nth(16)).toHaveAttribute('aria-current', 'location')
+
+  // Typing a heading in a cell shows it a moment later.
+  await page.locator('.nb-cell[data-cell="c2"]').press('Enter')
+  await page.keyboard.press('Escape')
+  await page.locator('.nb-cell[data-cell="c2"]').press('m')
+  await page.locator('.nb-cell[data-cell="c2"]').press('Enter')
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.type('## Typed')
+  await expect(outline().locator('.outline-text', { hasText: 'Typed' })).toBeVisible()
+
+  // Code cells can be left out.
+  await page.getByRole('button', { name: 'Show code cells' }).click()
+  await expect(items).toHaveCount(4)
+  await page.getByRole('button', { name: 'Show code cells' }).click()
+  await expect(items).toHaveCount(17)
+})
+
+test("lists a PDF's bookmarks with their pages, and goes to them", async () => {
+  await fs.writeFile(
+    path.join(workspace, 'book.pdf'),
+    pdf(
+      ['Contents', 'Momentum', 'Collisions', 'Energy', 'Power'],
+      [],
+      [
+        { title: 'Contents', page: 0 },
+        { title: '1. Momentum', page: 1, items: [{ title: 'Collisions', page: 2 }] },
+        { title: '2. Energy', page: 3, closed: true, items: [{ title: 'Power', page: 4 }] }
+      ]
+    )
+  )
+  await treeItem('book.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="book.pdf"]')
+  await expect(viewer.locator('.page')).toHaveCount(5)
+  await menuCommand('show-outline')
+  const items = outline().getByRole('treeitem')
+  // A bookmark the PDF keeps closed starts folded.
+  await expect(items).toHaveCount(4)
+  await expect(items.nth(1).locator('.outline-page')).toHaveText('2')
+  await expect(items.nth(2)).toHaveAttribute('aria-level', '2')
+  await expect(items.nth(0)).toHaveAttribute('aria-current', 'location')
+
+  await items.nth(3).locator('.outline-toggle').click()
+  await expect(items).toHaveCount(5)
+  await outline().locator('.outline-text', { hasText: 'Power' }).click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('5')
+  await expect(items.nth(4)).toHaveAttribute('aria-current', 'location')
+  await outline().locator('.outline-text', { hasText: 'Collisions' }).click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
+  await expect(items.nth(2)).toHaveAttribute('aria-current', 'location')
+
+  // Pinned, it stays while a note is in front; going to a bookmark brings the PDF back.
+  await page.getByRole('button', { name: 'Keep the outline on this file' }).click()
+  await menuCommand('show-files')
+  await openNote('README.md', undefined, true)
+  await menuCommand('show-outline')
+  await expect(items).toHaveCount(5)
+  await outline().locator('.outline-text', { hasText: 'Contents' }).click()
+  await expect(viewer).toBeVisible()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('1')
+
+  // A PDF without bookmarks says so.
+  await fs.writeFile(path.join(workspace, 'plain.pdf'), pdf(['Plain']))
+  await page.getByRole('button', { name: 'Let the outline follow the file in front' }).click()
+  await menuCommand('show-files')
+  await treeItem('plain.pdf').click({ modifiers: [modifier] })
+  await menuCommand('show-outline')
+  await expect(page.locator('.outline-empty')).toHaveText('This PDF has no bookmarks.')
 })

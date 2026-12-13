@@ -32,6 +32,10 @@ Matplotlib's own font has no Chinese, Japanese or Korean characters and draws bo
 
 Code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
 
+## Outline
+
+The Outline view of the left sidebar lists the notebook's headings and code cells; click one to go to its cell, see [Outline](16-organizing.md#notebooks-and-pdfs).
+
 ## Kernels
 
 Click the kernel's name in the toolbar to give this notebook another installed kernel (written into the notebook), or another Python (remembered only on this computer).

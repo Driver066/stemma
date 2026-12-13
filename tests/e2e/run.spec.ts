@@ -236,7 +236,7 @@ test('uses the Python set in the settings and says when it is missing', async ()
   await page.getByRole('tab', { name: 'Run', exact: true }).click()
   await expect(page.locator('.settings-tool').first()).toHaveAttribute('data-found', 'true', { timeout: 10000 })
   // The Pythons found on the computer are offered, with the one in use marked.
-  const picker = page.getByRole('combobox', { name: 'Python' })
+  const picker = page.getByRole('combobox', { name: 'Python', exact: true })
   await expect(picker.locator('option', { hasText: '(in use)' })).toHaveCount(1, { timeout: 15000 })
   const found = await picker.locator('option', { hasText: '(in use)' }).getAttribute('value')
   await picker.selectOption(found as string)

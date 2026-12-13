@@ -10,18 +10,36 @@ Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
 - Leave out folders… keeps folders out of search (also Leave out of search under Settings > Editor).
 - Before you type, it lists the files you opened last.
 
-Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names.
+Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of the files only, without file names. The `Aa`, `ab` and `.*` buttons beside the field match case, whole words and a regular expression.
+
+## Replace in files
+
+Cmd/Ctrl+Shift+H (File > Replace in Files…), or the small arrow at the left of the box that searches the text of the files, adds a Replace with field below it:
+
+- Every match is listed, grouped by file. Each line shows on red what goes and on green what comes in its place, so you see the result before replacing.
+- With the mouse over a line (or the line picked with the arrow keys), Replace on its right replaces just that match, and × takes it off the list so that it stays as it is. The two buttons on a file's row do the same for the whole file.
+- Replace All replaces every match still listed. Cmd/Ctrl+Enter replaces the match picked, Cmd/Ctrl+Shift+Enter all of them.
+- Afterwards the box says how many were replaced; Undo there puts every file of that replacement back (a file changed since is left alone and named). Files open in an editor are changed there, so Cmd/Ctrl+Z in that file takes the change back too.
+- With the regular expression on, Replace with can use `$1`, `$2` and `$<name>` for what the groups matched, `$&` for the whole match and `$$` for a `$`. Replacing `\\vec\{(\w)\}` with `\mathbf{$1}` turns every `\vec{v}` into `\mathbf{v}`.
+- Matches are found within a line. Notebooks (`.ipynb`) are searched but not replaced in here: open one and change its cells.
+- Closed and opened again with Cmd/Ctrl+Shift+H, the box still has what you searched for, the replacement and the options, so you can look at a file and come back.
 
 To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#find-and-replace).
 
 ## Outline
 
-The Outline view of the left sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
+The Outline view of the left sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. It also lists the headings and code cells of a notebook, and the bookmarks of a PDF (see below). The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
 
 - Math in a heading is typeset, and bold, italic, struck-through, highlighted text and inline code show as such; links show their text. So do LaTeX's `\textbf`, `\emph` and the like.
 - Hold Cmd (Ctrl on Windows and Linux) with the mouse on a heading to see a preview of its section on the right; as with the [preview of a link](05-links.md#previews-on-hover), you can click into it to edit. With link previews turned off in the settings, none shows here either.
 - Click a heading with Opt held (Alt), or right-click it and choose Open Beside, to open that section in the view on the right, see [The same file side by side](01-getting-started.md#the-same-file-side-by-side). The menu also has Copy Link to Heading, which copies `[[note#heading]]`.
 - Click the pin at the right of the outline's title to keep the outline on this file: while you edit other files it stays, and clicking one of its headings brings its tab back. Click the pin again to let it follow the file in front; it also lets go once the pinned file is closed.
+
+### Notebooks and PDFs
+
+- For a notebook, the outline lists the headings of its Markdown cells, and under each heading its code cells, named by their first line with their run count in brackets. Clicking one selects that cell and scrolls to it, without starting to edit it. The cell selected in the notebook is highlighted. The button with the code icon in the outline's title hides or shows the code cells, which leaves only the headings.
+- For a PDF that has bookmarks (its own table of contents, as most books and lecture slides exported from LaTeX have), the outline lists them with the page each leads to. Clicking one goes to its page, and the bookmark of the page you are reading is highlighted. Bookmarks that the PDF keeps closed start folded. A PDF without bookmarks says so.
+- Pinning works for both, as for notes.
 
 ## The links panel
 

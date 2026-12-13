@@ -6,6 +6,7 @@
  */
 
 import type { SearchKind } from './fileSearch'
+import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
@@ -92,6 +93,12 @@ export type WriteResult =
   /** The file changed on disk since it was last read, so nothing was written. */
   | { ok: false; reason: 'conflict'; mtimeMs: number }
 
+/** How text is matched: see `shared/textSearch.ts`. With `replace`, every match comes with what replaces it. */
+export interface SearchMatchOptions extends TextSearchOptions {
+  every?: boolean
+  replace?: string
+}
+
 /** A line of a file that contains the text searched for. */
 export interface TextMatch {
   path: string
@@ -103,6 +110,9 @@ export interface TextMatch {
   /** The line, shortened to fit the results, and where the match starts in it. */
   preview: string
   previewStart: number
+  /** When replacing: the text that matches, and what it turns into. */
+  text?: string
+  replacement?: string
 }
 
 /** The functions defined in one file of the workspace. */
@@ -116,6 +126,8 @@ export interface TextSearchResult {
   matches: TextMatch[]
   /** True if there were more matching lines than are returned. */
   truncated: boolean
+  /** True if the search stopped because its regular expression took too long. */
+  tooSlow?: boolean
 }
 
 /** An item of the menu bar, as the command palette lists it. */
@@ -145,6 +157,12 @@ export type MenuCommand =
   | 'command-palette'
   /** The search box, searching only the text of the files. */
   | 'search-contents'
+  /** The search box, searching the text of the files and replacing what it finds. */
+  | 'replace-in-files'
+  /** Formats the Python or C++ file in front, or the code block at the cursor in a note. */
+  | 'format-code'
+  /** Puts spaces between Chinese and Latin text in the note in front, or in its selection. */
+  | 'cjk-spacing'
   | 'run'
   | 'check'
   | 'stop-run'
@@ -320,7 +338,13 @@ export interface StemmaApi {
      * Searches the text of the workspace's files, ignoring case. A newer
      * search cancels one that is still running, which then resolves empty.
      */
-    search(query: string, scope?: { exclude?: string[]; kind?: SearchKind }): Promise<TextSearchResult>
+    search(query: string, scope?: { exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
+    /**
+     * Every match of `query` in `text`, each with what `replacement` turns it
+     * into: found here, where a regular expression that takes too long can be
+     * stopped. Null when it took too long.
+     */
+    findText(text: string, query: string, options: TextSearchOptions, replacement: string): Promise<FoundText[] | null>
   }
   /**
    * Subscribes to changes on disk inside the workspace, whoever made them.
@@ -589,6 +613,7 @@ export const IPC = {
   fsFiles: 'fs:files',
   fsFolders: 'fs:folders',
   fsSearch: 'fs:search',
+  fsFindText: 'fs:find-text',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',
   settingsGet: 'settings:get',
