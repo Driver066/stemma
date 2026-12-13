@@ -659,9 +659,10 @@ function approximated(knowledge: Knowledge, ...exprs: Expr[]): number {
     if (seen.has(name)) continue
     seen.add(name)
     const fact = knowledge.facts.get(name)
-    if (!fact || fact.param !== undefined) continue
+    if (!fact) continue
     if (fact.approx) loosest = Math.max(loosest, fact.approx)
-    pending.push(...symbolsIn(fact.expr))
+    // A function, as f of `f(x) = c x^2` with `c \approx 0.33`: as approximate as what it is made of, but its variable.
+    pending.push(...symbolsIn(fact.expr).filter((inner) => inner !== fact.param))
   }
   return loosest
 }
@@ -806,7 +807,9 @@ function primedFunctions(texts: readonly string[], knowledge: Knowledge): Map<st
     const by: Expr = { kind: 'symbol', name: fact.param }
     try {
       const expr = resolveDerivatives({ kind: 'derivative', of: fact.expr, by, order, partial: true }, derivativeContext(knowledge, [fact.expr], ''))
-      found.set(name, { ...fact, expr })
+      // As approximate as the function, whose given values the derivative has put in: `c \approx 0.33` of `f(x) = c x^2`.
+      const approx = Math.max(fact.approx ?? 0, approximated(knowledge, fact.expr))
+      found.set(name, { ...fact, expr, ...(approx > 0 ? { approx } : {}) })
     } catch (error) {
       if (!(error instanceof UnknownDerivative)) throw error
       return null

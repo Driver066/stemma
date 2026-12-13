@@ -166,6 +166,10 @@ describe('an orbit problem, as Edison wrote it', () => {
     expect(workedOut(orbit([energy, '=|']))).toBe(' -4.5\\,\\mathrm{J}')
     expect(workedOut(orbit([`${energy} =|`]))).toBe(' -4.5\\,\\mathrm{J}')
     expect(workedOut(orbit(['V(r_0) =|']))).toBe(' -9\\,\\mathrm{J}')
+    // Not from a check or an equation said outright.
+    for (const said of ['?', '!']) {
+      expect(workedOut(orbit([`V \\overset{${said}}{=} -\\frac{2\\kappa}{r} \\\\`, 'V(r_0) =|']))).toBe(' -9\\,\\mathrm{J}')
+    }
   })
 
   it('reads a name before brackets as a product otherwise', () => {

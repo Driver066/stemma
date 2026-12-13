@@ -593,7 +593,10 @@ export function quantitiesCalled(
   for (const each of texts) {
     if (!each.includes('=')) continue
     for (const statement of splitMath(each).statements) {
-      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      if (statement.sides.length < 2 || (statement.relations[0] !== '=' && statement.relations[0] !== ':=')) continue
+      // Not a check, nor an equation said outright, as `V \overset{?}{=} -2\kappa/r`: as addDefinedFunctions.
+      const said = statement.relations.map((relation, at) => relationIntent(each, statement.relationRanges[at], relation))
+      if (said.includes('check') || said[0] === 'equation') continue
       const name = statement.sides[0].text.trim()
       const body = statement.sides[1].text.trim()
       if (letter.test(name) && !NOT_DEFINED.test(name) && body !== '') written.set(name, body)

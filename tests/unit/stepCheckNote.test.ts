@@ -137,6 +137,10 @@ describe('steps that work out a physics problem', () => {
     expect(marks(taylor('10'))).toHaveLength(1)
     expect(marks([...quartic, ...display("y = V'(r_{c}) = 32\\,\\mathrm{J/m}")])).toEqual([])
     expect(marks([...quartic, ...display("y = V'(r_{c}) = 30\\,\\mathrm{J/m}")])).toEqual(['unequal: 30\\,\\mathrm{J/m}'])
+    // As closely as what the function is made of is given.
+    const rough = (v: string): string[] => ['> [!given]', `> $c \\approx 0.33\\,\\mathrm{J/m^2}$, $V(x) = cx^2$, $x_0 = 1\\,\\mathrm{m}$`, '', ...display(`y = V'(x_0) = ${v}\\,\\mathrm{J/m}`)]
+    expect(marks(rough('0.6667'))).toEqual([])
+    expect(marks(rough('0.900'))).toHaveLength(1)
     // Moved across `<`, a sign would turn it: not read.
     expect(marks(display('x^2 < 1 \\implies \\pm x < 1'))).toEqual([])
     expect(marks(display('x^2 < 1 \\implies x < \\pm 1'))).toEqual([])
