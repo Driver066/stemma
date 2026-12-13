@@ -31,12 +31,24 @@ const PYTHON_CELL_MAGICS = new Set(['time', 'timeit', 'capture', 'prun'])
 
 type Quote = '"""' | "'''" | null
 
+/** Where the code stands at the end of a line: inside a triple-quoted string, brackets, or a backslash continuation. */
+interface Scan {
+  quote: Quote
+  depth: number
+  joined: boolean
+}
+
+const OPENERS = '([{'
+const CLOSERS = ')]}'
+
 /**
- * Whether a line ends inside a triple-quoted string, given whether it starts
- * in one: the lines of such a string are data, and stay as they are.
+ * How a line leaves the code, given how it found it. A line that starts
+ * inside a string, brackets or a continuation goes on a statement: an
+ * operator that begins it, as `% 3`, is Python, not a magic.
  */
-function quoteAfter(line: string, open: Quote): Quote {
-  let quote = open
+function scan(line: string, before: Scan): Scan {
+  let { quote, depth } = before
+  let joined = false
   for (let at = 0; at < line.length; at++) {
     const char = line[at]
     if (quote) {
@@ -48,6 +60,9 @@ function quoteAfter(line: string, open: Quote): Quote {
       continue
     }
     if (char === '#') break
+    if (OPENERS.includes(char)) depth++
+    else if (CLOSERS.includes(char)) depth = Math.max(0, depth - 1)
+    else if (char === '\\' && at === line.length - 1) joined = true
     if (char !== '"' && char !== "'") continue
     const triple = char.repeat(3) as Exclude<Quote, null>
     if (line.startsWith(triple, at)) {
@@ -58,7 +73,7 @@ function quoteAfter(line: string, open: Quote): Quote {
     // A string on one line: skip to its end.
     for (at++; at < line.length && line[at] !== char; at++) if (line[at] === '\\') at++
   }
-  return quote
+  return { quote, depth, joined }
 }
 
 /**
@@ -76,12 +91,13 @@ function pythonOf(source: string): string {
   const magic = /^\s*%%(\w+)/.exec(lines.find((line) => line.trim()) ?? '')
   // A cell magic hands its whole body to something else, such as bash or HTML, unless the body is Python.
   if (magic && !PYTHON_CELL_MAGICS.has(magic[1])) return lines.map((line) => (line ? `# ${line}` : '#')).join('\n')
-  let quote: Quote = null
+  let state: Scan = { quote: null, depth: 0, joined: false }
   return lines
     .map((line) => {
-      const inString = quote !== null
-      quote = quoteAfter(line, quote)
-      return !inString && ipythonOnly(line) ? withoutCommand(line) : line
+      // A command is not Python, so its brackets and quotes open nothing.
+      if (state.quote === null && state.depth === 0 && !state.joined && ipythonOnly(line)) return withoutCommand(line)
+      state = scan(line, state)
+      return line
     })
     .join('\n')
 }

@@ -45,6 +45,11 @@ describe('a notebook as a script', () => {
     )
   })
 
+  it('leaves an operator that begins a line inside brackets or after a backslash', () => {
+    const source = 'value = (\n    10\n    % 3\n)\ntext = "%d" \\\n% 4\n%pwd'
+    expect(notebookToScript([{ cell_type: 'code', source }], 'a.ipynb')).toContain('value = (\n    10\n    % 3\n)\ntext = "%d" \\\n% 4\n# %pwd')
+  })
+
   it('leaves a pass where a command was all of an indented body', () => {
     const script = notebookToScript([{ cell_type: 'code', source: 'if True:\n    %matplotlib inline\nprint("done")' }], 'a.ipynb')
     expect(script).toContain('if True:\n    pass  # %matplotlib inline\nprint("done")')
