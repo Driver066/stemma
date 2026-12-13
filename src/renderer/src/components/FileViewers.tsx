@@ -337,7 +337,12 @@ export function PdfPanel(props: ViewerProps) {
   const statusOwner = useRef({}).current
   const statusRef = useRef<() => void>(() => undefined)
   statusRef.current = (): void =>
-    publishDetail(statusOwner, path, error === null && page.pages > 0 ? { kind: 'pdf', page: page.page, pages: page.pages, scale, goToPage: (wanted) => goToPage(String(wanted)) } : null)
+    publishDetail(statusOwner, path, error === null && page.pages > 0 ? { kind: 'pdf', page: page.page, pages: page.pages, scale, goToPage: (wanted) => {
+            goToPage(String(wanted))
+            // The prompt that asked took the keyboard: it comes back here, for the PDF's own keys.
+            props.api.setActive()
+            panel.current?.focus()
+          } } : null)
   useEffect(() => statusRef.current(), [path, page, scale, error])
   useEffect(() => {
     const subscription = props.api.onDidActiveChange(({ isActive }) => {

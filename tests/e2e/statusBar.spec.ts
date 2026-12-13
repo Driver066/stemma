@@ -109,6 +109,8 @@ test('shows the page and zoom of a PDF, and the size of a picture', async () => 
   await page.keyboard.press('Enter')
   await expect(page.locator('.status-page')).toHaveText('Page 3 of 3')
   await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
+  // The PDF has the keyboard again, for its own keys.
+  await expect(viewer).toBeFocused()
 
   // A red picture, 40 by 20 pixels.
   await open(

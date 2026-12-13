@@ -274,7 +274,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
   useLocale()
   const status = useDocumentStatus(activePath)
   const detail = useStatusDetail(activePath)
-  const { wordCount, texEngine } = useSettings()
+  const { wordCount, texEngine, texTool } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
@@ -357,6 +357,11 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems }: StatusBa
                         title={t('status.texRootHint', { file: baseName(tex.root) })}
                       >
                         {t('status.texRoot', { file: baseName(tex.root) })}
+                      </span>
+                    ) : texTool === 'tectonic' ? (
+                      // Tectonic builds with its own XeTeX, whatever the engine.
+                      <span className="status-tex" title={t('status.texTectonic')}>
+                        Tectonic
                       </span>
                     ) : (
                       <span
