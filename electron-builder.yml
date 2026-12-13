@@ -1,7 +1,7 @@
 # Packages Stemma as an app: npm run package
 appId: app.stemma.editor
 productName: Stemma
-copyright: Copyright © 2026 Stemma contributors
+copyright: Copyright © 2026 Xiaocheng Zhu
 directories:
   output: release
   buildResources: build

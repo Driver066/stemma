@@ -44,3 +44,7 @@ To run the end-to-end tests against a packaged app, set `STEMMA_APP` to its exec
 ## The README pictures
 
 `npm run screenshots` starts the app on a sample folder of coursework and takes each picture in the README, in English and in Chinese, from [tests/screenshots/readme.spec.ts](tests/screenshots/readme.spec.ts). It needs Python 3 with SymPy, to run the sample program and work out the symbolic math and exact plot points, and `ffmpeg` for the animated pictures (GIFs). Run it on Linux under `xvfb-run -a` if there is no display. Look at what changed in `docs/images` before committing it, since a picture can change with the interface.
+
+## License of contributions
+
+Stemma is licensed under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). By sending a contribution, you agree that it is licensed under the same terms. Code adapted from another project needs a license compatible with GPL-3.0 (MIT, BSD, ISC, Apache-2.0, MPL-2.0 and the like), and a note in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) when its license asks for one.

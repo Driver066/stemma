@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/Driver066/stemma/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Driver066/stemma?label=download&color=2f7fe0"></a>
   <img alt="macOS (Apple silicon), Windows and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Driver066/stemma"></a>
+  <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/github/license/Driver066/stemma"></a>
 </p>
 
 <p align="center">
@@ -293,4 +293,8 @@ Stemma is built with Electron, React, CodeMirror 6 and KaTeX. [CONTRIBUTING.md](
 
 ## License
 
-[MIT](LICENSE). Work adapted from other projects is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Copyright © 2026 Xiaocheng Zhu.
+
+Stemma is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only), as published by the Free Software Foundation. It comes with no warranty; see the license for details.
+
+Versions up to and including 0.10.0 were released under the MIT License, and those releases keep it. Work adapted from other projects is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
