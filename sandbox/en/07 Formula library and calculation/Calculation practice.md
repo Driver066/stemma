@@ -16,6 +16,17 @@ $E_p(y) = m g y$
 
 $E_p(h) =$
 
+In $W = -\frac{\kappa}{r}$ only $r$ has no value, with $\kappa = 36.0\,\mathrm{J \cdot m}$ and $r_0 = 4.00\,\mathrm{m}$. Called at $r$ with a subscript, it is taken as a function of $r$:
+
+$W(r_0) =$
+
+A long formula broken over lines, with only `=` on the next line: put the cursor after it and press Cmd/Ctrl+Shift+E, and it is worked out with the line above:
+
+$$
+E_{tot} = U + W(r_0)
+=
+$$
+
 ## Checking equations
 
 Put the cursor at the end of an equation and press Cmd/Ctrl+Shift+E:

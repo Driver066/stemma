@@ -143,3 +143,39 @@ describe('math that starts with \\pm', () => {
     expect(workedOut("$a = 2.0 \\pm 0.1$\n\n$2 a =|$")).toMatch(/\\pm/)
   })
 })
+
+describe('an orbit problem, as Edison wrote it', () => {
+  const orbit = (last: string[]): string =>
+    [
+      '# 4. An inverse-square orbit with inward launch velocity',
+      '',
+      '> [!given] 已知',
+      '> $m = 2.00\\,\\mathrm{kg}$',
+      '> $V = -\\frac{\\kappa}{r}$, $\\kappa = 36.0\\,\\mathrm{J \\cdot m}$',
+      '> $r_0 = 4.00\\,\\mathrm{m}$, $v_{r,0} = -1.50\\,\\frac{\\mathrm{m}}{\\mathrm{s}}$, $v_{\\theta,0} = +1.50\\,\\frac{\\mathrm{m}}{\\mathrm{s}}$',
+      '',
+      'Find the energy:',
+      '',
+      '$$',
+      ...last,
+      '$$'
+    ].join('\n')
+
+  it('works out a line that goes on from the one above, with V of r at r_0', () => {
+    const energy = 'E = \\frac{1}{2} m \\cdot (v_{r, 0}^2 + v_{\\theta, 0}^2) + V(r_{0})'
+    expect(workedOut(orbit([energy, '=|']))).toBe(' -4.5\\,\\mathrm{J}')
+    expect(workedOut(orbit([`${energy} =|`]))).toBe(' -4.5\\,\\mathrm{J}')
+    expect(workedOut(orbit(['V(r_0) =|']))).toBe(' -9\\,\\mathrm{J}')
+  })
+
+  it('reads a name before brackets as a product otherwise', () => {
+    // m has a value: m(…) is m times.
+    expect(workedOut(orbit(['m(v_{r,0} + 1\\,\\mathrm{m/s}) =|']))).toBe(' -1\\,\\mathrm{kg\\cdot m/s}')
+    // Not at r marked: V(2) is not V at r = 2.
+    expect(workedOut(orbit(['V(2) =|']))).not.toBe(' -18\\,\\mathrm{J}')
+  })
+
+  it('does not join lines across a line break', () => {
+    expect(workedOut(orbit(['\\begin{aligned}', 'a &= m \\\\', '&= m =|', '\\end{aligned}']))).toBe(' 2\\,\\mathrm{kg}')
+  })
+})

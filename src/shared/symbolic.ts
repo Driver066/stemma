@@ -571,6 +571,44 @@ export function callsDefined(text: string, functions: ReadonlyMap<string, Functi
 }
 
 /**
+ * Quantities the note writes in terms of one letter nothing gives a value to, as V of `V = -\frac{\kappa}{r}`, called
+ * in `text` at that letter marked, as `V(r_0)` or `V(r_1)`: functions of that letter there. A name before brackets is
+ * otherwise a product, as m of `m(v_1 + v_2)`. `unknownIn` says which letters of a definition have no value.
+ */
+export function quantitiesCalled(
+  text: string,
+  texts: readonly string[],
+  unknownIn: (body: string) => readonly string[]
+): Map<string, FunctionDefinition> {
+  const letter = /^(?:[A-Za-z]|\\[a-zA-Z]+)$/
+  const written = new Map<string, string>()
+  for (const each of texts) {
+    if (!each.includes('=')) continue
+    for (const statement of splitMath(each).statements) {
+      if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+      const name = statement.sides[0].text.trim()
+      const body = statement.sides[1].text.trim()
+      if (letter.test(name) && !NOT_DEFINED.test(name) && body !== '') written.set(name, body)
+    }
+  }
+  const found = new Map<string, FunctionDefinition>()
+  for (const [name, body] of written) {
+    const calls = callsOf(text, name).filter(({ order }) => order === 0)
+    if (calls.length === 0) continue
+    const unknown = unknownIn(body)
+    if (unknown.length !== 1 || !letter.test(unknown[0])) continue
+    const variable = unknown[0]
+    const mark = new RegExp(`^${variable.replace(/\\/g, '\\\\')}(?![a-zA-Z])\\s*(?:_|')`)
+    const marked = calls.every(({ open }) => {
+      const close = closingParen(text, open)
+      return close !== -1 && mark.test(text.slice(open + 1, close).trim())
+    })
+    if (marked) found.set(name, { variable, body })
+  }
+  return found
+}
+
+/**
  * `text` with each call of a function `functions` has, as `f(3)` after `f(x) = x^2 + 1`, put in as
  * what it is: `{\left(\left({3}\right)^2 + 1\right)}`. Functions defined by others are put in too.
  */

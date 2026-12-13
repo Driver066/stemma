@@ -5,7 +5,7 @@ import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
-import { callsDefined, definedFunctions, inlineFunctions } from '../../../shared/symbolic'
+import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled } from '../../../shared/symbolic'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
@@ -120,6 +120,17 @@ export function evaluateAtCursor(
   let source = parts.pop()!.replace(/&/g, '')
   // This formula before it: the lines above, without their quote marks, and the line before its last break.
   const earlier = [(state.sliceDoc(math.from, start).replace(/\n[ \t]*(?:>[ \t]?)*/g, '\n') + parts.join('\\\\')).replace(/&/g, '')]
+  // A line that goes on from the one above, as `=` under `E = \frac{1}{2} m v^2 + V(r_0)`: one statement with it,
+  // since the last line break, `\\`.
+  if (parts.length === 0 && /^\s*(?:=|\\approx)/.test(source)) {
+    const above = earlier[0].lastIndexOf('\\\\')
+    const cut = above === -1 ? 0 : above + 2
+    const carried = earlier[0].slice(cut)
+    if (carried.trim() !== '' && !/\\begin\s*\{/.test(carried)) {
+      earlier[0] = earlier[0].slice(0, cut)
+      source = `${carried.replace(/\s+$/, '')} ${source.replace(/^\s+/, '')}`
+    }
+  }
   // What follows the last statement with a relation on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is
   // worked out alone; spacing between what has none, as in `2 + \quad 3 =`, does not part a sum.
   const statements = splitMath(source).statements
@@ -143,7 +154,15 @@ export function evaluateAtCursor(
   const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
   // Functions the note defines, as V of `V(x) = V_0 (x/a)^2`, put in where they are called, as `V(x_0) =`: worked out
   // with the units and figures of what goes in. SymPy, which keeps neither, works them out too, exactly.
-  const functions = definedFunctions([...before, ...earlier])
+  const defined = definedFunctions([...before, ...earlier])
+  // And what it writes in terms of one letter with no value, as V of `V = -\frac{\kappa}{r}`, called at it, as `V(r_0)`.
+  const plainKnown = quantitiesIn([...before, ...assigning(earlier)])
+  const unknownIn = (body: string): readonly string[] => {
+    const worked = evaluateMath(`${body} =`, plainKnown)
+    return worked.kind === 'failure' && 'missing' in worked ? worked.missing.map((name) => name.replace(/\s+/g, '')) : []
+  }
+  const called = quantitiesCalled([source, led?.equation ?? ''].join(' '), [...before, ...earlier], unknownIn)
+  const functions = new Map([...called, ...defined])
   const inlined = (text: string): string => (callsDefined(text, functions) ? inlineFunctions(text, functions) : text)
   const solved = led && ledKnown ? solveLedTo(inlined(led.equation), source, ledKnown, { significant }) : null
   // Its own value, figures and all, left out of what SymPy is given too.
