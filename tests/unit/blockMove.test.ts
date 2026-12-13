@@ -66,6 +66,10 @@ describe('moving an item of a list', () => {
     expect(move('1. a\n2. b\n1) c\n2) d', item(0, 0), { line: 2, indent: 0 })).toBe('1. b\n2. a\n1) c\n2) d')
   })
 
+  it('leaves the next list alone when the item was the only one of its list', () => {
+    expect(move('1. only\n\n20) c\n21) d\n\n- x', item(0, 0), { line: 5, indent: 0 })).toBe('\n20) c\n21) d\n\n1. only\n- x')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

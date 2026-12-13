@@ -140,6 +140,9 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
     moved = reindent(moved, place.indent - block.indent)
     // Numbered lists keep the number they start with.
     const leftStart = listStart(lines, block.first, block.indent)
+    // Whether the list it leaves keeps an item of its own (at its depth).
+    const left = listAround(lines, block.first, block.indent)
+    const leftKeepsItems = left.at.some((line) => line < block.first || line > block.last)
     lines.splice(block.first, moved.length)
     const at = place.line > block.last ? place.line - moved.length : place.line
     const sameList =
@@ -149,7 +152,7 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
     lines.splice(at, 0, ...moved)
     // Where it was, and where it is now.
     const was = block.first > at ? block.first + moved.length : block.first
-    if (was < lines.length) renumber(lines, was, block.indent, leftStart)
+    if (leftKeepsItems && was < lines.length) renumber(lines, was, block.indent, leftStart)
     renumber(lines, at, place.indent, joinedStart)
     return { lines, first: at }
   }
