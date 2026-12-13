@@ -6,6 +6,7 @@ import type { SyntaxNode, Tree } from '@lezer/common'
 import { isNoMove, moveBlock } from '../../../shared/blockMove'
 import type { DropPlace, MovedBlock } from '../../../shared/blockMove'
 import { t } from '../i18n'
+import { shownRange } from './previewEditor'
 import { isReading } from './reading'
 
 /**
@@ -151,9 +152,13 @@ class BlockDrag {
   private readonly onMove = (event: MouseEvent): void => this.follow(event.clientX, event.clientY)
   private readonly onLeave = (): void => this.hide()
 
-  /** True when blocks can be moved: the note can be edited. */
+  /**
+   * True when blocks can be moved: the note can be edited, and all of it is
+   * shown (not one section of it, as in a link's preview).
+   */
   get enabled(): boolean {
-    return !this.view.state.readOnly && !isReading(this.view.state)
+    const { state } = this.view
+    return !state.readOnly && !isReading(state) && state.field(shownRange, false) === undefined
   }
 
   hide(): void {

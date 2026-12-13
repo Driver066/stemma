@@ -254,19 +254,28 @@ export function renderNote(text: string, context: RenderContext): string {
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
     chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)
-  // Display math is numbered in order, as the editor numbers it (equations.ts).
-  // The note is parsed below, once links are checked as they should be.
+  // Display math is numbered in the order the note has it, as the editor
+  // numbers it (equations.ts). The note is parsed below, once links are
+  // checked as they should be; until then formulas are only gathered.
   const display: string[] = []
-  let plan = planEquations(display)
+  let plan = planEquations([])
+  // The numbered TeX of each formula, by its source, in the note's order.
+  let planned: Map<string, string[]> | null = null
   let shown = 0
   const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
   const numbered = (content: string): string => {
-    const at = shown++
     if (context.equationLabels) {
+      // Part of a note (a table): its formulas in order, as the note numbers them.
+      const at = shown++
       const given = context.equationDisplay
       return given && given.length === display.length && given[at] !== undefined ? given[at] : resolveReferences(content, labels())
     }
-    return display[at] === content ? plan.display[at] : resolveReferences(content, labels())
+    if (planned === null) {
+      // A callout title, written out while the note is parsed.
+      display.push(content)
+      return resolveReferences(content, labels())
+    }
+    return planned.get(content)?.shift() ?? resolveReferences(content, labels())
   }
   md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
   md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
@@ -333,21 +342,67 @@ export function renderNote(text: string, context: RenderContext): string {
   const source = withoutHidden(text)
   let env = {}
   let tokens = md.parse(source, env)
-  const collect = (list: Token[]): void => {
+  const titles = display.length
+  // The line each formula is on, where the parser kept it: not for callout
+  // titles, nor for footnotes, which it moves to the end.
+  const lines: (number | null)[] = display.map(() => null)
+  const collect = (list: Token[], line: number | null): void => {
     for (const token of list) {
-      if (token.type === 'math_block' || token.type === 'math_display') display.push(token.content)
-      if (token.children) collect(token.children)
+      const here = token.map ? token.map[0] : token.block ? null : line
+      if (token.type === 'math_block' || token.type === 'math_display') {
+        display.push(token.content)
+        lines.push(here)
+      }
+      if (token.children) collect(token.children, here)
     }
   }
-  collect(tokens)
-  plan = planEquations(display)
-  // Callout titles are written out while the note is parsed: with a
-  // reference in one, parse again now that the numbers are known.
-  if (/\[!/.test(source) && /\\(?:eq)?ref\s*\{/.test(source)) {
+  collect(tokens, null)
+  const order = sourceOrder(source, display, lines)
+  plan = planEquations(order.map((at) => display[at]))
+  const queues = (): Map<string, string[]> => {
+    const byTex = new Map<string, string[]>()
+    order.forEach((at, index) => {
+      const list = byTex.get(display[at]) ?? []
+      list.push(plan.display[index])
+      byTex.set(display[at], list)
+    })
+    return byTex
+  }
+  planned = queues()
+  shown = 0
+  // Callout titles are written out while the note is parsed: with a formula
+  // or a reference in one, parse again now that the numbers are known.
+  if (titles > 0 || (/\[!/.test(source) && /\\(?:eq)?ref\s*\{/.test(source))) {
     env = {}
     tokens = md.parse(source, env)
   }
   return md.renderer.render(tokens, md.options, env)
+}
+
+/**
+ * The formulas' indexes in the order the note has them: by the line the
+ * parser says each is on, else where it is found written out in the note,
+ * else just after the formula before it.
+ */
+function sourceOrder(source: string, formulas: readonly string[], lines: readonly (number | null)[]): number[] {
+  const lineStarts = [0]
+  for (let at = source.indexOf('\n'); at !== -1; at = source.indexOf('\n', at + 1)) lineStarts.push(at + 1)
+  const searched = new Map<string, number>()
+  const places: number[] = []
+  let last = 0
+  formulas.forEach((tex, index) => {
+    const line = lines[index]
+    let place = line !== null ? (lineStarts[line] ?? last) : -1
+    if (place === -1) {
+      const written = `$$${tex}$$`
+      const found = source.indexOf(written, searched.get(written) ?? 0)
+      if (found !== -1) searched.set(written, found + 1)
+      place = found === -1 ? last : found
+    }
+    last = place
+    places[index] = place
+  })
+  return formulas.map((_tex, index) => index).sort((a, b) => places[a] - places[b] || a - b)
 }
 
 /** The note's front matter as a table of its properties, or nothing if it has none. */

@@ -138,6 +138,14 @@ describe('numbered equations in print', () => {
     expect(html).not.toContain('(??)')
   })
 
+  it('numbers formulas in a footnote or a callout title where the note has them', () => {
+    const footnote = render('Text^[See $$a \\label{a}$$]\n\n$$b \\label{b}$$\n\nSee \\eqref{a} and \\eqref{b}.')
+    expect(footnote).toContain('<span class="equation-ref">(1)</span> and <span class="equation-ref">(2)</span>')
+    const title = render('> [!note] $$a \\label{a}$$\n> Text.\n\n$$x \\label{x}$$\n\nSee \\eqref{x}.')
+    expect(title).toContain('<span class="equation-ref">(2)</span>')
+    expect(title.match(/class="katex-tag"/g)).toHaveLength(2)
+  })
+
   it('uses the note’s numbers when given them, as a table of the note does', () => {
     const html = renderNote('| a | b |\n| --- | --- |\n| $$y$$ | \\eqref{x} |', {
       ...context,
