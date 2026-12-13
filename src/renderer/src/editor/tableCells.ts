@@ -2,13 +2,13 @@ import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, redo, undo } from '@codemirror/commands'
 import { language, syntaxTree } from '@codemirror/language'
 import { searchKeymap } from '@codemirror/search'
-import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
+import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
 import type { ChangeSpec, Extension, TransactionSpec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
-import { notePath } from './notePath'
+import { notePath, noteText } from './notePath'
 import { moveTableCell, tableLineUp } from './tableEditing'
-import { cellAt, cellOfTable, escapeInserted, rowAt, rowCount } from './tablePlaces'
+import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
 import { startedStops } from './snippets/tabstops'
 import type { CellPlace, CellTable } from './tablePlaces'
 
@@ -89,11 +89,16 @@ function inOpenMath(text: string, pos: number): boolean {
 
 // ------------------------------------------------------------ The cell editor
 
-/** The extensions of the cell editor beyond its own: snippets, completion, the look of the note. */
-let cellExtensions: (marks: boolean) => Extension = () => []
+/**
+ * The extensions of the cell editor beyond its own: snippets, completion,
+ * pasted pictures, the look of the note. `start` is where the cell's text
+ * begins in the note's editor `main`.
+ */
+type CellExtensions = (marks: boolean, main: EditorView, start: () => number) => Extension
+let cellExtensions: CellExtensions = () => []
 
 /** Sets the cell editor's extensions; EditorPanel does, as for the editor of a link preview. */
-export function setCellExtensions(extensions: (marks: boolean) => Extension): void {
+export function setCellExtensions(extensions: CellExtensions): void {
   cellExtensions = extensions
 }
 
@@ -233,10 +238,12 @@ export class CellHost {
     const lang = main.state.facet(language)
     return [
       // The note's snippets, completion and look; the snippets' Tab and Enter come first.
-      cellExtensions(this.marks),
+      cellExtensions(this.marks, main, () => this.place?.from ?? main.state.selection.main.from),
       Prec.high(keymap.of(cellKeys(main, this))),
       lang ? lang.extension : [],
       notePath.of(main.state.facet(notePath)),
+      // For what looks through the whole note, as links to its own headings do.
+      noteText.of(() => main.state.doc.toString()),
       EditorState.allowMultipleSelections.of(true),
       EditorView.lineWrapping,
       drawSelection(),
@@ -278,6 +285,18 @@ export class CellHost {
         })
         return { changes, selection: transaction.selection, userEvent: transaction.annotation(Transaction.userEvent) }
       }),
+      // Whatever the edit, the cell stays one cell (last: after the filter above).
+      cellEscapes,
+      Prec.highest(
+        EditorState.transactionFilter.of((transaction) => {
+          if (!transaction.docChanged || transaction.annotation(fromNote)) return transaction
+          const before = transaction.newDoc.toString()
+          const kept = transaction.state.field(cellEscapes)
+          const { changes, escapes } = keepCellWhole(before, kept)
+          if (changes.length === 0 && escapes.length === kept.length) return transaction
+          return [transaction, { changes, effects: setCellEscapes.of(escapes), sequential: true }]
+        })
+      ),
       // Undo and redo are the note's.
       EditorView.domEventHandlers({
         beforeinput(event) {
@@ -290,6 +309,20 @@ export class CellHost {
     ]
   }
 }
+
+/** Where keepCellWhole put backslashes before the cell's bars, so that they can go again. */
+const setCellEscapes = StateEffect.define<number[]>()
+const cellEscapes = StateField.define<number[]>({
+  create: () => [],
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setCellEscapes)) return effect.value
+    if (!transaction.docChanged) return value
+    return value.flatMap((at) => {
+      const mapped = transaction.changes.mapPos(at, 1, MapMode.TrackDel)
+      return mapped === null ? [] : [mapped]
+    })
+  }
+})
 
 // The cell editor sits inside the note's editor, whose rules for its own
 // content would reach it too: `&.cm-editor` outweighs them.
@@ -485,6 +518,10 @@ function syncCells(update: ViewUpdate): void {
     place = ownChange
       ? { ...place, from: update.changes.mapPos(place.from, -1), to: update.changes.mapPos(place.to, 1) }
       : null
+    // The cell's own edit can split it, as when the closing dollar of `$|x|$`
+    // goes and its bars divide cells: then the cell is the one the cursor is in.
+    const row = place && rowAt(doc.lineAt(place.from))
+    if (place && (!row || row.bars.some((bar) => bar >= place!.from && bar < place!.to))) place = null
   }
   if (!place || selection.head < place.from || selection.head > place.to) place = cellAt(doc, table, selection.head)
   if (!place) {

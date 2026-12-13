@@ -95,3 +95,42 @@ export function escapeInserted(cell: string, from: number, to: number, text: str
   for (const bar of bars.reverse()) out = `${out.slice(0, bar - start)}\\${out.slice(bar - start)}`
   return out
 }
+
+/**
+ * Keeps a cell being edited one cell. `escapes` are the backslashes put
+ * before its bars earlier by this function. Each bar that would divide the
+ * cell gets one, as when the closing dollar of `$|x|$` is deleted; each of
+ * those earlier backslashes goes again once its bar no longer needs it, as
+ * when the dollar is typed back. Gives the changes to `cell` (positions in
+ * it, in order) and where the backslashes are after them.
+ */
+export function keepCellWhole(cell: string, escapes: number[]): { changes: { from: number; to: number; insert: string }[]; escapes: number[] } {
+  const own = new Set(escapes.filter((at) => cell[at] === '\\' && cell[at + 1] === '|'))
+  // The cell without those backslashes, and where each of its characters is in `cell`.
+  let bare = ''
+  const origin: number[] = []
+  for (let at = 0; at < cell.length; at++) {
+    if (own.has(at)) continue
+    origin.push(at)
+    bare += cell[at]
+  }
+  const inner = cellBars(`|${bare}|`).filter((bar) => bar >= 1 && bar <= bare.length)
+  const dividing = new Set(inner.map((bar) => origin[bar - 1]))
+  const changes: { from: number; to: number; insert: string }[] = []
+  const after: number[] = []
+  let shift = 0
+  for (let at = 0; at < cell.length; at++) {
+    if (own.has(at)) {
+      if (dividing.has(at + 1)) after.push(at + shift)
+      else {
+        changes.push({ from: at, to: at + 1, insert: '' })
+        shift--
+      }
+    } else if (dividing.has(at) && !own.has(at - 1)) {
+      changes.push({ from: at, to: at, insert: '\\' })
+      after.push(at + shift)
+      shift++
+    }
+  }
+  return { changes, escapes: after }
+}

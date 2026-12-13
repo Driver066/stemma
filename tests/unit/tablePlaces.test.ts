@@ -1,6 +1,6 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellOfTable, escapeInserted } from '../../src/renderer/src/editor/tablePlaces'
+import { cellAt, cellOfTable, escapeInserted, keepCellWhole } from '../../src/renderer/src/editor/tablePlaces'
 
 const doc = Text.of(['above', '', '| 量 | 值 |', '| --- | --- |', '| 速度 |  |', '> x'])
 const table = { from: doc.line(3).from, to: doc.line(5).to }
@@ -52,5 +52,25 @@ describe('the stops of a formula put into a cell', () => {
     expect(effects).toHaveLength(1)
     const moved = cell.update({ effects, selection: { anchor: 6 } }).state
     expect(moved.field(tabstopField)?.groups.map((group) => group.ranges[0].from)).toEqual([6, 8, 9])
+  })
+
+  it('keeps a cell whole when a deleted dollar would let its bars divide it, and lets go when it no longer would', () => {
+    const apply = (text: string, changes: { from: number; to: number; insert: string }[]): string => {
+      let out = text
+      for (const change of [...changes].reverse()) out = out.slice(0, change.from) + change.insert + out.slice(change.to)
+      return out
+    }
+    expect(keepCellWhole('$|x|$', [])).toEqual({ changes: [], escapes: [] })
+    const split = keepCellWhole('$|x|', [])
+    expect(apply('$|x|', split.changes)).toBe('$\\|x\\|')
+    expect(split.escapes).toEqual([1, 4])
+    // The dollar typed back: the backslashes go again.
+    const joined = keepCellWhole('$\\|x\\|$', split.escapes)
+    expect(apply('$\\|x\\|$', joined.changes)).toBe('$|x|$')
+    expect(joined.escapes).toEqual([])
+    // Still needed: they stay. A backslash the user wrote is theirs.
+    expect(keepCellWhole('$\\|x\\| y', [1, 4])).toEqual({ changes: [], escapes: [1, 4] })
+    expect(keepCellWhole('a \\| b', [])).toEqual({ changes: [], escapes: [] })
+    expect(keepCellWhole('$x\\|$', [2]).changes).toEqual([{ from: 2, to: 3, insert: '' }])
   })
 })

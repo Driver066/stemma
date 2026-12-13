@@ -29,7 +29,7 @@ import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
-import { attachments } from '../editor/attachments'
+import { attachments, cellAttachments } from '../editor/attachments'
 import { isTexFile } from '../../../shared/latex'
 import { buildAfterSave, buildTex } from '../latex/builds'
 import { texDiagnostics } from '../latex/diagnostics'
@@ -189,13 +189,14 @@ export function draftNoteExtensions(language: Extension): Extension[] {
 
 // The editor in a table cell being edited in live preview: the note's
 // typing aids and look, for one line of text.
-setCellExtensions((marks) => {
+setCellExtensions((marks, main, start) => {
   const settings = getSettings()
   return [
     settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings()) : insertionStops(),
     formatKeys('markdown'),
     settings.codeCompletion ? completion('markdown') : [],
     linkCompletion,
+    cellAttachments(main, start),
     cellTheme(marks)
   ]
 })

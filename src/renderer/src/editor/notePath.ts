@@ -8,3 +8,11 @@ import { Facet } from '@codemirror/state'
 export const notePath = Facet.define<() => string, () => string>({
   combine: (values) => values[0] ?? (() => '')
 })
+
+/**
+ * The text of the whole note, where an editor shows only part of it: the
+ * editor of a table cell. Null in the note's own editor.
+ */
+export const noteText = Facet.define<() => string, (() => string) | null>({
+  combine: (values) => values[0] ?? null
+})

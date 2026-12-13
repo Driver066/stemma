@@ -9,7 +9,7 @@ import { headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFo
 import { baseName, parentDir } from '../../../shared/paths'
 import { workspaceFiles } from '../links/fileIndex'
 import { documentText } from './registry'
-import { notePath } from './notePath'
+import { notePath, noteText } from './notePath'
 
 /**
  * Completion inside `[[` and `![[`: the notes and files of the workspace,
@@ -73,7 +73,7 @@ async function headingOptions(target: string, query: string, state: EditorState)
   if (path === null || !isNote(path)) return []
   const text =
     path === from && target.trim() === ''
-      ? state.doc.toString()
+      ? (state.facet(noteText)?.() ?? state.doc.toString())
       : (documentText(path) ?? (await window.stemma.fs.read(path).then((file) => file.content, () => '')))
   const wanted = query.toLowerCase()
   return headingsOf(text)

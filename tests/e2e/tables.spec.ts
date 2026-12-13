@@ -223,3 +223,47 @@ test('opens the find bar from a cell, and edits linked snippet stops together', 
   await page.keyboard.type('a')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('$\\ket{a} \\bra{a}')
 })
+
+test('keeps a cell whole when a deleted dollar would let its bars divide it', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| $|x|$ | z |\n\nlast line\n')
+  await table().locator('tr').nth(1).locator('td').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Backspace')
+  // The bars of `$|x|` are escaped for now: still one cell, still being edited.
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $\\|x\\| | z |')
+  await expect(table().locator('tr').nth(1).locator('td')).toHaveCount(2)
+  await expect(table().locator('tr').nth(1).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  // The dollar typed back: the backslashes go again.
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $|x|$ | z |')
+  await page.keyboard.type(' ok')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $|x|$ ok | z |')
+  await expect(table().locator('tr').nth(1).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+})
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
+
+test('pastes pictures into a cell, and completes links to the note\'s own headings', async () => {
+  await openNote(`# Results\n\n${NOTE}`)
+  await table().locator('td', { hasText: '3' }).click()
+  await page.keyboard.press('End')
+  await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'one.png', { type: 'image/png' }))
+    data.items.add(new File([bytes], 'two.png', { type: 'image/png' }))
+    document.querySelector('.cm-table-cell-active .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  }, PNG)
+  // Side by side: a cell is one line.
+  await expect.poll(() => readFile('note.md'), { timeout: 8000 }).toContain('| 时间 | 3![[one.png]] ![[two.png]] |')
+  await expect(table().locator('tbody tr')).toHaveCount(2)
+
+  await page.keyboard.type(' [[#Res')
+  const list = panel().locator('.cm-tooltip-autocomplete')
+  await expect(list.getByRole('option').first()).toContainText('Results')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('![[two.png]] [[#Results]] |')
+})
