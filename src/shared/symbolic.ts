@@ -461,7 +461,7 @@ export function addDefinedFunctions(found: Map<string, FunctionDefinition>, text
   const statements = splitMath(text).statements
   if (exceptLast) statements.pop()
   for (const statement of statements) {
-    if (statement.sides.length < 2 || statement.relations[0] !== '=') continue
+    if (statement.sides.length < 2 || (statement.relations[0] !== '=' && statement.relations[0] !== ':=')) continue
     // Not a check, anywhere in the statement, nor an equation said outright, as `f(x) = x^3 \\overset{?}{=} 8`.
     const said = statement.relations.map((relation, at) => relationIntent(text, statement.relationRanges[at], relation))
     if (said.includes('check') || said[0] === 'equation') continue
@@ -471,9 +471,10 @@ export function addDefinedFunctions(found: Map<string, FunctionDefinition>, text
     const name = match[1].replace(/\s+/g, '').replace(/_([A-Za-z0-9])$/, '_{$1}')
     const body = statement.sides[1].text.trim()
     if (body === '' || match[2] === name) continue
-    // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is.
+    // `f(x) = 10` after f is defined is an equation to solve, not f defined again; `f(x) = x^3` is, and so is
+    // `f(x) := 10`, said to be a definition.
     const definition = { variable: match[2], body }
-    if (found.has(name) && !usesVariable(definition)) continue
+    if (found.has(name) && !usesVariable(definition) && said[0] !== 'define') continue
     found.set(name, definition)
   }
 }

@@ -272,3 +272,13 @@ describe('checks and marked equations name no matrix', () => {
     expect(matrixNames(texts).get('A')).toEqual(once)
   })
 })
+
+describe('a function said to be defined again', () => {
+  it('takes a constant body when the definition is said outright', async () => {
+    const { definedFunctions } = await import('../../src/shared/symbolic')
+    expect(definedFunctions(['f(x) = x^2', 'f(x) = 4']).get('f')?.body).toBe('x^2')
+    expect(definedFunctions(['f(x) = x^2', 'f(x) \\overset{\\text{def}}{=} 4']).get('f')?.body).toBe('4')
+    expect(definedFunctions(['f(x) = x^2', 'f(x) := 4']).get('f')?.body).toBe('4')
+    expect(definedFunctions(['g(x) := x + 1']).get('g')?.body).toBe('x + 1')
+  })
+})
