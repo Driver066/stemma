@@ -63,7 +63,7 @@ function PromptBox({ prompt }: { prompt: CommandPrompt }) {
             {t('dialog.cancel')}
           </button>
           <button type="submit" className="dialog-button" data-primary="true">
-            {t('langMenu.prompt.run')}
+            {prompt.action ?? t('langMenu.prompt.run')}
           </button>
         </div>
       </form>

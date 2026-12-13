@@ -22,7 +22,9 @@ import { keptBars } from './tableRows'
  * `hashtag` with the tag as `content`, and `html_format` with
  * `meta: { name, closing, style }` for formatting HTML (`<br>` has the name
  * `br`), and `center_open` and `center_close` around a centered block
- * (centered.ts), which render as `<div class="note-center">`. Footnotes and
+ * (centered.ts), which render as `<div class="note-center">`, and `eq_ref`
+ * for `\eqref{name}` or `\ref{name}` in the text, with
+ * `meta: { kind, name }` and the source as `content`. Footnotes and
  * highlights come with the tokens of markdown-it-footnote and
  * markdown-it-mark. Block ids are left out.
  */
@@ -32,6 +34,7 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   // `**第一条。**接着` is bold, as in Obsidian and the editor (cjkEmphasis.ts).
   md.use(cjkFriendly)
   md.inline.ruler.before('escape', 'math', inlineMath)
+  md.inline.ruler.before('escape', 'eq_ref', equationReference)
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.block.ruler.before('html_block', 'center_tag', centerTag, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
@@ -94,6 +97,22 @@ function calloutTitles(state: StateCore): void {
     }
     tokens.splice(index + 1, 3, paragraph('paragraph_open', 1), title, paragraph('paragraph_close', -1), ...after)
   }
+}
+
+// ------------------------------------------------- Equation references
+
+/** `\eqref{name}` or `\ref{name}` in the text, referring to a numbered formula (equations.ts). */
+function equationReference(state: StateInline, silent: boolean): boolean {
+  if (state.src.charCodeAt(state.pos) !== 0x5c) return false
+  const match = /^\\(eqref|ref)\s*\{([^{}\n]*)\}/.exec(state.src.slice(state.pos, state.posMax))
+  if (!match) return false
+  if (!silent) {
+    const token = state.push('eq_ref', '', 0)
+    token.content = match[0]
+    token.meta = { kind: match[1], name: match[2].trim() }
+  }
+  state.pos += match[0].length
+  return true
 }
 
 // --------------------------------------------- Tags, block ids and HTML

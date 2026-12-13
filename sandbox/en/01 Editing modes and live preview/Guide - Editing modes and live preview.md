@@ -16,6 +16,18 @@ The tab bar of a note has a mode button that switches the note in front to anoth
 
 The large title at the top of a note is its file name. Click it, change it and press Enter, and the file is renamed. Try it on [[Markdown practice]], then change it back. Links to it in other notes follow along (see folder 04).
 
+## Dragging blocks
+
+In both live modes, point at a paragraph, a heading or an item of a list: a handle of six dots shows to its left. Drag the handle up or down; a blue line shows where the block will go, and letting go moves it there.
+
+- Paragraphs, headings, whole lists, quotes and callouts, code blocks, formulas and tables move as one block, with blank lines kept around them.
+- An item of a list moves with the items indented under it, before or after another item. Over a sublist, where the pointer is from left to right picks the depth it goes in at.
+- Numbered lists (1. 2. 3.) are numbered again after a move.
+- Escape stops a drag; Cmd/Ctrl+Z undoes a move in one step.
+
+> [!example] Try it
+> Open [[Markdown practice]], scroll to "Dragging practice" at the end, put the three steps in order, then drag the "Extra" paragraph to the top.
+
 ## The format bar
 
 The narrow strip on the right of a note has buttons for common syntax, formulas, Greek letters, symbols and matrices.
@@ -42,4 +54,6 @@ While a note is in front, the menu bar has a Markdown menu, which also opens fro
 
 - The width of notes (a readable column, the full width, or a percentage) and the text size are under Settings > Appearance, and line numbers in notes under Settings > Editor; they change at once.
 - The status bar shows the word count, with Chinese counted by character; with text selected, it counts the selection.
+- Next to it is the cursor's line and column, with "(120 selected)" after it when text is selected, and the number of lines when it spans several. **Click the position, type `5` or `5:3` and press Return to go to line 5 (column 3).** Press Cmd/Ctrl+Option/Alt+Down twice for two more cursors below: the status bar says "3 cursors".
+- Further right, `LF` or `CRLF` is the file's line ending (a file from Windows has CRLF, kept when saving). A `.tex` file also shows the engine it is built with (see 11 LaTeX).
 - The interface language can be switched in the settings without a restart.

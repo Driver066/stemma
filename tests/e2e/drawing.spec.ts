@@ -336,3 +336,70 @@ test('switches a board between light and dark by itself, and keeps boards light 
   await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
   await expect(board).not.toHaveClass(/theme--dark/)
 })
+
+test('shows the formulas of an Obsidian drawing where the note embeds it', async () => {
+  const image = { ...rectangle('formula', 40), type: 'image', width: 200, height: 60, fileId: 'f0rm', status: 'saved', scale: [1, 1] }
+  const text = ['# Excalidraw Data', '', '## Text Elements', '## Embedded Files', 'f0rm: $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$', '', '%%', '## Drawing', '```json', drawing(image), '```', '%%', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'Formula.excalidraw.md'), text)
+  await fs.writeFile(path.join(workspace, 'hw3.md'), '![[Formula.excalidraw]]\n\nthe last line\n')
+  await treeItem('hw3.md').click()
+  const note = editor('hw3.md')
+  await note.getByText('the last line').click()
+  const picture = note.locator('.cm-embed-drawing img')
+  await expect(picture).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
+
+  // Dark strokes of the formula, where the board had an empty space.
+  const dark = (): Promise<number> =>
+    picture.evaluate(async (element: HTMLImageElement) => {
+      await element.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = element.naturalWidth
+      canvas.height = element.naturalHeight
+      const context = canvas.getContext('2d')!
+      context.drawImage(element, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      let count = 0
+      for (let at = 0; at < data.length; at += 4) if (data[at + 3] > 128 && data[at] < 80 && data[at + 1] < 80 && data[at + 2] < 80) count++
+      return count
+    })
+  await expect.poll(dark, { timeout: 15_000 }).toBeGreaterThan(200)
+})
+
+test('puts a formula on a board, and changes it', async () => {
+  await fs.writeFile(path.join(workspace, 'math.excalidraw'), drawing(rectangle('box', 40)))
+  await fs.writeFile(path.join(workspace, 'Obsidian math.excalidraw.md'), ['# Excalidraw Data', '', '## Text Elements', '%%', '## Drawing', '```json', drawing(), '```', '%%', ''].join('\n'))
+  await treeItem('math.excalidraw').click()
+  const panel = page.locator('.drawing-panel[data-path="math.excalidraw"]')
+  await expect(panel.locator('canvas.interactive')).toBeVisible({ timeout: 30_000 })
+
+  await panel.getByRole('button', { name: 'Add a formula' }).click()
+  const dialog = panel.getByRole('dialog', { name: 'Add a formula' })
+  await dialog.locator('textarea').fill('E = mc^2')
+  await expect(dialog.locator('.katex')).toBeVisible()
+  await dialog.locator('textarea').press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+  await expect(dialog).toHaveCount(0)
+  const formulaOf = async (): Promise<string | null> => {
+    const saved = JSON.parse((await read('math.excalidraw')) || '{}') as { elements?: { type: string; customData?: { latex?: string } }[]; files?: Record<string, { mimeType: string }> }
+    const element = saved.elements?.find((each) => each.type === 'image')
+    if (!element || !Object.values(saved.files ?? {}).some((file) => file.mimeType === 'image/svg+xml')) return null
+    return element.customData?.latex ?? null
+  }
+  await expect.poll(formulaOf, { timeout: 15_000 }).toBe('E = mc^2')
+
+  // The new formula is selected: the button changes it.
+  await panel.getByRole('button', { name: 'Add a formula' }).click()
+  const change = panel.getByRole('dialog', { name: 'Change the formula' })
+  await expect(change.locator('textarea')).toHaveValue('E = mc^2')
+  await change.locator('textarea').fill('E^2 = (pc)^2 + (mc^2)^2')
+  await change.getByRole('button', { name: 'Change' }).click()
+  await expect.poll(formulaOf, { timeout: 15_000 }).toBe('E^2 = (pc)^2 + (mc^2)^2')
+
+  // On an Obsidian drawing, the formula is named as the plugin names formulas.
+  await treeItem('Obsidian math.excalidraw.md').click()
+  const obsidian = page.locator('.drawing-panel[data-path="Obsidian math.excalidraw.md"]')
+  await expect(obsidian.locator('canvas.interactive')).toBeVisible({ timeout: 30_000 })
+  await obsidian.getByRole('button', { name: 'Add a formula' }).click()
+  await obsidian.getByRole('dialog', { name: 'Add a formula' }).locator('textarea').fill('\\sqrt{2}')
+  await obsidian.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect.poll(() => read('Obsidian math.excalidraw.md'), { timeout: 15_000 }).toMatch(/## Embedded Files\n[0-9a-f]+: \$\$\\sqrt\{2\}\$\$/)
+})

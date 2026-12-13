@@ -223,3 +223,12 @@ describe('a tick as math', () => {
     expect(tickTex('−1.5')).toBe('$-1.5$')
   })
 })
+
+describe('numbered equations in LaTeX', () => {
+  it('puts a labeled formula in an equation and keeps references', () => {
+    const tex = convert('See \\eqref{eq:a}.\n\n$$\na = b \\label{eq:a}\n$$\n\n$$\nc = d\n$$')
+    expect(tex).toContain('See \\eqref{eq:a}.')
+    expect(tex).toContain('\\begin{equation}\na = b \\label{eq:a}\n\\end{equation}')
+    expect(tex).toContain('\\[\nc = d\n\\]')
+  })
+})

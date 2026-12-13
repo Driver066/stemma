@@ -4,12 +4,14 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { REFERENCE, referenceText } from '../../../shared/equations'
 import { parseTable } from '../../../shared/tableFormat'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { centerPairs } from './centerBlocks'
+import { equationField } from './equationNumbers'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 import { CellHost, cellTable, pressCell, tableCells } from './tableCells'
@@ -209,7 +211,9 @@ class TableDom {
       files: workspaceFiles(),
       calloutLook,
       calloutTitle: defaultTitle,
-      translate: t
+      translate: t,
+      equationLabels: this.widget.labels,
+      equationDisplay: this.widget.display
     })
     return box
   }
@@ -257,6 +261,9 @@ class TableDom {
     }
     const before = this.widget.cells
     const alignedBefore = this.widget.aligns
+    // Equation numbers changed: every cell is typeset again, as its references may show one.
+    const renumbered =
+      widget.references !== this.widget.references || widget.display.join('\n') !== this.widget.display.join('\n')
     this.widget = widget
     const after = widget.cells
     const sameShape = before.length === after.length && before.every((cells, row) => cells.length === after[row].length)
@@ -282,7 +289,7 @@ class TableDom {
     }
     after.forEach((cells, row) =>
       cells.forEach((text, column) => {
-        if (text === before[row][column] || this.host?.isEditing(row, column)) return
+        if ((text === before[row][column] && !renumbered) || this.host?.isEditing(row, column)) return
         const element = this.cell(this.holder, row, column)
         fresh ??= this.typeset()
         const typeset = this.cell(fresh, row, column)
@@ -346,7 +353,11 @@ class TableWidget extends WidgetType {
     /** Whether its cells are being edited. */
     readonly editing: boolean,
     /** Whether formatting marks are hidden, for the cell editor. */
-    readonly marks: boolean
+    readonly marks: boolean,
+    /** What references show, by label, as the note numbers its equations. */
+    readonly labels?: ReadonlyMap<string, string>,
+    /** The table's display formulas, numbered as in the note. */
+    readonly display: readonly string[] = []
   ) {
     super()
     const table = parseTable(lines.map((line) => line.text))
@@ -354,11 +365,19 @@ class TableWidget extends WidgetType {
     this.aligns = (table?.aligns ?? []).join()
   }
 
+  /** What the table's references show, so that it is drawn again when a number changes. */
+  get references(): string {
+    const labels = this.labels ?? new Map<string, string>()
+    return [...this.source.matchAll(REFERENCE)].map((match) => referenceText(match[1], match[2], labels)).join('\n')
+  }
+
   eq(other: TableWidget): boolean {
     return (
       other.centered === this.centered &&
       other.editing === this.editing &&
       other.marks === this.marks &&
+      other.references === this.references &&
+      other.display.join('\n') === this.display.join('\n') &&
       other.source === this.source &&
       other.note === this.note &&
       other.lines[0]?.from === this.lines[0]?.from &&
@@ -501,6 +520,16 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
   const note = state.facet(notePath)()
   // The centered blocks, found when the first table needs them.
   let centers: ReturnType<typeof centerPairs> | undefined
+  // References in tables show the numbers of the whole note's equations.
+  const numbers = state.field(equationField, false)
+  const labels = numbers?.plan.labels
+  // And its display formulas the numbers they have in the note.
+  const displayIn = (from: number, to: number): string[] => {
+    if (!numbers) return []
+    const found: [number, string][] = []
+    for (const [at, index] of numbers.index) if (at >= from && at < to) found.push([at, numbers.plan.display[index]])
+    return found.sort((a, b) => a[0] - b[0]).map(([, tex]) => tex)
+  }
   syntaxTree(state).iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
@@ -531,7 +560,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
           Decoration.replace({
-            widget: new TableWidget(source, lines, note, frame, centered, cells, marks),
+            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, labels, displayIn(first.from, last.to)),
             block: true
           }).range(
             first.from,
@@ -553,7 +582,9 @@ const blocksFor = (marks: boolean): StateField<DecorationSet> =>
       return transaction.docChanged ||
         transaction.selection ||
         transaction.startState.field(cellTable, false) !== transaction.state.field(cellTable, false) ||
-        syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+        syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+        // Tables show the note's equation numbers, which a setting can change.
+        transaction.startState.field(equationField, false) !== transaction.state.field(equationField, false)
         ? buildBlocks(transaction.state, marks)
         : value
     },

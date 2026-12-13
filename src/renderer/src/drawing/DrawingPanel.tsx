@@ -1,7 +1,7 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
-import { writeDrawing } from '../../../shared/drawing'
+import { embeddedFormula, formulaEntry, writeDrawing } from '../../../shared/drawing'
 import type { DrawingDocument, DrawingScene, EmbeddedFile } from '../../../shared/drawing'
 import { pastedImageName, wikiTargetFor } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
@@ -94,10 +94,22 @@ export function DrawingPanel({ params, api }: Props) {
   const savePictures = async (target: string, kind: DrawingDocument, drawn: DrawingScene): Promise<EmbeddedFile[]> => {
     if (kind.kind !== 'obsidian' || !kind.obsidian) return []
     const known = new Set(kind.obsidian.embedded.map((file) => file.id))
-    const used = new Set(drawn.elements.filter((element) => element.type === 'image' && element.isDeleted !== true).map((element) => String(element.fileId)))
+    const pictures = drawn.elements.filter((element) => element.type === 'image' && element.isDeleted !== true)
+    const used = new Set(pictures.map((element) => String(element.fileId)))
+    // A formula is named by its LaTeX, as the plugin keeps formulas, and set again when read.
+    const formulas = new Map<string, string>()
+    for (const element of pictures) {
+      const latex = (element.customData as { latex?: unknown } | undefined)?.latex
+      if (typeof latex === 'string') formulas.set(String(element.fileId), latex)
+    }
     const added: EmbeddedFile[] = []
     for (const [id, file] of Object.entries(drawn.files)) {
       if (known.has(id) || !used.has(id)) continue
+      const latex = formulas.get(id)
+      if (latex !== undefined) {
+        added.push({ id, written: formulaEntry(latex) })
+        continue
+      }
       const extension = EXTENSIONS[file.mimeType] ?? 'png'
       const [saved] = await saveAttachments([{ name: pastedImageName(new Date(), extension), data: bytesOf(file.dataURL) }], target)
       if (!saved) throw new Error(t('drawing.cannotSavePicture'))
@@ -228,7 +240,16 @@ export function DrawingPanel({ params, api }: Props) {
           {t('drawing.cannotOpen', { file: baseName(path), error: loaded.failed })}
         </p>
       ) : (
-        <DrawingCanvas initial={loaded.scene} onChange={changed} onReady={(board, settle) => (canvas.current = { board, settle })} linksFrom={path} />
+        <DrawingCanvas
+          initial={loaded.scene}
+          onChange={changed}
+          onReady={(board, settle) => (canvas.current = { board, settle })}
+          linksFrom={path}
+          formulaOf={(fileId) => {
+            const entry = document.current?.obsidian?.embedded.find((file) => file.id === fileId)
+            return entry ? embeddedFormula(entry.written) : null
+          }}
+        />
       )}
     </div>
   )

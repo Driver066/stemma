@@ -232,6 +232,91 @@ test('saves a pen stroke still being drawn when the window closes', async () => 
   expect(/\/Subtype\s*\/Ink/.test((await fs.readFile(file)).toString('latin1'))).toBe(true)
 })
 
+/** How many pen marks the PDF file holds. */
+async function inkMarks(file: string): Promise<number> {
+  return ((await fs.readFile(file)).toString('latin1').match(/\/Subtype\s*\/Ink\b/g) ?? []).length
+}
+
+/** Whether one of `marks` is still where `box` was. */
+async function keptAt(marks: ReturnType<typeof page.locator>, box: { x: number; y: number }): Promise<boolean> {
+  const boxes = await marks.evaluateAll((all) => all.map((mark) => mark.getBoundingClientRect()))
+  return boxes.some((at) => Math.abs(at.x - box.x) < 1 && Math.abs(at.y - box.y) < 1)
+}
+
+/** A pen stroke on the first page of `viewer`, from (x, y) on the page, down and right. */
+async function penStroke(viewer: ReturnType<typeof page.locator>, x: number, y: number): Promise<void> {
+  const box = (await viewer.locator('.page[data-page-number="1"]').boundingBox())!
+  await page.mouse.move(box.x + x, box.y + y)
+  await page.mouse.down()
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + x + step * 15, box.y + y + step * 5)
+  await page.mouse.up()
+}
+
+test('draws a stroke begun on a mark that was in the PDF when it opened again', async () => {
+  const file = path.join(workspace, 'again.pdf')
+  await fs.writeFile(file, pdf(['Newton first law', 'Energy']))
+  await treeItem('again.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="again.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await penStroke(viewer, 100, 300)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect(viewer.locator('.pdf-tool[data-tool="ink"]')).toHaveAttribute('aria-pressed', 'false')
+  await page.locator('.dv-tab', { hasText: 'again.pdf' }).hover()
+  await page.locator('.dv-tab', { hasText: 'again.pdf' }).locator('.editor-tab-close').click()
+  await expect(viewer).toHaveCount(0)
+
+  // Opened again, a stroke begun where the first one is draws, and is saved.
+  await treeItem('again.pdf').click()
+  await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .inkAnnotation')).toHaveCount(1, { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(1)
+  const first = (await viewer.locator('.page[data-page-number="1"] .inkEditor').boundingBox())!
+  await penStroke(viewer, 100, 300)
+  await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(2)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(2)
+  // The mark that was there stays where it was.
+  expect(await keptAt(viewer.locator('.page[data-page-number="1"] .inkEditor'), first)).toBe(true)
+})
+
+test('draws a stroke begun on the mark just made, and moves a mark only once it is picked', async () => {
+  const file = path.join(workspace, 'over.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  await treeItem('over.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="over.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  const marks = viewer.locator('.page[data-page-number="1"] .inkEditor')
+  await penStroke(viewer, 100, 300)
+  // After the pause pdf.js selects the new mark; a stroke begun on it still draws.
+  await expect(marks).toHaveCount(1)
+  await expect(marks).toHaveClass(/selectedEditor/)
+  const first = (await marks.boundingBox())!
+  await penStroke(viewer, 110, 305)
+  await expect(marks).toHaveCount(2)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(2)
+  expect(await keptAt(marks, first)).toBe(true)
+
+  // A click on a mark picks it, and draws nothing.
+  await page.keyboard.press('Escape')
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  const mark = viewer.locator('.page[data-page-number="1"] .inkEditor:not(.selectedEditor)').last()
+  const id = await mark.getAttribute('id')
+  const one = viewer.locator(`[id="${id}"]`)
+  await one.click()
+  await expect(one).toHaveClass(/selectedEditor/)
+  await expect(marks).toHaveCount(2)
+  // Dragged once picked, it moves rather than drawing.
+  const picked = (await one.boundingBox())!
+  await page.mouse.move(picked.x + picked.width / 2, picked.y + picked.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(picked.x + picked.width / 2 + 60, picked.y + picked.height / 2 + 40, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await one.boundingBox())!.x - picked.x).toBeGreaterThan(40)
+  await expect(marks).toHaveCount(2)
+})
+
 test('shows the delete icon in the toolbar of a selected mark', async () => {
   await fs.writeFile(path.join(workspace, 'icons.pdf'), pdf(['Momentum']))
   await treeItem('icons.pdf').click()

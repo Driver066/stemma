@@ -1,8 +1,9 @@
 import { FILE_SCHEME, workspaceFileUrl } from '../../../shared/api'
-import { embeddedTarget, parseDrawing } from '../../../shared/drawing'
+import { embeddedFormula, embeddedTarget, parseDrawing } from '../../../shared/drawing'
 import type { DrawingDocument, DrawingImage, DrawingScene } from '../../../shared/drawing'
 import { resolveWikiTarget } from '../../../shared/links'
 import { workspaceFiles } from '../links/fileIndex'
+import { formulaPicture } from './formulaPicture'
 
 /**
  * Excalidraw, loaded the first time a drawing is opened or shown: it is
@@ -50,8 +51,9 @@ export function mimeTypeOf(path: string): string | null {
 
 /**
  * The pictures of an Obsidian drawing that are files of the vault, read
- * into the scene. A picture that is missing, or an entry that names LaTeX
- * or a note, is left out: the board shows its place empty.
+ * into the scene, and its formulas (`$$…$$`), set as pictures. A picture
+ * that is missing, or an entry that names a note, is left out: the board
+ * shows its place empty.
  */
 async function withEmbeddedFiles(path: string, document: DrawingDocument): Promise<DrawingScene> {
   const embedded = document.obsidian?.embedded ?? []
@@ -62,6 +64,15 @@ async function withEmbeddedFiles(path: string, document: DrawingDocument): Promi
   const loaded: Record<string, DrawingImage> = { ...document.scene.files }
   await Promise.all(
     embedded.map(async ({ id, written }) => {
+      const formula = embeddedFormula(written)
+      if (formula !== null) {
+        try {
+          loaded[id] = { id, mimeType: 'image/svg+xml', dataURL: (await formulaPicture(formula)).dataURL, created: 0 }
+        } catch {
+          // Shown as a missing picture.
+        }
+        return
+      }
       const target = embeddedTarget(written)
       const resolved = target === null ? null : resolveWikiTarget(target, path, files)
       const mimeType = resolved === null ? null : mimeTypeOf(resolved)

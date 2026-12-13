@@ -78,6 +78,7 @@ Other files, such as archives and videos, show only their name; the title opens 
 - Drag a picture from the file tree or from Finder or the file manager into a note to link it.
 - Where attachments go is set in `.obsidian/app.json`, the setting Obsidian reads; without it they go at the top of the folder, as in Obsidian.
 - Click a picture in the file tree to open it in a tab of its own.
+- Resizing: in Live Preview, point at a picture and drag the blue corner at its bottom right; the width shows beside it. When you let go, the width is written into the source the way Obsidian writes it: `![[picture.png|240]]`, `![caption|240](attachments/picture.png)`. A width (and height) already there is replaced, and a caption kept. Structures and [drawings](22-drawing.md) resize the same way. Cmd/Ctrl+Z undoes it.
 
 ## The links panel
 

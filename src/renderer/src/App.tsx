@@ -211,13 +211,15 @@ export function App() {
     if (workspace?.root) void loadCalloutKinds()
   }, [workspace?.root])
   // The user's own math commands: formulas are typeset again when they change.
-  const { mathMacros } = useSettings()
-  const typesetMacros = useRef(mathMacros)
+  // So are they when the way of numbering them changes.
+  const { mathMacros, equationNumbers } = useSettings()
+  const typesetMacros = useRef(`${equationNumbers}\n${mathMacros}`)
   useEffect(() => {
-    if (typesetMacros.current === mathMacros) return
-    typesetMacros.current = mathMacros
+    const typeset = `${equationNumbers}\n${mathMacros}`
+    if (typesetMacros.current === typeset) return
+    typesetMacros.current = typeset
     retypesetMath()
-  }, [mathMacros])
+  }, [mathMacros, equationNumbers])
   useEffect(() => {
     bindDocsOpener(workspace ? () => workspaceRef.current?.openDocs() : null)
     return () => bindDocsOpener(null)

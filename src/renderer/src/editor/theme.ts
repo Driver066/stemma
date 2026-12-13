@@ -9,6 +9,7 @@ import { mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
+import { blockDrag } from './blockDrag'
 import { plotPreview } from './plotPreview'
 import { diagramPreview } from './diagramPreview'
 import { smilesPreview } from './structurePreview'
@@ -277,7 +278,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         hideMarkers,
         wikiLinks({ hideMarks: true, images: true }),
         obsidianMarkup({ hideMarks: true, colored: true }),
-        centered(true)
+        centered(true),
+        blockDrag
       ]
     case 'live-marks':
       return [
@@ -295,7 +297,8 @@ export function markdownTheme(mode: EditingMode): Extension {
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),
         obsidianMarkup({ hideMarks: false, colored: true }),
-        centered(false)
+        centered(false),
+        blockDrag
       ]
     case 'source-highlight':
       return [

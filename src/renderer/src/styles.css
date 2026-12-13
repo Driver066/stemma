@@ -2250,6 +2250,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .link-preview-body ol { padding-left: 1.4em; }
 .link-preview-body a,
 .link-preview-body .internal-link { color: var(--accent); text-decoration: none; }
+.equation-ref-missing { color: var(--danger); }
 .link-preview-body code { font-family: var(--font-mono); font-size: 0.9em; background: var(--hover); border-radius: 3px; padding: 0.1em 0.3em; }
 .link-preview-body pre { background: var(--hover); border-radius: 6px; padding: 0.6em 0.8em; white-space: pre-wrap; }
 .link-preview-body pre code { background: none; padding: 0; }
@@ -2622,6 +2623,56 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .status-spacer {
   flex: 1;
+}
+
+/* What the status bar says about the file in front. When the window is too
+   narrow for all of it, what is on the left goes first. */
+.status-items {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status-items > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.status-selected,
+.status-nb-type,
+.status-nb-count,
+.status-kernel-state {
+  margin-left: 6px;
+}
+
+.status-nb-count {
+  font-family: var(--font-mono);
+}
+
+.status-nb-mode[data-mode='edit'] {
+  color: var(--accent);
+}
+
+.status-nb-running {
+  color: var(--icon-orange);
+}
+
+.status-kernel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-kernel .nb-kernel-dot {
+  flex: none;
+}
+
+.status-kernel-state {
+  margin-left: 0;
+  opacity: 0.8;
 }
 
 .status-save {
@@ -4908,7 +4959,8 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: 1;
 }
 
-.status-language {
+.status-language,
+.status-button {
   padding: 0 6px;
   border: none;
   border-radius: 4px;
@@ -4918,7 +4970,8 @@ button.link-preview-title:hover { color: var(--accent); }
   cursor: pointer;
 }
 
-.status-language:hover {
+.status-language:hover,
+.status-button:hover {
   background: var(--hover);
 }
 
@@ -5427,7 +5480,7 @@ button.link-preview-title:hover { color: var(--accent); }
   margin: 0;
   padding: 8px 0;
   overflow: auto;
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -5466,7 +5519,7 @@ button.link-preview-title:hover { color: var(--accent); }
   display: flex;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--chrome);
 }
 
 .docs-side {
@@ -5652,7 +5705,7 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: none;
   margin-right: 3px;
   color: var(--text-muted);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.85em;
   white-space: pre;
 }
@@ -5699,7 +5752,7 @@ button.link-preview-title:hover { color: var(--accent); }
   padding: 0 3px;
   border-radius: 3px;
   background: var(--hover);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.92em;
 }
 
@@ -6542,7 +6595,7 @@ mark.links-match {
   display: flex;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--chrome);
 }
 
 /* In place of the welcome page, while no folder is open. */
@@ -8055,6 +8108,70 @@ mark.links-match {
 
 .drawing-canvas .drawing-look:hover {
   background: var(--button-hover-bg, var(--hover));
+}
+
+/* The two buttons at the top right of a board, side by side. */
+.drawing-canvas .drawing-formula-button {
+  margin-right: 6px;
+}
+
+/* Writing a formula for the board, in a box over its top right corner. */
+.drawing-formula {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  z-index: 10;
+  width: min(440px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.drawing-formula-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.drawing-formula-tex {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--chrome);
+  color: var(--text);
+}
+
+.drawing-formula-preview {
+  min-height: 2.5em;
+  max-height: 200px;
+  overflow: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.drawing-formula-preview .katex-display {
+  margin: 0.4em 0;
+}
+
+.drawing-formula-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawing-formula-buttons .muted {
+  flex: 1;
+  font-size: 12px;
 }
 
 .draft-drawing {
