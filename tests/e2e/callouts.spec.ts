@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, launch, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -348,4 +348,35 @@ test('mutes the formulas of a plain quote with its text, but not those of a call
   expect(await color(katex.nth(0))).toBe(muted)
   expect(await color(katex.nth(1))).toBe(muted)
   expect(await color(katex.nth(2))).not.toBe(muted)
+})
+
+test('draws a selection over several lines along the text, even below a nested callout', async () => {
+  // Enough lines of a callout inside another that the first line rendered is one of them.
+  const nested = Array.from({ length: 80 }, (_, index) => `> > Line ${index} of the tip.`)
+  const note = ['> [!note] Outer', '> > [!tip] Inner', ...nested, '', 'first', 'second', 'third', '', 'end', ''].join('\n')
+  await fs.writeFile(path.join(workspace, 'callouts.md'), note)
+  await treeItem('callouts.md').click()
+  await panel().getByText('Outer').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await expect(panel().locator('.cm-content > .cm-line').first()).toHaveClass(/cm-callout-nested/)
+
+  // From the end of "third" back to the start of "first".
+  for (let count = 0; count < 3; count++) await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+Home')
+
+  const textLeft = await panel()
+    .locator('.cm-line', { hasText: /^first$/ })
+    .evaluate((line) => line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft))
+  const pieces = () =>
+    panel()
+      .locator('.cm-selectionBackground')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect()).filter((rect) => rect.width > 0).map((rect) => rect.left)
+      )
+  // The first line's piece, the second line's, and the last line's: all start where the text does.
+  await expect.poll(async () => (await pieces()).length).toBe(3)
+  for (const left of await pieces()) expect(Math.abs(left - textLeft)).toBeLessThan(1)
 })
