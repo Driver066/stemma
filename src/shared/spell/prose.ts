@@ -277,15 +277,32 @@ function besideSeam(piece: ProsePiece, from: number, to: number): boolean {
   return piece.seams.some(([a, b]) => a <= end && b >= start)
 }
 
-/** The app's words of science and code, in small letters, for words with "'s" after them. */
+/** The app's words of science and code, in small letters. */
 let stemWords: Set<string> | null = null
+
+/** Whether a word is one of the app's words of science and code, in any case. */
+function stemWord(word: string): boolean {
+  stemWords ??= new Set(STEM_WORDS.map((each) => each.toLowerCase()))
+  return stemWords.has(word.toLowerCase())
+}
 
 /** Whether a word with "'s" after it is one the check knows, as "scratchpad's". */
 function knownPossessive(word: string, options: SpellOptions): boolean {
   const base = /^(.+)['’]s$/.exec(word)?.[1]
   if (!base) return false
-  stemWords ??= new Set(STEM_WORDS.map((each) => each.toLowerCase()))
-  return stemWords.has(base.toLowerCase()) || listed(base, options.words) || listed(base, options.known)
+  return stemWord(base) || listed(base, options.words) || listed(base, options.known)
+}
+
+/**
+ * Whether what a finding marks is one word the check knows: of science or
+ * code, the user's, or a known name. Harper's other rules mark such words
+ * too, as "adjoint" to be split into "ad joint", "equalities" as a mass
+ * noun or "det" as a slip, and none of that is right for them.
+ */
+function knownWord(text: string, options: SpellOptions): boolean {
+  const word = text.trim()
+  if (!/^[\p{L}\p{M}][\p{L}\p{M}'’]*$/u.test(word)) return false
+  return stemWord(word) || listed(word, options.words) || listed(word, options.known) || knownPossessive(word, options)
 }
 
 /** Whether a user's word, or a known name, covers this one: as written, or in small letters. */
@@ -311,10 +328,11 @@ export function findingsOf(piece: ProsePiece, source: string, lints: readonly Ha
     // Never Chinese, nor anything that was blanked out: what Harper read must be what is written.
     if (hasCjk(text) || piece.text.slice(lint.start, lint.end) !== text) continue
     if (piece.standIns.some(([a, b]) => a < lint.end && b > lint.start)) continue
+    if (lint.rule !== 'SpellCheck' && lint.kind !== 'Repetition' && knownWord(text, options)) continue
     const kind = kindOf(lint)
     if (kind === 'spelling') {
       const word = text.trim()
-      if (word.length <= 2 || listed(word, options.words) || listed(word, options.known) || knownPossessive(word, options)) continue
+      if (word.length <= 2 || stemWord(word) || listed(word, options.words) || listed(word, options.known) || knownPossessive(word, options)) continue
       // The end of a word joined to math, as "gon" in "$n$-gon".
       if (piece.text[lint.start - 1] === '-' && piece.seams.some(([, end]) => end === lint.start - 1)) continue
       // A capitalized word in the middle of a sentence is most likely a name, as Sylow or Noether,

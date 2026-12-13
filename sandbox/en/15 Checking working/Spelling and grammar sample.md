@@ -12,6 +12,10 @@ This paragraph has a few mistakes on purpose. The experment shows that the accel
 
 The math $\frac{\partial f}{\partial x}$, the inline code `np.gradiant(f)`, the link [docs](https://exmaple.com/speling) and the wiki link [[Homework sample]] are not checked. Nor are words of science such as eigenspace, enthalpy and stoichiometry.
 
+## Words of science
+
+None of these is marked: the adjoint of $T$ is self-adjoint, so its eigenvalues are real. Lipschitz continuity gives a unique solution by Picard iteration. Sturm–Liouville theory, the indicial equation and a monic polynomial; linear functionals and equalities that hold pointwise. Thm 2 holds iff the matrix is in RREF, and WLOG det is nonzero. Equipotential surfaces, a monatomic gas and its macrostates; Markovnikov addition to an alkene, an enolate in the aldol reaction; kwargs and a dataframe in pandas. A slip in one of them, as adjiont, is still marked.
+
 ```python
 # Code blocks are not checked either: speling
 x = 1
