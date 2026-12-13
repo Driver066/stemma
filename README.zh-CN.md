@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/Driver066/stemma/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Driver066/stemma?label=download&color=2f7fe0"></a>
   <img alt="macOS（Apple 芯片）、Windows 和 Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey">
-  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/github/license/Driver066/stemma"></a>
+  <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/github/license/Driver066/stemma"></a>
 </p>
 
 <p align="center">
@@ -293,4 +293,8 @@ Stemma 用 Electron、React、CodeMirror 6 和 KaTeX 构建。怎么从源码运
 
 ## 许可证
 
-[MIT](LICENSE)。改编自其他项目的部分列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+Copyright © 2026 Xiaocheng Zhu.
+
+Stemma 是自由软件：你可以按自由软件基金会发布的 [GNU 通用公共许可证](LICENSE)第 3 版，或（由你选择）任何更新的版本的条款再发布和修改它（GPL-3.0-or-later）。它不附带任何担保，详见许可证全文。
+
+0.10.0 及更早的版本以 MIT 许可证发布，那些版本仍适用 MIT。改编自其他项目的部分列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

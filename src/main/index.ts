@@ -1417,6 +1417,12 @@ function buildMenu(): Menu {
     click: () => sendMenuCommand('settings')
   }
   const name = app.name
+  // The About panel names the copyright holder and the license, in the
+  // interface's language; set again whenever the menu is, since that follows it.
+  app.setAboutPanelOptions({
+    copyright: `Copyright © 2026 Xiaocheng Zhu\n${t('about.license')}`,
+    website: 'https://github.com/Driver066/stemma'
+  })
   // On macOS, Settings belongs in the application menu.
   const appMenu: MenuItemConstructorOptions = {
     label: name,
