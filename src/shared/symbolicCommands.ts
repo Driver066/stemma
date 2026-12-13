@@ -1336,9 +1336,9 @@ function isTree(value: unknown): value is Tree {
 
 /**
  * The math before the cursor up to the equation it ends by solving, as `a = b` of `a = b \\implies b =`:
- * there a symbol alone follows an equation that holds it. Else all of it.
+ * there a symbol alone follows an equation that holds it. Else all of it, whose last statement is what is worked out.
  */
-export function beforeSolved(before: string): string {
+export function beforeSolved(before: string, functions?: ReadonlyMap<string, FunctionDefinition>): string {
   const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
   const [led, last] = [statements.at(-2), statements.at(-1)]
   if (!led || !last || led.sides.length < 2 || last.sides.length !== 1) return before
@@ -1353,6 +1353,7 @@ export function beforeSolved(before: string): string {
   const alone = read(last.sides[0].text)
   const wanted = alone && alone.sides.length === 1 && alone.sides[0].kind === 'symbol' ? alone.symbols[0] : undefined
   if (wanted === undefined) return before
-  const holds = led.sides.some((side) => read(side.text)?.symbols.some((name) => name === wanted || canonicalDot(name) === canonicalDot(wanted)))
+  // With the functions the note defines put in, as v of `E = f(v)`.
+  const holds = led.sides.some((side) => read(inlineFunctions(side.text, functions))?.symbols.some((name) => name === wanted || canonicalDot(name) === canonicalDot(wanted)))
   return holds ? before.slice(0, led.sides[0].from) : before
 }

@@ -56,7 +56,9 @@ export async function workOut(path: string, notify: (message: string) => void, d
       functions = definedFunctions(texts, true)
       // A symbol with a value worked out keeps it in what others are defined as, as numbers do. What an
       // equation solved for a symbol in it says, as `a = b` of `a = b \implies b =`, defines nothing: it is solved.
-      definitions = symbolDefinitions([...earlier, beforeSolved(target.before)], true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
+      const own = beforeSolved(target.before, functions)
+      // Cut there, the math holds no open statement to leave out.
+      definitions = symbolDefinitions([...earlier, own], own === target.before, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
       moving = timeDependent([...texts, target.whole])
     }
     return null

@@ -139,7 +139,8 @@ describe('working out with SymPy what numbers cannot', () => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
     const given = givenBy(quantitiesIn([...earlier, before]))
-    const definitions = symbolDefinitions([...earlier, beforeSolved(before)], true, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
+    const own = beforeSolved(before, functions)
+    const definitions = symbolDefinitions([...earlier, own], own === before, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
@@ -404,6 +405,8 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('a = b \\implies b =', ['a = t^2'])).toBe(' t^{2}')
     // The symbol solved for is found in implicit products too.
     expect(beforeSolved('E = mv^2 \\implies v =')).toBe('')
+    expect.soft(await workOut('a = u^2, \\quad a = b \\implies b =')).toBe(' u^{2}')
+    expect.soft(await workOut('E = f(v) \\implies v =', ['E = 4 u^2', 'f(x) = x^2'])).toMatch(/2 u/)
     expect(beforeSolved('x = 3, \\quad y =')).toBe('x = 3, \\quad y =')
     // With a function the note defines in it.
     expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2', 'E = 16'])).toBe(' -4\\quad\\text{or}\\quad v = 4')
