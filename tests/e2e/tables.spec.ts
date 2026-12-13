@@ -360,3 +360,12 @@ test('numbers footnotes and previews links in the cell being edited, as in the n
   await page.keyboard.type('Really: ')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[^s]: Really: The source.')
 })
+
+test('scrolls a long table to the cell moved to', async () => {
+  const rows = Array.from({ length: 60 }, (_, i) => `| r${i} | ${i} |`).join('\n')
+  await openNote(`last line\n\n| A | B |\n| --- | --- |\n${rows}\n`)
+  await table().locator('td', { hasText: /^r0$/ }).click()
+  for (let i = 0; i < 55; i++) await page.keyboard.press('ArrowDown')
+  await expect(table().locator('td', { hasText: /^r55$/ })).toHaveClass(/cm-table-cell-active/)
+  await expect(active()).toBeInViewport()
+})

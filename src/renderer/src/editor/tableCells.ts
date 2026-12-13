@@ -298,7 +298,13 @@ export class CellHost {
         transaction.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
           changes.push({ from: fromA, to: toA, insert: inserted.toString().replace(/\n/g, ' ') })
         })
-        return { changes, selection: transaction.selection, userEvent: transaction.annotation(Transaction.userEvent) }
+        // A newline and a space are as long: the effects, as a snippet's stops, keep their places.
+        return {
+          changes,
+          selection: transaction.selection,
+          effects: transaction.effects,
+          userEvent: transaction.annotation(Transaction.userEvent)
+        }
       }),
       // Whatever the edit, the cell stays one cell (last: after the filter above).
       cellEscapes,
@@ -572,6 +578,8 @@ function syncCells(update: ViewUpdate): void {
       document.activeElement === document.body
     host.wantsFocus = false
     host.open(element, place, focus)
+    // Moved to by the keyboard, as down a long table: the cell comes into view.
+    if (focus) element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   host.place = place
   const editor = host.editor!
