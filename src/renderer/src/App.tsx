@@ -84,7 +84,7 @@ import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
-import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, watchExercises } from './exercises/store'
+import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -369,6 +369,7 @@ export function App() {
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
       openRecentList(info?.root ?? null)
+      setProgressScope(info)
       setWorkspace(info)
       setReady(true)
     })
@@ -414,6 +415,7 @@ export function App() {
       setExporting(null)
       setTemplating(null)
       setHistoryOf(undefined)
+      setProgressScope(info)
       setWorkspace(info)
     },
     []

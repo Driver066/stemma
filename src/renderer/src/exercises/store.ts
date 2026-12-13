@@ -6,7 +6,7 @@ import { diskChanges } from '../fileOps'
 import { fileListChanges, workspaceFiles } from '../links/fileIndex'
 import { documentText } from '../editor/registry'
 import { getSettings, subscribeSettings } from '../settings'
-import { changed, recordKey, recorded, resetRecorded } from './facts'
+import { changed, recordCommand, recordKey, recorded, resetRecorded } from './facts'
 
 /**
  * What the exercises check against, apart from the text of the note: the
@@ -18,6 +18,22 @@ import { changed, recordKey, recorded, resetRecorded } from './facts'
 export { factChanges, recordCommand, recordEvent, recordKey, setFrontFile } from './facts'
 
 /** Another folder, or none: what was done in the last one no longer counts. */
+let scope = ''
+
+/**
+ * Says which folder is open, so that notes at the same path in two folders
+ * keep their progress apart. Every sandbox is one folder, as it is made
+ * afresh each time it opens. Called before the folder's notes show.
+ */
+export function setProgressScope(workspace: { root: string; sandbox?: boolean } | null): void {
+  scope = workspace === null ? '' : workspace.sandbox ? 'sandbox' : workspace.root
+}
+
+/** The open folder, as progress names start with it. */
+export function progressScope(): string {
+  return scope
+}
+
 export function resetFacts(): void {
   generation++
   asked.clear()
@@ -163,6 +179,12 @@ function keyName(event: KeyboardEvent): string | null {
 
 const MODIFIERS = ['Mod', 'Ctrl', 'Alt', 'Shift']
 
+/** Shortcuts that do what a menu command does, under another name: pressing one counts as the command too. */
+const COMMAND_OF_KEY: Record<string, string> = {
+  'cell-split': 'lang:nb:split',
+  'cell-merge': 'lang:nb:merge-below'
+}
+
 /** Whether a keyboard event is a combination of the table, on this platform. */
 function matches(event: KeyboardEvent, combination: readonly Key[], mac: boolean, previous: string | null): boolean {
   const name = keyName(event)
@@ -244,6 +266,8 @@ export function watchExercises(): () => void {
       if (!countsHere(shortcut, place)) continue
       if (keysOf(shortcut, window.stemma.platform).some((combination) => matches(event, combination, mac, previous))) {
         recordKey(shortcut.id)
+        const command = COMMAND_OF_KEY[shortcut.id]
+        if (command) recordCommand(command)
       }
     }
     // A key pressed twice counts once; a third press starts again.
@@ -260,6 +284,8 @@ export function watchExercises(): () => void {
   const stops = [
     window.stemma.onMenuShortcut((id) => recordKey(id)),
     diskChanges.subscribe((paths) => {
+      // An empty path means that anything in the folder may have changed.
+      if (paths.includes('')) texts.clear()
       for (const path of paths) texts.delete(path)
       changed()
     }),

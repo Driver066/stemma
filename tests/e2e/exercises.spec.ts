@@ -68,7 +68,11 @@ test('checks each exercise as it is done, and counts them in the status bar', as
 
   // Remembered, for the next time the note is opened.
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('stemma.exercises') ?? '{}') as Record<string, { done: string[] }>)
-  expect(stored.practice?.done).toHaveLength(4)
+  // Kept by the folder and the note's path in it.
+  const key = Object.keys(stored).find((name) => name.endsWith('|practice'))
+  expect(key).toBeDefined()
+  expect(key?.startsWith('|')).toBe(false)
+  expect(stored[key ?? '']?.done).toHaveLength(4)
 })
 
 test('leads from the welcome page to settings and the learning path', async () => {

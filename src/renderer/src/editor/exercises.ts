@@ -6,7 +6,7 @@ import { exerciseDone, findExercises } from '../../../shared/exercises'
 import type { Exercise } from '../../../shared/exercises'
 import { findWikiLinks, resolveWikiTarget } from '../../../shared/links'
 import { splitExtension } from '../../../shared/paths'
-import { currentFacts, factChanges, keepProgress, noteProgress, progressChanges } from '../exercises/store'
+import { currentFacts, factChanges, keepProgress, noteProgress, progressChanges, progressScope } from '../exercises/store'
 import { t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
@@ -28,13 +28,13 @@ const recheck = StateEffect.define<null>()
 export type ExerciseState = 'done' | 'before' | 'open'
 
 /**
- * The name a note's progress is kept by: its workspace-relative path without
- * the extension, so that notes of the same name in two folders stay apart,
- * and the sandbox, made afresh each time, keeps the same names.
+ * The name a note's progress is kept by: the open folder and the note's
+ * path in it without the extension, so that notes of the same name in two
+ * places stay apart, and the sandbox, made afresh each time, keeps its names.
  */
 export function progressName(path: string): string {
   const slash = path.lastIndexOf('/') + 1
-  return path.slice(0, slash) + splitExtension(path.slice(slash)).stem
+  return `${progressScope()}|${path.slice(0, slash)}${splitExtension(path.slice(slash)).stem}`
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */
