@@ -118,6 +118,9 @@ describe('steps that work out a physics problem', () => {
   it('takes both signs of \\pm', () => {
     expect(marks(display('8 = \\frac{1}{2} v^2 \\implies v = \\pm 4'))).toEqual([])
     expect(marks(display('8 = \\frac{1}{2} v^2 \\implies v = \\pm 5'))).toEqual(['not-implied: v = \\pm 5'])
+    // The sign is that of the first term: `\\pm 1 + 2` is 3 or 1.
+    expect(marks(display('(x - 2)^2 = 1 \\implies x = \\pm 1 + 2'))).toEqual([])
+    expect(marks(display('(x - 2)^2 = 1 \\implies x = \\pm 1 + 3'))).toEqual(['not-implied: x = \\pm 1 + 3'])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.225'))).toEqual([])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.5'))).toEqual(['unequal: \\pm 1.5'])
   })
@@ -132,6 +135,10 @@ describe('steps that work out a physics problem', () => {
     ]
     expect(marks([...well, ...display('V(x_0) = 0\\,\\mathrm{J}')])).toEqual([])
     expect(marks([...well, ...display('V(x_0) = 1.00\\,\\mathrm{J}')])).toEqual(['unequal: 1.00\\,\\mathrm{J}'])
+    // Worked out at one value, the function is still what it was at the next.
+    const two = [...well.slice(0, -1), '> $x_1 = 4.00\\,\\mathrm{m}$', '']
+    expect(marks([...two, ...display('V(x_0) = 0\\,\\mathrm{J}'), '', ...display('V(x_1) = 36.0\\,\\mathrm{J}')])).toEqual([])
+    expect(marks([...two, ...display('V(x_0) = 0\\,\\mathrm{J}'), '', ...display('V(x_1) = 0\\,\\mathrm{J}')])).toEqual(['unequal: 0\\,\\mathrm{J}'])
     const energy = [...well.slice(0, -1), '> $E = 4.00\\,\\mathrm{J}$', '']
     expect(marks([...energy, ...display('K = E - V(x_0) = 4.00\\,\\mathrm{J}')])).toEqual([])
     expect(marks([...energy, ...display('K = E - V(x_0) = 3.00\\,\\mathrm{J}')])).toEqual(['unequal: 3.00\\,\\mathrm{J}'])

@@ -1233,6 +1233,8 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   if (signOf(a.left.text).sign || signOf(a.right.text).sign) return null
   let [thenLeft, thenRight] = [signOf(b.left.text), signOf(b.right.text)]
   if (thenLeft.sign && thenRight.sign) [thenLeft, thenRight] = [{ ...thenLeft, sign: null }, { ...thenRight, sign: null }]
+  /** As written, the side with the sign. */
+  const signedText = thenLeft.sign ? b.left.text : b.right.text
   if (thenLeft.sign) [thenLeft, thenRight] = [thenRight, thenLeft]
   const texts = [a.left.text, a.right.text, thenLeft.text, thenRight.text]
   if (texts.some(outOfReach)) return null
@@ -1244,8 +1246,10 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   const [al, ar, bl, br] = texts.map((text) => readSide(text, none, note))
   // Functions are not read in implications: `y(x)` would be a product.
   if (!al || !ar || !bl || !br || applied) return null
-  /** The right side of what is led to, with each sign `\pm` gives it. */
-  const rights: Expr[] = thenRight.sign ? [br, { kind: 'negate', operand: br }] : [br]
+  /** The right side of what is led to, with each sign `\pm` gives it, read as written: `\pm 1 + 2` is 3 or 1. */
+  const minus = thenRight.sign ? readSide(withMinus(signedText), none, note) : null
+  if (thenRight.sign && (!minus || applied)) return null
+  const rights: Expr[] = minus ? [br, minus] : [br]
   const symbols = [...new Set([al, ar, bl, br].flatMap((expr) => symbolsIn(expr)))]
   if (symbols.includes('i')) return null
   // `m = 2 \Rightarrow m = 3`: a case supposed, and where it leads, in words.
@@ -1354,6 +1358,11 @@ function signOf(text: string): { text: string; sign: 'pm' | 'mp' | null } {
   const found = /^(\s*)\\(pm|mp)(?![a-zA-Z])/.exec(text)
   if (!found) return { text, sign: null }
   return { text: found[1] + ' '.repeat(found[0].length - found[1].length) + text.slice(found[0].length), sign: found[2] as 'pm' | 'mp' }
+}
+
+/** `text`, which starts with `\pm` or `\mp`, with a minus sign in its place, spaced as it was. */
+function withMinus(text: string): string {
+  return text.replace(/^(\s*)\\(?:pm|mp)(?![a-zA-Z])/, (found, space: string) => space + '-' + ' '.repeat(found.length - space.length - 1))
 }
 
 /** A number written with only numbers and constants, as `0`, `1` or `\frac{\pi}{2}`; null otherwise. */
@@ -1701,8 +1710,10 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           }
         }
       }
-      // What the statement tells the rest of the section.
-      const found = factOf(statement)
+      // What the statement tells the rest of the section: not `V(x_0) = 4\\,\\mathrm{J}`, a function the section defines
+      // worked out at a value, which leaves V as it was.
+      const evaluated = !statement.continues && statement.sides.length >= 2 && definedAtValue(statement.sides[0].text, knowledge)
+      const found = evaluated ? null : factOf(statement)
       if (found) {
         const leadsTo = s > 0 && links[s - 1] !== 'none'
         if (

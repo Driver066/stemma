@@ -3,7 +3,7 @@ import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
 import type { FunctionDefinition, MatrixNames, SymbolicRequest, Tree } from '../../../shared/symbolic'
-import { givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
+import { beforeSolved, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
@@ -50,11 +50,13 @@ export async function workOut(path: string, notify: (message: string) => void, d
       const items = scoped(mathItems(state), scope)
       positive = positiveBefore(items, target.math.from, place)
       complex = complexAt(items, target.math.from, target.whole, place)
-      const texts = [...visibleBefore(items, target.math.from, place).map((item) => item.latex), target.before]
+      const earlier = visibleBefore(items, target.math.from, place).map((item) => item.latex)
+      const texts = [...earlier, target.before]
       names = matrixNames(texts, true)
       functions = definedFunctions(texts, true)
-      // A symbol with a value worked out keeps it in what others are defined as, as numbers do.
-      definitions = symbolDefinitions(texts, true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
+      // A symbol with a value worked out keeps it in what others are defined as, as numbers do. What an
+      // equation solved for a symbol in it says, as `a = b` of `a = b \implies b =`, defines nothing: it is solved.
+      definitions = symbolDefinitions([...earlier, beforeSolved(target.before)], true, functions, new Set([...givenBy(numeric.known).values.keys(), ...givenBy(numeric.known).numbersOnly]))
       moving = timeDependent([...texts, target.whole])
     }
     return null
@@ -160,3 +162,4 @@ export async function workOut(path: string, notify: (message: string) => void, d
 
 /** Why numbers could not work something out that SymPy may. */
 const SYMPY_CAN: ReadonlySet<string> = new Set(['unreadable', 'missing', 'too-many-unknowns', 'not-a-number', 'no-solution', 'cannot-work-out'])
+

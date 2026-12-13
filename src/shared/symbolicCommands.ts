@@ -1333,3 +1333,18 @@ function children(tree: Tree): Tree[] {
 function isTree(value: unknown): value is Tree {
   return typeof value === 'object' && value !== null && 'kind' in value
 }
+
+/**
+ * The math before the cursor up to the equation it ends by solving, as `a = b` of `a = b \\implies b =`:
+ * there a symbol alone follows an equation that holds it. Else all of it.
+ */
+export function beforeSolved(before: string): string {
+  const statements = splitMath(before.replace(/(?:=|\\approx)\s*$/, '')).statements
+  const [led, last] = [statements.at(-2), statements.at(-1)]
+  if (!led || !last || led.sides.length < 2 || last.sides.length !== 1) return before
+  const name = last.sides[0].text.trim()
+  if (!/^(?:[a-zA-Z]|\\[a-zA-Z]+(?:\{[^{}]*\})?)(?:_\{?[\w\\ ]+\}?)?$/.test(name)) return before
+  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  const holds = led.sides.some((side) => new RegExp(`(?<![\\\\a-zA-Z])${escaped}(?![a-zA-Z])`).test(side.text))
+  return holds ? before.slice(0, led.sides[0].from) : before
+}

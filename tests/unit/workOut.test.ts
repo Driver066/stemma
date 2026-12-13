@@ -4,7 +4,7 @@ import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
 import { definedFunctions, freeSymbols, inlineFunctions, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
-import { complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
+import { beforeSolved, complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
 
 /** A Python with SymPy, by its full path. */
 function sympyPython(): string {
@@ -139,7 +139,7 @@ describe('working out with SymPy what numbers cannot', () => {
     const names = matrixNames([...earlier, before], true)
     const functions = definedFunctions([...earlier, before], true)
     const given = givenBy(quantitiesIn([...earlier, before]))
-    const definitions = symbolDefinitions([...earlier, before], true, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
+    const definitions = symbolDefinitions([...earlier, beforeSolved(before)], true, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
     if ('error' in plan) return `error: ${plan.error}${plan.error === 'undefinedDerivative' ? ` ${plan.near}` : ''}`
@@ -401,6 +401,7 @@ describe('working out with SymPy what numbers cannot', () => {
     expect.soft(await workOut('m g h = \\frac{1}{2} m v^2 \\implies h =', ['g = 10'])).toBe(' \\frac{v^{2}}{20}')
     // What another symbol alone was defined as before is put in; what the equation itself says is not.
     expect.soft(await workOut('a = b \\implies a =', ['b = t^2'])).toBe(' t^{2}')
+    expect.soft(await workOut('a = b \\implies b =', ['a = t^2'])).toBe(' t^{2}')
     // With a function the note defines in it.
     expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2', 'E = 16'])).toBe(' -4\\quad\\text{or}\\quad v = 4')
     expect.soft(await workOut('E = f(v) \\implies v =', ['f(x) = x^2'])).toBe(' - \\sqrt{E}\\quad\\text{or}\\quad v = \\sqrt{E}')
