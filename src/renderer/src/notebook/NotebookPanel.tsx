@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { recordCommand } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
@@ -1004,7 +1005,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           title={[kernelInfo?.python, t('notebook.kernel.choose')].filter(Boolean).join('\n')}
           aria-label={t('notebook.kernel.chooseNamed', { name: kernelLabel })}
           aria-busy={lookingForKernels}
-          onClick={() => void chooseKernel()}
+          onClick={() => {
+            // Counts as the menu command, for the sandbox's exercises.
+            recordCommand('lang:nb:choose-kernel')
+            void chooseKernel()
+          }}
         >
           <span className="nb-kernel-dot" data-state={kernelState} />
           <span className="nb-kernel-name">{kernelLabel}</span>

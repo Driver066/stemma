@@ -1,6 +1,7 @@
 import { Fragment, Suspense, useEffect, useRef, useState } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { recordEvent } from '../exercises/facts'
 import { ALL_PANELS, DEFAULT_PANEL_LAYOUT, draftOf, isHidden, panelKind, sideOf } from '../../../shared/panels'
 import type { PanelId, Side, ViewPanelId } from '../../../shared/panels'
 import type { ContextMenuItem } from '../../../shared/api'
@@ -108,6 +109,11 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   /** Where a dragged tab would go: before a panel, or at the end (null). Undefined while nothing is dragged over. */
   const [drop, setDrop] = useState<PanelId | null | undefined>(undefined)
   const tabsRef = useRef<HTMLDivElement>(null)
+
+  // An exercise may ask for a panel to be shown.
+  useEffect(() => {
+    if (current && !hidden) recordEvent(`panel:${current}`)
+  }, [current, hidden])
 
   useEffect(() => {
     if (current !== null && !made.has(current)) setMade((before) => new Set([...before, current]))

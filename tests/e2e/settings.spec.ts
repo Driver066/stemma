@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test'
+import { app, page, storedSettings, useWorkspace } from './harness'
+
+/** The settings screen: its pages, and the search over all of them. */
+
+useWorkspace()
+
+async function openSettings(): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'settings')
+  })
+  await expect(page.locator('.settings-nav')).toBeVisible()
+}
+
+const search = () => page.getByRole('searchbox', { name: 'Search settings' })
+const shown = (name: string) => page.locator('.settings-results .settings-row:not([hidden])', { hasText: name })
+
+test('keeps what happens on Save together, and spelling on a page of its own', async () => {
+  await openSettings()
+  await page.getByRole('tab', { name: 'General', exact: true }).click()
+  const saving = page.locator('.settings-group', { has: page.getByRole('heading', { name: 'Saving' }) })
+  await expect(saving.getByRole('switch', { name: 'Save automatically' })).toBeVisible()
+  await expect(saving.getByRole('switch', { name: 'Space Chinese and English when pressing Save' })).toBeVisible()
+  await expect(saving.getByRole('switch', { name: 'Format code when pressing Save' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Preview links' })).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
+  await expect(page.getByRole('switch', { name: 'Check spelling' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Check spelling' })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Show the format bar' })).toBeVisible()
+})
+
+test('finds settings on every page, and they can be changed right there', async () => {
+  await openSettings()
+  await search().fill('pressing save')
+  await expect(shown('Space Chinese and English when pressing Save')).toHaveCount(1)
+  await expect(shown('Format code when pressing Save')).toHaveCount(1)
+  await expect(shown('Preview links')).toHaveCount(0)
+  // No page is chosen while searching.
+  await expect(page.locator('.settings-nav-item[aria-selected="true"]')).toHaveCount(0)
+
+  await page.getByRole('switch', { name: 'Format code when pressing Save' }).check()
+  await expect.poll(async () => (await storedSettings()).formatOnSave).toBe(true)
+
+  // Words in an explanation count too, and so does the title of the page.
+  await search().fill('ruff')
+  await expect(shown('Python formatter')).toHaveCount(1)
+  await search().fill('browser')
+  await expect(page.locator('.settings-result-page:not([hidden])')).toHaveCount(1)
+  await expect(page.getByRole('combobox', { name: 'Search engine' })).toBeVisible()
+
+  await search().fill('nothing like this')
+  await expect(page.getByText('No setting matches “nothing like this”.')).toBeVisible()
+
+  // Escape clears the search and goes back to the page.
+  await search().fill('dark')
+  await search().press('Escape')
+  await expect(search()).toHaveValue('')
+  await expect(page.locator('.settings-nav-item[aria-selected="true"]')).toHaveCount(1)
+})
+
+test('opens the page of a result', async () => {
+  await openSettings()
+  await search().fill('tectonic')
+  const latex = page.locator('.settings-result-page[data-page="latex"]')
+  await expect(latex).toBeVisible()
+  await latex.getByRole('button', { name: 'Open this page' }).click()
+  await expect(search()).toHaveValue('')
+  await expect(page.getByRole('tab', { name: 'LaTeX', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.settings-page-title')).toHaveText('LaTeX')
+})
+
+test('finds Chinese settings by pinyin', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ language: 'zh-CN' }))
+  await openSettings()
+  await page.getByRole('searchbox', { name: '搜索设置' }).fill('zdbc')
+  await expect(shown('自动保存')).toHaveCount(1)
+  await expect(page.locator('.settings-results .settings-row:not([hidden])')).toHaveCount(1)
+})

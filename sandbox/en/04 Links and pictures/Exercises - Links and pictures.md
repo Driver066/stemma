@@ -1,0 +1,94 @@
+Each exercise says "To do" beside its title, and turns into "✓ Done" once you have done what it asks. The place to answer is right below each exercise. The Exercises button at the right of the status bar shows how far this note is done; click it to go to the next one.
+
+## Writing links
+
+> [!exercise] A link by completion %%re /\[{2}Momentum\]{2}/%%
+> On the line below, type `[[`; when the list of files comes up, type "Mom", choose Momentum and press Enter.
+
+Conservation of momentum:
+
+> [!exercise] A link to a section %%re /\[{2}Newton's laws#Second law(\|[^\]]*)?\]{2}/%%
+> Write a link to the section Second law of Newton's laws: type `[[Newton's laws#` and pick "Second law" from the sections offered.
+
+F = ma:
+
+> [!exercise] Other text to show %%re /\[{2}Momentum\|[^\]]+\]{2}/%%
+> Write a link that shows other words: `[[Momentum|the definition of momentum]]`.
+
+See:
+
+> [!exercise] Links typed with a Chinese input method %%re /\[{2}Newton's laws\]{2}/%%
+> If you type Chinese, switch to a Chinese input method and type `【` twice: it becomes `[[`. Write "Newton's laws" and type `】` twice to leave the link. Without one, type `[[Newton's laws]]`.
+
+The three laws:
+
+> [!exercise] Make a note by clicking %%file A note made here.md%%
+> The link below leads to a note that does not exist yet. Click it (Cmd/Ctrl-click in source mode) and Stemma makes it.
+
+[[A note made here]]
+
+## Following links, back and forward
+
+> [!exercise] Follow a link %%opened Newton's laws.md%%
+> Click the link below: this tab shows that note instead.
+
+[[Newton's laws#Third law]]
+
+> [!exercise] Back %%key navigate-back%%
+> In Newton's laws, press Cmd+Opt+← (Ctrl+Alt+← on Windows and Linux) to come back here, with the cursor and scrolling as they were.
+
+> [!exercise] Forward %%key navigate-forward%%
+> Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward again, then come back.
+
+> [!exercise] Open in a new tab %%opened Momentum.md%%
+> Cmd/Ctrl-click the link below: Momentum opens in a new tab, and these exercises stay open.
+
+[[Momentum]]
+
+## Previews on hover
+
+> [!exercise] Preview a note %%event link-preview%%
+> Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.
+
+[[Newton's laws#Second law]]
+
+> [!exercise] A preview in a preview %%event link-preview-nested%%
+> In the preview of the last exercise, rest the mouse on the link to Momentum (still holding Cmd/Ctrl): another preview comes up over it.
+
+> [!exercise] Preview as soon as the mouse rests %%setting linkPreview = "hover"%%
+> In Settings > Editor, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
+
+## Links follow a rename
+
+> [!exercise] The link follows the new name %%no-file A note to rename.md%% %%not-re /\[{2}A note to rename\]{2}/%% %%re /\[{2}[^\]]+\]{2}/%%
+> In the file tree on the left, right-click "A note to rename", choose Rename, give it any new name and press Enter. Then see whether the link below changed with it.
+
+[[A note to rename]]
+
+## Pictures
+
+> [!exercise] Embed a picture %%re /!\[{2}projectile\.png(\|\d+)?\]{2}/%%
+> Below, write `![[projectile.png]]` (typing `![[` completes file names): the picture shows in the text.
+
+Write here:
+
+> [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|\d+\]{2}|!\x5b[^\]]*\|\d+\]\([^)]*projectile\.png\)/%%
+> Embed it again, 200 pixels wide this time: `![[projectile.png|200]]`.
+
+Write here:
+
+> [!exercise] Paste a screenshot %%re /!\[{2}(?!projectile)[^\]]+\.(png|jpe?g|gif|webp)(\|\d+)?\]{2}|!\x5b[^\]]*\]\((?![^)]*projectile)[^)]+\.(png|jpe?g|gif|webp)\)/%%
+> Take a screenshot (Cmd+Ctrl+Shift+4 on macOS, Win+Shift+S on Windows), put the cursor below and press Cmd/Ctrl+V: the picture is saved in the attachments folder and linked.
+
+Paste here:
+
+> [!exercise] Open a picture on its own %%opened projectile.png%%
+> In the file tree, open the attachments folder and click `projectile.png`: it opens in a tab of its own.
+
+## The links panel
+
+> [!exercise] Open the links panel %%event panel:links%%
+> Use View > Links (or the links icon at the top of the left bar) to show the links panel.
+
+> [!exercise] Go there from a backlink %%opened Momentum.md%% %%opened Newton's laws.md%%
+> Open [[Newton's laws]], and under Backlinks in the links panel click the place in Momentum: it opens with that link selected.

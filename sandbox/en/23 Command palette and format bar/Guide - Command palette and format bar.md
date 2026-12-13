@@ -18,6 +18,15 @@ With the interface in Chinese, Chinese names also match the first letters of the
 
 Among equally good matches, commands come before settings pages, and those before manual sections.
 
+## Searching the settings
+
+The command palette finds the pages of the settings; to find one setting, use the Search settings box at the top left of the settings, which searches every section at once.
+
+1. Press Cmd/Ctrl+, to open the settings and type `save` in Search settings: the whole Saving group of General shows (Save automatically, spaces and formatting when pressing Save, file history), and Build again on save from LaTeX too. The words found are marked in yellow.
+2. Turn on Format code when pressing Save right there in the results, without opening a section. (Turn it off again afterwards: the settings are not part of the sandbox.)
+3. Type `dark pdf` (with a space): every word has to match, and Invert PDFs in the dark look is left.
+4. Press Open this page beside Appearance to go to the whole page, or press Escape to clear the search and go back to the page you were on.
+
 ## Customizing the format bar
 
 Which buttons the format bar beside notes and `.tex` files has, and in which order, is up to you.

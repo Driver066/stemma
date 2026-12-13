@@ -48,7 +48,7 @@ Edit > Insert Template… puts a template in at the cursor, with `{{title}}`, `{
 > 1. Make a new note (Cmd/Ctrl+N), then choose Edit > Insert Template… and pick "Homework template".
 > 2. A homework and a lecture template come with the app, and are in the list too.
 
-The templates folder is set by the Templates folder setting under Settings > Editor. Left empty, it follows the vault's Templates plugin (`.obsidian/templates.json`), which in this sandbox points to `13 Organizing notes/Templates`.
+The templates folder is set by the Templates folder setting under Settings > General > Files and links. Left empty, it follows the vault's Templates plugin (`.obsidian/templates.json`), which in this sandbox points to `13 Organizing notes/Templates`.
 
 ## Saving
 

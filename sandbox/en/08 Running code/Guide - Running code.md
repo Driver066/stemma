@@ -31,7 +31,7 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 > print(area( 2 ))
 > ```
 >
-> 4. To format each time you press Cmd/Ctrl+S, turn on Format code when pressing Save in Settings > Run.
+> 4. To format each time you press Cmd/Ctrl+S, turn on Format code when pressing Save in Settings > General > Saving.
 
 ## Terminals
 

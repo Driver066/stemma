@@ -1,0 +1,134 @@
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done" and its box turns green. The place to answer is right below each exercise: make your changes there. If you get stuck, open the Hint. The Exercises button at the right of the status bar shows how far this note is done; click it to go to the next exercise not done yet.
+
+> [!info] The checks hide in the title line
+> At the end of each exercise's title line, `%%…%%` comments say what is checked. They are hidden until the cursor is on that line. You may peek, but try first.
+
+## Four editing modes
+
+> [!exercise] Live preview with marks %%event mode:live-marks%%
+> Click the mode button at the top right of the tab bar and choose Live Preview with Markers: marks such as `**` stay in sight.
+
+> [!exercise] Source with highlighting %%event mode:source-highlight%%
+> Now switch to Source with Highlighting: the text as written, in a fixed-width font, with syntax colors.
+
+> [!exercise] Plain source %%event mode:source%%
+> Now switch to Plain Source: the text as written, without any styling.
+
+> [!exercise] Back to live preview from the Markdown menu %%did lang:mode:live%%
+> Use Markdown > Editing Mode > Live Preview in the menu bar (or click Markdown at the right of the status bar) to switch back.
+
+## Text formatting
+
+> [!exercise] Bold %%has **Newton**%%
+> Select "Newton" in the line below and press Cmd/Ctrl+B.
+> > [!tip]- Hint
+> > You can also type two asterisks on each side: `**Newton**`.
+
+Newton stated three laws of motion.
+
+> [!exercise] Italic %%re /(?<!\*)\*inertia\*(?!\*)|_inertia_/%%
+> Make "inertia" below italic: select it and press Cmd/Ctrl+I.
+
+The tendency of a body to keep its motion is called inertia.
+
+> [!exercise] Strikethrough %%has ~~geocentric~~%% %%did lang:insert:md.strike%%
+> Select "geocentric" and use Markdown > Text Style > Strikethrough.
+
+Copernicus overturned the geocentric model.
+
+> [!exercise] Inline code %%has `print()`%%
+> Put backticks around print() to make it inline code. The `<>` button of the format bar does the same.
+
+In Python, print() writes output.
+
+> [!exercise] Highlight %%has ==units==%%
+> Select "units" and click the highlighter button of the format bar (or type two equals signs on each side).
+
+Never forget the units of a quantity.
+
+## Headings and paragraphs
+
+> [!exercise] Level 3 heading %%re /^### Kinematics$/m%%
+> Put the cursor on the line "Kinematics" below and press Cmd+Opt+3 (Ctrl+Alt+3 on Windows and Linux): it becomes a level 3 heading.
+
+Kinematics
+
+> [!exercise] Back to body text %%re /^Dynamics$/m%%
+> The line below is a level 4 heading. Use Markdown > Heading > Body Text to make it an ordinary paragraph again.
+
+#### Dynamics
+
+## Lists
+
+> [!exercise] Bulleted list %%re /^- displacement\n- velocity\n- acceleration$/m%%
+> Make the three lines below a bulleted list: select them and click the list button of the format bar (or type `- ` before each).
+
+displacement
+velocity
+acceleration
+
+> [!exercise] Numbered list goes on by itself %%re /^3\. acceleration$/m%%
+> Press Enter at the end of "2. velocity" and write "acceleration": the number 3 comes by itself.
+
+1. displacement
+2. velocity
+
+> [!exercise] Tick a task %%has - [x] Read this note%%
+> Click the box below to tick it.
+
+- [ ] Read this note
+
+> [!exercise] Indent an item %%re /^- fruit\n\s+- apple$/m%%
+> Put the cursor on the line "apple" and press Tab: it moves in under "fruit".
+
+- fruit
+- apple
+
+## Quotes, dividers, links, code blocks
+
+> [!exercise] A quote goes on by itself %%re /^> first line\n> second line$/m%%
+> Press Enter at the end of "> first line": the next line starts with `>` by itself. Write "second line".
+
+> first line
+
+> [!exercise] Divider %%re /^---$/m%%
+> On the empty line below, type three hyphens `---` to make a divider (or use Markdown > Code, Tables, Dividers and Drawings > Divider).
+
+
+
+> [!exercise] Web link %%re /\[Stemma repository\]\(https:\/\/github\.com\/[^)]+\)/%%
+> Write the text below as a Markdown link: `[Stemma repository](https://github.com/Driver066/stemma)`.
+
+Stemma repository
+
+> [!exercise] Python code block %%re /^```python\n[\s\S]*print[\s\S]*\n```$/m%%
+> Use Markdown > Code, Tables, Dividers and Drawings > Python Code Block to insert a code block, and write `print("hi")` in it.
+
+## Properties and the title
+
+> [!exercise] Add properties %%note-re /^tags: \x5b[^\]]*practice[^\]]*\]$/m%%
+> This note has no properties at the top. Before its first line, add:
+> ```
+> ---
+> tags: [practice]
+> ---
+> ```
+> Live preview shows them as a small table.
+
+> [!exercise] Rename a file by its title %%file Renamed.md%% %%no-file Rename me.md%%
+> Open [[Rename me]], click the big title at the top, change it to "Renamed" and press Enter: the file is renamed, and the link here follows.
+
+## Spaces between Chinese and English
+
+> [!exercise] Add the spaces at once %%has 我用 Python 算了 3 次%% %%did cjk-spacing%%
+> Use Edit > Add Spaces Between Chinese and English to put spaces between the Chinese and the English and digits of the line below.
+
+我用Python算了3次，比C++版本快。
+
+## Settings
+
+> [!exercise] Line numbers in notes %%setting noteLineNumbers = true%%
+> Open the settings (Cmd/Ctrl+,) and turn on Show line numbers in notes on the Editor page. You can turn it off again afterwards: the exercise is remembered.
+
+> [!exercise] Another width of the text %%setting noteWidth = 100%%
+> In Settings > Appearance, set the note width to Full width. Set it back when you have seen it.

@@ -1,7 +1,7 @@
-import { forEachDiagnostic, linter } from '@codemirror/lint'
+import { forEachDiagnostic, linter, setDiagnosticsEffect } from '@codemirror/lint'
 import type { Action, Diagnostic } from '@codemirror/lint'
 import { StateEffect } from '@codemirror/state'
-import type { EditorState, Extension } from '@codemirror/state'
+import type { EditorState, Extension, Transaction } from '@codemirror/state'
 import { ViewPlugin } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import type { SpellFinding } from '../../../shared/spell/prose'
@@ -130,6 +130,28 @@ const followSettings = ViewPlugin.fromClass(
   }
 )
 
+/** The marks that cover from–to, written out so two states can be compared. */
+function marksOver(state: EditorState, from: number, to: number): string {
+  const found: string[] = []
+  forEachDiagnostic(state, (diagnostic, start, end) => {
+    if (start <= to && end >= from) found.push(`${start}:${end}:${diagnostic.severity}:${diagnostic.message}`)
+  })
+  return found.sort().join('\n')
+}
+
+/**
+ * Keeps a mark's tooltip open when new marks arrive but the ones under it
+ * are the same. Every linter's results are set together, and this check's
+ * come in a moment after the others' (Harper runs in a worker), so without
+ * this the tooltip of a step check, unit or chemistry mark closed by itself
+ * soon after it opened, with the pointer still on the mark.
+ */
+function keepTooltip(transaction: Transaction, from: number, to: number): boolean | null {
+  if (transaction.docChanged) return null
+  if (!transaction.effects.some((effect) => effect.is(setDiagnosticsEffect))) return null
+  return marksOver(transaction.startState, from, to) === marksOver(transaction.state, from, to) ? false : null
+}
+
 /** The check in the editor of a note, a notebook's text cell, or code. */
 export function spellCheck(target: SpellTarget): Extension {
   return [
@@ -142,6 +164,7 @@ export function spellCheck(target: SpellTarget): Extension {
       },
       {
         delay: 700,
+        hideOn: keepTooltip,
         needsRefresh: (update) => update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(refreshSpelling)))
       }
     )

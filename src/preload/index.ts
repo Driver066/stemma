@@ -33,7 +33,7 @@ const api: StemmaApi = {
   workspace: {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
     pick: () => ipcRenderer.invoke(IPC.workspacePick),
-    openSandbox: () => ipcRenderer.invoke(IPC.workspaceSandbox),
+    openSandbox: (start?: 'guide' | 'learning-path') => ipcRenderer.invoke(IPC.workspaceSandbox, start),
     leaveSandbox: () => ipcRenderer.invoke(IPC.workspaceLeaveSandbox),
     recent: () => ipcRenderer.invoke(IPC.workspaceRecent),
     openRecent: (path, newWindow) => ipcRenderer.invoke(IPC.workspaceOpenRecent, path, newWindow === true),
@@ -186,6 +186,11 @@ const api: StemmaApi = {
       listener(command)
     ipcRenderer.on(IPC.menuCommand, handler)
     return () => ipcRenderer.removeListener(IPC.menuCommand, handler)
+  },
+  onMenuShortcut(listener) {
+    const handler = (_event: Electron.IpcRendererEvent, id: string): void => listener(id)
+    ipcRenderer.on(IPC.menuShortcut, handler)
+    return () => ipcRenderer.removeListener(IPC.menuShortcut, handler)
   },
   menu: {
     setContext: (context) => ipcRenderer.send(IPC.menuContext, context),
