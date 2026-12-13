@@ -2,53 +2,13 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { pdf } from './pdfs'
 
 useWorkspace()
 
 /** A red picture, 40 by 20 pixels. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
 
-/** A link on a page of a test PDF: to another page, counted from 0, or to a web address. */
-type PdfLink = { rect: [number, number, number, number]; page: number } | { rect: [number, number, number, number]; uri: string }
-
-/** A PDF with one line of text on each page, in a standard font that is not embedded. */
-function pdf(pages: string[], links: PdfLink[][] = []): Buffer {
-  const objects: string[] = []
-  const add = (body: string): number => objects.push(body)
-  add('<< /Type /Catalog /Pages 2 0 R >>')
-  add('') // the page list, filled in below
-  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
-  const kids: number[] = []
-  // Pages come after their contents, so each page's number is known ahead.
-  const pageNumbers = pages.map((_, index) => 4 + index * 2 + 1)
-  pages.forEach((text, index) => {
-    const stream = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET`
-    const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
-    const annots = (links[index] ?? [])
-      .map((link) => {
-        const target = 'uri' in link ? `/A << /S /URI /URI (${link.uri}) >>` : `/Dest [${pageNumbers[link.page]} 0 R /XYZ 0 792 null]`
-        return `<< /Type /Annot /Subtype /Link /Rect [${link.rect.join(' ')}] /Border [0 0 1] ${target} >>`
-      })
-      .join(' ')
-    kids.push(
-      add(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots ? ` /Annots [${annots}]` : ''} >>`
-      )
-    )
-  })
-  objects[1] = `<< /Type /Pages /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] /Count ${kids.length} >>`
-  let out = '%PDF-1.4\n'
-  const offsets: number[] = []
-  objects.forEach((body, index) => {
-    offsets.push(out.length)
-    out += `${index + 1} 0 obj\n${body}\nendobj\n`
-  })
-  const xref = out.length
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
-  for (const offset of offsets) out += `${String(offset).padStart(10, '0')} 00000 n \n`
-  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
-  return Buffer.from(out, 'latin1')
-}
 
 test('opens a picture in a tab of its own', async () => {
   await fs.writeFile(path.join(workspace, 'graph.png'), Buffer.from(PNG, 'base64'))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headingParts, outlineOf, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
+import { currentItem, headingParts, notebookOutline, outlineOf, pdfOutline, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
 import { sectionRange } from '../../src/shared/notePreview'
 import { countWords, countedText } from '../../src/shared/wordCount'
 
@@ -87,5 +87,59 @@ describe('counting words', () => {
     expect(countWords("Newton's second law: F = ma, 2 times.")).toEqual({ words: 7, characters: 30 })
     expect(countWords('牛顿第二定律 F=ma')).toEqual({ words: 8, characters: 10 })
     expect(countedText('---\na: b\n---\nhello %%hidden%% world')).toBe('hello  world')
+  })
+})
+
+describe('the outline of a notebook or a PDF', () => {
+  it("lists a notebook's headings and its code cells under them", () => {
+    const cells = [
+      { cell_type: 'code', source: '\n\nimport numpy as np\nx = 1', execution_count: 3 },
+      { cell_type: 'markdown', source: '# Setup **one**\n\ntext\n\n## Data\n```\n# not a heading\n```' },
+      { cell_type: 'code', source: '', execution_count: null },
+      { cell_type: 'raw', source: '# raw' },
+      { cell_type: 'markdown', source: 'no heading' },
+      { cell_type: 'code', source: 'x'.repeat(100) }
+    ]
+    const items = notebookOutline(cells)
+    expect(items.map(({ kind, level, text, cell, line }) => ({ kind, level, text, cell, line }))).toEqual([
+      { kind: 'code', level: 1, text: 'import numpy as np', cell: 0, line: 3 },
+      { kind: 'heading', level: 1, text: 'Setup one', cell: 1, line: 1 },
+      { kind: 'heading', level: 2, text: 'Data', cell: 1, line: 5 },
+      { kind: 'code', level: 3, text: '', cell: 2, line: 1 },
+      { kind: 'code', level: 3, text: 'x'.repeat(79) + '…', cell: 5, line: 1 }
+    ])
+    expect(items[0].count).toBe(3)
+    expect(items[1].markup).toBe('Setup **one**')
+    // The selected cell marks the last entry at or before it.
+    expect(currentItem(items, { cell: 1 })).toBe(1)
+    expect(currentItem(items, { cell: 2 })).toBe(3)
+    expect(currentItem(items, { cell: 4 })).toBe(3)
+    expect(currentItem([], { cell: 0 })).toBe(-1)
+  })
+
+  it("lists a PDF's bookmarks by depth, and marks the one of the page shown", () => {
+    const items = pdfOutline([
+      { title: 'Contents', page: 1, items: [] },
+      {
+        title: '1.\n  Momentum',
+        page: 2,
+        bold: true,
+        count: -1,
+        items: [{ title: 'Conservation', page: 3, items: [] }]
+      },
+      { title: 'Web', page: null, items: [] },
+      { title: '2. Energy', page: 3, count: 2, items: [] }
+    ])
+    expect(items).toEqual([
+      { kind: 'bookmark', level: 1, text: 'Contents', page: 1, closed: false, bold: undefined, italic: undefined },
+      { kind: 'bookmark', level: 1, text: '1. Momentum', page: 2, closed: true, bold: true, italic: undefined },
+      { kind: 'bookmark', level: 2, text: 'Conservation', page: 3, closed: false, bold: undefined, italic: undefined },
+      { kind: 'bookmark', level: 1, text: 'Web', page: null, closed: false, bold: undefined, italic: undefined },
+      { kind: 'bookmark', level: 1, text: '2. Energy', page: 3, closed: false, bold: undefined, italic: undefined }
+    ])
+    expect(currentItem(items, { page: 1 })).toBe(0)
+    expect(currentItem(items, { page: 2 })).toBe(1)
+    // Of two bookmarks of the same page, the later one.
+    expect(currentItem(items, { page: 5 })).toBe(4)
   })
 })

@@ -5112,6 +5112,29 @@ button.link-preview-title:hover { color: var(--accent); }
   font-weight: 600;
 }
 
+.outline-item[data-kind='code'] {
+  font-weight: normal;
+}
+
+.outline-count {
+  flex: none;
+  margin-right: 3px;
+  color: var(--text-muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  white-space: pre;
+}
+
+.outline-page {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+}
+
 .outline-toggle {
   flex: none;
   display: inline-flex;
