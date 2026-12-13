@@ -28,6 +28,8 @@ export async function launch(locale = 'en'): Promise<void> {
       ...process.env,
       STEMMA_WORKSPACE: workspace,
       STEMMA_USER_DATA: path.join(base, 'user-data'),
+      // Most tests expect edits to be saved by themselves; those of saving by hand turn it off.
+      STEMMA_DEFAULT_SETTINGS: JSON.stringify({ autoSave: true }),
       // The tests check interface text, so they must not follow the system language.
       STEMMA_LOCALE: locale
     }

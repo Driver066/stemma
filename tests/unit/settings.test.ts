@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyChange, createSettingsWriter, loadSettings, renameWithRetry } from '../../src/main/settings'
+import { applyChange, createSettingsWriter, defaultSettings, loadSettings, renameWithRetry } from '../../src/main/settings'
 import { DEFAULT_C_FLAGS, DEFAULT_SETTINGS, FONT_SIZE, NOTE_WIDTH, normalizeSettings, noteWidthCss } from '../../src/shared/settings'
 import { DEFAULT_PDF_EXPORT } from '../../src/shared/pdfExport'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
@@ -63,7 +63,9 @@ describe('normalizeSettings', () => {
       calloutTypes: [{ id: 'proof-sketch', color: '#3366cc', icon: 'pencil' }],
       calloutManager: false,
       templatesFolder: 'Course/Templates',
+      autoSave: true,
       fileHistory: false,
+      historyKinds: ['markdown', 'code', 'notebook'],
       tabWidth: 'full',
       pdfInvertDark: true,
       drawingLightInDark: true,
@@ -193,6 +195,17 @@ describe('settings file', () => {
     await fs.mkdir(path.dirname(file), { recursive: true })
     await fs.writeFile(file, '{ not json')
     expect(await loadSettings(file)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('starts from the defaults that STEMMA_DEFAULT_SETTINGS gives, as the end-to-end tests do', async () => {
+    const base = defaultSettings({ STEMMA_DEFAULT_SETTINGS: '{"autoSave":true}' })
+    expect(base).toEqual({ ...DEFAULT_SETTINGS, autoSave: true })
+    expect(defaultSettings({ STEMMA_DEFAULT_SETTINGS: 'not json' })).toEqual(DEFAULT_SETTINGS)
+    expect(await loadSettings(file, base)).toEqual(base)
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    // A setting stored wins; those not stored come from the defaults given.
+    await fs.writeFile(file, JSON.stringify({ fontSize: 14 }))
+    expect(await loadSettings(file, base)).toEqual({ ...base, fontSize: 14 })
   })
 
   it('reads back what was stored', async () => {

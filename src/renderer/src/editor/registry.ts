@@ -313,6 +313,12 @@ export function editDocument(
   return true
 }
 
+/** Whether the document at `path` is open in an editor of text, whose changes Undo takes back, rather than a notebook. */
+export function isTextEditor(path: string): boolean {
+  if (scratchEditors.has(path)) return true
+  return find(path)?.state !== undefined
+}
+
 /** The text of the document at `path` as it is in its editor, or null if it is not open. */
 export function documentText(path: string): string | null {
   return scratchEditors.get(path)?.text() ?? find(path)?.text() ?? null
@@ -405,6 +411,33 @@ export async function pauseDocumentsUnder(path: string): Promise<() => void> {
   return () => {
     for (const document of targets) document.saver.resume()
   }
+}
+
+/** The paths of the open documents with changes that are not on disk. */
+export function unsavedDocuments(): string[] {
+  return [...documents.keys()].filter((document) => !document.follower && !document.closing && document.saver.isDirty).map((document) => document.path)
+}
+
+/** Gives up the unsaved changes of the document at `path`, whose tab is closing without saving. */
+export function discardDocument(path: string): void {
+  owner(path)?.saver.discard()
+}
+
+/** Has every open document save its edits by itself, or stop doing so, after the setting changed. */
+export function autoSaveChanged(): void {
+  for (const document of documents.keys()) {
+    if (!document.follower) document.saver.autoSaveChanged()
+  }
+}
+
+/**
+ * Whether the document at `path` stays open in a tab once the tabs
+ * `closing` close: another view of it then keeps its edits.
+ */
+export function openElsewhere(path: string, closing: ReadonlySet<string>): boolean {
+  return [...documents.keys()].some(
+    (document) => document.path === path && !document.closing && document.panelId !== undefined && !closing.has(document.panelId)
+  )
 }
 
 /** Gives up unsaved changes of the documents at or inside `path`. */

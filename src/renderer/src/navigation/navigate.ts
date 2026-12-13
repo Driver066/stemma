@@ -1,5 +1,6 @@
 import type { EditorView } from '@codemirror/view'
-import { documentAt, documentInPanel, saveFile } from '../editor/registry'
+import { documentAt, documentInPanel, hasUnsavedChanges, saveFile } from '../editor/registry'
+import { autoSaveOn } from '../editor/unsaved'
 import type { RevealTarget } from '../editor/registry'
 import { createChannel } from '../events'
 import { fileOpens, tabsHandle } from '../fileOps'
@@ -56,9 +57,12 @@ export function navigationOrigin(): Origin | null {
  * nothing left to save, once what it has is saved. A note with a save
  * conflict or a failed save keeps its tab, so that its edits and the
  * buttons to deal with them stay; so does a PDF whose marks could not be
- * saved.
+ * saved. When edits are not saved by themselves, a file with unsaved
+ * edits keeps its tab too, rather than being saved without being asked:
+ * the other file opens in a tab of its own.
  */
-function canLeave(path: string): Promise<boolean> {
+async function canLeave(path: string): Promise<boolean> {
+  if (!autoSaveOn() && hasUnsavedChanges(path)) return false
   return saveFile(path)
 }
 

@@ -90,7 +90,16 @@ Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words 
 
 ## Saving
 
-Notes save themselves as you write; the left of the status bar says Saved or Saving…. When a file is changed somewhere else, Stemma reads it again, and if you changed it too it says Changed on disk. Earlier versions can be brought back from [File history](16-organizing.md#file-history).
+Files are not saved by themselves unless you ask for it: a file with unsaved changes shows a dot in place of its tab's ×, and the left of the status bar says Unsaved changes. Cmd/Ctrl+S saves the file in front; File > Save All saves every open file.
+
+- Closing a tab with unsaved changes asks whether to save them: Save, Don’t Save or Cancel. If the file is still open in another view, it does not ask, and the changes stay in that view.
+- Closing the window, quitting Stemma and opening another folder ask the same, once, for every unsaved file.
+- A link that would open another file in the tab in front opens it in a new tab when the file in front is not saved, rather than saving it for you.
+- Running code, building LaTeX and exporting a PDF save the files they use first.
+- To save as you write, turn on Save automatically under Settings > General > Saving: edits are saved a moment after you stop typing, and the status bar says Saved or Saving…; closing a tab or window saves without asking. Changes not saved yet are saved as soon as you turn it on.
+- Drawings, structures and marks on PDFs are saved as they change, whatever the setting; edits in a link preview are saved when the preview closes.
+
+When a file is changed somewhere else, Stemma reads it again, and if you changed it too it says Changed on disk. Earlier versions can be brought back from [File history](16-organizing.md#file-history).
 
 ## Word count
 

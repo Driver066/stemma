@@ -27,6 +27,7 @@ import { CellEditor } from './CellEditor'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
+import { getSettings } from '../settings'
 
 /** Edits are saved this long after the last change, as in other files. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -193,6 +194,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           write: (content, expectedMtimeMs) => window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
+          autoSave: () => getSettings().autoSave,
           onStateChange: (state, message) => {
             setSaveState(state)
             setSaveError(message ?? null)

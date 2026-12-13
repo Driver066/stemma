@@ -7442,3 +7442,17 @@ mark.links-match {
   font-size: 12px;
   cursor: default;
 }
+
+/* A row of checkboxes in the settings, such as the kinds of file File History keeps. */
+.settings-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.settings-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

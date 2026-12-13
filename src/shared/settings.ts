@@ -20,6 +20,8 @@ import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
 import type { PanelLayout } from './panels'
 import type { ValueScope } from './check/scope'
+import { DEFAULT_HISTORY_KINDS, normalizeHistoryKinds } from './historyKinds'
+import type { HistoryKind } from './historyKinds'
 
 /**
  * How a Markdown note is shown while editing.
@@ -208,8 +210,15 @@ export interface Settings {
    * vault's Templates plugin, or `Templates` if it has none.
    */
   templatesFolder: string
+  /**
+   * Whether edits are saved by themselves a moment after typing stops. Off,
+   * they are saved with Save, and closing a tab or window asks first.
+   */
+  autoSave: boolean
   /** Whether a snapshot of each file is kept as it is saved, to find lost text again. */
   fileHistory: boolean
+  /** The kinds of file that File History keeps snapshots of. */
+  historyKinds: HistoryKind[]
   /** How wide the tabs above the editor are when many are open. */
   tabWidth: TabWidth
   /** Whether PDFs open with their pages inverted, white turned dark, while the app is in its dark look. */
@@ -274,7 +283,9 @@ export const DEFAULT_SETTINGS: Settings = {
   calloutTypes: [],
   calloutManager: true,
   templatesFolder: '',
+  autoSave: false,
   fileHistory: true,
+  historyKinds: [...DEFAULT_HISTORY_KINDS],
   tabWidth: 'shrink',
   pdfInvertDark: false,
   drawingLightInDark: false,
@@ -383,7 +394,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     calloutTypes: input.calloutTypes === undefined ? base.calloutTypes : normalizeCustomCallouts(input.calloutTypes),
     calloutManager: flag(input.calloutManager, base.calloutManager),
     templatesFolder: text(input.templatesFolder, base.templatesFolder).trim().replace(/^\/+|\/+$/g, ''),
+    autoSave: flag(input.autoSave, base.autoSave),
     fileHistory: flag(input.fileHistory, base.fileHistory),
+    historyKinds: normalizeHistoryKinds(input.historyKinds, base.historyKinds),
     tabWidth: oneOf(TAB_WIDTH_CHOICES, input.tabWidth, base.tabWidth),
     pdfInvertDark: flag(input.pdfInvertDark, base.pdfInvertDark),
     drawingLightInDark: flag(input.drawingLightInDark, base.drawingLightInDark),

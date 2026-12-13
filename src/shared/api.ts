@@ -120,6 +120,7 @@ export interface TextSearchResult {
 
 export type MenuCommand =
   | 'save'
+  | 'save-all'
   | 'open-folder'
   | 'open-sandbox'
   | 'toggle-sidebar'
@@ -219,6 +220,9 @@ export type ContextMenuRole = 'cut' | 'copy' | 'paste' | 'selectAll'
  * with a `role` is carried out by the system and returns nothing. An
  * `accelerator` is only shown: the keys already belong to someone else.
  */
+/** What to do with unsaved changes of files about to close. */
+export type UnsavedChoice = 'save' | 'discard' | 'cancel'
+
 export type ContextMenuItem =
   | { id: string; label: string; enabled?: boolean; checked?: boolean; radio?: boolean; accelerator?: string }
   | { role: ContextMenuRole; label: string; enabled?: boolean; accelerator?: string }
@@ -314,6 +318,8 @@ export interface StemmaApi {
   onFilesChanged(listener: (paths: string[]) => void): () => void
   /** Shows a native context menu at the pointer. Resolves to the chosen id, or null. */
   showContextMenu(items: ContextMenuItem[]): Promise<string | null>
+  /** Asks whether to save the unsaved changes to `files`, which are about to close. */
+  askUnsaved(files: string[]): Promise<UnsavedChoice>
   /**
    * A drawing that ChemDraw put on the clipboard, as its binary CDX in
    * base64, or null if the clipboard holds none.
@@ -470,9 +476,10 @@ export interface StemmaApi {
   /**
    * Registers the handler that saves all unsaved documents before the window
    * closes. It resolves to the paths that could not be saved; if there are
-   * any, the user is asked before the window closes.
+   * any, the user is asked before the window closes. Null keeps the window
+   * open, as the user chose.
    */
-  onBeforeClose(handler: () => Promise<string[]>): () => void
+  onBeforeClose(handler: () => Promise<string[] | null>): () => void
   /** The built-in browser. */
   browser: BrowserApi
   links: {
@@ -572,6 +579,7 @@ export const IPC = {
   fsSearch: 'fs:search',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',
+  askUnsaved: 'ui:ask-unsaved',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsChanged: 'settings:changed',

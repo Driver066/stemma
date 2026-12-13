@@ -66,6 +66,7 @@ const api: StemmaApi = {
     return () => ipcRenderer.removeListener(IPC.fsChanged, handler)
   },
   showContextMenu: (items) => ipcRenderer.invoke(IPC.contextMenu, items),
+  askUnsaved: (files) => ipcRenderer.invoke(IPC.askUnsaved, files),
   chemDrawClipboard: () => ipcRenderer.invoke(IPC.chemDrawClipboard),
   settings: {
     initial: ipcRenderer.sendSync(IPC.settingsGet) as Settings,
@@ -195,7 +196,7 @@ const api: StemmaApi = {
   onBeforeClose(handler) {
     const listener = (): void => {
       void handler()
-        .catch(() => [] as string[])
+        .catch((): string[] => [])
         .then((unsaved) => ipcRenderer.send(IPC.readyToClose, unsaved))
     }
     ipcRenderer.on(IPC.beforeClose, listener)

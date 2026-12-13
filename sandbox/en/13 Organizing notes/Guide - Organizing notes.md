@@ -35,9 +35,19 @@ Edit > Insert Template… puts a template in at the cursor, with `{{title}}`, `{
 
 The templates folder is set by the Templates folder setting under Settings > Editor. Left empty, it follows the vault's Templates plugin (`.obsidian/templates.json`), which in this sandbox points to `13 Organizing notes/Templates`.
 
+## Saving
+
+Files are not saved by themselves at first: a file with unsaved changes shows a dot on its tab. Cmd/Ctrl+S saves the file in front, and File > Save All saves every open file. To save as you write, turn on Save automatically under Settings > General > Saving.
+
+> [!example] Try it
+> 1. Open [[Long note]] and type a few words at the end: the tab’s × turns into a dot, and the status bar says Unsaved changes.
+> 2. Click the dot on the tab to close it: you are asked whether to save. Choose Cancel first, and the tab stays; close it again and choose Don’t Save, then open it again: the words are gone.
+> 3. Type a few words again and press Cmd/Ctrl+S: the dot goes.
+> 4. Turn on Save automatically and type: the note is saved a moment after you stop. Turn it off again afterwards if you like.
+
 ## File history
 
-Each time a file is saved, Stemma keeps a snapshot of it for 14 days.
+Each time a file is saved, Stemma keeps a snapshot of it, at most one every 5 minutes, for 14 days. Only notes have a history at first; tick code, notebooks, drawings and the rest under Settings > General > Saving > Keep history of.
 
 > [!example] Try it
 > 1. Open [[Long note]], delete a large part and save.
