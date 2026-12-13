@@ -1,6 +1,7 @@
 import { ParseError, parseRelation, symbolName, symbolsIn } from './formulas/expression'
 import { aboutComplexNumbers } from './check/steps'
 import { relationIntent, splitMath } from './check/structure'
+import { quantitiesIn } from './formulas/calculate'
 import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
 import type { Place } from './check/scope'
@@ -984,9 +985,14 @@ export function tidyLatex(latex: string): string {
  */
 export function positiveBefore(items: readonly MathItem[], pos: number, place?: Place): string[] {
   const names: string[] = []
-  for (const item of visibleBefore(items, pos, place)) {
+  const visible = visibleBefore(items, pos, place)
+  for (const [index, item] of visible.entries()) {
     const name = positiveSymbol(item.latex)
-    if (name && !names.includes(name)) names.push(name)
+    if (!name || names.includes(name)) continue
+    // `x > 0` after x is given a number is a check of it, as the Variables panel reads it, which may fail: not
+    // something to assume.
+    if (quantitiesIn(visible.slice(0, index).map((each) => each.latex)).values.has(name)) continue
+    names.push(name)
   }
   return names
 }

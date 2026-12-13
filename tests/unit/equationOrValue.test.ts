@@ -282,3 +282,12 @@ describe('a function said to be defined again', () => {
     expect(definedFunctions(['g(x) := x + 1']).get('g')?.body).toBe('x + 1')
   })
 })
+
+describe('what symbolic commands assume', () => {
+  it('does not take as positive a symbol checked after it is given a number', async () => {
+    const { positiveBefore } = await import('../../src/shared/symbolic')
+    const item = (latex: string, from: number) => ({ latex, from, section: 0, outer: [], given: false, ignored: false, display: false })
+    const items = [item('x = -1', 0), item('x > 0', 10), item('y > 0', 20), item('z = 1', 30)]
+    expect(positiveBefore(items as never, 40)).toEqual(['y'])
+  })
+})
