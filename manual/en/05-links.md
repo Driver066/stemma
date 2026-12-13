@@ -15,7 +15,7 @@
 - Typing `[[` offers files, and `#` then offers their sections.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.
-- When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > Editor if you do not want that.
+- When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.
 
 ## Following links, back and forward
 
@@ -43,7 +43,7 @@ You can always go back:
 
 ## Previews on hover
 
-Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > Editor can show it when the mouse rests there, or never.
+Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > General can show it when the mouse rests there, or never.
 
 - Click text in the preview to edit it there; changes are saved to that note. The preview then stays until you click outside it or press Esc.
 - Links in a preview can be previewed too, one over the other.

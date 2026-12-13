@@ -33,7 +33,7 @@ The narrow bar to the right of a note has buttons for formatting, math, Greek le
 
 ### Customizing the format bar
 
-Settings > Editor > Format bar buttons sets which buttons the bar has and in which order, one set for notes and one for LaTeX (switch at the top):
+Settings > Editor > Format bar > Format bar buttons sets which buttons the bar has and in which order, one set for notes and one for LaTeX (switch at the top):
 
 - To reorder, drag a row, or use the arrows at its right.
 - To take a button off, press the × of its row, or right-click the button on the bar and choose Remove from the Format Bar.
@@ -117,7 +117,7 @@ Edit > Add Spaces Between Chinese and English (also in the Markdown menu) puts a
 - Marks of bold, italic, highlight and strikethrough are stepped over, and the space goes outside them: 这是**bold**文字 becomes 这是 **bold** 文字.
 - Code, math (`$...$`, `$$...$$`), link addresses, wikilinks, tags, HTML tags, comments and the properties at the top (front matter) are left as they are.
 - One Cmd/Ctrl+Z takes all of it back.
-- To have it done each time you save, turn on Space Chinese and English when pressing Save in Settings > Editor. Only pressing Cmd/Ctrl+S does it; the saving that follows typing never changes your words.
+- To have it done each time you save, turn on Space Chinese and English when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it; the saving that follows typing never changes your words.
 
 ## Heading path
 
