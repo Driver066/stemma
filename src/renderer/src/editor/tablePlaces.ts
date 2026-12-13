@@ -106,15 +106,16 @@ export function escapeInserted(cell: string, from: number, to: number, text: str
  * link), as when `$` is typed before `a` in `| a | $z$ |`; a backslash at
  * the end that would escape the bar after the cell, as in `|a\|b|`. Each of those
  * backslashes goes again once it is no longer needed, as when the formula
- * is closed. Gives the changes to `cell` (positions in it, in order) and
- * where the backslashes are after them.
+ * is closed. Gives the changes to `cell` (positions in it, in order),
+ * where the backslashes are after them, and whether the row then has its
+ * shape.
  */
 export function keepCellWhole(
   cell: string,
   escapes: number[],
   before = '|',
   after = '|'
-): { changes: { from: number; to: number; insert: string }[]; escapes: number[] } {
+): { changes: { from: number; to: number; insert: string }[]; escapes: number[]; fits: boolean } {
   const own = new Set(escapes.filter((at) => cell[at] === '\\' && '|$[\\'.includes(cell[at + 1] ?? '')))
   // The cell without those backslashes, and where each of its characters is in `cell`.
   let bare = ''
@@ -155,15 +156,17 @@ export function keepCellWhole(
     })
   }
   // A dollar or `[[` that pairs with one in another cell: the last one that, escaped, puts things right.
+  // Escaped from the last on, as many as it takes, as for `$$a` beside `$$z$$`.
   if (!fits()) {
-    for (let index = bare.length - 1; index >= 0; index--) {
+    const added: number[] = []
+    for (let index = bare.length - 1; index >= 0 && !fits(); index--) {
       const char = bare[index]
       if (need.has(index) || (char !== '$' && !(char === '[' && bare[index + 1] === '['))) continue
       if (index > 0 && bare[index - 1] === '\\') continue
       need.add(index)
-      if (fits()) break
-      need.delete(index)
+      added.push(index)
     }
+    if (!fits()) for (const index of added) need.delete(index)
   }
   // A backslash at the end that would escape the bar after the cell, in a row without spaces.
   if (!fits() && /(^|[^\\])(\\\\)*\\$/.test(bare)) {
@@ -190,5 +193,5 @@ export function keepCellWhole(
     }
     next++
   }
-  return { changes, escapes: placed }
+  return { changes, escapes: placed, fits: fits() }
 }

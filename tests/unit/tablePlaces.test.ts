@@ -60,7 +60,7 @@ describe('the stops of a formula put into a cell', () => {
       for (const change of [...changes].reverse()) out = out.slice(0, change.from) + change.insert + out.slice(change.to)
       return out
     }
-    expect(keepCellWhole('$|x|$', [])).toEqual({ changes: [], escapes: [] })
+    expect(keepCellWhole('$|x|$', [])).toEqual({ changes: [], escapes: [], fits: true })
     const split = keepCellWhole('$|x|', [])
     expect(apply('$|x|', split.changes)).toBe('$\\|x\\|')
     expect(split.escapes).toEqual([1, 4])
@@ -69,8 +69,8 @@ describe('the stops of a formula put into a cell', () => {
     expect(apply('$\\|x\\|$', joined.changes)).toBe('$|x|$')
     expect(joined.escapes).toEqual([])
     // Still needed: they stay. A backslash the user wrote is theirs.
-    expect(keepCellWhole('$\\|x\\| y', [1, 4])).toEqual({ changes: [], escapes: [1, 4] })
-    expect(keepCellWhole('a \\| b', [])).toEqual({ changes: [], escapes: [] })
+    expect(keepCellWhole('$\\|x\\| y', [1, 4])).toMatchObject({ changes: [], escapes: [1, 4] })
+    expect(keepCellWhole('a \\| b', [])).toMatchObject({ changes: [], escapes: [] })
     expect(keepCellWhole('$x\\|$', [2]).changes).toEqual([{ from: 2, to: 3, insert: '' }])
     // A dollar that would pair with one in the next cell, across the bar between them.
     const opened = keepCellWhole('$a', [], '| ', ' | $z$ |')
@@ -86,5 +86,10 @@ describe('the stops of a formula put into a cell', () => {
     expect(apply('a\\', slash.changes)).toBe('a\\\\')
     expect(keepCellWhole('a\\\\x', slash.escapes, '|', '|b|').changes).toEqual([{ from: 1, to: 2, insert: '' }])
     expect(keepCellWhole('a\\', [], '| ', ' | b |').changes).toEqual([])
+    // As many dollars as it takes.
+    const two = keepCellWhole('$$a', [], '| ', ' | $$z$$ |')
+    expect(apply('$$a', two.changes)).toBe('\\$\\$a')
+    expect(two.fits).toBe(true)
+    expect(keepCellWhole('a', [], '| ', ' | b |').fits).toBe(true)
   })
 })

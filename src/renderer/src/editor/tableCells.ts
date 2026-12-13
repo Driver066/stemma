@@ -296,7 +296,10 @@ export class CellHost {
           const line = place && main.state.doc.lineAt(place.from)
           const before = line ? line.text.slice(0, place.from - line.from) : '|'
           const after = line ? line.text.slice(place.to - line.from) : '|'
-          const { changes, escapes } = keepCellWhole(transaction.newDoc.toString(), kept, before, after)
+          const { changes, escapes, fits } = keepCellWhole(transaction.newDoc.toString(), kept, before, after)
+          // An edit that would join the cell to another, past what backslashes can keep apart: not made.
+          const start = transaction.startState
+          if (!fits && keepCellWhole(start.doc.toString(), start.field(cellEscapes), before, after).fits) return []
           if (changes.length === 0 && escapes.length === kept.length) return transaction
           return [transaction, { changes, effects: setCellEscapes.of(escapes), sequential: true }]
         })
@@ -450,7 +453,9 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
   if (!table) return false
   const { doc } = main.state
   const line = doc.line(doc.lineAt(table.from).number + (place.row === 0 ? 0 : place.row + 1))
-  const columns = (rowAt(line)?.bars.length ?? 2) - 1
+  // The cells the table shows: a row's cells past the header's are not.
+  const shown = (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
+  const columns = Math.min((rowAt(line)?.bars.length ?? 2) - 1, shown)
   let row = place.row
   let column = place.column + (forward ? 1 : -1)
   if (column >= columns) {
@@ -458,7 +463,7 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
     column = 0
   } else if (column < 0) {
     row--
-    column = Number.MAX_SAFE_INTEGER
+    column = shown - 1
   }
   if (row < 0 || row >= rowCount(doc, table)) return leaveTable(main, forward)
   const next = cellOfTable(doc, table, row, column)
@@ -534,7 +539,11 @@ function syncCells(update: ViewUpdate): void {
   }
   const element = host.cellElement(place.row, place.column)
   if (!element) {
+    // A cell the table does not show, as past the header's columns: its source, to edit there.
     host.close()
+    queueMicrotask(() => {
+      if (view.state.field(cellTable, false)) view.dispatch({ effects: editCells.of(null) })
+    })
     return
   }
   if (!host.editor || host.element !== element || !host.isEditing(place.row, place.column)) {

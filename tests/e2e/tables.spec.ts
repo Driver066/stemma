@@ -318,3 +318,15 @@ test('shows formatting marks in the cell being edited once the mode shows them',
   await expect(active()).toHaveText('x **b**')
   await expect(active().locator('.cm-editor')).toHaveCount(1)
 })
+
+test('moves sideways only through the cells the table shows', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x | y | z |\n| p | q |\n\nlast line\n')
+  await table().locator('td', { hasText: 'y' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(table().locator('tr').nth(2).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('!')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y! | z |')
+})
