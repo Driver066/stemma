@@ -46,10 +46,19 @@ test('finds commands of the menus with their keys, and runs the one chosen', asy
   await expect(palette()).toBeHidden()
   await expect(page.locator('.file-tree')).toBeHidden()
 
+  // A command of a role, which the menu carries out itself.
+  await openPalette()
+  await input().fill('zoom in')
+  await expect(palette().getByRole('option').first()).toContainText('Zoom In')
+  await input().press('Enter')
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomLevel())).toBe(0.5)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0))
+
   // Used lately: listed first when nothing is typed.
   await openPalette()
   await expect(palette().locator('.quick-open-heading').first()).toHaveText('Recently used')
-  await expect(palette().getByRole('option').first()).toContainText(/left sidebar/i)
+  await expect(palette().getByRole('option').first()).toContainText(/zoom in/i)
+  await expect(palette().getByRole('option').nth(1)).toContainText(/left sidebar/i)
   await input().press('Escape')
   await expect(palette()).toBeHidden()
 })

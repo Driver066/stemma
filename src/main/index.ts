@@ -1031,7 +1031,8 @@ function registerIpc(): void {
     const item = paletteItems.get(event.sender.id)?.get(asString(id)) as Electron.MenuItem | undefined
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!item || !window) return
-    // As a click on it would: an item with a role carries it out on this window.
+    // Electron leaves the roles that macOS carries out itself to the menu, so the palette does them here.
+    if (item.role && runRole(item.role, window, event.sender)) return
     item.click({ triggeredByAccelerator: false }, window, event.sender)
   })
   ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
@@ -1219,6 +1220,57 @@ function lookForPythons(root: string | null): void {
     pythonSearches.delete(key)
     refreshMenu()
   })
+}
+
+/**
+ * Carries out a role of the menus that the command palette lists, on a
+ * window: what a click on the item in the menu bar does. False for a role
+ * it does not know, which is left to the item.
+ */
+function runRole(role: string, window: BrowserWindow, contents: Electron.WebContents): boolean {
+  switch (role.toLowerCase()) {
+    case 'about':
+      app.showAboutPanel()
+      return true
+    case 'quit':
+      app.quit()
+      return true
+    case 'hide':
+      if (isMac) app.hide()
+      return true
+    case 'hideothers':
+      if (isMac) Menu.sendActionToFirstResponder('hideOtherApplications:')
+      return true
+    case 'unhide':
+      if (isMac) Menu.sendActionToFirstResponder('unhideAllApplications:')
+      return true
+    case 'close':
+      window.close()
+      return true
+    case 'minimize':
+      window.minimize()
+      return true
+    case 'togglefullscreen':
+      window.setFullScreen(!window.isFullScreen())
+      return true
+    case 'resetzoom':
+      contents.setZoomLevel(0)
+      return true
+    case 'zoomin':
+      contents.setZoomLevel(contents.getZoomLevel() + 0.5)
+      return true
+    case 'zoomout':
+      contents.setZoomLevel(contents.getZoomLevel() - 0.5)
+      return true
+    case 'reload':
+      contents.reload()
+      return true
+    case 'toggledevtools':
+      contents.toggleDevTools()
+      return true
+    default:
+      return false
+  }
 }
 
 /** The menu items the command palette of each page listed last, by the page's id and the item's place. */
