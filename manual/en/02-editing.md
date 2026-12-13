@@ -38,6 +38,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 | A table cell | Table: insert, delete and move rows and columns, align them |
 | A code block | Run Code Block; on a name, Look Up |
 | A wiki link | Open Link |
+| An English word marked for spelling or grammar | Its suggestions first, then Add "…" to Dictionary or Turn Off Suggestions Like This (see [English spelling and grammar](08-checking.md#english-spelling-and-grammar)) |
 | The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |
 
 At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.

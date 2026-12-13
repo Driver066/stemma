@@ -75,6 +75,7 @@ The Problems tab of the right sidebar (a circle with an exclamation mark; Ctrl+C
 
 - the steps and units marked by the step check and the unit check;
 - chemical equations that do not balance;
+- English spelling and grammar (see the next section), in notebooks too, with the cell each is in;
 - what the language servers of Python and C++ find, in code files and in a note's code blocks;
 - the errors and warnings of the last LaTeX build.
 
@@ -86,6 +87,29 @@ To use it:
 - The number at the corner of the tab's icon counts the errors and warnings in the file in front; the status bar shows them too, and a click there opens the panel.
 - When a note still has errors or warnings, Export to PDF says so at the top of its dialog, with how many and which checks found them. Show Problems closes the dialog and opens the panel; the note can also be exported as it is.
 
+## English spelling and grammar
+
+Stemma checks the spelling and grammar of English on your computer with Harper, without going online. A word that looks misspelled gets a red wavy line, a grammar mistake a blue one, and a suggestion that is only about style a blue dotted line; all of them are listed in the problems panel, from Spelling or Grammar.
+
+What is checked:
+
+- The paragraphs, headings and table cells of notes, and the text cells of notebooks: spelling and grammar.
+- Comments and docstrings in Python and C++ files and in notebook code cells: spelling only. Names the code uses (such as the words of a function called `averge_of`) are not misspelled, and a comment line that looks like code (with `=`, a call, `;` and so on) is skipped.
+
+What is not:
+
+- Chinese is never checked, and never taken for misspelled English. In a paragraph with Chinese in it, only the spelling of the English words is checked, not grammar, since English among Chinese is words rather than whole sentences.
+- Math, inline code, code blocks, link addresses, wiki links, tags, front matter and HTML; words that look like code (`n_samples`, `fooBar`, `np.array`), acronyms in capitals (ODE), words with digits, web and e-mail addresses and file paths.
+- A capitalized word Harper does not know in the middle of a sentence is taken for a name, as Sylow or Noether, and so is one among Chinese, unless Harper knows it with accents: Schrodinger is corrected to Schrödinger.
+- Common words of math, science and programming (eigenspace, enthalpy, nullptr and many more) come with the app.
+
+Fixing:
+
+- Point at a wavy line: its card has a button for each fix, which replaces the text. Spelling has Add to dictionary as well, grammar Turn off this kind.
+- Right-click a marked word: its suggestions come first in the menu (up to six), then Add "…" to Dictionary or Turn Off Suggestions Like This.
+
 ## Turning it off
 
 Under Settings > Math, Checking has a switch for steps and one for units, and Values to use, which the checks share with working out math and symbolic math.
+
+English spelling and grammar has its own group under Settings > Editor: Check spelling, Check grammar and Check comments in code each turn off by themselves; Spelling chooses American, British or another English (American by default, as color rather than colour); My dictionary holds your words, one per line, and can be edited there; and the kinds of grammar suggestion turned off with Turn off this kind are listed under Suggestions turned off, each with Turn back on.

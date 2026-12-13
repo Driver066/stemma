@@ -51,6 +51,7 @@ import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { stepCheck } from '../editor/stepCheck'
+import { spellCheck } from '../editor/spellCheck'
 import { problemReporter } from '../problems/store'
 import type { FileKind } from '../editor/languages'
 import { detectLineBreak } from '../editor/lineBreaks'
@@ -157,6 +158,8 @@ function kindExtensions(
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
     kind === 'markdown' ? chemistryHover : [],
+    // English spelling and grammar, apart from previews; it follows its settings by itself.
+    inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
   ]
 }

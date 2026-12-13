@@ -27,6 +27,9 @@ import { CellEditor } from './CellEditor'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
+import { reportProblems } from '../problems/store'
+import { getSettings, subscribeSettings } from '../settings'
+import { notebookSpelling } from '../spell/notebook'
 
 /** Edits are saved this long after the last change, as in other files. */
 const AUTOSAVE_DELAY_MS = 1200
@@ -148,6 +151,23 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** The notebook as it stands, for saving. */
   const current = (): Notebook => ({ ...notebookRef.current!, cells: cellsRef.current })
 
+  /** Checks the spelling and grammar of the cells a moment after they last changed, for the problems panel. */
+  const spellTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const spellRun = useRef(0)
+  const checkSpelling = useCallback((): void => {
+    clearTimeout(spellTimer.current)
+    spellTimer.current = setTimeout(() => {
+      const document = documentRef.current
+      if (!document) return
+      const run = ++spellRun.current
+      const cells = cellsRef.current.map((cell) => ({ type: cell.cell_type, source: cell.source }))
+      void notebookSpelling(cells, getSettings()).then((problems) => {
+        if (run === spellRun.current && documentRef.current === document) reportProblems(document, problems)
+      })
+    }, 800)
+  }, [])
+  useEffect(() => subscribeSettings(checkSpelling), [checkSpelling])
+
   /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
   const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const changeCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[], show = true): void => {
@@ -159,6 +179,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       resyncTimer.current = setTimeout(() => resyncOwner(currentPath()), 300)
     }
     saverRef.current?.markChanged()
+    checkSpelling()
   }, [])
 
   const changeCell = useCallback(
@@ -176,6 +197,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setUnrendered(new Set(notebook.cells.filter((cell) => cell.cell_type === 'markdown' && !cell.source.trim()).map((cell) => cell.id)))
     setSelected((id) => (id && notebook.cells.some((cell) => cell.id === id) ? id : (notebook.cells[0]?.id ?? null)))
     setEditing(null)
+    checkSpelling()
   }
 
   // ------------------------------------------------------------ Loading
@@ -240,9 +262,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         }
         documentRef.current = openDocument
         const unregister = registerDocument(openDocument)
+        checkSpelling()
         setLoad({ kind: 'ready' })
         cleanup = () => {
           documentRef.current = null
+          clearTimeout(spellTimer.current)
+          reportProblems(openDocument, null)
           void saver.flush().finally(() => {
             saver.dispose()
             unregister()

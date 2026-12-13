@@ -25,12 +25,12 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 ## Calculations
 
 1. Open [[Calculations]]. It has `sigfigs: true` in its front matter, so Sig figs shows in the status bar and Work Out Result keeps significant figures there.
-2. Put the cursor after each `=` of its first section and press Cmd/Ctrl+Shift+E: $n$ comes out as 0.494 mol, the pH with two decimal places, and $w/v$ with its uncertainty, in grams per litre.
+2. Put the cursor after each `=` of its first section and press Cmd/Ctrl+Shift+E: $n$ comes out as 0.494 mol, the pH with two decimal places, and $w/v$ with its uncertainty, in grams per liter.
 3. Click Sig figs in the status bar to turn it off, and evaluate again to see all the digits. Markdown > Math > Significant Figures in This Note turns it back on.
 4. The `ice` blocks are solved for equilibrium: the I, C and E rows, x, and the pH. Click one to change the starting amount or the constant, and watch the table follow.
 5. The `reagents` block works out how much of each reagent to use, and the yield. Change the mass of benzoic acid and the rest follows.
 6. The `calibration` block fits a line to the standards and reads the unknowns off it, with their uncertainties.
-7. The `tlc` block draws the plate of a column's fractions and gives each spot's Rf; spots of the same compound share a colour. Change a distance and the plate follows.
+7. The `tlc` block draws the plate of a column's fractions and gives each spot's Rf; spots of the same compound share a color. Change a distance and the plate follows.
 8. In the format bar's Chemistry button, ICE Table, Reagent Table, Calibration Curve and TLC Plate insert empty blocks to fill in. The formula library has packs for general, analytical and physical chemistry.
 9. The template Chemistry lab template, in 13 Organizing notes/Templates, turns significant figures on for the notes made from it.
 

@@ -1,0 +1,264 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { cpp } from '@codemirror/lang-cpp'
+import { python } from '@codemirror/lang-python'
+import { EditorState } from '@codemirror/state'
+import { Dialect, LocalLinter } from 'harper.js'
+import { binaryInlined } from 'harper.js/binaryInlined'
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { frontMatter } from '../../src/renderer/src/editor/frontMatter'
+import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
+import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
+import { checkTexts, configureHarper } from '../../src/renderer/src/spell/harperCore'
+import { codePieces, notePieces } from '../../src/renderer/src/spell/pieces'
+import { cjkRuns, codeLikeMasks, findingsOf, looksLikeCode, makePiece, normalizeWords } from '../../src/shared/spell/prose'
+import type { ProsePiece, SpellFinding, SpellOptions } from '../../src/shared/spell/prose'
+import { STEM_WORDS } from '../../src/shared/spell/words'
+
+function noteState(doc: string): EditorState {
+  return EditorState.create({
+    doc,
+    extensions: markdown({ base: markdownLanguage, extensions: [frontMatter, mathSyntax, wikiLinkSyntax, obsidianSyntax] })
+  })
+}
+
+function codeState(doc: string, language: 'python' | 'cpp'): EditorState {
+  return EditorState.create({ doc, extensions: language === 'python' ? python() : cpp() })
+}
+
+/** The text each piece gives the checker, without the blanks around it. */
+function texts(pieces: ProsePiece[]): string[] {
+  return pieces.map((piece) => piece.text.replace(/\s+/g, ' ').trim())
+}
+
+describe('what of a note is checked', () => {
+  it('reads paragraphs and headings, and leaves out code, math blocks and front matter', () => {
+    const doc = [
+      '---',
+      'title: Speling in front matter',
+      '---',
+      '# A heading',
+      '',
+      'A paragraph here.',
+      '',
+      '```python',
+      'x = speling',
+      '```',
+      '',
+      '$$',
+      'E = mc^2',
+      '$$'
+    ].join('\n')
+    expect(texts(notePieces(noteState(doc)))).toEqual(['A heading', 'A paragraph here.'])
+  })
+
+  it('puts a stand-in word in place of math, code and links, and blanks out marks and addresses', () => {
+    const [piece] = notePieces(noteState('Let $x_1$ be **the** value of `foo()` in [the docs](https://exmaple.com/a) and [[Some Noet]].'))
+    expect(piece.text.replace(/\s+/g, ' ')).toBe('Let x be the value of x in the docs and x .')
+    expect(piece.mode).toBe('prose')
+  })
+
+  it('checks a paragraph with Chinese in it for spelling alone, with the Chinese blanked out', () => {
+    const [piece] = notePieces(noteState('用 gradient decsent 求解，这是 the cat。'))
+    expect(piece.mode).toBe('words')
+    expect(cjkRuns(piece.text)).toEqual([])
+    expect(piece.text.trim().replace(/\s+/g, ' ')).toBe('gradient decsent the cat')
+    // Offsets still match the note's.
+    expect(piece.text.length).toBe('用 gradient decsent 求解，这是 the cat。'.length)
+  })
+
+  it('reads the words of a callout and a quote without their marks', () => {
+    const pieces = notePieces(noteState('> [!note] A title\n> First line\n> second line'))
+    expect(texts(pieces)).toEqual(['A title', 'First line second line'])
+  })
+
+  it('reads table cells as words', () => {
+    const pieces = notePieces(noteState('| Name | Value |\n| --- | --- |\n| speed | $v$ |'))
+    expect(texts(pieces)).toEqual(['Name', 'Value', 'speed'])
+    expect(pieces.every((piece) => piece.mode === 'words')).toBe(true)
+  })
+
+  it('blanks out names that look like code, acronyms, addresses and tags', () => {
+    const text = 'Call fooBar with n_samples, np.array, ODE and #todo at www.exmaple.com or me@exmaple.com, and/or src/main.ts.'
+    const masked = codeLikeMasks(text).map((mask) => text.slice(mask.from, mask.to))
+    expect(masked).toEqual(['www.exmaple.com', 'me@exmaple.com', 'fooBar', 'n_samples', 'np.array', 'ODE', '#todo', 'src/main.ts'])
+    expect(codeLikeMasks('speed in m/s')).toHaveLength(1)
+  })
+})
+
+describe('what of code is checked', () => {
+  it('reads Python comments and docstrings, not strings or code, and knows the names the code uses', () => {
+    const doc = [
+      '# Compute the moving averge',
+      'def moving_average(values, window):',
+      '    """Return the averge over each windw."""',
+      '    label = "speling in a string"',
+      '    # x = moving_average(values, 3)',
+      '    return values'
+    ].join('\n')
+    const { pieces, known } = codePieces(codeState(doc, 'python'), 'python')
+    expect(texts(pieces)).toEqual(['Compute the moving averge', 'Return the averge over each windw.'])
+    expect(pieces.every((piece) => piece.mode === 'words')).toBe(true)
+    expect(known.has('window')).toBe(true)
+    expect(known.has('moving')).toBe(true)
+  })
+
+  it('reads C++ line and block comments, with their marks blanked out', () => {
+    const doc = ['// Add two nubmers', 'int add(int a, int b) { return a + b; }', '/* A blok', ' * comment */'].join('\n')
+    expect(texts(codePieces(codeState(doc, 'cpp'), 'cpp').pieces)).toEqual(['Add two nubmers', 'A blok comment'])
+  })
+
+  it('tells code in a comment from words', () => {
+    expect(looksLikeCode('x = np.zeros(3)')).toBe(true)
+    expect(looksLikeCode('>>> add(1, 2)')).toBe(true)
+    expect(looksLikeCode('return a + b;')).toBe(true)
+    expect(looksLikeCode('Compute the moving average')).toBe(false)
+    expect(looksLikeCode('TODO: handle the empty case')).toBe(false)
+  })
+})
+
+describe("the user's words", () => {
+  it('keeps words once each, trimmed, without spaces', () => {
+    expect(normalizeWords([' Sylow ', 'Sylow', 'two words', '', 3, 'tikzcd'])).toEqual(['Sylow', 'tikzcd'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// With Harper itself
+// ---------------------------------------------------------------------------
+
+let harper: LocalLinter
+
+beforeAll(async () => {
+  harper = new LocalLinter({ binary: binaryInlined, dialect: Dialect.American })
+  await configureHarper(harper, { dialect: 'american', words: [...STEM_WORDS], rulesOff: [] })
+}, 60_000)
+
+const OPTIONS: SpellOptions = { spelling: true, grammar: true, words: new Set(), rulesOff: new Set() }
+
+async function check(state: EditorState, pieces: ProsePiece[], options: SpellOptions = OPTIONS): Promise<SpellFinding[]> {
+  const lints = await checkTexts(
+    harper,
+    pieces.map((piece) => piece.text)
+  )
+  return pieces.flatMap((piece, index) => findingsOf(piece, state.doc.sliceString(piece.from, piece.from + piece.text.length), lints[index], options))
+}
+
+async function checkNote(doc: string, options?: SpellOptions): Promise<SpellFinding[]> {
+  const state = noteState(doc)
+  return check(state, notePieces(state), options)
+}
+
+describe('the check with Harper', () => {
+  it('finds misspelled words with suggestions, and grammar mistakes', async () => {
+    const findings = await checkNote('This is an exmaple of a sentence. We has two apples.')
+    expect(findings.map((finding) => [finding.kind, finding.text])).toEqual([
+      ['spelling', 'exmaple'],
+      ['grammar', 'has']
+    ])
+    expect(findings[0].suggestions).toContain('example')
+    expect(findings[1].suggestions).toContain('have')
+  })
+
+  it('never marks Chinese, and checks the English in a Chinese paragraph for spelling alone', async () => {
+    const doc = [
+      '这一节讨论 gradient decsent 的收敛性。我们 has 证明了它。',
+      '',
+      '中文的段落：理想、商环、同态基本定理。',
+      '',
+      '日本語のテキストと한국어 텍스트。'
+    ].join('\n')
+    const findings = await checkNote(doc)
+    expect(findings.map((finding) => finding.text)).toEqual(['decsent'])
+    for (const finding of findings) expect(cjkRuns(doc.slice(finding.from, finding.to))).toEqual([])
+  })
+
+  it('does not read words around Chinese, math or links as one sentence', async () => {
+    expect(await checkNote('用 the 方法 the 结果。')).toEqual([])
+    expect(await checkNote('See the [drawing](22-drawing.md)\'s tab.')).toEqual([])
+  })
+
+  it('leaves math, code, links and names in code alone', async () => {
+    const findings = await checkNote(
+      'Let $\\frac{\\partial f}{\\partial x}$ be the slope, from `np.gradiant(f)`, as in [the notes](https://exmaple.com/speling) and [[Lecure 3]] with fooBarr.'
+    )
+    expect(findings).toEqual([])
+  })
+
+  it('does not ask for "an" before math', async () => {
+    expect(await checkNote('This is a $n$-dimensional space and an $x$ value.')).toEqual([])
+  })
+
+  it('knows words of science and code, and takes a capitalized word in a sentence for a name', async () => {
+    expect(await checkNote('The enthalpy, eigenspace and stoichiometry of the reaction, by Sylow and Noether, with scipy.')).toEqual(
+      []
+    )
+  })
+
+  it('still corrects a name it knows with accents', async () => {
+    const findings = await checkNote('We solve the Schrodinger equation.')
+    expect(findings.map((finding) => finding.suggestions[0])).toEqual(['Schrödinger'])
+  })
+
+  it("leaves out the user's words and the rules turned off", async () => {
+    const options: SpellOptions = { ...OPTIONS, words: new Set(['exmaple']), rulesOff: new Set(['PronounVerbAgreement']) }
+    expect(await checkNote('This is an exmaple. We has two apples.', options)).toEqual([])
+  })
+
+  it('checks only spelling or only grammar when the other is off', async () => {
+    const doc = 'This is an exmaple. We has two apples.'
+    expect((await checkNote(doc, { ...OPTIONS, grammar: false })).map((finding) => finding.text)).toEqual(['exmaple'])
+    expect((await checkNote(doc, { ...OPTIONS, spelling: false })).map((finding) => finding.text)).toEqual(['has'])
+  })
+
+  it('keeps offsets right after characters outside the basic plane', async () => {
+    const doc = '😀 The speling is bad.'
+    const findings = await checkNote(doc)
+    expect(findings.map((finding) => doc.slice(finding.from, finding.to))).toEqual(['speling'])
+  })
+
+  it('checks the spelling of comments, not the names the code uses', async () => {
+    const doc = ['# Compute the moving averge of the valuez', 'def averge_of(valuez):', '    return sum(valuez) / len(valuez)'].join('\n')
+    const state = codeState(doc, 'python')
+    const { pieces, known } = codePieces(state, 'python')
+    const findings = await check(state, pieces, { ...OPTIONS, grammar: false, known })
+    expect(findings.map((finding) => finding.text)).toEqual([])
+    const typo = codeState('# Retrun the resutl\nx = 1', 'python')
+    const typoPieces = codePieces(typo, 'python')
+    expect((await check(typo, typoPieces.pieces, { ...OPTIONS, known: typoPieces.known })).map((finding) => finding.text)).toEqual([
+      'Retrun',
+      'resutl'
+    ])
+  })
+
+  it('reads the checked text, not the note, for a piece made by hand', async () => {
+    const text = 'One mistaek.'
+    const piece = makePiece(text, 10, [], 'prose')
+    const [lints] = await checkTexts(harper, [piece.text])
+    expect(findingsOf(piece, text, lints, OPTIONS).map((finding) => [finding.from, finding.to])).toEqual([[14, 21]])
+  })
+})
+
+describe("the sandbox's samples", () => {
+  const samples = [
+    ['zh-CN', 'sandbox/zh-CN/15 核对推导/英文拼写和语法样例.md', 'sandbox/zh-CN/15 核对推导/spelling_sample.py'],
+    ['en', 'sandbox/en/15 Checking working/Spelling and grammar sample.md', 'sandbox/en/15 Checking working/spelling_sample.py']
+  ] as const
+
+  for (const [language, note, code] of samples) {
+    it(`marks what the ${language} guide says, and nothing else`, async () => {
+      const findings = await checkNote(readFileSync(note, 'utf8'))
+      expect(findings.map((finding) => [finding.kind, finding.text])).toEqual([
+        ['spelling', 'experment'],
+        ['grammar', 'has'],
+        ['grammar', 'a'],
+        ['spelling', 'decsent']
+      ])
+      const state = codeState(readFileSync(code, 'utf8'), 'python')
+      const { pieces, known } = codePieces(state, 'python')
+      const inCode = await check(state, pieces, { ...OPTIONS, grammar: false, known })
+      expect(inCode.map((finding) => finding.text)).toEqual(['windw', 'lastt'])
+    })
+  }
+})

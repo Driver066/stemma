@@ -125,7 +125,7 @@ A damped oscillator:
 
 ## Points on the lines
 
-Move the pointer along the lines: the grey dots are the zeros, the lowest point and where they meet.
+Move the pointer along the lines: the gray dots are the zeros, the lowest point and where they meet.
 
 ```plot
 y = x^2 - 2

@@ -6115,6 +6115,37 @@ mark.links-match {
   padding-bottom: 0;
 }
 
+/* Kinds of grammar suggestion turned off, each with a button to turn it back on. */
+.spell-rules-off {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spell-rules-off li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* English spelling (red) and grammar (blue): wavy, as word processors draw them. */
+.cm-lintRange.cm-spell-mark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='m0 2.5 l2 -1.5 l1 0 l2 1.5 l1 0' stroke='%23e5484d' fill='none' stroke-width='.8'/%3E%3C/svg%3E");
+}
+
+.cm-lintRange.cm-grammar-mark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='m0 2.5 l2 -1.5 l1 0 l2 1.5 l1 0' stroke='%233b82f6' fill='none' stroke-width='.8'/%3E%3C/svg%3E");
+}
+
+/* Style only: a quieter dotted line. */
+.cm-lintRange-info.cm-grammar-mark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Ccircle cx='1' cy='2' r='.6' fill='%233b82f6'/%3E%3C/svg%3E");
+}
+
 /* ---- Commutative diagrams (```tikzcd), in notes and in print ---------- */
 
 .diagram {

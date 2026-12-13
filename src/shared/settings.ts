@@ -20,6 +20,7 @@ import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
 import type { PanelLayout } from './panels'
 import type { ValueScope } from './check/scope'
+import { normalizeRules, normalizeWords } from './spell/prose'
 
 /**
  * How a Markdown note is shown while editing.
@@ -49,6 +50,10 @@ export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
  */
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
+
+/** The kinds of English that the spelling check knows. */
+export const SPELL_DIALECTS = ['american', 'british', 'canadian', 'australian', 'indian'] as const
+export type SpellDialect = (typeof SPELL_DIALECTS)[number]
 
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
 
@@ -141,6 +146,22 @@ export interface Settings {
   valueScope: ValueScope
   /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
   checkChemistry: boolean
+  /**
+   * Whether English words in notes, notebooks' text cells and, with
+   * `spellCheckCode`, comments in code are checked for spelling. Chinese is
+   * never checked.
+   */
+  spellCheck: boolean
+  /** Whether English sentences in notes and notebooks' text cells are checked for grammar. */
+  grammarCheck: boolean
+  /** Whether the comments and docstrings of Python and C++ code are checked for spelling too. */
+  spellCheckCode: boolean
+  /** The kind of English the spelling follows, as "color" or "colour". */
+  spellDialect: SpellDialect
+  /** The user's own words, which are never marked as misspelled. */
+  spellWords: string[]
+  /** Rules of the grammar check that the user turned off, by name. */
+  grammarRulesOff: string[]
   /**
    * Whether suggestions show while typing: names in Python and C++ code and
    * LaTeX commands in math.
@@ -250,6 +271,12 @@ export const DEFAULT_SETTINGS: Settings = {
   checkUnits: true,
   valueScope: 'section',
   checkChemistry: true,
+  spellCheck: true,
+  grammarCheck: true,
+  spellCheckCode: true,
+  spellDialect: 'american',
+  spellWords: [],
+  grammarRulesOff: [],
   codeCompletion: true,
   autoImport: true,
   builtInSnippets: true,
@@ -355,6 +382,12 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     checkUnits: flag(input.checkUnits, input.checkSteps === false ? false : base.checkUnits),
     valueScope: oneOf(VALUE_SCOPES, input.valueScope, base.valueScope),
     checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
+    spellCheck: flag(input.spellCheck, base.spellCheck),
+    grammarCheck: flag(input.grammarCheck, base.grammarCheck),
+    spellCheckCode: flag(input.spellCheckCode, base.spellCheckCode),
+    spellDialect: oneOf(SPELL_DIALECTS, input.spellDialect, base.spellDialect),
+    spellWords: input.spellWords === undefined ? base.spellWords : normalizeWords(input.spellWords),
+    grammarRulesOff: input.grammarRulesOff === undefined ? base.grammarRulesOff : normalizeRules(input.grammarRulesOff),
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     autoImport: flag(input.autoImport, base.autoImport),

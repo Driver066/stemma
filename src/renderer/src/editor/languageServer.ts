@@ -1,5 +1,8 @@
 import { LSPClient, LSPPlugin, serverCompletionSource, serverDiagnostics, signatureHelp } from '@codemirror/lsp-client'
 import type { Transport } from '@codemirror/lsp-client'
+import { forEachDiagnostic, setDiagnostics } from '@codemirror/lint'
+import type { Diagnostic } from '@codemirror/lint'
+import type { EditorState } from '@codemirror/state'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
 import type { ServerLanguage } from '../../../shared/languageServer'
@@ -132,6 +135,61 @@ function transport(language: ServerLanguage): Transport {
   }
 }
 
+/** The marks a language server put in an editor, told from those of the checks that run in it. */
+const fromServer = new WeakSet<Diagnostic>()
+
+/** The marks in the state that `keep` keeps, where they are now. */
+function marksNow(state: EditorState, keep: (diagnostic: Diagnostic) => boolean): Diagnostic[] {
+  const found: Diagnostic[] = []
+  forEachDiagnostic(state, (diagnostic, from, to) => {
+    if (keep(diagnostic)) found.push({ ...diagnostic, from, to })
+  })
+  return found
+}
+
+/**
+ * The marks the language server last put in a file's editor, where they
+ * are now: a check that runs in the editor, such as the spelling check,
+ * gives them back with its own, since setting its marks replaces all.
+ */
+export function serverMarksNow(state: EditorState): Diagnostic[] {
+  const marks = marksNow(state, (diagnostic) => fromServer.has(diagnostic))
+  for (const mark of marks) fromServer.add(mark)
+  return marks
+}
+
+/**
+ * What a server finds wrong in a file, marked in its editor as
+ * CodeMirror's own handler does, but keeping the marks of the checks that
+ * run in the editor too, which setting the server's alone would take away.
+ */
+function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
+  const base = serverDiagnostics()
+  return {
+    ...base,
+    notificationHandlers: {
+      'textDocument/publishDiagnostics': (client: LSPClient, params: PublishedDiagnostics) => {
+        const file = client.workspace.getFile(params.uri)
+        if (!file || (params.version != null && params.version !== file.version)) return false
+        const view = file.getView()
+        const plugin = view && LSPPlugin.get(view)
+        if (!view || !plugin) return false
+        const severities = ['error', 'error', 'warning', 'info', 'hint'] as const
+        const server: Diagnostic[] = params.diagnostics.map((item) => ({
+          from: plugin.unsyncedChanges.mapPos(plugin.fromPosition(item.range.start, plugin.syncedDoc)),
+          to: plugin.unsyncedChanges.mapPos(plugin.fromPosition(item.range.end, plugin.syncedDoc)),
+          severity: severities[item.severity ?? 1] ?? 'error',
+          message: item.message
+        }))
+        for (const mark of server) fromServer.add(mark)
+        const others = marksNow(view.state, (diagnostic) => !fromServer.has(diagnostic))
+        view.dispatch(setDiagnostics(view.state, [...server, ...others]))
+        return true
+      }
+    }
+  }
+}
+
 /** Starts the server for a language unless it runs, is starting, or cannot run. */
 function ensure(language: ServerLanguage): void {
   if (states.has(language) || root === null) return
@@ -150,7 +208,7 @@ function ensure(language: ServerLanguage): void {
         timeout: 10_000,
         // What a server finds wrong in the hidden files of code that is not a file of its own goes to the editors showing it.
         notificationHandlers: { 'textDocument/publishDiagnostics': (from, params) => hiddenDiagnostics?.(from, params) ?? false },
-        extensions: [serverDiagnostics()]
+        extensions: [fileDiagnostics()]
       }).connect(transport(language))
       await client.initializing
       if (root !== folder || states.get(language)?.kind !== 'starting') {

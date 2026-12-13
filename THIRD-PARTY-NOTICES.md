@@ -89,3 +89,7 @@ SOFTWARE.
 ## Excalidraw's fonts
 
 The drawing board is [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT License, Copyright (c) 2020 Excalidraw), built into the app with its fonts, which are copied beside the app's page so that drawings look the same offline: Excalifont, Virgil, Xiaolai (from Xiaolai SC), Nunito, Lilita One, Cascadia Code, Liberation Sans and Assistant under the [SIL Open Font License 1.1](https://openfontlicense.org), and Comic Shanns under the MIT License. They are the files Excalidraw's package publishes, unchanged.
+
+## Harper
+
+The English spelling and grammar check is [Harper](https://github.com/Automattic/harper) (Apache License 2.0, by Elijah Potter and Automattic), whose `harper.js` package is built into the app; its WebAssembly, `harper_wasm_bg.wasm`, is copied beside the app's page unchanged, so that the check runs offline. The full license text is at <https://www.apache.org/licenses/LICENSE-2.0>.

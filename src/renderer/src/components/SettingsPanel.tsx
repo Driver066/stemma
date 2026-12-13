@@ -29,6 +29,7 @@ import type { LanguageChoice, LinkPreview, NoteWidth, Settings, TabWidth, ThemeC
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
+import { SpellingSettings } from './SpellingSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
@@ -321,6 +322,8 @@ function EditorSettings() {
           <ServerStatus />
         </Setting>
       </Group>
+
+      <SpellingSettings />
     </>
   )
 }

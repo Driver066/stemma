@@ -75,6 +75,7 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "events": "^3.3.0",
+    "harper.js": "^3.2.0",
     "ketcher-core": "^3.21.0",
     "ketcher-macromolecules": "^3.21.0",
     "ketcher-react": "^3.21.0",
