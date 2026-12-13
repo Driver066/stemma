@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
 import { existsSync, promises as fs } from 'node:fs'
@@ -71,6 +71,9 @@ import { checkEnvironment } from './environmentCheck'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, LEARNING_PATH, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { DraftStore, saveDraftAs } from './drafts'
+import { TimerService } from './timer'
+import { alarmText } from '../shared/timer'
+import type { TimerAlarm, TimerState } from '../shared/timer'
 import { DRAFT_IDS, DRAFT_LABELS, draftDigit } from '../shared/drafts'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import { stopSymbolic, symbolic } from './symbolic'
@@ -482,6 +485,71 @@ function supersede(): (sender: Electron.WebContents) => () => boolean {
 // IPC
 // ---------------------------------------------------------------------------
 
+/**
+ * Opens a window when none is left, as when the Dock icon is clicked: on
+ * the folder of the window closed last, or else the one opened last. A
+ * command, if given, goes to its page once it has loaded.
+ */
+async function reopenWindow(command?: MenuCommand): Promise<WindowState | null> {
+  if (windows.size > 0) return null
+  const state = await stateStore().load()
+  const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
+  let folder: string | null = null
+  for (const candidate of candidates) {
+    if (!isSandbox(candidate) && (await isDirectory(candidate))) {
+      folder = candidate
+      break
+    }
+  }
+  return windows.size === 0 ? createWindow(folder, command ? { command } : {}) : null
+}
+
+let timers: TimerService | null = null
+const shownNotifications = new Set<Notification>()
+
+/** The timers, which every window shares. */
+function timerService(): TimerService {
+  timers ??= new TimerService(path.join(app.getPath('userData'), 'timer.json'), {
+    changed: (state) => sendToAll(IPC.timerChanged, state),
+    alarm: timerAlarm
+  })
+  return timers
+}
+
+/**
+ * A timer ended: the window in front plays the chime and says so, and if
+ * Stemma is not in front, the system shows a notification too, which brings
+ * the timer back when clicked.
+ */
+function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
+  const front = frontWindow()
+  // With the state, so that a page that has not read the timers yet goes by their preferences.
+  if (front) sendTo(front, IPC.timerAlarm, alarm, state)
+  if (!state.prefs.notify || BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
+  const { title, body } = alarmText(alarm, state.prefs, t)
+  // The page plays the chime; without a window to play it, the system's sound stands in.
+  const notification = new Notification({ title, body, silent: front !== null || !state.prefs.sound })
+  // Kept until it is done with, or it could be collected before it is clicked.
+  shownNotifications.add(notification)
+  notification.on('close', () => shownNotifications.delete(notification))
+  notification.on('click', () => {
+    shownNotifications.delete(notification)
+    // Only a window with a folder open has the side bars, and so the timer.
+    const inFront = frontWindow()
+    const target = inFront?.root ? inFront : ([...windows.values()].find((each) => each.root !== null) ?? inFront)
+    // On a Mac the timers go on with every window closed: the click opens one, on the timer that rang.
+    if (!target) {
+      void reopenWindow().then((opened) => {
+        opened?.window.webContents.once('did-finish-load', () => sendTo(opened, IPC.timerShow, alarm.kind))
+      })
+      return
+    }
+    focusWindow(target)
+    sendTo(target, IPC.timerShow, alarm.kind)
+  })
+  notification.show()
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.workspaceCurrent, (event) => {
     const root = rootOf(event.sender)
@@ -690,6 +758,9 @@ function registerIpc(): void {
       })
     )
   )
+
+  ipcMain.handle(IPC.timerGet, () => timerService().get())
+  ipcMain.handle(IPC.timerAct, (_event, action: unknown) => timerService().act(action))
 
   const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
   ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
@@ -1229,7 +1300,8 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-chemistry', 'menu.showChemistry'],
   ['show-functions', 'menu.showFunctions'],
   ['show-variables', 'menu.showVariables'],
-  ['show-problems', 'menu.showProblems']
+  ['show-problems', 'menu.showProblems'],
+  ['show-timer', 'menu.showTimer']
 ]
 
 /** Sends a command of the menus to the page of `target`, or of the window in front. */
@@ -1658,7 +1730,8 @@ function buildMenu(): Menu {
         ...SIDEBAR_PANELS.map(
           ([command, label], index): MenuItemConstructorOptions => ({
             label: t(label),
-            accelerator: keys('sidebar-panel', index + 1),
+            // The digits run out after nine.
+            accelerator: index < 9 ? keys('sidebar-panel', index + 1) : undefined,
             click: () => sendMenuCommand(command)
           })
         ),
@@ -2185,6 +2258,7 @@ void app.whenReady().then(async () => {
   const folders = await startFolders()
   started = true
   serveFiles()
+  await timerService().load()
   registerIpc()
   setUpBrowser({ window: () => frontWindow()?.window ?? null, settings: () => settings, t: () => t })
   Menu.setApplicationMenu(buildMenu())
@@ -2192,20 +2266,7 @@ void app.whenReady().then(async () => {
   if (folders.length === 0) createWindow(null)
   for (const folder of folders) createWindow(folder)
 
-  app.on('activate', async () => {
-    if (windows.size > 0) return
-    // As when the app starts: the folder of the window closed last, or else the one opened last.
-    const state = await stateStore().load()
-    const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
-    let folder: string | null = null
-    for (const candidate of candidates) {
-      if (!isSandbox(candidate) && (await isDirectory(candidate))) {
-        folder = candidate
-        break
-      }
-    }
-    if (windows.size === 0) createWindow(folder)
-  })
+  app.on('activate', () => void reopenWindow())
 })
 
 // Starting the app again, as from the Start menu, opens a new window of the running one.
@@ -2218,6 +2279,7 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
+  timers?.dispose()
   for (const state of windows.values()) state.stopWatching?.()
   stopAllRuns()
   stopAllKernels()

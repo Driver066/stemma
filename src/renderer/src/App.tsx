@@ -84,6 +84,10 @@ import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
+import { showTimerKind, TimerPanel } from './components/TimerPanel'
+import { playChime } from './timer/chime'
+import { begin as watchTimers, takeTimerState } from './timer/store'
+import { alarmText } from '../../shared/timer'
 import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
@@ -343,6 +347,29 @@ export function App() {
     return notices.subscribe(setNotice)
   }, [])
 
+  // A timer ended: this window is in front, so it chimes and says so.
+  useEffect(() => watchTimers(), [])
+  // A timer's notification was clicked: show that timer.
+  useEffect(
+    () =>
+      window.stemma.timer.onShow((kind) => {
+        showTimerKind(kind)
+        showPanel('timer')
+      }),
+    [showPanel]
+  )
+  useEffect(
+    () =>
+      window.stemma.timer.onAlarm((alarm, state) => {
+        takeTimerState(state)
+        const { prefs } = state
+        if (prefs.sound) playChime(alarm.kind === 'countdown' ? 'countdown' : alarm.finished === 'focus' ? 'focus-end' : 'break-end')
+        const { title, body } = alarmText(alarm, prefs, t)
+        setNotice(t('timer.alarm.notice', { title, body }))
+      }),
+    []
+  )
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const stop = toasts.subscribe((message) => {
@@ -512,6 +539,7 @@ export function App() {
         case 'show-functions':
         case 'show-variables':
         case 'show-problems':
+        case 'show-timer':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
@@ -841,6 +869,8 @@ export function App() {
             onOpenSettings={() => workspaceRef.current?.openSettings()}
           />
         )
+      case 'timer':
+        return <TimerPanel active={active} />
     }
   }
 
@@ -1003,6 +1033,14 @@ export function App() {
           showCurrentFileProblems()
           showPanel('problems')
         }}
+        onOpenTimer={
+          workspace
+            ? (kind) => {
+                showTimerKind(kind)
+                showPanel('timer')
+              }
+            : undefined
+        }
       />
       <CommandPromptDialog />
       <SymbolPicker />

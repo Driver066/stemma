@@ -1,4 +1,6 @@
 import { Check } from 'lucide-react'
+import { TimerStatus } from './TimerStatus'
+import type { TimerKind } from '../../../shared/timer'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { texDirectives } from '../../../shared/latex'
@@ -118,6 +120,8 @@ interface StatusBarProps {
   onOpenProblems(): void
   /** Shows a place in a file, such as the next exercise to do. */
   onOpenAt(path: string, target: RevealTarget): void
+  /** Shows a timer in the timer panel; without it, as with no folder open, the running timers are not shown. */
+  onOpenTimer?(kind: TimerKind): void
 }
 
 /** The errors and warnings the checks found in the file in front, if any; a click shows them. */
@@ -312,7 +316,7 @@ function ImageItems({ detail }: { detail: ImageDetail }) {
   )
 }
 
-export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }: StatusBarProps) {
+export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, onOpenTimer }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
   const detail = useStatusDetail(activePath)
@@ -333,6 +337,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }
         <HelpIcon size={13} />
         {t('manual.open')}
       </button>
+      {onOpenTimer && <TimerStatus onOpen={onOpenTimer} />}
       {activePath !== null && shown && (
         <>
           {status && (
