@@ -22,6 +22,16 @@ In Live Preview a click on a link follows it; in the other modes hold Cmd/Ctrl a
 
 The narrow bar to the right of a note has buttons for formatting, math, Greek letters, symbols and matrices. Select text and press Bold to make it bold; with the cursor in math, a Greek letter or a matrix goes into the math. `.tex` files have a set of buttons of their own. Turn off Show the format bar under Settings > Editor if you do not want it.
 
+### Customizing the format bar
+
+Settings > Editor > Format bar buttons sets which buttons the bar has and in which order, one set for notes and one for LaTeX (switch at the top):
+
+- To reorder, drag a row, or use the arrows at its right.
+- To take a button off, press the × of its row, or right-click the button on the bar and choose Remove from the Format Bar.
+- To add one, pick it in Add a button…: the buttons the bar comes with that are not on it now, and every aid of the lists, such as α from Greek Letters, Heading 2 from Heading, Red from Text Color or ≤ from Symbols, which then gets a button of its own that writes it in one click.
+- Add a divider line puts a line at the end; drag it where you want it.
+- Restore the default buttons brings the bar back as it came. Right-click the bar and choose Customize the Format Bar… to come here.
+
 ## The Markdown menu
 
 While a note is in front, the menu bar has a Markdown menu (clicking Markdown in the status bar opens it too): heading levels, lists, quotes, callouts, code blocks, tables, math and the editing modes.

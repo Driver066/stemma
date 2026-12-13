@@ -2,6 +2,7 @@ import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } f
 import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
 import { PanelSettings } from '../panels/PanelSettings'
+import { FormatBarSettings } from './FormatBarSettings'
 import { createElement, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
@@ -266,6 +267,8 @@ function EditorSettings() {
           </select>
         </Setting>
       </Group>
+
+      {settings.formatBar && <FormatBarSettings />}
 
       <Group title={t('settings.group.notesExtra')}>
         <Setting label={t('settings.wordCount')} hint={t('settings.wordCount.hint')}>

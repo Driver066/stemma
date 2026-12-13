@@ -1,28 +1,45 @@
 import { memo } from 'react'
-import { describeEntry, formatEntry, labelIn, LATEX_BAR, MARKDOWN_BAR } from '../../../shared/formatting'
+import type { MouseEvent } from 'react'
+import { describeEntry, formatEntry, labelIn } from '../../../shared/formatting'
 import type { BarIcon, BarItem } from '../../../shared/formatting'
+import { barItems, currentLayout, itemId, shortName, withoutItem } from '../../../shared/formatBarLayout'
+import type { BarKind } from '../../../shared/formatBarLayout'
 import type { ContextMenuItem } from '../../../shared/api'
+import { textColorValue } from '../../../shared/textColors'
+import { openSettingsPage } from '../browser/tabs'
 import { t, useLocale } from '../i18n'
+import { updateSettings, useSettings } from '../settings'
 import { Tex } from './Tex'
 import { BAR_ICONS } from '../icons'
 
 interface FormatBarProps {
-  kind: 'markdown' | 'latex'
+  kind: BarKind
   /** Applies the aid with this id to the editor. */
   onApply(id: string): void
 }
 
-function Icon({ icon }: { icon: BarIcon }) {
+/** How a button looks. `name` is its name, for a button that shows the start of it. */
+export function BarIconView({ icon, name }: { icon: BarIcon; name: string }) {
   if ('math' in icon) return <Tex latex={icon.math} />
   if ('icon' in icon) {
     const Drawn = BAR_ICONS[icon.icon]
     return <Drawn size={16} />
   }
+  if ('swatch' in icon) return <span className="format-swatch" style={{ background: textColorValue(icon.swatch) }} />
+  if ('short' in icon) return <span className="format-glyph format-short">{shortName(name)}</span>
   return (
     <span className="format-glyph" data-style={icon.style}>
       {icon.text}
     </span>
   )
+}
+
+/** The name of a button of the bar in the interface language. */
+export function barItemName(item: BarItem, locale: string): string {
+  if (item.kind === 'separator') return ''
+  if (item.kind === 'choose') return labelIn(item.label, locale)
+  const entry = formatEntry(item.entry)
+  return entry ? labelIn(entry.label, locale) : item.entry
 }
 
 /** Shows a list of aids under the pointer and applies the one chosen. */
@@ -36,25 +53,64 @@ async function choose(entries: (string | null)[], locale: string, onApply: (id: 
   if (chosen) onApply(chosen)
 }
 
+/** Opens the settings at the page where the bar is arranged, and shows that part of it. */
+export function openBarSettings(kind: BarKind): void {
+  openSettingsPage('editor')
+  // The page is drawn after the tab opens.
+  let tries = 0
+  const reveal = (): void => {
+    const target = document.querySelector<HTMLElement>(`.format-bar-settings[data-kind="${kind}"]`) ?? document.querySelector<HTMLElement>('.format-bar-settings')
+    if (target) target.scrollIntoView({ block: 'start' })
+    else if (tries++ < 20) requestAnimationFrame(reveal)
+  }
+  requestAnimationFrame(reveal)
+}
+
 /**
  * The narrow strip beside a note or a LaTeX file with buttons for the
  * syntax that is often needed: text styles, lists, links, math and
- * symbols. A button with a corner mark offers a list to choose from.
+ * symbols. A button with a corner mark offers a list to choose from. Which
+ * buttons it has, and in which order, is set in the settings, or by a
+ * right-click on it.
  */
 export const FormatBar = memo(function FormatBar({ kind, onApply }: FormatBarProps) {
   const locale = useLocale()
-  const items: BarItem[] = kind === 'markdown' ? MARKDOWN_BAR : LATEX_BAR
+  const { formatBarLayout } = useSettings()
+  const layout = formatBarLayout[kind]
+  const items = barItems(kind, layout)
+
+  const showMenu = async (event: MouseEvent, item: BarItem | null): Promise<void> => {
+    event.preventDefault()
+    const menu: ContextMenuItem[] = []
+    if (item) menu.push({ id: 'remove', label: t('formatBar.remove', { name: barItemName(item, locale) }) }, { type: 'separator' })
+    menu.push({ id: 'customize', label: t('formatBar.customize') })
+    const chosen = await window.stemma.showContextMenu(menu)
+    if (chosen === 'customize') openBarSettings(kind)
+    else if (chosen === 'remove' && item) {
+      const ids = currentLayout(kind, layout)
+      const at = ids.indexOf(itemId(item))
+      if (at !== -1) void updateSettings({ formatBarLayout: { ...formatBarLayout, [kind]: withoutItem(ids, at) } })
+    }
+  }
+
   return (
-    <div className="format-bar" role="toolbar" aria-orientation="vertical" aria-label={t('formatBar.label')} data-kind={kind}>
+    <div
+      className="format-bar"
+      role="toolbar"
+      aria-orientation="vertical"
+      aria-label={t('formatBar.label')}
+      data-kind={kind}
+      onContextMenu={(event) => void showMenu(event, null)}
+    >
       {items.map((item, index) => {
         if (item.kind === 'separator') return <div key={index} className="format-separator" role="separator" />
+        const name = barItemName(item, locale)
         if (item.kind === 'button') {
           const entry = formatEntry(item.entry)
           if (!entry) return null
-          const name = labelIn(entry.label, locale)
           return (
             <button
-              key={index}
+              key={item.entry}
               type="button"
               className="format-button"
               data-entry={entry.id}
@@ -63,24 +119,32 @@ export const FormatBar = memo(function FormatBar({ kind, onApply }: FormatBarPro
               // Keeps the focus, and with it the selection, in the editor.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onApply(entry.id)}
+              onContextMenu={(event) => {
+                event.stopPropagation()
+                void showMenu(event, item)
+              }}
             >
-              <Icon icon={item.icon} />
+              <BarIconView icon={item.icon} name={name} />
             </button>
           )
         }
-        const name = labelIn(item.label, locale)
         return (
           <button
-            key={index}
+            key={item.id}
             type="button"
             className="format-button format-choose"
+            data-group={item.id}
             aria-label={name}
             aria-haspopup="menu"
             title={name}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void choose(item.entries, locale, onApply)}
+            onContextMenu={(event) => {
+              event.stopPropagation()
+              void showMenu(event, item)
+            }}
           >
-            <Icon icon={item.icon} />
+            <BarIconView icon={item.icon} name={name} />
           </button>
         )
       })}
