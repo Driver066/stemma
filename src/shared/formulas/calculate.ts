@@ -1,4 +1,4 @@
-import { evaluate, EvalError, isVector, solveFor, solveForAll } from './evaluate'
+import { evaluate, EvalError, isVector, solveFor, solveForEvery } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
 import { parseFormula, parseRelation, ParseError, symbolName, symbolsIn } from './expression'
@@ -752,7 +752,7 @@ function evaluateOne(
       // Units that cannot agree, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`, are said before solving.
       const unit = unitOfUnknown(sides, unknown, units)
       // Every solution, as 4 - 2\\sqrt{2} and 4 + 2\\sqrt{2} of `-\\frac{9}{2} r^2 + 36 r - 36 = 0`.
-      const roots = solveForAll(sides, unknown, values)
+      const { roots, unsure } = solveForEvery(sides, unknown, values)
       // Of one, the one nearest 1, as before; of a pair ±a, as v of `8 = \\frac{1}{2} v^2`, a, as a speed is.
       const value = roots.length > 1 ? roots.reduce((best, x) => (nearer(x, best) ? x : best)) : roots[0]
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
@@ -792,7 +792,8 @@ function evaluateOne(
           ? ` = ${result}`
           : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
       // Exact numbers whose solutions are no fractions, as 4 ± 2\\sqrt{2}: an exact form may be found for them.
-      const exactWanted = exactly && exacts.some((found) => found === null)
+      // So too where roots may be missed, as close together: SymPy finds them all.
+      const exactWanted = exactly && (unsure || exacts.some((found) => found === null))
       return { kind: 'solved', unknown, value: each[0], text, answer: result, ...(exactWanted ? { exactWanted: true } : {}) }
     }
 

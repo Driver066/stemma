@@ -408,6 +408,7 @@ describe('working out with SymPy what numbers cannot', () => {
     // Every solution, exactly.
     expect.soft(await workOut('-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =')).toBe(' 4 - 2 \\sqrt{2}\\quad\\text{or}\\quad r = 2 \\sqrt{2} + 4')
     expect.soft(await workOut('a = u^2, \\quad a = b \\implies b =')).toBe(' u^{2}')
+    expect.soft(await workOut('(x - 2)\\left(x - \\frac{201}{100}\\right)(x - 4) = 0 \\implies x =')).toBe(' 2\\quad\\text{or}\\quad x = \\frac{201}{100}\\quad\\text{or}\\quad x = 4')
     // An equation that says what f is is solved, not put in with what f was before.
     expect.soft(await workOut('f(x) = a x + 1 \\implies x =', ['f(x) = 2 a x'])).toBe(' \\frac{1}{a}')
     expect.soft(await workOut('E = f(v) \\implies v =', ['E = 4 u^2', 'f(x) = x^2'])).toMatch(/2 u/)

@@ -201,6 +201,11 @@ describe('an equation with more than one solution', () => {
     // Where it only comes near zero, nothing.
     expect(workedOut('$x^2 + 1 = 0 \\implies x =|$')).toBe('no-solution')
     expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x =|$')).toBe('no-solution')
+    // Two roots in one step of the search, looked for more finely; with exact numbers SymPy is asked too, as
+    // some could still be missed.
+    expect(workedOut('$(x - 2)(x - 2.01)(x - 4) = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 2.01 \\quad\\text{or}\\quad x = 4')
+    expect(exactWanted('$(x - 2)\\left(x - \\frac{201}{100}\\right)(x - 4) = 0 \\implies x =|$')).toBe(true)
+    expect(exactWanted('$(x - 2)^2 (x - 3)(x - 4) = 0 \\implies x =|$')).toBe(true)
     expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x \\approx|$')).toBe('no-solution')
     expect(workedOut('$(x - 1000)^2 = 0 \\implies x =|$')).toBe(' 1000')
     expect(workedOut('$(x - 0.001)^2 (x + 5) = 0 \\implies x \\approx|$')).toBe(' -5 \\quad\\text{or}\\quad x \\approx 0.001')
