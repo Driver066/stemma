@@ -17,7 +17,7 @@ The toolbar has a highlighter and a pen:
 
 - Drag the highlighter over text to highlight it; draw freely with the pen.
 - Marks are saved in the PDF file, so other PDF readers show them too.
-- Select a mark and press the bin to delete it.
+- Click a mark to select it, then press the bin to delete it or drag it to move it. With the pen, a stroke begun on a mark already there draws a new stroke rather than selecting or moving that mark.
 
 ## Exporting a note to PDF
 

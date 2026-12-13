@@ -20,6 +20,7 @@ import { registerOutlineSource, sourceListeners } from '../outlineSources'
 import type { BookmarkEditing } from '../outlineSources'
 import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
+import { letPenDrawOverMarks } from '../pdfPenOverMarks'
 
 /**
  * Tabs for files that are looked at rather than edited: pictures and PDFs.
@@ -312,6 +313,13 @@ export function PdfPanel(props: ViewerProps) {
    * build writes it again, so that the new version opens at the same place.
    */
   const keep = useRef<{ path: string; scale: string; top: number; left: number } | null>(null)
+
+  // A stroke begun on a mark already there draws, rather than only selecting the mark.
+  useEffect(() => {
+    const element = container.current
+    if (!element) return
+    return letPenDrawOverMarks(element, () => tools.current.tool === 'ink')
+  }, [])
 
   useEffect(() => {
     let disposed = false
