@@ -22,6 +22,7 @@ import type { BookmarkEditing } from '../outlineSources'
 import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
 import { letPenDrawOverMarks } from '../pdfPenOverMarks'
+import { publishDetail } from '../statusDetails'
 
 /**
  * Tabs for files that are looked at rather than edited: pictures and PDFs.
@@ -88,6 +89,22 @@ export function ImagePanel(props: ViewerProps) {
   const [actualSize, setActualSize] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [path, version])
+  // The status bar shows how many pixels the picture has.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const statusOwner = useRef({}).current
+  const statusRef = useRef<() => void>(() => undefined)
+  statusRef.current = (): void =>
+    publishDetail(statusOwner, path, size && !failed ? { kind: 'image', width: size.width, height: size.height } : null)
+  useEffect(() => statusRef.current(), [path, size, failed])
+  useEffect(() => {
+    const subscription = props.api.onDidActiveChange(({ isActive }) => {
+      if (isActive) statusRef.current()
+    })
+    return () => {
+      subscription.dispose()
+      publishDetail(statusOwner, '', null)
+    }
+  }, [props.api])
 
   return (
     <div className="image-panel" data-path={path} data-actual-size={actualSize || undefined}>
@@ -102,6 +119,7 @@ export function ImagePanel(props: ViewerProps) {
           title={actualSize ? t('viewer.fitWidth') : t('viewer.actualSize')}
           draggable={false}
           onClick={() => setActualSize((value) => !value)}
+          onLoad={(event) => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
           onError={() => setFailed(true)}
         />
       )}
@@ -281,6 +299,8 @@ export function PdfPanel(props: ViewerProps) {
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<FindState | null>(null)
   const [page, setPage] = useState({ page: 0, pages: 0 })
+  /** The zoom pdf.js last set, for the status bar. */
+  const [scale, setScale] = useState(0)
   /** The page number being typed in the toolbar, while it is. */
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
@@ -321,6 +341,27 @@ export function PdfPanel(props: ViewerProps) {
     if (!element) return
     return letPenDrawOverMarks(element, () => tools.current.tool === 'ink')
   }, [])
+
+  // The status bar shows the page and the zoom of the tab in front.
+  const statusOwner = useRef({}).current
+  const statusRef = useRef<() => void>(() => undefined)
+  statusRef.current = (): void =>
+    publishDetail(statusOwner, path, error === null && page.pages > 0 ? { kind: 'pdf', page: page.page, pages: page.pages, scale, goToPage: (wanted) => {
+            goToPage(String(wanted))
+            // The prompt that asked took the keyboard: it comes back here, for the PDF's own keys.
+            props.api.setActive()
+            panel.current?.focus()
+          } } : null)
+  useEffect(() => statusRef.current(), [path, page, scale, error])
+  useEffect(() => {
+    const subscription = props.api.onDidActiveChange(({ isActive }) => {
+      if (isActive) statusRef.current()
+    })
+    return () => {
+      subscription.dispose()
+      publishDetail(statusOwner, '', null)
+    }
+  }, [props.api])
 
   useEffect(() => {
     let disposed = false
@@ -376,6 +417,7 @@ export function PdfPanel(props: ViewerProps) {
         eventBus.on('pagechanging', ({ pageNumber }: { pageNumber: number }) =>
           setPage((current) => ({ ...current, page: pageNumber }))
         )
+        eventBus.on('scalechanging', ({ scale: value }: { scale: number }) => setScale(value))
         eventBus.on('updatefindmatchescount', ({ matchesCount }: { matchesCount: FindState }) =>
           setFound(matchesCount)
         )

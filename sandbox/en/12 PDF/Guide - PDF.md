@@ -4,7 +4,7 @@ Click `sample.pdf` in the file tree to open it in a tab.
 
 > [!example] Try it
 > 1. Press Cmd/Ctrl+F to search the PDF, for example for "momentum".
-> 2. Type a page number in the toolbar's page field to go there.
+> 2. Type a page number in the toolbar's page field to go there. The status bar at the bottom shows the page, how many there are and the zoom too; click the page there, type a number and press Return to go there as well.
 > 3. Web links in a PDF open in the built-in browser, and links inside it, such as the contents, go to their page.
 > 4. Mark some words with the highlighter on the toolbar, or draw with the pen: the changes are saved back into the PDF. Write a few more strokes over what you just wrote: a stroke begun on a mark is a new stroke too. Click a mark to select it, and press the bin button to delete it.
 > 5. Drag the PDF's tab beside a note to read and write side by side.
