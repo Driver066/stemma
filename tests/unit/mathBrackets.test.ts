@@ -54,6 +54,8 @@ describe('quotes in text', () => {
 
   it('are not paired unless the setting asks', async () => {
     expect(await type('say |', '"')).toBe('say "|')
+    expect(await type("the energy $U$|", "'")).toBe("the energy $U$'|")
+    expect(await type('$$\nU\n$$|', '"')).toBe('$$\nU\n$$"|')
     expect(await type("it is |", "'")).toBe("it is '|")
     expect(await type('say |', '(')).toBe('say (|)')
   })
@@ -62,6 +64,12 @@ describe('quotes in text', () => {
     setQuotePairing(true)
     expect(await type('say |', '"')).toBe('say "|"')
     expect(await type("$f'|$", "'")).toBe("$f''|$")
+  })
+
+  it('are not paired right after a formula even with the setting on', async () => {
+    setQuotePairing(true)
+    expect(await type("the energy $U$|", "'")).toBe("the energy $U$'|")
+    expect(await type('the energy $U$ |', '"')).toBe('the energy $U$ "|"')
   })
 })
 

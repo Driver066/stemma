@@ -14,13 +14,16 @@ const NO_QUOTES = { brackets: ['(', '[', '{'], before: ')]}:;>' }
 /**
  * In a note, no closing quote is added in math, nor in text unless the
  * setting asks for it: an apostrophe or a quote in prose is seldom wanted in
- * pairs. Code blocks and inline code pair quotes as code does.
+ * pairs. Even then, not right after a formula. Code blocks and inline code
+ * pair quotes as code does.
  */
 export const mathBrackets: Extension = Prec.high(
   EditorState.languageData.of((state, pos) => {
     const place = placeAt(state, pos)
     if (place === 'code') return []
-    return place || !pairsQuotesInText() ? [{ closeBrackets: NO_QUOTES }] : []
+    if (place || !pairsQuotesInText()) return [{ closeBrackets: NO_QUOTES }]
+    // Right after a formula, as in $U$'s, a quote is an apostrophe, as after a word.
+    return pos > 0 && state.sliceDoc(pos - 1, pos) === '$' ? [{ closeBrackets: NO_QUOTES }] : []
   })
 )
 
