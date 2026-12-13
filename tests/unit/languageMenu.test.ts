@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatEntry } from '../../src/shared/formatting'
 import { createTranslator } from '../../src/shared/i18n'
-import { cppStandard, languageMenu, MENU_LANGUAGES, runLabels, withCppStandard } from '../../src/shared/languageMenu'
+import { cppStandard, isNotebookAction, languageMenu, MENU_LANGUAGES, runLabels, withCppStandard } from '../../src/shared/languageMenu'
 import type { MenuInput, MenuSpec } from '../../src/shared/languageMenu'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
@@ -29,7 +29,7 @@ describe('language menus', () => {
   it('is named after the language, and every item that inserts names an aid', () => {
     for (const language of MENU_LANGUAGES) {
       const menu = languageMenu(input({ context: { language, mode: 'live' } }))
-      expect(menu?.label).toBe({ python: 'Python', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX' }[language])
+      expect(menu?.label).toBe({ python: 'Python', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX', notebook: 'Jupyter' }[language])
       for (const item of items(menu?.items ?? [])) {
         if (item.command.startsWith('lang:insert:')) {
           expect(formatEntry(item.command.slice('lang:insert:'.length)), item.command).toBeDefined()
@@ -87,6 +87,36 @@ describe('language menus', () => {
     expect(t(runLabels('python').check)).toBe('检查语法')
     expect(t(runLabels('markdown').run)).toBe('运行这个代码块')
     expect(t(runLabels(null).run)).toBe('运行代码')
+  })
+
+  it('gathers what a notebook does in the Jupyter menu, with the keys of its command mode', () => {
+    const menu = languageMenu(input({ context: { language: 'notebook', mode: null } }))
+    const all = items(menu?.items ?? [])
+    const commands = all.map((item) => item.command)
+    expect(commands).toEqual(
+      expect.arrayContaining([
+        'lang:nb:run-all',
+        'lang:nb:run-to-here',
+        'lang:nb:run-below',
+        'lang:nb:restart-clear',
+        'lang:nb:restart-run-all',
+        'lang:nb:split',
+        'lang:nb:merge-below',
+        'lang:nb:clear-all',
+        'lang:nb:export-python'
+      ])
+    )
+    for (const command of commands.filter((each) => each.startsWith('lang:nb:'))) {
+      expect(isNotebookAction(command.slice('lang:nb:'.length)), command).toBe(true)
+    }
+    // Single letters are only named: a menu that took them would take them from typing.
+    expect(all.find((item) => item.command === 'lang:nb:insert-code-above')).toMatchObject({ label: '在上方插入代码单元格  (A)' })
+    expect(all.find((item) => item.command === 'lang:nb:insert-code-above')?.accelerator).toBeUndefined()
+    expect(all.find((item) => item.command === 'lang:nb:run-next')?.label).toMatch(/\(⇧↩\)$/)
+    expect(all.find((item) => item.command === 'lang:nb:run')).toMatchObject({ accelerator: 'F5', shownOnly: true })
+    const windows = languageMenu(input({ context: { language: 'notebook', mode: null }, platform: 'win32' }))
+    expect(items(windows?.items ?? []).find((item) => item.command === 'lang:nb:split')).toMatchObject({ accelerator: 'Ctrl+Shift+-', shownOnly: true })
+    expect(createTranslator('zh-CN')(runLabels('notebook').run)).toBe('运行单元格')
   })
 
   it('only shows keys that the editor answers itself', () => {

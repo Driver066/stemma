@@ -8,6 +8,8 @@ import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, RecentFolder, UnsavedChoice, WorkspaceInfo } from '../shared/api'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator } from '../shared/shortcuts'
+import { menuEntries } from './menuEntries'
+import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
@@ -1021,6 +1023,21 @@ function registerIpc(): void {
     const menu = state ? currentLanguageMenu(state) : null
     if (state && menu) Menu.buildFromTemplate(menuTemplate(menu.items, state)).popup({ window: state.window })
   })
+  ipcMain.handle(IPC.menuEntries, (event) => {
+    const menu = Menu.getApplicationMenu()
+    if (!menu) return []
+    const { entries, items } = menuEntries(menu.items, process.platform)
+    paletteItems.set(event.sender.id, items)
+    return entries
+  })
+  ipcMain.on(IPC.menuRun, (event, id: unknown) => {
+    const item = paletteItems.get(event.sender.id)?.get(asString(id)) as Electron.MenuItem | undefined
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!item || !window) return
+    // Electron leaves the roles that macOS carries out itself to the menu, so the palette does them here.
+    if (item.role && runRole(item.role, window, event.sender)) return
+    item.click({ triggeredByAccelerator: false }, window, event.sender)
+  })
   ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
     if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
     const absolute = await localized(() => resolveInside(requireWorkspace(event.sender), asString(file)))
@@ -1216,6 +1233,60 @@ function lookForPythons(root: string | null): void {
     refreshMenu()
   })
 }
+
+/**
+ * Carries out a role of the menus that the command palette lists, on a
+ * window: what a click on the item in the menu bar does. False for a role
+ * it does not know, which is left to the item.
+ */
+function runRole(role: string, window: BrowserWindow, contents: Electron.WebContents): boolean {
+  switch (role.toLowerCase()) {
+    case 'about':
+      app.showAboutPanel()
+      return true
+    case 'quit':
+      app.quit()
+      return true
+    case 'hide':
+      if (isMac) app.hide()
+      return true
+    case 'hideothers':
+      if (isMac) Menu.sendActionToFirstResponder('hideOtherApplications:')
+      return true
+    case 'unhide':
+      if (isMac) Menu.sendActionToFirstResponder('unhideAllApplications:')
+      return true
+    case 'close':
+      window.close()
+      return true
+    case 'minimize':
+      window.minimize()
+      return true
+    case 'togglefullscreen':
+      window.setFullScreen(!window.isFullScreen())
+      return true
+    case 'resetzoom':
+      contents.setZoomLevel(0)
+      return true
+    case 'zoomin':
+      contents.setZoomLevel(contents.getZoomLevel() + 0.5)
+      return true
+    case 'zoomout':
+      contents.setZoomLevel(contents.getZoomLevel() - 0.5)
+      return true
+    case 'reload':
+      contents.reload()
+      return true
+    case 'toggledevtools':
+      contents.toggleDevTools()
+      return true
+    default:
+      return false
+  }
+}
+
+/** The menu items the command palette of each page listed last, by the page's id and the item's place. */
+const paletteItems = new Map<number, Map<string, MenuItemLike>>()
 
 let menuRefresh: NodeJS.Immediate | null = null
 
@@ -1468,6 +1539,12 @@ function buildMenu(): Menu {
     {
       label: t('menu.view'),
       submenu: [
+        {
+          label: t('menu.commandPalette'),
+          accelerator: keys('command-palette'),
+          click: () => sendMenuCommand('command-palette')
+        },
+        { type: 'separator' },
         {
           label: t('nav.back'),
           accelerator: keys('navigate-back'),
@@ -1806,6 +1883,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     state.stopWatching?.()
     state.stopWatching = null
     windows.delete(page)
+    paletteItems.delete(page)
     if (lastFocused === state) lastFocused = null
     const left = state.root
     // The last window's folder stays kept, to show again when the app is opened.

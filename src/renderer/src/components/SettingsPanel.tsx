@@ -2,6 +2,7 @@ import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } f
 import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
 import { PanelSettings } from '../panels/PanelSettings'
+import { FormatBarSettings } from './FormatBarSettings'
 import { createElement, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
@@ -50,6 +51,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 /** The pages of the settings, in the order of the list on the left. */
 const CATEGORIES = ['general', 'editor', 'appearance', 'math', 'run', 'latex', 'browser', 'shortcuts'] as const
 type Category = (typeof CATEGORIES)[number]
+export const SETTINGS_PAGES: readonly string[] = CATEGORIES
 
 const CATEGORY_TITLES: Record<Category, MessageKey> = {
   general: 'settings.general',
@@ -61,6 +63,7 @@ const CATEGORY_TITLES: Record<Category, MessageKey> = {
   browser: 'settings.browser',
   shortcuts: 'settings.shortcuts'
 }
+export const SETTINGS_PAGE_TITLES: Record<string, MessageKey> = CATEGORY_TITLES
 
 const ICONS: Record<Category, LucideIcon> = {
   general: Settings2,
@@ -318,6 +321,8 @@ function EditorSettings() {
           </select>
         </Setting>
       </Group>
+
+      {settings.formatBar && <FormatBarSettings />}
 
       <Group title={t('settings.group.notesExtra')}>
         <Setting label={t('settings.wordCount')} hint={t('settings.wordCount.hint')}>

@@ -154,3 +154,65 @@ test('formats Python with the formatter that is installed, and Undo takes it bac
   await page.keyboard.press(`${modifier}+z`)
   await expect(editor('messy.py').locator('.cm-content')).toHaveText('x=[1,2 ,3]')
 })
+
+/** The layouts of the format bars as stored. */
+async function layouts(): Promise<{ markdown: string[] | null; latex: string[] | null } | undefined> {
+  return (await storedSettings()).formatBarLayout as { markdown: string[] | null; latex: string[] | null } | undefined
+}
+
+test('the buttons of the format bar are chosen and ordered in the settings', async () => {
+  await open('note.md', 'one\n')
+  const buttons = () => bar('note.md').locator('.format-button')
+  await expect(buttons().first()).toHaveAttribute('data-entry', 'md.bold')
+
+  await menu('settings')
+  await page.getByRole('tab', { name: 'Editor' }).click()
+  const settings = page.locator('.format-bar-settings')
+  const rows = settings.locator('.format-bar-row')
+  await expect(rows.first()).toContainText('Bold')
+
+  // A Greek letter of its own, then moved to the top.
+  await settings.getByRole('combobox', { name: 'Add a button…' }).selectOption({ label: 'α' })
+  await expect(rows.last()).toContainText('α')
+  await expect(rows.last()).toContainText('Greek Letters')
+  const count = await rows.count()
+  for (let index = 0; index < count - 1; index++) await settings.getByRole('button', { name: 'Move α up' }).click()
+  await expect(rows.first()).toContainText('α')
+  // Bold taken off.
+  await settings.getByRole('button', { name: 'Remove Bold', exact: true }).click()
+  await expect.poll(async () => (await layouts())?.markdown?.slice(0, 2)).toEqual(['math.greek.alpha', 'md.italic'])
+
+  // The bar follows at once, and the new button writes its letter.
+  await page.locator('.dv-tab').filter({ hasText: 'note.md' }).click()
+  await expect(buttons().first()).toHaveAttribute('data-entry', 'math.greek.alpha')
+  await expect(bar('note.md').getByRole('button', { name: 'Bold', exact: true })).toHaveCount(0)
+
+  // A right-click takes a button off the bar.
+  await chooseFromNextMenu('Remove “Italic” from the Format Bar')
+  await bar('note.md').getByRole('button', { name: 'Italic', exact: true }).click({ button: 'right' })
+  await expect(bar('note.md').getByRole('button', { name: 'Italic', exact: true })).toHaveCount(0)
+
+  // And the bar comes back as it was.
+  await menu('settings')
+  await page.locator('.format-bar-settings').getByRole('button', { name: 'Restore the default buttons' }).click()
+  await page.locator('.dv-tab').filter({ hasText: 'note.md' }).click()
+  await expect(buttons().first()).toHaveAttribute('data-entry', 'md.bold')
+  expect((await layouts())?.markdown).toBeNull()
+})
+
+test('the LaTeX bar is arranged on its own', async () => {
+  // The bar of a LaTeX file opens the settings at its own buttons, even after they showed the notes' bar.
+  await menu('settings')
+  await page.getByRole('tab', { name: 'Editor' }).click()
+  const settings = page.locator('.format-bar-settings')
+  await expect(settings).toHaveAttribute('data-kind', 'markdown')
+  await open('paper.tex', '\\documentclass{article}\n')
+  await chooseFromNextMenu('Customize the Format Bar…')
+  await bar('paper.tex').getByRole('button', { name: 'Bold', exact: true }).click({ button: 'right' })
+  await expect(settings).toHaveAttribute('data-kind', 'latex')
+  await expect(settings).toBeInViewport()
+  await expect(settings.locator('.format-bar-row').first()).toContainText('Bold')
+  await settings.getByRole('combobox', { name: 'Add a button…' }).selectOption({ label: 'Figure' })
+  await expect.poll(async () => (await layouts())?.latex?.at(-1)).toBe('tex.figure')
+  expect((await layouts())?.markdown).toBeNull()
+})
