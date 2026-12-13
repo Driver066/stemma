@@ -45,6 +45,11 @@ describe('a notebook as a script', () => {
     )
   })
 
+  it('leaves a pass where a command was all of an indented body', () => {
+    const script = notebookToScript([{ cell_type: 'code', source: 'if True:\n    %matplotlib inline\nprint("done")' }], 'a.ipynb')
+    expect(script).toContain('if True:\n    pass  # %matplotlib inline\nprint("done")')
+  })
+
   it('comments out a whole cell that a cell magic hands to another language', () => {
     expect(notebookToScript([{ cell_type: 'code', source: '%%bash\necho hello' }], 'a.ipynb')).toContain('# %%bash\n# echo hello')
     // A body that is Python stays Python.

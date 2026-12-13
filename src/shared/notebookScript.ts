@@ -61,6 +61,15 @@ function quoteAfter(line: string, open: Quote): Quote {
   return quote
 }
 
+/**
+ * An IPython line commented out. An indented one may be all of an `if` or
+ * `for` body, so it leaves a `pass` behind to keep that body a statement.
+ */
+function withoutCommand(line: string): string {
+  const indent = /^\s*/.exec(line)![0]
+  return indent ? `${indent}pass  # ${line.slice(indent.length)}` : `# ${line}`
+}
+
 /** A code cell's source as plain Python. */
 function pythonOf(source: string): string {
   const lines = source.split('\n')
@@ -72,7 +81,7 @@ function pythonOf(source: string): string {
     .map((line) => {
       const inString = quote !== null
       quote = quoteAfter(line, quote)
-      return !inString && ipythonOnly(line) ? `# ${line}` : line
+      return !inString && ipythonOnly(line) ? withoutCommand(line) : line
     })
     .join('\n')
 }
