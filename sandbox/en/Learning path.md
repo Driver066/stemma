@@ -44,10 +44,11 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 23. [[Exercises - Context menu]]: formatting, paragraphs, math, tables, code files, tabs
 24. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
 25. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
-26. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
-27. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
+26. [[Exercises - Timer]]: the stopwatch and laps, countdowns, pomodoros, the status bar and notifications
+27. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
+28. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
 
 ## Stage 5: if you need them
 
-28. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
-29. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
+29. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
+30. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
