@@ -290,9 +290,13 @@ export class CellHost {
       Prec.highest(
         EditorState.transactionFilter.of((transaction) => {
           if (!transaction.docChanged || transaction.annotation(fromNote)) return transaction
-          const before = transaction.newDoc.toString()
           const kept = transaction.state.field(cellEscapes)
-          const { changes, escapes } = keepCellWhole(before, kept)
+          // The rest of the row, from the note, which has yet to get this edit.
+          const place = this.place
+          const line = place && main.state.doc.lineAt(place.from)
+          const before = line ? line.text.slice(0, place.from - line.from) : '|'
+          const after = line ? line.text.slice(place.to - line.from) : '|'
+          const { changes, escapes } = keepCellWhole(transaction.newDoc.toString(), kept, before, after)
           if (changes.length === 0 && escapes.length === kept.length) return transaction
           return [transaction, { changes, effects: setCellEscapes.of(escapes), sequential: true }]
         })
@@ -310,7 +314,7 @@ export class CellHost {
   }
 }
 
-/** Where keepCellWhole put backslashes before the cell's bars, so that they can go again. */
+/** Where keepCellWhole put backslashes in the cell, so that they can go again. */
 const setCellEscapes = StateEffect.define<number[]>()
 const cellEscapes = StateField.define<number[]>({
   create: () => [],

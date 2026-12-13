@@ -72,5 +72,14 @@ describe('the stops of a formula put into a cell', () => {
     expect(keepCellWhole('$\\|x\\| y', [1, 4])).toEqual({ changes: [], escapes: [1, 4] })
     expect(keepCellWhole('a \\| b', [])).toEqual({ changes: [], escapes: [] })
     expect(keepCellWhole('$x\\|$', [2]).changes).toEqual([{ from: 2, to: 3, insert: '' }])
+    // A dollar that would pair with one in the next cell, across the bar between them.
+    const opened = keepCellWhole('$a', [], '| ', ' | $z$ |')
+    expect(apply('$a', opened.changes)).toBe('\\$a')
+    const closed = keepCellWhole('\\$a$', opened.escapes, '| ', ' | $z$ |')
+    expect(apply('\\$a$', closed.changes)).toBe('$a$')
+    expect(closed.escapes).toEqual([])
+    // And a quoted row, from the cell before it.
+    expect(apply('$b', keepCellWhole('$b', [], '> | x $y | ', ' |').changes)).toBe('\\$b')
+    expect(keepCellWhole('$b', [], '> | x | ', ' |').changes).toEqual([])
   })
 })

@@ -225,7 +225,7 @@ test('opens the find bar from a cell, and edits linked snippet stops together', 
 })
 
 test('keeps a cell whole when a deleted dollar would let its bars divide it', async () => {
-  await openNote('| A | B |\n| --- | --- |\n| $|x|$ | z |\n\nlast line\n')
+  await openNote('| A | B |\n| --- | --- |\n| $|x|$ | z |\n|  | $w$ |\n\nlast line\n')
   await table().locator('tr').nth(1).locator('td').first().click()
   await page.keyboard.press('End')
   await page.keyboard.press('Backspace')
@@ -239,6 +239,17 @@ test('keeps a cell whole when a deleted dollar would let its bars divide it', as
   await page.keyboard.type(' ok')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $|x|$ ok | z |')
   await expect(table().locator('tr').nth(1).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  // A dollar that would pair with the next cell's, across the bar: escaped until the formula closes.
+  await table().locator('tr').nth(2).locator('td').first().click()
+  await page.keyboard.type('a')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| a | $w$ |')
+  await page.keyboard.press('Home')
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| \\$a | $w$ |')
+  await expect(table().locator('tr').nth(2).locator('td')).toHaveCount(2)
+  await page.keyboard.press('End')
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $a$ | $w$ |')
 })
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
@@ -266,4 +277,16 @@ test('pastes pictures into a cell, and completes links to the note\'s own headin
   await page.waitForTimeout(150)
   await page.keyboard.press('Enter')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('![[two.png]] [[#Results]] |')
+
+  // A web address pasted over a word makes it a link, as in the note.
+  await page.keyboard.type(' book')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'https://example.org/b')
+    document.querySelector('.cm-table-cell-active .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  })
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[[#Results]] [book](https://example.org/b) |')
 })

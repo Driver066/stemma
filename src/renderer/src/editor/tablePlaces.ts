@@ -97,15 +97,24 @@ export function escapeInserted(cell: string, from: number, to: number, text: str
 }
 
 /**
- * Keeps a cell being edited one cell. `escapes` are the backslashes put
- * before its bars earlier by this function. Each bar that would divide the
- * cell gets one, as when the closing dollar of `$|x|$` is deleted; each of
- * those earlier backslashes goes again once its bar no longer needs it, as
- * when the dollar is typed back. Gives the changes to `cell` (positions in
- * it, in order) and where the backslashes are after them.
+ * Keeps a cell being edited one cell of its row. `before` and `after` are
+ * the row's text around the cell; `escapes` are the backslashes this
+ * function put in the cell earlier. Whatever would change where the row's
+ * cells are gets one: a bar that would divide the cell, as when the closing
+ * dollar of `$|x|$` is deleted, or a dollar (or `[[`) that would pair with
+ * one in another cell and take the bar between them into a formula (or a
+ * link), as when `$` is typed before `a` in `| a | $z$ |`. Each of those
+ * backslashes goes again once it is no longer needed, as when the formula
+ * is closed. Gives the changes to `cell` (positions in it, in order) and
+ * where the backslashes are after them.
  */
-export function keepCellWhole(cell: string, escapes: number[]): { changes: { from: number; to: number; insert: string }[]; escapes: number[] } {
-  const own = new Set(escapes.filter((at) => cell[at] === '\\' && cell[at + 1] === '|'))
+export function keepCellWhole(
+  cell: string,
+  escapes: number[],
+  before = '|',
+  after = '|'
+): { changes: { from: number; to: number; insert: string }[]; escapes: number[] } {
+  const own = new Set(escapes.filter((at) => cell[at] === '\\' && '|$['.includes(cell[at + 1] ?? '')))
   // The cell without those backslashes, and where each of its characters is in `cell`.
   let bare = ''
   const origin: number[] = []
@@ -114,23 +123,66 @@ export function keepCellWhole(cell: string, escapes: number[]): { changes: { fro
     origin.push(at)
     bare += cell[at]
   }
-  const inner = cellBars(`|${bare}|`).filter((bar) => bar >= 1 && bar <= bare.length)
-  const dividing = new Set(inner.map((bar) => origin[bar - 1]))
+  const prefix = /^[ \t]*(?:>[ \t]?)*/.exec(before)![0].length
+  const start = before.length
+  const dividing = (text: string): number[] => cellBars(`${before}${text}${after}`, prefix)
+  // Where the row's cells are, the cell's own text aside: as with any text in it that keeps to it.
+  const shape = (text: string): string =>
+    dividing(text)
+      .map((bar) => (bar < start ? bar : bar >= start + text.length ? `+${bar - start - text.length}` : 'in'))
+      .join()
+  const wanted = shape('x')
+  // The cell with backslashes before the characters at `need`, and where each character went.
+  const need = new Set<number>()
+  const build = (): { text: string; at: number[] } => {
+    let text = ''
+    const at: number[] = []
+    for (let index = 0; index < bare.length; index++) {
+      if (need.has(index)) text += '\\'
+      at.push(text.length)
+      text += bare[index]
+    }
+    return { text, at }
+  }
+  const fits = (): boolean => shape(build().text) === wanted
+  // Bars that divide the cell.
+  for (let round = 0; round < 2 && !fits(); round++) {
+    const { text, at } = build()
+    const inside = new Set(dividing(text).filter((bar) => bar >= start && bar < start + text.length).map((bar) => bar - start))
+    at.forEach((position, index) => {
+      if (inside.has(position)) need.add(index)
+    })
+  }
+  // A dollar or `[[` that pairs with one in another cell: the last one that, escaped, puts things right.
+  if (!fits()) {
+    for (let index = bare.length - 1; index >= 0; index--) {
+      const char = bare[index]
+      if (need.has(index) || (char !== '$' && !(char === '[' && bare[index + 1] === '['))) continue
+      if (index > 0 && bare[index - 1] === '\\') continue
+      need.add(index)
+      if (fits()) break
+      need.delete(index)
+    }
+  }
   const changes: { from: number; to: number; insert: string }[] = []
-  const after: number[] = []
+  const placed: number[] = []
   let shift = 0
+  let next = 0
   for (let at = 0; at < cell.length; at++) {
     if (own.has(at)) {
-      if (dividing.has(at + 1)) after.push(at + shift)
+      if (need.has(next)) placed.push(at + shift)
       else {
         changes.push({ from: at, to: at + 1, insert: '' })
         shift--
       }
-    } else if (dividing.has(at) && !own.has(at - 1)) {
+      continue
+    }
+    if (need.has(next) && !own.has(at - 1)) {
       changes.push({ from: at, to: at, insert: '\\' })
-      after.push(at + shift)
+      placed.push(at + shift)
       shift++
     }
+    next++
   }
-  return { changes, escapes: after }
+  return { changes, escapes: placed }
 }
