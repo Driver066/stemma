@@ -1640,6 +1640,8 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
     const report = !item.given && !item.ignored
     for (let s = 0; s < statements.length; s++) {
       const statement = statements[s]
+      // What each relation is said to be: a definition, as `\overset{def}{=}` or `:=`, a check, an equation.
+      const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
       // Steps in the statement.
       if (report) {
         const pairs: { left: Side; right: Side; relation: Relation }[] = []
@@ -1656,7 +1658,10 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           // A derivative worked out, as `\frac{\partial L}{\partial \theta} = -mgl\sin\theta`, is working from the start.
           const derived = first >= 0 && statement.relations[first] === '=' && readSide(statement.sides[first].text, new Set())?.kind === 'derivative'
           // So is a function the section defines at a value, as `V(x_0) = 0\,\mathrm{J}` after `V(x) = …` and `x_0 = 2`.
-          const worked = derived || (first >= 0 && statement.relations[first] === '=' && definedAtValue(statement.sides[first].text, knowledge))
+          // Not one said to define it anew, as `f(t) \overset{def}{=} 3t`.
+          const worked =
+            derived ||
+            (first >= 0 && statement.relations[first] === '=' && intents[first] !== 'define' && definedAtValue(statement.sides[first].text, knowledge))
           for (let i = worked ? first : first + 1; i < statement.relations.length; i++) {
             // `q_1 = q_2 = q` lists what is equal: a symbol nothing gives a value to starts no step.
             const alone = readSide(statement.sides[i].text, new Set())
@@ -1733,12 +1738,15 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       }
       // What the statement tells the rest of the section. A check, `x \overset{?}{=} 2`, tells it nothing; an
       // equation marked `\overset{!}{=}` gives no value, as the Variables panel reads them.
-      const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
       const checking = intents.includes('check')
       // Nor `V(x_0) = 4\,\mathrm{J}`, a function the section defines worked out at a value, which leaves V as it was.
-      // A definition written as one, with `:=`, still replaces it.
+      // A definition written as one, with `:=` or `\overset{def}{=}`, still replaces it.
       const evaluated =
-        !statement.continues && statement.sides.length >= 2 && statement.relations[0] === '=' && definedAtValue(statement.sides[0].text, knowledge)
+        !statement.continues &&
+        statement.sides.length >= 2 &&
+        statement.relations[0] === '=' &&
+        intents[0] !== 'define' &&
+        definedAtValue(statement.sides[0].text, knowledge)
       let found = evaluated || checking || intents[0] === 'equation' ? null : factOf(statement)
       // `x = 2y` after x is a number, with y unknown, is an equation to solve, as calculations read it: x stays.
       if (found && !found.definition && intents[0] !== 'define' && numeric(found.name, knowledge.facts) && !numeric(found.fact.expr, knowledge.facts)) {

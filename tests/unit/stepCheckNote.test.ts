@@ -151,6 +151,7 @@ describe('steps that work out a physics problem', () => {
     expect(marks([...display('a = 2'), '', ...display('g(x) = a x'), '', ...display('f(x) = a x'), '', '> [!given]', '> $x_0 = 2\\,\\mathrm{m}$', '', ...display('f(x_0) = 4\\,\\mathrm{m}')])).toEqual([])
     // A definition with `:=` still replaces the function.
     expect(marks([...display('f(t) = 2t'), '', '> [!given]', '> $t = 2\\,\\mathrm{m}$', '> $x_0 = 3\\,\\mathrm{m}$', '', ...display('f(t) := 3t'), '', ...display('K = f(x_0) = 9\\,\\mathrm{m}')])).toEqual([])
+    expect(marks([...display('f(t) = 2t'), '', '> [!given]', '> $t = 2\\,\\mathrm{m}$', '> $x_0 = 3\\,\\mathrm{m}$', '', ...display('f(t) \\overset{def}{=} 3t'), '', ...display('K = f(x_0) = 9\\,\\mathrm{m}')])).toEqual([])
     // Worked out at one value, the function is still what it was at the next.
     const two = [...well.slice(0, -1), '> $x_1 = 4.00\\,\\mathrm{m}$', '']
     expect(marks([...two, ...display('V(x_0) = 0\\,\\mathrm{J}'), '', ...display('V(x_1) = 36.0\\,\\mathrm{J}')])).toEqual([])
