@@ -11,7 +11,6 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
-  drawSelection,
   dropCursor,
   EditorView,
   highlightActiveLineGutter,
@@ -38,6 +37,7 @@ import { calloutSuggestions } from '../editor/calloutCompletion'
 import { linkCompletion } from '../editor/linkCompletion'
 import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
 import { pasteLink } from '../editor/pasteLink'
+import { drawSelectionFixed } from '../editor/selectionLayer'
 import { applyChange, Followers, mirrored, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -99,7 +99,7 @@ type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; mes
 function baseExtensions(): Extension[] {
   return [
     history(),
-    drawSelection(),
+    drawSelectionFixed(),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
     indentOnInput(),
