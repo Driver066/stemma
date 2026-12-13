@@ -27,8 +27,8 @@ import { applyChange, Followers, mirrored, replaceText } from './docSync'
 import { fileKind } from './languages'
 import type { FileKind } from './languages'
 import { detectLineBreak } from './lineBreaks'
-import { notePath } from './notePath'
-import { footnoteField, goToDefinition } from './obsidianMarkup'
+import { noteCell, notePath } from './notePath'
+import { cellStart, footnoteField, goToDefinition } from './obsidianMarkup'
 import { showOnly } from './previewEditor'
 import { isReading, readingField, setReading } from './reading'
 import { documentAt, documentText, isRegistered, registerDocument, subscribeStatus } from './registry'
@@ -265,14 +265,16 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       const title = t('preview.footnote', { number: number === undefined ? label : String(number) })
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
       // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
-      const line = state.doc.lineAt(definition.textFrom).number
+      // Its place is in the note: from a table cell's editor, in the note's editor.
+      const line = (state.facet(noteCell)?.main.state ?? state).doc.lineAt(definition.textFrom).number
       const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
       return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
     }
     case 'InlineFootnote': {
-      const number = state.field(footnoteField, false)?.inlineNumbers.get(node.from)
+      const start = cellStart(state)
+      const number = state.field(footnoteField, false)?.inlineNumbers.get(start + node.from)
       const title = t('preview.footnote', { number: String(number ?? '*') })
-      return footnotePreview(view, title, { from: node.from + 2, to: node.to - 1 }, text.slice(2, -1), null)
+      return footnotePreview(view, title, { from: start + node.from + 2, to: start + node.to - 1 }, text.slice(2, -1), null)
     }
   }
   return null
@@ -806,7 +808,12 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
     anchorAtMouse(): HTMLElement | null {
       if (!this.mouse) return null
       const element = document.elementFromPoint(this.mouse.x, this.mouse.y)?.closest<HTMLElement>(ANCHORS) ?? null
-      return element && this.view.dom.contains(element) ? element : null
+      return element && this.owns(element) ? element : null
+    }
+
+    /** Whether `element` is this editor's own, not that of an editor in it, as in a table cell. */
+    owns(element: Element): boolean {
+      return element.closest('.cm-editor') === this.view.dom
     }
 
     /** Where the link drawn as `anchor` starts, or -1. */
@@ -817,7 +824,8 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
 
     onMove = (event: MouseEvent): void => {
       this.mouse = { x: event.clientX, y: event.clientY }
-      const anchor = (event.target as HTMLElement | null)?.closest<HTMLElement>(ANCHORS) ?? null
+      const found = (event.target as HTMLElement | null)?.closest<HTMLElement>(ANCHORS) ?? null
+      const anchor = found && this.owns(found) ? found : null
       const from = this.linkFrom(anchor)
       const child = childOf(this.view)
       if (from !== this.hovered) {

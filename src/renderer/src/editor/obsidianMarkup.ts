@@ -11,6 +11,7 @@ import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
 import { selectionTouches } from './reading'
 import { rememberJump } from '../navigation/navigate'
+import { noteCell, wholeNote } from './notePath'
 
 /**
  * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
@@ -34,15 +35,34 @@ export interface MarkupOptions {
 
 /** The footnotes of the note being edited, kept up to date. */
 export const footnoteField = StateField.define<Footnotes>({
-  create: (state) => findFootnotes(state.doc.toString()),
-  update: (value, tr) => (tr.docChanged ? findFootnotes(tr.state.doc.toString()) : value)
+  create: (state) => footnotesOf(state),
+  update: (value, tr) => (tr.docChanged ? footnotesOf(tr.state, tr.startState) : value)
 })
+
+/**
+ * The footnotes of the note; in a table cell's editor, of the whole note
+ * around it, at their places in the note (see cellStart).
+ */
+function footnotesOf(state: EditorState, before?: EditorState): Footnotes {
+  const cell = state.facet(noteCell)
+  if (!cell) return findFootnotes(state.doc.toString())
+  // The note's editor gets the cell's edits after the cell does.
+  const start = cell.start()
+  const text = state.doc.toString()
+  const synced = !before || cell.main.state.doc.sliceString(start, start + text.length) === text
+  return findFootnotes(wholeNote(state, synced ? text.length : before.doc.length))
+}
+
+/** Where the editor's text starts in the note: not at 0 in a table cell's editor. */
+export const cellStart = (state: EditorState): number => state.facet(noteCell)?.start() ?? 0
 
 /** The label of the `[^label]` written at `from`–`to`. */
 const labelOf = (state: EditorState, from: number, to: number): string => state.sliceDoc(from + 2, to - 1)
 
 /** Moves the cursor to the definition of `label`. False if there is none. */
 export function goToDefinition(view: EditorView, label: string): boolean {
+  const cell = view.state.facet(noteCell)
+  if (cell) return goToDefinition(cell.main, label)
   const definition = view.state.field(footnoteField, false)?.definitions.get(label)
   if (!definition) return false
   rememberJump(view)
@@ -56,6 +76,8 @@ export function goToDefinition(view: EditorView, label: string): boolean {
 
 /** Moves the cursor to where `label` is first referred to. False if it is nowhere. */
 export function goToReference(view: EditorView, label: string): boolean {
+  const cell = view.state.facet(noteCell)
+  if (cell) return goToReference(cell.main, label)
   const reference = view.state.field(footnoteField, false)?.references.find((ref) => ref.label === label)
   if (!reference) return false
   rememberJump(view)
@@ -166,7 +188,7 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
           case 'InlineFootnote': {
             // A view plugin may not replace a line break: a footnote over two lines stays as written.
             if (hideMarks && !touched(from, to) && !state.sliceDoc(from, to).includes('\n')) {
-              const number = notes.inlineNumbers.get(from)
+              const number = notes.inlineNumbers.get(cellStart(state) + from)
               const widget = new FootnoteWidget(String(number ?? '*'), 'inline', false)
               decorations.push(Decoration.replace({ widget }).range(from, to))
               return false

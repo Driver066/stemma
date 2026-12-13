@@ -209,6 +209,7 @@ setCellExtensions((marks, main, start) => {
     formatKeys('markdown'),
     settings.codeCompletion ? completion('markdown') : [],
     linkCompletion,
+    linkPreview,
     cellAttachments(main, start),
     pasteLink,
     cellTheme(marks)

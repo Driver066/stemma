@@ -306,6 +306,11 @@ test('centers the whole table from a cell, and drops snippet stops on undo', asy
   await page.keyboard.press(`${mod}+Shift+c`)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/<div align="center">\n\n\| 量/)
   expect(await readFile('note.md')).not.toMatch(/<div align="center"> /)
+  // Still the same cell, of the same table.
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('End')
+  await page.keyboard.type('Z')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| a \$v\^2\$ bZ +\|/)
 })
 
 test('shows formatting marks in the cell being edited once the mode shows them', async () => {
@@ -329,4 +334,29 @@ test('moves sideways only through the cells the table shows', async () => {
   await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
   await page.keyboard.type('!')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y! | z |')
+})
+
+test('numbers footnotes and previews links in the cell being edited, as in the note', async () => {
+  await fs.writeFile(path.join(workspace, 'Other.md'), '# Other\n\nOther text here\n')
+  await openNote('| A | B |\n| --- | --- |\n| v[^s] see [[Other]] | z |\n\nlast line\n\n[^s]: The source.\n')
+  await table().locator('td').first().click()
+  await page.keyboard.press('End')
+  // The footnote's number, from its definition below the table.
+  await expect(active().locator('.cm-footnote-widget-ref')).toHaveText('1')
+  await expect(active().locator('.cm-footnote-missing')).toHaveCount(0)
+
+  // The link's preview, with the key held over it.
+  await active().locator('.cm-wikilink').hover()
+  await page.keyboard.down(mod)
+  await expect(page.locator('.link-preview')).toContainText('Other text here')
+  await page.keyboard.up(mod)
+  await page.mouse.move(0, 0)
+  await page.keyboard.press('Escape')
+
+  // A press on the number goes to the definition, in the note.
+  await table().locator('td').first().click()
+  await active().locator('.cm-footnote-widget-ref').click()
+  await expect(active()).toHaveCount(0)
+  await page.keyboard.type('Really: ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[^s]: Really: The source.')
 })

@@ -296,6 +296,8 @@ class TableDom {
   private press(event: MouseEvent): void {
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
+    // Taken already, as by a footnote's number in the cell editor, which leaves the table.
+    if (event.defaultPrevented || !this.holder.contains(event.target as Node)) return
     const target = event.target as HTMLElement
     const active = target.closest('.cm-table-cell-active')
     if (active) {

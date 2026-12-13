@@ -3,10 +3,10 @@ import { defaultKeymap, redo, undo } from '@codemirror/commands'
 import { language, syntaxTree } from '@codemirror/language'
 import { searchKeymap } from '@codemirror/search'
 import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
-import type { ChangeSpec, Extension, TransactionSpec } from '@codemirror/state'
+import type { ChangeSpec, Extension, Text, TransactionSpec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
-import { notePath, noteText } from './notePath'
+import { notePath, noteCell } from './notePath'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
 import { startedStops } from './snippets/tabstops'
@@ -52,7 +52,10 @@ export const cellTable = StateField.define<CellTable | null>({
   create: () => null,
   update(value, transaction) {
     if (value && transaction.docChanged) {
-      value = { from: transaction.changes.mapPos(value.from, -1), to: transaction.changes.mapPos(value.to, 1) }
+      value = rowsOnly(transaction.state.doc, {
+        from: transaction.changes.mapPos(value.from, -1),
+        to: transaction.changes.mapPos(value.to, 1)
+      })
     }
     for (const effect of transaction.effects) {
       if (effect.is(editCells)) return effect.value
@@ -67,6 +70,18 @@ export const cellTable = StateField.define<CellTable | null>({
   provide: (field) =>
     EditorView.editorAttributes.from(field, (value): Record<string, string> => (value ? { class: 'cm-table-cells-editing' } : {}))
 })
+
+/**
+ * The table's rows only: lines put in at its edges, as the tags of a
+ * centered block are, are no part of it, though they map into its range.
+ */
+function rowsOnly(doc: Text, table: CellTable): CellTable | null {
+  let { from, to } = table
+  while (from < to && !rowAt(doc.lineAt(from))) from = Math.min(doc.lineAt(from).to + 1, to)
+  while (to > from && !rowAt(doc.lineAt(to))) to = Math.max(doc.lineAt(to).from - 1, from)
+  if (!rowAt(doc.lineAt(from))) return null
+  return { from: doc.lineAt(from).from, to: doc.lineAt(to).to }
+}
 
 /** Whether a dollar that is not escaped comes at or after `pos`. */
 function closesLater(text: string, pos: number): boolean {
@@ -243,7 +258,7 @@ export class CellHost {
       lang ? lang.extension : [],
       notePath.of(main.state.facet(notePath)),
       // For what looks through the whole note, as links to its own headings do.
-      noteText.of(() => main.state.doc.toString()),
+      noteCell.of({ main, start: () => this.place?.from ?? 0 }),
       EditorState.allowMultipleSelections.of(true),
       EditorView.lineWrapping,
       drawSelection(),
