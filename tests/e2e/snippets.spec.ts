@@ -241,3 +241,31 @@ test('keeps snippets that are not saved yet while another settings page is shown
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 1.')
 })
+
+test('leaves the two cursors of an environment name with Enter or an arrow', async () => {
+  await openNote()
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('dm')
+  await page.keyboard.type('begalign*')
+  await expect(panel().locator('.cm-cursor')).toHaveCount(2)
+  // Enter goes on into the environment with one cursor.
+  await page.keyboard.press('Enter')
+  await expect(panel().locator('.cm-cursor')).toHaveCount(1)
+  await page.keyboard.type('a')
+  // An arrow key away from the name leaves one cursor too.
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('dm')
+  await page.keyboard.type('begcases')
+  await expect(panel().locator('.cm-cursor')).toHaveCount(2)
+  await page.keyboard.press('ArrowRight')
+  await expect(panel().locator('.cm-cursor')).toHaveCount(1)
+  await page.keyboard.type('!')
+
+  expect(await saved()).toBe(
+    'Work\n\nstart\n\n$$\n\\begin{align*}\na\n\\end{align*}\n$$\n\n$$\n\\begin{cases}!\n\n\\end{cases}\n$$'
+  )
+})

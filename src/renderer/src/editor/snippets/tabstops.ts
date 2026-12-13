@@ -1,5 +1,5 @@
-import { EditorSelection, StateEffect, StateField } from '@codemirror/state'
-import type { ChangeDesc, EditorState, Range, TransactionSpec } from '@codemirror/state'
+import { EditorSelection, EditorState, StateEffect, StateField } from '@codemirror/state'
+import type { ChangeDesc, Range, Transaction, TransactionSpec } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import type { Expansion } from './template'
@@ -108,8 +108,52 @@ export const tabstopField = StateField.define<Tabstops | null>({
     }
     return value
   },
-  provide: (field) => EditorView.decorations.from(field, decorate)
+  provide: (field) => [
+    EditorView.decorations.from(field, decorate),
+    EditorState.transactionFilter.of((transaction) => leaveMirrors(transaction, field))
+  ]
 })
+
+/** Whether the cursors are those of the stop they are at, one at each of its copies. */
+function onMirrors(state: EditorState, value: Tabstops | null): boolean {
+  const group = value?.groups[value.index]
+  const { ranges } = state.selection
+  if (!group || group.ranges.length < 2 || ranges.length !== group.ranges.length) return false
+  return ranges.every((range) =>
+    group.ranges.some(({ from, to }) => range.from >= from && range.to <= to)
+  )
+}
+
+/**
+ * A stop written in more than one place, as the name of an environment in
+ * `\begin{}` and `\end{}`, puts a cursor at each. Moving away from it with
+ * the arrows, End or the mouse leaves one cursor, where the main one goes.
+ */
+function leaveMirrors(
+  transaction: Transaction,
+  field: StateField<Tabstops | null>
+): TransactionSpec | readonly TransactionSpec[] {
+  const selection = transaction.selection
+  if (!selection || transaction.docChanged || selection.ranges.length < 2) return transaction
+  if (transaction.isUserEvent('select.snippet')) return transaction
+  const value = transaction.startState.field(field, false) ?? null
+  if (!onMirrors(transaction.startState, value)) return transaction
+  const group = value!.groups[value!.index]
+  const { head } = selection.main
+  if (group.ranges.some(({ from, to }) => head >= from && head <= to)) return transaction
+  return [transaction, { selection: EditorSelection.create([selection.main]), sequential: true }]
+}
+
+/**
+ * Enter at a stop written in more than one place: on to the next stop, as
+ * Tab, since a line break in an environment's name is never meant; with no
+ * stop left, one cursor stays where the main one is. Null elsewhere.
+ */
+export function leaveMirroredStop(state: EditorState): TransactionSpec | null {
+  const value = state.field(tabstopField, false) ?? null
+  if (!onMirrors(state, value)) return null
+  return moveStop(state, 1) ?? { selection: EditorSelection.create([state.selection.main]) }
+}
 
 export const tabstopTheme = EditorView.baseTheme({
   '.cm-snippet-stop': {

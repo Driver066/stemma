@@ -38,7 +38,9 @@ Every snippet is in the list under Settings > Math, which you can search.
 
 - Tab: on to the next blank of a snippet, or out of the brackets and the math.
 - Shift+Tab: back to the blank before.
-- In matrices and aligned environments: Tab to the next cell, Enter for a new row, Shift+Enter out of the environment.
+- When the next blank is outside some brackets, Tab leaves the brackets one at a time before going there.
+- While you write an environment's name after `beg`, there is a cursor in both `\begin{}` and `\end{}`; Tab or Enter then goes into the environment, and moving away with the arrows, End or the mouse leaves one cursor too.
+- In matrices and aligned environments (`align`, `cases`, `array` and the like): Tab first leaves the bracket the cursor is in (`\left( … \right)` too), or goes into an empty `{}` still ahead in the cell; only when there is neither does it start the next cell with `&`. Enter for a new row, Shift+Enter out of the environment. `gather` has no cells, so there Tab leaves brackets and the formula as it does elsewhere.
 - With part of the math selected, typing a character such as `/` or `(` wraps the selection.
 
 ## Your own snippets
