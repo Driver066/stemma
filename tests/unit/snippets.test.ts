@@ -451,6 +451,81 @@ describe('Tab and Enter in math', () => {
     expect(show(state)).toBe('$$\n\\begin{pmatrix}\n1 & 0 \\\\\n0\n\\end{pmatrix}|\n$$')
   })
 
+  it('leaves brackets in a cell before it starts the next cell', () => {
+    const align = (body: string): string => `$$\n\\begin{align*}\n${body}\n\\end{align*}\n$$`
+    // Out of the brace, then out of \left( ... \right), then the next cell.
+    let state = tab(editor(align('\\pm \\frac{1}{2} &= \\left( \\frac{x}{a|} \\right)')))
+    expect(show(state)).toBe(align('\\pm \\frac{1}{2} &= \\left( \\frac{x}{a}| \\right)'))
+    state = tab(state)
+    expect(show(state)).toBe(align('\\pm \\frac{1}{2} &= \\left( \\frac{x}{a} \\right)|'))
+    state = tab(state)
+    expect(show(state)).toBe(align('\\pm \\frac{1}{2} &= \\left( \\frac{x}{a} \\right) & |'))
+    // Plain brackets, and brackets that a command writes.
+    expect(show(tab(editor(align('E = V(x|)'))))).toBe(align('E = V(x)|'))
+    expect(show(tab(editor(align('a \\langle b| \\rangle'))))).toBe(align('a \\langle b \\rangle|'))
+    expect(show(tab(editor(align('\\{ a| \\}'))))).toBe(align('\\{ a \\}|'))
+    expect(show(tab(editor(align('\\left\\{ a| \\right.'))))).toBe(align('\\left\\{ a \\right.|'))
+    // Outside every bracket, Tab starts the next cell as before.
+    expect(show(tab(editor(align('1 \\, \\mathrm{J}|'))))).toBe(align('1 \\, \\mathrm{J} & |'))
+    expect(show(tab(editor(align('\\leftarrow x|'))))).toBe(align('\\leftarrow x & |'))
+  })
+
+  it('goes into an empty argument still ahead in the cell', () => {
+    expect(show(tab(editor('$$\\begin{pmatrix}\\frac{x}|{} & 1\\end{pmatrix}$$')))).toBe(
+      '$$\\begin{pmatrix}\\frac{x}{|} & 1\\end{pmatrix}$$'
+    )
+    // Not one in the next cell, and not an escaped brace.
+    expect(show(tab(editor('$$\\begin{pmatrix}x| & \\frac{}{}\\end{pmatrix}$$')))).toBe(
+      '$$\\begin{pmatrix}x & | & \\frac{}{}\\end{pmatrix}$$'
+    )
+    expect(show(tab(editor('$$\\begin{pmatrix}x| \\{\\}\\end{pmatrix}$$')))).toBe(
+      '$$\\begin{pmatrix}x & | \\{\\}\\end{pmatrix}$$'
+    )
+  })
+
+  it('does not leave a bracket that closes in another cell or is left open', () => {
+    // A bracket opened in an earlier cell does not count.
+    expect(show(tab(editor('$$\\begin{cases}(a & b|\\end{cases}$$')))).toBe(
+      '$$\\begin{cases}(a & b & |\\end{cases}$$'
+    )
+    // A bracket with no partner in its cell starts the next cell too.
+    expect(show(tab(editor('$$\\begin{cases}[0, 1|) & b\\end{cases}$$')))).toBe(
+      '$$\\begin{cases}[0, 1 & |) & b\\end{cases}$$'
+    )
+    // A matrix inside the bracket: its cells are its own.
+    expect(show(tab(editor('$$\\begin{align}x &= \\left( \\begin{matrix} a & b \\end{matrix}| \\right)\\end{align}$$')))).toBe(
+      '$$\\begin{align}x &= \\left( \\begin{matrix} a & b \\end{matrix} \\right)|\\end{align}$$'
+    )
+  })
+
+  it('leaves brackets in every environment with cells, and only them', () => {
+    for (const name of ['pmatrix', 'bmatrix*', 'cases', 'aligned', 'alignat*', 'array', 'split']) {
+      expect(show(tab(editor(`$$\\begin{${name}}f(x|)\\end{${name}}$$`)))).toBe(
+        `$$\\begin{${name}}f(x)|\\end{${name}}$$`
+      )
+      expect(show(tab(editor(`$$\\begin{${name}}f(x)|\\end{${name}}$$`)))).toBe(
+        `$$\\begin{${name}}f(x) & |\\end{${name}}$$`
+      )
+    }
+    // The rows of gather have no cells: Tab does what it does outside one.
+    expect(show(tab(editor('$$\\begin{gather}f(a|) = b\\end{gather}$$')))).toBe(
+      '$$\\begin{gather}f(a)| = b\\end{gather}$$'
+    )
+    // Enter still starts a row there.
+    expect(show(enter(editor('$$\\begin{gather}a = b|\\end{gather}$$')))).toBe(
+      '$$\\begin{gather}a = b \\\\\n|\\end{gather}$$'
+    )
+  })
+
+  it('starts the next cell without leaving brackets when tab-out is off', () => {
+    const noTabout = { ...ALL_AIDS, tabout: false }
+    const steps = onTab(editor('$$\\begin{pmatrix}f(x|)\\end{pmatrix}$$'), snippets, noTabout)
+    expect(steps).not.toBeNull()
+    expect(show(apply(editor('$$\\begin{pmatrix}f(x|)\\end{pmatrix}$$'), steps!))).toBe(
+      '$$\\begin{pmatrix}f(x & |)\\end{pmatrix}$$'
+    )
+  })
+
   it('copies the marks of a quote to new lines, but not a greater-than sign of the formula', () => {
     expect(show(type(editor('> $$\n> |\n> $$'), 'pmat'))).toBe(
       '> $$\n> \\begin{pmatrix}\n> |\n> \\end{pmatrix}\n> $$'

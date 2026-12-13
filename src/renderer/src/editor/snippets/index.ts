@@ -12,7 +12,9 @@ import {
   bracketsToEnlarge,
   closesPair,
   ENLARGE_TRIGGERS,
+  inCells,
   inMatrix,
+  leaveCellBracket,
   leaveEnvironment,
   linePrefix,
   nextCell,
@@ -263,7 +265,12 @@ export function onTab(
 
   if (pos !== null && context?.math && context.mode !== 'code') {
     const { math } = context
-    if (aids.matrixShortcuts && inMatrix(state, pos, math)) return [...steps, () => nextCell(state, pos)]
+    if (aids.matrixShortcuts && inCells(state, pos, math)) {
+      // Out of a bracket or into an empty argument first, when the cell has
+      // one: the next cell can wait until this one is written.
+      const leave = aids.tabout ? leaveCellBracket(state, pos, math) : null
+      return [...steps, () => leave ?? nextCell(state, pos)]
+    }
     const out = aids.tabout ? tabOut(state, pos, math) : null
     if (out) return [...steps, () => out]
   }

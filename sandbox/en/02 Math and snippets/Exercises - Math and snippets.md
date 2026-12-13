@@ -108,6 +108,15 @@ $$
 > [!exercise] Leave the environment %%key leave-environment%%
 > In the matrix of the last exercise, with the cursor after 4, press Shift+Enter to go past `\end{pmatrix}`.
 
+> [!exercise] Leave brackets before the next cell %%re /\\right\)\s*&\s*b/%%
+> Put the cursor after the `a` in the math below and press Tab: first it leaves the `}`, the second time the `\right)`, and only the third time does it write `&` for the next cell. Write `b` in the new cell.
+
+$$
+\begin{align*}
+y &= \left( \frac{x}{a} \right)
+\end{align*}
+$$
+
 > [!exercise] A function by cases %%re /\\begin\{cases\}[\s\S]*&[\s\S]*\\\\[\s\S]*\\end\{cases\}/%%
 > In the display math below, write `|x| = `, type `cases` and write two rows: `x & x \geq 0`, Enter, `-x & x < 0`.
 

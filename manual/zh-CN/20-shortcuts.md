@@ -47,7 +47,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Shift+E | 算出结果：算光标前的式子 |
 | Cmd+Opt+E | 化简（符号计算） |
 | Cmd+Opt+P | 画图 |
-| 矩阵里 Tab / Enter / Shift+Enter | 下一格 / 换行 / 跳出环境 |
+| 矩阵里 Tab / Enter / Shift+Enter | 先跳出括号或跳进空的 `{}`，没有再到下一格 / 换行 / 跳出环境 |
 | 在公式里选中后按 `U` `O` `B` `C` `S` | 包起来：下大括号、上大括号、下方加字、删除线、根号 |
 
 ## 运行

@@ -94,23 +94,33 @@ export function autoFraction(source: string): { length: number; expansion: Expan
   return { length, expansion: expansion([`\\frac{${numerator}}{`, 0, '}', 1]) }
 }
 
-/** Environments laid out in cells and rows. */
-const MATRIX_ENVIRONMENTS = new Set([
+/** Environments laid out in rows, which Enter starts. */
+const ROW_ENVIRONMENTS = new Set([
   'matrix',
+  'matrix*',
   'pmatrix',
+  'pmatrix*',
   'bmatrix',
+  'bmatrix*',
   'Bmatrix',
+  'Bmatrix*',
   'vmatrix',
+  'vmatrix*',
   'Vmatrix',
+  'Vmatrix*',
   'smallmatrix',
   'array',
+  'darray',
+  'subarray',
   'cases',
   'dcases',
   'rcases',
+  'drcases',
   'align',
   'align*',
   'aligned',
   'alignat',
+  'alignat*',
   'alignedat',
   'gather',
   'gather*',
@@ -118,10 +128,19 @@ const MATRIX_ENVIRONMENTS = new Set([
   'split'
 ])
 
+/** Of those, the ones without cells: a row of `gather` is one formula. */
+const NO_CELLS = new Set(['gather', 'gather*', 'gathered'])
+
 /** Whether `pos` is inside a matrix-like environment of the formula. */
 export function inMatrix(state: EditorState, pos: number, math: MathRange): boolean {
   const environment = environmentAt(state.sliceDoc(math.from, pos))
-  return environment !== null && MATRIX_ENVIRONMENTS.has(environment)
+  return environment !== null && ROW_ENVIRONMENTS.has(environment)
+}
+
+/** Whether `pos` is inside an environment whose rows are split into cells by `&`. */
+export function inCells(state: EditorState, pos: number, math: MathRange): boolean {
+  const environment = environmentAt(state.sliceDoc(math.from, pos))
+  return environment !== null && ROW_ENVIRONMENTS.has(environment) && !NO_CELLS.has(environment)
 }
 
 /** Tab in a matrix: the next cell. */
@@ -132,6 +151,160 @@ export function nextCell(state: EditorState, pos: number): TransactionSpec {
     selection: EditorSelection.cursor(pos + insert.length),
     scrollIntoView: true,
     userEvent: 'input'
+  }
+}
+
+/** What closes each opening bracket that Tab can leave. */
+const CLOSER: Record<string, string> = {
+  '(': ')',
+  '[': ']',
+  '{': '}',
+  '\\{': '\\}',
+  '\\lbrace': '\\rbrace',
+  '\\lbrack': '\\rbrack',
+  '\\langle': '\\rangle',
+  '\\lvert': '\\rvert',
+  '\\lVert': '\\rVert',
+  '\\lfloor': '\\rfloor',
+  '\\lceil': '\\rceil',
+  '\\left': '\\right'
+}
+const CLOSERS = new Set(Object.values(CLOSER))
+
+/**
+ * The pieces of a formula that matter for Tab in a matrix: brackets, the
+ * `&` and `\\` between cells and rows, and the start and end of
+ * environments. A `\left` or `\right` takes its delimiter with it.
+ */
+const TOKEN =
+  /\\(?:begin|end)\{[^{}]*\}|\\(?:left|right)(?![A-Za-z])\s*(?:\\[A-Za-z]+|\\.|[^\s\\])?|\\[A-Za-z]+|\\\\|\\.|[()[\]{}&]/g
+
+type Piece = { kind: 'open' | 'close' | 'cell' | 'begin' | 'end'; key: string; from: number; to: number }
+
+function* pieces(text: string): Generator<Piece> {
+  for (const match of text.matchAll(TOKEN)) {
+    const token = match[0]
+    const from = match.index
+    const to = from + token.length
+    if (token.startsWith('\\begin{')) yield { kind: 'begin', key: token, from, to }
+    else if (token.startsWith('\\end{')) yield { kind: 'end', key: token, from, to }
+    else if (token === '&' || token === '\\\\') yield { kind: 'cell', key: token, from, to }
+    else if (/^\\left(?![A-Za-z])/.test(token)) yield { kind: 'open', key: '\\left', from, to }
+    else if (/^\\right(?![A-Za-z])/.test(token)) yield { kind: 'close', key: '\\right', from, to }
+    else if (token in CLOSER) yield { kind: 'open', key: token, from, to }
+    else if (CLOSERS.has(token)) yield { kind: 'close', key: token, from, to }
+  }
+}
+
+/**
+ * The brackets of the cell that are still open at the end of `text`,
+ * innermost last. An environment inside the cell starts afresh, and so does
+ * each cell: a bracket left open in an earlier cell is a slip of the pen.
+ */
+function openBrackets(text: string): string[] {
+  // Brackets, with null where an environment begins.
+  const stack: (string | null)[] = []
+  const toLevel = (): void => {
+    while (stack.length > 0 && stack.at(-1) !== null) stack.pop()
+  }
+  for (const piece of pieces(text)) {
+    if (piece.kind === 'begin') stack.push(null)
+    else if (piece.kind === 'end') {
+      toLevel()
+      stack.pop()
+    } else if (piece.kind === 'cell') toLevel()
+    else if (piece.kind === 'open') stack.push(piece.key)
+    else {
+      // A closing bracket closes the nearest one of its kind in the cell;
+      // one with no partner, as in [0, 1), closes nothing.
+      for (let at = stack.length - 1; at >= 0 && stack[at] !== null; at--) {
+        if (CLOSER[stack[at]!] === piece.key) {
+          stack.length = at
+          break
+        }
+      }
+    }
+  }
+  const level = stack.lastIndexOf(null)
+  return stack.slice(level + 1) as string[]
+}
+
+/**
+ * Where the bracket opened by `open` closes in `text`, which starts inside
+ * it: the end of its closing bracket, or -1 if the cell ends first.
+ */
+function closingEnd(text: string, open: string): number {
+  const stack: (string | null)[] = []
+  for (const piece of pieces(text)) {
+    const nested = stack.includes(null)
+    if (piece.kind === 'begin') stack.push(null)
+    else if (piece.kind === 'end') {
+      if (!nested) return -1
+      while (stack.at(-1) !== null) stack.pop()
+      stack.pop()
+    } else if (piece.kind === 'cell') {
+      if (!nested) return -1
+    } else if (piece.kind === 'open') stack.push(piece.key)
+    else {
+      let at = stack.length - 1
+      while (at >= 0 && stack[at] !== null && CLOSER[stack[at]!] !== piece.key) at--
+      if (at >= 0 && stack[at] !== null) stack.length = at
+      else if (!nested && piece.key === CLOSER[open]) return piece.to
+    }
+  }
+  return -1
+}
+
+/** An empty argument still to be filled in, as the second one of `\frac{x}{}`. */
+const EMPTY_ARGUMENT = /\{(\s*)\}/g
+
+/**
+ * Tab in a cell of a matrix or an aligned environment, before it starts
+ * the next cell: out of the bracket the cursor is in, if the bracket closes
+ * in the same cell; or else into an empty `{}` that is still ahead in the
+ * cell. Null if there is neither, and Tab starts the next cell.
+ */
+export function leaveCellBracket(
+  state: EditorState,
+  pos: number,
+  math: MathRange
+): TransactionSpec | null {
+  const before = state.sliceDoc(math.from, pos)
+  const after = state.sliceDoc(pos, math.to)
+  const open = openBrackets(before).at(-1)
+  if (open !== undefined) {
+    const end = closingEnd(after, open)
+    if (end !== -1) {
+      return {
+        selection: EditorSelection.cursor(pos + end),
+        scrollIntoView: true,
+        userEvent: 'select'
+      }
+    }
+    return null
+  }
+  // The rest of the cell, at its own level.
+  let cellEnd = after.length
+  let depth = 0
+  for (const piece of pieces(after)) {
+    if (piece.kind === 'begin') depth++
+    else if (piece.kind === 'end' && depth-- === 0) {
+      cellEnd = piece.from
+      break
+    } else if (piece.kind === 'cell' && depth === 0) {
+      cellEnd = piece.from
+      break
+    }
+  }
+  // An escaped brace, as in \{\}, is a bracket and not an argument.
+  const empty = [...after.slice(0, cellEnd).matchAll(EMPTY_ARGUMENT)].find(
+    (match) => after[match.index - 1] !== '\\'
+  )
+  if (!empty) return null
+  return {
+    selection: EditorSelection.cursor(pos + empty.index + 1 + empty[1].length),
+    scrollIntoView: true,
+    userEvent: 'select'
   }
 }
 
