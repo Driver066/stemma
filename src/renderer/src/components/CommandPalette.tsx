@@ -3,6 +3,7 @@ import type { MenuEntry } from '../../../shared/api'
 import { rankCommands } from '../../../shared/commandSearch'
 import type { CommandEntry, RankedCommand } from '../../../shared/commandSearch'
 import { chapterHeadings } from '../../../shared/manual'
+import { recordEvent } from '../exercises/facts'
 import { openSettingsPage } from '../browser/tabs'
 import { t, useLocale } from '../i18n'
 import { useManualChapters } from '../manual/manual'
@@ -126,6 +127,7 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
     rememberCommand(result.entry.id)
     // The keyboard goes back first, so that a command for the editor finds it there.
     close()
+    if (action.kind !== 'menu') recordEvent(`palette:${action.kind}`)
     if (action.kind === 'menu') window.stemma.menu.run(action.id)
     else if (action.kind === 'setting') openSettingsPage(action.page)
     else onOpenManual(action.request)

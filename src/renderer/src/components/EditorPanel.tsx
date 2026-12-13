@@ -53,6 +53,7 @@ import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { stepCheck } from '../editor/stepCheck'
 import { exercises } from '../editor/exercises'
+import { fileEdited } from '../exercises/store'
 import { spellCheck } from '../editor/spellCheck'
 import { problemReporter } from '../problems/store'
 import type { FileKind } from '../editor/languages'
@@ -580,6 +581,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               problemReporter(openDocument),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) {
+                  fileEdited(openDocument.path)
                   if (ownSaver) ownSaver.markChanged()
                   else if (takingOver) takingOver.edited = true
                   else if (source && !update.transactions.some((transaction) => transaction.annotation(mirrored))) {

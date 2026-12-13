@@ -1,0 +1,60 @@
+每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。Notebook 要在「设置 > 运行」里选的 Python 里装好 `ipykernel`（「帮助 > 检查运行环境…」）；没装好时按对键、点对菜单也算完成。快捷键按 Mac 写；Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
+
+## 运行
+
+> [!exercise] 一格一格运行 %%key cell-run-next in 示例.ipynb%%
+> 打开 [[示例.ipynb]]，把光标放进第一个代码格，按 Shift+Enter：运行这一格并跳到下一格。第一格用 ✓ 和 ✗ 列出常用的库装了没有。
+
+> [!exercise] 运行并留在原地 %%key cell-run in 示例.ipynb%%
+> 光标放进 `x = 21` 那一格，按 Cmd+Enter：运行完光标还在这一格。
+
+> [!exercise] 全部运行 %%did lang:nb:run-all in 示例.ipynb%%
+> 选菜单栏的 **Jupyter > 运行全部单元格**：会停在「报错」那一格，报错信息带颜色。
+
+> [!exercise] 中断死循环 %%did lang:nb:interrupt in 示例.ipynb%%
+> 运行最后「死循环」那一格，再选 **Jupyter > 中断内核**（工具栏的「中断」按钮也行，但这道题看菜单）。
+
+> [!exercise] 重启内核 %%did lang:nb:restart in 示例.ipynb%%
+> 选 **Jupyter > 重启内核**：内核里的变量都清空了。
+
+> [!exercise] 换一个内核 %%did lang:nb:choose-kernel in 示例.ipynb%%
+> 选 **Jupyter > 选择内核…**（或点工具栏上的内核名），看看有哪些可选（不用换）。
+
+## 编辑单元格
+
+> [!exercise] 命令模式下加一格 %%key cell-below in 示例.ipynb%%
+> 在示例.ipynb 里按 Esc 进命令模式，按 B 在下面加一格。
+
+> [!exercise] 改成 Markdown %%key cell-markdown in 示例.ipynb%%
+> 选中新加的那格，在命令模式里按 M 改成 Markdown，回车进编辑模式，写一个标题。
+
+> [!exercise] 写一格并保存 %%file 示例.ipynb has 我的第一格%%
+> 在最后加一个代码格，写 `print("我的第一格")`，运行它，再按 Cmd+S 保存。
+
+## Jupyter 菜单
+
+> [!exercise] 运行到当前单元格 %%did lang:nb:run-to-here in Jupyter 菜单练习.ipynb%%
+> 打开 [[Jupyter 菜单练习.ipynb]]，选中「第 3 步」那一格，选 **Jupyter > 运行到当前单元格**：只运行上面三格。
+
+> [!exercise] 运行上方全部 %%did lang:nb:run-above in Jupyter 菜单练习.ipynb%%
+> 选中「第 4 步」，选 **Jupyter > 运行上方全部单元格**。
+
+> [!exercise] 运行当前及以下 %%did lang:nb:run-below in Jupyter 菜单练习.ipynb%%
+> 选中「第 2 步」，选 **Jupyter > 运行当前及以下单元格**，看哪些格跑了。
+
+> [!exercise] 拆分单元格 %%did lang:nb:split in Jupyter 菜单练习.ipynb%%
+> 把光标放在「2. 拆分单元格」下面那格的空行上，选 **Jupyter > 单元格 > 在光标处拆分单元格**（快捷键 Ctrl+Shift+-）。
+
+> [!exercise] 合并单元格 %%did lang:nb:merge-below in Jupyter 菜单练习.ipynb%%
+> 选中「3. 合并单元格」下面第一格，选 **Jupyter > 单元格 > 与下方单元格合并**（命令模式里是 Shift+M）。
+
+> [!exercise] 重启并运行全部 %%did lang:nb:restart-run-all in Jupyter 菜单练习.ipynb%%
+> 选 **Jupyter > 重启内核并运行全部**：计数那一格回到 1。
+
+> [!exercise] 导出为 Python 脚本 %%file Jupyter 菜单练习.py%%
+> 选 **Jupyter > 导出为 Python 脚本（.py）**：旁边多出一个同名的 `.py`，每一格前面有一行分格标记。
+
+## 大纲
+
+> [!exercise] Notebook 的大纲 %%event panel:outline%% %%opened 示例.ipynb%%
+> 回到 示例.ipynb，打开「视图 > 大纲」：列出标题和下面的代码单元格。点「报错」跳到那一格。

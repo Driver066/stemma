@@ -84,7 +84,7 @@ import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
 import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
-import { recordCommand, resetFacts, resetProgress, setFrontFile, watchExercises } from './exercises/store'
+import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, watchExercises } from './exercises/store'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -895,6 +895,7 @@ export function App() {
           onExport={(options) => {
             setExporting(null)
             void exportPdf(exporting, options).then((written) => {
+              if (written) recordEvent('pdf-exported')
               if (written && options.openAfter) workspaceRef.current?.openFile(written)
             })
           }}

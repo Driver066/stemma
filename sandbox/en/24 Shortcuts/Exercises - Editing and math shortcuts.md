@@ -20,7 +20,7 @@ This word should be bold.
 
 This word should be italic.
 
-> [!exercise] Heading %%key heading%% %%re /^## This line is a level 2 heading$/m%%
+> [!exercise] Heading %%key heading%% %%note-re /^## This line is a level 2 heading$/m%%
 > Put the cursor on the line below and press Cmd+Opt+2.
 
 This line is a level 2 heading

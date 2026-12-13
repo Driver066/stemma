@@ -5,6 +5,7 @@ import { EXERCISE_EVENTS, exerciseDone, findExercises } from '../../src/shared/e
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
+import { isNotebookAction } from '../../src/shared/languageMenu'
 
 /**
  * The exercises of the sandbox: every check can be read and names
@@ -66,7 +67,10 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
           const where = `${note}: ${exercise.title}`
           if (check.kind === 'key') expect(shortcuts.has(check.shortcut), `${where}: ${check.shortcut}`).toBe(true)
           if (check.kind === 'did') {
-            const known = commands.has(check.command) || /^(lang:|show-draft-)/.test(check.command)
+            const notebook = /^lang:nb:(.+)$/.exec(check.command)
+            const known = notebook
+              ? isNotebookAction(notebook[1])
+              : commands.has(check.command) || /^(lang:|show-draft-)/.test(check.command)
             expect(known, `${where}: ${check.command}`).toBe(true)
           }
           if (check.kind === 'event') expect(EXERCISE_EVENTS, where).toContain(check.name)
@@ -101,9 +105,7 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const folders = (await fs.readdir(root, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && /^\d\d /.test(entry.name))
       .map((entry) => entry.name)
-    for (const folder of folders) {
-      if (!NOT_YET.has(folder.slice(0, 2))) expect(notes.has(folder), folder).toBe(true)
-    }
+    for (const folder of folders) expect(notes.has(folder), folder).toBe(true)
   })
 
   it('press every shortcut of the table', async () => {
@@ -115,9 +117,6 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(missing).toEqual([])
   })
 })
-
-// Folders whose exercises come in a later change.
-const NOT_YET = new Set(['07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'])
 
 describe('the exercises in both languages', () => {
   it('are the same exercises, folder by folder', async () => {

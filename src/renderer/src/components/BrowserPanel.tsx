@@ -1,4 +1,4 @@
-import { recordKey } from '../exercises/facts'
+import { recordEvent, recordKey } from '../exercises/facts'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -153,6 +153,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     const onNavigate = (event: Event): void => {
       const { url: next, isMainFrame } = event as Event & { url: string; isMainFrame?: boolean }
       if (isMainFrame === false) return
+      if (/^https?:/.test(next)) recordEvent('browser-page')
       setUrl(next)
       api.updateParameters({ url: next })
     }

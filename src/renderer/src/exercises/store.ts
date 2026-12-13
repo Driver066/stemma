@@ -20,6 +20,7 @@ export { factChanges, recordCommand, recordEvent, recordKey, setFrontFile } from
 /** Another folder, or none: what was done in the last one no longer counts. */
 export function resetFacts(): void {
   generation++
+  asked.clear()
   texts.clear()
   reading.clear()
   resetRecorded()
@@ -33,7 +34,16 @@ const reading = new Set<string>()
 /** Counts folder changes, so that a read begun in another folder is dropped. */
 let generation = 0
 
+/** The files that checks have asked for, whose edits are worth telling them about. */
+const asked = new Set<string>()
+
+/** A file open in an editor was edited: checks that read it look again, before it is saved. */
+export function fileEdited(path: string): void {
+  if (asked.has(path)) changed()
+}
+
 function fileText(path: string): string | null | undefined {
+  asked.add(path)
   // An open file's text, saved or not, is what the user sees.
   const open = documentText(path)
   if (open !== null) return open

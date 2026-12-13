@@ -46,9 +46,9 @@ This sentence is important.
 | `not-re /pattern/` | The answer does not match it |
 | `note-has text`, `note-re /pattern/` | The same for the whole note |
 | `key name`, `key name in file` | The shortcut of that name in Stemma's table of shortcuts was pressed, with that file in front if one is named |
-| `did command`, `did command in file` | A command of the menus was carried out, by its key, the menus or the command palette |
+| `did command`, `did command in file` | A command of the menus was carried out, by its key, the menus, the command palette or the right-click menu (and for `run` and `check`, the run button) |
 | `opened file` | A file of that name was opened |
-| `event name` | Something else happened: an editing mode chosen (`mode:live`, `mode:source`…), a link preview shown (`link-preview`), a panel of a sidebar shown (`panel:outline`…) |
+| `event name` | Something else happened: an editing mode chosen (`mode:live`, `mode:source`…), a link preview shown (`link-preview`), a panel of a sidebar shown (`panel:outline`…), text searched or marked in a PDF (`pdf-find`, `pdf-marks`), a note exported to PDF (`pdf-exported`), a web page opened (`browser-page`) |
 | `file path`, `file path has text`, `file path re /pattern/` | A file exists at that path from the note's folder (`*` stands for any characters but `/`), and has that text in it if one is given |
 | `no-file path` | No file has that path, as when a file has been renamed |
 | `setting key = value` | A setting has that value, written as JSON (`"dark"`, `true`, `16`) |
