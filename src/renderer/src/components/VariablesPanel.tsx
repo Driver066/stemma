@@ -1,9 +1,9 @@
-import { CornerDownLeft } from 'lucide-react'
+import { Check, CircleHelp, CornerDownLeft, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { EditorState, Text } from '@codemirror/state'
 import { problemContext } from '../../../shared/check/context'
-import type { AssumptionEntry, FunctionEntry, ProblemContext, UnitEntry, VariableEntry, Written } from '../../../shared/check/context'
+import type { AssumptionEntry, CheckEntry, EquationEntry, FunctionEntry, ProblemContext, ResultEntry, UnitEntry, VariableEntry, Written } from '../../../shared/check/context'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import type { Place, ValueScope } from '../../../shared/check/scope'
 import type { MathItem } from '../../../shared/check/steps'
@@ -69,7 +69,7 @@ export function readingAt(state: EditorState, scope: ValueScope): Reading {
   const context = problemContext(visible, { significant })
   const lines: Reading['lines'] = new Map()
   const lineAt = (pos: number) => state.doc.lineAt(Math.min(pos, state.doc.length))
-  for (const entry of [...context.variables, ...context.functions, ...context.units, ...context.assumptions]) {
+  for (const entry of [...context.variables, ...context.functions, ...context.units, ...context.equations, ...context.results, ...context.checks, ...context.assumptions]) {
     const line = lineAt(entry.from + entry.offset)
     const valueFrom = 'valueFrom' in entry ? entry.valueFrom : undefined
     lines.set(entry, {
@@ -117,14 +117,18 @@ function useReading(path: string | null, active: boolean, scope: ValueScope, mac
 }
 
 /** Whether an entry has `query` in what it shows. */
-function matches(entry: VariableEntry | FunctionEntry | UnitEntry | AssumptionEntry, query: string): boolean {
+type Entry = VariableEntry | FunctionEntry | UnitEntry | AssumptionEntry | EquationEntry | CheckEntry | ResultEntry
+
+function matches(entry: Entry, query: string): boolean {
   if (query === '') return true
   const shown =
     entry.kind === 'function'
       ? `${entry.name}(${entry.variable}) ${entry.body}`
-      : entry.kind === 'unit' || entry.kind === 'assumption'
+      : entry.kind === 'unit' || entry.kind === 'assumption' || entry.kind === 'equation' || entry.kind === 'result'
         ? entry.latex
-        : `${entry.symbol} ${entry.definition} ${entry.value ?? ''}`
+        : entry.kind === 'check'
+          ? `${entry.latex} ${entry.values ?? ''}`
+          : `${entry.symbol} ${entry.definition} ${entry.value ?? ''}`
   return shown.toLowerCase().includes(query.toLowerCase())
 }
 
@@ -138,13 +142,16 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
   const groups = useMemo(() => {
     if (!reading) return null
     const { context } = reading
-    const keep = <T extends VariableEntry | FunctionEntry | UnitEntry | AssumptionEntry>(list: T[]): T[] =>
+    const keep = <T extends Entry>(list: T[]): T[] =>
       list.filter((entry) => matches(entry, deferredQuery))
     return {
       variables: keep(context.variables.filter((entry) => entry.kind === 'variable')),
       matrices: keep(context.variables.filter((entry) => entry.kind === 'matrix')),
       functions: keep(context.functions),
       units: keep(context.units),
+      equations: keep(context.equations),
+      results: keep(context.results),
+      checks: keep(context.checks),
       assumptions: keep(context.assumptions)
     }
   }, [reading, deferredQuery])
@@ -207,9 +214,7 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
             </select>
           </div>
           {reading && (
-            <p className="variables-scope" data-scope={reading.scope}>
-              {scopeText} · {t('variables.cursor', { line: String(reading.cursorLine) })}
-            </p>
+            <ScopeLine scope={reading.scope} headings={reading.headings} text={scopeText} line={reading.cursorLine} />
           )}
           {emptyNote && <p className="tree-note">{t('variables.empty')}</p>}
           {reading && total === 0 && deferredQuery !== '' && <p className="tree-note">{t('variables.noMatch')}</p>}
@@ -254,6 +259,39 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
               <Group title={t('variables.group.units')} count={groups.units.length} kind="units">
                 {groups.units.map((entry) => (
                   <Row key={`${entry.from}`} latex={entry.latex} whole={entry.whole} name={entry.latex} line={lineOf(entry)} given={entry.given} onGo={() => go(entry)} />
+                ))}
+              </Group>
+              <Group title={t('variables.group.equations')} count={groups.equations.length} kind="equations">
+                {groups.equations.map((entry) => (
+                  <Row
+                    key={`${entry.from}:${entry.offset}`}
+                    latex={entry.latex}
+                    whole={entry.whole}
+                    name={entry.latex}
+                    line={lineOf(entry)}
+                    given={entry.given}
+                    note={entry.written ? t('variables.equation.written') : t('variables.equation', { symbol: entry.symbol })}
+                    onGo={() => go(entry)}
+                  />
+                ))}
+              </Group>
+              <Group title={t('variables.group.results')} count={groups.results.length} kind="results">
+                {groups.results.map((entry) => (
+                  <Row
+                    key={`${entry.from}:${entry.offset}`}
+                    latex={entry.latex}
+                    whole={entry.whole}
+                    name={entry.latex}
+                    line={lineOf(entry)}
+                    given={entry.given}
+                    note={t('variables.result', { symbol: entry.symbol })}
+                    onGo={() => go(entry)}
+                  />
+                ))}
+              </Group>
+              <Group title={t('variables.group.checks')} count={groups.checks.length} kind="checks">
+                {groups.checks.map((entry) => (
+                  <CheckRow key={`${entry.from}:${entry.offset}`} entry={entry} line={lineOf(entry)} onGo={() => go(entry)} />
                 ))}
               </Group>
               <Group title={t('variables.group.assumptions')} count={groups.assumptions.length} kind="assumptions">
@@ -340,6 +378,27 @@ function Row({ latex, whole, name, line, given, note, value, onGo, onInsert }: R
   )
 }
 
+/**
+ * What the panel reads, and the line of the cursor. A heading too long for the panel loses its start, not its end
+ * or the line: the nearest heading and the line are what tell where the cursor is.
+ */
+function ScopeLine({ scope, headings, text, line }: { scope: string; headings: readonly string[]; text: string; line: number }) {
+  const cursor = t('variables.cursor', { line: String(line) })
+  const named = scope === 'section' && headings.length > 0
+  const [before, after = ''] = named ? t('variables.scope.section', { heading: '\u0000' }).split('\u0000') : [text]
+  return (
+    <p className="variables-scope" data-scope={scope} title={`${text} · ${cursor}`}>
+      {named && before !== '' && <span className="variables-scope-fixed">{before}</span>}
+      <span className="variables-scope-heading">
+        <span className="variables-scope-text">{named ? headings.join(' › ') : text}</span>
+      </span>
+      <span className="variables-scope-fixed">
+        {after} · {cursor}
+      </span>
+    </p>
+  )
+}
+
 interface VariableRowProps {
   entry: VariableEntry
   line: string
@@ -372,4 +431,18 @@ function VariableRow({ entry, line, valueLine, onGo, onInsert }: VariableRowProp
       onInsert={onInsert}
     />
   )
+}
+
+const VERDICT_ICONS = { holds: Check, fails: X, unknown: CircleHelp }
+
+function CheckRow({ entry, line, onGo }: { entry: CheckEntry; line: string; onGo(): void }) {
+  const Icon = VERDICT_ICONS[entry.verdict]
+  const value = (
+    <div className="variables-value variables-verdict" data-verdict={entry.verdict}>
+      <Icon size={13} aria-hidden="true" />
+      <span>{t(`variables.check.${entry.verdict}`)}</span>
+      {entry.values !== undefined && <Tex latex={entry.values} />}
+    </div>
+  )
+  return <Row latex={entry.latex} whole={entry.whole} name={entry.latex} line={line} given={entry.given} value={value} onGo={onGo} />
 }

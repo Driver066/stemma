@@ -348,3 +348,30 @@ export function splitMath(source: string): MathStructure {
   }
   return { statements, links }
 }
+
+/**
+ * What a statement's writer says a relation is, by a note over it or how
+ * it is written: `define`, a value or a definition, as `E := V(x)`,
+ * `\coloneqq`, `\equiv` or `\overset{\text{def}}{=}`; `equation`, to be
+ * solved, as `E \overset{!}{=} V(x)`; `check`, to be seen to hold, as
+ * `V(x_0) \overset{?}{\le} E` or `a \stackrel{?}{=} b`. Null when it does not
+ * say, as plain `=`: then the math around it tells (see `quantitiesIn`).
+ * `source` is the math `splitMath` read, and `range` the relation in it.
+ */
+export type Intent = 'define' | 'equation' | 'check'
+
+export function relationIntent(source: string, range: { from: number; to: number }, relation: Relation): Intent | null {
+  if (relation === ':=') return 'define'
+  const note = /\\(?:overset|stackrel)\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{\s*$/.exec(source.slice(0, range.from))
+  if (!note) return null
+  const said = note[1].replace(/\\(?:text|textrm|mathrm|operatorname)(?![a-zA-Z])/g, '').replace(/[{}\s]/g, '')
+  if (said === '!') return 'equation'
+  if (said === '?') return 'check'
+  if (/^(?:def|defn|definition|定义)\.?$/i.test(said)) return 'define'
+  return null
+}
+
+/** Whether math is written as a function at a point, as `V(x_0)` or `f\left(2\right)`: a name with brackets after it. `(x)` alone is not. */
+export function writtenAsCall(text: string): boolean {
+  return /[A-Za-z0-9}]\s*\(/.test(text.replace(/\\(?:left|right)(?![a-zA-Z])/g, ''))
+}

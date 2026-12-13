@@ -142,7 +142,10 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       const { frontMatter } = await import('./frontMatter')
       const { mathTables } = await import('./mathTables')
       const { obsidianSyntax } = await import('./obsidianSyntax')
+      const { mathBrackets } = await import('./mathBrackets')
       return [
+        // A `'` in math is a prime and gets no closing `'`.
+        mathBrackets,
         // Ahead of Markdown's own Enter, which leaves the quote in a code block.
         quotedCode,
         markdown({
@@ -156,7 +159,8 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
     }
     case 'latex': {
       const { stex } = await import('@codemirror/legacy-modes/mode/stex')
-      return StreamLanguage.define(stex)
+      const { latexBrackets } = await import('./mathBrackets')
+      return [StreamLanguage.define(stex), latexBrackets]
     }
     case 'python': {
       const { python } = await import('@codemirror/lang-python')

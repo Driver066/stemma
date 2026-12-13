@@ -652,15 +652,25 @@ const plotField = StateField.define<DecorationSet>({
 export const plotPreview: Extension = [
   plotField,
   EditorView.baseTheme({
+    // Room above and below as padding or a clear border, never a margin: the editor leaves a block's margins out
+    // of its heights, which put the lines below off from where it thinks they are (arrow keys skip them).
     '.cm-plot': {
       position: 'relative',
-      margin: '6px 0 10px',
+      padding: '6px 0 10px',
       maxWidth: '720px',
       fontFamily: 'var(--font-ui, inherit)',
       fontSize: '13px',
       color: 'var(--text)'
     },
-    '.cm-plot-preview': { padding: '6px', borderRadius: '8px', backgroundColor: 'var(--hover)' },
+    '.cm-plot-preview': {
+      padding: '6px',
+      borderTop: '6px solid transparent',
+      borderBottom: '10px solid transparent',
+      backgroundClip: 'padding-box',
+      // Round where the color ends, inside the clear borders.
+      borderRadius: '8px / 14px 14px 18px 18px',
+      backgroundColor: 'var(--hover)'
+    },
     '.cm-plot-figure': { position: 'relative', cursor: 'grab', touchAction: 'none', userSelect: 'none' },
     '.cm-plot-figure:active': { cursor: 'grabbing' },
     '.cm-plot-figure.cm-plot-on-line': { cursor: 'pointer' },

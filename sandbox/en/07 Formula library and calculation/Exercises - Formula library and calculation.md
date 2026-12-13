@@ -77,4 +77,23 @@ $E = \frac{h c}{\lambda} =$
 > Press Ctrl+Cmd+8 (Windows and Linux: Ctrl+Shift+8) for the Variables and Assumptions tab. Put the cursor in the section above to see $h$, $c$ and $\lambda$ listed, then on this line, and see the list follow.
 
 > [!exercise] The values of every problem %%opened Variables practice.md%%
-> Open [[Variables practice]] and put the cursor in each of its four problems in turn, to see the list follow; in problem 4, switch the box to the whole file and back.
+> Open [[Variables practice]] and put the cursor in each of its five problems in turn, to see the list follow; in problem 4, switch the box to the whole file and back.
+
+## Values, equations and checks
+
+> [!exercise] An equation leaves a value as it was %%re /\\frac\{E\}\{m\} = ?0\.5/%%
+> Below, $E$ is 1 J already and $x$ in $E = V(x)$ has no value, so it is an equation, which leaves $E$ as it was. Put the cursor after the last equals sign and press Cmd+Shift+E: it still uses $E = 1\,\mathrm{J}$.
+
+$E = 1\,\mathrm{J}$, $m = 2\,\mathrm{kg}$, $V(x) = 4\,\mathrm{J} \cdot \left(x^2 - 1\right)^2$
+
+$V(1) = 0\,\mathrm{J}$
+
+$E = V(x)$
+
+$\frac{E}{m} =$
+
+> [!exercise] Write a check %%re /\\overset\{\?\}\{\\(?:le|ge)\}/u%%
+> Write a check below: `$V(1) \overset{?}{\le} E$`. The Checks group of the Variables and Assumptions page marks it as holding.
+
+> [!exercise] Always a value %%re /E :=/%%
+> Write `$E := 2\,\mathrm{J}$` below: `:=` always gives a value, whatever the right side uses.

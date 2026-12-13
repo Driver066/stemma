@@ -35,14 +35,17 @@ The Constants page of the right sidebar (the atom icon, Ctrl+Cmd+5, on Windows a
 
 ## Variables and assumptions
 
-The Variables and Assumptions page of the right sidebar (the (x) icon, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) follows the cursor and lists the values, functions, matrices, units and conditions given before it, by the rules Work Out Result goes by.
+The Variables and Assumptions page of the right sidebar (the (x) icon, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) follows the cursor and lists the values, functions, matrices, units, equations, checks and conditions given before it, by the rules Work Out Result goes by.
 
 > [!example] Try it
-> 1. Open [[Variables practice]] and put the cursor in each of its four problems in turn: the list follows.
+> 1. Open [[Variables practice]] and put the cursor in each of its five problems in turn: the list follows.
 > 2. In Problem 1, see the values worked out under $F$, $a$ and $t$, and the callout's entries marked Given.
 > 3. In Problem 2, see which value $m$ has once it is given again.
 > 4. In Problem 3, click an entry to go to it, and put a symbol in at the cursor with the button on its right.
 > 5. In Problem 4, switch the menu to Whole file, then back.
+> 6. In Problem 5, see $E = V(x)$ taken as an equation (leaving $E$ as it was) and $V(x_0) \le E$ as a check (marked as holding), then try the three ways of saying it outright: `:=`, `\overset{!}{=}` and `\overset{?}{…}`.
+
+With the same `=` or `\le`, Stemma tells values, equations, conditions and checks apart by how they are written: see "Values, equations and checks" in the Formula library and calculation chapter of the manual.
 
 ## Putting numbers into a formula
 

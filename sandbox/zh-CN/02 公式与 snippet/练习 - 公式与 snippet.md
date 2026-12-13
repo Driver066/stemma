@@ -108,6 +108,15 @@ $$
 > [!exercise] 跳出环境 %%key leave-environment%%
 > 在上一题的矩阵里，光标放在 4 后面，按 Shift+Enter 跳到 `\end{pmatrix}` 后面。
 
+> [!exercise] 格子里先跳出括号 %%re /\\right\)\s*&\s*b/%%
+> 把光标放在下面公式里 `a` 的后面，按 Tab：先跳出 `}`，再按一次跳出 `\right)`，第三次才插入 `&` 到下一格。在新的格子里写 `b`。
+
+$$
+\begin{align*}
+y &= \left( \frac{x}{a} \right)
+\end{align*}
+$$
+
 > [!exercise] 分段函数 %%re /\\begin\{cases\}[\s\S]*&[\s\S]*\\\\[\s\S]*\\end\{cases\}/%%
 > 在下面的块公式里写 `|x| = `，再输入 `cases`，写两行：`x & x \geq 0`，回车，`-x & x < 0`。
 
