@@ -13,6 +13,11 @@ import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
 import type { PdfReveal } from '../latex/sync'
 import { invertsPdfs, subscribeTheme } from '../theme'
+import { pdfOutline } from '../../../shared/outline'
+import type { OutlineItem } from '../../../shared/outline'
+import { registerOutlineSource, sourceListeners } from '../outlineSources'
+import { readBookmarks } from '../pdfOutline'
+import type { PdfTarget } from '../pdfOutline'
 
 /**
  * Tabs for files that are looked at rather than edited: pictures and PDFs.
@@ -371,7 +376,9 @@ export function PdfPanel(props: ViewerProps) {
           iccUrl: PDFJS_DATA + 'iccs/'
         })
         let stopSaving = (): Promise<void> => Promise.resolve()
+        let stopOutline = (): void => undefined
         cleanup = () => {
+          stopOutline()
           // Marks not saved yet are taken from the page before it goes,
           // with the pen strokes still being made.
           if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
@@ -403,6 +410,7 @@ export function PdfPanel(props: ViewerProps) {
         viewerRef.current = viewer
         busRef.current = eventBus
         setPage({ page: 1, pages: document.numPages })
+        stopOutline = giveOutline(document, viewer, linkService, eventBus, () => disposed)
       } catch (cause) {
         if (!disposed) setError(describeError(cause))
       }
@@ -414,6 +422,46 @@ export function PdfPanel(props: ViewerProps) {
       cleanup()
     }
   }, [path, shownVersion])
+
+  /**
+   * Gives the outline panel the PDF's bookmarks, once they are read, and
+   * the page shown. Returns what takes them away.
+   */
+  function giveOutline(
+    document: import('pdfjs-dist').PDFDocumentProxy,
+    viewer: Viewer,
+    linkService: InstanceType<PdfViewerModule['PDFLinkService']>,
+    bus: EventBus,
+    disposed: () => boolean
+  ): () => void {
+    const changes = sourceListeners()
+    let items: OutlineItem[] | null = null
+    let targets: PdfTarget[] = []
+    const onPage = (): void => changes.emit()
+    bus.on('pagechanging', onPage)
+    const unregister = registerOutlineSource({
+      path: pathNow,
+      items: () => items,
+      place: () => ({ page: viewer.currentPageNumber }),
+      go: (index) => {
+        props.api.setActive()
+        const target = targets[index]
+        if (target?.dest) void linkService.goToDestination(target.dest as string)
+        else if (target?.url) window.open(target.url)
+      },
+      subscribe: changes.subscribe
+    })
+    void readBookmarks(document).then((read) => {
+      if (disposed()) return
+      items = pdfOutline(read.bookmarks)
+      targets = read.targets
+      changes.emit()
+    })
+    return () => {
+      bus.off('pagechanging', onPage)
+      unregister()
+    }
+  }
 
   /**
    * Saves the marks made on `document` into the file, a moment after each

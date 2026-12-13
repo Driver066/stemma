@@ -1,5 +1,6 @@
 import { headingsOf } from './links'
 import type { Heading } from './links'
+import { noteParser, withoutHidden } from './noteMarkdown'
 
 /**
  * The outline of a document: its headings, in order, with their level and
@@ -248,4 +249,128 @@ export function texTitleMarkup(title: string): string {
     if (text === before) break
   }
   return text.replace(/\u0000(\d+)\u0000/g, (_, index: string) => math[Number(index)])
+}
+
+// ------------------------------------------------ Notebooks and PDFs
+
+/**
+ * An entry of the outline of a file that is not text, such as a notebook
+ * or a PDF: a heading of a Markdown cell, a code cell, or a bookmark.
+ */
+export interface OutlineItem {
+  kind: 'heading' | 'code' | 'bookmark'
+  level: number
+  /** The text as it reads, for the tooltip. */
+  text: string
+  /** The Markdown it is written in, to show it formatted; without it, `text` is shown as it is. */
+  markup?: string
+  /** In a notebook, the cell it is in, counted from 0, and the line in the cell, counted from 1. */
+  cell?: number
+  line?: number
+  /** For a code cell, its execution count. */
+  count?: number | null
+  /** For a bookmark, the page it leads to, counted from 1, or null if it leads nowhere in the file. */
+  page?: number | null
+  /** For a bookmark, whether the PDF shows it closed at first, and its style. */
+  closed?: boolean
+  bold?: boolean
+  italic?: boolean
+}
+
+/** The longest a code cell's first line is shown in the outline. */
+const CODE_LABEL = 80
+
+/**
+ * The outline of a notebook: the headings of its Markdown cells, with each
+ * code cell, named by its first line, one level under the heading above it.
+ */
+export function notebookOutline(
+  cells: readonly { cell_type: string; source: string; execution_count?: number | null }[]
+): OutlineItem[] {
+  const items: OutlineItem[] = []
+  let under = 0
+  cells.forEach((cell, index) => {
+    if (cell.cell_type === 'markdown') {
+      for (const heading of renderedHeadings(cell.source)) {
+        items.push({ kind: 'heading', level: heading.level, text: plainHeading(heading.text), markup: heading.text, cell: index, line: heading.line })
+        under = heading.level
+      }
+    } else if (cell.cell_type === 'code') {
+      const lines = cell.source.split('\n')
+      const at = lines.findIndex((line) => line.trim() !== '')
+      const first = at === -1 ? '' : lines[at].trim()
+      const text = first.length > CODE_LABEL ? first.slice(0, CODE_LABEL - 1) + '…' : first
+      items.push({ kind: 'code', level: under + 1, text, cell: index, line: at === -1 ? 1 : at + 1, count: cell.execution_count ?? null })
+    }
+  })
+  return items
+}
+
+let parser: ReturnType<typeof noteParser> | null = null
+
+/**
+ * The headings of a Markdown cell as the notebook shows them, in the order
+ * they appear on the page: `#` headings, underlined ones, and headings in
+ * quotes and callouts too, and not those in comments, so that the n-th
+ * one is the n-th on the page.
+ */
+export function renderedHeadings(source: string): Heading[] {
+  parser ??= noteParser()
+  // As the cell is rendered: without front matter and %%comments%%. Lines then count in what is left.
+  const tokens = parser.parse(withoutHidden(source), {})
+  const headings: Heading[] = []
+  tokens.forEach((token, index) => {
+    if (token.type !== 'heading_open') return
+    const text = tokens[index + 1]?.type === 'inline' ? tokens[index + 1].content.trim() : ''
+    if (text !== '') headings.push({ level: Number(token.tag.slice(1)), text, line: (token.map?.[0] ?? 0) + 1 })
+  })
+  return headings
+}
+
+/** A bookmark of a PDF, as pdf.js reads it, with the page it leads to. */
+export interface PdfBookmark {
+  title: string
+  page: number | null
+  bold?: boolean
+  italic?: boolean
+  /** Negative when the PDF shows the bookmark closed, as the PDF's /Count says. */
+  count?: number
+  items: PdfBookmark[]
+}
+
+/** The bookmarks of a PDF, in order, as outline entries with their depth. */
+export function pdfOutline(bookmarks: readonly PdfBookmark[], level = 1): OutlineItem[] {
+  return bookmarks.flatMap((bookmark) => [
+    {
+      kind: 'bookmark' as const,
+      level,
+      // Titles can hold line breaks and runs of spaces.
+      text: bookmark.title.replace(/\s+/g, ' ').trim(),
+      page: bookmark.page,
+      closed: bookmark.items.length > 0 && (bookmark.count ?? 0) < 0,
+      bold: bookmark.bold || undefined,
+      italic: bookmark.italic || undefined
+    },
+    ...pdfOutline(bookmark.items, level + 1)
+  ])
+}
+
+/**
+ * Which entry the reader is at: in a notebook, the first one of the
+ * selected cell, or the last one before it; in a PDF, the bookmark with the latest page at or
+ * before the page shown, the last of those in order. -1 if none.
+ */
+export function currentItem(items: readonly OutlineItem[], at: { cell?: number; page?: number }): number {
+  let found = -1
+  let best = -Infinity
+  items.forEach((item, index) => {
+    // A cell with several headings is at its first: the cell is selected as a whole.
+    if (at.cell !== undefined && item.cell !== undefined && (item.cell < at.cell || (item.cell === at.cell && items[found]?.cell !== at.cell)))
+      found = index
+    if (at.page !== undefined && typeof item.page === 'number' && item.page <= at.page && item.page >= best) {
+      best = item.page
+      found = index
+    }
+  })
+  return found
 }
