@@ -219,8 +219,6 @@ setCellExtensions((marks, main, start) => {
     linkPreview,
     cellAttachments(main, start),
     pasteLink,
-    // Its words checked as a cell's are in the note (spell/pieces.ts).
-    spellCheck('note'),
     cellTheme(marks)
   ]
 }, () => {

@@ -1,4 +1,4 @@
-import { Facet, StateEffect } from '@codemirror/state'
+import { Annotation, Facet, StateEffect } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
@@ -27,6 +27,9 @@ export interface NoteCell {
  * equation numbers and footnotes, is worked out again.
  */
 export const noteChanged = StateEffect.define<null>()
+
+/** A change of a table cell's editor that brings it up to date with the note, which already has it. */
+export const fromNote = Annotation.define<boolean>()
 
 export const noteCell = Facet.define<NoteCell, NoteCell | null>({
   combine: (values) => values[0] ?? null

@@ -4,9 +4,11 @@ import { language, syntaxTree } from '@codemirror/language'
 import { searchKeymap } from '@codemirror/search'
 import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
 import type { ChangeSpec, Extension, Text, TransactionSpec } from '@codemirror/state'
+import { forEachDiagnostic, setDiagnostics } from '@codemirror/lint'
+import type { Diagnostic } from '@codemirror/lint'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
-import { notePath, noteCell, noteChanged } from './notePath'
+import { fromNote, notePath, noteCell, noteChanged } from './notePath'
 import { equationField } from './equationNumbers'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
@@ -47,7 +49,6 @@ export function tableAt(state: EditorState, pos: number): CellTable | null {
 /** Marks the note's transactions that come from the cell editor. */
 const fromCell = Annotation.define<boolean>()
 /** Marks the cell editor's transactions that bring it the note's text or cursor. */
-const fromNote = Annotation.define<boolean>()
 
 export const cellTable = StateField.define<CellTable | null>({
   create: () => null,
@@ -93,12 +94,29 @@ function closesLater(text: string, pos: number): boolean {
   return false
 }
 
-/** Whether `pos` in a cell's text comes after an opening dollar that nothing has closed yet. */
-function inOpenMath(text: string, pos: number): boolean {
-  let open = false
+/**
+ * How many dollars opened the formula that `pos` in a cell's text is in,
+ * one or two; 0 when it is in no formula. A single dollar inside `$$…` is
+ * part of it, and a `$$` that `pos` splits is not yet one.
+ */
+function openMath(text: string, pos: number): number {
+  let open = 0
   for (let index = 0; index < pos; index++) {
-    if (text[index] === '\\') index++
-    else if (text[index] === '$') open = !open
+    if (text[index] === '\\') {
+      index++
+      continue
+    }
+    if (text[index] !== '$') continue
+    const double = text[index + 1] === '$' && index + 1 < pos
+    if (open === 0) {
+      open = double ? 2 : 1
+      if (double) index++
+    } else if (open === 1) {
+      open = 0
+    } else if (double) {
+      open = 0
+      index++
+    }
   }
   return open
 }
@@ -143,6 +161,8 @@ const hosts = new WeakMap<EditorView, CellHost>()
  */
 export class CellHost {
   editor: EditorView | null = null
+  /** The note's marks last shown in the cell editor, written out. */
+  marksKey = ''
   place: CellPlace | null = null
   element: HTMLElement | null = null
   /** What the cell editor's extensions depended on when it was made (cellExtensionsKey). */
@@ -176,6 +196,8 @@ export class CellHost {
   }
 
   open(element: HTMLElement, place: CellPlace, focus: boolean): void {
+    // A new editor has none of the note's marks yet.
+    this.marksKey = ''
     this.close(true, false)
     this.key = cellExtensionsKey()
     const text = this.main.state.doc.sliceString(place.from, place.to)
@@ -297,17 +319,18 @@ export class CellHost {
         if (view.composing) return false
         const doc = view.state.doc.toString()
         // The closing dollar put in for a bar, typed: stepped over, with or without the math snippets.
-        if (text === '$' && from === to && doc[from] === '$' && inOpenMath(doc, from)) {
+        if (text === '$' && from === to && doc[from] === '$' && openMath(doc, from) > 0) {
           view.dispatch({ selection: { anchor: from + 1 }, userEvent: 'select' })
           return true
         }
         if (!text.includes('|')) return false
         // A bar in a formula being typed, whose closing dollar is yet to come:
         // the dollar comes now, so that the bar stays in the formula and the cell.
-        if (inOpenMath(doc, from)) {
+        const open = openMath(doc, from)
+        if (open > 0) {
           if (closesLater(doc, to)) return false
           view.dispatch({
-            changes: { from, to, insert: `${text}$` },
+            changes: { from, to, insert: text + '$'.repeat(open) },
             selection: { anchor: from + text.length },
             userEvent: 'input.type'
           })
@@ -687,6 +710,12 @@ function syncCells(update: ViewUpdate): void {
   if (!ownChange && (update.docChanged || update.startState.field(equationField, false) !== update.state.field(equationField, false))) {
     effects.push(noteChanged.of(null))
   }
+  // The note's marks in the cell (spelling, step checks and the rest), with their actions done in the note.
+  const marks = cellMarks(view, host, place)
+  if (marks.key !== host.marksKey) {
+    host.marksKey = marks.key
+    effects.push(...asEffects(setDiagnostics(editor.state, marks.diagnostics)))
+  }
   if (effects.length > 0) spec.effects = effects
   const clamp = (pos: number): number => Math.max(0, Math.min(pos - start, text.length))
   // The note's ranges in the cell; a range elsewhere in the note has no place in it.
@@ -700,6 +729,40 @@ function syncCells(update: ViewUpdate): void {
   if (spec.changes || spec.effects || spec.userEvent || !editor.state.selection.eq(wanted)) {
     editor.dispatch({ ...spec, selection: wanted })
   }
+}
+
+/** A transaction spec's effects, as a list. */
+function asEffects(spec: TransactionSpec): StateEffect<unknown>[] {
+  const { effects } = spec
+  return effects === undefined ? [] : Array.isArray(effects) ? [...effects] : [effects as StateEffect<unknown>]
+}
+
+/**
+ * The note's lint marks that lie in the cell, at their places in the cell.
+ * The note checks the whole note, with what comes before the cell; the cell
+ * editor shows those marks rather than checking its text alone. An action,
+ * as a spelling fix, is done in the note, which gives the cell the change.
+ */
+function cellMarks(main: EditorView, host: CellHost, place: CellPlace): { diagnostics: Diagnostic[]; key: string } {
+  const diagnostics: Diagnostic[] = []
+  const keys: string[] = []
+  forEachDiagnostic(main.state, (diagnostic, from, to) => {
+    if (from < place.from || to > place.to) return
+    keys.push(`${from - place.from}:${to - place.from}:${diagnostic.severity}:${diagnostic.source ?? ''}:${diagnostic.message}`)
+    diagnostics.push({
+      ...diagnostic,
+      from: from - place.from,
+      to: to - place.from,
+      actions: diagnostic.actions?.map((action) => ({
+        ...action,
+        apply: (_view: EditorView, start: number, end: number) => {
+          const offset = host.place?.from ?? place.from
+          action.apply(main, start + offset, end + offset)
+        }
+      }))
+    })
+  })
+  return { diagnostics, key: keys.join('\n') }
 }
 
 /**

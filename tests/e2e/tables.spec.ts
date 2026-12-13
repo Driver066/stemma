@@ -447,14 +447,23 @@ test('shows the column that lining up adds to the header, and steps over the dol
   await page.keyboard.press('End')
   for (const key of [' ', '$', '|', 'x', '|', '$', ' ', 'k']) await page.keyboard.type(key)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k +\|/)
+  // Display math too: its bars stay unescaped, and the closing dollars are stepped over.
+  for (const key of [' ', '$', '$', '|', 'y', '|', '$', '$', ' ', 'm']) await page.keyboard.type(key)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k \$\$\|y\|\$\$ m +\|/)
   await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
 })
 
-test('marks misspelled words in the cell being edited, and shows the source of a row ending in an escaped bar', async () => {
-  await openNote('| A | B |\n| --- | --- |\n| exmaple | y |\n\nlast line\n')
+test('shows the note\'s spelling and step-check marks in the cell being edited', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| exmaple | $p = mv = 2mv$ |\n\nlast line\n')
   await editCell(table().locator('td', { hasText: 'exmaple' }))
   await expect(active().locator('.cm-spell-mark')).toHaveText('exmaple', { timeout: 20_000 })
+  // The note's step check too, on the formula in the next cell.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  await expect(active().locator('.cm-lintRange-error, .cm-lintRange-warning')).not.toHaveCount(0)
+})
 
+test('shows the source of a row ending in an escaped bar', async () => {
   await openNote('| A | B |\n| --- | --- |\n| x | y\\| |\n| p | q\\|\n\nlast line\n')
   await table().locator('td', { hasText: /^p$/ }).click()
   await expect(active()).toHaveCount(0)

@@ -11,7 +11,7 @@ import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
 import { selectionTouches } from './reading'
 import { rememberJump } from '../navigation/navigate'
-import { noteCell, noteChanged, wholeNote } from './notePath'
+import { fromNote, noteCell, noteChanged, wholeNote } from './notePath'
 
 /**
  * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
@@ -37,7 +37,10 @@ export interface MarkupOptions {
 export const footnoteField = StateField.define<Footnotes>({
   create: (state) => footnotesOf(state),
   update: (value, tr) =>
-    tr.docChanged || tr.effects.some((effect) => effect.is(noteChanged)) ? footnotesOf(tr.state, tr.docChanged ? tr.startState : undefined) : value
+    tr.docChanged || tr.effects.some((effect) => effect.is(noteChanged))
+      ? // The cell's own edit, which the note has yet to get: the note still has the text before it.
+        footnotesOf(tr.state, tr.docChanged && !tr.annotation(fromNote) ? tr.startState : undefined)
+      : value
 })
 
 /**
@@ -48,10 +51,7 @@ function footnotesOf(state: EditorState, before?: EditorState): Footnotes {
   const cell = state.facet(noteCell)
   if (!cell) return findFootnotes(state.doc.toString())
   // The note's editor gets the cell's edits after the cell does.
-  const start = cell.start()
-  const text = state.doc.toString()
-  const synced = !before || cell.main.state.doc.sliceString(start, start + text.length) === text
-  return findFootnotes(wholeNote(state, synced ? text.length : before.doc.length))
+  return findFootnotes(wholeNote(state, before ? before.doc.length : state.doc.length))
 }
 
 /** Where the editor's text starts in the note: not at 0 in a table cell's editor. */
