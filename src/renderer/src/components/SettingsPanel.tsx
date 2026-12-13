@@ -21,12 +21,13 @@ import {
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
   NOTE_WIDTH,
+  PYTHON_FORMATTERS,
   TAB_WIDTH_CHOICES,
   THEME_CHOICES,
   VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { LanguageChoice, LinkPreview, NoteWidth, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
+import type { LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
@@ -251,6 +252,20 @@ function EditorSettings() {
             label={t('settings.formatBar')}
             checked={settings.formatBar}
             onChange={(formatBar) => void updateSettings({ formatBar })}
+          />
+        </Setting>
+        <Setting label={t('settings.headingPath')} hint={t('settings.headingPath.hint')}>
+          <Switch
+            label={t('settings.headingPath')}
+            checked={settings.headingPath}
+            onChange={(headingPath) => void updateSettings({ headingPath })}
+          />
+        </Setting>
+        <Setting label={t('settings.cjkSpacingOnSave')} hint={t('settings.cjkSpacingOnSave.hint')}>
+          <Switch
+            label={t('settings.cjkSpacingOnSave')}
+            checked={settings.cjkSpacingOnSave}
+            onChange={(cjkSpacingOnSave) => void updateSettings({ cjkSpacingOnSave })}
           />
         </Setting>
         <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint')}>
@@ -796,6 +811,28 @@ function RunSettings() {
               {t('settings.reset')}
             </button>
           )}
+        </Setting>
+      </Group>
+      <Group title={t('settings.group.formatting')}>
+        <Setting label={t('settings.pythonFormatter')} hint={t('settings.pythonFormatter.hint')}>
+          <select
+            aria-label={t('settings.pythonFormatter')}
+            value={settings.pythonFormatter}
+            onChange={(event) => void updateSettings({ pythonFormatter: event.target.value as PythonFormatter })}
+          >
+            {PYTHON_FORMATTERS.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice === 'auto' ? t('settings.pythonFormatter.auto') : choice}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        <Setting label={t('settings.formatOnSave')} hint={t('settings.formatOnSave.hint')}>
+          <Switch
+            label={t('settings.formatOnSave')}
+            checked={settings.formatOnSave}
+            onChange={(formatOnSave) => void updateSettings({ formatOnSave })}
+          />
         </Setting>
       </Group>
     </>

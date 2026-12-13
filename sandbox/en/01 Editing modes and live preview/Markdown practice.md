@@ -43,3 +43,7 @@ def square(x):
 
 Write anything below, and compare it in each mode:
 
+## Spaces between Chinese and English
+
+我用Python算了3次，正确率95%，比C++版本快。
+这里的**Newton**定律和`print(1)`代码、公式$x$都不会被改坏。

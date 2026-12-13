@@ -129,6 +129,12 @@ describe('searchText', () => {
     expect((await searchText(root, '  ')).matches).toEqual([])
   })
 
+  it('finds spaces alone when they are to be replaced', async () => {
+    await write('spaced.md', 'a  b\n')
+    const found = await searchText(root, '  ', undefined, { options: { every: true, replace: ' ' } })
+    expect(found.matches.filter((match) => match.path === 'spaced.md').map((match) => match.column)).toEqual([1])
+  })
+
   it('skips files that are not text and files that are very large', async () => {
     await write('data.bin', Buffer.concat([Buffer.from('newton'), Buffer.alloc(8), Buffer.from('newton')]))
     await write('big.txt', `newton\n${'x'.repeat(SEARCH_LIMITS.fileBytes)}`)

@@ -29,6 +29,12 @@ export interface OpenDocument {
    * editor. Nothing happens if the change is null.
    */
   edit(change: (state: EditorState) => TransactionSpec | null): void
+  /**
+   * Makes the change as `edit` does, without taking the focus, for a
+   * change made from elsewhere, such as replacing across files. Only
+   * editors of text have it, not notebooks.
+   */
+  editInPlace?(change: (state: EditorState) => TransactionSpec | null): void
   /** The text in the editor, with `\n` line breaks. */
   text(): string
   /** The editor's state now, with its selection. Only editors of text have it, not notebooks. */
@@ -310,6 +316,17 @@ export function editDocument(
   const document = find(path)
   if (!document) return false
   document.edit(change)
+  return true
+}
+
+/**
+ * Edits the document at `path` without focusing its editor; see
+ * `OpenDocument.editInPlace`. False if it is not open in an editor of text.
+ */
+export function editDocumentInPlace(path: string, change: (state: EditorState) => TransactionSpec | null): boolean {
+  const document = find(path)
+  if (!document?.editInPlace) return false
+  document.editInPlace(change)
   return true
 }
 

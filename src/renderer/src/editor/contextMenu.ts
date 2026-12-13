@@ -16,6 +16,7 @@ import { docsNameAt, lookUpName } from '../languageCommands'
 import { pageCommands } from '../pageCommands'
 import { getSettings, updateSettings } from '../settings'
 import { codeBlockAt } from './codeRun'
+import { cjkSpacePositions } from '../../../shared/cjkSpacing'
 import { applyFormatById, centeredBlockAt, clearFormatting, hasTextColor, isWrapped, removeTextColor, selectedTextColor, toggleWrap } from './formatting'
 import { isProse } from './languages'
 import type { FileKind } from './languages'
@@ -274,6 +275,8 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
         const docsLanguage = block.language === 'c' ? 'c' : language
         menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, docsLanguage, block.code))
       }
+      // The draft is no file, whose folder a formatter would read its settings from.
+      if (!inDraft) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
     }
   }
 
@@ -303,6 +306,9 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
     menu.separator()
     menu.item(t('editorMenu.copyToDraft'), command('copy-to-draft'))
   }
+  if (selected && cjkSpacePositions(view.state.doc.toString(), view.state.selection.main.from, view.state.selection.main.to).length > 0) {
+    menu.item(t('menu.cjkSpacing'), command('cjk-spacing'))
+  }
   menu.separator()
   menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
 }
@@ -325,7 +331,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
-  menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('lang:format'))
+  menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
   if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
   menu.separator()
   clipboard(menu, view)

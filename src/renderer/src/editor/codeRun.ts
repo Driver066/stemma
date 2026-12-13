@@ -31,21 +31,41 @@ export interface CodeBlock {
 }
 
 /** Removes what a quote or a list puts before the lines of a block, as on its first line. */
+/**
+ * The containers of a fence's prefix, outermost first: a quote mark, or a
+ * list marker (or indentation) whose lines go on indented as wide as it is,
+ * as in `> - `, `- > ` and `- - ` alike.
+ */
+function prefixParts(prefix: string): string[] {
+  return (prefix.match(/[ \t]*>[ \t]?|[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))?[ \t]*/g) ?? []).filter((part) => part !== '')
+}
+
+/**
+ * The prefix of the lines after a fence that opens with `prefix`: quote marks
+ * stay where they are, and each list marker becomes spaces as wide, so
+ * `- > ` goes on as `  > `, `> 1. ` as `>    ` and `- - ` as four spaces.
+ */
+export function continuationPrefix(prefix: string): string {
+  return prefixParts(prefix)
+    .map((part) => (part.includes('>') ? part : ' '.repeat(part.length)))
+    .join('')
+}
+
 export function stripper(prefix: string): (line: string) => string {
-  const quotes = (prefix.match(/>/g) ?? []).length
-  // The lines of a block in a list item are indented to the item's text,
-  // which starts after the marker: as wide as all of the prefix after the quotes.
-  const indent = prefix.replace(/^(?:[ \t]*>[ \t]?)*/, '').length
+  const parts = prefixParts(prefix).map((part): number | 'quote' => (part.includes('>') ? 'quote' : part.length))
   return (line) => {
     let text = line
-    for (let count = 0; count < quotes; count++) {
-      const quote = /^[ \t]*>[ \t]?/.exec(text)
-      if (!quote) break
-      text = text.slice(quote[0].length)
+    for (const part of parts) {
+      if (part === 'quote') {
+        const quote = /^[ \t]*>[ \t]?/.exec(text)
+        if (quote) text = text.slice(quote[0].length)
+        continue
+      }
+      let removed = 0
+      while (removed < part && (text[removed] === ' ' || text[removed] === '\t')) removed++
+      text = text.slice(removed)
     }
-    let removed = 0
-    while (removed < indent && (text[removed] === ' ' || text[removed] === '\t')) removed++
-    return text.slice(removed)
+    return text
   }
 }
 

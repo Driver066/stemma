@@ -24,6 +24,16 @@ The narrow strip on the right of a note has buttons for common syntax, formulas,
 - Put the cursor in a formula and press a Greek letter or a matrix.
 - Settings > Editor > Show the format bar turns it off.
 
+## Spaces between Chinese and English
+
+Edit > Add Spaces Between Chinese and English puts spaces between Chinese and Latin letters or digits. Code, math, links and tags are left alone, and spaces go outside bold and other marks.
+
+> [!example] Try it
+> 1. Open [[Markdown practice]] and scroll to the section Spaces between Chinese and English at the end.
+> 2. Use Edit > Add Spaces Between Chinese and English: 用Python算了3次 becomes 用 Python 算了 3 次, while `print(1)` and $x$ stay as they are. Press Cmd/Ctrl+Z to take it back.
+> 3. Select one line only, right-click it and choose Add Spaces Between Chinese and English: only that line changes.
+> 4. To have it done each time you press Cmd/Ctrl+S, turn on Space Chinese and English when pressing Save in Settings > Editor.
+
 ## The Markdown menu
 
 While a note is in front, the menu bar has a Markdown menu, which also opens from the language name in the status bar. It has headings, lists, callouts, tables, math and the editing modes.

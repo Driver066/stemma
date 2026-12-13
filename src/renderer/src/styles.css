@@ -419,6 +419,141 @@ button {
   font-size: 12px;
 }
 
+/* Replacing across files, in the search box. */
+
+.quick-open-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-open-field .quick-open-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: none;
+}
+
+.quick-open[data-contents] .quick-open-field:first-child {
+  padding-left: 4px;
+}
+
+.quick-open-replace-toggle svg {
+  transition: transform 0.1s;
+}
+
+.quick-open-replace-toggle[aria-pressed='true'] svg {
+  transform: rotate(90deg);
+}
+
+.quick-open-replace-gap {
+  flex: none;
+  width: 26px;
+}
+
+.quick-open-replace-all {
+  height: 24px;
+  font-size: 12px;
+}
+
+.quick-open-replace-all:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.quick-open-summary {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.quick-open-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  margin-top: 4px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.quick-open-file .quick-open-detail {
+  margin-left: 0;
+  font-weight: normal;
+}
+
+.quick-open-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.quick-open-actions {
+  flex: none;
+  display: none;
+  gap: 2px;
+}
+
+.quick-open-file:hover .quick-open-actions,
+.quick-open-item:hover .quick-open-actions,
+.quick-open-item[aria-selected='true'] .quick-open-actions {
+  display: flex;
+}
+
+.quick-open-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.quick-open-action:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.quick-open-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quick-open[data-replacing] .quick-open-item {
+  padding-left: 20px;
+}
+
+.quick-open-line del {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: inherit;
+}
+
+.quick-open-line ins {
+  border-radius: 2px;
+  background: color-mix(in srgb, #2e8b57 22%, transparent);
+  color: inherit;
+  text-decoration: none;
+}
+
 /* ---- Command palette ------------------------------------------------------ */
 
 .command-palette-label {
@@ -7632,4 +7767,67 @@ mark.links-match {
   color: var(--text-muted);
   font-size: 12px;
   cursor: default;
+}
+
+/* ---- Heading path ---------------------------------------------------------- */
+
+/* The headings the top line is under, over the top of a scrolled note or LaTeX file. */
+.cm-heading-path {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding-right: 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(4px);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.cm-heading-path[hidden] {
+  display: none;
+}
+
+.cm-heading-path-crumb {
+  flex: 0 1 auto;
+  min-width: 2em;
+  max-width: 40%;
+  height: 22px;
+  padding: 0 5px;
+  overflow: hidden;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cm-heading-path-crumb:last-child {
+  color: var(--text);
+}
+
+.cm-heading-path-crumb:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.cm-heading-path-crumb .katex {
+  font-size: 1em;
+}
+
+.cm-heading-path-separator {
+  flex: none;
+  color: var(--text-faint);
 }
