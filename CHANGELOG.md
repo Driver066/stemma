@@ -2,7 +2,31 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0 and 0.11.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0 and 0.11.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.11.1: A timer, a page for each subject, and fixes
+
+### Timer
+
+- **A new Timer tab** in the right sidebar (**View > Timer**, the clock icon after Problems) holds three timers that run side by side: a **stopwatch**, a **countdown** and a **pomodoro**.
+- **They keep running** whatever you do with the panel, the tab or the window: Stemma keeps them, not the window, so every window shows the same ones. A stopwatch counts on across a restart; a countdown or pomodoro that ended while Stemma was closed shows as ended.
+- **Stopwatch:** start, pause and reset, with **laps** (each lap's time and the total; with three or more, the fastest is green and the slowest red). In the panel, Space starts and pauses, L takes a lap and R resets.
+- **Countdown:** pick a length (1 minute to 90 minutes) or click the time in the ring and type one: `25`, `1:30`, `1h 20m`, `90s`, `1小时20分`, up to a day. **+1** adds a minute, and once time is up it counts down one more, like a snooze.
+- **Pomodoro:** focus, short break and long break (25, 5 and 15 minutes at first, a long break after every 4), dots for the round's sessions, **Skip**, and today's count of focus sessions. **Lengths and rounds** sets the minutes, how often the long break comes and whether the next phase starts by itself.
+- **The status bar** shows the running timers (a stopwatch, an hourglass, a brain for focus, a cup for a break); a click opens that timer. The tab has a dot while one runs, red once a countdown has ended.
+- **When time is up:** a soft chime (different for a countdown, the end of focus and the end of a break) and a notice in the window; with Stemma in the background, a system notification as well, which shows the timer when clicked. **Chime** and **Notify** at the bottom of the panel turn them off.
+- The manual has a new chapter 24, *Timer*, and the sandbox a folder **26 Timer** with exercises, in both languages. The side tabs are a little narrower so thirteen fit on one row.
+
+### A page for each subject
+
+- **The README is shorter** and points to a page for each subject, in English and Chinese: [math](docs/en/math.md), [physics](docs/en/physics.md), [chemistry](docs/en/chemistry.md), [programming](docs/en/programming.md), and [writing and the workspace](docs/en/writing.md).
+- Each page lists what Stemma does for that subject, with pictures, including what came after the last README rewrite: numbered equations, the variables and problems panels, focus mode, tables edited in their cells, the command palette, exercises and the timer.
+
+### Fixes
+
+- **Selections under nested callouts:** when a callout inside another callout was the first line drawn, a selection over several lines was drawn a nesting step to the right of the text on its middle and last lines. It now follows the text. The heading path at the top lines up the same way.
+- **Plot buttons:** the **Mathematica** and **Edit** buttons of a plot block sat 6 px above its reset button since 0.11.0; they are on one line again.
+- **Notes keep their scroll position:** going back to a tab (for example after ⌘-clicking a link that opened a new tab) showed the note from the top. It now shows where you left it, unless you jumped to another place in it meanwhile.
 
 ## 0.11.0: Focus mode, tables edited in their cells, self-checking exercises, numbered equations, and the GPL
 
