@@ -197,14 +197,7 @@ class TableDom {
     public widget: TableWidget
   ) {
     this.render()
-    if (widget.editing) {
-      this.host = new CellHost(
-        view,
-        widget.marks,
-        (row, column) => this.cell(this.holder, row, column),
-        (element, row, column) => this.restore(element, row, column)
-      )
-    }
+    if (widget.editing) this.host = this.makeHost(widget.marks)
     holder.addEventListener('mousedown', (event) => this.press(event))
   }
 
@@ -244,7 +237,23 @@ class TableDom {
    * are typeset again, apart from the one being edited, which shows its
    * own text. If rows or columns came or went, the whole table is.
    */
+  private makeHost(marks: boolean): CellHost {
+    return new CellHost(
+      this.view,
+      marks,
+      (row, column) => this.cell(this.holder, row, column),
+      (element, row, column) => this.restore(element, row, column)
+    )
+  }
+
   update(widget: TableWidget): void {
+    // Formatting marks shown or hidden anew: a cell editor made for that, in the same cell.
+    if (this.host && widget.marks !== this.widget.marks) {
+      const focused = this.host.editor?.hasFocus ?? false
+      this.host.destroy()
+      this.host = this.makeHost(widget.marks)
+      this.host.wantsFocus = focused
+    }
     const before = this.widget.cells
     const alignedBefore = this.widget.aligns
     this.widget = widget
@@ -345,6 +354,7 @@ class TableWidget extends WidgetType {
     return (
       other.centered === this.centered &&
       other.editing === this.editing &&
+      other.marks === this.marks &&
       other.source === this.source &&
       other.note === this.note &&
       other.lines[0]?.from === this.lines[0]?.from &&

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -306,4 +306,15 @@ test('centers the whole table from a cell, and drops snippet stops on undo', asy
   await page.keyboard.press(`${mod}+Shift+c`)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/<div align="center">\n\n\| 量/)
   expect(await readFile('note.md')).not.toMatch(/<div align="center"> /)
+})
+
+test('shows formatting marks in the cell being edited once the mode shows them', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x **b** | z |\n\nlast line\n')
+  await table().locator('td').first().click()
+  await page.keyboard.press('Home')
+  await expect(active()).toHaveText('x b')
+  await chooseFromNextMenu('Live Preview with Markers')
+  await page.locator('.mode-button').click()
+  await expect(active()).toHaveText('x **b**')
+  await expect(active().locator('.cm-editor')).toHaveCount(1)
 })
