@@ -247,5 +247,10 @@ describe('what review found', () => {
     expect(checks).toHaveLength(1200)
     expect(performance.now() - start).toBeLessThan(3000)
   })
+
+  it('multiplies by brackets after a symbol that is no function', () => {
+    const { checks } = problemContext([item('a = 2'), item('a(3) \\overset{?}{=} 6'), item('a(3) \\overset{?}{=} 2')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['holds', 'fails'])
+  })
 })
 

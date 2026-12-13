@@ -1,7 +1,7 @@
 import { quantitiesIn, resultLatex, splitUncertainty } from '../formulas/calculate'
 import type { Known } from '../formulas/calculate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
-import type { Expr } from '../formulas/expression'
+import type { Expr, ParseOptions } from '../formulas/expression'
 import { expandMacros } from '../mathMacros'
 import { evaluate } from '../formulas/evaluate'
 import { DIMENSIONLESS, dimensionOf, DimensionError, sameDimension } from '../formulas/units'
@@ -205,10 +205,13 @@ function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
   }
 }
 
+/** For reading math in which no symbol is a function. */
+const NO_FUNCTIONS = { functions: new Set<string>() }
+
 /** Reads one side of a relation alone; null when it does not read. */
-function readSide(text: string): Expr | null {
+function readSide(text: string, options?: ParseOptions): Expr | null {
   try {
-    const { sides, relations } = parseRelation(text)
+    const { sides, relations } = parseRelation(text, [], options)
     return relations.length === 0 && sides.length === 1 ? sides[0] : null
   } catch (error) {
     if (error instanceof ParseError) return null
@@ -367,7 +370,8 @@ export function problemContext(items: readonly MathItem[], options: { significan
   const equationAt = new Set((known.equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
   /** A side's value and unit, with the functions the note defines put in, as V(x_0); null when it has no value. */
   const valueOf = (text: string, at: Before): { value: number; dimension: Dimension | null; scale: number } | null => {
-    const side = readSide(inlineFunctions(text, at.functions))
+    // With the functions the note defines put in, brackets after a symbol multiply it, as `a(3)`: nothing is passed over.
+    const side = readSide(inlineFunctions(text, at.functions), NO_FUNCTIONS)
     if (!side) return null
     const known = at.known
     try {
