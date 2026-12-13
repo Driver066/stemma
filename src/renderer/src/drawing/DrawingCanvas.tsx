@@ -1,5 +1,5 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sigma, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DrawingScene } from '../../../shared/drawing'
 import { findWikiLinks } from '../../../shared/links'
@@ -8,6 +8,9 @@ import { t, useLocale } from '../i18n'
 import { openWikiLink } from '../links/openLink'
 import { drawingLook, drawsDark, subscribeTheme } from '../theme'
 import { loadExcalidraw } from './excalidraw'
+import { FormulaDialog } from './FormulaDialog'
+import { formulaPicture } from './formulaPicture'
+import { notices } from '../fileOps'
 import type { ExcalidrawModule } from './excalidraw'
 
 /**
@@ -27,6 +30,23 @@ export interface DrawingCanvasProps {
   onReady?(api: ExcalidrawImperativeAPI, settle: (scene: DrawingScene) => void): void
   /** The note whose links a link on the board is read from, as Obsidian reads them. */
   linksFrom?: string
+  /**
+   * The LaTeX of a formula picture on the board that its element does not
+   * say itself, as for the formulas of an Obsidian drawing, by the picture's id.
+   */
+  formulaOf?(fileId: string): string | null
+}
+
+/** What a formula picture's element keeps of it: its LaTeX, and the width it was set at, to keep its scale when changed. */
+interface FormulaData {
+  latex: string
+  formulaWidth?: number
+}
+
+/** A new id for a picture on a board, as Excalidraw makes them. */
+function pictureId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(20))
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /** The elements still on the board, by id, to know a scene again after Excalidraw has taken it in. */
@@ -83,7 +103,7 @@ function fitTexts(module: ExcalidrawModule, api: ExcalidrawImperativeAPI, settle
   api.updateScene({ elements: next, captureUpdate: module.CaptureUpdateAction.NEVER })
 }
 
-export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: DrawingCanvasProps) {
+export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf }: DrawingCanvasProps) {
   const locale = useLocale()
   // Dark in the dark look unless the settings keep boards light; the button on the board switches this one.
   const look = useSyncExternalStore(subscribeTheme, drawingLook)
@@ -108,6 +128,72 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
     last.current = null
   }
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+  /** The formula being written: new, or the selected element's, by its id. */
+  const [formula, setFormula] = useState<{ tex: string; element: string | null } | null>(null)
+
+  /** The formula picture selected on the board, alone, and its LaTeX. */
+  const selectedFormula = (): { tex: string; element: string } | null => {
+    if (!api) return null
+    const ids = Object.keys(api.getAppState().selectedElementIds).filter((id) => api.getAppState().selectedElementIds[id])
+    if (ids.length !== 1) return null
+    const element = api.getSceneElements().find((each) => each.id === ids[0])
+    if (!element || element.type !== 'image' || !element.fileId) return null
+    const data = element.customData as Partial<FormulaData> | undefined
+    const tex = typeof data?.latex === 'string' ? data.latex : (formulaOf?.(element.fileId) ?? null)
+    return tex === null ? null : { tex, element: element.id }
+  }
+
+  /** Puts the formula on the board, or changes the selected one, as a picture. */
+  const placeFormula = async (tex: string, elementId: string | null): Promise<void> => {
+    if (!api || !module) return
+    let picture
+    try {
+      picture = await formulaPicture(tex)
+    } catch (error) {
+      notices.publish(t('drawing.formulaFailed', { error: describeError(error) }))
+      return
+    }
+    const fileId = pictureId()
+    api.addFiles([{ id: fileId, mimeType: 'image/svg+xml', dataURL: picture.dataURL, created: Date.now() }] as never)
+    const elements = api.getSceneElementsIncludingDeleted()
+    const old = elementId === null ? undefined : elements.find((element) => element.id === elementId)
+    const customData: FormulaData = { latex: tex, formulaWidth: picture.width }
+    let next
+    let placed: string
+    if (old && old.type === 'image') {
+      // Changed in place, at the scale it was drawn at.
+      const before = (old.customData as Partial<FormulaData> | undefined)?.formulaWidth
+      // A formula set elsewhere, as by Obsidian, keeps its height.
+      const scale = before ? old.width / before : old.height / Math.max(1, picture.height)
+      next = elements.map((element) =>
+        element.id === old.id
+          ? module.newElementWith(old, {
+              fileId: fileId as never,
+              width: picture.width * scale,
+              height: picture.height * scale,
+              customData: { ...old.customData, ...customData }
+            })
+          : element
+      )
+      placed = old.id
+    } else {
+      // In the middle of what the board shows.
+      const state = api.getAppState()
+      const zoom = state.zoom.value
+      const x = -state.scrollX + state.width / 2 / zoom - picture.width / 2
+      const y = -state.scrollY + state.height / 2 / zoom - picture.height / 2
+      const [element] = module.convertToExcalidrawElements([
+        { type: 'image', fileId: fileId as never, x, y, width: picture.width, height: picture.height, customData } as never
+      ])
+      next = [...elements, element]
+      placed = element.id
+    }
+    api.updateScene({
+      elements: next,
+      appState: { selectedElementIds: { [placed]: true } } as never,
+      captureUpdate: module.CaptureUpdateAction.IMMEDIATELY
+    })
+  }
 
   // Once the fonts the text needs are in, and whenever more come in, the text is measured with them.
   useEffect(() => {
@@ -186,6 +272,19 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
           void openWikiLink(wiki.target, wiki.heading, linksFrom, false)
         }}
         renderTopRightUI={() => (
+          <>
+          <button
+            type="button"
+            className="drawing-look drawing-formula-button"
+            aria-label={t('drawing.addFormula')}
+            title={t('drawing.formulaButton')}
+            onClick={() => {
+              const selected = selectedFormula()
+              setFormula(selected ?? { tex: '', element: null })
+            }}
+          >
+            <Sigma size={16} />
+          </button>
           <button
             type="button"
             className="drawing-look"
@@ -196,6 +295,7 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
           >
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          </>
         )}
         UIOptions={{
           canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: { saveFileToDisk: true } }
@@ -209,6 +309,17 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom }: Drawing
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
+      {formula && (
+        <FormulaDialog
+          initial={formula.tex}
+          editing={formula.element !== null}
+          onDone={(tex) => {
+            const element = formula.element
+            setFormula(null)
+            if (tex !== null) void placeFormula(tex, element)
+          }}
+        />
+      )}
     </div>
   )
 }

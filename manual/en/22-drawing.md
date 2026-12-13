@@ -31,7 +31,14 @@ Drawings made with Obsidian's Excalidraw plugin are notes named `name.excalidraw
 
 - Stemma opens them as drawings, not as notes, and saves them in the same format: the properties at the top, any note written above the drawing, the links of its elements and the compression are kept, so Obsidian opens them as before.
 - A note embeds one as Obsidian does, without `.md`: `![[name.excalidraw]]`.
-- The plugin keeps the pictures on a board as files of the vault, listed under "Embedded Files". Stemma shows them, and a picture you put on such a drawing is saved in the [attachment folder](05-links.md) and listed there too. Entries for LaTeX or for other notes are kept but show as empty places.
+- The plugin keeps the pictures on a board as files of the vault, listed under "Embedded Files". Stemma shows them, and a picture you put on such a drawing is saved in the [attachment folder](05-links.md) and listed there too. Entries for other notes are kept but show as empty places; LaTeX formulas (`$$…$$`) show as the next section tells.
+
+## Formulas on a board
+
+- The Σ button at the top right of the board opens a box for a formula: write LaTeX (as between `$$` and `$$`; [your own commands](03-math.md#your-own-commands) work too), see it typeset below as you type, and press Cmd/Ctrl+Enter or click Add to put it in the middle of the board. A formula is a picture, to move, scale and turn.
+- Select a formula and click Σ: the box holds its LaTeX. Change it and click Change: the formula is replaced where it is, at the same scale.
+- Formulas are set as vector pictures by MathJax, as Obsidian's Excalidraw plugin sets them. The formulas of an Obsidian drawing (`$$…$$` under Embedded Files) show, and a formula you add to an Obsidian drawing is kept the same way, so it is still a formula to change in Obsidian. On an `.excalidraw` board a formula is kept as a picture with its LaTeX in the element.
+- Boards embedded in notes, link previews and PDFs have the formulas. On a dark board, formulas turn light with it.
 
 ## In the scratchpad
 

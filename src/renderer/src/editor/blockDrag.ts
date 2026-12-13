@@ -175,10 +175,13 @@ class BlockDrag {
     const editor = view.dom.getBoundingClientRect()
     const line = view.lineBlockAt(hovered.from)
     const lineHeight = Math.min(line.height, view.defaultLineHeight)
-    let left = content.left + 2
+    // Beside the text column where the window leaves room, so the handle
+    // never covers the start of a line; otherwise in the line's padding, clear
+    // of its outer edge, where a click puts the cursor at the line's start.
+    let left = content.left - editor.left >= 24 ? content.left - 22 : content.left + 5
     if (hovered.block.kind === 'item') {
       const marker = view.coordsAtPos(hovered.from + hovered.block.indent)
-      if (marker) left = marker.left - 22
+      if (marker) left = marker.left - 20
     }
     this.handle.style.top = `${view.documentTop + line.top + (lineHeight - 20) / 2 - editor.top}px`
     this.handle.style.left = `${left - editor.left}px`
@@ -317,7 +320,7 @@ export const blockDrag = [
     '.cm-block-handle': {
       position: 'absolute',
       zIndex: '5',
-      width: '20px',
+      width: '18px',
       height: '20px',
       display: 'flex',
       alignItems: 'center',

@@ -188,6 +188,19 @@ export function embeddedTarget(written: string): string | null {
   return match ? match[1].trim() : null
 }
 
+/** The LaTeX of an entry of "Embedded Files" that is a formula, `$$…$$` (or `$…$`), or null. */
+export function embeddedFormula(written: string): string | null {
+  const match = /^\$\$([\s\S]*)\$\$$|^\$([^$][\s\S]*)\$$/.exec(written.trim())
+  if (!match) return null
+  const tex = (match[1] ?? match[2]).trim()
+  return tex === '' ? null : tex
+}
+
+/** How a formula is named under "Embedded Files", as the plugin writes it. */
+export function formulaEntry(tex: string): string {
+  return `$$${tex.trim()}$$`
+}
+
 /** Compresses as the plugin does: LZ-String in Base64, broken into lines it can read back. */
 function compress(json: string): string {
   const packed = compressToBase64(json)

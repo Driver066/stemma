@@ -16,6 +16,18 @@ The tab bar of a note has a mode button that switches the note in front to anoth
 
 The large title at the top of a note is its file name. Click it, change it and press Enter, and the file is renamed. Try it on [[Markdown practice]], then change it back. Links to it in other notes follow along (see folder 04).
 
+## Dragging blocks
+
+In both live modes, point at a paragraph, a heading or an item of a list: a handle of six dots shows to its left. Drag the handle up or down; a blue line shows where the block will go, and letting go moves it there.
+
+- Paragraphs, headings, whole lists, quotes and callouts, code blocks, formulas and tables move as one block, with blank lines kept around them.
+- An item of a list moves with the items indented under it, before or after another item. Over a sublist, where the pointer is from left to right picks the depth it goes in at.
+- Numbered lists (1. 2. 3.) are numbered again after a move.
+- Escape stops a drag; Cmd/Ctrl+Z undoes a move in one step.
+
+> [!example] Try it
+> Open [[Markdown practice]], scroll to "Dragging practice" at the end, put the three steps in order, then drag the "Extra" paragraph to the top.
+
 ## The format bar
 
 The narrow strip on the right of a note has buttons for common syntax, formulas, Greek letters, symbols and matrices.

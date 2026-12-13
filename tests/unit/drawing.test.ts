@@ -11,7 +11,9 @@ import {
   parseDrawing,
   parseScene,
   serializeScene,
-  writeDrawing
+  writeDrawing,
+  embeddedFormula,
+  formulaEntry
 } from '../../src/shared/drawing'
 import { previewKind } from '../../src/shared/filePreview'
 import { resolveWikiTarget, wikiTargetFor } from '../../src/shared/links'
@@ -183,5 +185,15 @@ describe('Obsidian’s .excalidraw.md', () => {
       expect(written).toContain('A note written above the drawing.')
       expect(written).not.toContain('\n%%\n## Drawing')
     }
+  })
+})
+
+describe('formulas on Obsidian drawings', () => {
+  it('reads the LaTeX of a formula entry, and writes one as the plugin does', () => {
+    expect(embeddedFormula('$$\\int_0^1 x\\,dx$$')).toBe('\\int_0^1 x\\,dx')
+    expect(embeddedFormula(' $E = mc^2$ ')).toBe('E = mc^2')
+    expect(embeddedFormula('[[a.png]]')).toBeNull()
+    expect(embeddedFormula('$$ $$')).toBeNull()
+    expect(formulaEntry(' a+b ')).toBe('$$a+b$$')
   })
 })

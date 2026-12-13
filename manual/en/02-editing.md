@@ -18,6 +18,15 @@ In Live Preview a click on a link follows it; in the other modes hold Cmd/Ctrl a
 - The big title above a note is its file name. Click into it and change it, and the file is renamed when you press Enter. To hide it, turn off Show the title above a note under Settings > Editor.
 - What is between the `---` lines at the start of a file is its properties (YAML), shown as a table in Live Preview.
 
+## Dragging blocks
+
+In both live modes, point at a part of a note: a handle of six dots shows to its left. Drag it up or down; a blue line shows where it will go, and letting go moves it there.
+
+- These move as one block: paragraphs, headings, whole lists, quotes and callouts, code blocks, display math and tables. A blank line is kept before and after them.
+- An item of a list moves with the items indented under it, to a place between the items of any list, and takes the indentation of its new place. Where more than one depth is possible at one height (the end of a sublist and the next item of the list around it), where the pointer is from left to right picks the depth, and the blue line starts there.
+- Numbered lists are numbered again from the number they started with, both the one an item left and the one it joined.
+- Escape stops a drag. A move is one step to undo (Cmd/Ctrl+Z).
+
 ## The format bar
 
 The narrow bar to the right of a note has buttons for formatting, math, Greek letters, symbols and matrices. Select text and press Bold to make it bold; with the cursor in math, a Greek letter or a matrix goes into the math. `.tex` files have a set of buttons of their own. Turn off Show the format bar under Settings > Editor if you do not want it.

@@ -414,6 +414,9 @@ export const mathPreview: Extension = [
     '.cm-math-indented > .cm-math': { flex: '1 1 auto', minWidth: '0' },
     // Line spacing meant for prose pulls a formula's rows apart.
     '.cm-math .katex-display': { margin: '0' },
+    // An equation's number: KaTeX lets the numbers of align and the like
+    // stick out 2px to the right, which makes the formula scroll sideways.
+    '.cm-math .katex-display > .katex > .katex-html > .katex-tag': { right: '2px' },
     '.cm-math-preview': {
       margin: '2px 0 6px',
       borderRadius: '6px',

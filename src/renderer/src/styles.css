@@ -5238,7 +5238,7 @@ button.link-preview-title:hover { color: var(--accent); }
   display: flex;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--chrome);
 }
 
 .docs-side {
@@ -6314,7 +6314,7 @@ mark.links-match {
   display: flex;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--chrome);
 }
 
 /* In place of the welcome page, while no folder is open. */
@@ -7827,6 +7827,70 @@ mark.links-match {
 
 .drawing-canvas .drawing-look:hover {
   background: var(--button-hover-bg, var(--hover));
+}
+
+/* The two buttons at the top right of a board, side by side. */
+.drawing-canvas .drawing-formula-button {
+  margin-right: 6px;
+}
+
+/* Writing a formula for the board, in a box over its top right corner. */
+.drawing-formula {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  z-index: 10;
+  width: min(440px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.drawing-formula-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.drawing-formula-tex {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--chrome);
+  color: var(--text);
+}
+
+.drawing-formula-preview {
+  min-height: 2.5em;
+  max-height: 200px;
+  overflow: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.drawing-formula-preview .katex-display {
+  margin: 0.4em 0;
+}
+
+.drawing-formula-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawing-formula-buttons .muted {
+  flex: 1;
+  font-size: 12px;
 }
 
 .draft-drawing {
