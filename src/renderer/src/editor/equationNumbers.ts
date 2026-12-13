@@ -144,6 +144,8 @@ function buildReferences(view: EditorView): DecorationSet {
   for (const { from, to } of view.visibleRanges) {
     const text = state.doc.sliceString(from, to)
     for (const match of text.matchAll(REFERENCE)) {
+      // A replacement cannot span lines from a view plugin.
+      if (match[0].includes('\n')) continue
       const start = from + (match.index ?? 0)
       const end = start + match[0].length
       let prose = true

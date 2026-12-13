@@ -26,6 +26,8 @@ export interface DropPlace {
   line: number
   /** For an item, how far in it goes. */
   indent: number
+  /** For an item, the blank before the items it goes among, as written (with any tabs); spaces if not given. */
+  prefix?: string
 }
 
 const ORDERED_ITEM = /^([ \t]*)(\d{1,9})([.)])(?=[ \t]|$)/
@@ -36,7 +38,11 @@ const indentOf = (line: string): number => /^[ \t]*/.exec(line)?.[0].length ?? 0
 /** True if dropping `block` at `place` leaves the note as it is, or puts the block inside itself. */
 export function isNoMove(lines: readonly string[], block: MovedBlock, place: DropPlace): boolean {
   if (place.line > block.first && place.line <= block.last) return true
-  if (block.kind === 'item') return (place.line === block.first || place.line === block.last + 1) && place.indent === block.indent
+  if (block.kind === 'item') {
+    // Just after it, deeper in, is the end of its own sublist.
+    if (place.line === block.last + 1 && place.indent > block.indent) return true
+    return (place.line === block.first || place.line === block.last + 1) && place.indent === block.indent
+  }
   if (place.line === block.first) return true
   // Right after the block, past the blank lines that follow it, is where it already is.
   let after = block.last + 1
@@ -137,7 +143,11 @@ export function moveBlock(source: readonly string[], block: MovedBlock, place: D
   const lines = [...source]
   let moved = lines.slice(block.first, block.last + 1)
   if (block.kind === 'item') {
-    moved = reindent(moved, place.indent - block.indent)
+    const own = moved[0].slice(0, block.indent)
+    moved =
+      place.prefix !== undefined && place.prefix.length === place.indent && /^[ \t]*$/.test(place.prefix)
+        ? moved.map((line) => (line.startsWith(own) && !blank(line) ? place.prefix + line.slice(own.length) : line))
+        : reindent(moved, place.indent - block.indent)
     // Numbered lists keep the number they start with.
     const leftStart = listStart(lines, block.first, block.indent)
     // Whether the list it leaves keeps an item of its own (at its depth).

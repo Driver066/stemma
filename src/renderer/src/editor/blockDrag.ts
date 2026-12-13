@@ -85,7 +85,9 @@ function placesFor(view: EditorView, block: MovedBlock): Place[] {
     seen.add(key)
     const top =
       line >= state.doc.lines ? view.lineBlockAt(state.doc.length).bottom : view.lineBlockAt(state.doc.line(line + 1).from).top
-    places.push({ line, indent, top, left: marker === null ? null : (view.coordsAtPos(marker)?.left ?? null) })
+    // The blank before the items it goes among, tabs and all.
+    const prefix = marker === null ? undefined : state.doc.sliceString(marker - indent, marker)
+    places.push({ line, indent, prefix, top, left: marker === null ? null : (view.coordsAtPos(marker)?.left ?? null) })
   }
   if (block.kind === 'block') {
     let start = 0

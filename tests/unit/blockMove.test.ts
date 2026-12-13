@@ -70,6 +70,15 @@ describe('moving an item of a list', () => {
     expect(move('1. only\n\n20) c\n21) d\n\n- x', item(0, 0), { line: 5, indent: 0 })).toBe('\n20) c\n21) d\n\n1. only\n- x')
   })
 
+  it('takes the blank of its new place as written, tabs too', () => {
+    expect(move('- a\n\t- b\n- c', item(2, 2), { line: 1, indent: 1, prefix: '\t' })).toBe('- a\n\t- c\n\t- b')
+    expect(move('- a\n  - b\n    more\n- c', item(1, 2, 2), { line: 3, indent: 0, prefix: '' })).toBe('- a\n- b\n  more\n- c')
+  })
+
+  it('does not drop an item at the end of its own sublist', () => {
+    expect(move('10. a\n    - aa\n11. b', item(0, 1), { line: 2, indent: 4 })).toBeNull()
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')
