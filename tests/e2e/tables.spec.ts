@@ -432,3 +432,20 @@ test('a snippet in a cell is an undo step of its own, and a search onto the deli
   await expect(active()).toHaveCount(0)
   await expect(panel().locator('.cm-line', { hasText: '| --- | --- |' })).toBeVisible()
 })
+
+test('shows the column that lining up adds to the header, and steps over the dollar put in for a bar without snippets', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x | y | z |\n| p | q |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^y$/ }))
+  await page.keyboard.press('Tab')
+  // Lined up, the header has a third column, which the table shows; Tab went on into it.
+  await expect(table().locator('th')).toHaveCount(3)
+  await expect(active()).toHaveText('z')
+
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
+  await page.waitForTimeout(300)
+  await editCell(table().locator('tr').nth(2).locator('td').first())
+  await page.keyboard.press('End')
+  for (const key of [' ', '$', '|', 'x', '|', '$', ' ', 'k']) await page.keyboard.type(key)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k +\|/)
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
+})

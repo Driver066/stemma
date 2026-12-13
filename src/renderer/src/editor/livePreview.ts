@@ -6,6 +6,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { REFERENCE, referenceText } from '../../../shared/equations'
 import { parseTable } from '../../../shared/tableFormat'
+import { cellBars } from '../../../shared/tableRows'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
@@ -189,6 +190,15 @@ function editOnPress(view: EditorView, element: HTMLElement, pos: (event: MouseE
   })
 }
 
+/** How many columns a table shows: as many as its header row has cells. */
+function headerColumns(widget: TableWidget): number {
+  const header = widget.source.split('\n')[0] ?? ''
+  const bars = cellBars(header)
+  const trimmed = header.trim()
+  // The outer bars, where the row has them, divide no cells.
+  return bars.length + 1 - (trimmed.startsWith('|') ? 1 : 0) - (trimmed.endsWith('|') && trimmed.length > 1 ? 1 : 0)
+}
+
 /** What a table's widget keeps of the table it shows, updated as the table changes while its cells are edited. */
 class TableDom {
   host: CellHost | null = null
@@ -259,6 +269,7 @@ class TableDom {
       this.host = this.makeHost(widget.marks)
       this.host.wantsFocus = focused
     }
+    const previous = this.widget
     const before = this.widget.cells
     const alignedBefore = this.widget.aligns
     // Equation numbers changed: every cell is typeset again, as its references may show one.
@@ -266,7 +277,11 @@ class TableDom {
       widget.references !== this.widget.references || widget.display.join('\n') !== this.widget.display.join('\n')
     this.widget = widget
     const after = widget.cells
-    const sameShape = before.length === after.length && before.every((cells, row) => cells.length === after[row].length)
+    // The rows as written are padded to the widest; the table shows as many columns as its header has.
+    const sameShape =
+      before.length === after.length &&
+      before.every((cells, row) => cells.length === after[row].length) &&
+      headerColumns(previous) === headerColumns(widget)
     // A table its parser cannot read has no cells to compare: drawn anew.
     if (!sameShape || after.length === 0) {
       this.host?.detach()

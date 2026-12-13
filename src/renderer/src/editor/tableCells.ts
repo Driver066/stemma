@@ -293,8 +293,14 @@ export class CellHost {
       closeBrackets(),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap]),
       EditorView.inputHandler.of((view, from, to, text) => {
-        if (view.composing || !text.includes('|')) return false
+        if (view.composing) return false
         const doc = view.state.doc.toString()
+        // The closing dollar put in for a bar, typed: stepped over, with or without the math snippets.
+        if (text === '$' && from === to && doc[from] === '$' && inOpenMath(doc, from)) {
+          view.dispatch({ selection: { anchor: from + 1 }, userEvent: 'select' })
+          return true
+        }
+        if (!text.includes('|')) return false
         // A bar in a formula being typed, whose closing dollar is yet to come:
         // the dollar comes now, so that the bar stays in the formula and the cell.
         if (inOpenMath(doc, from)) {
