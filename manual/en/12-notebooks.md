@@ -13,6 +13,18 @@
 - Output can be text, pictures, tables, HTML and Markdown.
 - Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place.
 
+## The status bar
+
+With a notebook in front, the status bar at the bottom of the window shows, from left to right:
+
+- The errors and warnings (those the spelling check finds, only when there are any).
+- While cells run: "1 running" and "2 waiting".
+- **Edit / Command**: in edit mode what you type goes into the cell; Esc switches to command mode, where single keys such as A, B, M, Y and D D act on cells, and Return goes back to editing.
+- **Cell 3 of 12**, then the cell's kind (Code, Markdown or Raw) and, for a code cell that has run, the number it ran as, such as `[5]`. **Click it to type the number of a cell to go to.**
+- In edit mode, the line and column of the cursor in the cell (and how many characters are selected, if any).
+- The kernel: its dot, name and state (Idle, Busy, Starts when a cell runs…); click it to switch the kernel or Python, as with the button at the right of the toolbar.
+- "Jupyter Notebook": click it for the Jupyter menu below.
+
 ## The Jupyter menu
 
 With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter Notebook" in the status bar at the bottom right opens the same menu, which is the way on Windows). "This cell" is the selected one, with the colored bar at its left.

@@ -2624,6 +2624,56 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: 1;
 }
 
+/* What the status bar says about the file in front. When the window is too
+   narrow for all of it, what is on the left goes first. */
+.status-items {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status-items > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.status-selected,
+.status-nb-type,
+.status-nb-count,
+.status-kernel-state {
+  margin-left: 6px;
+}
+
+.status-nb-count {
+  font-family: var(--font-mono);
+}
+
+.status-nb-mode[data-mode='edit'] {
+  color: var(--accent);
+}
+
+.status-nb-running {
+  color: var(--icon-orange);
+}
+
+.status-kernel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-kernel .nb-kernel-dot {
+  flex: none;
+}
+
+.status-kernel-state {
+  margin-left: 0;
+  opacity: 0.8;
+}
+
 .status-save {
   display: inline-flex;
   align-items: center;
@@ -4908,7 +4958,8 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: 1;
 }
 
-.status-language {
+.status-language,
+.status-button {
   padding: 0 6px;
   border: none;
   border-radius: 4px;
@@ -4918,7 +4969,8 @@ button.link-preview-title:hover { color: var(--accent); }
   cursor: pointer;
 }
 
-.status-language:hover {
+.status-language:hover,
+.status-button:hover {
   background: var(--hover);
 }
 
@@ -5427,7 +5479,7 @@ button.link-preview-title:hover { color: var(--accent); }
   margin: 0;
   padding: 8px 0;
   overflow: auto;
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -5652,7 +5704,7 @@ button.link-preview-title:hover { color: var(--accent); }
   flex: none;
   margin-right: 3px;
   color: var(--text-muted);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.85em;
   white-space: pre;
 }
@@ -5699,7 +5751,7 @@ button.link-preview-title:hover { color: var(--accent); }
   padding: 0 3px;
   border-radius: 3px;
   background: var(--hover);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.92em;
 }
 

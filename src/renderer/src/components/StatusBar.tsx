@@ -1,22 +1,29 @@
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { texDirectives } from '../../../shared/latex'
+import type { TexEngine } from '../../../shared/latex'
+import { baseName } from '../../../shared/paths'
 import { countedText, countWords } from '../../../shared/wordCount'
 import type { Count } from '../../../shared/wordCount'
 import { fileKind } from '../editor/languages'
-import { documentText, editDocument, subscribeStatus } from '../editor/registry'
+import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
+import type { DocumentStatus, RevealTarget } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
 import { updateSettings, useSettings } from '../settings'
 import { nextFocusUnit } from '../../../shared/settings'
-import { menuLanguageOf } from '../languageCommands'
+import { menuLanguageOf, openPrompt } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { HelpIcon } from './EditorTab'
 import { countText, SeverityIcon } from './ProblemsPanel'
 import { countProblems } from '../../../shared/problems'
 import { useProblemsAt } from '../problems/store'
+import { parsePlace, useStatusDetail } from '../statusDetails'
+import type { ImageDetail, NotebookDetail, PdfDetail } from '../statusDetails'
+import { viewerFor } from './FileViewers'
 import { exerciseStates } from '../editor/exercises'
 import { factChanges } from '../exercises/facts'
-import type { RevealTarget } from '../editor/registry'
 
 /** How many exercises the note at `path` has and has done, and the line of the next one to do; null without any. */
 function useExercises(path: string | null): { done: number; total: number; next: number | null } | null {
@@ -54,11 +61,14 @@ function useExercises(path: string | null): { done: number; total: number; next:
   return found
 }
 
+
 /**
  * The strip at the bottom of the window. It opens the manual, and says, for
- * the document in the active tab, whether it is saved, where the cursor is,
- * and what kind of file it is.
+ * the file in the active tab, whether it is saved, where the cursor is, and
+ * what kind of file it is; for a notebook, which cell is selected and what
+ * the kernel does; for a PDF, the page and the zoom; for a picture, its size.
  */
+
 /** The words of the note at `path`, counted again a moment after it changes; null for other files. */
 function useWordCount(path: string | null, enabled: boolean): Count | null {
   const [count, setCount] = useState<Count | null>(null)
@@ -132,14 +142,190 @@ function ProblemCount({ path, onOpen }: { path: string; onOpen(): void }) {
   )
 }
 
+/** What a LaTeX file says at its top about how it is built, read again a moment after it changes. */
+function useTexDirectives(path: string | null): { root: string | null; program: TexEngine | null } | null {
+  const [found, setFound] = useState<{ root: string | null; program: TexEngine | null } | null>(null)
+  useEffect(() => {
+    setFound(null)
+    if (path === null || fileKind(path) !== 'latex') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let last = ''
+    const read = (): void => {
+      const text = documentText(path)
+      if (text === null) return
+      // Only the comments at the top count.
+      const top = text.slice(0, 4000)
+      if (top === last) return
+      last = top
+      const { root, program } = texDirectives(top)
+      setFound((before) => (before && before.root === root && before.program === program ? before : { root, program }))
+    }
+    read()
+    const unsubscribe = subscribeStatus(() => {
+      clearTimeout(timer)
+      timer = setTimeout(read, 300)
+    })
+    return () => {
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [path])
+  return found
+}
+
+const ENGINE_NAMES: Record<TexEngine, string> = { pdflatex: 'pdfLaTeX', xelatex: 'XeLaTeX', lualatex: 'LuaLaTeX' }
+
+/** A piece of the status bar: a button when it does something on a click, else plain text. */
+function Item({ className, title, onClick, children }: { className?: string; title?: string; onClick?(): void; children: ReactNode }) {
+  return onClick ? (
+    <button type="button" className={['status-button', className].filter(Boolean).join(' ')} title={title} onClick={onClick}>
+      {children}
+    </button>
+  ) : (
+    <span className={className} title={title}>
+      {children}
+    </span>
+  )
+}
+
+/** Asks for a line, or line:column, and shows it in the file at `path`. */
+function askForLine(path: string, lines: number): void {
+  openPrompt({
+    title: t('status.goToLine'),
+    hint: t('status.goToLineHint', { lines: number(lines) }),
+    value: '',
+    action: t('status.go'),
+    submit: (typed) => {
+      const place = parsePlace(typed)
+      if (place) revealInDocument(path, { line: place.line, column: place.column === undefined ? 0 : place.column - 1 })
+    }
+  })
+}
+
+/** Where the cursor is in a text, with what is selected; a click asks for a line to go to. */
+function Position({ path, status }: { path: string; status: DocumentStatus }) {
+  const chars = status.selectedChars ?? 0
+  const lines = status.selectedLines ?? 0
+  const ranges = status.ranges ?? 1
+  const selected =
+    chars === 0 ? '' : lines > 1 ? t('status.selectedLines', { count: number(chars), lines: number(lines) }) : t('status.selected', { count: number(chars) })
+  return (
+    <>
+      {ranges > 1 && <span className="status-cursors">{t('status.cursors', { count: number(ranges) })}</span>}
+      <Item
+        className="status-position"
+        title={status.lines === undefined ? undefined : t('status.positionHint', { lines: number(status.lines) })}
+        onClick={() => askForLine(path, status.lines ?? 1)}
+      >
+        {t('status.position', { line: String(status.line), column: String(status.column) })}
+        {selected && <span className="status-selected">{selected}</span>}
+      </Item>
+    </>
+  )
+}
+
+/** For a notebook: the way cells are being worked on, the cell selected, what runs, and the kernel. */
+function NotebookItems({ detail }: { detail: NotebookDetail }) {
+  const askForCell = (): void => {
+    if (detail.cells === 0) return
+    openPrompt({
+      title: t('status.nb.goToCell'),
+      hint: t('status.nb.goToCellHint', { cells: number(detail.cells) }),
+      value: '',
+      action: t('status.go'),
+      submit: (typed) => {
+        const wanted = Number(typed.trim())
+        if (Number.isInteger(wanted) && wanted >= 1 && wanted <= detail.cells) detail.goToCell(wanted - 1)
+      }
+    })
+  }
+  const ran = detail.executionCount
+  return (
+    <>
+      {detail.running > 0 && <span className="status-nb-running">{t('status.nb.running', { count: number(detail.running) })}</span>}
+      {detail.queued > 0 && <span className="status-nb-queued">{t('status.nb.queued', { count: number(detail.queued) })}</span>}
+      <span className="status-nb-mode" data-mode={detail.mode} title={t(detail.mode === 'edit' ? 'status.nb.editHint' : 'status.nb.commandHint')}>
+        {t(detail.mode === 'edit' ? 'status.nb.edit' : 'status.nb.command')}
+      </span>
+      <Item className="status-nb-cell" title={[t('status.nb.cellHint'), ran === null ? '' : t('status.nb.ranAs', { count: String(ran) })].filter(Boolean).join('\n')} onClick={askForCell}>
+        {detail.cells === 0 || detail.cell === 0
+          ? detail.cells === 0
+            ? t('status.nb.noCells')
+            : t('status.nb.cell', { cell: '–', cells: number(detail.cells) })
+          : t('status.nb.cell', { cell: number(detail.cell), cells: number(detail.cells) })}
+        {detail.cellType && <span className="status-nb-type">{t(`status.nb.${detail.cellType}`)}</span>}
+        {ran !== null && <span className="status-nb-count">[{ran}]</span>}
+      </Item>
+      {detail.line !== undefined && detail.column !== undefined && (
+        <span className="status-position">
+          {t('status.position', { line: String(detail.line), column: String(detail.column) })}
+          {(detail.selected ?? 0) > 0 && <span className="status-selected">{t('status.selected', { count: number(detail.selected ?? 0) })}</span>}
+        </span>
+      )}
+      <Item className="status-kernel" title={t('notebook.kernel.chooseNamed', { name: detail.kernelName })} onClick={detail.chooseKernel}>
+        <span className="nb-kernel-dot" data-state={detail.kernel} />
+        {detail.kernelName}
+        <span className="status-kernel-state">{t(KERNEL_LABELS[detail.kernel])}</span>
+      </Item>
+    </>
+  )
+}
+
+const KERNEL_LABELS = {
+  off: 'notebook.kernel.off',
+  starting: 'notebook.kernel.starting',
+  idle: 'notebook.kernel.idle',
+  busy: 'notebook.kernel.busy',
+  restarting: 'notebook.kernel.restarting',
+  dead: 'notebook.kernel.dead'
+} as const
+
+/** For a PDF: the page, with a click to go to another, and the zoom. */
+function PdfItems({ detail }: { detail: PdfDetail }) {
+  const askForPage = (): void =>
+    openPrompt({
+      title: t('status.pdf.goToPage'),
+      hint: t('status.pdf.goToPageHint', { pages: number(detail.pages) }),
+      value: '',
+      action: t('status.go'),
+      submit: (typed) => {
+        const wanted = Number(typed.trim())
+        if (Number.isInteger(wanted) && wanted >= 1 && wanted <= detail.pages) detail.goToPage(wanted)
+      }
+    })
+  return (
+    <>
+      {detail.scale > 0 && <span className="status-zoom">{t('status.pdf.zoom', { percent: String(Math.round(detail.scale * 100)) })}</span>}
+      <Item className="status-page" title={t('status.pdf.pageHint')} onClick={askForPage}>
+        {t('status.pdf.page', { page: number(detail.page), pages: number(detail.pages) })}
+      </Item>
+    </>
+  )
+}
+
+function ImageItems({ detail }: { detail: ImageDetail }) {
+  if (detail.width <= 0 || detail.height <= 0) return null
+  return (
+    <span className="status-image-size" title={t('status.image.sizeHint')}>
+      {t('status.image.size', { width: number(detail.width), height: number(detail.height) })}
+    </span>
+  )
+}
+
 export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }: StatusBarProps) {
   useLocale()
   const status = useDocumentStatus(activePath)
-  const { wordCount, focusMode, focusUnit } = useSettings()
+  const detail = useStatusDetail(activePath)
+  const { wordCount, texEngine, texTool, focusMode, focusUnit } = useSettings()
   const count = useWordCount(activePath, wordCount)
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
   const exercises = useExercises(activePath)
+  const tex = useTexDirectives(activePath)
+  const viewer = activePath === null ? null : viewerFor(activePath)
+  const isNotebook = viewer === 'notebook'
+  // Files shown in a viewer say what they are even before, or without, more to tell.
+  const shown = activePath !== null && (status !== undefined || (viewer !== null && viewer !== 'notebook'))
   return (
     <footer className="status-bar">
       {/* Always there, also before a folder is open. */}
@@ -147,87 +333,129 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt }
         <HelpIcon size={13} />
         {t('manual.open')}
       </button>
-      {activePath !== null && status && (
+      {activePath !== null && shown && (
         <>
-          <span className="status-save" data-state={status.saveState} role="status">
-            {status.saveState === 'saved' ? (
-              <Check size={12} strokeWidth={2.5} />
-            ) : (
-              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                <circle cx="8" cy="8" r="3.4" fill="currentColor" />
-              </svg>
-            )}
-            {t(`status.${status.saveState}`)}
-          </span>
-          <span className="status-spacer" />
-          {/\.ipynb$/i.test(activePath) ? (
-            // A notebook has cells, not one text with a cursor in it. The button offers the Jupyter menu.
-            <button type="button" className="status-language" title={t('langMenu.statusHint')} onClick={() => window.stemma.menu.popupLanguage()}>
-              {t('kind.notebook')}
-            </button>
-          ) : (
-            <>
-              {count && (
-                <span className="status-words" title={t('status.characters', { count: number(count.characters) })}>
-                  {selected > 0
-                    ? t('status.selectedWords', { count: number(selected) })
-                    : count.words === 1
-                      ? t('status.oneWord')
-                      : t('status.words', { count: number(count.words) })}
-                </span>
-              )}
-              <ProblemCount path={activePath} onOpen={onOpenProblems} />
-              {focusMode && (
-                // Says that the dimming is focus mode, and goes on to the next unit when clicked.
-                <button
-                  type="button"
-                  className="status-language status-focus"
-                  title={t('status.focusHint')}
-                  onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
-                >
-                  {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
-                </button>
-              )}
-              {exercises && activePath !== null && (
-                <button
-                  type="button"
-                  className="status-language status-exercises"
-                  data-done={exercises.done === exercises.total}
-                  title={exercises.next === null ? t('exercise.allDone', { total: String(exercises.total) }) : t('exercise.statusHint')}
-                  onClick={() => exercises.next !== null && onOpenAt(activePath, { line: exercises.next })}
-                >
-                  {exercises.done === exercises.total ? '✓ ' : ''}
-                  {t('exercise.status', { done: String(exercises.done), total: String(exercises.total) })}
-                </button>
-              )}
-              {sigfigs && activePath !== null && (
-                <button
-                  type="button"
-                  className="status-language status-sigfigs"
-                  title={t('status.sigfigsHint')}
-                  onClick={() => editDocument(activePath, (state) => ({ changes: sigfigsChange(state.doc.toString(), false) }))}
-                >
-                  {t('status.sigfigs')}
-                </button>
-              )}
-              <span>
-                {t('status.position', { line: String(status.line), column: String(status.column) })}
-              </span>
-              {menuLanguageOf(activePath) ? (
-                // Offers the same menu as the one the menu bar shows for this language.
-                <button
-                  type="button"
-                  className="status-language"
-                  title={t('langMenu.statusHint')}
-                  onClick={() => window.stemma.menu.popupLanguage()}
-                >
-                  {t(`kind.${fileKind(activePath)}`)}
-                </button>
+          {status && (
+            <span className="status-save" data-state={status.saveState} role="status">
+              {status.saveState === 'saved' ? (
+                <Check size={12} strokeWidth={2.5} />
               ) : (
-                <span>{t(`kind.${fileKind(activePath)}`)}</span>
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3.4" fill="currentColor" />
+                </svg>
               )}
-            </>
+              {t(`status.${status.saveState}`)}
+            </span>
           )}
+          <span className="status-spacer" />
+          <div className="status-items">
+            {isNotebook ? (
+              <>
+                <ProblemCount path={activePath} onOpen={onOpenProblems} />
+                {detail?.kind === 'notebook' && <NotebookItems detail={detail} />}
+                {/* A notebook has cells, not one text with a cursor in it. The button offers the Jupyter menu. */}
+                <button type="button" className="status-language" title={t('langMenu.statusHint')} onClick={() => window.stemma.menu.popupLanguage()}>
+                  {t('kind.notebook')}
+                </button>
+              </>
+            ) : viewer !== null ? (
+              <>
+                {detail?.kind === 'pdf' && <PdfItems detail={detail} />}
+                {detail?.kind === 'image' && <ImageItems detail={detail} />}
+                <span className="status-kind">{t(`kind.${viewer}`)}</span>
+              </>
+            ) : (
+              status && (
+                <>
+                  {count && (
+                    <span className="status-words" title={t('status.characters', { count: number(count.characters) })}>
+                      {selected > 0
+                        ? t('status.selectedWords', { count: number(selected) })
+                        : count.words === 1
+                          ? t('status.oneWord')
+                          : t('status.words', { count: number(count.words) })}
+                    </span>
+                  )}
+                  <ProblemCount path={activePath} onOpen={onOpenProblems} />
+                  {focusMode && (
+                    // Says that the dimming is focus mode, and goes on to the next unit when clicked.
+                    <button
+                      type="button"
+                      className="status-language status-focus"
+                      title={t('status.focusHint')}
+                      onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
+                    >
+                      {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
+                    </button>
+                  )}
+                  {exercises && (
+                    <button
+                      type="button"
+                      className="status-language status-exercises"
+                      data-done={exercises.done === exercises.total}
+                      title={exercises.next === null ? t('exercise.allDone', { total: String(exercises.total) }) : t('exercise.statusHint')}
+                      onClick={() => exercises.next !== null && onOpenAt(activePath, { line: exercises.next })}
+                    >
+                      {exercises.done === exercises.total ? '✓ ' : ''}
+                      {t('exercise.status', { done: String(exercises.done), total: String(exercises.total) })}
+                    </button>
+                  )}
+                  {sigfigs && (
+                    <button
+                      type="button"
+                      className="status-language status-sigfigs"
+                      title={t('status.sigfigsHint')}
+                      onClick={() => editDocument(activePath, (state) => ({ changes: sigfigsChange(state.doc.toString(), false) }))}
+                    >
+                      {t('status.sigfigs')}
+                    </button>
+                  )}
+                  <Position path={activePath} status={status} />
+                  {status.lineBreak && (
+                    <span className="status-line-break" title={t(status.lineBreak === '\r\n' ? 'status.lineBreakHint.crlf' : 'status.lineBreakHint.lf')}>
+                      {t(status.lineBreak === '\r\n' ? 'status.lineBreak.crlf' : 'status.lineBreak.lf')}
+                    </span>
+                  )}
+                  {tex &&
+                    (tex.root ? (
+                      <span
+                        className="status-tex"
+                        title={t('status.texRootHint', { file: baseName(tex.root) })}
+                      >
+                        {t('status.texRoot', { file: baseName(tex.root) })}
+                      </span>
+                    ) : texTool === 'tectonic' ? (
+                      // Tectonic builds with its own XeTeX, whatever the engine.
+                      <span className="status-tex" title={t('status.texTectonic')}>
+                        Tectonic
+                      </span>
+                    ) : (
+                      <span
+                        className="status-tex"
+                        title={t(tex.program ? 'status.texEngineFile' : 'status.texEngineSettings', {
+                          engine: ENGINE_NAMES[tex.program ?? texEngine]
+                        })}
+                      >
+                        {ENGINE_NAMES[tex.program ?? texEngine]}
+                      </span>
+                    ))}
+                  {menuLanguageOf(activePath) ? (
+                    // Offers the same menu as the one the menu bar shows for this language.
+                    <button
+                      type="button"
+                      className="status-language"
+                      title={t('langMenu.statusHint')}
+                      onClick={() => window.stemma.menu.popupLanguage()}
+                    >
+                      {t(`kind.${fileKind(activePath)}`)}
+                    </button>
+                  ) : (
+                    <span>{t(`kind.${fileKind(activePath)}`)}</span>
+                  )}
+                </>
+              )
+            )}
+          </div>
         </>
       )}
     </footer>

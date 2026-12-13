@@ -27,9 +27,21 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
 | Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry, Functions, and Variables and Assumptions, and [Problems](08-checking.md#the-problems-panel), which gathers what the checks find; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
 | Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
-| Status bar | On the left, whether the file is saved and Manual; on the right, the errors and warnings in the file (only when there are any; click to open the problems panel), the word count, the cursor's place and the kind of file |
+| Status bar | On the left, Manual and whether the file is saved; on the right, what there is to know about the file in front: errors and warnings, the word count, the cursor's place, the kind of file and more, depending on the kind of file (see [The status bar](#the-status-bar) below) |
 
 Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
+
+## The status bar
+
+The strip at the bottom of the window. On the left, Manual and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
+
+- **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
+  - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.
+  - A LaTeX file also shows the engine it is built with (pdfLaTeX, XeLaTeX or LuaLaTeX): the one `% !TeX program = …` at its top asks for, or else the one in the settings. With Tectonic chosen in the settings it shows Tectonic, which uses its own XeTeX. A part of a larger document, with `% !TeX root = main.tex` at its top, shows "Main file: main.tex".
+  - At the far right, the kind of file; click it for that language's menu.
+- **Jupyter notebooks**: see [the status bar of a notebook](12-notebooks.md#the-status-bar), with the cell you are in, edit or command mode, the kernel and more.
+- **PDFs**: the zoom and "Page 3 of 12"; click the page to type one to go to.
+- **Pictures**: width × height in pixels.
 
 ## The command palette
 

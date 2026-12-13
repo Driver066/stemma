@@ -42,4 +42,6 @@ While a note is in front, the menu bar has a Markdown menu, which also opens fro
 
 - The width of notes (a readable column, the full width, or a percentage) and the text size are under Settings > Appearance, and line numbers in notes under Settings > Editor; they change at once.
 - The status bar shows the word count, with Chinese counted by character; with text selected, it counts the selection.
+- Next to it is the cursor's line and column, with "(120 selected)" after it when text is selected, and the number of lines when it spans several. **Click the position, type `5` or `5:3` and press Return to go to line 5 (column 3).** Press Cmd/Ctrl+Option/Alt+Down twice for two more cursors below: the status bar says "3 cursors".
+- Further right, `LF` or `CRLF` is the file's line ending (a file from Windows has CRLF, kept when saving). A `.tex` file also shows the engine it is built with (see 11 LaTeX).
 - The interface language can be switched in the settings without a restart.
