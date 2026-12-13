@@ -1,0 +1,72 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TimerService } from '../../src/main/timer'
+import type { TimerAlarm, TimerState } from '../../src/shared/timer'
+
+describe('the timers of the main process', () => {
+  let folder: string
+  let now: number
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'stemma-timer-'))
+    now = 1_000_000
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  const make = (alarms: TimerAlarm[] = [], changes: TimerState[] = []) =>
+    new TimerService(path.join(folder, 'timer.json'), {
+      changed: (state) => changes.push(state),
+      alarm: (alarm) => alarms.push(alarm),
+      now: () => now
+    })
+
+  it('rings when a countdown ends, and keeps the state in a file', async () => {
+    const alarms: TimerAlarm[] = []
+    const changes: TimerState[] = []
+    const service = make(alarms, changes)
+    await service.load()
+    service.act({ type: 'set-duration', ms: 3000 })
+    service.act({ type: 'start', timer: 'countdown' })
+    expect(changes).toHaveLength(2)
+    now += 3000
+    vi.advanceTimersByTime(3000)
+    expect(alarms).toEqual([{ kind: 'countdown', at: now, duration: 3000 }])
+    expect(service.get().countdown.endedAt).toBe(now)
+    expect(changes).toHaveLength(3)
+    await vi.waitFor(async () => {
+      await service.flush()
+      expect(JSON.parse(readFileSync(path.join(folder, 'timer.json'), 'utf8')).countdown.endedAt).toBe(now)
+    })
+    service.dispose()
+  })
+
+  it('ends quietly what came due while it was not running', async () => {
+    writeFileSync(
+      path.join(folder, 'timer.json'),
+      JSON.stringify({ countdown: { duration: 5000, run: { since: now - 60_000, banked: 0 } }, stopwatch: { run: { since: now - 10_000, banked: 0 } } })
+    )
+    const alarms: TimerAlarm[] = []
+    const service = make(alarms)
+    await service.load()
+    expect(alarms).toEqual([])
+    expect(service.get().countdown.endedAt).toBe(now - 55_000)
+    // A stopwatch started before the quit still counts.
+    expect(service.get().stopwatch.run.since).toBe(now - 10_000)
+    service.dispose()
+  })
+
+  it('refuses an action it does not know', async () => {
+    const service = make()
+    await service.load()
+    expect(() => service.act({ type: 'boom' })).toThrow()
+    service.dispose()
+  })
+})

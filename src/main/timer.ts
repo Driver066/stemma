@@ -1,0 +1,116 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { applyTimerAction, asTimerAction, nextDeadline, normalizeTimerState, settle } from '../shared/timer'
+import type { TimerAlarm, TimerState } from '../shared/timer'
+
+/**
+ * The timers, kept here rather than in a window, so that every window shows
+ * the same ones and they go on with no window open. The state is written to
+ * a file in the app's folder after each change, so that a stopwatch started
+ * before a quit still counts after it.
+ */
+
+export interface TimerHooks {
+  /** The state changed: tell the windows. */
+  changed(state: TimerState): void
+  /** Something ended while Stemma was running. */
+  alarm(alarm: TimerAlarm, state: TimerState): void
+  /** The time now; tests give their own. */
+  now?(): number
+}
+
+/** setTimeout takes at most this many milliseconds; a later deadline is looked at again then. */
+const LONGEST_WAIT = 2 ** 31 - 1
+
+export class TimerService {
+  private state: TimerState
+  private timeout: ReturnType<typeof setTimeout> | null = null
+  private writing: Promise<void> = Promise.resolve()
+  private readonly now: () => number
+
+  constructor(
+    private readonly file: string,
+    private readonly hooks: TimerHooks
+  ) {
+    this.now = hooks.now ?? Date.now
+    this.state = normalizeTimerState(null)
+  }
+
+  /**
+   * Reads the state kept at the last quit. What ended while Stemma was not
+   * running ends quietly: there is no one to ring for.
+   */
+  async load(): Promise<void> {
+    try {
+      const text = await fs.readFile(this.file, 'utf8')
+      this.state = settle(normalizeTimerState(JSON.parse(text)), this.now()).state
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Could not read the timers:', error)
+    }
+    this.schedule()
+  }
+
+  get(): TimerState {
+    return this.state
+  }
+
+  /** Carries out an action sent from a page, and returns the state after it. */
+  act(raw: unknown): TimerState {
+    const action = asTimerAction(raw)
+    this.state = applyTimerAction(this.state, action, this.now())
+    this.changed()
+    return this.state
+  }
+
+  dispose(): void {
+    if (this.timeout !== null) clearTimeout(this.timeout)
+    this.timeout = null
+  }
+
+  /** Waits until the writes asked for so far are done. */
+  flush(): Promise<void> {
+    return this.writing
+  }
+
+  private changed(): void {
+    this.hooks.changed(this.state)
+    this.store()
+    this.schedule()
+  }
+
+  /** Looks at what is due, and rings for it. */
+  private tick(): void {
+    this.timeout = null
+    const { state, alarms } = settle(this.state, this.now())
+    if (alarms.length === 0) {
+      this.schedule()
+      return
+    }
+    this.state = state
+    this.changed()
+    // When several came due at once, as after the computer slept, one ring is enough.
+    this.hooks.alarm(alarms[alarms.length - 1], this.state)
+  }
+
+  private schedule(): void {
+    if (this.timeout !== null) clearTimeout(this.timeout)
+    this.timeout = null
+    const deadline = nextDeadline(this.state)
+    if (deadline === null) return
+    const wait = Math.min(LONGEST_WAIT, Math.max(0, deadline - this.now()))
+    this.timeout = setTimeout(() => this.tick(), wait)
+  }
+
+  private store(): void {
+    const text = JSON.stringify(this.state)
+    const file = this.file
+    this.writing = this.writing
+      .then(async () => {
+        await fs.mkdir(path.dirname(file), { recursive: true })
+        const temporary = `${file}.${process.pid}.tmp`
+        await fs.writeFile(temporary, text, 'utf8')
+        await fs.rename(temporary, file)
+      })
+      .catch((error: unknown) => console.error('Could not keep the timers:', error))
+  }
+}

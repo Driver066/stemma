@@ -16,7 +16,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏左侧栏 |
-| Ctrl+Cmd+1–9（Windows 和 Linux：Ctrl+Shift+1–9） | 页签：文件、大纲、链接、公式、常数、化学、函数、变量、问题（在哪一侧就打开哪一侧） |
+| Ctrl+Cmd+1–9（Windows 和 Linux：Ctrl+Shift+1–9） | 页签：文件、大纲、链接、公式、常数、化学、函数、变量、问题（在哪一侧就打开哪一侧）；[计时器](24-timer.md)没有数字键，用「视图 > 计时器」 |
 | Cmd+Opt+\\ | 显示或隐藏右侧栏 |
 | Cmd+Opt+S | 在右侧再开一个视图，[并排看同一个文件](01-getting-started.md#同一文件并排看) |
 | Ctrl+Opt+1–6（Windows 和 Linux：Ctrl+Alt+Shift+1–6） | [草稿](21-scratchpad.md)：画图、计算器、结构式、代码、Markdown、画板；再按一次隐藏 |

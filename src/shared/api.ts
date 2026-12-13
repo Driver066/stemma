@@ -9,6 +9,7 @@ import type { SearchKind } from './fileSearch'
 import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
+import type { TimerAction, TimerAlarm, TimerState } from './timer'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
@@ -235,6 +236,7 @@ export type MenuCommand =
   | 'show-functions'
   | 'show-variables'
   | 'show-problems'
+  | 'show-timer'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */
@@ -559,6 +561,16 @@ export interface StemmaApi {
      */
     saveAs(name: string, content: string | Uint8Array): Promise<DraftSaved | null>
   }
+  timer: {
+    /** The timers as they are now; the main process keeps them for every window. */
+    get(): Promise<TimerState>
+    /** Starts, pauses or changes a timer; resolves to the state after. */
+    act(action: TimerAction): Promise<TimerState>
+    /** Calls `listener` whenever the timers change, in any window or as one ends. */
+    onChange(listener: (state: TimerState) => void): () => void
+    /** Calls `listener` when a timer ends, in the window in front only: it plays the chime. */
+    onAlarm(listener: (alarm: TimerAlarm) => void): () => void
+  }
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
@@ -650,6 +662,10 @@ export const IPC = {
   draftsWrite: 'drafts:write',
   draftsSaveAs: 'drafts:save-as',
   draftsChanged: 'drafts:changed',
+  timerGet: 'timer:get',
+  timerAct: 'timer:act',
+  timerChanged: 'timer:changed',
+  timerAlarm: 'timer:alarm',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
   locale: 'app:locale',
