@@ -194,6 +194,22 @@ describe('an equation with more than one solution', () => {
     // Both, though one is before the throw: which is meant is for the writer to say.
     expect(workedOut('$0 = 5 t - \\frac{1}{2} \\cdot 9.8 \\cdot t^2 + 1 \\implies t =|$')).toBe(' -0.1713 \\quad\\text{or}\\quad t = 1.192')
   })
+
+  it('keeps one solution of an equation with very many', () => {
+    expect(workedOut('$\\sin x = 0.5 \\implies x \\approx|$')).not.toContain('\\text{or}')
+  })
+
+  it('gives each solution its own uncertainty', () => {
+    expect(workedOut('---\nsigfigs: true\n---\n\n$a = 4.0 \\pm 0.1$\n\n$x^2 - a x + 3 = 0 \\implies x \\approx|$')).toBe(
+      ' 1.00 \\pm 0.05 \\quad\\text{or}\\quad x \\approx 3.00 \\pm 0.15'
+    )
+  })
+
+  it('solves an equation that says what a function is, not with what it said before', () => {
+    expect(workedOut('$f(x) = 2x$\n\n$f(x) = x + 1 \\implies x =|$')).toBe(' 1')
+    // Called after it, as before, with what it said before.
+    expect(workedOut('$f(x) = 2x$\n\n$y = 1, \\quad f(3) =|$')).toBe(' 6')
+  })
 })
 
 function exactWanted(doc: string): boolean {

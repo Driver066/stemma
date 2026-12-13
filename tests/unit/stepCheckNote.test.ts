@@ -123,6 +123,9 @@ describe('steps that work out a physics problem', () => {
     expect(marks(display('(x - 2)^2 = 1 \\implies x = \\pm 1 + 3'))).toEqual(['not-implied: x = \\pm 1 + 3'])
     // Signs on both sides, which go with which unread: left alone.
     expect(marks(display('x^2 = 9 \\implies \\pm x = \\pm 1 + 2'))).toEqual([])
+    // Moved across `<`, a sign would turn it: not read.
+    expect(marks(display('x^2 < 1 \\implies \\pm x < 1'))).toEqual([])
+    expect(marks(display('x^2 < 1 \\implies x < \\pm 1'))).toEqual([])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.225'))).toEqual([])
     expect(marks(display('\\frac{x}{a} = \\pm \\frac{\\sqrt{6}}{2} \\approx \\pm 1.5'))).toEqual(['unequal: \\pm 1.5'])
     // Each sign, read as written: for the minus, `\\pm 1 + 2` is 1.

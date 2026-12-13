@@ -137,9 +137,9 @@ describe('working out with SymPy what numbers cannot', () => {
   /** What Work Out Result writes for `before`, the formula up to the cursor, with the math before it. */
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
-    const functions = definedFunctions([...earlier, before], true)
     const given = givenBy(quantitiesIn([...earlier, before]))
-    const own = beforeSolved(before, functions)
+    const own = beforeSolved(before, definedFunctions([...earlier, before], true))
+    const functions = definedFunctions([...earlier, own], own === before)
     const definitions = symbolDefinitions([...earlier, own], own === before, functions, new Set([...given.values.keys(), ...given.numbersOnly]))
     const moving = timeDependent([...earlier, before])
     const plan = planSymbolic('evaluate', before, before, names, { ...given, functions, definitions, moving })
@@ -408,6 +408,8 @@ describe('working out with SymPy what numbers cannot', () => {
     // Every solution, exactly.
     expect.soft(await workOut('-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =')).toBe(' 4 - 2 \\sqrt{2}\\quad\\text{or}\\quad r = 2 \\sqrt{2} + 4')
     expect.soft(await workOut('a = u^2, \\quad a = b \\implies b =')).toBe(' u^{2}')
+    // An equation that says what f is is solved, not put in with what f was before.
+    expect.soft(await workOut('f(x) = a x + 1 \\implies x =', ['f(x) = 2 a x'])).toBe(' \\frac{1}{a}')
     expect.soft(await workOut('E = f(v) \\implies v =', ['E = 4 u^2', 'f(x) = x^2'])).toMatch(/2 u/)
     expect(beforeSolved('x = 3, \\quad y =')).toBe('x = 3, \\quad y =')
     // With a function the note defines in it.

@@ -1242,6 +1242,8 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
   let [thenLeft, thenRight] = [signOf(b.left.text), signOf(b.right.text)]
   // Both signed, as `\pm x = \pm 1 + 2`: which sign goes with which is not read.
   if (thenLeft.sign && thenRight.sign) return null
+  // A sign led to with `<` or `\le`, as `x^2 < 1 \Rightarrow \pm x < 1`: moved to the right, the relation would turn.
+  if ((thenLeft.sign || thenRight.sign) && b.relation !== '=') return null
   /** As written, the side with the sign. */
   const signedText = thenLeft.sign ? b.left.text : b.right.text
   if (thenLeft.sign) [thenLeft, thenRight] = [thenRight, thenLeft]

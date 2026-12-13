@@ -6,6 +6,7 @@ import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled } from '../../../shared/symbolic'
+import type { FunctionDefinition } from '../../../shared/symbolic'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
 import type { Formula, FormulaForm, StatementKind, VectorNotation } from '../../../shared/formulas/model'
@@ -155,6 +156,8 @@ export function evaluateAtCursor(
   // Functions the note defines, as V of `V(x) = V_0 (x/a)^2`, put in where they are called, as `V(x_0) =`: worked out
   // with the units and figures of what goes in. SymPy, which keeps neither, works them out too, exactly.
   const defined = definedFunctions([...before, ...earlier])
+  // Not what the equation solved says itself, as f of `f(x) = x + 1 \implies x =`, which is solved, not a definition.
+  const solving = led ? definedFunctions([...before, earlier[0], led.before]) : defined
   // And what it writes in terms of one letter with no value, as V of `V = -\frac{\kappa}{r}`, called at it, as `V(r_0)`.
   const plainKnown = quantitiesIn([...before, ...assigning(earlier)])
   const unknownIn = (body: string): readonly string[] => {
@@ -162,9 +165,12 @@ export function evaluateAtCursor(
     return worked.kind === 'failure' && 'missing' in worked ? worked.missing.map((name) => name.replace(/\s+/g, '')) : []
   }
   const called = quantitiesCalled([source, led?.equation ?? ''].join(' '), [...before, ...earlier], unknownIn)
-  const functions = new Map([...called, ...defined])
-  const inlined = (text: string): string => (callsDefined(text, functions) ? inlineFunctions(text, functions) : text)
-  const solved = led && ledKnown ? solveLedTo(inlined(led.equation), source, ledKnown, { significant }) : null
+  const using = (found: Map<string, FunctionDefinition>) => {
+    const functions = new Map([...called, ...found])
+    return (text: string): string => (callsDefined(text, functions) ? inlineFunctions(text, functions) : text)
+  }
+  const solved = led && ledKnown ? solveLedTo(using(solving)(led.equation), source, ledKnown, { significant }) : null
+  const inlined = using(defined)
   // Its own value, figures and all, left out of what SymPy is given too.
   const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
   const result = solved?.result ?? evaluateMath(inlined(source), known, { significant })

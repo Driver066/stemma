@@ -757,14 +757,19 @@ function evaluateOne(
       const value = roots.length > 1 ? roots.reduce((best, x) => (nearer(x, best) ? x : best)) : roots[0]
       if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
-      const spread = propagate(
-        (given) => {
-          const solved = solveFor(sides, unknown, given)
-          return typeof solved === 'number' ? solved : NaN
-        },
-        values,
-        new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
-      )
+      const uncertain = new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
+      /** How uncertain the solution at `x` is: each solution of `x^2 - a x + b = 0` moves its own way with a. */
+      const spreadAt = (x: number): number =>
+        uncertain.size === 0
+          ? 0
+          : propagate(
+              (given) => {
+                const solved = solveFor(sides, unknown, given, x)
+                return typeof solved === 'number' ? solved : NaN
+              },
+              values,
+              uncertain
+            )
       // An unknown alone on one side, as `m = 100.0 + 0.01`, keeps what the other side works out to, by the
       // rules of its operations; elsewhere the fewest figures of what goes in.
       const counted = note.significance ?? new Map<string, Significance>()
@@ -778,7 +783,7 @@ function evaluateOne(
       const kept = roots.filter((x) => !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y)))
       const each = kept.length > 1 ? kept : [value]
       const exacts = each.map((x) => (exactly ? exactLatex(x) : null))
-      const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: each.length > 1 ? undefined : spread, written }))
+      const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: spreadAt(x), written }))
       const result = results.join(` \\quad\\text{or}\\quad ${symbolLatex(unknown)} ${options.decimal ? '\\approx' : '='} `)
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]

@@ -457,8 +457,13 @@ export function solveForAll(sides: readonly Expr[], unknown: string, values: Rea
     const last = roots.at(-1)
     if (last === undefined || Math.abs(x - last) > 1e-6 * Math.max(Math.abs(x), Math.abs(last), 1e-12)) roots.push(x)
   }
-  return roots.length > 0 ? roots : single()
+  // An equation with many solutions, as `\sin x = 0`, keeps the one nearest the guess, as before: a list of
+  // them all would be long and still not all of them.
+  return roots.length > 0 && roots.length <= MOST_SOLUTIONS ? roots : single()
 }
+
+/** The most solutions written out for one unknown, as the four of a polynomial of degree 4. */
+const MOST_SOLUTIONS = 4
 
 /** The zeros of `f`, stepping out from `guess` on a log scale on both sides of 0, each with how far it is from `guess`. */
 function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x: number; distance: number }[] {
