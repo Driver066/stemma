@@ -110,14 +110,27 @@ function mathOf(state: EditorState, pos: number, math: MathRange): EditContext {
 
 /** Where `pos` is: in text, in math or in code. */
 export function contextAt(state: EditorState, pos: number): EditContext {
+  const place = placeAt(state, pos)
+  if (place === 'code') return { mode: 'code', math: null }
+  return place ? mathOf(state, pos, place) : { mode: 'text', math: null }
+}
+
+/**
+ * The formula that `pos` is in, or null in text and code. Cheaper than
+ * `contextAt`, which also reads the formula to tell `\text{}` apart.
+ */
+export function mathAt(state: EditorState, pos: number): MathRange | null {
+  const place = placeAt(state, pos)
+  return place === 'code' ? null : place
+}
+
+function placeAt(state: EditorState, pos: number): MathRange | 'code' | null {
   const tree = treeAt(state, pos)
   for (const side of [-1, 1] as const) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {
       const { name } = node
-      if (name === 'FencedCode' || name === 'CodeBlock') return { mode: 'code', math: null }
-      if (name === 'InlineCode' && node.from < pos && pos < node.to) {
-        return { mode: 'code', math: null }
-      }
+      if (name === 'FencedCode' || name === 'CodeBlock') return 'code'
+      if (name === 'InlineCode' && node.from < pos && pos < node.to) return 'code'
       if (name !== 'InlineMath' && name !== 'BlockMath') continue
       const [open, close] = node.getChildren('MathMark')
       if (!open) continue
@@ -125,30 +138,15 @@ export function contextAt(state: EditorState, pos: number): EditContext {
       const block = name === 'BlockMath'
       if (close) {
         if (pos >= open.to && pos <= close.from) {
-          return mathOf(state, pos, {
-            from: open.to,
-            to: close.from,
-            outerTo: close.to,
-            display,
-            block,
-            closed: true
-          })
+          return { from: open.to, to: close.from, outerTo: close.to, display, block, closed: true }
         }
       } else if (pos >= open.to) {
         // A block whose closing dollars are yet to be typed.
-        return mathOf(state, pos, {
-          from: open.to,
-          to: node.to,
-          outerTo: node.to,
-          display,
-          block,
-          closed: false
-        })
+        return { from: open.to, to: node.to, outerTo: node.to, display, block, closed: false }
       }
     }
   }
-  const empty = emptyFormula(state, tree, pos)
-  return empty ? { mode: 'inline', math: empty } : { mode: 'text', math: null }
+  return emptyFormula(state, tree, pos)
 }
 
 /**
