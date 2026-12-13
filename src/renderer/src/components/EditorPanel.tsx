@@ -193,6 +193,19 @@ setCellExtensions((marks, main, start) => {
   const settings = getSettings()
   return [
     settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings()) : insertionStops(),
+    // Centering takes in the whole table: the note's, not the cell's.
+    Prec.highest(
+      keymap.of([
+        {
+          key: 'Shift-Mod-c',
+          run: () => {
+            const spec = applyFormatById(main.state, 'md.center', 'markdown')
+            if (spec) main.dispatch(spec)
+            return true
+          }
+        }
+      ])
+    ),
     formatKeys('markdown'),
     settings.codeCompletion ? completion('markdown') : [],
     linkCompletion,

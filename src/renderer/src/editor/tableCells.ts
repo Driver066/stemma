@@ -554,6 +554,9 @@ function syncCells(update: ViewUpdate): void {
   const start = place.from
   const text = doc.sliceString(place.from, place.to)
   const spec: TransactionSpec = { annotations: fromNote.of(true) }
+  // Undo and redo in the note are undo and redo in the cell too, which drop its snippet stops.
+  const history = update.transactions.find((transaction) => transaction.isUserEvent('undo') || transaction.isUserEvent('redo'))
+  if (history) spec.userEvent = history.isUserEvent('undo') ? 'undo' : 'redo'
   if (editor.state.doc.toString() !== text) spec.changes = { from: 0, to: editor.state.doc.length, insert: text }
   // The stops of a formula put in from the library, for Tab in the cell.
   const stops = ownChange ? [] : startedStops(update.transactions, start, text.length)
@@ -567,7 +570,7 @@ function syncCells(update: ViewUpdate): void {
   )
   const mainIndex = Math.max(0, inside.indexOf(all.main))
   const wanted = EditorSelection.create(ranges, mainIndex)
-  if (spec.changes || spec.effects || !editor.state.selection.eq(wanted)) {
+  if (spec.changes || spec.effects || spec.userEvent || !editor.state.selection.eq(wanted)) {
     editor.dispatch({ ...spec, selection: wanted })
   }
 }

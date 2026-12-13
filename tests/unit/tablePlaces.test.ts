@@ -81,5 +81,10 @@ describe('the stops of a formula put into a cell', () => {
     // And a quoted row, from the cell before it.
     expect(apply('$b', keepCellWhole('$b', [], '> | x $y | ', ' |').changes)).toBe('\\$b')
     expect(keepCellWhole('$b', [], '> | x | ', ' |').changes).toEqual([])
+    // A backslash at the end of a cell in a row without spaces, which would escape the bar after it.
+    const slash = keepCellWhole('a\\', [], '|', '|b|')
+    expect(apply('a\\', slash.changes)).toBe('a\\\\')
+    expect(keepCellWhole('a\\\\x', slash.escapes, '|', '|b|').changes).toEqual([{ from: 1, to: 2, insert: '' }])
+    expect(keepCellWhole('a\\', [], '| ', ' | b |').changes).toEqual([])
   })
 })

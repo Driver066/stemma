@@ -103,7 +103,8 @@ export function escapeInserted(cell: string, from: number, to: number, text: str
  * cells are gets one: a bar that would divide the cell, as when the closing
  * dollar of `$|x|$` is deleted, or a dollar (or `[[`) that would pair with
  * one in another cell and take the bar between them into a formula (or a
- * link), as when `$` is typed before `a` in `| a | $z$ |`. Each of those
+ * link), as when `$` is typed before `a` in `| a | $z$ |`; a backslash at
+ * the end that would escape the bar after the cell, as in `|a\|b|`. Each of those
  * backslashes goes again once it is no longer needed, as when the formula
  * is closed. Gives the changes to `cell` (positions in it, in order) and
  * where the backslashes are after them.
@@ -114,7 +115,7 @@ export function keepCellWhole(
   before = '|',
   after = '|'
 ): { changes: { from: number; to: number; insert: string }[]; escapes: number[] } {
-  const own = new Set(escapes.filter((at) => cell[at] === '\\' && '|$['.includes(cell[at + 1] ?? '')))
+  const own = new Set(escapes.filter((at) => cell[at] === '\\' && '|$[\\'.includes(cell[at + 1] ?? '')))
   // The cell without those backslashes, and where each of its characters is in `cell`.
   let bare = ''
   const origin: number[] = []
@@ -163,6 +164,11 @@ export function keepCellWhole(
       if (fits()) break
       need.delete(index)
     }
+  }
+  // A backslash at the end that would escape the bar after the cell, in a row without spaces.
+  if (!fits() && /(^|[^\\])(\\\\)*\\$/.test(bare)) {
+    need.add(bare.length - 1)
+    if (!fits()) need.delete(bare.length - 1)
   }
   const changes: { from: number; to: number; insert: string }[] = []
   const placed: number[] = []

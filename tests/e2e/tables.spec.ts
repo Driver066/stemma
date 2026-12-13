@@ -290,3 +290,20 @@ test('pastes pictures into a cell, and completes links to the note\'s own headin
   })
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[[#Results]] [book](https://example.org/b) |')
 })
+
+test('centers the whole table from a cell, and drops snippet stops on undo', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '速度' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 速度 $')
+  // Undone: the formula's stops go with it, and Tab is the table's again.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).not.toContain('速度 $')
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+
+  await page.keyboard.press(`${mod}+Shift+c`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/<div align="center">\n\n\| 量/)
+  expect(await readFile('note.md')).not.toMatch(/<div align="center"> /)
+})
