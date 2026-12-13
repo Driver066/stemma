@@ -317,16 +317,12 @@ export function solveFor(
     return [valueOf(left, with_), valueOf(right, with_)]
   }
   if (size !== undefined) return solveLinear(sidesAt, size)
-  const roundingAt = (x: number): number => {
-    const with_ = new Map(values).set(unknown, x)
-    return rounding(left, with_) + rounding(right, with_)
-  }
 
   const [l0, r0] = sidesAt(guess)
   if (!isVector(l0) && !isVector(r0)) {
     return findRoot((x) => {
       const [l, r] = sidesAt(x) as [number, number]
-      return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)), rounding: roundingAt(x) }
+      return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
     }, guess)
   }
   // A number that makes two vectors equal, as m in F = m a: it makes one
@@ -535,7 +531,7 @@ export function solveForEvery(
   if (isVector(valueOf(left, at)) || isVector(valueOf(right, at))) return single()
   // More finely than solveFor steps, so that roots close together, as 2 and 3, are told apart.
   const roots: number[] = []
-  const found = rootsNear(residual, guess, 1 / 16)
+  const found = rootsNear(residual, guess, 1 / 16, true)
   for (const { x } of [...found].sort((a, b) => a.x - b.x)) {
     const last = roots.at(-1)
     if (last === undefined || Math.abs(x - last) > 1e-6 * Math.max(Math.abs(x), Math.abs(last), 1e-12)) roots.push(x)
@@ -549,7 +545,7 @@ export function solveForEvery(
 const MOST_SOLUTIONS = 4
 
 /** The zeros of `f`, stepping out from `guess` on a log scale on both sides of 0, each with how far it is from `guess`. */
-function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x: number; distance: number; unsure?: true }[] {
+function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25, every = false): { x: number; distance: number; unsure?: true }[] {
   const start = guess === 0 ? 1 : guess
   /** How far from the guess a point is, on a log scale; the other sign counts as far. */
   const distanceOf = (x: number): number =>
@@ -564,6 +560,7 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
   const found: { x: number; distance: number; unsure?: true }[] = []
   let previous: { x: number; y: number } | null = null
   let before: { x: number; y: number } | null = null
+  let dips = 0
   for (const x of sorted) {
     const { y, scale } = f(x)
     if (!Number.isFinite(y)) {
@@ -573,8 +570,10 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
     }
     // A root the sides touch without crossing, as 2 of `(x - 2)^2 (x - 3) = 0`: |y| dips between grid points
     // with no change of sign. Where it dips to nothing but rounding of the terms, a root is there.
-    if (before && previous && Math.abs(previous.y) < Math.abs(before.y) && Math.abs(previous.y) < Math.abs(y)) {
+    // Only where every root is wanted, and not without end, as for `\sin x`: one root is found quickly.
+    if (every && dips < MOST_DIPS && before && previous && Math.abs(previous.y) < Math.abs(before.y) && Math.abs(previous.y) < Math.abs(y)) {
       if (Math.sign(before.y) === Math.sign(previous.y) && Math.sign(previous.y) === Math.sign(y)) {
+        dips++
         const touch = lowest(f, before.x, x)
         const { y: value, rounding: error } = f(touch)
         // Nothing but rounding: a minimum above zero, however small, is no root.
@@ -592,7 +591,12 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
               continue
             }
             if (here === 0) crossed.push(at)
-            else if (last && last.y !== 0 && Math.sign(last.y) !== Math.sign(here)) crossed.push(bisect(f, last.x, at, last.y))
+            else if (last && last.y !== 0 && Math.sign(last.y) !== Math.sign(here)) {
+              const root = bisect(f, last.x, at, last.y)
+              const value = f(root).y
+              // As below: a change of sign across a pole is not a solution.
+              if (Number.isFinite(value) && Math.abs(value) < 1e-6 * Math.max(Math.abs(last.y), Math.abs(here))) crossed.push(root)
+            }
             last = { x: at, y: here }
           }
           for (const root of crossed.length > 0 ? crossed : touches ? [touch] : []) {
@@ -622,6 +626,9 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
 
 /** How many steps a grid step where roots may be close together is looked at in. */
 const FINER = 512
+
+/** How many dips toward zero are looked at more closely: more are of an equation with many roots, kept to one. */
+const MOST_DIPS = 8
 
 /** How many times what rounding may leave a root the sides touch may be from 0. */
 const TOUCHING = 100

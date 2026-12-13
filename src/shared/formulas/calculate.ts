@@ -759,17 +759,19 @@ function evaluateOne(
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
       const uncertain = new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
       /** How uncertain the solution at `x` is: each solution of `x^2 - a x + b = 0` moves its own way with a. */
-      const spreadAt = (x: number): number =>
-        uncertain.size === 0
-          ? 0
-          : propagate(
-              (given) => {
-                const solved = solveFor(sides, unknown, given, x)
-                return typeof solved === 'number' ? solved : NaN
-              },
-              values,
-              uncertain
-            )
+      const spreadAt = (x: number): number => {
+        if (uncertain.size === 0) return 0
+        const spread = propagate(
+          (given) => {
+            const solved = solveFor(sides, unknown, given, x)
+            return typeof solved === 'number' ? solved : NaN
+          },
+          values,
+          uncertain
+        )
+        // A root the sides touch, which solveFor does not look for: given without one.
+        return Number.isFinite(spread) ? spread : 0
+      }
       // An unknown alone on one side, as `m = 100.0 + 0.01`, keeps what the other side works out to, by the
       // rules of its operations; elsewhere the fewest figures of what goes in.
       const counted = note.significance ?? new Map<string, Significance>()

@@ -206,6 +206,10 @@ describe('an equation with more than one solution', () => {
     expect(workedOut('$(x - 2)(x - 2.01)(x - 4) = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 2.01 \\quad\\text{or}\\quad x = 4')
     expect(exactWanted('$(x - 2)\\left(x - \\frac{201}{100}\\right)(x - 4) = 0 \\implies x =|$')).toBe(true)
     expect(exactWanted('$(x - 2)^2 (x - 3)(x - 4) = 0 \\implies x =|$')).toBe(true)
+    // Not where it changes sign across a pole.
+    expect(workedOut('$\\frac{(x - 2)(x - 2.01)(x - 2.03)}{x - 1.9} = 0 \\implies x =|$')).toBe(
+      ' 2 \\quad\\text{or}\\quad x = 2.01 \\quad\\text{or}\\quad x = 2.03'
+    )
     expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x \\approx|$')).toBe('no-solution')
     expect(workedOut('$(x - 1000)^2 = 0 \\implies x =|$')).toBe(' 1000')
     expect(workedOut('$(x - 0.001)^2 (x + 5) = 0 \\implies x \\approx|$')).toBe(' -5 \\quad\\text{or}\\quad x \\approx 0.001')

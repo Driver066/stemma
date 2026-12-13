@@ -123,6 +123,10 @@ describe('steps that work out a physics problem', () => {
     expect(marks(display('(x - 2)^2 = 1 \\implies x = \\pm 1 + 3'))).toEqual(['not-implied: x = \\pm 1 + 3'])
     // Signs on both sides, which go with which unread: left alone.
     expect(marks(display('x^2 = 9 \\implies \\pm x = \\pm 1 + 2'))).toEqual([])
+    // Quickly, as it is checked while typing.
+    const started = performance.now()
+    marks(display('\\sin x = 0.5 \\implies \\cos(2x) = 0.5'))
+    expect(performance.now() - started).toBeLessThan(500)
     // Moved across `<`, a sign would turn it: not read.
     expect(marks(display('x^2 < 1 \\implies \\pm x < 1'))).toEqual([])
     expect(marks(display('x^2 < 1 \\implies x < \\pm 1'))).toEqual([])
