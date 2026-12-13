@@ -7,6 +7,7 @@ import type { OutlineHeading } from '../../../shared/outline'
 import { appendHeading } from '../headingText'
 import { translate } from '../i18n'
 import { notePath } from './notePath'
+import { plainLine } from './selectionLayer'
 
 /**
  * A strip at the top of a note or LaTeX file that shows, once it is
@@ -82,8 +83,9 @@ class HeadingPathView {
     const last = path[path.length - 1]
     const visible = last !== undefined && last.line < line
     const key = visible ? path.map((heading) => `${heading.line}:${heading.markup}`).join('\n') : ''
-    // The strip starts where the text does, wherever the note's width puts it.
-    const firstLine = view.contentDOM.querySelector<HTMLElement>('.cm-line') ?? view.contentDOM
+    // The strip starts where the text does, wherever the note's width puts
+    // it: the text of a plain line, not of a nested callout's.
+    const firstLine = plainLine(view) ?? view.contentDOM
     const textLeft = firstLine.getBoundingClientRect().left + (parseFloat(getComputedStyle(firstLine).paddingLeft) || 0)
     // Less the crumb's own padding, so that its words line up with the text.
     this.bar.style.paddingLeft = `${Math.max(4, textLeft - view.dom.getBoundingClientRect().left - CRUMB_PADDING)}px`
