@@ -28,12 +28,18 @@ import {
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
 import type { LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
+import { HISTORY_KINDS } from '../../../shared/historyKinds'
+import type { HistoryKind } from '../../../shared/historyKinds'
+import { mainKeys, showKeys } from '../../../shared/shortcuts'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
+
+/** The keys of Save, as the menu shows them. */
+const SAVE_KEY = showKeys(mainKeys('save', window.stemma.platform), window.stemma.platform)
 
 /** The key that, held, shows the preview of a link. */
 const MODIFIER_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -173,20 +179,68 @@ function CategoryPage({ category }: { category: Category }) {
 function GeneralSettings() {
   const settings = useSettings()
   return (
-    <Group>
-      <Setting label={t('settings.language')} hint={t('settings.language.hint')}>
-        <select
-          aria-label={t('settings.language')}
-          value={settings.language}
-          onChange={(event) => void updateSettings({ language: event.target.value as LanguageChoice })}
-        >
-          {LANGUAGE_CHOICES.map((choice) => (
-            <option key={choice} value={choice}>
-              {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
-            </option>
-          ))}
-        </select>
+    <>
+      <Group>
+        <Setting label={t('settings.language')} hint={t('settings.language.hint')}>
+          <select
+            aria-label={t('settings.language')}
+            value={settings.language}
+            onChange={(event) => void updateSettings({ language: event.target.value as LanguageChoice })}
+          >
+            {LANGUAGE_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      </Group>
+      <SavingSettings />
+    </>
+  )
+}
+
+/** Saving by itself or by hand, and the snapshots that File History keeps. */
+function SavingSettings() {
+  const settings = useSettings()
+  const toggleKind = (kind: HistoryKind, on: boolean): void => {
+    const kinds = new Set(settings.historyKinds)
+    if (on) kinds.add(kind)
+    else kinds.delete(kind)
+    void updateSettings({ historyKinds: HISTORY_KINDS.filter((each) => kinds.has(each)) })
+  }
+  return (
+    <Group title={t('settings.group.saving')}>
+      <Setting label={t('settings.autoSave')} hint={t('settings.autoSave.hint', { key: SAVE_KEY })}>
+        <Switch
+          label={t('settings.autoSave')}
+          checked={settings.autoSave}
+          onChange={(autoSave) => void updateSettings({ autoSave })}
+        />
       </Setting>
+      <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
+        <Switch
+          label={t('settings.fileHistory')}
+          checked={settings.fileHistory}
+          onChange={(fileHistory) => void updateSettings({ fileHistory })}
+        />
+      </Setting>
+      {settings.fileHistory && (
+        <Setting label={t('settings.historyKinds')} hint={t('settings.historyKinds.hint')} stacked>
+          <div className="settings-checks" role="group" aria-label={t('settings.historyKinds')}>
+            {HISTORY_KINDS.map((kind) => (
+              <label key={kind} className="settings-check">
+                <input
+                  type="checkbox"
+                  checked={settings.historyKinds.includes(kind)}
+                  onChange={(event) => toggleKind(kind, event.target.checked)}
+                />
+                <span>{t(`settings.historyKind.${kind}`)}</span>
+              </label>
+            ))}
+          </div>
+        </Setting>
+      )}
     </Group>
   )
 }
@@ -309,13 +363,6 @@ function EditorSettings() {
             placeholder="Templates"
             spellCheck={false}
             onChange={(event) => void updateSettings({ templatesFolder: event.target.value })}
-          />
-        </Setting>
-        <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
-          <Switch
-            label={t('settings.fileHistory')}
-            checked={settings.fileHistory}
-            onChange={(fileHistory) => void updateSettings({ fileHistory })}
           />
         </Setting>
       </Group>

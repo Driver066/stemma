@@ -32,6 +32,7 @@ import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
+import { getSettings } from '../settings'
 import { notebookOutline } from '../../../shared/outline'
 import { outlineSourcesChanged, registerOutlineSource, sourceListeners } from '../outlineSources'
 
@@ -207,6 +208,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           write: (content, expectedMtimeMs) => window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
+          autoSave: () => getSettings().autoSave,
           onStateChange: (state, message) => {
             setSaveState(state)
             setSaveError(message ?? null)

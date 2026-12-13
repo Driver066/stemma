@@ -28,7 +28,8 @@ import { TitleBar } from './components/TitleBar'
 import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
-import { flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
+import { autoSaveChanged, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
+import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
 import { describeError } from './errors'
 import { bindTabs, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
 import type { TreeReveal } from './fileOps'
@@ -54,7 +55,7 @@ import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
 import { exportNotebook } from './latex/exportNotebook'
-import { getSettings, updateSettings, useSettings } from './settings'
+import { getSettings, subscribeSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './languageCommands'
 import { cjkSpacingChange } from './editor/cjkSpacing'
@@ -194,6 +195,9 @@ function jumpTo(path: string, target?: RevealTarget): void {
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
+  /** The folder open now, for a switch to tell whether it really leaves it. */
+  const rootRef = useRef<string | null>(null)
+  rootRef.current = workspace?.root ?? null
   // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
@@ -358,9 +362,10 @@ export function App() {
     async (open: () => Promise<WorkspaceInfo | null | undefined>): Promise<void> => {
       // A replacement across the folder's files finishes there first.
       await replacementsSettled()
-      const unsaved = await flushAllDocuments()
-      if (unsaved.length > 0) {
-        setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+      const leaving = await settleBeforeLeaving()
+      if (leaving === null) return
+      if (leaving.unsaved.length > 0) {
+        setNotice(t('app.unsavedNotice', { files: leaving.unsaved.map(baseName).join(', ') }))
         return
       }
       let info: WorkspaceInfo | null | undefined
@@ -371,6 +376,9 @@ export function App() {
         return
       }
       if (info === undefined) return
+      // Left for good: the edits the user chose not to save go, rather than being saved as their tabs close.
+      // Picking the folder open already leaves its tabs open, with the edits still to be saved.
+      if ((info?.root ?? null) !== rootRef.current) giveUp(leaving.discarded)
       folderChanged()
       resetOutput()
       resetBuilds()
@@ -495,6 +503,11 @@ export function App() {
           editDocument(path, (state) => cjkSpacingChange(state))
           break
         }
+        case 'save-all':
+          void flushAllDocuments().then((unsaved) => {
+            if (unsaved.length > 0) setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+          })
+          break
         case 'toggle-sidebar':
           setBarVisible('left', !panelsRef.current.visible.left)
           break
@@ -688,7 +701,17 @@ export function App() {
     return () => stops.forEach((stop) => stop())
   }, [openFolder, openManual, showPanel, setBarVisible])
 
-  useEffect(() => window.stemma.onBeforeClose(flushAllDocuments), [])
+  useEffect(() => window.stemma.onBeforeClose(settleBeforeClosing), [])
+
+  // Edits not saved yet are saved soon once saving by itself is turned on.
+  useEffect(() => {
+    let autoSave = getSettings().autoSave
+    return subscribeSettings(() => {
+      if (getSettings().autoSave === autoSave) return
+      autoSave = getSettings().autoSave
+      autoSaveChanged()
+    })
+  }, [])
 
   // A mouse's back and forward buttons go back and forward, as in a browser.
   useEffect(() => {

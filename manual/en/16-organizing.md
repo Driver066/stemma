@@ -70,8 +70,9 @@ The templates folder is set under Templates folder in Settings > Editor; without
 
 ## File history
 
-Each time a file is saved, Stemma keeps a copy of it for 14 days.
+Each time a file is saved, Stemma keeps a copy of it, at most one every 5 minutes, for 14 days.
 
-- File > File History… shows an earlier version beside the current one, line by line, and can bring it back.
+- File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
 - Deleted files can be brought back from the file history too.
-- File history can be turned off under Settings > Editor.
+- Only notes (Markdown) have a history unless you pick more under Settings > General > Saving > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
+- File history can be turned off there too.

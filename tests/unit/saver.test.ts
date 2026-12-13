@@ -195,3 +195,45 @@ describe('DocumentSaver', () => {
     expect(saver.currentState).toBe('saved')
   })
 })
+
+describe('DocumentSaver with saving by itself off', () => {
+  it('keeps edits unsaved until flushed, and saves them soon once it is turned on', async () => {
+    let auto = false
+    const writeSpy = vi.fn(async () => ({ ok: true as const, mtimeMs: 200 }))
+    const saver = new DocumentSaver({
+      getContent: () => 'edited',
+      write: writeSpy,
+      mtimeMs: 100,
+      delayMs: 1000,
+      autoSave: () => auto,
+      onStateChange: () => undefined
+    })
+
+    saver.markChanged()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(saver.currentState).toBe('dirty')
+
+    auto = true
+    saver.autoSaveChanged()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(writeSpy).toHaveBeenCalledTimes(1)
+    expect(saver.currentState).toBe('saved')
+  })
+
+  it('saves on flush, as Save does', async () => {
+    const writeSpy = vi.fn(async () => ({ ok: true as const, mtimeMs: 200 }))
+    const saver = new DocumentSaver({
+      getContent: () => 'edited',
+      write: writeSpy,
+      mtimeMs: 100,
+      delayMs: 1000,
+      autoSave: () => false,
+      onStateChange: () => undefined
+    })
+    saver.markChanged()
+    await saver.flush()
+    expect(writeSpy).toHaveBeenCalledWith('edited', 100)
+    expect(saver.isDirty).toBe(false)
+  })
+})
