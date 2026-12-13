@@ -1,5 +1,6 @@
 import { headingsOf } from './links'
 import type { Heading } from './links'
+import { noteParser } from './noteMarkdown'
 
 /**
  * The outline of a document: its headings, in order, with their level and
@@ -290,7 +291,7 @@ export function notebookOutline(
   let under = 0
   cells.forEach((cell, index) => {
     if (cell.cell_type === 'markdown') {
-      for (const heading of headingsOf(cell.source)) {
+      for (const heading of renderedHeadings(cell.source)) {
         items.push({ kind: 'heading', level: heading.level, text: plainHeading(heading.text), markup: heading.text, cell: index, line: heading.line })
         under = heading.level
       }
@@ -303,6 +304,25 @@ export function notebookOutline(
     }
   })
   return items
+}
+
+let parser: ReturnType<typeof noteParser> | null = null
+
+/**
+ * The headings of a Markdown cell as the notebook shows them, in the order
+ * they appear on the page: `#` headings, underlined ones, and headings in
+ * quotes and callouts too, so that the n-th one is the n-th on the page.
+ */
+export function renderedHeadings(source: string): Heading[] {
+  parser ??= noteParser()
+  const tokens = parser.parse(source, {})
+  const headings: Heading[] = []
+  tokens.forEach((token, index) => {
+    if (token.type !== 'heading_open') return
+    const text = tokens[index + 1]?.type === 'inline' ? tokens[index + 1].content.trim() : ''
+    if (text !== '') headings.push({ level: Number(token.tag.slice(1)), text, line: (token.map?.[0] ?? 0) + 1 })
+  })
+  return headings
 }
 
 /** A bookmark of a PDF, as pdf.js reads it, with the page it leads to. */

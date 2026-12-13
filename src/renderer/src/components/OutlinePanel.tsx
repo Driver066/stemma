@@ -72,6 +72,8 @@ function useLiveOutline(path: string | null, active: boolean): OutlineHeading[] 
 
 /** What the tab showing a notebook or a PDF gives for the outline: its entries, and where the reader is. */
 interface SourceOutline {
+  /** The file it is the outline of. */
+  path: string
   source: OutlineSource
   items: OutlineItem[] | null
   place: { cell?: number; page?: number }
@@ -87,7 +89,7 @@ function useSourceOutline(path: string | null, active: boolean): SourceOutline |
     let stopSource = (): void => undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = (): void => {
-      if (source) setOutline({ source, items: source.items(), place: source.place() })
+      if (source) setOutline({ path, source, items: source.items(), place: source.place() })
     }
     const find = (): void => {
       const found = outlineSourceAt(path)
@@ -260,7 +262,9 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
   useLocale()
   const [pinned, setPinned] = usePin()
   const path = pinned ?? activePath
-  const given = useSourceOutline(path, active)
+  const read = useSourceOutline(path, active)
+  // Right after the file changes, the outline of the last one is still there for a moment.
+  const given = read?.path === path ? read : null
   const headings = useLiveOutline(given ? null : path, active)
   const status = useDocumentStatus(active && !given ? path : null)
   const [codeCells, setCodeCells] = useCodeCells()

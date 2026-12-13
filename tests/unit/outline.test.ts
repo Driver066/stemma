@@ -109,6 +109,12 @@ describe('the outline of a notebook or a PDF', () => {
       { kind: 'code', level: 3, text: 'x'.repeat(79) + '…', cell: 5, line: 1 }
     ])
     expect(items[0].count).toBe(3)
+    // Underlined headings and headings in quotes count as the notebook shows them.
+    expect(notebookOutline([{ cell_type: 'markdown', source: 'Intro\n=====\n\n> ## Quoted\n\n# Results' }]).map((item) => [item.level, item.text, item.line])).toEqual([
+      [1, 'Intro', 1],
+      [2, 'Quoted', 4],
+      [1, 'Results', 6]
+    ])
     expect(items[1].markup).toBe('Setup **one**')
     // The selected cell marks the last entry at or before it.
     expect(currentItem(items, { cell: 1 })).toBe(1)

@@ -604,8 +604,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (!element) return
     let target: HTMLElement = element
     if (item.kind === 'heading') {
-      // The headings before this one in the same cell tell which heading of the cell it is.
-      const before = notebookOutline([cell]).filter((other) => other.kind === 'heading' && (other.line ?? 0) < (item.line ?? 0)).length
+      // The headings before this one in the same cell, as the cell shows them, tell which heading on the page it is.
+      const before = notebookOutline(cellsRef.current).filter(
+        (other, at) => other.kind === 'heading' && other.cell === item.cell && at < index
+      ).length
       const shown = element.querySelectorAll<HTMLElement>('.nb-markdown h1, .nb-markdown h2, .nb-markdown h3, .nb-markdown h4, .nb-markdown h5, .nb-markdown h6')[before]
       if (shown) target = shown
     }
