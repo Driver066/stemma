@@ -41,6 +41,19 @@ The Outline view of the left sidebar (View > Outline) lists the headings of the 
 - For a PDF that has bookmarks (its own table of contents, as most books and lecture slides exported from LaTeX have), the outline lists them with the page each leads to. Clicking one goes to its page, and the bookmark of the page you are reading is highlighted. Bookmarks that the PDF keeps closed start folded. A PDF without bookmarks says so.
 - Pinning works for both, as for notes.
 
+### Editing a PDF's bookmarks
+
+Click the pencil in the outline's title while a PDF is in front (or right-click a bookmark and choose Edit Bookmarks) to change its bookmarks; a PDF without any can be given some the same way. The outline stays on that PDF while you edit.
+
+- **Add a bookmark here** (the bookmark with a plus) adds one after the selected bookmark, leading to the page you are reading and the place on it, and lets you type its title. Right-click a bookmark for Add Bookmark Under This One.
+- Double-click a title (or press Enter or F2) to rename it.
+- Tab and Shift+Tab, or the two indent buttons, move the selected bookmark in or out a level; Opt/Alt+↑ and ↓, or the arrow buttons, move it up and down. The bookmarks under it go with it.
+- Type another number in a bookmark's page field to send it to that page, or right-click it and choose Lead to the Current Place.
+- Delete or Backspace, or the bin, deletes the selected bookmark and those under it. Cmd/Ctrl+Z undoes the last change.
+- Clicking a bookmark shows its page, so you can check where it leads.
+
+Nothing is written until **Save to PDF**, which writes all the bookmarks into the file at once; marks you made on the PDF are kept, and the PDF opens again where you were. **Cancel** leaves the file as it was (with changes, press it twice). Bookmarks you did not give another page keep their exact place on the page and their color. An encrypted PDF cannot have its bookmarks changed.
+
 ## The links panel
 
 The Links view of the left sidebar lists linked mentions, outgoing links and unlinked mentions, see [Links and pictures](05-links.md#the-links-panel).
@@ -57,8 +70,9 @@ The templates folder is set under Templates folder in Settings > Editor; without
 
 ## File history
 
-Each time a file is saved, Stemma keeps a copy of it for 14 days.
+Each time a file is saved, Stemma keeps a copy of it, at most one every 5 minutes, for 14 days.
 
-- File > File History… shows an earlier version beside the current one, line by line, and can bring it back.
+- File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
 - Deleted files can be brought back from the file history too.
-- File history can be turned off under Settings > Editor.
+- Only notes (Markdown) have a history unless you pick more under Settings > General > Saving > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
+- File history can be turned off there too.

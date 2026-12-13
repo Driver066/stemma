@@ -11,6 +11,11 @@ export interface DocumentSaverOptions {
   mtimeMs: number
   /** How long to wait after the last edit before saving. */
   delayMs: number
+  /**
+   * Whether edits are saved by themselves, asked at each edit. False leaves
+   * them unsaved until `flush`. Without it they always are.
+   */
+  autoSave?: () => boolean
   onStateChange: (state: SaveState, errorMessage?: string) => void
 }
 
@@ -107,9 +112,15 @@ export class DocumentSaver {
     clearTimeout(this.timer)
   }
 
+  /** Call when saving by itself is turned on or off: edits not saved yet are saved soon, or wait. */
+  autoSaveChanged(): void {
+    if (this.isDirty && !this.conflict) this.schedule()
+  }
+
   private schedule(): void {
     clearTimeout(this.timer)
     if (this.disposed || this.paused) return
+    if (this.options.autoSave && !this.options.autoSave()) return
     this.timer = setTimeout(() => void this.flush(), this.options.delayMs)
   }
 

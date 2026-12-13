@@ -418,6 +418,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
             mtimeMs,
             delayMs: AUTOSAVE_DELAY_MS,
+            autoSave: () => getSettings().autoSave,
             onStateChange: (state, message) => {
               // A save that went through builds a LaTeX document again.
               if (state === 'saved' && lastState === 'saving') buildAfterSave(currentPath())
@@ -625,9 +626,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           let mtimeMs: number | null | undefined = previous?.saver.diskMtimeMs
           if (previous) {
             // What the closing tab had left to save is saved first, after the
-            // takeover it may itself have been in the middle of.
+            // takeover it may itself have been in the middle of; when edits are
+            // not saved by themselves, they stay unsaved here instead.
             await previous.settled?.()
-            await previous.saver.flush().catch(() => undefined)
+            if (getSettings().autoSave) await previous.saver.flush().catch(() => undefined)
             mtimeMs = previous.saver.diskMtimeMs
           } else {
             mtimeMs = await window.stemma.fs.mtime(openDocument.path).catch(() => undefined)
@@ -705,9 +707,20 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             view.destroy()
             return
           }
+          // When edits are not saved by themselves, another view of the file
+          // that takes over keeps them unsaved, rather than this one saving them.
+          const handOver =
+            !getSettings().autoSave &&
+            editorsAt(openDocument.path).some((other) => other !== openDocument && !other.closing && other.panelId !== undefined)
           // Another view of the file takes over from here.
           openDocument.closing = true
           documentChanged()
+          if (handOver) {
+            saver.dispose()
+            unregister()
+            view.destroy()
+            return
+          }
           // Save what is left before the panel goes away. The editor state
           // stays readable after the view is destroyed.
           void saver.flush().finally(() => {

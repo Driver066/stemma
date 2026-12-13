@@ -1,3 +1,4 @@
+import type { BookmarkNode } from '../../shared/bookmarks'
 import type { OutlineItem } from '../../shared/outline'
 
 /**
@@ -17,6 +18,26 @@ export interface OutlineSource {
   go(index: number): void
   /** Calls `listener` whenever the entries or the reader's place change, until the returned function is called. */
   subscribe(listener: () => void): () => void
+  /** For a PDF, what the bookmark editor needs. */
+  bookmarks?: BookmarkEditing
+}
+
+/** What the tab of a PDF gives the bookmark editor. */
+export interface BookmarkEditing {
+  /** The bookmarks as the file has them, to edit, and how many there are; null until they are read. */
+  start(): { nodes: BookmarkNode[]; count: number } | null
+  /** The page shown, counted from 1, and how far down it the view starts, in the PDF's units from the bottom. */
+  here(): { page: number; top: number | null }
+  /** How many pages the PDF has. */
+  pages(): number
+  /** Shows a page, at `top` if given. */
+  show(page: number, top?: number | null): void
+  /**
+   * Writes `nodes` into the file as its bookmarks, `count` being how many
+   * it had when they were read, and shows the file again. Resolves with
+   * null once written, or with why it could not be.
+   */
+  save(nodes: readonly BookmarkNode[], count: number): Promise<string | null>
 }
 
 const sources = new Set<OutlineSource>()

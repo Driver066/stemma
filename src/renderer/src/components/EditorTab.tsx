@@ -8,6 +8,7 @@ import { accelerator } from '../../../shared/shortcuts'
 import { copyPath, notices, openPathInView, renamePath, revealInTree, trashPath } from '../fileOps'
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
+import { confirmCloseTabs } from '../editor/unsaved'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 import { NameInput } from './FileTree'
@@ -79,7 +80,7 @@ export function EditorTab({
       data-unsaved={unsaved}
       title={path ?? (params.url || name)}
       onAuxClick={(event) => {
-        if (event.button === 1) api.close()
+        if (event.button === 1) void closeTabs([{ api, path }])
       }}
       onContextMenu={(event: MouseEvent) => {
         event.preventDefault()
@@ -123,7 +124,7 @@ export function EditorTab({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation()
-          api.close()
+          void closeTabs([{ api, path }])
         }}
       >
         <svg className="editor-tab-dot" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -181,12 +182,11 @@ async function showTabMenu(
 
   const choice = await window.stemma.showContextMenu(items)
   // Closing goes through each tab's own close, as its close button does.
-  const close = (panels: typeof siblings): void => {
-    for (const other of [...panels]) other.api.close()
-  }
+  const close = (panels: typeof siblings): void =>
+    void closeTabs(panels.map((other) => ({ api: other.api, path: pathOfPanel(other.params) })))
   switch (choice) {
     case 'close':
-      api.close()
+      void closeTabs([{ api, path }])
       break
     case 'close-others':
       close(siblings.filter((other) => other !== panel))
@@ -229,6 +229,21 @@ async function showTabMenu(
       void trashPath(path)
       break
   }
+}
+
+/**
+ * Closes tabs, once the user has said what to do with unsaved edits, if
+ * edits are not saved by themselves. None closes if the user cancels.
+ */
+export async function closeTabs(tabs: readonly { api: DockviewPanelApi; path: string | null }[]): Promise<void> {
+  const closing = [...tabs]
+  if (!(await confirmCloseTabs(closing.map((tab) => ({ id: tab.api.id, path: tab.path }))))) return
+  for (const tab of closing) tab.api.close()
+}
+
+function pathOfPanel(params: unknown): string | null {
+  const path = (params as { path?: unknown } | undefined)?.path
+  return typeof path === 'string' ? path : null
 }
 
 /**

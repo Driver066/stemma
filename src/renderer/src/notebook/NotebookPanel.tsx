@@ -229,6 +229,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           write: (content, expectedMtimeMs) => window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
+          autoSave: () => getSettings().autoSave,
           onStateChange: (state, message) => {
             setSaveState(state)
             setSaveError(message ?? null)

@@ -281,3 +281,119 @@ test("lists a PDF's bookmarks with their pages, and goes to them", async () => {
   await menuCommand('show-outline')
   await expect(page.locator('.outline-empty')).toHaveText('This PDF has no bookmarks.')
 })
+
+test("edits a PDF's bookmarks and writes them into the file", async () => {
+  const file = path.join(workspace, 'edit.pdf')
+  await fs.writeFile(
+    file,
+    pdf(
+      ['Contents', 'Momentum', 'Collisions', 'Energy', 'Power'],
+      [],
+      [
+        { title: 'Contents', page: 0 },
+        { title: '1. Momentum', page: 1, items: [{ title: 'Collisions', page: 2 }] },
+        { title: '2. Energy', page: 3 }
+      ]
+    )
+  )
+  await treeItem('edit.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="edit.pdf"]')
+  await expect(viewer.locator('.page')).toHaveCount(5)
+  await menuCommand('show-outline')
+  await expect(outline().getByRole('treeitem')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Edit bookmarks' }).click()
+  const editor = page.getByRole('tree', { name: 'Editing bookmarks' })
+  const rows = editor.getByRole('treeitem')
+  await expect(rows).toHaveCount(4)
+
+  // Out a level with Shift+Tab, and back with Undo.
+  await rows.nth(2).click()
+  await page.keyboard.press('Shift+Tab')
+  await expect(rows.nth(2)).toHaveAttribute('aria-level', '1')
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(rows.nth(2)).toHaveAttribute('aria-level', '2')
+  await page.keyboard.press('Shift+Tab')
+
+  // Rename by double-clicking.
+  await rows.nth(0).dblclick()
+  await editor.getByRole('textbox', { name: 'Rename' }).fill('Table of contents')
+  await page.keyboard.press('Enter')
+  await expect(rows.nth(0)).toContainText('Table of contents')
+
+  // A new bookmark for the page being read, after the selected one; selecting a bookmark shows its page.
+  await rows.nth(2).click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
+  await viewer.locator('.pdf-page-input').fill('5')
+  await viewer.locator('.pdf-page-input').press('Enter')
+  await page.getByRole('button', { name: 'Add a bookmark here' }).click()
+  await editor.getByRole('textbox', { name: 'Rename' }).fill('Power')
+  await page.keyboard.press('Enter')
+  await expect(rows.nth(3)).toContainText('Power')
+  await expect(rows.nth(3).getByRole('textbox', { name: 'Page' })).toHaveValue('5')
+
+  // Another page typed in, and a bookmark deleted.
+  await rows.nth(2).getByRole('textbox', { name: 'Page' }).fill('4')
+  await rows.nth(2).getByRole('textbox', { name: 'Page' }).press('Enter')
+  await rows.nth(4).click()
+  await page.keyboard.press('Delete')
+  await expect(rows).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Save to PDF' }).click()
+  await expect(editor).toHaveCount(0)
+  // The outline is read from the file written.
+  const items = outline().getByRole('treeitem')
+  await expect(items).toHaveText(['Table of contents1', '1. Momentum2', 'Collisions4', 'Power5'])
+  await expect(items.nth(2)).toHaveAttribute('aria-level', '1')
+  const written = await fs.readFile(file, 'latin1')
+  expect(written).toContain('/Outlines')
+  await outline().locator('.outline-text', { hasText: 'Collisions' }).click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('4')
+
+  // Cancel with changes asks to be pressed twice; the file is left as it was.
+  await page.getByRole('button', { name: 'Edit bookmarks' }).click()
+  await rows.nth(0).click()
+  await page.keyboard.press('Delete')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard Changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(items).toHaveCount(4)
+  expect(await fs.readFile(file, 'latin1')).toBe(written)
+})
+
+test('keeps the marks made on a PDF when its bookmarks are written, and saves marks made after', async () => {
+  const file = path.join(workspace, 'marks.pdf')
+  await fs.writeFile(file, pdf(['Newton first law', 'Energy'], [], [{ title: 'First', page: 0 }]))
+  await treeItem('marks.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="marks.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
+  const stroke = async (y: number, pageNumber = 1): Promise<void> => {
+    await viewer.locator(`.page[data-page-number="${pageNumber}"]`).scrollIntoViewIfNeeded()
+    const box = (await viewer.locator(`.page[data-page-number="${pageNumber}"]`).boundingBox())!
+    await page.mouse.move(box.x + 100, box.y + y)
+    await page.mouse.down()
+    for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + y + step * 5)
+    await page.mouse.up()
+  }
+  const inks = async (): Promise<number> => ((await fs.readFile(file)).toString('latin1').match(/\/Subtype\s*\/Ink/g) ?? []).length
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await stroke(300)
+  await expect.poll(inks, { timeout: 10000 }).toBe(1)
+  await page.keyboard.press('Escape')
+
+  await menuCommand('show-outline')
+  await page.getByRole('button', { name: 'Edit bookmarks' }).click()
+  const editor = page.getByRole('tree', { name: 'Editing bookmarks' })
+  await editor.getByRole('treeitem').first().dblclick()
+  await editor.getByRole('textbox', { name: 'Rename' }).fill('Newton')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Save to PDF' }).click()
+  await expect(outline().getByRole('treeitem')).toHaveText(['Newton1'])
+  expect(await inks()).toBe(1)
+  await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .inkAnnotation')).toHaveCount(1)
+
+  // A mark made after the file was written anew is saved too, over the new file.
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await stroke(300, 2)
+  await expect.poll(inks, { timeout: 10000 }).toBe(2)
+  await expect(page.locator('.notice', { hasText: 'changed on disk' })).toHaveCount(0)
+})

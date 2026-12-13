@@ -5,7 +5,7 @@ import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
-import type { ContextMenuItem, MenuCommand, RecentFolder, WorkspaceInfo } from '../shared/api'
+import type { ContextMenuItem, MenuCommand, RecentFolder, UnsavedChoice, WorkspaceInfo } from '../shared/api'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator } from '../shared/shortcuts'
 import { menuEntries } from './menuEntries'
@@ -66,6 +66,7 @@ import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
 import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
+import { historyKindOf } from '../shared/historyKinds'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { DraftStore, saveDraftAs } from './drafts'
@@ -122,6 +123,8 @@ interface WindowState {
   menuContext: MenuContext
   /** The notebooks' kernels its page started, which end when it closes. */
   kernels: Set<string>
+  /** While the window is closing: keeps it waiting for its page as long as the page asks the user about unsaved changes. */
+  holdClose?: () => void
 }
 
 /** The app's windows, by the id of their page. */
@@ -587,7 +590,7 @@ function registerIpc(): void {
       const root = requireWorkspace(event.sender)
       const relPath = asString(file)
       const text = asString(content)
-      const keep = settings.fileHistory
+      const keep = settings.fileHistory && settings.historyKinds.includes(historyKindOf(relPath))
       if (keep) {
         await historyStore()
           .beforeWrite(root, relPath, async () => {
@@ -1066,6 +1069,15 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.codeTexdoc, (_event, name: unknown) => openTexdoc(asString(name)))
 
+  ipcMain.handle(IPC.askUnsaved, async (event, files: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const names = Array.isArray(files) ? files.filter((item): item is string => typeof item === 'string') : []
+    if (!window || names.length === 0) return 'cancel'
+    // A window closing waits for the answer, however long it takes.
+    windows.get(event.sender.id)?.holdClose?.()
+    return askUnsaved(window, names)
+  })
+
   ipcMain.handle(IPC.contextMenu, (event, items: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || !Array.isArray(items)) return null
@@ -1467,6 +1479,10 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('save')
         },
         {
+          label: t('menu.saveAll'),
+          click: () => sendMenuCommand('save-all')
+        },
+        {
           label: t('menu.exportPdf'),
           click: () => sendMenuCommand('export-pdf')
         },
@@ -1727,6 +1743,22 @@ function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#1c1b1a' : '#f6f5f2'
 }
 
+/** Asks whether to save the changes to `files` before they close: save, don't save, or cancel. */
+async function askUnsaved(window: BrowserWindow, files: string[]): Promise<UnsavedChoice> {
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'warning',
+    buttons: [t('dialog.save'), t('dialog.dontSave'), t('dialog.cancel')],
+    defaultId: 0,
+    cancelId: 2,
+    message:
+      files.length === 1
+        ? t('dialog.saveChanges.one', { name: path.basename(files[0]) })
+        : t('dialog.saveChanges.many', { count: String(files.length) }),
+    detail: files.length === 1 ? t('dialog.saveChanges.detail') : `${files.join('\n')}\n\n${t('dialog.saveChanges.detail')}`
+  })
+  return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel'
+}
+
 /** Asks whether to close although some documents could not be saved. */
 function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
   const choice = dialog.showMessageBoxSync(window, {
@@ -1837,6 +1869,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       closing = false
       ipcMain.removeListener(IPC.readyToClose, onReady)
       clearTimeout(timer)
+      state.holdClose = undefined
     }
     const finish = (): void => {
       settle()
@@ -1845,24 +1878,30 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       // Holding the window open also cancelled a pending quit. Finish it now.
       if (quitting) app.quit()
     }
+    const cancel = (): void => {
+      settle()
+      if (quitting) {
+        // The quit stops here; the windows it closed already are no longer kept for the next start.
+        quitting = false
+        rememberOpenWindows()
+      }
+    }
     const onReady = (ipcEvent: Electron.IpcMainEvent, unsaved: unknown): void => {
       if (ipcEvent.sender !== window.webContents) return
+      // The user chose to keep the window, when asked about unsaved changes.
+      if (unsaved === null) return cancel()
       const files = Array.isArray(unsaved)
         ? unsaved.filter((item): item is string => typeof item === 'string')
         : []
       if (files.length === 0 || confirmDiscard(window, files)) {
         finish()
       } else {
-        settle()
-        if (quitting) {
-          // The quit stops here; the windows it closed already are no longer kept for the next start.
-          quitting = false
-          rememberOpenWindows()
-        }
+        cancel()
       }
     }
-    // If the page does not answer, do not keep the window open forever.
+    // If the page does not answer, do not keep the window open forever; unless it asks the user.
     const timer = setTimeout(finish, 3000)
+    state.holdClose = () => clearTimeout(timer)
     ipcMain.on(IPC.readyToClose, onReady)
     window.webContents.send(IPC.beforeClose)
   })

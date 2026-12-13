@@ -3,12 +3,27 @@ import path from 'node:path'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 
-/** Reads the settings file. A missing or unreadable file gives the defaults. */
-export async function loadSettings(file: string): Promise<Settings> {
+/**
+ * The settings a first start has: the defaults, with any that
+ * `STEMMA_DEFAULT_SETTINGS` gives as JSON in their place. The end-to-end
+ * tests start that way with saving by itself on, as most of them expect.
+ */
+export function defaultSettings(env: NodeJS.ProcessEnv = process.env): Settings {
+  const raw = env.STEMMA_DEFAULT_SETTINGS
+  if (!raw) return DEFAULT_SETTINGS
   try {
-    return normalizeSettings(JSON.parse(await fs.readFile(file, 'utf8')))
+    return normalizeSettings(JSON.parse(raw))
   } catch {
     return DEFAULT_SETTINGS
+  }
+}
+
+/** Reads the settings file. A missing or unreadable file gives the defaults, as do settings it lacks. */
+export async function loadSettings(file: string, base: Settings = defaultSettings()): Promise<Settings> {
+  try {
+    return normalizeSettings(JSON.parse(await fs.readFile(file, 'utf8')), base)
+  } catch {
+    return base
   }
 }
 

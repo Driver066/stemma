@@ -13,9 +13,11 @@ import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
 import type { PdfReveal } from '../latex/sync'
 import { invertsPdfs, subscribeTheme } from '../theme'
+import { bookmarkTree } from '../../../shared/bookmarks'
 import { pdfOutline } from '../../../shared/outline'
-import type { OutlineItem } from '../../../shared/outline'
+import type { OutlineItem, PdfBookmark } from '../../../shared/outline'
 import { registerOutlineSource, sourceListeners } from '../outlineSources'
+import type { BookmarkEditing } from '../outlineSources'
 import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
 
@@ -280,6 +282,8 @@ export function PdfPanel(props: ViewerProps) {
   /** The page number being typed in the toolbar, while it is. */
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
+  /** While bookmarks are written into the file, until it loads anew: no marking then, as the marks would be lost. */
+  const [rewriting, setRewriting] = useState(false)
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0])
   /** Whether the pages show inverted, as the settings have it in the dark look unless switched here. */
@@ -293,6 +297,8 @@ export function PdfPanel(props: ViewerProps) {
   tools.current = { tool, highlightColor, inkColor }
   /** The version of the file on screen: a save of the marks made here is not a reason to load it again. */
   const [shownVersion, setShownVersion] = useState(version)
+  /** How many times the file was written anew here, as its bookmarks are: each time it is read again. */
+  const [reloads, setReloads] = useState(0)
   /** Modification times of the saves made here. */
   const ownWrites = useRef(new Set<number>())
   /** The save under way, if any. */
@@ -368,7 +374,7 @@ export function PdfPanel(props: ViewerProps) {
           if (matchesCount) setFound(matchesCount)
         })
         const task = lib.getDocument({
-          url: workspaceFileUrl(path, shownVersion),
+          url: workspaceFileUrl(path, shownVersion) + (reloads > 0 ? `${shownVersion ? '&' : '?'}r=${reloads}` : ''),
           cMapUrl: PDFJS_DATA + 'cmaps/',
           cMapPacked: true,
           standardFontDataUrl: PDFJS_DATA + 'standard_fonts/',
@@ -404,13 +410,15 @@ export function PdfPanel(props: ViewerProps) {
         if (disposed) return
         const loadedMtime = await window.stemma.fs.mtime(path).catch(() => null)
         if (disposed) return
-        stopSaving = keepSaved(document, loadedMtime)
+        const keeper = keepSaved(document, loadedMtime)
+        stopSaving = keeper.stop
         viewer.setDocument(document)
         linkService.setDocument(document, null)
         viewerRef.current = viewer
         busRef.current = eventBus
         setPage({ page: 1, pages: document.numPages })
-        stopOutline = giveOutline(document, viewer, linkService, eventBus, () => disposed)
+        setRewriting(false)
+        stopOutline = giveOutline(document, viewer, linkService, eventBus, () => disposed, keeper.rewrite)
       } catch (cause) {
         if (!disposed) setError(describeError(cause))
       }
@@ -421,7 +429,7 @@ export function PdfPanel(props: ViewerProps) {
       busRef.current = null
       cleanup()
     }
-  }, [path, shownVersion])
+  }, [path, shownVersion, reloads])
 
   /**
    * Gives the outline panel the PDF's bookmarks, once they are read, and
@@ -432,14 +440,60 @@ export function PdfPanel(props: ViewerProps) {
     viewer: Viewer,
     linkService: InstanceType<PdfViewerModule['PDFLinkService']>,
     bus: EventBus,
-    disposed: () => boolean
+    disposed: () => boolean,
+    rewrite: (change: (bytes: Uint8Array) => Promise<Uint8Array>) => Promise<string | null>
   ): () => void {
     const changes = sourceListeners()
     let items: OutlineItem[] | null = null
+    let bookmarks: PdfBookmark[] | null = null
     let targets: PdfTarget[] = []
     const onPage = (): void => changes.emit()
     bus.on('pagechanging', onPage)
+    /** Where the view starts, as pdf.js last said. */
+    let location: { pageNumber: number; top: number } | null = null
+    const onArea = ({ location: at }: { location?: { pageNumber: number; top: number } }): void => {
+      if (at) location = at
+    }
+    bus.on('updateviewarea', onArea)
+    const editing: BookmarkEditing = {
+      start: () => (bookmarks === null ? null : { nodes: bookmarkTree(bookmarks), count: targets.length }),
+      here: () => {
+        const page = viewer.currentPageNumber
+        return { page, top: location && location.pageNumber === page && Number.isFinite(location.top) ? location.top : null }
+      },
+      pages: () => document.numPages,
+      show: (page, top) => {
+        // The PDF is shown in front, as the bookmark being edited leads to it.
+        props.api.setActive()
+        const view = viewer.getPageView(page - 1) as PageView | undefined
+        const left = view ? view.viewport.viewBox[0] : null
+        viewer.scrollPageIntoView({ pageNumber: page, destArray: top == null ? undefined : [null, { name: 'XYZ' }, left, top, null] })
+      },
+      save: async (nodes, count) => {
+        // No new marks while the file is written: they would be lost when it loads anew.
+        setTool('none')
+        setRewriting(true)
+        try {
+          editors.current?.endCurrentEditing()
+        } catch {
+          // Nothing being drawn.
+        }
+        const failure = await rewrite(async (bytes) => {
+          const { BookmarkWriteError, writeBookmarks } = await import('../../../shared/bookmarkWriter')
+          try {
+            return await writeBookmarks(bytes, nodes, count)
+          } catch (cause) {
+            if (cause instanceof BookmarkWriteError) throw new Error(t(cause.reason === 'encrypted' ? 'bookmarks.encrypted' : 'bookmarks.changed'))
+            throw cause
+          }
+        })
+        if (failure === null && !disposed()) setReloads((value) => value + 1)
+        else setRewriting(false)
+        return failure
+      }
+    }
     const unregister = registerOutlineSource({
+      bookmarks: editing,
       path: pathNow,
       items: () => items,
       place: () => ({ page: viewer.currentPageNumber }),
@@ -453,12 +507,14 @@ export function PdfPanel(props: ViewerProps) {
     })
     void readBookmarks(document).then((read) => {
       if (disposed()) return
+      bookmarks = read.bookmarks
       items = pdfOutline(read.bookmarks)
       targets = read.targets
       changes.emit()
     })
     return () => {
       bus.off('pagechanging', onPage)
+      bus.off('updateviewarea', onArea)
       unregister()
     }
   }
@@ -468,7 +524,10 @@ export function PdfPanel(props: ViewerProps) {
    * change, and when the window closes. Returns what stops it, which saves
    * what is left at once.
    */
-  function keepSaved(document: import('pdfjs-dist').PDFDocumentProxy, loadedMtime: number | null): () => Promise<void> {
+  function keepSaved(
+    document: import('pdfjs-dist').PDFDocumentProxy,
+    loadedMtime: number | null
+  ): { stop(): Promise<void>; rewrite(change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null> } {
     const storage = document.annotationStorage as unknown as {
       serializable: { hash: string }
       size: number
@@ -482,10 +541,14 @@ export function PdfPanel(props: ViewerProps) {
     let mtime = loadedMtime
     let timer: ReturnType<typeof setTimeout> | null = null
     let stopped = false
+    /** While the file is written anew, and after, when it is loaded again: this document no longer saves. */
+    let rewriting = false
+    let retired = false
     const dirty = (): boolean => storage.serializable.hash !== savedHash
     const save = (): Promise<void> => {
       if (timer !== null) clearTimeout(timer)
       timer = null
+      if (rewriting || retired) return saving.current
       const { hash } = storage.serializable
       if (hash === savedHash || hash === writingHash) return saving.current
       writingHash = hash
@@ -512,7 +575,7 @@ export function PdfPanel(props: ViewerProps) {
       return saving.current
     }
     const changed = (): void => {
-      if (stopped) return
+      if (stopped || rewriting || retired) return
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => void save(), SAVE_DELAY_MS)
     }
@@ -531,7 +594,7 @@ export function PdfPanel(props: ViewerProps) {
     // Before the window closes or another folder opens: the pen strokes
     // being made too, and the file named if its marks could not be saved.
     const removeSaver = addSaver(async () => {
-      if (stopped) return []
+      if (stopped || retired) return []
       if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
       try {
         editors.current?.endCurrentEditing()
@@ -541,10 +604,44 @@ export function PdfPanel(props: ViewerProps) {
       await save()
       return dirty() ? [pathNow()] : []
     })
-    return () => {
-      stopped = true
-      removeSaver()
-      return dirty() ? save() : saving.current
+    /**
+     * Writes the file anew, as `change` makes it from what it holds now,
+     * marks included. Resolves with null once written, or why not.
+     */
+    const rewrite = (change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null> => {
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      rewriting = true
+      const target = pathNow()
+      const done = saving.current.then(async (): Promise<string | null> => {
+        try {
+          const { hash } = storage.serializable
+          const bytes = storage.size > 0 ? await document.saveDocument() : await document.getData()
+          const result = await window.stemma.fs.writeBinary(target, await change(bytes), mtime ?? undefined)
+          if (!result.ok) return t('viewer.changedOnDisk', { file: baseName(target) })
+          mtime = result.mtimeMs
+          savedHash = hash
+          ownWrites.current.add(result.mtimeMs)
+          // The document loads anew from what was written; this one must not write over it.
+          retired = true
+          return null
+        } catch (cause) {
+          return describeError(cause)
+        } finally {
+          rewriting = false
+          if (!retired && dirty()) changed()
+        }
+      })
+      saving.current = done.then(() => undefined)
+      return done
+    }
+    return {
+      stop: () => {
+        stopped = true
+        removeSaver()
+        return dirty() ? save() : saving.current
+      },
+      rewrite
     }
   }
 
@@ -747,6 +844,7 @@ export function PdfPanel(props: ViewerProps) {
               className="pdf-button pdf-tool"
               data-tool={name}
               aria-pressed={tool === name}
+              disabled={rewriting}
               title={t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}
               onClick={() => setTool((current) => (current === name ? 'none' : name))}
             >

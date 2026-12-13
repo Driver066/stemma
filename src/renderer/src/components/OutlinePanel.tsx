@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Pin, SquareCode } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { currentItem, headingParts, outlineOf, plainHeading } from '../../../shared/outline'
@@ -14,7 +14,8 @@ import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
 import { outlineSourceAt, subscribeOutlineSources } from '../outlineSources'
-import type { OutlineSource } from '../outlineSources'
+import type { BookmarkEditing, OutlineSource } from '../outlineSources'
+import { BookmarkEditor } from './BookmarkEditor'
 import { Tex } from './Tex'
 
 /**
@@ -261,10 +262,25 @@ function PinIcon({ pinned }: { pinned: boolean }) {
 export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: OutlinePanelProps) {
   useLocale()
   const [pinned, setPinned] = usePin()
-  const path = pinned ?? activePath
+  // While a PDF's bookmarks are edited, the outline stays on that PDF.
+  const [editing, setEditing] = useState<{ path: string; bookmarks: BookmarkEditing } | null>(null)
+  const path = editing?.path ?? pinned ?? activePath
   const read = useSourceOutline(path, active)
   // Right after the file changes, the outline of the last one is still there for a moment.
   const given = read?.path === path ? read : null
+  const bookmarkEditing = given?.source.bookmarks
+  // The PDF closing, or read again, as after a rename, ends the editing.
+  useEffect(() => {
+    if (editing === null) return
+    const check = (): void => {
+      if (outlineSourceAt(editing.path)?.bookmarks !== editing.bookmarks) setEditing(null)
+    }
+    check()
+    return subscribeOutlineSources(check)
+  }, [editing])
+  const editBookmarks = (): void => {
+    if (path !== null && bookmarkEditing) setEditing({ path, bookmarks: bookmarkEditing })
+  }
   const headings = useLiveOutline(given ? null : path, active)
   const status = useDocumentStatus(active && !given ? path : null)
   const [codeCells, setCodeCells] = useCodeCells()
@@ -277,7 +293,12 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
       if (given.items === null) return null
       return given.items.map((item, index) => ({ row: itemRow(item, index), index })).filter(({ row }) => codeCells || row.kind !== 'code')
     }
-    return headings?.map((heading, index) => ({ row: headingRow(heading), index })) ?? null
+    return (
+      headings?.map((heading, index) => ({
+        row: headingRow(heading),
+        index
+      })) ?? null
+    )
   }, [given, headings, codeCells])
   const parts = useMemo(
     () => all?.map(({ row }) => (row.markup !== null ? headingParts(row.markup) : [{ kind: 'text' as const, text: row.text }])) ?? [],
@@ -365,8 +386,12 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
     event.preventDefault()
     if (path === null) return
     if (given) {
-      const choice = await window.stemma.showContextMenu([{ id: 'go', label: t(pdf ? 'outline.goToBookmark' : 'outline.goTo') }])
+      const choice = await window.stemma.showContextMenu([
+        { id: 'go', label: t(pdf ? 'outline.goToBookmark' : 'outline.goTo') },
+        ...(bookmarkEditing ? [{ type: 'separator' as const }, { id: 'edit', label: t('outline.editBookmarks') }] : [])
+      ])
       if (choice === 'go') go(row, index, false)
+      else if (choice === 'edit') editBookmarks()
       return
     }
     const note = /\.(md|markdown)$/i.test(path)
@@ -391,6 +416,18 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           {t('outline.title')}
           {pinnedName !== null && <span className="outline-pinned-name"> · {pinnedName}</span>}
         </span>
+        {pdf && bookmarkEditing && editing === null && (
+          <button
+            type="button"
+            className="outline-pin outline-edit-bookmarks"
+            aria-label={t('outline.editBookmarks')}
+            title={t('outline.editBookmarks')}
+            disabled={given?.items === null}
+            onClick={editBookmarks}
+          >
+            <Pencil size={13} />
+          </button>
+        )}
         {notebook && given && (
           <button
             type="button"
@@ -415,76 +452,89 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           <PinIcon pinned={pinned !== null} />
         </button>
       </div>
-      {empty && <p className="outline-empty muted">{empty}</p>}
-      <ul className="outline-list" role="tree" aria-label={t('outline.title')}>
-        {rows.map(({ row, index, position }) => {
-          const parent = hasChildren(position)
-          const folded = collapsed.has(row.key)
-          return (
-            <li
-              key={`${row.key}:${row.text}`}
-              role="treeitem"
-              aria-level={row.level - top + 1}
-              aria-current={position === current ? 'location' : undefined}
-              aria-expanded={parent ? !folded : undefined}
-              className="outline-item"
-              data-kind={row.kind}
-              style={{ paddingLeft: `${(row.level - top) * 14 + 4}px` }}
-              onMouseEnter={(event) => {
-                // The whole heading on hover, as plain text, only when the row cuts it short.
-                const text = event.currentTarget.querySelector<HTMLElement>('.outline-text')
-                if (text && text.scrollWidth > text.clientWidth) event.currentTarget.title = row.text
-                else event.currentTarget.removeAttribute('title')
-              }}
-              onClick={(event) => go(row, index, event.altKey)}
-              onContextMenu={(event) => void showMenu(event, row, index)}
-              onMouseMove={(event) => {
-                hovered.current = { element: event.currentTarget, row }
-                if (modifierHeld(event)) preview(event.currentTarget, row)
-              }}
-              onMouseLeave={(event) => {
-                hovered.current = null
-                leaveSection(event.relatedTarget)
-              }}
-            >
-              <button
-                type="button"
-                className="outline-toggle"
-                tabIndex={-1}
-                aria-label={folded ? t('outline.expand') : t('outline.collapse')}
-                hidden={!parent}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setCollapsed((before) => {
-                    const next = new Set(before)
-                    if (next.has(row.key)) next.delete(row.key)
-                    else next.add(row.key)
-                    return next
-                  })
-                }}
-              >
-                {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
-              </button>
-              {row.kind === 'code' && row.count != null && (
-                <span className="outline-count" aria-hidden="true">
-                  [{row.count}]
-                </span>
-              )}
-              <span
-                className="outline-text"
-                style={row.bold || row.italic ? { fontWeight: row.bold ? 600 : undefined, fontStyle: row.italic ? 'italic' : undefined } : undefined}
-              >
-                {row.kind === 'code' ? (
-                  <code>{row.text || t('outline.emptyCell')}</code>
-                ) : (
-                  <HeadingText parts={parts[position] ?? []} />
-                )}
-              </span>
-              {row.kind === 'bookmark' && typeof row.page === 'number' && <span className="outline-page">{row.page}</span>}
-            </li>
-          )
-        })}
-      </ul>
+      {editing !== null ? (
+        <BookmarkEditor key={editing.path} editing={editing.bookmarks} onDone={() => setEditing(null)} />
+      ) : (
+        <>
+          {empty && <p className="outline-empty muted">{empty}</p>}
+          <ul className="outline-list" role="tree" aria-label={t('outline.title')}>
+            {rows.map(({ row, index, position }) => {
+              const parent = hasChildren(position)
+              const folded = collapsed.has(row.key)
+              return (
+                <li
+                  key={`${row.key}:${row.text}`}
+                  role="treeitem"
+                  aria-level={row.level - top + 1}
+                  aria-current={position === current ? 'location' : undefined}
+                  aria-expanded={parent ? !folded : undefined}
+                  className="outline-item"
+                  data-kind={row.kind}
+                  style={{ paddingLeft: `${(row.level - top) * 14 + 4}px` }}
+                  onMouseEnter={(event) => {
+                    // The whole heading on hover, as plain text, only when the row cuts it short.
+                    const text = event.currentTarget.querySelector<HTMLElement>('.outline-text')
+                    if (text && text.scrollWidth > text.clientWidth) event.currentTarget.title = row.text
+                    else event.currentTarget.removeAttribute('title')
+                  }}
+                  onClick={(event) => go(row, index, event.altKey)}
+                  onContextMenu={(event) => void showMenu(event, row, index)}
+                  onMouseMove={(event) => {
+                    hovered.current = { element: event.currentTarget, row }
+                    if (modifierHeld(event)) preview(event.currentTarget, row)
+                  }}
+                  onMouseLeave={(event) => {
+                    hovered.current = null
+                    leaveSection(event.relatedTarget)
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="outline-toggle"
+                    tabIndex={-1}
+                    aria-label={folded ? t('outline.expand') : t('outline.collapse')}
+                    hidden={!parent}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setCollapsed((before) => {
+                        const next = new Set(before)
+                        if (next.has(row.key)) next.delete(row.key)
+                        else next.add(row.key)
+                        return next
+                      })
+                    }}
+                  >
+                    {folded ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
+                  </button>
+                  {row.kind === 'code' && row.count != null && (
+                    <span className="outline-count" aria-hidden="true">
+                      [{row.count}]
+                    </span>
+                  )}
+                  <span
+                    className="outline-text"
+                    style={
+                      row.bold || row.italic
+                        ? {
+                            fontWeight: row.bold ? 600 : undefined,
+                            fontStyle: row.italic ? 'italic' : undefined
+                          }
+                        : undefined
+                    }
+                  >
+                    {row.kind === 'code' ? (
+                      <code>{row.text || t('outline.emptyCell')}</code>
+                    ) : (
+                      <HeadingText parts={parts[position] ?? []} />
+                    )}
+                  </span>
+                  {row.kind === 'bookmark' && typeof row.page === 'number' && <span className="outline-page">{row.page}</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
