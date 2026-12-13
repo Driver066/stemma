@@ -259,8 +259,9 @@ export function renderNote(text: string, context: RenderContext): string {
   // checked as they should be; until then formulas are only gathered.
   const display: string[] = []
   let plan = planEquations([])
-  // The numbered TeX of each formula, by its source, in the note's order.
-  let planned: Map<string, string[]> | null = null
+  // The numbered TeX of each formula, in the order they are written out:
+  // callout titles while the note is parsed, then the rest as gathered.
+  let prepared: string[] | null = null
   let shown = 0
   const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
   const numbered = (content: string): string => {
@@ -270,12 +271,13 @@ export function renderNote(text: string, context: RenderContext): string {
       const given = context.equationDisplay
       return given && given.length === display.length && given[at] !== undefined ? given[at] : resolveReferences(content, labels())
     }
-    if (planned === null) {
+    if (prepared === null) {
       // A callout title, written out while the note is parsed.
       display.push(content)
       return resolveReferences(content, labels())
     }
-    return planned.get(content)?.shift() ?? resolveReferences(content, labels())
+    const at = shown++
+    return display[at] === content && prepared[at] !== undefined ? prepared[at] : resolveReferences(content, labels())
   }
   md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
   md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
@@ -359,16 +361,11 @@ export function renderNote(text: string, context: RenderContext): string {
   collect(tokens, null)
   const order = sourceOrder(source, display, lines)
   plan = planEquations(order.map((at) => display[at]))
-  const queues = (): Map<string, string[]> => {
-    const byTex = new Map<string, string[]>()
-    order.forEach((at, index) => {
-      const list = byTex.get(display[at]) ?? []
-      list.push(plan.display[index])
-      byTex.set(display[at], list)
-    })
-    return byTex
-  }
-  planned = queues()
+  const ready: string[] = []
+  order.forEach((at, index) => {
+    ready[at] = plan.display[index]
+  })
+  prepared = ready
   shown = 0
   // Callout titles are written out while the note is parsed: with a formula
   // or a reference in one, parse again now that the numbers are known.
@@ -387,6 +384,18 @@ export function renderNote(text: string, context: RenderContext): string {
 function sourceOrder(source: string, formulas: readonly string[], lines: readonly (number | null)[]): number[] {
   const lineStarts = [0]
   for (let at = source.indexOf('\n'); at !== -1; at = source.indexOf('\n', at + 1)) lineStarts.push(at + 1)
+  const lineOf = (offset: number): number => {
+    let line = 0
+    while (line + 1 < lineStarts.length && lineStarts[line + 1] <= offset) line++
+    return line
+  }
+  // The lines where the parser already placed a formula, by its source:
+  // a formula placed by searching is not one of those.
+  const placed = new Map<string, Set<number>>()
+  formulas.forEach((tex, index) => {
+    const line = lines[index]
+    if (line !== null) placed.set(tex, (placed.get(tex) ?? new Set()).add(line))
+  })
   const searched = new Map<string, number>()
   const places: number[] = []
   let last = 0
@@ -395,7 +404,8 @@ function sourceOrder(source: string, formulas: readonly string[], lines: readonl
     let place = line !== null ? (lineStarts[line] ?? last) : -1
     if (place === -1) {
       const written = `$$${tex}$$`
-      const found = source.indexOf(written, searched.get(written) ?? 0)
+      let found = source.indexOf(written, searched.get(written) ?? 0)
+      while (found !== -1 && placed.get(tex)?.has(lineOf(found))) found = source.indexOf(written, found + 1)
       if (found !== -1) searched.set(written, found + 1)
       place = found === -1 ? last : found
     }

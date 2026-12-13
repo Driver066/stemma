@@ -146,6 +146,13 @@ describe('numbered equations in print', () => {
     expect(title.match(/class="katex-tag"/g)).toHaveLength(2)
   })
 
+  it('numbers the same formula in the text and in a later callout title in that order', () => {
+    const html = render('$$\\begin{equation}a\\end{equation}$$\n\n> [!note] $$\\begin{equation}a\\end{equation}$$\n> Text.')
+    const shown = text(html)
+    expect(shown.indexOf('(1)')).toBeGreaterThan(-1)
+    expect(shown.indexOf('(1)')).toBeLessThan(shown.indexOf('(2)'))
+  })
+
   it('uses the note’s numbers when given them, as a table of the note does', () => {
     const html = renderNote('| a | b |\n| --- | --- |\n| $$y$$ | \\eqref{x} |', {
       ...context,
