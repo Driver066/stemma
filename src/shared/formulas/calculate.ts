@@ -272,8 +272,9 @@ export function splitUncertainty(latex: string): { value: string; uncertainty: s
   right = right.replace(/^\\left\s*\(\s*(.*?)\s*\\right\s*\)$/s, '$1').replace(/^\(\s*(.*?)\s*\)$/s, '$1')
   const parts = right.split('\\pm')
   if (parts.length !== 2) return null
-  // `x = \\pm\\sqrt{2}`, two values, has no value before `\\pm`; nor is `a = 1 \\implies x = \\pm 2` one value of a.
-  if (parts[0].trim() === '' || /=|\\(?:implies|Rightarrow|Longrightarrow|iff|therefore|quad|qquad)(?![a-zA-Z])/.test(parts[0])) return null
+  // `x = \\pm\\sqrt{2}`, two values, has no value before `\\pm`, nor `a = 1 \\implies x = \\pm 2`; `L = d = 2.50 \\pm 0.02` has.
+  const nominal = parts[0].split(/=|\\approx|\\(?:implies|Rightarrow|Longrightarrow|iff|therefore|quad|qquad)(?![a-zA-Z])/).at(-1) ?? ''
+  if (nominal.trim() === '') return null
   return { value: `${match[1]} ${parts[0].trim()}${power}${unitText}`, uncertainty: `${parts[1].trim()}${power}${unitText}` }
 }
 

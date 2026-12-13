@@ -322,7 +322,9 @@ export function problemContext(items: readonly MathItem[], options: { significan
       try {
         dimension = dimensionOf(side, known.units)
       } catch (error) {
-        if (!(error instanceof DimensionError)) throw error
+        // Things of different units added, as metres and seconds: nothing to check.
+        if (error instanceof DimensionError) return null
+        throw error
       }
       return { value, dimension }
     } catch {
@@ -378,6 +380,11 @@ export function problemContext(items: readonly MathItem[], options: { significan
       const intents = relations.map((relation, at) => relationIntent(read, statement.relationRanges[at], relation))
       const range = extent(statement)
       if (intents.includes('check')) {
+        // Counted as calculations count what gives a symbol a value, as `x \\overset{?}{=} 2` is to them.
+        if (GIVING.has(relations[0]) && !writtenAsCall(statement.sides[0].text)) {
+          const symbol = readSide(statement.sides[0].text)
+          if (symbol?.kind === 'symbol') occurrences.set(symbol.name, (occurrences.get(symbol.name) ?? 0) + 1)
+        }
         checks.push(check(statement, read, written(range), from, place(range.from), given, latex))
         continue
       }

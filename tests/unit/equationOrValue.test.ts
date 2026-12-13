@@ -154,3 +154,29 @@ describe('two values, as the two solutions of an equation', () => {
     expect(quantitiesIn(['L = 2.50 \\pm 0.02\\,\\mathrm{m}']).values.get('L')).toBe(2.5)
   })
 })
+
+describe('what review found', () => {
+  it('counts a check written as one as calculations count it', () => {
+    const { variables, checks, equations } = problemContext([item('x \\overset{?}{=} 2, \\quad x = 3')])
+    expect(variables).toMatchObject([{ symbol: 'x', definition: '3' }])
+    expect(checks).toHaveLength(1)
+    expect(equations).toEqual([])
+  })
+
+  it('keeps a measured value at the end of a chain', () => {
+    const known = quantitiesIn(['L = d = 2.50 \\pm 0.02\\,\\mathrm{m}'])
+    expect(known.values.get('L')).toBe(2.5)
+    expect(known.uncertainty?.get('L')).toBeCloseTo(0.02)
+    expect(quantitiesIn(['a = 1 \\implies x = \\pm 2']).values.has('x')).toBe(false)
+  })
+
+  it('does not take a check for a function defined again', () => {
+    const { checks } = problemContext([item('f(x) = x^2'), item('x = 2'), item('f(x) \\overset{?}{=} x^3')])
+    expect(checks).toMatchObject([{ verdict: 'fails', values: '4 = 8' }])
+  })
+
+  it('does not check math that adds things of different units', () => {
+    const { checks } = problemContext([item('a = 1\\,\\mathrm{m}'), item('b = 2\\,\\mathrm{s}'), item('a + b \\overset{?}{=} 3')])
+    expect(checks).toMatchObject([{ verdict: 'unknown' }])
+  })
+})
