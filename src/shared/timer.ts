@@ -235,7 +235,8 @@ export function settle(state: TimerState, now: number): { state: TimerState; ala
     next = { ...next, pomodoro: { phase, round, run, today } }
     alarms.push({ kind: 'pomodoro', at: end, finished, next: phase, started: prefs.autoStart })
   }
-  return { state: next, alarms }
+  // In the order they ended, so that the last is the newest, whichever timer it was.
+  return { state: next, alarms: alarms.sort((a, b) => a.at - b.at) }
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -269,7 +270,7 @@ export function applyTimerAction(before: TimerState, action: TimerAction, now: n
 export function actAndSettle(before: TimerState, action: TimerAction, now: number): { state: TimerState; alarms: TimerAlarm[] } {
   const first = settle(before, now)
   const after = settle(act(first.state, action, now), now)
-  return { state: after.state, alarms: [...first.alarms, ...after.alarms] }
+  return { state: after.state, alarms: [...first.alarms, ...after.alarms].sort((a, b) => a.at - b.at) }
 }
 
 function act(state: TimerState, action: TimerAction, now: number): TimerState {

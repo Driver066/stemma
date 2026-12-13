@@ -534,7 +534,9 @@ function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
   notification.on('close', () => shownNotifications.delete(notification))
   notification.on('click', () => {
     shownNotifications.delete(notification)
-    const target = frontWindow()
+    // Only a window with a folder open has the side bars, and so the timer.
+    const inFront = frontWindow()
+    const target = inFront?.root ? inFront : ([...windows.values()].find((each) => each.root !== null) ?? inFront)
     // On a Mac the timers go on with every window closed: the click opens one, on the timer that rang.
     if (!target) {
       void reopenWindow().then((opened) => {

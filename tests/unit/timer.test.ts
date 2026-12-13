@@ -158,6 +158,15 @@ describe('the pomodoro', () => {
     expect(state.pomodoro.phase).toBe('focus')
   })
 
+  it('lists what ended in the order it ended, whichever timer it was', () => {
+    const state = run(quick(false), [
+      [0, { type: 'set-duration', ms: 5 * M }],
+      [0, { type: 'start', timer: 'countdown' }],
+      [0, { type: 'start', timer: 'pomodoro' }]
+    ])
+    expect(settle(state, 10 * M).alarms.map((alarm) => alarm.kind)).toEqual(['pomodoro', 'countdown'])
+  })
+
   it('counts the sessions of today only', () => {
     const state = settle(applyTimerAction(quick(false), { type: 'start', timer: 'pomodoro' }, 0), 2 * M).state
     const tomorrow = 2 * M + 36 * 60 * M
