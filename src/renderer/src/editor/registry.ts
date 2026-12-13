@@ -97,6 +97,15 @@ export interface DocumentStatus {
   column: number
   /** The selected text, empty if nothing is selected, for counting its words. */
   selection?: string
+  /** How many characters and lines the selections hold, all of them together. */
+  selectedChars?: number
+  selectedLines?: number
+  /** How many selections or cursors there are, more than one with several cursors. */
+  ranges?: number
+  /** How many lines the text has. */
+  lines?: number
+  /** The line ending the file is saved with. */
+  lineBreak?: '\n' | '\r\n'
 }
 
 const documents = new Map<OpenDocument, DocumentStatus>()
@@ -223,14 +232,8 @@ export function updateStatus(document: OpenDocument, change: Partial<DocumentSta
   const current = documents.get(document)
   if (!current) return
   const next = { ...current, ...change }
-  if (
-    next.saveState === current.saveState &&
-    next.line === current.line &&
-    next.column === current.column &&
-    next.selection === current.selection
-  ) {
-    return
-  }
+  const keys = Object.keys(next) as (keyof DocumentStatus)[]
+  if (keys.every((key) => next[key] === current[key])) return
   documents.set(document, next)
   // The views that follow a file show whether it is saved as the one that saves it does.
   if (change.saveState !== undefined && !document.follower) {

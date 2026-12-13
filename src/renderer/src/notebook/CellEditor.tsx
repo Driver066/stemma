@@ -42,6 +42,8 @@ interface Props {
   autoFocus: boolean
   /** The notebook's code cells, for pyright to read this one with the ones around it. */
   code?: () => NotebookCode | null
+  /** Hears where the cursor is, counted from 1, and how many characters are selected, while the editor has the focus. */
+  onCursor?(line: number, column: number, selected: number): void
 }
 
 /** The extensions for a kind of cell: Python for code, Markdown with math snippets for text. */
@@ -74,13 +76,13 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
  * The editor of one cell. It is made once for the cell and keeps its text
  * and undo history; the notebook reads the text through `onChange`.
  */
-export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code }: Props) {
+export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
   // The latest handlers, for the editor made once.
-  const handlers = useRef({ onChange, onFocus, keys, code })
-  handlers.current = { onChange, onFocus, keys, code }
+  const handlers = useRef({ onChange, onFocus, keys, code, onCursor })
+  handlers.current = { onChange, onFocus, keys, code, onCursor }
   const { codeCompletion, mathSnippets: snippetsOn } = useSettings()
 
   useEffect(() => {
@@ -135,6 +137,13 @@ export function CellEditor({ type, initial, placeholderText, onChange, onFocus, 
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
             if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
+            if (update.view.hasFocus && (update.docChanged || update.selectionSet || update.focusChanged)) {
+              const { state } = update
+              const { head } = state.selection.main
+              const line = state.doc.lineAt(head)
+              const selected = state.selection.ranges.reduce((sum, range) => sum + range.to - range.from, 0)
+              handlers.current.onCursor?.(line.number, head - line.from + 1, selected)
+            }
           })
         ]
       })
