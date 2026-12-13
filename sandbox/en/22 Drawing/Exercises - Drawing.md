@@ -20,7 +20,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > On the empty line below write `![[Free body.excalidraw]]`: it shows as a picture. Point at it and click Edit at its top right: the board opens beside the note; change a stroke, come back, and the picture has followed.
 
 > [!exercise] Limit the width %%re /\.excalidraw\|\d+\]{2}/%%
-> Change the embed of the last exercise to `![[Free body.excalidraw|300]]`: the picture is at most 300 pixels wide.
+> On the empty line below embed the board again, this time as `![[Free body.excalidraw|300]]`: the picture is at most 300 pixels wide.
 
 > [!exercise] A new board from the menu %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%not-re /Free body/%%
 > Put the cursor on the empty line below and choose Markdown > Code, Tables, Dividers and Drawings > New Drawing…: a new, empty board is made in the attachment folder, embedded here and opened beside the note.

@@ -84,6 +84,7 @@ import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { retranslate, t, translate, useLocale } from '../i18n'
 import { startRun } from '../run/runs'
+import { recordCommand } from '../exercises/facts'
 import { getSettings, useSettings } from '../settings'
 
 /** Edits are saved this long after the last keystroke. */
@@ -282,6 +283,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const runExtensions = useRef({
     note: codeRun({
       run(block, action) {
+        // The block's own button counts as the command, for the sandbox's exercises.
+        recordCommand(action)
         const request = blockRequest(block, action)
         if (request) void startRun(request)
       }
