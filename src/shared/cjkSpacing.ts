@@ -62,8 +62,8 @@ export function protectedRanges(text: string): [number, number][] {
   }
   for (const line of lines) {
     const end = position + line.length
-    // A fence can follow quote marks and a list marker: `> - ```python`.
-    const body = line.replace(/^(?:[ \t]*>[ \t]?)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?/, '')
+    // A fence can follow quote marks and list markers in any order: `> - ```python`, `- > ```python`.
+    const body = line.replace(/^(?:[ \t]*>[ \t]?|[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*[ \t]*/, '')
     if (fence !== null) {
       if (body.startsWith(fence) && body.slice(fence.length).trim() === '') {
         ranges.push([fenceStart, end])

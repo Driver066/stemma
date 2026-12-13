@@ -46,6 +46,8 @@ describe('addCjkSpaces', () => {
     // A code block that starts on a list item's line is code too.
     expect(addCjkSpaces('- ```python\n  name = "中文abc"\n  ```\n正文abc')).toBe('- ```python\n  name = "中文abc"\n  ```\n正文 abc')
     expect(addCjkSpaces('1. ```\n   中文abc\n   ```\n正文abc')).toBe('1. ```\n   中文abc\n   ```\n正文 abc')
+    expect(addCjkSpaces('- > ```python\n  > name = "中文abc"\n  > ```\n正文abc')).toBe('- > ```python\n  > name = "中文abc"\n  > ```\n正文 abc')
+    expect(addCjkSpaces('- - ```\n    中文abc\n    ```\n正文abc')).toBe('- - ```\n    中文abc\n    ```\n正文 abc')
   })
 
   it('leaves indented code and reference link destinations alone', () => {
