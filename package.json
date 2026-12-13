@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "screenshots": "npm run build && playwright test -c tests/screenshots/playwright.config.ts"
+    "screenshots": "npm run build && playwright test -c tests/screenshots/playwright.config.ts",
+    "video": "npm run build && playwright test -c tests/video/playwright.config.ts && python3 scripts/video/compose.py --locale en && python3 scripts/video/compose.py --locale zh-CN"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

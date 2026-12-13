@@ -27,5 +27,8 @@ Thumbs.db
 test-results/
 playwright-report/
 
+# The product video and the frames it is made of
+video-out/
+
 # TypeScript build cache
 *.tsbuildinfo

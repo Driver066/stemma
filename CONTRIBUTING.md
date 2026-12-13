@@ -22,6 +22,7 @@ Other commands:
 | `npm run test:e2e` | Build, then run end-to-end tests against the real app |
 | `npm run package` | Build, then package the app for this system into `release/` |
 | `npm run screenshots` | Build, then take the pictures in the README again, into `docs/images` |
+| `npm run video` | Build, then record and put together the product video, into `video-out` |
 
 Some end-to-end tests need the tools their features use: Python with SymPy and ipykernel, a C++ compiler, and latexmk or Tectonic. The notebook and LaTeX tests are skipped when their tool is missing; the symbolic math tests need SymPy.
 
@@ -44,6 +45,12 @@ To run the end-to-end tests against a packaged app, set `STEMMA_APP` to its exec
 ## The README pictures
 
 `npm run screenshots` starts the app on a sample folder of coursework and takes each picture in the README, in English and in Chinese, from [tests/screenshots/readme.spec.ts](tests/screenshots/readme.spec.ts). It needs Python 3 with SymPy, to run the sample program and work out the symbolic math and exact plot points, and `ffmpeg` for the animated pictures (GIFs). Run it on Linux under `xvfb-run -a` if there is no display. Look at what changed in `docs/images` before committing it, since a picture can change with the interface.
+
+## The product video
+
+`npm run video` records the short video that shows what Stemma does, in English and in Chinese, and writes `video-out/stemma-en.mp4` and `video-out/stemma-zh-CN.mp4`. Nothing is recorded in real time, so it comes out the same on a slow machine: [tests/video/video.spec.ts](tests/video/video.spec.ts) drives the app through each scene and takes a screenshot for every frame that changes, noting beside it where the pointer is, which part of the window the camera shows, and the caption. [scripts/video/compose.py](scripts/video/compose.py) then puts the window on a backdrop, moves the camera, draws the pointer, the clicks and the captions, adds the title and end cards, and has `ffmpeg` encode it. The music is made by [scripts/video/music.py](scripts/video/music.py), so it is free to use; `--music` puts another piece under the video instead.
+
+The captions and the coursework shown are in [tests/video/texts.ts](tests/video/texts.ts). It needs what the README pictures need, and Python with Pillow and NumPy. `STEMMA_VIDEO_LOCALES=zh-CN` records one language only, and `compose.py --stills <folder>` writes a picture of each second instead of a video, for a quick look. The video is not kept in the repository: record it again after the interface changes and attach it to the release.
 
 ## License of contributions
 
