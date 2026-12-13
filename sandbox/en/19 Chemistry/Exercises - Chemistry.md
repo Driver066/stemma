@@ -48,7 +48,7 @@ $\ce{Fe^3+ -> Fe^2+}$
 ## Calculations
 
 > [!exercise] Significant figures %%did toggle-sigfigs%%
-> Open [[Calculations]], click Sig figs in the status bar to turn it off, then again to turn it on (or use Markdown > Math > Significant Figures in This Note).
+> Open [[Calculations]] and choose Markdown > Math > Significant Figures in This Note: Sig figs in the status bar shows it is on. (If it was on already, this turns it off: choose it once more.)
 
 > [!exercise] An ICE table %%re /^```ice/m%%
 > Put the cursor on the empty line below and click the Chemistry button of the format bar > ICE Table for an empty ice code block.

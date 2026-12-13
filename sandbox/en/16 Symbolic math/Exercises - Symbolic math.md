@@ -58,7 +58,7 @@ $$
 T - m g = m a, \quad M g - T = M a
 $$
 
-> [!exercise] Series expansion %%did symbolic-series%% %%re /O\(/%%
+> [!exercise] Series expansion %%did symbolic-series%% %%re /O(\\left)?\(/%%
 > Choose Series Expansion… for the math below and pick $v$: its first term is the kinetic energy $\frac12 m v^2$.
 
 $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$
