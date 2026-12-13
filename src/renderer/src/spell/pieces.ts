@@ -3,6 +3,7 @@ import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode, Tree } from '@lezer/common'
 import { commentMasks, hasWords, makePiece } from '../../../shared/spell/prose'
 import type { Mask, PieceMode, ProsePiece } from '../../../shared/spell/prose'
+import { noteCell } from '../editor/notePath'
 
 /**
  * The text of a note, or of the comments of code, that the spelling and
@@ -109,10 +110,12 @@ function lineMasks(text: string): Mask[] {
 export function notePieces(state: EditorState): ProsePiece[] {
   const pieces: ProsePiece[] = []
   const doc = state.doc
+  // The editor of a table cell: its text is a cell's, a few words.
+  const inCell = state.facet(noteCell) !== null
   treeOf(state).iterate({
     enter(node) {
       if (SKIPPED_BLOCKS.has(node.name)) return false
-      const mode = TEXT_BLOCKS[node.name]
+      const mode = inCell && TEXT_BLOCKS[node.name] !== undefined ? 'words' : TEXT_BLOCKS[node.name]
       if (mode === undefined) return true
       // A table's header row holds cells; the cells are the pieces.
       if (node.name === 'TableHeader') return true

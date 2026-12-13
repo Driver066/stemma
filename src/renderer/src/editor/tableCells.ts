@@ -7,6 +7,7 @@ import type { ChangeSpec, Extension, Text, TransactionSpec } from '@codemirror/s
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { notePath, noteCell } from './notePath'
+import { equationField, renumber } from './equationNumbers'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
 import { startedStops } from './snippets/tabstops'
@@ -679,7 +680,12 @@ function syncCells(update: ViewUpdate): void {
   if (editor.state.doc.toString() !== text) spec.changes = { from: 0, to: editor.state.doc.length, insert: text }
   // The stops of a formula put in from the library, for Tab in the cell.
   const stops = ownChange ? [] : startedStops(update.transactions, start, text.length)
-  if (stops.length > 0) spec.effects = stops
+  const effects: StateEffect<unknown>[] = [...stops]
+  // The note's equation numbers changed from outside the cell, as when it was reloaded: the cell's follow.
+  if (!ownChange && update.startState.field(equationField, false) !== update.state.field(equationField, false)) {
+    effects.push(renumber.of(null))
+  }
+  if (effects.length > 0) spec.effects = effects
   const clamp = (pos: number): number => Math.max(0, Math.min(pos - start, text.length))
   // The note's ranges in the cell; a range elsewhere in the note has no place in it.
   const all = view.state.selection

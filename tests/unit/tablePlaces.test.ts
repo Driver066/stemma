@@ -1,6 +1,6 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellOfTable, escapeInserted, keepCellWhole } from '../../src/renderer/src/editor/tablePlaces'
+import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt } from '../../src/renderer/src/editor/tablePlaces'
 
 const doc = Text.of(['above', '', '| 量 | 值 |', '| --- | --- |', '| 速度 |  |', '> x'])
 const table = { from: doc.line(3).from, to: doc.line(5).to }
@@ -91,5 +91,14 @@ describe('the stops of a formula put into a cell', () => {
     expect(apply('$$a', two.changes)).toBe('\\$\\$a')
     expect(two.fits).toBe(true)
     expect(keepCellWhole('a', [], '| ', ' | b |').fits).toBe(true)
+  })
+
+  it('takes a row only when both its outer bars divide cells', () => {
+    const rows = Text.of(['| x | y |', '> | x | y |', '| x | y\\|', '| x | $|y|$ |'])
+    expect(rowAt(rows.line(1))?.bars).toHaveLength(3)
+    expect(rowAt(rows.line(2))?.bars).toHaveLength(3)
+    // Ending in an escaped bar: no closing bar, so no row to edit cell by cell.
+    expect(rowAt(rows.line(3))).toBeNull()
+    expect(rowAt(rows.line(4))?.bars).toHaveLength(3)
   })
 })

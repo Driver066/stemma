@@ -20,7 +20,9 @@ export function rowAt(line: Line): Row | null {
   const prefix = match[1]
   // Not the bars inside math, as in `$|x|$`, or inside a wiki link.
   const bars = cellBars(line.text, prefix.length).map((at) => line.from + at)
-  return bars.length >= 2 && bars[0] === line.from + prefix.length ? { line, prefix, bars } : null
+  // Both outer bars divide: a row that ends in an escaped bar, as `| x | y\\|`, has no closing one.
+  const last = line.from + prefix.length + match[2].length - 1
+  return bars.length >= 2 && bars[0] === line.from + prefix.length && bars[bars.length - 1] === last ? { line, prefix, bars } : null
 }
 
 /** The text of the cell between two bars, without the spaces around it. */

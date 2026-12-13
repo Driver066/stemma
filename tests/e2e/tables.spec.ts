@@ -449,3 +449,15 @@ test('shows the column that lining up adds to the header, and steps over the dol
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k +\|/)
   await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
 })
+
+test('marks misspelled words in the cell being edited, and shows the source of a row ending in an escaped bar', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| exmaple | y |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: 'exmaple' }))
+  await expect(active().locator('.cm-spell-mark')).toHaveText('exmaple', { timeout: 20_000 })
+
+  await openNote('| A | B |\n| --- | --- |\n| x | y\\| |\n| p | q\\|\n\nlast line\n')
+  await table().locator('td', { hasText: /^p$/ }).click()
+  await expect(active()).toHaveCount(0)
+  await expect(panel().locator('.cm-line', { hasText: '| p | q\\|' })).toBeVisible()
+  expect(await readFile('note.md')).toContain('| p | q\\|\n')
+})
