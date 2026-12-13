@@ -55,7 +55,7 @@ export function protectedRanges(text: string): [number, number][] {
     if (to <= from) return
     const part = text.slice(from, to)
     const pattern =
-      /^(?:[ \t]*>[ \t]?)*[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<[^>\n]*>|\S+)|%%[\s\S]*?%%|(`+)[\s\S]*?\1|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\\n])*?(?<=[^\s\\])\$|<[A-Za-z/!][^>\n]*>|!?\[\[[^\]\n]*\]\]|\]\((?:[^()\n\\]|\\.|\([^()\n]*\))*\)|[a-z][a-z0-9+.-]*:\/\/[^\s<>()]+|www\.[^\s<>()]+|\[\^[^\]\n]*\]|\[![^\]\n]*\]|(?<![^\s(（])#[^\s#]+|\^[A-Za-z0-9-]+(?=\s*$)/gm
+      /^(?:[ \t]*>[ \t]?)*[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<[^>\n]*>|\S+)|%%[\s\S]*?%%|(`+)[\s\S]*?\1|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\\n])*?(?<=[^\s\\])\$|<(?<code>pre|code|kbd|samp|script|style|textarea|tt)\b[^>]*>[\s\S]*?<\/\k<code>\s*>|<[A-Za-z/!][^>\n]*>|!?\[\[[^\]\n]*\]\]|\]\((?:[^()\n\\]|\\.|\([^()\n]*\))*\)|[a-z][a-z0-9+.-]*:\/\/[^\s<>()]+|www\.[^\s<>()]+|\[\^[^\]\n]*\]|\[![^\]\n]*\]|(?<![^\s(（])#[^\s#]+|\^[A-Za-z0-9-]+(?=\s*$)/gim
     for (let match = pattern.exec(part); match; match = pattern.exec(part)) {
       ranges.push([from + match.index, from + match.index + match[0].length])
     }
