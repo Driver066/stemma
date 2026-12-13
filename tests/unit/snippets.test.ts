@@ -541,6 +541,54 @@ describe('Tab and Enter in math', () => {
     )
   })
 
+  it('leaves the two cursors of an environment name with Enter, the arrows or a click', () => {
+    const named = (): EditorState => type(editor('$$\n|\n$$'), 'begalign*')
+    expect(show(named())).toBe('$$\n\\begin{align*|}\n\n\\end{align*|}\n$$')
+    // Enter goes on to the body, as Tab does.
+    let state = enter(named())
+    expect(show(state)).toBe('$$\n\\begin{align*}\n|\n\\end{align*}\n$$')
+    state = type(state, 'x')
+    expect(show(state)).toBe('$$\n\\begin{align*}\nx|\n\\end{align*}\n$$')
+    // Moving both cursors away, as the down arrow or End does, leaves the main one.
+    state = named()
+    const moved = state.selection.ranges.map((range) => EditorSelection.cursor(range.head + 1))
+    state = state.update({ selection: EditorSelection.create(moved), userEvent: 'select' }).state
+    expect(show(state)).toBe('$$\n\\begin{align*}|\n\n\\end{align*}\n$$')
+    // Typing and moving within the name keep both.
+    state = type(named(), 'X')
+    expect(state.selection.ranges).toHaveLength(2)
+    const back = state.selection.ranges.map((range) => EditorSelection.cursor(range.head - 1))
+    state = state.update({ selection: EditorSelection.create(back), userEvent: 'select' }).state
+    expect(show(state)).toBe('$$\n\\begin{align*|X}\n\n\\end{align*|X}\n$$')
+  })
+
+  it('leaves one bracket at a time before going to a stop behind them', () => {
+    // Snippets that write bracket pairs, as many people's own do.
+    const own = compileSnippets([
+      ...DEFAULT_SNIPPETS,
+      { trigger: '(', replacement: '($0)', options: 'mA' },
+      { trigger: '[', replacement: '[$0]', options: 'mA' },
+      { trigger: '_', replacement: '_{$0}$1', options: 'mA' }
+    ])
+    let state = editor('$$\nV|\n$$')
+    for (const char of '_[(x/a') {
+      const steps = onType(state, char, own)
+      state = steps ? apply(state, steps) : state.update(state.replaceSelection(char)).state
+    }
+    expect(show(state)).toBe('$$\nV_{\\left[ \\left( \\frac{x}{a|} \\right) \\right]}\n$$')
+    const next = (): string => {
+      state = apply(state, onTab(state, own)!)
+      return show(state)
+    }
+    expect(next()).toBe('$$\nV_{\\left[ \\left( \\frac{x}{a}| \\right) \\right]}\n$$')
+    // The stop of _{} waits behind the brackets until Tab has left them.
+    expect(next()).toBe('$$\nV_{\\left[ \\left( \\frac{x}{a} \\right)| \\right]}\n$$')
+    expect(next()).toBe('$$\nV_{\\left[ \\left( \\frac{x}{a} \\right) \\right]|}\n$$')
+    expect(next()).toBe('$$\nV_{\\left[ \\left( \\frac{x}{a} \\right) \\right]}|\n$$')
+    // Going on to the next argument is not leaving a bracket too many.
+    expect(show(tab(type(editor('$$\n|\n$$'), '//a')))).toBe('$$\n\\frac{a}{|}\n$$')
+  })
+
   it('copies the marks of a quote to new lines, but not a greater-than sign of the formula', () => {
     expect(show(type(editor('> $$\n> |\n> $$'), 'pmat'))).toBe(
       '> $$\n> \\begin{pmatrix}\n> |\n> \\end{pmatrix}\n> $$'
@@ -682,3 +730,5 @@ describe('chemistry', () => {
     expect(type(editor('$|$'), 'pu').doc.toString()).toBe('$\\pu{}$')
   })
 })
+
+

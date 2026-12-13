@@ -14,6 +14,7 @@ import {
   ENLARGE_TRIGGERS,
   inCells,
   inMatrix,
+  leaveBracketBeforeStop,
   leaveCellBracket,
   leaveEnvironment,
   linePrefix,
@@ -24,7 +25,7 @@ import {
 } from './mathKeys'
 import { compileSnippets, findSnippet, findVisualSnippet } from './snippet'
 import type { Snippet } from './snippet'
-import { atPlaceholder, dropStops, insertExpansion, moveStop, tabstopField, tabstopTheme } from './tabstops'
+import { atPlaceholder, dropStops, insertExpansion, leaveMirroredStop, moveStop, tabstopField, tabstopTheme } from './tabstops'
 import { parseTemplate } from './template'
 import type { Expansion } from './template'
 
@@ -258,7 +259,16 @@ export function onTab(
   }
 
   const move = moveStop(state, 1)
-  if (move) return [() => move]
+  if (move) {
+    // A stop beyond the brackets around the cursor waits until Tab has
+    // left them one at a time.
+    const stop = (move.selection as EditorSelection | undefined)?.main.from
+    if (pos !== null && stop !== undefined && context?.math && context.mode !== 'code' && aids.tabout) {
+      const out = leaveBracketBeforeStop(state, pos, context.math, stop)
+      if (out) return [() => out]
+    }
+    return [() => move]
+  }
   // No stop is left to go to: what remains of them is forgotten.
   const drop = dropStops(state)
   const steps: Step[] = drop ? [() => drop] : []
@@ -285,6 +295,10 @@ export function onShiftTab(state: EditorState): Step[] | null {
 
 /** What Enter does, with or without Shift, or null for a plain new line. */
 export function onEnter(state: EditorState, shift: boolean, aids: MathAids = ALL_AIDS): Step[] | null {
+  if (!shift) {
+    const leave = leaveMirroredStop(state)
+    if (leave) return [() => leave]
+  }
   const pos = cursorOf(state)
   if (pos === null || !aids.matrixShortcuts) return null
   const { math } = contextAt(state, pos)

@@ -199,37 +199,48 @@ function* pieces(text: string): Generator<Piece> {
   }
 }
 
+/** An open bracket, or with `key` null the start of an environment, and where it is. */
+interface Opened {
+  key: string | null
+  from: number
+}
+
 /**
- * The brackets of the cell that are still open at the end of `text`,
- * innermost last. An environment inside the cell starts afresh, and so does
- * each cell: a bracket left open in an earlier cell is a slip of the pen.
+ * What is still open at the end of `text`, outermost first. Each cell
+ * starts afresh within its environment: a bracket left open in an earlier
+ * cell is a slip of the pen.
  */
-function openBrackets(text: string): string[] {
-  // Brackets, with null where an environment begins.
-  const stack: (string | null)[] = []
+function openedAt(text: string): Opened[] {
+  const stack: Opened[] = []
   const toLevel = (): void => {
-    while (stack.length > 0 && stack.at(-1) !== null) stack.pop()
+    while (stack.length > 0 && stack.at(-1)!.key !== null) stack.pop()
   }
   for (const piece of pieces(text)) {
-    if (piece.kind === 'begin') stack.push(null)
+    if (piece.kind === 'begin') stack.push({ key: null, from: piece.from })
     else if (piece.kind === 'end') {
       toLevel()
       stack.pop()
     } else if (piece.kind === 'cell') toLevel()
-    else if (piece.kind === 'open') stack.push(piece.key)
+    else if (piece.kind === 'open') stack.push({ key: piece.key, from: piece.from })
     else {
       // A closing bracket closes the nearest one of its kind in the cell;
       // one with no partner, as in [0, 1), closes nothing.
-      for (let at = stack.length - 1; at >= 0 && stack[at] !== null; at--) {
-        if (CLOSER[stack[at]!] === piece.key) {
+      for (let at = stack.length - 1; at >= 0 && stack[at].key !== null; at--) {
+        if (CLOSER[stack[at].key!] === piece.key) {
           stack.length = at
           break
         }
       }
     }
   }
-  const level = stack.lastIndexOf(null)
-  return stack.slice(level + 1) as string[]
+  return stack
+}
+
+/** The brackets of the cell that are still open at the end of `text`, innermost last. */
+function openBrackets(text: string): string[] {
+  const stack = openedAt(text)
+  const level = stack.findLastIndex((opened) => opened.key === null)
+  return stack.slice(level + 1).map((opened) => opened.key!)
 }
 
 /**
@@ -267,6 +278,40 @@ function withoutComments(text: string): string {
   return text.replace(/((?:^|[^\\])(?:\\\\)*)(%[^\n]*)/g, (_, lead: string, comment: string) =>
     lead + ' '.repeat(comment.length)
   )
+}
+
+/**
+ * Tab in math with a snippet stop still ahead at `stop`: out of the bracket
+ * the cursor is in, instead, when going to the stop would also leave the
+ * bracket around that one. Stops of different snippets can sit far apart:
+ * in \left[ \left( x| \right) \right] the next stop may be behind the
+ * outer bracket, and Tab then leaves one bracket at a time. Going from one
+ * argument to the next, as in \frac{a|}{}, stays as it is. Null if the
+ * stop is the place to go.
+ */
+export function leaveBracketBeforeStop(
+  state: EditorState,
+  pos: number,
+  math: MathRange,
+  stop: number
+): TransactionSpec | null {
+  if (stop <= pos || stop > math.to) return null
+  const text = withoutComments(state.sliceDoc(math.from, math.to))
+  const offset = pos - math.from
+  const opened = openedAt(text.slice(0, offset))
+  const inner = opened.at(-1)
+  if (!inner || inner.key === null) return null
+  const end = closingEnd(text.slice(offset), inner.key)
+  if (end === -1 || stop - math.from <= offset + end) return null
+  // Past the bracket, the stop may still be within what holds it.
+  const outside = opened.slice(0, -1)
+  const atStop = openedAt(text.slice(0, stop - math.from))
+  if (outside.every((item, index) => atStop[index]?.from === item.from)) return null
+  return {
+    selection: EditorSelection.cursor(pos + end),
+    scrollIntoView: true,
+    userEvent: 'select'
+  }
 }
 
 /** An empty argument still to be filled in, as the second one of `\frac{x}{}`. */
