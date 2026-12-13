@@ -7,6 +7,7 @@ import type { BarKind } from '../../../shared/formatBarLayout'
 import type { ContextMenuItem } from '../../../shared/api'
 import { textColorValue } from '../../../shared/textColors'
 import { openSettingsPage } from '../browser/tabs'
+import { createChannel } from '../events'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { Tex } from './Tex'
@@ -53,13 +54,34 @@ async function choose(entries: (string | null)[], locale: string, onApply: (id: 
   if (chosen) onApply(chosen)
 }
 
-/** Opens the settings at the page where the bar is arranged, and shows that part of it. */
+/** The bar whose buttons the settings show, kept while the app runs. */
+let shownKind: BarKind = 'markdown'
+const shownKindChanges = createChannel<BarKind>()
+
+/** The bar the settings show its buttons of. */
+export function settingsBarKind(): BarKind {
+  return shownKind
+}
+
+/** Makes the settings show the buttons of a bar. */
+export function showBarInSettings(kind: BarKind): void {
+  shownKind = kind
+  shownKindChanges.publish(kind)
+}
+
+/** Calls `listener` when the settings are to show another bar. */
+export function onSettingsBarKind(listener: (kind: BarKind) => void): () => void {
+  return shownKindChanges.subscribe(listener)
+}
+
+/** Opens the settings at the page where the bar is arranged, with that bar's buttons, and shows that part of it. */
 export function openBarSettings(kind: BarKind): void {
+  showBarInSettings(kind)
   openSettingsPage('editor')
   // The page is drawn after the tab opens.
   let tries = 0
   const reveal = (): void => {
-    const target = document.querySelector<HTMLElement>(`.format-bar-settings[data-kind="${kind}"]`) ?? document.querySelector<HTMLElement>('.format-bar-settings')
+    const target = document.querySelector<HTMLElement>(`.format-bar-settings[data-kind="${kind}"]`)
     if (target) target.scrollIntoView({ block: 'start' })
     else if (tries++ < 20) requestAnimationFrame(reveal)
   }

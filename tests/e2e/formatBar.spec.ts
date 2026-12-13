@@ -201,11 +201,16 @@ test('the buttons of the format bar are chosen and ordered in the settings', asy
 })
 
 test('the LaTeX bar is arranged on its own', async () => {
+  // The bar of a LaTeX file opens the settings at its own buttons, even after they showed the notes' bar.
   await menu('settings')
   await page.getByRole('tab', { name: 'Editor' }).click()
   const settings = page.locator('.format-bar-settings')
-  await settings.getByText('LaTeX', { exact: true }).click()
+  await expect(settings).toHaveAttribute('data-kind', 'markdown')
+  await open('paper.tex', '\\documentclass{article}\n')
+  await chooseFromNextMenu('Customize the Format Bar…')
+  await bar('paper.tex').getByRole('button', { name: 'Bold', exact: true }).click({ button: 'right' })
   await expect(settings).toHaveAttribute('data-kind', 'latex')
+  await expect(settings).toBeInViewport()
   await expect(settings.locator('.format-bar-row').first()).toContainText('Bold')
   await settings.getByRole('combobox', { name: 'Add a button…' }).selectOption({ label: 'Figure' })
   await expect.poll(async () => (await layouts())?.latex?.at(-1)).toBe('tex.figure')

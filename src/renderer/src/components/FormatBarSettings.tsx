@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { labelIn } from '../../../shared/formatting'
 import {
@@ -14,13 +14,10 @@ import {
 import type { BarKind } from '../../../shared/formatBarLayout'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
-import { BarIconView, barItemName } from './FormatBar'
+import { BarIconView, barItemName, onSettingsBarKind, settingsBarKind, showBarInSettings } from './FormatBar'
 import { Group } from './SettingsPanel'
 
 const KIND_LABELS = { markdown: 'formatBar.kind.markdown', latex: 'formatBar.kind.latex' } as const
-
-/** The bar whose buttons the settings showed last, kept while the app runs. */
-let lastKind: BarKind = 'markdown'
 
 /**
  * The buttons of the format bar on the settings' Editor page: for notes and
@@ -31,11 +28,10 @@ let lastKind: BarKind = 'markdown'
 export function FormatBarSettings() {
   const locale = useLocale()
   const { formatBarLayout } = useSettings()
-  const [kind, setKindState] = useState<BarKind>(lastKind)
-  const setKind = (next: BarKind): void => {
-    lastKind = next
-    setKindState(next)
-  }
+  const [kind, setKindState] = useState<BarKind>(settingsBarKind)
+  // A right-click on a bar asks for that bar's buttons, also while the settings are open.
+  useEffect(() => onSettingsBarKind(setKindState), [])
+  const setKind = (next: BarKind): void => showBarInSettings(next)
   const [dragged, setDragged] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const layout = currentLayout(kind, formatBarLayout[kind])
