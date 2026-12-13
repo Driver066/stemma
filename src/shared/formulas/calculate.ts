@@ -320,12 +320,14 @@ function givenIn(latex: string): Giving[] {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
-    const intent = relationIntent(read, statement.relationRanges[0], statement.relations[0])
+    const intents = statement.relations.map((relation, at) => relationIntent(read, statement.relationRanges[at], relation))
+    // A check anywhere makes the statement one, as `x = 2 \\overset{?}{=} 3`: as the variables panel takes it.
+    const intent = intents.includes('check') ? 'check' : intents[0]
     // `V(x_0) = 0`, `f(2) = 4`: the value of a function at a point, not of V nor f. Not counted, as the variables
     // panel does not count it.
     if (writtenAsCall(statement.sides[0].text)) continue
     // Only the sides joined to the symbol by `=`, `:=` or `\approx`: in `x = 2 < 3`, 3 is not x.
-    const joined = statement.relations.findIndex((relation) => !GIVING.has(relation))
+    const joined = statement.relations.findIndex((relation, at) => !GIVING.has(relation) || (at > 0 && intents[at] === 'equation'))
     const sides = statement.sides
       .slice(1, joined === -1 ? undefined : joined + 1)
       .map((side) => readSide(side.text))

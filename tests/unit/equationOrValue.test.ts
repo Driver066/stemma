@@ -179,4 +179,22 @@ describe('what review found', () => {
     const { checks } = problemContext([item('a = 1\\,\\mathrm{m}'), item('b = 2\\,\\mathrm{s}'), item('a + b \\overset{?}{=} 3')])
     expect(checks).toMatchObject([{ verdict: 'unknown' }])
   })
+
+  it('takes a check later in a chain for a check', () => {
+    expect(quantitiesIn(['x = 2 \\overset{?}{=} 3']).values.has('x')).toBe(false)
+    // x has no value, so the check cannot tell; x = 2 is not taken from it either.
+    const context = problemContext([item('x = 2 \\overset{?}{=} 3')])
+    expect(context.checks).toMatchObject([{ verdict: 'unknown' }])
+    expect(context.variables).toEqual([])
+  })
+
+  it('does not compare a side with a unit with a symbol whose unit is not known', () => {
+    const { checks } = problemContext([item('a = 1\\,\\mathrm{m}'), item('b = 1'), item('a \\overset{?}{=} b'), item('a > 0')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['unknown', 'holds'])
+  })
+
+  it('allows for rounding by the size of the numbers worked with', () => {
+    const { checks } = problemContext([item('\\sin \\pi \\overset{?}{=} 0'), item('0.1 + 0.2 - 0.3 \\overset{?}{=} 0'), item('E = 1.6 \\times 10^{-19}'), item('E \\overset{?}{=} 0')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['holds', 'holds', 'fails'])
+  })
 })

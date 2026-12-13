@@ -3,7 +3,7 @@ import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { expandMacros } from '../mathMacros'
 import { evaluate } from '../formulas/evaluate'
-import { dimensionOf, DimensionError, sameDimension } from '../formulas/units'
+import { DIMENSIONLESS, dimensionOf, DimensionError, sameDimension } from '../formulas/units'
 import type { Dimension } from '../formulas/units'
 import { complexAt, definedFunctions, inlineFunctions, matrixNames, positiveSymbol } from '../symbolic'
 import type { MathItem } from './steps'
@@ -141,8 +141,9 @@ const CONDITION = /^\\(?:neq?|in|notin)$/
 const RELATION_LATEX: Partial<Record<Relation, string>> = { '=': '=', '\\approx': '\\approx', '<': '<', '\\le': '\\le', '>': '>', '\\ge': '\\ge' }
 
 /** Whether `a relation b` holds, a little loosely for `=`, `\\le` and `\\ge`; null when it cannot tell, as for `\\in`. */
-function compare(relation: Relation, written: string, a: number, b: number): boolean | null {
-  const near = Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), 1e-300)
+function compare(relation: Relation, written: string, a: number, b: number, scale = 0): boolean | null {
+  // Rounding is to the size of the numbers worked with, as π of `\\sin \\pi = 0`, not of the result.
+  const near = Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), scale, 1e-300)
   switch (relation) {
     case '=':
     case ':=':
@@ -160,6 +161,18 @@ function compare(relation: Relation, written: string, a: number, b: number): boo
     default:
       return /^\\neq?$/.test(written.trim()) ? !near : null
   }
+}
+
+/** The largest size of a number or a value an expression is worked out from, as π of `\\sin \\pi`. */
+function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
+  if (expr.kind === 'number') return Math.abs(expr.value)
+  if (expr.kind === 'constant') return expr.name === 'pi' ? Math.PI : Math.E
+  if (expr.kind === 'symbol') return Math.abs(values.get(expr.name) ?? 0)
+  let largest = 0
+  for (const part of Object.values(expr)) {
+    if (typeof part === 'object' && part !== null && 'kind' in part) largest = Math.max(largest, magnitude(part as Expr, values))
+  }
+  return largest
 }
 
 /** Reads one side of a relation alone; null when it does not read. */
@@ -312,7 +325,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
   const results: ResultEntry[] = []
   const equationAt = new Set((known.equations ?? []).map(({ index, occurrence, name }) => `${index} ${occurrence} ${name}`))
   /** A side's value and unit, with the functions the note defines put in, as V(x_0); null when it has no value. */
-  const valueOf = (text: string): { value: number; dimension: Dimension | null } | null => {
+  const valueOf = (text: string): { value: number; dimension: Dimension | null; scale: number } | null => {
     const side = readSide(inlineFunctions(text, functionsUsed))
     if (!side) return null
     try {
@@ -326,7 +339,7 @@ export function problemContext(items: readonly MathItem[], options: { significan
         if (error instanceof DimensionError) return null
         throw error
       }
-      return { value, dimension }
+      return { value, dimension, scale: Math.max(Math.abs(value), magnitude(side, known.values)) }
     } catch {
       return null
     }
@@ -338,14 +351,19 @@ export function problemContext(items: readonly MathItem[], options: { significan
     const entry: CheckEntry = { kind: 'check', latex, verdict: 'unknown', from, offset, given, whole }
     const sides = statement.sides.map((side) => valueOf(side.text))
     if (sides.some((side) => side === null)) return entry
-    const numbers = sides as { value: number; dimension: Dimension | null }[]
+    const numbers = sides as { value: number; dimension: Dimension | null; scale: number }[]
+    // Of one unit: a side with a unit is not compared with one whose unit is not known (a symbol given a plain
+    // number, as b of `b = 1`), save 0, which is 0 in any unit.
     const units = numbers.map((side) => side.dimension).filter((dimension): dimension is Dimension => dimension !== null)
     if (units.some((dimension) => !sameDimension(dimension, units[0]))) return entry
+    const withUnit = units.find((dimension) => !sameDimension(dimension, DIMENSIONLESS))
+    if (withUnit && numbers.some((side) => side.dimension === null && side.value !== 0)) return entry
+    const scale = Math.max(...numbers.map((side) => side.scale))
     const shown = numbers.map(({ value, dimension }) => resultLatex(value, dimension))
     entry.values = shown.reduce((text, side, at) => `${text} ${RELATION_LATEX[statement.relations[at - 1]] ?? relationText(at - 1)} ${side}`)
     let verdict: boolean | null = true
     for (const [at, relation] of statement.relations.entries()) {
-      const holds = compare(relation, relationText(at), numbers[at].value, numbers[at + 1].value)
+      const holds = compare(relation, relationText(at), numbers[at].value, numbers[at + 1].value, scale)
       if (holds === null) verdict = null
       else if (verdict !== null) verdict = verdict && holds
     }
