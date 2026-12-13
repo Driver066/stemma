@@ -58,6 +58,7 @@ import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './languageCommands'
 import { cjkSpacingChange } from './editor/cjkSpacing'
+import { notebookCommand } from './notebook/commands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
@@ -519,12 +520,19 @@ export function App() {
           setSearching('replace')
           break
         case 'run':
-        case 'check':
-          runActive(workspaceRef.current?.activeFile() ?? null, command)
+        case 'check': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          // F5 in a notebook runs the selected cell, as the Jupyter menu's Run Cell does.
+          if (command === 'run' && menuLanguageOf(path) === 'notebook' && notebookCommand('run', activeTabRef.current, path)) break
+          runActive(path, command)
           break
-        case 'stop-run':
+        }
+        case 'stop-run': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          if (menuLanguageOf(path) === 'notebook') notebookCommand('interrupt', activeTabRef.current, path)
           stopRun()
           break
+        }
         case 'toggle-output':
           toggleOutput()
           break
