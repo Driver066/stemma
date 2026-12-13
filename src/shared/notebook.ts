@@ -273,3 +273,38 @@ export function attachmentUrl(attachments: unknown, name: string): string | null
   const svg = text((bundle as Record<string, unknown>)['image/svg+xml'])
   return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null
 }
+
+type Attachments = Record<string, unknown>
+
+const attachmentsOf = (cell: Pick<NotebookCell, 'rest'>): Attachments | null => {
+  const value = cell.rest.attachments
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Attachments) : null
+}
+
+/**
+ * The pictures that two Markdown cells carry in themselves (`attachment:name`
+ * in their text), for the cell that merging them makes: the lower cell's
+ * pictures come along, renamed where the upper one has a picture of that
+ * name, with the lower text's references renamed too. Null when neither has any.
+ */
+export function mergedAttachments(
+  upper: Pick<NotebookCell, 'rest'>,
+  lower: Pick<NotebookCell, 'rest' | 'source'>
+): { source: string; attachments: Attachments | null } {
+  const above = attachmentsOf(upper)
+  const below = attachmentsOf(lower)
+  if (!below) return { source: lower.source, attachments: above }
+  const attachments: Attachments = { ...(above ?? {}) }
+  let source = lower.source
+  for (const [name, data] of Object.entries(below)) {
+    let given = name
+    if (name in attachments && JSON.stringify(attachments[name]) !== JSON.stringify(data)) {
+      const dot = name.lastIndexOf('.')
+      const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+      for (let number = 2; given in attachments || given in below; number++) given = `${stem}-${number}${extension}`
+      source = source.split(`attachment:${name}`).join(`attachment:${given}`)
+    }
+    attachments[given] = data
+  }
+  return { source, attachments }
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mergedAttachments } from '../../src/shared/notebook'
 import { isExportedScript, notebookToScript } from '../../src/shared/notebookScript'
 
 describe('a notebook as a script', () => {
@@ -39,5 +40,34 @@ describe('a notebook as a script', () => {
   it('comments out what only IPython runs', () => {
     const script = notebookToScript([{ cell_type: 'code', source: '%matplotlib inline\n!pip install sympy\nnp.linspace?\nx = 1 % 2' }], 'a.ipynb')
     expect(script).toContain('# %matplotlib inline\n# !pip install sympy\n# np.linspace?\nx = 1 % 2')
+  })
+
+  it('comments out a whole cell that a cell magic hands to another language', () => {
+    expect(notebookToScript([{ cell_type: 'code', source: '%%bash\necho hello' }], 'a.ipynb')).toContain('# %%bash\n# echo hello')
+    // A body that is Python stays Python.
+    expect(notebookToScript([{ cell_type: 'code', source: '%%time\nx = sum(range(10))' }], 'a.ipynb')).toContain('# %%time\nx = sum(range(10))')
+  })
+
+  it('leaves the lines of a string alone, even when they look like magics', () => {
+    const source = 'css = """\n!important\n%d items\n"""\nprint(\'%s\' % css)\n!ls'
+    expect(notebookToScript([{ cell_type: 'code', source }], 'a.ipynb')).toContain(
+      'css = """\n!important\n%d items\n"""\nprint(\'%s\' % css)\n# !ls'
+    )
+  })
+})
+
+describe('merging cells with pictures', () => {
+  const png = (data: string) => ({ 'image/png': data })
+  it('keeps the pictures of both, renaming the lower one where the names meet', () => {
+    const merged = mergedAttachments(
+      { rest: { attachments: { 'plot.png': png('A') } } },
+      { rest: { attachments: { 'plot.png': png('B'), 'other.png': png('C') } }, source: '![p](attachment:plot.png) ![o](attachment:other.png)' }
+    )
+    expect(merged.attachments).toEqual({ 'plot.png': png('A'), 'plot-2.png': png('B'), 'other.png': png('C') })
+    expect(merged.source).toBe('![p](attachment:plot-2.png) ![o](attachment:other.png)')
+  })
+
+  it('changes nothing when the lower cell has none', () => {
+    expect(mergedAttachments({ rest: {} }, { rest: {}, source: 'x' })).toEqual({ source: 'x', attachments: null })
   })
 })

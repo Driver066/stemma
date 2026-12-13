@@ -7,6 +7,7 @@ import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kerne
 import {
   appendOutput,
   kernelNameOf,
+  mergedAttachments,
   newCell,
   NotebookFormatError,
   parseNotebook,
@@ -689,8 +690,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const otherIndex = index + direction
     if (index === -1 || otherIndex < 0 || otherIndex >= cellsRef.current.length) return
     const [upper, lower] = direction === 1 ? [cellsRef.current[index], cellsRef.current[otherIndex]] : [cellsRef.current[otherIndex], cellsRef.current[index]]
-    const text = [upper.source, lower.source].filter((part) => part.trim()).join('\n\n')
+    const { source: lowerSource, attachments } = mergedAttachments(upper, lower)
+    const text = [upper.source, lowerSource].filter((part) => part.trim()).join('\n\n')
     setSource(upper.id, text)
+    if (attachments) changeCell(upper.id, (cell) => ({ ...cell, rest: { ...cell.rest, attachments } }))
     clearCellOutputs(upper.id)
     changeCells((list) => list.filter((value) => value.id !== lower.id))
     focusCell(upper.id, false)

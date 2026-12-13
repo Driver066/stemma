@@ -14,9 +14,60 @@ export function isExportedScript(text: string): boolean {
   return text.startsWith(SCRIPT_MARK)
 }
 
-/** A line that only IPython understands: `%magic`, `%%cell magic`, `!shell` and `name?` help. */
+/** A line that only IPython understands: `%magic`, `!shell` and `name?` help. */
 function ipythonOnly(line: string): boolean {
   return /^\s*(?:%|!)/.test(line) || /^\s*[\w.]+\?{1,2}\s*$/.test(line)
+}
+
+/** Cell magics whose body is still Python: only their first line needs to go. */
+const PYTHON_CELL_MAGICS = new Set(['time', 'timeit', 'capture', 'prun'])
+
+type Quote = '"""' | "'''" | null
+
+/**
+ * Whether a line ends inside a triple-quoted string, given whether it starts
+ * in one: the lines of such a string are data, and stay as they are.
+ */
+function quoteAfter(line: string, open: Quote): Quote {
+  let quote = open
+  for (let at = 0; at < line.length; at++) {
+    const char = line[at]
+    if (quote) {
+      if (char === '\\') at++
+      else if (line.startsWith(quote, at)) {
+        at += 2
+        quote = null
+      }
+      continue
+    }
+    if (char === '#') break
+    if (char !== '"' && char !== "'") continue
+    const triple = char.repeat(3) as Exclude<Quote, null>
+    if (line.startsWith(triple, at)) {
+      quote = triple
+      at += 2
+      continue
+    }
+    // A string on one line: skip to its end.
+    for (at++; at < line.length && line[at] !== char; at++) if (line[at] === '\\') at++
+  }
+  return quote
+}
+
+/** A code cell's source as plain Python. */
+function pythonOf(source: string): string {
+  const lines = source.split('\n')
+  const magic = /^\s*%%(\w+)/.exec(lines.find((line) => line.trim()) ?? '')
+  // A cell magic hands its whole body to something else, such as bash or HTML, unless the body is Python.
+  if (magic && !PYTHON_CELL_MAGICS.has(magic[1])) return lines.map((line) => (line ? `# ${line}` : '#')).join('\n')
+  let quote: Quote = null
+  return lines
+    .map((line) => {
+      const inString = quote !== null
+      quote = quoteAfter(line, quote)
+      return !inString && ipythonOnly(line) ? `# ${line}` : line
+    })
+    .join('\n')
 }
 
 function commented(text: string): string {
@@ -31,10 +82,7 @@ export function notebookToScript(cells: readonly Pick<NotebookCell, 'cell_type' 
   for (const cell of cells) {
     const source = cell.source.replace(/\r\n?/g, '\n').replace(/\n+$/, '')
     if (cell.cell_type === 'code') {
-      const code = source
-        .split('\n')
-        .map((line) => (ipythonOnly(line) ? `# ${line}` : line))
-        .join('\n')
+      const code = pythonOf(source)
       parts.push(code ? `# %%\n${code}` : '# %%')
     } else {
       const marker = cell.cell_type === 'markdown' ? '# %% [markdown]' : '# %% [raw]'
