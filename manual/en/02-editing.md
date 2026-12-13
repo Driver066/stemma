@@ -98,7 +98,7 @@ Select text in a note and paste a web address (starting with `https://`, `http:/
 
 Typing `(`, `[` or `{` in a note adds the closing bracket. Quotes are different:
 
-- In text, `'` and `"` come alone by default, since a `'` in prose is mostly an apostrophe, as in don't. To have the closing quote added, turn on Close quotes in text under Settings > Editor.
+- In text, `'` and `"` come alone by default, since a `'` in prose is mostly an apostrophe, as in don't. To have the closing quote added, turn on Close quotes in text under Settings > Editor; even then, a quote right after a formula, as in `$U$'s`, comes alone.
 - In math they always come alone: `'` is a prime, so `f''` types as it reads. LaTeX files never close quotes either.
 - Code blocks and inline code close quotes as code does.
 
