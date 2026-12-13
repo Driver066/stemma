@@ -61,6 +61,11 @@ describe('moving an item of a list', () => {
     expect(move('9. a\n10. b\n    more of b\n', item(0, 0), { line: 3, indent: 0 })).toBe('9. b\n   more of b\n10. a\n')
   })
 
+  it('leaves the numbers of another list alone', () => {
+    expect(move('1. a\n2. b\n\n- divider\n\n20. c\n21. d', item(1, 1), { line: 0, indent: 0 })).toBe('1. b\n2. a\n\n- divider\n\n20. c\n21. d')
+    expect(move('1. a\n2. b\n1) c\n2) d', item(0, 0), { line: 2, indent: 0 })).toBe('1. b\n2. a\n1) c\n2) d')
+  })
+
   it('numbers the list it left too', () => {
     const text = '1. a\n2. b\n3. c\n\nText\n\n- x\n'
     expect(move(text, item(0, 0), { line: 6, indent: 0 })).toBe('1. b\n2. c\n\nText\n\n1. a\n- x\n')

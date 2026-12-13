@@ -73,6 +73,13 @@ describe('equation numbers', () => {
     expect(typesets(plan.display[0])).toBe(true)
   })
 
+  it('reads the tag of each row of a starred environment, and numbers none', () => {
+    const plan = planEquations(['\\begin{align*}a &= b \\tag{A}\\label{a}\\\\ c &= d \\tag{B}\\label{b}\\\\ e &= f\\end{align*}', 'x \\label{x}'], 'all')
+    expect([...plan.labels]).toEqual([['a', 'A'], ['b', 'B'], ['x', '1']])
+    expect(plan.display[0]).not.toContain('\\label')
+    expect(typesets(plan.display[0])).toBe(true)
+  })
+
   it('sees the environment past comments before and after it', () => {
     const plan = planEquations(['% energy\n\\begin{align}\na &= b \\label{a}\\\\\nc &= d \\label{b}\n\\end{align}\n% done', 'x \\label{x}'], 'latex')
     expect([...plan.labels]).toEqual([['a', '1'], ['b', '2'], ['x', '3']])

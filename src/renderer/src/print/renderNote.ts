@@ -46,6 +46,11 @@ export interface RenderContext {
   plotValues?(source: string): ReadonlyMap<string, number>
   /** Words in the interface language, for what chemistry blocks work out; English when not given. */
   translate?: Translate
+  /**
+   * What references show, by label, when the text is part of a note, such as
+   * one table of it; otherwise the text's own display math is numbered.
+   */
+  equationLabels?: ReadonlyMap<string, string>
 }
 
 const escape = (text: string): string =>
@@ -252,17 +257,18 @@ export function renderNote(text: string, context: RenderContext): string {
   const display: string[] = []
   let plan = planEquations(display)
   let shown = 0
+  const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
   const numbered = (content: string): string => {
     const at = shown++
-    return display[at] === content ? plan.display[at] : resolveReferences(content, plan.labels)
+    return display[at] === content && !context.equationLabels ? plan.display[at] : resolveReferences(content, labels())
   }
-  md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, plan.labels), false)
+  md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
   md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
   md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(numbered(tokens[index].content), true)}</div>\n`
   md.renderer.rules.eq_ref = (tokens, index) => {
     const { kind, name } = tokens[index].meta as { kind: string; name: string }
-    const shownText = referenceText(kind, name, plan.labels)
-    return `<span class="equation-ref${plan.labels.has(name) ? '' : ' equation-ref-missing'}">${escape(shownText)}</span>`
+    const shownText = referenceText(kind, name, labels())
+    return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${escape(shownText)}</span>`
   }
   md.renderer.rules.wiki_link = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }

@@ -65,10 +65,29 @@ function listAround(
     const match = ORDERED_ITEM.exec(lines[index] ?? '')
     return match && match[1].length === indent ? match : null
   }
-  const anyItem = (index: number): boolean => new RegExp(`^[ \\t]{${indent}}(?:[-*+]|\\d{1,9}[.)])(?=[ \\t]|$)`).test(lines[index] ?? '')
+  // An item's kind of marker: its bullet, or the `.` or `)` after its number.
+  // Another kind at the same depth starts another list.
+  const markerOf = (index: number): string | null => {
+    const match = new RegExp(`^[ \\t]{${indent}}([-*+]|\\d{1,9}([.)]))(?=[ \\t]|$)`).exec(lines[index] ?? '')
+    return match ? (match[2] ?? match[1]) : null
+  }
+  const near = (index: number): boolean => blank(lines[index]) || indentOf(lines[index] ?? '') > indent
+  const from = Math.min(at, lines.length - 1)
+  let marker: string | null = null
+  for (let index = from; index >= 0 && marker === null; index--) {
+    marker = markerOf(index)
+    if (marker === null && !near(index)) break
+  }
+  for (let index = from + 1; index < lines.length && marker === null; index++) {
+    marker = markerOf(index)
+    if (marker === null && !near(index)) break
+  }
   // A line of the list: one of its items, a blank line, or a line further in.
-  const inList = (index: number): boolean => anyItem(index) || blank(lines[index]) || indentOf(lines[index]) > indent
-  let start = Math.min(at, lines.length - 1)
+  const inList = (index: number): boolean => {
+    const own = markerOf(index)
+    return own !== null ? marker === null || own === marker : near(index)
+  }
+  let start = from
   while (start > 0 && inList(start - 1)) start--
   const items: RegExpExecArray[] = []
   const places: number[] = []

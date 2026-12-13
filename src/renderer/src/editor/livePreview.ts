@@ -4,12 +4,14 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { REFERENCE, referenceText } from '../../../shared/equations'
 import { cellBars } from '../../../shared/tableRows'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { centerPairs } from './centerBlocks'
+import { equationField } from './equationNumbers'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 import { t } from '../i18n'
@@ -193,14 +195,23 @@ class TableWidget extends WidgetType {
     readonly note: string,
     readonly frame: Frame,
     /** In a centered block: the table goes in the middle too. */
-    readonly centered = false
+    readonly centered = false,
+    /** What references show, by label, as the note numbers its equations. */
+    readonly labels?: ReadonlyMap<string, string>
   ) {
     super()
+  }
+
+  /** What the table's references show, so that it is drawn again when a number changes. */
+  get references(): string {
+    const labels = this.labels ?? new Map<string, string>()
+    return [...this.source.matchAll(REFERENCE)].map((match) => referenceText(match[1], match[2], labels)).join('\n')
   }
 
   eq(other: TableWidget): boolean {
     return (
       other.centered === this.centered &&
+      other.references === this.references &&
       other.source === this.source &&
       other.note === this.note &&
       other.lines[0]?.from === this.lines[0]?.from &&
@@ -221,7 +232,8 @@ class TableWidget extends WidgetType {
       files: workspaceFiles(),
       calloutLook,
       calloutTitle: defaultTitle,
-      translate: t
+      translate: t,
+      equationLabels: this.labels
     })
     void fillStructures(holder, fileVersion).then(() => view.requestMeasure())
     editOnPress(view, holder, (event) => {
@@ -341,6 +353,8 @@ function buildBlocks(state: EditorState): DecorationSet {
   const note = state.facet(notePath)()
   // The centered blocks, found when the first table needs them.
   let centers: ReturnType<typeof centerPairs> | undefined
+  // References in tables show the numbers of the whole note's equations.
+  const labels = state.field(equationField, false)?.plan.labels
   syntaxTree(state).iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
@@ -368,7 +382,7 @@ function buildBlocks(state: EditorState): DecorationSet {
         centers ??= centerPairs(state)
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
-          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered), block: true }).range(
+          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered, labels), block: true }).range(
             first.from,
             last.to
           )

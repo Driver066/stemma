@@ -195,6 +195,15 @@ export function planEquations(formulas: readonly string[], choice: EquationNumbe
       numbered.push(out + tex.slice(parts[parts.length - 1].to))
       continue
     }
+    if (environment !== null && environment.endsWith('*') && NUMBERED.has(environment.slice(0, -1))) {
+      // A starred environment numbers no row, but each of its rows can have a `\tag` of its own.
+      for (const row of rows) {
+        const facts = rowFacts(tex.slice(row.from, row.to))
+        label(facts.labels, facts.tag)
+      }
+      numbered.push(withoutLabels(tex))
+      continue
+    }
     const facts = rowFacts(tex)
     if (facts.tag !== null) {
       label(facts.labels, facts.tag)
