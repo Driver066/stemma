@@ -669,7 +669,9 @@ function withSign(source: string, work: (text: string) => MathResult): MathResul
   if (minus.kind === 'failure') return minus
   if (plus.kind !== 'value' || minus.kind !== 'value') return work(source)
   // Not opposites, as `\\pm 1 + 2`: two values, which are not written as one.
-  if (Math.abs(plus.value + minus.value) > 1e-12 * Math.max(1, Math.abs(plus.value))) return { kind: 'failure', reason: 'cannot-work-out' }
+  // Compared with both sizes, so that small values in SI units, as `\\pm 1\\,\\mathrm{eV} + 1\\,\\mathrm{eV}`, are held to it too.
+  const scale = Math.max(Math.abs(plus.value), Math.abs(minus.value))
+  if (scale > 0 && Math.abs(plus.value + minus.value) > 1e-9 * scale) return { kind: 'failure', reason: 'cannot-work-out' }
   // `\\pm` before what is positive; `\\mp` before 0 is `\\pm`.
   const [positive, flip] = plus.value >= 0 ? [plus, false] : [minus, true]
   const symbol = (sign[1] === 'pm') !== flip || positive.value === 0 ? '\\pm' : '\\mp'

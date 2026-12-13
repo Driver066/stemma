@@ -138,6 +138,7 @@ describe('math that starts with \\pm', () => {
     expect(workedOut('$\\pm \\sqrt{2}|$')).toBe(' = \\pm 1.414')
     // Not opposites: not written as one.
     expect(workedOut('$\\pm 1 + 2 =|$')).toBe('cannot-work-out')
+    expect(workedOut('$\\pm 1\\,\\mathrm{eV} + 1\\,\\mathrm{eV} \\approx|$')).toBe('cannot-work-out')
     // An uncertainty is not a sign.
     expect(workedOut("$a = 2.0 \\pm 0.1$\n\n$2 a =|$")).toMatch(/\\pm/)
   })
