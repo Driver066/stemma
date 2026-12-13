@@ -27,6 +27,7 @@ describe('normalizeSettings', () => {
       searchExclude: 'Attachments\n*.png',
       formatBar: false,
       headingPath: false,
+      pairQuotes: true,
       focusMode: true,
       focusUnit: 'section',
       typewriterScroll: true,

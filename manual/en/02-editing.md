@@ -94,6 +94,14 @@ Markdown cannot center by itself. As on GitHub, Stemma centers what is between `
 
 Select text in a note and paste a web address (starting with `https://`, `http://` or `mailto:`): the text becomes the link `[text](address)`. With nothing selected, over an address, or in code and math, it is pasted as it is.
 
+## Brackets and quotes
+
+Typing `(`, `[` or `{` in a note adds the closing bracket. Quotes are different:
+
+- In text, `'` and `"` come alone by default, since a `'` in prose is mostly an apostrophe, as in don't. To have the closing quote added, turn on Close quotes in text under Settings > Editor.
+- In math they always come alone: `'` is a prime, so `f''` types as it reads. LaTeX files never close quotes either.
+- Code blocks and inline code close quotes as code does.
+
 ## Tables
 
 Tables show as a grid in Live Preview, and you edit them right in their cells, as in Obsidian: click a cell and it becomes a small editor, while the other cells stay typeset.

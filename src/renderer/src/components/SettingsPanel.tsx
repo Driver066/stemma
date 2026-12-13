@@ -509,6 +509,13 @@ function EditorSettings() {
             onChange={(tableFormat) => void updateSettings({ tableFormat })}
           />
         </Setting>
+        <Setting label={t('settings.pairQuotes')} hint={t('settings.pairQuotes.hint')}>
+          <Switch
+            label={t('settings.pairQuotes')}
+            checked={settings.pairQuotes}
+            onChange={(pairQuotes) => void updateSettings({ pairQuotes })}
+          />
+        </Setting>
       </Group>
 
       <FormatBarSettings />

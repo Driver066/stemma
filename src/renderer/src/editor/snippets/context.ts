@@ -124,7 +124,8 @@ export function mathAt(state: EditorState, pos: number): MathRange | null {
   return place === 'code' ? null : place
 }
 
-function placeAt(state: EditorState, pos: number): MathRange | 'code' | null {
+/** Whether `pos` is in math, in code (a code block or inline code), or in text (null). */
+export function placeAt(state: EditorState, pos: number): MathRange | 'code' | null {
   const tree = treeAt(state, pos)
   for (const side of [-1, 1] as const) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {
