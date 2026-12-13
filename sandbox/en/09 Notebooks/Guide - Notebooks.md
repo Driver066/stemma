@@ -18,3 +18,4 @@
 > 12. Put the cursor where a cell should be split and press Ctrl+Shift+- (Ctrl on a Mac too); press Esc and then `Shift+M` to merge with the cell below; `Z` undoes a deletion and `R` makes a raw cell. All of them are in the **Jupyter > Cell** submenu too.
 > 13. Choose **Jupyter > Restart Kernel and Run All**: the counting cell goes back to 1. Restart Kernel and Clear Outputs clears every output. F5 runs the selected cell and Shift+F5 interrupts the kernel.
 > 14. Choose **Jupyter > Export as Python Script (.py)**: a `.py` of the same name appears beside it, its cells marked with `# %%`.
+> 15. Back in `sample.ipynb`, show View > Outline: it lists the notebook's headings, with its code cells under them. Click "An error" to go to that cell, and click a cell in the notebook to see its entry highlighted. The code icon in the outline's title hides the code cells.

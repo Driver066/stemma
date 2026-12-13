@@ -17,6 +17,8 @@ View > Outline lists the headings of the note in front in the left sidebar; clic
 > 3. Scroll to the end of the note, then click "1.1 Displacement and velocity" in the outline with Opt/Alt held: a new view opens on the right at that section, while the left one stays at the end. Type a few words on the right and they show on the left too.
 > 4. Click the pin at the right of the outline's title, then open this folder's guide: the outline still shows Long note. Close both of Long note's tabs and the pin lets go.
 
+Notebooks and PDFs have an outline too: a notebook's headings and code cells (folder 09), and a PDF's bookmarks (folder 12).
+
 ## The same file side by side
 
 Besides opening it from the outline, you can right-click a tab and choose Open Another View on the Right, or press Cmd/Ctrl+Opt/Alt+S. The two views scroll on their own and have their own cursors; both can be edited and the file is saved once. Close either one and the other goes on saving.
