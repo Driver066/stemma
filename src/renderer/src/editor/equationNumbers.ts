@@ -153,7 +153,7 @@ class ReferenceWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const span = document.createElement('span')
-    span.className = this.target === null ? 'cm-equation-ref cm-equation-ref-missing' : 'cm-equation-ref'
+    span.className = this.target === null && this.away === null ? 'cm-equation-ref cm-equation-ref-missing' : 'cm-equation-ref'
     // A tag of its own may be TeX, typeset as the formula's number is.
     if (isTexReference(this.text)) katex.render(`\\text{${this.text}}`, span, { throwOnError: false, strict: false, trust: false })
     else span.textContent = this.text
