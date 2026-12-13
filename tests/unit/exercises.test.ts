@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest'
+import { checkHolds, exerciseDone, filesRead, findExercises, nameMatches, parseCheck } from '../../src/shared/exercises'
+import type { ExerciseFacts } from '../../src/shared/exercises'
+import { shortcutOfAccelerator } from '../../src/shared/shortcuts'
+
+const facts = (more: Partial<ExerciseFacts> = {}): ExerciseFacts => ({
+  keys: [],
+  commands: [],
+  opened: [],
+  events: [],
+  file: () => null,
+  files: [],
+  setting: () => undefined,
+  ...more
+})
+
+describe('reading checks', () => {
+  it('reads each kind of check', () => {
+    expect(parseCheck('has **bold**')).toEqual({ kind: 'has', text: '**bold**' })
+    expect(parseCheck(' lacks  red ')).toEqual({ kind: 'lacks', text: 'red' })
+    expect(parseCheck('re /^## A/m')?.kind).toBe('re')
+    expect(parseCheck('key run in *.py')).toEqual({ kind: 'key', shortcut: 'run', file: '*.py' })
+    expect(parseCheck('key bold')).toEqual({ kind: 'key', shortcut: 'bold', file: null })
+    expect(parseCheck('did lang:insert:md.bold')).toEqual({ kind: 'did', command: 'lang:insert:md.bold', file: null })
+    expect(parseCheck('opened 动量.md')).toEqual({ kind: 'opened', file: '动量.md' })
+    expect(parseCheck('event mode:source')).toEqual({ kind: 'event', name: 'mode:source' })
+    expect(parseCheck('file ../A new note.md')).toEqual({ kind: 'file', path: '../A new note.md', has: null, pattern: null })
+    expect(parseCheck('file ../new.md has hello world')).toEqual({ kind: 'file', path: '../new.md', has: 'hello world', pattern: null })
+    expect(parseCheck('setting noteLineNumbers = true')).toEqual({ kind: 'setting', key: 'noteLineNumbers', value: true })
+  })
+
+  it('leaves comments that are not checks alone, and throws on checks that cannot be read', () => {
+    expect(parseCheck('just a note')).toBeNull()
+    expect(() => parseCheck('has')).toThrow()
+    expect(() => parseCheck('re /(/')).toThrow()
+    expect(() => parseCheck('setting x = {')).toThrow()
+  })
+
+  it('keeps no place between tests of a pattern', () => {
+    const check = parseCheck('re /a/g')
+    expect(check?.kind === 're' && check.pattern.flags).toBe('u')
+  })
+})
+
+describe('finding exercises', () => {
+  const note = [
+    'Intro',
+    '',
+    '## Part',
+    '',
+    '> [!exercise] Bold it %%has **x**%% %%key bold%%',
+    '> Make x bold.',
+    '> > [!tip]- Hint',
+    '> > Cmd+B',
+    '',
+    'x and y',
+    '',
+    '> [!exercise] Plain callout without checks',
+    '> stays a callout',
+    '',
+    '> [!EXERCISE]+ Second %%re /^### /m%% %% a remark %%',
+    'Not a quote any more',
+    '### Made here',
+    '',
+    '## Next part',
+    'outside',
+    '```',
+    '> [!exercise] In code %%has a%%',
+    '```'
+  ].join('\n')
+
+  it('finds exercises with checks, and their titles without the checks', () => {
+    const found = findExercises(note)
+    expect(found.map((exercise) => exercise.title)).toEqual(['Bold it', 'Second'])
+    expect(found[0].checks).toHaveLength(2)
+    expect(found[0].comments).toHaveLength(2)
+    // A comment that is not a check is neither hidden nor checked.
+    expect(found[1].comments).toHaveLength(1)
+  })
+
+  it('checks the text after the callout up to the next exercise or heading of level one or two', () => {
+    const [first, second] = findExercises(note)
+    expect(note.slice(first.answerFrom, first.answerTo)).toContain('x and y')
+    expect(note.slice(first.answerFrom, first.answerTo)).toContain('Plain callout')
+    expect(note.slice(first.answerFrom, first.answerTo)).not.toContain('Second')
+    const answer = note.slice(second.answerFrom, second.answerTo)
+    expect(answer).toContain('### Made here')
+    expect(answer).not.toContain('outside')
+  })
+
+  it('is done once every check holds', () => {
+    const [first, second] = findExercises(note)
+    expect(exerciseDone(first, note, 'a.md', facts())).toBe(false)
+    const bolded = note.replace('x and y', '**x** and y')
+    expect(exerciseDone(first, bolded, 'a.md', facts())).toBe(false)
+    expect(exerciseDone(first, bolded, 'a.md', facts({ keys: [{ id: 'bold', file: 'a.md' }] }))).toBe(true)
+    expect(exerciseDone(second, note, 'a.md', facts())).toBe(true)
+  })
+
+  it('never counts an exercise with a check that cannot be read as done', () => {
+    const [exercise] = findExercises('> [!exercise] Broken %%re /(/%%\n\nanything')
+    expect(exercise.broken).toEqual(['re /(/'])
+    expect(exerciseDone(exercise, 'anything', 'a.md', facts())).toBe(false)
+  })
+})
+
+describe('checks', () => {
+  it('ignores how much white space there is', () => {
+    expect(checkHolds({ kind: 'has', text: 'a  b' }, 'a\n b', '', 'n.md', facts())).toBe(true)
+  })
+
+  it('counts keys and commands with the file in front, if one is named', () => {
+    const done = facts({ keys: [{ id: 'run', file: 'greet.py' }], commands: [{ id: 'format-code', file: 'messy.cpp' }] })
+    expect(checkHolds({ kind: 'key', shortcut: 'run', file: '*.py' }, '', '', 'n.md', done)).toBe(true)
+    expect(checkHolds({ kind: 'key', shortcut: 'run', file: '*.cpp' }, '', '', 'n.md', done)).toBe(false)
+    expect(checkHolds({ kind: 'did', command: 'format-code', file: null }, '', '', 'n.md', done)).toBe(true)
+  })
+
+  it('finds files from the note, and waits for one not read yet', () => {
+    const files = ['notes/a.md', 'notes/out/x.pdf', 'other/b.md']
+    const read = facts({ files, file: (path) => (path === 'other/b.md' ? 'hello  world' : undefined) })
+    expect(checkHolds({ kind: 'file', path: 'out/*.pdf', has: null, pattern: null }, '', '', 'notes/a.md', read)).toBe(true)
+    expect(checkHolds({ kind: 'file', path: '../other/b.md', has: 'hello world', pattern: null }, '', '', 'notes/a.md', read)).toBe(true)
+    expect(checkHolds({ kind: 'file', path: 'a.md', has: 'x', pattern: null }, '', '', 'notes/a.md', read)).toBeNull()
+    expect(checkHolds({ kind: 'file', path: 'c.md', has: null, pattern: null }, '', '', 'notes/a.md', read)).toBe(false)
+    const [exercise] = findExercises('> [!exercise] F %%file ../other/*.md has hello%%')
+    expect(filesRead([exercise], 'notes/a.md', files)).toEqual(['other/b.md'])
+  })
+
+  it('compares settings as JSON', () => {
+    const read = facts({ setting: (key) => (key === 'theme' ? 'dark' : undefined) })
+    expect(checkHolds({ kind: 'setting', key: 'theme', value: 'dark' }, '', '', 'n.md', read)).toBe(true)
+    expect(checkHolds({ kind: 'setting', key: 'theme', value: 'light' }, '', '', 'n.md', read)).toBe(false)
+  })
+
+  it('matches names with stars', () => {
+    expect(nameMatches('*.py', 'greet.py')).toBe(true)
+    expect(nameMatches('*.py', 'a/greet.py')).toBe(false)
+    expect(nameMatches('Guide (1).md', 'Guide (1).md')).toBe(true)
+  })
+})
+
+describe('shortcuts chosen in the menu by their keys', () => {
+  it('are found by their accelerators', () => {
+    expect(shortcutOfAccelerator('CmdOrCtrl+Shift+P', 'darwin')).toBe('command-palette')
+    expect(shortcutOfAccelerator('Alt+CmdOrCtrl+3', 'linux')).toBe('heading')
+    expect(shortcutOfAccelerator('Ctrl+CmdOrCtrl+2', 'darwin')).toBe('sidebar-panel')
+    expect(shortcutOfAccelerator('Ctrl+Shift+2', 'win32')).toBe('sidebar-panel')
+    expect(shortcutOfAccelerator('F5', 'linux')).toBe('run')
+    expect(shortcutOfAccelerator('CmdOrCtrl+Q', 'linux')).toBeNull()
+  })
+})

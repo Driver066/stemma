@@ -1831,6 +1831,151 @@ body.resizing-sidebar * {
 
 .welcome {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* With the guide the page can be taller than the window: it then starts at the top. */
+  justify-content: safe center;
+}
+
+/* ---- Welcome page guide ---------------------------------------------------- */
+
+.welcome-guide {
+  width: min(640px, 100%);
+  margin-top: 26px;
+  padding: 16px 20px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.welcome-guide-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.welcome-guide-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.welcome-guide-hide {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.welcome-guide-hide:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.welcome-guide-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+
+.welcome-guide-step {
+  position: relative;
+  padding: 10px 0 12px 34px;
+  border-top: 1px solid var(--border);
+  counter-increment: guide-step;
+}
+
+.welcome-guide-step::before {
+  content: counter(guide-step);
+  position: absolute;
+  left: 0;
+  top: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.welcome-guide-step h3 {
+  margin: 0 0 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.welcome .welcome-guide-step p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.welcome-guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+
+.welcome-guide-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.welcome-guide-progress {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.welcome-guide .env-check {
+  margin: 0;
+}
+
+.env-check-more > summary {
+  padding: 6px 2px 2px;
+  color: var(--accent);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.welcome-guide-show {
+  margin-top: 16px;
+}
+
+/* The settings in place of the welcome page, while no folder is open. */
+.settings-standalone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-standalone-bar {
+  flex: none;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.settings-standalone .settings {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }
 
 .welcome h1 {
@@ -8136,4 +8281,9 @@ mark.links-match {
 
 .env-check-link:hover {
   text-decoration: underline;
+}
+
+/* The exercises of the note in front, in the status bar. */
+.status-exercises[data-done='true'] {
+  color: var(--icon-green);
 }

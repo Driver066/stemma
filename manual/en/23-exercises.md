@@ -1,0 +1,57 @@
+# Exercises and the welcome guide
+
+Stemma teaches itself in two places: the welcome page, which helps you set it up the first time, and the sandbox's Exercises, which check what you do and turn green when it is right.
+
+## The welcome guide
+
+While no folder is open, the welcome page shows a getting-started guide of four steps above the recent folders:
+
+1. **Choose how Stemma looks**: the interface language and the theme, chosen right there, and All Settings… for the rest. Settings open even with no folder open, with ← Back to return.
+2. **See what this computer has**: the same check as Help > Check Environment… (see [Checking what is installed](01-getting-started.md#checking-what-is-installed)). It tells you whether everything is installed; open Show each program for each item and how to install it. Choose Python and Compilers… opens Settings > Run, and Choose LaTeX… opens Settings > LaTeX.
+3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. Once you have done some exercises, it says how many.
+4. **Open your own folder**: a folder of notes, or an Obsidian vault, as it is.
+
+Hide closes the guide until you click Show the getting-started guide, which takes its place.
+
+## Exercises in the sandbox
+
+Every folder of the sandbox has a Guide, to read, and Exercises, to do. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number done after each one. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
+
+- Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
+- The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
+- Exercises at the right of the status bar shows how many of the note in front are done. Click it to go to the next one not done.
+- Stemma remembers the exercises you have done. The sandbox starts afresh each time it opens, and what you did before says Done before; do it again to see it turn green. Help > Reset Exercise Progress… forgets them all.
+- Many exercises have a Hint folded below them: click it to open it.
+
+## Writing your own
+
+An exercise is a callout of the kind `exercise` with one or more checks on its title line, each in an Obsidian comment `%%…%%`. They work in any note, not only in the sandbox:
+
+```markdown
+> [!exercise] Make a word bold %%has **important**%%
+> Make "important" in the sentence below bold.
+
+This sentence is important.
+```
+
+- The answer is the text after the callout up to the next exercise or the next heading of level one or two. Leave an empty line between the callout and the answer, or the answer becomes part of the callout.
+- The checks are hidden while the note shows its formatting; put the cursor on the title line to see and change them. Like any comment, they are left out of reading view and of exports.
+- Regular expressions are written between slashes, `/…/`, and may end with `i` to ignore case.
+
+| Check | Holds when |
+| --- | --- |
+| `has text` | The answer contains the text (runs of spaces count as one) |
+| `lacks text` | The answer does not contain the text |
+| `re /pattern/` | The answer matches the regular expression |
+| `not-re /pattern/` | The answer does not match it |
+| `note-has text`, `note-re /pattern/` | The same for the whole note |
+| `key name`, `key name in file` | The shortcut of that name in Stemma's table of shortcuts was pressed, with that file in front if one is named |
+| `did command`, `did command in file` | A command of the menus was carried out, by its key, the menus or the command palette |
+| `opened file` | A file of that name was opened |
+| `event name` | Something else happened: an editing mode chosen (`mode:live`, `mode:source`…), a link preview shown (`link-preview`), a panel of a sidebar shown (`panel:outline`…) |
+| `file path`, `file path has text`, `file path re /pattern/` | A file exists at that path from the note's folder (`*` stands for any characters but `/`), and has that text in it if one is given |
+| `no-file path` | No file has that path, as when a file has been renamed |
+| `setting key = value` | A setting has that value, written as JSON (`"dark"`, `true`, `16`) |
+| `setting-has key text` | A setting written as text or as a list contains the text |
+
+Keys, commands, opened files and events count from when the folder was opened. An exercise whose check cannot be read says so beside its title.

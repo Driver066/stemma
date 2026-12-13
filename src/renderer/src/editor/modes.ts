@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { EditingMode } from '../../../shared/settings'
 import { getSettings, subscribeSettings } from '../settings'
+import { recordEvent } from '../exercises/facts'
 
 /**
  * The editing mode of each tab. A tab uses the default from the settings
@@ -21,6 +22,8 @@ export function modeOf(tabId: string): EditingMode {
 export function setMode(tabId: string, mode: EditingMode): void {
   switched.set(tabId, mode)
   emit()
+  // An exercise may ask for a mode.
+  recordEvent(`mode:${mode}`)
 }
 
 /** Gives the tab `to` the mode that tab `from` was switched to, as when a tab is replaced by another. */

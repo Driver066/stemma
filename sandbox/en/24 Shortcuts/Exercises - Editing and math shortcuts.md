@@ -1,0 +1,76 @@
+Press the right keys and the exercise turns green; some also check what the keys did. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt, and where the keys differ they are written out.
+
+## Editing
+
+> [!exercise] Find %%key find%%
+> In this note, press Cmd+F, find "shortcut", press Enter for the next one, and Esc to close.
+
+> [!exercise] Undo and redo %%key undo%% %%key redo%%
+> Type a few letters at the end of the line below, press Cmd+Z to undo, then Cmd+Shift+Z to redo.
+
+Type here:
+
+> [!exercise] Bold %%key bold%% %%has **bold**%%
+> Select "bold" below and press Cmd+B.
+
+This word should be bold.
+
+> [!exercise] Italic %%key italic%% %%re /(?<!\*)\*italic\*(?!\*)/%%
+> Select "italic" below and press Cmd+I.
+
+This word should be italic.
+
+> [!exercise] Heading %%key heading%% %%re /^## This line is a level 2 heading$/m%%
+> Put the cursor on the line below and press Cmd+Opt+2.
+
+This line is a level 2 heading
+
+> [!exercise] Center %%key center%% %%re /^<div align="center">$/m%%
+> Put the cursor on the line below and press Cmd+Shift+C; pressing it again takes it back (do that after this exercise is done if you like).
+
+Center this line.
+
+> [!exercise] Comment %%key toggle-comment%% %%key toggle-comment in keys_demo.py%%
+> First put the cursor on the line below and press Cmd+/; then open [[keys_demo.py]] and press Cmd+/ on any line to comment it, and again to take it back.
+
+This line becomes a comment.
+
+> [!exercise] Fold code %%key fold in keys_demo.py%%
+> In [[keys_demo.py]], put the cursor in the function `area` and press Cmd+Opt+[ (Ctrl+Shift+[ on Windows and Linux) to fold it. Click the arrow beside the line number to open it.
+
+> [!exercise] Format code %%key format-code%%
+> In [[keys_demo.py]], press Opt+Shift+F: the spacing of the line with `perimeter` is tidied (this needs ruff or black, see Help > Check Environment…; the keys count all the same).
+
+## Math
+
+> [!exercise] Work out the result %%key evaluate-math%% %%re /\$6 \\cdot 7 =\s*42\s*\$/%%
+> Put the cursor after the equals sign of the math below and press Cmd+Shift+E.
+
+$6 \cdot 7 = $
+
+> [!exercise] Simplify %%key symbolic-simplify%%
+> Put the cursor in the math below and press Cmd+Opt+E to simplify it (this needs SymPy; the keys count all the same).
+
+$(x+1)^2 - (x-1)^2$
+
+> [!exercise] Plot %%key plot-math%% %%re /```plot/%%
+> Put the cursor in the math below and press Cmd+Opt+P: a plot block of this function goes in below it.
+
+$y = \sin x$
+
+> [!exercise] Next and previous place of a snippet %%key next-stop%% %%key previous-stop%%
+> In the math below, type `//`, press Tab to go to the denominator, then Shift+Tab to go back to the numerator.
+
+$ $
+
+> [!exercise] Cells, rows and leaving a matrix %%key next-cell%% %%key next-row%% %%key leave-environment%% %%re /\\begin\{bmatrix\}\s*a\s*&\s*b\s*\\\\\s*c\s*&\s*d\s*\\end\{bmatrix\}/%%
+> In the display math below, type `bmat`, write a, Tab, write b, Enter, write c, Tab, write d, and press Shift+Enter to leave the matrix.
+
+$$
+
+$$
+
+> [!exercise] Wrap a selection %%key wrap%% %%re /\\cancel\{\s*x\s*\}/%%
+> Select an `x` in the math below and type a capital `C` (`U`, `O`, `B` and `S` give an underbrace, an overbrace, text under it and a square root).
+
+$\frac{x}{x}$
