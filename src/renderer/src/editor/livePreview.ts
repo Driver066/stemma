@@ -259,7 +259,8 @@ class TableDom {
     this.widget = widget
     const after = widget.cells
     const sameShape = before.length === after.length && before.every((cells, row) => cells.length === after[row].length)
-    if (!sameShape) {
+    // A table its parser cannot read has no cells to compare: drawn anew.
+    if (!sameShape || after.length === 0) {
       this.host?.detach()
       this.render()
       return

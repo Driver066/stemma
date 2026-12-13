@@ -390,6 +390,18 @@ function cellMade(main: EditorView, table: CellTable, row: number, column: numbe
   return cellOfTable(main.state.doc, { from: table.from, to: table.to + insert.length }, row, column)
 }
 
+/**
+ * Whether every line of the table has its outer bars, the delimiter row's
+ * too: else its rows are not all read as cells here, and it is edited as
+ * its source.
+ */
+function allPiped(doc: Text, table: CellTable): boolean {
+  for (let number = doc.lineAt(table.from).number; number <= doc.lineAt(table.to).number; number++) {
+    if (!rowAt(doc.line(number))) return false
+  }
+  return true
+}
+
 /** Moves the note's cursor into a cell of the table, which opens the cell editor there. */
 function goToCell(main: EditorView, place: CellPlace, select: 'end' | 'start' | 'all', extra: TransactionSpec = {}): void {
   const anchor = select === 'end' ? place.to : place.from
@@ -473,10 +485,10 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
   const table = main.state.field(cellTable, false)
   if (!table) return false
   const { doc } = main.state
-  const line = doc.line(doc.lineAt(table.from).number + (place.row === 0 ? 0 : place.row + 1))
   // The cells the table shows: a row's cells past the header's are not.
+  // A short row shows empty cells up to the header's count, which are made when gone to.
   const shown = (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
-  const columns = Math.min((rowAt(line)?.bars.length ?? 2) - 1, shown)
+  const columns = shown
   let row = place.row
   let column = place.column + (forward ? 1 : -1)
   if (column >= columns) {
@@ -487,7 +499,7 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
     column = shown - 1
   }
   if (row < 0 || row >= rowCount(doc, table)) return leaveTable(main, forward)
-  const next = cellOfTable(doc, table, row, column)
+  const next = cellMade(main, table, row, column)
   if (!next) return leaveTable(main, forward)
   goToCell(main, next, forward ? 'start' : 'end')
   return true
@@ -626,7 +638,7 @@ const focusCell = EditorView.domEventHandlers({
 export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
   // Its last line, by number, which the cells added to a short row do not change.
   const lastLine = view.state.doc.lineAt(table.to).number
-  const place = cellMade(view, table, row, column)
+  const place = allPiped(view.state.doc, table) ? cellMade(view, table, row, column) : null
   if (!place) {
     // A row it cannot edit cell by cell, as one without its outer bars: its source to edit.
     const { doc } = view.state
@@ -645,7 +657,7 @@ export function pressCell(view: EditorView, table: CellTable, row: number, colum
 export function enterCellsAt(view: EditorView, pos: number, fromAbove: boolean): boolean {
   if (view.state.field(cellTable, false) === undefined) return false
   const table = tableAt(view.state, pos)
-  if (!table) return false
+  if (!table || !allPiped(view.state.doc, table)) return false
   const row = fromAbove ? 0 : rowCount(view.state.doc, table) - 1
   const place = cellOfTable(view.state.doc, table, row, 0)
   if (!place) return false
