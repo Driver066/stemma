@@ -6,8 +6,8 @@ import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, S
 import type { ChangeSpec, Extension, Text, TransactionSpec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
-import { notePath, noteCell } from './notePath'
-import { equationField, renumber } from './equationNumbers'
+import { notePath, noteCell, noteChanged } from './notePath'
+import { equationField } from './equationNumbers'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
 import { startedStops } from './snippets/tabstops'
@@ -338,7 +338,9 @@ export class CellHost {
           changes,
           selection: transaction.selection,
           effects: transaction.effects,
-          userEvent: transaction.annotation(Transaction.userEvent)
+          userEvent: transaction.annotation(Transaction.userEvent),
+          // A multiline snippet's expansion stays an undo step of its own.
+          ...(transaction.annotation(isolateHistory) ? { annotations: isolateHistory.of(transaction.annotation(isolateHistory)!) } : {})
         }
       }),
       // Whatever the edit, the cell stays one cell (last: after the filter above).
@@ -681,9 +683,9 @@ function syncCells(update: ViewUpdate): void {
   // The stops of a formula put in from the library, for Tab in the cell.
   const stops = ownChange ? [] : startedStops(update.transactions, start, text.length)
   const effects: StateEffect<unknown>[] = [...stops]
-  // The note's equation numbers changed from outside the cell, as when it was reloaded: the cell's follow.
-  if (!ownChange && update.startState.field(equationField, false) !== update.state.field(equationField, false)) {
-    effects.push(renumber.of(null))
+  // The note changed from outside the cell, as when it was reloaded: the cell's equation numbers and footnotes follow.
+  if (!ownChange && (update.docChanged || update.startState.field(equationField, false) !== update.state.field(equationField, false))) {
+    effects.push(noteChanged.of(null))
   }
   if (effects.length > 0) spec.effects = effects
   const clamp = (pos: number): number => Math.max(0, Math.min(pos - start, text.length))

@@ -11,7 +11,7 @@ import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
 import { selectionTouches } from './reading'
 import { rememberJump } from '../navigation/navigate'
-import { noteCell, wholeNote } from './notePath'
+import { noteCell, noteChanged, wholeNote } from './notePath'
 
 /**
  * How the rest of Obsidian's syntax looks in a note (see obsidianSyntax.ts):
@@ -36,7 +36,8 @@ export interface MarkupOptions {
 /** The footnotes of the note being edited, kept up to date. */
 export const footnoteField = StateField.define<Footnotes>({
   create: (state) => footnotesOf(state),
-  update: (value, tr) => (tr.docChanged ? footnotesOf(tr.state, tr.startState) : value)
+  update: (value, tr) =>
+    tr.docChanged || tr.effects.some((effect) => effect.is(noteChanged)) ? footnotesOf(tr.state, tr.docChanged ? tr.startState : undefined) : value
 })
 
 /**

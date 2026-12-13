@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { StateEffect, StateField } from '@codemirror/state'
+import { StateField } from '@codemirror/state'
 import type { EditorState, Range } from '@codemirror/state'
 import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
@@ -12,7 +12,7 @@ import { cellBars } from '../../../shared/tableRows'
 import { t } from '../i18n'
 import katex from '../katex'
 import { macrosChanged } from './noteMath'
-import { noteCell } from './notePath'
+import { noteCell, noteChanged } from './notePath'
 import { selectionTouches } from './reading'
 
 /**
@@ -110,15 +110,12 @@ function numbersOf(state: EditorState): Numbers {
   return { plan, index, places, formulas: own, away }
 }
 
-/** The note around a table cell's editor numbered its formulas anew: the editor's numbers follow. */
-export const renumber = StateEffect.define<null>()
-
 export const equationField = StateField.define<Numbers>({
   create: numbersOf,
   update(value, transaction) {
     return transaction.docChanged ||
       syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
-      transaction.effects.some((effect) => effect.is(macrosChanged) || effect.is(renumber))
+      transaction.effects.some((effect) => effect.is(macrosChanged) || effect.is(noteChanged))
       ? numbersOf(transaction.state)
       : value
   }

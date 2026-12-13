@@ -1,4 +1,4 @@
-import { Facet } from '@codemirror/state'
+import { Facet, StateEffect } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
@@ -21,6 +21,13 @@ export interface NoteCell {
   main: EditorView
   start: () => number
 }
+/**
+ * The note around a table cell's editor changed other than by the cell's
+ * own edit, as on a reload: what the editor keeps of the whole note, as its
+ * equation numbers and footnotes, is worked out again.
+ */
+export const noteChanged = StateEffect.define<null>()
+
 export const noteCell = Facet.define<NoteCell, NoteCell | null>({
   combine: (values) => values[0] ?? null
 })
