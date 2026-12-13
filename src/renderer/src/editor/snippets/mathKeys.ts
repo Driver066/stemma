@@ -128,8 +128,11 @@ const ROW_ENVIRONMENTS = new Set([
   'split'
 ])
 
-/** Of those, the ones without cells: a row of `gather` is one formula. */
-const NO_CELLS = new Set(['gather', 'gather*', 'gathered'])
+/**
+ * Of those, the ones without cells: a row of `gather` is one formula, and
+ * `subarray` has one column.
+ */
+const NO_CELLS = new Set(['gather', 'gather*', 'gathered', 'subarray'])
 
 /** Whether `pos` is inside a matrix-like environment of the formula. */
 export function inMatrix(state: EditorState, pos: number, math: MathRange): boolean {

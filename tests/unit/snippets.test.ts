@@ -524,6 +524,8 @@ describe('Tab and Enter in math', () => {
     expect(show(tab(editor('$$\\begin{gather}f(a|) = b\\end{gather}$$')))).toBe(
       '$$\\begin{gather}f(a)| = b\\end{gather}$$'
     )
+    // Nor has subarray, which takes one column.
+    expect(show(tab(editor('$\\sum_{\\begin{subarray}{c}i|\\end{subarray}} x$')))).not.toContain('&')
     // Enter still starts a row there.
     expect(show(enter(editor('$$\\begin{gather}a = b|\\end{gather}$$')))).toBe(
       '$$\\begin{gather}a = b \\\\\n|\\end{gather}$$'
