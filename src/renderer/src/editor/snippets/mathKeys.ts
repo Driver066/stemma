@@ -255,6 +255,17 @@ function closingEnd(text: string, open: string): number {
   return -1
 }
 
+/**
+ * `text` with its comments, from an unescaped `%` to the end of the line,
+ * turned into spaces, so that a bracket in a comment is not one of the
+ * formula's. Positions stay where they were.
+ */
+function withoutComments(text: string): string {
+  return text.replace(/((?:^|[^\\])(?:\\\\)*)(%[^\n]*)/g, (_, lead: string, comment: string) =>
+    lead + ' '.repeat(comment.length)
+  )
+}
+
 /** An empty argument still to be filled in, as the second one of `\frac{x}{}`. */
 const EMPTY_ARGUMENT = /\{(\s*)\}/g
 
@@ -269,8 +280,9 @@ export function leaveCellBracket(
   pos: number,
   math: MathRange
 ): TransactionSpec | null {
-  const before = state.sliceDoc(math.from, pos)
-  const after = state.sliceDoc(pos, math.to)
+  const text = withoutComments(state.sliceDoc(math.from, math.to))
+  const before = text.slice(0, pos - math.from)
+  const after = text.slice(pos - math.from)
   const open = openBrackets(before).at(-1)
   if (open !== undefined) {
     const end = closingEnd(after, open)

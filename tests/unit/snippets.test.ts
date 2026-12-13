@@ -483,6 +483,19 @@ describe('Tab and Enter in math', () => {
     )
   })
 
+  it('does not count brackets in a comment', () => {
+    expect(show(tab(editor('$$\\begin{align}f(x| % )\n+ y) & b\\end{align}$$')))).toBe(
+      '$$\\begin{align}f(x % )\n+ y)| & b\\end{align}$$'
+    )
+    expect(show(tab(editor('$$\\begin{align}x| % \\frac{}{}\n\\end{align}$$')))).toBe(
+      '$$\\begin{align}x & | % \\frac{}{}\n\\end{align}$$'
+    )
+    // An escaped percent sign is not a comment.
+    expect(show(tab(editor('$$\\begin{align}f(5\\%|) & b\\end{align}$$')))).toBe(
+      '$$\\begin{align}f(5\\%)| & b\\end{align}$$'
+    )
+  })
+
   it('does not leave a bracket that closes in another cell or is left open', () => {
     // A bracket opened in an earlier cell does not count.
     expect(show(tab(editor('$$\\begin{cases}(a & b|\\end{cases}$$')))).toBe(
