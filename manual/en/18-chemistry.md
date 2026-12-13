@@ -166,7 +166,7 @@ A value written with `\pm`, as `$m = 2.50 \pm 0.02\,\mathrm{g}$`, carries its un
 
 ### Result units
 
-A result is given in the units the note wrote its values in, where they fit: grams and litres stay grams and litres, rather than kilograms and cubic metres. Named units such as J and N keep their names.
+A result is given in the units the note wrote its values in, where they fit: grams and liters stay grams and liters, rather than kilograms and cubic meters. Named units such as J and N keep their names.
 
 ## Formula packs
 
@@ -237,7 +237,7 @@ stain: UV, then KMnO4
 ```
 ````
 
-`front` is how far the solvent ran from the line the lanes were spotted on, and each lane how far its spots ran, in the same unit. Without a front, the numbers are taken as Rf. Spots with the same Rf in different lanes are drawn in the same colour, as a co-spot shows them. Add `faint` to a spot for a pale one, or `streak` for one that tails. The Chemistry button of the format bar has TLC Plate.
+`front` is how far the solvent ran from the line the lanes were spotted on, and each lane how far its spots ran, in the same unit. Without a front, the numbers are taken as Rf. Spots with the same Rf in different lanes are drawn in the same color, as a co-spot shows them. Add `faint` to a spot for a pale one, or `streak` for one that tails. The Chemistry button of the format bar has TLC Plate.
 
 ## Units
 

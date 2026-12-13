@@ -1,7 +1,8 @@
 /**
  * The problems panel's view of what the checks find wrong in open files:
- * the step check, the unit check, the chemistry check, a language
- * server's diagnostics for code, and a LaTeX build's errors. Each check
+ * the step check, the unit check, the chemistry check, the spelling and
+ * grammar check, a language server's diagnostics for code, and a LaTeX
+ * build's errors. Each check
  * marks its findings in its editor; these are those marks, read out with
  * where they are, to list, count and sort.
  */
@@ -23,6 +24,8 @@ export interface Problem {
   message: string
   /** The check that found it, such as "Step check" or "Pyright"; null when unnamed. */
   source: string | null
+  /** In a notebook, the cell it is in, counted from 0; `line` and `column` are then in that cell. */
+  cell?: number
 }
 
 export interface ProblemCount {
@@ -51,14 +54,14 @@ export function countProblems(problems: readonly Problem[]): ProblemCount {
 
 /** In the order of the text; at one place, the worse first. */
 export function sortProblems(problems: readonly Problem[]): Problem[] {
-  return [...problems].sort((a, b) => a.from - b.from || RANK[a.severity] - RANK[b.severity] || a.to - b.to)
+  return [...problems].sort((a, b) => (a.cell ?? 0) - (b.cell ?? 0) || a.from - b.from || RANK[a.severity] - RANK[b.severity] || a.to - b.to)
 }
 
 /** The same mark found twice, as when two checks share a linter, is listed once. */
 export function withoutRepeats(problems: readonly Problem[]): Problem[] {
   const seen = new Set<string>()
   return problems.filter((problem) => {
-    const key = `${problem.from}\u0001${problem.to}\u0001${problem.severity}\u0001${problem.source ?? ''}\u0001${problem.message}`
+    const key = `${problem.cell ?? ''}\u0001${problem.from}\u0001${problem.to}\u0001${problem.severity}\u0001${problem.source ?? ''}\u0001${problem.message}`
     if (seen.has(key)) return false
     seen.add(key)
     return true

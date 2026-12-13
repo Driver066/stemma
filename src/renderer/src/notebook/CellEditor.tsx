@@ -13,6 +13,7 @@ import type { NotebookCode } from '../editor/embeddedCode'
 import { languageSupport } from '../editor/languages'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
+import { spellCheck } from '../editor/spellCheck'
 import { editorTheme } from '../editor/theme'
 import { getSettings, useSettings } from '../settings'
 
@@ -50,6 +51,7 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
     return [
       await languageSupport('python'),
       settings.codeCompletion ? [completion('python'), notebookCodeIntelligence(code)] : [],
+      spellCheck('python'),
       editorTheme(false)
     ]
   }
@@ -60,6 +62,7 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
         : insertionStops(),
       await languageSupport('markdown'),
       settings.codeCompletion ? completion('markdown') : [],
+      spellCheck('note'),
       EditorView.lineWrapping,
       editorTheme(true)
     ]

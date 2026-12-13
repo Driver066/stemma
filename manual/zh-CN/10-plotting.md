@@ -77,7 +77,7 @@ cases 可以分几行写，也可以套在 `\left\{ … \right.` 里。没有哪
 
 ## 线的样式
 
-- 行首写 `\color{red}`，或者整行写成 `{\color{red} …}`，就用这个颜色画：red、blue、green、orange、purple、teal、black、grey（也可以写中文：红、蓝、绿、橙、紫、青、黑、灰），或者 `\color{#ff8800}`。
+- 行首写 `\color{red}`，或者整行写成 `{\color{red} …}`，就用这个颜色画：red、blue、green、orange、purple、teal、black、gray（也可以写中文：红、蓝、绿、橙、紫、青、黑、灰），或者 `\color{#ff8800}`。
 - 逗号后面写 `\text{dashed}`（虚线）、`\text{dotted}`（点线）、`\text{thick}`（粗）或 `\text{thin}`（细），中文也行，如 `\text{虚线}`。可以写好几个：`y = x, \quad \text{dashed}, \text{thick}`。
 - 点后面写 `\text{coordinates}`（或 `\text{坐标}`），标签旁边会写出它的坐标，点动时跟着变。
 - 这些样式在 PDF 和 TikZ 里都保留。

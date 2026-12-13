@@ -15,7 +15,7 @@ The scratchpad is the drafts: tabs of the right sidebar for what you use once an
 
 ## Clearing
 
-- The bin right of the draft's name clears the tab in front. It is grey while the draft is empty and red while it holds something.
+- The bin right of the draft's name clears the tab in front. It is gray while the draft is empty and red while it holds something.
 - It takes two clicks within about a second: the first fills the button red and says "Click again to clear"; without a second click it goes back after a moment, so nothing is lost by accident.
 - Only the tab in front is cleared.
 

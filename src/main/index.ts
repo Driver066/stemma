@@ -1983,7 +1983,8 @@ function dockMenu(): Menu {
 
 // The page loads the workspace's files, such as pictures in notes, from
 // stemma-file://workspace/<path>, and the data the PDF viewer needs, such
-// as character maps and fonts, from stemma-file://pdfjs/<path>. Streaming
+// as character maps and fonts, from stemma-file://pdfjs/<path>, and the
+// spelling checker's WebAssembly from stemma-file://harper/. Streaming
 // lets a large PDF load in parts.
 protocol.registerSchemesAsPrivileged([
   {
@@ -2004,6 +2005,15 @@ function excalidrawFonts(): string | null {
   }
 }
 
+/** The WebAssembly of Harper, the English spelling and grammar checker. */
+const HARPER_WASM = 'harper_wasm_bg.wasm'
+
+/** Harper's WebAssembly in node_modules, where it is installed: not in the packaged app, which has it beside the page. */
+function harperWasm(): string {
+  // Its package exports neither its package.json nor anything require() can find.
+  return path.join(app.getAppPath(), 'node_modules/harper.js/dist', HARPER_WASM)
+}
+
 /** Where a stemma-file:// address leads on disk, or null if it leads nowhere it may. */
 async function fileForUrl(url: URL): Promise<string | null> {
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
@@ -2021,6 +2031,13 @@ async function fileForUrl(url: URL): Promise<string | null> {
       if (folder === null) continue
       const file = path.resolve(folder, ...parts.slice(1))
       if (file.startsWith(folder + path.sep) && existsSync(file)) return file
+    }
+    return null
+  }
+  if (url.host === 'harper' && parts.length === 1 && parts[0] === HARPER_WASM) {
+    // The spelling checker's WebAssembly: copied beside the page when it is built, in node_modules while it is developed.
+    for (const file of [path.join(__dirname, '../renderer/harper', HARPER_WASM), harperWasm()]) {
+      if (existsSync(file)) return file
     }
     return null
   }

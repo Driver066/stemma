@@ -55,7 +55,7 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 
 - An inequality in x and y shades where it holds: `y > x^2`, `x^2 + y^2 \le 4`, `x \ge 1`. Its edge is a solid line where the edge belongs to the region (`\le`, `\ge`) and dashed where it does not (`<`, `>`).
 - A chain is the part between: `x^2 \le y \le 4`, `0 \le y \le \sin x`.
-- More conditions after commas narrow it: `x + y \le 4, \quad x + 3y \le 6, \quad x \ge 0, \quad y \ge 0` is the region where all four hold, as in linear programming. Only the edges that bound it are drawn, and its corners are among the grey dots described under Points on the lines below.
+- More conditions after commas narrow it: `x + y \le 4, \quad x + 3y \le 6, \quad x \ge 0, \quad y \ge 0` is the region where all four hold, as in linear programming. Only the edges that bound it are drawn, and its corners are among the gray dots described under Points on the lines below.
 
 ## Functions by cases
 
@@ -77,7 +77,7 @@ The cases may go over several lines of the block, and may be inside `\left\{ …
 
 ## How a line is drawn
 
-- `\color{red}` before a line, or `{\color{red} …}` around it, draws it in that color: red, blue, green, orange, purple, teal, black, grey, or `\color{#ff8800}`.
+- `\color{red}` before a line, or `{\color{red} …}` around it, draws it in that color: red, blue, green, orange, purple, teal, black, gray, or `\color{#ff8800}`.
 - After a comma: `\text{dashed}`, `\text{dotted}`, `\text{thick}` or `\text{thin}`. More than one go together: `y = x, \quad \text{dashed}, \text{thick}`.
 - `\text{coordinates}` after a point writes its coordinates beside its label, and they follow it as it moves.
 - These carry over to the PDF and to TikZ.
@@ -112,7 +112,7 @@ Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v
 ## Points on the lines
 
 - Move the mouse near a line and it snaps to it: a dot on the line, with its coordinates (and t or θ on a curve).
-- The line's points worth knowing show as grey dots: its zeros, highest and lowest points, where it crosses the axes, and where it meets the other lines. Near one, the pointer snaps to it and says what it is, as *Intersection*. Parametric curves get their highest and lowest points too, as the top of a thrown ball's path; equations in x and y, where they cross the axes and meet other lines.
+- The line's points worth knowing show as gray dots: its zeros, highest and lowest points, where it crosses the axes, and where it meets the other lines. Near one, the pointer snaps to it and says what it is, as *Intersection*. Parametric curves get their highest and lowest points too, as the top of a thrown ball's path; equations in x and y, where they cross the axes and meet other lines.
 - For graphs $y = f(x)$, SymPy works the point out exactly where it can, as $\left(\frac{\pi}{4}, \frac{\sqrt{2}}{2}\right)$ for $\sin x = \cos x$, with the decimals beside it. This needs Python with SymPy, as Symbolic Math does.
 - Click to keep a point shown; click its dot again to take it away. A kept point of interest follows its line as a slider moves. **+** on its label adds it to the block as a point, as `A = (\frac{\pi}{4}, \frac{\sqrt{2}}{2})`, which is then printed and exported with the plot.
 - Only the part of the plane in sight is searched: move or zoom to find points outside it.

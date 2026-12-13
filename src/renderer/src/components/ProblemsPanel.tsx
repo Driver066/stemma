@@ -65,7 +65,7 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
   const [scope, setScopeState] = useState<ProblemScope>(savedScope)
   const [notes, setNotesState] = useState(() => localStorage.getItem(NOTES_KEY) === 'true')
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
-  const { checkSteps, checkUnits, checkChemistry } = useSettings()
+  const { checkSteps, checkUnits, checkChemistry, spellCheck, grammarCheck } = useSettings()
   const all = useOpenProblems()
 
   // The PDF export asks for the file in front when it sends the user here.
@@ -92,11 +92,13 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
   const off = [
     !checkSteps && t('steps.source'),
     !checkUnits && t('units.source'),
-    !checkChemistry && t('chem.source')
+    !checkChemistry && t('chem.source'),
+    !spellCheck && t('spell.source.spelling'),
+    !grammarCheck && t('spell.source.grammar')
   ].filter((name): name is string => typeof name === 'string')
 
   const reveal = (problem: Problem): void =>
-    onOpenFile(problem.path, { line: problem.line, column: problem.column, length: problem.length })
+    onOpenFile(problem.path, { line: problem.line, column: problem.column, length: problem.length, cell: problem.cell })
 
   let empty: string | null = null
   if (listed.length === 0) {
@@ -203,7 +205,9 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
                           <span className="problem-meta">
                             {problem.source !== null && <span className="problem-source">{problem.source}</span>}
                             <span className="problem-place">
-                              {t(`problems.severity.${problem.severity}` as MessageKey)} · {problem.line}:{problem.column + 1}
+                              {t(`problems.severity.${problem.severity}` as MessageKey)} ·{' '}
+                              {problem.cell !== undefined && `${t('problems.cell', { cell: String(problem.cell + 1) })} · `}
+                              {problem.line}:{problem.column + 1}
                             </span>
                           </span>
                         </span>

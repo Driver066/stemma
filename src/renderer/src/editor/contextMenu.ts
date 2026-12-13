@@ -25,6 +25,7 @@ import { contextAt } from './snippets/context'
 import { inTableRow, tableEdit } from './tableCommands'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { followLinkAt, linkNodeAt } from './wikiLinks'
+import { addToDictionary, applySuggestion, spellFindingAt, suggestionLabel, turnRuleOff } from './spellCheck'
 
 /**
  * The menu of a right-click in the editor, in the manner of Obsidian's: what
@@ -425,9 +426,42 @@ function viewChoices(menu: Menu, target: EditorMenuTarget): void {
 // Showing it
 // ---------------------------------------------------------------------------
 
+/** Suggestions in the menu for a word marked by the spelling or grammar check. */
+const MENU_SUGGESTIONS = 6
+
+/**
+ * For a right-click on a word marked by the spelling or grammar check, its
+ * suggestions first, as in a word processor, then adding it to the
+ * dictionary or turning that kind of suggestion off.
+ */
+function spelling(menu: Menu, view: EditorView): void {
+  const { state } = view
+  if (!state.selection.main.empty) return
+  const marked = spellFindingAt(state, state.selection.main.head)
+  if (!marked) return
+  const { finding, from, to } = marked
+  const suggestions = finding.suggestions.slice(0, MENU_SUGGESTIONS)
+  for (const suggestion of suggestions) {
+    menu.item(suggestionLabel(suggestion), () => {
+      applySuggestion(view, finding, from, to, suggestion)
+      view.focus()
+    })
+  }
+  if (suggestions.length === 0) menu.item(t('spell.noSuggestions'), () => undefined, { enabled: false })
+  menu.separator()
+  if (finding.kind === 'spelling' && finding.rule === 'SpellCheck') {
+    const word = finding.text.trim()
+    menu.item(t('spell.addWordNamed', { word: shortName(word) }), () => addToDictionary(word))
+  } else if (finding.kind !== 'spelling') {
+    menu.item(t('spell.ignoreRuleMenu'), () => turnRuleOff(finding.rule))
+  }
+  menu.separator()
+}
+
 /** The menu for a right-click in the editor, with what its items do. */
 export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]; choose(id: string | null): void } {
   const menu = new Menu()
+  if (!target.beside && (target.kind === 'markdown' || target.kind === 'python' || target.kind === 'cpp')) spelling(menu, target.view)
   if (target.beside && isProse(target.kind)) viewChoices(menu, target)
   else if (target.kind === 'markdown') noteMenu(menu, target)
   else if (target.kind === 'python' || target.kind === 'cpp') codeMenu(menu, target)
