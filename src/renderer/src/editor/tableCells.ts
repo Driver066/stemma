@@ -647,9 +647,11 @@ function syncCells(update: ViewUpdate): void {
       // As after a menu that the table changed from, when nothing has the focus.
       document.activeElement === document.body
     host.wantsFocus = false
+    // Not for a press, whose mouse selection would then go on where the press no longer is.
+    const pressed = pendingPoints.has(view)
     host.open(element, place, focus)
     // Moved to by the keyboard, as down a long table: the cell comes into view.
-    if (focus) element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (focus && !pressed) revealCell(view, element)
   }
   host.place = place
   const editor = host.editor!
@@ -691,6 +693,34 @@ const focusCell = EditorView.domEventHandlers({
     return false
   }
 })
+
+/**
+ * Scrolls the note, and a wide table sideways, so the cell is in view. Only
+ * those two: `scrollIntoView` would also scroll the window's other boxes,
+ * which moves the note from under the mouse.
+ */
+function revealCell(view: EditorView, element: HTMLElement): void {
+  const margin = 8
+  view.requestMeasure({
+    read: () => {
+      const holder = element.closest<HTMLElement>('.cm-table-preview')
+      const cell = element.getBoundingClientRect()
+      const note = view.scrollDOM.getBoundingClientRect()
+      const wide = holder?.getBoundingClientRect()
+      let down = 0
+      if (cell.top < note.top) down = cell.top - note.top - margin
+      else if (cell.bottom > note.bottom) down = Math.min(cell.bottom - note.bottom + margin, cell.top - note.top - margin)
+      let right = 0
+      if (wide && cell.left < wide.left) right = cell.left - wide.left - margin
+      else if (wide && cell.right > wide.right) right = Math.min(cell.right - wide.right + margin, cell.left - wide.left - margin)
+      return { holder, down, right }
+    },
+    write: ({ holder, down, right }) => {
+      if (down) view.scrollDOM.scrollTop += down
+      if (right && holder) holder.scrollLeft += right
+    }
+  })
+}
 
 /** Starts editing the table's cells at a press on a cell, the cursor at the press. */
 export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
