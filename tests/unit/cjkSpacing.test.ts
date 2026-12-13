@@ -49,6 +49,7 @@ describe('addCjkSpaces', () => {
   })
 
   it('leaves indented code and reference link destinations alone', () => {
+    expect(addCjkSpaces('[文档](notes/(draft)中文abc.md)看abc')).toBe('[文档](notes/(draft)中文abc.md)看 abc')
     expect(addCjkSpaces('运行`print("中文abc $$")`再看abc')).toBe('运行`print("中文abc $$")`再看 abc')
     expect(addCjkSpaces('段落abc\n\n    name = "中文abc"\n\n正文abc')).toBe('段落 abc\n\n    name = "中文abc"\n\n正文 abc')
     expect(addCjkSpaces('段落\n\n\tx = "中文abc"')).toBe('段落\n\n\tx = "中文abc"')

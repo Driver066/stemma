@@ -201,6 +201,12 @@ test('formats the code block at the cursor in a note, keeping its quote marks', 
   await editor('notes/code.md').getByText('x=[1,2 ,3]').click()
   await menu('format-code')
   await expect.poll(() => readFile('notes/code.md'), { timeout: 15000 }).toBe('Text\n\n> ```python\n> x = [1, 2, 3]\n> ```\n\nAfter\n')
+  // A quote inside a list item keeps its quote marks too.
+  await fs.writeFile(path.join(workspace, 'notes', 'nested.md'), '- > ```python\n  > y=[1,2]\n  > ```\n')
+  await treeItem('nested.md').click()
+  await editor('notes/nested.md').getByText('y=[1,2]').click()
+  await menu('format-code')
+  await expect.poll(() => readFile('notes/nested.md'), { timeout: 15000 }).toBe('- > ```python\n  > y = [1, 2]\n  > ```\n')
 })
 
 test('formats a C++ file when Save is pressed, if the settings ask for it', async () => {

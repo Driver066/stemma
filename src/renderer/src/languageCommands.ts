@@ -349,9 +349,7 @@ async function formatBlock(path: string): Promise<void> {
   }
   editDocument(path, (state) => {
     const fence = state.doc.line(found.fenceLine)
-    const quotes = /^(?:[ \t]*>[ \t]?)*/.exec(found.prefix)?.[0] ?? ''
-    // Lines after the fence are indented as far as the text after a list marker.
-    const continued = quotes + ' '.repeat(found.prefix.length - quotes.length)
+    const continued = continuationPrefix(found.prefix)
     const lines = code.split('\n').map((line) => (line === '' ? continued.trimEnd() : continued + line))
     const lastCode = found.codeLine + found.code.replace(/\n$/, '').split('\n').length - 1
     const hasCode = found.code !== ''
@@ -363,6 +361,15 @@ async function formatBlock(path: string): Promise<void> {
     }
   })
   toasts.publish(t('langMenu.format.done', { tool: result.tool }))
+}
+
+/**
+ * The prefix of the lines after a fence that opens with `prefix`: quote marks
+ * stay wherever they are, and each list marker becomes spaces as wide, so
+ * `- > ` goes on as `  > ` and `> 1. ` as `>    `.
+ */
+export function continuationPrefix(prefix: string): string {
+  return prefix.replace(/((?:^|>)[ \t]*)([-*+]|\d{1,9}[.)])(?=[ \t]|$)/g, (_whole, lead: string, marker: string) => lead + ' '.repeat(marker.length))
 }
 
 /**

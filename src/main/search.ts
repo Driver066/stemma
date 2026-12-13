@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { TextMatch, TextSearchResult } from '../shared/api'
 import { isExcluded, isOfKind } from '../shared/fileSearch'
 import type { SearchKind } from '../shared/fileSearch'
-import { findInText, searchPattern } from '../shared/textSearch'
+import { findInText, MAX_QUERY_LENGTH, searchPattern } from '../shared/textSearch'
 import { bounded, RegexTooSlow } from './boundedRegex'
 import type { TextSearchOptions } from '../shared/textSearch'
 import { isHiddenPath } from './workspace'
@@ -26,7 +26,7 @@ export const SEARCH_LIMITS = {
   /** Matches returned from one file when replacing. */
   replaceMatchesPerFile: 500,
   /** Longest text that is searched for, in characters. */
-  query: 200
+  query: MAX_QUERY_LENGTH
 } as const
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })

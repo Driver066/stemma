@@ -13,6 +13,9 @@ export interface TextSearchOptions {
   regex?: boolean
 }
 
+/** The longest query searched for; a longer one is cut to this length, when searching and replacing alike. */
+export const MAX_QUERY_LENGTH = 200
+
 /** A stretch of a text that matches, and what replaces it. */
 export interface FoundText {
   /** Where it is in the text, counted from 0. */
@@ -32,6 +35,7 @@ export interface FoundText {
  * the regular expression is not valid. It matches within one line only.
  */
 export function searchPattern(query: string, options: TextSearchOptions = {}): RegExp | null {
+  query = query.slice(0, MAX_QUERY_LENGTH)
   if (query === '') return null
   let source = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
   if (options.wholeWord) source = `(?<![A-Za-z0-9_])(?:${source})(?![A-Za-z0-9_])`
@@ -46,7 +50,7 @@ export function searchPattern(query: string, options: TextSearchOptions = {}): R
 export function patternProblem(query: string, options: TextSearchOptions): string | null {
   if (!options.regex || query === '') return null
   try {
-    new RegExp(query)
+    new RegExp(query.slice(0, MAX_QUERY_LENGTH))
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)

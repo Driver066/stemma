@@ -92,6 +92,14 @@ describe('matchLines for replacing', () => {
     expect(more).toBe(true)
   })
 
+  it('cuts a long query to the same length when searching and when replacing', () => {
+    const text = 'x'.repeat(201)
+    const shown = matchLines('a.md', text, text, { every: true, replace: 'y' }).matches
+    expect(shown).toHaveLength(1)
+    expect(shown[0].length).toBe(200)
+    expect(find(text, text, {}, 'y')[0].text).toBe(shown[0].text)
+  })
+
   it('stops a regular expression that backtracks for ever', async () => {
     const text = 'a'.repeat(40) + '!'
     const started = Date.now()
