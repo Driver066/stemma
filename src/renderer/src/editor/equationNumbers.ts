@@ -8,9 +8,11 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { isTexReference, labelsIn, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
 import type { EquationPlan } from '../../../shared/equations'
+import { cellBars } from '../../../shared/tableRows'
 import { t } from '../i18n'
 import katex from '../katex'
 import { macrosChanged } from './noteMath'
+import { noteCell } from './notePath'
 import { selectionTouches } from './reading'
 
 /**
@@ -44,33 +46,68 @@ interface Numbers {
   index: Map<number, number>
   /** Where the formula that has each label starts. */
   places: Map<string, number>
+  /** The display formulas' TeX and where each starts, in order. */
+  formulas: { tex: string; from: number }[]
+  /** In a table cell's editor: where in the note the labels of formulas outside the cell are. */
+  away: Map<string, number>
 }
 
-function numbersOf(state: EditorState): Numbers {
+/** The display formulas of `state`'s own text, in order. */
+function displayFormulas(state: EditorState): { tex: string; from: number }[] {
   // All of the note, so that the numbers count every formula before; a long
   // note still being parsed is numbered again when its tree is complete.
   const tree = ensureSyntaxTree(state, state.doc.length, 40) ?? syntaxTree(state)
-  const formulas: string[] = []
-  const index = new Map<number, number>()
-  const froms: number[] = []
+  const formulas: { tex: string; from: number }[] = []
   tree.iterate({
     enter(ref) {
       if (ref.name !== 'InlineMath' && ref.name !== 'BlockMath') return
       const source = formulaSource(state, ref.node)
-      if (source?.display) {
-        index.set(ref.from, formulas.length)
-        froms.push(ref.from)
-        formulas.push(source.tex)
-      }
+      if (source?.display) formulas.push({ tex: source.tex, from: ref.from })
       return false
     }
   })
-  const plan = planEquations(formulas)
+  return formulas
+}
+
+/**
+ * The formulas of the note around a table cell's editor, before and after
+ * the cell, from the note's own numbers. The note has yet to get the cell's
+ * latest edit, but the bar after the cell is where its old text ends.
+ */
+function aroundCell(state: EditorState): { before: Numbers['formulas']; after: Numbers['formulas'] } | null {
+  const cell = state.facet(noteCell)
+  const numbers = cell?.main.state.field(equationField, false)
+  if (!cell || !numbers) return null
+  const start = cell.start()
+  const line = cell.main.state.doc.lineAt(start)
+  const bar = cellBars(line.text).find((at) => line.from + at >= start)
+  const end = bar === undefined ? line.to : line.from + bar
+  return {
+    before: numbers.formulas.filter((formula) => formula.from < start),
+    after: numbers.formulas.filter((formula) => formula.from >= end)
+  }
+}
+
+function numbersOf(state: EditorState): Numbers {
+  const own = displayFormulas(state)
+  // In a table cell's editor the numbers go on from the note's formulas before the cell.
+  const around = aroundCell(state)
+  const before = around?.before ?? []
+  const formulas = [...before, ...own, ...(around?.after ?? [])]
+  const plan = planEquations(formulas.map((formula) => formula.tex))
+  const index = new Map<number, number>()
+  own.forEach((formula, at) => index.set(formula.from, before.length + at))
   const places = new Map<string, number>()
-  formulas.forEach((tex, at) => {
-    for (const name of labelsIn(tex)) if (!places.has(name)) places.set(name, froms[at])
+  const away = new Map<string, number>()
+  formulas.forEach((formula, at) => {
+    const mine = at >= before.length && at < before.length + own.length
+    for (const name of labelsIn(formula.tex)) {
+      if (places.has(name) || away.has(name)) continue
+      if (mine) places.set(name, formula.from)
+      else away.set(name, formula.from)
+    }
   })
-  return { plan, index, places }
+  return { plan, index, places, formulas: own, away }
 }
 
 export const equationField = StateField.define<Numbers>({
@@ -99,13 +136,15 @@ export function numberedTex(state: EditorState, from: number, tex: string, displ
 class ReferenceWidget extends WidgetType {
   constructor(
     readonly text: string,
-    readonly target: number | null
+    readonly target: number | null,
+    /** Whether `target` is in the note around a table cell's editor, not in the editor. */
+    readonly away = false
   ) {
     super()
   }
 
   eq(other: ReferenceWidget): boolean {
-    return other.text === this.text && other.target === this.target
+    return other.text === this.text && other.target === this.target && other.away === this.away
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -117,7 +156,12 @@ class ReferenceWidget extends WidgetType {
     span.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
-      if (this.target === null) {
+      const cell = this.away ? view.state.facet(noteCell) : null
+      if (cell && this.target !== null) {
+        // A formula outside the table cell: in the note, which leaves the table.
+        cell.main.dispatch({ selection: { anchor: this.target }, effects: EditorView.scrollIntoView(this.target, { y: 'center' }) })
+        cell.main.focus()
+      } else if (this.target === null) {
         // Nowhere to go: the source shows, to be put right.
         view.dispatch({ selection: { anchor: view.posAtDOM(span) + 1 } })
       } else {
@@ -163,7 +207,9 @@ function buildReferences(view: EditorView): DecorationSet {
       }
       if (!prose || selectionTouches(state, start, end)) continue
       const name = match[2].trim()
-      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), numbers.places.get(name) ?? null)
+      const here = numbers.places.get(name)
+      const away = here === undefined ? numbers.away.get(name) : undefined
+      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), here ?? away ?? null, away !== undefined)
       decorations.push(Decoration.replace({ widget }).range(start, end))
     }
   }

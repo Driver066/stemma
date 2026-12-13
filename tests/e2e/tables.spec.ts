@@ -414,3 +414,21 @@ test('tabs through the empty cells of a short row, and takes changed settings in
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y mk |')
   await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
 })
+
+test('a snippet in a cell is an undo step of its own, and a search onto the delimiter row shows the source', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('xsr')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $x^{2}$ |')
+  // Undone: the trigger as typed, not the typing before it.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $xsr$ |')
+
+  await page.keyboard.press(`${mod}+f`)
+  await page.keyboard.type('---')
+  await page.keyboard.press('Enter')
+  await expect(active()).toHaveCount(0)
+  await expect(panel().locator('.cm-line', { hasText: '| --- | --- |' })).toBeVisible()
+})

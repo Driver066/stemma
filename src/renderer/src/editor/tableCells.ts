@@ -1,5 +1,5 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, redo, undo } from '@codemirror/commands'
+import { defaultKeymap, isolateHistory, redo, undo } from '@codemirror/commands'
 import { language, syntaxTree } from '@codemirror/language'
 import { searchKeymap } from '@codemirror/search'
 import { Annotation, EditorSelection, EditorState, MapMode, Prec, StateEffect, StateField, Transaction } from '@codemirror/state'
@@ -263,13 +263,15 @@ export class CellHost {
     // Not as a pointer's selection, which the note would put in the DOM, taking the focus from the cell.
     const own = transaction.annotation(Transaction.userEvent)
     const userEvent = own === 'select.pointer' ? 'select' : own
+    const isolated = transaction.annotation(isolateHistory)
     this.main.dispatch({
       changes,
       selection: EditorSelection.create(
         selection.ranges.map((range) => EditorSelection.range(range.anchor + offset, range.head + offset)),
         selection.mainIndex
       ),
-      annotations: fromCell.of(true),
+      // A snippet's expansion stays an undo step of its own, as in the note.
+      annotations: [fromCell.of(true), ...(isolated ? [isolateHistory.of(isolated)] : [])],
       ...(userEvent ? { userEvent } : {})
     })
   }
@@ -627,7 +629,12 @@ function syncCells(update: ViewUpdate): void {
   }
   if (!place || selection.head < place.from || selection.head > place.to) place = cellAt(doc, table, selection.head)
   if (!place) {
+    // The cursor on no cell, as on the delimiter row after a search: the table's source, to edit there.
     host.close()
+    queueMicrotask(() => {
+      const now = view.state.field(cellTable, false)
+      if (now && !cellAt(view.state.doc, now, view.state.selection.main.head)) view.dispatch({ effects: editCells.of(null) })
+    })
     return
   }
   const element = host.cellElement(place.row, place.column)
