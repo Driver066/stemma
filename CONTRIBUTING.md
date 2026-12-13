@@ -47,4 +47,4 @@ To run the end-to-end tests against a packaged app, set `STEMMA_APP` to its exec
 
 ## License of contributions
 
-Stemma is licensed under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). By sending a contribution, you agree that it is licensed under the same terms. Code adapted from another project needs a license compatible with GPL-3.0 (MIT, BSD, ISC, Apache-2.0, MPL-2.0 and the like), and a note in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) when its license asks for one.
+Stemma is licensed under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version (GPL-3.0-or-later). By sending a contribution, you agree that it is licensed under the same terms. Code adapted from another project needs a license compatible with GPL-3.0 (MIT, BSD, ISC, Apache-2.0, MPL-2.0 and the like), and a note in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) when its license asks for one.
