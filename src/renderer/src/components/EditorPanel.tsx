@@ -52,6 +52,7 @@ import { tableEditing } from '../editor/tableEditing'
 import { refreshCells, setCellExtensions } from '../editor/tableCells'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
+import { forgetKeptScroll, keepScroll } from '../editor/keepScroll'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { equationCheck } from '../editor/equationNumbers'
 import { stepCheck } from '../editor/stepCheck'
@@ -109,6 +110,7 @@ function baseExtensions(): Extension[] {
     findBar(),
     rightClickPlacesCursor,
     remeasureOnResize,
+    keepScroll,
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
     keymap.of([
@@ -579,6 +581,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0, place }) => {
             const { doc } = view.state
+            forgetKeptScroll(view)
             if (place) {
               const clamp = (pos: number): number => Math.min(Math.max(pos, 0), doc.length)
               const top = doc.lineAt(clamp(place.top)).from
