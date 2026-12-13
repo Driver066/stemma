@@ -34,6 +34,25 @@ function endsLatin(text: string, index: number, open: (i: number) => boolean): b
   return at >= 0 && open(at) && isLatin(text[at])
 }
 
+/**
+ * A line of a block with the containers of the block's opening line taken
+ * off: each quote mark, and as much indentation as each list marker is wide.
+ */
+function withoutContainers(prefix: string, line: string): string {
+  let text = line
+  for (const part of prefix.match(/[ \t]*>[ \t]?|[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))?[ \t]*/g) ?? []) {
+    if (part === '') continue
+    if (part.includes('>')) {
+      text = text.replace(/^[ \t]*>[ \t]?/, '')
+      continue
+    }
+    let removed = 0
+    while (removed < part.length && (text[removed] === ' ' || text[removed] === '\t')) removed++
+    text = text.slice(removed)
+  }
+  return text
+}
+
 /** The stretches of the text that are not prose, as [from, to) pairs in order. */
 export function protectedRanges(text: string): [number, number][] {
   const ranges: [number, number][] = []
@@ -54,6 +73,7 @@ export function protectedRanges(text: string): [number, number][] {
   // Fenced code and block math, line by line; the rest is searched for inline marks.
   const lines = text.slice(offset).split('\n')
   let fence: string | null = null
+  let fencePrefix = ''
   let fenceStart = 0
   let mathStart = -1
   let proseStart = offset
@@ -72,7 +92,9 @@ export function protectedRanges(text: string): [number, number][] {
     // A fence can follow quote marks and list markers in any order: `> - ```python`, `- > ```python`.
     const body = line.replace(/^(?:[ \t]*>[ \t]?|[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*[ \t]*/, '')
     if (fence !== null) {
-      if (body.startsWith(fence) && body.slice(fence.length).trim() === '') {
+      // Inside the block only the containers of its opening line come off: `- ```` in the code is code.
+      const inner = withoutContainers(fencePrefix, line).replace(/^ {0,3}/, '')
+      if (inner.startsWith(fence) && inner.slice(fence.length).trim() === '') {
         ranges.push([fenceStart, end])
         fence = null
         proseStart = end
@@ -90,6 +112,7 @@ export function protectedRanges(text: string): [number, number][] {
       if (opening) {
         inline(proseStart, position)
         fence = opening[1]
+        fencePrefix = line.slice(0, line.length - body.length)
         fenceStart = position
       } else {
         // `$$` that opens block math and does not close on the same line;

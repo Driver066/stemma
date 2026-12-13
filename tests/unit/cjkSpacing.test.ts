@@ -48,6 +48,8 @@ describe('addCjkSpaces', () => {
     expect(addCjkSpaces('1. ```\n   中文abc\n   ```\n正文abc')).toBe('1. ```\n   中文abc\n   ```\n正文 abc')
     expect(addCjkSpaces('- > ```python\n  > name = "中文abc"\n  > ```\n正文abc')).toBe('- > ```python\n  > name = "中文abc"\n  > ```\n正文 abc')
     expect(addCjkSpaces('- - ```\n    中文abc\n    ```\n正文abc')).toBe('- - ```\n    中文abc\n    ```\n正文 abc')
+    // A list marker before backticks inside a block is code, not the end of the block.
+    expect(addCjkSpaces('```\n- ```\nname = "中文abc"\n```\n正文abc')).toBe('```\n- ```\nname = "中文abc"\n```\n正文 abc')
   })
 
   it('leaves indented code and reference link destinations alone', () => {

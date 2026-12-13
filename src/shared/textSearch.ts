@@ -16,6 +16,9 @@ export interface TextSearchOptions {
 /** The longest query searched for; a longer one is cut to this length, when searching and replacing alike. */
 export const MAX_QUERY_LENGTH = 200
 
+/** The most matches of one file that the search box lists for replacing, and so the most that one replacement looks at. */
+export const MAX_REPLACEMENTS_PER_FILE = 500
+
 /** A stretch of a text that matches, and what replaces it. */
 export interface FoundText {
   /** Where it is in the text, counted from 0. */

@@ -47,7 +47,7 @@ import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
 import { listFiles, listFolders, searchText } from './search'
 import { bounded, RegexTooSlow } from './boundedRegex'
-import { findInText, searchPattern } from '../shared/textSearch'
+import { findInText, MAX_REPLACEMENTS_PER_FILE, searchPattern } from '../shared/textSearch'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
 import { ImportError, openSnippetStore, readImport, describeSnippets } from './userSnippets'
 import type { SnippetStore } from './userSnippets'
@@ -761,7 +761,7 @@ function registerIpc(): void {
     if (pattern === null) return []
     const replace = asString(replacement)
     try {
-      return bounded(() => findInText(asString(text), pattern, { replace, regex: given.regex }))
+      return bounded(() => findInText(asString(text), pattern, { replace, regex: given.regex, limit: MAX_REPLACEMENTS_PER_FILE }))
     } catch (error) {
       if (error instanceof RegexTooSlow) return null
       throw error

@@ -1,5 +1,5 @@
 import type { TextMatch } from '../../../shared/api'
-import { applyReplacements, findInText, searchPattern } from '../../../shared/textSearch'
+import { applyReplacements, findInText, MAX_REPLACEMENTS_PER_FILE, searchPattern } from '../../../shared/textSearch'
 import type { FoundText, TextSearchOptions } from '../../../shared/textSearch'
 import { documentText, editDocumentInPlace, flushDocument } from '../editor/registry'
 
@@ -62,26 +62,36 @@ async function readText(path: string): Promise<{ text: string; mtimeMs: number |
  * it is open, else on disk. False if the file no longer holds `expected`.
  */
 async function writeText(path: string, expected: string, next: string, stretches?: readonly { from: number; to: number; insert: string }[]): Promise<boolean> {
+  // An editor holds a file with \n line breaks whatever the file has on disk;
+  // a file opened or closed since `expected` was read compares by its lines.
   if (documentText(path) !== null) {
     let done = false
     editDocumentInPlace(path, (state) => {
-      if (state.doc.toString() !== expected) return null
-      done = true
-      return {
-        changes: stretches ? [...stretches] : differingPart(expected, next),
-        userEvent: 'input.replace'
+      const current = state.doc.toString()
+      if (current === expected) {
+        done = true
+        return { changes: stretches ? [...stretches] : differingPart(expected, next), userEvent: 'input.replace' }
       }
+      if (current !== lineBreaks(expected, '\n')) return null
+      done = true
+      return { changes: differingPart(current, lineBreaks(next, '\n')), userEvent: 'input.replace' }
     })
     return done
   }
   try {
     const file = await window.stemma.fs.read(path)
-    if (file.content !== expected) return false
-    const result = await window.stemma.fs.write(path, next, file.mtimeMs)
+    if (file.content !== expected && lineBreaks(file.content, '\n') !== lineBreaks(expected, '\n')) return false
+    // The file keeps the line breaks it has on disk.
+    const content = file.content === expected ? next : lineBreaks(next, /\r\n/.test(file.content) ? '\r\n' : '\n')
+    const result = await window.stemma.fs.write(path, content, file.mtimeMs)
     return result.ok
   } catch {
     return false
   }
+}
+
+function lineBreaks(text: string, lineBreak: string): string {
+  return text.replace(/\r\n?|\n/g, lineBreak)
 }
 
 /** The one change that turns `current` into `next`, touching only the part between what they share at both ends. */
@@ -115,10 +125,18 @@ function placer(text: string): (offset: number) => { line: number; column: numbe
 }
 
 /** Where each match that was not replaced is in the text after replacing. */
-function movesOf(path: string, after: string, found: readonly FoundText[], chosen: readonly FoundText[]): [string, string][] {
+function movesOf(
+  path: string,
+  after: string,
+  found: readonly FoundText[],
+  chosen: readonly FoundText[],
+  /** The keys whose moves are wanted: the matches left out of replacing. */
+  tracked: ReadonlySet<string>
+): [string, string][] {
+  const moves: [string, string][] = []
+  if (tracked.size === 0) return moves
   const replaced = new Set(chosen)
   const place = placer(after)
-  const moves: [string, string][] = []
   let shift = 0
   for (const match of found) {
     if (replaced.has(match)) {
@@ -126,6 +144,7 @@ function movesOf(path: string, after: string, found: readonly FoundText[], chose
       continue
     }
     const from = matchKey(path, match)
+    if (!tracked.has(from)) continue
     const to = matchKey(path, place(match.from + shift))
     if (from !== to) moves.push([from, to])
   }
@@ -171,16 +190,19 @@ export function replaceInFiles(
   query: string,
   replacement: string,
   options: TextSearchOptions,
-  targets: readonly ReplaceTarget[]
+  targets: readonly ReplaceTarget[],
+  /** Keys of matches left out, whose new places the outcome says. */
+  leftOut: ReadonlySet<string> = new Set()
 ): Promise<ReplaceOutcome> {
-  return tracked(replaceAll(query, replacement, options, targets))
+  return tracked(replaceAll(query, replacement, options, targets, leftOut))
 }
 
 async function replaceAll(
   query: string,
   replacement: string,
   options: TextSearchOptions,
-  targets: readonly ReplaceTarget[]
+  targets: readonly ReplaceTarget[],
+  leftOut: ReadonlySet<string>
 ): Promise<ReplaceOutcome> {
   const outcome: ReplaceOutcome = { files: [], count: 0, failed: [] }
   const startedIn = folder
@@ -200,7 +222,7 @@ async function replaceAll(
     // A regular expression is matched where it can be stopped if it takes too long.
     const found = options.regex
       ? await window.stemma.fs.findText(read.text, query, options, replacement)
-      : findInText(read.text, pattern, { replace: replacement, regex: false })
+      : findInText(read.text, pattern, { replace: replacement, regex: false, limit: MAX_REPLACEMENTS_PER_FILE })
     if (found === null) {
       outcome.failed.push(target.path)
       continue
@@ -230,7 +252,7 @@ async function replaceAll(
       outcome.failed.push(target.path)
       continue
     }
-    outcome.files.push({ path: target.path, before: read.text, after, moves: movesOf(target.path, after, found, chosen), folder: startedIn })
+    outcome.files.push({ path: target.path, before: read.text, after, moves: movesOf(target.path, after, found, chosen, leftOut), folder: startedIn })
     outcome.count += chosen.length
   }
   await saveOpen(outcome.files)

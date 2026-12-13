@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { TextMatch, TextSearchResult } from '../shared/api'
 import { isExcluded, isOfKind } from '../shared/fileSearch'
 import type { SearchKind } from '../shared/fileSearch'
-import { findInText, MAX_QUERY_LENGTH, searchPattern } from '../shared/textSearch'
+import { findInText, MAX_QUERY_LENGTH, MAX_REPLACEMENTS_PER_FILE, searchPattern } from '../shared/textSearch'
 import { bounded, RegexTooSlow } from './boundedRegex'
 import type { TextSearchOptions } from '../shared/textSearch'
 import { isHiddenPath } from './workspace'
@@ -24,7 +24,7 @@ export const SEARCH_LIMITS = {
   /** Matches returned by one search for replacing. */
   replaceMatches: 2000,
   /** Matches returned from one file when replacing. */
-  replaceMatchesPerFile: 500,
+  replaceMatchesPerFile: MAX_REPLACEMENTS_PER_FILE,
   /** Longest text that is searched for, in characters. */
   query: MAX_QUERY_LENGTH
 } as const

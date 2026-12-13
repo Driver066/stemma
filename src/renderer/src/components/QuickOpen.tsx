@@ -228,7 +228,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
     if (busy || targets.length === 0) return
     setBusy(true)
     try {
-      const outcome = await replaceInFiles(needle, replacement, options, targets)
+      const outcome = await replaceInFiles(needle, replacement, options, targets, skipped)
       setStatus({ kind: 'replaced', count: outcome.count, files: outcome.files, failed: outcome.failed })
       // Matches left out stay left out where the replacing moved them.
       setSkipped((now) => moveKeys(now, outcome.files))
