@@ -112,3 +112,14 @@ describe('checks and marked equations in working', () => {
     expect(marking).toContain('unequal: 3')
   })
 })
+
+describe('equations to solve in working', () => {
+  it('keep the number a symbol has, as calculations do', () => {
+    const doc = (result: string): string => ['$x = 1$', '', '$x = 2y$', '', '$y = 2$', '', `$z = x + 1 = ${result}$`].join('\n')
+    expect(marked(doc('2')).some((each) => each.startsWith('unequal'))).toBe(false)
+    expect(marked(doc('5'))).toContain('unequal: 5')
+    // Said to be a definition, it gives x anew.
+    const defined = ['$x = 1$', '', '$x := 2y$', '', '$y = 2$', '', '$z = x + 1 = 5$'].join('\n')
+    expect(marked(defined).some((each) => each.startsWith('unequal'))).toBe(false)
+  })
+})

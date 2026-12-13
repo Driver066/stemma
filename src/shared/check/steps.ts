@@ -1420,6 +1420,16 @@ function equationOf(statement: Statement): Equation | null {
   return { left, right }
 }
 
+/** Whether `what`, a symbol by name or an expression, comes to a number by the facts known, as values do in calculations. */
+function numeric(what: string | Expr, facts: ReadonlyMap<string, Fact>, depth = 0): boolean {
+  if (depth > 8) return false
+  if (typeof what === 'string') {
+    const fact = facts.get(what)
+    return fact !== undefined && fact.param === undefined && numeric(fact.expr, facts, depth + 1)
+  }
+  return symbolsIn(what).every((name) => numeric(name, facts, depth + 1))
+}
+
 /** Whether the symbol `name` is written in any of `later`. */
 function usedIn(name: string, later: readonly string[]): boolean {
   const needle = ` ${name} `
@@ -1625,7 +1635,11 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       // equation marked `\overset{!}{=}` gives no value, as the Variables panel reads them.
       const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
       const checking = intents.includes('check')
-      const found = checking || intents[0] === 'equation' ? null : factOf(statement)
+      let found = checking || intents[0] === 'equation' ? null : factOf(statement)
+      // `x = 2y` after x is a number, with y unknown, is an equation to solve, as calculations read it: x stays.
+      if (found && !found.definition && intents[0] !== 'define' && numeric(found.name, knowledge.facts) && !numeric(found.fact.expr, knowledge.facts)) {
+        found = null
+      }
       if (found) {
         const leadsTo = s > 0 && links[s - 1] !== 'none'
         if (
