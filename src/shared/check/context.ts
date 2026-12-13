@@ -171,6 +171,9 @@ function compare(relation: Relation, written: string, a: number, b: number, scal
   }
 }
 
+/** Functions whose zeros come from where their argument is, rounded: sines and cosines. */
+const PERIODIC = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc'])
+
 /**
  * The size of the numbers an expression is worked out from, for how much rounding to allow, as π of
  * `\\sin \\pi` or 0.3 of `0.1 + 0.2 - 0.3`: what is added or taken a function of counts on its own, what
@@ -198,8 +201,9 @@ function magnitude(expr: Expr, values: ReadonlyMap<string, number>): number {
       return below === 0 ? own() : magnitude(expr.left, values) / below
     }
     case 'call':
-      // The rounding of the argument, as π of `\\sin \\pi`, but no more than of numbers about 1: `\\ln(10^{12})` is 27.6.
-      return Math.max(own(), Math.min(magnitude(expr.argument, values), 1))
+      // A sine or cosine is 0 where its argument, rounded, is a multiple of π, as `\\sin \\pi`: the argument's rounding
+      // counts, but no more than of numbers about 1, which is what these give. Other functions, as `\\exp(-30)`, by the result.
+      return PERIODIC.has(expr.fn) ? Math.max(own(), Math.min(magnitude(expr.argument, values), 1)) : own()
     default:
       return own()
   }

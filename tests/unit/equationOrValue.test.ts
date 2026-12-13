@@ -252,5 +252,10 @@ describe('what review found', () => {
     const { checks } = problemContext([item('a = 2'), item('a(3) \\overset{?}{=} 6'), item('a(3) \\overset{?}{=} 2')])
     expect(checks.map((entry) => entry.verdict)).toEqual(['holds', 'fails'])
   })
+
+  it('allows for rounding by the result of functions other than sines', () => {
+    const { checks } = problemContext([item('\\exp(-30) \\overset{?}{=} 2\\exp(-30)'), item('\\exp(-30) \\overset{?}{=} 0'), item('\\cos \\frac{\\pi}{2} \\overset{?}{=} 0')])
+    expect(checks.map((entry) => entry.verdict)).toEqual(['fails', 'fails', 'holds'])
+  })
 })
 
