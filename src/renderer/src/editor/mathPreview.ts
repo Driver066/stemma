@@ -9,6 +9,7 @@ import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
+import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { BRANCH_MARK, macrosChanged, STEP_MARK } from './noteMath'
 import { isReading, selectionTouches } from './reading'
 
@@ -192,6 +193,10 @@ function build(state: EditorState): DecorationSet {
       // may also start with ">", and that one is math.
       // The source is shown in pieces between the quote marks, which are
       // not part of it.
+      const source = formulaSource(state, ref.node)
+      if (!source) return
+      // Typeset with its number, and its references written out.
+      const tex = numberedTex(state, from, source.tex, source.display)
       const pieces: [number, number][] = []
       let at = marks[0].to
       for (const quote of ref.node.getChildren('QuoteMark')) {
@@ -200,9 +205,7 @@ function build(state: EditorState): DecorationSet {
         at = /[ \t]/.test(doc.sliceString(quote.to, quote.to + 1)) ? quote.to + 1 : quote.to
       }
       pieces.push([at, marks[1].from])
-      const tex = pieces.map(([start, end]) => doc.sliceString(start, end)).join('')
-      if (tex.trim() === '') return
-      const display = marks[0].to - marks[0].from === 2
+      const { display } = source
 
       // A block can be replaced as a block only if it has its lines to
       // itself. One indented into a list item has them too, after its
@@ -292,9 +295,10 @@ function inlineEditAt(state: EditorState): InlineEdit | null {
   if (node.name !== 'InlineMath' || main.from < node.from || main.to > node.to) return null
   const marks = node.getChildren('MathMark')
   if (marks.length !== 2) return null
-  const tex = state.doc.sliceString(marks[0].to, marks[1].from)
-  if (tex.trim() === '') return null
-  return { tex, display: marks[0].to - marks[0].from === 2, from: node.from }
+  const written = state.doc.sliceString(marks[0].to, marks[1].from)
+  if (written.trim() === '') return null
+  const display = marks[0].to - marks[0].from === 2
+  return { tex: numberedTex(state, node.from, written, display), display, from: node.from }
 }
 
 class InlinePreview {
@@ -372,6 +376,9 @@ export function retypesetMath(): void {
 }
 
 export const mathPreview: Extension = [
+  // Before the formulas, which are typeset with their numbers.
+  equationField,
+  equationReferences,
   mathField,
   trackMathViews,
   inlinePreviewField,

@@ -6,6 +6,7 @@ import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { createTranslator } from '../../../shared/i18n'
 import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
+import { planEquations, referenceText, resolveReferences } from '../../../shared/equations'
 import { isDrawing } from '../../../shared/drawing'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
@@ -246,9 +247,23 @@ export function renderNote(text: string, context: RenderContext): string {
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
     chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)
-  md.renderer.rules.math_inline = (tokens, index) => tex(tokens[index].content, false)
-  md.renderer.rules.math_display = (tokens, index) => tex(tokens[index].content, true)
-  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(tokens[index].content, true)}</div>\n`
+  // Display math is numbered in order, as the editor numbers it (equations.ts).
+  // The note is parsed below, once links are checked as they should be.
+  const display: string[] = []
+  let plan = planEquations(display)
+  let shown = 0
+  const numbered = (content: string): string => {
+    const at = shown++
+    return display[at] === content ? plan.display[at] : resolveReferences(content, plan.labels)
+  }
+  md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, plan.labels), false)
+  md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
+  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(numbered(tokens[index].content), true)}</div>\n`
+  md.renderer.rules.eq_ref = (tokens, index) => {
+    const { kind, name } = tokens[index].meta as { kind: string; name: string }
+    const shownText = referenceText(kind, name, plan.labels)
+    return `<span class="equation-ref${plan.labels.has(name) ? '' : ' equation-ref-missing'}">${escape(shownText)}</span>`
+  }
   md.renderer.rules.wiki_link = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }
     const shown = link.alias || [link.target, link.heading].filter(Boolean).join(' › ')
@@ -303,7 +318,17 @@ export function renderNote(text: string, context: RenderContext): string {
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
   obsidianRules(md)
 
-  return md.render(withoutHidden(text))
+  const env = {}
+  const tokens = md.parse(withoutHidden(text), env)
+  const collect = (list: Token[]): void => {
+    for (const token of list) {
+      if (token.type === 'math_block' || token.type === 'math_display') display.push(token.content)
+      if (token.children) collect(token.children)
+    }
+  }
+  collect(tokens)
+  plan = planEquations(display)
+  return md.renderer.render(tokens, md.options, env)
 }
 
 /** The note's front matter as a table of its properties, or nothing if it has none. */

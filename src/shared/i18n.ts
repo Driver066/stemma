@@ -524,6 +524,15 @@ const en = {
   'settings.mathMacros.hint':
     'Written as in a LaTeX preamble, one per line: \\newcommand{\\R}{\\mathbb{R}}, \\newcommand{\\abs}[1]{\\lvert #1\\rvert}, \\DeclareMathOperator{\\Hom}{Hom}. Notes typeset them, the step check reads what they stand for, and exports to LaTeX put them in the preamble.',
   'settings.mathMacros.errors': 'Could not read: {lines}',
+  'settings.equationNumbers': 'Number display math',
+  'settings.equationNumbers.hint':
+    'As in LaTeX: each row of equation, align, gather and alignat is numbered, and so is any formula with a \\label{…}. Write \\eqref{name} (in math or in the text) for "(3)", or \\ref{name} for "3"; \\notag leaves a row out and \\tag{…} gives it a text of its own. Exports to PDF follow this.',
+  'settings.equationNumbers.latex': 'As in LaTeX',
+  'settings.equationNumbers.all': 'All',
+  'settings.equationNumbers.off': 'None',
+  'equations.source': 'Equations',
+  'equations.missing': 'No formula has the label “{name}”, so this shows ??.',
+  'equations.repeated': 'A formula before this one already has the label “{name}”; references go to that one.',
   'settings.checkSteps': 'Check the working step by step',
   'settings.checkSteps.hint':
     'Marks a step whose two sides are not equal, worked out at random values with the values given earlier. Math in a Given callout is taken as known.',
@@ -2342,6 +2351,15 @@ const zhCN: Record<MessageKey, string> = {
   'settings.mathMacros.hint':
     '像 LaTeX 导言区那样写，每行一个：\\newcommand{\\R}{\\mathbb{R}}、\\newcommand{\\abs}[1]{\\lvert #1\\rvert}、\\DeclareMathOperator{\\Hom}{Hom}。笔记里按它排版，逐步核对按它的意思读，导出 LaTeX 时写进导言区。',
   'settings.mathMacros.errors': '读不懂：{lines}',
+  'settings.equationNumbers': '块公式编号',
+  'settings.equationNumbers.hint':
+    '照 LaTeX：equation、align、gather、alignat 每行编号，带 \\label{…} 的公式也编号。写 \\eqref{名字}（公式里或正文里都行）显示「(3)」，\\ref{名字} 显示「3」；\\notag 让这一行不编号，\\tag{…} 给它自己的编号文字。导出 PDF 也照这里。',
+  'settings.equationNumbers.latex': '照 LaTeX',
+  'settings.equationNumbers.all': '全部',
+  'settings.equationNumbers.off': '不编号',
+  'equations.source': '公式编号',
+  'equations.missing': '没有公式带标签「{name}」，所以这里显示 ??。',
+  'equations.repeated': '前面已有公式用了标签「{name}」，引用都指向那一个。',
   'settings.checkSteps': '逐步核对推导',
   'settings.checkSteps.hint': '代入随机数值和前面给过的值，标出两边不相等的步骤。“已知” callout 里的式子当作已知条件。',
   'settings.checkUnits': '检查单位',

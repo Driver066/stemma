@@ -106,3 +106,34 @@ test('leaves a time such as 10:56:06 as plain text', async () => {
   // Plain text has no span of its own for a highlighting style.
   expect(await line.locator('span').count()).toBe(0)
 })
+
+test('resizes a picture with the handle at its corner, writing the width into its source', async () => {
+  await write('attachments/graph.png', Buffer.from(PNG, 'base64'))
+  await write('Sizes.md', 'Wiki: ![[graph.png|40]]\n\nMarkdown: ![a graph](attachments/graph.png)\n\nEnd\n')
+  await open('Sizes.md')
+  const note = editor('Sizes.md')
+  await note.locator('.cm-line').last().click()
+  await expect.poll(() => shownWidths('Sizes.md')).toEqual([40, 40])
+
+  const drag = async (index: number, by: number): Promise<void> => {
+    const frame = note.locator('.cm-image-frame').nth(index)
+    await frame.hover()
+    const handle = frame.locator('.cm-image-resize')
+    await expect(handle).toBeVisible()
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + by / 2, box.y + box.height / 2, { steps: 3 })
+    await page.mouse.move(box.x + box.width / 2 + by, box.y + box.height / 2, { steps: 3 })
+    await expect(note.locator('.cm-image-size')).toHaveText(/^\d+ px$/)
+    await page.mouse.up()
+  }
+
+  await drag(0, 60)
+  await expect.poll(() => readFile('Sizes.md')).toContain('![[graph.png|100]]')
+  await drag(1, 30)
+  await expect.poll(() => readFile('Sizes.md')).toContain('![a graph|70](attachments/graph.png)')
+  await expect.poll(() => shownWidths('Sizes.md')).toEqual([100, 70])
+  // The source stays hidden: the cursor did not move into it.
+  await expect(note.locator('.cm-line').first()).toHaveText('Wiki: ')
+})

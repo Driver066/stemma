@@ -51,6 +51,7 @@ import { tableEditing } from '../editor/tableEditing'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
+import { equationCheck } from '../editor/equationNumbers'
 import { stepCheck } from '../editor/stepCheck'
 import { spellCheck } from '../editor/spellCheck'
 import { problemReporter } from '../problems/store'
@@ -160,6 +161,7 @@ function kindExtensions(
         })
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
+    kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
     inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],

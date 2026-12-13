@@ -16,7 +16,8 @@ import {
   resolveMarkdownAddress,
   resolveWikiTarget,
   rewriteLinks,
-  wikiTargetFor
+  wikiTargetFor,
+  withImageWidth
 } from '../../src/shared/links'
 import { pathAfterMove } from '../../src/shared/paths'
 
@@ -245,5 +246,25 @@ describe('webImageAddress', () => {
     expect(webImageAddress('![a](pics/a.png)')).toBeNull()
     expect(webImageAddress('[a](https://example.com)')).toBeNull()
     expect(webImageAddress('![a](file:///etc/passwd)')).toBeNull()
+  })
+})
+
+describe('setting the width of an embedded picture', () => {
+  it('adds or replaces the size of a wiki embed, keeping shown text', () => {
+    expect(withImageWidth('![[a.png]]', 300)).toBe('![[a.png|300]]')
+    expect(withImageWidth('![[a.png|120]]', 300.4)).toBe('![[a.png|300]]')
+    expect(withImageWidth('![[a.png|100x50]]', 240)).toBe('![[a.png|240]]')
+    expect(withImageWidth('![[a.png|A graph]]', 240)).toBe('![[a.png|A graph|240]]')
+    expect(withImageWidth('![[a.png|A graph|80]]', 240)).toBe('![[a.png|A graph|240]]')
+    expect(withImageWidth('![[sub/a b.png]]', 90, true)).toBe('![[sub/a b.png\\|90]]')
+    expect(withImageWidth('![[a.png\\|80]]', 90, true)).toBe('![[a.png\\|90]]')
+  })
+
+  it('adds or replaces the size of a Markdown picture', () => {
+    expect(withImageWidth('![](a.png)', 200)).toBe('![|200](a.png)')
+    expect(withImageWidth('![graph](../a.png)', 200)).toBe('![graph|200](../a.png)')
+    expect(withImageWidth('![graph|50](https://x.org/a.svg)', 200)).toBe('![graph|200](https://x.org/a.svg)')
+    expect(withImageWidth('![graph](a.png)', 200, true)).toBe('![graph\\|200](a.png)')
+    expect(withImageWidth('[[a.png]]', 200)).toBeNull()
   })
 })

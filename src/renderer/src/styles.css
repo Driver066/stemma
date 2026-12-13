@@ -2105,6 +2105,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .link-preview-body ol { padding-left: 1.4em; }
 .link-preview-body a,
 .link-preview-body .internal-link { color: var(--accent); text-decoration: none; }
+.equation-ref-missing { color: var(--danger); }
 .link-preview-body code { font-family: var(--font-mono); font-size: 0.9em; background: var(--hover); border-radius: 3px; padding: 0.1em 0.3em; }
 .link-preview-body pre { background: var(--hover); border-radius: 6px; padding: 0.6em 0.8em; white-space: pre-wrap; }
 .link-preview-body pre code { background: none; padding: 0; }

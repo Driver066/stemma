@@ -110,3 +110,25 @@ describe('review cases', () => {
     expect(html).not.toContain('<code')
   })
 })
+
+describe('numbered equations in print', () => {
+  const text = (html: string): string => html.replace(/<span class="katex-mathml">[\s\S]*?<\/math><\/span>/g, '').replace(/<[^>]+>/g, '')
+
+  it('numbers a labeled formula and writes references in math and in the text', () => {
+    const html = render(
+      'By \\eqref{eq:newton} and $\\ref{eq:newton}$:\n\n$$\nF = ma \\label{eq:newton}\n$$\n\n$$\nE = mc^2\n$$\n\nNot \\eqref{eq:none}.'
+    )
+    expect(html).toContain('<span class="equation-ref">(1)</span>')
+    expect(html).toContain('<span class="equation-ref equation-ref-missing">(??)</span>')
+    expect(text(html)).toContain('(1)')
+    // Only the labeled one has a number.
+    expect(html.match(/class="katex-tag"/g)).toHaveLength(1)
+    expect(html).not.toContain('katex-error')
+  })
+
+  it('numbers the rows of align, also inside a callout and a list', () => {
+    const html = render('> [!note]\n> $$\n> \\begin{align}\n> a &= b \\\\\n> c &= d \\notag\n> \\end{align}\n> $$\n\n- item\n\n  $$x \\label{x}$$\n\nSee \\eqref{x}.')
+    expect(html).not.toContain('katex-error')
+    expect(html).toContain('<span class="equation-ref">(2)</span>')
+  })
+})

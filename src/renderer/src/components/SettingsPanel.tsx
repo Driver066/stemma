@@ -1,3 +1,4 @@
+import { EQUATION_NUMBERING_CHOICES } from '../../../shared/equations'
 import { FileText, Globe, Keyboard, Palette, PenLine, Play, Settings2, Sigma } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { CalloutSettings } from './CalloutSettings'
@@ -576,6 +577,21 @@ function MathSettings() {
           </Setting>
         ))}
         <MacroSetting value={settings.mathMacros} />
+        <Setting label={t('settings.equationNumbers')} hint={t('settings.equationNumbers.hint')}>
+          <div className="settings-segmented" role="radiogroup" aria-label={t('settings.equationNumbers')}>
+            {EQUATION_NUMBERING_CHOICES.map((choice) => (
+              <label key={choice} data-checked={settings.equationNumbers === choice}>
+                <input
+                  type="radio"
+                  name="equation-numbers"
+                  checked={settings.equationNumbers === choice}
+                  onChange={() => void updateSettings({ equationNumbers: choice })}
+                />
+                {t(`settings.equationNumbers.${choice}`)}
+              </label>
+            ))}
+          </div>
+        </Setting>
       </Group>
       <Group title={t('settings.group.checks')}>
         <Setting label={t('settings.checkSteps')} hint={t('settings.checkSteps.hint')}>

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { setEquationNumbering } from '../../shared/equations'
 import { setMathMacros } from '../../shared/mathMacros'
 import type { Settings } from '../../shared/settings'
 
@@ -7,10 +8,12 @@ let current: Settings = window.stemma.settings.initial
 const listeners = new Set<() => void>()
 // The user's own math commands are read with the settings, before any math is.
 setMathMacros(current.mathMacros)
+setEquationNumbering(current.equationNumbers)
 
 function replace(next: Settings): void {
   current = next
   setMathMacros(next.mathMacros)
+  setEquationNumbering(next.equationNumbers)
   for (const listener of [...listeners]) listener()
 }
 

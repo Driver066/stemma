@@ -1,3 +1,5 @@
+import { EQUATION_NUMBERING_CHOICES } from './equations'
+import type { EquationNumbering } from './equations'
 import { VECTOR_NOTATIONS } from './formulas/model'
 import type { VectorNotation } from './formulas/model'
 
@@ -158,6 +160,12 @@ export interface Settings {
    * cursor, the step and unit checks and symbolic math all follow it.
    */
   valueScope: ValueScope
+  /**
+   * Which display formulas are numbered: as in LaTeX (rows of `equation`,
+   * `align` and the like, and formulas with a `\label`), all of them, or
+   * none (equations.ts).
+   */
+  equationNumbers: EquationNumbering
   /** Whether a reaction in `\ce{}` that does not keep its atoms or charge is marked, with a fix that balances it. */
   checkChemistry: boolean
   /**
@@ -300,6 +308,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mathMacros: '',
   checkUnits: true,
   valueScope: 'section',
+  equationNumbers: 'latex',
   checkChemistry: true,
   spellCheck: true,
   grammarCheck: true,
@@ -419,6 +428,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     // The step check's switch turned the unit check off too before it had its own.
     checkUnits: flag(input.checkUnits, input.checkSteps === false ? false : base.checkUnits),
     valueScope: oneOf(VALUE_SCOPES, input.valueScope, base.valueScope),
+    equationNumbers: oneOf(EQUATION_NUMBERING_CHOICES, input.equationNumbers, base.equationNumbers),
     checkChemistry: typeof input.checkChemistry === 'boolean' ? input.checkChemistry : base.checkChemistry,
     spellCheck: flag(input.spellCheck, base.spellCheck),
     grammarCheck: flag(input.grammarCheck, base.grammarCheck),

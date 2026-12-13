@@ -157,6 +157,38 @@ export function imageSize(text: string | null): { width: number; height: number 
   return match ? { width: Number(match[1]), height: match[2] ? Number(match[2]) : null } : null
 }
 
+/**
+ * An embedded picture's source, `![[a.png|…]]` or `![alt|…](a.png)`, with its
+ * width set to `width` as Obsidian writes it: a size already there is
+ * replaced (a height with it, so that the picture keeps its shape), and
+ * shown text is kept. In a table a new bar is written `\\|`, as Obsidian
+ * asks there. Null if `source` is not an embedded picture.
+ */
+export function withImageWidth(source: string, width: number, inTable = false): string | null {
+  const size = String(Math.max(1, Math.round(width)))
+  const bar = inTable ? '\\|' : '|'
+  const sized = (written: string | null): string => {
+    if (written === null) return bar + size
+    if (imageSize(written) !== null) return written.replace(/(^|\|)\s*\d{1,5}(?:\s*x\s*\d{1,5})?\s*$/, (_match, before: string) => before + size)
+    // Shown text, such as `alt`: the size goes after it.
+    return written + bar + size
+  }
+  const wiki = /^!\[\[([^[\]\n|]*?)(\\?\|([^[\]\n]*))?\]\]$/.exec(source)
+  if (wiki) {
+    const alias = wiki[3]
+    if (alias === undefined) return `![[${wiki[1]}${sized(null)}]]`
+    // The bar as written before the alias, `|` or `\\|`.
+    const before = wiki[2].slice(0, wiki[2].length - alias.length)
+    return `![[${wiki[1]}${before}${sized(alias)}]]`
+  }
+  const markdown = /^!\[([^\]\n]*)\](\([\s\S]*\))$/.exec(source)
+  if (markdown) {
+    const alt = markdown[1]
+    return `![${alt === '' ? sized(null) : sized(alt)}]${markdown[2]}`
+  }
+  return null
+}
+
 /** True for a note: a Markdown file. */
 export function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)

@@ -10,6 +10,7 @@ import { filePicture, showPicture, smilesPicture } from '../chemistry/structureP
 import { openPathBeside } from '../fileOps'
 import { t } from '../i18n'
 import { notePath } from './notePath'
+import { addResizeHandle, onResizeHandle } from './imageResize'
 
 /**
  * Structures in a note, drawn: a structure file embedded with
@@ -74,13 +75,14 @@ export class StructureEmbedWidget extends WidgetType {
       button('3D', () => view3d({ path: this.path }, baseName(this.path)))
     )
     wrap.append(image, tools)
+    addResizeHandle(view, wrap, image, this.below)
     void showPicture(image, filePicture(this.path, this.version), () => view.requestMeasure())
     return wrap
   }
 
   // A click on the picture puts the cursor there, so that its source shows.
   ignoreEvent(event: Event): boolean {
-    return event.target instanceof HTMLButtonElement
+    return event.target instanceof HTMLButtonElement || onResizeHandle(event)
   }
 }
 
