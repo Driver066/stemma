@@ -417,9 +417,13 @@ export const mathPreview: Extension = [
     // An equation's number: KaTeX lets the numbers of align and the like
     // stick out 2px to the right, which makes the formula scroll sideways.
     '.cm-math .katex-display > .katex > .katex-html > .katex-tag': { right: '2px' },
+    // Apart from the source above it by a clear border, not a margin: the editor leaves a block's margins out of
+    // its heights, which put the lines below off from where it thinks they are.
     '.cm-math-preview': {
-      margin: '2px 0 6px',
-      borderRadius: '6px',
+      borderTop: '2px solid transparent',
+      borderBottom: '6px solid transparent',
+      backgroundClip: 'padding-box',
+      borderRadius: '6px / 8px 8px 12px 12px',
       backgroundColor: 'var(--hover)',
       cursor: 'default'
     },
