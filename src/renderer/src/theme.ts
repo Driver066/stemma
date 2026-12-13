@@ -50,6 +50,16 @@ export function drawingLook(): string {
   return `${isDarkTheme() ? 'dark' : 'light'}:${getSettings().drawingLightInDark}`
 }
 
+/** Whether the structure editor opens dark: in the dark look, unless the settings keep it light. */
+export function structuresDark(): boolean {
+  return isDarkTheme() && !getSettings().structureLightInDark
+}
+
+/** As drawingLook, for the structure editor. */
+export function structureLook(): string {
+  return `${isDarkTheme() ? 'dark' : 'light'}:${getSettings().structureLightInDark}`
+}
+
 function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'

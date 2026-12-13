@@ -13,6 +13,7 @@ import { ElectronToolbar } from './ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from './electronLayer'
 import type { HotkeyLayer } from './hotkeyLayer'
 import { fromBase64, structureFormat } from './structureFiles'
+import { useStructureLook } from './structureLook'
 import { show3d } from './viewer3d'
 import type { StructureFormat } from './structureFiles'
 
@@ -29,6 +30,7 @@ const KetcherEditor = lazy(() => import('./KetcherEditor'))
 
 /** As in KetcherEditor, which is loaded later. */
 const VIEW_3D = 'stemma-3d'
+const STRUCTURE_LOOK = 'stemma-look'
 
 type Props = IDockviewPanelProps<{ path: string }>
 
@@ -57,6 +59,7 @@ export function StructurePanel({ params, api }: Props) {
   const [state, setState] = useState<'loading' | 'ready' | { failed: string }>('loading')
   const initial = useRef<string | null>(null)
   const ketcherRef = useRef<Ketcher | null>(null)
+  const look = useStructureLook()
   const editorRef = useRef<unknown>(null)
   const mtime = useRef(0)
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -216,6 +219,7 @@ export function StructurePanel({ params, api }: Props) {
         })
       })
     ketcher.eventBus.on('CUSTOM_BUTTON_PRESSED', (name: string) => {
+      if (name === STRUCTURE_LOOK) look.toggleRef.current()
       if (name !== VIEW_3D) return
       void ketcher.getMolfile().then(
         (molfile) => show3d({ data: molfile }, baseName(pathNow())),
@@ -235,7 +239,7 @@ export function StructurePanel({ params, api }: Props) {
       : null
 
   return (
-    <div className="structure-panel" data-path={path} ref={root}>
+    <div className="structure-panel" data-path={path} data-look={look.dark ? 'dark' : 'light'} ref={root}>
       {typeof state === 'object' ? (
         <p className="muted structure-message" role="alert">
           {t('structure.cannotOpen', { file: baseName(path), error: state.failed })}

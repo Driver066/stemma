@@ -147,3 +147,31 @@ test('pastes a ChemDraw drawing as a CDX file', async () => {
   const saved = await fs.readFile(path.join(workspace, name))
   expect(saved.subarray(0, 8).toString('latin1')).toBe('VjCD0100')
 })
+
+test('a structure editor is dark in the dark look, and its own button switches it', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await write('chloro.mol', ETHANOL.replace(' O   0', ' Cl  0'))
+  await treeItem('chloro.mol').click()
+  const panel = page.locator('.structure-panel')
+  const chlorine = panel.locator('svg text', { hasText: 'Cl' }).first()
+  await expect(chlorine).toBeVisible({ timeout: 30_000 })
+  await expect(panel).toHaveAttribute('data-look', 'dark')
+  // Ketcher's parts are inverted one by one, and chlorine's green is drawn so that it comes out light.
+  expect(await panel.locator('.Ketcher-root > *').first().evaluate((element) => getComputedStyle(element).filter)).toContain('invert')
+  expect(await chlorine.evaluate((element) => getComputedStyle(element).fill)).toBe('rgb(0, 104, 0)')
+
+  // The button in Ketcher's toolbar switches this editor to light, and back.
+  await panel.getByTitle('Light or dark canvas').click()
+  await expect(panel).toHaveAttribute('data-look', 'light')
+  expect(await panel.locator('.Ketcher-root > *').first().evaluate((element) => getComputedStyle(element).filter)).toBe('none')
+  await panel.getByTitle('Light or dark canvas').click()
+  await expect(panel).toHaveAttribute('data-look', 'dark')
+
+  // The setting keeps editors light in the dark look; the light look has them light anyway.
+  await page.evaluate(() => window.stemma.settings.update({ structureLightInDark: true }))
+  await expect(panel).toHaveAttribute('data-look', 'light')
+  await page.evaluate(() => window.stemma.settings.update({ structureLightInDark: false, theme: 'light' }))
+  await expect(panel).toHaveAttribute('data-look', 'light')
+  await panel.getByTitle('Light or dark canvas').click()
+  await expect(panel).toHaveAttribute('data-look', 'dark')
+})
