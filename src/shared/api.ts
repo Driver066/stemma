@@ -9,7 +9,7 @@ import type { SearchKind } from './fileSearch'
 import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
-import type { TimerAction, TimerAlarm, TimerState } from './timer'
+import type { TimerAction, TimerAlarm, TimerKind, TimerState } from './timer'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
@@ -570,6 +570,8 @@ export interface StemmaApi {
     onChange(listener: (state: TimerState) => void): () => void
     /** Calls `listener` when a timer ends, with the timers after it, in the window in front only: it plays the chime. */
     onAlarm(listener: (alarm: TimerAlarm, state: TimerState) => void): () => void
+    /** Calls `listener` when a timer should be shown, as when its notification is clicked. */
+    onShow(listener: (kind: TimerKind) => void): () => void
   }
   pdf: {
     /**
@@ -666,6 +668,7 @@ export const IPC = {
   timerAct: 'timer:act',
   timerChanged: 'timer:changed',
   timerAlarm: 'timer:alarm',
+  timerShow: 'timer:show',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
   locale: 'app:locale',

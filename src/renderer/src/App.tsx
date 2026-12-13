@@ -349,6 +349,15 @@ export function App() {
 
   // A timer ended: this window is in front, so it chimes and says so.
   useEffect(() => watchTimers(), [])
+  // A timer's notification was clicked: show that timer.
+  useEffect(
+    () =>
+      window.stemma.timer.onShow((kind) => {
+        showTimerKind(kind)
+        showPanel('timer')
+      }),
+    [showPanel]
+  )
   useEffect(
     () =>
       window.stemma.timer.onAlarm((alarm, state) => {

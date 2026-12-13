@@ -490,8 +490,8 @@ function supersede(): (sender: Electron.WebContents) => () => boolean {
  * the folder of the window closed last, or else the one opened last. A
  * command, if given, goes to its page once it has loaded.
  */
-async function reopenWindow(command?: MenuCommand): Promise<void> {
-  if (windows.size > 0) return
+async function reopenWindow(command?: MenuCommand): Promise<WindowState | null> {
+  if (windows.size > 0) return null
   const state = await stateStore().load()
   const candidates = [...(state.openWorkspaces ?? []), ...(state.lastWorkspace ? [state.lastWorkspace] : [])]
   let folder: string | null = null
@@ -501,7 +501,7 @@ async function reopenWindow(command?: MenuCommand): Promise<void> {
       break
     }
   }
-  if (windows.size === 0) createWindow(folder, command ? { command } : {})
+  return windows.size === 0 ? createWindow(folder, command ? { command } : {}) : null
 }
 
 let timers: TimerService | null = null
@@ -535,13 +535,15 @@ function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
   notification.on('click', () => {
     shownNotifications.delete(notification)
     const target = frontWindow()
-    // On a Mac the timers go on with every window closed: the click opens one.
+    // On a Mac the timers go on with every window closed: the click opens one, on the timer that rang.
     if (!target) {
-      void reopenWindow('show-timer')
+      void reopenWindow().then((opened) => {
+        opened?.window.webContents.once('did-finish-load', () => sendTo(opened, IPC.timerShow, alarm.kind))
+      })
       return
     }
     focusWindow(target)
-    sendMenuCommand('show-timer', target)
+    sendTo(target, IPC.timerShow, alarm.kind)
   })
   notification.show()
 }
