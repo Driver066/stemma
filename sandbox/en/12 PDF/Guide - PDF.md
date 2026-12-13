@@ -10,6 +10,7 @@ Click `sample.pdf` in the file tree to open it in a tab.
 > 5. Drag the PDF's tab beside a note to read and write side by side.
 > 6. Press the half-dark Invert colors button at the right of the toolbar: white paper turns dark and black text light, easier on the eyes at night. The highlighter and pen work as before, and exports and printing are not affected. With "Invert PDFs in the dark look" on under Settings > Appearance, PDFs open inverted while the app is dark.
 > 7. Show View > Outline: it lists the PDF's bookmarks with their pages. Click "2. Energy" to go to page 3, and scroll the PDF to see the highlighted bookmark follow.
+> 8. Click the pencil in the outline's title to edit the bookmarks: double-click "Contents" and rename it, select "Conservation of momentum" and press Shift+Tab to bring it up a level, go to page 4 and press the bookmark-with-a-plus button to add one there, then press Save to PDF. Close the PDF and open it again: the new bookmarks are in the file. (Cmd/Ctrl+Z undoes a step while editing; Cancel leaves the file alone.)
 
 ## Exporting a note to PDF
 

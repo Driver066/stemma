@@ -197,7 +197,7 @@ test('the buttons of the format bar are chosen and ordered in the settings', asy
   await page.locator('.format-bar-settings').getByRole('button', { name: 'Restore the default buttons' }).click()
   await page.locator('.dv-tab').filter({ hasText: 'note.md' }).click()
   await expect(buttons().first()).toHaveAttribute('data-entry', 'md.bold')
-  expect((await layouts())?.markdown).toBeNull()
+  await expect.poll(async () => (await layouts())?.markdown).toBeNull()
 })
 
 test('the LaTeX bar is arranged on its own', async () => {
