@@ -125,10 +125,12 @@ export function evaluateAtCursor(
   const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
   const next = given >= 0 ? statements[given + 1] : undefined
   // The equation before it, as `8\,\mathrm{J} = \frac{1}{2} M v^2` of `… \implies v =`: what a symbol alone is worked out from.
-  let led: string | null = null
+  let led: { equation: string; before: string } | null = null
   if (next && !next.continues && next.sides.length > 0) {
     const sides = statements[given].sides
-    led = source.slice(sides[0].from, sides[sides.length - 1].to)
+    // What the line says before it, without it: values it would give, as E of `E = \frac{1}{2} m v^2` from an
+    // earlier v, are not what v is solved with.
+    led = { equation: source.slice(sides[0].from, sides[sides.length - 1].to), before: source.slice(0, sides[0].from) }
     earlier.push(source.slice(0, next.sides[0].from))
     source = source.slice(next.sides[0].from)
   }
@@ -136,8 +138,11 @@ export function evaluateAtCursor(
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
   const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
-  const known = quantitiesIn([...before, ...earlier.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))])
-  const result = (led !== null ? solveLedTo(led, source, known, { significant }) : null) ?? evaluateMath(source, known, { significant })
+  const assigning = (texts: string[]): string[] => texts.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))
+  const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
+  const solved = led && ledKnown ? solveLedTo(led.equation, source, ledKnown, { significant }) : null
+  const known = solved && ledKnown ? ledKnown : quantitiesIn([...before, ...assigning(earlier)])
+  const result = solved ?? evaluateMath(source, known, { significant })
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

@@ -62,7 +62,9 @@ describe('a symbol alone after the equation it is worked out from', () => {
   it('is not the equation when the symbol is not in it', () => {
     expect(workedOut('$$\nx = 3, \\quad x^2 =|\n$$')).toBe(' 9')
     expect(workedOut('$$\nx = 3, \\quad y = 2x, \\quad y =|\n$$')).toBe(' 6')
-    expect(workedOut('$$\nx = 3 \\implies y = 2x, \\quad x =|\n$$')).toBe(' 3')
+    // In it, the equation is what it is worked out from, with what is given before it.
+    expect(workedOut('$$\nx = 3 \\implies y = 2x, \\quad x =|\n$$')).toBe('too-many-unknowns y, x')
+    expect(workedOut('$$\ny = 6 \\implies y = 2x, \\quad x =|\n$$')).toBe(' 3')
     expect(solveLedTo('x = 3', 'y =', quantitiesIn([]))).toBeNull()
     expect(solveLedTo('x = 3', 'x^2 =', quantitiesIn([]))).toBeNull()
     expect(solveLedTo('x < 3', 'x =', quantitiesIn([]))).toBeNull()
@@ -71,5 +73,12 @@ describe('a symbol alone after the equation it is worked out from', () => {
   it('says which symbols have no value, for SymPy to solve with', () => {
     expect(workedOut('$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe('too-many-unknowns E, m, v')
     expect(solveLedTo('v^2 = 16', 'v =', quantitiesIn(['v = 7']))).toMatchObject({ kind: 'solved', text: ' 4' })
+  })
+
+  it('takes nothing from the equation itself, and gives a decimal after \\approx', () => {
+    // E is not what the equation makes of the earlier v.
+    expect(workedOut('$m = 2$, $E = 16$, $v = 3$\n\n$$\nE = \\frac{1}{2} m v^2 \\implies v =|\n$$')).toBe(' 4')
+    expect(workedOut('$$\n3x = 1 \\implies x =|\n$$')).toBe(' \\frac{1}{3}')
+    expect(workedOut('$$\n3x = 1 \\implies x \\approx|\n$$')).toBe(' 0.3333')
   })
 })

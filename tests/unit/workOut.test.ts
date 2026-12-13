@@ -399,6 +399,8 @@ describe('working out with SymPy what numbers cannot', () => {
     // Whatever v was before: it is what the equation leads to.
     expect.soft(await workOut('E = \\frac{1}{2} m v^2 \\implies v = ', ['v = 3'])).toBe('- \\sqrt{2} \\sqrt{\\frac{E}{m}}\\quad\\text{or}\\quad v = \\sqrt{2} \\sqrt{\\frac{E}{m}}')
     expect.soft(await workOut('m g h = \\frac{1}{2} m v^2 \\implies h =', ['g = 10'])).toBe(' \\frac{v^{2}}{20}')
+    // A dotted symbol spelled as the equation's are once put in.
+    expect.soft(await workOut('a = \\dot{x_1}^2 \\implies \\dot{x_1} =', ['z = t^2'])).toContain('\\sqrt{a}')
     // Not when the symbol is not in it: worked out as before.
     expect.soft(await workOut('a = b + c \\implies x =')).toBe('error: unchanged')
   }, 60_000)

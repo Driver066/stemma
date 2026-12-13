@@ -644,7 +644,7 @@ function failureOf(error: unknown): MathResult {
 export function evaluateMath(
   source: string,
   known: Known | ReadonlyMap<string, number>,
-  options: { significant?: boolean } = {}
+  options: { significant?: boolean; decimal?: boolean } = {}
 ): MathResult {
   const note: Known =
     known instanceof Map ? { values: known as Map<string, number>, units: new Map<string, Dimension>() } : (known as Known)
@@ -728,7 +728,7 @@ export function evaluateMath(
         : alone >= 0
           ? significanceOf(sides[1 - alone], values, counted).figures
           : Math.min(...sides.map((side) => leastFigures(side, counted)))
-      const exact = !options.significant && sides.every((side) => exactInput(side, [unknown])) ? exactLatex(value) : null
+      const exact = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown])) ? exactLatex(value) : null
       const result = exact ?? resultLatex(value, unit, { figures, uncertainty: spread, written })
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
@@ -803,7 +803,8 @@ export function solveLedTo(
     exact: without(known.exact),
     sources: without(known.sources)
   }
-  const result = evaluateMath(equation, given, options)
+  // After `\\approx`, the decimal, as of math that ends with it.
+  const result = evaluateMath(equation, given, { ...options, decimal: /\\approx\s*$/.test(wanted) })
   if (result.kind !== 'solved') return result.kind === 'failure' ? result : null
   return { ...result, text: `${/\s$/.test(wanted) ? '' : ' '}${result.answer}` }
 }

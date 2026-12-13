@@ -928,13 +928,13 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     const readSides = only !== undefined && sides.every((side) => side !== '') ? sides.map(read) : []
     if (only !== undefined && readSides.length > 0 && readSides.every((each) => each !== null) && readSides.some((each) => each?.symbols.includes(only))) {
       const others = <T>(map: ReadonlyMap<string, T> | undefined, left: readonly string[] = [only]): Map<string, T> | undefined =>
-        map && new Map([...map].filter(([name]) => !left.includes(name)))
+        map && new Map([...map].filter(([name]) => !left.some((each) => each === name || canonicalDot(each) === canonicalDot(name))))
       // Nor what the equation itself defines, as E of `E = \\frac{1}{2} m v^2`, which would leave nothing to solve.
       const alone = readSides.flatMap((each) => (each && each.sides.length === 1 && each.sides[0].kind === 'symbol' ? each.symbols : []))
       const without: Given = {
         ...(given ?? { values: new Map(), numbersOnly: new Set() }),
         values: others(given?.values) ?? new Map(),
-        numbersOnly: new Set([...(given?.numbersOnly ?? [])].filter((name) => name !== only)),
+        numbersOnly: new Set([...(given?.numbersOnly ?? [])].filter((name) => name !== only && canonicalDot(name) !== canonicalDot(only))),
         definitions: others(given?.definitions, [only, ...alone])
       }
       const plan = planEquation(sides, names, without, { name: only, spaced: /\s$/.test(before) })
@@ -1050,7 +1050,9 @@ function planEquation(
   const bound = present ? trees.flatMap(boundVariables) : []
   const symbols = [...new Set([...freeSymbols(trees), ...work.symbols, ...brought, ...bound])].filter((name) => !held.includes(name))
   if (units(symbols)) return { error: 'units' }
-  if (wanted !== undefined && !symbols.includes(wanted.name)) return { error: 'noEquation' }
+  // Spelled as the equation's dotted symbols are once put in, as \\dot{x}_1 for \\dot{x_1}.
+  const target = wanted === undefined ? undefined : symbols.includes(wanted.name) ? wanted.name : canonicalDot(wanted.name)
+  if (target !== undefined && !symbols.includes(target)) return { error: 'noEquation' }
   // With derivatives, which symbols are left is known once they are taken: SymPy counts them.
   if (symbols.length === 0 || (wanted === undefined && !present && symbols.length > equations.length)) return { error: 'noEquation' }
   return {
@@ -1060,7 +1062,7 @@ function planEquation(
     symbols,
     written: [...new Set([...symbols, ...trees.flatMap(allSymbols), ...work.symbols])],
     ...(present ? { present } : {}),
-    vars: () => (wanted !== undefined ? [symbolTree(wanted.name)] : symbols.map(symbolTree)),
+    vars: () => (wanted !== undefined ? [symbolTree(target as string)] : symbols.map(symbolTree)),
     ...work.plan,
     write: (answer) => {
       const text = solutionsLatex(answer)
