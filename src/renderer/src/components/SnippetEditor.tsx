@@ -4,14 +4,17 @@ import { javascript } from '@codemirror/lang-javascript'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
-import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
+import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
+import type { MutableRefObject } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import type { ImportedSnippets, SnippetProblem, UserSnippets } from '../../../shared/userSnippets'
 import { describeError } from '../errors'
 import { saveUserSnippets, useUserSnippets } from '../editor/snippets/active'
 import { SNIPPET_VARIABLES } from '../editor/snippets/snippet'
 import { toDefinitions } from '../editor/snippets/userDefinitions'
+import { findBar, openReplacePanel } from '../editor/findBar'
 import { editorTheme } from '../editor/theme'
 import { t, useLocale } from '../i18n'
 import { updateSettings } from '../settings'
@@ -24,14 +27,18 @@ const EXAMPLE = `[
 
 const VARIABLES_EXAMPLE = '{\n  "${GREEK}": "alpha|beta|gamma"\n}'
 
-/** A small code editor for the text of a setting. */
+/**
+ * A small code editor for the text of a setting, with the same find and
+ * replace bar as the main editor (⌘F).
+ */
 function CodeField({
   value,
   onChange,
   onSave,
   language,
   hint,
-  label
+  label,
+  viewRef
 }: {
   value: string
   onChange(value: string): void
@@ -39,9 +46,11 @@ function CodeField({
   language: Extension
   hint: string
   label: string
+  viewRef?: MutableRefObject<EditorView | null>
 }) {
   const host = useRef<HTMLDivElement>(null)
-  const view = useRef<EditorView | null>(null)
+  const ownView = useRef<EditorView | null>(null)
+  const view = viewRef ?? ownView
   const handlers = useRef({ onChange, onSave })
   handlers.current = { onChange, onSave }
 
@@ -54,6 +63,10 @@ function CodeField({
           lineNumbers(),
           EditorView.lineWrapping,
           history(),
+          drawSelection(),
+          EditorState.allowMultipleSelections.of(true),
+          highlightSelectionMatches(),
+          findBar(),
           indentOnInput(),
           bracketMatching(),
           closeBrackets(),
@@ -69,6 +82,7 @@ function CodeField({
             ...closeBracketsKeymap,
             ...defaultKeymap,
             ...historyKeymap,
+            ...searchKeymap,
             indentWithTab
           ]),
           language,
@@ -82,7 +96,10 @@ function CodeField({
       })
     })
     view.current = editor
-    return () => editor.destroy()
+    return () => {
+      editor.destroy()
+      if (view.current === editor) view.current = null
+    }
     // The editor is made once; `value` is followed below.
   }, [])
 
@@ -142,6 +159,7 @@ export function SnippetEditor() {
   const [imported, setImported] = useState<ImportedSnippets | null>(unsaved?.imported ?? null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const code = useRef<EditorView | null>(null)
   // A pending import counts even if its snippets equal the stored ones, for its switches.
   const dirty = source !== stored.source || variables !== stored.variables || imported !== null
   unsaved = dirty ? { source, variables, imported } : null
@@ -223,6 +241,16 @@ export function SnippetEditor() {
         <button type="button" className="settings-button" onClick={() => void pickImport()}>
           {t('snippets.import')}
         </button>
+        <button
+          type="button"
+          className="settings-button"
+          title={t('snippets.findReplace.hint')}
+          onClick={() => {
+            if (code.current) openReplacePanel(code.current)
+          }}
+        >
+          {t('snippets.findReplace')}
+        </button>
         <span className="snippet-spacer" />
         {dirty && (
           <button type="button" className="settings-button" onClick={discard}>
@@ -252,6 +280,7 @@ export function SnippetEditor() {
         language={javascript()}
         hint={EXAMPLE}
         label={t('settings.userSnippets')}
+        viewRef={code}
       />
       <div className="snippet-status" role="status" data-ok={problems.length === 0 && !error}>
         {error ??

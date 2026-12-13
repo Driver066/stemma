@@ -3,6 +3,7 @@ import {
   findNext,
   findPrevious,
   getSearchQuery,
+  openSearchPanel,
   replaceAll,
   replaceNext,
   search,
@@ -83,6 +84,9 @@ export function countMatches(
   }
   return { current, total, more: false }
 }
+
+/** The bar open in each editor, so that it can be asked to show its replace row. */
+const bars = new WeakMap<EditorView, FindBar>()
 
 class FindBar implements Panel {
   readonly dom: HTMLElement
@@ -176,6 +180,17 @@ class FindBar implements Panel {
     this.showReplace(this.query.replace !== '')
     this.showCount()
     this.stopFollowingLocale = onLocaleChange(() => this.showCount())
+    bars.set(view, this)
+  }
+
+  /**
+   * Shows the replace row and puts the cursor where typing goes next: in
+   * the search field while it is empty, otherwise in the replace field.
+   */
+  revealReplace(): void {
+    this.showReplace(true)
+    if (this.searchField.value === '') this.searchField.focus()
+    else this.replaceField.select()
   }
 
   /** Fills the fields from a query. */
@@ -280,7 +295,17 @@ class FindBar implements Panel {
 
   destroy(): void {
     this.stopFollowingLocale()
+    if (bars.get(this.view) === this) bars.delete(this.view)
   }
+}
+
+/** Opens the find bar with its replace row showing. */
+export function openReplacePanel(view: EditorView): boolean {
+  openSearchPanel(view)
+  const bar = bars.get(view)
+  if (!bar) return false
+  bar.revealReplace()
+  return true
 }
 
 export function findBar(): Extension {

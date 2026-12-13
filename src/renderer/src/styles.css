@@ -3738,20 +3738,36 @@ button.link-preview-title:hover { color: var(--accent); }
   filter: none;
 }
 
+/* The box can be made taller by dragging its bottom-right corner. */
 .snippet-code {
+  height: 360px;
+  min-height: 120px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
+  resize: vertical;
 }
 
 .snippet-code .cm-editor {
-  height: 320px;
+  height: 100%;
   font-size: 13px;
 }
 
-.snippet-variables .snippet-code .cm-editor {
+.snippet-variables .snippet-code {
   height: 120px;
+  min-height: 80px;
+}
+
+/* In this small box the find bar sits above the text, not over it, so a match is never hidden. */
+.snippet-code .cm-editor .cm-panels.cm-panels-top {
+  position: sticky;
+  left: 0;
+  right: 0;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .snippet-code .cm-editor.cm-focused {

@@ -55,4 +55,6 @@ Under Settings > Math you can:
 - import them from Obsidian LaTeX Suite's `data.json`, with its switches for fractions, brackets that grow and so on;
 - turn the built-in snippets off and use only yours.
 
+The Find and Replace button above the box (or Cmd/Ctrl+F inside it) opens the same find bar as in notes: match case, whole word, regular expressions, replace one at a time or all at once. Drag the box's bottom-right corner to make it taller.
+
 The Keyboard shortcuts page of the settings lists the keys for moving between the cells of a matrix, starting a new row and leaving an environment.
