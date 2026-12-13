@@ -39,6 +39,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、C++ 文件，或笔记里光标所在的代码块 |
 | Cmd+Opt+[（Windows 和 Linux：Ctrl+Shift+[） | 折叠代码 |
 | Tab / Shift+Tab | snippet 和公式库插入的下一个 / 上一个空；表格的下一格 / 上一格 |
+| 表格格子里 Enter / Shift+Enter / Esc | [下面一格](02-editing.md#表格)，最后一行时新加一行 / 格子里换行 / 离开表格 |
 
 ## 公式
 

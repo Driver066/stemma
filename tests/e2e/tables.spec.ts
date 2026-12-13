@@ -1,0 +1,165 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  'above',
+  '',
+  '| 量 | 值 |',
+  '| --- | --- |',
+  '| 速度 | a $v^2$ b |',
+  '| 时间 | 3 |',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('note.md')
+const table = () => panel().locator('.cm-table-preview table')
+const active = () => panel().locator('.cm-table-cell-active')
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+async function openNote(text = NOTE): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'note.md'), text)
+  await treeItem('note.md').click()
+  await panel().getByText('last line').click()
+}
+
+test('edits a cell in place, with the rest of the table typeset', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '3' }).click()
+  // The cell has its own small editor; the table stays a table.
+  await expect(active().locator('.cm-editor')).toHaveCount(1)
+  await expect(table()).toHaveCount(1)
+  await expect(panel().locator('.cm-line', { hasText: '| 时间 |' })).toHaveCount(0)
+  await expect(table().locator('.katex')).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.type('.5 s')
+  await expect(active()).toHaveText('3.5 s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3.5 s |')
+  // The formula in the other cell is still typeset.
+  await expect(table().locator('td').nth(1).locator('.katex')).toHaveCount(1)
+
+  // Undo is the note's.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 |')
+  await expect(active()).toHaveText('3')
+
+  // Escape leaves the table, for the line below it.
+  await page.keyboard.press('Escape')
+  await expect(active()).toHaveCount(0)
+  await page.keyboard.type('next')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 |\nnext\nlast line')
+})
+
+test('typesets formulas in the cell being edited, apart from where the cursor is', async () => {
+  await openNote()
+  await table().locator('td').nth(1).click()
+  await page.keyboard.press('Home')
+  await expect(active().locator('.katex')).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  // In the formula: its source.
+  await expect(active()).toContainText('$v^2$')
+})
+
+test('moves between cells with Tab and Enter, and adds a row after the last', async () => {
+  await openNote()
+  await table().locator('th').first().click()
+  await page.keyboard.press('Tab')
+  // Tab selects the next cell's text, as in Advanced Tables.
+  await page.keyboard.type('数值')
+  await page.keyboard.press('Enter')
+  // The cell below, its formula typeset with the cursor after it.
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  // After the last row, a new one, in the same column.
+  await page.keyboard.type('5')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('距离')
+  // Tab lines the columns up again.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(() => readFile('note.md'), { timeout: 5000 })
+    .toBe(
+      [
+        'above',
+        '',
+        '| 量   | 数值      |',
+        '| ---- | --------- |',
+        '| 速度 | a $v^2$ b |',
+        '| 时间 | 3         |',
+        '| 距离 | 5         |',
+        '',
+        'last line',
+        ''
+      ].join('\n')
+    )
+  await expect(table().locator('tr')).toHaveCount(4)
+})
+
+test('keeps a typed bar in its cell, and goes into the table with the arrow keys', async () => {
+  await openNote()
+  await panel().getByText('above').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  // Into the header's first cell.
+  await expect(active()).toHaveText('量')
+  await page.keyboard.press('End')
+  await page.keyboard.type('|x')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 量\\|x | 值 |')
+  await expect(table().locator('th')).toHaveCount(2)
+  await page.keyboard.press('ArrowDown')
+  await expect(active()).toHaveText('速度')
+  // Right at a cell's end goes to the next cell.
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type('c ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 速度 | c a $v^2$ b |')
+})
+
+test('the format bar and the table menu act on the cell being edited', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '3' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await panel().locator('.format-bar').getByRole('button', { name: 'Bold', exact: true }).click()
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | **3** |')
+  // Still in the cell.
+  await expect(active()).toContainText('3')
+
+  // A column from the Markdown menu: the cell editor moves into it.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:table:insert-column-right')
+  })
+  await expect(table().locator('tr').first().locator('th')).toHaveCount(3)
+  await expect(table().locator('tr').nth(2).locator('td').nth(2)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| 时间 \| \*\*3\*\* *\| s *\|/)
+})
+
+test('writes formulas in a cell with the math snippets, whose Tab comes first', async () => {
+  await openNote()
+  await table().locator('td', { hasText: '3' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('v/t')
+  await expect(active()).toContainText('$\\frac{v}{t}$')
+  // The first Tab goes behind the fraction, the second out of the formula.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(' s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $\\frac{v}{t}$ s |')
+  await expect(active().locator('.katex')).toHaveCount(1)
+  // Tab in the last cell: a new row.
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr')).toHaveCount(4)
+  await expect(table().locator('tr').nth(3).locator('td').nth(0)).toHaveClass(/cm-table-cell-active/)
+})

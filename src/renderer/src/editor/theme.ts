@@ -310,3 +310,19 @@ export function markdownTheme(mode: EditingMode): Extension {
       return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false }), obsidianMarkup({ hideMarks: false, colored: false })]
   }
 }
+
+/**
+ * The look of the text in a table cell being edited (tableCells.ts): a
+ * note's in live preview, without what only whole lines have, such as
+ * headings, code blocks and callouts.
+ */
+export function cellTheme(marks: boolean): Extension {
+  return [
+    syntaxHighlighting(highlightStyle),
+    mathHighlight,
+    mathPreview,
+    marks ? hideMarkers : [],
+    wikiLinks({ hideMarks: marks, images: true }),
+    obsidianMarkup({ hideMarks: marks, colored: true })
+  ]
+}
