@@ -195,6 +195,13 @@ describe('an equation with more than one solution', () => {
     expect(workedOut('$0 = 5 t - \\frac{1}{2} \\cdot 9.8 \\cdot t^2 + 1 \\implies t =|$')).toBe(' -0.1713 \\quad\\text{or}\\quad t = 1.192')
   })
 
+  it('finds a root the sides touch without crossing', () => {
+    expect(workedOut('$(x - 2)^2 (x - 3)(x - 4) = 0 \\implies x =|$')).toBe(' 2 \\quad\\text{or}\\quad x = 3 \\quad\\text{or}\\quad x = 4')
+    expect(workedOut('$x^2 - 2.4 x + 1.44 = 0 \\implies x \\approx|$')).toBe(' 1.2')
+    // Where it only comes near zero, nothing.
+    expect(workedOut('$x^2 + 1 = 0 \\implies x =|$')).toBe('no-solution')
+  })
+
   it('keeps one solution of an equation with very many', () => {
     expect(workedOut('$\\sin x = 0.5 \\implies x \\approx|$')).not.toContain('\\text{or}')
   })

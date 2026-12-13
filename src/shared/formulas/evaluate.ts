@@ -480,16 +480,31 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
   const sorted = [...new Set(candidates)].sort((a, b) => a - b)
   const found: { x: number; distance: number }[] = []
   let previous: { x: number; y: number } | null = null
+  let before: { x: number; y: number } | null = null
   for (const x of sorted) {
     const { y, scale } = f(x)
     if (!Number.isFinite(y)) {
       previous = null
+      before = null
       continue
     }
+    // A root the sides touch without crossing, as 2 of `(x - 2)^2 (x - 3) = 0`: |y| dips between grid points
+    // with no change of sign. Where it dips to nothing next to what it is around it, a root is there.
+    if (before && previous && Math.abs(previous.y) < Math.abs(before.y) && Math.abs(previous.y) < Math.abs(y)) {
+      if (Math.sign(before.y) === Math.sign(previous.y) && Math.sign(previous.y) === Math.sign(y)) {
+        const touch = lowest(f, before.x, x)
+        const value = f(touch).y
+        if (Number.isFinite(value) && Math.abs(value) <= 1e-10 * Math.min(Math.abs(before.y), Math.abs(y))) {
+          found.push({ x: touch, distance: distanceOf(touch) })
+        }
+      }
+    }
+    before = previous
     // Close enough for the size of the sides, so that small quantities such
     // as forces of 1e-13 N are not all taken for zero.
     if (Math.abs(y) <= TOLERANCE * scale) {
       found.push({ x, distance: distanceOf(x) })
+      before = null
     } else if (previous && Math.sign(previous.y) !== Math.sign(y)) {
       const root = bisect(f, previous.x, x, previous.y)
       const value = f(root).y
@@ -501,4 +516,17 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
     previous = { x, y }
   }
   return found
+}
+
+/** Where |f| is least between `a` and `b`, by golden-section search. */
+function lowest(f: (x: number) => Residual, a: number, b: number): number {
+  const ratio = (Math.sqrt(5) - 1) / 2
+  let [low, high] = [a, b]
+  for (let i = 0; i < 200 && high - low > 1e-15 * Math.max(Math.abs(low), Math.abs(high), 1e-300); i++) {
+    const left = high - ratio * (high - low)
+    const right = low + ratio * (high - low)
+    if (Math.abs(f(left).y) < Math.abs(f(right).y)) high = right
+    else low = left
+  }
+  return (low + high) / 2
 }
