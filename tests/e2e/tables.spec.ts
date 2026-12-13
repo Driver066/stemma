@@ -470,3 +470,25 @@ test('shows the source of a row ending in an escaped bar', async () => {
   await expect(panel().locator('.cm-line', { hasText: '| p | q\\|' })).toBeVisible()
   expect(await readFile('note.md')).toContain('| p | q\\|\n')
 })
+
+test('keeps the table being edited bright in focus mode, and offers the note\'s symbols in a cell', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true, focusUnit: 'line' }))
+  await openNote('Given $v_{max}$ above.\n\n| A | B |\n| --- | --- |\n| x | y |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^y$/ }))
+  await expect(panel().locator('.cm-content > [data-focus-dim] .cm-table-cell-active')).toHaveCount(0)
+  await expect(active()).toHaveCount(1)
+
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mkv_')
+  await expect(page.locator('.cm-tooltip-autocomplete').getByRole('option', { name: /v_\{max\}/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: false }))
+})
+
+test('stops editing cells when the table is gone from the note on disk', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await fs.writeFile(path.join(workspace, 'note.md'), NOTE.replace('| --- | --- |', '| x | --- |'))
+  await expect(table()).toHaveCount(0)
+  await expect(panel().locator('.cm-editor.cm-table-cells-editing')).toHaveCount(0)
+})

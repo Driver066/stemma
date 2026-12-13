@@ -641,7 +641,17 @@ function syncCells(update: ViewUpdate): void {
   const view = update.view
   const host = hosts.get(view)
   const table = view.state.field(cellTable, false)
-  if (!host) return
+  if (!host) {
+    // Cells edited in a table that is gone, as when a reload broke its delimiter row: its source, with the note's cursor.
+    if (table) {
+      queueMicrotask(() => {
+        const now = view.state.field(cellTable, false)
+        // Not a table only out of sight, which is drawn again, with its cell editor, when it comes back.
+        if (!hosts.get(view) && now && !tableAt(view.state, now.from)) view.dispatch({ effects: editCells.of(null) })
+      })
+    }
+    return
+  }
   if (!table) {
     host.close()
     return

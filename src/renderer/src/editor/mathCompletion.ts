@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { activeMacros, macrosVersion } from '../../../shared/mathMacros'
 import type { MathMacro } from '../../../shared/mathMacros'
 import { mathItems } from './noteMath'
+import { noteCell } from './notePath'
 
 /**
  * What the list of math commands adds to the editor's own: each command
@@ -166,6 +167,12 @@ function usedSymbols(state: EditorState): Map<string, Used> {
  */
 export function usedSymbolOptions(state: EditorState, pos: number, head: string): Completion[] {
   const options: Completion[] = []
+  // In a table cell's editor: the symbols of the whole note, at the cell's place in it.
+  const cell = state.facet(noteCell)
+  if (cell) {
+    state = cell.main.state
+    pos += cell.start()
+  }
   for (const used of usedSymbols(state).values()) {
     if (!used.label.startsWith(head)) continue
     const elsewhere = used.at.filter((at) => pos < at.from || pos > at.to).length

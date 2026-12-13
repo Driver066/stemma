@@ -348,7 +348,9 @@ function dimmer(part: StateField<FocusRange>) {
               } catch {
                 continue
               }
-              child.toggleAttribute(DIM_ATTRIBUTE, pos < range.from || pos > range.to)
+              // A table whose cell is being edited stays bright, as the line being written would.
+              const editing = child.querySelector('.cm-table-cell-active') !== null
+              child.toggleAttribute(DIM_ATTRIBUTE, !editing && (pos < range.from || pos > range.to))
             }
           }
         })
