@@ -76,7 +76,7 @@ export interface FormatEntry {
 /** A button of the format bar: one aid, or a list of aids to choose from. */
 export type BarItem =
   | { kind: 'button'; entry: string; icon: BarIcon }
-  | { kind: 'choose'; label: Label; entries: (string | null)[]; icon: BarIcon }
+  | { kind: 'choose'; id: string; label: Label; entries: (string | null)[]; icon: BarIcon }
   | { kind: 'separator' }
 
 /**
@@ -90,11 +90,15 @@ export type BarIconName =
   | 'link' | 'image' | 'table' | 'codeBlock' | 'hr'
   | 'environment' | 'reference' | 'center' | 'textColor'
 
-/** How a button looks: a glyph in a style, math typeset by KaTeX, or a drawn icon. */
+/** How a button looks: a glyph in a style, math typeset by KaTeX, a drawn icon, a color, or a short name. */
 export type BarIcon =
   | { text: string; style?: 'bold' | 'italic' | 'strike' | 'underline' | 'mark' | 'mono' | 'serif' }
   | { math: string }
   | { icon: BarIconName }
+  /** A dot of one of the text colors, by its id. */
+  | { swatch: string }
+  /** The start of the aid's name, for an aid with no picture of its own. */
+  | { short: true }
 
 const entries: FormatEntry[] = []
 const byId = new Map<string, FormatEntry>()
@@ -514,6 +518,7 @@ const MATH_BAR: BarItem[] = [
   { kind: 'button', entry: 'math.vec', icon: { math: '\\vec{v}' } },
   {
     kind: 'choose',
+    id: 'group.calculus',
     label: { en: 'Calculus and Accents', zh: '微积分与修饰' },
     icon: { math: '\\partial' },
     entries: [
@@ -522,15 +527,16 @@ const MATH_BAR: BarItem[] = [
       'math.parens', 'math.abs', 'math.text', 'math.unit'
     ]
   },
-  { kind: 'choose', label: { en: 'Greek Letters', zh: '希腊字母' }, icon: { math: '\\alpha' }, entries: GREEK_IDS },
-  { kind: 'choose', label: { en: 'Symbols', zh: '符号' }, icon: { math: '\\leq' }, entries: SYMBOL_IDS },
+  { kind: 'choose', id: 'group.greek', label: { en: 'Greek Letters', zh: '希腊字母' }, icon: { math: '\\alpha' }, entries: GREEK_IDS },
+  { kind: 'choose', id: 'group.symbols', label: { en: 'Symbols', zh: '符号' }, icon: { math: '\\leq' }, entries: SYMBOL_IDS },
   {
     kind: 'choose',
+    id: 'group.matrices',
     label: { en: 'Matrices and Cases', zh: '矩阵与分段' },
     icon: { math: '\\left(\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}\\right)' },
     entries: ['math.pmatrix', 'math.bmatrix', 'math.vmatrix', 'math.cases', 'math.aligned']
   },
-  { kind: 'choose', label: { en: 'Chemistry', zh: '化学' }, icon: { math: '\\ce{H2O}' }, entries: CHEMISTRY_ENTRIES }
+  { kind: 'choose', id: 'group.chemistry', label: { en: 'Chemistry', zh: '化学' }, icon: { math: '\\ce{H2O}' }, entries: CHEMISTRY_ENTRIES }
 ]
 
 export const MARKDOWN_BAR: BarItem[] = [
@@ -541,6 +547,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'button', entry: 'md.code', icon: icon('code') },
   {
     kind: 'choose',
+    id: 'group.textColor',
     label: { en: 'Text Color', zh: '文字颜色' },
     icon: icon('textColor'),
     entries: [...TEXT_COLOR_ENTRIES, null, 'md.color.none']
@@ -549,6 +556,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'separator' },
   {
     kind: 'choose',
+    id: 'group.heading',
     label: { en: 'Heading', zh: '标题' },
     icon: icon('heading'),
     entries: ['md.paragraph', null, 'md.h1', 'md.h2', 'md.h3', 'md.h4', 'md.h5', 'md.h6']
@@ -559,6 +567,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'button', entry: 'md.quote', icon: icon('quote') },
   {
     kind: 'choose',
+    id: 'group.callout',
     label: { en: 'Callout', zh: 'Callout' },
     icon: icon('callout'),
     entries: CALLOUT_TYPES.map(({ type }) => `md.callout.${type}`)
@@ -570,6 +579,7 @@ export const MARKDOWN_BAR: BarItem[] = [
   { kind: 'button', entry: 'md.table', icon: icon('table') },
   {
     kind: 'choose',
+    id: 'group.codeBlock',
     label: { en: 'Code Block', zh: '代码块' },
     icon: icon('codeBlock'),
     entries: ['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp']
@@ -590,6 +600,7 @@ export const LATEX_BAR: BarItem[] = [
   { kind: 'separator' },
   {
     kind: 'choose',
+    id: 'group.sectioning',
     label: { en: 'Sectioning', zh: '章节' },
     icon: icon('section'),
     entries: ['tex.part', 'tex.chapter', 'tex.section', 'tex.subsection', 'tex.subsubsection', 'tex.paragraph']
@@ -598,12 +609,14 @@ export const LATEX_BAR: BarItem[] = [
   { kind: 'button', entry: 'tex.enumerate', icon: icon('ordered') },
   {
     kind: 'choose',
+    id: 'group.alignment',
     label: { en: 'Alignment', zh: '对齐' },
     icon: icon('center'),
     entries: ['tex.center', 'tex.flushleft', 'tex.flushright']
   },
   {
     kind: 'choose',
+    id: 'group.environment',
     label: { en: 'Environment', zh: '环境' },
     icon: icon('environment'),
     entries: [
@@ -614,6 +627,7 @@ export const LATEX_BAR: BarItem[] = [
   },
   {
     kind: 'choose',
+    id: 'group.references',
     label: { en: 'Labels and References', zh: '标签与引用' },
     icon: icon('reference'),
     entries: ['tex.label', 'tex.ref', 'tex.eqref', 'tex.cite', 'tex.footnote', 'tex.href']

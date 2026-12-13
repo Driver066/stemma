@@ -1,7 +1,7 @@
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
-import { cppStandard, withCppStandard } from '../../shared/languageMenu'
+import { cppStandard, isNotebookAction, withCppStandard } from '../../shared/languageMenu'
 import type { MenuLanguage } from '../../shared/languageMenu'
 import { baseName, parentDir, splitExtension } from '../../shared/paths'
 import { EDITING_MODES } from '../../shared/settings'
@@ -24,6 +24,7 @@ import { describeError } from './errors'
 import { notices, openPath, toasts } from './fileOps'
 import { t } from './i18n'
 import { buildOf, stopBuild } from './latex/builds'
+import { notebookCommand } from './notebook/commands'
 import { showInPdf } from './latex/sync'
 import { showPanel } from './run/runs'
 import { getSettings, updateSettings } from './settings'
@@ -51,6 +52,7 @@ export interface CommandTarget {
 /** The language menu that belongs to a file, if it has one. */
 export function menuLanguageOf(path: string | null): MenuLanguage | null {
   if (path === null) return null
+  if (/\.ipynb$/i.test(path)) return 'notebook'
   const kind = fileKind(path)
   return kind === 'text' ? null : kind
 }
@@ -427,6 +429,9 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
     }
     case 'markdown':
       openDocs('markdown')
+      return
+    case 'notebook':
+      openDocs('python')
   }
 }
 
@@ -438,14 +443,15 @@ async function texdoc(name: string): Promise<void> {
 
 function openDocs(language: MenuLanguage, path?: string): void {
   // Python, C and C++ have their documentation offline; Markdown and LaTeX on the web.
-  if (language === 'python') return openOffline({ language: 'python' })
+  if (language === 'python' || language === 'notebook') return openOffline({ language: 'python' })
   if (language === 'cpp') return openOffline({ language: path && isC(path) ? 'c' : 'cpp' })
   openUrl(
     {
       python: 'https://docs.python.org/3/',
       cpp: 'https://en.cppreference.com/w/cpp',
       markdown: 'https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax',
-      latex: 'https://www.overleaf.com/learn'
+      latex: 'https://www.overleaf.com/learn',
+      notebook: 'https://docs.python.org/3/'
     }[language]
   )
 }
@@ -501,6 +507,9 @@ async function run(command: string, target: CommandTarget): Promise<void> {
 
   if (path === null || language === null) return
   switch (action) {
+    case 'nb':
+      if (isNotebookAction(argument) && !notebookCommand(argument, target.tabId, path)) notices.publish(t('langMenu.nb.noCell'))
+      return
     case 'insert': {
       const kind = fileKind(path)
       editDocument(path, (state) => applyFormatById(state, argument, kind))

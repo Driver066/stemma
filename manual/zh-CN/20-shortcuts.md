@@ -9,6 +9,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+N | 新建文件 |
 | Cmd+Shift+N | 新建窗口 |
 | Cmd+O | 打开文件夹 |
+| Cmd+Shift+P | [命令面板](01-getting-started.md#命令面板)：按名字找任何命令、设置页和手册章节，可打拼音首字母 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
 | Cmd+Shift+F | 只搜所有文件的内容 |
 | Cmd+S | 保存 |
@@ -77,7 +78,13 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Shift+Enter | 运行并跳到下一格 |
 | Cmd+Enter | 运行并留在这一格 |
 | Opt+Enter | 运行并在下面加一格 |
-| Esc，然后 `A` / `B` / `M` / `Y` / `DD` | 命令模式：上加一格 / 下加一格 / 改 Markdown / 改代码 / 删除 |
+| Esc，然后 `A` / `B` / `M` / `Y` / `R` / `DD` | 命令模式：上加一格 / 下加一格 / 改 Markdown / 改代码 / 改原始（Raw） / 删除 |
+| Esc，然后 `Z` / `Shift+M` | 命令模式：撤销删除 / 和下一格合并 |
+| Esc，然后 `II` / `00` | 命令模式：中断内核 / 重启内核 |
+| Ctrl+Shift+- | 在光标处拆分这一格（Mac 上也是 Ctrl） |
+| F5 / Shift+F5 | 运行选中的格 / 中断内核 |
+
+其余操作（运行到当前格、运行以下全部、重启并运行全部、清空输出、导出 .py 等）在菜单栏的 **Jupyter** 菜单里，见 [Notebook](12-notebooks.md#jupyter-菜单)。
 
 ## 浏览器
 

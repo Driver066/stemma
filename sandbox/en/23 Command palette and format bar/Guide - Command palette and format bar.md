@@ -1,0 +1,32 @@
+When you cannot remember which menu has a command or what its keys are, find it by name in the command palette; the buttons you use most can be arranged on the format bar.
+
+## The command palette
+
+Press Cmd/Ctrl+Shift+P (or View > Command Palette…). It finds every command of the menu bar that can be chosen now, the pages of the settings and every section of the manual; each row shows the menus it is under and its keys. Arrow keys choose, Return runs, Esc closes.
+
+Try it:
+
+1. Open [[Command palette practice]] and put the cursor in the first formula, `$2 \cdot 3 + 4 =$`.
+2. Press Cmd/Ctrl+Shift+P and type `wkout`, the first letters of the words of Work Out Result. The first row is Work Out Result, under Edit, with ⇧⌘E (Ctrl+Shift+E on Windows and Linux). Press Return: 10 appears after the equals sign.
+3. Open the palette again and type nothing: Recently used at the top has Work Out Result.
+4. Type `symbolic simp` (with a space): each word has to match, and "symbolic" matches the menu above, Symbolic Math, so the first row is Simplify. Put the cursor in the second formula of the practice note and choose Simplify.
+5. Type `appearance`: one row says Settings; Return opens that page of the settings.
+6. Type `keyboard`: besides the settings page, there is the Keyboard shortcuts chapter of the manual, which opens in a tab.
+7. Open [[cmd_demo.py]], then the palette, and type `python`: with a Python file in front, the commands of the Python menu (Run File, the interpreter, documentation…) are found too.
+
+With the interface in Chinese, Chinese names also match the first letters of their pinyin (`scjg` finds 算出结果) or the whole syllables.
+
+Among equally good matches, commands come before settings pages, and those before manual sections.
+
+## Customizing the format bar
+
+Which buttons the format bar beside notes and `.tex` files has, and in which order, is up to you.
+
+1. Open [[Format bar practice]]. Right-click the format bar on the right (a button or an empty part) and choose Customize the Format Bar…: the settings open at Format bar buttons on the Editor page.
+2. In Add a button…, pick α under Greek Letters. A row for α appears at the end. Press its up arrow until it is at the top (or drag it there).
+3. Back in [[Format bar practice]], α is at the top of the bar. Put the cursor in the formula of the practice note and press α: `\alpha` goes in.
+4. Add a few more aids of their own: Heading 2 under Heading, Red under Text Color, ≤ under Symbols.
+5. Right-click the Strikethrough button of the bar and choose Remove “Strikethrough” from the Format Bar: the button is gone.
+6. Add a divider line puts a line at the end; drag it where you want a group to end.
+7. Switch Notes / LaTeX at the top to arrange the bar of `.tex` files, which is set on its own.
+8. When you are done, Restore the default buttons brings the bar back as it came.

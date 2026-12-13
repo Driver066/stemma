@@ -43,6 +43,7 @@ import { HistoryDialog } from './components/HistoryDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { fileKind } from './editor/languages'
 import { QuickOpen } from './components/QuickOpen'
+import { CommandPalette } from './components/CommandPalette'
 import { TemplatePicker } from './components/TemplatePicker'
 import { noteOpened, openRecentList } from './links/recentFiles'
 import { getOutput, resetOutput, runActive, setOutputOpen, stopRun, toggleOutput } from './run/runs'
@@ -55,6 +56,7 @@ import { exportNotebook } from './latex/exportNotebook'
 import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { languageCommand, menuLanguageOf } from './languageCommands'
+import { notebookCommand } from './notebook/commands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
@@ -253,6 +255,8 @@ export function App() {
   const [templating, setTemplating] = useState<string | null>(null)
   /** File History, open on the file in front (or none): undefined while closed. */
   const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
+  /** Whether the command palette is open. */
+  const [palette, setPalette] = useState(false)
   const closeExport = useCallback(() => setExporting(null), [])
   /** Whether the manual shows in place of the welcome page, while no folder is open. */
   const [manualAlone, setManualAlone] = useState(false)
@@ -486,16 +490,27 @@ export function App() {
         case 'quick-open':
           setSearching('all')
           break
+        case 'command-palette':
+          setSearching(null)
+          setPalette(true)
+          break
         case 'search-contents':
           setSearching('contents')
           break
         case 'run':
-        case 'check':
-          runActive(workspaceRef.current?.activeFile() ?? null, command)
+        case 'check': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          // F5 in a notebook runs the selected cell, as the Jupyter menu's Run Cell does.
+          if (command === 'run' && menuLanguageOf(path) === 'notebook' && notebookCommand('run', activeTabRef.current, path)) break
+          runActive(path, command)
           break
-        case 'stop-run':
+        }
+        case 'stop-run': {
+          const path = workspaceRef.current?.activeFile() ?? null
+          if (menuLanguageOf(path) === 'notebook') notebookCommand('interrupt', activeTabRef.current, path)
           stopRun()
           break
+        }
         case 'toggle-output':
           toggleOutput()
           break
@@ -748,6 +763,15 @@ export function App() {
         onOpenSettings={workspace ? () => workspaceRef.current?.openSettings() : undefined}
         onSearch={workspace ? () => setSearching('all') : undefined}
       />
+      {palette && (
+        <CommandPalette
+          // The menus of another folder are another list.
+          key={workspace?.root ?? ''}
+          hasFolder={!!workspace}
+          onClose={() => setPalette(false)}
+          onOpenManual={(request) => openManual(request)}
+        />
+      )}
       {workspace && searching && (
         <QuickOpen
           // Results belong to one folder; a new folder starts a new search.
