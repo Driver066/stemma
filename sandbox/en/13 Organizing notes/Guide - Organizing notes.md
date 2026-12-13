@@ -6,6 +6,18 @@
 - Pick the last filter, Folders, and type `templates`: folders are listed, and Enter opens the file sidebar down to the Templates folder and selects it. Any other filter searches files only again.
 - Before you type, it lists the files you opened last.
 - Cmd/Ctrl+F in a note finds and replaces in that file only.
+- Searching the text alone, the `Aa`, `ab` and `.*` buttons beside the field match case, whole words and a regular expression.
+
+## Replace in files
+
+Cmd/Ctrl+Shift+H (File > Replace in Files…) adds a Replace with field below the search box, to change many files at once. The two notes in the Replace practice folder spell "acceleration" as "acceleraton".
+
+> [!example] Try it
+> 1. Press Cmd/Ctrl+Shift+H, search for `acceleraton` and replace it with `acceleration`. The list is grouped by file; red is what goes, green what comes.
+> 2. The match in the callout of [[Dynamics]] is meant to stay: with the mouse on its line, click × and it leaves the list.
+> 3. Click Replace All. The box says how many were replaced; click Undo to put them all back, then replace again.
+> 4. Turn on `.*` (regular expression), search for `\\vec\{(\w)\}` and replace with `\mathbf{$1}`: each line shows `\vec{a}` turning into `\mathbf{a}`. This time click the Replace button of one line only, to replace just that match, or the button on a file's row to replace in that file alone.
+> 5. Close the box and press Cmd/Ctrl+Shift+H again: what you typed is still there.
 
 ## Outline
 
@@ -16,6 +28,7 @@ View > Outline lists the headings of the note in front in the left sidebar; clic
 > 2. Hold Cmd/Ctrl with the mouse on "3. Energy": a preview of that section shows on the right.
 > 3. Scroll to the end of the note, then click "1.1 Displacement and velocity" in the outline with Opt/Alt held: a new view opens on the right at that section, while the left one stays at the end. Type a few words on the right and they show on the left too.
 > 4. Click the pin at the right of the outline's title, then open this folder's guide: the outline still shows Long note. Close both of Long note's tabs and the pin lets go.
+> 5. Scroll down Long note slowly: a heading path shows at the top of the editor, such as "3. Energy › 3.2 The work-energy theorem", with its formula typeset. Click "3. Energy" to go back to the start of that section. Settings > Editor can turn the strip off.
 
 ## The same file side by side
 

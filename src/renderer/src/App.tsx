@@ -54,7 +54,8 @@ import { exportTex } from './latex/exportTex'
 import { exportNotebook } from './latex/exportNotebook'
 import { getSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
-import { languageCommand, menuLanguageOf } from './languageCommands'
+import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './languageCommands'
+import { cjkSpacingChange } from './editor/cjkSpacing'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
@@ -246,7 +247,7 @@ export function App() {
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
   /** The search box, if open: by name and text, or only the text of the files. */
-  const [searching, setSearching] = useState<'all' | 'contents' | null>(null)
+  const [searching, setSearching] = useState<'all' | 'contents' | 'replace' | null>(null)
   // The note the PDF export dialog is open for.
   const [exporting, setExporting] = useState<string | null>(null)
   /** The note a template is being picked for. */
@@ -469,7 +470,21 @@ export function App() {
           break
         case 'save': {
           const path = workspaceRef.current?.activeFile()
-          if (path) void flushDocument(path)
+          // Formatting and spacing, if the settings ask for them, come before the file is written.
+          if (path) void beforeSave(path).finally(() => void flushDocument(path))
+          break
+        }
+        case 'format-code':
+          formatCodeIn(workspaceRef.current?.activeFile() ?? null)
+          break
+        case 'cjk-spacing': {
+          const path = noteTarget()
+          if (!path) break
+          if (fileKind(path) !== 'markdown') {
+            setNotice(t('cjkSpacing.notNote'))
+            break
+          }
+          editDocument(path, (state) => cjkSpacingChange(state))
           break
         }
         case 'toggle-sidebar':
@@ -488,6 +503,9 @@ export function App() {
           break
         case 'search-contents':
           setSearching('contents')
+          break
+        case 'replace-in-files':
+          setSearching('replace')
           break
         case 'run':
         case 'check':
@@ -753,6 +771,7 @@ export function App() {
           // Results belong to one folder; a new folder starts a new search.
           key={`${workspace.root}\n${searching}`}
           contents={searching === 'contents'}
+          replace={searching === 'replace'}
           onClose={() => setSearching(null)}
           onOpenFile={jumpTo}
           onOpenSettings={() => workspaceRef.current?.openSettings()}

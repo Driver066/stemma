@@ -11,6 +11,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+O | Open a folder |
 | Cmd+P | Go to a file, search names and text |
 | Cmd+Shift+F | Search the text of all files |
+| Cmd+Shift+H | [Replace in files](16-organizing.md#replace-in-files) |
 | Cmd+S | Save |
 | Cmd+, | Settings |
 | Cmd+\\ | Show or hide the left sidebar |
@@ -34,6 +35,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+Opt+1–6 | Heading 1 to 6 in a note |
 | Cmd+Shift+C | Center paragraphs or a picture in a note; again to undo |
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
+| Opt+Shift+F | [Format code](11-running-code.md#formatting-code): a Python or C++ file, or the code block at the cursor in a note |
 | Cmd+Opt+[ (Windows and Linux: Ctrl+Shift+[) | Fold code |
 | Tab / Shift+Tab | Next / previous blank of a snippet or a formula; next / previous table cell |
 

@@ -4,6 +4,8 @@ import path from 'node:path'
 import type { TextMatch, TextSearchResult } from '../shared/api'
 import { isExcluded, isOfKind } from '../shared/fileSearch'
 import type { SearchKind } from '../shared/fileSearch'
+import { findInText, searchPattern } from '../shared/textSearch'
+import type { TextSearchOptions } from '../shared/textSearch'
 import { isHiddenPath } from './workspace'
 
 /** Limits that keep searching a large folder quick and its results readable. */
@@ -18,6 +20,10 @@ export const SEARCH_LIMITS = {
   matchesPerFile: 5,
   /** Longest line preview, in characters. */
   preview: 160,
+  /** Matches returned by one search for replacing. */
+  replaceMatches: 2000,
+  /** Matches returned from one file when replacing. */
+  replaceMatchesPerFile: 500,
   /** Longest text that is searched for, in characters. */
   query: 200
 } as const
@@ -110,35 +116,44 @@ function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'pre
   }
 }
 
+/** How to search: what counts as a match, and, for replacing, every match with what replaces it. */
+export interface MatchOptions extends TextSearchOptions {
+  /** Every match, several in a line too, rather than the first in each line. */
+  every?: boolean
+  /** What replaces each match; each match then says what it turns into. */
+  replace?: string
+}
+
 /**
- * Finds the lines of one file's text that contain `needle`, ignoring case.
- * `more` is true if the file has more matching lines than are returned.
+ * Finds the lines of one file's text that contain `needle`, ignoring case
+ * unless asked not to. `more` is true if the file has more matching lines
+ * than are returned. With `every`, each match in a line is its own, and a
+ * file gives many more of them, as many as replacing would change.
  */
 export function matchLines(
   relPath: string,
   text: string,
-  needle: string
+  needle: string,
+  options: MatchOptions = {}
 ): { matches: TextMatch[]; more: boolean } {
-  const lowerNeedle = needle.toLowerCase()
-  if (!text.toLowerCase().includes(lowerNeedle)) return { matches: [], more: false }
-  const matches: TextMatch[] = []
+  const pattern = searchPattern(needle, options)
+  if (pattern === null) return { matches: [], more: false }
+  const perFile = options.every ? SEARCH_LIMITS.replaceMatchesPerFile : SEARCH_LIMITS.matchesPerFile
+  const found = findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: options.every ? perFile + 1 : undefined })
   const lines = text.split(/\r\n|\r|\n/)
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]
-    const lower = line.toLowerCase()
-    // Lowercasing changes the length of a few characters; positions found in
-    // such a line would be off, so it is searched as written instead.
-    const column = (lower.length === line.length ? lower : line).indexOf(
-      lower.length === line.length ? lowerNeedle : needle
-    )
-    if (column === -1) continue
-    if (matches.length === SEARCH_LIMITS.matchesPerFile) return { matches, more: true }
+  const matches: TextMatch[] = []
+  let lastLine = 0
+  for (const match of found) {
+    if (!options.every && match.line === lastLine) continue
+    if (matches.length === perFile) return { matches, more: true }
+    lastLine = match.line
     matches.push({
       path: relPath,
-      line: index + 1,
-      column,
-      length: needle.length,
-      ...preview(line, column)
+      line: match.line,
+      column: match.column,
+      length: match.text.length,
+      ...preview(lines[match.line - 1], match.column),
+      ...(match.replacement !== undefined ? { text: match.text, replacement: match.replacement } : {})
     })
   }
   return { matches, more: false }
@@ -146,23 +161,27 @@ export function matchLines(
 
 /**
  * Searches the text of the files in the workspace for `query`, ignoring
- * case. Binary and very large files are skipped. Resolves to nothing if
- * `isCancelled` turns true along the way.
+ * case unless asked not to. Binary and very large files are skipped.
+ * Resolves to nothing if `isCancelled` turns true along the way.
  */
 export async function searchText(
   root: string,
   query: string,
   isCancelled: () => boolean = () => false,
-  /** What to leave out, as isExcluded() reads it, and which kind of file to search. */
-  scope: { exclude?: readonly string[]; kind?: SearchKind } = {}
+  /** What to leave out, as isExcluded() reads it, which kind of file to search, and how to match. */
+  scope: { exclude?: readonly string[]; kind?: SearchKind; options?: MatchOptions } = {}
 ): Promise<TextSearchResult> {
   const needle = query.slice(0, SEARCH_LIMITS.query)
-  if (needle.trim() === '') return { matches: [], truncated: false }
+  if (needle.trim() === '' && !scope.options?.regex) return { matches: [], truncated: false }
+  const options = scope.options ?? {}
+  const total = options.every ? SEARCH_LIMITS.replaceMatches : SEARCH_LIMITS.matches
   const matches: TextMatch[] = []
   let truncated = false
   for (const relPath of await listFiles(root, isCancelled)) {
     if (isCancelled()) return { matches: [], truncated: false }
     if (!isOfKind(relPath, scope.kind ?? 'all') || isExcluded(relPath, scope.exclude ?? [])) continue
+    // A notebook's text is JSON: its cells are searched, never replaced in.
+    if (options.replace !== undefined && /\.ipynb$/i.test(relPath)) continue
     let text: string
     try {
       const absolute = path.join(root, relPath)
@@ -174,10 +193,10 @@ export async function searchText(
     } catch {
       continue
     }
-    const found = matchLines(relPath, text, needle)
+    const found = matchLines(relPath, text, needle, options)
     if (found.more) truncated = true
     for (const match of found.matches) {
-      if (matches.length === SEARCH_LIMITS.matches) return { matches, truncated: true }
+      if (matches.length === total) return { matches, truncated: true }
       matches.push(match)
     }
   }

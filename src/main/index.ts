@@ -735,10 +735,18 @@ function registerIpc(): void {
   ipcMain.handle(IPC.fsSearch, (event, query: unknown, scope: unknown) =>
     localized(() => {
       const outdated = searchRun(event.sender)
-      const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { exclude?: unknown; kind?: unknown }
+      const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { exclude?: unknown; kind?: unknown; options?: unknown }
       const exclude = Array.isArray(given.exclude) ? given.exclude.filter((item): item is string => typeof item === 'string') : []
       const kind = SEARCH_KINDS.find((candidate) => candidate === given.kind) ?? 'all'
-      return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind })
+      const raw = (typeof given.options === 'object' && given.options !== null ? given.options : {}) as Record<string, unknown>
+      const options = {
+        caseSensitive: raw.caseSensitive === true,
+        wholeWord: raw.wholeWord === true,
+        regex: raw.regex === true,
+        every: raw.every === true,
+        ...(typeof raw.replace === 'string' ? { replace: raw.replace } : {})
+      }
+      return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind, options })
     })
   )
 
@@ -1356,6 +1364,11 @@ function buildMenu(): Menu {
           click: () => sendMenuCommand('search-contents')
         },
         {
+          label: t('menu.replaceInFiles'),
+          accelerator: keys('replace-in-files'),
+          click: () => sendMenuCommand('replace-in-files')
+        },
+        {
           label: t('menu.newBrowserTab'),
           accelerator: keys('new-browser-tab'),
           click: () => sendMenuCommand('new-browser-tab')
@@ -1402,6 +1415,16 @@ function buildMenu(): Menu {
         { role: 'copy', label: t('menu.copy') },
         { role: 'paste', label: t('menu.paste') },
         { role: 'selectAll', label: t('menu.selectAll') },
+        { type: 'separator' },
+        {
+          label: t('menu.formatCode'),
+          accelerator: keys('format-code'),
+          click: () => sendMenuCommand('format-code')
+        },
+        {
+          label: t('menu.cjkSpacing'),
+          click: () => sendMenuCommand('cjk-spacing')
+        },
         { type: 'separator' },
         {
           label: t('menu.evaluateMath'),

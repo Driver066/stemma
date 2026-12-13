@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { TextMatch } from '../../../shared/api'
+import { ChevronRight, Replace, ReplaceAll, X } from 'lucide-react'
+import type { SearchMatchOptions, TextMatch } from '../../../shared/api'
+import { patternProblem } from '../../../shared/textSearch'
+import type { TextSearchOptions } from '../../../shared/textSearch'
 import { SEARCH_KINDS, isExcluded, isOfKind, rankFiles } from '../../../shared/fileSearch'
 import type { SearchKind } from '../../../shared/fileSearch'
 import { baseName, parentDir } from '../../../shared/paths'
@@ -9,7 +12,10 @@ import { vaultConfig } from '../links/obsidianConfig'
 import { recentFiles } from '../links/recentFiles'
 import { useSettings } from '../settings'
 import { revealInTree } from '../fileOps'
+import { matchKey, replaceInFiles, undoReplace } from '../search/replaceInFiles'
+import type { ReplacedFile, ReplaceTarget } from '../search/replaceInFiles'
 import { FileIcon, FolderIcon } from './FileIcon'
+import { showKeys } from '../../../shared/shortcuts'
 
 interface QuickOpenProps {
   onClose(): void
@@ -18,6 +24,8 @@ interface QuickOpenProps {
   onOpenSettings?(): void
   /** Searches only the text of the files, not their names. */
   contents?: boolean
+  /** Searches the text of the files and offers to replace what it finds; implies `contents`. */
+  replace?: boolean
 }
 
 /**
@@ -34,6 +42,26 @@ const FILTERS: readonly Filter[] = [...SEARCH_KINDS, 'folders']
  */
 let lastKind: SearchKind = 'all'
 
+/**
+ * What was last searched for in the text of the files, with what to replace
+ * it with and how to match, kept while the app runs: replacing often takes
+ * a look at a file and a return to the box.
+ */
+let lastText: { query: string; replacement: string; options: TextSearchOptions } = { query: '', replacement: '', options: {} }
+
+type Toggle = 'caseSensitive' | 'wholeWord' | 'regex'
+
+const TOGGLES: { key: Toggle; label: 'find.matchCase' | 'find.wholeWord' | 'find.regexp'; text: string }[] = [
+  { key: 'caseSensitive', label: 'find.matchCase', text: 'Aa' },
+  { key: 'wholeWord', label: 'find.wholeWord', text: 'ab' },
+  { key: 'regex', label: 'find.regexp', text: '.*' }
+]
+
+/** What the box says after replacing, and what Undo takes back. */
+type ReplaceStatus =
+  | { kind: 'replaced'; count: number; files: ReplacedFile[]; failed: string[] }
+  | { kind: 'undone'; failed: string[] }
+
 type Result = { kind: 'file'; path: string } | { kind: 'folder'; path: string } | { kind: 'text'; match: TextMatch }
 
 /** Text is searched this long after the last keystroke. */
@@ -46,9 +74,26 @@ const FILE_LIMIT = 12
  * The search box that drops down from the title bar. It finds files by
  * name or path and lines of text inside files, and opens what is chosen.
  */
-export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = false }: QuickOpenProps) {
+export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: contentsOnly = false, replace = false }: QuickOpenProps) {
   useLocale()
-  const [query, setQuery] = useState('')
+  const contents = contentsOnly || replace
+  const [replacing, setReplacing] = useState(replace)
+  const [query, setQuery] = useState(replace ? lastText.query : '')
+  const [replacement, setReplacement] = useState(lastText.replacement)
+  // Matching options belong to searching the text alone; the box that also finds files matches plainly.
+  const [options, setOptions] = useState<TextSearchOptions>(contents ? lastText.options : {})
+  useEffect(() => {
+    if (contents) lastText = { query, replacement, options }
+  }, [contents, query, replacement, options])
+  // Matches left out of replacing, by matchKey, and files left out whole.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
+  const [skippedFiles, setSkippedFiles] = useState<ReadonlySet<string>>(new Set())
+  const [status, setStatus] = useState<ReplaceStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Counts up to search again after files changed by replacing.
+  const [round, setRound] = useState(0)
+  const queryRef = useRef<HTMLInputElement>(null)
+  const replaceRef = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState<Filter>(lastKind)
   const setKind = (next: Filter): void => {
     if (next !== 'folders') lastKind = next
@@ -124,15 +169,24 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
     }
   }, [folderMode])
 
-  // Lines of text that contain the query.
-  const needle = query.trim()
+  // Lines of text that contain the query. Spaces count when replacing or matching a pattern.
+  const exact = replacing || options.regex === true
+  const needle = exact ? query : query.trim()
+  const minimum = exact ? 1 : MIN_TEXT_QUERY
+  const problem = contents ? patternProblem(needle, options) : null
+  const searchOptions: SearchMatchOptions = useMemo(
+    () => ({ ...options, ...(replacing ? { every: true, replace: replacement } : {}) }),
+    [options, replacing, replacement]
+  )
+  const optionsKey = JSON.stringify(searchOptions)
+  const textKey = `${kind}\n${excludeKey}\n${optionsKey}\n${round}\n${needle}`
   useEffect(() => {
-    if (needle.length < MIN_TEXT_QUERY || folderMode) return
+    if (needle.length < minimum || folderMode || problem !== null) return
     let current = true
     const timer = setTimeout(() => {
-      void window.stemma.fs.search(needle, { exclude: excludeKey.split('\n'), kind }).then(
+      void window.stemma.fs.search(needle, { exclude: excludeKey.split('\n'), kind, options: JSON.parse(optionsKey) as SearchMatchOptions }).then(
         (result) => {
-          if (current) setText({ query: `${kind}\n${excludeKey}\n${needle}`, ...result })
+          if (current) setText({ query: textKey, ...result })
         },
         () => undefined
       )
@@ -141,8 +195,12 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
       current = false
       clearTimeout(timer)
     }
-  }, [needle, kind, excludeKey, folderMode])
-  const textKey = `${kind}\n${excludeKey}\n${needle}`
+  }, [needle, minimum, kind, excludeKey, folderMode, problem, optionsKey, textKey])
+  // A new search starts with every match in it again.
+  useEffect(() => {
+    setSkipped(new Set())
+    setSkippedFiles(new Set())
+  }, [needle, optionsKey, kind])
 
   const results = useMemo((): Result[] => {
     if (folderMode) {
@@ -153,12 +211,42 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
     const matched = named.map((path): Result => ({ kind: 'file', path }))
     // Lines found for an earlier query are not shown under a different one.
     const lines =
-      needle.length >= MIN_TEXT_QUERY && text.query === textKey
-        ? text.matches.map((match): Result => ({ kind: 'text', match }))
+      needle.length >= minimum && problem === null && text.query === textKey
+        ? text.matches
+            .filter((match) => !replacing || (!skipped.has(matchKey(match.path, match)) && !skippedFiles.has(match.path)))
+            .map((match): Result => ({ kind: 'text', match }))
         : []
     return [...matched, ...lines]
-  }, [files, folders, folderMode, kind, query, needle, text, textKey, contents])
-  const searching = !folderMode && needle.length >= MIN_TEXT_QUERY && text.query !== textKey
+  }, [files, folders, folderMode, kind, query, needle, minimum, problem, text, textKey, contents, replacing, skipped, skippedFiles])
+  const searching = !folderMode && needle.length >= minimum && problem === null && text.query !== textKey
+  const shownMatches = results.flatMap((result) => (result.kind === 'text' ? [result.match] : []))
+  const shownFiles = [...new Set(shownMatches.map((match) => match.path))]
+
+  /** Replaces in the files, then searches again to show what is left. */
+  const replaceIn = async (targets: ReplaceTarget[]): Promise<void> => {
+    if (busy || targets.length === 0) return
+    setBusy(true)
+    try {
+      const outcome = await replaceInFiles(needle, replacement, options, targets)
+      setStatus({ kind: 'replaced', count: outcome.count, files: outcome.files, failed: outcome.failed })
+    } finally {
+      setBusy(false)
+      setRound((count) => count + 1)
+    }
+  }
+  const replaceOne = (match: TextMatch): void => void replaceIn([{ path: match.path, only: [match] }])
+  const replaceFile = (path: string): void => void replaceIn([{ path, skip: skipped }])
+  const replaceAll = (): void => void replaceIn(shownFiles.map((path) => ({ path, skip: skipped })))
+  const undo = async (files: ReplacedFile[]): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    try {
+      setStatus({ kind: 'undone', failed: await undoReplace(files) })
+    } finally {
+      setBusy(false)
+      setRound((count) => count + 1)
+    }
+  }
 
   useEffect(() => setActive(0), [query, filter])
   useEffect(() => {
@@ -178,6 +266,47 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
 
   const firstText = results.findIndex((result) => result.kind === 'text')
   const placeholder = t(contents ? 'quickOpen.contentsPlaceholder' : folderMode ? 'quickOpen.foldersPlaceholder' : 'quickOpen.placeholder')
+  const toggle = (key: Toggle): void => setOptions((now) => ({ ...now, [key]: !now[key] }))
+  const count = (path: string): number => shownMatches.filter((match) => match.path === path).length
+
+  /** Keys that both fields of the box answer. */
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    // Keys that belong to an input method's candidate list are not ours.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    const mod = window.stemma.platform === 'darwin' ? event.metaKey : event.ctrlKey
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      onClose()
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((index) => Math.min(index + 1, results.length - 1))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((index) => Math.max(index - 1, 0))
+    } else if (event.key === 'Enter' && replacing && mod) {
+      // Cmd+Enter replaces the match picked, Cmd+Shift+Enter every match shown.
+      event.preventDefault()
+      if (event.shiftKey) replaceAll()
+      else {
+        const picked = results[active]
+        if (picked?.kind === 'text') replaceOne(picked.match)
+      }
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      choose(results[active])
+    } else if (event.key === 'Tab' && replacing) {
+      // Between the two fields.
+      event.preventDefault()
+      ;(event.currentTarget === queryRef.current ? replaceRef : queryRef).current?.focus()
+    } else if (event.key === 'Tab') {
+      // Tab and Shift+Tab step through the kinds of file.
+      event.preventDefault()
+      const shown = contents ? SEARCH_KINDS : FILTERS
+      const at = shown.indexOf(filter)
+      const step = event.shiftKey ? shown.length - 1 : 1
+      setKind(shown[(at + step) % shown.length])
+    }
+  }
 
   return (
     <div className="quick-open-layer" onMouseDown={onClose}>
@@ -186,46 +315,92 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
         role="dialog"
         aria-label={placeholder}
         data-contents={contents || undefined}
+        data-replacing={replacing || undefined}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <input
-          className="quick-open-input"
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="quick-open-results"
-          aria-activedescendant={results.length > 0 ? `quick-open-${active}` : undefined}
-          aria-label={placeholder}
-          placeholder={placeholder}
-          spellCheck={false}
-          autoFocus
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // Keys that belong to an input method's candidate list are not ours.
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              onClose()
-            } else if (event.key === 'ArrowDown') {
-              event.preventDefault()
-              setActive((index) => Math.min(index + 1, results.length - 1))
-            } else if (event.key === 'ArrowUp') {
-              event.preventDefault()
-              setActive((index) => Math.max(index - 1, 0))
-            } else if (event.key === 'Enter') {
-              event.preventDefault()
-              choose(results[active])
-            } else if (event.key === 'Tab') {
-              // Tab and Shift+Tab step through the kinds of file.
-              event.preventDefault()
-              const shown = contents ? SEARCH_KINDS : FILTERS
-              const at = shown.indexOf(filter)
-              const step = event.shiftKey ? shown.length - 1 : 1
-              setKind(shown[(at + step) % shown.length])
-            }
-          }}
-        />
+        <div className="quick-open-field">
+          {contents && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="find-toggle quick-open-replace-toggle"
+              aria-pressed={replacing}
+              aria-label={t('find.toggleReplace')}
+              title={t('find.toggleReplace')}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                setReplacing((now) => !now)
+                setStatus(null)
+              }}
+            >
+              <ChevronRight size={14} />
+            </button>
+          )}
+          <input
+            ref={queryRef}
+            className="quick-open-input"
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="quick-open-results"
+            aria-activedescendant={results.length > 0 ? `quick-open-${active}` : undefined}
+            aria-label={placeholder}
+            placeholder={placeholder}
+            spellCheck={false}
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {contents &&
+            TOGGLES.map(({ key, label, text: shown }) => (
+              <button
+                key={key}
+                type="button"
+                tabIndex={-1}
+                className={`find-toggle${key === 'wholeWord' ? ' find-toggle-word' : ''}`}
+                aria-pressed={options[key] === true}
+                aria-label={t(label)}
+                title={t(label)}
+                data-toggle={key}
+                // Pressed without taking the keyboard from the search field.
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  toggle(key)
+                }}
+              >
+                {shown}
+              </button>
+            ))}
+        </div>
+        {replacing && (
+          <div className="quick-open-field">
+            <span className="quick-open-replace-gap" />
+            <input
+              ref={replaceRef}
+              className="quick-open-input quick-open-replace-input"
+              type="text"
+              aria-label={t('replace.placeholder')}
+              placeholder={t('replace.placeholder')}
+              spellCheck={false}
+              value={replacement}
+              onChange={(event) => setReplacement(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+            <button
+              type="button"
+              className="find-text-button quick-open-replace-all"
+              disabled={busy || shownMatches.length === 0}
+              title={t('replace.allHint', { keys: showKeys(['Shift', 'Mod', 'Enter'], window.stemma.platform) })}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                replaceAll()
+              }}
+            >
+              {t('find.replaceAll')}
+            </button>
+          </div>
+        )}
         <div className="quick-open-filters">
           <div className="quick-open-kinds" role="radiogroup" aria-label={t('quickOpen.placeholder')}>
             {(contents ? SEARCH_KINDS : FILTERS).map((name) => (
@@ -233,6 +408,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
                 key={name}
                 type="button"
                 role="radio"
+                tabIndex={-1}
                 aria-checked={filter === name}
                 className="quick-open-kind"
                 data-kind={name}
@@ -251,6 +427,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
             {onOpenSettings && (
               <button
                 type="button"
+                tabIndex={-1}
                 className="quick-open-exclude-button"
                 onMouseDown={(event) => {
                   event.preventDefault()
@@ -263,49 +440,155 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents = fals
             )}
           </span>
         </div>
-        <div className="quick-open-results" id="quick-open-results" role="listbox" ref={listRef}>
-          {results.map((result, index) => (
-            <div key={result.kind === 'text' ? `t:${result.match.path}:${result.match.line}` : `${result.kind}:${result.path}`}>
-              {index === 0 && result.kind === 'folder' && <div className="quick-open-heading">{t('quickOpen.folders')}</div>}
-              {index === 0 && result.kind === 'file' && (
-                <div className="quick-open-heading">{needle === '' && recentFiles().includes(result.path) ? t('quickOpen.recent') : t('quickOpen.files')}</div>
-              )}
-              {index === firstText && (
-                <div className="quick-open-heading">{t('quickOpen.text')}</div>
-              )}
-              <div
-                id={`quick-open-${index}`}
-                className="quick-open-item"
-                role="option"
-                aria-selected={index === active}
-                // Chosen on press, before the input loses focus and closes the box.
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  choose(result)
-                }}
-                onMouseMove={() => setActive(index)}
-              >
-                {result.kind === 'file' ? (
-                  <FileResult path={result.path} />
-                ) : result.kind === 'folder' ? (
-                  <FolderResult path={result.path} />
-                ) : (
-                  <TextResult match={result.match} />
+        {replacing && (shownMatches.length > 0 || status !== null) && (
+          <div className="quick-open-summary" role="status">
+            {status?.kind === 'replaced' ? (
+              <>
+                <span>
+                  {t('replace.done', { count: String(status.count), files: String(status.files.length) })}
+                  {status.failed.length > 0 && ` ${t('replace.failed', { files: status.failed.join(', ') })}`}
+                </span>
+                {status.files.length > 0 && (
+                  <button
+                    type="button"
+                    className="quick-open-exclude-button"
+                    disabled={busy}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      void undo(status.files)
+                    }}
+                  >
+                    {t('replace.undo')}
+                  </button>
                 )}
+              </>
+            ) : status?.kind === 'undone' ? (
+              <span>{status.failed.length > 0 ? t('replace.undoFailed', { files: status.failed.join(', ') }) : t('replace.undone')}</span>
+            ) : (
+              <span>
+                {t('replace.summary', { count: String(shownMatches.length), files: String(shownFiles.length) })}
+                {text.truncated && ` ${t('replace.truncated')}`}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="quick-open-results" id="quick-open-results" role="listbox" ref={listRef}>
+          {results.map((result, index) => {
+            const previous = results[index - 1]
+            const fileStart =
+              replacing && result.kind === 'text' && (previous?.kind !== 'text' || previous.match.path !== result.match.path)
+            return (
+              <div key={result.kind === 'text' ? `t:${result.match.path}:${result.match.line}:${result.match.column}` : `${result.kind}:${result.path}`}>
+                {index === 0 && result.kind === 'folder' && <div className="quick-open-heading">{t('quickOpen.folders')}</div>}
+                {index === 0 && result.kind === 'file' && (
+                  <div className="quick-open-heading">{needle === '' && recentFiles().includes(result.path) ? t('quickOpen.recent') : t('quickOpen.files')}</div>
+                )}
+                {index === firstText && !replacing && <div className="quick-open-heading">{t('quickOpen.text')}</div>}
+                {fileStart && result.kind === 'text' && (
+                  <div className="quick-open-file" data-path={result.match.path}>
+                    <FileIcon name={baseName(result.match.path)} />
+                    <span className="quick-open-name">{baseName(result.match.path)}</span>
+                    <span className="quick-open-detail">{parentDir(result.match.path)}</span>
+                    <span className="quick-open-count">{count(result.match.path)}</span>
+                    <span className="quick-open-actions">
+                      <IconButton label={t('replace.file')} disabled={busy} onPress={() => replaceFile(result.match.path)}>
+                        <ReplaceAll size={14} />
+                      </IconButton>
+                      <IconButton
+                        label={t('replace.skipFile')}
+                        onPress={() => setSkippedFiles((now) => new Set([...now, result.match.path]))}
+                      >
+                        <X size={14} />
+                      </IconButton>
+                    </span>
+                  </div>
+                )}
+                <div
+                  id={`quick-open-${index}`}
+                  className="quick-open-item"
+                  role="option"
+                  aria-selected={index === active}
+                  // Chosen on press, before the input loses focus and closes the box.
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    choose(result)
+                  }}
+                  onMouseMove={() => setActive(index)}
+                >
+                  {result.kind === 'file' ? (
+                    <FileResult path={result.path} />
+                  ) : result.kind === 'folder' ? (
+                    <FolderResult path={result.path} />
+                  ) : replacing ? (
+                    <>
+                      <TextResult match={result.match} replacing />
+                      <span className="quick-open-actions">
+                        <IconButton
+                          label={t('find.replace')}
+                          title={`${t('find.replace')} (${showKeys(['Mod', 'Enter'], window.stemma.platform)})`}
+                          disabled={busy}
+                          onPress={() => replaceOne(result.match)}
+                        >
+                          <Replace size={14} />
+                        </IconButton>
+                        <IconButton
+                          label={t('replace.skip')}
+                          onPress={() => setSkipped((now) => new Set([...now, matchKey(result.match.path, result.match)]))}
+                        >
+                          <X size={14} />
+                        </IconButton>
+                      </span>
+                    </>
+                  ) : (
+                    <TextResult match={result.match} />
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-          {results.length === 0 && !searching && (
+            )
+          })}
+          {problem !== null && <div className="quick-open-empty">{t('replace.badPattern', { message: problem })}</div>}
+          {results.length === 0 && !searching && problem === null && (
             <div className="quick-open-empty">
-              {contents && needle.length < MIN_TEXT_QUERY ? t('quickOpen.typeMore') : t('quickOpen.noResults')}
+              {contents && needle.length < minimum ? t('quickOpen.typeMore') : t('quickOpen.noResults')}
             </div>
           )}
-          {firstText !== -1 && text.truncated && (
-            <div className="quick-open-empty">{t('quickOpen.more')}</div>
-          )}
+          {firstText !== -1 && text.truncated && !replacing && <div className="quick-open-empty">{t('quickOpen.more')}</div>}
         </div>
       </div>
     </div>
+  )
+}
+
+/** A small button in a row of results, pressed without taking the keyboard or choosing the row. */
+function IconButton({
+  label,
+  title,
+  disabled,
+  onPress,
+  children
+}: {
+  label: string
+  title?: string
+  disabled?: boolean
+  onPress(): void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="quick-open-action"
+      aria-label={label}
+      title={title ?? label}
+      disabled={disabled}
+      onMouseDown={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!disabled) onPress()
+      }}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -330,19 +613,25 @@ function FolderResult({ path }: { path: string }) {
   )
 }
 
-function TextResult({ match }: { match: TextMatch }) {
+function TextResult({ match, replacing = false }: { match: TextMatch; replacing?: boolean }) {
   const { preview, previewStart, length } = match
   const end = Math.min(previewStart + length, preview.length)
+  const replaced = replacing && match.replacement !== undefined
   return (
     <>
       <span className="quick-open-line">
         {preview.slice(0, previewStart)}
-        <mark>{preview.slice(previewStart, end)}</mark>
+        {replaced ? (
+          <>
+            <del>{preview.slice(previewStart, end)}</del>
+            <ins>{match.replacement}</ins>
+          </>
+        ) : (
+          <mark>{preview.slice(previewStart, end)}</mark>
+        )}
         {preview.slice(end)}
       </span>
-      <span className="quick-open-detail">
-        {match.path}:{match.line}
-      </span>
+      <span className="quick-open-detail">{replacing ? `${match.line}` : `${match.path}:${match.line}`}</span>
     </>
   )
 }
