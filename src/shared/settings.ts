@@ -47,6 +47,20 @@ export type EditingMode = (typeof EDITING_MODES)[number]
 export const LINK_PREVIEW_CHOICES = ['modifier', 'hover', 'off'] as const
 export type LinkPreview = (typeof LINK_PREVIEW_CHOICES)[number]
 
+/**
+ * How much of the text focus mode leaves at full strength around the
+ * cursor: its line; its block (a paragraph, a list item, a callout, a block
+ * of math or code; in code, its function or class); or its section (the
+ * text under its heading; in code, its outermost class or function).
+ */
+export const FOCUS_UNITS = ['line', 'block', 'section'] as const
+export type FocusUnit = (typeof FOCUS_UNITS)[number]
+
+/** The unit after `unit`, from section back to line. */
+export function nextFocusUnit(unit: FocusUnit): FocusUnit {
+  return FOCUS_UNITS[(FOCUS_UNITS.indexOf(unit) + 1) % FOCUS_UNITS.length]
+}
+
 export const LANGUAGE_CHOICES = ['system', 'en', 'zh-CN'] as const
 export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
@@ -119,6 +133,12 @@ export interface Settings {
   formatBar: boolean
   /** Whether a note or LaTeX file shows the path of headings above the line at the top while it is scrolled. */
   headingPath: boolean
+  /** Whether the text away from the cursor is dimmed, so that only the part being written stands out. */
+  focusMode: boolean
+  /** How much around the cursor focus mode leaves bright. */
+  focusUnit: FocusUnit
+  /** Whether, in focus mode, the line of the cursor is kept in the middle of the editor while typing. */
+  typewriterScroll: boolean
   /** Whether Cmd+S also puts spaces between Chinese and Latin text in a note. */
   cjkSpacingOnSave: boolean
   /** The buttons of the format bar of notes and of LaTeX files, in order; null for a bar as it comes. */
@@ -298,6 +318,9 @@ export const DEFAULT_SETTINGS: Settings = {
   searchExclude: '',
   formatBar: true,
   headingPath: true,
+  focusMode: false,
+  focusUnit: 'block',
+  typewriterScroll: false,
   cjkSpacingOnSave: false,
   formatBarLayout: DEFAULT_FORMAT_BAR_LAYOUTS,
   panelLayout: DEFAULT_PANEL_LAYOUT,
@@ -411,6 +434,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
     headingPath: flag(input.headingPath, base.headingPath),
+    focusMode: flag(input.focusMode, base.focusMode),
+    focusUnit: oneOf(FOCUS_UNITS, input.focusUnit, base.focusUnit),
+    typewriterScroll: flag(input.typewriterScroll, base.typewriterScroll),
     cjkSpacingOnSave: flag(input.cjkSpacingOnSave, base.cjkSpacingOnSave),
     formatBarLayout: input.formatBarLayout === undefined ? base.formatBarLayout : normalizeLayouts(input.formatBarLayout),
     panelLayout: input.panelLayout === undefined ? base.panelLayout : normalizePanelLayout(input.panelLayout),
