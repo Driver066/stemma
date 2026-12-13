@@ -18,6 +18,8 @@ import { SEARCH_ENGINES } from './browser'
 import type { SearchEngine } from './browser'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
+import { DEFAULT_FORMAT_BAR_LAYOUTS, normalizeLayouts } from './formatBarLayout'
+import type { FormatBarLayouts } from './formatBarLayout'
 import type { PanelLayout } from './panels'
 import type { ValueScope } from './check/scope'
 
@@ -110,6 +112,8 @@ export interface Settings {
   headingPath: boolean
   /** Whether Cmd+S also puts spaces between Chinese and Latin text in a note. */
   cjkSpacingOnSave: boolean
+  /** The buttons of the format bar of notes and of LaTeX files, in order; null for a bar as it comes. */
+  formatBarLayout: FormatBarLayouts
   /** Which panels the left and right bars hold, in which order, and which are hidden. */
   panelLayout: PanelLayout
   /**
@@ -255,6 +259,7 @@ export const DEFAULT_SETTINGS: Settings = {
   formatBar: true,
   headingPath: true,
   cjkSpacingOnSave: false,
+  formatBarLayout: DEFAULT_FORMAT_BAR_LAYOUTS,
   panelLayout: DEFAULT_PANEL_LAYOUT,
   linkPreview: 'modifier',
   matchColor: null,
@@ -357,6 +362,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     formatBar: flag(input.formatBar, base.formatBar),
     headingPath: flag(input.headingPath, base.headingPath),
     cjkSpacingOnSave: flag(input.cjkSpacingOnSave, base.cjkSpacingOnSave),
+    formatBarLayout: input.formatBarLayout === undefined ? base.formatBarLayout : normalizeLayouts(input.formatBarLayout),
     panelLayout: input.panelLayout === undefined ? base.panelLayout : normalizePanelLayout(input.panelLayout),
     linkPreview: oneOf(LINK_PREVIEW_CHOICES, input.linkPreview, base.linkPreview),
     matchColor:

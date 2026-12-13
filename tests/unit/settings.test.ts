@@ -28,6 +28,7 @@ describe('normalizeSettings', () => {
       formatBar: false,
       headingPath: false,
       cjkSpacingOnSave: true,
+      formatBarLayout: { markdown: ['math.greek.alpha', '|', 'md.bold'], latex: null },
       panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'], hidden: ['links'] },
       linkPreview: 'hover',
       matchColor: '#ffcc00',
