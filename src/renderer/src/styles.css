@@ -419,6 +419,52 @@ button {
   font-size: 12px;
 }
 
+/* ---- Command palette ------------------------------------------------------ */
+
+.command-palette-label {
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-palette-label mark {
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.command-palette-label + .quick-open-detail {
+  margin-left: 0;
+}
+
+.command-palette-item[data-kind='manual'] .command-palette-label {
+  color: var(--text-muted);
+}
+
+.command-palette-keys {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.command-palette-hint {
+  flex: none;
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 11px;
+  user-select: none;
+}
+
 /* ---- Find bar ------------------------------------------------------------ */
 
 .find-bar {

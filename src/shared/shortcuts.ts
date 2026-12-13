@@ -47,6 +47,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'new-file', group: 'files', label: 'menu.newFile', keys: [['Mod', 'N']], where: 'app', menu: 0 },
   { id: 'new-window', group: 'files', label: 'menu.newWindow', keys: [['Shift', 'Mod', 'N']], where: 'app', menu: 0 },
   { id: 'open-folder', group: 'files', label: 'menu.openFolder', keys: [['Mod', 'O']], where: 'app', menu: 0 },
+  { id: 'command-palette', group: 'files', label: 'menu.commandPalette', keys: [['Shift', 'Mod', 'P']], where: 'app', menu: 0 },
   { id: 'quick-open', group: 'files', label: 'menu.goToFile', keys: [['Mod', 'P']], where: 'app', menu: 0 },
   { id: 'search-contents', group: 'files', label: 'menu.searchContents', keys: [['Shift', 'Mod', 'F']], where: 'app', menu: 0 },
   { id: 'save', group: 'files', label: 'menu.save', keys: [['Mod', 'S']], where: 'app', menu: 0 },

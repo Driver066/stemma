@@ -33,11 +33,13 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Upper-level math|20 Upper-level math]]: your own math commands, theorems in the formula library, proofs that end with ∎, `\operatorname`, complex analysis: checking, limits, residues, series and pictures; abstract algebra: commutative diagrams, Cayley tables, permutations, modular arithmetic, minimal polynomials and Galois groups
 - [[Guide - Scratchpad|21 Scratchpad]]: the plot, calculator, structure and code drafts in the right sidebar, and how to drag and hide sidebar tabs, kept after a restart, saved as documents, cleared with two clicks
 - [[Guide - Drawing|22 Drawing]]: free drawing with Excalidraw built in, drawings embedded in notes, Obsidian's drawings opened and saved, pictures in PDFs
+- [[Guide - Command palette and format bar|23 Command palette and format bar]]: find any command, settings page or manual section by name
 
 ## Shortcuts that work everywhere
 
 | Shortcut | What it does |
 | --- | --- |
+| Cmd/Ctrl+Shift+P | Command palette: find any command by name |
 | Cmd/Ctrl+P | Go to a file by name |
 | Cmd/Ctrl+\\ | Show or hide the left sidebar |
 | Cmd/Ctrl+Shift+F | Search the text of all files |
