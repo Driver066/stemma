@@ -15,12 +15,12 @@ export function isExportedScript(text: string): boolean {
 }
 
 /**
- * A line that only IPython understands: `%magic`, `!shell`, `name?` help, and
+ * A line that only IPython understands: `%magic`, `!shell`, `name?` or `?name` help, and
  * the output of either taken into names, as `files = !ls`.
  */
 function ipythonOnly(line: string): boolean {
   return (
-    /^\s*(?:%|!)/.test(line) ||
+    /^\s*(?:%|!|\?)/.test(line) ||
     /^\s*[\w.]+\?{1,2}\s*$/.test(line) ||
     /^\s*[\w.]+(?:\s*,\s*[\w.]+)*\s*=\s*[%!]/.test(line)
   )

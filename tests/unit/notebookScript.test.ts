@@ -38,8 +38,8 @@ describe('a notebook as a script', () => {
   })
 
   it('comments out what only IPython runs', () => {
-    const script = notebookToScript([{ cell_type: 'code', source: '%matplotlib inline\n!pip install sympy\nnp.linspace?\nx = 1 % 2' }], 'a.ipynb')
-    expect(script).toContain('# %matplotlib inline\n# !pip install sympy\n# np.linspace?\nx = 1 % 2')
+    const script = notebookToScript([{ cell_type: 'code', source: '%matplotlib inline\n!pip install sympy\nnp.linspace?\n??len\nx = 1 % 2' }], 'a.ipynb')
+    expect(script).toContain('# %matplotlib inline\n# !pip install sympy\n# np.linspace?\n# ??len\nx = 1 % 2')
     expect(notebookToScript([{ cell_type: 'code', source: 'files = !ls\nhere = %pwd\nok = a != b' }], 'a.ipynb')).toContain(
       '# files = !ls\n# here = %pwd\nok = a != b'
     )
