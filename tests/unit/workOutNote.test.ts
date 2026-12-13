@@ -200,6 +200,10 @@ describe('an equation with more than one solution', () => {
     expect(workedOut('$x^2 - 2.4 x + 1.44 = 0 \\implies x \\approx|$')).toBe(' 1.2')
     // Where it only comes near zero, nothing.
     expect(workedOut('$x^2 + 1 = 0 \\implies x =|$')).toBe('no-solution')
+    expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x =|$')).toBe('no-solution')
+    expect(workedOut('$(x - 2)^2 + 10^{-12} = 0 \\implies x \\approx|$')).toBe('no-solution')
+    expect(workedOut('$(x - 1000)^2 = 0 \\implies x =|$')).toBe(' 1000')
+    expect(workedOut('$(x - 0.001)^2 (x + 5) = 0 \\implies x \\approx|$')).toBe(' -5 \\quad\\text{or}\\quad x \\approx 0.001')
   })
 
   it('keeps one solution of an equation with very many', () => {

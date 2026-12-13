@@ -317,12 +317,16 @@ export function solveFor(
     return [valueOf(left, with_), valueOf(right, with_)]
   }
   if (size !== undefined) return solveLinear(sidesAt, size)
+  const roundingAt = (x: number): number => {
+    const with_ = new Map(values).set(unknown, x)
+    return rounding(left, with_) + rounding(right, with_)
+  }
 
   const [l0, r0] = sidesAt(guess)
   if (!isVector(l0) && !isVector(r0)) {
     return findRoot((x) => {
       const [l, r] = sidesAt(x) as [number, number]
-      return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
+      return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)), rounding: roundingAt(x) }
     }, guess)
   }
   // A number that makes two vectors equal, as m in F = m a: it makes one
@@ -405,7 +409,72 @@ function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
 export interface Residual {
   y: number
   scale: number
+  /** How far rounding may have put `y` from its value, as `rounding` gives it: a root the sides only touch is no further from 0. */
+  rounding?: number
 }
+
+/**
+ * How far rounding may have put the value of `expr` at `values` from its own: a bound, carried through each
+ * operation. What is left of a zero, as of `x^2 - 2.4x + 1.44` at 1.2, is within it; `(x - 2)^2 + 10^{-12}` is not.
+ */
+export function rounding(expr: Expr, values: ReadonlyMap<string, Value>): number {
+  return carried(expr, values).error
+}
+
+function carried(expr: Expr, values: ReadonlyMap<string, Value>): { value: number; error: number } {
+  const own = (value: number): number => EPSILON * Math.abs(value)
+  const plain = (): { value: number; error: number } => {
+    const value = valueOf(expr, values)
+    return isVector(value) ? { value: NaN, error: NaN } : { value, error: own(value) }
+  }
+  switch (expr.kind) {
+    case 'add':
+    case 'subtract': {
+      const [l, r] = [carried(expr.left, values), carried(expr.right, values)]
+      const value = expr.kind === 'add' ? l.value + r.value : l.value - r.value
+      return { value, error: l.error + r.error + own(value) }
+    }
+    case 'multiply': {
+      if (expr.op) return plain()
+      const [l, r] = [carried(expr.left, values), carried(expr.right, values)]
+      const value = l.value * r.value
+      return { value, error: Math.abs(l.value) * r.error + Math.abs(r.value) * l.error + own(value) }
+    }
+    case 'divide': {
+      const [l, r] = [carried(expr.left, values), carried(expr.right, values)]
+      const value = l.value / r.value
+      return { value, error: (l.error + Math.abs(value) * r.error) / Math.abs(r.value) + own(value) }
+    }
+    case 'negate': {
+      const inner = carried(expr.operand, values)
+      return { value: -inner.value, error: inner.error }
+    }
+    case 'power': {
+      const exponent = valueOf(expr.exponent, values)
+      if (isVector(exponent)) return plain()
+      const base = carried(expr.base, values)
+      const value = base.value ** exponent
+      if (base.value === 0 && exponent < 1) return plain()
+      const slope = Math.abs(exponent) * Math.abs(base.value) ** (exponent - 1)
+      return { value, error: slope * base.error + own(value) + carried(expr.exponent, values).error * Math.abs(value * Math.log(Math.abs(base.value) || 1)) }
+    }
+    case 'call': {
+      const inner = carried(expr.argument, values)
+      const at = (x: number): Value => valueOf({ ...expr, argument: { kind: 'number', value: x } }, values)
+      const value = at(inner.value)
+      if (isVector(value)) return plain()
+      const h = Math.max(Math.abs(inner.value) * 1e-6, 1e-12)
+      const [up, down] = [at(inner.value + h), at(inner.value - h)]
+      const slope = isVector(up) || isVector(down) ? NaN : Math.abs((up - down) / (2 * h))
+      return { value, error: slope * inner.error + own(value) * 4 }
+    }
+    default:
+      return plain()
+  }
+}
+
+/** The spacing of doubles near 1. */
+const EPSILON = 2 ** -52
 
 function bisect(f: (x: number) => Residual, a: number, b: number, fa: number): number {
   for (let i = 0; i < 200; i++) {
@@ -447,7 +516,7 @@ export function solveForAll(sides: readonly Expr[], unknown: string, values: Rea
     const at = new Map(values).set(unknown, x)
     const [l, r] = [valueOf(left, at), valueOf(right, at)]
     if (isVector(l) || isVector(r)) return { y: NaN, scale: 0 }
-    return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)) }
+    return { y: l - r, scale: Math.max(Math.abs(l), Math.abs(r)), rounding: rounding(left, at) + rounding(right, at) }
   }
   const at = new Map(values).set(unknown, guess)
   if (isVector(valueOf(left, at)) || isVector(valueOf(right, at))) return single()
@@ -489,12 +558,13 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
       continue
     }
     // A root the sides touch without crossing, as 2 of `(x - 2)^2 (x - 3) = 0`: |y| dips between grid points
-    // with no change of sign. Where it dips to nothing next to what it is around it, a root is there.
+    // with no change of sign. Where it dips to nothing but rounding of the terms, a root is there.
     if (before && previous && Math.abs(previous.y) < Math.abs(before.y) && Math.abs(previous.y) < Math.abs(y)) {
       if (Math.sign(before.y) === Math.sign(previous.y) && Math.sign(previous.y) === Math.sign(y)) {
         const touch = lowest(f, before.x, x)
-        const value = f(touch).y
-        if (Number.isFinite(value) && Math.abs(value) <= 1e-10 * Math.min(Math.abs(before.y), Math.abs(y))) {
+        const { y: value, rounding: error } = f(touch)
+        // Nothing but rounding: a minimum above zero, however small, is no root.
+        if (error !== undefined && Number.isFinite(value) && Number.isFinite(error) && Math.abs(value) <= TOUCHING * error) {
           found.push({ x: touch, distance: distanceOf(touch) })
         }
       }
@@ -517,6 +587,9 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25): { x:
   }
   return found
 }
+
+/** How many times what rounding may leave a root the sides touch may be from 0. */
+const TOUCHING = 100
 
 /** Where |f| is least between `a` and `b`, by golden-section search. */
 function lowest(f: (x: number) => Residual, a: number, b: number): number {
