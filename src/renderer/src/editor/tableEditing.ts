@@ -3,9 +3,11 @@ import { EditorSelection, Prec } from '@codemirror/state'
 import type { EditorState, Extension, Line } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
-import { cellBars } from '../../../shared/tableRows'
 import { getSettings } from '../settings'
 import { tableEdit } from './tableCommands'
+import { enterCellsAt } from './tableCells'
+import { cellRange, rowAt } from './tablePlaces'
+import type { Row } from './tablePlaces'
 
 /**
  * Light help for writing tables in a note, in a quote or callout too:
@@ -17,28 +19,12 @@ import { tableEdit } from './tableCommands'
  * - Before each, the table's columns are lined up, as Advanced Tables
  *   does, unless that is turned off in the settings.
  * - The arrow keys go into a table shown as a grid in Live Preview,
- *   instead of over it.
+ *   instead of over it: into its cells (tableCells.ts).
  */
 
-/** A line written as a table row: what comes before it (quote marks, indent) and its cells' bars. */
-interface Row {
-  line: Line
-  prefix: string
-  /** Positions in the document of the bars that start and end the cells. */
-  bars: number[]
-}
-
-function rowAt(line: Line): Row | null {
-  const match = /^([ \t]*(?:>[ \t]?)*)(\|.*\|)[ \t]*$/.exec(line.text)
-  if (!match) return null
-  const prefix = match[1]
-  // Not the bars inside math, as in `$|x|$`, or inside a wiki link.
-  const bars = cellBars(line.text, prefix.length).map((at) => line.from + at)
-  return bars.length >= 2 && bars[0] === line.from + prefix.length ? { line, prefix, bars } : null
-}
-
 function inTable(state: EditorState, pos: number): boolean {
-  for (let node: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  // The node after `pos`: at the start of a table's first line, the one before it is not the table.
+  for (let node: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
     if (node.name === 'Table') return true
     if (node.name === 'FencedCode' || node.name === 'InlineMath' || node.name === 'BlockMath') return false
   }
@@ -107,18 +93,6 @@ function enter(view: EditorView): boolean {
   return true
 }
 
-/** The text of the cell between two bars, without the spaces around it. */
-function cellRange(state: EditorState, start: number, end: number): { from: number; to: number } {
-  const text = state.doc.sliceString(start + 1, end)
-  const lead = text.length - text.trimStart().length
-  const trail = text.length - text.trimEnd().length
-  if (text.trim() === '') {
-    const middle = start + 1 + Math.min(1, text.length)
-    return { from: middle, to: middle }
-  }
-  return { from: start + 1 + lead, to: end - trail }
-}
-
 function moveCell(view: EditorView, forward: boolean): boolean {
   const { state } = view
   const { main } = state.selection
@@ -129,7 +103,7 @@ function moveCell(view: EditorView, forward: boolean): boolean {
   const cell = row.bars.findIndex((bar, index) => index > 0 && main.head <= bar) - 1
   const current = cell < 0 ? row.bars.length - 2 : cell
   const select = (target: Row, index: number): void => {
-    const range = cellRange(state, target.bars[index], target.bars[index + 1])
+    const range = cellRange(state.doc, target.bars[index], target.bars[index + 1])
     view.dispatch({ selection: EditorSelection.single(range.from, range.to), scrollIntoView: true, userEvent: 'select' })
   }
   const step = (from: Line, direction: 1 | -1): Row | null => {
@@ -187,6 +161,8 @@ function enterTable(view: EditorView, forward: boolean): boolean {
   // Only where the cursor would pass the row by.
   const moved = state.doc.lineAt(view.moveVertically(main, forward).head).number
   if (forward ? moved <= number : moved >= number) return false
+  // Where the table's cells can be edited, into its first cell from above, its last row's from below.
+  if (enterCellsAt(view, row.bars[0] + 1, forward)) return true
   view.dispatch({ selection: { anchor: Math.min(row.bars[0] + 2, next.to) }, scrollIntoView: true, userEvent: 'select' })
   return true
 }
@@ -210,6 +186,13 @@ const formatted =
     lineUp(view, onlyCursor)
     return command(view)
   }
+
+/** Tab and Shift+Tab from a cell, lining the table up first; for tableCells.ts, where the cursor is in the cell. */
+export const moveTableCell = (view: EditorView, forward: boolean): boolean =>
+  formatted((target) => moveCell(target, forward))(view)
+
+/** Lines up the table the cursor is in, if the settings ask for it. */
+export const tableLineUp = (view: EditorView): void => lineUp(view, false)
 
 /** Enter and Tab in tables, ahead of lists, quotes and indentation. */
 export const tableEditing: Extension = Prec.high(

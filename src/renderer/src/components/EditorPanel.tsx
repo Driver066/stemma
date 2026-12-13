@@ -29,7 +29,7 @@ import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
-import { attachments } from '../editor/attachments'
+import { attachments, cellAttachments } from '../editor/attachments'
 import { isTexFile } from '../../../shared/latex'
 import { buildAfterSave, buildTex } from '../latex/builds'
 import { texDiagnostics } from '../latex/diagnostics'
@@ -49,6 +49,7 @@ import { headingPath } from '../editor/headingPath'
 import { focusMode } from '../editor/focus'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
+import { refreshCells, setCellExtensions } from '../editor/tableCells'
 import { formatKeys } from '../editor/formatKeys'
 import { remeasureOnResize } from '../editor/remeasure'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
@@ -81,7 +82,7 @@ import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import type { SaveState } from '../editor/saver'
 import { modeOf, useMode } from '../editor/modes'
-import { editorTheme, markdownTheme } from '../editor/theme'
+import { cellTheme, editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { retranslate, t, translate, useLocale } from '../i18n'
@@ -195,6 +196,38 @@ export function draftNoteExtensions(language: Extension): Extension[] {
   const noRun = { note: [], file: [], tex: [] }
   return [kindExtensions('markdown', language, getSettings().editingMode, [], noRun, true)]
 }
+
+// The editor in a table cell being edited in live preview: the note's
+// typing aids and look, for one line of text.
+setCellExtensions((marks, main, start) => {
+  const settings = getSettings()
+  return [
+    settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings()) : insertionStops(),
+    // Centering takes in the whole table: the note's, not the cell's.
+    Prec.highest(
+      keymap.of([
+        {
+          key: 'Shift-Mod-c',
+          run: () => {
+            const spec = applyFormatById(main.state, 'md.center', 'markdown')
+            if (spec) main.dispatch(spec)
+            return true
+          }
+        }
+      ])
+    ),
+    formatKeys('markdown'),
+    settings.codeCompletion ? completion('markdown') : [],
+    linkCompletion,
+    linkPreview,
+    cellAttachments(main, start),
+    pasteLink,
+    cellTheme(marks)
+  ]
+}, () => {
+  const settings = getSettings()
+  return `${settings.mathSnippets} ${settings.codeCompletion}`
+})
 
 export { baseExtensions as editorBaseExtensions }
 
@@ -386,6 +419,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     })
     // The title field may only exist since the line above, so it is set after it.
     view.dispatch({ effects: setInlineTitle.of(titleOf(currentPath())) })
+    // A table cell being edited takes the new settings too.
+    refreshCells(view)
     connectServer(view)
   }
 
@@ -820,7 +855,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     // Fields, the note's title, the find bar and tooltips keep the system's menu.
     if (!view || event.defaultPrevented || target.closest('input, textarea, select, .cm-panels, .cm-tooltip')) return
     const editable = target.closest('[contenteditable]:not([contenteditable="false"])')
-    if (editable && editable !== view.contentDOM) return
+    // A table cell being edited has the note's menu: the note's cursor is in the cell.
+    if (editable && editable !== view.contentDOM && !editable.closest('.cm-table-cell-active')) return
     event.preventDefault()
     const beside = !view.contentDOM.contains(target)
     if (beside) view.focus()

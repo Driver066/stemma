@@ -6,7 +6,7 @@ Notes are `.md` files, written as in Obsidian.
 
 The mode button at the top right of a note's tab bar switches that tab to another mode for now; which mode notes open in is chosen under Settings > Editor.
 
-1. **Live Preview**: formatted as you type; markers such as `**` and `#` hide when the cursor is elsewhere, and math and tables show typeset.
+1. **Live Preview**: formatted as you type; markers such as `**` and `#` hide when the cursor is elsewhere, math and tables show typeset, and tables are edited right in their cells.
 2. **Live Preview with Markers**: formatted, with the markers always visible.
 3. **Source with Highlighting**: the raw text with syntax colors.
 4. **Plain Source**: the raw text with no styling.
@@ -96,11 +96,17 @@ Select text in a note and paste a web address (starting with `https://`, `http:/
 
 ## Tables
 
-Tables show as a grid in Live Preview, and as their source while the cursor is in them.
+Tables show as a grid in Live Preview, and you edit them right in their cells, as in Obsidian: click a cell and it becomes a small editor, while the other cells stay typeset.
 
-- Tab moves to the next cell and lines up the columns; Shift+Tab goes back a cell.
-- Enter in the last row adds a row.
-- Markdown > Table adds, deletes and moves rows and columns, and aligns them.
+- Math, links and bold in the cell show as they do in the note, with their source while the cursor is in them; snippets, completion, the format bar, the formula library and the right-click menu all work in a cell.
+- What you type goes into the note at once, and Cmd+Z undoes it as in the note.
+- Tab moves to the next cell (selecting its text) and lines up the columns; Shift+Tab goes back a cell. Tab in the last cell adds a row.
+- Enter moves to the cell below, and in the last row adds a row; Shift+Enter breaks the line within the cell (written `<br>`).
+- The arrow keys move to the next cell at either end of a cell's text, and Up and Down to the cell above or below; going up from the first row or down from the last leaves the table. Esc leaves it too, for the line below.
+- Down on the line above a table (or Up on the line below) goes straight into its cells.
+- A `|` typed in a cell is written `\|`, so that it does not split the cell; a `|` in math stays as it is. Pasted lines are joined with spaces.
+- To see a table's source, switch to Source mode (the editing mode button in the status bar). When the cursor gets into a table some other way, as from a search, its source shows too.
+- Markdown > Table adds, deletes and moves rows and columns, and aligns them, also from inside a cell.
 - The bar in `$|x|$` and in `[[note|alias]]` inside a table does not split the cell.
 - Turn off Line up tables under Settings > Editor if you do not want the columns lined up.
 

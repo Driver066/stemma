@@ -5,6 +5,7 @@ import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { REFERENCE, referenceText } from '../../../shared/equations'
+import { parseTable } from '../../../shared/tableFormat'
 import { cellBars } from '../../../shared/tableRows'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
@@ -14,6 +15,7 @@ import { centerPairs } from './centerBlocks'
 import { equationField } from './equationNumbers'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
+import { CellHost, cellTable, pressCell, tableCells } from './tableCells'
 import { t } from '../i18n'
 
 /**
@@ -24,7 +26,8 @@ import { t } from '../i18n'
  * - tables as tables, also inside callouts;
  * - the YAML front matter as a list of properties.
  *
- * Each shows its source again while the cursor is in it, or next to it.
+ * Each shows its source again while the cursor is in it, or next to it,
+ * apart from tables, whose cells are edited in place (tableCells.ts).
  */
 
 type Frame = { className: string; style: string } | null
@@ -187,7 +190,173 @@ function editOnPress(view: EditorView, element: HTMLElement, pos: (event: MouseE
   })
 }
 
+/** How many columns a table shows: as many as its header row has cells. */
+function headerColumns(widget: TableWidget): number {
+  const header = widget.source.split('\n')[0] ?? ''
+  const bars = cellBars(header)
+  const trimmed = header.trim()
+  // The outer bars, where the row has them, divide no cells.
+  return bars.length + 1 - (trimmed.startsWith('|') ? 1 : 0) - (trimmed.endsWith('|') && trimmed.length > 1 ? 1 : 0)
+}
+
+/** What a table's widget keeps of the table it shows, updated as the table changes while its cells are edited. */
+class TableDom {
+  host: CellHost | null = null
+
+  constructor(
+    readonly view: EditorView,
+    readonly holder: HTMLElement,
+    public widget: TableWidget
+  ) {
+    this.render()
+    if (widget.editing) this.host = this.makeHost(widget.marks)
+    holder.addEventListener('mousedown', (event) => this.press(event))
+  }
+
+  /** The table typeset, as an element apart from the editor. */
+  private typeset(): HTMLElement {
+    const box = document.createElement('div')
+    box.innerHTML = renderNote(this.widget.source, {
+      notePath: this.widget.note,
+      files: workspaceFiles(),
+      calloutLook,
+      calloutTitle: defaultTitle,
+      translate: t,
+      equationLabels: this.widget.labels,
+      equationDisplay: this.widget.display
+    })
+    return box
+  }
+
+  render(): void {
+    const box = this.typeset()
+    this.holder.replaceChildren(...box.childNodes)
+    void fillStructures(this.holder, fileVersion).then(() => this.view.requestMeasure())
+  }
+
+  cell(root: HTMLElement, row: number, column: number): HTMLElement | null {
+    const table = root.querySelector('table')
+    return (table?.rows[row]?.cells[column] as HTMLElement | undefined) ?? null
+  }
+
+  /** Shows a cell typeset again, as it reads now. */
+  restore(element: HTMLElement, row: number, column: number): void {
+    const fresh = this.cell(this.typeset(), row, column)
+    element.replaceChildren(...(fresh ? fresh.childNodes : []))
+    void fillStructures(element, fileVersion).then(() => this.view.requestMeasure())
+  }
+
+  /**
+   * The table changed while its cells are edited: the cells that changed
+   * are typeset again, apart from the one being edited, which shows its
+   * own text. If rows or columns came or went, the whole table is.
+   */
+  private makeHost(marks: boolean): CellHost {
+    return new CellHost(
+      this.view,
+      marks,
+      (row, column) => this.cell(this.holder, row, column),
+      (element, row, column) => this.restore(element, row, column)
+    )
+  }
+
+  update(widget: TableWidget): void {
+    // Formatting marks shown or hidden anew: a cell editor made for that, in the same cell.
+    if (this.host && widget.marks !== this.widget.marks) {
+      const editor = this.host.editor
+      const focused = (editor?.hasFocus || editor?.dom.contains(document.activeElement)) ?? false
+      this.host.destroy()
+      this.host = this.makeHost(widget.marks)
+      this.host.wantsFocus = focused
+    }
+    const previous = this.widget
+    const before = this.widget.cells
+    const alignedBefore = this.widget.aligns
+    // Equation numbers changed: every cell is typeset again, as its references may show one.
+    const renumbered =
+      widget.references !== this.widget.references || widget.display.join('\n') !== this.widget.display.join('\n')
+    this.widget = widget
+    const after = widget.cells
+    // The rows as written are padded to the widest; the table shows as many columns as its header has.
+    const sameShape =
+      before.length === after.length &&
+      before.every((cells, row) => cells.length === after[row].length) &&
+      headerColumns(previous) === headerColumns(widget)
+    // A table its parser cannot read has no cells to compare: drawn anew.
+    if (!sameShape || after.length === 0) {
+      this.host?.detach()
+      this.render()
+      return
+    }
+    let fresh: HTMLElement | null = null
+    // A column aligned anew, from the table menu: every cell takes its new alignment, the edited one too.
+    if (widget.aligns !== alignedBefore) {
+      const typeset = (fresh = this.typeset())
+      after.forEach((cells, row) =>
+        cells.forEach((_, column) => {
+          const style = this.cell(typeset, row, column)?.getAttribute('style')
+          const element = this.cell(this.holder, row, column)
+          if (!element) return
+          if (style) element.setAttribute('style', style)
+          else element.removeAttribute('style')
+        })
+      )
+    }
+    after.forEach((cells, row) =>
+      cells.forEach((text, column) => {
+        if ((text === before[row][column] && !renumbered) || this.host?.isEditing(row, column)) return
+        const element = this.cell(this.holder, row, column)
+        fresh ??= this.typeset()
+        const typeset = this.cell(fresh, row, column)
+        if (element && typeset) {
+          element.replaceChildren(...typeset.childNodes)
+          void fillStructures(element, fileVersion).then(() => this.view.requestMeasure())
+        }
+      })
+    )
+  }
+
+  /** A press on a cell edits it; on a link, follows the link. */
+  private press(event: MouseEvent): void {
+    // A right-click also goes to the place, for the menu that follows.
+    if (event.button !== 0 && event.button !== 2) return
+    // Taken already, as by a footnote's number in the cell editor, which leaves the table.
+    if (event.defaultPrevented || !this.holder.contains(event.target as Node)) return
+    const target = event.target as HTMLElement
+    const active = target.closest('.cm-table-cell-active')
+    if (active) {
+      // Inside the cell editor, it takes the press; beside it in the cell, it gets the focus.
+      if (!this.host?.editor?.dom.contains(target)) {
+        event.preventDefault()
+        this.host?.focus()
+      }
+      return
+    }
+    if (target.closest('a')) return
+    event.preventDefault()
+    const { lines } = this.widget
+    const last = lines[lines.length - 1]
+    const table = { from: lines[0].from, to: last.from + last.text.length }
+    const cell = target.closest('td, th')
+    const row = cell?.parentElement instanceof HTMLTableRowElement ? cell.parentElement.rowIndex : 0
+    const column = cell instanceof HTMLTableCellElement ? cell.cellIndex : 0
+    pressCell(this.view, table, row, column, { x: event.clientX, y: event.clientY })
+  }
+
+  destroy(): void {
+    this.host?.destroy()
+  }
+}
+
+/** The table each table widget's element shows. */
+const tableDoms = new WeakMap<HTMLElement, TableDom>()
+
 class TableWidget extends WidgetType {
+  /** The text of each cell, by row as the table shows them (no delimiter row). */
+  readonly cells: string[][]
+  /** The columns' alignments, as text to compare. */
+  readonly aligns: string
+
   constructor(
     readonly source: string,
     /** Where each line of the table starts in the document, and its text. */
@@ -195,13 +364,20 @@ class TableWidget extends WidgetType {
     readonly note: string,
     readonly frame: Frame,
     /** In a centered block: the table goes in the middle too. */
-    readonly centered = false,
+    readonly centered: boolean,
+    /** Whether its cells are being edited. */
+    readonly editing: boolean,
+    /** Whether formatting marks are hidden, for the cell editor. */
+    readonly marks: boolean,
     /** What references show, by label, as the note numbers its equations. */
     readonly labels?: ReadonlyMap<string, string>,
     /** The table's display formulas, numbered as in the note. */
     readonly display: readonly string[] = []
   ) {
     super()
+    const table = parseTable(lines.map((line) => line.text))
+    this.cells = table?.rows ?? []
+    this.aligns = (table?.aligns ?? []).join()
   }
 
   /** What the table's references show, so that it is drawn again when a number changes. */
@@ -213,6 +389,8 @@ class TableWidget extends WidgetType {
   eq(other: TableWidget): boolean {
     return (
       other.centered === this.centered &&
+      other.editing === this.editing &&
+      other.marks === this.marks &&
       other.references === this.references &&
       other.display.join('\n') === this.display.join('\n') &&
       other.source === this.source &&
@@ -223,41 +401,40 @@ class TableWidget extends WidgetType {
     )
   }
 
-  updateDOM(): boolean {
-    return false
+  updateDOM(dom: HTMLElement): boolean {
+    // While its cells are edited the table stays, so that the cell editor keeps its place and focus.
+    const table = tableDoms.get(dom)
+    if (!table?.host || !this.editing || !table.widget.editing) return false
+    if (
+      table.widget.note !== this.note ||
+      table.widget.centered !== this.centered ||
+      table.widget.frame?.className !== this.frame?.className ||
+      table.widget.frame?.style !== this.frame?.style
+    ) {
+      return false
+    }
+    table.update(this)
+    return true
   }
 
   toDOM(view: EditorView): HTMLElement {
     const holder = document.createElement('div')
     holder.className = this.centered ? 'cm-table-preview cm-table-centered' : 'cm-table-preview'
-    holder.innerHTML = renderNote(this.source, {
-      notePath: this.note,
-      files: workspaceFiles(),
-      calloutLook,
-      calloutTitle: defaultTitle,
-      translate: t,
-      equationLabels: this.labels,
-      equationDisplay: this.display
-    })
-    void fillStructures(holder, fileVersion).then(() => view.requestMeasure())
-    editOnPress(view, holder, (event) => {
-      const row = (event.target as HTMLElement).closest('tr')
-      const rows = [...holder.querySelectorAll('tr')]
-      const index = row ? rows.indexOf(row) : 0
-      // The line under the header is the delimiter row.
-      const line = this.lines[index <= 0 ? 0 : index + 1] ?? this.lines[0]
-      const cell = (event.target as HTMLElement).closest('td, th')
-      const column = cell?.parentElement ? [...cell.parentElement.children].indexOf(cell) : 0
-      // Just after the bar that starts the cell.
-      const bars = cellBars(line.text)
-      const at = bars[Math.min(column, bars.length - 1)] ?? -1
-      return line.from + (at === -1 ? 0 : Math.min(at + 2, line.text.length))
-    })
-    return frameDom(this.frame, holder)
+    const table = new TableDom(view, holder, this)
+    const dom = frameDom(this.frame, holder)
+    tableDoms.set(dom, table)
+    return dom
   }
 
-  ignoreEvent(): boolean {
-    return false
+  destroy(dom: HTMLElement): void {
+    tableDoms.get(dom)?.destroy()
+  }
+
+  /** Events in the cell editor are its own, not the note's. */
+  ignoreEvent(event: Event): boolean {
+    const node = event.type === 'selectionchange' ? document.getSelection()?.anchorNode : (event.target as Node | null)
+    const element = node instanceof Element ? node : node?.parentElement
+    return Boolean(element?.closest('.cm-table-cell-active'))
   }
 }
 
@@ -351,8 +528,9 @@ class PropertiesWidget extends WidgetType {
   }
 }
 
-function buildBlocks(state: EditorState): DecorationSet {
+function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
   const { doc } = state
+  const editing = state.field(cellTable, false)
   const decorations: Range<Decoration>[] = []
   const note = state.facet(notePath)()
   // The centered blocks, found when the first table needs them.
@@ -381,7 +559,9 @@ function buildBlocks(state: EditorState): DecorationSet {
       if (ref.name === 'Table') {
         const first = doc.lineAt(ref.from)
         const last = doc.lineAt(ref.to)
-        if (touched(state, first.from, last.to)) return false
+        // A table whose cells are edited stays a table; another shows its source while the cursor is in it.
+        const cells = Boolean(editing && editing.from <= last.to && editing.to >= first.from)
+        if (!cells && touched(state, first.from, last.to)) return false
         const lines: { from: number; text: string }[] = []
         for (let number = first.number; number <= last.number; number++) {
           const line = doc.line(number)
@@ -394,7 +574,10 @@ function buildBlocks(state: EditorState): DecorationSet {
         centers ??= centerPairs(state)
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
-          Decoration.replace({ widget: new TableWidget(source, lines, note, frame, centered, labels, displayIn(first.from, last.to)), block: true }).range(
+          Decoration.replace({
+            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, labels, displayIn(first.from, last.to)),
+            block: true
+          }).range(
             first.from,
             last.to
           )
@@ -407,19 +590,23 @@ function buildBlocks(state: EditorState): DecorationSet {
   return Decoration.set(decorations, true)
 }
 
-const blocks = StateField.define<DecorationSet>({
-  create: buildBlocks,
-  update(value, transaction) {
-    return transaction.docChanged ||
-      transaction.selection ||
-      syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
-      // Tables show the note's equation numbers, which a setting can change.
-      transaction.startState.field(equationField, false) !== transaction.state.field(equationField, false)
-      ? buildBlocks(transaction.state)
-      : value
-  },
-  provide: (field) => EditorView.decorations.from(field)
-})
+const blocksFor = (marks: boolean): StateField<DecorationSet> =>
+  StateField.define<DecorationSet>({
+    create: (state) => buildBlocks(state, marks),
+    update(value, transaction) {
+      return transaction.docChanged ||
+        transaction.selection ||
+        transaction.startState.field(cellTable, false) !== transaction.state.field(cellTable, false) ||
+        syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+        // Tables show the note's equation numbers, which a setting can change.
+        transaction.startState.field(equationField, false) !== transaction.state.field(equationField, false)
+        ? buildBlocks(transaction.state, marks)
+        : value
+    },
+    provide: (field) => EditorView.decorations.from(field)
+  })
+
+const blocks = { hidden: blocksFor(true), shown: blocksFor(false) }
 
 const theme = EditorView.baseTheme({
   '.cm-list-bullet': {
@@ -486,5 +673,6 @@ const theme = EditorView.baseTheme({
  * are hidden; tables and properties are drawn either way.
  */
 export function livePreview(marks: boolean): Extension {
-  return [blocks, marks ? listsAndRules : [], theme]
+  // The cells being edited first, for the tables to know.
+  return [tableCells, marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
 }

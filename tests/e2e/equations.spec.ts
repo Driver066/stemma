@@ -80,3 +80,24 @@ test('numbers every formula, or none, as the setting says', async () => {
   // KaTeX's own numbers for align are kept away too.
   await expect(panel().locator('.eqn-num')).toHaveCount(0)
 })
+
+test('shows the numbers of the whole note in the table cell being edited', async () => {
+  await fs.writeFile(path.join(workspace, 'numbers.md'), NOTE)
+  await treeItem('numbers.md').click()
+  await panel().getByText('last line').click()
+  await panel().locator('.cm-table-preview td', { hasText: 'Newton' }).click()
+  // The keys go to the cell's editor once it has the focus.
+  await expect(panel().locator('.cm-table-cell-active .cm-content')).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('End')
+  const cell = panel().locator('.cm-table-cell-active')
+  await expect(cell).toContainText('and')
+  // The reference in the cell is to a formula outside it, numbered as in the note.
+  await expect(cell.locator('.cm-equation-ref')).toHaveText('(1)')
+  await expect(cell.locator('.cm-equation-ref-missing')).toHaveCount(0)
+  // And a click on it goes there, out of the table.
+  await cell.locator('.cm-equation-ref').click()
+  await expect(panel().locator('.cm-table-cell-active')).toHaveCount(0)
+  await expect(panel().locator('.cm-math-source', { hasText: 'F = ma' })).toBeVisible()
+})

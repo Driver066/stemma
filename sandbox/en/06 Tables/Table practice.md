@@ -1,12 +1,22 @@
 ## A table that is not lined up
 
-Put the cursor in any cell and press Tab:
+Click any cell and press Tab:
 
 | Quantity | Symbol | Unit |
 |---|:-:|--:|
 | Force | $F$ | N |
 | Energy | $E$ | J |
 | Power | $P$ | W |
+
+## Edit right in the cells
+
+Fill in the cells that say "to fill": write a fraction in the velocity row with a snippet (type `mk` in the cell to start a formula, then `v/t`, and press Tab twice to leave the formula), and type `3 s` for the time. Press Enter to go to the next row, and Esc to leave the table.
+
+| Quantity | Formula | Value |
+| --- | :-: | --: |
+| Velocity | to fill | 12 m/s |
+| Acceleration | $a = \dfrac{\Delta v}{\Delta t}$ | to fill |
+| Time | $t$ | to fill |
 
 ## Math and bars in tables
 
@@ -27,5 +37,5 @@ Put the cursor in any cell and press Tab:
 
 ## Make one
 
-Type `| a | b |` below, Enter, then `| - | - |`, and fill it in with Tab:
+Type `| a | b |` below and press Enter: the delimiter row comes by itself; fill it in with Tab. Once the cursor leaves, the table shows as a grid, and you go on in its cells:
 

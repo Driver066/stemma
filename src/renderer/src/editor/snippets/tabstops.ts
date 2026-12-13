@@ -33,6 +33,30 @@ const startStops = StateEffect.define<readonly StopGroup[]>()
 const moveToStop = StateEffect.define<number>()
 const endStops = StateEffect.define<null>()
 
+/**
+ * The stops that the transactions started inside `offset..offset + length`,
+ * moved back by `offset`: for an editor that shows that part of the text,
+ * such as a table cell being edited (tableCells.ts).
+ */
+export function startedStops(transactions: readonly Transaction[], offset: number, length: number): StateEffect<unknown>[] {
+  const effects: StateEffect<unknown>[] = []
+  for (const transaction of transactions) {
+    for (const effect of transaction.effects) {
+      if (!effect.is(startStops)) continue
+      const groups = effect.value
+        .map((group) => ({
+          placeholder: group.placeholder,
+          ranges: group.ranges
+            .filter(({ from, to }) => from >= offset && to <= offset + length)
+            .map(({ from, to }) => ({ from: from - offset, to: to - offset }))
+        }))
+        .filter((group) => group.ranges.length > 0)
+      if (groups.length > 0) effects.push(startStops.of(groups))
+    }
+  }
+  return effects
+}
+
 function mapGroups(groups: readonly StopGroup[], changes: ChangeDesc): StopGroup[] {
   return groups.map((group) => ({
     // Once its text is edited, a placeholder is ordinary text.

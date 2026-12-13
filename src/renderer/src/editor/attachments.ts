@@ -1,5 +1,7 @@
 import { StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
+import { syntaxTree } from '@codemirror/language'
+import type { SyntaxNode } from '@lezer/common'
 import { EditorView } from '@codemirror/view'
 import {
   attachmentFolder,
@@ -130,7 +132,9 @@ function insertLinks(view: EditorView, paths: string[], config: VaultConfig, id:
     return
   }
   const from = view.state.facet(notePath)()
-  const text = paths.map((path) => linkTo(path, from, config)).join('\n')
+  // A table cell is one line: links put in one go there stand side by side.
+  const separator = inTable(view, place.from) ? ' ' : '\n'
+  const text = paths.map((path) => linkTo(path, from, config)).join(separator)
   view.dispatch({
     changes: { from: place.from, to: place.to, insert: text },
     selection: { anchor: place.from + text.length },
@@ -173,10 +177,20 @@ function onPaste(event: ClipboardEvent, view: EditorView): boolean {
   return true
 }
 
-function onDrop(event: DragEvent, view: EditorView): boolean {
+function inTable(view: EditorView, pos: number): boolean {
+  for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, 1); node; node = node.parent) {
+    if (node.name === 'Table') return true
+  }
+  return false
+}
+
+function onDrop(
+  event: DragEvent,
+  view: EditorView,
+  pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head
+): boolean {
   const transfer = event.dataTransfer
   if (!transfer) return false
-  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head
   const workspacePath = transfer.getData(WORKSPACE_PATH_TYPE)
   if (workspacePath) {
     event.preventDefault()
@@ -235,6 +249,21 @@ function startNewDrawing(view: EditorView): void {
     insertLinks(view, saved, config, id)
     if (saved[0]) openPathBeside(saved[0], from)
   })()
+}
+
+/**
+ * Pasting and dropping files into the editor of a table cell (tableCells.ts),
+ * whose text is the note's from `start` in its editor `main`: the links go
+ * into the note there, and from it into the cell.
+ */
+export function cellAttachments(main: EditorView, start: () => number): Extension {
+  return EditorView.domEventHandlers({
+    paste: (event) => onPaste(event, main),
+    drop(event, cell) {
+      const pos = cell.posAtCoords({ x: event.clientX, y: event.clientY }) ?? cell.state.selection.main.head
+      return onDrop(event, main, start() + pos)
+    }
+  })
 }
 
 /** Pasting and dropping files into a note. */

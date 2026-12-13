@@ -76,7 +76,7 @@ test('shows tasks as boxes that a click ticks, bullets as dots and rules as line
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('- [x] 证明的骨架')
 })
 
-test('shows tables, in callouts too, and their source while the cursor is in them', async () => {
+test('shows tables, in callouts too, and edits their cells in place', async () => {
   await openNote()
   const tables = panel().locator('.cm-table-preview table')
   await expect(tables).toHaveCount(2)
@@ -85,10 +85,21 @@ test('shows tables, in callouts too, and their source while the cursor is in the
   // The one in the callout sits in the callout's box.
   await expect(panel().locator('.cm-callout-frame .cm-table-preview td')).toHaveText(['分值', '1700'])
 
-  // A press on a cell puts the cursor in its source.
+  // A press on a cell edits it, and the table stays a table (tables.spec.ts has more).
   await tables.first().locator('td').first().click()
-  await expect(panel().locator('.cm-line', { hasText: '| 日期 |' })).toBeVisible()
-  await expect(tables).toHaveCount(1)
+  await expect(panel().locator('.cm-table-cell-active .cm-editor')).toHaveCount(1)
+  await expect(panel().locator('.cm-line', { hasText: '| 日期 |' })).toHaveCount(0)
+  await expect(tables).toHaveCount(2)
+
+  // In the callout too, once the first table is left and drawn as it was.
+  await page.keyboard.press('Escape')
+  await expect(panel().locator('.cm-table-cell-active')).toHaveCount(0)
+  await panel().locator('.cm-callout-frame .cm-table-preview td').last().click()
+  await expect(panel().locator('.cm-callout-frame .cm-table-cell-active .cm-editor')).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.type('0')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('> | 分值 | 17000 |')
+  await expect(tables).toHaveCount(2)
 })
 
 test('adds table rows and moves between cells, and continues quotes', async () => {

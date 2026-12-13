@@ -1,0 +1,505 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+const NOTE = [
+  'above',
+  '',
+  '| 量 | 值 |',
+  '| --- | --- |',
+  '| 速度 | a $v^2$ b |',
+  '| 时间 | 3 |',
+  '',
+  'last line',
+  ''
+].join('\n')
+
+const panel = () => editor('note.md')
+const table = () => panel().locator('.cm-table-preview table')
+const active = () => panel().locator('.cm-table-cell-active')
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+async function openNote(text = NOTE): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'note.md'), text)
+  await treeItem('note.md').click()
+  await panel().getByText('last line').click()
+}
+
+/** Presses a cell and waits until its editor has the focus, for the keys that follow. */
+async function editCell(cell: ReturnType<typeof table>): Promise<void> {
+  await cell.click()
+  await expect(active().locator('.cm-content')).toBeFocused()
+}
+
+test('edits a cell in place, with the rest of the table typeset', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  // The cell has its own small editor; the table stays a table.
+  await expect(active().locator('.cm-editor')).toHaveCount(1)
+  await expect(table()).toHaveCount(1)
+  await expect(panel().locator('.cm-line', { hasText: '| 时间 |' })).toHaveCount(0)
+  await expect(table().locator('.katex')).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.type('.5 s')
+  await expect(active()).toHaveText('3.5 s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3.5 s |')
+  // The formula in the other cell is still typeset.
+  await expect(table().locator('td').nth(1).locator('.katex')).toHaveCount(1)
+
+  // Undo is the note's.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 |')
+  await expect(active()).toHaveText('3')
+
+  // Escape leaves the table, for the line below it.
+  await page.keyboard.press('Escape')
+  await expect(active()).toHaveCount(0)
+  await page.keyboard.type('next')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 |\nnext\nlast line')
+})
+
+test('typesets formulas in the cell being edited, apart from where the cursor is', async () => {
+  await openNote()
+  await editCell(table().locator('td').nth(1))
+  await page.keyboard.press('Home')
+  await expect(active().locator('.katex')).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  // In the formula: its source.
+  await expect(active()).toContainText('$v^2$')
+})
+
+test('moves between cells with Tab and Enter, and adds a row after the last', async () => {
+  await openNote()
+  await editCell(table().locator('th').first())
+  await page.keyboard.press('Tab')
+  // Tab selects the next cell's text, as in Advanced Tables.
+  await page.keyboard.type('数值')
+  await page.keyboard.press('Enter')
+  // The cell below, its formula typeset with the cursor after it.
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  // After the last row, a new one, in the same column.
+  await page.keyboard.type('5')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('距离')
+  // Tab lines the columns up again.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(() => readFile('note.md'), { timeout: 5000 })
+    .toBe(
+      [
+        'above',
+        '',
+        '| 量   | 数值      |',
+        '| ---- | --------- |',
+        '| 速度 | a $v^2$ b |',
+        '| 时间 | 3         |',
+        '| 距离 | 5         |',
+        '',
+        'last line',
+        ''
+      ].join('\n')
+    )
+  await expect(table().locator('tr')).toHaveCount(4)
+})
+
+test('keeps a typed bar in its cell, and goes into the table with the arrow keys', async () => {
+  await openNote()
+  await panel().getByText('above').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  // Into the header's first cell.
+  await expect(active()).toHaveText('量')
+  await page.keyboard.press('End')
+  await page.keyboard.type('|x')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 量\\|x | 值 |')
+  await expect(table().locator('th')).toHaveCount(2)
+  await page.keyboard.press('ArrowDown')
+  await expect(active()).toHaveText('速度')
+  // Right at a cell's end goes to the next cell.
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type('c ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 速度 | c a $v^2$ b |')
+})
+
+test('the format bar and the table menu act on the cell being edited', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await panel().locator('.format-bar').getByRole('button', { name: 'Bold', exact: true }).click()
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | **3** |')
+  // Still in the cell.
+  await expect(active()).toContainText('3')
+
+  // A column from the Markdown menu: the cell editor moves into it.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:table:insert-column-right')
+  })
+  await expect(table().locator('tr').first().locator('th')).toHaveCount(3)
+  await expect(table().locator('tr').nth(2).locator('td').nth(2)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| 时间 \| \*\*3\*\* *\| s *\|/)
+})
+
+test('writes formulas in a cell with the math snippets, whose Tab comes first', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('v/t')
+  await expect(active()).toContainText('$\\frac{v}{t}$')
+  // The first Tab goes behind the fraction, the second out of the formula.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(' s')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $\\frac{v}{t}$ s |')
+  await expect(active().locator('.katex')).toHaveCount(1)
+  // Tab in the last cell: a new row.
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr')).toHaveCount(4)
+  await expect(table().locator('tr').nth(3).locator('td').nth(0)).toHaveClass(/cm-table-cell-active/)
+})
+
+test('shows the alignment chosen from the menu, and keeps a bar pasted into a formula', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:table:align-right')
+  })
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveAttribute('style', /right/)
+  await expect(active()).toHaveAttribute('style', /right/)
+
+  // A formula, and |v| pasted into it: an absolute value, not a norm.
+  await page.keyboard.press('End')
+  await page.keyboard.type(' $x$')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await app.evaluate(({ clipboard }) => clipboard.writeText('|v|'))
+  await page.keyboard.press(`${mod}+v`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$ *\|/)
+  // Outside math, a pasted bar stays in the cell.
+  await page.keyboard.press('End')
+  await page.keyboard.press(`${mod}+v`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$\\\|v\\\| *\|/)
+})
+
+test('shows the source of a table without outer bars when a cell is pressed', async () => {
+  await openNote('a | b\n--- | ---\n1 | 2\n\nlast line\n')
+  await table().locator('td').first().click()
+  await expect(panel().locator('.cm-line', { hasText: '1 | 2' })).toBeVisible()
+  await expect(table()).toHaveCount(0)
+})
+
+test('adds the cells a short row lacks, and types a formula with bars letter by letter', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x |\n\nlast line\n')
+  // The row shows an empty second cell; a press there edits it, not x.
+  await editCell(table().locator('tr').nth(1).locator('td').nth(1))
+  await page.keyboard.type('y ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y  |')
+  // An unfinished formula gets its closing dollar with the first bar, so the bar stays in the cell.
+  for (const key of ['$', '|', 'x', '|']) await page.keyboard.type(key)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ok')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y $|x|$ ok |')
+  await expect(table().locator('tr').nth(1).locator('td')).toHaveCount(2)
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+})
+
+test('opens the find bar from a cell, and edits linked snippet stops together', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press(`${mod}+f`)
+  await expect(panel().locator('.find-bar')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('outer')
+  await page.keyboard.type('a')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('$\\ket{a} \\bra{a}')
+})
+
+test('keeps a cell whole when a deleted dollar would let its bars divide it', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| $|x|$ | z |\n|  | $w$ |\n\nlast line\n')
+  await editCell(table().locator('tr').nth(1).locator('td').first())
+  await page.keyboard.press('End')
+  await page.keyboard.press('Backspace')
+  // The bars of `$|x|` are escaped for now: still one cell, still being edited.
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $\\|x\\| | z |')
+  await expect(table().locator('tr').nth(1).locator('td')).toHaveCount(2)
+  await expect(table().locator('tr').nth(1).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  // The dollar typed back: the backslashes go again.
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $|x|$ | z |')
+  await page.keyboard.type(' ok')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $|x|$ ok | z |')
+  await expect(table().locator('tr').nth(1).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  // A dollar that would pair with the next cell's, across the bar: escaped until the formula closes.
+  await editCell(table().locator('tr').nth(2).locator('td').first())
+  await page.keyboard.type('a')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| a | $w$ |')
+  await page.keyboard.press('Home')
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| \\$a | $w$ |')
+  await expect(table().locator('tr').nth(2).locator('td')).toHaveCount(2)
+  await page.keyboard.press('End')
+  await page.keyboard.type('$')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| $a$ | $w$ |')
+})
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
+
+test('pastes pictures into a cell, and completes links to the note\'s own headings', async () => {
+  await openNote(`# Results\n\n${NOTE}`)
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'one.png', { type: 'image/png' }))
+    data.items.add(new File([bytes], 'two.png', { type: 'image/png' }))
+    document.querySelector('.cm-table-cell-active .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  }, PNG)
+  // Side by side: a cell is one line.
+  await expect.poll(() => readFile('note.md'), { timeout: 8000 }).toContain('| 时间 | 3![[one.png]] ![[two.png]] |')
+  await expect(table().locator('tbody tr')).toHaveCount(2)
+
+  await page.keyboard.type(' [[#Res')
+  const list = panel().locator('.cm-tooltip-autocomplete')
+  await expect(list.getByRole('option').first()).toContainText('Results')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('![[two.png]] [[#Results]] |')
+
+  // A web address pasted over a word makes it a link, as in the note.
+  await page.keyboard.type(' book')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'https://example.org/b')
+    document.querySelector('.cm-table-cell-active .cm-content')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  })
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[[#Results]] [book](https://example.org/b) |')
+})
+
+test('centers the whole table from a cell, and drops snippet stops on undo', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '速度' }))
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 速度 $')
+  // Undone: the formula's stops go with it, and Tab is the table's again.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).not.toContain('速度 $')
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+
+  await page.keyboard.press(`${mod}+Shift+c`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/<div align="center">\n\n\| 量/)
+  expect(await readFile('note.md')).not.toMatch(/<div align="center"> /)
+  // Still the same cell, of the same table.
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('End')
+  await page.keyboard.type('Z')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| a \$v\^2\$ bZ +\|/)
+})
+
+test('shows formatting marks in the cell being edited once the mode shows them', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x **b** | z |\n\nlast line\n')
+  await editCell(table().locator('td').first())
+  await page.keyboard.press('Home')
+  await expect(active()).toHaveText('x b')
+  await chooseFromNextMenu('Live Preview with Markers')
+  await page.locator('.mode-button').click()
+  await expect(active()).toHaveText('x **b**')
+  await expect(active().locator('.cm-editor')).toHaveCount(1)
+})
+
+test('moves sideways only through the cells the table shows', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x | y | z |\n| p | q |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: 'y' }))
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(table().locator('tr').nth(2).locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('!')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y! | z |')
+})
+
+test('numbers footnotes and previews links in the cell being edited, as in the note', async () => {
+  await fs.writeFile(path.join(workspace, 'Other.md'), '# Other\n\nOther text here\n')
+  await openNote('| A | B |\n| --- | --- |\n| v[^s] see [[Other]] | z |\n\nlast line\n\n[^s]: The source.\n')
+  await editCell(table().locator('td').first())
+  await page.keyboard.press('End')
+  // The footnote's number, from its definition below the table.
+  await expect(active().locator('.cm-footnote-widget-ref')).toHaveText('1')
+  await expect(active().locator('.cm-footnote-missing')).toHaveCount(0)
+
+  // The link's preview, with the key held over it.
+  await active().locator('.cm-wikilink').hover()
+  await page.keyboard.down(mod)
+  await expect(page.locator('.link-preview')).toContainText('Other text here')
+  await page.keyboard.up(mod)
+  await page.mouse.move(0, 0)
+  await page.keyboard.press('Escape')
+
+  // A press on the number goes to the definition, in the note.
+  await editCell(table().locator('td').first())
+  await active().locator('.cm-footnote-widget-ref').click()
+  await expect(active()).toHaveCount(0)
+  await page.keyboard.type('Really: ')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('[^s]: Really: The source.')
+})
+
+test('scrolls a long table to the cell moved to', async () => {
+  const rows = Array.from({ length: 60 }, (_, i) => `| r${i} | ${i} |`).join('\n')
+  await openNote(`last line\n\n| A | B |\n| --- | --- |\n${rows}\n`)
+  await editCell(table().locator('td', { hasText: /^r0$/ }))
+  for (let i = 0; i < 55; i++) await page.keyboard.press('ArrowDown')
+  await expect(table().locator('td', { hasText: /^r55$/ })).toHaveClass(/cm-table-cell-active/)
+  await expect(active()).toBeInViewport()
+})
+
+test('goes sideways into the empty cells of a short row', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x |\n| a | b |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^a$/ }))
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowLeft')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('y')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y |\n| a | b |')
+})
+
+test('edits a table with a line lacking its outer bars as its source', async () => {
+  await openNote('| A | B |\n--- | ---\n| x | y |\n\nlast line\n')
+  await table().locator('td', { hasText: /^x$/ }).click()
+  await expect(active()).toHaveCount(0)
+  await expect(panel().locator('.cm-line', { hasText: '| x | y |' })).toBeVisible()
+})
+
+test('tabs through the empty cells of a short row, and takes changed settings in the cell being edited', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ tableFormat: false }))
+  await openNote('| A | B |\n| --- | --- |\n| x |\n| a | b |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^x$/ }))
+  await page.keyboard.press('Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.type('y')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y |\n| a | b |')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveClass(/cm-table-cell-active/)
+
+  // Math snippets turned off: `mk` stays as typed in the cell.
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false, tableFormat: true }))
+  await page.waitForTimeout(300)
+  await expect(active()).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y mk |')
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
+})
+
+test('a snippet in a cell is an undo step of its own, and a search onto the delimiter row shows the source', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk')
+  await page.keyboard.type('xsr')
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $x^{2}$ |')
+  // Undone: the trigger as typed, not the typing before it.
+  await page.keyboard.press(`${mod}+z`)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 $xsr$ |')
+
+  await page.keyboard.press(`${mod}+f`)
+  await page.keyboard.type('---')
+  await page.keyboard.press('Enter')
+  await expect(active()).toHaveCount(0)
+  await expect(panel().locator('.cm-line', { hasText: '| --- | --- |' })).toBeVisible()
+})
+
+test('shows the column that lining up adds to the header, and steps over the dollar put in for a bar without snippets', async () => {
+  // Off from the start: a change of settings remakes the cell's editor, which would race the keys below.
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: false }))
+  await openNote('| A | B |\n| --- | --- |\n| x | y | z |\n| p | q |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^y$/ }))
+  await page.keyboard.press('Tab')
+  // Lined up, the header has a third column, which the table shows; Tab went on into it.
+  await expect(table().locator('th')).toHaveCount(3)
+  await expect(active()).toHaveText('z')
+
+  await editCell(table().locator('tr').nth(2).locator('td').first())
+  await page.keyboard.press('End')
+  for (const key of [' ', '$', '|', 'x', '|', '$', ' ', 'k']) await page.keyboard.type(key)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k +\|/)
+  // Display math too: its bars stay unescaped, and the closing dollars are stepped over.
+  for (const key of [' ', '$', '$', '|', 'y', '|', '$', '$', ' ', 'm']) await page.keyboard.type(key)
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| p \$\|x\|\$ k \$\$\|y\|\$\$ m +\|/)
+  await page.evaluate(() => window.stemma.settings.update({ mathSnippets: true }))
+})
+
+test('shows the note\'s spelling and step-check marks in the cell being edited', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| exmaple | $p = mv = 2mv$ |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: 'exmaple' }))
+  await expect(active().locator('.cm-spell-mark')).toHaveText('exmaple', { timeout: 20_000 })
+  // The note's step check too, on the formula in the next cell.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  await expect(active().locator('.cm-lintRange-error, .cm-lintRange-warning')).not.toHaveCount(0)
+})
+
+test('shows the source of a row ending in an escaped bar', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| x | y\\| |\n| p | q\\|\n\nlast line\n')
+  await table().locator('td', { hasText: /^p$/ }).click()
+  await expect(active()).toHaveCount(0)
+  await expect(panel().locator('.cm-line', { hasText: '| p | q\\|' })).toBeVisible()
+  expect(await readFile('note.md')).toContain('| p | q\\|\n')
+})
+
+test('keeps the table being edited bright in focus mode, and offers the note\'s symbols in a cell', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true, focusUnit: 'line' }))
+  await openNote('Given $v_{max}$ above.\n\n| A | B |\n| --- | --- |\n| x | y |\n\nlast line\n')
+  await editCell(table().locator('td', { hasText: /^y$/ }))
+  await expect(panel().locator('.cm-content > [data-focus-dim] .cm-table-cell-active')).toHaveCount(0)
+  await expect(active()).toHaveCount(1)
+
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mkv_')
+  await expect(page.locator('.cm-tooltip-autocomplete').getByRole('option', { name: /v_\{max\}/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: false }))
+})
+
+test('stops editing cells when the table is gone from the note on disk', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await fs.writeFile(path.join(workspace, 'note.md'), NOTE.replace('| --- | --- |', '| x | --- |'))
+  await expect(table()).toHaveCount(0)
+  await expect(panel().locator('.cm-editor.cm-table-cells-editing')).toHaveCount(0)
+})
+
+test('reads a cell starting with a fence as text in the table, with its formula still math', async () => {
+  await openNote('| A | B |\n| --- | --- |\n| ``` $x$ | y |\n\nlast line\n')
+  await editCell(table().locator('td').first())
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  // Inside the formula: the commands of math are offered, as in a formula of the note.
+  await page.keyboard.type(' + \\alp')
+  await expect(page.locator('.cm-tooltip-autocomplete').getByRole('option').first()).toHaveText(/^\\alpha/)
+  await page.keyboard.press('Escape')
+})
