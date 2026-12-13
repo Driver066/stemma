@@ -6541,6 +6541,25 @@ mark.links-match {
   padding: 24px;
 }
 
+/*
+ * Ketcher has no dark look, so a dark editor is inverted, its toolbars, canvas
+ * and dialogs and the electron tools over it alike: white turns near black,
+ * and turning the hues half way round brings the colours of the elements
+ * back (KetcherEditor.tsx draws those so that they come out light). Each
+ * child of Ketcher's root is inverted by itself, not the root: a filter
+ * makes an element the frame of the fixed elements inside it, and Ketcher's
+ * context menu, fixed where the mouse is, would land elsewhere.
+ */
+.structure-panel[data-look='dark'],
+.structure-panel[data-look='dark'] .Ketcher-root {
+  background: #121212;
+}
+
+.structure-panel[data-look='dark'] .Ketcher-root > *,
+.structure-panel[data-look='dark'] > .electron-toolbar-wrap {
+  filter: invert(0.93) hue-rotate(180deg);
+}
+
 /* The electron tools, over Ketcher's canvas and in its own light colours. */
 .structure-panel > .electron-toolbar-wrap {
   position: absolute;

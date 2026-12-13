@@ -21,6 +21,7 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 8. Open [[Aspirin.mol]] and turn Lone pairs on: a molfile cannot keep them, and the strip offers to save a copy as .ket.
 9. Open [[Hotkey practice.ket]] for ChemDraw's hotkeys. Rest the pointer on the carbon at the right end and press `1`, `1`, `2`, `o`: the chain grows, then gets a C=O, then an OH, each key going on from the atom just drawn. Rest it on a bond and press `2` for a double bond or `a` to fuse a benzene, or on an atom and press `y` for a Boc. ⌘Z takes back each key. The Chemistry chapter of the manual has the whole table.
 10. In the same file, pick the p tool on the strip and click the carbon and the oxygen of the C=O you drew: each gets an upright p orbital, the two halves of its π bond. Drag the end of a lobe to turn it. The s and sp³ tools draw the others, and ChemDraw shows them too in a `.cdxml` file.
+11. Switch the theme to dark under Settings > Appearance and open [[SN2.ket]]: the editor turns dark too, and elements such as oxygen and chlorine keep readable colours. Click the half-filled circle next to the cube in the top toolbar to switch just this editor back to light, and again to go dark.
 
 ## Calculations
 

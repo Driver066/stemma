@@ -5,6 +5,7 @@ import { isTextNote } from '../../../shared/drawing'
 import { ElectronToolbar } from '../chemistry/ElectronToolbar'
 import type { ElectronLayer, ElectronSettings } from '../chemistry/electronLayer'
 import type { HotkeyLayer } from '../chemistry/hotkeyLayer'
+import { useStructureLook } from '../chemistry/structureLook'
 import { show3d } from '../chemistry/viewer3d'
 import { editDocument } from '../editor/registry'
 import { describeError } from '../errors'
@@ -17,6 +18,7 @@ const KetcherEditor = lazy(() => import('../chemistry/KetcherEditor'))
 
 /** As in KetcherEditor, which is loaded later. */
 const VIEW_3D = 'stemma-3d'
+const STRUCTURE_LOOK = 'stemma-look'
 
 const KEEP_DELAY_MS = 300
 
@@ -48,6 +50,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
   const [ready, setReady] = useState(chemistryDraft.loaded())
   const root = useRef<HTMLDivElement>(null)
   const ketcherRef = useRef<Ketcher | null>(null)
+  const look = useStructureLook()
   const editorRef = useRef<unknown>(null)
   const layer = useRef<ElectronLayer | null>(null)
   const hotkeys = useRef<HotkeyLayer | null>(null)
@@ -177,6 +180,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
       hotkeys.current = new HotkeyLayer(ketcher, root.current)
     })
     ketcher.eventBus.on('CUSTOM_BUTTON_PRESSED', (name: string) => {
+      if (name === STRUCTURE_LOOK) look.toggleRef.current()
       if (name !== VIEW_3D) return
       void ketcher.getMolfile().then(
         (molfile) => show3d({ data: molfile }, t('drafts.chemistry')),
@@ -223,7 +227,7 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
           {t('drafts.chemistry.insert')}
         </button>
       </div>
-      <div className="structure-panel draft-structure" ref={root}>
+      <div className="structure-panel draft-structure" data-look={look.dark ? 'dark' : 'light'} ref={root}>
         {!ready ? (
           <p className="muted structure-message">{t('structure.loading')}</p>
         ) : (

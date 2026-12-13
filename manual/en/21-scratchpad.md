@@ -44,7 +44,7 @@ A scientific calculator: type a calculation and press Enter. A calculation and i
 
 ## Structure
 
-It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the [lone pair and arrow tools](18-chemistry.md). "Insert into note" puts the structure into the note in front, as a `smiles` block at the cursor (the structure only, without the electrons drawn over it).
+It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the [lone pair and arrow tools](18-chemistry.md). "Insert into note" puts the structure into the note in front, as a `smiles` block at the cursor (the structure only, without the electrons drawn over it). In the dark theme this page is dark too; the half-filled circle in its toolbar switches it between light and dark (see [Chemistry](18-chemistry.md#dark-and-light)).
 
 ## Code
 

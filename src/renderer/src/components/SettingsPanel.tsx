@@ -380,6 +380,13 @@ function AppearanceSettings() {
             onChange={(drawingLightInDark) => void updateSettings({ drawingLightInDark })}
           />
         </Setting>
+        <Setting label={t('settings.structureLightInDark')} hint={t('settings.structureLightInDark.hint')}>
+          <Switch
+            label={t('settings.structureLightInDark')}
+            checked={settings.structureLightInDark}
+            onChange={(structureLightInDark) => void updateSettings({ structureLightInDark })}
+          />
+        </Setting>
       </Group>
 
       <Group title={t('settings.group.tabs')}>
