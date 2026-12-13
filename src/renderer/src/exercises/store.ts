@@ -46,7 +46,9 @@ export function resetFacts(): void {
 
 /** The text of files that checks read, by path; null for one that could not be read. */
 const texts = new Map<string, string | null>()
-const reading = new Set<string>()
+/** The reads under way, by path: a read whose number is no longer there is out of date, and dropped. */
+const reading = new Map<string, number>()
+let reads = 0
 /** Counts folder changes, so that a read begun in another folder is dropped. */
 let generation = 0
 
@@ -65,10 +67,11 @@ function fileText(path: string): string | null | undefined {
   if (open !== null) return open
   if (texts.has(path)) return texts.get(path)
   if (!reading.has(path)) {
-    reading.add(path)
+    const read = ++reads
+    reading.set(path, read)
     const started = generation
     const settle = (text: string | null): void => {
-      if (started !== generation) return
+      if (started !== generation || reading.get(path) !== read) return
       reading.delete(path)
       texts.set(path, text)
       changed()
@@ -285,8 +288,15 @@ export function watchExercises(): () => void {
     window.stemma.onMenuShortcut((id) => recordKey(id)),
     diskChanges.subscribe((paths) => {
       // An empty path means that anything in the folder may have changed.
-      if (paths.includes('')) texts.clear()
-      for (const path of paths) texts.delete(path)
+      // A read under way may have got the old text: it is dropped, and the next check reads again.
+      if (paths.includes('')) {
+        texts.clear()
+        reading.clear()
+      }
+      for (const path of paths) {
+        texts.delete(path)
+        reading.delete(path)
+      }
       changed()
     }),
     fileListChanges.subscribe(changed),
