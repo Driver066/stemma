@@ -22,10 +22,76 @@ const table = () => panel().locator('.cm-table-preview table')
 const active = () => panel().locator('.cm-table-cell-active')
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 
+// What happened in the note, printed when a test fails: CI alone has shown
+// a first key after a press going to the note below the table.
+let trace: string[] = []
+const traced = new WeakSet<object>()
+
+test.afterEach(async ({}, testInfo) => {
+  if (process.env.TRACE_ALL || testInfo.status !== testInfo.expectedStatus) console.log(`trace of ${testInfo.title}:\n${trace.join('\n')}`)
+  trace = []
+})
+
+async function startTrace(): Promise<void> {
+  if (!traced.has(page)) {
+    traced.add(page)
+    page.on('console', (message) => {
+      if (message.text().startsWith('[t]')) trace.push(message.text())
+    })
+  }
+  await page.evaluate(() => {
+    const content = document.querySelector('.editor-panel[data-path="note.md"] .cm-content') as HTMLElement & {
+      cmTile?: { root?: { view?: any } }
+    }
+    const view = content?.cmTile?.root?.view
+    const describe = (node: EventTarget | null): string => {
+      if (!(node instanceof Element)) return String(node && (node as Node).nodeName)
+      return `${node.tagName.toLowerCase()}.${String(node.className).split(' ').slice(0, 2).join('.')}`
+    }
+    const head = (): string => {
+      if (!view) return '?'
+      const pos = view.state.selection.main.head
+      return `${view.state.doc.lineAt(pos).number}:${pos}`
+    }
+    const start = performance.now()
+    const log = (text: string): void => console.log(`[t] ${Math.round(performance.now() - start)} ${text} head=${head()} active=${describe(document.activeElement)}`)
+    for (const type of ['mousedown', 'mouseup', 'click', 'keydown', 'focusin', 'focusout']) {
+      window.addEventListener(
+        type,
+        (event) => log(`${type}${event instanceof KeyboardEvent ? ' ' + event.key : ''} on ${describe(event.target)}${event.defaultPrevented ? ' (prevented)' : ''}`),
+        true
+      )
+    }
+    if (!view) return
+    const dispatch = view.dispatch.bind(view)
+    view.dispatch = (...args: any[]) => {
+      const before = head()
+      dispatch(...args)
+      const after = head()
+      if (after !== before) log(`main selection ${before} -> ${after} ${new Error().stack?.split('\n').slice(2, 7).map((line) => line.trim()).join(' < ')}`)
+    }
+    const focus = view.focus.bind(view)
+    view.focus = () => {
+      log(`main.focus ${new Error().stack?.split('\n').slice(2, 5).map((line) => line.trim()).join(' < ')}`)
+      focus()
+    }
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const element = record.target as Element
+        if (element.classList.contains('cm-editor') && Boolean(record.oldValue?.includes('cm-table-cells-editing')) !== element.classList.contains('cm-table-cells-editing'))
+          log(`editing ${element.classList.contains('cm-table-cells-editing')}`)
+        if ((element.tagName === 'TD' || element.tagName === 'TH') && Boolean(record.oldValue?.includes('cm-table-cell-active')) !== element.classList.contains('cm-table-cell-active'))
+          log(`cell ${element.textContent} active ${element.classList.contains('cm-table-cell-active')}`)
+      }
+    }).observe(content.closest('.cm-editor')!.parentElement!, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true })
+  })
+}
+
 async function openNote(text = NOTE): Promise<void> {
   await fs.writeFile(path.join(workspace, 'note.md'), text)
   await treeItem('note.md').click()
   await panel().getByText('last line').click()
+  await startTrace()
 }
 
 /** Presses a cell and waits until its editor has the focus, for the keys that follow. */
