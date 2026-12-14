@@ -374,13 +374,19 @@ const watched = StateField.define<Watched[]>({
   }
 })
 
-/** Remembers the marks of a check, and lights up the steps whose marks went because they were put right. */
-function noteMarks(view: EditorView, all: readonly Diagnostic[]): void {
+/**
+ * Remembers the marks of a check, and lights up the steps whose marks went
+ * because they were put right. A mark in math the check passed over this
+ * time (`unsure`, as math left half written) went because it could not be
+ * checked, not because it was right: it does not light up.
+ */
+function noteMarks(view: EditorView, all: readonly Diagnostic[], unsure: readonly { from: number; to: number }[] = []): void {
   // Hints, as of a likely definition, go for other reasons than a step put right.
   const marks = all.filter((mark) => mark.severity === 'error' || mark.severity === 'warning')
+  const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }): boolean => a.from <= b.to && b.from <= a.to
   const fixed = view.state
     .field(watched, false)
-    ?.filter((mark) => mark.touched && !marks.some((other) => other.from < mark.to && mark.from < other.to))
+    ?.filter((mark) => mark.touched && !marks.some((other) => overlaps(other, mark)) && !unsure.some((other) => overlaps(other, mark)))
   view.dispatch({
     effects: [watchMarks.of(marks.map(({ from, to }) => ({ from, to }))), ...(fixed ?? []).map(({ from, to }) => flashRange.of({ from, to }))]
   })
@@ -423,7 +429,12 @@ function stepLinter(options: () => StepCheckOptions): Extension {
       const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)
       const marks = [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks]
       // A check of text that has changed since is thrown away, by the linter too.
-      if (view.state.doc === doc) noteMarks(view, marks)
+      // The whole of a piece of math with a part passed over is unsure.
+      const unsure = skipped.map((note) => {
+        const item = items.find((each) => each.from <= note.from && note.to <= each.from + each.latex.length)
+        return item ? { from: item.from, to: item.from + item.latex.length } : note
+      })
+      if (view.state.doc === doc) noteMarks(view, marks, unsure)
       return [...marks, ...notes]
     },
     {

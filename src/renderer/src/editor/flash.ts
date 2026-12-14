@@ -1,7 +1,7 @@
 import { Annotation, StateEffect, StateField } from '@codemirror/state'
 import type { Extension, Transaction, TransactionSpec } from '@codemirror/state'
-import { Decoration, EditorView, WidgetType } from '@codemirror/view'
-import type { DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 
 /**
  * The level of motion as the page carries it (motion.ts keeps `data-motion`
@@ -104,19 +104,35 @@ const flashes = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-/** Takes each mark away once it has shown. */
-const clearing = EditorView.updateListener.of((update) => {
-  for (const transaction of update.transactions) {
-    const ids = addedBy.get(transaction)
-    const level = pageMotion()
-    if (!ids || level === 'off') continue
-    const view = update.view
-    setTimeout(() => {
-      if (!view.dom.isConnected) return
-      view.dispatch({ effects: ids.map((id) => clearFlash.of(id)) })
-    }, level === 'reduced' ? LASTS_MS.reduced : LASTS_MS.full)
+/**
+ * Takes each mark away once it has shown, also in an editor whose tab is in
+ * the back meanwhile (out of the page, but kept); not after it has closed.
+ */
+const clearing = ViewPlugin.fromClass(
+  class {
+    private timers = new Set<ReturnType<typeof setTimeout>>()
+
+    constructor(private readonly view: EditorView) {}
+
+    update(update: ViewUpdate): void {
+      for (const transaction of update.transactions) {
+        const ids = addedBy.get(transaction)
+        const level = pageMotion()
+        if (!ids || level === 'off') continue
+        const timer = setTimeout(() => {
+          this.timers.delete(timer)
+          this.view.dispatch({ effects: ids.map((id) => clearFlash.of(id)) })
+        }, level === 'reduced' ? LASTS_MS.reduced : LASTS_MS.full)
+        this.timers.add(timer)
+      }
+    }
+
+    destroy(): void {
+      for (const timer of this.timers) clearTimeout(timer)
+      this.timers.clear()
+    }
   }
-})
+)
 
 /** The marks of things done, for an editor of notes. */
 export function flashMarks(): Extension {

@@ -105,6 +105,17 @@ test('lights up a result as it is written, and a step as it is put right', async
   await page.keyboard.type('1')
   await expect(flash).not.toHaveCount(0, { timeout: 10000 })
   await expect(editor('work.md').locator('.cm-lintRange-error, .cm-lintRange-warning')).toHaveCount(0)
+  await expect(flash).toHaveCount(0, { timeout: 3000 })
+
+  // A mark that goes because the math can no longer be read was not put right: nothing lights up.
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('\n\n$A = 2 + 2 = 5$')
+  await page.keyboard.press('ArrowLeft')
+  await expect(editor('work.md').locator('.cm-lintRange-error, .cm-lintRange-warning')).not.toHaveCount(0, { timeout: 10000 })
+  await page.keyboard.type(' +')
+  await expect(editor('work.md').locator('.cm-lintRange-error, .cm-lintRange-warning')).toHaveCount(0, { timeout: 10000 })
+  await page.waitForTimeout(300)
+  await expect(flash).toHaveCount(0)
 
   // With motion off, nothing lights up.
   await page.evaluate(() => window.stemma.settings.update({ motion: 'off' }))

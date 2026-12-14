@@ -79,6 +79,8 @@ export function EditorTab({
   useEffect(() => {
     const before = lastSaveState.current
     lastSaveState.current = saveState
+    // Edited again: the tick goes at once, for the dot of what is unsaved.
+    if (saveState !== 'saved') setJustSaved(false)
     if (before !== 'saving' || saveState !== 'saved' || getSettings().autoSave || motionLevel() === 'off') return
     setJustSaved(true)
     const timer = setTimeout(() => setJustSaved(false), 1100)
