@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { motionLevel } from '../motion'
 import { recordCommand } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -132,6 +133,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   // Cells whose run has just ended well: their count shows a tick for a moment.
   const [ranWell, setRanWell] = useState<ReadonlySet<string>>(new Set())
   const markRanWell = useCallback((cell: string) => {
+    if (motionLevel() === 'off') return
     setRanWell((cells) => new Set([...cells, cell]))
     setTimeout(() => setRanWell((cells) => new Set([...cells].filter((each) => each !== cell))), 1600)
   }, [])

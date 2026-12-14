@@ -9610,6 +9610,7 @@ mark.links-match {
   vertical-align: -1px;
 }
 
+:root[data-motion='off'] .motion-tick,
 :root[data-motion='off'] .output-tick {
   display: none;
 }
