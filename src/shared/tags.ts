@@ -6,6 +6,13 @@
  * tags of the folder and where each is used.
  */
 
+import { GFM, parser } from '@lezer/markdown'
+import { cjkEmphasis } from '../renderer/src/editor/cjkEmphasis'
+import { mathSyntax } from '../renderer/src/editor/mathSyntax'
+import { mathTables } from '../renderer/src/editor/mathTables'
+import { obsidianSyntax } from '../renderer/src/editor/obsidianSyntax'
+import { wikiLinkSyntax } from '../renderer/src/editor/wikiLinkSyntax'
+
 export interface TagPlace {
   /** The tag as written, without its `#`. */
   tag: string
@@ -16,78 +23,19 @@ export interface TagPlace {
   length: number
 }
 
-/** What a tag is made of; the same as editor/obsidianSyntax.ts. */
-const TAG = /(^|\s)#([\p{L}\p{N}\p{M}_/-]+)/gu
+/** Notes as the editor parses them (editor/languages.ts), less the front matter, which is read here. */
+const noteParser = parser.configure([
+  GFM,
+  mathSyntax,
+  wikiLinkSyntax,
+  cjkEmphasis,
+  mathTables,
+  obsidianSyntax
+])
 
 /** Whether `tag` is one: a number alone is not. */
 export function isTag(tag: string): boolean {
   return tag !== '' && !/^[\d/]+$/.test(tag)
-}
-
-/** Where math that opens with the dollars at `from` closes, as the editor reads it (editor/mathSyntax.ts), or -1. */
-function mathEnd(line: string, from: number): number {
-  const width = line[from + 1] === '$' ? 2 : 1
-  const start = from + width
-  // `$ 5` opens no math: a single dollar has to touch what follows it.
-  if (start >= line.length || (width === 1 && /\s/.test(line[start]))) return -1
-  for (let at = start; at < line.length; at++) {
-    if (line[at] === '\\') {
-      at++
-      continue
-    }
-    if (line[at] !== '$') continue
-    if (at === start) return -1
-    if (width === 2) {
-      if (line[at + 1] !== '$') continue
-    } else if (/\d/.test(line[at + 1] ?? '')) {
-      // `$5 and $10`: a dollar before a digit is a price, not the end.
-      continue
-    }
-    return at + width
-  }
-  return -1
-}
-
-/** The line with code and math between backticks and dollars blanked out. */
-function blankInline(line: string): string {
-  let out = ''
-  let at = 0
-  while (at < line.length) {
-    const char = line[at]
-    let end = -1
-    if (char === '\\') {
-      out += line.slice(at, at + 2)
-      at += 2
-      continue
-    }
-    if (char === '`') {
-      const run = /^`+/.exec(line.slice(at))![0]
-      const close = line.indexOf(run, at + run.length)
-      // A longer run of backticks does not close a shorter one.
-      let found = close
-      while (found !== -1 && line[found + run.length] === '`') {
-        let past = found
-        while (line[past] === '`') past++
-        found = line.indexOf(run, past)
-      }
-      if (found !== -1) end = found + run.length
-      else {
-        out += run
-        at += run.length
-        continue
-      }
-    } else if (char === '$') {
-      end = mathEnd(line, at)
-    }
-    if (end === -1) {
-      out += char
-      at++
-    } else {
-      out += ' '.repeat(end - at)
-      at = end
-    }
-  }
-  return out
 }
 
 /** A value of front matter without a comment after it: a `#` after a space, outside quotes. */
@@ -137,37 +85,19 @@ export function tagsIn(text: string): TagPlace[] {
       at = end + 1
     }
   }
-  let fence: string | null = null
-  let math = false
-  for (let index = at; index < lines.length; index++) {
-    const line = lines[index]
-    const trimmed = line.trim()
-    // Quote marks before a fence or math, in a quote or a callout, are not part of it.
-    const unquoted = trimmed.replace(/^(?:>\s*)+/, '')
-    if (fence !== null) {
-      if (unquoted.startsWith(fence)) fence = null
-      continue
+  // The rest is read by the editor's own parser, so code, math and links hide tags just as they do there.
+  const bodyLines = lines.map((line, index) => (index < at ? '' : line))
+  const body = bodyLines.join('\n')
+  const starts = [0]
+  for (const text of bodyLines) starts.push(starts[starts.length - 1] + text.length + 1)
+  // Tags come in order, so the line only moves on.
+  let line = 0
+  noteParser.parse(body).iterate({
+    enter(node) {
+      if (node.name !== 'HashTag') return
+      while (starts[line + 1] <= node.from) line++
+      places.push({ tag: body.slice(node.from + 1, node.to), line: line + 1, column: node.from - starts[line], length: node.to - node.from })
     }
-    // A fence can also open a list item, as in "- ```python".
-    const opens = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})/.exec(line)
-    if (opens && !math) {
-      fence = opens[1]
-      continue
-    }
-    if (math) {
-      if (trimmed.endsWith('$$')) math = false
-      continue
-    }
-    // Dollars closed on the same line, as in `$$x^2$$ is the formula`, are math inside the line.
-    if (unquoted.startsWith('$$') && !unquoted.slice(2).includes('$$')) {
-      math = true
-      continue
-    }
-    for (const match of blankInline(line).matchAll(TAG)) {
-      const tag = match[2]
-      if (!isTag(tag)) continue
-      places.push({ tag, line: index + 1, column: match.index + match[1].length, length: tag.length + 1 })
-    }
-  }
+  })
   return places
 }

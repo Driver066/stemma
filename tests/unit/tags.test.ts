@@ -37,5 +37,12 @@ describe('tags in a note', () => {
     expect(read('From $ 5 to #cheap')).toEqual(['cheap@1:12'])
     expect(read('Then $a \\$ #b$ and #c')).toEqual(['c@1:19'])
     expect(read('``a ` #x`` and #y')).toEqual(['y@1:15'])
+    // Math and code that go on to the next line.
+    expect(read('Text $a +\n#notatag\n b$ and #physics')).toEqual(['physics@3:8'])
+    expect(read('Text `a\n#notatag` and #lab')).toEqual(['lab@2:14'])
+  })
+
+  it('leaves out indented code', () => {
+    expect(read('Example:\n\n    #notatag\n\nActual #physics')).toEqual(['physics@5:7'])
   })
 })

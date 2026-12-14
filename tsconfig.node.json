@@ -24,6 +24,11 @@
     "playwright.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
-    "src/shared/**/*"
+    "src/shared/**/*",
+    "src/renderer/src/editor/cjkEmphasis.ts",
+    "src/renderer/src/editor/mathSyntax.ts",
+    "src/renderer/src/editor/mathTables.ts",
+    "src/renderer/src/editor/obsidianSyntax.ts",
+    "src/renderer/src/editor/wikiLinkSyntax.ts"
   ]
 }
