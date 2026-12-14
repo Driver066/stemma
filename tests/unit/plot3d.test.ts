@@ -77,6 +77,23 @@ describe('reading a plot in three dimensions', () => {
     expect(scene.legend).toHaveLength(1)
   })
 
+  it('keeps z a parameter when the block gives it a constant or the note a value', () => {
+    const constant = readPlot('y = z x\nz = 1/2')
+    expect(constant.three).toBe(false)
+    expect(constant.items.map((item) => item.kind)).toEqual(['graph'])
+    const fromNote = readPlot('y = z x', new Map([['z', 2]]))
+    expect(fromNote.three).toBe(false)
+    expect(fromNote.fromNote).toEqual([{ name: 'z', value: 2 }])
+    // A surface still, even when the note gives z a value.
+    expect(readPlot('z = x^2 + y^2', new Map([['z', 2]])).three).toBe(true)
+  })
+
+  it('asks for a value a function uses, though it draws only where the function is used', () => {
+    const spec = readPlot('f(t) = a t\nz = f(x)')
+    expect(spec.three).toBe(true)
+    expect(spec.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['a'] } }])
+  })
+
   it('uses values from the note', () => {
     const spec = readPlot('z = a x^2', new Map([['a', 2]]))
     expect(spec.fromNote).toEqual([{ name: 'a', value: 2 }])
@@ -135,6 +152,32 @@ describe('the scene in three dimensions', () => {
       const [x, , z] = worldOf(scene, [scene.triangles[i], scene.triangles[i + 1], scene.triangles[i + 2]])
       expect(Math.abs(x * z - 1)).toBeLessThan(0.3)
     }
+  })
+
+  it('does not join a graph across a pole between points of the grid', () => {
+    const scene = buildSolidScene(readPlot('z = \\frac{1}{x - 0.03}'))
+    for (let i = 0; i < scene.triangles.length; i += 9) {
+      const xs = [0, 3, 6].map((k) => worldOf(scene, [scene.triangles[i + k], scene.triangles[i + k + 1], scene.triangles[i + k + 2]])[0])
+      expect(Math.min(...xs) < 0.03 && Math.max(...xs) > 0.03).toBe(false)
+    }
+    // Nor its lines.
+    for (const line of scene.lines) {
+      for (let i = 0; i + 5 < line.points.length; i += 3) {
+        const [a, b] = [line.points[i], line.points[i + 3]]
+        if (Number.isNaN(a) || Number.isNaN(b)) continue
+        const [xa, xb] = [worldOf(scene, [a, 0, 0])[0], worldOf(scene, [b, 0, 0])[0]]
+        expect(Math.min(xa, xb) < 0.03 && Math.max(xa, xb) > 0.03).toBe(false)
+      }
+    }
+    // A smooth surface keeps all its triangles.
+    expect(buildSolidScene(readPlot('z = \\sin x \\cos y')).triangleItem.length).toBe(2 * 48 * 48)
+  })
+
+  it('draws a family of many surfaces', () => {
+    const spec = readPlot('z = x y + c, c \\in \\{' + Array.from({ length: 20 }, (_, i) => i).join(', ') + '\\}')
+    const scene = buildSolidScene(spec)
+    expect(() => solidMarks(scene, DEFAULT_CAMERA)).not.toThrow()
+    expect(solidSvg(scene, DEFAULT_CAMERA)).toContain('<svg')
   })
 
   it('changes with a slider', () => {

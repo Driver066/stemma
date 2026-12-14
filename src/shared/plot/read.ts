@@ -863,12 +863,25 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
 
   // In three dimensions when a line is a triple, gives z by x and y (or r and θ), or is an equation in z and x or y.
   // `z = 2` alone stays a slider.
-  // z given a number, as `z = 2`, is a slider: an equation with z is then one in x and y.
-  const zSlider = lines.some((line) => {
-    const [main] = pieces(withoutComment(line))
-    const assignment = main && splitAssignment(main.text)
-    return !!assignment && loneName(assignment.left) === 'z' && NUMBER.test(assignment.right.trim())
-  })
+  // z with a value is a parameter, and an equation with z is then one in x and y: z given a number
+  // (`z = 2`, a slider) or a constant (`z = 1/2`, `z = 2a`), or a value from the note.
+  const zKnown = Number.isFinite(known.get('z') ?? Number.NaN)
+  const zSlider =
+    zKnown ||
+    lines.some((line) => {
+      const [main] = pieces(withoutComment(line))
+      const assignment = main && splitAssignment(main.text)
+      if (!assignment || loneName(assignment.left) !== 'z') return false
+      if (NUMBER.test(assignment.right.trim())) return true
+      if (triple(assignment.right)) return false
+      try {
+        const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+        if (relations.length !== 1 || sides.length !== 2) return false
+        return !freeIn(sides[1]).some((symbol) => symbol === 'x' || symbol === 'y' || symbol === 'z' || symbol === 'r' || symbol === THETA)
+      } catch {
+        return false
+      }
+    })
   if (!complexPlane) {
     spec.three = lines.some((line) => {
       const [main] = pieces(withoutComment(line))
@@ -1185,8 +1198,6 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         spec.items.push({ kind: 'complex', line, latex, expr: complexLine.expr, variable: 'z', style: grid ? 'grid' : 'color', name: complexLine.name })
         continue
       }
-      // In three dimensions a function is only used, not drawn.
-      if (definition && spec.three) continue
       if (definition) {
         const fn = spec.functions.get(definition.name)!
         const unknown = unknownIn(fn.body, new Set([fn.variable]))
@@ -1194,6 +1205,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
           problem(line, { kind: 'unknown', symbols: unknown })
           continue
         }
+        // In three dimensions a function is only used, not drawn.
+        if (spec.three) continue
         spec.items.push({ kind: 'graph', line, latex, expr: fn.body, variable: fn.variable, axis: 'x', name: 'y', restrict: restriction() })
         continue
       }

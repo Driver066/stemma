@@ -115,7 +115,7 @@ z = \sin x \cos y
 
 - Ranges: `x \in [-2, 2]`, `y \in […]` and `z \in […]` set the box. Without them, a surface $z = f(x, y)$ is drawn over $[-5, 5]^2$, only where it has values (a hemisphere down to its rim), as high as it goes; anything else sets the box by its own size. Parameters run over $[0, 2\pi]$; change that on the same line with `0 \le u \le \pi`, or on a line of its own.
 - With a graph $z = f(x, y)$, the box is drawn as a cube, however high the graph goes; otherwise the axes keep their true proportions, so a sphere stays round.
-- A line that gives z a number, as `z = 2`, is still a slider, as in the plane; for the plane $z = 2$, write `z = 2 + 0x`.
+- A line that gives z a number, as `z = 2`, is still a slider, as in the plane, and one that gives it a constant, as `z = 1/2` or `z = 2a`, a value; so is a value of z from the note. `y = z x` is then still a line in the plane. For the plane $z = 2$, write `z = 2 + 0x`.
 - Sliders, families (`c \in \{…\}`), `\color{…}`, the block's functions and values from the note all work as they do in the plane, and so do a curve's dashes and thickness.
 - Drag the picture to turn it; pinch, or scroll with Cmd/Ctrl held, to zoom; ⟲ at the top right goes back to the first view. With the pointer over a surface, curve or point, the bottom right shows its x, y and z.
 - The colors follow the color theme; in a dark theme the box and numbers are light.

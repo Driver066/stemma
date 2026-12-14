@@ -128,7 +128,7 @@ export function solidMarks(scene: SolidScene, camera: Camera, width = SOLID_WIDT
       }
     }
   }
-  marks.push(...gridLines)
+  for (const mark of gridLines) marks.push(mark)
 
   // Ticks' numbers and the axes' names, along edges of the box toward the viewer.
   const labels: Mark[] = []
@@ -240,7 +240,8 @@ export function solidMarks(scene: SolidScene, camera: Camera, width = SOLID_WIDT
     const hidden = drawn.slice(index + 1).some((other) => other.kind === 'triangle' && covers(other.points, mark.x, mark.y))
     if (!hidden) names.push({ kind: 'text', x: mark.x + 8, y: mark.y - 7, text: plainName(mark.label), anchor: 'start', name: true, color: mark.color })
   })
-  marks.push(...drawn, ...labels, ...names)
+  // A family of surfaces gives more marks than a call can take as arguments: append one at a time.
+  for (const list of [drawn, labels, names]) for (const mark of list) marks.push(mark)
   return { marks, view }
 }
 

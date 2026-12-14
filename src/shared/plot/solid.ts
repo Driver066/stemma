@@ -369,17 +369,17 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
         const p = at(u, v)
         return p && holds(p) ? p : null
       }
-      surfaceMesh(mesh, point, [ua, ub], [va, vb], nu, nv, index, normal)
+      surfaceMesh(mesh, point, at, [ua, ub], [va, vb], nu, nv, index, normal)
       // Lines of the mesh, every few rows: ten or so each way.
       const every = (n: number): number => Math.max(1, Math.round(n / 10))
       const lineSteps = 2 * Math.max(nu, nv)
       for (let i = 0; i <= nu; i += every(nu)) {
         const u = ua + ((ub - ua) * i) / nu
-        lines.push({ points: tracePoints((s) => point(u, va + (vb - va) * s), lineSteps, normal), color, item: index, mesh: true })
+        lines.push({ points: tracePoints((s) => point(u, va + (vb - va) * s), lineSteps, normal, (s) => at(u, va + (vb - va) * s)), color, item: index, mesh: true })
       }
       for (let j = 0; j <= nv; j += every(nv)) {
         const v = va + ((vb - va) * j) / nv
-        lines.push({ points: tracePoints((s) => point(ua + (ub - ua) * s, v), lineSteps, normal), color, item: index, mesh: true })
+        lines.push({ points: tracePoints((s) => point(ua + (ub - ua) * s, v), lineSteps, normal, (s) => at(ua + (ub - ua) * s, v)), color, item: index, mesh: true })
       }
     } else if (solid.kind === 'level') {
       const f = compile(solid.expr, spec.functions)
@@ -407,7 +407,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
         points: tracePoints((s) => {
           const p = at(a + (b - a) * s, 0)
           return p && inBox(p) ? p : null
-        }, draft ? 300 : 800, normal),
+        }, draft ? 300 : 800, normal, (s) => at(a + (b - a) * s, 0)),
         color,
         item: index,
         dash: solid.look?.dash,
@@ -548,14 +548,46 @@ class Mesh {
 }
 
 /** Points along a line, by s from 0 to 1, in the box's coordinates; NaN where it has none. */
-function tracePoints(at: (s: number) => Vec3 | null, count: number, normal: (p: Vec3) => Vec3): number[] {
+function tracePoints(at: (s: number) => Vec3 | null, count: number, normal: (p: Vec3) => Vec3, free: (s: number) => Vec3 | null = at): number[] {
   const out: number[] = []
+  let last: Vec3 | null = null
   for (let i = 0; i <= count; i++) {
     const p = at(i / count)
+    // Broken where it leaves the box or where it jumps, as 1/x does across x = 0.
+    if (p && last && !joined(free, (i - 1) / count, i / count, normal(last), normal(p), normal)) out.push(NaN, NaN, NaN)
     if (p) out.push(...normal(p))
     else if (out.length > 0 && !Number.isNaN(out[out.length - 1])) out.push(NaN, NaN, NaN)
+    last = p
   }
   return out
+}
+
+/**
+ * Whether a path goes from P at a to Q at b without a break: halving the part
+ * with the bigger step until the steps shrink, as they do where the path is
+ * continuous. Across a pole they grow (or leave the box), and across a jump
+ * they stay as they are. P and Q are in the box's own measure; `at` is the
+ * path wherever it has a value, also outside the box, so that a hump between
+ * two points of the grid that rises over the box's top is no break.
+ */
+function joined(at: (s: number) => Vec3 | null, a: number, b: number, P: Vec3, Q: Vec3, normal: (p: Vec3) => Vec3): boolean {
+  let jump = distance(P, Q)
+  if (jump < 1e-3) return true
+  for (let k = 0; k < 20; k++) {
+    const m = (a + b) / 2
+    const found = at(m)
+    if (!found) return false
+    const M = normal(found)
+    const [left, right] = [distance(P, M), distance(M, Q)]
+    if (Math.max(left, right) <= 0.75 * jump) return true
+    if (left >= right) [b, Q, jump] = [m, M, left]
+    else [a, P, jump] = [m, M, right]
+  }
+  return false
+}
+
+function distance(p: Vec3, q: Vec3): number {
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
 
 /** The last point of a segment where `inside` holds, from a point where it does to one where it does not. */
@@ -577,6 +609,7 @@ function edgeOf(inside: (u: number, v: number) => boolean, from: [number, number
 function surfaceMesh(
   mesh: Mesh,
   point: (u: number, v: number) => Vec3 | null,
+  free: (u: number, v: number) => Vec3 | null,
   [ua, ub]: [number, number],
   [va, vb]: [number, number],
   nu: number,
@@ -589,8 +622,25 @@ function surfaceMesh(
   const at = (i: number, j: number): Vec3 | null => grid[i * (nv + 1) + j]
   const param = (i: number, j: number): [number, number] => [ua + ((ub - ua) * i) / nu, va + ((vb - va) * j) / nv]
   const inside = (u: number, v: number): boolean => point(u, v) !== null
+  // Whether the surface runs on from one corner of the grid to the next, and not across a pole or a jump: by side, once each.
+  const sides = new Map<string, boolean>()
+  const side = ([i, j]: [number, number], [k, l]: [number, number]): boolean => {
+    const key = i < k || (i === k && j < l) ? `${i},${j},${k},${l}` : `${k},${l},${i},${j}`
+    let ok = sides.get(key)
+    if (ok === undefined) {
+      const [from, to] = [param(i, j), param(k, l)]
+      const along = (s: number): Vec3 | null => free(from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s)
+      ok = joined(along, 0, 1, normal(at(i, j)!), normal(at(k, l)!), normal)
+      sides.set(key, ok)
+    }
+    return ok
+  }
   const triangle = (corners: [number, number][]): void => {
     const known = corners.map(([i, j]) => at(i, j))
+    for (let k = 0; k < 3; k++) {
+      const [here, next] = [k, (k + 1) % 3]
+      if (known[here] && known[next] && !side(corners[here], corners[next])) return
+    }
     if (known.every((p) => p !== null)) {
       const [a, b, c] = known as Vec3[]
       const ids = corners.map(([i, j]) => i * (nv + 1) + j) as [number, number, number]
