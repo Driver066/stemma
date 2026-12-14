@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, base, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
@@ -56,10 +57,27 @@ async function typeInHomework(text: string): Promise<void> {
   await expect(page.locator('.editor-tab', { hasText: 'hw1.md' })).toHaveAttribute('data-unsaved', 'true')
 }
 
+/**
+ * Kills the app at once, as a crash would. On Windows its other processes
+ * would live on and keep the app's single-instance lock, so the whole tree goes.
+ */
+async function crash(): Promise<void> {
+  const child = app.process()
+  const closed = app.waitForEvent('close').catch(() => undefined)
+  // Gone for good, not only cut off from the test, before the app starts again.
+  const exited = child.exitCode !== null ? Promise.resolve() : new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  const pid = child.pid
+  if (process.platform === 'win32' && pid !== undefined) {
+    execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' })
+  } else {
+    child.kill('SIGKILL')
+  }
+  await Promise.all([closed, exited])
+}
+
 /** Kills the app, as a crash would, and starts it again, answering the questions it asks as it opens. */
 async function crashAndRestart(...responses: number[]): Promise<void> {
-  app.process().kill('SIGKILL')
-  await app.waitForEvent('close').catch(() => undefined)
+  await crash()
   await launch('en', () => answer(...responses))
 }
 
@@ -85,8 +103,7 @@ test('writes a file back, with its folder, when both were deleted after the cras
   await typeInHomework('Folder gone')
   await expect.poll(kept, { timeout: 10_000 }).toContain('Folder gone')
 
-  app.process().kill('SIGKILL')
-  await app.waitForEvent('close').catch(() => undefined)
+  await crash()
   await fs.rm(path.join(workspace, 'notes'), { recursive: true, force: true })
   await launch('en', () => answer(0))
   await expect.poll(() => readFile('notes/hw1.md')).toBe(`${ORIGINAL}Folder gone`)
@@ -97,8 +114,7 @@ test('does not save over a file changed on disk after the crash, even saving by 
   await typeInHomework('Kept edit')
   await expect.poll(kept, { timeout: 10_000 }).toContain('Kept edit')
 
-  app.process().kill('SIGKILL')
-  await app.waitForEvent('close').catch(() => undefined)
+  await crash()
   await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), 'Changed elsewhere\n')
   const settingsFile = path.join(base, 'user-data', 'settings.json')
   const settings = JSON.parse(await fs.readFile(settingsFile, 'utf8')) as Record<string, unknown>
