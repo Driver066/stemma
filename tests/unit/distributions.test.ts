@@ -111,6 +111,17 @@ describe('distributions, at their edges', () => {
     expect(near.cdf(near.quantile(1e-8)) / 1e-8).toBeCloseTo(1, 6)
   })
 
+  it('give nothing outside the support, and no distribution past what can be counted', () => {
+    expect(law('binomial', 10, 0.3).density(-100)).toBe(0)
+    expect(law('binomial', 10, 0.99).density(100)).toBe(0)
+    expect(law('bernoulli', 0.4).density(2)).toBe(0)
+    expect(distribution('binomial', [1e16, 1])).toBeNull()
+    expect(distribution('duniform', [1e16, 1e16])).toBeNull()
+    expect(distribution('geometric', [1e-20])).toBeNull()
+    // Ends, and within a hundredth of a standard deviation (5 × 10^5).
+    expect(Math.abs(law('binomial', 1e12, 0.5).quantile(0.5) - 5e11)).toBeLessThan(5000)
+  })
+
   it('keep the far upper tail of F', () => {
     const f = law('f', 1, 0.1)
     expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)

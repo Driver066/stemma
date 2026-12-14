@@ -555,6 +555,9 @@ export function distribution(family: Family, params: number[]): Distribution | n
   const parts = info.discrete ? discrete(family, params) : continuous(family, params)
   const { lower, upper } = parts
   if (info.discrete) {
+    // Whole numbers past 2^53 cannot be counted one by one, as x + 1 is x there: no such distribution.
+    const safe = (x: number): boolean => !Number.isFinite(x) || Number.isSafeInteger(x)
+    if (!(safe(lower) && safe(upper) && Math.abs(parts.center) + 100 * parts.scale < 2 ** 52)) return null
     // Whole numbers only: between them, P(X ≤ x) is that at the whole number below.
     const cdf = (x: number): number => (Number.isNaN(x) ? NaN : parts.cdf(Math.floor(x)))
     const sf = (x: number): number => (Number.isNaN(x) ? NaN : parts.sf(Math.floor(x)))
@@ -568,6 +571,7 @@ export function distribution(family: Family, params: number[]): Distribution | n
       for (let step = Math.ceil(parts.scale); cdf(b) < q && b < upper; step *= 2) b = Math.min(upper, b + step)
       while (b - a > 1) {
         const m = Math.floor((a + b) / 2)
+        if (m === a || m === b) break
         if (cdf(m) >= q) b = m
         else a = m
       }
@@ -579,7 +583,8 @@ export function distribution(family: Family, params: number[]): Distribution | n
       discrete: true,
       lower,
       upper,
-      density: (x) => (Number.isInteger(x) ? parts.density(x) : 0),
+      // Nothing outside the support, where a formula such as the binomial's C(n, k) need not give 0.
+      density: (x) => (Number.isInteger(x) && x >= lower && x <= upper ? parts.density(x) : 0),
       cdf,
       sf,
       quantile,

@@ -136,6 +136,9 @@ describe('data in a plot', () => {
   })
 
   it('exports the bins it draws', () => {
+    // Counts beside a discrete distribution, as drawn.
+    expect(plotWolfram(readPlot('X \\sim \\operatorname{Bin}(10, 0.3)\nD = \\{1, 1, 1, 2\\}\n\\operatorname{hist}(D)'))).toContain('"Count"')
+    expect(plotWolfram(readPlot('X \\sim N(0, 1)\nD = \\{1, 1, 1, 2\\}\n\\operatorname{hist}(D)'))).toContain('"PDF"')
     const written = plotWolfram(readPlot(`${data}\\operatorname{hist}(D), \\text{width} = 2`))
     expect(written).toContain('{{2, 4, 6, 8}}')
     // The largest value on the last edge stays in the last bin.
