@@ -20,6 +20,9 @@
 > [!exercise] PDF 的大纲 %%event panel:outline%%
 > PDF 在前面时打开「视图 > 大纲」：列出书签和页码。点「2. 能量」跳到第 3 页。
 
+> [!exercise] 预览书签指向的页 %%event outline-preview:pdf%%
+> 按住 Cmd/Ctrl，把鼠标停在大纲里的「动量守恒」上：右边弹出它指向的那一页。
+
 > [!exercise] 编辑书签 %%event pdf-bookmarks%%
 > 点大纲标题栏上的铅笔：双击「目录」改个名字，或者翻到第 4 页点带加号的书签按钮加一个，最后点「存回 PDF」。
 

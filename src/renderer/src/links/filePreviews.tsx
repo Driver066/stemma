@@ -125,14 +125,16 @@ function NotebookPreview({ notebook, cells, path, more }: { notebook: Notebook; 
 }
 
 /**
- * The cells of a notebook: those `cell` names, or the first ones. Throws
- * if the text is no notebook.
+ * The cells of a notebook: the one `cell` names, those from `cell.first`
+ * to `cell.last`, or the first ones. Throws if the text is no notebook.
  */
-export function notebookDraw(path: string, text: string, cell: number | undefined): Draw {
+export function notebookDraw(path: string, text: string, cell: number | { first: number; last: number } | undefined): Draw {
   const notebook = parseNotebook(text)
   const all = notebook.cells.map((_, index) => index)
-  const cells = cell === undefined ? all.slice(0, MAX_CELLS) : [cell]
-  const more = cell === undefined ? all.length - cells.length : 0
+  const wanted =
+    cell === undefined ? all : typeof cell === 'number' ? [cell] : all.slice(cell.first, Math.min(cell.last, all.length - 1) + 1)
+  const cells = wanted.slice(0, MAX_CELLS)
+  const more = wanted.length - cells.length
   return (body, changed) => {
     if (notebook.cells.length === 0) {
       body.innerHTML = previewMessage(t('preview.emptyNotebook'))

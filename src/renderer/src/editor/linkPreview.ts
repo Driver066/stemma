@@ -9,7 +9,8 @@ import { workspaceFileUrl } from '../../../shared/api'
 import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
 import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { previewRange, sectionRange } from '../../../shared/notePreview'
-import { outlineOf } from '../../../shared/outline'
+import { notebookSection, outlineOf } from '../../../shared/outline'
+import type { OutlineItem } from '../../../shared/outline'
 import type { PreviewRange } from '../../../shared/notePreview'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fileOpens } from '../fileOps'
@@ -689,36 +690,84 @@ function showBox(level: number, anchor: HTMLElement, view: EditorView | null, fr
 
 // ------------------------------------------------------ Outline headings
 
-/** The section of the outline shown in the bottom box, if that box shows one. */
-let shownSection: { box: PreviewBox; path: string; line: number } | null = null
+/** The entry of the outline shown in the bottom box, if that box shows one, by its key. */
+let shownSection: { box: PreviewBox; key: string } | null = null
+let sectionRequest = 0
+
+/**
+ * Shows, to the right of `anchor`, what `make` gives for the outline's
+ * entry known as `key`, unless the pointer has left the entry by then.
+ */
+async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'notebook' | 'pdf', make: () => Promise<Preview | null>): Promise<void> {
+  if (shownSection && stack[0] === shownSection.box && shownSection.key === key) {
+    shownSection.box.anchor = anchor
+    keep(0)
+    return
+  }
+  const request = ++sectionRequest
+  const preview = await make()
+  if (request !== sectionRequest || !preview || !anchor.isConnected || !anchor.matches(':hover')) return
+  if (!showBox(0, anchor, null, -1, preview, true)) return
+  shownSection = { box: stack[0], key }
+  recordEvent(`outline-preview:${kind}`)
+}
 
 /**
  * Shows, to the right of `anchor`, the section of the note or LaTeX file at
  * `path` under its heading on `line`: the outline's preview of a heading,
  * shown while Cmd (Ctrl) is held over it. `markup` is the heading as written.
  */
-export async function previewSection(anchor: HTMLElement, path: string, line: number, markup: string): Promise<void> {
-  if (shownSection && stack[0] === shownSection.box && shownSection.path === path && shownSection.line === line) {
-    shownSection.box.anchor = anchor
-    keep(0)
-    return
-  }
-  const request = ++sectionRequest
-  const note = await notePart(path, (text) => sectionRange(text, outlineOf(path, text), line))
-  if (request !== sectionRequest || !note || !anchor.isConnected || !anchor.matches(':hover')) return
-  const name = /\.(md|markdown)$/i.test(path) ? splitExtension(baseName(path)).stem : baseName(path)
-  const preview: Preview = {
-    title: `${name} › ${markup}`,
-    heading: true,
-    note,
-    html: message(t('preview.notFound')),
-    wide: note.kind !== 'markdown',
-    // As a click on the heading in the outline does.
-    open: () => void navigate(path, { line }, 'tab')
-  }
-  if (showBox(0, anchor, null, -1, preview, true)) shownSection = { box: stack[0], path, line }
+export function previewSection(anchor: HTMLElement, path: string, line: number, markup: string): Promise<void> {
+  return showSection(anchor, `${path}\n${line}`, 'note', async () => {
+    const note = await notePart(path, (text) => sectionRange(text, outlineOf(path, text), line))
+    if (!note) return null
+    const name = /\.(md|markdown)$/i.test(path) ? splitExtension(baseName(path)).stem : baseName(path)
+    return {
+      title: `${name} › ${markup}`,
+      heading: true,
+      note,
+      html: message(t('preview.notFound')),
+      wide: note.kind !== 'markdown',
+      // As a click on the heading in the outline does.
+      open: () => void navigate(path, { line }, 'tab')
+    }
+  })
 }
-let sectionRequest = 0
+
+/**
+ * Shows, to the right of `anchor`, the entry `index` of `items`, the
+ * outline of the notebook or PDF at `path`: the cells under a notebook's
+ * heading, a code cell with its output, or the page a bookmark leads to.
+ * `open` goes to the entry, as a click on it in the outline does.
+ */
+export function previewOutlineItem(anchor: HTMLElement, path: string, items: readonly OutlineItem[], index: number, open: () => void): Promise<void> {
+  const item = items[index]
+  if (!item) return Promise.resolve()
+  const key = `${path}\n${index}:${item.kind}:${item.cell ?? ''}:${item.line ?? ''}:${item.page ?? ''}:${item.text}`
+  return showSection(anchor, key, item.kind === 'bookmark' ? 'pdf' : 'notebook', async () => {
+    if (item.kind === 'bookmark') {
+      if (typeof item.page !== 'number') return null
+      return {
+        title: `${baseName(path)} › ${item.text} · ${t('preview.page', { page: String(item.page) })}`,
+        draw: pdfPageDraw(path, item.page),
+        wide: true,
+        open
+      }
+    }
+    const text = await readText(path)
+    if (text === null) return null
+    const heading = item.kind === 'heading'
+    const title = `${baseName(path)} › ${heading ? (item.markup ?? item.text) : item.text || t('outline.emptyCell')}`
+    try {
+      const cells = (JSON.parse(text) as { cells?: unknown[] }).cells?.length ?? 0
+      const section = notebookSection(items, index, cells)
+      if (section === null) return null
+      return { title, heading, draw: notebookDraw(path, text, section), wide: true, open }
+    } catch (error) {
+      return { title, heading, html: message(t('preview.cannotShow', { error: describeError(error) })), open }
+    }
+  })
+}
 
 /** The pointer left a heading of the outline for `into`: its preview goes in a moment, unless the pointer went into it. */
 export function leaveSection(into: EventTarget | null): void {

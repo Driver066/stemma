@@ -200,3 +200,34 @@ test('tabs get narrower as more files open, unless the setting keeps whole names
   await page.evaluate(() => window.stemma.settings.update({ tabWidth: 'full' }))
   await expect.poll(() => name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false)
 })
+
+test('opens a file dragged from the file tree onto the tab bar in a tab there', async () => {
+  await treeItem('README.md').click()
+  await expect(editor('README.md').locator('.cm-content')).toBeVisible()
+  await treeItem('notes').click()
+  // Onto the empty part of the tab bar: a new tab at the end, in front.
+  await treeItem('hw1.md').dragTo(page.locator('.dv-void-container').first())
+  await expect(page.locator('.dv-tab')).toHaveCount(2)
+  await expect(page.locator('.dv-tab').nth(1)).toContainText('hw1.md')
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toBeVisible()
+  // README's text is as it was: no link was put in it.
+  expect(await readFile('README.md')).toBe('Coursework\n')
+
+  // Onto a tab: a new tab in its place, the others moving along.
+  await treeItem('code').click()
+  await treeItem('util.py').dragTo(tab('README.md'), { targetPosition: { x: 4, y: 10 } })
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+  await expect(page.locator('.dv-tab').nth(0)).toContainText('util.py')
+  await expect(editor('code/util.py').locator('.cm-content')).toBeVisible()
+
+  // A file that is open already is not opened twice: its tab moves there and comes to the front.
+  await treeItem('hw1.md').dragTo(tab('util.py'), { targetPosition: { x: 4, y: 10 } })
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+  await expect(page.locator('.dv-tab').nth(0)).toContainText('hw1.md')
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toBeVisible()
+
+  // Onto the text of a note, a file is still linked.
+  await treeItem('util.py').dragTo(editor('notes/hw1.md').locator('.cm-content'))
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+  await expect.poll(() => readFile('notes/hw1.md')).toContain('util.py')
+})

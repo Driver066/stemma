@@ -58,3 +58,6 @@
 
 > [!exercise] Notebook 的大纲 %%event panel:outline%% %%opened 示例.ipynb%%
 > 回到 示例.ipynb，打开「视图 > 大纲」：列出标题和下面的代码单元格。点「报错」跳到那一格。
+
+> [!exercise] 预览一节 %%event outline-preview:notebook%%
+> 按住 Cmd/Ctrl，把鼠标停在大纲里的一个标题上：右边预览它下面的单元格和输出。

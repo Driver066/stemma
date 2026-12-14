@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentItem, headingParts, notebookOutline, outlineOf, pdfOutline, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
+import { currentItem, headingParts, notebookOutline, notebookSection, outlineOf, pdfOutline, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
 import { sectionRange } from '../../src/shared/notePreview'
 import { countWords, countedText } from '../../src/shared/wordCount'
 
@@ -122,6 +122,27 @@ describe('the outline of a notebook or a PDF', () => {
     expect(currentItem(items, { cell: 2 })).toBe(3)
     expect(currentItem(items, { cell: 4 })).toBe(3)
     expect(currentItem([], { cell: 0 })).toBe(-1)
+
+    // What the preview of an entry shows: a heading's cells up to the next heading at its level, or a code cell.
+    expect(notebookSection(items, 0, cells.length)).toEqual({ first: 0, last: 0 })
+    expect(notebookSection(items, 1, cells.length)).toEqual({ first: 1, last: 5 })
+    expect(notebookSection(items, 2, cells.length)).toEqual({ first: 1, last: 5 })
+    expect(notebookSection(items, 3, cells.length)).toEqual({ first: 2, last: 2 })
+    expect(notebookSection(items, 9, cells.length)).toBeNull()
+    const two = notebookOutline([
+      { cell_type: 'markdown', source: '# A\n\n## A1' },
+      { cell_type: 'code', source: 'a' },
+      { cell_type: 'markdown', source: '## A2' },
+      { cell_type: 'code', source: 'b' },
+      { cell_type: 'markdown', source: '# B' }
+    ])
+    expect(two.map((item) => item.text)).toEqual(['A', 'A1', 'a', 'A2', 'b', 'B'])
+    expect(notebookSection(two, 0, 5)).toEqual({ first: 0, last: 3 })
+    expect(notebookSection(two, 1, 5)).toEqual({ first: 0, last: 1 })
+    // A heading followed by one at its level in the same cell: that cell alone.
+    expect(notebookSection(notebookOutline([{ cell_type: 'markdown', source: '# X\n\n# Y' }, { cell_type: 'code', source: 'c' }]), 0, 2)).toEqual({ first: 0, last: 0 })
+    expect(notebookSection(two, 3, 5)).toEqual({ first: 2, last: 3 })
+    expect(notebookSection(two, 5, 5)).toEqual({ first: 4, last: 4 })
   })
 
   it("lists a PDF's bookmarks by depth, and marks the one of the page shown", () => {
