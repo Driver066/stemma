@@ -16,6 +16,7 @@ describe('tags in a note', () => {
   it('reads the tags of the front matter', () => {
     expect(read('---\ntitle: A\ntags: [exam, "week-3"]\n---\n#body')).toEqual(['exam@3:7', 'week-3@3:14', 'body@5:0'])
     expect(read('---\ntags:\n  - exam\n  - 2024\n  - lab\nother: x\n---\n')).toEqual(['exam@3:4', 'lab@5:4'])
+    expect(read('---\ntags: [physics] # review later\n---\n')).toEqual(['physics@2:7'])
     expect(read('---\ntags:\n  # topics\n  - physics\n\n  - lab\n---\n')).toEqual(['physics@4:4', 'lab@6:4'])
   })
 

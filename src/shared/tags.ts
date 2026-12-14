@@ -29,10 +29,23 @@ function blankInline(line: string): string {
   return line.replace(/(`+)[^`]*?\1|\$\$[^$]*\$\$|\$[^$\s][^$]*?\$/g, (match) => ' '.repeat(match.length))
 }
 
+/** A value of front matter without a comment after it: a `#` after a space, outside quotes. */
+function withoutComment(text: string): string {
+  let quote: string | null = null
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at]
+    if (quote !== null) {
+      if (char === quote) quote = null
+    } else if (char === '"' || char === "'") quote = char
+    else if (char === '#' && (at === 0 || /\s/.test(text[at - 1]))) return text.slice(0, at)
+  }
+  return text
+}
+
 /** The tags in a piece of front matter, such as `[a, b]` or `a, b`, with where they start in it. */
 function listedTags(text: string): { tag: string; column: number }[] {
   const found: { tag: string; column: number }[] = []
-  for (const match of text.matchAll(/[^\s,[\]"'#]+/g)) {
+  for (const match of withoutComment(text).matchAll(/[^\s,[\]"'#]+/g)) {
     if (isTag(match[0])) found.push({ tag: match[0], column: match.index })
   }
   return found

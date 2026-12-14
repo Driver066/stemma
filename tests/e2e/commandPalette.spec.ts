@@ -143,6 +143,16 @@ test('goes to a line of the file in front, and back on Escape', async () => {
   await expect(page.locator('.status-bar')).toContainText('Ln 1, Col')
   await expect(editor('long.md').getByText('line 1', { exact: true })).toBeInViewport()
 
+  // Closed by opening the file search: the line looked at is left too.
+  await openPalette()
+  await input().fill(':50')
+  await expect(page.locator('.status-bar')).toContainText('Ln 50')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'quick-open'))
+  await expect(palette()).toBeHidden()
+  await expect(page.locator('.status-bar')).toContainText('Ln 1, Col')
+  await page.keyboard.press('Escape')
+  await editor('long.md').getByText('line 1', { exact: true }).click()
+
   // Several cursors are kept when the look is called off.
   await page.keyboard.press(`${modifier}+Alt+ArrowDown`)
   await expect(page.locator('.status-cursors')).toContainText('2')

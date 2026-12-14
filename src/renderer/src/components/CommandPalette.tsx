@@ -183,8 +183,19 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   const dismiss = (): void => {
     close()
     const start = origin.current
+    origin.current = null
     if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place })
   }
+
+  // Closed some other way, as by Cmd+P: a line looked at and not gone to is left too.
+  useEffect(
+    () => () => {
+      const start = origin.current
+      origin.current = null
+      if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
+    },
+    []
+  )
 
   const chooseRow = (row: Row | undefined): void => {
     if (!row) return
@@ -202,6 +213,7 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
       recordEvent('palette:line')
       // Back returns to where the editor was before the line was looked at.
       const start = origin.current
+      origin.current = null
       if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
       onOpenFile(activePath, { line: row.line, column: row.column === undefined ? 0 : row.column - 1 })
     }
