@@ -133,6 +133,8 @@ export interface Settings {
   formatBar: boolean
   /** Whether a note or LaTeX file shows the path of headings above the line at the top while it is scrolled. */
   headingPath: boolean
+  /** Whether typing a quote in the text of a note adds the closing one. Math and LaTeX files never pair quotes; code blocks pair them as code does. */
+  pairQuotes: boolean
   /** Whether the text away from the cursor is dimmed, so that only the part being written stands out. */
   focusMode: boolean
   /** How much around the cursor focus mode leaves bright. */
@@ -318,6 +320,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchExclude: '',
   formatBar: true,
   headingPath: true,
+  pairQuotes: false,
   focusMode: false,
   focusUnit: 'block',
   typewriterScroll: false,
@@ -434,6 +437,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         : base.searchExclude,
     formatBar: flag(input.formatBar, base.formatBar),
     headingPath: flag(input.headingPath, base.headingPath),
+    pairQuotes: flag(input.pairQuotes, base.pairQuotes),
     focusMode: flag(input.focusMode, base.focusMode),
     focusUnit: oneOf(FOCUS_UNITS, input.focusUnit, base.focusUnit),
     typewriterScroll: flag(input.typewriterScroll, base.typewriterScroll),

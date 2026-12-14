@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { setEquationNumbering } from '../../shared/equations'
 import { setMathMacros } from '../../shared/mathMacros'
 import type { Settings } from '../../shared/settings'
+import { setQuotePairing } from './editor/quotePairing'
 
 /** The user's settings, kept in step with the main process, which stores them. */
 let current: Settings = window.stemma.settings.initial
@@ -9,11 +10,13 @@ const listeners = new Set<() => void>()
 // The user's own math commands are read with the settings, before any math is.
 setMathMacros(current.mathMacros)
 setEquationNumbering(current.equationNumbers)
+setQuotePairing(current.pairQuotes)
 
 function replace(next: Settings): void {
   current = next
   setMathMacros(next.mathMacros)
   setEquationNumbering(next.equationNumbers)
+  setQuotePairing(next.pairQuotes)
   for (const listener of [...listeners]) listener()
 }
 

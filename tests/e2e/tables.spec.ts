@@ -503,3 +503,23 @@ test('reads a cell starting with a fence as text in the table, with its formula 
   await expect(page.locator('.cm-tooltip-autocomplete').getByRole('option').first()).toHaveText(/^\\alpha/)
   await page.keyboard.press('Escape')
 })
+
+test('pairs quotes in a cell as in the rest of the note', async () => {
+  await openNote()
+  await editCell(table().locator('td', { hasText: '3' }))
+  await page.keyboard.press('End')
+  // In text, a quote comes alone unless the setting asks for its pair.
+  await page.keyboard.type(' "s')
+  await expect(active()).toHaveText('3 "s')
+  await page.evaluate(() => window.stemma.settings.update({ pairQuotes: true }))
+  await page.keyboard.type(' "')
+  await expect(active()).toHaveText('3 "s ""')
+  // In math, never: a prime is typed as it reads.
+  await page.keyboard.press('End')
+  await page.keyboard.type(' $f$')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type("''")
+  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 "s "" $f\'\'$ |')
+  await page.evaluate(() => window.stemma.settings.update({ pairQuotes: false }))
+  await page.keyboard.press('Escape')
+})

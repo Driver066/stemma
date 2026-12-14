@@ -1,9 +1,10 @@
 import { closeBrackets, insertBracket } from '@codemirror/autocomplete'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { languageSupport } from '../../src/renderer/src/editor/languages'
 import type { FileKind } from '../../src/renderer/src/editor/languages'
+import { setQuotePairing } from '../../src/renderer/src/editor/quotePairing'
 
 /** Types `char` at `|` the way `closeBrackets` does, and gives the text after it with `|` at the cursor. */
 async function type(marked: string, char: string, kind: FileKind = 'markdown'): Promise<string> {
@@ -42,9 +43,33 @@ describe('quotes in math', () => {
     expect(await type('$f| $', '(')).toBe('$f(|) $')
   })
 
-  it('still pairs quotes in text and code', async () => {
-    expect(await type('say |', '"')).toBe('say "|"')
+  it('still pairs quotes in code', async () => {
     expect(await type("```python\nx = |\n```", "'")).toBe("```python\nx = '|'\n```")
+    expect(await type('`x = | `', '"')).toBe('`x = "|" `')
+  })
+})
+
+describe('quotes in text', () => {
+  afterEach(() => setQuotePairing(false))
+
+  it('are not paired unless the setting asks', async () => {
+    expect(await type('say |', '"')).toBe('say "|')
+    expect(await type("the energy $U$|", "'")).toBe("the energy $U$'|")
+    expect(await type('$$\nU\n$$|', '"')).toBe('$$\nU\n$$"|')
+    expect(await type("it is |", "'")).toBe("it is '|")
+    expect(await type('say |', '(')).toBe('say (|)')
+  })
+
+  it('are paired with the setting on, but never in math', async () => {
+    setQuotePairing(true)
+    expect(await type('say |', '"')).toBe('say "|"')
+    expect(await type("$f'|$", "'")).toBe("$f''|$")
+  })
+
+  it('are not paired right after a formula even with the setting on', async () => {
+    setQuotePairing(true)
+    expect(await type("the energy $U$|", "'")).toBe("the energy $U$'|")
+    expect(await type('the energy $U$ |', '"')).toBe('the energy $U$ "|"')
   })
 })
 
