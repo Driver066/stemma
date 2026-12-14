@@ -109,6 +109,13 @@ describe('reading a plot in three dimensions', () => {
     expect(torus.fromNote).toEqual([])
   })
 
+  it('asks for a value the ends of a range of a parameter use', () => {
+    const spec = readPlot('(t, 0, 0), 0 \\le t \\le a')
+    expect(spec.solids).toEqual([])
+    expect(spec.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['a'] } }])
+    expect(readPlot('(t, 0, 0), 0 \\le t \\le a\na = 2').solids.map((solid) => solid.kind)).toEqual(['curve'])
+  })
+
   it('uses values from the note', () => {
     const spec = readPlot('z = a x^2', new Map([['a', 2]]))
     expect(spec.fromNote).toEqual([{ name: 'a', value: 2 }])
@@ -181,6 +188,14 @@ describe('the scene in three dimensions', () => {
     expect(scene.box.x1).toBeGreaterThanOrEqual(0.1)
     expect(scene.box.x1).toBeLessThan(0.13)
     expect(scene.triangleItem.length).toBeGreaterThan(500)
+  })
+
+  it('makes the box of a graph wide enough for a point beside it', () => {
+    const scene = buildSolidScene(readPlot('z = x y\nP = (20, 0, 0)'))
+    expect(scene.box.x1).toBeGreaterThanOrEqual(20)
+    expect(scene.points).toHaveLength(1)
+    // And keeps the usual square when what else is drawn fits in it.
+    expect(buildSolidScene(readPlot('z = x y\nP = (1, 0, 0)')).box.x1).toBe(5)
   })
 
   it('does not join a graph across a pole between points of the grid', () => {

@@ -263,7 +263,12 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
   const span = (axis: 0 | 1): [number, number] => {
     const written = given[axis]
     if (written) return written
-    if (graphs) return graphReach[axis] ?? DEFAULT_SPAN
+    if (graphs) {
+      // Over the graphs, and out to what else the block draws, as a point past them.
+      const reach = graphReach[axis] ?? DEFAULT_SPAN
+      if (!bounds.has(axis) || (bounds.min[axis] >= reach[0] && bounds.max[axis] <= reach[1])) return reach
+      return padded([Math.min(reach[0], bounds.min[axis]), Math.max(reach[1], bounds.max[axis])], 0.04)
+    }
     if (!bounds.has(axis)) return DEFAULT_SPAN
     return padded([bounds.min[axis], bounds.max[axis]])
   }

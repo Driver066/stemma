@@ -1063,10 +1063,18 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       }
       // The ranges after it, as `0 \le u \le \pi`, each of one of its variables.
       const ranges: Partial<Record<string, Range>> = {}
+      const unbounded: string[] = []
       for (const piece of rest) {
         const range = readRange(piece.text, functionNames)
         if (!range || !free.includes(range.name)) throw new ParseError('restriction', piece.text)
         ranges[range.name] = { from: range.from, to: range.to, line, pi: range.pi }
+        // Its ends need values, as a in `0 \le t \le a`.
+        for (const symbol of [range.from, range.to].flatMap((end) => unknownIn(end, new Set())))
+          if (!unbounded.includes(symbol)) unbounded.push(symbol)
+      }
+      if (unbounded.length > 0) {
+        problem(line, { kind: 'unknown', symbols: unbounded })
+        return
       }
       if (free.length === 1) {
         spec.solids.push({ kind: 'curve', line, latex, x, y, z, variable: free[0], restrict: ranges[free[0]] })
