@@ -96,6 +96,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'format-code', group: 'editing', label: 'menu.formatCode', keys: [['Shift', 'Alt', 'F']], where: 'app', menu: 0 },
   { id: 'focus-mode', group: 'editing', label: 'menu.focusMode', keys: [['Alt', 'Mod', 'F']], where: 'app', menu: 0 },
   { id: 'focus-unit', group: 'editing', label: 'menu.focusUnitNext', keys: [['Shift', 'Alt', 'Mod', 'F']], where: 'app', menu: 0 },
+  // As in VS Code: a cursor on each line of a column, as for the cells of a matrix.
+  { id: 'column-select', group: 'editing', label: 'shortcuts.columnSelect', keys: [['Alt', 'Drag']], where: 'editor' },
+  { id: 'add-cursor', group: 'editing', label: 'shortcuts.addCursor', keys: [['Alt', 'Mod', 'Up'], ['Alt', 'Mod', 'Down']], where: 'editor' },
   { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
 
   // Math
@@ -181,14 +184,27 @@ export function accelerator(id: string, platform: string, digit?: number): strin
   return toAccelerator(mainKeys(id, platform), digit)
 }
 
-const MAC_SYMBOLS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Shift: '⇧', Alt: '⌥', Enter: '↩', Tab: '⇥', Esc: '⎋', Left: '←', Right: '→' }
+const MAC_SYMBOLS: Record<string, string> = {
+  Mod: '⌘',
+  Ctrl: '⌃',
+  Shift: '⇧',
+  Alt: '⌥',
+  Enter: '↩',
+  Tab: '⇥',
+  Esc: '⎋',
+  Left: '←',
+  Right: '→',
+  Up: '↑',
+  Down: '↓'
+}
 
 /**
  * A key combination as the platform writes it: ⇧⌘↩ on a Mac, Ctrl+Shift+Enter
- * elsewhere. `click` names a click of the mouse in the interface language.
+ * elsewhere. `click` and `drag` name a click and a drag of the mouse in the
+ * interface language.
  */
-export function showKeys(given: readonly Key[], platform: string, click = 'Click'): string {
-  const keys = given.map((key) => (key === 'Click' ? click : key))
+export function showKeys(given: readonly Key[], platform: string, click = 'Click', drag = 'Drag'): string {
+  const keys = given.map((key) => (key === 'Click' ? click : key === 'Drag' ? drag : key))
   if (platform === 'darwin') {
     // A Mac lists modifiers in the order Control, Option, Shift, Command.
     const order = ['Ctrl', 'Alt', 'Shift', 'Mod']
@@ -211,7 +227,7 @@ export function showKeys(given: readonly Key[], platform: string, click = 'Click
  * in Markdown tables.
  */
 export function manualKeys(keys: readonly Key[], mac: boolean): string {
-  const names: Record<string, string> = mac ? { Mod: 'Cmd', Alt: 'Opt', Click: 'click' } : { Mod: 'Ctrl', Click: 'click' }
+  const names: Record<string, string> = mac ? { Mod: 'Cmd', Alt: 'Opt', Click: 'click', Drag: 'drag' } : { Mod: 'Ctrl', Click: 'click', Drag: 'drag' }
   const order = mac ? ['Ctrl', 'Mod', 'Alt', 'Shift'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
   const rank = (key: Key): number => (order.includes(key) ? order.indexOf(key) : order.length)
   return [...keys]

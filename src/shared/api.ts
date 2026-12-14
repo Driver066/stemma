@@ -132,6 +132,15 @@ export interface TextSearchResult {
   tooSlow?: boolean
 }
 
+/** A tag of the notes in the workspace, with how often it is used and where. */
+export interface TagSummary {
+  /** Without its `#`, as first met. */
+  tag: string
+  count: number
+  /** Where it is used, the first of them when there are many. */
+  places: TextMatch[]
+}
+
 /** An item of the menu bar, as the command palette lists it. */
 export interface MenuEntry {
   /** Valid until the entries are asked for again. */
@@ -262,6 +271,18 @@ export type ContextMenuRole = 'cut' | 'copy' | 'paste' | 'selectAll'
 /** What to do with unsaved changes of files about to close. */
 export type UnsavedChoice = 'save' | 'discard' | 'cancel'
 
+/** The unsaved edits of a file, kept so that a crash does not lose them. */
+export interface RecoveredFile {
+  /** Workspace-relative path. */
+  path: string
+  /** The text in its editor, with `\n` line breaks. */
+  text: string
+  /** The modification time of the version on disk the edits were made to, or null if unknown. */
+  diskMtimeMs: number | null
+  /** When the edits were kept, in milliseconds. */
+  time: number
+}
+
 export type ContextMenuItem =
   | { id: string; label: string; enabled?: boolean; checked?: boolean; radio?: boolean; accelerator?: string }
   | { role: ContextMenuRole; label: string; enabled?: boolean; accelerator?: string }
@@ -349,6 +370,8 @@ export interface StemmaApi {
      * search cancels one that is still running, which then resolves empty.
      */
     search(query: string, scope?: { exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
+    /** The tags of the notes in the workspace, most used first, leaving out the files `exclude` names. */
+    tags(exclude?: string[]): Promise<TagSummary[]>
     /**
      * Every match of `query` in `text`, each with what `replacement` turns it
      * into: found here, where a regular expression that takes too long can be
@@ -547,6 +570,24 @@ export interface StemmaApi {
     /** The files of the workspace that have snapshots, deleted ones too, newest first. */
     files(): Promise<HistoryFile[]>
   }
+  recovery: {
+    /**
+     * Keeps the unsaved edits of the documents open in this window's folder,
+     * `root`, in place of those kept before, so that a crash or a forced quit
+     * does not lose them. Nothing is kept when `root` is no longer the
+     * window's folder, or for the sandbox.
+     */
+    keep(root: string, files: RecoveredFile[]): Promise<void>
+    /**
+     * Unsaved edits that a window of this folder kept and did not take back,
+     * because it ended without closing: asks whether to restore them. Resolves
+     * to the files to restore, or null if there are none, or the user gives
+     * them up or puts them off. Given up, they are gone.
+     */
+    offer(): Promise<RecoveredFile[] | null>
+    /** Forgets the edits that `offer` gave, once they are back in their editors. */
+    restored(): Promise<void>
+  }
   drafts: {
     /** A draft as last kept, or null if there is none. */
     read(id: string): Promise<string | null>
@@ -616,6 +657,9 @@ function workspaceHost(): string {
 export const IPC = {
   linksBacklinks: 'links:backlinks',
   historyList: 'history:list',
+  recoveryKeep: 'recovery:keep',
+  recoveryOffer: 'recovery:offer',
+  recoveryRestored: 'recovery:restored',
   historyRead: 'history:read',
   historyFiles: 'history:files',
   workspaceCurrent: 'workspace:current',
@@ -642,6 +686,7 @@ export const IPC = {
   fsFiles: 'fs:files',
   fsFolders: 'fs:folders',
   fsSearch: 'fs:search',
+  fsTags: 'fs:tags',
   fsFindText: 'fs:find-text',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',

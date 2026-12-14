@@ -5,7 +5,7 @@ import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
-import { mathHighlight } from './mathHighlight'
+import { mathBracketMatching, mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
@@ -108,7 +108,7 @@ const baseRules = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '2px 8px', borderRadius: '4px' },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
     backgroundColor: 'var(--accent)',
-    color: '#fff'
+    color: 'var(--on-accent)'
   },
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '600' },
   '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal', marginLeft: '1em' },
@@ -237,17 +237,20 @@ const sourceHighlightStyle = HighlightStyle.define([
 ])
 
 const highlightStyle = HighlightStyle.define([
-  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
-  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3' },
-  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700' },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '700' },
-  { tag: t.strong, fontWeight: '700' },
-  { tag: t.emphasis, fontStyle: 'italic' },
+  // Colors that the color theme or the settings may give; plain text color otherwise.
+  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h1-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h2-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700', color: 'var(--h3-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading4, fontWeight: '700', color: 'var(--h4-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading5, fontWeight: '700', color: 'var(--h5-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading6, fontWeight: '700', color: 'var(--h6-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.strong, fontWeight: '700', color: 'var(--bold-color, inherit)' },
+  { tag: t.emphasis, fontStyle: 'italic', color: 'var(--italic-color, inherit)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   // Quotes first: a link inside a quote or a callout keeps the link's color.
   { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
-  { tag: t.link, color: 'var(--accent)' },
-  { tag: t.url, color: 'var(--accent)' },
+  { tag: t.link, color: 'var(--link-color, var(--accent))' },
+  { tag: t.url, color: 'var(--link-color, var(--accent))' },
   { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
@@ -310,7 +313,14 @@ export function markdownTheme(mode: EditingMode): Extension {
         obsidianMarkup({ hideMarks: false, colored: true })
       ]
     case 'source':
-      return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false }), obsidianMarkup({ hideMarks: false, colored: false })]
+      return [
+        sourceTheme,
+        baseTheme,
+        // No colors, but the bracket at the cursor in math is still shown with its partner.
+        mathBracketMatching,
+        wikiLinks({ hideMarks: false, images: false }),
+        obsidianMarkup({ hideMarks: false, colored: false })
+      ]
   }
 }
 

@@ -102,6 +102,13 @@ Typing `(`, `[` or `{` in a note adds the closing bracket. Quotes are different:
 - In math they always come alone: `'` is a prime, so `f''` types as it reads. LaTeX files never close quotes either.
 - Code blocks and inline code close quotes as code does.
 
+## Several cursors and column selection
+
+- Hold Opt (Alt on Windows and Linux) and drag: this selects a rectangle, a cursor or a selection on each line. It suits editing one column of a matrix or of `align`, or typing at the start of several lines at once. The pointer turns into a cross while Opt is held.
+- Cmd+Opt+Up / Cmd+Opt+Down (Ctrl+Alt+Up and Down on Windows and Linux) adds a cursor at the same place on the line above or below.
+- Cmd+D selects the next occurrence of the selected text, and again for the one after.
+- With several cursors, the status bar shows how many; Esc goes back to one.
+
 ## Tables
 
 Tables show as a grid in Live Preview, and you edit them right in their cells, as in Obsidian: click a cell and it becomes a small editor, while the other cells stay typeset.
@@ -163,6 +170,16 @@ Files are not saved by themselves unless you ask for it: a file with unsaved cha
 - Drawings, structures and marks on PDFs are saved as they change, whatever the setting; edits in a link preview are saved when the preview closes.
 
 When a file is changed somewhere else, Stemma reads it again, and if you changed it too it says Changed on disk. Earlier versions can be brought back from [File history](16-organizing.md#file-history).
+
+### Recovering after a crash
+
+Every two seconds, Stemma keeps a copy of the changes you have not saved in its own data (your files are not touched), whether Save automatically is on or not. If Stemma crashes, is forced to quit or loses power, opening the folder again asks:
+
+- **Restore**: the files open in tabs with the changes put back, not saved yet (the tab shows a dot). Look them over, then press Cmd/Ctrl+S (with Save automatically on, they are saved as usual). If another program changed a file after the crash, its tab says This file was changed outside Stemma and nothing is saved until you choose Keep my version or Reload from disk; if the file is gone, it is written again from the changes kept.
+- **Discard Changes**: the kept changes are deleted and the files stay as they are.
+- **Later**: nothing happens now, and it asks again the next time the folder opens.
+
+Closing a window, quitting or opening another folder normally deletes the copy, since the changes were then saved or given up as you chose, so nothing is asked. Changes in the sandbox are not kept. Changes nobody came back for are deleted after a month.
 
 ## Word count
 

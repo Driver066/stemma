@@ -646,8 +646,8 @@ const theme = EditorView.baseTheme({
   },
   '.cm-table-preview th': { fontWeight: '600', backgroundColor: 'color-mix(in srgb, var(--text) 5%, transparent)' },
   '.cm-table-preview p': { margin: '0' },
-  '.cm-table-preview a': { color: 'var(--accent)', textDecoration: 'none' },
-  '.cm-table-preview .internal-link': { color: 'var(--accent)' },
+  '.cm-table-preview a': { color: 'var(--link-color, var(--accent))', textDecoration: 'none' },
+  '.cm-table-preview .internal-link': { color: 'var(--link-color, var(--accent))' },
   '.cm-properties-block': { padding: '4px 24px 12px' },
   '.cm-properties': {
     padding: '6px 0',

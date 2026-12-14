@@ -79,6 +79,11 @@ export interface RevealTarget {
    * `line` and `column`, by editors that have it.
    */
   place?: EditorPlace
+  /**
+   * Leaves the keyboard where it is, for a look at the place while
+   * something else is typed, as the command palette's `:` does.
+   */
+  keepFocus?: boolean
 }
 
 /** Where an editor of text was: see `OpenDocument.place`. */
@@ -87,6 +92,9 @@ export interface EditorPlace {
   head: number
   /** The start of the line at the top of the editor. */
   top: number
+  /** Every selection, when there are several cursors, and which is the main one; `anchor` and `head` are the main one's. */
+  ranges?: { anchor: number; head: number }[]
+  main?: number
 }
 
 /** What the tab and the status bar show about a document. */
@@ -436,6 +444,14 @@ export async function pauseDocumentsUnder(path: string): Promise<() => void> {
 /** The paths of the open documents with changes that are not on disk. */
 export function unsavedDocuments(): string[] {
   return [...documents.keys()].filter((document) => !document.follower && !document.closing && document.saver.isDirty).map((document) => document.path)
+}
+
+/**
+ * The open documents with changes that are not on disk, each once, through
+ * the editor that saves it: to keep their text against a crash.
+ */
+export function unsavedEditors(): OpenDocument[] {
+  return [...documents.keys()].filter((document) => !document.follower && !document.closing && document.saver.isDirty)
 }
 
 /** Gives up the unsaved changes of the document at `path`, whose tab is closing without saving. */

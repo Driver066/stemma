@@ -208,3 +208,20 @@ function range(from: number, to: number): number[] {
 export function matchesPinyin(text: string, term: string): boolean {
   return LETTERS.test(term) && CJK.test(text) && pinyinIn(text.toLowerCase(), term) !== null
 }
+
+/** What the command palette finds: chosen by the first character typed. */
+export type PaletteMode = 'commands' | 'tags' | 'line'
+
+/**
+ * The mode the first character of `query` picks, as in VS Code: `>` or
+ * nothing for commands, `#` for tags, `:` for a line of the file in front;
+ * and the rest of the query. The full-width forms that a Chinese input
+ * method types (`》` `＞` `＃` `：`) count the same.
+ */
+export function paletteMode(query: string): { mode: PaletteMode; rest: string } {
+  const first = query.charAt(0)
+  if (first === '>' || first === '＞' || first === '》') return { mode: 'commands', rest: query.slice(1) }
+  if (first === '#' || first === '＃') return { mode: 'tags', rest: query.slice(1) }
+  if (first === ':' || first === '：') return { mode: 'line', rest: query.slice(1) }
+  return { mode: 'commands', rest: query }
+}

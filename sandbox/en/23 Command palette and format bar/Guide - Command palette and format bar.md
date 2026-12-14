@@ -18,6 +18,15 @@ With the interface in Chinese, Chinese names also match the first letters of the
 
 Among equally good matches, commands come before settings pages, and those before manual sections.
 
+## Prefixes: tags, lines, a file at a line
+
+A character typed first makes the palette find something else:
+
+1. Open the palette and type `#`: it lists the tags of all the notes in this folder, with how often each is used. Type `phys` to narrow it to `#physics/waves`; Return lists where it is used (tags under `#physics/…` included), and Return again goes there. After the tag, a space and some text narrow the list by file.
+2. Open [[Command palette practice]], then the palette, and type `:9`: the editor scrolls to line 9 at once and selects it. Return stays there; Esc goes back to where you were. `:9:3` goes to line 9, column 3.
+3. Press Cmd/Ctrl+P to find a file and type `cmd_demo:3`: the first row says line 3 on its right, and Return opens the file at line 3.
+4. Typed first in the Cmd/Ctrl+P box, `>`, `#` or `:` switch to the command palette's way of finding; in the palette, `>` is the same as nothing, commands.
+
 ## Searching the settings
 
 The command palette finds the pages of the settings; to find one setting, use the Search settings box at the top left of the settings, which searches every section at once.

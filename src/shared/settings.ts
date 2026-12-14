@@ -17,6 +17,10 @@ import type { PdfExportOptions } from './pdfExport'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
 import { SEARCH_ENGINES } from './browser'
+import { COLOR_THEMES, NO_STYLE_COLORS, normalizeStyleColors } from './colorThemes'
+import type { ColorTheme, StyleColors } from './colorThemes'
+import { DEFAULT_FONTS, normalizeFonts } from './fonts'
+import type { FontSettings } from './fonts'
 import type { SearchEngine } from './browser'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
@@ -66,7 +70,7 @@ export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number]
 
 /**
  * The look of the app: following the system's light or dark appearance, or
- * always one of them. More themes may join this list later.
+ * always one of them. The colors of each look come from the color theme.
  */
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
@@ -119,6 +123,12 @@ export interface Settings {
   language: LanguageChoice
   /** Light or dark look; `system` follows the system's appearance. */
   theme: ThemeChoice
+  /** The colors of the app, in its light and its dark look. */
+  colorTheme: ColorTheme
+  /** Colors of notes chosen one by one, over the theme's (headings, bold, math…). */
+  styleColors: StyleColors
+  /** The fonts of notes and code (shared/fonts.ts). */
+  fonts: FontSettings
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
   fontSize: number
   /** How wide the text of a note is. */
@@ -235,6 +245,8 @@ export interface Settings {
   matrixShortcuts: boolean
   /** Whether a snippet in math inside a line leaves out the space at the end of its text. */
   removeSnippetWhitespace: boolean
+  /** Whether the brackets in math take a color for each level they are nested at. */
+  rainbowBrackets: boolean
   /**
    * The Python that runs Python code: a command such as `python3`, or a
    * full path. Empty finds `python3` or `python` by itself.
@@ -312,6 +324,9 @@ export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
   language: 'system',
   theme: 'system',
+  colorTheme: 'stemma',
+  styleColors: NO_STYLE_COLORS,
+  fonts: DEFAULT_FONTS,
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
   inlineTitle: true,
@@ -350,6 +365,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabout: true,
   matrixShortcuts: true,
   removeSnippetWhitespace: true,
+  rainbowBrackets: true,
   pythonPath: '',
   pythonFormatter: 'auto',
   formatOnSave: false,
@@ -422,6 +438,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     editingMode: oneOf(EDITING_MODES, input.editingMode, base.editingMode),
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
+    colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
+    styleColors: input.styleColors === undefined ? base.styleColors : normalizeStyleColors(input.styleColors),
+    fonts: input.fonts === undefined ? base.fonts : normalizeFonts(input.fonts),
     fontSize:
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))
@@ -476,6 +495,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     tabout: flag(input.tabout, base.tabout),
     matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
+    rainbowBrackets: flag(input.rainbowBrackets, base.rainbowBrackets),
     pythonPath: text(input.pythonPath, base.pythonPath),
     pythonFormatter: oneOf(PYTHON_FORMATTERS, input.pythonFormatter, base.pythonFormatter),
     formatOnSave: flag(input.formatOnSave, base.formatOnSave),

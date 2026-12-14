@@ -115,3 +115,11 @@ export function isExcluded(path: string, patterns: readonly string[]): boolean {
   }
   return false
 }
+
+/** A file name followed by a line, and maybe a column: `notes.md:42`, `notes:42:5`. Null without them. */
+export function fileAtLine(query: string): { name: string; line: number; column?: number } | null {
+  const match = /^(.*?\S)\s*[:：](\d+)(?:[:：](\d+))?\s*$/.exec(query.trim())
+  if (!match || Number(match[2]) < 1) return null
+  const column = match[3] === undefined ? undefined : Number(match[3])
+  return { name: match[1], line: Number(match[2]), ...(column !== undefined && column >= 1 ? { column } : {}) }
+}

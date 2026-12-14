@@ -8,7 +8,7 @@ import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import type { PlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import type { Param, PlotSpec } from '../../../shared/plot/read'
-import { buildScene } from '../../../shared/plot/scene'
+import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { plotWolfram } from '../../../shared/plot/wolfram'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
 import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
@@ -760,7 +760,7 @@ class PlotWidget extends WidgetType {
       for (const entry of scene.legend) {
         const item = document.createElement('span')
         item.className = 'cm-plot-legend-item'
-        item.style.setProperty('--plot-color', entry.color)
+        item.style.setProperty('--plot-color', themedPlotColor(entry.color))
         item.dataset.latex = entry.latex
         item.innerHTML = tex(entry.latex)
         legend.append(item)

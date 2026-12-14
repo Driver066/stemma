@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { getSettings, subscribeSettings } from './settings'
 import { textColorCss } from '../../shared/textColors'
+import { colorThemeCss, colorThemeInfo } from '../../shared/colorThemes'
+import { DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks } from '../../shared/fonts'
 
 /**
  * Whether the app looks light or dark. The main process also hands the choice
@@ -64,13 +66,33 @@ function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
   if (root.theme !== look) root.theme = look
+  const { colorTheme, styleColors } = getSettings()
+  if (root.colorTheme !== colorTheme) root.colorTheme = colorTheme
+  const css = colorThemeCss(colorTheme, styleColors)
+  if (themeColors.textContent !== css) themeColors.textContent = css
+  // The fonts chosen in the settings, over the theme's.
+  const theme = colorThemeInfo(colorTheme)[look]
+  const stacks = fontStacks(getSettings().fonts, theme['font-prose'] ?? DEFAULT_PROSE_STACK, theme['font-mono'] ?? DEFAULT_MONO_STACK)
+  const style = document.documentElement.style
+  for (const [name, value] of [['--font-prose', stacks.prose], ['--font-heading', stacks.heading], ['--font-mono', stacks.mono]] as const) {
+    if (value === null) style.removeProperty(name)
+    else if (style.getPropertyValue(name) !== value) style.setProperty(name, value)
+  }
   // Previews of PDF pages follow the setting; a PDF's tab can also be switched by itself.
   const invert = String(invertsPdfs())
   if (root.pdfInvert !== invert) root.pdfInvert = invert
   // How wide the tabs above the editor are.
   const tabWidth = getSettings().tabWidth
   if (root.tabWidth !== tabWidth) root.tabWidth = tabWidth
+  // Whether brackets in math take the colors of their levels (styles.css).
+  const rainbow = String(getSettings().rainbowBrackets)
+  if (root.rainbowBrackets !== rainbow) root.rainbowBrackets = rainbow
 }
+
+// The colors of the color theme, and those chosen in the settings over it.
+// After the colors of text below, so that a theme's hues of those win.
+const themeColors = document.createElement('style')
+themeColors.dataset.stemma = 'color-theme'
 
 mark()
 subscribeTheme(mark)
@@ -80,3 +102,4 @@ const textColors = document.createElement('style')
 textColors.dataset.stemma = 'text-colors'
 textColors.textContent = textColorCss()
 document.head.append(textColors)
+document.head.append(themeColors)

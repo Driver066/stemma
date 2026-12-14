@@ -60,6 +60,7 @@ const api: StemmaApi = {
     files: () => ipcRenderer.invoke(IPC.fsFiles),
     folders: () => ipcRenderer.invoke(IPC.fsFolders),
     search: (query, scope) => ipcRenderer.invoke(IPC.fsSearch, query, scope),
+    tags: (exclude) => ipcRenderer.invoke(IPC.fsTags, exclude),
     findText: (text, query, options, replacement) => ipcRenderer.invoke(IPC.fsFindText, text, query, options, replacement)
   },
   onFilesChanged(listener) {
@@ -282,6 +283,11 @@ const api: StemmaApi = {
     list: (file) => ipcRenderer.invoke(IPC.historyList, file),
     read: (file, time) => ipcRenderer.invoke(IPC.historyRead, file, time),
     files: () => ipcRenderer.invoke(IPC.historyFiles)
+  },
+  recovery: {
+    keep: (root, files) => ipcRenderer.invoke(IPC.recoveryKeep, root, files),
+    offer: () => ipcRenderer.invoke(IPC.recoveryOffer),
+    restored: () => ipcRenderer.invoke(IPC.recoveryRestored)
   },
   drafts: {
     read: (id) => ipcRenderer.invoke(IPC.draftsRead, id),
