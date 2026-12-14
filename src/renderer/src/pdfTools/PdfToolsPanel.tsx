@@ -14,6 +14,7 @@ import {
   movePages,
   normalRotation,
   parseRanges,
+  coversAll,
   shownSize,
   splitName
 } from '../../../shared/pdfTools'
@@ -524,7 +525,8 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
-        cleanPages.current = pagesRef.current
+        // Pages left out of the ranges are still in no file.
+        if (coversAll(parts, pages.length)) cleanPages.current = pagesRef.current
         setSplitting(false)
       }
     })

@@ -185,6 +185,13 @@ export function parseRanges(text: string, count: number): number[][] | null {
   return ranges
 }
 
+/** Whether the groups of page numbers take in every page from 1 to `count`. */
+export function coversAll(groups: readonly (readonly number[])[], count: number): boolean {
+  const taken = new Set(groups.flat())
+  for (let number = 1; number <= count; number++) if (!taken.has(number)) return false
+  return true
+}
+
 /** Groups of `size` pages, from 1, the last with what is left. */
 export function chunks(count: number, size: number): number[][] {
   const step = Math.max(1, Math.floor(size))

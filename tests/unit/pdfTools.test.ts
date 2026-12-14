@@ -4,6 +4,7 @@ import {
   PdfToolError,
   buildPdf,
   chunks,
+  coversAll,
   imagePageSize,
   loadToolPdf,
   movePages,
@@ -52,6 +53,9 @@ describe('the PDF toolbox', () => {
   it('splits into groups and names the parts by their pages', () => {
     expect(chunks(5, 2)).toEqual([[1, 2], [3, 4], [5]])
     expect(chunks(3, 0)).toEqual([[1], [2], [3]])
+    expect(coversAll(chunks(5, 2), 5)).toBe(true)
+    expect(coversAll([[1, 2], [4]], 4)).toBe(false)
+    expect(coversAll([[3, 4], [1, 2, 3]], 4)).toBe(true)
     expect(splitName('hw', [3])).toBe('hw 3.pdf')
     expect(splitName('hw', [4, 5, 6])).toBe('hw 4-6.pdf')
   })
