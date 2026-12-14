@@ -20,6 +20,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] A PDF's outline %%event panel:outline%%
 > With the PDF in front, open View > Outline: it lists the bookmarks with their pages. Click "2. Energy" to go to page 3.
 
+> [!exercise] Preview a bookmark's page %%event outline-preview:pdf%%
+> Hold Cmd/Ctrl with the mouse on "Conservation of momentum" in the outline: the page it leads to shows on the right.
+
 > [!exercise] Edit the bookmarks %%event pdf-bookmarks%%
 > Click the pencil in the outline's title: double-click "Contents" and rename it, or go to page 4 and press the bookmark-with-a-plus button to add one, then press Save to PDF.
 

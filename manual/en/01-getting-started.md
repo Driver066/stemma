@@ -16,6 +16,7 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 - Click a file in the file tree to open it in the current tab, in place of the file there (as in Obsidian); Cmd/Ctrl-click it, click it with the middle button, or right-click > Open in New Tab to open it in a new tab. A file already open in another tab is brought to the front.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
+- Drag a file from the file tree onto the tab bar at the top to open it in a new tab there (dropped on a tab, it takes that tab's place in the row); a file that is open already has its tab moved there. Dropped into the text of a note, it is linked instead.
 - In the file tree you can drag files and folders, and right-click to rename, delete, reveal them in Finder (on Windows and Linux, the file manager) or copy their path. When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
 
 ## The window

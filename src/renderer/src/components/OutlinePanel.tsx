@@ -8,7 +8,7 @@ import { baseName, pathAfterMove } from '../../../shared/paths'
 import { workspaceFiles } from '../links/fileIndex'
 import { documentText, editorsAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
-import { leaveSection, previewSection } from '../editor/linkPreview'
+import { leaveSection, previewOutlineItem, previewSection } from '../editor/linkPreview'
 import { moves } from '../fileOps'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -23,7 +23,8 @@ import { Tex } from './Tex'
  * edited, indented by level and formatted as in the text, with the one the
  * cursor is under marked. Choosing a heading goes to it; with Option (Alt)
  * held, or from its menu, it opens in a view beside. Holding Cmd (Ctrl)
- * over a heading previews its section. The outline can be pinned to the
+ * over a heading previews its section; over a notebook's entry, its cells,
+ * and over a PDF's bookmark, its page. The outline can be pinned to the
  * file it shows, so that it stays while other files are edited, until
  * that file is closed.
  *
@@ -319,16 +320,22 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
     if (closed.length > 0) setCollapsed(new Set(closed))
   }, [given, all, path])
 
-  // The heading under the pointer, so that pressing Cmd (Ctrl) there previews it.
-  const hovered = useRef<{ element: HTMLElement; row: Row } | null>(null)
-  const preview = (element: HTMLElement, row: Row): void => {
-    if (path === null || row.line === undefined || row.markup === null || getSettings().linkPreview === 'off') return
+  // The entry under the pointer, so that pressing Cmd (Ctrl) there previews it.
+  const hovered = useRef<{ element: HTMLElement; row: Row; index: number } | null>(null)
+  const preview = (element: HTMLElement, row: Row, index: number): void => {
+    if (path === null || getSettings().linkPreview === 'off') return
+    if (given) {
+      // A notebook's cells or a PDF's page; a click on the box's title goes there, as a click on the entry does.
+      if (given.items) void previewOutlineItem(element, path, given.items, index, () => given.source.go(index))
+      return
+    }
+    if (row.line === undefined || row.markup === null) return
     void previewSection(element, path, row.line, row.markup)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const now = hovered.current
-      if (now && event.key === (isMac ? 'Meta' : 'Control') && now.element.isConnected) preview(now.element, now.row)
+      if (now && event.key === (isMac ? 'Meta' : 'Control') && now.element.isConnected) preview(now.element, now.row, now.index)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -480,8 +487,8 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
                   onClick={(event) => go(row, index, event.altKey)}
                   onContextMenu={(event) => void showMenu(event, row, index)}
                   onMouseMove={(event) => {
-                    hovered.current = { element: event.currentTarget, row }
-                    if (modifierHeld(event)) preview(event.currentTarget, row)
+                    hovered.current = { element: event.currentTarget, row, index }
+                    if (modifierHeld(event)) preview(event.currentTarget, row, index)
                   }}
                   onMouseLeave={(event) => {
                     hovered.current = null

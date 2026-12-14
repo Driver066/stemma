@@ -58,3 +58,6 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] A notebook's outline %%event panel:outline%% %%opened sample.ipynb%%
 > Back in sample.ipynb, open View > Outline: it lists the headings and the code cells under them. Click "An error" to go to that cell.
+
+> [!exercise] Preview a section %%event outline-preview:notebook%%
+> Hold Cmd/Ctrl with the mouse on a heading in the outline: the cells under it show on the right, with their output.
