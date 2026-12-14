@@ -181,6 +181,16 @@ describe('drawing a plot', () => {
     expect(svg).toContain('<circle')
   })
 
+  it('lets the color theme change the palette and color names, but not a hex color written out', () => {
+    const svg = sceneSvg(buildScene(readPlot('\\color{red} y = x\n\\color{#2f7fe0} y = 2x\ny = 3x')))
+    expect(svg).toContain('stroke="#e5484d" style="stroke: var(--plot-2, #e5484d)"')
+    expect(svg).toContain('stroke="#2F7FE0"')
+    expect(svg).not.toContain('stroke="#2F7FE0" style')
+    const context = { notePath: 'a.md', files: [], calloutLook: () => ({ color: 'blue', icon: '' }), calloutTitle: () => '' }
+    const html = renderNote('```plot\ny = x\ny = 2x\n```', context)
+    expect(html).toContain('--plot-color: var(--plot-1, #2f7fe0)')
+  })
+
   it('prints a plot block as its picture', () => {
     const context = { notePath: 'a.md', files: [], calloutLook: () => ({ color: 'blue', icon: '' }), calloutTitle: () => '' }
     const html = renderNote('Before\n\n```plot\ny = a\\sin x\na = 2\n```\n\n```python\nprint(1)\n```', context)
