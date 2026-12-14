@@ -83,11 +83,19 @@ test('lays the PDF out with the choices of the dialog and remembers them', async
   // The title, then both parts and the text after \newpage: two pages.
   await expect(status).toHaveText('2 pages', { timeout: 30000 })
 
+  // The choices are in sections, one shown at a time.
+  const section = (name: string) => dialog.getByRole('tab', { name, exact: true })
+  await section('Page').click()
   await dialog.locator('select[name="pageSize"]').selectOption('Letter')
   await dialog.getByText('Landscape', { exact: true }).click()
+  await expect(section('Page')).toContainText('Letter · Landscape')
+  await section('Page breaks').click()
   await dialog.locator('select[name="pageBreak"]').selectOption('h1')
+  await section('Text').click()
   await dialog.getByLabel('Properties (front matter) under the title').check()
+  await section('Header and footer').click()
   await dialog.locator('input[name="footer"]').fill('{title}||{page}')
+  await expect(section('Header and footer')).toContainText('Footer')
   // Part A, Part B and the page after \newpage.
   await expect(status).toHaveText('3 pages', { timeout: 30000 })
 
@@ -131,8 +139,10 @@ test('exports homework with each problem on its own page and lists the pages', a
   await menuCommand('export-pdf')
   const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
   await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('3 pages', { timeout: 30000 })
+  await dialog.getByRole('tab', { name: 'Homework', exact: true }).click()
   await dialog.getByLabel(/Homework mode/).check()
-  await expect(dialog.getByTestId('homework-found')).toHaveText('From the properties: Course: PHYSICS 1250 · Assignment: Homework 3')
+  await expect(dialog.getByRole('tab', { name: 'Homework', exact: true })).toContainText('On')
+  await expect(dialog.getByTestId('homework-found').locator('.pdf-export-chip-value')).toHaveText(['PHYSICS 1250', 'Homework 3'])
   await dialog.locator('input[name="studentName"]').fill('Ada Lovelace')
 
   // Problem 1 stays under the cover on page 1; problem 2 runs over pages of its own; problem 3 starts on the next.

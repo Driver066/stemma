@@ -656,6 +656,8 @@ export interface StemmaApi {
     saveMany(near: string, files: { name: string; data: Uint8Array }[]): Promise<PdfToolsSaved | null>
     /** A HEIC photo as JPEG bytes; only macOS can convert it. */
     convertPhoto(data: Uint8Array): Promise<Uint8Array>
+    /** Asks whether to close `count` toolbox tabs whose pages are not saved. Resolves to true to close them. */
+    confirmDiscard(count: number): Promise<boolean>
   }
 }
 
@@ -747,6 +749,7 @@ export const IPC = {
   pdfToolsSave: 'pdf-tools:save',
   pdfToolsSaveMany: 'pdf-tools:save-many',
   pdfToolsConvertPhoto: 'pdf-tools:convert-photo',
+  pdfToolsConfirmDiscard: 'pdf-tools:confirm-discard',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
   snippetsGet: 'snippets:get',

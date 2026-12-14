@@ -15,6 +15,7 @@ import { propertiesTable, renderNote } from './renderNote'
 import { coverHtml, layoutHomework } from './homework'
 import { readHomeworkInfo } from '../../../shared/homework'
 import { t } from '../i18n'
+import { createTranslator } from '../../../shared/i18n'
 
 /** The fonts of the text, by the choice in the export dialog. KaTeX keeps its own. */
 const FONTS = {
@@ -36,6 +37,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
     void (async () => {
       try {
         const choices = normalizePdfExport(options ? JSON.parse(options) : {})
+        // The titles the app writes: in English if asked, as for a course taught in English.
+        const labels = choices.englishLabels ? createTranslator('en') : t
         // The vault's own kinds of callout, as the editor shows them.
         await loadCalloutKinds()
         const [file, files] = await Promise.all([window.stemma.fs.read(path), window.stemma.fs.files()])
@@ -46,9 +49,9 @@ export function PrintView({ path, options }: { path: string; options: string | n
           notePath: path,
           files,
           calloutLook,
-          calloutTitle: defaultTitle,
+          calloutTitle: (kind) => defaultTitle(kind, labels),
           plotValues,
-          translate: t
+          translate: labels
         })
         const stem = splitExtension(baseName(path)).stem
         // The PDF's title in its document properties.

@@ -21,15 +21,14 @@ The toolbar has a highlighter and a pen:
 
 ## Exporting a note to PDF
 
-Open a note and choose File > Export to PDF…. The dialog shows the pages as you change its options:
+Open a note and choose File > Export to PDF…. The options are in sections listed down the left of the dialog, each with what it is set to under its name; the preview on the right shows the pages as you change them:
 
-- paper size, orientation, scale and margins;
-- font, text size and line spacing, and CSS of your own;
-- headers and footers: `{title}` the file name, `{page}` the page, `{pages}` the number of pages, `{date}` the date, split into left, middle and right by `|`;
-- new pages at `---` rules (a line with only `\newpage` always starts one);
-- PDF bookmarks from the headings;
-- whether the file name is the title, and whether the properties show below it;
-- homework mode, a page per problem, see [Handing in homework](#handing-in-homework).
+- Homework: homework mode, a page per problem, see [Handing in homework](#handing-in-homework).
+- Page: paper size, orientation, scale and margins.
+- Text: font, text size and line spacing; whether the file name is the title, whether the properties show below it, and PDF bookmarks from the headings. "Labels in English" prints callout titles (Problem, Solution, Proof…) and the other words the app adds in English even when the app is in Chinese, for a class taught in English.
+- Header and footer: `{title}` the file name, `{page}` the page, `{pages}` the number of pages, `{date}` the date, split into left, middle and right by `|`.
+- Page breaks: before each `#` or `##` heading, and at `---` rules (a line with only `\newpage` always starts one).
+- Extra CSS: CSS of your own.
 
 The options are remembered for next time. When the step, unit, chemistry or code checks still find errors or warnings in the note, the dialog says so at the top; Show Problems opens the [problems panel](08-checking.md#the-problems-panel), or export it as it is. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
 
@@ -37,7 +36,7 @@ For a PDF typeset by LaTeX, use [Export to LaTeX and Build PDF](14-latex.md#expo
 
 ## Handing in homework
 
-Tick "Homework mode" at the top of the Export to PDF dialog to make a PDF for Gradescope:
+Turn on "Homework mode" in the Homework section of the Export to PDF dialog to make a PDF for Gradescope:
 
 - Each problem starts a page. "A problem starts at" chooses how problems are found: automatically (by `##` headings if the note has them, else by `[!problem]` and `[!exercise]` callouts), each `##` heading, each problem callout, or each `#` heading. A heading right above a problem callout goes onto the callout's page. The first problem stays on page 1 when only the title and the cover come before it.
 - "Name and course" prints the name, course, assignment and date at the top of page 1, on a cover page of their own, or not at all. They are read from the front matter: `name` (or `student`, `author`), `course` (or `class`), `assignment` (or `homework`, `hw`), `due` (or `date`); without an assignment, the file name is used. When the front matter gives no name, type it in the dialog once and it is remembered. The printed labels are in English.

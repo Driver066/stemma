@@ -24,13 +24,14 @@ Open any note and choose File > Export to PDF…. The dialog shows a live previe
 
 ## Handing in homework: a page per problem
 
-Open [[Homework sample]], choose "File > Export to PDF…", and tick "Homework mode" at the top:
+Open [[Homework sample]], choose "File > Export to PDF…", and turn on "Homework mode" in the Homework section on the left:
 
 > [!example] Try it
 > 1. Above the preview, "Problems and pages" shows Problem 1 on page 1 and each problem after it starting a page.
 > 2. "A problem starts at" is automatic: by `##` headings if the note has them, else by `[!problem]` and `[!exercise]` callouts. A heading right above a problem callout goes with it.
 > 3. "Name and course" on "Top of page 1" or "Cover page" reads `name`, `course`, `assignment` and `due` from the properties (front matter). This note has no `name`: type yours in "Name", and it is remembered. The printed labels are English (Name, Course…).
-> 4. Click "Export…": the pages of each problem come up. After you upload the PDF, Gradescope asks you to select the pages of each question; select them as the table says. "Copy" copies the table as text.
+> 4. "Labels in English" in the Text section keeps callout titles such as Problem and Solution in English when the app is set to Chinese.
+> 5. Click "Export…": the pages of each problem come up. After you upload the PDF, Gradescope asks you to select the pages of each question; select them as the table says. "Copy" copies the table as text.
 
 ## The PDF toolbox
 

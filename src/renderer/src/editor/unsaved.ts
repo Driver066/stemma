@@ -2,6 +2,7 @@ import { baseName } from '../../../shared/paths'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
+import { confirmToolboxesClose } from '../pdfTools/open'
 import { discardDocument, flushAllDocuments, hasUnsavedChanges, openElsewhere, saveFile, unsavedDocuments } from './registry'
 
 /**
@@ -29,8 +30,10 @@ export interface ClosingTab {
  * cancels, or a file chosen to be saved could not be.
  */
 export async function confirmCloseTabs(tabs: readonly ClosingTab[]): Promise<boolean> {
-  if (autoSaveOn()) return true
   const closing = new Set(tabs.map((tab) => tab.id))
+  // Pages put together in the PDF toolbox are in no file, whatever the setting.
+  if (!(await confirmToolboxesClose(closing))) return false
+  if (autoSaveOn()) return true
   const files = [
     ...new Set(
       tabs
@@ -59,6 +62,7 @@ export interface Leaving {
  * to be kept. Resolves to null if the user cancels.
  */
 export async function settleBeforeLeaving(): Promise<Leaving | null> {
+  if (!(await confirmToolboxesClose())) return null
   let discarded: string[] = []
   if (!autoSaveOn()) {
     const files = [...new Set(unsavedDocuments())]

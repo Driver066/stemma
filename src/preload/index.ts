@@ -311,7 +311,8 @@ const api: StemmaApi = {
   pdfTools: {
     save: (near, name, data) => ipcRenderer.invoke(IPC.pdfToolsSave, near, name, data),
     saveMany: (near, files) => ipcRenderer.invoke(IPC.pdfToolsSaveMany, near, files),
-    convertPhoto: (data) => ipcRenderer.invoke(IPC.pdfToolsConvertPhoto, data)
+    convertPhoto: (data) => ipcRenderer.invoke(IPC.pdfToolsConvertPhoto, data),
+    confirmDiscard: (count) => ipcRenderer.invoke(IPC.pdfToolsConfirmDiscard, count)
   }
 }
 

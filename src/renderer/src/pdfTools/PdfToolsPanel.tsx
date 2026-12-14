@@ -1,7 +1,7 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
-import { RotateCcw, RotateCw, Trash2, FilePlus, Plus, Undo2, Scissors, FileOutput, Save, CheckSquare } from 'lucide-react'
+import { Check, CheckSquare, FileOutput, FilePlus, Files, Image as ImageIcon, Plus, RotateCcw, RotateCw, Save, Scissors, Trash2, Undo2 } from 'lucide-react'
 import { workspaceFileUrl } from '../../../shared/api'
 import { baseName, parentDir, splitExtension } from '../../../shared/paths'
 import {
@@ -25,6 +25,7 @@ import { notices, toasts } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { loadPdfJs, PDFJS_DATA } from '../components/FileViewers'
 import { isToolFile, readImage, scanImage, SCAN_FILTER } from './images'
+import { registerToolbox } from './open'
 import type { ToolImage } from './images'
 
 /** The tab's parameters: the workspace files it opened with. Never `path`, which would make it a file's tab. */
@@ -140,7 +141,7 @@ function Thumb({ page, source, scan, paper }: { page: ToolPage; source: Source |
  * shown as pages to put in order by dragging, turn, take out or add blank
  * pages between, then saved as one PDF or split into several.
  */
-export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
+export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParams>) {
   useLocale()
   const [sources, setSources] = useState<Map<string, Source>>(() => new Map())
   const [pages, setPages] = useState<ToolPage[]>([])
@@ -158,10 +159,20 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
   const [every, setEvery] = useState(2)
   const [ranges, setRanges] = useState('')
   const [dropAt, setDropAt] = useState<number | null>(null)
+  // Files from the file tree or the desktop held over the pages.
+  const [fileOver, setFileOver] = useState(false)
   const grid = useRef<HTMLDivElement>(null)
   const sourcesRef = useRef(sources)
   sourcesRef.current = sources
   const pdfCache = useRef<PdfCache>(new Map())
+  // The pages as last saved, or as opened: other pages are work closing the tab would lose.
+  const pagesRef = useRef(pages)
+  pagesRef.current = pages
+  const cleanPages = useRef<ToolPage[]>(pages)
+  useEffect(
+    () => registerToolbox(api.id, () => pagesRef.current.length > 0 && pagesRef.current !== cleanPages.current),
+    [api.id]
+  )
 
   useEffect(() => localStorage.setItem(PAPER_KEY, paper), [paper])
   useEffect(() => localStorage.setItem(SCAN_KEY, String(scan)), [scan])
@@ -274,7 +285,11 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
   useEffect(() => {
     if (opened.current) return
     opened.current = true
-    if (params.sources?.length) void addPaths(params.sources)
+    if (params.sources?.length)
+      void addPaths(params.sources).then(() => {
+        // The files as opened are nothing to lose, until they are changed.
+        setTimeout(() => (cleanPages.current = pagesRef.current))
+      })
   }, [params.sources, addPaths])
 
   const picker = useRef<HTMLInputElement>(null)
@@ -392,6 +407,7 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
     if (!types.includes(PAGE_DRAG) && !types.includes('Files') && !types.includes(WORKSPACE_PATH_TYPE)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = types.includes(PAGE_DRAG) ? 'move' : 'copy'
+    setFileOver(!types.includes(PAGE_DRAG))
     setDropAt(dropIndex(event))
   }
 
@@ -399,6 +415,7 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
     event.preventDefault()
     const at = dropIndex(event)
     setDropAt(null)
+    setFileOver(false)
     const transfer = event.dataTransfer
     const moved = transfer.getData(PAGE_DRAG)
     if (moved) {
@@ -480,8 +497,13 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
 
   const save = (used: ToolPage[], name: string): Promise<void> =>
     run(t('pdfTools.saving'), async () => {
+      const saving = pagesRef.current
       const data = await build(used, splitExtension(name).stem)
-      if (announce(await window.stemma.pdfTools.save(firstSource()?.folder ?? '', name, data))) recordEvent('pdf-toolbox-saved')
+      if (announce(await window.stemma.pdfTools.save(firstSource()?.folder ?? '', name, data))) {
+        recordEvent('pdf-tools-saved')
+        // All the pages saved: nothing is lost on closing, until they change again.
+        if (used === saving) cleanPages.current = saving
+      }
     })
 
   const groups = (): number[][] | null => {
@@ -501,7 +523,8 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
         files.push({ name: splitName(stem, part), data: await build(used, stem) })
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
-        recordEvent('pdf-toolbox-split')
+        recordEvent('pdf-tools-split')
+        cleanPages.current = pagesRef.current
         setSplitting(false)
       }
     })
@@ -514,7 +537,7 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
   return (
     <div className="pdf-toolbox" tabIndex={-1} onKeyDown={onKeyDown} data-busy={busy !== null}>
       <div className="pdf-toolbox-toolbar">
-        <button type="button" className="pdf-toolbox-button" onClick={() => picker.current?.click()} title={t('pdfTools.addHint')}>
+        <button type="button" className="pdf-toolbox-button" data-outlined="true" onClick={() => picker.current?.click()} title={t('pdfTools.addHint')}>
           <FilePlus size={15} />
           <span>{t('pdfTools.add')}</span>
         </button>
@@ -531,31 +554,35 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
             void addAll(files.map((file) => ({ name: file.name, folder: null, read: async () => new Uint8Array(await file.arrayBuffer()) })))
           }}
         />
-        <span className="pdf-separator" />
-        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(-90)} title={t('pdfTools.rotateLeft')} aria-label={t('pdfTools.rotateLeft')}>
-          <RotateCcw size={15} />
-        </button>
-        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(90)} title={t('pdfTools.rotateRight')} aria-label={t('pdfTools.rotateRight')}>
-          <RotateCw size={15} />
-        </button>
-        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={remove} title={t('pdfTools.deleteHint')} aria-label={t('pdfTools.delete')}>
-          <Trash2 size={15} />
-        </button>
-        <button type="button" className="pdf-toolbox-button" onClick={insertBlank} title={t('pdfTools.blankHint')}>
-          <Plus size={15} />
-          <span>{t('pdfTools.blank')}</span>
-        </button>
-        <button type="button" className="pdf-toolbox-button" disabled={none} onClick={selectAll} title={t('pdfTools.selectAll')} aria-label={t('pdfTools.selectAll')}>
-          <CheckSquare size={15} />
-        </button>
-        <button type="button" className="pdf-toolbox-button" disabled={history.length === 0} onClick={undo} title={t('pdfTools.undo')} aria-label={t('pdfTools.undo')}>
-          <Undo2 size={15} />
-        </button>
+        <span className="pdf-toolbox-group" role="group" aria-label={t('pdfTools.pageTools')}>
+          <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(-90)} title={t('pdfTools.rotateLeft')} aria-label={t('pdfTools.rotateLeft')}>
+            <RotateCcw size={15} />
+          </button>
+          <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(90)} title={t('pdfTools.rotateRight')} aria-label={t('pdfTools.rotateRight')}>
+            <RotateCw size={15} />
+          </button>
+          <button type="button" className="pdf-toolbox-button" data-danger="true" disabled={noChoice} onClick={remove} title={t('pdfTools.deleteHint')} aria-label={t('pdfTools.delete')}>
+            <Trash2 size={15} />
+          </button>
+          <button type="button" className="pdf-toolbox-button" onClick={insertBlank} title={t('pdfTools.blankHint')}>
+            <Plus size={15} />
+            <span>{t('pdfTools.blank')}</span>
+          </button>
+        </span>
+        <span className="pdf-toolbox-group" role="group" aria-label={t('pdfTools.selectionTools')}>
+          <button type="button" className="pdf-toolbox-button" disabled={none} onClick={selectAll} title={t('pdfTools.selectAll')} aria-label={t('pdfTools.selectAll')}>
+            <CheckSquare size={15} />
+          </button>
+          <button type="button" className="pdf-toolbox-button" disabled={history.length === 0} onClick={undo} title={t('pdfTools.undo')} aria-label={t('pdfTools.undo')}>
+            <Undo2 size={15} />
+          </button>
+        </span>
         <span className="pdf-spacer" />
         {hasImages && (
-          <span className="pdf-toolbox-images">
-            <label>
-              {t('pdfTools.paper')}
+          <span className="pdf-toolbox-group pdf-toolbox-images" role="group" aria-label={t('pdfTools.imageOptions')}>
+            <ImageIcon size={14} aria-hidden="true" />
+            <label title={t('pdfTools.paper')}>
+              <span className="pdf-toolbox-images-label">{t('pdfTools.paper')}</span>
               <select name="paper" value={paper} onChange={(event) => setPaper(event.target.value as ImagePaper)}>
                 {IMAGE_PAPERS.map((choice) => (
                   <option key={choice} value={choice}>
@@ -564,25 +591,27 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
                 ))}
               </select>
             </label>
-            <label title={t('pdfTools.scanHint')}>
+            <label className="pdf-toolbox-scan" title={t('pdfTools.scanHint')}>
               <input type="checkbox" name="scan" checked={scan} onChange={(event) => setScan(event.target.checked)} />
               {t('pdfTools.scan')}
             </label>
           </span>
         )}
-        <button type="button" className="pdf-toolbox-button" disabled={none} aria-expanded={splitting} onClick={() => setSplitting(!splitting)}>
-          <Scissors size={15} />
-          <span>{t('pdfTools.split')}</span>
-        </button>
-        <button
-          type="button"
-          className="pdf-toolbox-button"
-          disabled={noChoice || busy !== null}
-          onClick={() => void save(chosen, `${stemFor()} ${t('pdfTools.selectionName')}.pdf`)}
-        >
-          <FileOutput size={15} />
-          <span>{t('pdfTools.saveSelection')}</span>
-        </button>
+        <span className="pdf-toolbox-group" role="group" aria-label={t('pdfTools.outputTools')}>
+          <button type="button" className="pdf-toolbox-button" disabled={none} aria-expanded={splitting} onClick={() => setSplitting(!splitting)}>
+            <Scissors size={15} />
+            <span>{t('pdfTools.split')}</span>
+          </button>
+          <button
+            type="button"
+            className="pdf-toolbox-button"
+            disabled={noChoice || busy !== null}
+            onClick={() => void save(chosen, `${stemFor()} ${t('pdfTools.selectionName')}.pdf`)}
+          >
+            <FileOutput size={15} />
+            <span>{t('pdfTools.saveSelection')}</span>
+          </button>
+        </span>
         <button
           type="button"
           className="pdf-toolbox-button"
@@ -642,9 +671,13 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
         role="listbox"
         aria-multiselectable="true"
         aria-label={t('pdfTools.pages')}
+        data-empty={none ? 'true' : undefined}
+        data-file-over={fileOver ? 'true' : undefined}
         onDragOver={onDragOver}
         onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null)
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+          setDropAt(null)
+          setFileOver(false)
         }}
         onDrop={onDrop}
         onMouseDown={(event) => {
@@ -652,9 +685,15 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
         }}
       >
         {none && (
-          <div className="pdf-toolbox-empty muted">
-            <p>{t('pdfTools.empty')}</p>
-            <p>{t('pdfTools.emptyHint')}</p>
+          <div className="pdf-toolbox-empty">
+            <span className="pdf-toolbox-empty-icon" aria-hidden="true">
+              <Files size={26} strokeWidth={1.5} />
+            </span>
+            <p className="pdf-toolbox-empty-title">{t('pdfTools.empty')}</p>
+            <p className="muted">{t('pdfTools.emptyHint')}</p>
+            <button type="button" className="dialog-button" data-primary="true" onClick={() => picker.current?.click()}>
+              {t('pdfTools.add')}
+            </button>
           </div>
         )}
         {pages.map((page, index) => {
@@ -679,6 +718,11 @@ export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
               onDragEnd={() => setDropAt(null)}
             >
               <Thumb page={page} source={source} scan={scan} paper={paper} />
+              {selected.has(page.id) && (
+                <span className="pdf-toolbox-check" aria-hidden="true">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
               <div className="pdf-toolbox-caption">
                 <span className="pdf-toolbox-number">{index + 1}</span>
                 <span

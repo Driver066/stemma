@@ -887,6 +887,19 @@ function registerIpc(): void {
     )
   )
   ipcMain.handle(IPC.pdfToolsConvertPhoto, (_event, data: unknown) => localized(() => convertPhoto(data, t('pdfTools.heicOnlyMac'))))
+  ipcMain.handle(IPC.pdfToolsConfirmDiscard, async (event, count: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    if (!owner) return true
+    const { response } = await dialog.showMessageBox(owner, {
+      type: 'warning',
+      buttons: [t('dialog.cancel'), t('pdfTools.discard')],
+      defaultId: 0,
+      cancelId: 0,
+      message: t(count === 1 ? 'pdfTools.discardOne' : 'pdfTools.discardMany', { count: String(count) }),
+      detail: t('pdfTools.discardDetail')
+    })
+    return response === 1
+  })
 
   ipcMain.handle(IPC.fsMove, (event, from: unknown, to: unknown) =>
     localized(async () => {

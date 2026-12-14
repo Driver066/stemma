@@ -24,6 +24,7 @@ import { PeriodicTablePanel } from './ChemistryPanel'
 import { StructurePanel } from '../chemistry/StructurePanel'
 import { DrawingPanel } from '../drawing/DrawingPanel'
 import { PdfToolsPanel } from '../pdfTools/PdfToolsPanel'
+import { forgetToolbox } from '../pdfTools/open'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
@@ -391,6 +392,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     const removeSubscription = api.onDidRemovePanel((panel) => {
       forgetMode(panel.id)
       navigationHistory.forgetTab(panel.id)
+      forgetToolbox(panel.id)
     })
     onActiveFileChange(activeFile(), api.activePanel?.id ?? null)
 

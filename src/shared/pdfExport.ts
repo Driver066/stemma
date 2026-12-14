@@ -96,6 +96,11 @@ export interface PdfExportOptions {
   ruleBreaks: boolean
   /** Whether the PDF has bookmarks made from the headings. */
   outline: boolean
+  /**
+   * Whether the titles the app writes, such as a callout's that gives none
+   * ("Problem", "Solution"), are in English rather than the interface's language.
+   */
+  englishLabels: boolean
   /** CSS added to the page, to change anything the choices do not cover. */
   css: string
   /** Whether the PDF opens in Stemma once written. */
@@ -129,6 +134,7 @@ export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
   pageBreak: 'none',
   ruleBreaks: false,
   outline: true,
+  englishLabels: false,
   css: '',
   openAfter: false,
   homework: false,
@@ -179,6 +185,7 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     pageBreak: oneOf(PAGE_BREAKS, input.pageBreak, base.pageBreak),
     ruleBreaks: flag('ruleBreaks', base.ruleBreaks),
     outline: flag('outline', base.outline),
+    englishLabels: flag('englishLabels', base.englishLabels),
     css: typeof input.css === 'string' && input.css.length <= PDF_LIMITS.css ? input.css : base.css,
     openAfter: flag('openAfter', base.openAfter),
     homework: flag('homework', base.homework),

@@ -37,7 +37,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Homework and the PDF toolbox
 
 > [!exercise] Export homework a page per problem %%event homework-exported%%
-> Open [[Homework sample]], tick "Homework mode" in "File > Export to PDF…" and click "Export…": the pages of each problem come up.
+> Open [[Homework sample]], turn on "Homework mode" in the Homework section of "File > Export to PDF…" and click "Export…": the pages of each problem come up.
 
 > [!exercise] Save a PDF from the toolbox %%event pdf-tools-saved%%
 > Open [[sample.pdf]], click "Edit pages" in its toolbar, drag `homework-photo.jpg` in from the file tree, delete a page, and click "Save as PDF…".

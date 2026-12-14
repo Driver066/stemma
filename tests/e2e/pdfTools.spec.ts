@@ -128,3 +128,70 @@ test('merges a PDF and a picture and splits them into files', async () => {
   ])
   expect(await pageTexts(path.join(folder, 'Merged 3-4.pdf'))).toEqual(['a2', 'a3'])
 })
+
+/** Answers the next questions with these buttons, in order; then with the first. `asked` gives the messages. */
+async function answer(...responses: number[]): Promise<void> {
+  await app.evaluate(({ dialog }, answers) => {
+    const asked: string[] = []
+    ;(globalThis as { toolboxAsked?: string[] }).toolboxAsked = asked
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const options = args[args.length - 1] as { message: string }
+      asked.push(options.message)
+      return { response: answers.shift() ?? 0, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+  }, responses)
+}
+
+test('asks before closing a toolbox whose pages are not saved', async () => {
+  await fs.writeFile(path.join(workspace, 'hw.pdf'), pdf(['one', 'two']))
+  await treeItem('hw.pdf').click()
+  await page.locator('.pdf-panel[data-path="hw.pdf"]').getByRole('button', { name: 'Edit pages' }).click()
+  await expect(toolbox().locator('.pdf-toolbox-page')).toHaveCount(2, { timeout: 15000 })
+  const tab = page.locator('.dv-tab', { hasText: 'PDF toolbox' })
+  await answer(0, 1)
+
+  // Opened and not changed: it closes without asking.
+  await tab.locator('.editor-tab-close').click()
+  await expect(tab).toHaveCount(0)
+  expect(await app.evaluate(() => (globalThis as { toolboxAsked?: string[] }).toolboxAsked)).toEqual([])
+
+  await page.locator('.pdf-panel[data-path="hw.pdf"]').getByRole('button', { name: 'Edit pages' }).click()
+  await expect(toolbox().locator('.pdf-toolbox-page')).toHaveCount(2, { timeout: 15000 })
+  await card(1).click()
+  await page.keyboard.press('Delete')
+  await expect(toolbox().locator('.pdf-toolbox-page')).toHaveCount(1)
+  // Cancelled, the tab stays; told to throw the pages away, it closes.
+  await tab.locator('.editor-tab-close').click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { toolboxAsked?: string[] }).toolboxAsked?.length)).toBe(1)
+  await expect(tab).toHaveCount(1)
+  await tab.locator('.editor-tab-close').click()
+  await expect(tab).toHaveCount(0)
+  expect(await app.evaluate(() => (globalThis as { toolboxAsked?: string[] }).toolboxAsked)).toEqual([
+    'The PDF toolbox has pages that are not saved.',
+    'The PDF toolbox has pages that are not saved.'
+  ])
+})
+
+test('takes in the marks just made on a PDF', async () => {
+  await fs.writeFile(path.join(workspace, 'marked.pdf'), pdf(['one']))
+  await treeItem('marked.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="marked.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('one', { timeout: 15000 })
+  await viewer.getByRole('button', { name: 'Pen' }).click()
+  const layer = viewer.locator('.annotationEditorLayer').first()
+  const box = await layer.boundingBox()
+  if (!box) throw new Error('no page')
+  await page.mouse.move(box.x + 100, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 160, box.y + 140, { steps: 6 })
+  await page.mouse.up()
+  // At once, before the marks would be saved by themselves.
+  await viewer.getByRole('button', { name: 'Edit pages' }).click()
+  await expect(toolbox().locator('.pdf-toolbox-page')).toHaveCount(1, { timeout: 15000 })
+  const target = path.join(workspace, 'copy.pdf')
+  await saveNextAs(target)
+  await toolbox().getByRole('button', { name: 'Save as PDF…' }).click()
+  await expect(page.locator('.app-toast')).toHaveText('Saved copy.pdf.', { timeout: 15000 })
+  const copy = await PDFDocument.load(await fs.readFile(target))
+  expect(copy.getPage(0).node.Annots()?.size() ?? 0).toBeGreaterThan(0)
+})
