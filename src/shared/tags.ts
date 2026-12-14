@@ -66,9 +66,15 @@ export function tagsIn(text: string): TagPlace[] {
         const values = isSeq(pair.value) ? pair.value.items : [pair.value]
         for (const value of values) {
           if (!isScalar(value) || !value.range) continue
+          // The tags come from the value YAML decodes; where each is written is looked up in the source,
+          // or is where the value starts when it is written another way, as with escapes.
           const [from, to] = value.range
-          for (const found of listedTags(source.slice(from, to))) {
-            const place = counter.linePos(from + found.column)
+          const written = source.slice(from, to)
+          let after = 0
+          for (const found of listedTags(String(value.value ?? ''))) {
+            const index = written.indexOf(found.tag, after)
+            if (index >= 0) after = index + found.tag.length
+            const place = counter.linePos(from + Math.max(index, 0))
             places.push({ tag: found.tag, line: place.line + 1, column: place.col - 1, length: found.tag.length })
           }
         }

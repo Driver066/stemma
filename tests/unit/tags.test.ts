@@ -21,6 +21,9 @@ describe('tags in a note', () => {
     expect(read('---\ntags: # topics\n  - physics\n---\n')).toEqual(['physics@3:4'])
     expect(read('---\ntags: exam, lab\n---\n')).toEqual(['exam@2:6', 'lab@2:12'])
     expect(read('---\nnested:\n  tags: [no]\n---\n')).toEqual([])
+    // Block scalars and escapes are read as the values YAML decodes.
+    expect(read('---\ntags: >-\n  physics\n  math\n---\n')).toEqual(['physics@3:2', 'math@4:2'])
+    expect(read('---\ntags: ["physics\\u002fwaves"]\n---\n')).toEqual(['physics/waves@2:7'])
   })
 
   it('finds tags in quotes and callouts', () => {
