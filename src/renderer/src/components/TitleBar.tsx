@@ -1,5 +1,5 @@
 import { PanelLeft, PanelRight, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
@@ -128,8 +128,14 @@ function useWindowFrame(): { fullScreen: boolean; zoom: number } {
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [])
+  // The window opens with its controls fitted to the bar at actual size; they
+  // are told only when zooming in makes it taller, and again when it is not.
+  const sent = useRef(TITLE_BAR_HEIGHT)
   useEffect(() => {
-    window.stemma.frame.setTitleBarHeight(TITLE_BAR_HEIGHT * Math.max(1, zoom))
+    const height = Math.round(TITLE_BAR_HEIGHT * Math.max(1, zoom))
+    if (height === sent.current) return
+    sent.current = height
+    window.stemma.frame.setTitleBarHeight(height)
   }, [zoom])
   return { fullScreen, zoom }
 }
