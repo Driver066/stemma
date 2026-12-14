@@ -15,10 +15,13 @@ import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
-import { isPlotFence } from '../../../shared/plot/messages'
+import { AUTO_FENCE, isPlotFence, plotFence } from '../../../shared/plot/messages'
+import type { PlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
+import { buildSolidScene } from '../../../shared/plot/solid'
+import { solidSvg } from '../../../shared/plot/solidDraw'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -213,20 +216,21 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
  * A ```plot block as its picture, with a legend when it draws more than one
  * thing or uses values: its sliders' and those `known` from the note.
  */
-export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map()): string | null {
-  const spec = readPlot(source, known)
+export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map(), fence: PlotFence = AUTO_FENCE): string | null {
+  const spec = readPlot(source, known, fence)
   // A block with nothing to draw stays its text.
-  if (spec.items.length === 0) return null
-  const scene = buildScene(spec)
+  if (spec.items.length === 0 && spec.solids.length === 0) return null
+  // In three dimensions, as first seen.
+  const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
+    spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${themedPlotColor(entry.color)}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
         spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${valueTex(value)}`, false)}</span>`).join('') +
         `</figcaption>`
       : ''
-  return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
+  return `<figure class="plot">${'box' in scene ? solidSvg(scene) : sceneSvg(scene)}${legend}</figure>\n`
 }
 
 /** A ```ice, ```reagents or ```calibration block as what it works out to. */
@@ -248,7 +252,7 @@ export function renderNote(text: string, context: RenderContext): string {
   const defaultFence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, index, options, env, self) =>
     (isPlotFence(tokens[index].info)
-      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')))
+      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')), plotFence(tokens[index].info) ?? AUTO_FENCE)
       : null) ??
     (isDiagramFence(tokens[index].info) ? `<figure class="diagram-figure">${diagramHtml(readDiagram(tokens[index].content), (latex) => tex(latex, false))}</figure>\n` : null) ??
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??

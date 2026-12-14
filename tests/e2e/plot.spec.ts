@@ -282,3 +282,53 @@ test('copies a plot as Wolfram Language, and exports the note as a Mathematica n
   await expect.poll(() => fs.readFile(path.join(workspace, 'work.nb'), 'utf8').catch(() => '')).toContain('Cell["Homework", "Section"]')
   expect(await fs.readFile(path.join(workspace, 'work.nb'), 'utf8')).toContain('Manipulate[\\n  Show[')
 })
+
+test('draws a block in three dimensions on a canvas, which dragging turns and the pointer reads', async () => {
+  await openNote('Plot\n\n```plot\nz = a(x^2 - y^2)\na = 1\nx \\in [-2, 2]\ny \\in [-2, 2]\n```\n\nlast line')
+  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
+  const canvas = plot.locator('canvas.cm-plot-canvas')
+  await expect(canvas).toHaveCount(1)
+  await expect(plot.locator('svg')).toHaveCount(0)
+  // Painted: something other than clear in the middle of it.
+  const painted = (): Promise<number> =>
+    canvas.evaluate((element: HTMLCanvasElement) => {
+      const context = element.getContext('2d')!
+      const { data } = context.getImageData(0, 0, element.width, element.height)
+      let count = 0
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count++
+      return count
+    })
+  await expect.poll(painted).toBeGreaterThan(10000)
+  const box = (await canvas.boundingBox())!
+  // The pointer over the surface says where on it it is.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(plot.locator('.cm-plot-readout')).toContainText(/x = .*, y = .*, z = /)
+  // Dragging turns it, and the button to turn it back shows.
+  const reset = plot.locator('.cm-plot-reset')
+  await expect(reset).toBeHidden()
+  const before = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 5 })
+  await page.mouse.up()
+  await expect(reset).toBeVisible()
+  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(before)
+  await reset.click()
+  await expect(reset).toBeHidden()
+  // See through: the surface paints fainter, and back.
+  const see = plot.locator('.cm-plot-clear')
+  await expect(see).toHaveAttribute('aria-pressed', 'false')
+  const solid = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())
+  await see.click()
+  await expect(see).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(solid)
+  await see.click()
+  await expect(see).toHaveAttribute('aria-pressed', 'false')
+  // A slider changes it, and is written into the block when let go.
+  const slider = plot.locator('input[type=range]')
+  await slider.evaluate((input: HTMLInputElement) => {
+    input.value = '2'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await expect.poll(() => readFile('work.md')).toBe('Plot\n\n```plot\nz = a(x^2 - y^2)\na = 2\nx \\in [-2, 2]\ny \\in [-2, 2]\n```\n\nlast line')
+})

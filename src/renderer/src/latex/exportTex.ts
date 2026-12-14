@@ -1,6 +1,6 @@
 import { isTextNote } from '../../../shared/drawing'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
-import { isExported, noteToTex, plotSources, typesetsCjk } from '../../../shared/texExport'
+import { isExported, noteToTex, plotFences, typesetsCjk } from '../../../shared/texExport'
 import type { TexProfile } from '../../../shared/texProfiles'
 import { handlesCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
@@ -55,14 +55,18 @@ export async function exportTex(path: string | null, { build = false }: { build?
     // Only what the LaTeX puts on the page counts, not front matter, comments or the names of pictures.
     // Plots use the values the note gives before them, as the editor draws them.
     const blocks = await notePlotValues(note.content, settings.valueScope)
-    let pictures: (string | null)[] | null = null
+    // Every plot as a picture, or with TikZ only those in three dimensions, which it cannot draw.
+    const pictures: { all?: (string | null)[]; solid?: (string | null)[] } = {}
     const convert = async (using: TexProfile): Promise<string> => {
-      if (using.plots === 'picture' && pictures === null) {
+      const all = using.plots === 'picture'
+      if (!pictures.all && !(all ? pictures.all : pictures.solid)) {
         const lookup = valuesInOrder(blocks)
-        const sources = plotSources(note.content).map((source) => ({ source, known: lookup(source) }))
-        pictures = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem, existing?.content ?? null)
+        const sources = plotFences(note.content).map(({ source, fence }) => ({ source, fence, known: lookup(source) }))
+        const written = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem, existing?.content ?? null, !all)
+        if (all) pictures.all = written
+        else pictures.solid = written
       }
-      const made = pictures
+      const made = pictures.all ?? pictures.solid
       return noteToTex(note.content, using, {
         notePath: path,
         files,
