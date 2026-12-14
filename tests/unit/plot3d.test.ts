@@ -231,6 +231,10 @@ describe('the scene in three dimensions', () => {
     expect(scene.box.x1).toBeGreaterThanOrEqual(10)
     expect(scene.box.y0).toBeLessThanOrEqual(-10)
     expect(scene.box.z1).toBeGreaterThanOrEqual(100)
+    // Also written on a line of its own.
+    const apart = buildSolidScene(readPlot('z = r^2\nr \\in [0, 10]'))
+    expect(apart.box.x1).toBeGreaterThanOrEqual(10)
+    expect(apart.box.z1).toBeGreaterThanOrEqual(100)
   })
 
   it('finds a small sphere, though it is less than a cell of the first search', () => {

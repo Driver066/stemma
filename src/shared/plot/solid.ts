@@ -236,7 +236,8 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
     const reach = new Bounds()
     for (const entry of compiled) {
       const { solid } = entry
-      if (solid.kind === 'patch' && solid.cylindrical && solid.ranges.r) {
+      // Out to the radius written, on the line or a line of its own.
+      if (solid.kind === 'patch' && solid.cylindrical && (solid.ranges.r || spec.ranges.has('r'))) {
         const [, r] = parameterRange(spec, solid, 'r', env, null)
         reach.add(-r, -r, 0)
         reach.add(r, r, 0)
