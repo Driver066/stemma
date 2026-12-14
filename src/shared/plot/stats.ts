@@ -673,7 +673,10 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
       if (found !== undefined) return found
       continue
     }
-    const { best, reached } = solveWholeWithin(probabilityAt, p, Math.ceil(reach))
+    // Where the distribution's mass is too, which a coarse look over a wide range could step over, as P(X = c).
+    const span = Math.ceil(reach)
+    const mass: [number, number] = [Math.max(-span, Math.floor(d.quantile(1e-6))), Math.min(span, Math.ceil(d.quantile(1 - 1e-6)))]
+    const { best, reached } = solveWholeWithin(probabilityAt, p, [mass, [-span, span]])
     if (reached) return best
     // A probability no whole number gives, as P(X = c) = 0.9: the nearest, among those near the distribution.
     nearest ??= best
@@ -681,8 +684,8 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
   return nearest ?? null
 }
 
-/** The whole number in [-span, span] whose probability is nearest p, and whether p lies between the probabilities there. */
-function solveWholeWithin(probabilityAt: (u: number) => number, p: number, span: number): { best: number | null; reached: boolean } {
+/** The whole number in the ranges whose probability is nearest p, and whether p lies between the probabilities there. */
+function solveWholeWithin(probabilityAt: (u: number) => number, p: number, ranges: readonly [number, number][]): { best: number | null; reached: boolean } {
   let best: number | null = null
   let bestGap = Infinity
   let [lowest, highest] = [Infinity, -Infinity]
@@ -697,13 +700,16 @@ function solveWholeWithin(probabilityAt: (u: number) => number, p: number, span:
     }
   }
   // Every whole number when they are few; else every step-th, then so again around the best of those, until every one.
-  let [from, to] = [-span, span]
-  for (;;) {
-    const step = Math.max(1, Math.ceil((to - from + 1) / 20_000))
-    for (let u = from; u <= to; u += step) look(u)
-    if (step === 1 || best === null) break
-    const around: number = best
-    ;[from, to] = [around - step, around + step]
+  for (const range of ranges) {
+    let [from, to] = range
+    if (!(to >= from)) continue
+    for (;;) {
+      const step = Math.max(1, Math.ceil((to - from + 1) / 20_000))
+      for (let u = from; u <= to; u += step) look(u)
+      if (step === 1 || best === null) break
+      const around: number = best
+      ;[from, to] = [around - step, around + step]
+    }
   }
   return { best, reached: lowest <= p + 1e-12 && highest >= p - 1e-12 }
 }
@@ -880,7 +886,13 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
           if (d.discrete) {
             const low = Math.max(interval.fromIncluded ? Math.ceil(from) : Math.floor(from) + 1, d.lower, Math.ceil(view.x0))
             const high = Math.min(interval.toIncluded ? Math.floor(to) : Math.ceil(to) - 1, d.upper, Math.floor(view.x1))
-            if (high - low > 5000) continue
+            if (!(high >= low)) continue
+            // More whole numbers than pixels: the area under the tops of the sticks.
+            if (high - low > width) {
+              const tops = curve((x) => d.density(Math.round(x)), low - 0.5, high + 0.5, Math.max(2, Math.ceil(((high - low) / (view.x1 - view.x0)) * width * 1.5)), px, py, height)
+              if (tops) shapes.push({ kind: 'fill', d: `${tops.replace(/^M/, `M${round(px(low - 0.5))} ${round(py(0))}L`)}L${round(px(high + 0.5))} ${round(py(0))}Z`, color, item: index })
+              continue
+            }
             let fill = ''
             for (let k = low; k <= high; k++) {
               const p = d.density(k)

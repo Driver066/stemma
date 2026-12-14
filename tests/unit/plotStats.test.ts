@@ -62,6 +62,10 @@ describe('distributions in a plot', () => {
   })
 
   it('draws a distribution of very many whole numbers', () => {
+    const shaded = scene('X \\sim \\operatorname{Bin}(100000000, 0.5)\nP(X < 50010000)').scene
+    expect(shaded.shapes.some((shape) => shape.kind === 'fill' && shape.item === 1)).toBe(true)
+    // A single value's probability, found among the mass rather than at 0.
+    expect(scene('X \\sim \\operatorname{Bin}(123456789012, 0.37)\nP(X = c) = 0.0000016').legend[1]).toMatch(/c = 4567\d{7}\\ /)
     const drawn = scene('X \\sim \\operatorname{Bin}(2000000, 0.5)').scene
     expect(drawn.shapes.some((shape) => shape.kind === 'path' && shape.item === 0 && shape.d.length > 50)).toBe(true)
   })
