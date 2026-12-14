@@ -1,6 +1,6 @@
 import { Brain, Coffee, Hourglass, Timer } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { countdownLeft, elapsed, formatClock, isRunning, pomodoroLeft } from '../../../shared/timer'
+import { countdownLeft, elapsed, formatClock, isRunning, pomodoroLeft, stopwatchClock } from '../../../shared/timer'
 import type { TimerKind } from '../../../shared/timer'
 import { t, useLocale } from '../i18n'
 import { useNow, useTimerState } from '../timer/store'
@@ -19,7 +19,7 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
   const now = useNow(any, 500)
   const items: { kind: TimerKind; icon: ReactNode; time: string; label: string; ended?: boolean }[] = []
   if (isRunning(stopwatch.run)) {
-    items.push({ kind: 'stopwatch', icon: <Timer size={12} />, time: formatClock(elapsed(stopwatch.run, now)), label: t(KIND_LABELS.stopwatch) })
+    items.push({ kind: 'stopwatch', icon: <Timer size={12} />, time: stopwatchClock(elapsed(stopwatch.run, now), false), label: t(KIND_LABELS.stopwatch) })
   }
   if (isRunning(countdown.run) || countdown.endedAt !== null) {
     items.push({

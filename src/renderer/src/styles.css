@@ -9190,6 +9190,53 @@ mark.links-match {
   outline-offset: 2px;
 }
 
+/* ---- Stopwatch ring and clock ---- */
+
+.timer-pref-block {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 7px 4px 9px;
+}
+
+.timer-ring-presets {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.timer-ring-presets .timer-preset {
+  background: var(--surface);
+}
+
+.timer-ring-presets .timer-preset[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.timer-ring-presets .timer-preset-custom {
+  grid-column: span 2;
+}
+
+.timer-ring-field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.timer-ring-field[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.timer-ring-error {
+  color: var(--danger);
+  font-size: 11.5px;
+}
+
 /* ---- Chime and notifications ---- */
 
 .timer-footer {

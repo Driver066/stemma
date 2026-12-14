@@ -5,6 +5,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import {
   COUNTDOWN_PRESETS,
   countdownLeft,
+  describeDuration,
   elapsed,
   formatClock,
   formatDuration,
@@ -14,9 +15,13 @@ import {
   phaseLength,
   pomodoroLeft,
   POMODORO_PHASES,
+  parseRingMinutes,
   PREF_LIMITS,
+  RING_PRESETS,
+  ringFraction,
   sessionsToday,
   stepValue,
+  stopwatchClock,
   TIMER_KINDS
 } from '../../../shared/timer'
 import type { PomodoroPhase, TimerKind, TimerPrefs, TimerState } from '../../../shared/timer'
@@ -184,7 +189,7 @@ function ResetButton({ state, kind }: { state: TimerState; kind: TimerKind }) {
   )
 }
 
-/** A ring around the clock: it empties as the time runs out, or goes round once a minute for the stopwatch. */
+/** A ring around the clock: it empties as the time runs out, or goes round as the stopwatch runs, once in the time set. */
 function Ring({ fraction, phase, children }: { fraction: number; phase?: string; children: ReactNode }) {
   const radius = 54
   const length = 2 * Math.PI * radius
@@ -209,8 +214,11 @@ function Ring({ fraction, phase, children }: { fraction: number; phase?: string;
 
 function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
   const { run, laps } = state.stopwatch
+  const { ringMinutes, tenths } = state.prefs
   const running = isRunning(run)
-  const now = useNow(running, active ? 100 : 1000)
+  const [showPrefs, setShowPrefs] = useState(false)
+  // Without tenths a few ticks a second still turn the seconds over on time.
+  const now = useNow(running, active ? (tenths ? 100 : 250) : 1000)
   const time = elapsed(run, now)
   const splits = laps.map((at, index) => at - (index > 0 ? laps[index - 1] : 0))
   // With three laps or more, the fastest and the slowest are marked.
@@ -222,9 +230,9 @@ function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
     .reverse()
   return (
     <section className="timer-page" data-kind="stopwatch">
-      <Ring fraction={(time % 60_000) / 60_000}>
+      <Ring fraction={ringFraction(time, ringMinutes)}>
         <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
-          {formatClock(time, { tenths: true })}
+          {stopwatchClock(time, tenths)}
         </div>
         {laps.length > 0 && <div className="timer-under">{t('timer.lapCount', { count: String(laps.length) })}</div>}
       </Ring>
@@ -252,14 +260,129 @@ function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
               data-mark={!row.current && row.split === fastest ? 'fastest' : !row.current && row.split === slowest ? 'slowest' : undefined}
             >
               <span className="timer-lap-name">{t('timer.lapName', { count: String(row.index + 1) })}</span>
-              <span className="timer-lap-split">{formatClock(row.split, { tenths: true })}</span>
-              <span className="timer-lap-total">{formatClock(row.at, { tenths: true })}</span>
+              <span className="timer-lap-split">{stopwatchClock(row.split, tenths)}</span>
+              <span className="timer-lap-total">{stopwatchClock(row.at, tenths)}</span>
             </li>
           ))}
         </ol>
       )}
+      <div className="timer-prefs-card" data-open={showPrefs || undefined}>
+        <button type="button" className="timer-prefs-toggle" aria-expanded={showPrefs} onClick={() => setShowPrefs(!showPrefs)}>
+          <span>{t('timer.stopwatchPrefs')}</span>
+          <span className="timer-prefs-summary">
+            {showPrefs ? '' : [t('timer.ringSummary', { length: describeDuration(ringMinutes * 60_000, t) }), ...(tenths ? [t('timer.tenthsShort')] : [])].join(' · ')}
+          </span>
+        </button>
+        {showPrefs && <StopwatchPrefsForm ringMinutes={ringMinutes} tenths={tenths} />}
+      </div>
       <p className="timer-hint">{t('timer.keysHint')}</p>
     </section>
+  )
+}
+
+/** How fast the stopwatch's ring goes round, and whether its clock shows tenths. */
+function StopwatchPrefsForm({ ringMinutes, tenths }: { ringMinutes: number; tenths: boolean }) {
+  const custom = !RING_PRESETS.includes(ringMinutes)
+  const [typing, setTyping] = useState(false)
+  const set = (minutes: number): void => timerAct({ type: 'prefs', prefs: { ringMinutes: minutes } })
+  return (
+    <div className="timer-prefs">
+      <div className="timer-pref timer-pref-block" data-pref="ringMinutes">
+        <span className="timer-pref-label">{t('timer.ringLength')}</span>
+        <div className="timer-presets timer-ring-presets" role="group" aria-label={t('timer.ringLength')}>
+          {RING_PRESETS.map((minutes) => (
+            <button
+              key={minutes}
+              type="button"
+              className="timer-preset"
+              aria-pressed={!typing && ringMinutes === minutes}
+              onClick={() => {
+                setTyping(false)
+                set(minutes)
+              }}
+            >
+              {minutes >= 60 && minutes % 60 === 0 ? t('timer.hoursShort', { count: String(minutes / 60) }) : t('timer.minutesShort', { count: String(minutes) })}
+            </button>
+          ))}
+          <button type="button" className="timer-preset timer-preset-custom" aria-pressed={typing || custom} onClick={() => setTyping(true)}>
+            {custom && !typing ? describeDuration(ringMinutes * 60_000, t) : t('timer.ringCustom')}
+          </button>
+        </div>
+        {typing && <RingField minutes={ringMinutes} onDone={() => setTyping(false)} />}
+      </div>
+      <label className="timer-pref timer-switch-row">
+        <span className="timer-pref-label">{t('timer.showTenths')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="timer-switch"
+          checked={tenths}
+          onChange={(event) => timerAct({ type: 'prefs', prefs: { tenths: event.target.checked } })}
+        />
+      </label>
+    </div>
+  )
+}
+
+/** A field for a time of one turn of the ring that is not one of the presets: Return or leaving it sets it, Escape does not. */
+function RingField({ minutes, onDone }: { minutes: number; onDone(): void }) {
+  const [text, setText] = useState(() => (RING_PRESETS.includes(minutes) ? '' : formatDuration(minutes * 60_000)))
+  const [invalid, setInvalid] = useState(false)
+  const finished = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
+  /** Sets the time typed and closes the field; stays open, marked, if it is not a time. Nothing typed closes it as it was. */
+  const apply = (): void => {
+    if (text.trim() !== '') {
+      const next = parseRingMinutes(text)
+      if (next === null) {
+        setInvalid(true)
+        return
+      }
+      timerAct({ type: 'prefs', prefs: { ringMinutes: next } })
+    }
+    finished.current = true
+    onDone()
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        className="timer-ring-field"
+        value={text}
+        placeholder={t('timer.ringPlaceholder')}
+        spellCheck={false}
+        aria-label={t('timer.ringCustomLabel')}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => {
+          setText(event.target.value)
+          setInvalid(false)
+        }}
+        onBlur={() => {
+          if (finished.current) return
+          // Left with something that is not a time, it closes as it was.
+          if (text.trim() === '' || parseRingMinutes(text) !== null) apply()
+          else {
+            finished.current = true
+            onDone()
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            apply()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            finished.current = true
+            onDone()
+          }
+        }}
+      />
+      {invalid && <div className="timer-ring-error" role="alert">{t('timer.ringInvalid')}</div>}
+    </>
   )
 }
 

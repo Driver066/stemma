@@ -12,10 +12,13 @@ import {
   nextDeadline,
   normalizeTimerState,
   parseDuration,
+  parseRingMinutes,
   pomodoroLeft,
+  ringFraction,
   sessionsToday,
   settle,
-  stepValue
+  stepValue,
+  stopwatchClock
 } from '../../src/shared/timer'
 import type { TimerAction, TimerState } from '../../src/shared/timer'
 import { createTranslator } from '../../src/shared/i18n'
@@ -202,7 +205,7 @@ describe('reading what is kept and sent', () => {
     expect(state.countdown.duration).toBe(24 * 60 * M)
     expect(state.countdown.endedAt).toBeNull()
     expect(state.pomodoro).toMatchObject({ phase: 'focus', round: 2, today: { day: '2026-12-13', sessions: 3, minutes: 75 } })
-    expect(state.prefs).toMatchObject({ focusMinutes: 50, sound: false, notify: true })
+    expect(state.prefs).toMatchObject({ focusMinutes: 50, sound: false, notify: true, ringMinutes: 60, tenths: true })
   })
 
   it('refuses actions it does not know', () => {
@@ -265,5 +268,40 @@ describe('the steppers of the pomodoro lengths', () => {
     expect(stepValue(1, 1, 5, 1, 180)).toBe(5)
     expect(stepValue(180, 1, 5, 1, 180)).toBe(180)
     expect(stepValue(4, 1, 1, 1, 12)).toBe(5)
+  })
+})
+
+describe('the stopwatch ring and clock', () => {
+  it('goes round once an hour unless set otherwise', () => {
+    const prefs = defaultTimerState().prefs
+    expect(prefs.ringMinutes).toBe(60)
+    expect(ringFraction(15 * M, prefs.ringMinutes)).toBeCloseTo(0.25)
+    expect(ringFraction(75 * M, 60)).toBeCloseTo(0.25)
+    expect(ringFraction(30 * S, 1)).toBeCloseTo(0.5)
+    expect(ringFraction(90 * M, 120)).toBeCloseTo(0.75)
+  })
+
+  it('reads a custom time for one turn in whole minutes', () => {
+    expect(parseRingMinutes('45')).toBe(45)
+    expect(parseRingMinutes('1h 30m')).toBe(90)
+    expect(parseRingMinutes('1小时20分')).toBe(80)
+    expect(parseRingMinutes('2 h')).toBe(120)
+    expect(parseRingMinutes('20s')).toBe(1)
+    expect(parseRingMinutes('soon')).toBeNull()
+    expect(parseRingMinutes('25h')).toBeNull()
+  })
+
+  it('keeps the time for one turn in range, and tenths a yes or no', () => {
+    const state = applyTimerAction(defaultTimerState(), { type: 'prefs', prefs: { ringMinutes: 0, tenths: 'no' as unknown as boolean } }, 0)
+    expect(state.prefs).toMatchObject({ ringMinutes: 1, tenths: true })
+    const off = applyTimerAction(state, { type: 'prefs', prefs: { ringMinutes: 99_999, tenths: false } }, 0)
+    expect(off.prefs).toMatchObject({ ringMinutes: 24 * 60, tenths: false })
+  })
+
+  it('shows the seconds rounded down, with tenths or not', () => {
+    expect(stopwatchClock(63_780, true)).toBe('1:03.7')
+    expect(stopwatchClock(63_780, false)).toBe('1:03')
+    expect(stopwatchClock(300, false)).toBe('0:00')
+    expect(stopwatchClock(3_600_000 + 5_000, false)).toBe('1:00:05')
   })
 })
