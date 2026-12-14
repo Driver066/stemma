@@ -84,6 +84,9 @@ function mark(): void {
   // How wide the tabs above the editor are.
   const tabWidth = getSettings().tabWidth
   if (root.tabWidth !== tabWidth) root.tabWidth = tabWidth
+  // Whether brackets in math take the colors of their levels (styles.css).
+  const rainbow = String(getSettings().rainbowBrackets)
+  if (root.rainbowBrackets !== rainbow) root.rainbowBrackets = rainbow
 }
 
 // The colors of the color theme, and those chosen in the settings over it.

@@ -49,3 +49,9 @@ Display math in a list: a block indented under an item's text belongs to that it
 - The next item
 
 A formula with a mistake (a missing brace), to see how errors show: $\frac{1}{2$
+
+Rainbow brackets: move the cursor into the formula below; each level of brackets has its own color. Put the cursor next to a bracket to see which one it pairs with.
+
+$$
+f(x) = \frac{1}{1 + e^{-\left(\frac{x - \mu}{\sigma}\right)^{2}}}, \qquad x \in [0, 1), \qquad \left\langle \psi \middle| \hat{H} \middle| \psi \right\rangle
+$$

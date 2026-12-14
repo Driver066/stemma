@@ -5,7 +5,7 @@ import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
-import { mathHighlight } from './mathHighlight'
+import { mathBracketMatching, mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
 import { mathPreview } from './mathPreview'
@@ -313,7 +313,14 @@ export function markdownTheme(mode: EditingMode): Extension {
         obsidianMarkup({ hideMarks: false, colored: true })
       ]
     case 'source':
-      return [sourceTheme, baseTheme, wikiLinks({ hideMarks: false, images: false }), obsidianMarkup({ hideMarks: false, colored: false })]
+      return [
+        sourceTheme,
+        baseTheme,
+        // No colors, but the bracket at the cursor in math is still shown with its partner.
+        mathBracketMatching,
+        wikiLinks({ hideMarks: false, images: false }),
+        obsidianMarkup({ hideMarks: false, colored: false })
+      ]
   }
 }
 

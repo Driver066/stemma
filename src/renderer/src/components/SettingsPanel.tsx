@@ -738,7 +738,8 @@ const MATH_AIDS = [
   'autoEnlargeBrackets',
   'tabout',
   'matrixShortcuts',
-  'removeSnippetWhitespace'
+  'removeSnippetWhitespace',
+  'rainbowBrackets'
 ] as const satisfies readonly (keyof Settings)[]
 
 function MathSettings() {

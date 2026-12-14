@@ -79,6 +79,11 @@ export interface RevealTarget {
    * `line` and `column`, by editors that have it.
    */
   place?: EditorPlace
+  /**
+   * Leaves the keyboard where it is, for a look at the place while
+   * something else is typed, as the command palette's `:` does.
+   */
+  keepFocus?: boolean
 }
 
 /** Where an editor of text was: see `OpenDocument.place`. */
@@ -87,6 +92,9 @@ export interface EditorPlace {
   head: number
   /** The start of the line at the top of the editor. */
   top: number
+  /** Every selection, when there are several cursors, and which is the main one; `anchor` and `head` are the main one's. */
+  ranges?: { anchor: number; head: number }[]
+  main?: number
 }
 
 /** What the tab and the status bar show about a document. */

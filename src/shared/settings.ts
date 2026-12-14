@@ -245,6 +245,8 @@ export interface Settings {
   matrixShortcuts: boolean
   /** Whether a snippet in math inside a line leaves out the space at the end of its text. */
   removeSnippetWhitespace: boolean
+  /** Whether the brackets in math take a color for each level they are nested at. */
+  rainbowBrackets: boolean
   /**
    * The Python that runs Python code: a command such as `python3`, or a
    * full path. Empty finds `python3` or `python` by itself.
@@ -363,6 +365,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabout: true,
   matrixShortcuts: true,
   removeSnippetWhitespace: true,
+  rainbowBrackets: true,
   pythonPath: '',
   pythonFormatter: 'auto',
   formatOnSave: false,
@@ -492,6 +495,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     tabout: flag(input.tabout, base.tabout),
     matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
+    rainbowBrackets: flag(input.rainbowBrackets, base.rainbowBrackets),
     pythonPath: text(input.pythonPath, base.pythonPath),
     pythonFormatter: oneOf(PYTHON_FORMATTERS, input.pythonFormatter, base.pythonFormatter),
     formatOnSave: flag(input.formatOnSave, base.formatOnSave),

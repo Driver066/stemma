@@ -24,6 +24,12 @@ $(x + 1)^2 - (x - 1)^2$
 > [!exercise] The menu of the file's language %%did command-palette%% %%opened cmd_demo.py%%
 > Open [[cmd_demo.py]], then the command palette, and type `python`: the commands of the Python menu (Run File, the interpreter, documentation…) are found too.
 
+> [!exercise] Find notes by a tag %%event palette:tag%%
+> Open the command palette and type `#phys`. Return lists where `#physics/waves` is used; Return again goes there.
+
+> [!exercise] Go to a line %%event palette:line%%
+> Open [[Command palette practice]], then the command palette, and type `:9`. Return: the cursor goes to line 9.
+
 ## Customizing the format bar
 
 > [!exercise] α on the format bar %%setting-has formatBarLayout alpha%%

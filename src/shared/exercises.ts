@@ -77,6 +77,9 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A page of the settings, or a section of the manual, opened from the command palette. */
   'palette:setting',
   'palette:manual',
+  /** A tag's place, or a line of the file in front, gone to from the command palette. */
+  'palette:tag',
+  'palette:line',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
   ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer'].map((panel) => `panel:${panel}`),
   /** A timer started, by its kind; a lap taken on the stopwatch; a countdown run out. */
