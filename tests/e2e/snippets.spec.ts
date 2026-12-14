@@ -242,6 +242,38 @@ test('keeps snippets that are not saved yet while another settings page is shown
   await expect(page.locator('.snippet-status')).toHaveText('Snippets in use: 1.')
 })
 
+test('finds and replaces in the snippet editor', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Math', exact: true }).click()
+  const code = page.getByRole('textbox', { name: 'Your snippets' })
+  await code.click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText(
+    '[\n  {trigger: "aa", replacement: "\\\\alpha", options: "mA"},\n  {trigger: "bb", replacement: "\\\\beta", options: "mA"},\n]'
+  )
+  const editorBox = page.locator('.snippet-editor .snippet-code').first()
+
+  // Cmd/Ctrl+F in the box opens the same find bar as in notes.
+  await page.keyboard.press(`${modifier}+f`)
+  const bar = editorBox.locator('.find-bar')
+  await expect(bar).toBeVisible()
+  await page.keyboard.insertText('mA')
+  await expect(bar.locator('.find-count')).toHaveText('1/2')
+  await page.keyboard.press('Escape')
+  await expect(bar).toHaveCount(0)
+
+  // The toolbar button opens it with the replace row showing.
+  await page.getByRole('button', { name: 'Find and Replace' }).click()
+  await expect(bar).toBeVisible()
+  await expect(bar.getByRole('textbox', { name: 'Replace' })).toBeFocused()
+  await page.keyboard.insertText('mAw')
+  await bar.getByRole('button', { name: 'Replace All' }).click()
+  await expect(code).toContainText('options: "mAw"},')
+  await expect(code).not.toContainText('"mA"')
+  await expect(page.locator('.snippet-status')).toHaveText('Snippets ready to save: 2.')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+})
+
 test('leaves the two cursors of an environment name with Enter or an arrow', async () => {
   await openNote()
 

@@ -52,6 +52,8 @@ Under Settings > Math you can:
 - turn off Use the snippets that come with Stemma, to use only your own;
 - turn off Use math snippets, to expand none.
 
+While editing your snippets, click Find and Replace above the box (or press Cmd/Ctrl+F inside it) for the same find bar as in notes: match case, whole word, regular expressions, replace one at a time or all at once. Replacements apply once you save. Drag the box's bottom-right corner to make it taller.
+
 ## Numbered equations and references
 
 Display math is numbered as LaTeX numbers it, with the number at the right of the formula:
