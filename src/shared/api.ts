@@ -333,6 +333,18 @@ export interface StemmaApi {
    * folder's files carry it, as the windows show different folders.
    */
   pageId: number
+  /** The window around the page, for the title bar to leave room for the window's own controls. */
+  frame: {
+    isFullScreen(): boolean
+    onFullScreenChange(listener: (fullScreen: boolean) => void): () => void
+    /** How far the page is zoomed with View > Zoom In and Zoom Out: 1 at actual size. */
+    zoomFactor(): number
+    /**
+     * How tall the title bar is in screen points, so that the window's controls
+     * line up with it: the traffic lights on macOS, the overlaid buttons elsewhere.
+     */
+    setTitleBarHeight(height: number): void
+  }
   fs: {
     list(dir: string): Promise<DirEntry[]>
     read(path: string): Promise<FileContent>
@@ -673,6 +685,9 @@ export const IPC = {
   workspaceRecentChanged: 'workspace:recent-changed',
   workspaceOpenRequest: 'workspace:open-request',
   pageId: 'app:page-id',
+  frameFullScreen: 'frame:full-screen',
+  frameFullScreenChanged: 'frame:full-screen-changed',
+  frameTitleBarHeight: 'frame:title-bar-height',
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',

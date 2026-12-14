@@ -1,4 +1,6 @@
 import { PanelLeft, PanelRight, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
 
@@ -34,9 +36,15 @@ export function TitleBar({
   onLeaveSandbox
 }: TitleBarProps) {
   useLocale()
+  const { fullScreen, zoom } = useWindowFrame()
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   return (
-    <header className="title-bar" data-platform={window.stemma.platform}>
+    <header
+      className="title-bar"
+      data-platform={window.stemma.platform}
+      data-full-screen={fullScreen || undefined}
+      style={{ '--frame-zoom': zoom } as CSSProperties}
+    >
       <button
         type="button"
         className="icon-button"
@@ -99,4 +107,29 @@ export function TitleBar({
       </div>
     </header>
   )
+}
+
+/** The title bar's height at actual size, as styles.css has it. */
+const TITLE_BAR_HEIGHT = 38
+
+/**
+ * Whether the window fills the screen, and how far the page is zoomed. The
+ * window's own controls keep their size in screen points whatever the zoom,
+ * so the title bar sizes the room it leaves them by it; in full screen the
+ * traffic lights are gone and its first button takes their place.
+ */
+function useWindowFrame(): { fullScreen: boolean; zoom: number } {
+  const [fullScreen, setFullScreen] = useState(() => window.stemma.frame.isFullScreen())
+  const [zoom, setZoom] = useState(() => window.stemma.frame.zoomFactor())
+  useEffect(() => window.stemma.frame.onFullScreenChange(setFullScreen), [])
+  useEffect(() => {
+    // Zooming changes the page's width in CSS pixels, so the page is resized.
+    const update = (): void => setZoom(window.stemma.frame.zoomFactor())
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  useEffect(() => {
+    window.stemma.frame.setTitleBarHeight(TITLE_BAR_HEIGHT * Math.max(1, zoom))
+  }, [zoom])
+  return { fullScreen, zoom }
 }
