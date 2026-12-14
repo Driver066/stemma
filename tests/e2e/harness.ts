@@ -17,7 +17,12 @@ export let page: Page
 
 export const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
 
-export async function launch(locale = 'en'): Promise<void> {
+/**
+ * Starts the app on the test's folder. `beforeWindow` runs in the test once
+ * the app has started and before its window is waited for, such as to answer
+ * a question that the window asks as it opens.
+ */
+export async function launch(locale = 'en', beforeWindow?: () => Promise<void>): Promise<void> {
   // STEMMA_APP names a packaged app to test instead of the sources.
   const packaged = process.env.STEMMA_APP
   app = await electron.launch({
@@ -34,6 +39,7 @@ export async function launch(locale = 'en'): Promise<void> {
       STEMMA_LOCALE: locale
     }
   })
+  await beforeWindow?.()
   page = await app.firstWindow()
   await page.waitForSelector('.file-tree')
 }
