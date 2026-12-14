@@ -154,6 +154,13 @@ describe('the scene in three dimensions', () => {
     }
   })
 
+  it('fits a cylindrical graph out to the radius written, past the usual square', () => {
+    const scene = buildSolidScene(readPlot('z = r^2, 0 \\le r \\le 10'))
+    expect(scene.box.x1).toBeGreaterThanOrEqual(10)
+    expect(scene.box.y0).toBeLessThanOrEqual(-10)
+    expect(scene.box.z1).toBeGreaterThanOrEqual(100)
+  })
+
   it('does not join a graph across a pole between points of the grid', () => {
     const scene = buildSolidScene(readPlot('z = \\frac{1}{x - 0.03}'))
     for (let i = 0; i < scene.triangles.length; i += 9) {

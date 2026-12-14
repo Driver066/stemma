@@ -254,8 +254,10 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
     }
     for (const axis of [0, 1] as const) {
       if (given[axis] || !reach.has(axis)) continue
-      const whole = reach.min[axis] <= DEFAULT_SPAN[0] && reach.max[axis] >= DEFAULT_SPAN[1]
-      graphReach[axis] = whole ? DEFAULT_SPAN : padded([reach.min[axis], reach.max[axis]], 0.04)
+      // The usual square where the graphs fill it; else as far as they go, less (a disc) or more (r up to 10).
+      const [low, high] = [reach.min[axis], reach.max[axis]]
+      const whole = low === DEFAULT_SPAN[0] && high === DEFAULT_SPAN[1]
+      graphReach[axis] = whole ? DEFAULT_SPAN : padded([low, high], 0.04)
     }
   }
   const span = (axis: 0 | 1): [number, number] => {
