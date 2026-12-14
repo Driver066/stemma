@@ -53,6 +53,11 @@ When you cannot remember which menu has a command or what its keys are, press Cm
 - Each row shows the menus it is under and, if it has some, its keys, so you pick them up as you go.
 - Arrow keys choose, Return runs, Esc closes. With nothing typed, the commands you used last come first.
 - Among equally good matches, commands come before settings pages, and those before manual sections.
+- A character typed first makes it find something else:
+  - `>` or nothing: commands.
+  - `#`: the tags of all the notes in the folder (`#tag` in the text and `tags` in the properties), each with how often it is used. Return lists where a tag is used (tags under it, as `#tag/sub`, included), and Return again goes there; after the tag, a space and some text narrow the list by file. Folders left out of search under Settings > General are left out here too.
+  - `:`: a line of the file in front, `:42` for line 42 and `:42:5` for its fifth column. The editor scrolls there and selects the line as you type; Return stays, Esc goes back to where you were.
+- In Cmd/Ctrl+P, which finds files, `name:line` (as `notes:42`) opens the file at that line, and `>`, `#` or `:` typed first switch to the command palette.
 
 ## Arranging the sidebar tabs
 

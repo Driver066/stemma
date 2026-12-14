@@ -49,6 +49,7 @@ import type { DocsHost } from './docs'
 import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
 import { listFiles, listFolders, searchText } from './search'
+import { listTags } from './tags'
 import { bounded, RegexTooSlow } from './boundedRegex'
 import { findInText, MAX_REPLACEMENTS_PER_FILE, searchPattern } from '../shared/textSearch'
 import { applyChange, createSettingsWriter, loadSettings } from './settings'
@@ -915,6 +916,16 @@ function registerIpc(): void {
         ...(typeof raw.replace === 'string' ? { replace: raw.replace } : {})
       }
       return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind, options })
+    })
+  )
+
+  // A new listing of tags replaces one still being read.
+  const tagRun = supersede()
+  ipcMain.handle(IPC.fsTags, (event, exclude: unknown) =>
+    localized(() => {
+      const outdated = tagRun(event.sender)
+      const left = Array.isArray(exclude) ? exclude.filter((item): item is string => typeof item === 'string') : []
+      return listTags(requireWorkspace(event.sender), outdated, left)
     })
   )
 

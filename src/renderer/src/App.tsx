@@ -278,8 +278,10 @@ export function App() {
   const [templating, setTemplating] = useState<string | null>(null)
   /** File History, open on the file in front (or none): undefined while closed. */
   const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
-  /** Whether the command palette is open. */
-  const [palette, setPalette] = useState(false)
+  /** The command palette, if it is open: what it started with. */
+  const [palette, setPalette] = useState<string | null>(null)
+  /** Where the keyboard goes back to from a palette opened by a prefix in the search box. */
+  const paletteReturn = useRef<Element | null>(null)
   const closeExport = useCallback(() => setExporting(null), [])
   /** Whether the manual shows in place of the welcome page, while no folder is open. */
   const [manualAlone, setManualAlone] = useState(false)
@@ -613,11 +615,13 @@ export function App() {
           toasts.publish(t('exercise.resetDone'))
           break
         case 'quick-open':
+          setPalette(null)
           setSearching('all')
           break
         case 'command-palette':
           setSearching(null)
-          setPalette(true)
+          paletteReturn.current = null
+          setPalette('')
           break
         case 'search-contents':
           setSearching('contents')
@@ -918,13 +922,20 @@ export function App() {
             : undefined
         }
       />
-      {palette && (
+      {palette !== null && (
         <CommandPalette
           // The menus of another folder are another list.
           key={workspace?.root ?? ''}
           hasFolder={!!workspace}
-          onClose={() => setPalette(false)}
+          activePath={workspace ? activePath : null}
+          initialQuery={palette}
+          returnFocus={paletteReturn.current}
+          onClose={() => {
+            paletteReturn.current = null
+            setPalette(null)
+          }}
           onOpenManual={(request) => openManual(request)}
+          onOpenFile={jumpTo}
         />
       )}
       {workspace && searching && (
@@ -936,6 +947,11 @@ export function App() {
           onClose={() => setSearching(null)}
           onOpenFile={jumpTo}
           onOpenSettings={() => workspaceRef.current?.openSettings()}
+          onSwitchToPalette={(query, returnFocus) => {
+            paletteReturn.current = returnFocus
+            setSearching(null)
+            setPalette(query)
+          }}
         />
       )}
       {workspace && templating && (

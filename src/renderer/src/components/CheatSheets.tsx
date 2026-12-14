@@ -13,8 +13,8 @@ const platform = window.stemma.platform
 
 /** A key combination as the platform writes it: ⇧⌘↩ on a Mac, Ctrl+Shift+Enter elsewhere. */
 export function formatKeys(keys: readonly Key[]): string {
-  // A click is named in the interface language.
-  return showKeys(keys, platform, t('tex.click'))
+  // A click and a drag are named in the interface language.
+  return showKeys(keys, platform, t('tex.click'), t('shortcuts.drag'))
 }
 
 export function ShortcutList() {

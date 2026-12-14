@@ -132,6 +132,15 @@ export interface TextSearchResult {
   tooSlow?: boolean
 }
 
+/** A tag of the notes in the workspace, with how often it is used and where. */
+export interface TagSummary {
+  /** Without its `#`, as first met. */
+  tag: string
+  count: number
+  /** Where it is used, the first of them when there are many. */
+  places: TextMatch[]
+}
+
 /** An item of the menu bar, as the command palette lists it. */
 export interface MenuEntry {
   /** Valid until the entries are asked for again. */
@@ -361,6 +370,8 @@ export interface StemmaApi {
      * search cancels one that is still running, which then resolves empty.
      */
     search(query: string, scope?: { exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
+    /** The tags of the notes in the workspace, most used first, leaving out the files `exclude` names. */
+    tags(exclude?: string[]): Promise<TagSummary[]>
     /**
      * Every match of `query` in `text`, each with what `replacement` turns it
      * into: found here, where a regular expression that takes too long can be
@@ -675,6 +686,7 @@ export const IPC = {
   fsFiles: 'fs:files',
   fsFolders: 'fs:folders',
   fsSearch: 'fs:search',
+  fsTags: 'fs:tags',
   fsFindText: 'fs:find-text',
   fsChanged: 'fs:changed',
   contextMenu: 'ui:context-menu',

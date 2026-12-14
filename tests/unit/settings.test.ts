@@ -60,6 +60,7 @@ describe('normalizeSettings', () => {
       tabout: false,
       matrixShortcuts: false,
       removeSnippetWhitespace: false,
+      rainbowBrackets: false,
       pythonPath: '/opt/miniconda3/bin/python',
       pythonFormatter: 'black',
       formatOnSave: true,

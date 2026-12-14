@@ -101,7 +101,7 @@ export async function listFolders(
 }
 
 /** The part of a line shown in the results, with the match inside it. */
-function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'previewStart'> {
+export function preview(line: string, column: number): Pick<TextMatch, 'preview' | 'previewStart'> {
   const indent = line.length - line.trimStart().length
   // Start at the text, or a little before the match when it is far into the line.
   let start = Math.min(indent, column)

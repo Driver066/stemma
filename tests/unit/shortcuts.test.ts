@@ -63,9 +63,9 @@ describe('the table of shortcuts', () => {
 })
 
 describe('the manual', () => {
-  for (const [locale, click] of [
-    ['en', 'click'],
-    ['zh-CN', '点击']
+  for (const [locale, click, drag] of [
+    ['en', 'click', 'drag'],
+    ['zh-CN', '点击', '拖动']
   ]) {
     it(`names every shortcut in ${locale}`, () => {
       const chapter = readFileSync(join(__dirname, '../../manual', locale, '20-shortcuts.md'), 'utf8')
@@ -79,7 +79,7 @@ describe('the manual', () => {
           ...elsewhere.filter((keys) => !mac.some((other) => other.join() === keys.join())).map((keys) => manualKeys(keys, false))
         ]
         for (const keys of written) {
-          if (!chapter.includes(keys.replace('click', click))) missing.push(`${shortcut.id}: ${keys}`)
+          if (!chapter.includes(keys.replace('click', click).replace('drag', drag))) missing.push(`${shortcut.id}: ${keys}`)
         }
       }
       expect(missing).toEqual([])

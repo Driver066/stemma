@@ -3,7 +3,7 @@ import { ChevronRight, Replace, ReplaceAll, X } from 'lucide-react'
 import type { SearchMatchOptions, TextMatch } from '../../../shared/api'
 import { patternProblem } from '../../../shared/textSearch'
 import type { TextSearchOptions } from '../../../shared/textSearch'
-import { SEARCH_KINDS, isExcluded, isOfKind, rankFiles } from '../../../shared/fileSearch'
+import { SEARCH_KINDS, fileAtLine, isExcluded, isOfKind, rankFiles } from '../../../shared/fileSearch'
 import type { SearchKind } from '../../../shared/fileSearch'
 import { baseName, parentDir } from '../../../shared/paths'
 import type { RevealTarget } from '../editor/registry'
@@ -16,6 +16,7 @@ import { matchKey, moveKeys, replaceInFiles, undoReplace } from '../search/repla
 import type { ReplacedFile, ReplaceTarget } from '../search/replaceInFiles'
 import { FileIcon, FolderIcon } from './FileIcon'
 import { showKeys } from '../../../shared/shortcuts'
+import { paletteMode } from '../../../shared/commandSearch'
 
 interface QuickOpenProps {
   onClose(): void
@@ -26,6 +27,12 @@ interface QuickOpenProps {
   contents?: boolean
   /** Searches the text of the files and offers to replace what it finds; implies `contents`. */
   replace?: boolean
+  /**
+   * Hands what is typed to the command palette, when it starts with one of
+   * the palette's prefixes: `>` for commands, `#` for tags, `:` for a line.
+   * `returnFocus` is where the keyboard was before this box opened.
+   */
+  onSwitchToPalette?(query: string, returnFocus: Element | null): void
 }
 
 /**
@@ -74,7 +81,7 @@ const FILE_LIMIT = 12
  * The search box that drops down from the title bar. It finds files by
  * name or path and lines of text inside files, and opens what is chosen.
  */
-export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: contentsOnly = false, replace = false }: QuickOpenProps) {
+export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalette, contents: contentsOnly = false, replace = false }: QuickOpenProps) {
   useLocale()
   const contents = contentsOnly || replace
   const [replacing, setReplacing] = useState(replace)
@@ -93,6 +100,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
   // Counts up to search again after files changed by replacing.
   const [round, setRound] = useState(0)
   const queryRef = useRef<HTMLInputElement>(null)
+  // Where the keyboard was when the box opened, for the command palette to give it back to.
+  const opener = useRef<Element | null>(document.activeElement)
   const replaceRef = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState<Filter>(lastKind)
   const setKind = (next: Filter): void => {
@@ -169,9 +178,12 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
     }
   }, [folderMode])
 
+  // A file name with a line, as `notes.md:42` or `notes.md:42:5`: the file is opened at that line.
+  const at = contents || folderMode ? null : fileAtLine(query)
+  const nameQuery = at ? at.name : query
   // Lines of text that contain the query. Spaces count when replacing or matching a pattern.
   const exact = replacing || options.regex === true
-  const needle = exact ? query : query.trim()
+  const needle = at ? '' : exact ? query : query.trim()
   const minimum = exact ? 1 : MIN_TEXT_QUERY
   const problem = contents ? patternProblem(needle, options) : null
   const searchOptions: SearchMatchOptions = useMemo(
@@ -208,7 +220,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
       const found = needle === '' ? startingFolders(folders) : rankFiles(folders, query, FILE_LIMIT)
       return found.map((path): Result => ({ kind: 'folder', path }))
     }
-    const named = contents ? [] : needle === '' ? startingFiles(files, kind) : rankFiles(files, query, FILE_LIMIT)
+    const named = contents ? [] : nameQuery.trim() === '' ? startingFiles(files, kind) : rankFiles(files, nameQuery, FILE_LIMIT)
     const matched = named.map((path): Result => ({ kind: 'file', path }))
     // Lines found for an earlier query are not shown under a different one.
     const lines =
@@ -218,7 +230,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
             .map((match): Result => ({ kind: 'text', match }))
         : []
     return [...matched, ...lines]
-  }, [files, folders, folderMode, kind, query, needle, minimum, problem, text, textKey, contents, replacing, skipped, skippedFiles])
+  }, [files, folders, folderMode, kind, query, nameQuery, needle, minimum, problem, text, textKey, contents, replacing, skipped, skippedFiles])
   const searching = !folderMode && needle.length >= minimum && problem === null && text.query !== textKey
   const shownMatches = results.flatMap((result) => (result.kind === 'text' ? [result.match] : []))
   const shownFiles = [...new Set(shownMatches.map((match) => match.path))]
@@ -262,7 +274,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
 
   const choose = (result: Result | undefined): void => {
     if (!result) return
-    if (result.kind === 'file') onOpenFile(result.path)
+    if (result.kind === 'file') onOpenFile(result.path, at ? { line: at.line, column: (at.column ?? 1) - 1 } : undefined)
     else if (result.kind === 'folder') revealInTree(result.path, 'dir')
     else {
       const { path, line, column, length } = result.match
@@ -356,7 +368,15 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
             spellCheck={false}
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              const typed = event.target.value
+              // The palette's prefixes, typed first in the box that finds files, as in VS Code.
+              if (onSwitchToPalette && !contents && !folderMode && query === '' && paletteMode(typed).rest !== typed) {
+                onSwitchToPalette(typed, opener.current)
+                return
+              }
+              setQuery(typed)
+            }}
             onKeyDown={onKeyDown}
           />
           {contents &&
@@ -523,7 +543,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, contents: conte
                   onMouseMove={() => setActive(index)}
                 >
                   {result.kind === 'file' ? (
-                    <FileResult path={result.path} />
+                    <FileResult path={result.path} line={at?.line} />
                   ) : result.kind === 'folder' ? (
                     <FolderResult path={result.path} />
                   ) : replacing ? (
@@ -600,13 +620,14 @@ function IconButton({
   )
 }
 
-function FileResult({ path }: { path: string }) {
+function FileResult({ path, line }: { path: string; line?: number }) {
   const name = baseName(path)
   return (
     <>
       <FileIcon name={name} />
       <span className="quick-open-name">{name}</span>
       <span className="quick-open-detail">{parentDir(path)}</span>
+      {line !== undefined && <span className="quick-open-at-line">{t('quickOpen.atLine', { line: String(line) })}</span>}
     </>
   )
 }

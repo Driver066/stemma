@@ -165,6 +165,8 @@ const CODES: Record<string, string> = {
   Escape: 'Esc',
   ArrowLeft: 'Left',
   ArrowRight: 'Right',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
   Space: 'Space'
 }
 
@@ -277,6 +279,11 @@ export function watchExercises(): () => void {
     previousKey = name !== null && previous !== name ? { name, at: now } : null
   }
   const onClick = (event: MouseEvent): void => {
+    // Opt+drag, which selects a column, starts with a press.
+    if (event.button === 0 && event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && placeOf(event.target) === 'editor') {
+      recordKey('column-select')
+      return
+    }
     if (event.button !== 0 || !(mac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
     const place = placeOf(event.target)
     if (place === 'editor') recordKey('go-to-definition')
