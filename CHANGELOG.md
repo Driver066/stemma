@@ -2,7 +2,26 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0 and 0.11.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1 and 0.11.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.11.2: A calmer stopwatch, quotes left alone in text, and find and replace for snippets
+
+### Timer
+
+- **Ring speed:** the stopwatch's ring went round once a minute, which felt rushed. A new **Ring and clock** card on the Stopwatch page sets how long one turn takes: 1, 5, 15 or 30 minutes, 1 or 2 hours, or **Custom**, where you type a time the way you type a countdown length (`45`, `1h 30m`, `1小时30分`), from 1 minute to a day. It now goes round **once an hour** at first.
+- **Tenths of a second:** **Show tenths of a second** (on at first) shows or hides them on the clock and in the list of laps.
+- Both settings are kept with the timers, so every window uses the same ones.
+- **Fix:** the stopwatch in the status bar rounded its seconds up, like a countdown. It now rounds down, like the panel.
+
+### Quotes in text
+
+- **Typing `'` or `"` in the text of a note no longer adds the closing quote**, so apostrophes come out as they should. **Settings > Editor > Notes > Close quotes in text** turns pairing back on.
+- Math and LaTeX files never pair quotes, as in 0.11.0; code blocks and inline code still pair them as code does. Brackets are closed as before.
+
+### Snippets
+
+- **Find and replace in the snippet editor** (**Settings > Math**): Cmd/Ctrl+F or the new **Find and Replace** button opens the same find bar as in notes, with match case, whole word, regular expressions, and replace one or all. The snippet variables box has it too.
+- The snippet box can be **dragged taller** from its bottom-right corner, and **several cursors** work in it (Cmd/Ctrl+D selects the next match).
 
 ## 0.11.1: A timer, a page for each subject, and fixes
 
