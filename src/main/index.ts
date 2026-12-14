@@ -180,15 +180,14 @@ function recoveryStore(): RecoveryStore {
  * closes normally, having saved them or given them up, and starts a new
  * session for whatever it shows next.
  */
-function endRecovery(state: WindowState): void {
+function endRecovery(state: WindowState): Promise<void> {
   const { root, recoverySession } = state
-  if (root !== null && !isSandbox(root)) {
-    void recoveryStore()
-      .end(root, recoverySession)
-      .catch((error: unknown) => console.error('Could not forget the unsaved edits kept of', root, error))
-  }
   state.recoverySession = randomUUID()
   state.recoveryOffered = []
+  if (root === null || isSandbox(root)) return Promise.resolve()
+  return recoveryStore()
+    .end(root, recoverySession)
+    .catch((error: unknown) => console.error('Could not forget the unsaved edits kept of', root, error))
 }
 
 /** The sessions of the windows open now, whose edits are not left over. */
@@ -317,7 +316,7 @@ function clearWorkspace(state: WindowState): void {
   state.stopWatching?.()
   state.stopWatching = null
   stopServers(state.page)
-  endRecovery(state)
+  void endRecovery(state)
   const left = state.root
   state.root = null
   leaveSandbox(left)
@@ -329,7 +328,7 @@ function setWorkspace(state: WindowState, root: string): void {
   state.stopWatching?.()
   const changed = root !== state.root
   if (changed) stopServers(state.page)
-  if (changed) endRecovery(state)
+  if (changed) void endRecovery(state)
   const left = state.root
   state.root = root
   if (changed) leaveSandbox(left)
@@ -2147,13 +2146,13 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     }
     /** The page saved what was to be kept and gave up the rest: the edits it kept for a crash go. */
     const finishSettled = (): void => {
-      endRecovery(state)
+      // Nothing more is kept, and the window waits for what was kept to be gone, so that a quit cannot leave it behind.
       state.recoveryEnded = true
-      settle()
-      readyToClose = true
-      window.close()
-      // Holding the window open also cancelled a pending quit. Finish it now.
-      if (quitting) app.quit()
+      state.holdClose?.()
+      void endRecovery(state).then(() => {
+        if (window.isDestroyed()) return
+        finish()
+      })
     }
     const cancel = (): void => {
       settle()

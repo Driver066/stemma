@@ -72,6 +72,17 @@ export class DocumentSaver {
     return this.enqueue(false)
   }
 
+  /**
+   * Treats the file on disk as changed behind the editor's back, so that
+   * nothing saves over it until the user chooses, as after a crash whose
+   * restored edits were made to an older version of the file.
+   */
+  holdForConflict(): void {
+    clearTimeout(this.timer)
+    this.conflict = true
+    this.setState('conflict')
+  }
+
   /** Resolves a conflict by keeping the editor's version. */
   overwrite(): Promise<void> {
     return this.enqueue(true)

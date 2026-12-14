@@ -93,6 +93,27 @@ test('writes a file back, with its folder, when both were deleted after the cras
   await expect(page.locator('.app-notice')).toContainText('written again')
 })
 
+test('does not save over a file changed on disk after the crash, even saving by itself', async () => {
+  await typeInHomework('Kept edit')
+  await expect.poll(kept, { timeout: 10_000 }).toContain('Kept edit')
+
+  app.process().kill('SIGKILL')
+  await app.waitForEvent('close').catch(() => undefined)
+  await fs.writeFile(path.join(workspace, 'notes', 'hw1.md'), 'Changed elsewhere\n')
+  const settingsFile = path.join(base, 'user-data', 'settings.json')
+  const settings = JSON.parse(await fs.readFile(settingsFile, 'utf8')) as Record<string, unknown>
+  await fs.writeFile(settingsFile, JSON.stringify({ ...settings, autoSave: true }))
+  await launch('en', () => answer(0))
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Kept edit')
+  await expect(page.locator('.app-notice')).toContainText('changed on disk since then')
+  await page.waitForTimeout(2500)
+  expect(await readFile('notes/hw1.md')).toBe('Changed elsewhere\n')
+
+  // The user picks the version on disk, and the window can close without asking.
+  await editor('notes/hw1.md').getByRole('button', { name: 'Reload from disk' }).click()
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Changed elsewhere')
+})
+
 test('Later asks again next time; Discard Changes forgets the edits', async () => {
   await typeInHomework('Maybe later')
   await expect.poll(kept, { timeout: 10_000 }).toContain('Maybe later')

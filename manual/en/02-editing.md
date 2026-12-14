@@ -168,7 +168,7 @@ When a file is changed somewhere else, Stemma reads it again, and if you changed
 
 Every two seconds, Stemma keeps a copy of the changes you have not saved in its own data (your files are not touched), whether Save automatically is on or not. If Stemma crashes, is forced to quit or loses power, opening the folder again asks:
 
-- **Restore**: the files open in tabs with the changes put back, not saved yet (the tab shows a dot). Look them over, then press Cmd/Ctrl+S. If another program changed a file after the crash, it tells you that saving will replace that; if the file is gone, it is written again from the changes kept.
+- **Restore**: the files open in tabs with the changes put back, not saved yet (the tab shows a dot). Look them over, then press Cmd/Ctrl+S (with Save automatically on, they are saved as usual). If another program changed a file after the crash, its tab says This file was changed outside Stemma and nothing is saved until you choose Keep my version or Reload from disk; if the file is gone, it is written again from the changes kept.
 - **Discard Changes**: the kept changes are deleted and the files stay as they are.
 - **Later**: nothing happens now, and it asks again the next time the folder opens.
 
