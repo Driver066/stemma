@@ -36,6 +36,8 @@ describe('Work Out Result with distributions', () => {
     expect(workedOut(`${note}$P(|X - \\mu| < 15) = ‸$`)).toBe('0.6827')
     expect(workedOut(`${note}$\\operatorname{Var}(X) = ‸$`)).toBe('225')
     expect(workedOut(`${note}$E[X^2] = ‸$`)).toBe('10225')
+    expect(workedOut('$X \\sim \\operatorname{Bin}(10, 0.3)$\n\n$E[X] = ‸$')).toBe('3')
+    expect(workedOut('$X \\sim \\operatorname{Bin}(10, 0.3)$\n\n$E[X] =$，$\\operatorname{Var}(X) = ‸$')).toBe('2.1')
   })
 
   it('works out a conditional probability of one variable', () => {

@@ -753,11 +753,10 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
       let b = Number.isFinite(d.upper) ? d.upper : d.quantile(0.999)
       // A heavy tail, as Cauchy's, would make the middle a needle: the part around the middle instead.
       const [q1, median, q3] = [d.quantile(0.25), d.quantile(0.5), d.quantile(0.75)]
+      // Not past 4 interquartile ranges from the median: a normal's 99.9% stays, t(3)'s tails, which would leave the middle narrow, go.
       const spread = q3 - q1
-      if (b - a > 16 * spread) {
-        a = Math.max(a, median - 8 * spread)
-        b = Math.min(b, median + 8 * spread)
-      }
+      a = Math.max(a, median - 4 * spread)
+      b = Math.min(b, median + 4 * spread)
       const heights: number[] = []
       for (let i = 0; i <= 400; i++) {
         const y = d.density(a + ((b - a) * i) / 400)
@@ -807,6 +806,8 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
       }
       const ends = endsAt(own)
       const probability = chance(d, item.intervals, ends)
+      // Its ends are seen, as 12.7 of P(|T| > c) = 0.05 for T with one degree of freedom.
+      for (const end of ends.flat()) if (Number.isFinite(end)) points.push([end, 0])
       legend.push({ latex: item.target ? `${item.latex}${note}` : `${item.latex} \\approx ${shown(probability)}`, color, line: item.line })
       painters.push((view, px, py, width, height) => {
         const shapes: Shape[] = []

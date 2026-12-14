@@ -90,6 +90,35 @@ cases 可以分几行写，也可以套在 `\left\{ … \right.` 里。没有哪
 - 后面加 `\text{grid}`，画的是 $f$ 把直线 $\operatorname{Re} z = c$（蓝）和 $\operatorname{Im} z = c$（红）变成什么。网格取正方形 $[-1, 1]^2$，或者 x、y 写的范围，如 `x \in [-1, 1]` 和 `y \in [-\pi, \pi]`。
 - $\log$、$\arg$ 和 $z^{1/2}$ 这样的幂取主值分支，所以负实轴上的割线会显出来。
 
+## 概率分布和数据
+
+写法照概率统计课的习惯：$N(\mu, \sigma^2)$ 写方差，$\operatorname{Exp}(\lambda)$、$\operatorname{Gamma}(\alpha, \lambda)$ 写速率，$\operatorname{Geo}(p)$ 和 $\operatorname{NegBin}(k, p)$ 数到第 k 次成功为止的试验次数，$\operatorname{Hypergeometric}(N, M, n)$ 是从 N 个（其中 M 个有标记）里抽 n 个。
+
+| 这样写 | 画出来的 |
+| --- | --- |
+| `X \sim N(0, 1)` | 密度曲线，图例给出均值和方差；只写 `N(0, 1)` 也行 |
+| `X \sim \operatorname{Bin}(10, 0.3)` | 离散分布画成竖线加点 |
+| `P(-1.96 \le Z \le 1.96)` | 涂出这块面积，图例写出概率 |
+| `P(\|T\| > c) = 0.05` | 解出 c（求临界值），图例给出 c 的值 |
+| `P(X < 2 \cup X > 6)` | 几段的并 |
+| `D = \{2.1, 3.4, 3.9\}` 和 `\operatorname{hist}(D)` | 直方图 |
+| `\operatorname{box}(D)` | 箱线图 |
+| `S = \{(1, 2), (2, 2.9)\}` 和 `\operatorname{scatter}(S), \text{fit}` | 散点和最小二乘直线 |
+
+```plot
+T \sim t_{10}
+P(|T| > c) = 0.05
+```
+
+- 能认的分布：`N`、`\mathcal{N}`、`t_{5}` 或 `t(5)`、`\chi^2_{4}`、`F_{3, 10}`、`\operatorname{Bin}`、`\operatorname{Ber}`、`\operatorname{Geo}`、`\operatorname{NegBin}`、`\operatorname{Hypergeometric}`、`\operatorname{Pois}`、`\operatorname{Unif}(a, b)`、`\operatorname{Uniform}([a, b])`、`\operatorname{Uniform}(\{1, \ldots, 6\})`、`\operatorname{Exp}`、`\operatorname{Gamma}`、`\Gamma`、`\operatorname{Beta}`、`\operatorname{LogNormal}`、`\operatorname{Weibull}`、`\operatorname{Cauchy}`、`\operatorname{Laplace}`。名字可以用 `\operatorname`、`\text`、`\mathrm` 包起来，也可以直接写字母；`X \sim P(4)` 是泊松，`X \sim E(2)` 是指数。
+- 参数可以是滑块，也可以是曲线族：`X \sim N(\mu, 1), \quad \mu \in \{0, 1, 2\}`。参数不对（方差不是正数、概率不在 0 到 1 之间、次数不是整数）时用红字说明。
+- 概率行里的变量名对上前面 `\sim` 的那个分布；块里只有一个分布时也可以不对上。等号后面写概率时解出唯一没给值的字母：连续分布取离 0 最近的解，离散分布取概率最接近的整数，图例写出它真实的概率。
+- 直方图的组数默认按 Sturges 规则，后面加 `\text{bins} = 6`（或 `组数`）、`\text{width} = 0.5`（或 `组距`）自己定，加 `\text{density}`（或 `\text{密度}`）画成密度。块里有连续分布时自动用密度，方便和曲线比。图例给出 $n$、$\bar x$、$s$。
+- 箱线图的须线到 1.5 倍四分位距内最远的点，再远的点单独画；四分位数按课上的「上下两半的中位数」算。和别的图在一起时画在横轴下面，只有箱线图时一个一行。
+- 散点加 `\text{fit}`（或 `\text{回归}`）画出最小二乘直线，图例给出 $\hat y = b_0 + b_1 x$、$r$ 和 $R^2$。
+- 鼠标停在密度曲线或竖线上时显示那一点的值。导出 Mathematica 时分布用 `PDF[NormalDistribution[…]]` 这类写法画，直方图用 `Histogram`，散点用 `ListPlot`。
+- 按 Cmd/Ctrl+Shift+E 在笔记里算概率、计算器里查分布表，见[算出结果](07-formulas.md#算出结果)和[科学计算器](07-formulas.md#科学计算器)。
+
 ## 相图
 
 给出变化率的行会在相平面里画出流：`\dot x = v` 和 `\dot v = -x - \gamma v` 画在 x、v 平面上，一行 `\ddot\theta = -\frac{g}{l}\sin\theta` 画在 θ、θ̇ 平面上。淡色箭头表示流的方向。块里的每个点（比如 `A = (1, 0)`）是一条轨迹的起点：从它往前、往后各跟一段时间，并画箭头表示方向。写了 `t \in [0, 40]` 就只往前跟这段时间，适合受迫振动；变化率里有 t 的系统不画箭头。

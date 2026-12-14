@@ -42,6 +42,8 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Command palette and format bar|23 Command palette and format bar]]: find any command, settings page or manual section by name; choose and order the buttons of the format bar
 - [[Guide - Shortcuts|24 Shortcuts]]: press every shortcut once; the right keys turn the exercise green
 - [[Guide - Focus mode|25 Focus mode]]: the line, block or section you are writing stays as it is and the rest dims; typewriter scrolling keeps the line you type on in the middle
+- [[Guide - Timer|26 Timer]]: a stopwatch, a countdown and pomodoros, with the time left in the status bar
+- [[Guide - Probability and statistics|27 Probability and statistics]]: distributions, shaded probabilities and critical values, histograms, box plots and regression lines; probabilities with Cmd+Shift+E and tables in the calculator
 
 ## Shortcuts that work everywhere
 
