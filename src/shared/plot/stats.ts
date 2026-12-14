@@ -29,6 +29,8 @@ export interface EventInterval {
   fromIncluded: boolean
   to: Expr | null
   toIncluded: boolean
+  /** Empty unless this is at least 0: the c of `|X - m| = c`, whose two points are no event when c < 0. */
+  atLeastZero?: Expr
 }
 
 export type StatItem =
@@ -339,8 +341,8 @@ export function readEvent(text: string, reader: StatReader): { label: string; in
       return {
         label: variable.name,
         intervals: [
-          { from: low, fromIncluded: true, to: low, toIncluded: true },
-          { from: high, fromIncluded: true, to: high, toIncluded: true }
+          { from: low, fromIncluded: true, to: low, toIncluded: true, atLeastZero: bound },
+          { from: high, fromIncluded: true, to: high, toIncluded: true, atLeastZero: bound }
         ]
       }
     case '<':
@@ -489,7 +491,12 @@ export function mapStatItem<T extends StatItem>(item: T, at: (expr: Expr) => Exp
     case 'probability':
       return {
         ...item,
-        intervals: item.intervals.map((interval) => ({ ...interval, from: interval.from && at(interval.from), to: interval.to && at(interval.to) })),
+        intervals: item.intervals.map((interval) => ({
+          ...interval,
+          from: interval.from && at(interval.from),
+          to: interval.to && at(interval.to),
+          ...(interval.atLeastZero ? { atLeastZero: at(interval.atLeastZero) } : {})
+        })),
         ...(item.target ? { target: { ...item.target, p: at(item.target.p) } } : {})
       }
     default:
@@ -658,13 +665,20 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
   if (d.discrete) {
     let best: number | null = null
     let bestGap = Infinity
-    const span = Math.min(Math.ceil(reach), 20_000)
-    for (let u = -span; u <= span; u++) {
+    const look = (u: number): void => {
       const gap = Math.abs(probabilityAt(u) - p)
       if (gap < bestGap - 1e-12 || (Math.abs(gap - bestGap) <= 1e-12 && best !== null && Math.abs(u) < Math.abs(best))) {
         bestGap = gap
         best = u
       }
+    }
+    const span = Math.ceil(reach)
+    // Every whole number when they are few; else every step-th, then every one around the best of those.
+    const step = Math.max(1, Math.ceil((2 * span + 1) / 20_000))
+    for (let u = -span; u <= span; u += step) look(u)
+    if (step > 1 && best !== null) {
+      const around: number = best
+      for (let u = around - step; u <= around + step; u++) look(u)
     }
     return best
   }
@@ -791,13 +805,17 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
   for (const entry of entries) {
     const { item, index, color } = entry
     if (item.kind === 'probability') {
-      const d = (item.label !== null ? byLabel.get(item.label) : undefined) ?? (all.length === 1 && (item.label === null || byLabel.size <= 1) ? all[0] : undefined)
+      // The distribution the event names; or the block's only one, when that has no name, as `N(0, 1)` alone.
+      const d = (item.label !== null ? byLabel.get(item.label) : undefined) ?? (all.length === 1 && byLabel.size === 0 ? all[0] : undefined)
       if (!d) {
         if (!problems.some((found) => found.line === item.line)) problems.push({ line: item.line, problem: { kind: 'unknown', symbols: item.label ? [item.label] : [] } })
         continue
       }
       const endsAt = (own: Env): [number, number][] =>
-        item.intervals.map((interval) => [interval.from ? value(interval.from, own) : -Infinity, interval.to ? value(interval.to, own) : Infinity])
+        item.intervals.map((interval) =>
+          // An event that cannot happen, as |X| = -1: an empty piece.
+          interval.atLeastZero && value(interval.atLeastZero, own) < 0 ? [1, 0] : [interval.from ? value(interval.from, own) : -Infinity, interval.to ? value(interval.to, own) : Infinity]
+        )
       let own: Env = env
       let note = ''
       if (item.target) {
@@ -812,7 +830,7 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
         solved.set(symbol, u)
         own = { ...env, [symbol]: u }
         const name = symbol.replace(/ /g, '')
-        note = d.discrete ? `\\quad ${name} = ${shown(u)}\\ (P = ${shown(at(u))})` : `\\quad ${name} \\approx ${shown(u)}`
+        note = d.discrete ? `\\quad ${name} = ${u}\\ (P = ${shown(at(u))})` : `\\quad ${name} \\approx ${shown(u)}`
       }
       const ends = endsAt(own)
       const probability = chance(d, item.intervals, ends)

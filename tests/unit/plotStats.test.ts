@@ -64,6 +64,8 @@ describe('distributions in a plot', () => {
   it('solves for the bound that gives a probability', () => {
     expect(scene('T \\sim t_{5}\nP(|T| > c) = 0.05').legend[1]).toMatch(/c \\approx 2\.571/)
     expect(scene('Y \\sim \\chi^2_{4}\nP(Y > c) = 0.05').legend[1]).toMatch(/c \\approx 9\.488/)
+    // Far from 0, and among many whole numbers.
+    expect(scene('X \\sim \\operatorname{Bin}(100000, 0.5)\nP(X \\le c) = 0.5').legend[1]).toMatch(/c = 49999\\ /)
   })
 
   it('takes parameters from sliders and families', () => {
@@ -77,6 +79,11 @@ describe('distributions in a plot', () => {
     expect(scene('X \\sim N(0, -1)').scene.problems.map((problem) => problem.problem.kind)).toEqual(['parameters'])
     expect(scene('X \\sim N(\\mu, 1)').spec.problems.map((problem) => problem.problem.kind)).toEqual(['unknown'])
     expect(scene('P(X \\le 1)').scene.problems.map((problem) => problem.problem.kind)).toEqual(['unknown'])
+    // X is not the Y the block gives a distribution.
+    expect(scene('Y \\sim N(0, 1)\nP(X < 1)').scene.problems.map((problem) => problem.problem.kind)).toEqual(['unknown'])
+    expect(scene('N(0, 1)\nP(X < 1)').scene.problems).toEqual([])
+    // |X| = -1 cannot happen.
+    expect(scene('X \\sim \\operatorname{Bin}(10, 0.3)\nP(|X| = -1)').legend[1]).toMatch(/\\approx 0$/)
     expect(scene('X \\sim \\operatorname{Bin}(10)').spec.problems).toHaveLength(1)
   })
 

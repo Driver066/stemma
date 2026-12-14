@@ -112,7 +112,7 @@ P(|T| > c) = 0.05
 
 - 能认的分布：`N`、`\mathcal{N}`、`t_{5}` 或 `t(5)`、`\chi^2_{4}`、`F_{3, 10}`、`\operatorname{Bin}`、`\operatorname{Ber}`、`\operatorname{Geo}`、`\operatorname{NegBin}`、`\operatorname{Hypergeometric}`、`\operatorname{Pois}`、`\operatorname{Unif}(a, b)`、`\operatorname{Uniform}([a, b])`、`\operatorname{Uniform}(\{1, \ldots, 6\})`、`\operatorname{Exp}`、`\operatorname{Gamma}`、`\Gamma`、`\operatorname{Beta}`、`\operatorname{LogNormal}`、`\operatorname{Weibull}`、`\operatorname{Cauchy}`、`\operatorname{Laplace}`。名字可以用 `\operatorname`、`\text`、`\mathrm` 包起来，也可以直接写字母；`X \sim P(4)` 是泊松，`X \sim E(2)` 是指数。
 - 参数可以是滑块，也可以是曲线族：`X \sim N(\mu, 1), \quad \mu \in \{0, 1, 2\}`。参数不对（方差不是正数、概率不在 0 到 1 之间、次数不是整数）时用红字说明。
-- 概率行里的变量名对上前面 `\sim` 的那个分布；块里只有一个分布时也可以不对上。等号后面写概率时解出唯一没给值的字母：连续分布取离 0 最近的解，离散分布取概率最接近的整数，图例写出它真实的概率。
+- 概率行里的变量名对上前面 `\sim` 的那个分布；块里只有一个没起名的分布（只写 `N(0, 1)`）时用它。等号后面写概率时解出唯一没给值的字母：连续分布取离 0 最近的解，离散分布取概率最接近的整数，图例写出它真实的概率。
 - 直方图的组数默认按 Sturges 规则，后面加 `\text{bins} = 6`（或 `组数`）、`\text{width} = 0.5`（或 `组距`）自己定，加 `\text{density}`（或 `\text{密度}`）画成密度。块里有连续分布时自动用密度，方便和曲线比。图例给出 $n$、$\bar x$、$s$。
 - 箱线图的须线到 1.5 倍四分位距内最远的点，再远的点单独画；四分位数按课上的「上下两半的中位数」算。和别的图在一起时画在横轴下面，只有箱线图时一个一行。
 - 散点加 `\text{fit}`（或 `\text{回归}`）画出最小二乘直线，图例给出 $\hat y = b_0 + b_1 x$、$r$ 和 $R^2$。

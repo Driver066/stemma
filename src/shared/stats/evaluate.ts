@@ -141,7 +141,12 @@ function intervalsOf(event: string, labels: ReadonlySet<string>, values: Readonl
   const end = (bound: Expr | null, otherwise: number): number => (bound === null ? otherwise : valueOf(bound, values, extra))
   const intervals = parts
     .flatMap((part) => part.intervals)
-    .map((interval: EventInterval) => ({ from: end(interval.from, -Infinity), fromIncluded: interval.fromIncluded, to: end(interval.to, Infinity), toIncluded: interval.toIncluded }))
+    .map((interval: EventInterval) =>
+      // An event that cannot happen, as |X| = -1: an empty piece.
+      interval.atLeastZero && valueOf(interval.atLeastZero, values, extra) < 0
+        ? { from: 1, fromIncluded: true, to: 0, toIncluded: true }
+        : { from: end(interval.from, -Infinity), fromIncluded: interval.fromIncluded, to: end(interval.to, Infinity), toIncluded: interval.toIncluded }
+    )
   return { label, intervals }
 }
 

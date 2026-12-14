@@ -33,6 +33,15 @@ export function logChoose(n: number, k: number): number {
 const EPS = 1e-15
 const TINY = 1e-300
 
+/**
+ * How many terms a series or continued fraction may take: those of the
+ * incomplete gamma and beta functions need about √a near their middle,
+ * so many for Pois(10⁸); past this, no answer rather than a wrong one.
+ */
+function termsFor(...sizes: number[]): number {
+  return 2000 + Math.ceil(20 * Math.sqrt(Math.max(1, ...sizes)))
+}
+
 /** The regularized incomplete gamma functions P(a, x) and Q(a, x) = 1 − P(a, x), each exact where it is small. */
 export function gammaPQ(a: number, x: number): { p: number; q: number } {
   if (!(a > 0) || Number.isNaN(x)) return { p: NaN, q: NaN }
@@ -43,11 +52,16 @@ export function gammaPQ(a: number, x: number): { p: number; q: number } {
     // The series.
     let term = 1 / a
     let sum = term
-    for (let n = 1; n < 10_000; n++) {
+    let done = false
+    for (let n = 1, most = termsFor(a, x); n < most; n++) {
       term *= x / (a + n)
       sum += term
-      if (Math.abs(term) < Math.abs(sum) * EPS) break
+      if (Math.abs(term) < Math.abs(sum) * EPS) {
+        done = true
+        break
+      }
     }
+    if (!done) return { p: NaN, q: NaN }
     const p = sum * front
     return { p, q: 1 - p }
   }
@@ -56,7 +70,8 @@ export function gammaPQ(a: number, x: number): { p: number; q: number } {
   let c = 1 / TINY
   let d = 1 / b
   let h = d
-  for (let i = 1; i < 10_000; i++) {
+  let done = false
+  for (let i = 1, most = termsFor(a, x); i < most; i++) {
     const an = -i * (i - a)
     b += 2
     d = an * d + b
@@ -66,8 +81,12 @@ export function gammaPQ(a: number, x: number): { p: number; q: number } {
     d = 1 / d
     const delta = d * c
     h *= delta
-    if (Math.abs(delta - 1) < EPS) break
+    if (Math.abs(delta - 1) < EPS) {
+      done = true
+      break
+    }
   }
+  if (!done) return { p: NaN, q: NaN }
   const q = front * h
   return { p: 1 - q, q }
 }
@@ -82,7 +101,7 @@ function betaFraction(a: number, b: number, x: number): number {
   if (Math.abs(d) < TINY) d = TINY
   d = 1 / d
   let h = d
-  for (let m = 1; m < 10_000; m++) {
+  for (let m = 1, most = termsFor(a, b); m < most; m++) {
     const m2 = 2 * m
     let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2))
     d = 1 + aa * d
@@ -99,9 +118,10 @@ function betaFraction(a: number, b: number, x: number): number {
     d = 1 / d
     const delta = d * c
     h *= delta
-    if (Math.abs(delta - 1) < EPS) break
+    if (Math.abs(delta - 1) < EPS) return h
   }
-  return h
+  // Not converged: no value rather than a wrong one.
+  return NaN
 }
 
 /** The regularized incomplete beta function I_x(a, b) and 1 − I_x(a, b), each exact where it is small. */

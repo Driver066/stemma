@@ -28,6 +28,7 @@ describe('Work Out Result with distributions', () => {
     expect(workedOut('$X \\sim \\operatorname{Bin}(10, 0.3)$\n\n$1 - P(X \\le 3) = ‸$')).toBe('0.3504')
     expect(workedOut('$X \\sim \\operatorname{Pois}(4), \\quad P(X = 2) = ‸$')).toBe('0.1465')
     expect(workedOut('$T \\sim t_{5}$, $P(|T| > 2.571) = ‸$')).toBe('0.04997')
+    expect(workedOut('$X \\sim \\operatorname{Bin}(10, 0.3)$, $P(|X| = -1) = ‸$')).toBe('0')
   })
 
   it('reads the parameters from values the note gives', () => {

@@ -97,4 +97,11 @@ describe('distributions, at their edges', () => {
     expect(certain.density(3)).toBe(1)
     expect(certain.density(4)).toBe(0)
   })
+
+  it('stay right, or give no value, for very large parameters', () => {
+    const poisson = law('poisson', 1e8)
+    expect(poisson.cdf(1e8)).toBeCloseTo(0.50003, 4)
+    const binomial = law('binomial', 1e7, 0.5)
+    expect(binomial.cdf(5e6)).toBeCloseTo(0.50013, 4)
+  })
 })
