@@ -22,12 +22,17 @@ export function logGamma(x: number): number {
 
 /** ln B(a, b). */
 export function logBeta(a: number, b: number): number {
-  return logGamma(a) + logGamma(b) - logGamma(a + b)
+  const [small, big] = a < b ? [a, b] : [b, a]
+  if (!(big > 1e4)) return logGamma(a) + logGamma(b) - logGamma(a + b)
+  // ln Γ(big + small) − ln Γ(big) by Stirling's series, term against term, rather than two numbers near 10^16 apart.
+  const correction = (x: number): number => 1 / (12 * x) - 1 / (360 * x ** 3) + 1 / (1260 * x ** 5)
+  const rise = (big - 0.5) * Math.log1p(small / big) + small * Math.log(big + small) - small + correction(big + small) - correction(big)
+  return logGamma(small) - rise
 }
 
-/** ln C(n, k), for whole n ≥ k ≥ 0. */
+/** ln C(n, k), for whole n ≥ k ≥ 0: C(n, k) = 1 / ((n + 1) B(k + 1, n − k + 1)). */
 export function logChoose(n: number, k: number): number {
-  return logGamma(n + 1) - logGamma(k + 1) - logGamma(n - k + 1)
+  return -Math.log(n + 1) - logBeta(k + 1, n - k + 1)
 }
 
 const EPS = 1e-15

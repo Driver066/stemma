@@ -66,6 +66,12 @@ describe('distributions in a plot', () => {
     expect(scene('Y \\sim \\chi^2_{4}\nP(Y > c) = 0.05').legend[1]).toMatch(/c \\approx 9\.488/)
     // Far from 0, and among many whole numbers.
     expect(scene('X \\sim \\operatorname{Bin}(100000, 0.5)\nP(X \\le c) = 0.5').legend[1]).toMatch(/c = 49999\\ /)
+    // An event as narrow as a narrow distribution.
+    expect(scene('X \\sim N(0, 0.000001)\nP(c < X < c + 0.001) = 0.35').legend[1]).toMatch(/c \\approx -5\.779/)
+    // Very many whole numbers, quickly.
+    const started = Date.now()
+    expect(scene('X \\sim \\operatorname{DU}(0, 1000000000000)\nP(X \\le c) = 0.5').legend[1]).toMatch(/c = (499999999999|500000000000)\\ /)
+    expect(Date.now() - started).toBeLessThan(2000)
     // In a bound shifted far from the distribution.
     expect(scene('Z \\sim N(0, 1)\nP(Z \\le c + 100) = 0.95').legend[1]).toMatch(/c \\approx -98\.36/)
     expect(scene('X \\sim \\operatorname{Pois}(4)\nP(X \\le c + 1000) = 0.5').legend[1]).toMatch(/c = -997\\ /)

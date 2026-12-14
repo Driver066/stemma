@@ -122,6 +122,12 @@ describe('distributions, at their edges', () => {
     expect(Math.abs(law('binomial', 1e12, 0.5).quantile(0.5) - 5e11)).toBeLessThan(5000)
   })
 
+  it('keep a small chance of success over very many trials', () => {
+    const rare = law('binomial', 1e15, 1e-17)
+    expect(rare.sf(0)).toBeCloseTo(0.00995017, 7)
+    expect(rare.cdf(0)).toBeCloseTo(0.99004983, 7)
+  })
+
   it('keep the far upper tail of F', () => {
     const f = law('f', 1, 0.1)
     expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)

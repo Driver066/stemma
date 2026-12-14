@@ -195,6 +195,16 @@ function badParameters(family: Family, p: number[]): boolean {
   }
 }
 
+/** P(X ≤ k) and P(X > k) of Bin(n, q), for 0 ≤ k < n and 0 < q < 1. */
+function binomialTails(n: number, q: number, k: number): { cdf: number; sf: number } {
+  if (q < 0.5) {
+    const { p, q: rest } = betaI(k + 1, n - k, q)
+    return { cdf: rest, sf: p }
+  }
+  const { p, q: rest } = betaI(n - k, k + 1, 1 - q)
+  return { cdf: p, sf: rest }
+}
+
 /**
  * The smallest x in [a, b] where `rising(x)` holds, for a test that holds from some point on; NaN if halving does
  * not get there. Enough halvings to reach the smallest numbers there are, as the median 0.5^1000 of Beta(0.001, 1).
@@ -434,9 +444,9 @@ function discrete(family: Family, p: number[]): Parts {
           if (q === 1) return k === n ? 1 : 0
           return Math.exp(logChoose(n, k) + k * Math.log(q) + (n - k) * Math.log1p(-q))
         },
-        // P(X ≤ k) = I_{1−q}(n − k, k + 1).
-        cdf: (k) => (k < 0 ? 0 : k >= n ? 1 : q === 0 ? 1 : q === 1 ? 0 : betaI(n - k, k + 1, 1 - q).p),
-        sf: (k) => (k < 0 ? 1 : k >= n ? 0 : q === 0 ? 0 : q === 1 ? 1 : betaI(n - k, k + 1, 1 - q).q),
+        // P(X ≤ k) = I_{1−q}(n − k, k + 1) = 1 − I_q(k + 1, n − k): by the smaller of q and 1 − q, as 1 − 10^{-17} is 1.
+        cdf: (k) => (k < 0 ? 0 : k >= n ? 1 : q === 0 ? 1 : q === 1 ? 0 : binomialTails(n, q, k).cdf),
+        sf: (k) => (k < 0 ? 1 : k >= n ? 0 : q === 0 ? 0 : q === 1 ? 1 : binomialTails(n, q, k).sf),
         mean: n * q,
         variance: n * q * (1 - q),
         center: n * q,

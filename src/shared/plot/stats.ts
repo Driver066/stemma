@@ -666,7 +666,10 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
   let nearest: number | null | undefined
   for (let widen = 0; widen <= 7; widen++, reach *= 8) {
     if (!d.discrete) {
-      const found = solveWithin(probabilityAt, p, reach)
+      // Fine enough near the distribution for an event as narrow as it, as P(c < X < c + 0.001) of N(0, 10^{-6}).
+      const spread = d.quantile(0.75) - d.quantile(0.25)
+      const count = widen === 0 && spread > 0 ? Math.min(100_000, Math.max(1600, Math.ceil((2 * reach) / (spread / 20)))) : 1600
+      const found = solveWithin(probabilityAt, p, reach, count)
       if (found !== undefined) return found
       continue
     }
@@ -693,20 +696,21 @@ function solveWholeWithin(probabilityAt: (u: number) => number, p: number, span:
       best = u
     }
   }
-  // Every whole number when they are few; else every step-th, then every one around the best of those.
-  const step = Math.max(1, Math.ceil((2 * span + 1) / 20_000))
-  for (let u = -span; u <= span; u += step) look(u)
-  if (step > 1 && best !== null) {
+  // Every whole number when they are few; else every step-th, then so again around the best of those, until every one.
+  let [from, to] = [-span, span]
+  for (;;) {
+    const step = Math.max(1, Math.ceil((to - from + 1) / 20_000))
+    for (let u = from; u <= to; u += step) look(u)
+    if (step === 1 || best === null) break
     const around: number = best
-    for (let u = around - step; u <= around + step; u++) look(u)
+    ;[from, to] = [around - step, around + step]
   }
   return { best, reached: lowest <= p + 1e-12 && highest >= p - 1e-12 }
 }
 
-/** The root in [-reach, reach] nearest 0 of P(event at u) = p; undefined when there is none there. */
-function solveWithin(probabilityAt: (u: number) => number, p: number, reach: number): number | undefined {
+/** The root in [-reach, reach] nearest 0 of P(event at u) = p, from `count` steps; undefined when there is none there. */
+function solveWithin(probabilityAt: (u: number) => number, p: number, reach: number, count: number): number | undefined {
   const g = (u: number): number => probabilityAt(u) - p
-  const count = 1600
   const roots: number[] = []
   let previous = -reach
   let before = g(previous)
