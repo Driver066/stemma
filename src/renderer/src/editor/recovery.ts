@@ -145,7 +145,7 @@ async function restoreFile(file: RecoveredFile, open: (path: string) => void, cu
   if (sameText(editor.text(), file.text)) return 'same'
   const changed = file.diskMtimeMs !== null && disk.mtimeMs !== file.diskMtimeMs
   // Changed on disk since: nothing saves over it, even by itself, until the user picks a version.
-  if (changed) editor.saver.holdForConflict()
+  if (changed && file.diskMtimeMs !== null) editor.saver.holdForConflict(file.diskMtimeMs)
   editor.setText(file.text)
   return changed ? 'changed' : 'restored'
 }

@@ -109,6 +109,14 @@ test('does not save over a file changed on disk after the crash, even saving by 
   await page.waitForTimeout(2500)
   expect(await readFile('notes/hw1.md')).toBe('Changed elsewhere\n')
 
+  // Another crash before the user chose: still a conflict, still not saved over.
+  await expect.poll(kept).toContain('Kept edit')
+  await crashAndRestart(0)
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Kept edit')
+  await expect(page.locator('.app-notice')).toContainText('changed on disk since then')
+  await page.waitForTimeout(2500)
+  expect(await readFile('notes/hw1.md')).toBe('Changed elsewhere\n')
+
   // The user picks the version on disk, and the window can close without asking.
   await editor('notes/hw1.md').getByRole('button', { name: 'Reload from disk' }).click()
   await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Changed elsewhere')

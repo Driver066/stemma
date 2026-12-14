@@ -75,10 +75,13 @@ export class DocumentSaver {
   /**
    * Treats the file on disk as changed behind the editor's back, so that
    * nothing saves over it until the user chooses, as after a crash whose
-   * restored edits were made to an older version of the file.
+   * restored edits were made to an older version of the file. The editor
+   * counts as based on `baseMtimeMs`, the version the edits were made to,
+   * so that the edits kept against another crash still tell the conflict.
    */
-  holdForConflict(): void {
+  holdForConflict(baseMtimeMs: number): void {
     clearTimeout(this.timer)
+    this.mtimeMs = baseMtimeMs
     this.conflict = true
     this.setState('conflict')
   }
