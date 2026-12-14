@@ -791,56 +791,82 @@ function levelBounds(
 ): void {
   const f: Compiled = compile(solid.expr, spec.functions)
   const own: Env = { ...env }
+  const F = (x: number, y: number, z: number): number => {
+    own.x = x
+    own.y = y
+    own.z = z
+    return f(own)
+  }
   const n = 24
-  const spans = given.map((range) => range ?? SEARCH_SPAN)
-  const at = (axis: number, i: number): number => spans[axis][0] + ((spans[axis][1] - spans[axis][0]) * i) / n
-  const values = new Float64Array((n + 1) ** 3)
-  for (let i = 0; i <= n; i++)
-    for (let j = 0; j <= n; j++)
-      for (let k = 0; k <= n; k++) {
-        own.x = at(0, i)
-        own.y = at(1, j)
-        own.z = at(2, k)
-        values[(i * (n + 1) + j) * (n + 1) + k] = f(own)
-      }
-  const value = (i: number, j: number, k: number): number => values[(i * (n + 1) + j) * (n + 1) + k]
-  const found = new Bounds()
-  const reached = [false, false, false]
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++)
-      for (let k = 0; k < n; k++) {
-        let positive = 0
-        let known = 0
-        for (let bit = 0; bit < 8; bit++) {
-          const v = value(i + (bit & 1), j + ((bit >> 1) & 1), k + ((bit >> 2) & 1))
-          if (!finite(v)) continue
-          known++
-          if (v > 0) positive++
-        }
-        if (known < 8 || positive === 0 || positive === 8) continue
-        // Where it crosses the cell's edges, as near as a straight line between their ends puts it.
-        for (let bit = 0; bit < 8; bit++) {
-          const [a, b, c] = [i + (bit & 1), j + ((bit >> 1) & 1), k + ((bit >> 2) & 1)]
-          const here = value(a, b, c)
-          for (const step of [1, 2, 4]) {
-            if (bit & step) continue
-            const [d, e, f] = [a + (step === 1 ? 1 : 0), b + (step === 2 ? 1 : 0), c + (step === 4 ? 1 : 0)]
-            const there = value(d, e, f)
-            if (here > 0 === there > 0) continue
-            const s = here / (here - there)
-            found.add(at(0, a + s * (d - a)), at(1, b + s * (e - b)), at(2, c + s * (f - c)))
+  let spans = given.map((range) => range ?? SEARCH_SPAN)
+  // Looked for again over less, when what is found is only a few cells across, as a small sphere is.
+  for (let depth = 0; ; depth++) {
+    const at = (axis: number, i: number): number => spans[axis][0] + ((spans[axis][1] - spans[axis][0]) * i) / n
+    const values = new Float64Array((n + 1) ** 3)
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) for (let k = 0; k <= n; k++) values[(i * (n + 1) + j) * (n + 1) + k] = F(at(0, i), at(1, j), at(2, k))
+    const value = (i: number, j: number, k: number): number => values[(i * (n + 1) + j) * (n + 1) + k]
+    const found = new Bounds()
+    // The cells it crosses, by their numbers.
+    const cells = new Bounds()
+    const reached = [false, false, false]
+    const seen = new Set<number>()
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        for (let k = 0; k < n; k++) {
+          let positive = 0
+          let known = 0
+          for (let bit = 0; bit < 8; bit++) {
+            const v = value(i + (bit & 1), j + ((bit >> 1) & 1), k + ((bit >> 2) & 1))
+            if (!finite(v)) continue
+            known++
+            if (v > 0) positive++
           }
+          if (known < 8 || positive === 0 || positive === 8) continue
+          cells.add(i, j, k)
+          // Where it crosses the cell's edges, found by halving each edge.
+          for (let bit = 0; bit < 8; bit++) {
+            const [a, b, c] = [i + (bit & 1), j + ((bit >> 1) & 1), k + ((bit >> 2) & 1)]
+            const here = value(a, b, c)
+            for (const step of [1, 2, 4]) {
+              if (bit & step) continue
+              const [d, e, g] = [a + (step === 1 ? 1 : 0), b + (step === 2 ? 1 : 0), c + (step === 4 ? 1 : 0)]
+              const there = value(d, e, g)
+              if (here > 0 === there > 0) continue
+              const key = ((a * (n + 1) + b) * (n + 1) + c) * 3 + (step >> 1)
+              if (seen.has(key)) continue
+              seen.add(key)
+              const p: Vec3 = [at(0, a), at(1, b), at(2, c)]
+              const q: Vec3 = [at(0, d), at(1, e), at(2, g)]
+              let [lo, hi, low] = [0, 1, here > 0]
+              for (let m = 0; m < 10; m++) {
+                const mid = (lo + hi) / 2
+                const v = F(p[0] + (q[0] - p[0]) * mid, p[1] + (q[1] - p[1]) * mid, p[2] + (q[2] - p[2]) * mid)
+                if (!finite(v)) break
+                if (v > 0 === low) lo = mid
+                else hi = mid
+              }
+              const s = (lo + hi) / 2
+              found.add(p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s)
+            }
+          }
+          if (i === 0 || i === n - 1) reached[0] = true
+          if (j === 0 || j === n - 1) reached[1] = true
+          if (k === 0 || k === n - 1) reached[2] = true
         }
-        if (i === 0 || i === n - 1) reached[0] = true
-        if (j === 0 || j === n - 1) reached[1] = true
-        if (k === 0 || k === n - 1) reached[2] = true
-      }
-  for (let axis = 0; axis < 3; axis++) {
-    if (!(found.min[axis] <= found.max[axis])) continue
-    // Along a side the block does not give, a surface that runs out of where it was looked for, as a cylinder
-    // does, gives no size: the others do.
-    if (reached[axis] && !given[axis]) continue
-    bounds.min[axis] = Math.min(bounds.min[axis], found.min[axis])
-    bounds.max[axis] = Math.max(bounds.max[axis], found.max[axis])
+    const small = [0, 1, 2].every((axis) => cells.max[axis] - cells.min[axis] < 4 && !reached[axis])
+    if (small && depth < 4) {
+      // Over the cells it crosses and one more each way.
+      spans = [0, 1, 2].map((axis) => [at(axis, cells.min[axis] - 1), at(axis, cells.max[axis] + 2)] as [number, number])
+      continue
+    }
+    for (let axis = 0; axis < 3; axis++) {
+      if (!(found.min[axis] <= found.max[axis])) continue
+      // Along a side the block does not give, a surface that runs out of where it was looked for, as a cylinder
+      // does, gives no size: the others do.
+      if (reached[axis] && !given[axis]) continue
+      bounds.min[axis] = Math.min(bounds.min[axis], found.min[axis])
+      bounds.max[axis] = Math.max(bounds.max[axis], found.max[axis])
+    }
+    return
   }
 }

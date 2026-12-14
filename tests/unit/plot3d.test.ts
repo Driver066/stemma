@@ -94,6 +94,21 @@ describe('reading a plot in three dimensions', () => {
     expect(spec.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['a'] } }])
   })
 
+  it('keeps a phase portrait in z in the plane', () => {
+    const spec = readPlot('\\dot x = z - x\n\\dot z = -x')
+    expect(spec.three).toBe(false)
+    expect(spec.items.map((item) => item.kind)).toEqual(['flow'])
+  })
+
+  it('takes u, v and s from the note, unless a curve or surface runs over them', () => {
+    const note = new Map([['v', 2]])
+    expect(readPlot('z = v x', note).fromNote).toEqual([{ name: 'v', value: 2 }])
+    expect(readPlot('P = (v, 0, 0)', note).solids.map((solid) => solid.kind)).toEqual(['point'])
+    const torus = readPlot('((2 + \\cos v) \\cos u, (2 + \\cos v) \\sin u, \\sin v)', note)
+    expect(torus.solids.map((solid) => solid.kind)).toEqual(['patch'])
+    expect(torus.fromNote).toEqual([])
+  })
+
   it('uses values from the note', () => {
     const spec = readPlot('z = a x^2', new Map([['a', 2]]))
     expect(spec.fromNote).toEqual([{ name: 'a', value: 2 }])
@@ -159,6 +174,13 @@ describe('the scene in three dimensions', () => {
     expect(scene.box.x1).toBeGreaterThanOrEqual(10)
     expect(scene.box.y0).toBeLessThanOrEqual(-10)
     expect(scene.box.z1).toBeGreaterThanOrEqual(100)
+  })
+
+  it('finds a small sphere, though it is less than a cell of the first search', () => {
+    const scene = buildSolidScene(readPlot('x^2 + y^2 + z^2 = 0.01'))
+    expect(scene.box.x1).toBeGreaterThanOrEqual(0.1)
+    expect(scene.box.x1).toBeLessThan(0.13)
+    expect(scene.triangleItem.length).toBeGreaterThan(500)
   })
 
   it('does not join a graph across a pole between points of the grid', () => {

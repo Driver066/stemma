@@ -886,6 +886,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     spec.three = lines.some((line) => {
       const [main] = pieces(withoutComment(line))
       if (!main) return false
+      // A rate, as `\dot x = z - x`, is a phase portrait's, in the plane of its two names.
+      if (/^\s*\\d?dot(?![a-zA-Z])/.test(main.text)) return false
       const assignment = splitAssignment(main.text)
       if (triple(assignment && loneName(assignment.left) !== null ? assignment.right : main.text)) return true
       try {
@@ -962,10 +964,38 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   const values = new Set<string>()
   // The note's values, unless the block gives the symbol its own or draws against it.
   const noteValues = new Map<string, number>()
+  // In three dimensions the names a curve or a surface runs over are its own, not the note's: those of a triple
+  // without a name, as a torus's u and v, and those a triple gives ranges, as `P = (u, 0, 0), 0 \le u \le 1`.
+  // Elsewhere, as in `z = v x` or the point `P = (v, 0, 0)`, the note's v stands.
+  // And r, which `z = r^2` runs over, as θ.
+  const bound = new Set<string>(spec.three ? ['r'] : [])
+  if (spec.three)
+    for (const raw of lines) {
+      const [main, ...rest] = pieces(withoutComment(raw))
+      if (!main) continue
+      const assignment = splitAssignment(main.text)
+      const named = !!assignment && loneName(assignment.left) !== null
+      const parts = triple(named ? assignment!.right : main.text)
+      if (!parts || (assignment && !named)) continue
+      const ranged = new Set<string>()
+      for (const piece of rest) {
+        try {
+          const range = readRange(piece.text, functionNames)
+          if (range) ranged.add(range.name)
+        } catch {
+          // Not a range: the line says so when it is read.
+        }
+      }
+      try {
+        for (const part of parts)
+          for (const symbol of freeIn(parseExpr(part, functionNames))) if (PARAMETERS.has(symbol) && (!named || ranged.has(symbol))) bound.add(symbol)
+      } catch {
+        // Unreadable: the line says so when it is read.
+      }
+    }
   for (const [name, value] of known) {
     if (assigned.has(name) || spec.functions.has(name) || spec.ranges.has(name) || axes.has(name) || name === 't' || name === THETA) continue
-    // In three dimensions the names of a surface's parameters are its own.
-    if (spec.three && PARAMETERS.has(name)) continue
+    if (bound.has(name)) continue
     if (!Number.isFinite(value)) continue
     noteValues.set(name, value)
     values.add(name)
