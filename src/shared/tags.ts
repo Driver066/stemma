@@ -24,9 +24,70 @@ export function isTag(tag: string): boolean {
   return tag !== '' && !/^[\d/]+$/.test(tag)
 }
 
+/** Where math that opens with the dollars at `from` closes, as the editor reads it (editor/mathSyntax.ts), or -1. */
+function mathEnd(line: string, from: number): number {
+  const width = line[from + 1] === '$' ? 2 : 1
+  const start = from + width
+  // `$ 5` opens no math: a single dollar has to touch what follows it.
+  if (start >= line.length || (width === 1 && /\s/.test(line[start]))) return -1
+  for (let at = start; at < line.length; at++) {
+    if (line[at] === '\\') {
+      at++
+      continue
+    }
+    if (line[at] !== '$') continue
+    if (at === start) return -1
+    if (width === 2) {
+      if (line[at + 1] !== '$') continue
+    } else if (/\d/.test(line[at + 1] ?? '')) {
+      // `$5 and $10`: a dollar before a digit is a price, not the end.
+      continue
+    }
+    return at + width
+  }
+  return -1
+}
+
 /** The line with code and math between backticks and dollars blanked out. */
 function blankInline(line: string): string {
-  return line.replace(/(`+)[^`]*?\1|\$\$[^$]*\$\$|\$[^$\s][^$]*?\$/g, (match) => ' '.repeat(match.length))
+  let out = ''
+  let at = 0
+  while (at < line.length) {
+    const char = line[at]
+    let end = -1
+    if (char === '\\') {
+      out += line.slice(at, at + 2)
+      at += 2
+      continue
+    }
+    if (char === '`') {
+      const run = /^`+/.exec(line.slice(at))![0]
+      const close = line.indexOf(run, at + run.length)
+      // A longer run of backticks does not close a shorter one.
+      let found = close
+      while (found !== -1 && line[found + run.length] === '`') {
+        let past = found
+        while (line[past] === '`') past++
+        found = line.indexOf(run, past)
+      }
+      if (found !== -1) end = found + run.length
+      else {
+        out += run
+        at += run.length
+        continue
+      }
+    } else if (char === '$') {
+      end = mathEnd(line, at)
+    }
+    if (end === -1) {
+      out += char
+      at++
+    } else {
+      out += ' '.repeat(end - at)
+      at = end
+    }
+  }
+  return out
 }
 
 /** A value of front matter without a comment after it: a `#` after a space, outside quotes. */
@@ -87,7 +148,8 @@ export function tagsIn(text: string): TagPlace[] {
       if (unquoted.startsWith(fence)) fence = null
       continue
     }
-    const opens = /^\s*(?:>\s*)*(`{3,}|~{3,})/.exec(line)
+    // A fence can also open a list item, as in "- ```python".
+    const opens = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})/.exec(line)
     if (opens && !math) {
       fence = opens[1]
       continue

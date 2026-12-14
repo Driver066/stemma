@@ -26,5 +26,16 @@ describe('tags in a note', () => {
     expect(read('$$x^2$$ is the formula.\n\nReview #physics')).toEqual(['physics@3:7'])
     // A code block in a quote ends at its own closing fence.
     expect(read('> ```python\n> #x = 1\n> ```\n\nAfter #physics')).toEqual(['physics@5:6'])
+    // So does one in a list item.
+    expect(read('- ```python\n  #code\n  ```\n\n#physics')).toEqual(['physics@5:0'])
+    expect(read('1. ```\n   #code\n   ```\n#lab')).toEqual(['lab@4:0'])
+  })
+
+  it('reads dollars the way the editor does', () => {
+    // Prices are no math: a dollar before a digit does not close one.
+    expect(read('Paid $5 for #books and $10 for #food.')).toEqual(['books@1:12', 'food@1:31'])
+    expect(read('From $ 5 to #cheap')).toEqual(['cheap@1:12'])
+    expect(read('Then $a \\$ #b$ and #c')).toEqual(['c@1:19'])
+    expect(read('``a ` #x`` and #y')).toEqual(['y@1:15'])
   })
 })
