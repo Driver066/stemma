@@ -71,8 +71,10 @@ export function paintSolid(canvas: HTMLCanvasElement, scene: SolidScene, camera:
         const fill = shaded(paint.color(mark.color), mark.shade)
         shape(mark.points, true)
         context.fillStyle = fill
+        context.globalAlpha = mark.alpha
         context.fill()
-        // Edged in its own color, so that no seams show between triangles.
+        // Edged in its own color, so that no seams show between triangles; seen through, not, which would show its grid.
+        if (mark.alpha < 1) break
         context.strokeStyle = fill
         context.lineWidth = 1
         context.stroke()

@@ -15,6 +15,8 @@ export interface Camera {
   elevation: number
   /** 1 to fit the box. */
   zoom: number
+  /** Every surface seen through, so that what is inside shows. */
+  clear?: boolean
 }
 
 export const DEFAULT_CAMERA: Camera = { azimuth: (-60 * Math.PI) / 180, elevation: (24 * Math.PI) / 180, zoom: 1 }
@@ -26,7 +28,17 @@ export type Ink = { color: string } | { text: number }
 
 export type Mark =
   /** A triangle of a surface; `item` is the solid it is of, `index` the triangle. */
-  | { kind: 'triangle'; points: [number, number, number, number, number, number]; color: string; shade: number; item: number; index: number; depth: number }
+  | {
+      kind: 'triangle'
+      points: [number, number, number, number, number, number]
+      color: string
+      shade: number
+      /** 1, or less for a surface seen through. */
+      alpha: number
+      item: number
+      index: number
+      depth: number
+    }
   /** `segment`: of a curve, which of the scene's lines it is part of, and where in its points it starts. */
   | { kind: 'line'; points: number[]; ink: Ink; width: number; dash?: 'dashed' | 'dotted'; item: number | null; depth: number; segment?: [number, number] }
   | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number; depth: number }
@@ -66,6 +78,9 @@ export function viewOf(scene: SolidScene, camera: Camera, width: number, height:
     ]
   }
 }
+
+/** How much of a surface seen through shows. */
+export const CLEAR = 0.4
 
 /** Light from over the viewer's left shoulder, the same however the picture is turned. */
 function lightOf(camera: Camera): [number, number, number] {
@@ -191,6 +206,7 @@ export function solidMarks(scene: SolidScene, camera: Camera, width = SOLID_WIDT
       points: [a[0], a[1], b[0], b[1], c[0], c[1]],
       color: scene.colors[item],
       shade: 0.42 + 0.58 * lambert,
+      alpha: camera.clear || scene.clear?.[item] ? CLEAR : 1,
       item,
       index: t,
       depth: (a[2] + b[2] + c[2]) / 3
@@ -237,7 +253,7 @@ export function solidMarks(scene: SolidScene, camera: Camera, width = SOLID_WIDT
   const names: Mark[] = []
   drawn.forEach((mark, index) => {
     if (mark.kind !== 'point' || !mark.label) return
-    const hidden = drawn.slice(index + 1).some((other) => other.kind === 'triangle' && covers(other.points, mark.x, mark.y))
+    const hidden = drawn.slice(index + 1).some((other) => other.kind === 'triangle' && other.alpha === 1 && covers(other.points, mark.x, mark.y))
     if (!hidden) names.push({ kind: 'text', x: mark.x + 8, y: mark.y - 7, text: plainName(mark.label), anchor: 'start', name: true, color: mark.color })
   })
   // A family of surfaces gives more marks than a call can take as arguments: append one at a time.
@@ -298,8 +314,9 @@ export function solidSvg(scene: SolidScene, camera: Camera = DEFAULT_CAMERA, wid
         break
       case 'triangle': {
         const fill = shaded(mark.color, mark.shade)
-        // Edged in its own color, so that no seams show between triangles.
-        parts.push(`<path d="${path(mark.points, true)}" fill="${fill}" stroke="${fill}" stroke-width="1" stroke-linejoin="round"/>`)
+        // Edged in its own color, so that no seams show between triangles; seen through, not, which would show its grid.
+        if (mark.alpha < 1) parts.push(`<path d="${path(mark.points, true)}" fill="${fill}" fill-opacity="${mark.alpha}"/>`)
+        else parts.push(`<path d="${path(mark.points, true)}" fill="${fill}" stroke="${fill}" stroke-width="1" stroke-linejoin="round"/>`)
         break
       }
       case 'line': {

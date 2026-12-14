@@ -166,6 +166,15 @@ function camerasOf(view: EditorView): Map<string, Camera> {
   return found
 }
 
+/** The pictures in three dimensions of one editor that are seen through, by plot. */
+const clearOnes = new WeakMap<EditorView, Set<string>>()
+
+function clearOf(view: EditorView): Set<string> {
+  let found = clearOnes.get(view)
+  if (!found) clearOnes.set(view, (found = new Set()))
+  return found
+}
+
 /** What to do when a picture's element leaves the editor, as stop following the theme. */
 const cleanups = new WeakMap<HTMLElement, () => void>()
 
@@ -486,7 +495,19 @@ class PlotWidget extends WidgetType {
     reset.textContent = '⟲'
     reset.title = t('plot.reset3d')
     reset.hidden = !remembered.has(key)
-    figure.append(canvas, readout, reset)
+    // See through every surface, so that what is inside a sphere shows.
+    const clears = clearOf(view)
+    const see = document.createElement('button')
+    see.type = 'button'
+    see.className = 'cm-plot-clear'
+    see.textContent = t('plot.seeThrough')
+    see.title = t('plot.seeThroughTitle')
+    const showClear = (): void => {
+      see.setAttribute('aria-pressed', String(clears.has(key)))
+      see.classList.toggle('cm-plot-clear-on', clears.has(key))
+    }
+    showClear()
+    figure.append(canvas, readout, reset, see)
 
     let scene: SolidScene = buildSolidScene(spec)
     let painted: { marks: Mark[] } = { marks: [] }
@@ -503,7 +524,7 @@ class PlotWidget extends WidgetType {
         if (!canvas.isConnected) return
         const [width, height] = size()
         canvas.style.height = `${height}px`
-        painted = paintSolid(canvas, scene, camera, width, height, paintOf(root))
+        painted = paintSolid(canvas, scene, { ...camera, clear: clears.has(key) }, width, height, paintOf(root))
       })
     }
     const rebuild = (draft: boolean): void => {
@@ -586,7 +607,16 @@ class PlotWidget extends WidgetType {
       reset.hidden = true
       paint()
     })
-    figure.addEventListener('dblclick', () => editAt(view, this.block))
+    see.addEventListener('click', () => {
+      if (clears.has(key)) clears.delete(key)
+      else clears.add(key)
+      showClear()
+      paint()
+    })
+    figure.addEventListener('dblclick', (event) => {
+      if ((event.target as HTMLElement).closest('button')) return
+      editAt(view, this.block)
+    })
     root.append(figure)
     paint()
 
@@ -895,7 +925,7 @@ export const plotPreview: Extension = [
       fontVariantNumeric: 'tabular-nums',
       pointerEvents: 'none'
     },
-    '.cm-plot-reset, .cm-plot-edit, .cm-plot-copy': {
+    '.cm-plot-reset, .cm-plot-edit, .cm-plot-copy, .cm-plot-clear': {
       border: '1px solid var(--border)',
       borderRadius: '5px',
       backgroundColor: 'var(--surface)',
@@ -905,6 +935,9 @@ export const plotPreview: Extension = [
       cursor: 'pointer'
     },
     '.cm-plot-reset': { position: 'absolute', top: '6px', right: '6px' },
+    // Seeing through: at the top left of a picture in three dimensions, lit while on.
+    '.cm-plot-clear': { position: 'absolute', top: '6px', left: '6px' },
+    '.cm-plot-clear.cm-plot-clear-on': { color: 'var(--accent)', borderColor: 'var(--accent)' },
     // The reset button is placed in the picture, these beside it in the block: 6px further down for the room the
     // block leaves above the picture, so the two stay on one line.
     '.cm-plot-actions': { position: 'absolute', top: '12px', right: '40px', display: 'flex', gap: '6px', opacity: '0', transition: 'opacity 120ms' },

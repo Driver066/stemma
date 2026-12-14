@@ -6,6 +6,7 @@ import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
 import { plainName } from './svg'
 import { buildSolidScene, curveRange, parameterRange, solidColors } from './solid'
+import { CLEAR } from './solidDraw'
 import { environment } from './scene'
 
 /**
@@ -574,13 +575,16 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
     }
     spec.solids.forEach((each, index) => {
       const color = colors[index]
+      // A surface seen through, as a region's sides are.
+      const clear = each.look?.clear === true || (each.kind === 'level' && each.region === true)
+      const fill = clear ? `Directive[${rgb(color)}, Opacity[${CLEAR}]]` : rgb(color)
       try {
         switch (each.kind) {
           case 'surface': {
             const [inner, name] = scope(['x', 'y', 'z'])
             const where = each.conditions.map((one) => condition(one, inner)).join(' && ')
             const region = where ? `, RegionFunction -> Function[{${name('x')}, ${name('y')}, ${name('z')}}, ${where}]` : ''
-            plots.push(`Plot3D[Evaluate[${write(each.expr, inner)[0]}], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}${region}, PlotStyle -> ${rgb(color)}]`)
+            plots.push(`Plot3D[Evaluate[${write(each.expr, inner)[0]}], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}${region}, PlotStyle -> ${fill}]`)
             break
           }
           case 'patch': {
@@ -588,7 +592,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
             const ranges = each.variables.map((variable) =>
               over(each.ranges[variable] ?? spec.ranges.get(variable), parameterRange(spec, each, variable, env, box), name(variable))
             )
-            plots.push(`ParametricPlot3D[Evaluate[{${[each.x, each.y, each.z].map((e) => write(e, inner)[0]).join(', ')}}], ${ranges.join(', ')}, PlotStyle -> ${rgb(color)}]`)
+            plots.push(`ParametricPlot3D[Evaluate[{${[each.x, each.y, each.z].map((e) => write(e, inner)[0]).join(', ')}}], ${ranges.join(', ')}, PlotStyle -> ${fill}]`)
             break
           }
           case 'curve': {
@@ -608,7 +612,7 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
             const where = each.conditions.map((one) => condition(one, inner)).join(' && ')
             const region = where ? `, RegionFunction -> Function[{${name('x')}, ${name('y')}, ${name('z')}}, ${where}]` : ''
             plots.push(
-              `ContourPlot3D[Evaluate[${write(each.expr, inner)[0]} == 0], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}, {${name('z')}, ${side('z')}}${region}, ContourStyle -> ${rgb(color)}, Mesh -> None]`
+              `ContourPlot3D[Evaluate[${write(each.expr, inner)[0]} == 0], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}, {${name('z')}, ${side('z')}}${region}, ContourStyle -> ${fill}, Mesh -> None]`
             )
             break
           }

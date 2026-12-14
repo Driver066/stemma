@@ -314,6 +314,15 @@ test('draws a block in three dimensions on a canvas, which dragging turns and th
   await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(before)
   await reset.click()
   await expect(reset).toBeHidden()
+  // See through: the surface paints fainter, and back.
+  const see = plot.locator('.cm-plot-clear')
+  await expect(see).toHaveAttribute('aria-pressed', 'false')
+  const solid = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())
+  await see.click()
+  await expect(see).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(solid)
+  await see.click()
+  await expect(see).toHaveAttribute('aria-pressed', 'false')
   // A slider changes it, and is written into the block when let go.
   const slider = plot.locator('input[type=range]')
   await slider.evaluate((input: HTMLInputElement) => {

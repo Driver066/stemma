@@ -52,6 +52,8 @@ export interface SolidScene {
   arrows: { from: [number, number, number]; to: [number, number, number]; color: string; item: number }[]
   /** The color of each solid of the spec. */
   colors: string[]
+  /** Of each solid of the spec, whether it is seen through: a region's sides, and what is written `\text{transparent}`. */
+  clear: boolean[]
   ticks: { x: Tick[]; y: Tick[]; z: Tick[] }
   legend: { latex: string; color: string; line: number }[]
   problems: LineProblem[]
@@ -91,6 +93,12 @@ class Bounds {
       this.min[i] = Math.min(this.min[i], p[i])
       this.max[i] = Math.max(this.max[i], p[i])
     }
+  }
+  /** Along x and y only. */
+  addPlane(x: number, y: number): void {
+    if (!finite(x) || !finite(y)) return
+    ;[this.min[0], this.max[0]] = [Math.min(this.min[0], x), Math.max(this.max[0], x)]
+    ;[this.min[1], this.max[1]] = [Math.min(this.min[1], y), Math.max(this.max[1], y)]
   }
   has(axis: number): boolean {
     return this.min[axis] <= this.max[axis]
@@ -148,6 +156,8 @@ export function parameterRange(spec: PlotSpec, solid: Extract<Solid, { kind: 'pa
     // Out to the corners of the box: what is outside is cut off.
     return [0, Math.max(Math.hypot(box.x0, box.y0), Math.hypot(box.x1, box.y1), Math.hypot(box.x0, box.y1), Math.hypot(box.x1, box.y0))]
   }
+  // Upright, as r = f(θ): over the box's heights.
+  if (name === 'z') return box ? [box.z0, box.z1] : DEFAULT_SPAN
   if (name === 'x' && box) return [box.x0, box.x1]
   if (name === 'y' && box) return [box.y0, box.y1]
   if (name === 'x' || name === 'y') return DEFAULT_SPAN
@@ -213,7 +223,9 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
       for (let i = 0; i <= 40; i++)
         for (let j = 0; j <= 40; j++) {
           const p = entry.at(ua + ((ub - ua) * i) / 40, va + ((vb - va) * j) / 40)
-          if (p) bounds.add(...p)
+          // Upright, as a cylinder: how wide, not how high, which the box gives it.
+          if (p && solid.upright) bounds.addPlane(p[0], p[1])
+          else if (p) bounds.add(...p)
         }
     } else if (solid.kind === 'level') {
       levelBounds(spec, solid, env, given, bounds)
@@ -329,7 +341,9 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
     const range = heightRange(heights)
     let [low, high] = range ?? [Infinity, -Infinity]
     if (bounds.has(2)) [low, high] = [Math.min(low, bounds.min[2]), Math.max(high, bounds.max[2])]
-    if (low <= high) z = padded([low, high])
+    // Flat, as the plane z = 1: as tall as the box is wide, so that what stands on it, as a cylinder, is not stretched.
+    if (low <= high && high - low < 1e-9 * Math.max(1, Math.abs(low))) z = [low - Math.max(x1 - x0, y1 - y0) / 2, low + Math.max(x1 - x0, y1 - y0) / 2]
+    else if (low <= high) z = padded([low, high])
     else if (!graphs && (bounds.has(0) || bounds.has(1))) z = centred(Math.max(x1 - x0, y1 - y0))
     else z = DEFAULT_SPAN
   }
@@ -465,6 +479,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
     points,
     arrows,
     colors,
+    clear: spec.solids.map((solid) => solid.look?.clear === true || (solid.kind === 'level' && solid.region === true)),
     ticks: { x: ticks(x0, x1, tickCount(0), piOf('x')), y: ticks(y0, y1, tickCount(1), piOf('y')), z: ticks(z[0], z[1], tickCount(2), piOf('z')) },
     legend: compiled
       .map((entry) => ({ latex: entry.solid.latex, color: entry.color, line: entry.solid.line }))
@@ -743,8 +758,30 @@ function levelMesh(
   /** A triangle, its normal toward where F is above 0. */
   const emit = (a: Cut | null, b: Cut | null, c: Cut | null, above: Vec3): void => {
     if (!a || !b || !c) return
-    if (!holds(a.at) || !holds(b.at) || !holds(c.at)) return
-    mesh.add(normal(a.at), normal(b.at), normal(c.at), item, normal(above), [a.id, b.id, c.id])
+    const corners = [a, b, c]
+    const inside = corners.map((corner) => holds(corner.at))
+    if (inside.every(Boolean)) {
+      mesh.add(normal(a.at), normal(b.at), normal(c.at), item, normal(above), [a.id, b.id, c.id])
+      return
+    }
+    if (!inside.some(Boolean)) return
+    // Cut along where the conditions stop holding, as the rim of a half sphere, rather than in steps.
+    const polygon: Vec3[] = []
+    for (let k = 0; k < 3; k++) {
+      const [here, next] = [k, (k + 1) % 3]
+      if (inside[here]) polygon.push(corners[here].at)
+      if (inside[here] !== inside[next]) {
+        const [from, to] = inside[here] ? [corners[here].at, corners[next].at] : [corners[next].at, corners[here].at]
+        let [lo, hi] = [0, 1]
+        for (let step = 0; step < 10; step++) {
+          const m = (lo + hi) / 2
+          if (holds([from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m, from[2] + (to[2] - from[2]) * m])) lo = m
+          else hi = m
+        }
+        polygon.push([from[0] + (to[0] - from[0]) * lo, from[1] + (to[1] - from[1]) * lo, from[2] + (to[2] - from[2]) * lo])
+      }
+    }
+    for (let k = 1; k + 1 < polygon.length; k++) mesh.add(normal(polygon[0]), normal(polygon[k]), normal(polygon[k + 1]), item, normal(above))
   }
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < ny; j++)
@@ -796,6 +833,15 @@ function levelBounds(
 ): void {
   const f: Compiled = compile(solid.expr, spec.functions)
   const own: Env = { ...env }
+  // Only where its conditions hold, as the sides of a region do.
+  const where = solid.conditions.map((condition) => compileCondition(condition, spec.functions))
+  const holds = (x: number, y: number, z: number): boolean => {
+    if (where.length === 0) return true
+    own.x = x
+    own.y = y
+    own.z = z
+    return where.every((test) => test(own))
+  }
   const F = (x: number, y: number, z: number): number => {
     own.x = x
     own.y = y
@@ -814,7 +860,8 @@ function levelBounds(
     // The cells it crosses, by their numbers.
     const cells = new Bounds()
     const reached = [false, false, false]
-    const seen = new Set<number>()
+    // Of each edge crossed, whether the conditions hold where.
+    const seen = new Map<number, boolean>()
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++)
         for (let k = 0; k < n; k++) {
@@ -827,7 +874,7 @@ function levelBounds(
             if (v > 0) positive++
           }
           if (known < 8 || positive === 0 || positive === 8) continue
-          cells.add(i, j, k)
+          let held = false
           // Where it crosses the cell's edges, found by halving each edge.
           for (let bit = 0; bit < 8; bit++) {
             const [a, b, c] = [i + (bit & 1), j + ((bit >> 1) & 1), k + ((bit >> 2) & 1)]
@@ -838,8 +885,11 @@ function levelBounds(
               const there = value(d, e, g)
               if (here > 0 === there > 0) continue
               const key = ((a * (n + 1) + b) * (n + 1) + c) * 3 + (step >> 1)
-              if (seen.has(key)) continue
-              seen.add(key)
+              const before = seen.get(key)
+              if (before !== undefined) {
+                held ||= before
+                continue
+              }
               const p: Vec3 = [at(0, a), at(1, b), at(2, c)]
               const q: Vec3 = [at(0, d), at(1, e), at(2, g)]
               let [lo, hi, low] = [0, 1, here > 0]
@@ -851,9 +901,16 @@ function levelBounds(
                 else hi = mid
               }
               const s = (lo + hi) / 2
-              found.add(p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s)
+              const point: Vec3 = [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]
+              const ok = holds(...point)
+              seen.set(key, ok)
+              if (!ok) continue
+              found.add(...point)
+              held = true
             }
           }
+          if (!held) continue
+          cells.add(i, j, k)
           if (i === 0 || i === n - 1) reached[0] = true
           if (j === 0 || j === n - 1) reached[1] = true
           if (k === 0 || k === n - 1) reached[2] = true

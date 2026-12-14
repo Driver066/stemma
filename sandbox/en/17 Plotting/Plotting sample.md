@@ -155,6 +155,28 @@ A paraboloid over a disc, in cylindrical coordinates:
 z = 4 - r^2, \quad 0 \le r \le 2
 ```
 
+A region inequalities bound: half a ball, drawn as its sides, seen through.
+
+```plot
+x^2 + y^2 + z^2 \le 4, \quad z \ge 0
+```
+
+A helix inside a sphere: press See through at the top left of the picture to see it.
+
+```plot
+x^2 + y^2 + z^2 = 4
+\color{red} (\cos t, \sin t, t / 5), \quad -6 \le t \le 6
+```
+
+Polar in three dimensions is upright over its curve, as a cylinder; in a block named `plot3d`, `z = 1` is a plane, not a slider:
+
+```plot3d
+r = 1 + \cos\theta
+z = 1, \quad \text{transparent}
+x \in [-1, 3]
+y \in [-2, 2]
+```
+
 ## Points on the lines
 
 Move the pointer along the lines: the gray dots are the zeros, the lowest point and where they meet.
@@ -180,6 +202,13 @@ $g = 9.8$, $m = 2$
 The block below uses $g = 9.8$ and $m = 2$ from this section: no sliders for them, and their values are listed under the picture.
 
 ```plot
+E = m g h
+h \in [0, 10]
+```
+
+With `local` after the block's name, it takes no values from the note: $g$ and $m$ get Add a slider buttons.
+
+```plot local
 E = m g h
 h \in [0, 10]
 ```

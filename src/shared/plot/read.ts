@@ -89,6 +89,8 @@ export interface Style {
   width?: 'thick' | 'thin'
   /** A point's label also gives its coordinates. */
   coordinates?: boolean
+  /** In three dimensions, a surface one sees through. */
+  clear?: boolean
 }
 
 export type Item =
@@ -128,12 +130,25 @@ export type Solid =
    * A surface by two parameters, `(x(u, v), y(u, v), z(u, v))`, over their ranges; also `z = f(r, \theta)`,
    * in cylindrical coordinates, which is `(r\cos\theta, r\sin\theta, f)`.
    */
-  | (Drawn & { kind: 'patch'; x: Expr; y: Expr; z: Expr; variables: [string, string]; ranges: Partial<Record<string, Range>>; cylindrical: boolean })
+  | (Drawn & {
+      kind: 'patch'
+      x: Expr
+      y: Expr
+      z: Expr
+      variables: [string, string]
+      ranges: Partial<Record<string, Range>>
+      cylindrical: boolean
+      /** `r = f(\theta)`: its second variable is z, over the box's heights, as a cylinder's. */
+      upright?: boolean
+    })
   /** A curve by one parameter, `(x(t), y(t), z(t))`. */
   | (Drawn & { kind: 'curve'; x: Expr; y: Expr; z: Expr; variable: string; restrict?: Range })
   | (Drawn & { kind: 'point'; x: Expr; y: Expr; z: Expr; label: string | null })
-  /** `F(x, y, z) = 0`, the sides' difference, as `x^2 + y^2 + z^2 = 4`, where the conditions hold. */
-  | (Drawn & { kind: 'level'; expr: Expr; conditions: Condition[] })
+  /**
+   * `F(x, y, z) = 0`, the sides' difference, as `x^2 + y^2 + z^2 = 4`, where the conditions hold; with `region`,
+   * a side of where inequalities hold, as `x^2 + y^2 + z^2 \le 4, z \ge 0`, seen through.
+   */
+  | (Drawn & { kind: 'level'; expr: Expr; conditions: Condition[]; region?: boolean })
   /** `\vec F = (P, Q, R)`: arrows over the box. */
   | (Drawn & { kind: 'field'; x: Expr; y: Expr; z: Expr })
 
@@ -618,7 +633,9 @@ const OPTIONS: Record<string, Partial<Style>> = {
   thin: { width: 'thin' },
   细: { width: 'thin' },
   coordinates: { coordinates: true },
-  坐标: { coordinates: true }
+  坐标: { coordinates: true },
+  transparent: { clear: true },
+  透明: { clear: true }
 }
 
 /** `c \in \{1, 2, 3\}`: a family of the line, one for each value. */
@@ -899,8 +916,11 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
       if (triple(assignment && loneName(assignment.left) !== null ? assignment.right : main.text)) return true
       try {
         const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
-        if (relations.length !== 1 || relations[0] !== '=') return false
         const used = new Set(sides.flatMap((side) => freeIn(side)))
+        // Inequalities in z and x or y, as `x^2 + y^2 + z^2 \le 4`: a region in space.
+        const inequalities = relations.length > 0 && relations.every((relation) => RELATION[relation] !== undefined && RELATION[relation] !== '=' && RELATION[relation] !== '!=')
+        if (inequalities) return !zSlider && used.has('z') && (used.has('x') || used.has('y'))
+        if (relations.length !== 1 || relations[0] !== '=') return false
         if (!used.has('z')) return false
         const lone = sides[0].kind === 'symbol' && sides[0].name === 'z'
         if (lone) return used.has('x') || used.has('y') || used.has('r') || used.has(THETA)
@@ -1046,6 +1066,31 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
   /** The options of each line, as written: what the legend leaves out. */
   const optionTexts = new Map<number, string[]>()
 
+  /**
+   * Where inequalities in x, y and z hold, as `x^2 + y^2 + z^2 \le 4, z \ge 0` or `0 \le z \le 4 - x^2 - y^2`:
+   * its sides, each where one of them is an equation and the others hold.
+   */
+  const readRegion = (line: number, latex: string, chain: Condition, rest: Piece[]): void => {
+    const pairs: Condition[] = chain.relations.map((relation, i) => ({ sides: [chain.sides[i], chain.sides[i + 1]], relations: [relation] }))
+    for (const piece of rest) {
+      const condition = readCondition(piece.text, functionNames)
+      if (!condition) throw new ParseError('restriction', piece.text)
+      condition.relations.forEach((relation, i) => pairs.push({ sides: [condition.sides[i], condition.sides[i + 1]], relations: [relation] }))
+    }
+    const used = [...new Set(pairs.flatMap((pair) => pair.sides.flatMap((side) => unknownIn(side, new Set()))))]
+    const unknown = used.filter((symbol) => !space(symbol))
+    if (unknown.length > 0) {
+      problem(line, { kind: 'unknown', symbols: unknown })
+      return
+    }
+    // A bound that is a number only, as z ≥ 0 against z ≥ 0 itself, has no side of its own where nothing varies.
+    pairs.forEach((pair, i) => {
+      const expr: Expr = { kind: 'subtract', left: pair.sides[0], right: pair.sides[1] }
+      if (unknownIn(expr, new Set()).length === 0) return
+      spec.solids.push({ kind: 'level', line, latex, expr, conditions: pairs.filter((_, j) => j !== i), region: true })
+    })
+  }
+
   /** A line of a block in three dimensions: a surface, a curve, a point or a field in space, or what is wrong with it. */
   const readSolid = (line: number, latex: string, main: Piece, rest: Piece[]): void => {
     const assignment = splitAssignment(main.text)
@@ -1104,6 +1149,11 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
       right = parseExpr(assignment.right, functionNames)
     } else {
       const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+      const inequalities = relations.map((relation) => RELATION[relation])
+      if (relations.length > 0 && inequalities.every((relation) => relation !== undefined && relation !== '=' && relation !== '!=')) {
+        readRegion(line, latex, { sides, relations: inequalities as Relation[] }, rest)
+        return
+      }
       if (relations.length !== 1 || relations[0] !== '=' || sides.length !== 2) {
         problem(line, relations.length === 0 ? { kind: 'unreadable' } : { kind: 'unsupported', three: true })
         return
@@ -1153,6 +1203,29 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
         })
         return
       }
+    }
+    if (lone === 'r' && rightFree.every((symbol) => symbol === THETA || symbol === 'z')) {
+      // r = f(θ), and f(θ, z): upright over the curve of the plane, as a cylinder over a circle.
+      const ranges: Partial<Record<string, Range>> = {}
+      for (const piece of rest) {
+        const range = readRange(piece.text, functionNames)
+        if (!range || range.name !== THETA) throw new ParseError('restriction', piece.text)
+        ranges[range.name] = { from: range.from, to: range.to, line, pi: range.pi }
+      }
+      const theta: Expr = { kind: 'symbol', name: THETA }
+      spec.solids.push({
+        kind: 'patch',
+        line,
+        latex,
+        x: { kind: 'multiply', left: right, right: { kind: 'call', fn: 'cos', argument: theta } },
+        y: { kind: 'multiply', left: right, right: { kind: 'call', fn: 'sin', argument: theta } },
+        z: { kind: 'symbol', name: 'z' },
+        variables: [THETA, 'z'],
+        ranges,
+        cylindrical: false,
+        upright: true
+      })
+      return
     }
     const difference: Expr = { kind: 'subtract', left, right }
     const free = unknownIn(difference, new Set())

@@ -64,9 +64,28 @@ describe('reading a plot in three dimensions', () => {
   })
 
   it('says what a block in three dimensions cannot draw', () => {
-    const spec = readPlot('z = x y\ny > x')
+    const spec = readPlot('z = x y\ny \\ne x')
     expect(spec.problems).toEqual([{ line: 1, problem: { kind: 'unsupported', three: true } }])
     expect(plotProblemText(t, 1, spec.problems[0].problem)).toBe('plot.problem.unsupported3d {"line":"2"}')
+  })
+
+  it('reads r = f(θ) in space as upright over its curve, as a cylinder', () => {
+    const spec = readPlot('z = x y\nr = 1 + \\cos\\theta')
+    expect(spec.problems).toEqual([])
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['surface', 'patch'])
+    expect(spec.solids[1]).toMatchObject({ variables: ['\\theta', 'z'], upright: true })
+    // Alone, still a curve in the plane.
+    expect(readPlot('r = 1 + \\cos\\theta').three).toBe(false)
+  })
+
+  it('reads inequalities in x, y and z as a region: its sides, seen through', () => {
+    const spec = readPlot('x^2 + y^2 + z^2 \\le 4, z \\ge 0')
+    expect(spec.three).toBe(true)
+    expect(spec.problems).toEqual([])
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['level', 'level'])
+    expect(spec.solids.every((solid) => solid.kind === 'level' && solid.region && solid.conditions.length === 1)).toBe(true)
+    const between = readPlot('0 \\le z \\le 4 - x^2 - y^2')
+    expect(between.solids).toHaveLength(2)
   })
 
   it('draws one surface for each value of a family, in one color', () => {
@@ -227,6 +246,43 @@ describe('the scene in three dimensions', () => {
     expect(scene.points).toHaveLength(1)
     // And keeps the usual square when what else is drawn fits in it.
     expect(buildSolidScene(readPlot('z = x y\nP = (1, 0, 0)')).box.x1).toBe(5)
+  })
+
+  it('draws a cylinder over a polar curve, as high as the box', () => {
+    const scene = buildSolidScene(readPlot('r = 2\nz \\in [0, 3]', new Map(), { dimension: 3, local: false }))
+    expect([scene.box.z0, scene.box.z1]).toEqual([0, 3])
+    expect(scene.box.x1).toBeCloseTo(2.2, 1)
+    expect(scene.triangleItem.length).toBeGreaterThan(1000)
+    for (let i = 0; i < scene.triangles.length; i += 3 * 40) {
+      const [x, y] = worldOf(scene, [scene.triangles[i], scene.triangles[i + 1], scene.triangles[i + 2]])
+      expect(Math.hypot(x, y)).toBeCloseTo(2, 1)
+    }
+  })
+
+  it('draws the sides of a region, each where the others hold, and sizes the box by them', () => {
+    const scene = buildSolidScene(readPlot('0 \\le z \\le 4 - x^2 - y^2'))
+    expect(scene.box.x1).toBeGreaterThan(2)
+    expect(scene.box.x1).toBeLessThan(2.5)
+    expect(scene.box.z1).toBeGreaterThan(3.9)
+    expect(scene.box.z1).toBeLessThan(4.5)
+    expect(scene.clear).toEqual([true, true])
+    // Every corner on the cap or the floor, and inside the other.
+    for (let i = 0; i < scene.triangles.length; i += 3 * 7) {
+      const [x, y, z] = worldOf(scene, [scene.triangles[i], scene.triangles[i + 1], scene.triangles[i + 2]])
+      expect(z).toBeGreaterThan(-0.05)
+      expect(z).toBeLessThan(4 - x * x - y * y + 0.15)
+    }
+  })
+
+  it('sees through a surface written transparent, and through all when the view says so', () => {
+    const scene = buildSolidScene(readPlot('x^2 + y^2 + z^2 = 4, \\text{transparent}\nA = (0, 0, 0)'))
+    expect(scene.clear).toEqual([true, false])
+    const triangles = solidMarks(scene, DEFAULT_CAMERA).marks.filter((mark) => mark.kind === 'triangle')
+    expect(triangles.every((mark) => mark.kind === 'triangle' && mark.alpha < 1)).toBe(true)
+    const solid = buildSolidScene(readPlot('x^2 + y^2 + z^2 = 4'))
+    expect(solidMarks(solid, DEFAULT_CAMERA).marks.some((mark) => mark.kind === 'triangle' && mark.alpha < 1)).toBe(false)
+    expect(solidMarks(solid, { ...DEFAULT_CAMERA, clear: true }).marks.every((mark) => mark.kind !== 'triangle' || mark.alpha < 1)).toBe(true)
+    expect(solidSvg(scene)).toContain('fill-opacity="0.4"')
   })
 
   it('does not join a graph across a pole between points of the grid', () => {

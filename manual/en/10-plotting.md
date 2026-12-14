@@ -106,6 +106,9 @@ A block with a line that gives z (`z = x^2 - y^2`), an equation in x, y and z, o
 | `x^2 + y^2 + z^2 = 4` | an equation in x, y and z; one without z in the block, as `x^2 + y^2 = 1`, is a cylinder |
 | `(\cos t, \sin t, t / 4), \quad 0 \le t \le 6\pi` | a curve in space, by t |
 | `((2 + \cos v)\cos u, (2 + \cos v)\sin u, \sin v)` | a surface by two parameters, u and v (or s, t, θ, φ) |
+| `x^2 + y^2 + z^2 \le 4, \quad z \ge 0` | the region inequalities bound (here half a ball), drawn as its sides, seen through |
+| `0 \le z \le 4 - x^2 - y^2` | inequalities in a row too: the part under the paraboloid and over the xy plane |
+| `r = 1 + \cos\theta` | polar in a block in three dimensions: upright over the curve, as a cylinder (alone in its block it stays a curve in the plane) |
 | `P = (1, 2, 3)` | a point, named P |
 | `\vec F = (-y, x, z)` | a vector field in space |
 
@@ -115,11 +118,13 @@ z = \sin x \cos y
 
 - Ranges: `x \in [-2, 2]`, `y \in […]` and `z \in […]` set the box. Without them, a surface $z = f(x, y)$ is drawn over $[-5, 5]^2$, only where it has values (a hemisphere down to its rim), as high as it goes; anything else sets the box by its own size. Parameters run over $[0, 2\pi]$; change that on the same line with `0 \le u \le \pi`, or on a line of its own.
 - With a graph $z = f(x, y)$, the box is drawn as a cube, however high the graph goes; otherwise the axes keep their true proportions, so a sphere stays round.
-- A line that gives z a number, as `z = 2`, is still a slider, as in the plane, and one that gives it a constant, as `z = 1/2` or `z = 2a`, a value; so is a value of z from the note. `y = z x` is then still a line in the plane. For the plane $z = 2$, write `z = 2 + 0x`.
+- A line that gives z a number, as `z = 2`, is still a slider, as in the plane, and one that gives it a constant, as `z = 1/2` or `z = 2a`, a value; so is a value of z from the note. `y = z x` is then still a line in the plane. For the plane $z = 2$, write `z = 2 + 0x`, or make the block ` ```plot3d `.
+- Where the block is read the wrong way, say which: a ` ```plot3d ` block is always drawn in three dimensions, and z is always a coordinate (`z = 2` is a plane); a ` ```plot2d ` block is always drawn in the plane, and z is a symbol like any other. ` ```plot ` decides by the rules above.
 - Sliders, families (`c \in \{…\}`), `\color{…}`, the block's functions and values from the note all work as they do in the plane, and so do a curve's dashes and thickness.
 - Drag the picture to turn it; pinch, or scroll with Cmd/Ctrl held, to zoom; ⟲ at the top right goes back to the first view. With the pointer over a surface, curve or point, the bottom right shows its x, y and z.
+- See through: the See through button at the top left draws every surface half clear, so that curves and points inside a sphere or behind a surface show; press it again to go back. For one surface only, write `\text{transparent}` (or `\text{透明}`) after its line; it is then clear in exports and print too. Regions are always seen through.
 - The colors follow the color theme; in a dark theme the box and numbers are light.
-- Regions, phase portraits and complex functions are not drawn in three dimensions: such a line says so in red.
+- Phase portraits and complex functions are not drawn in three dimensions: such a line says so in red. Points and curves in the plane need three coordinates there, as `A = (1, 2, 0)` and `(\cos t, \sin t, 0)`.
 
 ## Parameters and sliders
 
@@ -129,6 +134,7 @@ z = \sin x \cos y
 - A symbol without a value gets an Add a slider button beside the red note.
 - A point whose coordinates are sliders, as `A = (a, b)` with lines `a = 1` and `b = 2`, can be dragged: the pointer turns to a hand over it, the sliders and the plot follow the drag, and the new values are written into the block when you let go. `A = (a, f(a))` is dragged along the graph of f. A point stays within its sliders' ranges.
 - A symbol the note gave a value earlier, as `$g = 9.8$`, uses that value and gets no slider; the values taken from the note are listed under the plot. Which earlier values count follows Settings > Math > Checking > Values to use: those of the block's own section (the default) or of the whole file. A value written in the block wins.
+- For a block that should take no values from the note, add `local` after its name: ` ```plot local ` (or ` ```plot3d local `). It then uses only its own values, and a missing one gets its Add a slider button as usual.
 
 ## Looking around
 
