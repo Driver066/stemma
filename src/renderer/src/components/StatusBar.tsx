@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { texDirectives } from '../../../shared/latex'
 import type { TexEngine } from '../../../shared/latex'
 import { baseName } from '../../../shared/paths'
-import { countedTextWithout, countWords, goalOf, goalState } from '../../../shared/wordCount'
+import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../../shared/wordCount'
 import type { Count, Goal, Skip } from '../../../shared/wordCount'
 import { isReading, stopReading, subscribeReading } from '../editor/readAloud'
 import { fileKind } from '../editor/languages'
@@ -96,8 +96,9 @@ function useWordCount(path: string | null, enabled: boolean, skip: readonly Skip
       const now = documentText(path)
       if (now === null || now === text) return
       text = now
-      const goal = goalOf(now)
-      const skipped = goal?.skip ?? (skipKey ? (skipKey.split(',') as Skip[]) : [])
+      const found = goalOf(now)
+      const goal = found && hasTarget(found) ? found : null
+      const skipped = found?.skip ?? (skipKey ? (skipKey.split(',') as Skip[]) : [])
       setCount({ ...countWords(countedTextWithout(now, skipped)), goal, skipped })
     }
     read()

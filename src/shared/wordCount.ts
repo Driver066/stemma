@@ -144,7 +144,9 @@ const SKIP_NAMES: Record<string, Skip> = {
  *     word-limit: 2000
  *     ---
  *
- * `word-goal: 1000-1200` sets both. Null when it sets none.
+ * `word-goal: 1000-1200` sets both. Null when it sets none; a note that
+ * only says what to leave out, `word-count-skip: [math]`, has a goal with
+ * nothing to reach (see hasTarget).
  */
 export function goalOf(text: string): Goal | null {
   const front = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
@@ -156,7 +158,11 @@ export function goalOf(text: string): Goal | null {
     if (!pair) continue
     const key = KEYS[keyOf(pair[1])]
     if (!key) continue
-    const value = pair[2].replace(/^["']|["']$/g, '').replace(/[,，](?=\d{3}\b)/g, '')
+    // A YAML comment, `word-goal: 1500 # the goal`, is not part of the value.
+    const value = pair[2]
+      .replace(/(?:^|\s+)#.*$/, '')
+      .trim()
+      .replace(/^["']|["']$/g, '').replace(/[,，](?=\d{3}\b)/g, '')
     if (key === 'skip') {
       const names = value.replace(/^\[|\]$/g, '').split(/[,，、\s]+/).map((name) => SKIP_NAMES[name.toLowerCase()]).filter(Boolean)
       goal.skip = SKIPS.filter((skip) => names.includes(skip))
@@ -177,7 +183,12 @@ export function goalOf(text: string): Goal | null {
       found = true
     }
   }
-  return found ? goal : null
+  return found || goal.skip !== undefined ? goal : null
+}
+
+/** Whether a goal has a number of words or pages to reach or keep under. */
+export function hasTarget(goal: Goal): boolean {
+  return goal.words !== undefined || goal.limit !== undefined || goal.pages !== undefined
 }
 
 /** Where a count is, against a goal: under it, reached, or over the limit. */

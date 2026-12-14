@@ -24,6 +24,10 @@ export interface Unit {
   offset?: number
   /** A difference of temperature, written with Δ: no offset ever. */
   difference?: boolean
+  /** An angle: rad, deg, rev, which degree mode takes in degrees. */
+  angle?: boolean
+  /** Turns a time, as Hz and rpm count: one turn, 2π rad, each. */
+  cycles?: boolean
 }
 
 const dim = (m = 0, kg = 0, s = 0, A = 0, K = 0, mol = 0, cd = 0): Dimension => [m, kg, s, A, K, mol, cd]
@@ -75,6 +79,8 @@ interface Entry {
   prefixed?: boolean
   offset?: number
   difference?: boolean
+  angle?: boolean
+  cycles?: boolean
 }
 
 const ENTRIES: Entry[] = [
@@ -122,9 +128,9 @@ const ENTRIES: Entry[] = [
   { names: ['mol', 'mole', 'moles'], factor: 1, dimension: AMOUNT, prefixed: true },
   { names: ['cd', 'candela'], factor: 1, dimension: LUMINOUS },
   // Angles, which have no dimension
-  { names: ['rad', 'radian', 'radians'], factor: 1, dimension: NONE, prefixed: true },
-  { names: ['deg', 'degree', 'degrees'], factor: Math.PI / 180, dimension: NONE, shown: '°', latex: '{}^{\\circ}' },
-  { names: ['rev', 'turn', 'turns'], factor: 2 * Math.PI, dimension: NONE },
+  { names: ['rad', 'radian', 'radians'], factor: 1, dimension: NONE, prefixed: true, angle: true },
+  { names: ['deg', 'degree', 'degrees'], factor: Math.PI / 180, dimension: NONE, shown: '°', latex: '{}^{\\circ}', angle: true },
+  { names: ['rev', 'turn', 'turns'], factor: 2 * Math.PI, dimension: NONE, angle: true },
   // Area
   { names: ['ha', 'hectare', 'hectares'], factor: 1e4, dimension: AREA },
   { names: ['acre', 'acres', 'ac'], factor: 4046.8564224, dimension: AREA, shown: 'acre' },
@@ -182,8 +188,8 @@ const ENTRIES: Entry[] = [
   { names: ['gauss'], factor: 1e-4, dimension: FLUX_DENSITY },
   { names: ['Wb', 'weber'], factor: 1, dimension: FLUX, prefixed: true },
   { names: ['S', 'siemens'], factor: 1, dimension: CONDUCTANCE, prefixed: true },
-  { names: ['Hz', 'hertz'], factor: 1, dimension: FREQUENCY, prefixed: true },
-  { names: ['rpm'], factor: 1 / 60, dimension: FREQUENCY }
+  { names: ['Hz', 'hertz'], factor: 1, dimension: FREQUENCY, prefixed: true, cycles: true },
+  { names: ['rpm'], factor: 1 / 60, dimension: FREQUENCY, cycles: true }
 ]
 
 const PREFIXES: Record<string, number> = {
@@ -199,7 +205,9 @@ function unitOf(entry: Entry): Unit {
     dimension: entry.dimension,
     latex: entry.latex ?? `\\mathrm{${name}}`,
     offset: entry.offset,
-    difference: entry.difference
+    difference: entry.difference,
+    angle: entry.angle,
+    cycles: entry.cycles
   }
 }
 
@@ -220,7 +228,7 @@ function prefixedUnit(prefix: string, base: Unit, entry: Entry): Unit {
   const name = shownPrefix + base.name
   // \mathrm{km}, but \mu\mathrm{m} and \mathrm{k}\Omega.
   const latex = base.latex.startsWith('\\mathrm{') && !/^[μµu]$/.test(prefix) ? `\\mathrm{${prefix}${base.latex.slice(8)}` : `${prefixLatex(prefix)}${base.latex}`
-  return { name, factor: PREFIXES[prefix] * entry.factor, dimension: base.dimension, latex, offset: base.offset === undefined ? undefined : 0 }
+  return { name, factor: PREFIXES[prefix] * entry.factor, dimension: base.dimension, latex, offset: base.offset === undefined ? undefined : 0, angle: base.angle, cycles: base.cycles }
 }
 
 /**
@@ -367,7 +375,7 @@ const ALTERNATIVES: [Dimension, string[]][] = [
   [ENERGY, ['J', 'kJ', 'cal', 'kcal', 'eV', 'BTU', 'kWh']],
   [POWER, ['W', 'kW', 'hp']],
   [DENSITY, ['kg/m^3', 'g/cm^3', 'lb/ft^3']],
-  [FREQUENCY, ['Hz', 'kHz', 'rpm']],
+  [FREQUENCY, ['Hz', 'kHz', 'rpm', 'rad/s']],
   [NONE, ['rad', 'deg']]
 ]
 

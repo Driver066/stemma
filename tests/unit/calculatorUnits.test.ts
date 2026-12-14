@@ -132,6 +132,37 @@ describe('units in the calculator', () => {
     expect(outcome('9.8 m/s^2 to ft/s^2').shown).toBe('9.8 m/s² → ft/s²')
   })
 
+  it('adds inches rather than converting at them', () => {
+    expect(value('5 in + 2 cm')).toBeCloseTo(0.147, 12)
+    expect(value('5 in + 2 in to cm')).toBeCloseTo(17.78, 10)
+    expect(value('12 in in cm')).toBeCloseTo(30.48, 10)
+  })
+
+  it('keeps the sign of a quantity in several units', () => {
+    const parts = outcome('-10 cm to ft in').quantity?.parts
+    expect(parts?.map((part) => part.unit)).toEqual(['in'])
+    expect(parts?.[0].value).toBeCloseTo(-3.937007874, 8)
+    expect(outcome('-100 cm to ft in').quantity?.parts?.map((part) => Math.round(part.value * 100) / 100)).toEqual([-3, 3.37])
+  })
+
+  it('takes angles with units as the trigonometric functions expect, in either mode', () => {
+    for (const angle of ['deg', 'rad'] as const) {
+      expect(value('sin(30 deg)', context(angle))).toBeCloseTo(0.5, 12)
+      expect(value('sin(1 rad)', context(angle))).toBeCloseTo(Math.sin(1), 12)
+      expect(value('90 deg to rad', context(angle))).toBeCloseTo(Math.PI / 2, 12)
+      expect(value('1 rad to deg', context(angle))).toBeCloseTo(57.29577951, 7)
+    }
+  })
+
+  it('turns radians into turns between rad/s, rpm and Hz', () => {
+    expect(value('5 rad/s to rpm')).toBeCloseTo(47.74648293, 7)
+    expect(value('60 rpm to rad/s')).toBeCloseTo(2 * Math.PI, 12)
+    expect(value('60 rpm to Hz')).toBeCloseTo(1, 12)
+    expect(value('1 rev/s to Hz')).toBeCloseTo(1, 12)
+    expect(outcome('5 rad/s').quantity?.unit).toBe('rad/s')
+    expect(outcome('2 Hz').quantity?.alternatives.find((part) => part.unit === 'rad/s')?.value).toBeCloseTo(4 * Math.PI, 12)
+  })
+
   it('leaves lines without units as they were', () => {
     expect(value('2 + 3')).toBe(5)
     expect(failure('foo')).toBe('unknown foo')

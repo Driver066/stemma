@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildWordnet, readWordnet, synonymsOf } from '../../src/shared/dictionary/wordnet'
 import type { WordnetFiles } from '../../src/shared/dictionary/wordnet'
-import { countedTextWithout, countWords, goalOf, goalState } from '../../src/shared/wordCount'
+import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../src/shared/wordCount'
 
 const DICT = join(__dirname, '../../node_modules/wordnet-db/dict')
 const files: WordnetFiles[] = (
@@ -48,6 +48,13 @@ describe('word goals', () => {
     expect(goalOf('---\n目标页数: 5\n每页字数: 500\n---\n')).toMatchObject({ pages: 5, wordsPerPage: 500 })
     expect(goalOf('---\nword-goal: 10\nword-count-skip: [math, references]\n---\n')?.skip).toEqual(['math', 'references'])
     expect(goalOf('---\ntitle: Essay\n---\n')).toBeNull()
+    // YAML comments, as the manual's example has them.
+    expect(goalOf('---\nword-goal: 1500          # the goal\nword-limit: "1800" # the most\n---\n')).toMatchObject({ words: 1500, limit: 1800 })
+    // What to leave out, with no number to reach.
+    const skipOnly = goalOf('---\nword-count-skip: [math]\n---\n')!
+    expect(skipOnly.skip).toEqual(['math'])
+    expect(hasTarget(skipOnly)).toBe(false)
+    expect(hasTarget(goalOf('---\npage-goal: 2\n---\n')!)).toBe(true)
     expect(goalOf('No front matter')).toBeNull()
   })
 

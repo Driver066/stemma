@@ -1046,8 +1046,11 @@ class Evaluator {
     if (this.units) {
       const unit = unitNamed(name)
       if (unit) {
-        if (!Number.isInteger(unit.factor)) this.exact = false
-        return unit.factor
+        // In degree mode an angle is in degrees, as 30° is, so that sin(30 deg)
+        // is sin 30°; a conversion turns it back into radians (see givesDegrees).
+        const value = unit.angle && this.context.angle === 'deg' ? (unit.factor * 180) / Math.PI : unit.factor
+        if (!Number.isInteger(value)) this.exact = false
+        return value
       }
     }
     if (name === ANS || name.toLowerCase() === 'ans') {
@@ -1482,26 +1485,29 @@ function hasDegrees(node: Node): boolean {
 
 /**
  * Whether what `node` works out is an angle in degrees, in degree mode: as
- * asin(1) is 90°, 2 asin(1) is 180°, and 30° is.
+ * asin(1) is 90°, 2 asin(1) is 180°, and 30° is; with `units`, as in a line
+ * with units, also 30 deg and 1 rad.
  */
-function givesDegrees(node: Node): boolean {
+function givesDegrees(node: Node, units = false): boolean {
   switch (node.kind) {
+    case 'name':
+      return units && unitNamed(node.name)?.angle === true
     case 'call':
       return FUNCTIONS[node.fn]?.angle === 'out'
     case 'postfix':
-      return node.op === '°' || (node.op === '%' && givesDegrees(node.operand))
+      return node.op === '°' || (node.op === '%' && givesDegrees(node.operand, units))
     case 'negate':
-      return givesDegrees(node.operand)
+      return givesDegrees(node.operand, units)
     case 'binary':
       switch (node.op) {
         case '+':
         case '-':
-          return givesDegrees(node.left) || givesDegrees(node.right)
+          return givesDegrees(node.left, units) || givesDegrees(node.right, units)
         case '*':
-          return givesDegrees(node.left) !== givesDegrees(node.right)
+          return givesDegrees(node.left, units) !== givesDegrees(node.right, units)
         case '/':
         case 'mod':
-          return givesDegrees(node.left) && !givesDegrees(node.right)
+          return givesDegrees(node.left, units) && !givesDegrees(node.right, units)
         default:
           return false
       }
@@ -1865,9 +1871,14 @@ function isSi(text: string): boolean {
   return /^\s*SI\s*$/i.test(text)
 }
 
-/** Whether text is a unit, as a conversion goes to. */
+/**
+ * Whether text is units alone, as a conversion goes to: m/s, ft in, °C. Not
+ * `+ 2 cm`, so that `5 in + 2 cm` adds rather than converts at the inch.
+ */
 function isUnitText(text: string): boolean {
-  return isSi(text) || unitExpression(text) !== null
+  if (isSi(text)) return true
+  const node = unitExpression(text)
+  return node !== null && isPureUnit(node)
 }
 
 const ASSIGNMENT = /^\s*([A-Za-zͰ-Ͽħ][A-Za-zͰ-Ͽħ0-9_]*)\s*(?::=|=)(?!=)\s*/
@@ -2108,6 +2119,46 @@ function targetOf(node: Node): Target {
 }
 
 /**
+ * How many angle units, and how many units of turns a time (Hz, rpm), a
+ * quantity is written with: rad/s has one angle, rpm one turn, rad/s² one
+ * angle too.
+ */
+function turnsOf(node: Node): { angle: number; cycles: number } {
+  switch (node.kind) {
+    case 'name': {
+      const unit = unitNamed(node.name)
+      return { angle: unit?.angle ? 1 : 0, cycles: unit?.cycles ? 1 : 0 }
+    }
+    case 'negate':
+      return turnsOf(node.operand)
+    case 'binary': {
+      const left = turnsOf(node.left)
+      if (node.op === '^') {
+        const power = node.right.kind === 'number' ? node.right.value : node.right.kind === 'negate' && node.right.operand.kind === 'number' ? -node.right.operand.value : 0
+        return { angle: left.angle * power, cycles: left.cycles * power }
+      }
+      const right = turnsOf(node.right)
+      if (node.op === '*') return { angle: left.angle + right.angle, cycles: left.cycles + right.cycles }
+      if (node.op === '/') return { angle: left.angle - right.angle, cycles: left.cycles - right.cycles }
+      return node.op === '+' || node.op === '-' ? left : { angle: 0, cycles: 0 }
+    }
+    default:
+      return { angle: 0, cycles: 0 }
+  }
+}
+
+/**
+ * What a value in SI is divided by, beyond the target's factor, when an
+ * angle in radians becomes turns or back: 5 rad/s is 47.7 rpm and 60 rpm
+ * 2π rad/s, as ω = 2πf, though SI takes rad and Hz both as 1.
+ */
+function turnFactor(source: { angle: number; cycles: number }, target: Node): number {
+  const goal = turnsOf(target)
+  const angles = source.angle - goal.angle
+  return angles !== 0 && goal.cycles - source.cycles === angles ? (2 * Math.PI) ** angles : 1
+}
+
+/**
  * Whether a quantity is a reading on a temperature scale, as `350 °F` or
  * `-40 °C`: one unit with a zero of its own after a pure number. Its scale
  * and the number; null for anything else, which is a difference.
@@ -2158,19 +2209,24 @@ function inParts(si: number, units: { unit: Unit; node: Node }[]): QuantityPart[
       parts[index - 1].value += 1
     }
   }
-  if (si < 0) parts[0].value = -parts[0].value
-  return parts
+  if (si >= 0) return parts
+  // The sign goes on the first part that is not 0, as -3.94 in for -10 cm in ft
+  // and in: on a 0 ft it would be lost.
+  const first = parts.findIndex((part, index) => part.value !== 0 || index === parts.length - 1)
+  const signed = parts.slice(first)
+  signed[0].value = -signed[0].value
+  return signed
 }
 
 /** The same quantity in the other units of its dimension, but the one it is shown in. */
-function alternativesOf(si: number, dimension: Dimension, reading: boolean, shownIn: string): QuantityPart[] {
+function alternativesOf(si: number, dimension: Dimension, reading: boolean, shownIn: string, turns = { angle: 0, cycles: 0 }): QuantityPart[] {
   const found: QuantityPart[] = []
   for (const text of alternativesFor(dimension, reading)) {
     const node = unitExpression(text)
     if (!node) continue
     const target = targetOf(node)
     if (target.unit === shownIn) continue
-    const value = reading && target.scale ? fromKelvin(si, target.scale) : si / target.factor
+    const value = reading && target.scale ? fromKelvin(si, target.scale) : si / target.factor / turnFactor(turns, node)
     found.push({ value, unit: target.unit, unitLatex: target.unitLatex })
   }
   // Not 0.0000010 km for 1 mm: only units it reads well in, unless none does.
@@ -2213,13 +2269,15 @@ function convert(asked: Conversion, context: Context): Outcome {
   let si = evaluator.value(source)
   const dimension = dimensionOf(source, context)
   // An angle in degrees, as asin(0.5) is in degree mode, is in radians in SI.
-  if (context.angle === 'deg' && givesDegrees(source)) si *= Math.PI / 180
+  if (context.angle === 'deg' && givesDegrees(source, true)) si *= Math.PI / 180
   const reading = readingOf(source, context)
   if (reading) si = toKelvin(reading.number, reading.scale)
   if (!Number.isFinite(si)) throw new CalcError(Number.isNaN(si) ? 'domain' : 'overflow')
 
   let value = si
-  let unit = siUnit(dimension)
+  const turns = turnsOf(source)
+  // 5 rad/s is an angular velocity, in rad/s, not 5 Hz.
+  let unit = turns.angle === 1 && turns.cycles === 0 && sameDimension(dimension, unitNamed('Hz')!.dimension) ? { name: 'rad/s', latex: '\\mathrm{rad}/\\mathrm{s}' } : siUnit(dimension)
   let parts: QuantityPart[] | undefined
   let asReading = false
   const target = conversion.target !== null && !isSi(conversion.target) ? conversion.target : null
@@ -2237,7 +2295,7 @@ function convert(asked: Conversion, context: Context): Outcome {
       const goal = targetOf(node)
       if (!sameDimension(goal.dimension, dimension)) throw new CalcError('dimension', `${dimensionText(dimension)}|${dimensionText(goal.dimension)}`)
       asReading = reading !== null && goal.scale !== undefined
-      value = asReading ? fromKelvin(si, goal.scale!) : si / goal.factor
+      value = asReading ? fromKelvin(si, goal.scale!) : si / goal.factor / turnFactor(turns, node)
       unit = { name: goal.unit, latex: goal.unitLatex }
     }
   } else if (reading) asReading = true
@@ -2259,7 +2317,7 @@ function convert(asked: Conversion, context: Context): Outcome {
       unit: unit.name,
       unitLatex: unit.latex,
       parts,
-      alternatives: alternativesOf(si, dimension, asReading, parts ? '' : unit.name).filter(
+      alternatives: alternativesOf(si, dimension, asReading, parts ? '' : unit.name, turns).filter(
         (part) => part.unit !== given && !parts?.some((own) => own.unit === part.unit)
       ),
       reading: asReading || undefined,
