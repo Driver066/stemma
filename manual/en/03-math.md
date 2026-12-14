@@ -7,6 +7,10 @@
 - In Live Preview, math shows its source while the cursor is in it and the typeset result when the cursor leaves.
 - With the cursor in inline math, a typeset preview floats above it; when editing display math in a callout, the preview is below.
 - The source of math is colored by its structure: commands, brackets, sub- and superscripts and numbers each have a color, so unmatched brackets stand out.
+- Rainbow brackets: brackets nested inside each other take a color for each level, so each pair of `{}` in `\frac{a}{\sqrt{b^{2}}}` has a color of its own. A `{` or `}` without its partner is red. With the cursor next to a bracket, it and its partner are outlined.
+  - Round and square brackets pair with each other, so a half-open interval such as `[0, 1)` is no mistake; `\{ \}`, `\langle \rangle`, `\lvert \rvert`, `\lfloor \rfloor` and the like pair by name.
+  - A bracket with one side only, as in `\left\{ … \right.`, is not shown red.
+  - To do without the colors, turn off Rainbow brackets under Settings > Math > Typing math; a brace left alone is still red.
 - Typing `\` in math offers LaTeX commands; commands such as `\frac` come with their braces and Tab stops.
   - Each command is shown typeset beside its name, as `\omega` with ω and `\frac` with a fraction.
   - Your own commands from Settings → Math are in the list too, marked *your command*.

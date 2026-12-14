@@ -79,6 +79,11 @@ export interface RevealTarget {
    * `line` and `column`, by editors that have it.
    */
   place?: EditorPlace
+  /**
+   * Leaves the keyboard where it is, for a look at the place while
+   * something else is typed, as the command palette's `:` does.
+   */
+  keepFocus?: boolean
 }
 
 /** Where an editor of text was: see `OpenDocument.place`. */

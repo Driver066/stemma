@@ -4,6 +4,7 @@
 
 - With the cursor in **math in a line**, the typeset result shows above it; in a callout, a formula being edited shows typeset below it.
 - The source of a formula is colored by its parts: commands, braces, scripts and numbers, so that unmatched braces stand out.
+- Rainbow brackets: brackets nested inside each other change color with each level, and with the cursor next to a bracket, it and its partner are outlined; a `{` or `}` left alone is red. A half-open interval such as `[0, 1)` is no mistake. Try the part Rainbow brackets at the end of [[Math samples]]; to do without the colors, turn off Rainbow brackets under Settings > Math.
 - Typing `\` in math suggests LaTeX commands; commands such as `\frac` come with their braces and Tab stops. Each one shows typeset beside its name, your own commands from Settings → Math are listed too, and `\lra` finds `\leftrightarrow` by its letters in order.
 - Symbols with subscripts that the note already uses are suggested: try the last line of [[Snippet practice]].
 

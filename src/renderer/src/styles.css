@@ -9314,3 +9314,25 @@ mark.links-match {
   color: var(--danger);
   font-weight: 600;
 }
+
+/* Rainbow brackets in math (editor/mathHighlight.ts): a color for each level of nesting, unless the setting is off. */
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-0,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-0 span { color: var(--icon-yellow); }
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-1,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-1 span { color: var(--icon-purple); }
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-2,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-2 span { color: var(--icon-blue); }
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-3,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-3 span { color: var(--icon-green); }
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-4,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-4 span { color: var(--icon-orange); }
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-5,
+:root:not([data-rainbow-brackets='false']) .cm-line .cm-tex-depth-5 span { color: var(--icon-teal); }
+
+/* The line a file is opened at, typed as `name:42` in the search box. */
+.quick-open-at-line {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 12px;
+}

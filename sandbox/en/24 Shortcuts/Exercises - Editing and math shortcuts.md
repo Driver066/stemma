@@ -38,6 +38,20 @@ Center this line.
 
 This line becomes a comment.
 
+> [!exercise] Select a column %%key column-select%% %%re /^2x \+ 1\r?\n2x \+ 2\r?\n2x \+ 3$/mu%%
+> Hold Opt (Alt on Windows and Linux) and drag from before the `x` of the first line below down to the third line: each of the three lines has a cursor at its start. Type `2`, and each `x` becomes `2x`.
+
+x + 1
+x + 2
+x + 3
+
+> [!exercise] Add a cursor on the next line %%key add-cursor%% %%re /^n_a\r?\nn_b\r?\nn_c$/mu%%
+> Put the cursor before the `a` below and press Cmd+Opt+Down twice (Ctrl+Alt+Down on Windows and Linux). With a cursor on each line, type `n_`.
+
+a
+b
+c
+
 > [!exercise] Fold code %%key fold in keys_demo.py%%
 > In [[keys_demo.py]], put the cursor in the function `area` and press Cmd+Opt+[ (Ctrl+Shift+[ on Windows and Linux) to fold it. Click the arrow beside the line number to open it.
 

@@ -1,7 +1,6 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
-  bracketMatching,
   foldGutter,
   foldKeymap,
   indentOnInput,
@@ -11,11 +10,13 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import {
+  crosshairCursor,
   dropCursor,
   EditorView,
   highlightActiveLineGutter,
   keymap,
-  lineNumbers
+  lineNumbers,
+  rectangularSelection
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -38,6 +39,7 @@ import { linkCompletion } from '../editor/linkCompletion'
 import { linkPreview, setPreviewEditor } from '../editor/linkPreview'
 import { pasteLink } from '../editor/pasteLink'
 import { drawSelectionFixed } from '../editor/selectionLayer'
+import { bracketMatchingOutsideMath } from '../editor/mathHighlight'
 import { applyChange, Followers, mirrored, replaceText } from '../editor/docSync'
 import { notePath } from '../editor/notePath'
 import { onServersChange, serverExtension } from '../editor/languageServer'
@@ -102,9 +104,13 @@ function baseExtensions(): Extension[] {
     history(),
     drawSelectionFixed(),
     dropCursor(),
+    // Alt+drag selects a column: a cursor or selection on each line, as for the cells of a matrix.
+    rectangularSelection(),
+    crosshairCursor(),
     EditorState.allowMultipleSelections.of(true),
     indentOnInput(),
-    bracketMatching(),
+    // CodeMirror's own, except in math, where mathHighlight pairs brackets as TeX does.
+    bracketMatchingOutsideMath(),
     closeBrackets(),
     highlightSelectionMatches(),
     findBar(),
@@ -579,7 +585,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           },
           panelId: api.id,
           syncWithDisk: () => void syncWithDisk(0),
-          reveal: ({ line, column = 0, length = 0, place }) => {
+          reveal: ({ line, column = 0, length = 0, place, keepFocus = false }) => {
             const { doc } = view.state
             forgetKeptScroll(view)
             if (place) {
@@ -589,7 +595,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                 selection: { anchor: clamp(place.anchor), head: clamp(place.head) },
                 effects: EditorView.scrollIntoView(top, { y: 'start' })
               })
-              view.focus()
+              if (!keepFocus) view.focus()
               return
             }
             const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
@@ -598,7 +604,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               selection: { anchor: from, head: Math.min(from + length, target.to) },
               effects: EditorView.scrollIntoView(from, { y: 'center' })
             })
-            view.focus()
+            if (!keepFocus) view.focus()
           },
           place: () => {
             const { main } = view.state.selection

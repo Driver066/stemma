@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { MenuEntry } from '../../../shared/api'
-import { rankCommands } from '../../../shared/commandSearch'
+import type { MenuEntry, TagSummary, TextMatch } from '../../../shared/api'
+import { paletteMode, rankCommands } from '../../../shared/commandSearch'
 import type { CommandEntry, RankedCommand } from '../../../shared/commandSearch'
 import { chapterHeadings } from '../../../shared/manual'
 import { recordEvent } from '../exercises/facts'
@@ -9,12 +9,24 @@ import { t, useLocale } from '../i18n'
 import { useManualChapters } from '../manual/manual'
 import type { ManualRequest } from '../manual/manual'
 import { SETTINGS_PAGES, SETTINGS_PAGE_TITLES } from './SettingsPanel'
+import { focusedEditorAt, statusOf } from '../editor/registry'
+import type { EditorPlace, RevealTarget } from '../editor/registry'
+import { vaultConfig } from '../links/obsidianConfig'
+import { parsePlace } from '../statusDetails'
+import { getSettings } from '../settings'
+import { baseName } from '../../../shared/paths'
 
 interface CommandPaletteProps {
   onClose(): void
   onOpenManual(request: ManualRequest): void
+  /** Opens a file at a place: a tag's place, or a line of the file in front. */
+  onOpenFile(path: string, target?: RevealTarget): void
   /** Whether a folder is open: the settings open in one of its tabs. */
   hasFolder: boolean
+  /** The file in front, for `:` to go to a line of. */
+  activePath: string | null
+  /** What the box starts with, as the prefix typed in the search box that opened it. */
+  initialQuery?: string
 }
 
 /** What is done when an entry is chosen. */
@@ -43,14 +55,25 @@ function menuKey(entry: MenuEntry): string {
   return `menu:${[...entry.path, entry.label].join('\u0000')}`
 }
 
+/** A row of the list when the box finds tags or a line rather than commands. */
+type Row =
+  | { kind: 'tag'; tag: TagSummary; marks: number[] }
+  | { kind: 'place'; match: TextMatch }
+  | { kind: 'line'; line: number; column?: number }
+
 /**
  * The command palette: one box to find any command of the menus, any page
  * of the settings and any section of the manual by name, best first, with
  * the keys of each command. Chinese names also match their pinyin.
+ *
+ * What is typed first chooses what it finds, as in VS Code: `>` (or
+ * nothing) commands, `#` the tags of the notes and then where each is
+ * used, `:` a line of the file in front, shown while it is typed.
  */
-export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPaletteProps) {
+export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, activePath, initialQuery = '' }: CommandPaletteProps) {
   const locale = useLocale()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
+  const { mode, rest } = paletteMode(query)
   const [menu, setMenu] = useState<MenuEntry[] | null>(null)
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
@@ -106,18 +129,69 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
   }, [menu, chapters, hasFolder, locale])
 
   const recent = useMemo(() => recentCommands(), [])
-  const results = useMemo(() => rankCommands(entries, query, recent).slice(0, SHOWN_LIMIT), [entries, query, recent])
-  const recentCount = query.trim() === '' ? results.filter((result) => recent.includes(result.entry.id)).length : 0
+  const commandQuery = mode === 'commands' ? rest : ''
+  const commands = useMemo(
+    () => (mode === 'commands' ? rankCommands(entries, commandQuery, recent).slice(0, SHOWN_LIMIT) : []),
+    [mode, entries, commandQuery, recent]
+  )
+  const recentCount = mode === 'commands' && rest.trim() === '' ? commands.filter((result) => recent.includes(result.entry.id)).length : 0
+
+  // The tags of the folder, read once they are asked for.
+  const tags = useTags(mode === 'tags' && hasFolder)
+  const tagRows = useMemo((): Row[] => (mode === 'tags' && tags ? tagRowsFor(tags, rest) : []), [mode, tags, rest])
+
+  // A line of the file in front: shown while it is typed, and given back on Esc.
+  const editor = mode === 'line' && activePath ? focusedEditorAt(activePath) : undefined
+  const lineEditor = editor?.place ? editor : undefined
+  const lineCount = activePath ? statusOf(activePath)?.lines : undefined
+  const wanted = mode === 'line' ? parsePlace(rest) : null
+  const lineRows: Row[] = lineEditor && wanted ? [{ kind: 'line', line: Math.min(wanted.line, lineCount ?? wanted.line), column: wanted.column }] : []
+  const origin = useRef<{ path: string; place: EditorPlace } | null>(null)
+  const wantedLine = lineEditor && wanted ? Math.min(wanted.line, lineCount ?? wanted.line) : null
+  useEffect(() => {
+    if (!lineEditor || wantedLine === null || !activePath) return
+    if (!origin.current && lineEditor.place) origin.current = { path: activePath, place: lineEditor.place() }
+    // The whole line is selected, which shows while the keyboard stays here.
+    lineEditor.reveal({ line: wantedLine, column: 0, length: Number.MAX_SAFE_INTEGER, keepFocus: true })
+  }, [lineEditor, wantedLine, activePath])
+
+  const rows: Row[] = mode === 'tags' ? tagRows : mode === 'line' ? lineRows : []
+  const count = mode === 'commands' ? commands.length : rows.length
 
   useEffect(() => setActive(0), [query])
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [active, results])
+  }, [active, commands, rows])
 
   const close = (): void => {
     onClose()
     const element = before.current
     if (element instanceof HTMLElement && element.isConnected) element.focus()
+  }
+
+  /** Closes without choosing: a line looked at is left for where the editor was. */
+  const dismiss = (): void => {
+    close()
+    const start = origin.current
+    if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place })
+  }
+
+  const chooseRow = (row: Row | undefined): void => {
+    if (!row) return
+    if (row.kind === 'tag') {
+      // The places of the tag, listed in the box.
+      setQuery(`#${row.tag.tag} `)
+      return
+    }
+    close()
+    if (row.kind === 'place') {
+      recordEvent('palette:tag')
+      const { path, line, column, length } = row.match
+      onOpenFile(path, { line, column, length })
+    } else if (activePath) {
+      recordEvent('palette:line')
+      onOpenFile(activePath, { line: row.line, column: row.column === undefined ? 0 : row.column - 1 })
+    }
   }
 
   const choose = (result: RankedCommand | undefined): void => {
@@ -134,9 +208,25 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
   }
 
   const placeholder = t('palette.placeholder')
+  const hint =
+    mode === 'tags'
+      ? t('palette.tagHint')
+      : mode === 'line'
+        ? lineEditor
+          ? t('palette.lineHint', { lines: String(lineCount ?? 1) })
+          : t('palette.lineNoEditor')
+        : t('palette.hint')
+  const empty =
+    mode === 'commands'
+      ? menu !== null && commands.length === 0 && t('palette.noResults')
+      : mode === 'tags'
+        ? !hasFolder
+          ? t('palette.tagsNoFolder')
+          : tags !== null && rows.length === 0 && t(tags.length === 0 ? 'palette.noTags' : 'palette.noTagResults')
+        : false
 
   return (
-    <div className="quick-open-layer" onMouseDown={close}>
+    <div className="quick-open-layer" onMouseDown={dismiss}>
       <div className="quick-open command-palette" role="dialog" aria-label={t('menu.commandPalette')} onMouseDown={(event) => event.stopPropagation()}>
         <input
           className="quick-open-input"
@@ -144,7 +234,7 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
           role="combobox"
           aria-expanded="true"
           aria-controls="command-palette-results"
-          aria-activedescendant={results.length > 0 ? `command-palette-${active}` : undefined}
+          aria-activedescendant={count > 0 ? `command-palette-${active}` : undefined}
           aria-label={placeholder}
           placeholder={placeholder}
           spellCheck={false}
@@ -156,27 +246,28 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
             if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === 'Escape') {
               event.preventDefault()
-              close()
+              dismiss()
             } else if (event.key === 'ArrowDown') {
               event.preventDefault()
-              setActive((index) => Math.min(index + 1, results.length - 1))
+              setActive((index) => Math.min(index + 1, count - 1))
             } else if (event.key === 'ArrowUp') {
               event.preventDefault()
               setActive((index) => Math.max(index - 1, 0))
             } else if (event.key === 'PageDown') {
               event.preventDefault()
-              setActive((index) => Math.min(index + 10, results.length - 1))
+              setActive((index) => Math.min(index + 10, count - 1))
             } else if (event.key === 'PageUp') {
               event.preventDefault()
               setActive((index) => Math.max(index - 10, 0))
             } else if (event.key === 'Enter') {
               event.preventDefault()
-              choose(results[active])
+              if (mode === 'commands') choose(commands[active])
+              else chooseRow(rows[active])
             }
           }}
         />
         <div className="quick-open-results" id="command-palette-results" role="listbox" ref={listRef}>
-          {results.map((result, index) => (
+          {commands.map((result, index) => (
             <div key={result.entry.id}>
               {index === 0 && recentCount > 0 && <div className="quick-open-heading">{t('palette.recent')}</div>}
               {index === recentCount && recentCount > 0 && <div className="quick-open-heading">{t('palette.results')}</div>}
@@ -201,12 +292,115 @@ export function CommandPalette({ onClose, onOpenManual, hasFolder }: CommandPale
               </div>
             </div>
           ))}
-          {menu !== null && results.length === 0 && <div className="quick-open-empty">{t('palette.noResults')}</div>}
+          {rows.map((row, index) => (
+            <div
+              key={rowKey(row)}
+              id={`command-palette-${index}`}
+              className="quick-open-item command-palette-item"
+              role="option"
+              aria-selected={index === active}
+              data-kind={row.kind}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                chooseRow(row)
+              }}
+              onMouseMove={() => setActive(index)}
+            >
+              <RowContent row={row} />
+            </div>
+          ))}
+          {mode === 'tags' && hasFolder && tags === null && <div className="quick-open-empty">{t('palette.readingTags')}</div>}
+          {empty && <div className="quick-open-empty">{empty}</div>}
         </div>
-        <div className="command-palette-hint">{t('palette.hint')}</div>
+        <div className="command-palette-hint">{hint}</div>
       </div>
     </div>
   )
+}
+
+function rowKey(row: Row): string {
+  if (row.kind === 'tag') return `tag:${row.tag.tag}`
+  if (row.kind === 'place') return `place:${row.match.path}:${row.match.line}:${row.match.column}`
+  return 'line'
+}
+
+function RowContent({ row }: { row: Row }) {
+  if (row.kind === 'tag') {
+    return (
+      <>
+        <span className="command-palette-label">
+          #<Marked text={row.tag.tag} marks={row.marks} />
+        </span>
+        <span className="quick-open-detail">{t('palette.tagCount', { count: String(row.tag.count) })}</span>
+      </>
+    )
+  }
+  if (row.kind === 'place') {
+    const { preview, previewStart, length, path, line } = row.match
+    const end = Math.min(previewStart + length, preview.length)
+    return (
+      <>
+        <span className="quick-open-line">
+          {preview.slice(0, previewStart)}
+          <mark>{preview.slice(previewStart, end)}</mark>
+          {preview.slice(end)}
+        </span>
+        <span className="quick-open-detail" title={path}>{`${baseName(path)}:${line}`}</span>
+      </>
+    )
+  }
+  return (
+    <span className="command-palette-label">
+      {row.column === undefined ? t('palette.goToLine', { line: String(row.line) }) : t('palette.goToLineColumn', { line: String(row.line), column: String(row.column) })}
+    </span>
+  )
+}
+
+/**
+ * The rows for what follows `#`: the tags that match it, or, after a tag
+ * and a space, the places that use the tag or a tag inside it, such as
+ * `#physics/waves` for `#physics`, narrowed by what follows the space.
+ */
+function tagRowsFor(tags: readonly TagSummary[], typed: string): Row[] {
+  const space = typed.search(/\s/)
+  if (space !== -1) {
+    const name = typed.slice(0, space).toLowerCase()
+    const chosen = tags.filter((tag) => {
+      const lower = tag.tag.toLowerCase()
+      return lower === name || lower.startsWith(`${name}/`)
+    })
+    if (chosen.length > 0) {
+      const filter = typed.slice(space).trim().toLowerCase()
+      const places = chosen.flatMap((tag) => tag.places)
+      return places
+        .filter((match) => filter === '' || match.path.toLowerCase().includes(filter) || match.preview.toLowerCase().includes(filter))
+        .slice(0, SHOWN_LIMIT)
+        .map((match): Row => ({ kind: 'place', match }))
+    }
+  }
+  const entries = tags.map((tag) => ({ id: tag.tag, kind: 'command' as const, label: tag.tag, path: [] }))
+  const byName = new Map(tags.map((tag) => [tag.tag, tag]))
+  return rankCommands(entries, typed)
+    .slice(0, SHOWN_LIMIT)
+    .map((result): Row => ({ kind: 'tag', tag: byName.get(result.entry.id) as TagSummary, marks: result.marks }))
+}
+
+/** The tags of the folder, read when `wanted` first turns true; null while they are read. */
+function useTags(wanted: boolean): TagSummary[] | null {
+  const [tags, setTags] = useState<TagSummary[] | null>(null)
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!wanted || asked.current) return
+    asked.current = true
+    void (async () => {
+      // What search leaves out, tags leave out too.
+      const config = await vaultConfig().catch(() => null)
+      const exclude = [...getSettings().searchExclude.split('\n'), ...(config?.userIgnoreFilters ?? [])].filter(Boolean)
+      const found = await window.stemma.fs.tags(exclude).catch(() => [])
+      setTags(found)
+    })()
+  }, [wanted])
+  return tags
 }
 
 /** A label with the letters that matched marked. */

@@ -60,6 +60,7 @@ const api: StemmaApi = {
     files: () => ipcRenderer.invoke(IPC.fsFiles),
     folders: () => ipcRenderer.invoke(IPC.fsFolders),
     search: (query, scope) => ipcRenderer.invoke(IPC.fsSearch, query, scope),
+    tags: (exclude) => ipcRenderer.invoke(IPC.fsTags, exclude),
     findText: (text, query, options, replacement) => ipcRenderer.invoke(IPC.fsFindText, text, query, options, replacement)
   },
   onFilesChanged(listener) {
