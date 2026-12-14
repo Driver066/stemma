@@ -1,7 +1,7 @@
 import type { Token } from 'markdown-it'
 import type { WikiLink } from './links'
 import { noteParser, withoutHidden } from './noteMarkdown'
-import { isPlotFence } from './plot/messages'
+import { isPlotFence, plotFence } from './plot/messages'
 import { readPlot } from './plot/read'
 import { commentText, plotWolfram } from './plot/wolfram'
 
@@ -191,7 +191,7 @@ export function noteToNotebook(text: string, context: NotebookContext): string {
         const language = token.info.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
         const content = token.content.replace(/\n$/, '')
         if (isPlotFence(token.info)) {
-          const spec = readPlot(content, context.plotValues?.(content) ?? new Map())
+          const spec = readPlot(content, context.plotValues?.(content) ?? new Map(), plotFence(token.info) ?? undefined)
           // Each block's functions are its own, as f$2 after the first block.
           plotCells++
           cells.push(cell(wolframString(plotWolfram(spec, plotCells > 1 ? { suffix: `$${plotCells}` } : {}), true), 'Input'))

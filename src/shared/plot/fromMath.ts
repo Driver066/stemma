@@ -34,7 +34,7 @@ export function plotSourceFromMath(math: string, known: ReadonlyMap<string, numb
     lines.push(...missing.map((symbol) => `${symbolLatex(symbol)} = 1`))
     spec = readPlot(lines.join('\n'), known)
   }
-  if (spec.items.length === 0) return null
+  if (spec.items.length === 0 && spec.solids.length === 0) return null
   // Time starts at 0.
   if (spec.items.some((item) => item.kind === 'graph' && item.variable === 't') && !spec.ranges.has('t')) lines.push('t \\in [0, 10]')
   // Lines that cannot be drawn are left out.
