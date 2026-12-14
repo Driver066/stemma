@@ -274,6 +274,8 @@ export function App() {
   const [historyOf, setHistoryOf] = useState<string | null | undefined>(undefined)
   /** The command palette, if it is open: what it started with. */
   const [palette, setPalette] = useState<string | null>(null)
+  /** Where the keyboard goes back to from a palette opened by a prefix in the search box. */
+  const paletteReturn = useRef<Element | null>(null)
   const closeExport = useCallback(() => setExporting(null), [])
   /** Whether the manual shows in place of the welcome page, while no folder is open. */
   const [manualAlone, setManualAlone] = useState(false)
@@ -594,6 +596,7 @@ export function App() {
           break
         case 'command-palette':
           setSearching(null)
+          paletteReturn.current = null
           setPalette('')
           break
         case 'search-contents':
@@ -902,7 +905,11 @@ export function App() {
           hasFolder={!!workspace}
           activePath={workspace ? activePath : null}
           initialQuery={palette}
-          onClose={() => setPalette(null)}
+          returnFocus={paletteReturn.current}
+          onClose={() => {
+            paletteReturn.current = null
+            setPalette(null)
+          }}
           onOpenManual={(request) => openManual(request)}
           onOpenFile={jumpTo}
         />
@@ -916,7 +923,8 @@ export function App() {
           onClose={() => setSearching(null)}
           onOpenFile={jumpTo}
           onOpenSettings={() => workspaceRef.current?.openSettings()}
-          onSwitchToPalette={(query) => {
+          onSwitchToPalette={(query, returnFocus) => {
+            paletteReturn.current = returnFocus
             setSearching(null)
             setPalette(query)
           }}

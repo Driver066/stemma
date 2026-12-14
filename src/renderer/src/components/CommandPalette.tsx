@@ -27,6 +27,8 @@ interface CommandPaletteProps {
   activePath: string | null
   /** What the box starts with, as the prefix typed in the search box that opened it. */
   initialQuery?: string
+  /** Where the keyboard goes back to on closing, when the box was opened from another that had it. */
+  returnFocus?: Element | null
 }
 
 /** What is done when an entry is chosen. */
@@ -70,7 +72,7 @@ type Row =
  * nothing) commands, `#` the tags of the notes and then where each is
  * used, `:` a line of the file in front, shown while it is typed.
  */
-export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, activePath, initialQuery = '' }: CommandPaletteProps) {
+export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, activePath, initialQuery = '', returnFocus }: CommandPaletteProps) {
   const locale = useLocale()
   const [query, setQuery] = useState(initialQuery)
   const { mode, rest } = paletteMode(query)
@@ -79,7 +81,7 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   const listRef = useRef<HTMLDivElement>(null)
   const chapters = useManualChapters()
   // Where the keyboard was, to give it back when the box closes.
-  const before = useRef<Element | null>(document.activeElement)
+  const before = useRef<Element | null>(returnFocus ?? document.activeElement)
 
   useEffect(() => {
     let current = true
@@ -190,6 +192,9 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
       onOpenFile(path, { line, column, length })
     } else if (activePath) {
       recordEvent('palette:line')
+      // Back returns to where the editor was before the line was looked at.
+      const start = origin.current
+      if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
       onOpenFile(activePath, { line: row.line, column: row.column === undefined ? 0 : row.column - 1 })
     }
   }

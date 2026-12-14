@@ -66,8 +66,10 @@ export function tagsIn(text: string): TagPlace[] {
   for (let index = at; index < lines.length; index++) {
     const line = lines[index]
     const trimmed = line.trim()
+    // Quote marks before a fence or math, in a quote or a callout, are not part of it.
+    const unquoted = trimmed.replace(/^(?:>\s*)+/, '')
     if (fence !== null) {
-      if (trimmed.startsWith(fence)) fence = null
+      if (unquoted.startsWith(fence)) fence = null
       continue
     }
     const opens = /^\s*(?:>\s*)*(`{3,}|~{3,})/.exec(line)
@@ -79,7 +81,6 @@ export function tagsIn(text: string): TagPlace[] {
       if (trimmed.endsWith('$$')) math = false
       continue
     }
-    const unquoted = trimmed.replace(/^(?:>\s*)+/, '')
     if (unquoted.startsWith('$$') && !(unquoted.length > 2 && unquoted.slice(2).trimEnd().endsWith('$$'))) {
       math = true
       continue

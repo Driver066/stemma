@@ -30,8 +30,9 @@ interface QuickOpenProps {
   /**
    * Hands what is typed to the command palette, when it starts with one of
    * the palette's prefixes: `>` for commands, `#` for tags, `:` for a line.
+   * `returnFocus` is where the keyboard was before this box opened.
    */
-  onSwitchToPalette?(query: string): void
+  onSwitchToPalette?(query: string, returnFocus: Element | null): void
 }
 
 /**
@@ -99,6 +100,8 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
   // Counts up to search again after files changed by replacing.
   const [round, setRound] = useState(0)
   const queryRef = useRef<HTMLInputElement>(null)
+  // Where the keyboard was when the box opened, for the command palette to give it back to.
+  const opener = useRef<Element | null>(document.activeElement)
   const replaceRef = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState<Filter>(lastKind)
   const setKind = (next: Filter): void => {
@@ -369,7 +372,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
               const typed = event.target.value
               // The palette's prefixes, typed first in the box that finds files, as in VS Code.
               if (onSwitchToPalette && !contents && !folderMode && query === '' && paletteMode(typed).rest !== typed) {
-                onSwitchToPalette(typed)
+                onSwitchToPalette(typed, opener.current)
                 return
               }
               setQuery(typed)

@@ -143,6 +143,9 @@ test('goes to a line of the file in front, and back on Escape', async () => {
   await input().press('Enter')
   await expect(palette()).toBeHidden()
   await expect(page.locator('.status-bar')).toContainText('Ln 70, Col 3')
+  // Back returns to where the editor was before the line was looked at.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'navigate-back'))
+  await expect(page.locator('.status-bar')).toContainText('Ln 1, Col')
 })
 
 test('hands a prefix typed in the file search to the palette, and opens a file at a line', async () => {
@@ -162,5 +165,8 @@ test('hands a prefix typed in the file search to the palette, and opens a file a
   await expect(input()).toHaveValue('>')
   await input().pressSequentially('wkout')
   await expect(palette().getByRole('option').first()).toContainText('Work Out Result')
+  // The keyboard goes back to the editor, where it was before the search box opened.
   await input().press('Escape')
+  await expect(palette()).toBeHidden()
+  await expect(editor('target.md').locator('.cm-content')).toBeFocused()
 })

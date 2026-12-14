@@ -141,7 +141,8 @@ function matchDecorations(state: EditorState): DecorationSet {
   return Decoration.set(decorations, true)
 }
 
-const mathBracketMatching = ViewPlugin.fromClass(
+/** Also in the plain source mode, which has no colors but takes `bracketMatchingOutsideMath`. */
+export const mathBracketMatching = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet
     constructor(view: EditorView) {
