@@ -28,8 +28,30 @@ Open a note and choose File > Export to PDF…. The dialog shows the pages as yo
 - headers and footers: `{title}` the file name, `{page}` the page, `{pages}` the number of pages, `{date}` the date, split into left, middle and right by `|`;
 - new pages at `---` rules (a line with only `\newpage` always starts one);
 - PDF bookmarks from the headings;
-- whether the file name is the title, and whether the properties show below it.
+- whether the file name is the title, and whether the properties show below it;
+- homework mode, a page per problem, see [Handing in homework](#handing-in-homework).
 
 The options are remembered for next time. When the step, unit, chemistry or code checks still find errors or warnings in the note, the dialog says so at the top; Show Problems opens the [problems panel](08-checking.md#the-problems-panel), or export it as it is. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
 
 For a PDF typeset by LaTeX, use [Export to LaTeX and Build PDF](14-latex.md#exporting-a-note-to-latex).
+
+## Handing in homework
+
+Tick "Homework mode" at the top of the Export to PDF dialog to make a PDF for Gradescope:
+
+- Each problem starts a page. "A problem starts at" chooses how problems are found: automatically (by `##` headings if the note has them, else by `[!problem]` and `[!exercise]` callouts), each `##` heading, each problem callout, or each `#` heading. A heading right above a problem callout goes onto the callout's page. The first problem stays on page 1 when only the title and the cover come before it.
+- "Name and course" prints the name, course, assignment and date at the top of page 1, on a cover page of their own, or not at all. They are read from the front matter: `name` (or `student`, `author`), `course` (or `class`), `assignment` (or `homework`, `hw`), `due` (or `date`); without an assignment, the file name is used. When the front matter gives no name, type it in the dialog once and it is remembered. The printed labels are in English.
+- Above the preview, a table shows the pages of each problem as they come out. After the export, the same table comes up: Gradescope asks you to select the pages of each question once the PDF is uploaded, so select them as it says. Copy puts the table on the clipboard as text.
+
+To find the pages, the export puts an invisible link at the start of each problem, reads where Chromium printed it, and takes it out again before the PDF is saved: the PDF handed in has none of them.
+
+## The PDF toolbox
+
+The toolbox puts pages of PDFs and pictures together, in a tab of its own. Open it with File > PDF Toolbox…, the Edit pages button in a PDF's toolbar (with that PDF in it), or Open in PDF Toolbox when you right-click a PDF or a picture in the file tree.
+
+- Add files: Add files…, or drag PDFs and pictures from the file tree or the desktop to where they should go among the pages.
+- Choose pages by clicking; Shift-click chooses a run, Cmd/Ctrl-click adds or takes away one; Cmd/Ctrl+A chooses all. The arrow keys go from page to page, and Alt+arrow moves the chosen pages along.
+- Drag pages into order. Turn left and Turn right turn the chosen pages; the bin or Delete deletes them; Blank page puts a blank page of the same size after them. The undo button or Cmd/Ctrl+Z takes back a step.
+- Save as PDF… writes all the pages as one PDF: merging is adding files and saving. Save chosen… writes only the chosen pages. Split… writes a file per page, per so many pages, or per range such as `1-3, 4-6, 7-` into a folder you pick; a name that is taken there gets a number, so nothing is replaced.
+- Pictures, such as photos of handwritten work from a phone, are turned upright by the orientation the camera wrote, made smaller if very large, and put on Letter or A4 with a small margin, or on a page of their own shape (Pictures on). Scan look makes them grey with whiter paper and darker writing. iPhone HEIC photos are converted on macOS; on Windows and Linux, export them as JPEG first.
+- The files you started from are never changed, unless you save over one yourself. An encrypted PDF cannot be added; save a copy without the password first.

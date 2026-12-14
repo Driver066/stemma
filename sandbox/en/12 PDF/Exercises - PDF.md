@@ -34,6 +34,19 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] The file name in the header %%setting-has pdfExport {title}%%
 > Export again, with `{title}` (the file name) in the header, and the footer left as `{page} / {pages}`. `|` splits it into left, middle and right.
 
+## Homework and the PDF toolbox
+
+> [!exercise] Export homework a page per problem %%event homework-exported%%
+> Open [[Homework sample]], tick "Homework mode" in "File > Export to PDF…" and click "Export…": the pages of each problem come up.
+
+> [!exercise] Save a PDF from the toolbox %%event pdf-tools-saved%%
+> Open [[sample.pdf]], click "Edit pages" in its toolbar, drag `homework-photo.jpg` in from the file tree, delete a page, and click "Save as PDF…".
+
+> [!exercise] Split a PDF %%event pdf-tools-split%%
+> In the toolbox, click "Split…", choose "Each page", click "Split and save…" and pick a folder.
+
+## Page breaks
+
 > [!exercise] A page break %%re /^\\newpage[ \t]*$/m%%
 > Write `\newpage` on a line of its own below, then export this note to PDF with page breaks only at marks: what comes after the mark starts a new page.
 

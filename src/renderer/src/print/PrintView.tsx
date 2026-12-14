@@ -12,6 +12,8 @@ import { fillStructures } from '../chemistry/structurePictures'
 import { takeFileList } from '../links/fileIndex'
 import { notePlotValues, valuesInOrder } from './plotValues'
 import { propertiesTable, renderNote } from './renderNote'
+import { coverHtml, layoutHomework } from './homework'
+import { readHomeworkInfo } from '../../../shared/homework'
 import { t } from '../i18n'
 
 /** The fonts of the text, by the choice in the export dialog. KaTeX keeps its own. */
@@ -51,11 +53,21 @@ export function PrintView({ path, options }: { path: string; options: string | n
         const stem = splitExtension(baseName(path)).stem
         // The PDF's title in its document properties.
         document.title = stem
-        const title = choices.title ? `<h1 class="print-title">${escapeHtml(stem)}</h1>` : ''
+        // Homework: the cover, with the assignment, takes the place of the title.
+        const info = readHomeworkInfo(file.content)
+        const cover = choices.homework
+          ? coverHtml(
+              { ...info, name: info.name ?? (choices.studentName.trim() || undefined), assignment: info.assignment ?? stem },
+              choices.cover
+            )
+          : ''
+        const title = choices.title && !cover ? `<h1 class="print-title">${escapeHtml(stem)}</h1>` : ''
         const properties = choices.properties ? propertiesTable(file.content) : ''
         const note = body.current
+        let problems: string[] | undefined
         if (note) {
-          note.innerHTML = title + properties + html
+          note.innerHTML = cover + title + properties + html
+          if (choices.homework) problems = layoutHomework(note, choices.problemSplit)
           note.style.setProperty('--print-font', FONTS[choices.font])
           note.style.setProperty('--print-size', `${choices.fontSize}pt`)
           note.style.setProperty('--print-line', String(choices.lineHeight))
@@ -77,7 +89,7 @@ export function PrintView({ path, options }: { path: string; options: string | n
         await document.fonts.ready
         // Arrows of diagrams go where the math they join was laid out.
         if (note) layoutDiagrams(note)
-        window.stemma.pdf.ready()
+        window.stemma.pdf.ready(undefined, problems)
       } catch (cause) {
         const reason = describeError(cause)
         setError(reason)

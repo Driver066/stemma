@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { PDFDocument } from 'pdf-lib'
 import { app, editor, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
@@ -116,6 +117,62 @@ test('lays the PDF out with the choices of the dialog and remembers them', async
   await expect(dialog.locator('input[name="footer"]')).toHaveValue('{title}||{page}')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+})
+
+test('exports homework with each problem on its own page and lists the pages', async () => {
+  const long = Array.from({ length: 70 }, (_, index) => `Line ${index + 1} of the working.`).join('\n\n')
+  await fs.writeFile(
+    path.join(workspace, 'notes', 'hw3.md'),
+    `---\ncourse: PHYSICS 1250\nassignment: Homework 3\n---\n# hw3\n\n## Problem 1\n\nShort.\n\n## Problem 2 $F=ma$\n\n${long}\n\n## Problem 3\n\nLast.\n`
+  )
+  await treeItem('notes').click()
+  await treeItem('hw3.md').click()
+  await editor('notes/hw3.md').locator('.cm-content').click()
+  await menuCommand('export-pdf')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('3 pages', { timeout: 30000 })
+  await dialog.getByLabel(/Homework mode/).check()
+  await expect(dialog.getByTestId('homework-found')).toHaveText('From the properties: Course: PHYSICS 1250 · Assignment: Homework 3')
+  await dialog.locator('input[name="studentName"]').fill('Ada Lovelace')
+
+  // Problem 1 stays under the cover on page 1; problem 2 runs over pages of its own; problem 3 starts on the next.
+  const table = dialog.locator('.pdf-export-problem-pages')
+  await expect(table.locator('tbody tr')).toHaveCount(3, { timeout: 30000 })
+  await expect(table.locator('.problem-pages-title')).toHaveText(['Problem 1', 'Problem 2 F=ma', 'Problem 3'])
+  const spans = await table.locator('.problem-pages-span').allTextContents()
+  expect(spans[0]).toBe('1')
+  const [from, to] = spans[1].split('–').map(Number)
+  expect(from).toBe(2)
+  expect(to).toBeGreaterThan(2)
+  expect(spans[2]).toBe(String(to + 1))
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText(`${to + 1} pages`)
+
+  const target = path.join(workspace, 'hw3.pdf')
+  await saveNextAs(target)
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  const pages = page.getByRole('dialog', { name: 'Pages of each problem' })
+  await expect(pages.locator('tbody tr')).toHaveCount(3, { timeout: 30000 })
+  await pages.getByRole('button', { name: 'Copy' }).click()
+  await expect(pages.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    `1. Problem 1\tp. 1\n2. Problem 2 F=ma\tpp. 2–${to}\n3. Problem 3\tp. ${to + 1}`
+  )
+  await pages.getByRole('button', { name: 'Done' }).click()
+  await expect(pages).toBeHidden()
+
+  // The marks the pages were read from are not in the PDF.
+  const document = await PDFDocument.load(await fs.readFile(target))
+  expect(document.getPageCount()).toBe(to + 1)
+  const objects = document.context
+    .enumerateIndirectObjects()
+    .map(([, object]) => object.toString())
+    .join('\n')
+  expect(objects).not.toContain('stemma.invalid')
+  await treeItem('hw3.pdf').click()
+  const text = page.locator('.pdf-panel[data-path="hw3.pdf"] .textLayer').first()
+  await expect(text).toContainText('Ada Lovelace', { timeout: 15000 })
+  await expect(text).toContainText('PHYSICS 1250')
+  await expect(text).toContainText('Problem 1')
 })
 
 test('says that only notes can be exported', async () => {

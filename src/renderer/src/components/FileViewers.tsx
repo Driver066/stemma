@@ -1,4 +1,6 @@
 import type { IDockviewPanelProps } from 'dockview-react'
+import { Files } from 'lucide-react'
+import { openPdfTools } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
@@ -952,6 +954,15 @@ export function PdfPanel(props: ViewerProps) {
             {t('viewer.ofPages', { pages: String(page.pages) })}
           </span>
         )}
+        <button
+          type="button"
+          className="pdf-button pdf-edit-pages"
+          aria-label={t('pdfTools.editPages')}
+          title={t('pdfTools.editPagesHint')}
+          onClick={() => openPdfTools([path])}
+        >
+          <Files size={15} />
+        </button>
         <button type="button" className="pdf-button" aria-label={t('viewer.zoomOut')} title={t('viewer.zoomOut')} onClick={() => zoom(1 / 1.2)}>
           −
         </button>

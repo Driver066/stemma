@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   DEFAULT_PDF_EXPORT,
+  HOMEWORK_COVERS,
   MARGIN_PRESETS,
   PAGE_BREAKS,
   PAGE_SIZES,
   PDF_FONTS,
   PDF_LIMITS,
+  PROBLEM_SPLITS,
   normalizePdfExport,
   paperSize
 } from '../../../shared/pdfExport'
@@ -19,6 +21,9 @@ import { loadPdfJs, PDFJS_DATA } from './FileViewers'
 import { countText, SeverityIcon } from './ProblemsPanel'
 import { countProblems, problemSources, warnsBeforeExport } from '../../../shared/problems'
 import { useProblemsAt } from '../problems/store'
+import { readHomeworkInfo } from '../../../shared/homework'
+import type { HomeworkInfo, ProblemPages } from '../../../shared/homework'
+import { ProblemPagesTable } from './ProblemPagesTable'
 
 /** The preview is laid out again this long after the last change. */
 const PREVIEW_DELAY_MS = 450
@@ -112,6 +117,7 @@ export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: Pd
             }}
           >
             <ProblemWarning path={path} onShow={onShowProblems} />
+            <HomeworkGroup path={path} choices={choices} change={change} />
             <Group title={t('pdfDialog.paper')}>
               <Row label={t('pdfDialog.pageSize')}>
                 <select
@@ -305,6 +311,99 @@ export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: Pd
   )
 }
 
+/** The fields the note's front matter gives for the cover, in the dialog's words. */
+function useHomeworkInfo(path: string): HomeworkInfo | null {
+  const [info, setInfo] = useState<HomeworkInfo | null>(null)
+  useEffect(() => {
+    let current = true
+    window.stemma.fs
+      .read(path)
+      .then((file) => current && setInfo(readHomeworkInfo(file.content)))
+      .catch(() => current && setInfo({}))
+    return () => {
+      current = false
+    }
+  }, [path])
+  return info
+}
+
+/**
+ * Homework mode: each problem on a page of its own, and the name, course
+ * and assignment from the front matter on the first page.
+ */
+function HomeworkGroup({
+  path,
+  choices,
+  change
+}: {
+  path: string
+  choices: PdfExportOptions
+  change(patch: Partial<PdfExportOptions>): void
+}) {
+  const info = useHomeworkInfo(path)
+  const found = info
+    ? (['name', 'course', 'assignment', 'date'] as const)
+        .filter((field) => info[field])
+        .map((field) => `${t(`pdfDialog.homework.field.${field}`)}: ${info[field]}`)
+    : []
+  return (
+    <Group title={t('pdfDialog.homework')}>
+      <Check name="homework" checked={choices.homework} onChange={(homework) => change({ homework })}>
+        {t('pdfDialog.homework.on')}
+      </Check>
+      {choices.homework && (
+        <>
+          <Row label={t('pdfDialog.homework.split')}>
+            <select
+              name="problemSplit"
+              value={choices.problemSplit}
+              onChange={(event) => change({ problemSplit: event.target.value as PdfExportOptions['problemSplit'] })}
+            >
+              {PROBLEM_SPLITS.map((split) => (
+                <option key={split} value={split}>
+                  {t(`pdfDialog.homework.split.${split}`)}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label={t('pdfDialog.homework.cover')}>
+            <Segmented
+              name="cover"
+              value={choices.cover}
+              options={HOMEWORK_COVERS.map((cover) => [cover, t(`pdfDialog.homework.cover.${cover}`)])}
+              onChange={(value) => change({ cover: value as PdfExportOptions['cover'] })}
+            />
+          </Row>
+          {choices.cover !== 'none' && (
+            <>
+              <Row label={t('pdfDialog.homework.name')}>
+                {info?.name ? (
+                  <span className="muted">{info.name}</span>
+                ) : (
+                  <input
+                    type="text"
+                    className="pdf-export-text"
+                    name="studentName"
+                    value={choices.studentName}
+                    maxLength={PDF_LIMITS.name}
+                    spellCheck={false}
+                    placeholder={t('pdfDialog.homework.namePlaceholder')}
+                    onChange={(event) => change({ studentName: event.target.value })}
+                  />
+                )}
+              </Row>
+              <p className="pdf-export-hint muted" data-testid="homework-found">
+                {found.length > 0 ? t('pdfDialog.homework.found', { fields: found.join(' · ') }) : t('pdfDialog.homework.none')}
+              </p>
+              <Hint text={t('pdfDialog.homework.keys')} />
+            </>
+          )}
+        </>
+      )}
+    </Group>
+  )
+}
+
 function round(value: number): string {
   return String(Math.round(value * 10) / 10)
 }
@@ -448,7 +547,7 @@ function CssField(props: { value: string; onChange(value: string): void }) {
 
 type PreviewState =
   | { kind: 'rendering' }
-  | { kind: 'done'; pages: number }
+  | { kind: 'done'; pages: number; problems: ProblemPages[] | null }
   | { kind: 'failed'; reason: string }
 
 /** The pages as they will print, laid out again a moment after each change. */
@@ -463,7 +562,7 @@ function Preview({ path, choices }: { path: string; choices: PdfExportOptions })
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const [data, { lib }] = await Promise.all([window.stemma.pdf.preview(path, JSON.parse(key)), loadPdfJs()])
+          const [{ data, problems }, { lib }] = await Promise.all([window.stemma.pdf.preview(path, JSON.parse(key)), loadPdfJs()])
           if (cancelled) return
           const task = lib.getDocument({
             data,
@@ -493,7 +592,7 @@ function Preview({ path, choices }: { path: string; choices: PdfExportOptions })
             }
             if (cancelled) return
             pagesRef.current?.replaceChildren(...canvases)
-            setState({ kind: 'done', pages: document.numPages })
+            setState({ kind: 'done', pages: document.numPages, problems })
           } finally {
             void task.destroy()
           }
@@ -519,6 +618,11 @@ function Preview({ path, choices }: { path: string; choices: PdfExportOptions })
               ? t('pdfDialog.onePage')
               : t('pdfDialog.pages', { count: String(state.pages) })}
       </div>
+      {state.kind === 'done' && state.problems && (
+        <div className="pdf-export-problem-pages">
+          <ProblemPagesTable problems={state.problems} />
+        </div>
+      )}
       <div className="pdf-export-pages" ref={pagesRef} />
     </section>
   )

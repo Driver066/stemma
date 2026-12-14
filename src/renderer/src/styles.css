@@ -5321,6 +5321,81 @@ button.link-preview-title:hover { color: var(--accent); }
   font-size: 12px;
 }
 
+.pdf-export-problem-pages {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: 0 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The table of problems and pages of a homework, in the export dialog and after the export. */
+.problem-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.problem-pages-copy {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.problem-pages-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.problem-pages-table th,
+.problem-pages-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.problem-pages-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.problem-pages-table td:first-child,
+.problem-pages-span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-pages-empty {
+  font-size: 12px;
+}
+
+.problem-pages-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 40px));
+  max-height: min(600px, calc(100vh - 60px));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.problem-pages-body {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 18px 14px;
+}
+
+.problem-pages-body > p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
 .pdf-export-pages {
   flex: 1;
   display: flex;
@@ -9524,4 +9599,226 @@ mark.links-match {
   white-space: pre;
   overflow-x: auto;
   color: var(--text-muted);
+}
+
+/* The PDF toolbox: pages of PDFs and pictures to put in order, turn, delete and save. */
+.pdf-toolbox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  outline: none;
+}
+
+.pdf-toolbox-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  row-gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.pdf-toolbox-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.pdf-toolbox-button:hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pdf-toolbox-button:disabled {
+  opacity: 0.45;
+}
+
+.pdf-toolbox-button[data-primary='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.pdf-toolbox-button[data-primary='true']:hover:enabled {
+  background: var(--accent);
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+.pdf-toolbox-button[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pdf-toolbox-images {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pdf-toolbox-images label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdf-toolbox-split {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  font-size: 12.5px;
+}
+
+.pdf-toolbox-split label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdf-toolbox-split input[type='number'] {
+  width: 52px;
+}
+
+.pdf-toolbox-split input[type='text'] {
+  width: 150px;
+}
+
+.pdf-toolbox-split input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.pdf-toolbox-pages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 14px;
+  padding: 16px;
+}
+
+.pdf-toolbox-empty {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.pdf-toolbox-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.pdf-toolbox-page:hover {
+  background: var(--hover);
+}
+
+.pdf-toolbox-page[aria-selected='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* Where a dragged page or a dropped file goes. */
+.pdf-toolbox-page[data-drop='before']::before,
+.pdf-toolbox-page[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.pdf-toolbox-page[data-drop='before']::before {
+  left: -10px;
+}
+
+.pdf-toolbox-page[data-drop='after']::after {
+  right: -10px;
+}
+
+.pdf-toolbox-thumb-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 132px;
+}
+
+.pdf-toolbox-thumb {
+  flex: none;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.pdf-toolbox-thumb canvas,
+.pdf-toolbox-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pdf-toolbox-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 132px;
+  font-size: 11.5px;
+}
+
+.pdf-toolbox-number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-toolbox-source {
+  min-width: 0;
+  padding-left: 5px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-toolbox-status {
+  flex: none;
+  min-height: 24px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
 }

@@ -34,6 +34,19 @@
 > [!exercise] 页眉写上文件名 %%setting-has pdfExport {title}%%
 > 再导出一次，在页眉里写 `{title}`（文件名），页脚保持 `{page} / {pages}`。用 `|` 可以分成左、中、右。
 
+## 交作业和 PDF 工具箱
+
+> [!exercise] 按题分页导出作业 %%event homework-exported%%
+> 打开 [[交作业示例]]，「文件 > 导出为 PDF…」里勾上「作业模式」，点「导出」：弹出每道题所在的页。
+
+> [!exercise] 在 PDF 工具箱里保存一个 PDF %%event pdf-tools-saved%%
+> 打开 [[示例.pdf]]，点工具栏上的「编辑页面」，把 `homework-photo.jpg` 从文件树拖进来，删掉一页，点「保存为 PDF…」。
+
+> [!exercise] 拆分 PDF %%event pdf-tools-split%%
+> 在工具箱里点「拆分…」，选「每页一个文件」，点「拆分并保存…」并选一个文件夹。
+
+## 分页标记
+
 > [!exercise] 分页标记 %%re /^\\newpage[ \t]*$/m%%
 > 在下面单独一行写 `\newpage`，再把这篇练习导出成 PDF，「分页」选「只在标记处分页」：标记后面的内容从新的一页开始。
 

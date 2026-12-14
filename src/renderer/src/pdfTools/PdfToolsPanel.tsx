@@ -1,0 +1,706 @@
+import type { IDockviewPanelProps } from 'dockview-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import { RotateCcw, RotateCw, Trash2, FilePlus, Plus, Undo2, Scissors, FileOutput, Save, CheckSquare } from 'lucide-react'
+import { workspaceFileUrl } from '../../../shared/api'
+import { baseName, parentDir, splitExtension } from '../../../shared/paths'
+import {
+  IMAGE_PAPERS,
+  PdfToolError,
+  buildPdf,
+  chunks,
+  imagePageSize,
+  loadToolPdf,
+  movePages,
+  normalRotation,
+  parseRanges,
+  shownSize,
+  splitName
+} from '../../../shared/pdfTools'
+import type { ImagePaper, PdfCache, ToolPage, ToolSource } from '../../../shared/pdfTools'
+import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
+import { describeError } from '../errors'
+import { recordEvent } from '../exercises/facts'
+import { notices, toasts } from '../fileOps'
+import { t, useLocale } from '../i18n'
+import { loadPdfJs, PDFJS_DATA } from '../components/FileViewers'
+import { isToolFile, readImage, scanImage, SCAN_FILTER } from './images'
+import type { ToolImage } from './images'
+
+/** The tab's parameters: the workspace files it opened with. Never `path`, which would make it a file's tab. */
+export type PdfToolsParams = { sources?: string[] }
+
+/** A page dragged within the toolbox, as opposed to a file dropped on it. */
+const PAGE_DRAG = 'application/x-stemma-pdf-toolbox-page'
+/** The side of a thumbnail's square, in CSS pixels. */
+const THUMB = 132
+const PAPER_KEY = 'stemma.pdfTools.paper'
+const SCAN_KEY = 'stemma.pdfTools.scan'
+/** Steps that can be undone. */
+const UNDO_LIMIT = 50
+
+interface PdfJsDocument {
+  numPages: number
+  getPage(number: number): Promise<{
+    getViewport(options: { scale: number }): { width: number; height: number }
+    render(options: { canvas: HTMLCanvasElement; viewport: unknown }): { promise: Promise<void> }
+  }>
+  destroy(): Promise<void>
+}
+
+interface Source {
+  id: string
+  name: string
+  /** The workspace folder the file is in, or null if it came from elsewhere. */
+  folder: string | null
+  tool: ToolSource
+  /** For a PDF: pdf.js's copy, which draws the thumbnails. */
+  pdf?: Promise<PdfJsDocument>
+  /** For a picture: where the page shows it. */
+  url?: string
+  /** Which colour tells its pages apart from other files'. */
+  hue: number
+}
+
+type SplitMode = 'each' | 'every' | 'ranges'
+
+let sourceCount = 0
+const newId = (): string => crypto.randomUUID()
+
+/** The contents of a workspace file, as bytes. */
+async function readWorkspaceFile(path: string): Promise<Uint8Array> {
+  const response = await fetch(workspaceFileUrl(path))
+  if (!response.ok) throw new Error(t('pdfTools.cannotRead', { file: baseName(path) }))
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+function whyNot(error: unknown): string {
+  if (error instanceof PdfToolError) return t(error.reason === 'encrypted' ? 'pdfTools.encrypted' : 'pdfTools.unreadable')
+  return describeError(error)
+}
+
+/** A page's thumbnail: the PDF page drawn small, the picture, or white; turned as the page is. */
+function Thumb({ page, source, scan, paper }: { page: ToolPage; source: Source | undefined; scan: boolean; paper: ImagePaper }) {
+  const holder = useRef<HTMLDivElement>(null)
+  // A picture shows on the paper it will be put on.
+  const tool = source?.tool
+  const [paperWidth, paperHeight] = tool?.kind === 'image' ? imagePageSize(paper, tool.width, tool.height) : [page.width, page.height]
+  const size = { width: paperWidth, height: paperHeight }
+  const scale = THUMB / Math.max(size.width, size.height, 1)
+  const width = Math.max(1, Math.round(size.width * scale))
+  const height = Math.max(1, Math.round(size.height * scale))
+
+  useEffect(() => {
+    const pdf = source?.pdf
+    if (!pdf) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const document = await pdf
+        const pdfPage = await document.getPage(page.index + 1)
+        const base = pdfPage.getViewport({ scale: 1 })
+        const ratio = window.devicePixelRatio || 1
+        const viewport = pdfPage.getViewport({ scale: (THUMB / Math.max(base.width, base.height)) * ratio })
+        const canvas = window.document.createElement('canvas')
+        canvas.width = Math.ceil(viewport.width)
+        canvas.height = Math.ceil(viewport.height)
+        await pdfPage.render({ canvas, viewport }).promise
+        if (!cancelled) holder.current?.replaceChildren(canvas)
+      } catch {
+        // A page that cannot be drawn stays white.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [source, page.index])
+
+  return (
+    <div className="pdf-toolbox-thumb-box">
+      <div
+        className="pdf-toolbox-thumb"
+        ref={holder}
+        style={{
+          width,
+          height,
+          transform: page.rotation ? `rotate(${page.rotation}deg)` : undefined,
+          // The quarter-inch margin of a picture on Letter or A4.
+          padding: tool?.kind === 'image' && paper !== 'fit' ? Math.round(18 * scale) : undefined,
+          filter: scan && tool?.kind === 'image' ? SCAN_FILTER : undefined
+        }}
+      >
+        {source?.url && <img src={source.url} alt="" draggable={false} />}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The PDF toolbox: PDFs and pictures, such as photos of handwritten work,
+ * shown as pages to put in order by dragging, turn, take out or add blank
+ * pages between, then saved as one PDF or split into several.
+ */
+export function PdfToolsPanel({ params }: IDockviewPanelProps<PdfToolsParams>) {
+  useLocale()
+  const [sources, setSources] = useState<Map<string, Source>>(() => new Map())
+  const [pages, setPages] = useState<ToolPage[]>([])
+  const [history, setHistory] = useState<ToolPage[][]>([])
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [paper, setPaper] = useState<ImagePaper>(() => {
+    const saved = localStorage.getItem(PAPER_KEY)
+    return (IMAGE_PAPERS as readonly string[]).includes(saved ?? '') ? (saved as ImagePaper) : 'letter'
+  })
+  const [scan, setScan] = useState(() => localStorage.getItem(SCAN_KEY) === 'true')
+  const [splitting, setSplitting] = useState(false)
+  const [splitMode, setSplitMode] = useState<SplitMode>('each')
+  const [every, setEvery] = useState(2)
+  const [ranges, setRanges] = useState('')
+  const [dropAt, setDropAt] = useState<number | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const sourcesRef = useRef(sources)
+  sourcesRef.current = sources
+  const pdfCache = useRef<PdfCache>(new Map())
+
+  useEffect(() => localStorage.setItem(PAPER_KEY, paper), [paper])
+  useEffect(() => localStorage.setItem(SCAN_KEY, String(scan)), [scan])
+  // Pictures and pdf.js's documents are let go with the tab.
+  useEffect(
+    () => () => {
+      for (const source of sourcesRef.current.values()) {
+        if (source.url) URL.revokeObjectURL(source.url)
+        void source.pdf?.then((document) => document.destroy()).catch(() => undefined)
+      }
+    },
+    []
+  )
+
+  /** Changes the pages, keeping the old order to undo to. */
+  const change = useCallback((next: (current: ToolPage[]) => ToolPage[]) => {
+    setPages((current) => {
+      const changed = next(current)
+      if (changed !== current) setHistory((old) => [...old.slice(-UNDO_LIMIT + 1), current])
+      return changed
+    })
+  }, [])
+
+  const undo = (): void => {
+    const last = history[history.length - 1]
+    if (!last) return
+    setHistory(history.slice(0, -1))
+    setPages(last)
+    setSelected((old) => new Set([...old].filter((id) => last.some((page) => page.id === id))))
+  }
+
+  /** Takes in a PDF or a picture, its pages put at `at` (at the end without it). */
+  const addFile = useCallback(
+    async (name: string, folder: string | null, bytes: Uint8Array, at?: number): Promise<number> => {
+      const kind = isToolFile(name)
+      if (!kind) throw new Error(t('pdfTools.notSupported', { file: name }))
+      const id = `source-${++sourceCount}`
+      const hue = (210 + sourceCount * 137) % 360
+      let source: Source
+      let added: ToolPage[]
+      if (kind === 'pdf') {
+        // pdf-lib refuses an encrypted PDF before pdf.js draws anything of it.
+        const document = await loadToolPdf(bytes)
+        const { lib } = await loadPdfJs()
+        const pdf = lib.getDocument({
+          data: bytes.slice(),
+          cMapUrl: PDFJS_DATA + 'cmaps/',
+          cMapPacked: true,
+          standardFontDataUrl: PDFJS_DATA + 'standard_fonts/',
+          wasmUrl: PDFJS_DATA + 'wasm/',
+          iccUrl: PDFJS_DATA + 'iccs/'
+        }).promise as unknown as Promise<PdfJsDocument>
+        source = { id, name, folder, tool: { kind: 'pdf', bytes }, pdf, hue }
+        const proxy = await pdf
+        added = []
+        for (let index = 0; index < Math.min(proxy.numPages, document.getPageCount()); index++) {
+          const viewport = (await proxy.getPage(index + 1)).getViewport({ scale: 1 })
+          added.push({ id: newId(), source: id, index, rotation: 0, width: viewport.width, height: viewport.height })
+        }
+      } else {
+        const image: ToolImage = await readImage(bytes, name)
+        const url = URL.createObjectURL(new Blob([image.bytes as BlobPart], { type: image.type === 'png' ? 'image/png' : 'image/jpeg' }))
+        source = { id, name, folder, tool: { kind: 'image', ...image }, url, hue }
+        added = [{ id: newId(), source: id, index: 0, rotation: 0, width: image.width, height: image.height }]
+      }
+      setSources((old) => new Map(old).set(id, source))
+      change((current) => {
+        const place = at === undefined ? current.length : Math.min(Math.max(at, 0), current.length)
+        return [...current.slice(0, place), ...added, ...current.slice(place)]
+      })
+      return added.length
+    },
+    [change]
+  )
+
+  /** Takes in files one after another, saying which could not be read. */
+  const addAll = useCallback(
+    async (files: { name: string; folder: string | null; read(): Promise<Uint8Array> }[], at?: number): Promise<void> => {
+      if (files.length === 0) return
+      setBusy(t('pdfTools.adding'))
+      let place = at
+      try {
+        for (const file of files) {
+          try {
+            const count = await addFile(file.name, file.folder, await file.read(), place)
+            // The next file goes after this one's pages.
+            if (place !== undefined) place += count
+          } catch (error) {
+            notices.publish(t('pdfTools.cannotAdd', { file: file.name, reason: whyNot(error) }))
+          }
+        }
+      } finally {
+        setBusy(null)
+      }
+    },
+    [addFile]
+  )
+
+  const addPaths = useCallback(
+    (paths: string[], at?: number) =>
+      addAll(
+        paths.map((path) => ({ name: baseName(path), folder: parentDir(path), read: () => readWorkspaceFile(path) })),
+        at
+      ),
+    [addAll]
+  )
+
+  // The files the tab was opened with.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    if (params.sources?.length) void addPaths(params.sources)
+  }, [params.sources, addPaths])
+
+  const picker = useRef<HTMLInputElement>(null)
+  const sourceOf = (page: ToolPage): Source | undefined => (page.source === null ? undefined : sources.get(page.source))
+  const chosen = pages.filter((page) => selected.has(page.id))
+  const targets = chosen
+
+  const rotate = (by: number): void => {
+    if (targets.length === 0) return
+    const ids = new Set(targets.map((page) => page.id))
+    change((current) => current.map((page) => (ids.has(page.id) ? { ...page, rotation: normalRotation(page.rotation + by) } : page)))
+  }
+
+  const remove = (): void => {
+    if (targets.length === 0) return
+    const ids = new Set(targets.map((page) => page.id))
+    const last = Math.max(...pages.map((page, index) => (ids.has(page.id) ? index : -1)))
+    const next = pages.filter((page) => !ids.has(page.id))
+    change(() => next)
+    // The page after the last one taken out is chosen next, to go on deleting.
+    const after = next[Math.min(last - ids.size + 1, next.length - 1)]
+    setSelected(after ? new Set([after.id]) : new Set())
+    setAnchor(after?.id ?? null)
+  }
+
+  /** The size a blank page takes beside `near`: as that page shows, or Letter. */
+  const blankSize = (near: ToolPage | undefined): { width: number; height: number } => {
+    if (!near) return { width: 612, height: 792 }
+    const source = sourceOf(near)
+    if (source?.tool.kind === 'image') {
+      const [width, height] = imagePageSize(paper, source.tool.width, source.tool.height)
+      return shownSize({ width, height, rotation: near.rotation })
+    }
+    return shownSize(near)
+  }
+
+  const insertBlank = (): void => {
+    const last = Math.max(-1, ...pages.map((page, index) => (selected.has(page.id) ? index : -1)))
+    const at = last === -1 ? pages.length : last + 1
+    const size = blankSize(pages[at - 1] ?? pages[at])
+    const blank: ToolPage = { id: newId(), source: null, index: 0, rotation: 0, ...size }
+    change((current) => [...current.slice(0, at), blank, ...current.slice(at)])
+    setSelected(new Set([blank.id]))
+    setAnchor(blank.id)
+  }
+
+  const selectAll = (): void => setSelected(new Set(pages.map((page) => page.id)))
+
+  const click = (event: ReactMouseEvent, page: ToolPage): void => {
+    if (event.shiftKey && anchor) {
+      const from = pages.findIndex((other) => other.id === anchor)
+      const to = pages.findIndex((other) => other.id === page.id)
+      if (from !== -1 && to !== -1) {
+        const range = pages.slice(Math.min(from, to), Math.max(from, to) + 1).map((other) => other.id)
+        setSelected(new Set(event.metaKey || event.ctrlKey ? [...selected, ...range] : range))
+        return
+      }
+    }
+    if (event.metaKey || event.ctrlKey) {
+      const next = new Set(selected)
+      if (next.has(page.id)) next.delete(page.id)
+      else next.add(page.id)
+      setSelected(next)
+    } else {
+      setSelected(new Set([page.id]))
+    }
+    setAnchor(page.id)
+  }
+
+  const onKeyDown = (event: ReactKeyboardEvent): void => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+    const mod = event.metaKey || event.ctrlKey
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      remove()
+    } else if (mod && event.key.toLowerCase() === 'a') {
+      event.preventDefault()
+      selectAll()
+    } else if (mod && event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      event.preventDefault()
+      undo()
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      const step = event.key === 'ArrowLeft' ? -1 : 1
+      if (event.altKey && chosen.length > 0) {
+        // Moves the chosen pages one place along.
+        const ids = new Set(chosen.map((page) => page.id))
+        const first = pages.findIndex((page) => ids.has(page.id))
+        const last = pages.length - 1 - [...pages].reverse().findIndex((page) => ids.has(page.id))
+        const before = step < 0 ? Math.max(0, first - 1) : Math.min(pages.length, last + 2)
+        change((current) => movePages(current, ids, before))
+        return
+      }
+      const at = pages.findIndex((page) => page.id === anchor)
+      const next = pages[Math.min(pages.length - 1, Math.max(0, at === -1 ? 0 : at + step))]
+      if (next) {
+        setSelected(new Set([next.id]))
+        setAnchor(next.id)
+        grid.current?.querySelector<HTMLElement>(`[data-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  }
+
+  /** Where among the pages a drop at the pointer goes: before the page under it, or after if past its middle. */
+  const dropIndex = (event: ReactDragEvent): number => {
+    const card = (event.target as HTMLElement).closest<HTMLElement>('.pdf-toolbox-page')
+    if (!card) return pages.length
+    const index = pages.findIndex((page) => page.id === card.dataset.id)
+    const box = card.getBoundingClientRect()
+    return event.clientX > box.left + box.width / 2 ? index + 1 : index
+  }
+
+  const onDragOver = (event: ReactDragEvent): void => {
+    const types = event.dataTransfer.types
+    if (!types.includes(PAGE_DRAG) && !types.includes('Files') && !types.includes(WORKSPACE_PATH_TYPE)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = types.includes(PAGE_DRAG) ? 'move' : 'copy'
+    setDropAt(dropIndex(event))
+  }
+
+  const onDrop = (event: ReactDragEvent): void => {
+    event.preventDefault()
+    const at = dropIndex(event)
+    setDropAt(null)
+    const transfer = event.dataTransfer
+    const moved = transfer.getData(PAGE_DRAG)
+    if (moved) {
+      const ids = new Set(moved.split('\n'))
+      change((current) => movePages(current, ids, at))
+      return
+    }
+    const path = transfer.getData(WORKSPACE_PATH_TYPE)
+    if (path) {
+      void addPaths(path.split('\n').filter((line) => line !== ''), at)
+      return
+    }
+    const files = [...transfer.files]
+    void addAll(
+      files.map((file) => ({ name: file.name, folder: null, read: async () => new Uint8Array(await file.arrayBuffer()) })),
+      at
+    )
+  }
+
+  /** The sources as written: pictures made to look like scans if asked. */
+  const scanned = useRef(new Map<string, Promise<ToolSource>>())
+  const toolSources = async (used: ToolPage[]): Promise<Map<string, ToolSource>> => {
+    const map = new Map<string, ToolSource>()
+    for (const page of used) {
+      if (page.source === null || map.has(page.source)) continue
+      const source = sources.get(page.source)
+      if (!source) continue
+      if (source.tool.kind === 'image' && scan) {
+        const tool = source.tool
+        let done = scanned.current.get(source.id)
+        if (!done) {
+          done = scanImage(tool).then((image) => ({ kind: 'image' as const, ...image }))
+          scanned.current.set(source.id, done)
+        }
+        map.set(source.id, await done)
+      } else {
+        map.set(source.id, source.tool)
+      }
+    }
+    return map
+  }
+
+  /** The first file's name and folder, which the saved files are named and put by. */
+  const firstSource = (): Source | undefined => {
+    for (const page of pages) {
+      const source = sourceOf(page)
+      if (source) return source
+    }
+    return undefined
+  }
+  const stemFor = (): string => {
+    const files = new Set(pages.map((page) => page.source).filter((id): id is string => id !== null))
+    const first = firstSource()
+    if (files.size === 1 && first?.tool.kind === 'pdf') return splitExtension(first.name).stem
+    if (files.size > 0 && [...files].every((id) => sources.get(id)?.tool.kind === 'image')) return t('pdfTools.scanName')
+    return t('pdfTools.mergedName')
+  }
+
+  const build = async (used: ToolPage[], title: string): Promise<Uint8Array> =>
+    buildPdf(used, await toolSources(used), { paper, title }, pdfCache.current)
+
+  const run = async (label: string, work: () => Promise<void>): Promise<void> => {
+    setBusy(label)
+    try {
+      await work()
+    } catch (error) {
+      notices.publish(t('pdfTools.failed', { reason: whyNot(error) }))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const announce = (saved: { files: { path: string }[] } | null): boolean => {
+    if (!saved) return false
+    const names = saved.files.map((file) => baseName(file.path.replace(/\\/g, '/')))
+    toasts.publish(names.length === 1 ? t('pdfTools.saved', { file: names[0] }) : t('pdfTools.savedMany', { count: String(names.length) }))
+    return true
+  }
+
+  const save = (used: ToolPage[], name: string): Promise<void> =>
+    run(t('pdfTools.saving'), async () => {
+      const data = await build(used, splitExtension(name).stem)
+      if (announce(await window.stemma.pdfTools.save(firstSource()?.folder ?? '', name, data))) recordEvent('pdf-toolbox-saved')
+    })
+
+  const groups = (): number[][] | null => {
+    if (splitMode === 'each') return chunks(pages.length, 1)
+    if (splitMode === 'every') return chunks(pages.length, every)
+    return parseRanges(ranges, pages.length)
+  }
+
+  const split = (): Promise<void> =>
+    run(t('pdfTools.saving'), async () => {
+      const parts = groups()
+      if (!parts) throw new Error(t('pdfTools.badRanges'))
+      const stem = stemFor()
+      const files: { name: string; data: Uint8Array }[] = []
+      for (const part of parts) {
+        const used = part.map((number) => pages[number - 1])
+        files.push({ name: splitName(stem, part), data: await build(used, stem) })
+      }
+      if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
+        recordEvent('pdf-toolbox-split')
+        setSplitting(false)
+      }
+    })
+
+  const hasImages = useMemo(() => [...sources.values()].some((source) => source.tool.kind === 'image'), [sources])
+  const rangesValid = splitMode !== 'ranges' || parseRanges(ranges, pages.length) !== null
+  const none = pages.length === 0
+  const noChoice = chosen.length === 0
+
+  return (
+    <div className="pdf-toolbox" tabIndex={-1} onKeyDown={onKeyDown} data-busy={busy !== null}>
+      <div className="pdf-toolbox-toolbar">
+        <button type="button" className="pdf-toolbox-button" onClick={() => picker.current?.click()} title={t('pdfTools.addHint')}>
+          <FilePlus size={15} />
+          <span>{t('pdfTools.add')}</span>
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          accept=".pdf,image/*,.heic,.heif"
+          data-testid="pdf-toolbox-picker"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void addAll(files.map((file) => ({ name: file.name, folder: null, read: async () => new Uint8Array(await file.arrayBuffer()) })))
+          }}
+        />
+        <span className="pdf-separator" />
+        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(-90)} title={t('pdfTools.rotateLeft')} aria-label={t('pdfTools.rotateLeft')}>
+          <RotateCcw size={15} />
+        </button>
+        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={() => rotate(90)} title={t('pdfTools.rotateRight')} aria-label={t('pdfTools.rotateRight')}>
+          <RotateCw size={15} />
+        </button>
+        <button type="button" className="pdf-toolbox-button" disabled={noChoice} onClick={remove} title={t('pdfTools.deleteHint')} aria-label={t('pdfTools.delete')}>
+          <Trash2 size={15} />
+        </button>
+        <button type="button" className="pdf-toolbox-button" onClick={insertBlank} title={t('pdfTools.blankHint')}>
+          <Plus size={15} />
+          <span>{t('pdfTools.blank')}</span>
+        </button>
+        <button type="button" className="pdf-toolbox-button" disabled={none} onClick={selectAll} title={t('pdfTools.selectAll')} aria-label={t('pdfTools.selectAll')}>
+          <CheckSquare size={15} />
+        </button>
+        <button type="button" className="pdf-toolbox-button" disabled={history.length === 0} onClick={undo} title={t('pdfTools.undo')} aria-label={t('pdfTools.undo')}>
+          <Undo2 size={15} />
+        </button>
+        <span className="pdf-spacer" />
+        {hasImages && (
+          <span className="pdf-toolbox-images">
+            <label>
+              {t('pdfTools.paper')}
+              <select name="paper" value={paper} onChange={(event) => setPaper(event.target.value as ImagePaper)}>
+                {IMAGE_PAPERS.map((choice) => (
+                  <option key={choice} value={choice}>
+                    {t(`pdfTools.paper.${choice}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label title={t('pdfTools.scanHint')}>
+              <input type="checkbox" name="scan" checked={scan} onChange={(event) => setScan(event.target.checked)} />
+              {t('pdfTools.scan')}
+            </label>
+          </span>
+        )}
+        <button type="button" className="pdf-toolbox-button" disabled={none} aria-expanded={splitting} onClick={() => setSplitting(!splitting)}>
+          <Scissors size={15} />
+          <span>{t('pdfTools.split')}</span>
+        </button>
+        <button
+          type="button"
+          className="pdf-toolbox-button"
+          disabled={noChoice || busy !== null}
+          onClick={() => void save(chosen, `${stemFor()} ${t('pdfTools.selectionName')}.pdf`)}
+        >
+          <FileOutput size={15} />
+          <span>{t('pdfTools.saveSelection')}</span>
+        </button>
+        <button
+          type="button"
+          className="pdf-toolbox-button"
+          data-primary="true"
+          disabled={none || busy !== null}
+          onClick={() => void save(pages, `${stemFor()}.pdf`)}
+        >
+          <Save size={15} />
+          <span>{t('pdfTools.save')}</span>
+        </button>
+      </div>
+      {splitting && !none && (
+        <div className="pdf-toolbox-split" role="group" aria-label={t('pdfTools.split')}>
+          <label>
+            <input type="radio" name="splitMode" checked={splitMode === 'each'} onChange={() => setSplitMode('each')} />
+            {t('pdfTools.split.each')}
+          </label>
+          <label>
+            <input type="radio" name="splitMode" checked={splitMode === 'every'} onChange={() => setSplitMode('every')} />
+            {t('pdfTools.split.every')}
+            <input
+              type="number"
+              name="every"
+              min={1}
+              max={Math.max(1, pages.length)}
+              value={every}
+              onFocus={() => setSplitMode('every')}
+              onChange={(event) => setEvery(Math.max(1, Math.floor(Number(event.target.value) || 1)))}
+            />
+            {t('pdfTools.split.everyPages')}
+          </label>
+          <label>
+            <input type="radio" name="splitMode" checked={splitMode === 'ranges'} onChange={() => setSplitMode('ranges')} />
+            {t('pdfTools.split.ranges')}
+            <input
+              type="text"
+              name="ranges"
+              value={ranges}
+              placeholder="1-3, 4-6, 7-"
+              aria-invalid={!rangesValid}
+              spellCheck={false}
+              onFocus={() => setSplitMode('ranges')}
+              onChange={(event) => setRanges(event.target.value)}
+            />
+          </label>
+          <span className="muted">
+            {rangesValid ? t('pdfTools.split.count', { count: String(groups()?.length ?? 0) }) : t('pdfTools.badRanges')}
+          </span>
+          <button type="button" className="dialog-button" data-primary="true" disabled={!rangesValid || busy !== null} onClick={() => void split()}>
+            {t('pdfTools.split.go')}
+          </button>
+        </div>
+      )}
+      <div
+        className="pdf-toolbox-pages"
+        ref={grid}
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label={t('pdfTools.pages')}
+        onDragOver={onDragOver}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null)
+        }}
+        onDrop={onDrop}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelected(new Set())
+        }}
+      >
+        {none && (
+          <div className="pdf-toolbox-empty muted">
+            <p>{t('pdfTools.empty')}</p>
+            <p>{t('pdfTools.emptyHint')}</p>
+          </div>
+        )}
+        {pages.map((page, index) => {
+          const source = sourceOf(page)
+          return (
+            <div
+              key={page.id}
+              className="pdf-toolbox-page"
+              data-id={page.id}
+              data-drop={dropAt === index ? 'before' : dropAt === index + 1 && index === pages.length - 1 ? 'after' : undefined}
+              role="option"
+              aria-selected={selected.has(page.id)}
+              aria-label={t('pdfTools.pageLabel', { number: String(index + 1) })}
+              draggable
+              onClick={(event) => click(event, page)}
+              onDragStart={(event) => {
+                const ids = selected.has(page.id) ? pages.filter((other) => selected.has(other.id)).map((other) => other.id) : [page.id]
+                if (!selected.has(page.id)) setSelected(new Set([page.id]))
+                event.dataTransfer.setData(PAGE_DRAG, ids.join('\n'))
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragEnd={() => setDropAt(null)}
+            >
+              <Thumb page={page} source={source} scan={scan} paper={paper} />
+              <div className="pdf-toolbox-caption">
+                <span className="pdf-toolbox-number">{index + 1}</span>
+                <span
+                  className="pdf-toolbox-source"
+                  style={source ? { borderColor: `hsl(${source.hue} 60% 55%)` } : undefined}
+                  title={source ? `${source.name}${source.tool.kind === 'pdf' ? ` · ${t('pdfTools.pageOf', { number: String(page.index + 1) })}` : ''}` : undefined}
+                >
+                  {source ? source.name : t('pdfTools.blankPage')}
+                </span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="pdf-toolbox-status muted" aria-live="polite">
+        {busy ??
+          (none
+            ? ''
+            : chosen.length > 0
+              ? t('pdfTools.statusSelected', { count: String(pages.length), selected: String(chosen.length) })
+              : t('pdfTools.status', { count: String(pages.length) }))}
+      </div>
+    </div>
+  )
+}

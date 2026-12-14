@@ -23,6 +23,7 @@ import { ManualPanel } from './ManualView'
 import { PeriodicTablePanel } from './ChemistryPanel'
 import { StructurePanel } from '../chemistry/StructurePanel'
 import { DrawingPanel } from '../drawing/DrawingPanel'
+import { PdfToolsPanel } from '../pdfTools/PdfToolsPanel'
 
 export interface WorkspaceHandle extends TabsHandle {
   /** The path of the file in the active tab, if any. */
@@ -37,6 +38,11 @@ export interface WorkspaceHandle extends TabsHandle {
   openPeriodicTable(): void
   /** Opens an address, or the home page, in a new browser tab. */
   openBrowser(url?: string, request?: string | null): void
+  /**
+   * Opens the PDF toolbox: with files, in a new toolbox tab that has them;
+   * without, the toolbox tab there is, or a new one.
+   */
+  openPdfTools(paths?: string[]): void
 }
 
 interface WorkspaceProps {
@@ -57,7 +63,8 @@ const components = {
   manual: ManualPanel,
   periodic: PeriodicTablePanel,
   structure: StructurePanel,
-  drawing: DrawingPanel
+  drawing: DrawingPanel,
+  pdfTools: PdfToolsPanel
 }
 
 /** Also known to EditorTab, which names the tab. */
@@ -277,6 +284,23 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           // A page that is taken out of the document loads again, so the
           // page stays in the document while another tab is in front.
           renderer: 'always',
+          position: active ? { referenceGroup: active.group } : undefined
+        })
+      },
+      openPdfTools(paths = []) {
+        const api = apiRef.current
+        if (!api) return
+        const existing = api.panels.find((panel) => panel.api.component === 'pdfTools')
+        if (existing && paths.length === 0) {
+          existing.api.setActive()
+          return
+        }
+        const active = api.activePanel
+        api.addPanel({
+          id: `pdf-tools-${crypto.randomUUID()}`,
+          component: 'pdfTools',
+          title: paths.length === 1 ? `${t('pdfTools.title')} · ${baseName(paths[0])}` : t('pdfTools.title'),
+          params: { sources: paths },
           position: active ? { referenceGroup: active.group } : undefined
         })
       },

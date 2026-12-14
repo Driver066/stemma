@@ -1,6 +1,6 @@
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
 import { recordCommand } from '../exercises/facts'
-import { BookOpen, CircleHelp, FlaskConical, Globe, Settings, X } from 'lucide-react'
+import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
@@ -93,7 +93,7 @@ export function EditorTab({
         })
       }}
     >
-      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : <GearIcon />}
+      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : api.component === 'pdfTools' ? <ToolboxIcon /> : <GearIcon />}
       {renaming && path !== null ? (
         <span
           className="editor-tab-rename"
@@ -276,6 +276,11 @@ export function HelpIcon({ size = 16 }: { size?: number }) {
 /** A flask, for the periodic table. */
 function FlaskIcon() {
   return <FlaskConical className="gear-icon" />
+}
+
+/** Pages stacked, for the PDF toolbox. */
+function ToolboxIcon() {
+  return <Files className="gear-icon" />
 }
 
 /** An open book, for the documentation. */
