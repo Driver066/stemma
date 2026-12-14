@@ -45,6 +45,15 @@ describe('calculator statistics', () => {
 
   it('gives upper-tail critical values', () => {
     expect(value('zcrit(0.025)')).toBeCloseTo(1.959964, 5)
+    // From α itself, however small.
+    expect(value('zcrit(1e-20)')).toBeCloseTo(9.262340, 5)
+    expect(value('chi2crit(1e-20, 4)')).toBeGreaterThan(90)
+    expect(value('tcrit(1e-20, 5)')).toBeGreaterThan(1000)
+    expect(value('Fcrit(1e-20, 3, 10)')).toBeGreaterThan(1000)
+    // σ, not σ²: a negative one is no distribution.
+    expect(failure('normalpdf(0, 0, -1)')).toBe('domain')
+    expect(failure('normalcdf(-1, 1, 0, -1)')).toBe('domain')
+    expect(failure('invNorm(0.975, 0, -1)')).toBe('domain')
     expect(value('tcrit(0.025, 5)')).toBeCloseTo(2.570582, 5)
     expect(value('chi2crit(0.05, 4)')).toBeCloseTo(9.487729, 5)
     expect(value('Fcrit(0.05, 3, 10)')).toBeCloseTo(3.708265, 5)
@@ -73,5 +82,7 @@ describe('calculator statistics', () => {
   it('writes the input as LaTeX', () => {
     expect(calculate('cdf(N(0,1), 1.96)', context()).latex).toBe('\\operatorname{cdf}\\left(\\mathcal{N}\\left(0, 1\\right), 1.96\\right)')
     expect(calculate('quantile(chi2(4), 0.95)', context()).latex).toContain('\\chi^2_{4}')
+    // The discrete uniform keeps its own name, which plots read back as discrete.
+    expect(calculate('pdf(DU(1,6), 3)', context()).latex).toContain('\\operatorname{DU}')
   })
 })

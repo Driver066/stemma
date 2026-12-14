@@ -142,6 +142,11 @@ describe('distributions, at their edges', () => {
     expect(c.quantile(0)).toBe(-Infinity)
     expect(c.quantile(1)).toBe(Infinity)
     expect(c.quantile(0.75)).toBeCloseTo(1, 12)
+    expect(c.sf(1e16) / 3.1831e-17).toBeCloseTo(1, 4)
+    expect(c.cdf(-1e16) / 3.1831e-17).toBeCloseTo(1, 4)
+    expect(c.cdf(1)).toBeCloseTo(0.75, 14)
+    expect(c.sf(-1)).toBeCloseTo(0.75, 14)
+    expect(c.cdf(0)).toBe(0.5)
   })
 
   it('keep the far upper tail of F', () => {

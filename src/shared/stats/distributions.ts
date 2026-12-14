@@ -45,6 +45,8 @@ export interface Distribution {
   sf(x: number): number
   /** The least x with P(X ≤ x) ≥ p. */
   quantile(p: number): number
+  /** The least x with P(X > x) ≤ α: an upper-tail critical value. */
+  upperQuantile(alpha: number): number
   /** NaN where there is none, as for Cauchy. */
   mean: number
   variance: number
@@ -401,8 +403,15 @@ function continuous(family: Family, p: number[]): Parts {
         lower: -Infinity,
         upper: Infinity,
         density: (x) => 1 / (Math.PI * g * (1 + ((x - x0) / g) ** 2)),
-        cdf: (x) => 0.5 + Math.atan((x - x0) / g) / Math.PI,
-        sf: (x) => 0.5 - Math.atan((x - x0) / g) / Math.PI,
+        // The small tail by atan of 1/z, which keeps 1/(πz) far out, where atan(z) is π/2 to the last digit.
+        cdf: (x) => {
+          const z = (x - x0) / g
+          return z < 0 ? Math.atan(-1 / z) / Math.PI : 1 - (z === 0 ? 0.5 : Math.atan(1 / z) / Math.PI)
+        },
+        sf: (x) => {
+          const z = (x - x0) / g
+          return z > 0 ? Math.atan(1 / z) / Math.PI : 1 - (z === 0 ? 0.5 : Math.atan(-1 / z) / Math.PI)
+        },
         // By the tail's own small probability, as -1/tan(πq), rather than q − 1/2, which 10^{-20} would not change.
         quantile: (q) =>
           Number.isNaN(q) || q < 0 || q > 1 ? NaN : q === 0 ? -Infinity : q === 1 ? Infinity : q === 0.5 ? x0 : q < 0.5 ? x0 - g / Math.tan(Math.PI * q) : x0 + g / Math.tan(Math.PI * (1 - q)),
@@ -601,6 +610,7 @@ export function distribution(family: Family, params: number[]): Distribution | n
       cdf,
       sf,
       quantile,
+      upperQuantile: (alpha) => quantile(1 - alpha),
       mean: parts.mean,
       variance: parts.variance
     }
@@ -611,14 +621,18 @@ export function distribution(family: Family, params: number[]): Distribution | n
       if (Number.isNaN(q) || q < 0 || q > 1) return NaN
       if (q === 0) return lower
       if (q === 1) return upper
-      // A bracket, then halving; by the tail that is small, so that it stays exact.
-      const below = (x: number): boolean => (q < 0.5 ? parts.cdf(x) >= q : parts.sf(x) <= 1 - q)
-      let a = Number.isFinite(lower) ? lower : parts.center - parts.scale
-      for (let step = parts.scale; !Number.isFinite(lower) && below(a); step *= 2) a -= step
-      let b = Number.isFinite(upper) ? upper : parts.center + parts.scale
-      for (let step = parts.scale; !Number.isFinite(upper) && !below(b); step *= 2) b += step
-      return bisect(below, a, b)
+      // By the tail that is small, so that it stays exact.
+      return search((x) => (q < 0.5 ? parts.cdf(x) >= q : parts.sf(x) <= 1 - q))
     })
+  /** A bracket, then halving, for where `below` starts to hold. */
+  const search = (below: (x: number) => boolean): number => {
+    let a = Number.isFinite(lower) ? lower : parts.center - parts.scale
+    for (let step = parts.scale; !Number.isFinite(lower) && below(a); step *= 2) a -= step
+    let b = Number.isFinite(upper) ? upper : parts.center + parts.scale
+    for (let step = parts.scale; !Number.isFinite(upper) && !below(b); step *= 2) b += step
+    return bisect(below, a, b)
+  }
+  const clamped = (x: number): number => Math.min(upper, Math.max(lower, x))
   return {
     family,
     params,
@@ -628,11 +642,11 @@ export function distribution(family: Family, params: number[]): Distribution | n
     density: parts.density,
     cdf: parts.cdf,
     sf: parts.sf,
-    quantile: (q) => {
-      // Exact only where the family has a formula for it: clamped to where it lives.
-      const x = quantile(q)
-      return Math.min(upper, Math.max(lower, x))
-    },
+    // Exact only where the family has a formula for it: clamped to where it lives.
+    quantile: (q) => clamped(quantile(q)),
+    // From α itself, which 1 − α would lose when small, as the critical value of α = 10^{-20}.
+    upperQuantile: (alpha) =>
+      Number.isNaN(alpha) || alpha < 0 || alpha > 1 ? NaN : alpha >= 0.5 || alpha === 0 ? clamped(quantile(1 - alpha)) : clamped(search((x) => parts.sf(x) <= alpha)),
     mean: parts.mean,
     variance: parts.variance
   }

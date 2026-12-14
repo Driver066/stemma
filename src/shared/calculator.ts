@@ -857,6 +857,12 @@ function lawOf(family: Family, params: number[], fn: string): Distribution {
   return found
 }
 
+/** A standard deviation, as the TI-84's functions take: more than 0, not squared into a variance before it is checked. */
+function sigma(value: number, fn: string): number {
+  if (!(value > 0)) throw new CalcError('domain', fn)
+  return value
+}
+
 /** A probability, between 0 and 1, or a domain error. */
 function probability(p: number, fn: string): number {
   if (!(p >= 0 && p <= 1)) throw new CalcError('domain', fn)
@@ -896,11 +902,11 @@ function statistic(fn: string, args: number[]): number {
     case 'psd':
       return Math.sqrt(squares / n)
     case 'normalpdf':
-      return lawOf('normal', [b ?? 0, (c ?? 1) ** 2], fn).density(a)
+      return lawOf('normal', [b ?? 0, sigma(c ?? 1, fn) ** 2], fn).density(a)
     case 'normalcdf':
-      return between(lawOf('normal', [c ?? 0, (d ?? 1) ** 2], fn), a, b)
+      return between(lawOf('normal', [c ?? 0, sigma(d ?? 1, fn) ** 2], fn), a, b)
     case 'invNorm':
-      return lawOf('normal', [b ?? 0, (c ?? 1) ** 2], fn).quantile(probability(a, fn))
+      return lawOf('normal', [b ?? 0, sigma(c ?? 1, fn) ** 2], fn).quantile(probability(a, fn))
     case 'tpdf':
       return lawOf('t', [b], fn).density(a)
     case 'tcdf':
@@ -928,13 +934,13 @@ function statistic(fn: string, args: number[]): number {
     case 'geometcdf':
       return lawOf('geometric', [a], fn).cdf(b)
     case 'zcrit':
-      return lawOf('normal', [0, 1], fn).quantile(1 - probability(a, fn))
+      return lawOf('normal', [0, 1], fn).upperQuantile(probability(a, fn))
     case 'tcrit':
-      return lawOf('t', [b], fn).quantile(1 - probability(a, fn))
+      return lawOf('t', [b], fn).upperQuantile(probability(a, fn))
     case 'chi2crit':
-      return lawOf('chisq', [b], fn).quantile(1 - probability(a, fn))
+      return lawOf('chisq', [b], fn).upperQuantile(probability(a, fn))
     case 'Fcrit':
-      return lawOf('f', [b, c], fn).quantile(1 - probability(a, fn))
+      return lawOf('f', [b, c], fn).upperQuantile(probability(a, fn))
   }
   throw new CalcError('unknown', fn)
 }
@@ -1452,7 +1458,7 @@ const LAW_LATEX: Partial<Record<Family, string>> = {
   negbinomial: '\\operatorname{NegBin}',
   hypergeometric: '\\operatorname{Hypergeo}',
   poisson: '\\operatorname{Pois}',
-  duniform: '\\operatorname{Unif}',
+  duniform: '\\operatorname{DU}',
   uniform: '\\operatorname{Unif}',
   exponential: '\\operatorname{Exp}',
   gamma: '\\operatorname{Gamma}',
