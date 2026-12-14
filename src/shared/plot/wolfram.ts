@@ -5,11 +5,14 @@ import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './re
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
 import { plainName } from './svg'
+import { buildSolidScene, curveRange, parameterRange, solidColors } from './solid'
+import { environment } from './scene'
 
 /**
  * A plot block as Wolfram Language code, for Mathematica: each line by the
  * function Mathematica draws it with (Plot, ParametricPlot, PolarPlot,
- * ContourPlot, RegionPlot, VectorPlot, StreamPlot, ComplexPlot), put
+ * ContourPlot, RegionPlot, VectorPlot, StreamPlot, ComplexPlot; in three
+ * dimensions Plot3D, ParametricPlot3D, ContourPlot3D, VectorPlot3D), put
  * together with Show over the block's ranges, and with sliders in a
  * Manipulate. Functions of the block that use no slider are defined first,
  * as `f[x_] := …`, so that `f'[a]` reads as in Mathematica; the others are
@@ -462,6 +465,7 @@ export function plotWolfram(spec: PlotSpec, options: WolframOptions = {}): strin
 
 function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const scene = options.scene ?? buildScene(spec)
+  const solid = spec.three ? buildSolidScene(spec) : null
   const colors = itemColors(spec.items)
   const noted = new Set(spec.fromNote.map((value) => value.name))
   const top: string[] = []
@@ -540,6 +544,93 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
 
   const flow = spec.items.find((item): item is Extract<Item, { kind: 'flow' }> => item.kind === 'flow')
   const plots: string[] = []
+  if (solid) {
+    const box = solid.box
+    // A side of the box as the block writes it, else as it was worked out.
+    const side = (name: 'x' | 'y' | 'z'): string => {
+      const range = spec.ranges.get(name)
+      if (range) {
+        try {
+          return `${x(range.from)}, ${x(range.to)}`
+        } catch {
+          // By the numbers instead.
+        }
+      }
+      const [from, to] = name === 'x' ? [box.x0, box.x1] : name === 'y' ? [box.y0, box.y1] : [box.z0, box.z1]
+      return `${round(from, to - from)}, ${round(to, to - from)}`
+    }
+    const env = environment(spec)
+    const colors = solidColors(spec.solids)
+    /** A parameter's range: as written, else as the picture takes it. */
+    const over = (written: { from: Expr; to: Expr } | undefined, numbers: [number, number], as: string): string => {
+      if (written) {
+        try {
+          return `{${as}, ${x(written.from)}, ${x(written.to)}}`
+        } catch {
+          // By the numbers instead.
+        }
+      }
+      return `{${as}, ${round(numbers[0], numbers[1] - numbers[0])}, ${round(numbers[1], numbers[1] - numbers[0])}}`
+    }
+    spec.solids.forEach((each, index) => {
+      const color = colors[index]
+      try {
+        switch (each.kind) {
+          case 'surface': {
+            const [inner, name] = scope(['x', 'y', 'z'])
+            const where = each.conditions.map((one) => condition(one, inner)).join(' && ')
+            const region = where ? `, RegionFunction -> Function[{${name('x')}, ${name('y')}, ${name('z')}}, ${where}]` : ''
+            plots.push(`Plot3D[Evaluate[${write(each.expr, inner)[0]}], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}${region}, PlotStyle -> ${rgb(color)}]`)
+            break
+          }
+          case 'patch': {
+            const [inner, name] = scope(each.variables)
+            const ranges = each.variables.map((variable) =>
+              over(each.ranges[variable] ?? spec.ranges.get(variable), parameterRange(spec, each, variable, env, box), name(variable))
+            )
+            plots.push(`ParametricPlot3D[Evaluate[{${[each.x, each.y, each.z].map((e) => write(e, inner)[0]).join(', ')}}], ${ranges.join(', ')}, PlotStyle -> ${rgb(color)}]`)
+            break
+          }
+          case 'curve': {
+            const [inner, name] = scope([each.variable])
+            const range = over(each.restrict ?? spec.ranges.get(each.variable), curveRange(spec, each, env), name(each.variable))
+            plots.push(`ParametricPlot3D[Evaluate[{${[each.x, each.y, each.z].map((e) => write(e, inner)[0]).join(', ')}}], ${range}, PlotStyle -> ${directive(color, each.look)}]`)
+            break
+          }
+          case 'point': {
+            const at = [each.x, each.y, each.z].map(x).join(', ')
+            const label = each.label ? `, Text[Style["${plainName(each.label)}", Italic], {${at}}, {-1.5, -1.5}]` : ''
+            plots.push(`Graphics3D[{${rgb(color)}, PointSize[Large], Point[{${at}}]${label}}]`)
+            break
+          }
+          case 'level': {
+            const [inner, name] = scope(['x', 'y', 'z'])
+            const where = each.conditions.map((one) => condition(one, inner)).join(' && ')
+            const region = where ? `, RegionFunction -> Function[{${name('x')}, ${name('y')}, ${name('z')}}, ${where}]` : ''
+            plots.push(
+              `ContourPlot3D[Evaluate[${write(each.expr, inner)[0]} == 0], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}, {${name('z')}, ${side('z')}}${region}, ContourStyle -> ${rgb(color)}, Mesh -> None]`
+            )
+            break
+          }
+          case 'field': {
+            const [inner, name] = scope(['x', 'y', 'z'])
+            plots.push(
+              `VectorPlot3D[Evaluate[{${[each.x, each.y, each.z].map((e) => write(e, inner)[0]).join(', ')}}], {${name('x')}, ${side('x')}}, {${name('y')}, ${side('y')}}, {${name('z')}, ${side('z')}}, VectorStyle -> ${rgb(color)}]`
+            )
+            break
+          }
+        }
+      } catch {
+        notes.push(`(* Line ${each.line + 1} could not be written: ${commentText(each.latex)} *)`)
+      }
+    })
+    const cube = solid.scale.every((s) => s === 1)
+    const show =
+      plots.length === 0
+        ? 'Graphics3D[{}]'
+        : `Show[{\n    ${plots.join(',\n    ')}\n  }, PlotRange -> {{${side('x')}}, {${side('y')}}, {${side('z')}}}, AxesLabel -> {"x", "y", "z"}, BoxRatios -> ${cube ? '{1, 1, 1}' : 'Automatic'}]`
+    return finish(show)
+  }
   spec.items.forEach((item, index) => {
     const color = colors[index]
     const style = directive(color, item.look)
@@ -640,13 +731,16 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   const axes = `AxesLabel -> {"${plainName(scene.horizontal)}", "${plainName(scene.vertical)}"}`
   const range = `PlotRange -> {{${span(scene.horizontal, 'x')}}, {${span(scene.vertical, 'y')}}}`
   const ratio = `AspectRatio -> ${round(scene.height / scene.width)}`
-  const show = plots.length === 0 ? 'Graphics[{}]' : `Show[{\n    ${plots.join(',\n    ')}\n  }, ${range}, ${axes}, Axes -> True, Frame -> False, ${ratio}]`
-  const params = spec.params.filter((param) => !spec.constants.has(param.name))
-  const body =
-    params.length === 0
-      ? show.replace(/\n {2}/g, '\n')
-      : `Manipulate[\n  ${show},\n  ${params.map((param) => `{{${wolframName(param.name)}, ${number(param.value)}}, ${number(param.min)}, ${number(param.max)}}`).join(',\n  ')}\n]`
-  const code = [...top, body].join('\n')
-  return [...notes, fixed.length > 0 ? `With[{${fixed.join(', ')}},\n${code}\n]` : code].join('\n')
-}
+  return finish(plots.length === 0 ? 'Graphics[{}]' : `Show[{\n    ${plots.join(',\n    ')}\n  }, ${range}, ${axes}, Axes -> True, Frame -> False, ${ratio}]`)
 
+  /** The picture, in a Manipulate with the sliders, after the functions, and in With for the note's values. */
+  function finish(show: string): string {
+    const params = spec.params.filter((param) => !spec.constants.has(param.name))
+    const body =
+      params.length === 0
+        ? show.replace(/\n {2}/g, '\n')
+        : `Manipulate[\n  ${show},\n  ${params.map((param) => `{{${wolframName(param.name)}, ${number(param.value)}}, ${number(param.min)}, ${number(param.max)}}`).join(',\n  ')}\n]`
+    const code = [...top, body].join('\n')
+    return [...notes, fixed.length > 0 ? `With[{${fixed.join(', ')}},\n${code}\n]` : code].join('\n')
+  }
+}

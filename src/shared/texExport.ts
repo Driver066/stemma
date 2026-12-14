@@ -6,6 +6,7 @@ import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 import { isPlotFence } from './plot/messages'
 import { readPlot } from './plot/read'
 import { buildScene } from './plot/scene'
+import { buildSolidScene } from './plot/solid'
 import { valueTex } from './plot/svg'
 import { sceneTikz } from './plot/tikz'
 import { symbolLatex } from './symbolic'
@@ -331,17 +332,18 @@ class Writer {
    */
   private plot(source: string, index: number): string | null {
     const spec = readPlot(source, this.context.plotValues?.(source) ?? new Map())
-    if (spec.items.length === 0) return null
-    const scene = buildScene(spec)
+    if (spec.items.length === 0 && spec.solids.length === 0) return null
+    // In three dimensions a picture, also where the others are TikZ; its legend as a flat plot's.
+    const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)
     let picture: string
-    if (this.profile.plots === 'tikz') picture = sceneTikz(scene)
+    if (this.profile.plots === 'tikz' && !('box' in scene)) picture = sceneTikz(scene)
     else {
       const file = this.context.plotPicture?.(index)
       if (!file) return null
       picture = `\\includegraphics[width=${this.profile.imageWidth.trim() || '\\linewidth'}]{${texFileName(file)}}`
     }
     const entries: string[] = []
-    if (spec.items.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0) {
+    if (spec.items.length > 1 || spec.solids.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0) {
       for (const entry of scene.legend) {
         entries.push(`\\textcolor[HTML]{${htmlColor(entry.color)}}{\\rule[0.5ex]{1.2em}{1.2pt}}~$${mathTex(entry.latex)}$`)
       }

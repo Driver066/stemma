@@ -14,12 +14,17 @@ import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
 import type { ValueScope } from '../../../shared/check/scope'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
-import { getSettings } from '../settings'
+import { getSettings, subscribeSettings } from '../settings'
 import { frameAt } from './callouts'
 import { copyText, stripper } from './codeRun'
 import { noteValuesAt } from './noteMath'
 import { PlotPointer } from './plotPointer'
 import type { Pins } from './plotPointer'
+import { buildSolidScene } from '../../../shared/plot/solid'
+import type { SolidScene } from '../../../shared/plot/solid'
+import { DEFAULT_CAMERA, SOLID_HEIGHT, SOLID_WIDTH, solidAt } from '../../../shared/plot/solidDraw'
+import type { Camera, Mark } from '../../../shared/plot/solidDraw'
+import { paintOf, paintSolid } from './solidCanvas'
 
 /**
  * Draws the ```plot blocks of a note in place, also in quotes, callouts and
@@ -30,7 +35,9 @@ import type { Pins } from './plotPointer'
  * Dragging the picture moves it, pinching or ⌘-scrolling zooms; neither
  * changes the note. Near a line, the pointer shows the point of it there
  * and the line's zeros, extremes and meetings with others (plotPointer.ts);
- * a click keeps a point shown.
+ * a click keeps a point shown. A block in three dimensions is painted on a
+ * canvas instead (solidCanvas.ts): dragging turns it, pinching zooms, and
+ * the pointer shows x, y and z of what is under it.
  */
 
 interface Block {
@@ -145,6 +152,18 @@ function placeKey(source: string, spec: PlotSpec): string {
   return lines.join('\n')
 }
 
+/** How the pictures in three dimensions of one editor are turned, by plot. */
+const cameras = new WeakMap<EditorView, Map<string, Camera>>()
+
+function camerasOf(view: EditorView): Map<string, Camera> {
+  let found = cameras.get(view)
+  if (!found) cameras.set(view, (found = new Map()))
+  return found
+}
+
+/** What to do when a picture's element leaves the editor, as stop following the theme. */
+const cleanups = new WeakMap<HTMLElement, () => void>()
+
 /** The points kept on the pictures of one editor by clicks, by plot. */
 const pinned = new WeakMap<EditorView, Map<string, Pins>>()
 
@@ -221,11 +240,22 @@ class PlotWidget extends WidgetType {
     return true
   }
 
+  destroy(dom: HTMLElement): void {
+    const root = this.block.frame ? (dom.firstElementChild as HTMLElement | null) : dom
+    if (root) cleanups.get(root)?.()
+  }
+
   private fill(root: HTMLElement, view: EditorView): void {
+    cleanups.get(root)?.()
+    cleanups.delete(root)
     root.replaceChildren()
     const spec = readPlot(this.block.source, this.block.known)
     const values: Record<string, number> = {}
     const key = placeKey(this.block.source, spec) + '#' + this.nth
+    if (spec.three) {
+      this.fillSolid(root, view, spec, values, key)
+      return
+    }
     const remembered = placesOf(view)
     let place = remembered.get(key) ?? null
 
@@ -426,6 +456,141 @@ class PlotWidget extends WidgetType {
     const notes = this.notes(view, spec, scene)
     if (notes) root.append(notes)
     legendItems = notes ? [...notes.querySelectorAll<HTMLElement>('.cm-plot-legend-item')] : []
+    root.append(this.actions(view, spec))
+  }
+
+  /**
+   * A block in three dimensions: painted on a canvas, turned by dragging and
+   * zoomed by pinching, with its sliders, legend and problems below as a
+   * flat plot has them.
+   */
+  private fillSolid(root: HTMLElement, view: EditorView, spec: PlotSpec, values: Record<string, number>, key: string): void {
+    const remembered = camerasOf(view)
+    let camera: Camera = remembered.get(key) ?? DEFAULT_CAMERA
+    const figure = document.createElement('div')
+    figure.className = 'cm-plot-figure cm-plot-figure-3d'
+    const canvas = document.createElement('canvas')
+    canvas.className = 'cm-plot-canvas'
+    const readout = document.createElement('div')
+    readout.className = 'cm-plot-readout'
+    const reset = document.createElement('button')
+    reset.type = 'button'
+    reset.className = 'cm-plot-reset'
+    reset.textContent = '⟲'
+    reset.title = t('plot.reset3d')
+    reset.hidden = !remembered.has(key)
+    figure.append(canvas, readout, reset)
+
+    let scene: SolidScene = buildSolidScene(spec)
+    let painted: { marks: Mark[] } = { marks: [] }
+    let frame = 0
+    // A full picture once a slider rests; a lighter one while it moves.
+    let settle = 0
+    const size = (): [number, number] => {
+      const width = figure.clientWidth || SOLID_WIDTH
+      return [width, Math.round((width * SOLID_HEIGHT) / SOLID_WIDTH)]
+    }
+    const paint = (): void => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (!canvas.isConnected) return
+        const [width, height] = size()
+        canvas.style.height = `${height}px`
+        painted = paintSolid(canvas, scene, camera, width, height, paintOf(root))
+      })
+    }
+    const rebuild = (draft: boolean): void => {
+      scene = buildSolidScene(spec, { values, draft })
+      paint()
+    }
+    const changed = (): void => {
+      rebuild(true)
+      clearTimeout(settle)
+      settle = window.setTimeout(() => rebuild(false), 160)
+    }
+    const turned = (next: Camera): void => {
+      camera = next
+      remembered.set(key, camera)
+      if (remembered.size > 50) remembered.delete(remembered.keys().next().value as string)
+      reset.hidden = false
+      paint()
+    }
+    // The page's colors change with the theme; the canvas is painted again in them.
+    // (As theme.ts's subscribeTheme, which is not imported here: it reads the window as it loads.)
+    const repaint = (): void => void requestAnimationFrame(paint)
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const unsubscribeSettings = subscribeSettings(repaint)
+    system.addEventListener('change', repaint)
+    const unsubscribe = (): void => {
+      unsubscribeSettings()
+      system.removeEventListener('change', repaint)
+    }
+    const resized = new ResizeObserver(() => paint())
+    resized.observe(figure)
+    cleanups.set(root, () => {
+      unsubscribe()
+      resized.disconnect()
+      cancelAnimationFrame(frame)
+      clearTimeout(settle)
+    })
+
+    let drag: { x: number; y: number; camera: Camera } | null = null
+    figure.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
+      drag = { x: event.clientX, y: event.clientY, camera }
+      readout.textContent = ''
+      figure.setPointerCapture(event.pointerId)
+      event.preventDefault()
+    })
+    figure.addEventListener('pointermove', (event) => {
+      if (drag) {
+        // Across turns it about the z axis; up and down tips it, no further than straight from above or below.
+        const azimuth = drag.camera.azimuth - (event.clientX - drag.x) * 0.01
+        const elevation = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, drag.camera.elevation + (event.clientY - drag.y) * 0.01))
+        turned({ ...camera, azimuth, elevation })
+        return
+      }
+      const box = canvas.getBoundingClientRect()
+      const found = solidAt(scene, painted.marks, event.clientX - box.left, event.clientY - box.top)
+      readout.textContent = found ? `x = ${short(found.at[0])}, y = ${short(found.at[1])}, z = ${short(found.at[2])}` : ''
+    })
+    const release = (): void => {
+      drag = null
+    }
+    figure.addEventListener('pointerup', release)
+    figure.addEventListener('pointercancel', release)
+    figure.addEventListener('pointerleave', () => {
+      if (!drag) readout.textContent = ''
+    })
+    figure.addEventListener(
+      'wheel',
+      (event) => {
+        // A pinch on a trackpad comes as a wheel with Ctrl; plain scrolling scrolls the note.
+        if (!event.ctrlKey && !event.metaKey) return
+        event.preventDefault()
+        const factor = Math.exp(-Math.max(-0.5, Math.min(0.5, event.deltaY * 0.01)))
+        turned({ ...camera, zoom: Math.max(0.3, Math.min(8, camera.zoom * factor)) })
+      },
+      { passive: false }
+    )
+    reset.addEventListener('click', () => {
+      camera = DEFAULT_CAMERA
+      remembered.delete(key)
+      reset.hidden = true
+      paint()
+    })
+    figure.addEventListener('dblclick', () => editAt(view, this.block))
+    root.append(figure)
+    paint()
+
+    if (spec.params.length > 0) root.append(this.sliders(view, spec, values, changed).box)
+    const notes = this.notes(view, spec, scene)
+    if (notes) root.append(notes)
+    root.append(this.actions(view, spec))
+  }
+
+  /** The buttons over the picture: copy as Wolfram Language, and edit. */
+  private actions(view: EditorView, spec: PlotSpec): HTMLElement {
     const actions = document.createElement('div')
     actions.className = 'cm-plot-actions'
     // The block as Wolfram Language, to paste into Mathematica.
@@ -437,7 +602,7 @@ class PlotWidget extends WidgetType {
     // Kept from taking the focus from the note on a press; the copy itself on click, which the keyboard gives too.
     copy.addEventListener('mousedown', (event) => event.preventDefault())
     copy.addEventListener('click', () => {
-      void copyText(plotWolfram(spec, { scene: buildScene(spec) })).then(() => {
+      void copyText(plotWolfram(spec, spec.three ? {} : { scene: buildScene(spec) })).then(() => {
         copy.textContent = t('run.copied')
         setTimeout(() => (copy.textContent = t('plot.copyWolfram')), 1500)
       })
@@ -452,7 +617,7 @@ class PlotWidget extends WidgetType {
       edit.addEventListener('click', () => editAt(view, this.block))
       actions.append(edit)
     }
-    root.append(actions)
+    return actions
   }
 
   /** Adds a line at the end of the block. */
@@ -548,11 +713,11 @@ class PlotWidget extends WidgetType {
     return { box, show: (name) => shows.get(name)?.() }
   }
 
-  private notes(view: EditorView, spec: PlotSpec, scene: Scene): HTMLElement | null {
+  private notes(view: EditorView, spec: PlotSpec, scene: Pick<Scene, 'legend' | 'problems'>): HTMLElement | null {
     const box = document.createElement('div')
     box.className = 'cm-plot-notes'
     // One line is its own legend, but an area's value shows only there.
-    if (spec.items.length > 1 || spec.items.some((item) => item.kind === 'area')) {
+    if (spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area')) {
       const legend = document.createElement('div')
       legend.className = 'cm-plot-legend'
       for (const entry of scene.legend) {
@@ -576,7 +741,7 @@ class PlotWidget extends WidgetType {
       }
       box.append(values)
     }
-    if (spec.items.length === 0 && scene.problems.length === 0) {
+    if (spec.items.length === 0 && spec.solids.length === 0 && scene.problems.length === 0) {
       const hint = document.createElement('div')
       hint.className = 'cm-plot-hint'
       hint.textContent = t('plot.empty')
@@ -713,6 +878,7 @@ export const plotPreview: Extension = [
     },
     // Only the plot's own picture: a label's math is KaTeX, whose root sign and wide arrows are SVG too.
     '.cm-plot-figure > svg': { display: 'block', width: '100%', height: 'auto' },
+    '.cm-plot-canvas': { display: 'block', width: '100%' },
     '.cm-plot-readout': {
       position: 'absolute',
       right: '6px',

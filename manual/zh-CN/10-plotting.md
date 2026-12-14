@@ -94,6 +94,33 @@ cases 可以分几行写，也可以套在 `\left\{ … \right.` 里。没有哪
 
 给出变化率的行会在相平面里画出流：`\dot x = v` 和 `\dot v = -x - \gamma v` 画在 x、v 平面上，一行 `\ddot\theta = -\frac{g}{l}\sin\theta` 画在 θ、θ̇ 平面上。淡色箭头表示流的方向。块里的每个点（比如 `A = (1, 0)`）是一条轨迹的起点：从它往前、往后各跟一段时间，并画箭头表示方向。写了 `t \in [0, 40]` 就只往前跟这段时间，适合受迫振动；变化率里有 t 的系统不画箭头。
 
+## 三维
+
+块里有一行给出 z（`z = x^2 - y^2`）、一个 x、y、z 的方程，或者三个坐标的括号 `(…, …, …)`，整个块就画成三维图：
+
+| 这样写 | 画出来的 |
+| --- | --- |
+| `z = \sin x \cos y` | 曲面 $z = f(x, y)$ |
+| `z = 4 - x^2 - y^2, \quad x^2 + y^2 \le 4` | 只画条件成立的那部分 |
+| `z = r^2, \quad 0 \le r \le 2` | 柱坐标：$r$、$\theta$ 的函数，画在圆盘上 |
+| `x^2 + y^2 + z^2 = 4` | x、y、z 的方程（隐式曲面）；块里没有 z 的方程，比如 `x^2 + y^2 = 1`，是柱面 |
+| `(\cos t, \sin t, t / 4), \quad 0 \le t \le 6\pi` | 空间曲线，参数是 t |
+| `((2 + \cos v)\cos u, (2 + \cos v)\sin u, \sin v)` | 参数曲面，参数 u、v（也可以是 s、t、θ、φ） |
+| `P = (1, 2, 3)` | 一个点，标上 P |
+| `\vec F = (-y, x, z)` | 空间向量场 |
+
+```plot
+z = \sin x \cos y
+```
+
+- 范围：`x \in [-2, 2]`、`y \in […]`、`z \in […]` 定框的大小。不写时，曲面 $z = f(x, y)$ 画在 $[-5, 5]^2$ 上（只在有定义的地方，比如半球只画到边沿），高度自动选；其他的按画出来的东西定框。参数默认在 $[0, 2\pi]$，在同一行用 `0 \le u \le \pi` 改，或者单独写一行。
+- 有 $z = f(x, y)$ 的图时，框画成正方体，不管高度多大；其他时候三条轴按真实比例，球是圆的。
+- `z = 2` 这样给 z 一个数的行还是滑块（和平面图里一样）；要画平面 $z = 2$，写 `z = 2 + 0x`。
+- 滑块、曲线族（`c \in \{…\}`）、`\color{…}`、块里的函数和笔记里的值照样能用。曲线的线型（虚线、粗细）也照旧。
+- 拖动图可以旋转，捏合或按住 Cmd/Ctrl 滚动缩放，右上角的 ⟲ 回到最初的角度。鼠标停在曲面、曲线或点上时，右下角显示那一点的 x、y、z。
+- 颜色跟着配色主题，深色主题里框和数字是浅色的。
+- 三维图里不画不等式区域、相图和复函数；这样的行用红字说明。
+
 ## 参数和滑块
 
 - 写一行 `a = 1`，图下面就有 a 的滑块；拖动时图跟着变，松手后新值写回代码块。
@@ -123,12 +150,12 @@ cases 可以分几行写，也可以套在 `\left\{ … \right.` 里。没有哪
 
 ## 导出
 
-导出 PDF 时，plot 块印成图，下面列出画的式子、参数的值和取自笔记的值。
+导出 PDF 时，plot 块印成图，下面列出画的式子、参数的值和取自笔记的值。三维图按最初的角度印。
 
-导出 LaTeX 时，plot 块可以变成图片（PNG，存在 `.tex` 旁边，叫 `文件名-plot-1.png` 等），也可以转成 TikZ 直接画在 LaTeX 里，数字和字母用文档的字体。在「设置 > LaTeX > 导出方案 > 函数图」里选。
+导出 LaTeX 时，plot 块可以变成图片（PNG，存在 `.tex` 旁边，叫 `文件名-plot-1.png` 等），也可以转成 TikZ 直接画在 LaTeX 里，数字和字母用文档的字体。在「设置 > LaTeX > 导出方案 > 函数图」里选。三维图总是存成 PNG，选了 TikZ 也一样。
 
 ### Mathematica
 
-- 图右上角的 **Mathematica** 把这张图复制成 Wolfram 语言代码，可以直接粘贴到 Mathematica 笔记本里：每一行用 Mathematica 里对应的函数画（`Plot`、`ParametricPlot`、`PolarPlot`、`ContourPlot`、`RegionPlot`、`VectorPlot`、`StreamPlot`、`ComplexPlot`），再用 `Show` 按块里的范围合在一起，颜色和线型照旧。有滑块时外面套一层 `Manipulate`；块里定义的函数写成 `f[x_] := …`，所以 `f'[a]` 就是 Mathematica 的写法；相图的轨迹用 `NDSolve` 解。
+- 图右上角的 **Mathematica** 把这张图复制成 Wolfram 语言代码，可以直接粘贴到 Mathematica 笔记本里：每一行用 Mathematica 里对应的函数画（`Plot`、`ParametricPlot`、`PolarPlot`、`ContourPlot`、`RegionPlot`、`VectorPlot`、`StreamPlot`、`ComplexPlot`），再用 `Show` 按块里的范围合在一起，颜色和线型照旧。有滑块时外面套一层 `Manipulate`；块里定义的函数写成 `f[x_] := …`，所以 `f'[a]` 就是 Mathematica 的写法；相图的轨迹用 `NDSolve` 解。三维图用 `Plot3D`、`ParametricPlot3D`、`ContourPlot3D`、`VectorPlot3D` 和 `Graphics3D`。
 - 「文件 > 导出为 Mathematica 笔记本」把整篇笔记写成旁边的 `.nb`：标题变成节，段落和列表变成文字，每个 plot 块变成一个可以直接运行的输入单元。标成 `wolfram`、`mathematica` 或 `wl` 的代码块也变成输入单元，其他代码按程序显示。公式保留 LaTeX 原样。
 - Mathematica 里没有对应写法的行（比如复函数的网格图）留成注释。

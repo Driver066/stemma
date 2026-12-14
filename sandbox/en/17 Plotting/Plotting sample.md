@@ -123,6 +123,38 @@ A damped oscillator:
 (2, 0)
 ```
 
+## Three dimensions
+
+A line that gives z, an equation in x, y and z, or a triple draws the block in three dimensions. Drag to turn it; pinch to zoom; the pointer shows x, y and z.
+
+```plot
+z = a(x^2 - y^2)
+a = 0.5, \quad -1 \le a \le 1
+x \in [-2, 2]
+y \in [-2, 2]
+```
+
+A sphere, the equator on it, and its north pole:
+
+```plot
+x^2 + y^2 + z^2 = 4
+(2\cos t, 2\sin t, 0)
+N = (0, 0, 2)
+```
+
+A torus by two parameters, and a helix:
+
+```plot
+((2 + \cos v)\cos u, (2 + \cos v)\sin u, \sin v)
+\color{red} (\cos t, \sin t, t / 4), \quad 0 \le t \le 6\pi
+```
+
+A paraboloid over a disc, in cylindrical coordinates:
+
+```plot
+z = 4 - r^2, \quad 0 \le r \le 2
+```
+
 ## Points on the lines
 
 Move the pointer along the lines: the gray dots are the zeros, the lowest point and where they meet.

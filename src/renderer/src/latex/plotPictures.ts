@@ -3,6 +3,8 @@ import { plotPictureName } from '../../../shared/texExport'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
 import { sceneSvg } from '../../../shared/plot/svg'
+import { buildSolidScene } from '../../../shared/plot/solid'
+import { SOLID_HEIGHT, SOLID_WIDTH, solidSvg } from '../../../shared/plot/solidDraw'
 
 /** How many pixels of the picture to each of the plot's own units: enough for print. */
 const SCALE = 3
@@ -36,17 +38,24 @@ export async function writePlotPictures(
   blocks: readonly { source: string; known: ReadonlyMap<string, number> }[],
   folder: string,
   stem: string,
-  previous: string | null
+  previous: string | null,
+  /** Only plots in three dimensions, which TikZ cannot draw: for LaTeX that draws the others itself. */
+  only3d = false
 ): Promise<(string | null)[]> {
   const names: (string | null)[] = []
   for (const [index, { source, known }] of blocks.entries()) {
     const spec = readPlot(source, known)
-    if (spec.items.length === 0) {
+    // Only those in three dimensions, where the LaTeX draws the others itself.
+    if ((spec.items.length === 0 && spec.solids.length === 0) || (only3d && !spec.three)) {
       names.push(null)
       continue
     }
-    const scene = buildScene(spec)
-    const bytes = await svgToPng(sceneSvg(scene), scene.width, scene.height)
+    let bytes: Uint8Array
+    if (spec.three) bytes = await svgToPng(solidSvg(buildSolidScene(spec)), SOLID_WIDTH, SOLID_HEIGHT)
+    else {
+      const scene = buildScene(spec)
+      bytes = await svgToPng(sceneSvg(scene), scene.width, scene.height)
+    }
     let written: string | null = null
     for (let copy = 0; copy < 100 && written === null; copy++) {
       const name = plotPictureName(stem, index, copy)

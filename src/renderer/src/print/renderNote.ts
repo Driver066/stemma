@@ -19,6 +19,8 @@ import { isPlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
+import { buildSolidScene } from '../../../shared/plot/solid'
+import { solidSvg } from '../../../shared/plot/solidDraw'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -216,17 +218,18 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
 export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map()): string | null {
   const spec = readPlot(source, known)
   // A block with nothing to draw stays its text.
-  if (spec.items.length === 0) return null
-  const scene = buildScene(spec)
+  if (spec.items.length === 0 && spec.solids.length === 0) return null
+  // In three dimensions, as first seen.
+  const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
+    spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${entry.color}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
         spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${valueTex(value)}`, false)}</span>`).join('') +
         `</figcaption>`
       : ''
-  return `<figure class="plot">${sceneSvg(scene)}${legend}</figure>\n`
+  return `<figure class="plot">${'box' in scene ? solidSvg(scene) : sceneSvg(scene)}${legend}</figure>\n`
 }
 
 /** A ```ice, ```reagents or ```calibration block as what it works out to. */

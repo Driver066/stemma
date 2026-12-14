@@ -42,8 +42,8 @@ export type PlotProblem =
   | { kind: 'unreadable'; near?: string }
   /** Symbols that have no value; `a = 1` would give one. */
   | { kind: 'unknown'; symbols: string[] }
-  /** Something that can be read but not drawn, as `2 < 3`. */
-  | { kind: 'unsupported' }
+  /** Something that can be read but not drawn, as `2 < 3`; `three` in a block in three dimensions. */
+  | { kind: 'unsupported'; three?: boolean }
   | { kind: 'range' }
 
 export interface LineProblem {
@@ -113,6 +113,43 @@ export type Item =
   /** `\int_a^b f(x)\,dx`: the area between the graph and the axis, shaded. */
   | (Drawn & { kind: 'area'; integrand: Expr; variable: string; lower: Expr; upper: Expr })
 
+/**
+ * What a block in three dimensions draws: its lines read as surfaces, curves
+ * and points in space, with x, y and z. A block is in three dimensions when
+ * a line gives z by x and y, an equation uses z with x or y, or a line is a
+ * triple, as `(\cos t, \sin t, t)`.
+ */
+export type Solid =
+  /** `z = f(x, y)`, where the conditions after it hold, as `x^2 + y^2 \le 4`. */
+  | (Drawn & { kind: 'surface'; expr: Expr; conditions: Condition[] })
+  /**
+   * A surface by two parameters, `(x(u, v), y(u, v), z(u, v))`, over their ranges; also `z = f(r, \theta)`,
+   * in cylindrical coordinates, which is `(r\cos\theta, r\sin\theta, f)`.
+   */
+  | (Drawn & { kind: 'patch'; x: Expr; y: Expr; z: Expr; variables: [string, string]; ranges: Partial<Record<string, Range>>; cylindrical: boolean })
+  /** A curve by one parameter, `(x(t), y(t), z(t))`. */
+  | (Drawn & { kind: 'curve'; x: Expr; y: Expr; z: Expr; variable: string; restrict?: Range })
+  | (Drawn & { kind: 'point'; x: Expr; y: Expr; z: Expr; label: string | null })
+  /** `F(x, y, z) = 0`, the sides' difference, as `x^2 + y^2 + z^2 = 4`, where the conditions hold. */
+  | (Drawn & { kind: 'level'; expr: Expr; conditions: Condition[] })
+  /** `\vec F = (P, Q, R)`: arrows over the box. */
+  | (Drawn & { kind: 'field'; x: Expr; y: Expr; z: Expr })
+
+/** The expressions of a solid, for what they use. */
+export function solidParts(solid: Solid): Expr[] {
+  switch (solid.kind) {
+    case 'surface':
+    case 'level':
+      return [solid.expr, ...solid.conditions.flatMap((condition) => condition.sides)]
+    case 'patch':
+      return [solid.x, solid.y, solid.z, ...Object.values(solid.ranges).flatMap((range) => (range ? [range.from, range.to] : []))]
+    case 'curve':
+      return [solid.x, solid.y, solid.z, ...(solid.restrict ? [solid.restrict.from, solid.restrict.to] : [])]
+    default:
+      return [solid.x, solid.y, solid.z]
+  }
+}
+
 /** A comparison of x and y, or a chain of them: `y > x^2`, `0 \le y \le x`. */
 export type Relation = '<' | '<=' | '>' | '>=' | '=' | '!='
 export interface Condition {
@@ -154,6 +191,10 @@ export interface PlotFunction {
 
 export interface PlotSpec {
   items: Item[]
+  /** What a block in three dimensions draws; its `items` are then none. */
+  solids: Solid[]
+  /** The block is in three dimensions: z is a variable, as x and y are. */
+  three: boolean
   params: Param[]
   /** Symbols given a value that is worked out from others, as `k = 2a`. */
   constants: Map<string, Expr>
@@ -166,6 +207,10 @@ export interface PlotSpec {
 
 /** The names that are variables of a plot, never parameters. */
 const AXES = new Set(['x', 'y', 'r'])
+/** And in three dimensions. */
+const AXES_3D = new Set(['x', 'y', 'z', 'r'])
+/** The names a surface's parameters are usually given, as u and v in `(u\cos v, u\sin v, u)`. */
+const PARAMETERS = new Set(['u', 'v', 's', 't', 'r', '\\theta', '\\phi', '\\varphi'])
 const THETA = '\\theta'
 const DEFAULT_SLIDER = 10
 
@@ -245,19 +290,30 @@ function readRange(text: string, functions: ReadonlySet<string>): { name: string
   }
 }
 
-/** The two parts of `(a, b)` or `\langle a, b \rangle`, or null if it is not a pair. */
-function pair(text: string): [string, string] | null {
+/** The parts of `(a, b)`, `(a, b, c)` or `\langle a, b \rangle`, or null if it is not one tuple. */
+function tuple(text: string): string[] | null {
   const match = /^(?:\\left\s*)?(?:\(|\\langle)([\s\S]*?)(?:\\right\s*)?(?:\)|\\rangle)$/.exec(text.trim())
   if (!match) return null
   const parts = pieces(match[1])
-  // A bracket closed early is not one pair: `(a)(b)`.
+  // A bracket closed early is not one tuple: `(a)(b)`.
   let depth = 0
   for (const char of match[1].replace(/\\./g, '')) {
     if (char === '(') depth++
     else if (char === ')' && --depth < 0) return null
   }
-  if (parts.length !== 2) return null
-  return [parts[0].text, parts[1].text]
+  return parts.length >= 2 ? parts.map((part) => part.text) : null
+}
+
+/** The two parts of `(a, b)` or `\langle a, b \rangle`, or null if it is not a pair. */
+function pair(text: string): [string, string] | null {
+  const parts = tuple(text)
+  return parts && parts.length === 2 ? [parts[0], parts[1]] : null
+}
+
+/** The three parts of `(a, b, c)`, a point or a direction in space, or null. */
+function triple(text: string): [string, string, string] | null {
+  const parts = tuple(text)
+  return parts && parts.length === 3 ? [parts[0], parts[1], parts[2]] : null
 }
 
 /** `f(x) =`, with the function's name and its variable. */
@@ -699,6 +755,23 @@ export function substitute(expr: Expr, name: string, by: Expr, member?: FamilyMe
   return walk(expr)
 }
 
+/** A solid with `by` for `name` in all its math: the `tag`-th of a family. */
+function substituteSolid(solid: Solid, name: string, by: Expr, member: FamilyMember): Solid {
+  const at = (e: Expr): Expr => substitute(e, name, by, member)
+  const range = (written: Range | undefined): Range | undefined => written && { ...written, from: at(written.from), to: at(written.to) }
+  switch (solid.kind) {
+    case 'surface':
+    case 'level':
+      return { ...solid, expr: at(solid.expr), conditions: solid.conditions.map((condition) => ({ ...condition, sides: condition.sides.map(at) })) }
+    case 'patch':
+      return { ...solid, x: at(solid.x), y: at(solid.y), z: at(solid.z), ranges: Object.fromEntries(Object.entries(solid.ranges).map(([key, value]) => [key, range(value)])) }
+    case 'curve':
+      return { ...solid, x: at(solid.x), y: at(solid.y), z: at(solid.z), restrict: range(solid.restrict) }
+    default:
+      return { ...solid, x: at(solid.x), y: at(solid.y), z: at(solid.z) }
+  }
+}
+
 /** An item with `by` for `name` in all its math: the `tag`-th of a family. */
 function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember): Item {
   const at = (e: Expr): Expr => substitute(e, name, by, member)
@@ -724,7 +797,7 @@ function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember
 }
 
 export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
-  const spec: PlotSpec = { items: [], params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
+  const spec: PlotSpec = { items: [], solids: [], three: false, params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
   // Cases written over several lines are read as one, on the first of them.
   for (let index = 0; index < lines.length; index++) {
@@ -788,6 +861,36 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   })
   const freeIn = (expr: Expr): string[] => symbolsWith(expr, spec.functions)
 
+  // In three dimensions when a line is a triple, gives z by x and y (or r and θ), or is an equation in z and x or y.
+  // `z = 2` alone stays a slider.
+  // z given a number, as `z = 2`, is a slider: an equation with z is then one in x and y.
+  const zSlider = lines.some((line) => {
+    const [main] = pieces(withoutComment(line))
+    const assignment = main && splitAssignment(main.text)
+    return !!assignment && loneName(assignment.left) === 'z' && NUMBER.test(assignment.right.trim())
+  })
+  if (!complexPlane) {
+    spec.three = lines.some((line) => {
+      const [main] = pieces(withoutComment(line))
+      if (!main) return false
+      const assignment = splitAssignment(main.text)
+      if (triple(assignment && loneName(assignment.left) !== null ? assignment.right : main.text)) return true
+      try {
+        const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+        if (relations.length !== 1 || relations[0] !== '=') return false
+        const used = new Set(sides.flatMap((side) => freeIn(side)))
+        if (!used.has('z')) return false
+        const lone = sides[0].kind === 'symbol' && sides[0].name === 'z'
+        if (lone) return used.has('x') || used.has('y') || used.has('r') || used.has(THETA)
+        return !zSlider && (used.has('x') || used.has('y'))
+      } catch {
+        return false
+      }
+    })
+  }
+  const axes = spec.three ? AXES_3D : AXES
+  const space = (symbol: string): boolean => symbol === 'x' || symbol === 'y' || (spec.three && symbol === 'z')
+
   const pending: Pending[] = []
   const rates: Rate[] = []
   // Symbols with a value, from `a = 1` or `k = 2a`.
@@ -802,7 +905,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     try {
       const range = readRange(main.text, functionNames)
       // `0 \le y \le x^2` is a region: its bounds vary over the plane.
-      const varying = range !== null && [range.from, range.to].some((bound) => freeIn(bound).some((symbol) => symbol === 'x' || symbol === 'y'))
+      const varying = range !== null && [range.from, range.to].some((bound) => freeIn(bound).some(space))
       if (range && rest.length === 0 && !varying) {
         spec.ranges.set(range.name, { from: range.from, to: range.to, line, pi: range.pi })
         return
@@ -829,7 +932,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       }
       const assignment = splitAssignment(main.text)
       const name = assignment && loneName(assignment.left)
-      if (assignment && name && !AXES.has(name) && !/\\vec/.test(assignment.left) && pair(assignment.right) === null) {
+      if (assignment && name && !axes.has(name) && !/\\vec/.test(assignment.left) && tuple(assignment.right) === null) {
         const expr = parseExpr(assignment.right, functionNames)
         // A value worked out from numbers and other values; whether those are values is known once all lines are read.
         assigned.set(name, { expr, line, main, rest })
@@ -847,7 +950,9 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // The note's values, unless the block gives the symbol its own or draws against it.
   const noteValues = new Map<string, number>()
   for (const [name, value] of known) {
-    if (assigned.has(name) || spec.functions.has(name) || spec.ranges.has(name) || AXES.has(name) || name === 't' || name === THETA) continue
+    if (assigned.has(name) || spec.functions.has(name) || spec.ranges.has(name) || axes.has(name) || name === 't' || name === THETA) continue
+    // In three dimensions the names of a surface's parameters are its own.
+    if (spec.three && PARAMETERS.has(name)) continue
     if (!Number.isFinite(value)) continue
     noteValues.set(name, value)
     values.add(name)
@@ -863,7 +968,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     }
   }
   // Symbols that are variables of what is drawn, never values.
-  const variables = new Set(['x', 'y', 't', THETA, 'r'])
+  const variables = new Set(['x', 'y', 't', THETA, 'r', ...(spec.three ? ['z'] : [])])
   const system = rates.length > 0 ? systemOf(rates) : null
   if (rates.length > 0 && !system) for (const each of rates) problem(each.line, { kind: 'unsupported' })
   if (system) {
@@ -890,6 +995,117 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   const styles = new Map<number, Style>()
   /** The options of each line, as written: what the legend leaves out. */
   const optionTexts = new Map<number, string[]>()
+
+  /** A line of a block in three dimensions: a surface, a curve, a point or a field in space, or what is wrong with it. */
+  const readSolid = (line: number, latex: string, main: Piece, rest: Piece[]): void => {
+    const assignment = splitAssignment(main.text)
+    const leftName = assignment ? loneName(assignment.left) : null
+    const parts = triple(assignment && leftName !== null ? assignment.right : main.text)
+    if (parts && (assignment === null || leftName !== null)) {
+      const [x, y, z] = parts.map((part) => parseExpr(part, functionNames))
+      const free = [...new Set([x, y, z].flatMap((each) => unknownIn(each, new Set())))]
+      const field = assignment !== null && /\\vec/.test(assignment.left)
+      if (field) {
+        // A field, uniform when it uses none of x, y and z, as \vec F = (0, 0, -1).
+        if (free.every(space)) spec.solids.push({ kind: 'field', line, latex, x, y, z })
+        else problem(line, { kind: 'unknown', symbols: free.filter((symbol) => !space(symbol)) })
+        return
+      }
+      if (rest.length > free.length) throw new ParseError('restriction', rest[rest.length - 1].text)
+      if (free.length === 0) {
+        if (rest.length > 0) throw new ParseError('restriction', rest[0].text)
+        const label = leftName !== null && assignment ? assignment.left.trim() : null
+        spec.solids.push({ kind: 'point', line, latex, x, y, z, label })
+        return
+      }
+      // The ranges after it, as `0 \le u \le \pi`, each of one of its variables.
+      const ranges: Partial<Record<string, Range>> = {}
+      for (const piece of rest) {
+        const range = readRange(piece.text, functionNames)
+        if (!range || !free.includes(range.name)) throw new ParseError('restriction', piece.text)
+        ranges[range.name] = { from: range.from, to: range.to, line, pi: range.pi }
+      }
+      if (free.length === 1) {
+        spec.solids.push({ kind: 'curve', line, latex, x, y, z, variable: free[0], restrict: ranges[free[0]] })
+        return
+      }
+      // Two variables are a surface's, when they are names parameters have or are given ranges; another name is
+      // more likely a value not given yet.
+      const missing = free.filter((symbol) => !PARAMETERS.has(symbol) && !spec.ranges.has(symbol) && !ranges[symbol] && symbol !== 'x' && symbol !== 'y')
+      if (free.length === 2 && missing.length === 0 && !free.includes('z')) {
+        spec.solids.push({ kind: 'patch', line, latex, x, y, z, variables: [free[0], free[1]], ranges, cylindrical: false })
+        return
+      }
+      problem(line, missing.length > 0 ? { kind: 'unknown', symbols: missing } : { kind: 'unsupported', three: true })
+      return
+    }
+    let left: Expr
+    let right: Expr
+    if (assignment && leftName !== null) {
+      left = { kind: 'symbol', name: leftName }
+      right = parseExpr(assignment.right, functionNames)
+    } else {
+      const { sides, relations } = parseRelation(main.text, [], { functions: functionNames })
+      if (relations.length !== 1 || relations[0] !== '=' || sides.length !== 2) {
+        problem(line, relations.length === 0 ? { kind: 'unreadable' } : { kind: 'unsupported', three: true })
+        return
+      }
+      ;[left, right] = sides
+    }
+    const lone = left.kind === 'symbol' ? left.name : null
+    const rightFree = unknownIn(right, new Set())
+    // Where it is drawn: conditions in x, y and z, as `x^2 + y^2 \le 4`.
+    const conditions = (): Condition[] | null => {
+      const read = rest.map((piece) => {
+        const condition = readCondition(piece.text, functionNames)
+        if (!condition) throw new ParseError('restriction', piece.text)
+        return condition
+      })
+      const unknown = [...new Set(read.flatMap((condition) => condition.sides.flatMap((side) => unknownIn(side, new Set()))))].filter((symbol) => !space(symbol))
+      if (unknown.length === 0) return read
+      problem(line, { kind: 'unknown', symbols: unknown })
+      return null
+    }
+    if (lone === 'z' && !rightFree.includes('z')) {
+      if (rightFree.every((symbol) => symbol === 'x' || symbol === 'y')) {
+        const where = conditions()
+        if (where) spec.solids.push({ kind: 'surface', line, latex, expr: right, conditions: where })
+        return
+      }
+      if (rightFree.every((symbol) => symbol === 'r' || symbol === THETA)) {
+        // z = f(r, θ): over the disc, with r and θ as the ranges after it say.
+        const ranges: Partial<Record<string, Range>> = {}
+        for (const piece of rest) {
+          const range = readRange(piece.text, functionNames)
+          if (!range || (range.name !== 'r' && range.name !== THETA)) throw new ParseError('restriction', piece.text)
+          ranges[range.name] = { from: range.from, to: range.to, line, pi: range.pi }
+        }
+        const r: Expr = { kind: 'symbol', name: 'r' }
+        const theta: Expr = { kind: 'symbol', name: THETA }
+        spec.solids.push({
+          kind: 'patch',
+          line,
+          latex,
+          x: { kind: 'multiply', left: r, right: { kind: 'call', fn: 'cos', argument: theta } },
+          y: { kind: 'multiply', left: r, right: { kind: 'call', fn: 'sin', argument: theta } },
+          z: right,
+          variables: ['r', THETA],
+          ranges,
+          cylindrical: true
+        })
+        return
+      }
+    }
+    const difference: Expr = { kind: 'subtract', left, right }
+    const free = unknownIn(difference, new Set())
+    if (free.length > 0 && free.every(space)) {
+      const where = conditions()
+      if (where) spec.solids.push({ kind: 'level', line, latex, expr: difference, conditions: where })
+      return
+    }
+    const unknown = free.filter((symbol) => !variables.has(symbol))
+    problem(line, unknown.length > 0 ? { kind: 'unknown', symbols: unknown } : { kind: 'unsupported', three: true })
+  }
 
   for (const { line, latex, main, rest: written } of pending) {
     try {
@@ -935,6 +1151,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       const definition = definitionOf(main.text)
       const assigned0 = splitAssignment(main.text)
       const complexLine = ((): { expr: Expr; name: string } | null => {
+        if (spec.three) return null
         if (definition && definition.variable === 'z') {
           const body = spec.functions.get(definition.name)!.body
           const imaginary = freeIn(body).some((symbol) => symbol === 'i' || conjugated(symbol) === 'z')
@@ -968,6 +1185,8 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         spec.items.push({ kind: 'complex', line, latex, expr: complexLine.expr, variable: 'z', style: grid ? 'grid' : 'color', name: complexLine.name })
         continue
       }
+      // In three dimensions a function is only used, not drawn.
+      if (definition && spec.three) continue
       if (definition) {
         const fn = spec.functions.get(definition.name)!
         const unknown = unknownIn(fn.body, new Set([fn.variable]))
@@ -1011,6 +1230,10 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
           valueFrom: main.at + at.index,
           valueTo: main.at + at.index + at[0].length
         })
+        continue
+      }
+      if (spec.three) {
+        readSolid(line, latex, main, rest)
         continue
       }
       // A pair: a point, a curve or a field.
@@ -1143,7 +1366,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     }
   }
   // A family is one item for each of its values; how each line is drawn.
-  spec.items = spec.items.flatMap((item) => {
+  const expand = <T extends { line: number; latex: string; look?: Style }>(item: T, replace: (item: T, name: string, by: Expr, member: FamilyMember) => T): T[] => {
     const family = families.get(item.line)
     const style = styles.get(item.line)
     const options = optionTexts.get(item.line) ?? []
@@ -1159,9 +1382,11 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
       spec.constants.set(own, value)
       // A number as written, as 1/3 in x^{1/3}, whose odd root of a negative number is real; else the constant.
       const by: Expr = freeIn(value).length === 0 ? value : { kind: 'symbol', name: own }
-      return substituteItem(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
+      return replace(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
     })
-  })
+  }
+  spec.items = spec.items.flatMap((item) => expand(item, substituteItem))
+  spec.solids = spec.solids.flatMap((solid) => expand(solid, substituteSolid))
   // A point whose coordinates are sliders can be dragged.
   const sliders = new Set(spec.params.map((param) => param.name))
   spec.items = spec.items.map((item) => {
@@ -1172,17 +1397,17 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
     return drag.x || drag.y ? { ...item, drag } : item
   })
   // What reads but cannot be worked out, as an integral without limits.
-  spec.items = spec.items.filter((item) => {
-    if (item.kind === 'complex') return true
-    const parts = partsOf(item)
+  const workable = (line: number, parts: Expr[]): boolean => {
     try {
       for (const part of parts) compile(part, spec.functions)
       return true
     } catch (error) {
-      problem(item.line, { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined })
+      problem(line, { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined })
       return false
     }
-  })
+  }
+  spec.items = spec.items.filter((item) => item.kind === 'complex' || workable(item.line, partsOf(item)))
+  spec.solids = spec.solids.filter((solid) => workable(solid.line, solidParts(solid)))
   // The note's values the block uses, as constants.
   const used = new Set<string>()
   const pendingNames: string[] = []
@@ -1190,6 +1415,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   for (const item of spec.items) {
     partsOf(item).forEach(use)
   }
+  for (const solid of spec.solids) solidParts(solid).forEach(use)
   for (const fn of spec.functions.values()) if (!fn.cases) use(fn.body)
   for (const range of spec.ranges.values()) [range.from, range.to].forEach(use)
   for (const item of spec.items) if ('restrict' in item && item.restrict) [item.restrict.from, item.restrict.to].forEach(use)

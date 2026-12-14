@@ -16,7 +16,7 @@ export function plotProblemText(t: Translate, line: number, problem: PlotProblem
     case 'unknown':
       return t('plot.problem.unknown', { line: number, symbols: problem.symbols.map(plainName).join(', ') })
     case 'unsupported':
-      return t('plot.problem.unsupported', { line: number })
+      return t(problem.three ? 'plot.problem.unsupported3d' : 'plot.problem.unsupported', { line: number })
     case 'range':
       return t('plot.problem.range', { line: number })
   }

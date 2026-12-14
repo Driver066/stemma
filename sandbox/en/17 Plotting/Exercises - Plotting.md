@@ -64,6 +64,18 @@ x^2 + y^2 < 4
 y = e^{-x}
 ```
 
+## Three dimensions
+
+> [!exercise] A surface %%re /^```plot\n[^`]*z = x\^2 - y\^2[^`]*\n```/m%%
+> Write a block below with one line `z = x^2 - y^2`: a saddle. Drag it to turn it.
+
+> [!exercise] A helix %%re /\(\\cos t, ?\\sin t, ?t\)/%%
+> Add the line `(\cos t, \sin t, t)` to the block below: a helix rising from the circle.
+
+```plot
+(\cos t, \sin t, 0)
+```
+
 ## Plotting from math
 
 > [!exercise] Plot from math %%did plot-math%%

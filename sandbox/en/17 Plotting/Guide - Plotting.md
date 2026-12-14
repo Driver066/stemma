@@ -60,6 +60,13 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 5. In [[Plotting sample]], the pendulum's paths are a swing, one close to the top, and one that goes over the top.
 6. Drag the slider of γ in the damped oscillator: at 0 the spiral closes into an ellipse.
 
+## Three dimensions
+
+A line that gives z, as `z = \sin x \cos y`, an equation in x, y and z, as `x^2 + y^2 + z^2 = 4`, or a point or curve with three coordinates, as `(\cos t, \sin t, t)`, draws the block in three dimensions. `(u, v, u^2 - v^2)` is a surface by two parameters, and `z = r^2` one in cylindrical coordinates. `x \in`, `y \in` and `z \in` set the box. Sliders, families and colors work as in the plane.
+
+7. In [[Plotting sample]], drag the saddle to turn it, and the slider of a to bend it the other way.
+8. Hold the pointer over the sphere: the bottom right shows x, y and z of the point under it, with $x^2 + y^2 + z^2 = 4$.
+
 ## Looking around
 
 - Drag the picture to move it; pinch on a trackpad (or scroll with ⌘ held) to zoom. ⟲ at the top goes back to the ranges written in the block. Moving and zooming never change the note.
@@ -73,8 +80,8 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 - Where SymPy can, a point of a graph $y = f(x)$ is given exactly, as $\frac{\pi}{4}$, with the decimals beside it.
 - Click to keep a point on the picture, and click its dot again to take it away. **+** on its label writes it into the block as a point.
 
-7. In [[Plotting sample]], under Points on the lines, move the pointer to where the parabola meets the line: the label says *Intersection* and gives $(2, 2)$.
-8. Click the lowest point of the parabola, then **+** on its label: a line `A = (0, -2)` is added to the block.
+9. In [[Plotting sample]], under Points on the lines, move the pointer to where the parabola meets the line: the label says *Intersection* and gives $(2, 2)$.
+10. Click the lowest point of the parabola, then **+** on its label: a line `A = (0, -2)` is added to the block.
 
 ## Plotting a formula
 
@@ -84,7 +91,7 @@ Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, 
 
 When a note is exported to PDF, each plot block is printed as its picture, with what it draws and the values it uses below. Exported to LaTeX, it becomes a PNG beside the `.tex` file or a TikZ drawing: choose under Settings > LaTeX > Plots.
 
-9. Press **Mathematica** at the top right of a plot in [[Plotting sample]] and paste into Mathematica: the same plot, with its sliders as a `Manipulate`.
-10. File > Export to Mathematica Notebook writes [[Plotting sample]] as a `.nb` beside it, each plot an input cell.
+11. Press **Mathematica** at the top right of a plot in [[Plotting sample]] and paste into Mathematica: the same plot, with its sliders as a `Manipulate`.
+12. File > Export to Mathematica Notebook writes [[Plotting sample]] as a `.nb` beside it, each plot an input cell.
 
 Try them in [[Plotting sample]].

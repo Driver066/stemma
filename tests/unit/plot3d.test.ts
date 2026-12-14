@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest'
+import { readPlot } from '../../src/shared/plot/read'
+import { buildSolidScene } from '../../src/shared/plot/solid'
+import { DEFAULT_CAMERA, solidAt, solidMarks, solidSvg, worldOf } from '../../src/shared/plot/solidDraw'
+import { plotWolfram } from '../../src/shared/plot/wolfram'
+import { plotProblemText } from '../../src/shared/plot/messages'
+
+const t = ((key: string, values?: Record<string, string>) => `${key}${values ? ' ' + JSON.stringify(values) : ''}`) as Parameters<typeof plotProblemText>[0]
+
+describe('reading a plot in three dimensions', () => {
+  it('reads z = f(x, y) as a surface, and the block as one in three dimensions', () => {
+    const spec = readPlot('z = x^2 - y^2')
+    expect(spec.three).toBe(true)
+    expect(spec.items).toEqual([])
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['surface'])
+    expect(spec.problems).toEqual([])
+  })
+
+  it('keeps a block without z flat, and z = 2 alone a slider', () => {
+    expect(readPlot('y = x^2\nx^2 + y^2 = 4').three).toBe(false)
+    const slider = readPlot('y = z x\nz = 2')
+    expect(slider.three).toBe(false)
+    expect(slider.params.map((param) => param.name)).toEqual(['z'])
+  })
+
+  it('reads equations in x, y and z as surfaces, and in a block in three dimensions also those without z', () => {
+    const spec = readPlot('x^2 + y^2 + z^2 = 4\nx^2 + y^2 = 1\nz = x + y')
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['level', 'level', 'surface'])
+  })
+
+  it('reads triples as points, curves, surfaces by two parameters and fields', () => {
+    const spec = readPlot(
+      [
+        'A = (1, 2, 3)',
+        '(\\cos t, \\sin t, t), 0 \\le t \\le 4\\pi',
+        '(\\sin u \\cos v, \\sin u \\sin v, \\cos u), 0 \\le u \\le \\pi',
+        '\\vec F = (-y, x, 0)'
+      ].join('\n')
+    )
+    expect(spec.problems).toEqual([])
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['point', 'curve', 'patch', 'field'])
+    const point = spec.solids[0]
+    expect(point.kind === 'point' && point.label).toBe('A')
+    const patch = spec.solids[2]
+    expect(patch.kind === 'patch' && patch.variables).toEqual(['u', 'v'])
+    expect(patch.kind === 'patch' && Object.keys(patch.ranges)).toEqual(['u'])
+  })
+
+  it('reads z = f(r, θ) in cylindrical coordinates, over the range of r', () => {
+    const spec = readPlot('z = r^2, 0 \\le r \\le 2')
+    const [patch] = spec.solids
+    expect(patch.kind).toBe('patch')
+    expect(patch.kind === 'patch' && patch.cylindrical).toBe(true)
+    expect(patch.kind === 'patch' && patch.variables).toEqual(['r', '\\theta'])
+  })
+
+  it('asks for a value a curve uses besides its parameter, rather than taking it for a second one', () => {
+    const spec = readPlot('(\\cos t, \\sin t, k t)')
+    expect(spec.solids).toEqual([])
+    expect(spec.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['k'] } }])
+    const fixed = readPlot('(\\cos t, \\sin t, k t)\nk = 0.5')
+    expect(fixed.solids.map((solid) => solid.kind)).toEqual(['curve'])
+    expect(fixed.params.map((param) => param.name)).toEqual(['k'])
+  })
+
+  it('says what a block in three dimensions cannot draw', () => {
+    const spec = readPlot('z = x y\ny > x')
+    expect(spec.problems).toEqual([{ line: 1, problem: { kind: 'unsupported', three: true } }])
+    expect(plotProblemText(t, 1, spec.problems[0].problem)).toBe('plot.problem.unsupported3d {"line":"2"}')
+  })
+
+  it('draws one surface for each value of a family, in one color', () => {
+    const spec = readPlot('z = x^2 + y^2 + c, c \\in \\{0, 5\\}')
+    expect(spec.solids).toHaveLength(2)
+    const scene = buildSolidScene(spec)
+    expect(scene.colors[0]).toBe(scene.colors[1])
+    expect(scene.legend).toHaveLength(1)
+  })
+
+  it('uses values from the note', () => {
+    const spec = readPlot('z = a x^2', new Map([['a', 2]]))
+    expect(spec.fromNote).toEqual([{ name: 'a', value: 2 }])
+    expect(spec.solids).toHaveLength(1)
+  })
+})
+
+describe('the scene in three dimensions', () => {
+  it('shows a graph over the usual square, and as high as it goes', () => {
+    const scene = buildSolidScene(readPlot('z = x^2 + y^2'))
+    expect([scene.box.x0, scene.box.x1, scene.box.y0, scene.box.y1]).toEqual([-5, 5, -5, 5])
+    expect(scene.box.z1).toBeGreaterThan(50)
+    expect(scene.box.z0).toBeLessThan(0.01)
+    // A cube, whatever the heights.
+    expect(scene.scale).toEqual([1, 1, 1])
+    expect(scene.triangleItem.length).toBeGreaterThan(1000)
+  })
+
+  it('shows a graph only where it has values, as a hemisphere, down to its rim', () => {
+    const scene = buildSolidScene(readPlot('z = \\sqrt{9 - x^2 - y^2}'))
+    expect(scene.box.x1).toBeGreaterThan(3)
+    expect(scene.box.x1).toBeLessThan(3.5)
+    expect(scene.box.z0).toBeLessThanOrEqual(0)
+    // The triangles reach the rim, where z is 0.
+    let lowest = Infinity
+    for (let i = 2; i < scene.triangles.length; i += 3) lowest = Math.min(lowest, scene.triangles[i])
+    expect(worldOf(scene, [0, 0, lowest])[2]).toBeLessThan(0.05)
+  })
+
+  it('keeps a sphere round: the sides of its box as they are', () => {
+    const scene = buildSolidScene(readPlot('x^2 + y^2 + z^2 = 4'))
+    for (const [from, to] of [
+      [scene.box.x0, scene.box.x1],
+      [scene.box.z0, scene.box.z1]
+    ])
+      expect(to - from).toBeCloseTo(4.4, 0)
+    expect(scene.scale).toEqual([1, 1, 1])
+    // Every corner of the triangles is on the sphere.
+    for (let i = 0; i < scene.triangles.length; i += 3 * 50) {
+      const [x, y, z] = worldOf(scene, [scene.triangles[i], scene.triangles[i + 1], scene.triangles[i + 2]])
+      expect(Math.hypot(x, y, z)).toBeCloseTo(2, 1)
+    }
+  })
+
+  it('fits a helix in a tall box, with the box ranges as written', () => {
+    const scene = buildSolidScene(readPlot('(\\cos t, \\sin t, t), 0 \\le t \\le 4\\pi'))
+    expect(scene.scale[2]).toBe(1)
+    expect(scene.scale[0]).toBeLessThan(0.3)
+    const written = buildSolidScene(readPlot('(\\cos t, \\sin t, t)\nz \\in [0, 2]'))
+    expect([written.box.z0, written.box.z1]).toEqual([0, 2])
+  })
+
+  it('does not draw across where an equation jumps, as 1/x does', () => {
+    const scene = buildSolidScene(readPlot('z x = 1\nx \\in [-1, 1]\ny \\in [-1, 1]\nz \\in [-5, 5]'))
+    for (let i = 0; i < scene.triangles.length; i += 3) {
+      const [x, , z] = worldOf(scene, [scene.triangles[i], scene.triangles[i + 1], scene.triangles[i + 2]])
+      expect(Math.abs(x * z - 1)).toBeLessThan(0.3)
+    }
+  })
+
+  it('changes with a slider', () => {
+    const spec = readPlot('A = (a, 0, 0)\na = 1\nx \\in [-5, 5]\ny \\in [-5, 5]\nz \\in [-5, 5]')
+    const first = buildSolidScene(spec)
+    const moved = buildSolidScene(spec, { values: { a: 3 } })
+    expect(worldOf(first, first.points[0].at)[0]).toBeCloseTo(1)
+    expect(worldOf(moved, moved.points[0].at)[0]).toBeCloseTo(3)
+  })
+})
+
+describe('drawing in three dimensions', () => {
+  it('paints what is far first, and finds what is under the pointer', () => {
+    const scene = buildSolidScene(readPlot('z = 0 x\nx \\in [-1, 1]\ny \\in [-1, 1]\nz \\in [-1, 1]'))
+    const { marks, view } = solidMarks(scene, DEFAULT_CAMERA)
+    const depths = marks.filter((mark) => mark.kind === 'triangle').map((mark) => (mark as { depth: number }).depth)
+    expect(depths).toEqual([...depths].sort((a, b) => a - b))
+    const [x, y] = view.project([0.5, -0.25, 0])
+    const found = solidAt(scene, marks, x, y)
+    expect(found?.at[0]).toBeCloseTo(0.5, 2)
+    expect(found?.at[1]).toBeCloseTo(-0.25, 2)
+    expect(found?.at[2]).toBeCloseTo(0, 6)
+  })
+
+  it('hides what is behind a surface', () => {
+    // A point under a plane, seen from above: the plane is painted over it.
+    const scene = buildSolidScene(readPlot('z = 0 x\nP = (0, 0, -0.5)\nx \\in [-1, 1]\ny \\in [-1, 1]\nz \\in [-1, 1]'))
+    const { marks, view } = solidMarks(scene, { ...DEFAULT_CAMERA, elevation: 1.2 })
+    const [x, y] = view.project([0, 0, -0.5])
+    expect(solidAt(scene, marks, x, y)?.item).toBe(0)
+  })
+
+  it('writes SVG with the box in the text color, and the axes named', () => {
+    const svg = solidSvg(buildSolidScene(readPlot('z = x y')))
+    expect(svg).toMatch(/^<svg [^>]*class="plot-svg plot-svg-3d"/)
+    expect(svg).toContain('fill="currentColor" fill-opacity="0.035"')
+    for (const name of ['x', 'y', 'z']) expect(svg).toContain(`>${name}</text>`)
+    expect(svg).toMatch(/fill="rgb\(\d+,\d+,\d+\)"/)
+  })
+})
+
+describe('Wolfram Language in three dimensions', () => {
+  it('writes surfaces, curves, points and equations with the 3D functions', () => {
+    const code = plotWolfram(
+      readPlot(
+        [
+          'z = a x^2 + y^2, x^2 + y^2 \\le 4',
+          '(\\cos t, \\sin t, t), 0 \\le t \\le 2\\pi',
+          'x^2 + y^2 + z^2 = 9',
+          'P = (1, 2, 3)',
+          'a = 1',
+          'x \\in [-3, 3]',
+          'y \\in [-3, 3]',
+          'z \\in [-3, 3]'
+        ].join('\n')
+      )
+    )
+    expect(code).toContain('Plot3D[Evaluate[a*x^2 + y^2], {x, -3, 3}, {y, -3, 3}, RegionFunction -> Function[{x, y, z}, x^2 + y^2 <= 4]')
+    expect(code).toContain('ParametricPlot3D[Evaluate[{Cos[t], Sin[t], t}], {t, 0, 2*Pi}')
+    expect(code).toContain('ContourPlot3D[Evaluate[x^2 + y^2 + z^2 - 9 == 0], {x, -3, 3}, {y, -3, 3}, {z, -3, 3}')
+    expect(code).toContain('Point[{1, 2, 3}]')
+    expect(code).toContain('PlotRange -> {{-3, 3}, {-3, 3}, {-3, 3}}, AxesLabel -> {"x", "y", "z"}, BoxRatios -> {1, 1, 1}')
+    expect(code).toMatch(/^Manipulate\[/)
+    expect(code).toContain('{{a, 1}, 0, 10}')
+  })
+})
