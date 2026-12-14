@@ -93,3 +93,27 @@ The drawing board is [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT
 ## Harper
 
 The English spelling and grammar check is [Harper](https://github.com/Automattic/harper) (Apache License 2.0, by Elijah Potter and Automattic), whose `harper.js` package is built into the app; its WebAssembly, `harper_wasm_bg.wasm`, is copied beside the app's page unchanged, so that the check runs offline. The full license text is at <https://www.apache.org/licenses/LICENSE-2.0>.
+
+## Color themes
+
+The color themes are Stemma's own CSS; two of them take their color values from these palettes:
+
+- Paper and Ink uses colors from [Flexoki](https://github.com/kepano/flexoki) (MIT License, Copyright (c) 2023 Steph Ango).
+- Catppuccin uses the Latte and Mocha flavors of [Catppuccin](https://github.com/catppuccin/catppuccin) (MIT License, Copyright (c) 2021 Catppuccin).
+
+Glacier and Nebula was drawn for Stemma after the accent and emphasis colors that the user had chosen in Obsidian; it copies no CSS from any Obsidian theme.
+
+## Fonts
+
+The fonts offered under Settings > Appearance > Fonts are bundled with the app, unchanged, from their [Fontsource](https://fontsource.org) packages. All are under the [SIL Open Font License 1.1](https://openfontlicense.org):
+
+- Inter, Copyright 2016 The Inter Project Authors
+- Source Serif 4 and Source Code Pro, Copyright Adobe
+- Literata, Copyright 2017 The Literata Project Authors
+- Noto Sans SC and Noto Serif SC, Copyright Google LLC and Adobe
+- LXGW WenKai (霞鹜文楷), Copyright 2021–2023 LXGW and 2020 The Klee Project Authors
+- Smiley Sans (得意黑), Copyright 2022–2024 atelierAnchor, with Reserved Font Names Smiley and 得意黑
+- JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+- Fira Code, Copyright 2014–2020 The Fira Code Project Authors
+- Cascadia Code, Copyright Microsoft Corporation
+- Maple Mono, Copyright 2022 subframe7536, with Reserved Font Name Maple Mono

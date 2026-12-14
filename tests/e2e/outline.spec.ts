@@ -282,6 +282,67 @@ test("lists a PDF's bookmarks with their pages, and goes to them", async () => {
   await expect(page.locator('.outline-empty')).toHaveText('This PDF has no bookmarks.')
 })
 
+test("previews a notebook's cells and a PDF's pages while Cmd is held over the outline", async () => {
+  await fs.writeFile(path.join(workspace, 'fall.ipynb'), JSON.stringify(NOTEBOOK, null, 1))
+  await treeItem('fall.ipynb').click()
+  await expect(page.locator('.notebook-panel')).toBeVisible()
+  await menuCommand('show-outline')
+  const box = page.locator('.link-preview')
+  // The wide box can reach the middle of the window: away is its far corner.
+  const [width, height] = await page.evaluate(() => [window.innerWidth, window.innerHeight])
+  const away = async (): Promise<void> => {
+    await page.keyboard.up(modifier)
+    await page.mouse.move(width - 10, height - 40)
+    await expect(box).toHaveCount(0)
+  }
+
+  // A heading: its cells, up to the next heading at its level.
+  await outline().locator('.outline-item', { hasText: 'Results' }).hover()
+  await page.keyboard.down(modifier)
+  await expect(box.locator('.link-preview-title')).toContainText('fall.ipynb › Results')
+  await expect(box).toContainText('result = 1')
+  await expect(box).not.toContainText('g = 9.8')
+  await away()
+  await outline().locator('.outline-item').first().hover()
+  await page.keyboard.down(modifier)
+  await expect(box.locator('.link-preview-part .katex')).toHaveCount(1)
+  await expect(box).toContainText('g = 9.8')
+  await expect(box).toContainText('x11 = 11')
+  await expect(box).not.toContainText('result = 1')
+  await away()
+
+  // A code cell: that cell alone. A click on the title goes to it.
+  await outline().locator('.outline-item', { hasText: 'g = 9.8' }).hover()
+  await page.keyboard.down(modifier)
+  await expect(box).toContainText('print(g)')
+  await expect(box).not.toContainText('x0 = 0')
+  await page.keyboard.up(modifier)
+  await box.locator('.link-preview-title').click()
+  await expect(page.locator('.nb-cell[data-cell="c1"]')).toHaveAttribute('data-selected', 'true')
+  await expect(box).toHaveCount(0)
+
+  // A bookmark: the page it leads to.
+  await fs.writeFile(
+    path.join(workspace, 'book.pdf'),
+    pdf(['Contents', 'Momentum', 'Collisions'], [], [
+      { title: 'Contents', page: 0 },
+      { title: '1. Momentum', page: 1, items: [{ title: 'Collisions', page: 2 }] }
+    ])
+  )
+  await menuCommand('show-files')
+  await treeItem('book.pdf').click({ modifiers: [modifier] })
+  const viewer = page.locator('.pdf-panel[data-path="book.pdf"]')
+  await expect(viewer.locator('.page')).toHaveCount(3)
+  await menuCommand('show-outline')
+  await outline().locator('.outline-item', { hasText: 'Collisions' }).hover()
+  await page.keyboard.down(modifier)
+  await expect(box.locator('.link-preview-title')).toContainText('book.pdf › Collisions · page 3')
+  await expect(box.locator('canvas.link-preview-page')).toBeVisible()
+  await page.keyboard.up(modifier)
+  await box.locator('.link-preview-title').click()
+  await expect(viewer.locator('.pdf-page-input')).toHaveValue('3')
+})
+
 test("edits a PDF's bookmarks and writes them into the file", async () => {
   const file = path.join(workspace, 'edit.pdf')
   await fs.writeFile(

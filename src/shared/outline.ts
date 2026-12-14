@@ -374,3 +374,20 @@ export function currentItem(items: readonly OutlineItem[], at: { cell?: number; 
   })
   return found
 }
+
+/**
+ * The cells a notebook's outline entry `index` covers, counted from 0, the
+ * last one included: a code cell alone; a heading's cell and those after
+ * it, up to the cell of the next heading at its level or above, or to the
+ * end. Null if the entry is in no cell.
+ */
+export function notebookSection(items: readonly OutlineItem[], index: number, cells: number): { first: number; last: number } | null {
+  const item = items[index]
+  if (item?.cell === undefined || item.cell >= cells) return null
+  const first = item.cell
+  if (item.kind !== 'heading') return { first, last: first }
+  const next = items.slice(index + 1).find((other) => other.kind === 'heading' && other.level <= item.level && other.cell !== undefined)
+  if (next?.cell === undefined) return { first, last: cells - 1 }
+  // A heading further down the same cell ends the section in that cell.
+  return { first, last: Math.max(first, next.cell === first ? first : next.cell - 1) }
+}

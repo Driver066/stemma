@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test'
+import { app, editor, page, storedSettings, treeItem, useWorkspace } from './harness'
+
+/** Color themes, note colors chosen one by one, and fonts. */
+
+useWorkspace()
+
+async function openAppearance(): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'settings')
+  })
+  await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
+}
+
+const variable = (name: string) =>
+  page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), name)
+
+test('a color theme changes the colors of both looks, and the window behind them', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await openAppearance()
+  await page.locator('.theme-card', { hasText: 'Catppuccin' }).click()
+  await expect.poll(async () => (await storedSettings()).colorTheme).toBe('catppuccin')
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'catppuccin')
+  await expect.poll(() => variable('--surface')).toBe('#eff1f5')
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(230, 233, 239)')
+  expect(await variable('--h1-color')).toBe('#d20f39')
+
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await expect.poll(() => variable('--surface')).toBe('#1e1e2e')
+  // Dark text on the light accent of the dark look.
+  expect(await variable('--on-accent')).toBe('#11111b')
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase()))
+    .toBe('#181825')
+
+  await page.locator('.theme-card', { hasText: 'Stemma' }).click()
+  await expect.poll(() => variable('--surface')).toBe('#232221')
+  expect(await variable('--h1-color')).toBe('')
+})
+
+test('note colors chosen one by one go over the theme, for one look only', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'glacier' }))
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const panel = editor('notes/hw1.md')
+  await panel.locator('.cm-content').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('\n**strong**')
+  await page.keyboard.press('Enter')
+  const strong = panel.getByText('strong', { exact: true })
+  // The theme's bold is the text color in the light look.
+  await expect.poll(() => strong.evaluate((node) => getComputedStyle(node).color)).toBe('rgb(8, 58, 63)')
+
+  await openAppearance()
+  await page.locator('input[type="color"][aria-label="Bold"]').fill('#ff0000')
+  await expect.poll(async () => (await storedSettings()).styleColors).toEqual({ light: { 'bold-color': '#ff0000' }, dark: {} })
+  await expect.poll(() => variable('--bold-color')).toBe('#ff0000')
+  await expect(page.getByRole('button', { name: 'Follow the theme', exact: true })).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'hw1.md' }).click()
+  await expect.poll(() => strong.evaluate((node) => getComputedStyle(node).color)).toBe('rgb(255, 0, 0)')
+
+  // The dark look keeps the theme's.
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await expect.poll(() => variable('--bold-color')).toBe('#f64605')
+
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await page.locator('.dv-tab', { hasText: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Follow the theme', exact: true }).click()
+  await expect.poll(() => variable('--bold-color')).toBe('')
+  await expect.poll(async () => (await storedSettings()).styleColors).toEqual({ light: {}, dark: {} })
+})
+
+test('fonts come with the app and go into the font variables', async () => {
+  await openAppearance()
+  await page.getByRole('combobox', { name: 'Chinese text' }).selectOption('wenkai')
+  await page.getByRole('combobox', { name: 'Code', exact: true }).selectOption('jetbrains-mono')
+  await page.getByRole('combobox', { name: 'Headings', exact: true }).selectOption('smiley')
+  await expect.poll(async () => (await storedSettings()).fonts).toEqual({ latin: 'theme', cjk: 'wenkai', heading: 'smiley', code: 'jetbrains-mono' })
+  const prose = await variable('--font-prose')
+  expect(prose.startsWith("'Stemma CJK WenKai'")).toBe(true)
+  expect(await variable('--font-mono')).toContain("'JetBrains Mono Variable'")
+  // The fonts load from the app, not from the system.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        await document.fonts.load("16px 'Stemma CJK WenKai'", '文')
+        await document.fonts.load("16px 'JetBrains Mono Variable'", 'x')
+        return document.fonts.check("16px 'Stemma CJK WenKai'", '文') && document.fonts.check("16px 'JetBrains Mono Variable'", 'x')
+      })
+    )
+    .toBe(true)
+
+  await page.getByRole('combobox', { name: 'Chinese text' }).selectOption('theme')
+  await page.getByRole('combobox', { name: 'Code', exact: true }).selectOption('theme')
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--font-prose'))).toBe('')
+})

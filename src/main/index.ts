@@ -20,6 +20,7 @@ import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings'
 import type { Settings } from '../shared/settings'
+import { colorThemeInfo } from '../shared/colorThemes'
 import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
 import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
 import {
@@ -203,7 +204,7 @@ async function changeSettings(change: unknown): Promise<Settings> {
     window.webContents.send(IPC.settingsChanged, stored)
   }
   followLocale()
-  if (stored.theme !== before.theme) applyTheme()
+  if (stored.theme !== before.theme || stored.colorTheme !== before.colorTheme) applyTheme()
   refreshMenu()
   await storeSettings()(stored).catch((error: unknown) => {
     console.error('Could not store the settings:', error)
@@ -1909,7 +1910,8 @@ function applyTheme(): void {
 }
 
 function windowBackground(): string {
-  return nativeTheme.shouldUseDarkColors ? '#1c1b1a' : '#f6f5f2'
+  const look = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+  return colorThemeInfo(settings.colorTheme)[look].chrome ?? (look === 'dark' ? '#1c1b1a' : '#f6f5f2')
 }
 
 /** Asks, then has the window in front forget which exercises were done. */

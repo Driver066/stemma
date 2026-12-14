@@ -544,7 +544,9 @@ function takeColor(line: string): { line: string; color?: string } {
   const match = /^(\s*)\\color\s*\{\s*([^{}\s]+)\s*\}/.exec(line)
   if (!match) return { line }
   const name = match[2]
-  const color = /^#[0-9a-fA-F]{6}$/.test(name) ? name.toLowerCase() : COLORS[name.toLowerCase()]
+  // A hex color is kept in capitals, which the palette never is, so that the
+  // color theme leaves a color written out exactly as it is (see themedPlotColor).
+  const color = /^#[0-9a-fA-F]{6}$/.test(name) ? name.toUpperCase() : COLORS[name.toLowerCase()]
   if (!color) return { line }
   return { line: ' '.repeat(match[0].length) + line.slice(match[0].length), color }
 }

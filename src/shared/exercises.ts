@@ -61,6 +61,10 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A link's preview shown, and a preview inside a preview. */
   'link-preview',
   'link-preview-nested',
+  /** A preview from the outline, of a note's or a LaTeX file's section, a notebook's cells, or a PDF's page. */
+  'outline-preview:note',
+  'outline-preview:notebook',
+  'outline-preview:pdf',
   /** In a PDF: text searched, marks saved into the file, pages inverted, bookmarks written. */
   'pdf-find',
   'pdf-marks',
