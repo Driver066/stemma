@@ -105,11 +105,24 @@ export function mathMark(index: number): string {
 
 const MARK = /⟦stemma-math-(\d+)⟧/g
 
+/** Whether the brace that opens `text` is closed by its last character. */
+function closesAtEnd(text: string): boolean {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '\\') i++
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return i === text.length - 1
+  }
+  return false
+}
+
 /** The TeX of a piece of math, ready to go between dollars. */
 export function clippedTex(tex: string, display: boolean): string {
   let text = tex.trim()
   const wrapped = /^\{\\displaystyle\s*([\s\S]*)\}$/.exec(text)
-  if (wrapped) text = wrapped[1].trim()
+  // Only when the first brace pairs with the last: not in {\displaystyle x}+{y}.
+  if (wrapped && closesAtEnd(text)) text = wrapped[1].trim()
   text = text.replace(/^\\displaystyle\s*/, '')
   // Dollars inside a line end it: a line of math stays one line.
   return display ? text.replace(/\n{2,}/g, '\n') : text.replace(/\s*\n\s*/g, ' ')

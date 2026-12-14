@@ -114,6 +114,8 @@ function Recognizer({ request }: { request: OcrRequest }) {
 
   const fromScreen = useCallback(async () => {
     setPhase({ kind: 'capturing' })
+    // The dialog is hidden while capturing, so that the math under it can be taken: wait for that to be painted.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const answer = await window.stemma.formulas.screenshot().catch((error: unknown) => ({ ok: false as const, reason: 'failed' as const, error: describeError(error) }))
     if (!alive.current) return
     if (answer.ok) {
@@ -214,7 +216,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const seconds = phase.kind === 'working' ? Math.max(0, Math.floor((now - phase.started) / 1000)) : 0
 
   return (
-    <div className="ocr-backdrop" onMouseDown={close}>
+    <div className={phase.kind === 'capturing' ? 'ocr-backdrop ocr-capturing' : 'ocr-backdrop'} onMouseDown={close}>
       <div
         ref={dialogRef}
         className="ocr-dialog"

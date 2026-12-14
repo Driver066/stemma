@@ -63,7 +63,7 @@ import { cjkSpacingChange } from './editor/cjkSpacing'
 import { notebookCommand } from './notebook/commands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { FormulaOcrDialog } from './components/FormulaOcrDialog'
-import { followMathTarget, mathTarget, recognizeFormula } from './formulaOcr/request'
+import { followMathTarget, leaveFolderForRecognizer, mathTarget, recognizeFormula } from './formulaOcr/request'
 import { clipFrontTab } from './browser/clip'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
@@ -449,6 +449,7 @@ export function App() {
       resetOwnFormulas()
       resetFunctions()
       resetFacts()
+      leaveFolderForRecognizer()
       setNotice(null)
       setActivePath(null)
       openRecentList(info?.root ?? null)

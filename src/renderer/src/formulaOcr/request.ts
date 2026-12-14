@@ -52,6 +52,18 @@ export function recognizeFormula(source: OcrSource, target: string | null = math
   changed()
 }
 
+/**
+ * Forgets the note math was to go into and closes the dialog, stopping what
+ * it reads, as another folder is opened: a path of the folder left could
+ * name another note in the new one.
+ */
+export function leaveFolderForRecognizer(): void {
+  lastTarget = null
+  if (current === null) return
+  window.stemma.formulas.cancelRecognize()
+  closeRecognizer()
+}
+
 export function closeRecognizer(): void {
   current = null
   changed()

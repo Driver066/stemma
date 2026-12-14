@@ -223,3 +223,8 @@
 .ocr-footer .settings-hint {
   flex: 1;
 }
+
+/* Out of the way while a screenshot is taken, so that the math under the dialog can be picked. */
+.ocr-backdrop.ocr-capturing {
+  visibility: hidden;
+}

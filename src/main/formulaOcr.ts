@@ -167,7 +167,7 @@ export async function formulaOcrStatus(settings: Settings): Promise<OcrStatus> {
 }
 
 /** The request being worked on, which a cancel stops. */
-let working: { id: number; cancel: () => void } | null = null
+let working: { cancel: () => void } | null = null
 
 /**
  * Recognizes the math in a PNG picture. `progress` hears when the model is
@@ -179,12 +179,36 @@ export async function recognizeFormula(
   progress: (state: OcrProgress) => void
 ): Promise<OcrAnswer> {
   working?.cancel()
-  const current = await running(settings)
-  if ('noPython' in current) return { ok: false, reason: 'no-python', command: current.noPython }
-  const ready = await current.ready
+  // Known as the request being worked on from the start, so that a cancel while Python starts stops it too.
+  let settleEarly: (answer: OcrAnswer) => void = () => {}
+  const early = new Promise<OcrAnswer>((resolve) => (settleEarly = resolve))
+  let cancelled = false
+  let stopBridge: () => void = () => {}
+  const mine = {
+    cancel: () => {
+      cancelled = true
+      stopBridge()
+      settleEarly({ ok: false, reason: 'cancelled' })
+    }
+  }
+  working = mine
+  const done = (answer: OcrAnswer): OcrAnswer => {
+    if (working === mine) working = null
+    return answer
+  }
+  const started = await Promise.race([running(settings), early])
+  if (cancelled) return done({ ok: false, reason: 'cancelled' })
+  const current = started as Exclude<typeof started, OcrAnswer>
+  if ('noPython' in current) return done({ ok: false, reason: 'no-python', command: current.noPython })
+  // The model is loaded again next time: a program busy in a model cannot be interrupted.
+  stopBridge = () => {
+    if (bridge === current) stopFormulaOcr()
+  }
+  const ready = await Promise.race([current.ready, early])
+  if (cancelled) return done({ ok: false, reason: 'cancelled' })
   if ('error' in ready) {
     if (bridge === current) stopFormulaOcr()
-    return { ok: false, reason: 'failed', error: ready.error }
+    return done({ ok: false, reason: 'failed', error: (ready as { error: string }).error })
   }
   const wanted: OcrEngineChoice = settings.formulaOcrEngine
   const folder = mkdtempSync(join(tmpdir(), 'stemma-ocr-image-'))
@@ -192,8 +216,6 @@ export async function recognizeFormula(
   writeFileSync(image, data)
   let timer: ReturnType<typeof setTimeout> | null = null
   try {
-    let settleEarly: (answer: OcrAnswer) => void = () => {}
-    const early = new Promise<OcrAnswer>((resolve) => (settleEarly = resolve))
     const arm = (limit: number): void => {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => {
@@ -202,23 +224,12 @@ export async function recognizeFormula(
       }, limit)
     }
     arm(RECOGNIZE_LIMIT_MS)
-    const { id, answer } = ask(current, { op: 'recognize', image, engine: wanted }, (state) => {
+    const { answer } = ask(current, { op: 'recognize', image, engine: wanted }, (state) => {
       // Loading may download the model, which takes as long as it takes.
       arm(state.state === 'loading' ? LOAD_LIMIT_MS : RECOGNIZE_LIMIT_MS)
       progress(state)
     })
-    const mine = {
-      id,
-      cancel: () => {
-        // The model is loaded again next time: a program busy in a model cannot be interrupted.
-        if (bridge === current) stopFormulaOcr()
-        settleEarly({ ok: false, reason: 'cancelled' })
-      }
-    }
-    working = mine
-    const result = await Promise.race([answer.then((message) => toAnswer(message, current.python, wanted)), early])
-    if (working === mine) working = null
-    return result
+    return done(await Promise.race([answer.then((message) => toAnswer(message, current.python, wanted)), early]))
   } finally {
     if (timer) clearTimeout(timer)
     rmSync(folder, { recursive: true, force: true })

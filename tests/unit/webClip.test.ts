@@ -34,6 +34,8 @@ describe('restoreMath', () => {
   it('takes off Wikipedia’s \\displaystyle and keeps math in a line on one line', () => {
     expect(restoreMath(mathMark(2), maths)).toBe('$a + b$')
     expect(clippedTex('{\\displaystyle x^2}', true)).toBe('x^2')
+    expect(clippedTex('{\\displaystyle x}+{y}', false)).toBe('{\\displaystyle x}+{y}')
+    expect(clippedTex('{\\displaystyle \\{a\\}}', false)).toBe('\\{a\\}')
   })
 })
 
