@@ -8,6 +8,7 @@ import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
+import { asResult } from '../editor/flash'
 import { evaluateAtCursor } from './insert'
 import { failureMessage, planMessage, targetOf, writeChange } from './symbolic'
 import type { Target } from './symbolic'
@@ -84,7 +85,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
       notify(describe(result) ?? '')
       if (!found.change) return null
       // Where the cursor was, it goes after what is written; where it has gone since, it stays.
-      return state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false }
+      return asResult(state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false })
     })
   }
   const exactWanted = (result.kind === 'value' || result.kind === 'solved') && result.exactWanted === true
@@ -160,7 +161,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
     notify(kept.length === 0 ? '' : t(scope === 'section' ? 'evaluate.symbolic.section' : 'evaluate.symbolic', { symbols }))
     const change = writeChange(state, at, written)
     const { main } = state.selection
-    return main.empty && main.head === at.pos ? change : { ...change, selection: undefined, scrollIntoView: false }
+    return asResult(main.empty && main.head === at.pos ? change : { ...change, selection: undefined, scrollIntoView: false })
   })
   if (changed) notify(t('symbolic.changed'))
 }

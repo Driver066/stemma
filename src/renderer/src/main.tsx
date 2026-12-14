@@ -8,6 +8,7 @@ import { getLocale } from './i18n'
 import { PrintView } from './print/PrintView'
 import { IconDefaults } from './icons'
 import './theme'
+import './motion'
 
 document.documentElement.lang = getLocale()
 

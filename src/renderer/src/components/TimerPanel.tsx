@@ -1,6 +1,6 @@
 import { Bell, BellOff, Brain, Flag, Hourglass, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Timer, Volume2, VolumeX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import {
   COUNTDOWN_PRESETS,
@@ -30,6 +30,10 @@ import { createChannel } from '../events'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { timerAct, useNow, useTimerState } from '../timer/store'
+import { RingParticles } from '../timer/RingParticles'
+import { useMotion } from '../motion'
+import { useSettings } from '../settings'
+import { TimerGarden } from './TimerGarden'
 
 /**
  * The timer panel: a stopwatch, a countdown and a pomodoro timer, one page
@@ -189,15 +193,25 @@ function ResetButton({ state, kind }: { state: TimerState; kind: TimerKind }) {
   )
 }
 
-/** A ring around the clock: it empties as the time runs out, or goes round as the stopwatch runs, once in the time set. */
-function Ring({ fraction, phase, children }: { fraction: number; phase?: string; children: ReactNode }) {
+/**
+ * A ring around the clock: it empties as the time runs out, or goes round as
+ * the stopwatch runs, once in the time set. While it runs in a panel in
+ * front, specks drift off its end, unless the motion setting says not to.
+ */
+function Ring({ fraction, phase, running, active, children }: { fraction: number; phase?: string; running?: boolean; active?: boolean; children: ReactNode }) {
   const radius = 54
   const length = 2 * Math.PI * radius
+  const motion = useMotion()
+  const fill = useRef<SVGCircleElement>(null)
+  const colorFrom = useCallback(() => fill.current, [])
+  const clamped = Math.min(1, Math.max(0, fraction))
   return (
     <div className="timer-ring" data-phase={phase}>
+      {running && active && motion === 'full' && <RingParticles fraction={clamped} colorFrom={colorFrom} />}
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle className="timer-ring-track" cx="60" cy="60" r={radius} />
         <circle
+          ref={fill}
           className="timer-ring-fill"
           cx="60"
           cy="60"
@@ -230,7 +244,7 @@ function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
     .reverse()
   return (
     <section className="timer-page" data-kind="stopwatch">
-      <Ring fraction={ringFraction(time, ringMinutes)}>
+      <Ring fraction={ringFraction(time, ringMinutes)} running={running} active={active}>
         <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
           {stopwatchClock(time, tenths)}
         </div>
@@ -395,7 +409,7 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
   const [typing, setTyping] = useState(false)
   return (
     <section className="timer-page" data-kind="countdown" data-ended={ended || undefined}>
-      <Ring fraction={countdown.duration > 0 ? left / countdown.duration : 0}>
+      <Ring fraction={countdown.duration > 0 ? left / countdown.duration : 0} running={running} active={active}>
         {typing ? (
           <LengthField
             duration={countdown.duration}
@@ -521,6 +535,7 @@ function Pomodoro({ state, active }: { state: TimerState; active: boolean }) {
   const left = pomodoroLeft(state, now)
   const length = phaseLength(prefs, pomodoro.phase)
   const today = sessionsToday(state, now)
+  const garden = useSettings().timerGarden
   const [showPrefs, setShowPrefs] = useState(false)
   // The sessions of this round of focus, up to the long break: done ones filled, the one under way half.
   const inRound = pomodoro.round % prefs.longEvery
@@ -543,7 +558,7 @@ function Pomodoro({ state, active }: { state: TimerState; active: boolean }) {
           </button>
         ))}
       </div>
-      <Ring fraction={length > 0 ? left / length : 0} phase={pomodoro.phase}>
+      <Ring fraction={length > 0 ? left / length : 0} phase={pomodoro.phase} running={running} active={active}>
         <div className="timer-clock" role="timer" aria-live="off" data-state={running ? 'running' : 'stopped'}>
           {formatClock(left)}
         </div>
@@ -560,6 +575,7 @@ function Pomodoro({ state, active }: { state: TimerState; active: boolean }) {
           <SkipForward size={16} />
         </SideButton>
       </div>
+      {garden !== 'off' && <TimerGarden state={state} now={now} choice={garden} />}
       <div className="timer-today" data-none={today.sessions === 0 || undefined}>
         {today.sessions === 0 ? (
           t('timer.todayNone')

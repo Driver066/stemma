@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { linter } from '@codemirror/lint'
 import type { Action, Diagnostic } from '@codemirror/lint'
+import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
@@ -16,6 +17,7 @@ import { plainName } from '../../../shared/plot/svg'
 import { macrosVersion } from '../../../shared/mathMacros'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
+import { flashRange } from './flash'
 import { BRANCH_MARK, calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
 /**
@@ -337,17 +339,72 @@ export interface StepCheckOptions {
   scope: ValueScope
 }
 
+/** A step or unit that was marked: where it is now, and whether it was written in since. */
+interface Watched {
+  from: number
+  to: number
+  touched: boolean
+}
+
+const watchMarks = StateEffect.define<{ from: number; to: number }[]>()
+
+/**
+ * The places marked at the last check, followed through edits, so that a
+ * mark that goes because its step was put right can light the step up
+ * (flash.ts): a mark that goes because the step was deleted, or because
+ * something else changed, does not.
+ */
+const watched = StateField.define<Watched[]>({
+  create: () => [],
+  update(list, transaction) {
+    let next = list
+    if (transaction.docChanged) {
+      next = list
+        .map((mark) => {
+          let touched = mark.touched
+          transaction.changes.iterChangedRanges((fromA, toA) => {
+            if (fromA <= mark.to && toA >= mark.from) touched = true
+          })
+          return { from: transaction.changes.mapPos(mark.from, 1), to: transaction.changes.mapPos(mark.to, -1), touched }
+        })
+        .filter((mark) => mark.to > mark.from)
+    }
+    for (const effect of transaction.effects) if (effect.is(watchMarks)) next = effect.value.map((mark) => ({ ...mark, touched: false }))
+    return next
+  }
+})
+
+/** Remembers the marks of a check, and lights up the steps whose marks went because they were put right. */
+function noteMarks(view: EditorView, all: readonly Diagnostic[]): void {
+  // Hints, as of a likely definition, go for other reasons than a step put right.
+  const marks = all.filter((mark) => mark.severity === 'error' || mark.severity === 'warning')
+  const fixed = view.state
+    .field(watched, false)
+    ?.filter((mark) => mark.touched && !marks.some((other) => other.from < mark.to && mark.from < other.to))
+  view.dispatch({
+    effects: [watchMarks.of(marks.map(({ from, to }) => ({ from, to }))), ...(fixed ?? []).map(({ from, to }) => flashRange.of({ from, to }))]
+  })
+}
+
 /** The step and unit marks for notes, as `options()` says. */
 export function stepCheck(options: () => StepCheckOptions): Extension {
+  return [watched, stepLinter(options)]
+}
+
+function stepLinter(options: () => StepCheckOptions): Extension {
   let last: Checked | null = null
   return linter(
     async (view) => {
       const { steps, units, scope } = options()
       if (!steps && !units) return []
+      const doc = view.state.doc
       const items = scoped(mathItems(view.state), scope)
       // Units are quick to check: they are checked every time.
       const unitMarks = units ? checkUnits(items).map(unitDiagnosticOf) : []
-      if (!steps) return unitMarks
+      if (!steps) {
+        if (view.state.doc === doc) noteMarks(view, unitMarks)
+        return unitMarks
+      }
       // The user's own commands change what math reads as.
       const key = `${macrosVersion()}\u0001${keyOf(items)}`
       let findings: Finding[]
@@ -364,7 +421,10 @@ export function stepCheck(options: () => StepCheckOptions): Extension {
       // A step that was passed over says why, where no mark says more.
       const marked = (from: number, to: number): boolean => findings.some((finding) => finding.from < to && from < finding.to)
       const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)
-      return [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks, ...notes]
+      const marks = [...(await confirmed(findings, items)).map(diagnosticOf), ...unitMarks]
+      // A check of text that has changed since is thrown away, by the linter too.
+      if (view.state.doc === doc) noteMarks(view, marks)
+      return [...marks, ...notes]
     },
     {
       delay: 600,

@@ -91,7 +91,9 @@ describe('normalizeSettings', () => {
       drawingLightInDark: true,
       structureLightInDark: true,
       wordCount: false,
-      tableFormat: false
+      tableFormat: false,
+      motion: 'reduced',
+      timerGarden: 'squares'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

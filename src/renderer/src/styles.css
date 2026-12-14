@@ -9074,6 +9074,218 @@ mark.links-match {
   font-weight: 600;
 }
 
+/* ---- The trees and squares of focus sessions finished (TimerGarden) ---- */
+
+.timer-garden {
+  --garden-leaf-0: var(--icon-green);
+  --garden-leaf-1: color-mix(in srgb, var(--icon-green) 72%, #ffffff);
+  --garden-leaf-2: color-mix(in srgb, var(--icon-green) 78%, #000000);
+  --garden-trunk: color-mix(in srgb, #8a6446 85%, var(--text));
+  --garden-ground: color-mix(in srgb, var(--icon-green) 13%, var(--surface));
+  width: 100%;
+  border-radius: 10px;
+  background: var(--chrome);
+  overflow: hidden;
+}
+
+:root[data-theme='dark'] .timer-garden {
+  --garden-leaf-1: color-mix(in srgb, var(--icon-green) 80%, #ffffff);
+  --garden-leaf-2: color-mix(in srgb, var(--icon-green) 70%, #000000);
+  --garden-trunk: #a07a58;
+  --garden-ground: color-mix(in srgb, var(--icon-green) 12%, var(--surface));
+}
+
+.timer-garden-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+}
+
+.timer-garden-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.timer-garden-fold svg {
+  color: var(--text-muted);
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+
+.timer-garden-fold[aria-expanded='true'] svg {
+  transform: none;
+}
+
+.timer-garden-fold:hover,
+.timer-garden-views button:hover {
+  background: var(--hover);
+}
+
+.timer-garden-views {
+  display: flex;
+  gap: 2px;
+}
+
+.timer-garden-views button {
+  padding: 3px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.timer-garden-views button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.timer-garden-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.garden-ground {
+  fill: var(--garden-ground);
+}
+
+.garden-leaf-0 {
+  fill: var(--garden-leaf-0);
+}
+
+.garden-leaf-1 {
+  fill: var(--garden-leaf-1);
+}
+
+.garden-leaf-2 {
+  fill: var(--garden-leaf-2);
+}
+
+.garden-trunk,
+.garden-seed {
+  fill: var(--garden-trunk);
+}
+
+.garden-stem {
+  fill: none;
+  stroke: var(--garden-leaf-2);
+  stroke-linecap: round;
+}
+
+.garden-shine {
+  fill: #ffffff;
+  opacity: 0.16;
+}
+
+.garden-sapling {
+  opacity: 0.9;
+}
+
+.garden-empty,
+.garden-label,
+.garden-more {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.garden-empty {
+  font-size: 11.5px;
+}
+
+.garden-label[data-today] {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.garden-day-hit {
+  fill: transparent;
+}
+
+.garden-day:hover .garden-day-hit {
+  fill: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.garden-square {
+  fill: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.garden-square[data-level='1'] {
+  fill: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+.garden-square[data-level='2'] {
+  fill: color-mix(in srgb, var(--accent) 52%, var(--surface));
+}
+
+.garden-square[data-level='3'] {
+  fill: color-mix(in srgb, var(--accent) 76%, var(--surface));
+}
+
+.garden-square[data-level='4'] {
+  fill: var(--accent);
+}
+
+.garden-square[data-today] {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+/* The tree of a session just finished grows in from the ground. */
+.garden-new {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+:root[data-motion='full'] .garden-new {
+  animation: garden-grow 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+:root[data-motion='reduced'] .garden-new {
+  animation: motion-fade-in 0.25s ease-out both;
+}
+
+@keyframes garden-grow {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Specks that drift off the end of a running ring (RingParticles). */
+.timer-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .timer-prefs-card {
   width: 100%;
   border-radius: 10px;
@@ -9343,6 +9555,183 @@ mark.links-match {
 .status-timer[data-ended] {
   color: var(--danger);
   font-weight: 600;
+}
+
+/* ---- Marks of something done (motion.ts): none with data-motion='off', colour only with 'reduced' ---- */
+
+/* A tick that pops in where something went well: a save, a run, a cell. */
+:root[data-motion='full'] .motion-tick {
+  animation: motion-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+:root[data-motion='reduced'] .motion-tick {
+  animation: motion-fade-in 0.2s ease-out both;
+}
+
+@keyframes motion-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* A save: the tab's dot becomes a tick for a moment (EditorTab). */
+.editor-tab-tick {
+  display: none;
+  color: var(--icon-green);
+}
+
+.editor-tab[data-saved] .editor-tab-tick {
+  display: block;
+}
+
+.editor-tab[data-saved] .editor-tab-cross,
+.editor-tab[data-saved] .editor-tab-dot {
+  display: none;
+}
+
+.editor-tab[data-saved] .editor-tab-close:hover .editor-tab-tick {
+  display: none;
+}
+
+.editor-tab[data-saved] .editor-tab-close:hover .editor-tab-cross {
+  display: block;
+}
+
+/* A run that ended well, in the output panel and beside a notebook cell. */
+.output-tick {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+:root[data-motion='off'] .output-tick {
+  display: none;
+}
+
+.nb-gutter {
+  position: relative;
+}
+
+.nb-ran-tick {
+  position: absolute;
+  top: 11px;
+  right: 32px;
+  color: var(--icon-green);
+}
+
+/* A result written, or a step put right (editor/flash.ts): a light that sweeps along it once, and a tick after it. */
+.cm-flash {
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--icon-green) 26%, transparent) 45%, transparent 90%) no-repeat;
+  background-size: 260% 100%;
+  background-position: -40% 0;
+}
+
+:root[data-motion='full'] .cm-flash {
+  animation: flash-sweep 0.8s ease-out both;
+}
+
+:root[data-motion='reduced'] .cm-flash {
+  background: color-mix(in srgb, var(--icon-green) 16%, transparent);
+  animation: motion-fade-in 0.2s ease-out both;
+}
+
+@keyframes flash-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+
+.cm-flash-tick {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: middle;
+}
+
+.cm-flash-tick svg {
+  position: absolute;
+  left: 3px;
+  top: -8px;
+  color: var(--icon-green);
+  pointer-events: none;
+}
+
+:root[data-motion='full'] .cm-flash-tick svg {
+  animation: motion-pop 0.35s 0.15s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+:root[data-motion='reduced'] .cm-flash-tick svg {
+  animation: motion-fade-in 0.2s ease-out both;
+}
+
+/* A focus session just ended, in the status bar: the item fills and a leaf comes up out of it. */
+.status-focus-done {
+  position: relative;
+  color: var(--icon-green);
+  font-weight: 600;
+}
+
+.status-focus-fill {
+  position: absolute;
+  inset: 1px 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--icon-green) 16%, transparent);
+  transform-origin: left;
+}
+
+.status-focus-done > span:last-child {
+  position: relative;
+}
+
+.status-focus-leaf {
+  position: relative;
+  fill: var(--icon-green);
+}
+
+.status-focus-vein {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 1.2;
+}
+
+:root[data-motion='full'] .status-focus-fill {
+  animation: focus-fill 0.5s ease-out both;
+}
+
+:root[data-motion='full'] .status-focus-leaf {
+  transform-origin: 20% 100%;
+  animation: focus-leaf 0.6s 0.2s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes focus-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes focus-leaf {
+  from {
+    transform: scale(0.2) rotate(-35deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
 }
 
 /* Rainbow brackets in math (editor/mathHighlight.ts): a color for each level of nesting, unless the setting is off. */
