@@ -50,6 +50,7 @@ describe('Work Out Result with distributions', () => {
     expect(workedOut('$Y \\sim \\chi^2_{4}$\n\n$P(Y \\le c) = 0.95 \\implies c = ‸$')).toBe('9.488')
     // Far from 0, where probabilities near 0 are all the same.
     expect(workedOut('$X \\sim N(100, 1)$\n\n$P(X \\le c) = 0.95 \\implies c = ‸$')).toBe('101.6')
+    expect(workedOut('$Z \\sim N(0, 1)$\n\n$P(Z \\le c + 100) = 0.95 \\implies c = ‸$')).toBe('-98.36')
   })
 
   it('has the standard normal and distribution functions', () => {
@@ -69,5 +70,7 @@ describe('Work Out Result with distributions', () => {
     expect(workedOut('$E = 3$, $2E = ‸$')).toBe('6')
     // P a function the note defines.
     expect(workedOut('$P(V) = \\frac{2}{V}$, $X \\sim N(0, 1)$, $P(4) = ‸$')).not.toBe('no-distribution')
+    // A density the note defines itself.
+    expect(workedOut('$X \\sim N(0, 1)$, $f_X(t) = t^2$\n\n$f_X(2) = ‸$')).toBe('4')
   })
 })

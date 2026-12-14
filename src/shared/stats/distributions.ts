@@ -340,7 +340,17 @@ function continuous(family: Family, p: number[]): Parts {
     }
     case 'f': {
       const [d1, d2] = p
-      const at = (x: number): number => (d1 * x) / (d1 * x + d2)
+      // I(d1x/(d1x+d2); d1/2, d2/2) below, I(d2/(d1x+d2); d2/2, d1/2) above: each tail from its own small argument.
+      const tails = (x: number): { cdf: number; sf: number } => {
+        const low = (d1 * x) / (d1 * x + d2)
+        const high = d2 / (d1 * x + d2)
+        if (low <= high) {
+          const { p, q } = betaI(d1 / 2, d2 / 2, low)
+          return { cdf: p, sf: q }
+        }
+        const { p, q } = betaI(d2 / 2, d1 / 2, high)
+        return { cdf: q, sf: p }
+      }
       return {
         lower: 0,
         upper: Infinity,
@@ -349,8 +359,8 @@ function continuous(family: Family, p: number[]): Parts {
           if (x === 0) return d1 < 2 ? Infinity : d1 === 2 ? 1 : 0
           return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x) - logBeta(d1 / 2, d2 / 2))
         },
-        cdf: (x) => (x > 0 ? betaI(d1 / 2, d2 / 2, at(x)).p : 0),
-        sf: (x) => (x > 0 ? betaI(d1 / 2, d2 / 2, at(x)).q : 1),
+        cdf: (x) => (x > 0 ? tails(x).cdf : 0),
+        sf: (x) => (x > 0 ? tails(x).sf : 1),
         mean: d2 > 2 ? d2 / (d2 - 2) : NaN,
         variance: d2 > 4 ? (2 * d2 * d2 * (d1 + d2 - 2)) / (d1 * (d2 - 2) ** 2 * (d2 - 4)) : d2 > 2 ? Infinity : NaN,
         center: 1,
@@ -480,17 +490,34 @@ function discrete(family: Family, p: number[]): Parts {
       const lower = Math.max(0, n - (N - M))
       const upper = Math.min(n, M)
       const pmf = (k: number): number => (k < lower || k > upper ? 0 : Math.exp(logChoose(M, k) + logChoose(N - M, n - k) - logChoose(N, n)))
-      const sum = (a: number, b: number): number => {
-        let total = 0
-        for (let k = Math.max(a, lower); k <= Math.min(b, upper); k++) total += pmf(k)
+      const mode = Math.min(upper, Math.max(lower, Math.floor(((n + 1) * (M + 1)) / (N + 2))))
+      // A tail away from the mode, term by term from its end with p(j±1)/p(j), until the terms no longer count.
+      const below = (k: number): number => {
+        let term = pmf(k)
+        let total = term
+        for (let j = k; j > lower && term > total * 1e-17; j--) {
+          term *= (j * (N - M - n + j)) / ((M - j + 1) * (n - j + 1))
+          total += term
+        }
         return Math.min(1, total)
       }
+      const above = (k: number): number => {
+        let term = pmf(k)
+        let total = term
+        for (let j = k; j < upper && term > total * 1e-17; j++) {
+          term *= ((M - j) * (n - j)) / ((j + 1) * (N - M - n + j + 1))
+          total += term
+        }
+        return Math.min(1, total)
+      }
+      const cdf = (k: number): number => (k < lower ? 0 : k >= upper ? 1 : k < mode ? below(k) : 1 - above(k + 1))
+      const sf = (k: number): number => (k < lower ? 1 : k >= upper ? 0 : k + 1 > mode ? above(k + 1) : 1 - below(k))
       return {
         lower,
         upper,
         density: pmf,
-        cdf: (k) => (k < lower ? 0 : k >= upper ? 1 : sum(lower, k)),
-        sf: (k) => (k < lower ? 1 : k >= upper ? 0 : sum(k + 1, upper)),
+        cdf,
+        sf,
         mean: (n * M) / N,
         variance: N > 1 ? n * (M / N) * (1 - M / N) * ((N - n) / (N - 1)) : 0,
         center: (n * M) / N,

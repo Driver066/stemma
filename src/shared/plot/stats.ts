@@ -661,27 +661,50 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
     Number.isFinite(d.lower) ? Math.abs(d.lower) : 0,
     Number.isFinite(d.upper) ? Math.abs(d.upper) : 0
   )
-  const reach = far * 1.5 + 1
-  if (d.discrete) {
-    let best: number | null = null
-    let bestGap = Infinity
-    const look = (u: number): void => {
-      const gap = Math.abs(probabilityAt(u) - p)
-      if (gap < bestGap - 1e-12 || (Math.abs(gap - bestGap) <= 1e-12 && best !== null && Math.abs(u) < Math.abs(best))) {
-        bestGap = gap
-        best = u
-      }
+  // An unknown in a shifted bound (P(X ≤ c + 100)) lies far from the distribution: look wider and wider.
+  let reach = far * 1.5 + 1
+  let nearest: number | null | undefined
+  for (let widen = 0; widen <= 7; widen++, reach *= 8) {
+    if (!d.discrete) {
+      const found = solveWithin(probabilityAt, p, reach)
+      if (found !== undefined) return found
+      continue
     }
-    const span = Math.ceil(reach)
-    // Every whole number when they are few; else every step-th, then every one around the best of those.
-    const step = Math.max(1, Math.ceil((2 * span + 1) / 20_000))
-    for (let u = -span; u <= span; u += step) look(u)
-    if (step > 1 && best !== null) {
-      const around: number = best
-      for (let u = around - step; u <= around + step; u++) look(u)
-    }
-    return best
+    const { best, reached } = solveWholeWithin(probabilityAt, p, Math.ceil(reach))
+    if (reached) return best
+    // A probability no whole number gives, as P(X = c) = 0.9: the nearest, among those near the distribution.
+    nearest ??= best
   }
+  return nearest ?? null
+}
+
+/** The whole number in [-span, span] whose probability is nearest p, and whether p lies between the probabilities there. */
+function solveWholeWithin(probabilityAt: (u: number) => number, p: number, span: number): { best: number | null; reached: boolean } {
+  let best: number | null = null
+  let bestGap = Infinity
+  let [lowest, highest] = [Infinity, -Infinity]
+  const look = (u: number): void => {
+    const at = probabilityAt(u)
+    lowest = Math.min(lowest, at)
+    highest = Math.max(highest, at)
+    const gap = Math.abs(at - p)
+    if (gap < bestGap - 1e-12 || (Math.abs(gap - bestGap) <= 1e-12 && best !== null && Math.abs(u) < Math.abs(best))) {
+      bestGap = gap
+      best = u
+    }
+  }
+  // Every whole number when they are few; else every step-th, then every one around the best of those.
+  const step = Math.max(1, Math.ceil((2 * span + 1) / 20_000))
+  for (let u = -span; u <= span; u += step) look(u)
+  if (step > 1 && best !== null) {
+    const around: number = best
+    for (let u = around - step; u <= around + step; u++) look(u)
+  }
+  return { best, reached: lowest <= p + 1e-12 && highest >= p - 1e-12 }
+}
+
+/** The root in [-reach, reach] nearest 0 of P(event at u) = p; undefined when there is none there. */
+function solveWithin(probabilityAt: (u: number) => number, p: number, reach: number): number | undefined {
   const g = (u: number): number => probabilityAt(u) - p
   const count = 1600
   const roots: number[] = []
@@ -707,7 +730,7 @@ export function solveFor(d: Distribution, probabilityAt: (u: number) => number, 
     previous = u
     before = value
   }
-  if (roots.length === 0) return null
+  if (roots.length === 0) return undefined
   return roots.reduce((best, root) => (Math.abs(root) < Math.abs(best) ? root : best))
 }
 

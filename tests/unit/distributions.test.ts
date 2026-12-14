@@ -104,4 +104,24 @@ describe('distributions, at their edges', () => {
     const binomial = law('binomial', 1e7, 0.5)
     expect(binomial.cdf(5e6)).toBeCloseTo(0.50013, 4)
   })
+
+  it('keep the far upper tail of F', () => {
+    const f = law('f', 1, 0.1)
+    expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)
+    expect(f.cdf(2e15) + f.sf(2e15)).toBeCloseTo(1, 12)
+    expect(law('f', 5, 10).sf(3.326)).toBeCloseTo(0.05, 4)
+  })
+
+  it('sum hypergeometric tails quickly, however large the population', () => {
+    const small = law('hypergeometric', 20, 7, 12)
+    let total = 0
+    for (let k = 0; k <= 4; k++) total += small.density(k)
+    expect(small.cdf(4)).toBeCloseTo(total, 12)
+    expect(small.sf(4)).toBeCloseTo(1 - total, 12)
+    const huge = law('hypergeometric', 2e9, 1e9, 1e8)
+    const started = Date.now()
+    expect(huge.cdf(5e7)).toBeCloseTo(0.5, 3)
+    expect(huge.sf(5e7 + 40000)).toBeLessThan(1e-6)
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
 })

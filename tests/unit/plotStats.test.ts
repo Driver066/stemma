@@ -66,6 +66,9 @@ describe('distributions in a plot', () => {
     expect(scene('Y \\sim \\chi^2_{4}\nP(Y > c) = 0.05').legend[1]).toMatch(/c \\approx 9\.488/)
     // Far from 0, and among many whole numbers.
     expect(scene('X \\sim \\operatorname{Bin}(100000, 0.5)\nP(X \\le c) = 0.5').legend[1]).toMatch(/c = 49999\\ /)
+    // In a bound shifted far from the distribution.
+    expect(scene('Z \\sim N(0, 1)\nP(Z \\le c + 100) = 0.95').legend[1]).toMatch(/c \\approx -98\.36/)
+    expect(scene('X \\sim \\operatorname{Pois}(4)\nP(X \\le c + 1000) = 0.5').legend[1]).toMatch(/c = -997\\ /)
   })
 
   it('takes parameters from sliders and families', () => {
@@ -130,5 +133,12 @@ describe('data in a plot', () => {
     expect([fit.intercept, fit.slope, fit.r]).toEqual([0, 2, 1])
     const bins = histogramBins([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5)
     expect(bins.counts.reduce((a, b) => a + b, 0)).toBe(10)
+  })
+
+  it('exports the bins it draws', () => {
+    const written = plotWolfram(readPlot(`${data}\\operatorname{hist}(D), \\text{width} = 2`))
+    expect(written).toContain('{{2, 4, 6, 8}}')
+    // The largest value on the last edge stays in the last bin.
+    expect(plotWolfram(readPlot('D = \\{1, 2, 3\\}\n\\operatorname{hist}(D), \\text{bins} = 2'))).toMatch(/\{\{1, 2, 3\.000001\}\}/)
   })
 })

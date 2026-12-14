@@ -6,6 +6,7 @@ import { fraction } from './compile'
 import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
+import { histogramBins } from './stats'
 import { plainName } from './svg'
 
 /**
@@ -682,8 +683,14 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
           break
         }
         case 'data': {
-          if (item.chart === 'histogram') plots.push(`Histogram[{${item.values.map(number).join(', ')}}, Automatic, ${spec.items.some((other) => other.kind === 'distribution') || item.density ? '"PDF"' : '"Count"'}, ChartStyle -> ${rgb(color)}]`)
-          else if (item.chart === 'scatter') {
+          if (item.chart === 'histogram') {
+            // The bins the plot draws, edge by edge, not Mathematica's own.
+            const edges = [...histogramBins(item.values, item.bins, item.width).edges]
+            // Mathematica's bins leave out their right edge; the plot's last one takes it, as the largest value there.
+            const last = edges.length - 1
+            if (Math.max(...item.values) >= edges[last] - 1e-12 * Math.max(1, Math.abs(edges[last]))) edges[last] += (edges[last] - edges[last - 1]) * 1e-6
+            plots.push(`Histogram[{${item.values.map(number).join(', ')}}, {{${edges.map(number).join(', ')}}}, ${spec.items.some((other) => other.kind === 'distribution') || item.density ? '"PDF"' : '"Count"'}, ChartStyle -> ${rgb(color)}]`)
+          } else if (item.chart === 'scatter') {
             const points = `{${item.pairs.map(([a, b]) => `{${number(a)}, ${number(b)}}`).join(', ')}}`
             plots.push(`ListPlot[${points}, PlotStyle -> ${style}]`)
             if (item.fit) plots.push(`Plot[Evaluate[Fit[${points}, {1, xx}, xx]], {xx, ${span(scene.horizontal, 'x')}}, PlotStyle -> ${style}]`)

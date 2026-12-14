@@ -264,7 +264,8 @@ export function withProbabilities(source: string, laws: ReadonlyMap<string, Law>
       } catch {
         return null
       }
-      if (!labels.has(name)) {
+      // Not a variable with a distribution, or a function the note defines itself, as f_X(t) = t^2.
+      if (!labels.has(name) || [name, written.replace(/^\{|\}$/g, '')].some((label) => context.functions.has(`${kind}_{${label.replace(/\s+/g, '')}}`))) {
         out += source.slice(index, open)
         index = open
         continue
