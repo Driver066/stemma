@@ -2,7 +2,45 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1 and 0.11.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2 and 0.12.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.12.0: Color themes and fonts, 3D plots, crash recovery, and more
+
+### Themes, note colors and fonts
+
+- **Color themes:** **Settings > Appearance** now starts with a theme picker. Besides the usual look (**Stemma**) there are three themes, each with a light and a dark look: **Glacier and Nebula** (ice blue by day and deep violet by night, with headings from dark to light and colored bold and italics), **Paper and Ink** (ink on warm paper in a serif face, closest to the exported PDF; colors from Flexoki) and **Catppuccin** (Latte by day, Mocha at night). **Light or dark** is still its own setting, so any theme can follow the system. Exported PDFs stay white.
+- **Note colors:** the accent, the note title, each heading level, **bold**, *italic*, math, links and highlights can each be given a color of their own, kept separately for the light and the dark look. **Follow the theme** puts one color, or all of them, back.
+- **Fonts:** menus for the Latin text, Chinese text, headings and code. The fonts ship with Stemma, so nothing is downloaded: Inter, Source Serif 4, Literata, Noto Sans SC, Noto Serif SC, LXGW WenKai, Smiley Sans, JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro and Maple Mono; the system's Songti and Kaiti are offered when the computer has them. A Chinese font is only used for Chinese characters, so it never changes Latin letters, digits or emoji.
+- Plot curves, the structure editor and the drawing board take their colors from the theme.
+
+### 3D plots
+
+- **`plot` blocks draw in three dimensions.** A block turns 3D when it holds a surface `z = \sin x \cos y` (optionally with a condition such as `, x^2 + y^2 < 4`), a cylindrical graph in `r` and `\theta`, a space curve `(\cos t, \sin t, t/4)` with `t \in [0, 6\pi]`, a parametric surface in two parameters, a level surface such as `x^2 + y^2 + z^2 = 4`, a solid region such as `x^2 + y^2 + z^2 \le 4, z \ge 0`, a polar curve `r = 1 + \cos\theta` drawn upright as a cylinder, a point `P = (1, 2, 3)` or a vector field `F = (-y, x, z)`.
+- Drag to turn it, Cmd/Ctrl + wheel to zoom, ⟲ to reset; the pointer reads off x, y and z. Sliders and families work as in 2D. The colors follow the color theme.
+- **See through:** a button at the top left makes every surface half clear; `\text{transparent}` on a line does it for that line only.
+- **Block names:** ` ```plot3d ` always draws in 3D (so `z = 2` is a plane), ` ```plot2d ` always draws in the plane, and ` ```plot ` decides by itself; a plain `z = 2` there is still a slider, so 2D blocks that use z keep working. ` ```plot local ` takes no values from the rest of the note.
+- Export to PDF draws the plot at its first angle, LaTeX export puts in a picture, and Copy for Mathematica gives Plot3D, ParametricPlot3D, ContourPlot3D or VectorPlot3D.
+
+### Crash recovery
+
+- **Unsaved edits survive a crash.** Every 2 seconds Stemma keeps a copy of the changes you have not saved (notes, code, LaTeX, notebooks), whether **Save automatically** is on or off. If Stemma, the computer or the power goes off, the next time the folder opens it asks **Restore**, **Discard Changes** or **Later**.
+- **Restore** opens the files with the edits back in place, not yet saved (the dot on the tab), so you can look before saving. If a file was changed on disk since, its tab lets you keep the restored edits or reload the file; a file that is gone is written again. **Later** asks again the next time the folder opens. A normal close keeps nothing, and copies nobody came back for are removed after 30 days.
+
+### Editing
+
+- **Rainbow brackets in math:** nested brackets in a formula get a color per level, and the pair at the cursor is outlined. Brackets pair as TeX pairs them, so `[0, 1)` counts as a pair, and `\{ \}`, `\langle \rangle`, `\lvert \rvert`, `\lfloor \rfloor` and the like pair by name. A `{` or `}` with no partner is marked red. **Settings > Math > Rainbow brackets** turns the colors off.
+- **Column selection:** Alt+drag selects a column, with a cursor on each line. Cmd+Alt+Up/Down (Ctrl+Alt on Windows and Linux) adds a cursor on the line above or below.
+
+### Command palette
+
+- **`#` finds tags:** type `#` to list the tags in the folder's notes (`#tag` in the text and `tags` in the front matter), Enter lists where a tag is used, and text after a space filters by file name.
+- **`:` goes to a line:** `:42` or `:42:5` shows the line while you type, Enter goes there (Back returns), and Esc puts you back where you were.
+- In Quick Open (Cmd/Ctrl+P), `name:42` opens the file at line 42, and typing `>`, `#` or `:` first switches to the command palette. Full-width `》＞＃：` work too.
+
+### Outline and tabs
+
+- **Cmd (Ctrl) hover previews in notebook and PDF outlines:** a notebook heading previews its cells, a code cell previews itself with its output, and a PDF bookmark previews the page it leads to. Clicking the preview's title goes there.
+- **Drag a file from the file tree onto the tab bar** to open it in a tab at that spot. A file that is already open moves there instead of opening twice.
 
 ## 0.11.2: A calmer stopwatch, quotes left alone in text, and find and replace for snippets
 
