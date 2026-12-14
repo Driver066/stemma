@@ -3,7 +3,7 @@ import { readPlot } from '../../src/shared/plot/read'
 import { buildSolidScene } from '../../src/shared/plot/solid'
 import { DEFAULT_CAMERA, solidAt, solidMarks, solidSvg, worldOf } from '../../src/shared/plot/solidDraw'
 import { plotWolfram } from '../../src/shared/plot/wolfram'
-import { plotProblemText } from '../../src/shared/plot/messages'
+import { plotFence, plotProblemText } from '../../src/shared/plot/messages'
 
 const t = ((key: string, values?: Record<string, string>) => `${key}${values ? ' ' + JSON.stringify(values) : ''}`) as Parameters<typeof plotProblemText>[0]
 
@@ -114,6 +114,37 @@ describe('reading a plot in three dimensions', () => {
     expect(spec.solids).toEqual([])
     expect(spec.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['a'] } }])
     expect(readPlot('(t, 0, 0), 0 \\le t \\le a\na = 2').solids.map((solid) => solid.kind)).toEqual(['curve'])
+  })
+
+  it('reads ```plot2d, ```plot3d and `local` from the fence', () => {
+    expect(plotFence('plot')).toEqual({ dimension: null, local: false })
+    expect(plotFence('plot3d local')).toEqual({ dimension: 3, local: true })
+    expect(plotFence(' Plot2D ')).toEqual({ dimension: 2, local: false })
+    expect(plotFence('python')).toBeNull()
+    expect(plotFence('plotting')).toBeNull()
+  })
+
+  it('draws in space with ```plot3d, where z = 2 is a plane', () => {
+    const spec = readPlot('z = 2', new Map(), { dimension: 3, local: false })
+    expect(spec.three).toBe(true)
+    expect(spec.params).toEqual([])
+    expect(spec.solids.map((solid) => solid.kind)).toEqual(['surface'])
+    // And what has no z, over all heights.
+    expect(readPlot('y = x^2', new Map(), { dimension: 3, local: false }).solids.map((solid) => solid.kind)).toEqual(['level'])
+  })
+
+  it('draws in the plane with ```plot2d, where z is a value', () => {
+    const spec = readPlot('y = z x\nz = x + 1', new Map(), { dimension: 2, local: false })
+    expect(spec.three).toBe(false)
+    expect(readPlot('x^2 + y^2 = z\nz = 4', new Map(), { dimension: 2, local: false }).items.map((item) => item.kind)).toEqual(['implicit'])
+  })
+
+  it('takes no values from the note with `local`', () => {
+    const note = new Map([['a', 2]])
+    expect(readPlot('z = a x', note).fromNote).toEqual([{ name: 'a', value: 2 }])
+    const local = readPlot('z = a x', note, { dimension: null, local: true })
+    expect(local.fromNote).toEqual([])
+    expect(local.problems).toEqual([{ line: 0, problem: { kind: 'unknown', symbols: ['a'] } }])
   })
 
   it('uses values from the note', () => {

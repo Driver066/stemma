@@ -3,7 +3,8 @@ import type { Token } from 'markdown-it'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
 import type { WikiLink } from './links'
 import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
-import { isPlotFence } from './plot/messages'
+import { AUTO_FENCE, isPlotFence, plotFence } from './plot/messages'
+import type { PlotFence } from './plot/messages'
 import { readPlot } from './plot/read'
 import { buildScene } from './plot/scene'
 import { buildSolidScene } from './plot/solid'
@@ -112,11 +113,17 @@ export function plotPictureName(stem: string, index: number, copy = 0): string {
 
 /** The sources of a note's ```plot blocks, in the order the export meets them. */
 export function plotSources(text: string): string[] {
-  const sources: string[] = []
+  return plotFences(text).map(({ source }) => source)
+}
+
+/** A note's ```plot blocks with what their fences say (```plot3d, `local`), in the order the export meets them. */
+export function plotFences(text: string): { source: string; fence: PlotFence }[] {
+  const blocks: { source: string; fence: PlotFence }[] = []
   for (const token of noteParser().parse(withoutHidden(text), {})) {
-    if (token.type === 'fence' && isPlotFence(token.info)) sources.push(token.content.replace(/\n$/, ''))
+    const fence = token.type === 'fence' ? plotFence(token.info) : null
+    if (fence) blocks.push({ source: token.content.replace(/\n$/, ''), fence })
   }
-  return sources
+  return blocks
 }
 
 /** `:=` as the `\coloneqq` of mathtools, which the editor shows it as. */
@@ -201,7 +208,7 @@ class Writer {
         // A commutative diagram goes as it is written, for the tikz-cd package.
         if (isDiagramFence(token.info)) return this.diagram(token.content)
         if (isPlotFence(token.info)) {
-          const plot = this.plot(token.content.replace(/\n$/, ''), this.plots++)
+          const plot = this.plot(token.content.replace(/\n$/, ''), this.plots++, plotFence(token.info) ?? AUTO_FENCE)
           if (plot !== null) return plot
         }
         return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
@@ -330,8 +337,8 @@ class Writer {
    * when it draws more than one thing or uses values, as the PDF has it.
    * Null where it has nothing to draw or no picture was made of it.
    */
-  private plot(source: string, index: number): string | null {
-    const spec = readPlot(source, this.context.plotValues?.(source) ?? new Map())
+  private plot(source: string, index: number, fence: PlotFence): string | null {
+    const spec = readPlot(source, this.context.plotValues?.(source) ?? new Map(), fence)
     if (spec.items.length === 0 && spec.solids.length === 0) return null
     // In three dimensions a picture, also where the others are TikZ; its legend as a flat plot's.
     const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)

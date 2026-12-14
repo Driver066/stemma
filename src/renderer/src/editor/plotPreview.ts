@@ -4,7 +4,8 @@ import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import katex from '../katex'
-import { isPlotFence, plotProblemText } from '../../../shared/plot/messages'
+import { plotFence, plotProblemText } from '../../../shared/plot/messages'
+import type { PlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
 import type { Param, PlotSpec } from '../../../shared/plot/read'
 import { buildScene } from '../../../shared/plot/scene'
@@ -55,6 +56,8 @@ interface Block {
   prefix: string
   /** The values the note gave earlier that the block can use, as `$g = 9.8$`. */
   known: Map<string, number>
+  /** What the fence says: ```plot3d, ```plot2d, `local`. */
+  fence: PlotFence
   /** The box of the quote or callout the block is in, which the picture continues. */
   frame: { className: string; style: string } | null
 }
@@ -66,7 +69,8 @@ export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
     enter(node) {
       if (node.name !== 'FencedCode') return
       const info = node.node.getChild('CodeInfo')
-      if (!info || !isPlotFence(doc.sliceString(info.from, info.to))) return false
+      const fence = info ? plotFence(doc.sliceString(info.from, info.to)) : null
+      if (!fence) return false
       const first = doc.lineAt(node.from)
       // In a quote or a list, the lines lose what the quote or list puts before them, as code blocks do.
       const strip = stripper(doc.sliceString(first.from, node.from))
@@ -95,7 +99,8 @@ export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
         source: lines.join('\n'),
         closed,
         prefix,
-        known: noteValuesAt(state, node.from, scope),
+        known: fence.local ? new Map() : noteValuesAt(state, node.from, scope),
+        fence,
         frame: inQuote ? frameAt(state, end.from + Math.min(1, end.length)) : null
       })
       return false
@@ -209,6 +214,8 @@ class PlotWidget extends WidgetType {
       other.nth === this.nth &&
       other.block.from === this.block.from &&
       sameValues(other.block.known, this.block.known) &&
+      other.block.fence.dimension === this.block.fence.dimension &&
+      other.block.fence.local === this.block.fence.local &&
       other.block.frame?.className === this.block.frame?.className &&
       other.block.frame?.style === this.block.frame?.style
     )
@@ -249,7 +256,7 @@ class PlotWidget extends WidgetType {
     cleanups.get(root)?.()
     cleanups.delete(root)
     root.replaceChildren()
-    const spec = readPlot(this.block.source, this.block.known)
+    const spec = readPlot(this.block.source, this.block.known, this.block.fence)
     const values: Record<string, number> = {}
     const key = placeKey(this.block.source, spec) + '#' + this.nth
     if (spec.three) {
@@ -788,7 +795,7 @@ function build(state: EditorState): DecorationSet {
   const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   const seen = new Map<string, number>()
   for (const block of plotBlocks(state, getSettings().valueScope)) {
-    const same = placeKey(block.source, readPlot(block.source, block.known))
+    const same = placeKey(block.source, readPlot(block.source, block.known, block.fence))
     const nth = seen.get(same) ?? 0
     seen.set(same, nth + 1)
     if (touched(block.lineFrom, block.lineTo) || !block.closed) {

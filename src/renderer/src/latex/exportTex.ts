@@ -1,6 +1,6 @@
 import { isTextNote } from '../../../shared/drawing'
 import { baseName, splitExtension, parentDir, joinPath } from '../../../shared/paths'
-import { isExported, noteToTex, plotSources, typesetsCjk } from '../../../shared/texExport'
+import { isExported, noteToTex, plotFences, typesetsCjk } from '../../../shared/texExport'
 import type { TexProfile } from '../../../shared/texProfiles'
 import { handlesCjk } from '../../../shared/texProfiles'
 import { defaultTitle } from '../editor/callouts'
@@ -61,7 +61,7 @@ export async function exportTex(path: string | null, { build = false }: { build?
       const all = using.plots === 'picture'
       if (!pictures.all && !(all ? pictures.all : pictures.solid)) {
         const lookup = valuesInOrder(blocks)
-        const sources = plotSources(note.content).map((source) => ({ source, known: lookup(source) }))
+        const sources = plotFences(note.content).map(({ source, fence }) => ({ source, fence, known: lookup(source) }))
         const written = await writePlotPictures(sources, parentDir(target), splitExtension(baseName(target)).stem, existing?.content ?? null, !all)
         if (all) pictures.all = written
         else pictures.solid = written

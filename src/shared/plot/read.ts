@@ -3,6 +3,8 @@ import type { Expr } from '../formulas/expression'
 import { conjugated } from '../check/complex'
 import { compile, PlotError } from './compile'
 import { notComplex } from './domain'
+import { AUTO_FENCE } from './messages'
+import type { PlotFence } from './messages'
 
 /**
  * Reads a ```plot block of a note: one thing to draw per line, written as
@@ -796,7 +798,9 @@ function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember
   }
 }
 
-export function readPlot(source: string, known: ReadonlyMap<string, number> = new Map()): PlotSpec {
+export function readPlot(source: string, note: ReadonlyMap<string, number> = new Map(), fence: PlotFence = AUTO_FENCE): PlotSpec {
+  // With `local`, as ```plot local, none of the note's values.
+  const known: ReadonlyMap<string, number> = fence.local ? new Map() : note
   const spec: PlotSpec = { items: [], solids: [], three: false, params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
   const lines = source.split('\n')
   // Cases written over several lines are read as one, on the first of them.
@@ -867,6 +871,7 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
   // (`z = 2`, a slider) or a constant (`z = 1/2`, `z = 2a`), or a value from the note.
   const zKnown = Number.isFinite(known.get('z') ?? Number.NaN)
   const zSlider =
+    fence.dimension === 2 ||
     zKnown ||
     lines.some((line) => {
       const [main] = pieces(withoutComment(line))
@@ -882,7 +887,9 @@ export function readPlot(source: string, known: ReadonlyMap<string, number> = ne
         return false
       }
     })
-  if (!complexPlane) {
+  // ```plot3d and ```plot2d say which; ```plot, its lines.
+  if (!complexPlane && fence.dimension !== null) spec.three = fence.dimension === 3
+  else if (!complexPlane) {
     spec.three = lines.some((line) => {
       const [main] = pieces(withoutComment(line))
       if (!main) return false
