@@ -128,6 +128,14 @@ describe('distributions, at their edges', () => {
     expect(rare.cdf(0)).toBeCloseTo(0.99004983, 7)
   })
 
+  it('take infinite arguments as past the ends', () => {
+    expect(law('poisson', 4).cdf(Infinity)).toBe(1)
+    expect(law('poisson', 4).sf(Infinity)).toBe(0)
+    expect(law('negbinomial', 3, 0.4).cdf(Infinity)).toBe(1)
+    expect(law('binomial', 10, 0.3).cdf(-Infinity)).toBe(0)
+    expect(law('poisson', 4).cdf(1e300)).toBe(1)
+  })
+
   it('keep the far upper tail of F', () => {
     const f = law('f', 1, 0.1)
     expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)

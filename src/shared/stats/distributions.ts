@@ -569,8 +569,9 @@ export function distribution(family: Family, params: number[]): Distribution | n
     const safe = (x: number): boolean => !Number.isFinite(x) || Number.isSafeInteger(x)
     if (!(safe(lower) && safe(upper) && Math.abs(parts.center) + 100 * parts.scale < 2 ** 52)) return null
     // Whole numbers only: between them, P(X ≤ x) is that at the whole number below.
-    const cdf = (x: number): number => (Number.isNaN(x) ? NaN : parts.cdf(Math.floor(x)))
-    const sf = (x: number): number => (Number.isNaN(x) ? NaN : parts.sf(Math.floor(x)))
+    // Past either end of the support, as x = ∞, nothing is left to work out.
+    const cdf = (x: number): number => (Number.isNaN(x) ? NaN : x < lower ? 0 : x >= upper ? 1 : parts.cdf(Math.floor(x)))
+    const sf = (x: number): number => (Number.isNaN(x) ? NaN : x < lower ? 1 : x >= upper ? 0 : parts.sf(Math.floor(x)))
     const quantile = (q: number): number => {
       if (Number.isNaN(q) || q < 0 || q > 1) return NaN
       if (q === 0) return lower

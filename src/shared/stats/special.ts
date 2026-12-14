@@ -44,7 +44,8 @@ const TINY = 1e-300
  * so many for Pois(10⁸); past this, no answer rather than a wrong one.
  */
 function termsFor(...sizes: number[]): number {
-  return 2000 + Math.ceil(20 * Math.sqrt(Math.max(1, ...sizes)))
+  // Never unbounded, as for a = ∞: ten million at most.
+  return Math.min(10_000_000, 2000 + Math.ceil(20 * Math.sqrt(Math.max(1, ...sizes.filter(Number.isFinite)))))
 }
 
 /** The regularized incomplete gamma functions P(a, x) and Q(a, x) = 1 − P(a, x), each exact where it is small. */
