@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { COLOR_THEME_INFO, STYLE_COLORS, colorThemeInfo, hexColor, shownStyleColor } from '../../../shared/colorThemes'
 import type { ColorTheme, ColorThemeInfo, Look, StyleColor } from '../../../shared/colorThemes'
 import type { Label } from '../../../shared/formatting'
+import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
+import type { FontChoice, FontSettings } from '../../../shared/fonts'
 import { getLocale, t } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { useDarkTheme } from '../theme'
@@ -127,6 +129,44 @@ export function StyleColorSettings() {
           </Setting>
         )
       })}
+    </Group>
+  )
+}
+
+const FONT_ROWS: { key: keyof FontSettings; list: readonly FontChoice[] }[] = [
+  { key: 'latin', list: LATIN_FONTS },
+  { key: 'cjk', list: CJK_FONTS },
+  { key: 'heading', list: HEADING_FONTS },
+  { key: 'code', list: CODE_FONTS }
+]
+
+/** The fonts of notes and code, with a line of each to see them in. */
+export function FontSettingsGroup() {
+  const settings = useSettings()
+  return (
+    <Group title={t('settings.group.fonts')} hint={t('settings.group.fonts.hint')}>
+      {FONT_ROWS.map(({ key, list }) => (
+        <Setting key={key} label={t(`settings.font.${key}`)} hint={t(`settings.font.${key}.hint`)}>
+          <select
+            aria-label={t(`settings.font.${key}`)}
+            value={settings.fonts[key]}
+            onChange={(event) => void updateSettings({ fonts: { ...settings.fonts, [key]: event.target.value } })}
+          >
+            {list.map((font) => (
+              <option key={font.id} value={font.id}>
+                {text(font.label)}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      ))}
+      <div className="font-preview" aria-hidden="true">
+        <div className="font-preview-heading">第 7 章 角动量 Angular momentum</div>
+        <div className="font-preview-text">
+          刚体绕定轴转动时，角动量 L = Iω，力矩 τ = dL/dt。The torque equals the rate of change of angular momentum.
+        </div>
+        <div className="font-preview-code">{'def inertia(m, r):  # 转动惯量\n    return sum(m * r**2) if r != 0 else 0  # -> float'}</div>
+      </div>
     </Group>
   )
 }

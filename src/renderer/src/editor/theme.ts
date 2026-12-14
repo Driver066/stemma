@@ -238,12 +238,12 @@ const sourceHighlightStyle = HighlightStyle.define([
 
 const highlightStyle = HighlightStyle.define([
   // Colors that the color theme or the settings may give; plain text color otherwise.
-  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h1-color, inherit)' },
-  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h2-color, inherit)' },
-  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700', color: 'var(--h3-color, inherit)' },
-  { tag: t.heading4, fontWeight: '700', color: 'var(--h4-color, inherit)' },
-  { tag: t.heading5, fontWeight: '700', color: 'var(--h5-color, inherit)' },
-  { tag: t.heading6, fontWeight: '700', color: 'var(--h6-color, inherit)' },
+  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h1-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h2-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700', color: 'var(--h3-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading4, fontWeight: '700', color: 'var(--h4-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading5, fontWeight: '700', color: 'var(--h5-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading6, fontWeight: '700', color: 'var(--h6-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.strong, fontWeight: '700', color: 'var(--bold-color, inherit)' },
   { tag: t.emphasis, fontStyle: 'italic', color: 'var(--italic-color, inherit)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },

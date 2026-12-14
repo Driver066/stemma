@@ -351,7 +351,8 @@ export function readableOn(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   const linear = (c: number): number => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
   const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-  return luminance > 0.4 ? '#111111' : '#ffffff'
+  // Where black and white have the same contrast with the color.
+  return luminance > 0.179 ? '#111111' : '#ffffff'
 }
 
 /** The colors of styles.css that the style colors fall back to, for each look. */

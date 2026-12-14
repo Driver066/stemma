@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'dockview-react/dist/styles/dockview.css'
+import './fonts.css'
 import './styles.css'
 import { App } from './App'
 import { getLocale } from './i18n'

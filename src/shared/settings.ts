@@ -19,6 +19,8 @@ import type { TexProfile } from './texProfiles'
 import { SEARCH_ENGINES } from './browser'
 import { COLOR_THEMES, NO_STYLE_COLORS, normalizeStyleColors } from './colorThemes'
 import type { ColorTheme, StyleColors } from './colorThemes'
+import { DEFAULT_FONTS, normalizeFonts } from './fonts'
+import type { FontSettings } from './fonts'
 import type { SearchEngine } from './browser'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
@@ -125,6 +127,8 @@ export interface Settings {
   colorTheme: ColorTheme
   /** Colors of notes chosen one by one, over the theme's (headings, bold, math…). */
   styleColors: StyleColors
+  /** The fonts of notes and code (shared/fonts.ts). */
+  fonts: FontSettings
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
   fontSize: number
   /** How wide the text of a note is. */
@@ -320,6 +324,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   colorTheme: 'stemma',
   styleColors: NO_STYLE_COLORS,
+  fonts: DEFAULT_FONTS,
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
   inlineTitle: true,
@@ -432,6 +437,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
     styleColors: input.styleColors === undefined ? base.styleColors : normalizeStyleColors(input.styleColors),
+    fonts: input.fonts === undefined ? base.fonts : normalizeFonts(input.fonts),
     fontSize:
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))
