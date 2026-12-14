@@ -39,6 +39,18 @@ function editsKey(documents: readonly OpenDocument[]): string {
     .join('\n')
 }
 
+/** Keeps the unsaved edits of `documents`, open in the folder `root`, now. */
+function keepNow(root: string, documents: readonly OpenDocument[] = unsavedEditors()): Promise<void> {
+  const time = Date.now()
+  const files: RecoveredFile[] = documents.map((document) => ({
+    path: document.path,
+    text: document.text(),
+    diskMtimeMs: document.saver.diskMtimeMs,
+    time
+  }))
+  return window.stemma.recovery.keep(root, files)
+}
+
 /**
  * Keeps the unsaved edits of the folder `root()` shows every few seconds,
  * when they changed, until the returned function is called.
@@ -54,14 +66,7 @@ export function keepUnsavedEdits(root: () => string | null): () => void {
     if (kept?.root === folder && kept.key === key) return
     busy = true
     try {
-      const time = Date.now()
-      const files: RecoveredFile[] = documents.map((document) => ({
-        path: document.path,
-        text: document.text(),
-        diskMtimeMs: document.saver.diskMtimeMs,
-        time
-      }))
-      await window.stemma.recovery.keep(folder, files)
+      await keepNow(folder, documents)
       kept = { root: folder, key }
     } catch (error) {
       // Tried again next time.
@@ -84,7 +89,7 @@ function sameText(a: string, b: string): boolean {
  * tab is there, or null if it takes too long. The tabs of a folder just
  * opened may not be ready for it at first, so it is opened again until then.
  */
-function openEditor(path: string, open: (path: string) => void): Promise<OpenDocument | null> {
+function openEditor(path: string, open: (path: string) => void, current: () => boolean): Promise<OpenDocument | null> {
   open(path)
   const ready = documentAt(path)
   if (ready) return Promise.resolve(ready)
@@ -99,26 +104,43 @@ function openEditor(path: string, open: (path: string) => void): Promise<OpenDoc
       const document = documentAt(path)
       if (document) done(document)
     })
-    const again = setInterval(() => open(path), 1000)
+    const again = setInterval(() => {
+      if (current()) open(path)
+      else done(null)
+    }, 1000)
     const timer = setTimeout(() => done(null), OPEN_TIMEOUT_MS)
   })
 }
 
 type Outcome = 'restored' | 'changed' | 'recreated' | 'same'
 
-/** Puts the edits kept of one file back in its editor, opening it with `open`. */
-async function restoreFile(file: RecoveredFile, open: (path: string) => void): Promise<Outcome> {
+/** Thrown once the folder whose edits are being restored is left. */
+class Left extends Error {}
+
+/**
+ * Puts the edits kept of one file back in its editor, opening it with
+ * `open`. `current` tells whether the folder is still open, as every step
+ * reaches the folder the window shows now.
+ */
+async function restoreFile(file: RecoveredFile, open: (path: string) => void, current: () => boolean): Promise<Outcome> {
+  const step = (): void => {
+    if (!current()) throw new Left()
+  }
+  step()
   const mtimeMs = await window.stemma.fs.mtime(file.path)
+  step()
   if (mtimeMs === null) {
-    // The file is gone, perhaps never written: it comes back with the edits.
-    const result = await window.stemma.fs.write(file.path, file.text)
-    if (!result.ok) throw new Error(`Could not write ${file.path}`)
+    // The file is gone, perhaps with its folder, or was never written: it comes back with the edits.
+    await window.stemma.fs.createBinary(file.path, new TextEncoder().encode(file.text))
+    step()
     open(file.path)
     return 'recreated'
   }
   const disk = await window.stemma.fs.read(file.path)
+  step()
   if (sameText(disk.content, file.text)) return 'same'
-  const editor = await openEditor(file.path, open)
+  const editor = await openEditor(file.path, open, current)
+  step()
   if (!editor) throw new Error(`Could not open ${file.path}`)
   if (sameText(editor.text(), file.text)) return 'same'
   editor.setText(file.text)
@@ -126,27 +148,39 @@ async function restoreFile(file: RecoveredFile, open: (path: string) => void): P
 }
 
 /**
- * Offers back the edits that a window of this folder kept and could not
- * take back, as it ended without closing; restores those the user wants,
- * opening their files with `open`, and says what it did.
+ * Offers back the edits that a window of the folder `root` kept and could
+ * not take back, as it ended without closing; restores those the user
+ * wants, opening their files with `open`, and says what it did. It stops
+ * once `current` says the folder was left.
  */
-export async function offerRecovery(open: (path: string) => void): Promise<void> {
+export async function offerRecovery(root: string, open: (path: string) => void, current: () => boolean): Promise<void> {
   const files = await window.stemma.recovery.offer().catch(() => null)
-  if (!files || files.length === 0) return
+  if (!files || files.length === 0 || !current()) return
   const outcomes = new Map<Outcome | 'failed', string[]>()
   for (const file of files) {
     let outcome: Outcome | 'failed'
     try {
-      outcome = await restoreFile(file, open)
+      outcome = await restoreFile(file, open, current)
     } catch (error) {
+      // Left for another folder: the edits stay kept, to be offered when it opens again.
+      if (error instanceof Left) return
       console.error('Could not restore the unsaved edits of', file.path, error)
       outcome = 'failed'
     }
     outcomes.set(outcome, [...(outcomes.get(outcome) ?? []), file.path])
   }
   const failed = outcomes.get('failed') ?? []
-  // What could not be restored is offered again next time; the rest is kept as edits of the editors now.
-  if (failed.length === 0) await window.stemma.recovery.restored().catch(() => undefined)
+  // What could not be restored is offered again next time. The rest are edits of
+  // the editors now: they are kept as such before what the crash left is forgotten.
+  if (failed.length === 0 && current()) {
+    try {
+      await keepNow(root)
+      if (current()) await window.stemma.recovery.restored()
+    } catch (error) {
+      console.error('Could not keep the restored edits', error)
+    }
+  }
+  if (!current()) return
 
   const names = (outcome: Outcome | 'failed'): string | null => {
     const paths = outcomes.get(outcome)

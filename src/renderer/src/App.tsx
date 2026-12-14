@@ -471,7 +471,15 @@ export function App() {
   // A folder that a crash closed offers back the edits it had not saved.
   useEffect(() => {
     if (!workspaceRoot || inSandbox) return
-    void offerRecovery((path) => workspaceRef.current?.openFile(path))
+    let current = true
+    void offerRecovery(
+      workspaceRoot,
+      (path) => workspaceRef.current?.openFile(path),
+      () => current && rootRef.current === workspaceRoot
+    )
+    return () => {
+      current = false
+    }
   }, [workspaceRoot, inSandbox])
 
   const openFolder = useCallback(

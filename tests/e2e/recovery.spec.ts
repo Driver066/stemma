@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, editor, launch, modifier, page, readFile, treeItem, useWorkspace } from './harness'
+import { app, base, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 /**
  * Crash recovery: the edits not saved yet are kept every few seconds, and
@@ -79,6 +79,18 @@ test('offers back the edits a crash left unsaved, which open unsaved in their ta
   await expect.poll(kept).toContain('Lost in a crash?')
   await page.evaluate(() => window.stemma.recovery.offer())
   expect(await asked()).toHaveLength(1)
+})
+
+test('writes a file back, with its folder, when both were deleted after the crash', async () => {
+  await typeInHomework('Folder gone')
+  await expect.poll(kept, { timeout: 10_000 }).toContain('Folder gone')
+
+  app.process().kill('SIGKILL')
+  await app.waitForEvent('close').catch(() => undefined)
+  await fs.rm(path.join(workspace, 'notes'), { recursive: true, force: true })
+  await launch('en', () => answer(0))
+  await expect.poll(() => readFile('notes/hw1.md')).toBe(`${ORIGINAL}Folder gone`)
+  await expect(page.locator('.app-notice')).toContainText('written again')
 })
 
 test('Later asks again next time; Discard Changes forgets the edits', async () => {
