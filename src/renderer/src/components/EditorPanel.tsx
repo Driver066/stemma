@@ -21,7 +21,8 @@ import {
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
-import type { EditorSelection, StateEffect } from '@codemirror/state'
+import { EditorSelection } from '@codemirror/state'
+import type { StateEffect } from '@codemirror/state'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -591,8 +592,16 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             if (place) {
               const clamp = (pos: number): number => Math.min(Math.max(pos, 0), doc.length)
               const top = doc.lineAt(clamp(place.top)).from
+              // Several cursors come back as they were.
+              const selection =
+                place.ranges && place.ranges.length > 1
+                  ? EditorSelection.create(
+                      place.ranges.map((range) => EditorSelection.range(clamp(range.anchor), clamp(range.head))),
+                      Math.min(place.main ?? 0, place.ranges.length - 1)
+                    )
+                  : { anchor: clamp(place.anchor), head: clamp(place.head) }
               view.dispatch({
-                selection: { anchor: clamp(place.anchor), head: clamp(place.head) },
+                selection,
                 effects: EditorView.scrollIntoView(top, { y: 'start' })
               })
               if (!keepFocus) view.focus()
@@ -607,11 +616,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             if (!keepFocus) view.focus()
           },
           place: () => {
-            const { main } = view.state.selection
+            const { main, ranges, mainIndex } = view.state.selection
             const rect = view.scrollDOM.getBoundingClientRect()
             // The first line whose text shows, below anything over the top edge.
             const top = view.lineBlockAtHeight(rect.top - view.documentTop + 1).from
-            return { anchor: main.anchor, head: main.head, top }
+            const several = ranges.length > 1 ? { ranges: ranges.map((range) => ({ anchor: range.anchor, head: range.head })), main: mainIndex } : {}
+            return { anchor: main.anchor, head: main.head, top, ...several }
           },
           runRequest,
           edit: (change) => {

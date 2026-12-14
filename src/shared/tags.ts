@@ -50,6 +50,8 @@ export function tagsIn(text: string): TagPlace[] {
       let inList = false
       for (let index = 1; index < end; index++) {
         const line = lines[index]
+        // Blank lines and comments do not end a list.
+        if (inList && /^\s*(#.*)?$/.test(line)) continue
         const item: RegExpExecArray | null = inList ? /^(\s*-\s+)(.*)$/.exec(line) : null
         const key: RegExpExecArray | null = item ? null : /^(\s*tags?\s*:)(.*)$/i.exec(line)
         inList = item !== null || (key !== null && key[2].trim() === '')

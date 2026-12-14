@@ -92,6 +92,9 @@ export interface EditorPlace {
   head: number
   /** The start of the line at the top of the editor. */
   top: number
+  /** Every selection, when there are several cursors, and which is the main one; `anchor` and `head` are the main one's. */
+  ranges?: { anchor: number; head: number }[]
+  main?: number
 }
 
 /** What the tab and the status bar show about a document. */
