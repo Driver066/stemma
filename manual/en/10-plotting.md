@@ -90,6 +90,35 @@ The cases may go over several lines of the block, and may be inside `\left\{ …
 - With `\text{grid}` after it, the plot shows where $f$ takes the lines $\operatorname{Re} z = c$ (blue) and $\operatorname{Im} z = c$ (red). The grid is of the square $[-1, 1]^2$, or of the ranges written for x and y, as `x \in [-1, 1]` and `y \in [-\pi, \pi]`.
 - $\log$, $\arg$ and powers such as $z^{1/2}$ are on their principal branch, so their cut along the negative real axis shows.
 
+## Distributions and data
+
+They are written as a probability and statistics course writes them: $N(\mu, \sigma^2)$ by its variance, $\operatorname{Exp}(\lambda)$ and $\operatorname{Gamma}(\alpha, \lambda)$ by their rate, $\operatorname{Geo}(p)$ and $\operatorname{NegBin}(k, p)$ counting the trials up to the k-th success, and $\operatorname{Hypergeometric}(N, M, n)$ drawing n of N of which M are marked.
+
+| Write | To draw |
+| --- | --- |
+| `X \sim N(0, 1)` | its density, with the mean and variance in the legend; `N(0, 1)` alone does too |
+| `X \sim \operatorname{Bin}(10, 0.3)` | a discrete distribution, as sticks with dots |
+| `P(-1.96 \le Z \le 1.96)` | that area shaded, with the probability in the legend |
+| `P(\|T\| > c) = 0.05` | c worked out (a critical value), with its value in the legend |
+| `P(X < 2 \cup X > 6)` | a union of pieces |
+| `D = \{2.1, 3.4, 3.9\}` and `\operatorname{hist}(D)` | a histogram |
+| `\operatorname{box}(D)` | a box plot |
+| `S = \{(1, 2), (2, 2.9)\}` and `\operatorname{scatter}(S), \text{fit}` | points and their least-squares line |
+
+```plot
+T \sim t_{10}
+P(|T| > c) = 0.05
+```
+
+- The distributions it knows: `N`, `\mathcal{N}`, `t_{5}` or `t(5)`, `\chi^2_{4}`, `F_{3, 10}`, `\operatorname{Bin}`, `\operatorname{Ber}`, `\operatorname{Geo}`, `\operatorname{NegBin}`, `\operatorname{Hypergeometric}`, `\operatorname{Pois}`, `\operatorname{Unif}(a, b)`, `\operatorname{Uniform}([a, b])`, `\operatorname{Uniform}(\{1, \ldots, 6\})`, `\operatorname{Exp}`, `\operatorname{Gamma}`, `\Gamma`, `\operatorname{Beta}`, `\operatorname{LogNormal}`, `\operatorname{Weibull}`, `\operatorname{Cauchy}` and `\operatorname{Laplace}`. The name may be in `\operatorname`, `\text` or `\mathrm`, or plain letters; `X \sim P(4)` is a Poisson and `X \sim E(2)` an exponential.
+- Parameters may be sliders, or a family: `X \sim N(\mu, 1), \quad \mu \in \{0, 1, 2\}`. Parameters that make no distribution (a variance that is not positive, a probability outside 0 to 1, a count that is not whole) are said in red.
+- The variable of a probability is the one a `\sim` names; when the block has one distribution with no name (`N(0, 1)` alone), it is that one. With a probability after an equals sign, the one symbol without a value is worked out: the solution nearest 0 for a continuous distribution, and for a discrete one the whole number whose probability is nearest, its own probability in the legend.
+- A histogram's bins follow Sturges' rule unless `\text{bins} = 6` or `\text{width} = 0.5` says otherwise; `\text{density}` draws it on a density scale, as it is anyway when the block has a continuous distribution to compare with. The legend gives $n$, $\bar x$ and $s$.
+- A box plot's whiskers go out to the farthest points within 1.5 IQR and the points beyond are drawn alone; the quartiles are the medians of the lower and upper halves. With other things drawn it goes under the axis; box plots alone go one to a row.
+- `\text{fit}` after points draws their least-squares line; the legend gives $\hat y = b_0 + b_1 x$, $r$ and $R^2$.
+- The pointer on a density or a stick shows its value there. Exported to Mathematica, a distribution is drawn with `PDF[NormalDistribution[…]]` and the like, a histogram with `Histogram` and points with `ListPlot`.
+- Probabilities in a note with Cmd/Ctrl+Shift+E, and tables in the calculator: see [Work Out Result](07-formulas.md#work-out-result) and [the scientific calculator](07-formulas.md#the-scientific-calculator).
+
 ## Phase portraits
 
 Lines that give rates draw the flow in the phase plane: `\dot x = v` and `\dot v = -x - \gamma v` in the plane of x and v, or one line `\ddot\theta = -\frac{g}{l}\sin\theta` in the plane of θ and θ̇. Faint arrows show which way the flow goes. Each point of the block, as `A = (1, 0)`, is where a path starts: it is followed forward and back in time, with an arrow for the way it goes. `t \in [0, 40]` follows it forward over that time only, as for a driven oscillator, whose rates have t in them and so get no arrows.

@@ -2,6 +2,8 @@ import { PHYSICAL_CONSTANTS } from './constants/table'
 import type { PhysicalConstant } from './constants/model'
 import type { Localized } from './formulas/model'
 import { fractionOf } from './formulas/calculate'
+import { distribution, FAMILIES, familyNamed, probabilityIn } from './stats/distributions'
+import type { Distribution, Family } from './stats/distributions'
 
 /**
  * The scientific calculator of the sidebar: reads what is typed as on a
@@ -21,7 +23,11 @@ export type Node =
   /** `implicit` when nothing was written between, as in `2π`. */
   | { kind: 'binary'; op: '+' | '-' | '*' | '/' | '^' | 'mod'; left: Node; right: Node; implicit?: boolean }
   | { kind: 'postfix'; op: '!' | '%' | '°'; operand: Node }
-  | { kind: 'call'; fn: string; args: Node[] }
+  /**
+   * `distribution`: a distribution, as `N(0, 1)` is in `cdf(N(0, 1), 1.96)`, which only the
+   * functions of statistics take; `fn` is its name as typed.
+   */
+  | { kind: 'call'; fn: string; args: Node[]; distribution?: Family }
 
 export type CalcErrorCode =
   | 'empty'
@@ -101,8 +107,47 @@ const FUNCTIONS: Record<string, FunctionInfo> = {
   lcm: { arity: [2, 9] },
   max: { arity: [1, 9] },
   min: { arity: [1, 9] },
-  gamma: { arity: [1, 1] }
+  gamma: { arity: [1, 1] },
+  // Statistics: of a distribution, as cdf(N(0, 1), 1.96), or of data, as mean(2, 3, 7).
+  pdf: { arity: [2, 2] },
+  cdf: { arity: [2, 3] },
+  sf: { arity: [2, 2] },
+  quantile: { arity: [2, 2] },
+  mean: { arity: [1, 200] },
+  median: { arity: [1, 200] },
+  var: { arity: [1, 200] },
+  sd: { arity: [1, 200] },
+  pvar: { arity: [1, 200] },
+  psd: { arity: [1, 200] },
+  sum: { arity: [1, 200] },
+  // As a TI-84 has them; σ, not σ², for the normal distribution.
+  normalpdf: { arity: [1, 3] },
+  normalcdf: { arity: [2, 4] },
+  invNorm: { arity: [1, 3] },
+  tpdf: { arity: [2, 2] },
+  tcdf: { arity: [3, 3] },
+  invT: { arity: [2, 2] },
+  chi2pdf: { arity: [2, 2] },
+  chi2cdf: { arity: [3, 3] },
+  Fpdf: { arity: [3, 3] },
+  Fcdf: { arity: [4, 4] },
+  binompdf: { arity: [3, 3] },
+  binomcdf: { arity: [3, 3] },
+  poissonpdf: { arity: [2, 2] },
+  poissoncdf: { arity: [2, 2] },
+  geometpdf: { arity: [2, 2] },
+  geometcdf: { arity: [2, 2] },
+  // Upper critical values, as the course writes z_α, t_{ν,α}, χ²_{ν,α}, f_{ν₁,ν₂,α}: P(Z > z_α) = α.
+  zcrit: { arity: [1, 1] },
+  tcrit: { arity: [2, 2] },
+  chi2crit: { arity: [2, 2] },
+  Fcrit: { arity: [3, 3] }
 }
+
+/** The functions that take a distribution first: cdf(N(0, 1), 1.96). */
+const OF_DISTRIBUTION = new Set(['pdf', 'cdf', 'sf', 'quantile', 'mean', 'median', 'var', 'sd'])
+/** Those of them that also summarise data, as mean(1, 2, 3). */
+const DATA_OR_DISTRIBUTION = new Set(['mean', 'median', 'var', 'sd'])
 
 /** Other ways to write a function. */
 const FUNCTION_ALIASES: Record<string, string> = {
@@ -131,7 +176,25 @@ const FUNCTION_ALIASES: Record<string, string> = {
   '√': 'sqrt',
   '∛': 'cbrt',
   ncr: 'nCr',
-  npr: 'nPr'
+  npr: 'nPr',
+  pmf: 'pdf',
+  invcdf: 'quantile',
+  ppf: 'quantile',
+  inv: 'quantile',
+  stdev: 'sd',
+  std: 'sd',
+  variance: 'var',
+  avg: 'mean',
+  normpdf: 'normalpdf',
+  normcdf: 'normalcdf',
+  invnorm: 'invNorm',
+  invt: 'invT',
+  fpdf: 'Fpdf',
+  fcdf: 'Fcdf',
+  fcrit: 'Fcrit',
+  χ2pdf: 'chi2pdf',
+  χ2cdf: 'chi2cdf',
+  χ2crit: 'chi2crit'
 }
 
 export interface Constant {
@@ -291,6 +354,13 @@ export function tokenize(input: string): Token[] {
       at += text.length
       continue
     }
+    // A function whose name has digits inside, as chi2cdf, is one name.
+    const word = /^[A-Za-zχ][A-Za-z0-9]*/.exec(input.slice(at))?.[0]
+    if (word && /\d[A-Za-z]/.test(word) && functionNamed(word)) {
+      tokens.push({ kind: 'name', text: word })
+      at += word.length
+      continue
+    }
     if (LETTER.test(char)) {
       let end = at + 1
       while (end < input.length && LETTER.test(input[end])) end++
@@ -386,7 +456,8 @@ class Parser {
     private readonly names: Names
   ) {
     // Names written together are split before reading.
-    this.tokens = tokens.flatMap((token) => {
+    this.tokens = tokens.flatMap((token, index) => {
+      if (Parser.isLaw(tokens, index, names)) return [token]
       if (token.kind === 'name' && Parser.variablesBefore(token.text, names)) {
         // `pc` with p given a value is p × c, not the parsec.
         const parts = splitName(token.text, { ...names, isValue: (name) => name !== token.text && names.isValue(name) })
@@ -397,6 +468,14 @@ class Parser {
       if (!parts) throw new CalcError('unknown', token.text)
       return parts.map((text): Token => ({ kind: 'name', text }))
     })
+  }
+
+  /** Whether the name at `index` is a distribution's, as N in `cdf(N(0, 1), 2)`: kept whole, not split into letters. */
+  private static isLaw(tokens: Token[], index: number, names: Names): boolean {
+    const [fn, open, token, next] = tokens.slice(index - 2, index + 2)
+    if (index < 2 || token?.kind !== 'name' || next?.text !== '(' || open?.text !== '(' || fn?.kind !== 'name') return false
+    const called = names.isFunction(fn.text) ? functionNamed(fn.text) : undefined
+    return called !== undefined && OF_DISTRIBUTION.has(called) && familyNamed(token.text.replace(/^χ/, 'chi')) !== undefined
   }
 
   /**
@@ -503,10 +582,44 @@ class Parser {
     }
   }
 
+  /** `N(0, 1)` as the first argument of cdf and the like: a distribution, or null when what follows is not one. */
+  private distributionArgument(fn: string): Node | null {
+    const token = this.peek()
+    const next = this.tokens[this.at + 1]
+    if (token?.kind !== 'name' || next?.kind !== 'op' || next.text !== '(') return null
+    // Data's mean(exp(1), 2) calls the calculator's exp; the distribution is written Exp(1), as gamma and Gamma.
+    if (DATA_OR_DISTRIBUTION.has(fn) && functionNamed(token.text) !== undefined) return null
+    // χ2 and chi2 are the chi-square distribution.
+    const family = familyNamed(token.text.replace(/^χ/, 'chi'))
+    if (!family) return null
+    this.at += 2
+    const args: Node[] = []
+    if (!this.isOp(')')) {
+      for (;;) {
+        args.push(this.expression())
+        if (!this.isOp(',')) break
+        this.at++
+      }
+    }
+    this.close()
+    const [least, most] = FAMILIES[family].arity
+    if (args.length < least || args.length > most) throw new CalcError('arguments', token.text)
+    return { kind: 'call', fn: token.text, args, distribution: family }
+  }
+
   private arguments(fn: string): Node[] {
     const args: Node[] = []
     if (this.isOp(')')) this.at++
     else {
+      const law = OF_DISTRIBUTION.has(fn) ? this.distributionArgument(fn) : null
+      if (law) {
+        args.push(law)
+        if (this.isOp(',')) this.at++
+        else {
+          this.close()
+          return this.checked(fn, args)
+        }
+      }
       for (;;) {
         args.push(this.expression())
         if (!this.isOp(',')) break
@@ -514,8 +627,18 @@ class Parser {
       }
       this.close()
     }
+    return this.checked(fn, args)
+  }
+
+  private checked(fn: string, args: Node[]): Node[] {
     const [least, most] = FUNCTIONS[fn].arity
     if (args.length < least || args.length > most) throw new CalcError('arguments', fn)
+    // A distribution goes only first, and only into the functions that take one; and those take one number after it.
+    const law = args[0]?.kind === 'call' && args[0].distribution !== undefined
+    if (args.some((arg, index) => index > 0 && arg.kind === 'call' && arg.distribution)) throw new CalcError('arguments', fn)
+    if (law && DATA_OR_DISTRIBUTION.has(fn) && args.length !== 1) throw new CalcError('arguments', fn)
+    if (law && ['pdf', 'sf', 'quantile'].includes(fn) && args.length !== 2) throw new CalcError('arguments', fn)
+    if (!law && ['pdf', 'cdf', 'sf', 'quantile'].includes(fn)) throw new CalcError('arguments', fn)
     return args
   }
 
@@ -722,7 +845,130 @@ function snap(value: number, radians: number): number {
 }
 
 /** Functions whose result is exact when what goes in is. */
-const EXACT_FUNCTIONS = new Set(['abs', 'floor', 'ceil', 'round', 'sign', 'nCr', 'nPr', 'gcd', 'lcm', 'max', 'min'])
+const EXACT_FUNCTIONS = new Set(['abs', 'floor', 'ceil', 'round', 'sign', 'nCr', 'nPr', 'gcd', 'lcm', 'max', 'min', 'mean', 'median', 'sum', 'var', 'pvar'])
+
+/** The functions of statistics: never exact, but for those of data. */
+const STATISTICS = new Set([...OF_DISTRIBUTION, 'pvar', 'psd', 'sum', 'normalpdf', 'normalcdf', 'invNorm', 'tpdf', 'tcdf', 'invT', 'chi2pdf', 'chi2cdf', 'Fpdf', 'Fcdf', 'binompdf', 'binomcdf', 'poissonpdf', 'poissoncdf', 'geometpdf', 'geometcdf', 'zcrit', 'tcrit', 'chi2crit', 'Fcrit'])
+
+/** A distribution with these parameters, or a domain error. */
+function lawOf(family: Family, params: number[], fn: string): Distribution {
+  const found = distribution(family, params)
+  if (!found) throw new CalcError('domain', fn)
+  return found
+}
+
+/** A standard deviation, as the TI-84's functions take: more than 0, not squared into a variance before it is checked. */
+function sigma(value: number, fn: string): number {
+  if (!(value > 0)) throw new CalcError('domain', fn)
+  return value
+}
+
+/** A probability, between 0 and 1, or a domain error. */
+function probability(p: number, fn: string): number {
+  if (!(p >= 0 && p <= 1)) throw new CalcError('domain', fn)
+  return p
+}
+
+/** The median of numbers. */
+function medianOf(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const n = sorted.length
+  return n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+}
+
+/** A function of statistics of numbers: of data, or as a TI-84 has it. */
+function statistic(fn: string, args: number[]): number {
+  const [a, b, c, d] = args
+  const n = args.length
+  const mean = args.reduce((sum, value) => sum + value, 0) / n
+  const squares = args.reduce((sum, value) => sum + (value - mean) ** 2, 0)
+  const between = (law: Distribution, low: number, high: number): number =>
+    high < low ? 0 : probabilityIn(law, { from: low, fromIncluded: true, to: high, toIncluded: true })
+  switch (fn) {
+    case 'mean':
+      return mean
+    case 'median':
+      return medianOf(args)
+    case 'sum':
+      return args.reduce((sum, value) => sum + value, 0)
+    case 'var':
+    case 'sd': {
+      if (n < 2) throw new CalcError('arguments', fn)
+      const variance = squares / (n - 1)
+      return fn === 'var' ? variance : Math.sqrt(variance)
+    }
+    case 'pvar':
+      return squares / n
+    case 'psd':
+      return Math.sqrt(squares / n)
+    case 'normalpdf':
+      return lawOf('normal', [b ?? 0, sigma(c ?? 1, fn) ** 2], fn).density(a)
+    case 'normalcdf':
+      return between(lawOf('normal', [c ?? 0, sigma(d ?? 1, fn) ** 2], fn), a, b)
+    case 'invNorm':
+      return lawOf('normal', [b ?? 0, sigma(c ?? 1, fn) ** 2], fn).quantile(probability(a, fn))
+    case 'tpdf':
+      return lawOf('t', [b], fn).density(a)
+    case 'tcdf':
+      return between(lawOf('t', [c], fn), a, b)
+    case 'invT':
+      return lawOf('t', [b], fn).quantile(probability(a, fn))
+    case 'chi2pdf':
+      return lawOf('chisq', [b], fn).density(a)
+    case 'chi2cdf':
+      return between(lawOf('chisq', [c], fn), a, b)
+    case 'Fpdf':
+      return lawOf('f', [b, c], fn).density(a)
+    case 'Fcdf':
+      return between(lawOf('f', [c, d], fn), a, b)
+    case 'binompdf':
+      return lawOf('binomial', [a, b], fn).density(c)
+    case 'binomcdf':
+      return lawOf('binomial', [a, b], fn).cdf(c)
+    case 'poissonpdf':
+      return lawOf('poisson', [a], fn).density(b)
+    case 'poissoncdf':
+      return lawOf('poisson', [a], fn).cdf(b)
+    case 'geometpdf':
+      return lawOf('geometric', [a], fn).density(b)
+    case 'geometcdf':
+      return lawOf('geometric', [a], fn).cdf(b)
+    case 'zcrit':
+      return lawOf('normal', [0, 1], fn).upperQuantile(probability(a, fn))
+    case 'tcrit':
+      return lawOf('t', [b], fn).upperQuantile(probability(a, fn))
+    case 'chi2crit':
+      return lawOf('chisq', [b], fn).upperQuantile(probability(a, fn))
+    case 'Fcrit':
+      return lawOf('f', [b, c], fn).upperQuantile(probability(a, fn))
+  }
+  throw new CalcError('unknown', fn)
+}
+
+/** A function of a distribution: cdf(N(0, 1), 1.96) and the like. */
+function ofDistribution(fn: string, law: Distribution, args: number[]): number {
+  const [x, y] = args
+  switch (fn) {
+    case 'pdf':
+      return law.density(x)
+    case 'cdf':
+      // Two numbers: P(a ≤ X ≤ b).
+      return args.length === 2 ? probabilityIn(law, { from: x, fromIncluded: true, to: y, toIncluded: true }) : law.cdf(x)
+    case 'sf':
+      return law.sf(x)
+    case 'quantile':
+      return law.quantile(probability(x, fn))
+    case 'mean':
+      return law.mean
+    case 'median':
+      return law.quantile(0.5)
+    case 'var':
+      return law.variance
+    case 'sd':
+      return Math.sqrt(law.variance)
+  }
+  throw new CalcError('unknown', fn)
+}
 
 class Evaluator {
   readonly constants = new Set<Constant>()
@@ -949,8 +1195,19 @@ class Evaluator {
         return operand * (Math.PI / 180)
       }
       case 'call': {
+        // A distribution is no number: it goes only into the functions of statistics.
+        if (node.distribution) throw new CalcError('syntax', node.fn)
+        const [first] = node.args
+        if (first?.kind === 'call' && first.distribution) {
+          const law = lawOf(first.distribution, first.args.map((arg) => this.value(arg)), first.fn)
+          const result = ofDistribution(node.fn, law, node.args.slice(1).map((arg) => this.value(arg)))
+          this.exact = false
+          if (Number.isNaN(result)) throw new CalcError('domain', node.fn)
+          return result
+        }
         const args = node.args.map((arg) => this.value(arg))
-        const result = this.call(node.fn, args)
+        const result = STATISTICS.has(node.fn) ? statistic(node.fn, args) : this.call(node.fn, args)
+        if (Number.isNaN(result)) throw new CalcError('domain', node.fn)
         // Other functions of exact numbers are exact only when they come out whole, as √4.
         if (!EXACT_FUNCTIONS.has(node.fn) && !INTEGER(result)) this.exact = false
         return result
@@ -1192,6 +1449,33 @@ function isPlainNumber(node: Node): boolean {
 }
 
 /** The calculation as LaTeX, with Ans written as its value. */
+/** How a distribution is written, as in a statistics course: \mathcal{N}(0, 1), \chi^2_{4}, t_{5}, \operatorname{Bin}(10, 0.3). */
+const LAW_LATEX: Partial<Record<Family, string>> = {
+  normal: '\\mathcal{N}',
+  binomial: '\\operatorname{Bin}',
+  bernoulli: '\\operatorname{Ber}',
+  geometric: '\\operatorname{Geo}',
+  negbinomial: '\\operatorname{NegBin}',
+  hypergeometric: '\\operatorname{Hypergeo}',
+  poisson: '\\operatorname{Pois}',
+  duniform: '\\operatorname{DU}',
+  uniform: '\\operatorname{Unif}',
+  exponential: '\\operatorname{Exp}',
+  gamma: '\\operatorname{Gamma}',
+  beta: '\\operatorname{Beta}',
+  lognormal: '\\operatorname{LogNormal}',
+  weibull: '\\operatorname{Weibull}',
+  cauchy: '\\operatorname{Cauchy}',
+  laplace: '\\operatorname{Laplace}'
+}
+
+function lawLatex(family: Family, args: string[]): string {
+  if (family === 'chisq') return `\\chi^2_{${args[0]}}`
+  if (family === 't') return `t_{${args[0]}}`
+  if (family === 'f') return `F_{${args.join(', ')}}`
+  return `${LAW_LATEX[family] ?? `\\operatorname{${family}}`}\\left(${args.join(', ')}\\right)`
+}
+
 export function toLatex(node: Node, context: Context): string {
   const write = (inner: Node): string => toLatex(inner, context)
   const brackets = (inner: Node, least: number): string =>
@@ -1219,6 +1503,7 @@ export function toLatex(node: Node, context: Context): string {
       return `${brackets(node.operand, 6)}^\\circ`
     case 'call': {
       const args = node.args.map(write)
+      if (node.distribution) return lawLatex(node.distribution, args)
       const [x, y] = args
       const info = FUNCTIONS[node.fn]
       // An angle typed as a number is in degrees when the calculator says so.

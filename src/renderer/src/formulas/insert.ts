@@ -5,7 +5,9 @@ import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
-import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled } from '../../../shared/symbolic'
+import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled, usesVariable } from '../../../shared/symbolic'
+import { lawsIn, numberLatex, solveProbability, withProbabilities } from '../../../shared/stats/evaluate'
+import type { ProbabilityWork } from '../../../shared/stats/evaluate'
 import type { FunctionDefinition } from '../../../shared/symbolic'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { applyNotation, formulaExpansion, withLinePrefix } from '../../../shared/formulas/latex'
@@ -169,11 +171,24 @@ export function evaluateAtCursor(
     const functions = new Map([...called, ...found])
     return (text: string): string => (callsDefined(text, functions) ? inlineFunctions(text, functions) : text)
   }
-  const solved = led && ledKnown ? solveLedTo(using(solving)(led.equation), source, ledKnown, { significant }) : null
+  // Probability, with the distributions the note gives its random variables, as X of `X \sim N(0, 1)`: `P(X \le 1) =`,
+  // and `P(X \le c) = 0.95 \implies c =`. A function the note defines, as P(V) = nRT/V, is not read as one.
+  const laws = /\\sim(?![A-Za-z])/.test([...before, ...earlier].join(' ')) ? lawsIn([...before, ...earlier], plainKnown.values) : new Map()
+  const chances = { values: plainKnown.values, functions: new Set([...defined].filter(([, definition]) => usesVariable(definition)).map(([name]) => name)) }
+  const wanted = /^\s*([\s\S]*?)\s*(?:=|\\approx)\s*$/.exec(source)?.[1]
+  const chanceSolved = led && wanted ? solveProbability(led.equation, wanted, laws, chances) : null
+  const chance: ProbabilityWork | null = chanceSolved
+    ? 'value' in chanceSolved
+      ? { text: `\\left(${numberLatex(chanceSolved.value)}\\right) ${/\\approx\s*$/.test(source) ? '\\approx' : '='}` }
+      : chanceSolved
+    : withProbabilities(source, laws, chances)
+  if (chance && 'failure' in chance) return { result: { kind: 'failure', reason: 'probability', problem: chance }, change: null, known: plainKnown, expression: '', significant }
+  if (chance && !chanceSolved) source = chance.text
+  const solved = chanceSolved ? null : led && ledKnown ? solveLedTo(using(solving)(led.equation), source, ledKnown, { significant }) : null
   const inlined = using(defined)
   // Its own value, figures and all, left out of what SymPy is given too.
   const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
-  const result = solved?.result ?? evaluateMath(inlined(source), known, { significant })
+  const result = chanceSolved && chance ? evaluateMath(chance.text, known, { significant }) : (solved?.result ?? evaluateMath(inlined(source), known, { significant }))
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }

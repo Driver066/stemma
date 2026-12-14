@@ -5,6 +5,8 @@ import { compile, PlotError } from './compile'
 import { notComplex } from './domain'
 import { AUTO_FENCE } from './messages'
 import type { PlotFence } from './messages'
+import { isStatLine, mapStatItem, readDataDefinition, readStatLine, STAT_KINDS, statParts } from './stats'
+import type { DataSet, StatItem } from './stats'
 
 /**
  * Reads a ```plot block of a note: one thing to draw per line, written as
@@ -34,6 +36,11 @@ import type { PlotFence } from './messages'
  *                                \text{thick}, \text{thin}; a point's
  *                                \text{coordinates}
  *     A = (a, b)                 with a and b sliders: a point to drag
+ *     X \sim N(0, 1)             a distribution; P(-1 \le X \le 1) shades a
+ *                                probability, P(X \le c) = 0.95 solves for c;
+ *                                \operatorname{hist}(D), \operatorname{box}(D)
+ *                                and \operatorname{scatter}(D) draw data, as
+ *                                D = \{1, 2, 3\} (see stats.ts)
  *
  * `%` starts a comment. What a line cannot be read as is reported for that
  * line, and the rest is still drawn.
@@ -47,6 +54,10 @@ export type PlotProblem =
   /** Something that can be read but not drawn, as `2 < 3`; `three` in a block in three dimensions. */
   | { kind: 'unsupported'; three?: boolean }
   | { kind: 'range' }
+  /** A distribution whose parameters make none, as N(0, -1). */
+  | { kind: 'parameters' }
+  /** `P(X \le c) = p` with no c that makes it so. */
+  | { kind: 'unsolvable' }
 
 export interface LineProblem {
   /** The line of the block, from 0. */
@@ -116,6 +127,8 @@ export type Item =
   | (Drawn & { kind: 'region'; conditions: Condition[] })
   /** `\int_a^b f(x)\,dx`: the area between the graph and the axis, shaded. */
   | (Drawn & { kind: 'area'; integrand: Expr; variable: string; lower: Expr; upper: Expr })
+  /** A distribution, a probability under one, or data: see stats.ts. */
+  | (Drawn & StatItem)
 
 /**
  * What a block in three dimensions draws: its lines read as surfaces, curves
@@ -181,8 +194,14 @@ export interface CasePiece {
   when: Condition | null
 }
 
+/** Whether an item is a distribution, a probability or data: see stats.ts. */
+export function isStatItem(item: Item): item is Extract<Item, StatItem> {
+  return STAT_KINDS.has(item.kind)
+}
+
 /** The expressions of an item, for what they use. */
 export function partsOf(item: Item): Expr[] {
+  if (isStatItem(item)) return statParts(item)
   switch (item.kind) {
     case 'graph':
     case 'implicit':
@@ -219,6 +238,8 @@ export interface PlotSpec {
   fromNote: { name: string; value: number }[]
   functions: Map<string, PlotFunction>
   ranges: Map<string, Range>
+  /** Data sets, as `D = \{1, 2, 3\}`, by name. */
+  data: Map<string, DataSet>
   problems: LineProblem[]
 }
 
@@ -797,6 +818,7 @@ function substituteSolid(solid: Solid, name: string, by: Expr, member: FamilyMem
 function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember): Item {
   const at = (e: Expr): Expr => substitute(e, name, by, member)
   const restrict = (range: Range | undefined): Range | undefined => range && { ...range, from: at(range.from), to: at(range.to) }
+  if (isStatItem(item)) return mapStatItem(item, at)
   switch (item.kind) {
     case 'graph':
       return { ...item, expr: at(item.expr), restrict: restrict(item.restrict) }
@@ -820,7 +842,7 @@ function substituteItem(item: Item, name: string, by: Expr, member: FamilyMember
 export function readPlot(source: string, note: ReadonlyMap<string, number> = new Map(), fence: PlotFence = AUTO_FENCE): PlotSpec {
   // With `local`, as ```plot local, none of the note's values.
   const known: ReadonlyMap<string, number> = fence.local ? new Map() : note
-  const spec: PlotSpec = { items: [], solids: [], three: false, params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), problems: [] }
+  const spec: PlotSpec = { items: [], solids: [], three: false, params: [], constants: new Map(), fromNote: [], functions: new Map(), ranges: new Map(), data: new Map(), problems: [] }
   const lines = source.split('\n')
   // Cases written over several lines are read as one, on the first of them.
   for (let index = 0; index < lines.length; index++) {
@@ -862,11 +884,21 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
   // Functions first: every line reads `f(…)` as calling them.
   const functionNames = new Set<string>()
   let complexPlane = false
+  /** The names the block gives distributions, as X in `X \sim N(0, 1)`. */
+  const labels = new Set<string>()
   for (const line of lines) {
     const [main] = pieces(withoutComment(line))
     const definition = main && definitionOf(main.text)
     if (definition) for (const name of [definition.name, `${definition.name} '`, `${definition.name} ' '`]) functionNames.add(name)
     if (main && COMPLEX_PLANE.test(main.text)) complexPlane = true
+    const sim = main && /^([\s\S]*?)\\sim(?![A-Za-z])/.exec(main.text)
+    if (sim && sim[1].trim() !== '') {
+      try {
+        labels.add(symbolName(sim[1]))
+      } catch {
+        // Not a name: the line says so when it is read.
+      }
+    }
   }
 
   // The functions by cases, each a symbol of its own.
@@ -947,6 +979,17 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
     const [main, ...rest] = parts
     if (COMPLEX_PLANE.test(main.text) && rest.length === 0) return
     try {
+      // Probability and data are read with the rest, below; data sets first, as the lines that draw them use them.
+      if (isStatLine(main.text) && !definitionOf(main.text)) {
+        pending.push({ line, latex: shown[line], main, rest })
+        return
+      }
+      const data = readDataDefinition(main.text, { parse: (latex) => parseExpr(latex, functionNames) })
+      if (data) {
+        if (rest.length > 0) throw new ParseError('data', rest[0].text)
+        spec.data.set(data.name, data.set)
+        return
+      }
       const range = readRange(main.text, functionNames)
       // `0 \le y \le x^2` is a region: its bounds vary over the plane.
       const varying = range !== null && [range.from, range.to].some((bound) => freeIn(bound).some(space))
@@ -1273,6 +1316,24 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
         continue
       }
       if (Object.keys(style).length > 0) styles.set(line, style)
+      // A distribution, a probability under one, or data; `P(x) = …` is a function still.
+      const stat = !definitionOf(main.text) && readStatLine(
+        main.text,
+        rest.map((piece) => piece.text),
+        {
+          parse: (latex) => parseExpr(latex, functionNames),
+          functions: functionNames,
+          data: spec.data,
+          labels,
+          free: freeIn,
+          hasValue: (symbol) => values.has(symbol) || lineAllowed.has(symbol)
+        }
+      )
+      if (stat) {
+        if ('problem' in stat) problem(line, stat.problem)
+        else spec.items.push({ ...stat.item, line, latex } as Item)
+        continue
+      }
       const restriction = (): Range | undefined => {
         if (rest.length === 0) return undefined
         if (rest.length > 1) throw new ParseError('restriction', rest[1].text)

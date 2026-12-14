@@ -71,6 +71,17 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在右侧栏打开公式库�
 
 给值的写法和核对推导认的一样：`m = 2\,\mathrm{kg}`、定义 `k := 2a`、近似值 `g \approx 9.8`、连等 `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`，或者一次写几个 `m = 2, \quad g = 9.8`。单独写了单位 `$[m] = \mathrm{kg}$` 时，后面的 `m = 2` 就带上 kg。
 
+### 概率
+
+前面写过随机变量的分布（`$X \sim \operatorname{Bin}(10, 0.3)$`，写法见[概率分布和数据](10-plotting.md#概率分布和数据)），就能算它的概率、期望和方差，结果可以接着参与计算：
+
+- `P(X \le 3) =` 得到 $0.6496$；`\mathbb{P}`、`\Pr`、`P(|X - \mu| < 2)`、`P(X < 2 \cup X > 6)` 都认。`1 - P(X \le 3) =` 得到 $0.3504$。
+- 同一个变量的条件概率：`P(X > 3 \mid X > 1) =`。
+- `E[X] =`、`E[X^2] =`、`\operatorname{Var}(X) =`、`\operatorname{SD}(X) =`；`F_X(2) =` 是分布函数，`f_X(2) =` 是密度（离散时是概率）。
+- `\Phi(1.96) =` 得到 $0.975$，`\Phi^{-1}(0.975) =` 得到 $1.96$，不用先写分布。
+- 解临界值：`P(Z > z) = 0.025 \implies z =` 得到 $1.96$。
+- 分布的参数可以用前面给过值的字母：`$\mu = 100$` 之后的 `$X \sim N(\mu, 15^2)$`。没写过分布的变量、参数没有值或不对时，状态栏会说。笔记里自己定义的函数 $P$、$E$（比如 `P(V) = \frac{nRT}{V}`）照旧当函数。
+
 ### 赋值、方程和判断
 
 同样写 `=`，有时是给字母赋值，有时是列方程来解；同样写 `\le`，有时是题目给的条件，有时只是拿已知的值判断一下。Stemma 按写法自动分：
@@ -128,6 +139,8 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在右侧栏打开公式库�
 - 变量：`x = 9.8*2` 给 x 一个值，后面直接用 `2x`。变量显示在按键下面，点名字插入，点 × 删掉。
 - 常数：[「常数」页](07-formulas.md#物理常数)里的常数都能用，名字是那里写的「在计算器里的名字」：c、g、G、h、ħ、q_e（元电荷）、m_e、m_p、k_B、N_A、R、F、ε_0、μ_0、a_0、eV、AU 等，按键下面的「常数」里有数值和单位。几个字母连写时能读成已赋值的变量就按变量读，所以给 p 赋值后 `pc` 是 p × c，否则是秒差距。e 是自然常数 2.718…。算式用到常数时，结果下面会写出用了哪个，以免没赋值的 `h` 被当成普朗克常数。自己给同名变量赋值后用的是变量。
 - 函数：sin cos tan sec csc cot、asin acos atan atan2（也可写 arcsin 等）、asec acsc acot、sinh cosh tanh sech csch coth 和反函数（asinh，也可写 arsinh 或 arcsinh，其余同理）、ln、log（常用对数）、`log(8, 2)`（以 2 为底）、log2、exp、sqrt、cbrt、`root(32, 5)`、abs、floor、ceil、`round(x, 位数)`、sign、nCr、nPr、gcd、lcm、max、min、gamma，还有 `mod` 和百分号 `%`。函数名不会和没赋值的常数拆开连读：`sinc` 会提示它还没有值，不会读成光速 c 的正弦。
+- 概率统计：`cdf(N(0,1), 1.96)` 是 $P(X \le 1.96)$，写两个数 `cdf(N(0,1), -1, 1)` 是 $P(-1 \le X \le 1)$；`pdf`（离散时是概率，也可写 `pmf`）、`sf`（$P(X > x)$）、`quantile`（分位数）；`mean`、`var`、`sd`、`median` 后面写分布是分布的，写一串数是样本的（`var`、`sd` 除以 $n - 1$，`pvar`、`psd` 除以 $n$），还有 `sum`。分布的写法和[画图](10-plotting.md#概率分布和数据)一样：`N(0,1)`、`t(5)`、`chi2(4)`、`F(3,10)`、`Bin(10,0.3)`、`Pois(4)`、`Exp(2)`、`Gamma(3,2)` 等。在 `mean` 这几个里这两个要大写：`mean(exp(1), 2)` 是 $e$ 和 2 这两个数的均值。
+- TI-84 的写法也能用：`normalpdf`、`normalcdf(a, b, μ, σ)`、`invNorm(p, μ, σ)`（这几个按标准差 σ）、`tpdf`、`tcdf(a, b, ν)`、`invT(p, ν)`、`chi2pdf`、`chi2cdf`、`Fpdf`、`Fcdf`、`binompdf(n, p, k)`、`binomcdf`、`poissonpdf(λ, k)`、`poissoncdf`、`geometpdf`、`geometcdf`。上侧临界值 $P(X > c) = \alpha$：`zcrit(α)`、`tcrit(α, ν)`、`chi2crit(α, ν)`、`Fcrit(α, ν₁, ν₂)`。
 - 历史里点算式可以重新编辑，点结果把它放进输入框。鼠标移上去有两个按钮：插入笔记（把「算式 = 结果」作为公式插到光标处，结果取整过时写成 ≈）和复制结果。
 
 ## 物理常数

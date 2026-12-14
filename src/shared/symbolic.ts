@@ -565,7 +565,7 @@ function boundSymbols(trees: readonly Tree[]): string[] {
 }
 
 /** Whether what a function is uses its variable, as `x^2 + 1` does x. */
-function usesVariable({ variable, body }: FunctionDefinition): boolean {
+export function usesVariable({ variable, body }: FunctionDefinition): boolean {
   const own = variablePattern(variable)
   for (let match = own.exec(body); match; match = own.exec(body)) {
     if (outsideSubscript(body, match.index) && (variable.startsWith('\\') || standalone(body, match.index))) return true

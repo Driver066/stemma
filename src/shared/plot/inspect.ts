@@ -3,6 +3,7 @@ import { compile } from './compile'
 import type { Env } from './compile'
 import type { Item, PlotSpec } from './read'
 import { compileRegion, crossingAt } from './region'
+import { distributionOf } from './stats'
 import { environment, itemColors, rangeFromExprs, rangeOf } from './scene'
 import type { PlotView, Scene } from './scene'
 
@@ -275,6 +276,19 @@ function tracesOf(spec: PlotSpec, base: Env, view: PlotView): Trace[] {
         for (const edge of compileRegion(item.conditions, spec.functions).edges) {
           traces.push({ kind: 'level', item: index, color, F: (x, y) => edge.difference(at(x, y)), where: (x, y) => edge.others(at(x, y)) })
         }
+      } else if (item.kind === 'distribution') {
+        // A density to follow; a discrete distribution's probabilities as dots.
+        const d = distributionOf(item, spec.functions, base)
+        if (!d) return
+        if (d.discrete) {
+          const [a, b] = [Math.max(Math.ceil(view.x0), d.lower), Math.min(Math.floor(view.x1), d.upper)]
+          for (let k = a; k <= b && k - a < 400; k++) if (d.density(k) > 0) traces.push({ kind: 'dot', item: index, color, x: k, y: d.density(k) })
+        } else {
+          const [a, b] = [Math.max(view.x0, d.lower), Math.min(view.x1, d.upper)]
+          if (b > a) traces.push({ kind: 'line', item: index, color, at: (s) => [s, d.density(s)], a, b })
+        }
+      } else if (item.kind === 'data' && item.chart === 'scatter') {
+        for (const [x, y] of item.pairs) traces.push({ kind: 'dot', item: index, color, x, y })
       } else if (item.kind === 'point') {
         const x = compile(item.x, spec.functions)(base)
         const y = compile(item.y, spec.functions)(base)

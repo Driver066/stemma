@@ -71,6 +71,17 @@ Earlier values do not only come from earlier formulas: the lines above in the sa
 
 Values can be given the ways the step check reads them: `m = 2\,\mathrm{kg}`, a definition `k := 2a`, an approximate value `g \approx 9.8`, a chain such as `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`, or several at once as `m = 2, \quad g = 9.8`. A unit given alone, as `$[m] = \mathrm{kg}$`, goes with a plain `m = 2`.
 
+### Probability
+
+Once the note gives a random variable a distribution (`$X \sim \operatorname{Bin}(10, 0.3)$`; see [distributions and data](10-plotting.md#distributions-and-data) for how to write one), its probabilities, mean and variance are worked out, and go on into a calculation:
+
+- `P(X \le 3) =` gives $0.6496$; `\mathbb{P}`, `\Pr`, `P(|X - \mu| < 2)` and `P(X < 2 \cup X > 6)` are read too. `1 - P(X \le 3) =` gives $0.3504$.
+- A conditional probability of one variable: `P(X > 3 \mid X > 1) =`.
+- `E[X] =`, `E[X^2] =`, `\operatorname{Var}(X) =` and `\operatorname{SD}(X) =`; `F_X(2) =` is its distribution function and `f_X(2) =` its density (its probability, when discrete).
+- `\Phi(1.96) =` gives $0.975$ and `\Phi^{-1}(0.975) =` gives $1.96$, with no distribution written first.
+- A critical value: `P(Z > z) = 0.025 \implies z =` gives $1.96$.
+- Parameters may be symbols given values before: `$X \sim N(\mu, 15^2)$` after `$\mu = 100$`. A variable with no distribution written, or parameters with no value or the wrong ones, are said in the status bar. Functions P and E the note defines itself (as `P(V) = \frac{nRT}{V}`) stay functions.
+
 ### Values, equations and checks
 
 The same `=` can give a symbol a value or state an equation to solve; the same `\le` can be a condition of the problem or just a check of values already known. Stemma tells them apart by how they are written:
@@ -128,6 +139,8 @@ The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+
 - Variables: `x = 9.8*2` gives x a value, to use as `2x` later. They are listed under the keys: click a name to type it, and × to forget it.
 - Constants: those of the [Constants page](07-formulas.md#physical-constants), by the name it gives each in the calculator: c, g, G, h, ħ, q_e (the elementary charge), m_e, m_p, k_B, N_A, R, F, ε_0, μ_0, a_0, eV, AU and the rest, with values and units under Constants below the keys. Letters written together are read as variables when they can be, so `pc` with p given a value is p × c, and the parsec otherwise. e is Euler's number, 2.718…. When a calculation uses a constant, the line under the result names it, so that an `h` with no value is not taken for Planck's constant unnoticed. A variable of the same name is used instead once it has a value.
 - Functions: sin cos tan sec csc cot, asin acos atan atan2 (also written arcsin and so on), asec acsc acot, sinh cosh tanh sech csch coth and their inverses (asinh, also written arsinh or arcsinh, and so on), ln, log (base 10), `log(8, 2)` (base 2), log2, exp, sqrt, cbrt, `root(32, 5)`, abs, floor, ceil, `round(x, digits)`, sign, nCr, nPr, gcd, lcm, max, min, gamma, and `mod` and the percent sign `%`. A function name is never split off a constant without a value: `sinc` is a name without a value, not sin c of the speed of light.
+- Probability and statistics: `cdf(N(0,1), 1.96)` is $P(X \le 1.96)$, and with two numbers `cdf(N(0,1), -1, 1)` is $P(-1 \le X \le 1)$; `pdf` (a probability when discrete; `pmf` too), `sf` ($P(X > x)$) and `quantile`. `mean`, `var`, `sd` and `median` of a distribution are its own, of numbers the sample's (`var` and `sd` divide by $n - 1$, `pvar` and `psd` by $n$); there is `sum` too. Distributions are written as in [plots](10-plotting.md#distributions-and-data): `N(0,1)`, `t(5)`, `chi2(4)`, `F(3,10)`, `Bin(10,0.3)`, `Pois(4)`, `Exp(2)`, `Gamma(3,2)` and so on. Capitalize these two in `mean` and the like: `mean(exp(1), 2)` is the mean of the numbers $e$ and 2.
+- A TI-84's functions work too: `normalpdf`, `normalcdf(a, b, μ, σ)` and `invNorm(p, μ, σ)` (by the standard deviation σ), `tpdf`, `tcdf(a, b, ν)`, `invT(p, ν)`, `chi2pdf`, `chi2cdf`, `Fpdf`, `Fcdf`, `binompdf(n, p, k)`, `binomcdf`, `poissonpdf(λ, k)`, `poissoncdf`, `geometpdf` and `geometcdf`. Upper-tail critical values, $P(X > c) = \alpha$: `zcrit(α)`, `tcrit(α, ν)`, `chi2crit(α, ν)` and `Fcrit(α, ν₁, ν₂)`.
 - Click a calculation in the list to edit it again, or its result to put that into the line. Hovering shows two buttons: Insert into Note (the calculation = result as math at the cursor, with ≈ when the result is rounded) and Copy Result.
 
 ## Physical constants

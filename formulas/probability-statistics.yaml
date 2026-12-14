@@ -8,9 +8,14 @@ id: probability-statistics
 name: { en: Probability and Statistics, zh: 概率统计 }
 formulas:
   - id: inclusion-exclusion
-    name: { en: Addition rule, zh: 加法公式 }
-    aliases: [inclusion–exclusion, 容斥原理, union, 并]
-    latex: 'P(A \cup B) = P(A) + P(B) - P(A \cap B)'
+    name: { en: Addition rule and complements, zh: 加法公式和对立事件 }
+    aliases: [inclusion–exclusion, 容斥原理, union, 并, complement, 对立事件, De Morgan, 德摩根]
+    forms:
+      - latex: 'P(A \cup B) = P(A) + P(B) - P(A \cap B)'
+      - latex: 'P(A^{c}) = 1 - P(A)'
+        label: { en: complement, zh: 对立事件 }
+      - latex: '(A \cup B)^{c} = A^{c} \cap B^{c}, \qquad (A \cap B)^{c} = A^{c} \cup B^{c}'
+        label: { en: De Morgan's laws, zh: 德摩根律 }
     symbols:
       A: event | 事件
       B: event | 事件
@@ -59,6 +64,26 @@ formulas:
       n_{2}: size of the second group | 第二组的大小
       n_{r}: size of the last of r groups | r 组中最后一组的大小
 
+
+  - id: distribution-function
+    name: { en: Distribution function, zh: 分布函数 }
+    aliases: [CDF, cumulative distribution function, 累积分布函数, pmf, pdf, 概率质量函数, 概率密度函数]
+    forms:
+      - latex: 'F(x) = P(X \le x), \qquad P(a < X \le b) = F(b) - F(a)'
+      - latex: 'P(X = x) = F(x) - F(x^{-})'
+        label: { en: a jump of F, zh: F 的跳跃 }
+      - latex: 'f(x) = F''(x)'
+        label: { en: continuous, zh: 连续 }
+    symbols:
+      F: distribution function | 分布函数
+      X: random variable | 随机变量
+      x: value | 取值
+      a: lower end | 下端点
+      b: upper end | 上端点
+      f: density | 密度
+    note:
+      en: F is nondecreasing and right-continuous, with F(−∞) = 0 and F(∞) = 1.
+      zh: F 单调不减、右连续，F(−∞) = 0，F(∞) = 1。
   - id: expectation
     name: { en: Expected value, zh: 期望 }
     aliases: [mean, 均值, expectation, LOTUS]
@@ -89,6 +114,9 @@ formulas:
       - latex: '\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2 \operatorname{Cov}(X, Y)'
       - latex: '\rho = \frac{\operatorname{Cov}(X, Y)}{\sigma_{X} \sigma_{Y}}'
         label: { en: correlation, zh: 相关系数 }
+      - latex: '\operatorname{Cov}(aX + b, cY + d) = ac \operatorname{Cov}(X, Y)'
+      - latex: '\operatorname{Var}\left(\sum_{i} a_{i} X_{i}\right) = \sum_{i} a_{i}^{2} \operatorname{Var}(X_{i}) + 2 \sum_{i < j} a_{i} a_{j} \operatorname{Cov}(X_{i}, X_{j})'
+        label: { en: linear combination, zh: 线性组合 }
     symbols:
       X: random variable | 随机变量
       Y: random variable | 随机变量
@@ -98,6 +126,12 @@ formulas:
       \rho: correlation coefficient | 相关系数
       \sigma_{X}: standard deviation of X | X 的标准差
       \sigma_{Y}: standard deviation of Y | Y 的标准差
+      c: constant | 常数
+      d: constant | 常数
+      a_{i}: coefficients | 系数
+      X_{i}: random variables | 随机变量
+      a_{j}: coefficients | 系数
+      X_{j}: random variables | 随机变量
 
   - id: mgf
     name: { en: Moment generating function, zh: 矩母函数 }
@@ -106,62 +140,86 @@ formulas:
       - latex: 'M_{X}(t) = E[e^{tX}], \qquad E[X^{k}] = M_{X}^{(k)}(0)'
       - latex: 'M_{X + Y}(t) = M_{X}(t)\, M_{Y}(t)'
         label: { en: X and Y independent, zh: X 与 Y 独立 }
+      - latex: 'M_{aX + b}(t) = e^{bt} M_{X}(at)'
     symbols:
       M_{X}: moment generating function of X | X 的矩母函数
       X: random variable | 随机变量
       Y: random variable | 随机变量
       t: argument | 自变量
       k: order of the moment | 矩的阶
+      M_{Y}: moment generating function of Y | Y 的矩母函数
+      a: constant | 常数
+      b: constant | 常数
     note:
       en: An MGF that exists near 0 determines the distribution.
       zh: 在 0 附近存在的矩母函数唯一决定分布。
 
   - id: binomial
     name: { en: Binomial distribution, zh: 二项分布 }
-    aliases: [Bernoulli, 伯努利, binomial]
-    latex: 'P(X = k) = \binom{n}{k} p^{k} (1 - p)^{n - k}, \qquad E[X] = np, \quad \operatorname{Var}(X) = np(1 - p)'
+    aliases: [Bernoulli, 伯努利, binomial, Bin]
+    forms:
+      - latex: 'P(X = k) = \binom{n}{k} p^{k} (1 - p)^{n - k}, \qquad E[X] = np, \quad \operatorname{Var}(X) = np(1 - p)'
+      - latex: 'M_{X}(t) = (1 - p + p e^{t})^{n}'
     symbols:
       X: number of successes | 成功次数
       n: number of trials | 试验次数
       k: number of successes | 成功次数
       p: probability of success | 成功概率
+      M_{X}: moment generating function | 矩母函数
+      t: argument | 自变量
+    note:
+      en: Bernoulli(p) is Binomial(1, p); a sum of n independent Bernoulli(p) is Binomial(n, p).
+      zh: 伯努利分布 Ber(p) 就是 Bin(1, p)；n 个独立 Ber(p) 之和是 Bin(n, p)。
 
   - id: geometric
     name: { en: Geometric and negative binomial distributions, zh: 几何分布和负二项分布 }
     aliases: [geometric, 几何分布, negative binomial, 负二项分布, memoryless, 无记忆性]
     forms:
       - latex: 'P(X = k) = (1 - p)^{k - 1} p, \qquad E[X] = \frac{1}{p}, \quad \operatorname{Var}(X) = \frac{1 - p}{p^{2}}'
-      - latex: 'P(Y = k) = \binom{k - 1}{r - 1} p^{r} (1 - p)^{k - r}, \qquad E[Y] = \frac{r}{p}'
+      - latex: 'P(Y = k) = \binom{k - 1}{r - 1} p^{r} (1 - p)^{k - r}, \qquad E[Y] = \frac{r}{p}, \quad \operatorname{Var}(Y) = \frac{r(1 - p)}{p^{2}}'
         label: { en: negative binomial, zh: 负二项 }
+      - latex: 'P(X > s + t \mid X > s) = P(X > t)'
+        label: { en: memoryless, zh: 无记忆性 }
     symbols:
       X: trial of the first success | 第一次成功的试验序号
       Y: trial of the r-th success | 第 r 次成功的试验序号
       k: trial number | 试验序号
       p: probability of success | 成功概率
       r: number of successes | 成功次数
+      s: number of trials already failed | 已失败的试验次数
+      t: further trials | 再进行的试验次数
 
   - id: poisson
     name: { en: Poisson distribution, zh: 泊松分布 }
-    aliases: [Poisson, rare events, 稀有事件]
-    latex: 'P(X = k) = \frac{\lambda^{k} e^{-\lambda}}{k!}, \qquad E[X] = \operatorname{Var}(X) = \lambda'
+    aliases: [Poisson, rare events, 稀有事件, Pois]
+    forms:
+      - latex: 'P(X = k) = \frac{\lambda^{k} e^{-\lambda}}{k!}, \qquad E[X] = \operatorname{Var}(X) = \lambda'
+      - latex: 'M_{X}(t) = e^{\lambda (e^{t} - 1)}'
     symbols:
       X: number of events | 事件数
       k: count | 计数
       \lambda: rate | 强度
+      M_{X}: moment generating function | 矩母函数
+      t: argument | 自变量
     note:
-      en: The limit of Binomial(n, p) as n → ∞ with np = λ.
-      zh: 是 np = λ 不变、n → ∞ 时二项分布的极限。
+      en: The limit of Binomial(n, p) as n → ∞ with np = λ. A sum of independent Poissons is Poisson, with the rates added.
+      zh: 是 np = λ 不变、n → ∞ 时二项分布的极限。独立泊松变量之和仍是泊松，参数相加。
 
   - id: hypergeometric
     name: { en: Hypergeometric distribution, zh: 超几何分布 }
     aliases: [sampling without replacement, 不放回抽样]
-    latex: 'P(X = k) = \frac{\binom{K}{k} \binom{N - K}{n - k}}{\binom{N}{n}}, \qquad E[X] = \frac{nK}{N}'
+    forms:
+      - latex: 'P(X = k) = \frac{\binom{M}{k} \binom{N - M}{n - k}}{\binom{N}{n}}, \qquad E[X] = \frac{nM}{N}'
+      - latex: '\operatorname{Var}(X) = n \frac{M}{N} \left(1 - \frac{M}{N}\right) \frac{N - n}{N - 1}'
     symbols:
       X: number of marked items drawn | 抽到的标记个体数
       N: population size | 总体大小
-      K: marked items in the population | 总体中的标记个体数
+      M: marked items in the population | 总体中的标记个体数
       n: sample size | 样本量
       k: count | 计数
+    note:
+      en: (N − n)/(N − 1) is the finite population correction; drawn with replacement, X would be Binomial(n, M/N).
+      zh: (N − n)/(N − 1) 是有限总体修正；放回抽样时 X 服从 Bin(n, M/N)。
 
   - id: uniform-exponential
     name: { en: Uniform and exponential distributions, zh: 均匀分布和指数分布 }
@@ -170,12 +228,17 @@ formulas:
       - latex: 'f(x) = \frac{1}{b - a}\ \ (a \le x \le b), \qquad E[X] = \frac{a + b}{2}, \quad \operatorname{Var}(X) = \frac{(b - a)^{2}}{12}'
       - latex: 'f(x) = \lambda e^{-\lambda x}\ \ (x \ge 0), \qquad E[X] = \frac{1}{\lambda}, \quad \operatorname{Var}(X) = \frac{1}{\lambda^{2}}'
         label: { en: exponential, zh: 指数 }
+      - latex: 'F(x) = 1 - e^{-\lambda x}, \qquad M_{X}(t) = \frac{\lambda}{\lambda - t}\ \ (t < \lambda)'
+        label: { en: exponential, zh: 指数 }
     symbols:
       f(x): density | 密度
       X: random variable | 随机变量
       a: left end | 左端点
       b: right end | 右端点
       \lambda: rate | 速率
+      F: distribution function | 分布函数
+      M_{X}: moment generating function | 矩母函数
+      t: argument | 自变量
     note:
       en: The exponential distribution is memoryless, P(X > s + t | X > s) = P(X > t).
       zh: 指数分布无记忆性：P(X > s + t | X > s) = P(X > t)。
@@ -202,31 +265,53 @@ formulas:
 
   - id: gamma-distribution
     name: { en: Gamma and chi-square distributions, zh: 伽马分布和卡方分布 }
-    aliases: [gamma, 伽马, chi-square, 卡方, chi squared]
+    aliases: [gamma, 伽马, chi-square, 卡方, chi squared, Erlang]
     forms:
-      - latex: 'f(x) = \frac{x^{\alpha - 1} e^{-x/\beta}}{\Gamma(\alpha)\, \beta^{\alpha}}\ \ (x > 0), \qquad E[X] = \alpha\beta, \quad \operatorname{Var}(X) = \alpha\beta^{2}'
-      - latex: '\chi^{2}_{\nu} = \operatorname{Gamma}\left(\tfrac{\nu}{2}, 2\right), \qquad Z_{1}^{2} + \cdots + Z_{\nu}^{2} \sim \chi^{2}_{\nu}'
+      - latex: 'f(x) = \frac{\lambda^{\alpha}}{\Gamma(\alpha)} x^{\alpha - 1} e^{-\lambda x}\ \ (x > 0), \qquad E[X] = \frac{\alpha}{\lambda}, \quad \operatorname{Var}(X) = \frac{\alpha}{\lambda^{2}}'
+      - latex: 'M_{X}(t) = \left(\frac{\lambda}{\lambda - t}\right)^{\alpha}\ \ (t < \lambda)'
+      - latex: '\chi^{2}_{\nu} = \operatorname{Gamma}\left(\tfrac{\nu}{2}, \tfrac{1}{2}\right), \qquad Z_{1}^{2} + \cdots + Z_{\nu}^{2} \sim \chi^{2}_{\nu}'
         label: { en: chi-square, zh: 卡方 }
     symbols:
       f(x): density | 密度
       X: random variable | 随机变量
       \alpha: shape | 形状参数
-      \beta: scale | 尺度参数
+      \lambda: rate | 速率参数
+      M_{X}: moment generating function | 矩母函数
+      t: argument | 自变量
       \nu: degrees of freedom | 自由度
       Z_{1}: independent standard normals | 独立标准正态
     note:
-      en: Exponential(λ) is Gamma(1, 1/λ); a sum of n independent Exponential(λ) is Gamma(n, 1/λ).
-      zh: 指数分布 Exponential(λ) 是 Gamma(1, 1/λ)；n 个独立的 Exponential(λ) 之和是 Gamma(n, 1/λ)。
+      en: Gamma(α, λ) here is by its rate λ, as STAT 4201 writes it; by a scale β = 1/λ, the density is x^(α−1) e^(−x/β) / (Γ(α) β^α). Exponential(λ) is Gamma(1, λ); a sum of n independent Exponential(λ) is Gamma(n, λ); χ²_ν has mean ν and variance 2ν.
+      zh: 这里 Gamma(α, λ) 用速率 λ（与 STAT 4201 一致）；用尺度 β = 1/λ 时密度为 x^(α−1) e^(−x/β) / (Γ(α) β^α)。指数分布 Exp(λ) 是 Gamma(1, λ)；n 个独立 Exp(λ) 之和是 Gamma(n, λ)；χ²_ν 的均值为 ν，方差为 2ν。
 
+
+  - id: gamma-function
+    name: { en: Gamma function, zh: 伽马函数 }
+    aliases: [Γ, factorial, 阶乘, beta function, 贝塔函数]
+    forms:
+      - latex: '\Gamma(\alpha) = \int_{0}^{\infty} x^{\alpha - 1} e^{-x}\, dx, \qquad \Gamma(\alpha + 1) = \alpha \Gamma(\alpha)'
+      - latex: '\Gamma(n) = (n - 1)!, \qquad \Gamma\left(\tfrac{1}{2}\right) = \sqrt{\pi}'
+      - latex: 'B(\alpha, \beta) = \int_{0}^{1} x^{\alpha - 1} (1 - x)^{\beta - 1}\, dx = \frac{\Gamma(\alpha)\Gamma(\beta)}{\Gamma(\alpha + \beta)}'
+        label: { en: beta function, zh: 贝塔函数 }
+    symbols:
+      \alpha: positive number | 正数
+      \beta: positive number | 正数
+      n: positive integer | 正整数
+    note:
+      en: Integrals of the form ∫₀^∞ x^(α−1) e^(−λx) dx = Γ(α)/λ^α come up in every Gamma calculation.
+      zh: 伽马分布的计算常用 ∫₀^∞ x^(α−1) e^(−λx) dx = Γ(α)/λ^α。
   - id: beta-distribution
     name: { en: Beta distribution, zh: 贝塔分布 }
     aliases: [beta, conjugate prior, 共轭先验]
-    latex: 'f(x) = \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\Gamma(\beta)} x^{\alpha - 1} (1 - x)^{\beta - 1}\ \ (0 < x < 1), \qquad E[X] = \frac{\alpha}{\alpha + \beta}'
+    latex: 'f(x) = \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\Gamma(\beta)} x^{\alpha - 1} (1 - x)^{\beta - 1}\ \ (0 < x < 1), \qquad E[X] = \frac{\alpha}{\alpha + \beta}, \quad \operatorname{Var}(X) = \frac{\alpha\beta}{(\alpha + \beta)^{2} (\alpha + \beta + 1)}'
     symbols:
       f(x): density | 密度
       X: random variable | 随机变量
       \alpha: shape | 形状参数
       \beta: shape | 形状参数
+    note:
+      en: Uniform(0, 1) is Beta(1, 1); the k-th order statistic of n Uniform(0, 1) is Beta(k, n − k + 1).
+      zh: Uniform(0, 1) 就是 Beta(1, 1)；n 个 Uniform(0, 1) 的第 k 个次序统计量服从 Beta(k, n − k + 1)。
 
   - id: change-of-variables-density
     name: { en: Density of a transformed variable, zh: 随机变量函数的密度 }
@@ -235,12 +320,21 @@ formulas:
       - latex: 'f_{Y}(y) = f_{X}(g^{-1}(y)) \left| \frac{d}{dy} g^{-1}(y) \right|'
       - latex: 'f_{U,V}(u, v) = f_{X,Y}(x(u, v), y(u, v))\, |J|'
         label: { en: two variables, zh: 两个变量 }
+      - latex: 'F_{Y}(y) = P(g(X) \le y)'
+        label: { en: 'CDF method: then differentiate', zh: '分布函数法：再求导' }
+      - latex: 'M_{X_{1} + \cdots + X_{n}}(t) = \prod_{i=1}^{n} M_{X_{i}}(t)'
+        label: { en: 'MGF method, independent', zh: '矩母函数法，相互独立' }
     symbols:
       f_{Y}: density of Y = g(X) | Y = g(X) 的密度
       f_{X}: density of X | X 的密度
       g: monotone function | 单调函数
       y: value of Y | Y 的取值
       J: Jacobian determinant ∂(x, y)/∂(u, v) | 雅可比行列式 ∂(x, y)/∂(u, v)
+      F_{Y}: distribution function of Y | Y 的分布函数
+      X: random variable | 随机变量
+      M_{X_{i}}: moment generating functions | 各自的矩母函数
+      t: argument | 自变量
+      n: number of variables | 变量个数
 
   - id: joint-distributions
     name: { en: 'Joint, marginal and conditional densities', zh: '联合、边缘和条件密度' }
@@ -248,12 +342,36 @@ formulas:
     forms:
       - latex: 'f_{X}(x) = \int_{-\infty}^{\infty} f(x, y)\, dy'
       - latex: 'f_{Y \mid X}(y \mid x) = \frac{f(x, y)}{f_{X}(x)}'
+      - latex: 'f(x, y) = f_{X}(x)\, f_{Y}(y)'
+        label: { en: X and Y independent, zh: X 与 Y 独立 }
+      - latex: 'E[g(X, Y)] = \iint g(x, y)\, f(x, y)\, dx\, dy'
     symbols:
       f(x, y): joint density | 联合密度
       f_{X}: marginal density of X | X 的边缘密度
       x: value of X | X 的取值
       y: value of Y | Y 的取值
+      f_{Y}: marginal density of Y | Y 的边缘密度
+      g: function | 函数
 
+
+  - id: bivariate-normal
+    name: { en: Bivariate normal distribution, zh: 二元正态分布 }
+    aliases: [BVN, 二维正态, joint normal, 联合正态]
+    forms:
+      - latex: 'E[Y \mid X = x] = \mu_{Y} + \rho \frac{\sigma_{Y}}{\sigma_{X}} (x - \mu_{X})'
+      - latex: '\operatorname{Var}(Y \mid X = x) = \sigma_{Y}^{2} (1 - \rho^{2})'
+    symbols:
+      X: normal random variable | 正态随机变量
+      Y: normal random variable | 正态随机变量
+      x: value of X | X 的取值
+      \mu_{X}: mean of X | X 的均值
+      \mu_{Y}: mean of Y | Y 的均值
+      \sigma_{X}: standard deviation of X | X 的标准差
+      \sigma_{Y}: standard deviation of Y | Y 的标准差
+      \rho: correlation | 相关系数
+    note:
+      en: For a bivariate normal, ρ = 0 means independent, and every linear combination aX + bY is normal.
+      zh: 对二元正态，ρ = 0 等价于独立；任意线性组合 aX + bY 都服从正态。
   - id: iterated-expectation
     name: { en: Law of total expectation and variance, zh: 全期望公式和全方差公式 }
     aliases: [tower property, 迭代期望, Eve's law, total variance]
@@ -265,18 +383,21 @@ formulas:
       Y: random variable | 随机变量
 
   - id: chebyshev
-    name: { en: Markov's and Chebyshev's inequalities, zh: 马尔可夫不等式和切比雪夫不等式 }
-    aliases: [Markov inequality, Chebyshev inequality, tail bound, 尾部估计]
+    name: { en: 'Markov, Chebyshev and Jensen inequalities', zh: 马尔可夫、切比雪夫和詹森不等式 }
+    aliases: [Markov inequality, Chebyshev inequality, tail bound, 尾部估计, Jensen, 詹森不等式, convex, 凸函数]
     forms:
       - latex: 'P(X \ge a) \le \frac{E[X]}{a}'
         label: { en: 'X ≥ 0, a > 0', zh: 'X ≥ 0，a > 0' }
       - latex: 'P(|X - \mu| \ge k\sigma) \le \frac{1}{k^{2}}'
+      - latex: 'g(E[X]) \le E[g(X)]'
+        label: { en: 'Jensen, g convex', zh: '詹森，g 为凸函数' }
     symbols:
       X: random variable | 随机变量
       a: positive number | 正数
       \mu: mean | 均值
       \sigma: standard deviation | 标准差
       k: positive number | 正数
+      g: convex function | 凸函数
 
   - id: law-of-large-numbers
     name: { en: Law of large numbers, zh: 大数定律 }
@@ -301,6 +422,38 @@ formulas:
       \sigma: standard deviation | 标准差
       n: sample size | 样本量
 
+
+  - id: normal-approximation
+    name: { en: Normal approximation with continuity correction, zh: 正态近似和连续性修正 }
+    aliases: [continuity correction, 连续性修正, de Moivre–Laplace, 棣莫弗–拉普拉斯]
+    latex: 'P(X \le k) \approx \Phi\left(\frac{k + 0.5 - np}{\sqrt{np(1 - p)}}\right)'
+    symbols:
+      X: binomial count | 二项计数
+      k: whole number | 整数
+      n: number of trials | 试验次数
+      p: probability of success | 成功概率
+      \Phi: standard normal distribution function | 标准正态分布函数
+    note:
+      en: Good when np and n(1 − p) are both at least about 5. Use k − 0.5 for P(X ≥ k).
+      zh: np 和 n(1 − p) 都不小于约 5 时适用。求 P(X ≥ k) 时用 k − 0.5。
+
+  - id: poisson-process
+    name: { en: Poisson process, zh: 泊松过程 }
+    aliases: [arrivals, 到达, interarrival times, 到达间隔, waiting time, 等待时间]
+    forms:
+      - latex: 'N(t) \sim \operatorname{Pois}(\lambda t)'
+      - latex: 'T_{n} \sim \operatorname{Gamma}(n, \lambda), \qquad T_{1} \sim \operatorname{Exp}(\lambda)'
+        label: { en: time of the n-th arrival, zh: 第 n 次到达的时刻 }
+    symbols:
+      N(t): number of arrivals by time t | 到时刻 t 的到达数
+      \lambda: rate | 强度
+      t: time | 时间
+      T_{n}: time of the n-th arrival | 第 n 次到达时刻
+      n: count | 计数
+      T_{1}: time of the first arrival | 第一次到达时刻
+    note:
+      en: The times between arrivals are independent Exponential(λ); counts in disjoint intervals are independent.
+      zh: 相邻到达的间隔独立服从 Exp(λ)；不相交区间内的计数相互独立。
   - id: sample-statistics
     name: { en: Sample mean and variance, zh: 样本均值和样本方差 }
     aliases: [sample variance, 样本方差, standard error, 标准误, unbiased, 无偏]
@@ -309,6 +462,8 @@ formulas:
       - latex: 'E[\bar{X}] = \mu, \qquad \operatorname{Var}(\bar{X}) = \frac{\sigma^{2}}{n}, \qquad E[S^{2}] = \sigma^{2}'
       - latex: '\frac{(n - 1) S^{2}}{\sigma^{2}} \sim \chi^{2}_{n-1}'
         label: { en: normal samples, zh: 正态样本 }
+      - latex: '\operatorname{Var}(\bar{X}) = \frac{\sigma^{2}}{n} \cdot \frac{N - n}{N - 1}'
+        label: { en: drawn without replacement from N, zh: 从 N 个中不放回抽取 }
     symbols:
       \bar{X}: sample mean | 样本均值
       S^{2}: sample variance | 样本方差
@@ -316,7 +471,62 @@ formulas:
       n: sample size | 样本量
       \mu: population mean | 总体均值
       \sigma: population standard deviation | 总体标准差
+      N: population size | 总体大小
 
+
+  - id: t-and-f-distributions
+    name: { en: t and F distributions, zh: t 分布和 F 分布 }
+    aliases: [Student t, 学生 t, F distribution, Snedecor, studentized mean, 学生化]
+    forms:
+      - latex: 'T = \frac{Z}{\sqrt{V / \nu}} \sim t_{\nu}, \qquad F = \frac{U / \nu_{1}}{V / \nu_{2}} \sim F_{\nu_{1}, \nu_{2}}'
+      - latex: '\frac{\bar{X} - \mu}{S / \sqrt{n}} \sim t_{n-1}'
+        label: { en: normal samples, zh: 正态样本 }
+      - latex: '\frac{S_{1}^{2} / \sigma_{1}^{2}}{S_{2}^{2} / \sigma_{2}^{2}} \sim F_{n_{1} - 1,\, n_{2} - 1}'
+        label: { en: two normal samples, zh: 两个正态样本 }
+      - latex: 'T^{2} \sim F_{1, \nu}, \qquad F_{\nu_{1}, \nu_{2}, \alpha} = \frac{1}{F_{\nu_{2}, \nu_{1}, 1 - \alpha}}'
+    symbols:
+      T: t statistic | t 统计量
+      Z: standard normal | 标准正态
+      V: chi-square variable, independent of Z and U | 与 Z、U 独立的卡方变量
+      U: chi-square variable | 卡方变量
+      \nu: degrees of freedom | 自由度
+      \nu_{1}: degrees of freedom of the numerator | 分子自由度
+      \nu_{2}: degrees of freedom of the denominator | 分母自由度
+      F: F statistic | F 统计量
+      \bar{X}: sample mean | 样本均值
+      \mu: population mean | 总体均值
+      S: sample standard deviation | 样本标准差
+      n: sample size | 样本量
+      S_{1}^{2}: variance of the first sample | 第一组样本方差
+      S_{2}^{2}: variance of the second sample | 第二组样本方差
+      \sigma_{1}^{2}: variance of the first population | 第一个总体的方差
+      \sigma_{2}^{2}: variance of the second population | 第二个总体的方差
+      n_{1}: size of the first sample | 第一组样本量
+      n_{2}: size of the second sample | 第二组样本量
+      \alpha: upper-tail probability | 上侧概率
+    note:
+      en: For normal samples X̄ and S² are independent. The critical values here are upper-tail, P(F > F_{ν₁,ν₂,α}) = α.
+      zh: 正态样本的 X̄ 与 S² 相互独立。这里的临界值都是上侧的：P(F > F_{ν₁,ν₂,α}) = α。
+
+  - id: order-statistics
+    name: { en: Order statistics, zh: 次序统计量 }
+    aliases: [maximum, 最大值, minimum, 最小值, sample median, 样本中位数, order statistic]
+    forms:
+      - latex: 'f_{(k)}(x) = \frac{n!}{(k - 1)!\,(n - k)!} F(x)^{k - 1} \left(1 - F(x)\right)^{n - k} f(x)'
+      - latex: 'f_{(n)}(x) = n F(x)^{n - 1} f(x), \qquad f_{(1)}(x) = n \left(1 - F(x)\right)^{n - 1} f(x)'
+        label: { en: maximum and minimum, zh: 最大值和最小值 }
+      - latex: '\operatorname{Var}(\tilde{X}) \approx \frac{1}{4 n f(\eta)^{2}}'
+        label: { en: 'sample median, n large', zh: '样本中位数，n 较大' }
+    symbols:
+      f_{(k)}: density of the k-th smallest | 第 k 小的密度
+      k: rank | 名次
+      n: sample size | 样本量
+      F: distribution function | 分布函数
+      f: density | 密度
+      f_{(n)}: density of the maximum | 最大值的密度
+      f_{(1)}: density of the minimum | 最小值的密度
+      \tilde{X}: sample median | 样本中位数
+      \eta: population median | 总体中位数
   - id: mle
     name: { en: Maximum likelihood, zh: 最大似然估计 }
     aliases: [MLE, likelihood, 似然, log-likelihood, 对数似然, Fisher information, 费希尔信息]
@@ -326,6 +536,8 @@ formulas:
         label: { en: Fisher information, zh: 费希尔信息 }
       - latex: '\operatorname{Var}(\hat{\theta}) \ge \frac{1}{n I(\theta)}'
         label: { en: 'Cramér–Rao bound, unbiased', zh: '克拉美–罗下界，无偏' }
+      - latex: 'I(\theta) = E\left[\left(\frac{\partial}{\partial\theta} \ln f(X; \theta)\right)^{2}\right]'
+        label: { en: Fisher information as a square, zh: 费希尔信息的平方形式 }
     symbols:
       L: likelihood | 似然函数
       \theta: parameter | 参数
@@ -353,12 +565,21 @@ formulas:
       zh: 有几个参数就让几阶总体矩等于样本矩，然后解出参数。
 
   - id: bias-mse
-    name: { en: Bias and mean squared error, zh: 偏差和均方误差 }
-    aliases: [MSE, bias, 偏差, unbiased estimator, 无偏估计]
-    latex: '\operatorname{MSE}(\hat{\theta}) = E[(\hat{\theta} - \theta)^{2}] = \operatorname{Var}(\hat{\theta}) + \operatorname{Bias}(\hat{\theta})^{2}'
+    name: { en: 'Bias, mean squared error and consistency', zh: '偏差、均方误差和相合性' }
+    aliases: [MSE, bias, 偏差, unbiased estimator, 无偏估计, consistent, 相合估计, efficiency, 有效性, relative efficiency, 相对效率]
+    forms:
+      - latex: '\operatorname{MSE}(\hat{\theta}) = E[(\hat{\theta} - \theta)^{2}] = \operatorname{Var}(\hat{\theta}) + \operatorname{Bias}(\hat{\theta})^{2}'
+      - latex: '\operatorname{Bias}(\hat{\theta}) = E[\hat{\theta}] - \theta'
+      - latex: '\operatorname{eff}(\hat{\theta}_{1}, \hat{\theta}_{2}) = \frac{\operatorname{Var}(\hat{\theta}_{2})}{\operatorname{Var}(\hat{\theta}_{1})}'
+        label: { en: 'relative efficiency, both unbiased', zh: '相对效率，两者都无偏' }
     symbols:
       \hat{\theta}: estimator | 估计量
       \theta: parameter | 参数
+      \hat{\theta}_{1}: first estimator | 第一个估计量
+      \hat{\theta}_{2}: second estimator | 第二个估计量
+    note:
+      en: θ̂ is consistent when its bias and variance both go to 0 as n → ∞ (then its MSE does); g(θ̂) is consistent for g(θ) when g is continuous.
+      zh: n → ∞ 时偏差和方差都趋于 0（即 MSE → 0）的估计是相合的；g 连续时 g(θ̂) 是 g(θ) 的相合估计。
 
   - id: sufficiency
     name: { en: Sufficient statistics, zh: 充分统计量 }
@@ -370,7 +591,7 @@ formulas:
 
   - id: confidence-intervals
     name: { en: Confidence intervals, zh: 置信区间 }
-    aliases: [CI, t interval, t 区间, margin of error, 误差范围, proportion, 比例]
+    aliases: [CI, t interval, t 区间, margin of error, 误差范围, proportion, 比例, pooled, 合并方差, sample size, 样本量]
     forms:
       - latex: '\bar{x} \pm z_{\alpha/2} \frac{\sigma}{\sqrt{n}}'
         label: { en: 'mean, σ known', zh: '均值，σ 已知' }
@@ -380,6 +601,14 @@ formulas:
         label: { en: proportion, zh: 比例 }
       - latex: '\left( \frac{(n - 1) s^{2}}{\chi^{2}_{\alpha/2,\, n-1}},\ \frac{(n - 1) s^{2}}{\chi^{2}_{1-\alpha/2,\, n-1}} \right)'
         label: { en: variance, zh: 方差 }
+      - latex: '(\bar{x}_{1} - \bar{x}_{2}) \pm t_{\alpha/2,\, n_{1} + n_{2} - 2}\, s_{p} \sqrt{\frac{1}{n_{1}} + \frac{1}{n_{2}}}, \qquad s_{p}^{2} = \frac{(n_{1} - 1) s_{1}^{2} + (n_{2} - 1) s_{2}^{2}}{n_{1} + n_{2} - 2}'
+        label: { en: 'two means, equal variances', zh: '两均值之差，方差相等' }
+      - latex: '(\hat{p}_{1} - \hat{p}_{2}) \pm z_{\alpha/2} \sqrt{\frac{\hat{p}_{1}(1 - \hat{p}_{1})}{n_{1}} + \frac{\hat{p}_{2}(1 - \hat{p}_{2})}{n_{2}}}'
+        label: { en: two proportions, zh: 两比例之差 }
+      - latex: '\left( \frac{s_{1}^{2}}{s_{2}^{2}} \cdot \frac{1}{F_{\alpha/2,\, n_{1} - 1,\, n_{2} - 1}},\ \frac{s_{1}^{2}}{s_{2}^{2}} \cdot F_{\alpha/2,\, n_{2} - 1,\, n_{1} - 1} \right)'
+        label: { en: ratio of variances, zh: 方差之比 }
+      - latex: 'n = \left( \frac{z_{\alpha/2}\, \sigma}{B} \right)^{2}'
+        label: { en: sample size for a margin B, zh: 误差限为 B 所需样本量 }
     symbols:
       \bar{x}: sample mean | 样本均值
       z_{\alpha/2}: upper α/2 point of the standard normal | 标准正态的上 α/2 分位点
@@ -388,33 +617,67 @@ formulas:
       n: sample size | 样本量
       \hat{p}: sample proportion | 样本比例
       \alpha: 1 − confidence level | 1 − 置信水平
+      \bar{x}_{1}: mean of the first sample | 第一组样本均值
+      \bar{x}_{2}: mean of the second sample | 第二组样本均值
+      s_{p}: pooled standard deviation | 合并标准差
+      n_{1}: size of the first sample | 第一组样本量
+      n_{2}: size of the second sample | 第二组样本量
+      s_{1}: standard deviation of the first sample | 第一组样本标准差
+      s_{2}: standard deviation of the second sample | 第二组样本标准差
+      \hat{p}_{1}: proportion in the first sample | 第一组样本比例
+      \hat{p}_{2}: proportion in the second sample | 第二组样本比例
+      B: margin of error | 误差限
+    note:
+      en: 'Critical values are upper-tail: P(Z > z_{α/2}) = α/2. For a large sample, the z interval with s in place of σ is used.'
+      zh: 临界值都是上侧的：P(Z > z_{α/2}) = α/2。大样本时用 s 代替 σ 的 z 区间。
 
   - id: hypothesis-tests
     name: { en: Hypothesis tests, zh: 假设检验 }
-    aliases: [t test, t 检验, z test, p-value, p 值, significance, 显著性, type I error, 第一类错误, power, 功效]
+    aliases: [t test, t 检验, z test, p-value, p 值, significance, 显著性, type I error, 第一类错误, power, 功效, pooled t, proportion test, 比例检验, F test, F 检验]
     forms:
-      - latex: 't = \frac{\bar{x} - \mu_{0}}{s / \sqrt{n}}'
-        label: { en: 'one-sample t, n − 1 degrees of freedom', zh: '单样本 t，自由度 n − 1' }
+      - latex: 'z = \frac{\bar{x} - \mu_{0}}{\sigma / \sqrt{n}}, \qquad t = \frac{\bar{x} - \mu_{0}}{s / \sqrt{n}}'
+        label: { en: 'one sample; t has n − 1 degrees of freedom', zh: '单样本；t 的自由度为 n − 1' }
+      - latex: 't = \frac{\bar{x}_{1} - \bar{x}_{2}}{s_{p} \sqrt{1/n_{1} + 1/n_{2}}}'
+        label: { en: 'two-sample pooled t, n₁ + n₂ − 2 degrees of freedom', zh: '两样本合并 t，自由度 n₁ + n₂ − 2' }
       - latex: 't = \frac{\bar{x}_{1} - \bar{x}_{2}}{\sqrt{s_{1}^{2}/n_{1} + s_{2}^{2}/n_{2}}}'
         label: { en: two-sample Welch t, zh: 两样本 Welch t }
+      - latex: 'z = \frac{\hat{p} - p_{0}}{\sqrt{p_{0}(1 - p_{0}) / n}}'
+        label: { en: one proportion, zh: 单比例 }
+      - latex: '\chi^{2} = \frac{(n - 1) s^{2}}{\sigma_{0}^{2}}, \qquad F = \frac{s_{1}^{2}}{s_{2}^{2}}'
+        label: { en: 'a variance (n − 1 df); two variances', zh: '单个方差（自由度 n − 1）；两方差' }
       - latex: '\alpha = P(\text{reject } H_{0} \mid H_{0}), \qquad \beta = P(\text{keep } H_{0} \mid H_{1})'
         label: { en: error rates; power is 1 − β, zh: 两类错误；功效是 1 − β }
+      - latex: '\pi(\theta) = P(\text{reject } H_{0} \mid \theta)'
+        label: { en: power function, zh: 功效函数 }
     symbols:
-      t: test statistic | 检验统计量
+      z: z statistic | z 统计量
+      t: t statistic | t 统计量
       \bar{x}: sample mean | 样本均值
       \mu_{0}: mean under the null hypothesis | 原假设下的均值
+      \sigma: population standard deviation | 总体标准差
       s: sample standard deviation | 样本标准差
       n: sample size | 样本量
       \bar{x}_{1}: mean of the first sample | 第一组样本均值
       \bar{x}_{2}: mean of the second sample | 第二组样本均值
+      s_{p}: pooled standard deviation | 合并标准差
       s_{1}: standard deviation of the first sample | 第一组样本标准差
       s_{2}: standard deviation of the second sample | 第二组样本标准差
       n_{1}: size of the first sample | 第一组样本量
       n_{2}: size of the second sample | 第二组样本量
+      \hat{p}: sample proportion | 样本比例
+      p_{0}: proportion under the null hypothesis | 原假设下的比例
+      \chi^{2}: chi-square statistic | 卡方统计量
+      \sigma_{0}: standard deviation under the null hypothesis | 原假设下的标准差
+      F: F statistic | F 统计量
       \alpha: significance level | 显著性水平
       \beta: type II error rate | 第二类错误率
       H_{0}: null hypothesis | 原假设
       H_{1}: alternative hypothesis | 备择假设
+      \pi: power function | 功效函数
+      \theta: parameter | 参数
+    note:
+      en: 'The p-value is the probability, under H₀, of a statistic at least as extreme as the one observed: P(Z ≥ z) for Hₐ: μ > μ₀, P(Z ≤ z) for μ < μ₀, 2P(Z ≥ |z|) for μ ≠ μ₀. Reject H₀ when it is at most α.'
+      zh: p 值是 H₀ 成立时统计量至少和观测值一样极端的概率：Hₐ 为 μ > μ₀ 时是 P(Z ≥ z)，μ < μ₀ 时是 P(Z ≤ z)，μ ≠ μ₀ 时是 2P(Z ≥ |z|)。p 值不超过 α 时拒绝 H₀。
 
   - id: likelihood-ratio
     name: { en: Neyman–Pearson lemma and likelihood ratio tests, zh: 奈曼–皮尔逊引理和似然比检验 }
@@ -426,14 +689,21 @@ formulas:
 
   - id: chi-square-test
     name: { en: Chi-square tests, zh: 卡方检验 }
-    aliases: [goodness of fit, 拟合优度, independence, 独立性检验, contingency table, 列联表]
-    latex: '\chi^{2} = \sum \frac{(O - E)^{2}}{E}'
+    aliases: [goodness of fit, 拟合优度, independence, 独立性检验, contingency table, 列联表, homogeneity, 同质性]
+    forms:
+      - latex: '\chi^{2} = \sum \frac{(O - E)^{2}}{E}'
+      - latex: 'e_{ij} = \frac{r_{i}\, c_{j}}{n}'
+        label: { en: 'expected count in a table, with row and column totals', zh: '列联表的期望频数，用行和与列和' }
     symbols:
       O: observed count | 观测频数
       E: expected count under the null hypothesis | 原假设下的期望频数
+      e_{ij}: expected count in row i, column j | 第 i 行第 j 列的期望频数
+      r_{i}: total of row i | 第 i 行的和
+      c_{j}: total of column j | 第 j 列的和
+      n: total count | 总频数
     note:
-      en: Goodness of fit with k categories has k − 1 − (number of estimated parameters) degrees of freedom; an r × c table has (r − 1)(c − 1).
-      zh: k 类拟合优度检验的自由度为 k − 1 − 估计参数个数；r × c 列联表的自由度为 (r − 1)(c − 1)。
+      en: Goodness of fit with k categories has k − 1 − (number of estimated parameters) degrees of freedom; an r × c table has (r − 1)(c − 1). Every expected count should be at least about 5.
+      zh: k 类拟合优度检验的自由度为 k − 1 − 估计参数个数；r × c 列联表的自由度为 (r − 1)(c − 1)。每个期望频数应不小于约 5。
 
   - id: linear-regression
     name: { en: Simple linear regression, zh: 一元线性回归 }
@@ -459,6 +729,37 @@ formulas:
       en: The slope's standard error is s / √Σ(x_i − x̄)², with s² = SSE/(n − 2), and (β̂₁ − β₁)/SE has a t distribution with n − 2 degrees of freedom.
       zh: 斜率的标准误为 s / √Σ(x_i − x̄)²，其中 s² = SSE/(n − 2)；(β̂₁ − β₁)/SE 服从自由度为 n − 2 的 t 分布。
 
+
+  - id: regression-inference
+    name: { en: Inference in simple linear regression, zh: 一元线性回归的推断 }
+    aliases: [slope test, 斜率检验, prediction interval, 预测区间, SSE, residual, 残差, S_xx]
+    forms:
+      - latex: 'S_{xx} = \sum (x_{i} - \bar{x})^{2}, \qquad S_{xy} = \sum (x_{i} - \bar{x})(y_{i} - \bar{y}), \qquad \hat{\beta}_{1} = \frac{S_{xy}}{S_{xx}}'
+      - latex: '\hat{\sigma}^{2} = \frac{\mathrm{SSE}}{n - 2}, \qquad \frac{\mathrm{SSE}}{\sigma^{2}} \sim \chi^{2}_{n-2}'
+      - latex: '\operatorname{Var}(\hat{\beta}_{1}) = \frac{\sigma^{2}}{S_{xx}}, \qquad \operatorname{Var}(\hat{\beta}_{0}) = \sigma^{2} \left(\frac{1}{n} + \frac{\bar{x}^{2}}{S_{xx}}\right)'
+      - latex: 't = \frac{\hat{\beta}_{1} - \beta_{1}}{\hat{\sigma} / \sqrt{S_{xx}}} \sim t_{n-2}'
+      - latex: '\hat{y}_{0} \pm t_{\alpha/2,\, n-2}\, \hat{\sigma} \sqrt{1 + \frac{1}{n} + \frac{(x_{0} - \bar{x})^{2}}{S_{xx}}}'
+        label: { en: 'prediction interval; without the 1, for the mean response', zh: '预测区间；去掉 1 是均值响应的置信区间' }
+    symbols:
+      S_{xx}: sum of squares of x | x 的离差平方和
+      S_{xy}: sum of cross products | 交叉乘积和
+      x_{i}: predictor values | 自变量取值
+      y_{i}: responses | 因变量取值
+      \bar{x}: mean of x | x 的均值
+      \bar{y}: mean of y | y 的均值
+      \hat{\beta}_{1}: estimated slope | 斜率估计
+      \hat{\beta}_{0}: estimated intercept | 截距估计
+      \beta_{1}: true slope | 真实斜率
+      \hat{\sigma}: estimated error standard deviation | 误差标准差估计
+      \sigma: error standard deviation | 误差标准差
+      n: number of points | 数据点数
+      \hat{y}_{0}: predicted response at x₀ | x₀ 处的预测值
+      x_{0}: new predictor value | 新的自变量取值
+      \alpha: 1 − confidence level | 1 − 置信水平
+      t: t statistic | t 统计量
+    note:
+      en: SST = SSR + SSE and R² = SSR/SST. The model is Yᵢ = β₀ + β₁xᵢ + εᵢ with independent εᵢ ~ N(0, σ²).
+      zh: SST = SSR + SSE，R² = SSR/SST。模型为 Yᵢ = β₀ + β₁xᵢ + εᵢ，εᵢ 独立同分布于 N(0, σ²)。
   - id: anova
     name: { en: One-way ANOVA, zh: 单因素方差分析 }
     aliases: [ANOVA, analysis of variance, 方差分析, F test, F 检验]
