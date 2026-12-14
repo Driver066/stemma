@@ -42,6 +42,10 @@ export interface TimerPrefs extends PomodoroPrefs {
   sound: boolean
   /** The system shows a notification when one ends while Stemma is not in front. */
   notify: boolean
+  /** The stopwatch's ring goes round once in this many minutes. */
+  ringMinutes: number
+  /** The stopwatch shows tenths of a second. */
+  tenths: boolean
 }
 
 export interface TimerState {
@@ -102,16 +106,23 @@ export const DEFAULT_TIMER_PREFS: TimerPrefs = {
   longEvery: 4,
   autoStart: false,
   sound: true,
-  notify: true
+  notify: true,
+  // Once an hour, like a clock's minute hand: once a minute went round too fast to be restful.
+  ringMinutes: 60,
+  tenths: true
 }
 
 /** The ranges the numbers of the preferences are kept in. */
-export const PREF_LIMITS: Record<'focusMinutes' | 'shortMinutes' | 'longMinutes' | 'longEvery', { min: number; max: number }> = {
+export const PREF_LIMITS: Record<'focusMinutes' | 'shortMinutes' | 'longMinutes' | 'longEvery' | 'ringMinutes', { min: number; max: number }> = {
   focusMinutes: { min: 1, max: 180 },
   shortMinutes: { min: 1, max: 60 },
   longMinutes: { min: 1, max: 120 },
-  longEvery: { min: 1, max: 12 }
+  longEvery: { min: 1, max: 12 },
+  ringMinutes: { min: 1, max: 24 * 60 }
 }
+
+/** The times offered for one turn of the stopwatch's ring, in minutes. */
+export const RING_PRESETS: readonly number[] = [1, 5, 15, 30, 60, 120]
 
 const STOPPED: Run = { since: null, banked: 0 }
 
@@ -251,7 +262,7 @@ function cleanPrefs(prefs: Partial<TimerPrefs>, base: TimerPrefs): TimerPrefs {
       result[key] = clamp(Math.round(value), PREF_LIMITS[key].min, PREF_LIMITS[key].max)
     }
   }
-  for (const key of ['autoStart', 'sound', 'notify'] as const) {
+  for (const key of ['autoStart', 'sound', 'notify', 'tenths'] as const) {
     if (typeof prefs[key] === 'boolean') result[key] = prefs[key]
   }
   return result
@@ -466,6 +477,28 @@ export function parseDuration(text: string): number | null {
   if (ms === null || !Number.isFinite(ms)) return null
   ms = Math.round(ms)
   return ms >= 1000 && ms <= MAX_DURATION ? ms : null
+}
+
+/** The stopwatch's time as its clock shows it: the seconds rounded down, with tenths or not. */
+export function stopwatchClock(ms: number, tenths: boolean): string {
+  return tenths ? formatClock(ms, { tenths: true }) : formatClock(Math.floor(Math.max(0, ms) / 1000) * 1000)
+}
+
+/** How far round the stopwatch's ring is after a time, from 0 up to 1, for a ring that goes round once in `minutes`. */
+export function ringFraction(ms: number, minutes: number): number {
+  const turn = Math.max(1, minutes) * MINUTE
+  return (Math.max(0, ms) % turn) / turn
+}
+
+/**
+ * Reads a time typed for one turn of the stopwatch's ring, as a length for
+ * the countdown is read (`45`, `1h 30m`, `2小时`), in whole minutes: at least
+ * one. Null if it is not one.
+ */
+export function parseRingMinutes(text: string): number | null {
+  const ms = parseDuration(text)
+  if (ms === null) return null
+  return clamp(Math.round(ms / MINUTE), PREF_LIMITS.ringMinutes.min, PREF_LIMITS.ringMinutes.max)
 }
 
 /** A length as the countdown's field shows it: the shortest of `25`, `1:30`, `1:00:00`. */

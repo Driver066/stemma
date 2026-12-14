@@ -17,7 +17,8 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 
 ## Stopwatch
 
-- The big button starts, pauses and resumes; the left one sets it back to zero. The ring goes round once a minute.
+- The big button starts, pauses and resumes; the left one sets it back to zero. By default the ring goes round once an hour, like a clock's minute hand.
+- "Ring and clock", below, sets how long the ring takes to go round: 1, 5, 15 or 30 minutes, 1 or 2 hours, or Custom, where you type a time as you would a countdown's length (`45` for 45 minutes, `1h 30m`, `2 h`), in whole minutes and up to a day. Its switch "Show tenths of a second" decides whether the clock, and the lap list, show tenths; with it off the clock shows whole seconds and is calmer to look at. The stopwatch in the status bar always shows whole seconds.
 - The flag on the right, Lap, notes the time. The list below shows each lap, newest first, with its split and the total; the lap under way is grey. From three laps on, the fastest is green and the slowest red. Handy for how long each problem took.
 - With the panel clicked, the keyboard works too: Space starts and pauses, L takes a lap, R resets (not while typing in a field).
 
