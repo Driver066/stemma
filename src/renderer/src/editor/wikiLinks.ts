@@ -361,7 +361,7 @@ function clickHandler(hideMarks: boolean): Extension {
 const theme = EditorView.baseTheme({
   // Also inside quotes and callouts, whose own color would otherwise win.
   '.cm-wikilink, .cm-wikilink span, .cm-filelink, .cm-filelink span, .cm-weblink, .cm-weblink span': {
-    color: 'var(--accent)'
+    color: 'var(--link-color, var(--accent))'
   },
   '.cm-wikilink-missing, .cm-wikilink-missing span': { opacity: '0.65' },
   '.cm-link-rendered': { cursor: 'pointer' },

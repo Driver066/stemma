@@ -38,6 +38,7 @@ import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { SpellingSettings } from './SpellingSettings'
+import { StyleColorSettings, ThemePicker, themeDescription } from './ThemeSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { EnvironmentCheck } from './EnvironmentCheck'
@@ -590,6 +591,9 @@ function AppearanceSettings() {
   return (
     <>
       <Group title={t('settings.group.theme')}>
+        <Setting label={t('settings.colorTheme')} hint={`${t('settings.colorTheme.hint')} ${themeDescription(settings.colorTheme)}`} stacked>
+          <ThemePicker />
+        </Setting>
         <Setting label={t('settings.theme')} hint={t('settings.theme.hint')}>
           <select
             aria-label={t('settings.theme')}
@@ -625,6 +629,8 @@ function AppearanceSettings() {
           />
         </Setting>
       </Group>
+
+      <StyleColorSettings />
 
       <Group title={t('settings.group.text')}>
         <Setting label={t('settings.fontSize')} hint={t('settings.fontSize.hint')}>

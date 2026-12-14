@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getSettings, subscribeSettings } from './settings'
 import { textColorCss } from '../../shared/textColors'
+import { colorThemeCss } from '../../shared/colorThemes'
 
 /**
  * Whether the app looks light or dark. The main process also hands the choice
@@ -64,6 +65,10 @@ function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
   if (root.theme !== look) root.theme = look
+  const { colorTheme, styleColors } = getSettings()
+  if (root.colorTheme !== colorTheme) root.colorTheme = colorTheme
+  const css = colorThemeCss(colorTheme, styleColors)
+  if (themeColors.textContent !== css) themeColors.textContent = css
   // Previews of PDF pages follow the setting; a PDF's tab can also be switched by itself.
   const invert = String(invertsPdfs())
   if (root.pdfInvert !== invert) root.pdfInvert = invert
@@ -71,6 +76,11 @@ function mark(): void {
   const tabWidth = getSettings().tabWidth
   if (root.tabWidth !== tabWidth) root.tabWidth = tabWidth
 }
+
+// The colors of the color theme, and those chosen in the settings over it.
+// After the colors of text below, so that a theme's hues of those win.
+const themeColors = document.createElement('style')
+themeColors.dataset.stemma = 'color-theme'
 
 mark()
 subscribeTheme(mark)
@@ -80,3 +90,4 @@ const textColors = document.createElement('style')
 textColors.dataset.stemma = 'text-colors'
 textColors.textContent = textColorCss()
 document.head.append(textColors)
+document.head.append(themeColors)
