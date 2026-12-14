@@ -140,10 +140,11 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     }
     const existing = group.panels.find((panel) => pathOf(panel) === path) ?? panelFor(path)
     if (existing) {
+      // Dropped on the empty part of the tab bar: at the end.
+      const to = index ?? group.panels.length
       const at = group.panels.indexOf(existing)
       // Already there, where it was dropped.
-      if (existing.group !== group || (index !== undefined && index !== at && index !== at + 1))
-        existing.api.moveTo({ group, position: 'center', index: index ?? group.panels.length })
+      if (existing.group !== group || (to !== at && to !== at + 1)) existing.api.moveTo({ group, position: 'center', index: to })
       existing.api.setActive()
       return
     }

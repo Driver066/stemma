@@ -225,6 +225,10 @@ test('opens a file dragged from the file tree onto the tab bar in a tab there', 
   await expect(page.locator('.dv-tab')).toHaveCount(3)
   await expect(page.locator('.dv-tab').nth(0)).toContainText('hw1.md')
   await expect(editor('notes/hw1.md').locator('.cm-content')).toBeVisible()
+  // Onto the empty part of the bar, it moves to the end.
+  await treeItem('hw1.md').dragTo(page.locator('.dv-void-container').first())
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+  await expect(page.locator('.dv-tab').nth(2)).toContainText('hw1.md')
 
   // Onto the text of a note, a file is still linked.
   await treeItem('util.py').dragTo(editor('notes/hw1.md').locator('.cm-content'))
