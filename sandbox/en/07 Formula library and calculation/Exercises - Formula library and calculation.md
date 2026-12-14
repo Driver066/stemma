@@ -56,6 +56,9 @@ $x = 2$
 > [!exercise] A calculation into the note %%re /\\frac\{1\}\{3\} \+ \\frac\{1\}\{6\} = \\frac\{1\}\{2\}/%%
 > Work out `1/3 + 1/6` in the calculator. Put the cursor on the empty line below, point at that line of the calculator's history and click Insert into Note.
 
+> [!exercise] Convert units %%re /65\\,\\mathrm\{mph\} = 29\.0576/u%%
+> Work out `65 mph to m/s` in the calculator, then put it on the empty line below (Insert into Note).
+
 > [!exercise] Open the constants %%event panel:constants%%
 > Press Ctrl+Cmd+5 (Windows and Linux: Ctrl+Shift+5) for the Constants tab, and search for "planck", `hbar` or `k_B`.
 

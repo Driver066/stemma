@@ -23,6 +23,8 @@ The Calculator draft tab of the right sidebar (Ctrl+Opt+2, on Windows and Linux 
 > 4. Type `m = 2` and `v = 3`, then `1/2 m v^2`. The variables are listed under the keys.
 > 5. Type `h*c`: the line under the result says it used Planck's constant and the speed of light. Constants, under the keys, lists them all.
 > 6. Open [[Calculation practice]], put the cursor on an empty line, hover over a calculation in the calculator's list and click Insert into Note: the calculation and its result go in as math.
+> 7. Type `65 mph to m/s`: 29.06 m/s, with km/h, ft/s and kn on the Also line under it. Then type `350 °F to °C` and `10 Δ°F to Δ°C` to see a temperature reading and a difference of temperature.
+> 8. Type `5 ft 11 in to cm`, then `180 cm to ft in`; type `9.8 m/s^2 * 70 kg`: with no `to`, the result is in SI (N).
 
 ## Physical constants
 

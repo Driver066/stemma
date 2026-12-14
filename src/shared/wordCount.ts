@@ -30,3 +30,160 @@ export function countWords(text: string): Count {
 export function isCjk(char: string): boolean {
   return CJK.test(char)
 }
+
+// ---------------------------------------------------------------------------
+// What is left out, and the goal a note sets itself
+// ---------------------------------------------------------------------------
+
+/** What a count can leave out: math, code, block quotes (not callouts), and a references section. */
+export type Skip = 'math' | 'code' | 'quotes' | 'references'
+
+const SKIPS: readonly Skip[] = ['math', 'code', 'quotes', 'references']
+
+/** Headings of the list of sources an essay ends with, which a word limit does not count. */
+const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|参考文献|引用文献|参考资料)\s*$/i
+
+/** The text counted, with front matter and comments left out, and whatever `skip` names. */
+export function countedTextWithout(text: string, skip: readonly Skip[]): string {
+  let counted = countedText(text)
+  if (skip.includes('code')) {
+    counted = counted.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1\2[ \t]*(?=\n|$)|$)/gm, '').replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
+  }
+  if (skip.includes('math')) {
+    counted = counted
+      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+      .replace(/\\\[[\s\S]*?\\\]/g, ' ')
+      .replace(/\\\([\s\S]*?\\\)/g, ' ')
+      .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, ' ')
+  }
+  const lines = counted.split('\n')
+  if (skip.includes('quotes')) {
+    // A run of quoted lines is a quote, unless its first line makes it a callout.
+    let inQuote: 'quote' | 'callout' | null = null
+    for (let i = 0; i < lines.length; i++) {
+      const quoted = /^[ \t]*>/.test(lines[i])
+      if (!quoted) {
+        inQuote = null
+        continue
+      }
+      if (inQuote === null) inQuote = /^[ \t]*>[ \t]*\[![\w-]+\]/.test(lines[i]) ? 'callout' : 'quote'
+      if (inQuote === 'quote') lines[i] = ''
+    }
+  }
+  if (skip.includes('references')) {
+    // From a heading such as References to the next heading as high or higher.
+    let level: number | null = null
+    for (let i = 0; i < lines.length; i++) {
+      const heading = /^(#{1,6})[ \t]+(.*?)[ \t#]*$/.exec(lines[i])
+      if (heading && level !== null && heading[1].length <= level) level = null
+      if (heading && level === null && REFERENCES.test(heading[2].replace(/[*_]/g, ''))) level = heading[1].length
+      if (level !== null) lines[i] = ''
+    }
+  }
+  return lines.join('\n')
+}
+
+/** A goal a note sets in its front matter: words at least, words at most, pages. */
+export interface Goal {
+  /** Words to reach, as `word-goal: 1500`. */
+  words?: number
+  /** Words not to go over, as `word-limit: 2000`. */
+  limit?: number
+  /** Pages to reach, as `page-goal: 5`, estimated from the words. */
+  pages?: number
+  /** Words a page holds, for the estimate: 275, double spaced, unless `words-per-page` says. */
+  wordsPerPage: number
+  /** What the count leaves out, if the note says, in place of the settings. */
+  skip?: Skip[]
+}
+
+/** Words to a page of a double-spaced essay in a 12-point font, as US courses ask for. */
+export const WORDS_PER_PAGE = 275
+
+const KEYS: Record<string, keyof Omit<Goal, 'wordsPerPage' | 'skip'> | 'wordsPerPage' | 'skip'> = {
+  'word-goal': 'words',
+  'words-goal': 'words',
+  'target-words': 'words',
+  'word-target': 'words',
+  'word-count-goal': 'words',
+  目标字数: 'words',
+  字数目标: 'words',
+  'word-limit': 'limit',
+  'max-words': 'limit',
+  字数上限: 'limit',
+  'page-goal': 'pages',
+  'pages-goal': 'pages',
+  'target-pages': 'pages',
+  目标页数: 'pages',
+  页数目标: 'pages',
+  'words-per-page': 'wordsPerPage',
+  每页字数: 'wordsPerPage',
+  'word-count-skip': 'skip',
+  字数不计: 'skip'
+}
+
+/** A key as written, `wordGoal`, `word_goal`, `Word Goal`, in the form of the table: word-goal. */
+function keyOf(written: string): string {
+  return written
+    .trim()
+    .replace(/([a-z])([A-Z])/g, '$1-$2')
+    .replace(/[_\s]+/g, '-')
+    .toLowerCase()
+}
+
+const SKIP_NAMES: Record<string, Skip> = {
+  math: 'math', 公式: 'math', code: 'code', 代码: 'code', quotes: 'quotes', quote: 'quotes', 引用: 'quotes', 引用块: 'quotes',
+  references: 'references', reference: 'references', bibliography: 'references', 参考文献: 'references'
+}
+
+/**
+ * The goal the front matter of a note sets, as
+ *
+ *     ---
+ *     word-goal: 1500
+ *     word-limit: 2000
+ *     ---
+ *
+ * `word-goal: 1000-1200` sets both. Null when it sets none.
+ */
+export function goalOf(text: string): Goal | null {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
+  if (!front) return null
+  const goal: Goal = { wordsPerPage: WORDS_PER_PAGE }
+  let found = false
+  for (const line of front[1].split(/\r?\n/)) {
+    const pair = /^([^:#]+):\s*(.*?)\s*$/.exec(line)
+    if (!pair) continue
+    const key = KEYS[keyOf(pair[1])]
+    if (!key) continue
+    const value = pair[2].replace(/^["']|["']$/g, '').replace(/[,，](?=\d{3}\b)/g, '')
+    if (key === 'skip') {
+      const names = value.replace(/^\[|\]$/g, '').split(/[,，、\s]+/).map((name) => SKIP_NAMES[name.toLowerCase()]).filter(Boolean)
+      goal.skip = SKIPS.filter((skip) => names.includes(skip))
+      continue
+    }
+    const range = /^(\d+(?:\.\d+)?)\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)$/.exec(value)
+    if (range && key === 'words') {
+      goal.words = Number(range[1])
+      goal.limit = Number(range[2])
+      found = true
+      continue
+    }
+    const number = Number(value)
+    if (!/^\d+(?:\.\d+)?$/.test(value) || !(number > 0)) continue
+    if (key === 'wordsPerPage') goal.wordsPerPage = number
+    else {
+      goal[key] = number
+      found = true
+    }
+  }
+  return found ? goal : null
+}
+
+/** Where a count is, against a goal: under it, reached, or over the limit. */
+export function goalState(words: number, goal: Goal): 'under' | 'reached' | 'over' {
+  if (goal.limit !== undefined && words > goal.limit) return 'over'
+  const pages = words / goal.wordsPerPage
+  if ((goal.words !== undefined && words < goal.words) || (goal.pages !== undefined && pages < goal.pages)) return 'under'
+  return 'reached'
+}

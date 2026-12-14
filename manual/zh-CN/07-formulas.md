@@ -141,6 +141,13 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在右侧栏打开公式库�
 - 函数：sin cos tan sec csc cot、asin acos atan atan2（也可写 arcsin 等）、asec acsc acot、sinh cosh tanh sech csch coth 和反函数（asinh，也可写 arsinh 或 arcsinh，其余同理）、ln、log（常用对数）、`log(8, 2)`（以 2 为底）、log2、exp、sqrt、cbrt、`root(32, 5)`、abs、floor、ceil、`round(x, 位数)`、sign、nCr、nPr、gcd、lcm、max、min、gamma，还有 `mod` 和百分号 `%`。函数名不会和没赋值的常数拆开连读：`sinc` 会提示它还没有值，不会读成光速 c 的正弦。
 - 概率统计：`cdf(N(0,1), 1.96)` 是 $P(X \le 1.96)$，写两个数 `cdf(N(0,1), -1, 1)` 是 $P(-1 \le X \le 1)$；`pdf`（离散时是概率，也可写 `pmf`）、`sf`（$P(X > x)$）、`quantile`（分位数）；`mean`、`var`、`sd`、`median` 后面写分布是分布的，写一串数是样本的（`var`、`sd` 除以 $n - 1$，`pvar`、`psd` 除以 $n$），还有 `sum`。分布的写法和[画图](10-plotting.md#概率分布和数据)一样：`N(0,1)`、`t(5)`、`chi2(4)`、`F(3,10)`、`Bin(10,0.3)`、`Pois(4)`、`Exp(2)`、`Gamma(3,2)` 等。在 `mean` 这几个里这两个要大写：`mean(exp(1), 2)` 是 $e$ 和 2 这两个数的均值。
 - TI-84 的写法也能用：`normalpdf`、`normalcdf(a, b, μ, σ)`、`invNorm(p, μ, σ)`（这几个按标准差 σ）、`tpdf`、`tcdf(a, b, ν)`、`invT(p, ν)`、`chi2pdf`、`chi2cdf`、`Fpdf`、`Fcdf`、`binompdf(n, p, k)`、`binomcdf`、`poissonpdf(λ, k)`、`poissoncdf`、`geometpdf`、`geometcdf`。上侧临界值 $P(X > c) = \alpha$：`zcrit(α)`、`tcrit(α, ν)`、`chi2crit(α, ν)`、`Fcrit(α, ν₁, ν₂)`。
+- 单位换算：写 `数值 单位 to 单位`（`to` 也可以写 `in`、`→` 或 `->`）：`65 mph to m/s`、`350 °F to °C`、`3 kWh in BTU`、`1 cup to mL`。只写带单位的式子不写 `to`，结果用国际单位（`9.8 m/s^2 * 70 kg` 得到 686 N）；`to SI` 也一样。结果下面一行「也是」列出同一个量在常用单位里的值（29.06 m/s 也是 104.6 km/h、95.33 ft/s、56.48 kn）。
+  - 美制单位都能用：ft、in、yd、mi、lb、oz、ton、gal、qt、pt、cup、fl oz、tbsp、tsp、mph、knot、psi、lbf、BTU、hp、acre 等；国际单位可以加词头（km、mg、kPa、MJ、μF），面积体积写 `m2`、`cm3` 或 `m^2`。
+  - 温度：`350 °F to °C` 按读数换算（176.7 °C），结果下面会注明；温差写 Δ：`10 Δ°F to Δ°C` 是 5.56。换算温度时单写 `F`、`C` 当作 °F、°C（`350 F to C`），也会注明，平时 `F` 是法拉、`C` 是库仑。
+  - `5 ft 11 in to cm` 把几个单位加起来；`to ft in` 拆成几个单位写（180 cm = 5 ft 10.87 in）。
+  - 常数带着单位换算：`c to mph`、`g_n * 70 kg to lbf`（标准重力加速度在这里写 `g_n`，因为 `g` 是克）。单位对不上时会说清楚是哪两种量，比如「长度的单位不能换成时间的单位」。
+  - 带单位的一行里单位名优先于变量：给 m 赋值后 `2m` 仍是变量相乘，`5 m to ft` 里的 m 是米；`h` 是小时，`g` 是克，`min` 是分钟。不带单位的算式里它们照旧是普朗克常数、重力加速度和 min 函数。`v = 65 mph to m/s` 把换算出的数（29.06）赋给 v。
+  - 插入笔记时写成 $65\,\mathrm{mph} = 29.0576\,\mathrm{m}/\mathrm{s}$ 这样的公式。
 - 历史里点算式可以重新编辑，点结果把它放进输入框。鼠标移上去有两个按钮：插入笔记（把「算式 = 结果」作为公式插到光标处，结果取整过时写成 ≈）和复制结果。
 
 ## 物理常数

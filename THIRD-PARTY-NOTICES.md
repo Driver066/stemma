@@ -94,6 +94,20 @@ The drawing board is [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT
 
 The English spelling and grammar check is [Harper](https://github.com/Automattic/harper) (Apache License 2.0, by Elijah Potter and Automattic), whose `harper.js` package is built into the app; its WebAssembly, `harper_wasm_bg.wasm`, is copied beside the app's page unchanged, so that the check runs offline. The full license text is at <https://www.apache.org/licenses/LICENSE-2.0>.
 
+## WordNet
+
+The dictionary card and the synonyms come from [WordNet 3.1](https://wordnet.princeton.edu), Princeton University's lexical database of English, as published in the [`wordnet-db`](https://github.com/moos/wordnet-db) package. When the app is built, the database files are rewritten into one compact file, `wordnet.txt.gz`, beside the app's main process, so that it works offline; that file ends with the license below.
+
+> WordNet 3.1 Copyright 2011 by Princeton University. All rights reserved.
+>
+> This software and database is being provided to you, the LICENSEE, by Princeton University under the following license. By obtaining, using and/or copying this software and database, you agree that you have read, understood, and will comply with these terms and conditions.:
+>
+> Permission to use, copy, modify and distribute this software and database and its documentation for any purpose and without fee or royalty is hereby granted, provided that you agree to comply with the following copyright notice and statements, including the disclaimer, and that the same appear on ALL copies of the software, database and documentation, including modifications that you make for internal use or for distribution.
+>
+> THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+>
+> The name of Princeton University or Princeton may not be used in advertising or publicity pertaining to distribution of the software and/or database. Title to copyright in this software, database and any associated documentation shall at all times remain with Princeton University and LICENSEE agrees to preserve same.
+
 ## Color themes
 
 The color themes are Stemma's own CSS; two of them take their color values from these palettes:

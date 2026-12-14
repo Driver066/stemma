@@ -2,7 +2,7 @@ import { ArrowDownToLine, Copy } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
-import type { Hint } from '../../../shared/calculator'
+import type { Hint, Quantity } from '../../../shared/calculator'
 import type { MessageKey } from '../../../shared/i18n'
 import { forget, plainResult, run, setAngle, setInput, contextOf, useCalculator } from '../calculator/draft'
 import type { Entry } from '../calculator/draft'
@@ -49,7 +49,54 @@ export function describeCalcError(error: CalcError): string {
       return t('calc.error.reserved', { name })
     case 'no-ans':
       return t('calc.error.noAns')
+    case 'dimension': {
+      const [from, to] = name.split('|')
+      return t('calc.error.dimension', { from: dimensionLabel(from), to: dimensionLabel(to) })
+    }
+    case 'units-add': {
+      const [a, b] = name.split('|')
+      return t('calc.error.unitsAdd', { a: dimensionLabel(a), b: dimensionLabel(b) })
+    }
+    case 'units-function':
+      return t('calc.error.unitsFunction', { name })
   }
+}
+
+/** A dimension as the calculator's errors give it, `length` or an SI unit, in the interface language. */
+function dimensionLabel(text: string): string {
+  return /^[a-zA-Z]+$/.test(text) && `units.dim.${text}` in UNIT_DIMENSIONS ? t(`units.dim.${text}` as MessageKey) : text
+}
+
+const UNIT_DIMENSIONS = Object.fromEntries(
+  ['length', 'mass', 'time', 'current', 'temperature', 'amount', 'luminous', 'area', 'volume', 'speed', 'acceleration', 'force', 'pressure', 'energy', 'power', 'charge', 'voltage', 'resistance', 'capacitance', 'inductance', 'fluxDensity', 'flux', 'conductance', 'frequency', 'density', 'none'].map((name) => [`units.dim.${name}`, true])
+)
+
+/** A result with its unit, as shown: 29.0576 m/s, 5 ft 10.87 in. */
+export function quantityText(value: number, quantity: Quantity): string {
+  if (quantity.parts) return quantity.parts.map((part) => `${formatNumber(part.value).shown} ${part.unit}`).join(' ')
+  const exact = exactForm(value, false)
+  const number = exact && quantity.unit === 'rad' ? exact.shown : formatNumber(value).shown
+  return quantity.unit ? `${number}${quantity.unit === '°' ? '' : ' '}${quantity.unit}` : number
+}
+
+/** The same quantity in other units, shortly: 104.6 km/h · 95.33 ft/s. */
+function alternativesText(quantity: Quantity): string {
+  return quantity.alternatives.map((part) => `${formatNumber(part.value, 4).shown} ${part.unit}`).join(' · ')
+}
+
+/** What a conversion says besides its result: the other units, and how a temperature or F and C were read. */
+function QuantityNotes({ quantity }: { quantity: Quantity }) {
+  return (
+    <>
+      {quantity.alternatives.length > 0 && (
+        <p className="calc-note calc-alternatives">
+          {t('calc.alsoIs')} {alternativesText(quantity)}
+        </p>
+      )}
+      {quantity.reading && <p className="calc-note calc-hint">{t('calc.reading')}</p>}
+      {quantity.assumedScale && <p className="calc-note calc-hint">{t('calc.assumedScale')}</p>}
+    </>
+  )
 }
 
 function hintText(hint: Hint): string {
@@ -139,9 +186,9 @@ function EntryRow(props: {
       </button>
       <div className="calc-entry-result">
         <button type="button" className="calc-entry-value" title={t('calc.useResult')} onClick={props.onUse}>
-          = {number.shown}
+          = {entry.quantity ? quantityText(entry.value, entry.quantity) : number.shown}
           {entry.degrees && '°'}
-          {exact && (
+          {exact && !entry.quantity && (
             <span className="calc-entry-exact">
               {' '}= {exact.shown}
               {entry.degrees && '°'}
@@ -157,6 +204,7 @@ function EntryRow(props: {
           </button>
         </span>
       </div>
+      {entry.quantity && entry.quantity.alternatives.length > 0 && <p className="calc-entry-alternatives">{alternativesText(entry.quantity)}</p>}
     </li>
   )
 }
@@ -192,10 +240,11 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     if (state.input.trim() === '') return null
     try {
       const outcome = calculate(state.input, context)
+      if (outcome.quantity) return { text: `= ${quantityText(outcome.value, outcome.quantity)}`, latex: outcome.latex, constants: outcome.constants, quantity: outcome.quantity }
       const exact = exactForm(outcome.value, outcome.exact)
       const unit = outcome.degrees ? '°' : ''
       const text = `= ${formatNumber(outcome.value).shown}${unit}${exact ? ` = ${exact.shown}${unit}` : ''}`
-      return { text, latex: outcome.latex, constants: outcome.constants }
+      return { text, latex: outcome.latex, constants: outcome.constants, quantity: undefined }
     } catch {
       return null
     }
@@ -371,6 +420,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
             })}
           </p>
         )}
+        {!error && preview?.quantity && <QuantityNotes quantity={preview.quantity} />}
         {hints.map((hint) => (
           <p key={hint.kind} className="calc-note calc-hint">
             {hintText(hint)}

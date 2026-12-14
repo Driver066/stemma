@@ -1,4 +1,5 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
@@ -50,6 +51,8 @@ export interface OpenDocument {
   mirror?(changes: ChangeSet, before: Text, after: Text): void
   /** The tab it is in, for the editor of a tab. */
   panelId?: string
+  /** The editor itself, for commands that work in it, as looking up a word. Only editors of text have it. */
+  view?(): EditorView
   /**
    * True while it is a second view of a file that another tab has open:
    * it follows that tab's editor, which saves the file. Such an editor is

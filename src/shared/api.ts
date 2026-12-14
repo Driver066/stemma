@@ -15,6 +15,7 @@ import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { SymbolicAnswer, SymbolicRequest } from './symbolic'
 import type { FunctionEntry } from './functions'
+import type { Entry as DictionaryEntry } from './dictionary/wordnet'
 import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelSpecInfo, KernelStart } from './kernel'
@@ -178,6 +179,12 @@ export type MenuCommand =
   | 'format-code'
   /** Puts spaces between Chinese and Latin text in the note in front, or in its selection. */
   | 'cjk-spacing'
+  /** Looks up the word at the cursor: macOS's dictionary, or the offline one elsewhere. */
+  | 'look-up'
+  /** The offline dictionary's card for the word at the cursor, with its synonyms. */
+  | 'show-synonyms'
+  /** Reads the note aloud from the cursor, or the selection; stops if it is reading. */
+  | 'read-aloud'
   | 'run'
   | 'check'
   | 'stop-run'
@@ -543,6 +550,15 @@ export interface StemmaApi {
     /** Chooses an item that `entries` gave, as a click on it would. */
     run(id: string): void
   }
+  dictionary: {
+    /** A word's senses and synonyms in the offline dictionary (WordNet); null when it is not there. */
+    lookUp(word: string): Promise<DictionaryEntry | null>
+    /**
+     * Shows the system dictionary's panel for the text selected in the
+     * window, as Look Up does on macOS. False elsewhere, where there is none.
+     */
+    showDefinition(): Promise<boolean>
+  }
   code: {
     /** Formats code of the file at `path` with the formatter that is installed. */
     format(language: 'python' | 'cpp', text: string, path: string): Promise<FormatResult>
@@ -702,6 +718,8 @@ export const IPC = {
   menuRun: 'menu:run',
   codeFormat: 'code:format',
   codeTexdoc: 'code:texdoc',
+  dictionaryLookUp: 'dictionary:look-up',
+  dictionaryShowDefinition: 'dictionary:show-definition',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
   pdfExport: 'pdf:export',

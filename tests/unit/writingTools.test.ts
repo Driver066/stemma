@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildWordnet, readWordnet, synonymsOf } from '../../src/shared/dictionary/wordnet'
+import type { WordnetFiles } from '../../src/shared/dictionary/wordnet'
+import { countedTextWithout, countWords, goalOf, goalState } from '../../src/shared/wordCount'
+
+const DICT = join(__dirname, '../../node_modules/wordnet-db/dict')
+const files: WordnetFiles[] = (
+  [
+    ['noun', 'noun'],
+    ['verb', 'verb'],
+    ['adjective', 'adj'],
+    ['adverb', 'adv']
+  ] as const
+).map(([pos, name]) => ({ pos, data: readFileSync(join(DICT, `data.${name}`), 'utf8'), index: readFileSync(join(DICT, `index.${name}`), 'utf8') }))
+const wordnet = readWordnet(buildWordnet(files))
+
+describe('the offline dictionary', () => {
+  it('gives senses with definitions, examples and synonyms', () => {
+    const entry = wordnet.lookUp('happy')!
+    expect(entry.word).toBe('happy')
+    expect(entry.senses[0].pos).toBe('adjective')
+    expect(entry.senses[0].definition).toBe('enjoying or showing or marked by joy or pleasure')
+    expect(entry.senses[0].examples).toContain('a happy smile')
+    expect(synonymsOf(entry.senses[0], 'happy')).toContain('blissful')
+  })
+
+  it('finds an inflected word under its dictionary form, the part of speech most used first', () => {
+    expect(wordnet.lookUp('running')!.word).toBe('run')
+    expect(wordnet.lookUp('running')!.senses[0].pos).toBe('verb')
+    expect(wordnet.lookUp('studies')!.word).toBe('study')
+    expect(wordnet.lookUp('stopped')!.word).toBe('stop')
+    expect(wordnet.lookUp('Eigenvalues')!.word).toBe('eigenvalue')
+  })
+
+  it('has nothing for words it does not know', () => {
+    expect(wordnet.lookUp('xyzzyq')).toBeNull()
+    expect(wordnet.lookUp('  ')).toBeNull()
+  })
+})
+
+describe('word goals', () => {
+  it('reads the goal from the front matter, as written in several ways', () => {
+    expect(goalOf('---\nword-goal: 1500\n---\nText')).toMatchObject({ words: 1500, wordsPerPage: 275 })
+    expect(goalOf('---\nwordGoal: "1,500"\nword_limit: 2000\n---\n')).toMatchObject({ words: 1500, limit: 2000 })
+    expect(goalOf('---\nword-goal: 1000-1200\n---\n')).toMatchObject({ words: 1000, limit: 1200 })
+    expect(goalOf('---\n目标页数: 5\n每页字数: 500\n---\n')).toMatchObject({ pages: 5, wordsPerPage: 500 })
+    expect(goalOf('---\nword-goal: 10\nword-count-skip: [math, references]\n---\n')?.skip).toEqual(['math', 'references'])
+    expect(goalOf('---\ntitle: Essay\n---\n')).toBeNull()
+    expect(goalOf('No front matter')).toBeNull()
+  })
+
+  it('says whether a count is under the goal, has reached it, or is over the limit', () => {
+    const goal = goalOf('---\nword-goal: 10\nword-limit: 12\n---\n')!
+    expect(goalState(5, goal)).toBe('under')
+    expect(goalState(10, goal)).toBe('reached')
+    expect(goalState(13, goal)).toBe('over')
+  })
+
+  it('leaves out math, code, quotes and the references, as asked', () => {
+    const text = [
+      'One two $x + y$ three.',
+      '$$',
+      'E = mc^2',
+      '$$',
+      '```python',
+      'print("hello world")',
+      '```',
+      '> A quoted sentence here.',
+      '',
+      '> [!note] A callout',
+      '> stays counted.',
+      '',
+      '## References',
+      'Smith, J. (2020). A book.',
+      '## Appendix',
+      'Kept.'
+    ].join('\n')
+    const words = (skip: Parameters<typeof countedTextWithout>[1]): number => countWords(countedTextWithout(text, skip)).words
+    const all = words([])
+    expect(words(['math'])).toBe(all - 2 - 3)
+    expect(words(['code'])).toBe(all - countWords('```python print("hello world") ```').words)
+    expect(words(['quotes'])).toBe(all - 4)
+    expect(words(['references'])).toBe(all - countWords('References Smith, J. (2020). A book.').words)
+  })
+})

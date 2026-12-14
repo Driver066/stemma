@@ -99,6 +99,10 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // As in VS Code: a cursor on each line of a column, as for the cells of a matrix.
   { id: 'column-select', group: 'editing', label: 'shortcuts.columnSelect', keys: [['Alt', 'Drag']], where: 'editor' },
   { id: 'add-cursor', group: 'editing', label: 'shortcuts.addCursor', keys: [['Alt', 'Mod', 'Up'], ['Alt', 'Mod', 'Down']], where: 'editor' },
+  // ⌃⌘D is Look Up on a Mac, as in its own apps.
+  { id: 'look-up', group: 'editing', label: 'menu.lookUp', keys: [['Shift', 'Alt', 'D']], mac: [['Ctrl', 'Mod', 'D']], where: 'app', menu: 0 },
+  { id: 'synonyms', group: 'editing', label: 'menu.synonyms', keys: [['Shift', 'Alt', 'T']], mac: [['Ctrl', 'Mod', 'T']], where: 'app', menu: 0 },
+  { id: 'read-aloud', group: 'editing', label: 'menu.readAloud', keys: [['Shift', 'Alt', 'R']], mac: [['Ctrl', 'Mod', 'R']], where: 'app', menu: 0 },
   { id: 'fold', group: 'editing', label: 'shortcuts.foldCode', keys: [['Shift', 'Mod', '[']], mac: [['Alt', 'Mod', '[']], where: 'editor' },
 
   // Math

@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest'
+import { calculate, CalcError, equationLatex } from '../../src/shared/calculator'
+import type { AngleUnit, Context } from '../../src/shared/calculator'
+import { unitNamed } from '../../src/shared/units'
+
+function context(angle: AngleUnit = 'deg', variables: Record<string, number> = {}): Context {
+  return { angle, ans: null, variables: new Map(Object.entries(variables).map(([name, value]) => [name, { value, exact: Number.isInteger(value) }])) }
+}
+
+const outcome = (input: string, given = context()) => calculate(input, given)
+const value = (input: string, given = context()): number => outcome(input, given).value
+
+function failure(input: string): string {
+  try {
+    calculate(input, context())
+  } catch (error) {
+    if (error instanceof CalcError) return `${error.code} ${error.detail}`
+    throw error
+  }
+  return 'none'
+}
+
+describe('units in the calculator', () => {
+  it('converts US customary units', () => {
+    expect(value('65 mph to m/s')).toBeCloseTo(29.0576, 10)
+    expect(value('100 km/h to mph')).toBeCloseTo(62.13711922, 7)
+    expect(value('1 atm to psi')).toBeCloseTo(14.69594878, 7)
+    expect(value('2 cups to mL')).toBeCloseTo(473.176473, 6)
+    expect(value('1 gal to L')).toBeCloseTo(3.785411784, 9)
+    expect(value('1 lbf to N')).toBeCloseTo(4.448221615, 8)
+    expect(value('1 BTU to J')).toBeCloseTo(1055.05585262, 6)
+    expect(value('1 acre to ft^2')).toBeCloseTo(43560, 6)
+    expect(value('1 hp to W')).toBeCloseTo(745.6998716, 6)
+    expect(value('9.8 m/s^2 to ft/s^2')).toBeCloseTo(32.15223097, 7)
+  })
+
+  it('converts temperatures as readings, and differences with Δ', () => {
+    expect(value('350 °F to °C')).toBeCloseTo(176.6666667, 6)
+    expect(value('-40 °C to °F')).toBeCloseTo(-40, 9)
+    expect(value('25 ℃ to ℉')).toBeCloseTo(77, 9)
+    expect(value('72 °F to K')).toBeCloseTo(295.3722222, 6)
+    expect(outcome('350 °F to °C').quantity?.reading).toBe(true)
+    // A difference has no offset.
+    expect(value('10 Δ°F to K')).toBeCloseTo(50 / 9, 9)
+    expect(outcome('10 Δ°F to K').quantity?.reading).toBeUndefined()
+    // The other units of a difference are differences too.
+    expect(outcome('10 Δ°F to Δ°C').quantity?.alternatives.map((part) => part.unit)).toEqual(['K'])
+    expect(outcome('5 K to Δ°F').quantity?.alternatives.map((part) => part.unit)).toEqual(['Δ°C'])
+    // In a compound unit, a degree is a difference.
+    expect(value('1 BTU/(lb·°F) to J/(kg*K)')).toBeCloseTo(4186.8, 6)
+  })
+
+  it('reads F and C as the scales when a temperature is converted', () => {
+    const found = outcome('350 F to C')
+    expect(found.value).toBeCloseTo(176.6666667, 6)
+    expect(found.quantity?.assumedScale).toBe(true)
+    expect(value('300 K to F')).toBeCloseTo(80.33, 9)
+  })
+
+  it('adds a quantity written in several units, and gives one in several', () => {
+    expect(value('5 ft 11 in to cm')).toBeCloseTo(180.34, 9)
+    expect(value('1 h 30 min to min')).toBeCloseTo(90, 9)
+    const parts = outcome('180 cm to ft in').quantity?.parts
+    expect(parts?.map((part) => part.unit)).toEqual(['ft', 'in'])
+    expect(parts?.[0].value).toBe(5)
+    expect(parts?.[1].value).toBeCloseTo(10.86614173, 7)
+    // 71.99999 in is 6 ft 0 in, not 5 ft 12 in.
+    expect(outcome('72 in to ft in').quantity?.parts?.map((part) => Math.round(part.value))).toEqual([6, 0])
+  })
+
+  it('takes `in` as the word before the unit only where a unit follows', () => {
+    expect(value('12 in in cm')).toBeCloseTo(30.48, 9)
+    expect(value('3 in to cm')).toBeCloseTo(7.62, 9)
+  })
+
+  it('gives a quantity with units and no `to` in SI, with other units beside it', () => {
+    const found = outcome('65 mph')
+    expect(found.value).toBeCloseTo(29.0576, 10)
+    expect(found.quantity?.unit).toBe('m/s')
+    expect(found.quantity?.alternatives.map((part) => part.unit)).toEqual(['km/h', 'ft/s', 'kn'])
+    expect(outcome('350 °F').quantity?.unit).toBe('K')
+    expect(outcome('2 kN·m to SI').quantity?.unit).toBe('J')
+  })
+
+  it('takes prefixes on the units that have them', () => {
+    expect(value('1 μF to nF')).toBeCloseTo(1000, 9)
+    expect(value('1 µm to nm')).toBeCloseTo(1000, 9)
+    expect(value('1 kWh to MJ')).toBeCloseTo(3.6, 12)
+    expect(unitNamed('kilometers')).toBeUndefined()
+    expect(unitNamed('ft2')?.factor).toBeCloseTo(0.09290304, 12)
+  })
+
+  it('converts constants with their units, and angles', () => {
+    expect(value('c to mph')).toBeCloseTo(670616629.4, 0)
+    expect(value('g_n to ft/s^2')).toBeCloseTo(32.17404856, 7)
+    expect(value('R to cal/(mol*K)')).toBeCloseTo(1.987204259, 8)
+    expect(value('30° to rad')).toBeCloseTo(Math.PI / 6, 12)
+    expect(value('asin(0.5) to rad')).toBeCloseTo(Math.PI / 6, 12)
+    expect(value('asin(0.5) to rad', context('rad'))).toBeCloseTo(Math.PI / 6, 12)
+    expect(value('1 rad to deg')).toBeCloseTo(57.29577951, 7)
+  })
+
+  it('says when units do not go together', () => {
+    expect(failure('5 m to s')).toBe('dimension length|time')
+    expect(failure('1 lb to N')).toBe('dimension mass|force')
+    expect(failure('2 m + 3 s to m')).toBe('units-add length|time')
+    expect(failure('sin(3 m) to m')).toBe('units-function sin')
+  })
+
+  it('gives a conversion to a variable, as a number in the unit asked for', () => {
+    const found = outcome('v = 65 mph to m/s')
+    expect(found.assigns).toBe('v')
+    expect(found.value).toBeCloseTo(29.0576, 10)
+    expect(failure('pi = 3 m to ft')).toBe('reserved pi')
+  })
+
+  it('takes names of units over variables only in a line with units', () => {
+    const withM = context('deg', { m: 3 })
+    expect(value('2m', withM)).toBe(6)
+    expect(value('5 m to ft', withM)).toBeCloseTo(16.40419948, 7)
+    // h and g are still Planck's constant and standard gravity in a plain calculation.
+    expect(value('1 g')).toBeCloseTo(9.80665, 9)
+    expect(value('90 min to h')).toBeCloseTo(1.5, 12)
+  })
+
+  it('writes a conversion for a note', () => {
+    expect(equationLatex(outcome('65 mph to m/s'))).toBe('65\\,\\mathrm{mph} = 29.0576\\,\\mathrm{m}/\\mathrm{s}')
+    expect(equationLatex(outcome('350 °F to °C'))).toBe('350\\,{}^{\\circ}\\mathrm{F} \\approx 176.6666667\\,{}^{\\circ}\\mathrm{C}')
+    expect(equationLatex(outcome('9.8 m/s^2 to ft/s^2'))).toBe('9.8\\,\\mathrm{m}/\\mathrm{s}^{2} \\approx 32.15223097\\,\\mathrm{ft}/\\mathrm{s}^{2}')
+    expect(equationLatex(outcome('180 deg to rad'))).toBe('180\\,{}^{\\circ} = \\pi\\,\\mathrm{rad}')
+    expect(equationLatex(outcome('180 cm to ft in'))).toBe('180\\,\\mathrm{cm} \\approx 5\\,\\mathrm{ft}\\ 10.86614173\\,\\mathrm{in}')
+    expect(outcome('9.8 m/s^2 to ft/s^2').shown).toBe('9.8 m/s² → ft/s²')
+  })
+
+  it('leaves lines without units as they were', () => {
+    expect(value('2 + 3')).toBe(5)
+    expect(failure('foo')).toBe('unknown foo')
+    expect(failure('3 xyz to m')).toBe('unknown xyz')
+  })
+})

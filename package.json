@@ -99,6 +99,7 @@
     "pinyin-pro": "^3.29.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wordnet-db": "^3.1.14"
   }
 }

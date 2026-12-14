@@ -6,8 +6,9 @@ import type { ReactNode } from 'react'
 import { texDirectives } from '../../../shared/latex'
 import type { TexEngine } from '../../../shared/latex'
 import { baseName } from '../../../shared/paths'
-import { countedText, countWords } from '../../../shared/wordCount'
-import type { Count } from '../../../shared/wordCount'
+import { countedTextWithout, countWords, goalOf, goalState } from '../../../shared/wordCount'
+import type { Count, Goal, Skip } from '../../../shared/wordCount'
+import { isReading, stopReading, subscribeReading } from '../editor/readAloud'
 import { fileKind } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
 import type { DocumentStatus, RevealTarget } from '../editor/registry'
@@ -71,9 +72,21 @@ function useExercises(path: string | null): { done: number; total: number; next:
  * the kernel does; for a PDF, the page and the zoom; for a picture, its size.
  */
 
-/** The words of the note at `path`, counted again a moment after it changes; null for other files. */
-function useWordCount(path: string | null, enabled: boolean): Count | null {
-  const [count, setCount] = useState<Count | null>(null)
+interface WordCount extends Count {
+  /** The goal the note's front matter sets, if any. */
+  goal: Goal | null
+  /** What was left out of the count. */
+  skipped: readonly Skip[]
+}
+
+/**
+ * The words of the note at `path`, counted again a moment after it changes,
+ * leaving out what the settings or the note's front matter say, with the
+ * goal the front matter sets; null for other files.
+ */
+function useWordCount(path: string | null, enabled: boolean, skip: readonly Skip[]): WordCount | null {
+  const [count, setCount] = useState<WordCount | null>(null)
+  const skipKey = skip.join(',')
   useEffect(() => {
     setCount(null)
     if (!enabled || path === null || !['markdown', 'text'].includes(fileKind(path))) return
@@ -83,7 +96,9 @@ function useWordCount(path: string | null, enabled: boolean): Count | null {
       const now = documentText(path)
       if (now === null || now === text) return
       text = now
-      setCount(countWords(countedText(now)))
+      const goal = goalOf(now)
+      const skipped = goal?.skip ?? (skipKey ? (skipKey.split(',') as Skip[]) : [])
+      setCount({ ...countWords(countedTextWithout(now, skipped)), goal, skipped })
     }
     read()
     const unsubscribe = subscribeStatus(() => {
@@ -94,8 +109,43 @@ function useWordCount(path: string | null, enabled: boolean): Count | null {
       clearTimeout(timer)
       unsubscribe()
     }
-  }, [path, enabled])
+  }, [path, enabled, skipKey])
   return count
+}
+
+/** Whether a note is being read aloud, for the button that stops it. */
+function useReading(): boolean {
+  const [reading, setReading] = useState(isReading())
+  useEffect(() => subscribeReading(() => setReading(isReading())), [])
+  return reading
+}
+
+/** The words of a note against the goal its front matter sets: 1,230 / 1,500 words, and the pages it makes. */
+function GoalCount({ count, goal }: { count: WordCount; goal: Goal }) {
+  const words = count.words
+  const pages = words / goal.wordsPerPage
+  const state = goalState(words, goal)
+  const parts: string[] = []
+  if (goal.words !== undefined && goal.limit !== undefined) parts.push(t('status.goalRange', { count: number(words), goal: number(goal.words), limit: number(goal.limit) }))
+  else if (goal.words !== undefined) parts.push(t('status.goalWords', { count: number(words), goal: number(goal.words) }))
+  else if (goal.limit !== undefined) parts.push(t('status.goalLimit', { count: number(words), limit: number(goal.limit) }))
+  if (goal.pages !== undefined) parts.push(t('status.goalPages', { pages: number(Math.round(pages * 10) / 10), goal: number(goal.pages) }))
+  // How far along, for the bar under the text: to the goal, or to the limit when there is only that.
+  const target = goal.words ?? (goal.pages !== undefined ? goal.pages * goal.wordsPerPage : goal.limit) ?? 1
+  const progress = Math.min(1, words / target)
+  const skipped = count.skipped.map((skip) => t(`status.skip.${skip}`)).join(t('snippets.separator'))
+  const title = [
+    t('status.goalHint'),
+    skipped ? t('status.goalSkipped', { list: skipped }) : null,
+    goal.pages !== undefined ? t('status.goalPerPage', { count: number(goal.wordsPerPage) }) : null
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return (
+    <span className="status-words status-goal" data-state={state} title={title} style={{ ['--progress' as string]: `${progress * 100}%` }}>
+      {parts.join(' · ')}
+    </span>
+  )
 }
 
 /** Whether the note at `path` counts significant figures, read again when it changes. */
@@ -320,8 +370,9 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
   useLocale()
   const status = useDocumentStatus(activePath)
   const detail = useStatusDetail(activePath)
-  const { wordCount, texEngine, texTool, focusMode, focusUnit } = useSettings()
-  const count = useWordCount(activePath, wordCount)
+  const { wordCount, wordCountSkip, texEngine, texTool, focusMode, focusUnit } = useSettings()
+  const count = useWordCount(activePath, wordCount, wordCountSkip)
+  const reading = useReading()
   const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
   const exercises = useExercises(activePath)
@@ -372,7 +423,13 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
             ) : (
               status && (
                 <>
-                  {count && (
+                  {reading && (
+                    <button type="button" className="status-language status-reading" title={t('readAloud.stopHint')} onClick={stopReading}>
+                      {t('readAloud.reading')}
+                    </button>
+                  )}
+                  {count && count.goal && selected === 0 && <GoalCount count={count} goal={count.goal} />}
+                  {count && !(count.goal && selected === 0) && (
                     <span className="status-words" title={t('status.characters', { count: number(count.characters) })}>
                       {selected > 0
                         ? t('status.selectedWords', { count: number(selected) })

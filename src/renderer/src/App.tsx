@@ -28,7 +28,9 @@ import { TitleBar } from './components/TitleBar'
 import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
-import { autoSaveChanged, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
+import { autoSaveChanged, flushAllDocuments, flushDocument, focusedEditorAt, hasUnsavedChanges } from './editor/registry'
+import { lookUpWord, showDictionaryCard } from './editor/dictionary'
+import { isReading, startReading, stopReading } from './editor/readAloud'
 import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
 import { keepUnsavedEdits, offerRecovery } from './editor/recovery'
 import { describeError } from './errors'
@@ -588,6 +590,29 @@ export function App() {
             break
           }
           editDocument(path, (state) => cjkSpacingChange(state))
+          break
+        }
+        case 'look-up':
+        case 'show-synonyms':
+        case 'read-aloud': {
+          const path = workspaceRef.current?.activeFile()
+          const view = path ? focusedEditorAt(path)?.view?.() : undefined
+          if (command === 'read-aloud' && isReading()) {
+            stopReading()
+            break
+          }
+          if (!view) {
+            setNotice(t('dict.noEditor'))
+            break
+          }
+          if (command === 'read-aloud') {
+            void startReading(view).then((result) => {
+              if (result === 'nothing') setNotice(t('readAloud.nothing'))
+              else if (result === 'no-voice') setNotice(t('readAloud.noVoice'))
+            })
+            break
+          }
+          if (!(command === 'look-up' ? lookUpWord(view) : showDictionaryCard(view))) setNotice(t('dict.noWord'))
           break
         }
         case 'save-all':

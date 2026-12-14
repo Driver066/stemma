@@ -72,7 +72,7 @@ function treeOf(state: EditorState): Tree {
 }
 
 /** The masks for the inline parts of a block, with offsets from `from`. */
-function inlineMasks(block: SyntaxNode, from: number): Mask[] {
+export function inlineMasks(block: SyntaxNode, from: number): Mask[] {
   const masks: Mask[] = []
   const visit = (node: SyntaxNode): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -90,7 +90,7 @@ function inlineMasks(block: SyntaxNode, from: number): Mask[] {
 }
 
 /** A callout's `[!note]` and the `>` of quoted lines after the first, which belong to the quote, not the text. */
-function lineMasks(text: string): Mask[] {
+export function lineMasks(text: string): Mask[] {
   const masks: Mask[] = []
   const callout = /^\s*\[![\w-]+\][+-]?/.exec(text)
   if (callout) masks.push({ from: 0, to: callout[0].length })

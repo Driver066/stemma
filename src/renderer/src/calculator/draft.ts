@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { calculate, equationLatex } from '../../../shared/calculator'
-import type { AngleUnit, Context, Outcome, Variable } from '../../../shared/calculator'
+import type { AngleUnit, Context, Outcome, Quantity, Variable } from '../../../shared/calculator'
 import { createTranslator } from '../../../shared/i18n'
 import { getLocale } from '../i18n'
 
@@ -25,6 +25,8 @@ export interface Entry {
   constants: string[]
   /** Whether the result is an angle in degrees. */
   degrees?: boolean
+  /** For a conversion, as 65 mph to m/s: the unit of the result, and the same in others. */
+  quantity?: Quantity
 }
 
 export interface CalculatorState {
@@ -117,7 +119,8 @@ export function run(input: string): Outcome {
     latex: equationLatex(outcome),
     assigns: outcome.assigns,
     constants: outcome.constants.map((constant) => constant.name),
-    degrees: outcome.degrees
+    degrees: outcome.degrees,
+    quantity: outcome.quantity
   }
   const variables = outcome.assigns
     ? { ...state.variables, [outcome.assigns]: { value: outcome.value, exact: outcome.exact } }
