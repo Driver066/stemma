@@ -61,6 +61,11 @@ describe('distributions in a plot', () => {
     expect(scene('X \\sim \\operatorname{Bin}(10, 0.3)\nP(X < 2 \\cup X > 6)').scene.problems).toEqual([])
   })
 
+  it('draws a distribution of very many whole numbers', () => {
+    const drawn = scene('X \\sim \\operatorname{Bin}(2000000, 0.5)').scene
+    expect(drawn.shapes.some((shape) => shape.kind === 'path' && shape.item === 0 && shape.d.length > 50)).toBe(true)
+  })
+
   it('solves for the bound that gives a probability', () => {
     expect(scene('T \\sim t_{5}\nP(|T| > c) = 0.05').legend[1]).toMatch(/c \\approx 2\.571/)
     expect(scene('Y \\sim \\chi^2_{4}\nP(Y > c) = 0.05').legend[1]).toMatch(/c \\approx 9\.488/)

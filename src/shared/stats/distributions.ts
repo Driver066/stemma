@@ -403,7 +403,9 @@ function continuous(family: Family, p: number[]): Parts {
         density: (x) => 1 / (Math.PI * g * (1 + ((x - x0) / g) ** 2)),
         cdf: (x) => 0.5 + Math.atan((x - x0) / g) / Math.PI,
         sf: (x) => 0.5 - Math.atan((x - x0) / g) / Math.PI,
-        quantile: (q) => x0 + g * Math.tan(Math.PI * (q - 0.5)),
+        // By the tail's own small probability, as -1/tan(πq), rather than q − 1/2, which 10^{-20} would not change.
+        quantile: (q) =>
+          Number.isNaN(q) || q < 0 || q > 1 ? NaN : q === 0 ? -Infinity : q === 1 ? Infinity : q === 0.5 ? x0 : q < 0.5 ? x0 - g / Math.tan(Math.PI * q) : x0 + g / Math.tan(Math.PI * (1 - q)),
         mean: NaN,
         variance: NaN,
         center: x0,

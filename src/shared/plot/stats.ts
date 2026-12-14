@@ -781,14 +781,19 @@ export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyM
     if (d.discrete) {
       const first = Math.max(d.lower, d.quantile(0.0005))
       const last = Math.min(d.upper, d.quantile(0.9995))
+      // The tallest stick: every one when they are few, else every step-th and those around the mean.
       let high = 0
-      for (let k = first; k <= last && k - first <= 2000; k++) high = Math.max(high, d.density(k))
+      const every = Math.max(1, Math.ceil((last - first) / 2000))
+      for (let k = first; k <= last; k += every) high = Math.max(high, d.density(k))
+      for (const k of [Math.floor(d.mean), Math.ceil(d.mean)]) if (Number.isFinite(k)) high = Math.max(high, d.density(k))
       top = Math.max(top, high)
       points.push([first - 0.8, 0], [last + 0.8, high])
-      painters.push((view, px, py) => {
+      painters.push((view, px, py, width, height) => {
         const from = Math.max(Math.ceil(view.x0), d.lower)
         const to = Math.min(Math.floor(view.x1), d.upper)
-        if (!(to >= from) || to - from > 5000) return []
+        if (!(to >= from)) return []
+        // More whole numbers than pixels, as Bin(2000000, 0.5): the tops of the sticks, as a curve.
+        if (to - from > width) return [{ kind: 'path', d: curve((x) => d.density(Math.round(x)), from, to, Math.ceil(width * 1.5), px, py, height), color, item: index }]
         let d0 = ''
         const dots: Shape[] = []
         for (let k = from; k <= to; k++) {

@@ -136,6 +136,14 @@ describe('distributions, at their edges', () => {
     expect(law('poisson', 4).cdf(1e300)).toBe(1)
   })
 
+  it('keep the far tails of Cauchy', () => {
+    const c = law('cauchy', 0, 1)
+    expect(c.quantile(1e-20) / -3.1831e19).toBeCloseTo(1, 4)
+    expect(c.quantile(0)).toBe(-Infinity)
+    expect(c.quantile(1)).toBe(Infinity)
+    expect(c.quantile(0.75)).toBeCloseTo(1, 12)
+  })
+
   it('keep the far upper tail of F', () => {
     const f = law('f', 1, 0.1)
     expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)
