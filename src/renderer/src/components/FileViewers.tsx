@@ -5,6 +5,7 @@ import { workspaceFileUrl } from '../../../shared/api'
 import { isDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
+import { scopeCss } from '../../../shared/scopedCss'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
 import { diskChanges, notices } from '../fileOps'
@@ -139,7 +140,10 @@ export function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
     const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
     lib.GlobalWorkerOptions.workerSrc = worker.default
     const viewer = await import('pdfjs-dist/web/pdf_viewer.mjs')
-    await import('pdfjs-dist/web/pdf_viewer.css')
+    // Only inside the PDF tabs: the sheet also styles `.sidebar` and `:root`.
+    const sheet = document.createElement('style')
+    sheet.textContent = scopeCss((await import('pdfjs-dist/web/pdf_viewer.css?inline')).default, '.pdf-panel')
+    document.head.append(sheet)
     // The bundler leaves pictures named in pdf.js's CSS variables behind, so
     // the ones the marking tools use are given again.
     const icons = await Promise.all([

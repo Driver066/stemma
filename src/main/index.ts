@@ -602,6 +602,16 @@ function registerIpc(): void {
     event.returnValue = event.sender.id
   })
 
+  ipcMain.on(IPC.frameFullScreen, (event) => {
+    event.returnValue = stateOf(event.sender)?.window.isFullScreen() ?? false
+  })
+
+  ipcMain.on(IPC.frameTitleBarHeight, (event, height: unknown) => {
+    const window = stateOf(event.sender)?.window
+    if (!window || window.isDestroyed() || typeof height !== 'number' || !Number.isFinite(height)) return
+    fitWindowControls(window, Math.round(Math.min(Math.max(height, TITLE_BAR_HEIGHT), 120)))
+  })
+
   ipcMain.handle(IPC.workspacePick, async (event) => {
     const state = stateOf(event.sender)
     if (!state) return null
@@ -1979,9 +1989,42 @@ function tellShortcuts(items: MenuItemConstructorOptions[]): MenuItemConstructor
  */
 function applyTheme(): void {
   nativeTheme.themeSource = settings.theme
+  applyWindowColors()
+}
+
+/** Gives the windows, and the controls overlaid on their title bars, the colors of the theme and look. */
+function applyWindowColors(): void {
   for (const state of windows.values()) {
-    if (!state.window.isDestroyed()) state.window.setBackgroundColor(windowBackground())
+    if (state.window.isDestroyed()) continue
+    state.window.setBackgroundColor(windowBackground())
+    if (!isMac) state.window.setTitleBarOverlay(titleBarOverlay())
   }
+}
+
+/** The height of the title bar at actual size, as styles.css has it. */
+const TITLE_BAR_HEIGHT = 38
+
+/** The traffic lights on macOS, about this tall in any version. */
+const TRAFFIC_LIGHT_SIZE = 14
+
+/**
+ * The window controls that Windows and Linux overlay on the right of the
+ * title bar, in the colors of the title bar rather than the system's.
+ */
+function titleBarOverlay(height?: number): Electron.TitleBarOverlayOptions {
+  const look = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+  const text = colorThemeInfo(settings.colorTheme)[look].text ?? (look === 'dark' ? '#e7e4dd' : '#24231f')
+  return { color: windowBackground(), symbolColor: text, ...(height ? { height } : {}) }
+}
+
+/**
+ * Lines the window's controls up with the title bar, which grows when the
+ * page is zoomed in: the traffic lights stay centered in it, and the overlaid
+ * buttons take its height.
+ */
+function fitWindowControls(window: BrowserWindow, height: number): void {
+  if (isMac) window.setWindowButtonPosition({ x: 14, y: Math.round((height - TRAFFIC_LIGHT_SIZE) / 2) })
+  else window.setTitleBarOverlay({ height })
 }
 
 function windowBackground(): string {
@@ -2082,7 +2125,9 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     // The renderer draws its own top bar. On macOS the traffic lights sit
     // inside it; on other platforms the native window controls are overlaid.
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: true }),
+    ...(isMac
+      ? { trafficLightPosition: { x: 14, y: (TITLE_BAR_HEIGHT - TRAFFIC_LIGHT_SIZE) / 2 } }
+      : { titleBarOverlay: titleBarOverlay(TITLE_BAR_HEIGHT) }),
     ...(!isMac && WINDOW_ICON ? { icon: WINDOW_ICON } : {}),
     // The browser's tabs are <webview> elements; guardWebviews limits them.
     webPreferences: { ...WEB_PREFERENCES, webviewTag: true }
@@ -2105,6 +2150,9 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
   else rememberOpenWindows()
 
   window.once('ready-to-show', () => window.show())
+  // Without the traffic lights in full screen, the title bar's buttons move into their room.
+  window.on('enter-full-screen', () => sendTo(state, IPC.frameFullScreenChanged, true))
+  window.on('leave-full-screen', () => sendTo(state, IPC.frameFullScreenChanged, false))
   window.on('focus', () => {
     lastFocused = state
     if (state.menuContext.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
@@ -2373,6 +2421,8 @@ void app.whenReady().then(async () => {
   }
   settings = await loadSettings(settingsFile())
   nativeTheme.themeSource = settings.theme
+  // The system turning light or dark changes the window colors of a look that follows it.
+  nativeTheme.on('updated', applyWindowColors)
   locale = chooseLocale(settings)
   t = createTranslator(locale)
   snippetStore = await openSnippetStore(app.getPath('userData'))
