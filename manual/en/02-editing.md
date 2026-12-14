@@ -164,6 +164,16 @@ Files are not saved by themselves unless you ask for it: a file with unsaved cha
 
 When a file is changed somewhere else, Stemma reads it again, and if you changed it too it says Changed on disk. Earlier versions can be brought back from [File history](16-organizing.md#file-history).
 
+### Recovering after a crash
+
+Every two seconds, Stemma keeps a copy of the changes you have not saved in its own data (your files are not touched), whether Save automatically is on or not. If Stemma crashes, is forced to quit or loses power, opening the folder again asks:
+
+- **Restore**: the files open in tabs with the changes put back, not saved yet (the tab shows a dot). Look them over, then press Cmd/Ctrl+S. If another program changed a file after the crash, it tells you that saving will replace that; if the file is gone, it is written again from the changes kept.
+- **Discard Changes**: the kept changes are deleted and the files stay as they are.
+- **Later**: nothing happens now, and it asks again the next time the folder opens.
+
+Closing a window, quitting or opening another folder normally deletes the copy, since the changes were then saved or given up as you chose, so nothing is asked. Changes in the sandbox are not kept. Changes nobody came back for are deleted after a month.
+
 ## Word count
 
 The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor.

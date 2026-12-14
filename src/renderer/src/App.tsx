@@ -30,6 +30,7 @@ import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { autoSaveChanged, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
 import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
+import { keepUnsavedEdits, offerRecovery } from './editor/recovery'
 import { describeError } from './errors'
 import { bindTabs, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
 import type { TreeReveal } from './fileOps'
@@ -462,6 +463,16 @@ export function App() {
   useEffect(() => {
     if (workspace?.startFile) workspaceRef.current?.openFile(workspace.startFile)
   }, [workspace])
+
+  // The unsaved edits are kept every few seconds, so that a crash does not lose them.
+  useEffect(() => keepUnsavedEdits(() => rootRef.current), [])
+  const workspaceRoot = workspace?.root ?? null
+  const inSandbox = workspace?.sandbox === true
+  // A folder that a crash closed offers back the edits it had not saved.
+  useEffect(() => {
+    if (!workspaceRoot || inSandbox) return
+    void offerRecovery((path) => workspaceRef.current?.openFile(path))
+  }, [workspaceRoot, inSandbox])
 
   const openFolder = useCallback(
     () => switchFolder(async () => (await window.stemma.workspace.pick()) ?? undefined),

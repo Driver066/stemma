@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, base, editor, launch, modifier, page, readFile, treeItem, useWorkspace } from './harness'
+
+/**
+ * Crash recovery: the edits not saved yet are kept every few seconds, and
+ * when the app is killed with some, opening the folder again offers them
+ * back. Closing normally forgets them.
+ */
+
+useWorkspace()
+
+const ORIGINAL = '# Homework 1\n\nNewton: $F = ma$\n'
+
+/**
+ * Answers the questions of native message boxes with these buttons, in
+ * order, then with the last one; `asked` gives the messages asked.
+ */
+async function answer(...responses: number[]): Promise<void> {
+  await app.evaluate(({ dialog }, answers) => {
+    const asked: string[] = []
+    ;(globalThis as { asked?: string[] }).asked = asked
+    const last = answers[answers.length - 1] ?? 1
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const options = args[args.length - 1] as { message: string }
+      asked.push(options.message)
+      return { response: answers.shift() ?? last, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+  }, responses)
+}
+
+async function asked(): Promise<string[]> {
+  return app.evaluate(() => (globalThis as { asked?: string[] }).asked ?? [])
+}
+
+/** The text of every file of unsaved edits the app keeps. */
+async function kept(): Promise<string> {
+  const folder = path.join(base, 'user-data', 'recovery')
+  const texts: string[] = []
+  for (const workspace of await fs.readdir(folder).catch(() => [])) {
+    for (const name of await fs.readdir(path.join(folder, workspace)).catch(() => [])) {
+      if (name.endsWith('.json')) texts.push(await fs.readFile(path.join(folder, workspace, name), 'utf8').catch(() => ''))
+    }
+  }
+  return texts.join('\n')
+}
+
+async function typeInHomework(text: string): Promise<void> {
+  await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await editor('notes/hw1.md').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type(text)
+  await expect(page.locator('.editor-tab', { hasText: 'hw1.md' })).toHaveAttribute('data-unsaved', 'true')
+}
+
+/** Kills the app, as a crash would, and starts it again, answering the questions it asks as it opens. */
+async function crashAndRestart(...responses: number[]): Promise<void> {
+  app.process().kill('SIGKILL')
+  await app.waitForEvent('close').catch(() => undefined)
+  await launch('en', () => answer(...responses))
+}
+
+test('offers back the edits a crash left unsaved, which open unsaved in their tab', async () => {
+  await typeInHomework('Lost in a crash?')
+  await expect.poll(kept, { timeout: 10_000 }).toContain('Lost in a crash?')
+
+  await crashAndRestart(0)
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Lost in a crash?')
+  await expect(page.locator('.editor-tab', { hasText: 'hw1.md' })).toHaveAttribute('data-unsaved', 'true')
+  expect((await asked())[0]).toContain('did not close normally')
+  // Restored, not saved: the file is as it was until the user saves.
+  expect(await readFile('notes/hw1.md')).toBe(ORIGINAL)
+  await expect(page.locator('.app-notice')).toContainText('Restored the unsaved changes of hw1.md')
+
+  // They are kept again as edits of this window, and no longer offered as left over.
+  await expect.poll(kept).toContain('Lost in a crash?')
+  await page.evaluate(() => window.stemma.recovery.offer())
+  expect(await asked()).toHaveLength(1)
+})
+
+test('Later asks again next time; Discard Changes forgets the edits', async () => {
+  await typeInHomework('Maybe later')
+  await expect.poll(kept, { timeout: 10_000 }).toContain('Maybe later')
+
+  await crashAndRestart(2)
+  await expect.poll(asked).toHaveLength(1)
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await expect(editor('notes/hw1.md').locator('.cm-content')).toContainText('Newton')
+  await expect(editor('notes/hw1.md').locator('.cm-content')).not.toContainText('Maybe later')
+  expect(await kept()).toContain('Maybe later')
+
+  await crashAndRestart(1)
+  await expect.poll(asked).toHaveLength(1)
+  await expect.poll(kept).not.toContain('Maybe later')
+  expect(await readFile('notes/hw1.md')).toBe(ORIGINAL)
+})
+
+test('closing normally forgets the edits kept, saved or not', async () => {
+  await typeInHomework('Given up on purpose')
+  await expect.poll(kept, { timeout: 10_000 }).toContain('Given up on purpose')
+
+  // Don't Save, as asked on closing.
+  await answer(1)
+  await app.close()
+  expect(await kept()).not.toContain('Given up on purpose')
+
+  await launch('en', () => answer(0))
+  await page.waitForTimeout(1000)
+  expect(await asked()).toEqual([])
+  expect(await readFile('notes/hw1.md')).toBe(ORIGINAL)
+})

@@ -1,11 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
+import { randomUUID } from 'node:crypto'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FILE_SCHEME, IPC } from '../shared/api'
-import type { ContextMenuItem, MenuCommand, RecentFolder, UnsavedChoice, WorkspaceInfo } from '../shared/api'
+import type { ContextMenuItem, MenuCommand, RecentFolder, RecoveredFile, UnsavedChoice, WorkspaceInfo } from '../shared/api'
+import { isRecoveredFile, RecoveryStore } from './recovery'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator, shortcutOfAccelerator } from '../shared/shortcuts'
 import { menuEntries } from './menuEntries'
@@ -129,6 +131,15 @@ interface WindowState {
   kernels: Set<string>
   /** While the window is closing: keeps it waiting for its page as long as the page asks the user about unsaved changes. */
   holdClose?: () => void
+  /**
+   * The name under which its page keeps its unsaved edits in the folder,
+   * new with each folder and each load of the page; see `RecoveryStore`.
+   */
+  recoverySession: string
+  /** The sessions whose edits its page was given back to restore, to forget once it has. */
+  recoveryOffered: string[]
+  /** Set once its page has settled its unsaved edits before closing: it keeps none any more. */
+  recoveryEnded?: boolean
 }
 
 /** The app's windows, by the id of their page. */
@@ -156,6 +167,34 @@ function backlinksOf(root: string): BacklinkIndex {
   return index
 }
 let history: FileHistory | null = null
+let recovery: RecoveryStore | null = null
+
+/** The unsaved edits of the windows' documents, kept in the app's data so that a crash does not lose them. */
+function recoveryStore(): RecoveryStore {
+  recovery ??= new RecoveryStore(path.join(app.getPath('userData'), 'recovery'))
+  return recovery
+}
+
+/**
+ * Forgets the unsaved edits a window kept in its folder, which it leaves or
+ * closes normally, having saved them or given them up, and starts a new
+ * session for whatever it shows next.
+ */
+function endRecovery(state: WindowState): void {
+  const { root, recoverySession } = state
+  if (root !== null && !isSandbox(root)) {
+    void recoveryStore()
+      .end(root, recoverySession)
+      .catch((error: unknown) => console.error('Could not forget the unsaved edits kept of', root, error))
+  }
+  state.recoverySession = randomUUID()
+  state.recoveryOffered = []
+}
+
+/** The sessions of the windows open now, whose edits are not left over. */
+function liveRecoverySessions(): Set<string> {
+  return new Set([...windows.values()].map((state) => state.recoverySession))
+}
 
 /** Snapshots of files as they are saved, kept in the app's data. */
 function historyStore(): FileHistory {
@@ -278,6 +317,7 @@ function clearWorkspace(state: WindowState): void {
   state.stopWatching?.()
   state.stopWatching = null
   stopServers(state.page)
+  endRecovery(state)
   const left = state.root
   state.root = null
   leaveSandbox(left)
@@ -289,6 +329,7 @@ function setWorkspace(state: WindowState, root: string): void {
   state.stopWatching?.()
   const changed = root !== state.root
   if (changed) stopServers(state.page)
+  if (changed) endRecovery(state)
   const left = state.root
   state.root = root
   if (changed) leaveSandbox(left)
@@ -689,6 +730,41 @@ function registerIpc(): void {
       return result
     })
   )
+
+  ipcMain.handle(IPC.recoveryKeep, async (event, root: unknown, files: unknown) => {
+    const state = stateOf(event.sender)
+    // A page that has just left the folder may still send the edits of its documents there.
+    if (!state || state.recoveryEnded || state.root === null || state.root !== root || isSandbox(state.root)) return
+    const kept = Array.isArray(files) ? files.filter(isRecoveredFile) : []
+    await recoveryStore().keep(state.root, state.recoverySession, kept)
+  })
+
+  ipcMain.handle(IPC.recoveryOffer, async (event): Promise<RecoveredFile[] | null> => {
+    const state = stateOf(event.sender)
+    if (!state || state.root === null || isSandbox(state.root)) return null
+    const root = state.root
+    const { sessions, files } = await recoveryStore().leftovers(root, liveRecoverySessions())
+    if (sessions.length === 0) return null
+    if (files.length === 0) {
+      await recoveryStore().forget(root, sessions)
+      return null
+    }
+    const choice = await askRecover(state.window, files.map((file) => file.path))
+    // The window moved on to another folder while the question was up.
+    if (state.root !== root) return null
+    if (choice === 'discard') await recoveryStore().forget(root, sessions)
+    if (choice !== 'restore') return null
+    state.recoveryOffered = sessions
+    return files
+  })
+
+  ipcMain.handle(IPC.recoveryRestored, async (event) => {
+    const state = stateOf(event.sender)
+    if (!state || state.root === null) return
+    const sessions = state.recoveryOffered
+    state.recoveryOffered = []
+    await recoveryStore().forget(state.root, sessions)
+  })
 
   ipcMain.handle(IPC.historyList, (event, file: unknown) => localized(() => historyStore().list(requireWorkspace(event.sender), asString(file))))
   ipcMain.handle(IPC.historyFiles, (event) => localized(() => historyStore().files(requireWorkspace(event.sender))))
@@ -1932,6 +2008,22 @@ async function askUnsaved(window: BrowserWindow, files: string[]): Promise<Unsav
   return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel'
 }
 
+/** Asks whether to restore the unsaved edits of `files` that a crash left: restore, give them up, or ask again next time. */
+async function askRecover(window: BrowserWindow, files: string[]): Promise<'restore' | 'discard' | 'later'> {
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'warning',
+    buttons: [t('recovery.restore'), t('recovery.discard'), t('recovery.later')],
+    defaultId: 0,
+    cancelId: 2,
+    message:
+      files.length === 1
+        ? t('recovery.message.one', { name: path.basename(files[0]) })
+        : t('recovery.message.many', { count: String(files.length) }),
+    detail: `${files.join('\n')}\n\n${t('recovery.detail')}`
+  })
+  return response === 0 ? 'restore' : response === 1 ? 'discard' : 'later'
+}
+
 /** Asks whether to close although some documents could not be saved. */
 function confirmDiscard(window: BrowserWindow, files: string[]): boolean {
   const choice = dialog.showMessageBoxSync(window, {
@@ -1991,7 +2083,9 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     stopWatching: null,
     beforeSandbox: null,
     menuContext: NO_MENU_CONTEXT,
-    kernels: new Set()
+    kernels: new Set(),
+    recoverySession: randomUUID(),
+    recoveryOffered: []
   }
   windows.set(page, state)
   lastFocused = state
@@ -2051,6 +2145,16 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       // Holding the window open also cancelled a pending quit. Finish it now.
       if (quitting) app.quit()
     }
+    /** The page saved what was to be kept and gave up the rest: the edits it kept for a crash go. */
+    const finishSettled = (): void => {
+      endRecovery(state)
+      state.recoveryEnded = true
+      settle()
+      readyToClose = true
+      window.close()
+      // Holding the window open also cancelled a pending quit. Finish it now.
+      if (quitting) app.quit()
+    }
     const cancel = (): void => {
       settle()
       if (quitting) {
@@ -2067,7 +2171,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
         ? unsaved.filter((item): item is string => typeof item === 'string')
         : []
       if (files.length === 0 || confirmDiscard(window, files)) {
-        finish()
+        finishSettled()
       } else {
         cancel()
       }
@@ -2083,6 +2187,9 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
   window.webContents.on('did-navigate', () => {
     killTerminalsOf(page)
     stopServers(page)
+    // What the page before kept is left over, for the new page to offer back.
+    state.recoverySession = randomUUID()
+    state.recoveryOffered = []
   })
 
   window.on('closed', () => {
@@ -2242,6 +2349,9 @@ function serveFiles(): void {
 
 void app.whenReady().then(async () => {
   if (isMac && DEV_ICON) app.dock?.setIcon(DEV_ICON)
+  void recoveryStore()
+    .prune()
+    .catch((error: unknown) => console.error('Could not delete old unsaved edits', error))
   for (const root of removeLeftSandboxes()) {
     try {
       historyStore().forget(root)

@@ -438,6 +438,14 @@ export function unsavedDocuments(): string[] {
   return [...documents.keys()].filter((document) => !document.follower && !document.closing && document.saver.isDirty).map((document) => document.path)
 }
 
+/**
+ * The open documents with changes that are not on disk, each once, through
+ * the editor that saves it: to keep their text against a crash.
+ */
+export function unsavedEditors(): OpenDocument[] {
+  return [...documents.keys()].filter((document) => !document.follower && !document.closing && document.saver.isDirty)
+}
+
 /** Gives up the unsaved changes of the document at `path`, whose tab is closing without saving. */
 export function discardDocument(path: string): void {
   owner(path)?.saver.discard()

@@ -45,6 +45,11 @@ export class DocumentSaver {
     return this.version !== this.savedVersion
   }
 
+  /** Counts the edits made: it changes whenever the text does. */
+  get editCount(): number {
+    return this.version
+  }
+
   get currentState(): SaveState {
     return this.state
   }

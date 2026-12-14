@@ -283,6 +283,11 @@ const api: StemmaApi = {
     read: (file, time) => ipcRenderer.invoke(IPC.historyRead, file, time),
     files: () => ipcRenderer.invoke(IPC.historyFiles)
   },
+  recovery: {
+    keep: (root, files) => ipcRenderer.invoke(IPC.recoveryKeep, root, files),
+    offer: () => ipcRenderer.invoke(IPC.recoveryOffer),
+    restored: () => ipcRenderer.invoke(IPC.recoveryRestored)
+  },
   drafts: {
     read: (id) => ipcRenderer.invoke(IPC.draftsRead, id),
     write: (id, text) => ipcRenderer.invoke(IPC.draftsWrite, id, text),
