@@ -97,6 +97,9 @@ const headings = (...c: string[]): Vars => Object.fromEntries(c.map((color, i) =
 /** Hues for the 16 colors of terminals and notebook output. */
 const ansi = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i) => [`ansi-${i}`, color]))
 
+/** The six colors that plots draw lines in, in order: blue, red, green, orange, purple, teal. */
+const plot = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i) => [`plot-${i + 1}`, color]))
+
 const SERIF =
   "'Iowan Old Style', Charter, 'Bitstream Charter', 'Source Serif 4', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', SimSun, serif"
 
@@ -157,7 +160,8 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       ...headings('#0b6e7a', '#1f8fa0', '#2c49a4', '#57368b', '#57368b', '#57368b'),
       'title-color': '#083a3f',
       'italic-color': '#8261ed',
-      'math-color': '#0d4f57'
+      'math-color': '#0d4f57',
+      ...plot(['#2c49a4', '#b23a3f', '#0b722c', '#a8661a', '#6a44b0', '#1f8a96'])
     },
     dark: {
       chrome: '#18121d',
@@ -183,7 +187,8 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'title-color': '#f3d0ff',
       'bold-color': '#f64605',
       'italic-color': '#f7f006',
-      'math-color': '#d9ccff'
+      'math-color': '#d9ccff',
+      ...plot(['#8a98f0', '#e85879', '#6bbf75', '#e68f5c', '#c279f5', '#82c5e6'])
     }
   },
   {
@@ -212,6 +217,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       ...icons(['#205EA6', '#24837B', '#AD8301', '#BC5215', '#5E409D', '#66800B', '#AF3029', '#A02F6F', '#6F6E69']),
       ...textColors([...flexoki.light.slice(0, 4), flexoki.light[5], flexoki.light[6], flexoki.light[7], '#6F6E69']),
       ...headings('#100F0F', '#AF3029', '#100F0F', '#403E3C', '#403E3C', '#403E3C'),
+      ...plot([flexoki.light[5], flexoki.light[0], flexoki.light[3], flexoki.light[1], flexoki.light[6], flexoki.light[4]]),
       'font-prose': SERIF
     },
     dark: {
@@ -233,6 +239,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       ...icons(['#4385BE', '#3AA99F', '#D0A215', '#DA702C', '#8B7EC8', '#879A39', '#D14D41', '#CE5D97', '#878580']),
       ...textColors([...flexoki.dark.slice(0, 4), flexoki.dark[5], flexoki.dark[6], flexoki.dark[7], '#878580']),
       ...headings('#E6E4D9', '#D14D41', '#CECDC3', '#B7B5AC', '#B7B5AC', '#B7B5AC'),
+      ...plot([flexoki.dark[5], flexoki.dark[0], flexoki.dark[3], flexoki.dark[1], flexoki.dark[6], flexoki.dark[4]]),
       'title-color': '#E6E4D9',
       'font-prose': SERIF
     }
@@ -266,6 +273,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'bold-color': latte.maroon,
       'italic-color': latte.mauve,
       'math-color': latte.blue,
+      ...plot([latte.blue, latte.red, latte.green, latte.peach, latte.mauve, latte.teal]),
       ...ansi([
         latte.subtext1, latte.red, latte.green, latte.yellow, latte.blue, latte.pink, latte.teal, latte.surface2,
         latte.surface2, latte.red, latte.green, latte.yellow, latte.blue, latte.pink, latte.teal, latte.subtext0
@@ -294,6 +302,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'bold-color': mocha.maroon,
       'italic-color': mocha.mauve,
       'math-color': mocha.lavender,
+      ...plot([mocha.blue, mocha.red, mocha.green, mocha.peach, mocha.mauve, mocha.teal]),
       ...ansi([
         mocha.surface1, mocha.red, mocha.green, mocha.yellow, mocha.blue, mocha.pink, mocha.teal, mocha.subtext1,
         mocha.surface2, mocha.red, mocha.green, mocha.yellow, mocha.blue, mocha.pink, mocha.teal, mocha.subtext0
@@ -320,6 +329,10 @@ export function colorThemeCss(id: ColorTheme, style: StyleColors = NO_STYLE_COLO
   return (['light', 'dark'] as const)
     .map((look) => {
       const vars: Vars = { ...theme[look], ...style[look] }
+      // The paper of each look in both, for the structure editor and drawing
+      // boards, which can show the other look than the app's.
+      if (theme.light.surface) vars['canvas-light'] = theme.light.surface
+      if (theme.dark.surface) vars['canvas-dark'] = theme.dark.surface
       if (style[look].accent) {
         // Selections and the color of text on the accent follow a chosen accent.
         vars.selection = `color-mix(in srgb, ${style[look].accent} ${look === 'dark' ? 30 : 20}%, transparent)`

@@ -6974,7 +6974,34 @@ mark.links-match {
  */
 .structure-panel[data-look='dark'],
 .structure-panel[data-look='dark'] .Ketcher-root {
-  background: #121212;
+  background: var(--canvas-dark, #121212);
+}
+
+/*
+ * In a color theme, the paper of Ketcher and of drawing boards takes the
+ * theme's: a layer over them that lightens what is darker than the theme's
+ * dark paper (or darkens what is lighter than its light paper) and leaves
+ * lines and atoms as they are. Without a theme the layer is transparent.
+ */
+.structure-panel .Ketcher-root::after,
+.drawing-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.structure-panel[data-look='dark'] .Ketcher-root::after,
+.drawing-canvas:has(.excalidraw.theme--dark)::after {
+  background: var(--canvas-dark, transparent);
+  mix-blend-mode: lighten;
+}
+
+.structure-panel[data-look='light'] .Ketcher-root::after,
+.drawing-canvas:has(.excalidraw:not(.theme--dark))::after {
+  background: var(--canvas-light, transparent);
+  mix-blend-mode: darken;
 }
 
 .structure-panel[data-look='dark'] .Ketcher-root > *,
