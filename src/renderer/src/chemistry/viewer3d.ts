@@ -115,8 +115,11 @@ export function show3d(source: { smiles: string } | { data: string }, title: str
       if (!dialog.isConnected) return
       dialog.dataset.atoms = String(shape.atoms)
       status.remove()
+      // The paper of the color theme, as the dialog around it.
       const dark = document.documentElement.dataset.theme === 'dark'
-      const created = $3Dmol.createViewer(stage, { backgroundColor: dark ? '#1e1e1e' : 'white', antialias: true })
+      const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
+      const paper = /^#[0-9a-f]{6}$/i.test(surface) ? surface : dark ? '#1e1e1e' : 'white'
+      const created = $3Dmol.createViewer(stage, { backgroundColor: paper, antialias: true })
       if (!created) throw new Error(t('structure.noWebGl'))
       viewer = created
       created.addModel(shape.molfile, 'sdf')
