@@ -18,6 +18,9 @@ describe('tags in a note', () => {
     expect(read('---\ntags:\n  - exam\n  - 2024\n  - lab\nother: x\n---\n')).toEqual(['exam@3:4', 'lab@5:4'])
     expect(read('---\ntags: [physics] # review later\n---\n')).toEqual(['physics@2:7'])
     expect(read('---\ntags:\n  # topics\n  - physics\n\n  - lab\n---\n')).toEqual(['physics@4:4', 'lab@6:4'])
+    expect(read('---\ntags: # topics\n  - physics\n---\n')).toEqual(['physics@3:4'])
+    expect(read('---\ntags: exam, lab\n---\n')).toEqual(['exam@2:6', 'lab@2:12'])
+    expect(read('---\nnested:\n  tags: [no]\n---\n')).toEqual([])
   })
 
   it('finds tags in quotes and callouts', () => {
