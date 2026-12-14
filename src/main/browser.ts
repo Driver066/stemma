@@ -8,7 +8,7 @@ import { ElectronBlocker } from '@ghostery/adblocker-electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import { installChromeWebStore, installExtension, uninstallExtension } from 'electron-chrome-web-store'
 import { BROWSER_IPC, BROWSER_PARTITION, homePage, isBrowsable, storeExtensionId } from '../shared/browser'
-import type { AdBlockStatus, BrowserExtension, BrowserKey } from '../shared/browser'
+import type { AdBlockStatus, BrowserExtension, BrowserKey, FetchedResource } from '../shared/browser'
 import type { Translate } from '../shared/i18n'
 import type { Settings } from '../shared/settings'
 
@@ -138,8 +138,17 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
     template.push(
       { label: t('browser.openImageInNewTab'), click: () => sendFor(contents, BROWSER_IPC.open, source, null) },
       { label: t('browser.copyImage'), click: () => contents.copyImageAt(params.x, params.y) },
-      { label: t('browser.saveImage'), click: () => contents.downloadURL(source) }
+      { label: t('browser.saveImage'), click: () => contents.downloadURL(source) },
+      { label: t('browser.recognizeImage'), click: () => void recognizePicture(contents, source, contents.getURL()) }
     )
+  }
+  if (!params.isEditable && !params.linkURL && params.mediaType !== 'image') {
+    separate()
+    const selection = params.selectionText.trim() !== ''
+    template.push({
+      label: t(selection ? 'browser.clipSelection' : 'browser.clipPage'),
+      click: () => sendFor(contents, BROWSER_IPC.clip, contents.id)
+    })
   }
   if (params.isEditable) {
     separate()
@@ -169,6 +178,55 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
   separate()
   template.push({ label: t('browser.inspect'), click: () => contents.inspectElement(params.x, params.y) })
   Menu.buildFromTemplate(template).popup({ window })
+}
+
+/** The most that one download for a clipped page may be. */
+const MAX_RESOURCE_BYTES = 25 * 1024 * 1024
+
+/** Downloads `url` in the browser's session, or decodes it when it is a data address. */
+async function fetchResource(url: string, referrer: string): Promise<FetchedResource | null> {
+  try {
+    if (url.startsWith('data:')) {
+      const parts = /^data:([^;,]*)((?:;[^,]*)*),(.*)$/s.exec(url)
+      if (!parts) return null
+      const base64 = /;base64/i.test(parts[2])
+      const data = base64 ? Buffer.from(parts[3], 'base64') : Buffer.from(decodeURIComponent(parts[3]), 'utf8')
+      return data.length > MAX_RESOURCE_BYTES ? null : { url, type: parts[1] || 'text/plain', data: new Uint8Array(data) }
+    }
+    if (!/^https?:\/\//i.test(url)) return null
+    const headers: Record<string, string> = {}
+    if (/^https?:\/\//i.test(referrer)) headers.Referer = referrer
+    const response = await browserSession.fetch(url, { headers, signal: AbortSignal.timeout(30_000) })
+    if (!response.ok) return null
+    const length = Number(response.headers.get('content-length'))
+    if (length > MAX_RESOURCE_BYTES) return null
+    const data = new Uint8Array(await response.arrayBuffer())
+    if (data.length > MAX_RESOURCE_BYTES) return null
+    return { url, type: response.headers.get('content-type') ?? '', data }
+  } catch {
+    return null
+  }
+}
+
+/** Downloads many at once, a few at a time. */
+async function fetchResources(urls: string[], referrer: string): Promise<(FetchedResource | null)[]> {
+  const results: (FetchedResource | null)[] = new Array(urls.length).fill(null)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < urls.length) {
+      const index = next++
+      results[index] = await fetchResource(urls[index], referrer)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, urls.length) }, worker))
+  return results
+}
+
+/** Downloads a picture of a page and asks for the math in it to be recognized. */
+async function recognizePicture(contents: WebContents, url: string, referrer: string): Promise<void> {
+  const fetched = await fetchResource(url, referrer)
+  if (!fetched || contents.isDestroyed()) return
+  sendFor(contents, BROWSER_IPC.recognizePicture, contents.id, fetched.data, fetched.type)
 }
 
 /** The browser key that a key press in a page stands for, if any. */
@@ -619,6 +677,10 @@ function registerBrowserIpc(): void {
   ipcMain.handle(BROWSER_IPC.clearData, async () => {
     await browserSession.clearStorageData()
     await browserSession.clearCache()
+  })
+  ipcMain.handle(BROWSER_IPC.fetchResources, (_event, urls: unknown, referrer: unknown) => {
+    const wanted = Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string').slice(0, 200) : []
+    return fetchResources(wanted, typeof referrer === 'string' ? referrer : '')
   })
   ipcMain.handle(BROWSER_IPC.extensionsList, () => listExtensions())
   ipcMain.handle(BROWSER_IPC.extensionsInstallStore, async (_event, input: unknown) => {

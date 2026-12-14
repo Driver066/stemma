@@ -57,6 +57,11 @@ describe('the manual', () => {
     ])
   })
 
+  it('does not take a line that starts with a code span for a fence', () => {
+    const text = '# A\n\n```` ```plot ```` blocks draw.\n\n````\n```plot\n# not a heading\n```\n````\n\n## After\n'
+    expect(chapterHeadings(readChapter('a.md', text))).toEqual([{ level: 2, text: 'After', anchor: 'after' }])
+  })
+
   it('follows links to chapters and their headings, and leaves others out', () => {
     expect(manualTarget('03-math.md#tab-stops', '01-start')).toEqual({ chapter: '03-math', anchor: 'tab-stops' })
     expect(manualTarget('03-math.md', '01-start')).toEqual({ chapter: '03-math', anchor: null })

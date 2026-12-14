@@ -14,6 +14,7 @@ import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { SymbolicAnswer, SymbolicRequest } from './symbolic'
+import type { OcrAnswer, OcrProgress, OcrStatus, ScreenshotAnswer } from './formulaOcr'
 import type { FunctionEntry } from './functions'
 import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
@@ -225,6 +226,12 @@ export type MenuCommand =
   | 'cayley-table'
   /** A ```plot block that draws the math at the cursor. */
   | 'plot-math'
+  /** Recognizes math in a part of the screen, the clipboard's picture, or a picture to be given. */
+  | 'ocr-screenshot'
+  | 'ocr-clipboard'
+  | 'ocr-open'
+  /** Clips the page of the browser tab in front into a note. */
+  | 'clip-web-page'
   /** Shows the documentation of the name at the cursor. */
   | 'docs-lookup'
   /** Opens the documentation of the language of the file in front. */
@@ -503,6 +510,18 @@ export interface StemmaApi {
     scan(): Promise<Formula[]>
     /** Works out math with SymPy, in the Python of the settings. */
     symbolic(request: SymbolicRequest): Promise<SymbolicAnswer>
+    /** Which models for recognizing math the Python of the settings has. */
+    ocrStatus(): Promise<OcrStatus>
+    /** Recognizes the math in a PNG picture, with the model of the settings. */
+    recognize(png: Uint8Array): Promise<OcrAnswer>
+    /** Stops the picture being recognized; it resolves as cancelled. */
+    cancelRecognize(): void
+    /** Subscribes to how the picture being recognized comes along. */
+    onRecognizeProgress(listener: (progress: OcrProgress) => void): () => void
+    /** Lets the user pick a part of the screen and gives the picture. */
+    screenshot(): Promise<ScreenshotAnswer>
+    /** The picture on the clipboard, as PNG, or null if it holds none. */
+    clipboardPicture(): Promise<Uint8Array | null>
   }
   functions: {
     /**
@@ -759,6 +778,12 @@ export const IPC = {
   kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan',
   formulasSymbolic: 'formulas:symbolic',
+  formulasOcrStatus: 'formulas:ocr-status',
+  formulasRecognize: 'formulas:recognize',
+  formulasRecognizeCancel: 'formulas:recognize-cancel',
+  formulasRecognizeProgress: 'formulas:recognize-progress',
+  formulasScreenshot: 'formulas:screenshot',
+  formulasClipboardPicture: 'formulas:clipboard-picture',
   functionsScan: 'functions:scan',
   docsList: 'docs:list',
   docsInstall: 'docs:install',

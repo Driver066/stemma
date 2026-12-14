@@ -173,6 +173,16 @@ export interface BrowserApi {
   onAdBlockChange(listener: (status: AdBlockStatus) => void): () => void
   /** Deletes the browser's cookies, cache and site data. */
   clearData(): Promise<void>
+  /**
+   * Downloads what a page links to, such as its pictures, in the browser's
+   * session, so that a picture behind a sign-in comes too. An entry is null
+   * for what could not be had.
+   */
+  fetchResources(urls: string[], referrer: string): Promise<(FetchedResource | null)[]>
+  /** Subscribes to asks, from a page's menu, to clip the page of a tab into a note. */
+  onClip(listener: (webContentsId: number) => void): () => void
+  /** Subscribes to asks, from a page's menu, to recognize the math in a picture of the page. */
+  onRecognizePicture(listener: (webContentsId: number, data: Uint8Array, type: string) => void): () => void
   extensions: {
     list(): Promise<BrowserExtension[]>
     /** Installs an extension from the Chrome Web Store by its id or the address of its page there. */
@@ -210,8 +220,19 @@ export const BROWSER_IPC = {
   navigate: 'browser:navigate',
   close: 'browser:close',
   focus: 'browser:focus',
-  key: 'browser:key'
+  key: 'browser:key',
+  fetchResources: 'browser:fetch-resources',
+  clip: 'browser:clip',
+  recognizePicture: 'browser:recognize-picture'
 } as const
+
+/** Something a page links to, as downloaded. */
+export interface FetchedResource {
+  url: string
+  /** Its MIME type. */
+  type: string
+  data: Uint8Array
+}
 
 /** Keys pressed in a page that the tab acts on, as a browser does. */
 export type BrowserKey = 'location' | 'reload' | 'back' | 'forward' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset'

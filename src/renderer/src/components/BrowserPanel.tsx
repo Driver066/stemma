@@ -1,5 +1,5 @@
 import { recordEvent, recordKey } from '../exercises/facts'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Shield, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Scissors, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -10,6 +10,8 @@ import { useSettings } from '../settings'
 import { openSettingsPage } from '../browser/tabs'
 import './browser.css'
 import { browserSteps } from '../navigation/navigate'
+import { clipPage, registerClipTab } from '../browser/clip'
+import { recognizeFormula } from '../formulaOcr/request'
 
 /**
  * A tab of the built-in browser: an address bar with back, forward and
@@ -55,6 +57,7 @@ interface WebviewElement extends HTMLElement {
   findInPage(text: string, options?: { forward?: boolean; findNext?: boolean }): number
   stopFindInPage(action: 'clearSelection' | 'keepSelection' | 'activateSelection'): void
   openDevTools(): void
+  executeJavaScript(code: string): Promise<unknown>
 }
 
 interface LoadFailure {
@@ -118,6 +121,8 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   const [finding, setFinding] = useState(false)
   const [findText, setFindText] = useState('')
   const [matches, setMatches] = useState<{ active: number; total: number } | null>(null)
+  /** While the page is being clipped into a note. */
+  const [clipping, setClipping] = useState(false)
   const adBlock = useAdBlock()
   // The page waits until the ad blocker is ready, so that its first load is blocked too.
   const [prepared, setPrepared] = useState(false)
@@ -274,6 +279,34 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     }
   }, [api, contentsId])
 
+  const clip = useCallback((): void => {
+    const view = webviewRef.current
+    if (!view || clipping) return
+    setClipping(true)
+    void clipPage(view).finally(() => setClipping(false))
+  }, [clipping])
+  const clipRef = useRef(clip)
+  clipRef.current = clip
+
+  // The menu's Clip Page, while this tab is in front.
+  useEffect(() => registerClipTab({ inFront: () => api.isActive, clip: () => clipRef.current() }), [api])
+
+  // The page's own menu asks to clip it, or to read the math in one of its pictures.
+  useEffect(() => {
+    if (contentsId === null) return
+    const stops = [
+      window.stemma.browser.onClip((id) => {
+        if (id === contentsId) clipRef.current()
+      }),
+      window.stemma.browser.onRecognizePicture((id, data, type) => {
+        if (id === contentsId) recognizeFormula({ kind: 'picture', data, type })
+      })
+    ]
+    return () => {
+      for (const stop of stops) stop()
+    }
+  }, [contentsId])
+
   const runKey = useCallback(
     (key: BrowserKey): void => {
       const view = webviewRef.current
@@ -365,6 +398,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     const choice = await window.stemma.showContextMenu([
       { id: 'external', label: t('browser.openInSystemBrowser') },
       { id: 'copy', label: t('browser.copyAddress') },
+      { id: 'clip', label: t('browser.clipPage') },
       { type: 'separator' },
       { id: 'find', label: t('browser.find') },
       { id: 'zoom-in', label: t('menu.zoomIn') },
@@ -380,6 +414,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
         break
       case 'copy':
         void navigator.clipboard.writeText(url)
+        break
+      case 'clip':
+        clip()
         break
       case 'find':
       case 'zoom-in':
@@ -483,6 +520,16 @@ export function BrowserPanel({ api, params }: BrowserProps) {
             }}
           />
         </form>
+        <button
+          type="button"
+          className="browser-button browser-clip"
+          aria-label={t('browser.clip')}
+          title={clipping ? t('browser.clipping') : t('browser.clip.hint')}
+          disabled={clipping || !prepared}
+          onClick={clip}
+        >
+          <Scissors />
+        </button>
         <button
           type="button"
           className="browser-shield"

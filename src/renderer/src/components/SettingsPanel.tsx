@@ -42,6 +42,7 @@ import { FontSettingsGroup, StyleColorSettings, ThemePicker, themeDescription } 
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { EnvironmentCheck } from './EnvironmentCheck'
+import { FormulaOcrSettings } from './FormulaOcrSettings'
 import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
 
 /** The keys of Save, as the menu shows them. */
@@ -844,6 +845,7 @@ function MathSettings() {
           </div>
         </Setting>
       </Group>
+      <FormulaOcrSettings />
       <Group title={t('settings.userSnippets')} hint={t('settings.userSnippets.hint')} plain>
         <SnippetEditor />
       </Group>

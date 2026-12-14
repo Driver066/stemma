@@ -91,7 +91,11 @@ describe('normalizeSettings', () => {
       drawingLightInDark: true,
       structureLightInDark: true,
       wordCount: false,
-      tableFormat: false
+      tableFormat: false,
+      browserClipFolder: 'Reading/Web',
+      browserClipImages: false,
+      formulaOcrEngine: 'pix2text',
+      formulaOcrPython: '/opt/venvs/ocr/bin/python'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

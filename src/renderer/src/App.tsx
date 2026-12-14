@@ -62,6 +62,9 @@ import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './lan
 import { cjkSpacingChange } from './editor/cjkSpacing'
 import { notebookCommand } from './notebook/commands'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
+import { FormulaOcrDialog } from './components/FormulaOcrDialog'
+import { followMathTarget, mathTarget, recognizeFormula } from './formulaOcr/request'
+import { clipFrontTab } from './browser/clip'
 import { SymbolPicker } from './components/SymbolPicker'
 import { plotAtCursor } from './formulas/plot'
 import { cayleyAtCursor } from './formulas/cayley'
@@ -252,6 +255,7 @@ export function App() {
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
     followActiveFile(path)
+    followMathTarget(path)
     setFrontFile(path)
     setActivePath(path)
     setActiveTabId(tabId)
@@ -732,6 +736,18 @@ export function App() {
           })
           break
         }
+        case 'ocr-screenshot':
+        case 'ocr-clipboard':
+        case 'ocr-open': {
+          // Into the Markdown draft while it has the focus, else the last note or LaTeX file in front.
+          const target = draftIsInFront() ? MARKDOWN_DRAFT_PATH : mathTarget()
+          const kind = command === 'ocr-screenshot' ? 'screenshot' : command === 'ocr-clipboard' ? 'clipboard' : 'empty'
+          recognizeFormula({ kind }, target)
+          break
+        }
+        case 'clip-web-page':
+          if (!clipFrontTab()) setNotice(t('clip.noTab'))
+          break
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
           if (!path || !isTextNote(path)) break
@@ -1084,6 +1100,7 @@ export function App() {
       />
       <CommandPromptDialog />
       <SymbolPicker />
+      <FormulaOcrDialog />
     </div>
   )
 }

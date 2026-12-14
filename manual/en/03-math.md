@@ -108,3 +108,25 @@ C \arrow[r, "k"'] & D
 ````
 
 Cells are split by `&` and rows by `\\`. `\arrow[r]` (or `\ar[r]`, `\rar`) points by letters: `r`, `l`, `u`, `d`, and `dr` and the like for diagonals. Labels are in quotes; `'` puts one on the other side, and `description` on the arrow. Arrows can be `hook`, `two heads`, `tail`, `mapsto`, `dashed`, `dotted`, `equal`, `Rightarrow`, `bend left` or `bend right` (with `=30` for an angle), and `shift left` or `shift right`; `phantom` draws no arrow and only its label, as for a pullback corner. `row sep` and `column sep` space it out. Clicking the diagram opens its source; while it is edited the drawing shows below, with anything it cannot read listed in red. It is printed and exported to PDF as drawn, and to LaTeX as `\begin{tikzcd}`.
+
+## Recognizing math in pictures
+
+Math in a screenshot, a picture or a PDF can be read as LaTeX, for you to check and fix before it goes in:
+
+- Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Math in a Picture > From a Screenshot…), then draw a box round the math on screen.
+- Clipboard: Edit > Recognize Math in a Picture > From the Picture on the Clipboard, or Cmd/Ctrl+V in the recognizer.
+- Picture file: "Picture file…" in the recognizer, or drag a picture in from the file tree or the Finder.
+- PDF: "Read math" in the toolbar, then drag a box on the page; see [PDF](15-pdf.md#reading-pdfs).
+- In the built-in browser, right-click a picture and choose Recognize Math in Image.
+
+The LaTeX it reads is in a box you can edit, with a preview below. Insert (or Cmd/Ctrl+Enter) puts it into the note (or `.tex` file) in front as display math, at the cursor; with no note open it is copied instead. While it reads, it shows the seconds taken and can be cancelled.
+
+The math is read by a model on your own computer: pictures are not sent anywhere. The model runs in the Python of Settings > Run, or in one of its own set under Settings > Math > Recognizing math in pictures (such as the Python of a virtual environment), where you also choose the model:
+
+| Model | Install | Notes |
+| --- | --- | --- |
+| TexTeller | `pip install texteller` | The most accurate, larger; needs Python 3.10 or newer |
+| Pix2Text | `pip install pix2text` | Smaller, good on printed math |
+| pix2tex | `pip install pix2tex` | The original LaTeX-OCR, small |
+
+Automatic uses the first one installed, in that order. With none installed, the recognizer lists the commands to install one, to copy or to run at once in a terminal; they bring PyTorch, which is large. Once installed, the first picture downloads the model's files (a few hundred MB), and after that it works offline. Check tells you which ones that Python has.

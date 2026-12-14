@@ -12,6 +12,7 @@ import type { ServerLanguage } from '../shared/languageServer'
 import type { TerminalEvent } from '../shared/terminal'
 import type { UserSnippets } from '../shared/userSnippets'
 import type { TimerAlarm, TimerKind, TimerState } from '../shared/timer'
+import type { OcrProgress } from '../shared/formulaOcr'
 
 /** Subscribes to a message from the main process. Returns an unsubscribe function. */
 function listen<Args extends unknown[]>(channel: string, listener: (...args: Args) => void): () => void {
@@ -164,7 +165,13 @@ const api: StemmaApi = {
   },
   formulas: {
     scan: () => ipcRenderer.invoke(IPC.formulasScan),
-    symbolic: (request) => ipcRenderer.invoke(IPC.formulasSymbolic, request)
+    symbolic: (request) => ipcRenderer.invoke(IPC.formulasSymbolic, request),
+    ocrStatus: () => ipcRenderer.invoke(IPC.formulasOcrStatus),
+    recognize: (png) => ipcRenderer.invoke(IPC.formulasRecognize, png),
+    cancelRecognize: () => ipcRenderer.send(IPC.formulasRecognizeCancel),
+    onRecognizeProgress: (listener) => listen(IPC.formulasRecognizeProgress, (progress: OcrProgress) => listener(progress)),
+    screenshot: () => ipcRenderer.invoke(IPC.formulasScreenshot),
+    clipboardPicture: () => ipcRenderer.invoke(IPC.formulasClipboardPicture)
   },
   functions: {
     scan: () => ipcRenderer.invoke(IPC.functionsScan)
@@ -229,6 +236,10 @@ const api: StemmaApi = {
     adBlock: () => ipcRenderer.invoke(BROWSER_IPC.adBlock),
     onAdBlockChange: (listener) => listen(BROWSER_IPC.adBlockChanged, (status: AdBlockStatus) => listener(status)),
     clearData: () => ipcRenderer.invoke(BROWSER_IPC.clearData),
+    fetchResources: (urls, referrer) => ipcRenderer.invoke(BROWSER_IPC.fetchResources, urls, referrer),
+    onClip: (listener) => listen(BROWSER_IPC.clip, (id: number) => listener(id)),
+    onRecognizePicture: (listener) =>
+      listen(BROWSER_IPC.recognizePicture, (id: number, data: Uint8Array, type: string) => listener(id, data, type)),
     extensions: {
       list: () => ipcRenderer.invoke(BROWSER_IPC.extensionsList),
       installFromStore: (input) => ipcRenderer.invoke(BROWSER_IPC.extensionsInstallStore, input),

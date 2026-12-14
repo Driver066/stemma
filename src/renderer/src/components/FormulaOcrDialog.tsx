@@ -1,0 +1,433 @@
+import { ClipboardPaste, Copy, ImageUp, RotateCw, ScanLine } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent } from 'react'
+import { OCR_ENGINE_INFO, OCR_ENGINES, installCommand, tidyRecognized } from '../../../shared/formulaOcr'
+import type { OcrEngine, OcrProgress } from '../../../shared/formulaOcr'
+import { workspaceFileUrl } from '../../../shared/api'
+import { isImage, isNote } from '../../../shared/links'
+import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
+import { baseName } from '../../../shared/paths'
+import { describeError } from '../errors'
+import { editDocument } from '../editor/registry'
+import { recordEvent } from '../exercises/facts'
+import { insertLatex } from '../formulas/insert'
+import { toasts } from '../fileOps'
+import { closeRecognizer, useOcrRequest } from '../formulaOcr/request'
+import type { OcrRequest } from '../formulaOcr/request'
+import { preparePicture } from '../formulaOcr/picture'
+import type { PreparedPicture } from '../formulaOcr/picture'
+import { openSettingsPage } from '../browser/tabs'
+import { newTerminal, typeInto } from '../terminal/terminals'
+import { t, useLocale } from '../i18n'
+import { Tex } from './Tex'
+import './formulaOcr.css'
+
+/**
+ * Recognizes math in a picture and shows what was read, as LaTeX that can
+ * be changed and as typeset math, before it goes into the note. Without a
+ * model, it says how to install one.
+ */
+export function FormulaOcrDialog() {
+  const request = useOcrRequest()
+  return request ? <Recognizer key={request.serial} request={request} /> : null
+}
+
+type Phase =
+  | { kind: 'waiting' }
+  | { kind: 'capturing' }
+  | { kind: 'working'; progress: OcrProgress | null; started: number }
+  | { kind: 'done'; engine: OcrEngine; seconds: number }
+  | { kind: 'missing'; python: string; installed: OcrEngine[] }
+  | { kind: 'no-python'; command: string }
+  | { kind: 'error'; message: string }
+
+function Recognizer({ request }: { request: OcrRequest }) {
+  useLocale()
+  const [picture, setPicture] = useState<PreparedPicture | null>(null)
+  const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
+  const [latex, setLatex] = useState('')
+  const [now, setNow] = useState(Date.now())
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  /** Counts the pictures given, so that a late answer for an earlier one is dropped. */
+  const attempt = useRef(0)
+  const alive = useRef(true)
+  useEffect(
+    () => () => {
+      alive.current = false
+    },
+    []
+  )
+
+  const recognize = useCallback(async (prepared: PreparedPicture) => {
+    const mine = ++attempt.current
+    setPhase({ kind: 'working', progress: null, started: Date.now() })
+    const stop = window.stemma.formulas.onRecognizeProgress((progress) => {
+      if (attempt.current === mine) setPhase((phase) => (phase.kind === 'working' ? { ...phase, progress } : phase))
+    })
+    try {
+      const answer = await window.stemma.formulas.recognize(prepared.png)
+      if (!alive.current || attempt.current !== mine) return
+      if (answer.ok) {
+        setLatex(tidyRecognized(answer.latex))
+        setPhase({ kind: 'done', engine: answer.engine, seconds: answer.seconds })
+        recordEvent('formula-ocr')
+        requestAnimationFrame(() => textRef.current?.focus())
+      } else if (answer.reason === 'missing') {
+        const status = await window.stemma.formulas.ocrStatus()
+        if (!alive.current || attempt.current !== mine) return
+        setPhase({ kind: 'missing', python: answer.python, installed: status.ok ? status.installed : [] })
+      } else if (answer.reason === 'no-python') {
+        setPhase({ kind: 'no-python', command: answer.command })
+      } else if (answer.reason === 'cancelled') {
+        setPhase({ kind: 'waiting' })
+      } else if (answer.reason === 'timeout') {
+        setPhase({ kind: 'error', message: t('ocr.timeout') })
+      } else {
+        setPhase({ kind: 'error', message: t('ocr.failed', { error: answer.error || '?' }) })
+      }
+    } catch (error) {
+      if (alive.current && attempt.current === mine) setPhase({ kind: 'error', message: t('ocr.failed', { error: describeError(error) }) })
+    } finally {
+      stop()
+    }
+  }, [])
+
+  const takePicture = useCallback(
+    async (data: Uint8Array | Blob, type?: string) => {
+      try {
+        const prepared = await preparePicture(data, type)
+        if (!alive.current) return
+        setPicture((old) => {
+          if (old) URL.revokeObjectURL(old.url)
+          return prepared
+        })
+        void recognize(prepared)
+      } catch (error) {
+        if (alive.current) setPhase({ kind: 'error', message: t('ocr.notPicture', { error: describeError(error) }) })
+      }
+    },
+    [recognize]
+  )
+
+  const fromScreen = useCallback(async () => {
+    setPhase({ kind: 'capturing' })
+    const answer = await window.stemma.formulas.screenshot().catch((error: unknown) => ({ ok: false as const, reason: 'failed' as const, error: describeError(error) }))
+    if (!alive.current) return
+    if (answer.ok) {
+      void takePicture(answer.data)
+      return
+    }
+    if (answer.reason === 'cancelled') {
+      // Taking a screenshot was the whole ask: nothing taken, nothing to show.
+      if (request.source.kind === 'screenshot' && attempt.current === 0) closeRecognizer()
+      else setPhase({ kind: 'waiting' })
+    } else if (answer.reason === 'no-tool') {
+      setPhase({ kind: 'error', message: t('ocr.noScreenshotTool') })
+    } else {
+      setPhase({ kind: 'error', message: t('ocr.screenshotFailed', { error: answer.error }) })
+    }
+  }, [request.source.kind, takePicture])
+
+  const fromClipboard = useCallback(async () => {
+    const data = await window.stemma.formulas.clipboardPicture()
+    if (!alive.current) return
+    if (data) void takePicture(data)
+    else setPhase({ kind: 'error', message: t('ocr.noClipboardPicture') })
+  }, [takePicture])
+
+  // The picture the request came with, or the way it asked to get one.
+  useEffect(() => {
+    const { source } = request
+    if (source.kind === 'screenshot') void fromScreen()
+    else if (source.kind === 'clipboard') void fromClipboard()
+    else if (source.kind === 'picture') void takePicture(source.data, source.type)
+    // Once, for the request the dialog opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // The seconds that tick while a model loads or reads.
+  useEffect(() => {
+    if (phase.kind !== 'working') return
+    const timer = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(timer)
+  }, [phase.kind])
+
+  useEffect(() => () => {
+    if (picture) URL.revokeObjectURL(picture.url)
+  }, [picture])
+
+  useEffect(() => {
+    dialogRef.current?.focus()
+  }, [])
+
+  const close = (): void => {
+    if (phase.kind === 'working') window.stemma.formulas.cancelRecognize()
+    closeRecognizer()
+  }
+
+  const text = latex.trim()
+  const target = request.target
+  const insert = (): void => {
+    if (!text) return
+    if (target && editDocument(target, (state) => insertLatex(state, text, [], isNote(target)))) {
+      recordEvent('formula-ocr-insert')
+      closeRecognizer()
+      return
+    }
+    void navigator.clipboard.writeText(text)
+    toasts.publish(t('ocr.copiedNoNote'))
+    closeRecognizer()
+  }
+  const copy = (): void => {
+    if (!text) return
+    void navigator.clipboard.writeText(text)
+    toasts.publish(t('ocr.copied'))
+  }
+
+  const takeFiles = (files: FileList | null | undefined): boolean => {
+    const image = [...(files ?? [])].find((file) => file.type.startsWith('image/'))
+    if (!image) return false
+    void takePicture(image)
+    return true
+  }
+  const onPaste = (event: ReactClipboardEvent): void => {
+    if (takeFiles(event.clipboardData?.files)) event.preventDefault()
+  }
+  const onDrop = (event: ReactDragEvent): void => {
+    // A picture dragged from the file tree comes by its path in the folder.
+    const path = event.dataTransfer?.getData(WORKSPACE_PATH_TYPE)
+    if (path && isImage(path)) {
+      event.preventDefault()
+      void fetch(workspaceFileUrl(path))
+        .then((response) => response.blob())
+        .then((blob) => takePicture(blob))
+        .catch((error: unknown) => setPhase({ kind: 'error', message: t('ocr.notPicture', { error: describeError(error) }) }))
+      return
+    }
+    if (takeFiles(event.dataTransfer?.files)) event.preventDefault()
+  }
+
+  const working = phase.kind === 'working' || phase.kind === 'capturing'
+  const seconds = phase.kind === 'working' ? Math.max(0, Math.floor((now - phase.started) / 1000)) : 0
+
+  return (
+    <div className="ocr-backdrop" onMouseDown={close}>
+      <div
+        ref={dialogRef}
+        className="ocr-dialog"
+        role="dialog"
+        aria-label={t('ocr.title')}
+        tabIndex={-1}
+        onMouseDown={(event) => event.stopPropagation()}
+        onPaste={onPaste}
+        onDragOver={(event) => {
+          const types = [...event.dataTransfer.types]
+          if (types.includes('Files') || types.includes(WORKSPACE_PATH_TYPE)) event.preventDefault()
+        }}
+        onDrop={onDrop}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            close()
+          } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && phase.kind === 'done') {
+            event.preventDefault()
+            insert()
+          }
+        }}
+      >
+        <div className="ocr-header">
+          <span className="ocr-title">{t('ocr.title')}</span>
+          <span className="ocr-sources">
+            <button type="button" className="ocr-source" disabled={working} onClick={() => void fromScreen()}>
+              <ScanLine aria-hidden="true" />
+              {t('ocr.fromScreen')}
+            </button>
+            <button type="button" className="ocr-source" disabled={working} onClick={() => void fromClipboard()}>
+              <ClipboardPaste aria-hidden="true" />
+              {t('ocr.fromClipboard')}
+            </button>
+            <button type="button" className="ocr-source" disabled={working} onClick={() => fileRef.current?.click()}>
+              <ImageUp aria-hidden="true" />
+              {t('ocr.fromFile')}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => {
+                takeFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
+          </span>
+        </div>
+
+        <div className="ocr-picture" data-empty={picture === null || undefined}>
+          {picture ? (
+            <img src={picture.url} alt={t('ocr.picture')} draggable={false} />
+          ) : (
+            <span className="muted">{phase.kind === 'capturing' ? t('ocr.capturing') : t('ocr.dropHere')}</span>
+          )}
+        </div>
+
+        {phase.kind === 'working' && (
+          <div className="ocr-status" role="status">
+            <span className="ocr-spinner" aria-hidden="true" />
+            <span>
+              {phase.progress?.state === 'loading'
+                ? t('ocr.loading', { engine: OCR_ENGINE_INFO[phase.progress.engine].name })
+                : phase.progress
+                  ? t('ocr.recognizingWith', { engine: OCR_ENGINE_INFO[phase.progress.engine].name })
+                  : t('ocr.recognizing')}
+              {seconds >= 2 && ` ${t('ocr.seconds', { seconds: String(seconds) })}`}
+            </span>
+            <button type="button" className="dialog-button" onClick={() => window.stemma.formulas.cancelRecognize()}>
+              {t('dialog.cancel')}
+            </button>
+          </div>
+        )}
+        {phase.kind === 'error' && (
+          <p className="ocr-error" role="alert">
+            {phase.message}
+          </p>
+        )}
+        {phase.kind === 'no-python' && (
+          <p className="ocr-error" role="alert">
+            {t('ocr.noPython', { command: phase.command })}
+          </p>
+        )}
+        {phase.kind === 'missing' && (
+          <MissingModel
+            python={phase.python}
+            installed={phase.installed}
+            onRetry={() => {
+              if (picture) void recognize(picture)
+            }}
+            onClose={closeRecognizer}
+          />
+        )}
+
+        {phase.kind === 'done' && (
+          <>
+            <label className="ocr-label" htmlFor="ocr-latex">
+              {t('ocr.latex')}
+              <span className="muted">{t('ocr.readBy', { engine: OCR_ENGINE_INFO[phase.engine].name, seconds: phase.seconds.toFixed(1) })}</span>
+            </label>
+            <textarea
+              id="ocr-latex"
+              ref={textRef}
+              className="ocr-latex"
+              value={latex}
+              spellCheck={false}
+              rows={Math.min(8, Math.max(2, latex.split('\n').length + 1))}
+              onChange={(event) => setLatex(event.target.value)}
+            />
+            <div className="ocr-preview" aria-label={t('ocr.preview')}>
+              {text ? <Tex latex={text} display /> : <span className="muted">{t('ocr.emptyResult')}</span>}
+            </div>
+          </>
+        )}
+
+        <div className="ocr-footer">
+          <span className="settings-hint">
+            {phase.kind === 'done' ? (target ? t('ocr.insertInto', { file: baseName(target) }) : t('ocr.noNote')) : t('ocr.hint')}
+          </span>
+          {phase.kind === 'done' && picture && (
+            <button type="button" className="dialog-button" title={t('ocr.again')} aria-label={t('ocr.again')} onClick={() => void recognize(picture)}>
+              <RotateCw aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" className="dialog-button" onClick={close}>
+            {t('dialog.cancel')}
+          </button>
+          {phase.kind === 'done' && (
+            <>
+              <button type="button" className="dialog-button" disabled={!text} onClick={copy}>
+                <Copy aria-hidden="true" />
+                {t('ocr.copy')}
+              </button>
+              <button type="button" className="dialog-button" data-primary="true" disabled={!text || !target} onClick={insert}>
+                {t('ocr.insert')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** What to install, when the Python has no model, with each command to copy or run. */
+function MissingModel(props: { python: string; installed: OcrEngine[]; onRetry(): void; onClose(): void }) {
+  const [copied, setCopied] = useState<OcrEngine | null>(null)
+  return (
+    <div className="ocr-missing" role="alert">
+      <p>
+        {props.installed.length > 0
+          ? t('ocr.missingChosen', { python: props.python, installed: props.installed.map((engine) => OCR_ENGINE_INFO[engine].name).join(', ') })
+          : t('ocr.missing', { python: props.python })}
+      </p>
+      <ul className="ocr-engines">
+        {OCR_ENGINES.map((engine) => {
+          const command = installCommand(props.python, engine)
+          return (
+            <li key={engine}>
+              <div className="ocr-engine-name">
+                <a href={OCR_ENGINE_INFO[engine].url} target="_blank" rel="noreferrer">
+                  {OCR_ENGINE_INFO[engine].name}
+                </a>
+                <span className="muted">
+                  {' '}
+                  · {OCR_ENGINE_INFO[engine].license} · {t(`ocr.engine.${engine}`)}
+                </span>
+              </div>
+              <div className="ocr-command">
+                <code>{command}</code>
+                <button
+                  type="button"
+                  className="settings-button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(command)
+                    setCopied(engine)
+                  }}
+                >
+                  {copied === engine ? t('ocr.copiedShort') : t('ocr.copy')}
+                </button>
+                <button
+                  type="button"
+                  className="settings-button"
+                  onClick={() => {
+                    void newTerminal().then((id) => {
+                      if (id !== null) typeInto(id, `${command}\r`)
+                    })
+                  }}
+                >
+                  {t('ocr.runInTerminal')}
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="settings-hint">{t('ocr.missingHint')}</p>
+      <div className="ocr-missing-actions">
+        <button type="button" className="settings-button" onClick={props.onRetry}>
+          {t('ocr.checkAgain')}
+        </button>
+        <button
+          type="button"
+          className="settings-button"
+          onClick={() => {
+            props.onClose()
+            openSettingsPage('math')
+          }}
+        >
+          {t('ocr.openSettings')}
+        </button>
+      </div>
+    </div>
+  )
+}
