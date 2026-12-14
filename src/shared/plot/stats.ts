@@ -725,7 +725,9 @@ function solveWithin(probabilityAt: (u: number) => number, p: number, reach: num
         if (Math.sign(gm) === Math.sign(ga)) [a, ga] = [m, gm]
         else b = m
       }
-      roots.push((a + b) / 2)
+      // A sign change at a jump, as at c = 0 of P(X < 1/c), is no root.
+      const root = (a + b) / 2
+      if (Math.abs(g(root)) <= 1e-6) roots.push(root)
     }
     previous = u
     before = value

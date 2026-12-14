@@ -51,6 +51,8 @@ describe('Work Out Result with distributions', () => {
     // Far from 0, where probabilities near 0 are all the same.
     expect(workedOut('$X \\sim N(100, 1)$\n\n$P(X \\le c) = 0.95 \\implies c = ‸$')).toBe('101.6')
     expect(workedOut('$Z \\sim N(0, 1)$\n\n$P(Z \\le c + 100) = 0.95 \\implies c = ‸$')).toBe('-98.36')
+    // Not the jump at c = 0.
+    expect(workedOut('$X \\sim N(0, 1)$\n\n$P(X < 1/c) = 0.75 \\implies c = ‸$')).toBe('1.483')
   })
 
   it('has the standard normal and distribution functions', () => {
@@ -60,6 +62,7 @@ describe('Work Out Result with distributions', () => {
   })
 
   it('says when the variable has no distribution, or its parameters no value', () => {
+    expect(workedOut('$X \\sim N(0, 1)$, $P(X < c \\mid X < 1) = ‸$')).not.toBe('0')
     expect(workedOut('$Y \\sim N(0, 1)$, $P(X \\le 1) = ‸$')).toBe('no-distribution')
     expect(workedOut('$X \\sim N(\\mu, 1)$, $P(X \\le 1) = ‸$')).toBe('missing')
     expect(workedOut('$X \\sim N(0, -1)$, $P(X \\le 1) = ‸$')).toBe('parameters')

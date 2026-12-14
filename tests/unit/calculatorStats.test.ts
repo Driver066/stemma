@@ -53,6 +53,11 @@ describe('calculator statistics', () => {
   it('summarises a list of numbers', () => {
     expect(value('mean(2, 4, 4, 4, 5, 5, 7, 9)')).toBe(5)
     expect(value('median(1, 3, 2, 4)')).toBe(2.5)
+    // exp and gamma are the calculator's functions here; Exp and Gamma the distributions.
+    expect(value('mean(exp(1))')).toBeCloseTo(Math.E, 12)
+    expect(value('mean(exp(1), exp(2))')).toBeCloseTo((Math.E + Math.E ** 2) / 2, 12)
+    expect(value('mean(gamma(3))')).toBeCloseTo(2, 12)
+    expect(value('mean(Exp(2))')).toBeCloseTo(0.5, 12)
     expect(value('pvar(2, 4, 4, 4, 5, 5, 7, 9)')).toBe(4)
     expect(value('var(2, 4, 4, 4, 5, 5, 7, 9)')).toBeCloseTo(32 / 7, 12)
     expect(value('psd(2, 4, 4, 4, 5, 5, 7, 9)')).toBe(2)

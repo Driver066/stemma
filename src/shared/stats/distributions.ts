@@ -195,15 +195,18 @@ function badParameters(family: Family, p: number[]): boolean {
   }
 }
 
-/** The smallest x in [a, b] where `rising(x)` holds, for a test that holds from some point on. */
+/**
+ * The smallest x in [a, b] where `rising(x)` holds, for a test that holds from some point on; NaN if halving does
+ * not get there. Enough halvings to reach the smallest numbers there are, as the median 0.5^1000 of Beta(0.001, 1).
+ */
 function bisect(rising: (x: number) => boolean, a: number, b: number): number {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 2200; i++) {
     const m = (a + b) / 2
-    if (m === a || m === b) break
+    if (m === a || m === b) return b
     if (rising(m)) b = m
     else a = m
   }
-  return b
+  return NaN
 }
 
 interface Parts {

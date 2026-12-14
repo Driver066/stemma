@@ -146,6 +146,8 @@ const FUNCTIONS: Record<string, FunctionInfo> = {
 
 /** The functions that take a distribution first: cdf(N(0, 1), 1.96). */
 const OF_DISTRIBUTION = new Set(['pdf', 'cdf', 'sf', 'quantile', 'mean', 'median', 'var', 'sd'])
+/** Those of them that also summarise data, as mean(1, 2, 3). */
+const DATA_OR_DISTRIBUTION = new Set(['mean', 'median', 'var', 'sd'])
 
 /** Other ways to write a function. */
 const FUNCTION_ALIASES: Record<string, string> = {
@@ -581,10 +583,12 @@ class Parser {
   }
 
   /** `N(0, 1)` as the first argument of cdf and the like: a distribution, or null when what follows is not one. */
-  private distributionArgument(): Node | null {
+  private distributionArgument(fn: string): Node | null {
     const token = this.peek()
     const next = this.tokens[this.at + 1]
     if (token?.kind !== 'name' || next?.kind !== 'op' || next.text !== '(') return null
+    // Data's mean(exp(1), 2) calls the calculator's exp; the distribution is written Exp(1), as gamma and Gamma.
+    if (DATA_OR_DISTRIBUTION.has(fn) && functionNamed(token.text) !== undefined) return null
     // χ2 and chi2 are the chi-square distribution.
     const family = familyNamed(token.text.replace(/^χ/, 'chi'))
     if (!family) return null
@@ -607,7 +611,7 @@ class Parser {
     const args: Node[] = []
     if (this.isOp(')')) this.at++
     else {
-      const law = OF_DISTRIBUTION.has(fn) ? this.distributionArgument() : null
+      const law = OF_DISTRIBUTION.has(fn) ? this.distributionArgument(fn) : null
       if (law) {
         args.push(law)
         if (this.isOp(',')) this.at++
@@ -632,7 +636,7 @@ class Parser {
     // A distribution goes only first, and only into the functions that take one; and those take one number after it.
     const law = args[0]?.kind === 'call' && args[0].distribution !== undefined
     if (args.some((arg, index) => index > 0 && arg.kind === 'call' && arg.distribution)) throw new CalcError('arguments', fn)
-    if (law && ['mean', 'median', 'var', 'sd'].includes(fn) && args.length !== 1) throw new CalcError('arguments', fn)
+    if (law && DATA_OR_DISTRIBUTION.has(fn) && args.length !== 1) throw new CalcError('arguments', fn)
     if (law && ['pdf', 'sf', 'quantile'].includes(fn) && args.length !== 2) throw new CalcError('arguments', fn)
     if (!law && ['pdf', 'cdf', 'sf', 'quantile'].includes(fn)) throw new CalcError('arguments', fn)
     return args

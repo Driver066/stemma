@@ -231,6 +231,9 @@ export function withProbabilities(source: string, laws: ReadonlyMap<string, Law>
           return null
         }
         if (condition.label !== read.label) return null
+        // An end with no value, as c of P(X < c \mid X < 1), leaves the probability unknown, not 0.
+        const ends = [...read.intervals, ...condition.intervals].flatMap((interval) => [interval.from, interval.to])
+        if (ends.some(Number.isNaN)) return null
         const both = probabilityOf(law, overlap(read.intervals, condition.intervals))
         value = both / probabilityOf(law, condition.intervals)
       } else value = probabilityOf(law, read.intervals)

@@ -105,6 +105,12 @@ describe('distributions, at their edges', () => {
     expect(binomial.cdf(5e6)).toBeCloseTo(0.50013, 4)
   })
 
+  it('find quantiles right at the edge of the support', () => {
+    expect(law('beta', 0.001, 1).quantile(0.5) / 0.5 ** 1000).toBeCloseTo(1, 6)
+    const near = law('beta', 0.1, 1)
+    expect(near.cdf(near.quantile(1e-8)) / 1e-8).toBeCloseTo(1, 6)
+  })
+
   it('keep the far upper tail of F', () => {
     const f = law('f', 1, 0.1)
     expect(f.sf(2e15) / 0.143387).toBeCloseTo(1, 4)
