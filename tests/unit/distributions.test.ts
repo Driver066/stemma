@@ -75,3 +75,26 @@ describe('distributions', () => {
     expect(familyNamed('P', true)).toBe('poisson')
   })
 })
+
+describe('distributions, at their edges', () => {
+  it('count overlapping pieces of an event once', () => {
+    const z = law('normal', 0, 1)
+    const union = probabilityOf(z, [
+      { from: -Infinity, fromIncluded: false, to: 0, toIncluded: false },
+      { from: -Infinity, fromIncluded: false, to: 1, toIncluded: false }
+    ])
+    expect(union).toBeCloseTo(z.cdf(1), 12)
+    const b = law('binomial', 10, 0.3)
+    const pieces = probabilityOf(b, [
+      { from: 1, fromIncluded: true, to: 3, toIncluded: true },
+      { from: 2, fromIncluded: true, to: 4, toIncluded: true }
+    ])
+    expect(pieces).toBeCloseTo(b.cdf(4) - b.cdf(0), 12)
+  })
+
+  it('give certain success its one value', () => {
+    const certain = law('negbinomial', 3, 1)
+    expect(certain.density(3)).toBe(1)
+    expect(certain.density(4)).toBe(0)
+  })
+})

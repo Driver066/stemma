@@ -47,6 +47,8 @@ describe('Work Out Result with distributions', () => {
   it('solves for a bound', () => {
     expect(workedOut('$Z \\sim N(0, 1)$\n\n$P(Z > z) = 0.025 \\implies z = ‸$')).toBe('1.96')
     expect(workedOut('$Y \\sim \\chi^2_{4}$\n\n$P(Y \\le c) = 0.95 \\implies c = ‸$')).toBe('9.488')
+    // Far from 0, where probabilities near 0 are all the same.
+    expect(workedOut('$X \\sim N(100, 1)$\n\n$P(X \\le c) = 0.95 \\implies c = ‸$')).toBe('101.6')
   })
 
   it('has the standard normal and distribution functions', () => {

@@ -449,7 +449,8 @@ function discrete(family: Family, p: number[]): Parts {
       return {
         lower: r,
         upper: Infinity,
-        density: (x) => (x >= r ? Math.exp(logChoose(x - 1, r - 1) + r * Math.log(q) + (x - r) * Math.log1p(-q)) : 0),
+        // Certain success: the r-th comes at trial r.
+        density: (x) => (q === 1 ? (x === r ? 1 : 0) : x >= r ? Math.exp(logChoose(x - 1, r - 1) + r * Math.log(q) + (x - r) * Math.log1p(-q)) : 0),
         // At most x trials for the r-th success: at least r successes in x trials, I_q(r, x − r + 1).
         cdf: (x) => (x >= r ? betaI(r, x - r + 1, q).p : 0),
         sf: (x) => (x >= r ? betaI(r, x - r + 1, q).q : 1),
@@ -620,7 +621,32 @@ function between(d: Distribution, a: number, b: number): number {
   return Math.max(0, (b === Infinity ? 1 : d.cdf(b)) - (a === -Infinity ? 0 : d.cdf(a)))
 }
 
-/** P(X in any of the intervals), which do not overlap. */
+/** P(X in any of the intervals), counting where they overlap once. */
 export function probabilityOf(d: Distribution, intervals: readonly Interval[]): number {
-  return Math.min(1, intervals.reduce((total, interval) => total + probabilityIn(d, interval), 0))
+  if (intervals.some((interval) => Number.isNaN(interval.from) || Number.isNaN(interval.to))) return NaN
+  // As whole numbers for a discrete distribution, low to high, each in one closed piece.
+  const pieces: Interval[] = d.discrete
+    ? intervals.map((interval) => ({
+        from: interval.fromIncluded ? Math.ceil(interval.from) : Math.floor(interval.from) + 1,
+        fromIncluded: true,
+        to: interval.toIncluded ? Math.floor(interval.to) : Math.ceil(interval.to) - 1,
+        toIncluded: true
+      }))
+    : intervals.map((interval) => ({ ...interval }))
+  const sorted = pieces.filter((piece) => piece.to >= piece.from).sort((a, b) => a.from - b.from)
+  const merged: Interval[] = []
+  for (const piece of sorted) {
+    const last = merged[merged.length - 1]
+    // Pieces that overlap, touch, or are whole numbers one after another, as 1..3 and 4..6, are one.
+    const joins = last !== undefined && (piece.from < last.to || (piece.from === last.to && (last.toIncluded || piece.fromIncluded)) || (d.discrete && piece.from === last.to + 1))
+    if (!joins) {
+      merged.push(piece)
+      continue
+    }
+    if (piece.to > last.to) {
+      last.to = piece.to
+      last.toIncluded = piece.toIncluded
+    } else if (piece.to === last.to) last.toIncluded ||= piece.toIncluded
+  }
+  return Math.min(1, merged.reduce((total, interval) => total + probabilityIn(d, interval), 0))
 }

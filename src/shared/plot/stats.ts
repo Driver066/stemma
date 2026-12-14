@@ -456,6 +456,11 @@ export function readStatLine(main: string, rest: readonly string[], reader: Stat
       else throw new ParseError('option', option)
     }
     if (kind === 'scatter' ? set.pairs.length === 0 : set.values.length === 0) throw new ParseError('data', inside)
+    // A width that would make more bins than can be drawn.
+    if (item.width !== undefined) {
+      const span = Math.max(...set.values) - Math.min(...set.values)
+      if (!(span / item.width <= MAX_BINS - 2)) throw new ParseError('option', rest.find((option) => /width|组距/.test(option)) ?? '')
+    }
     return { item }
   }
   return null
@@ -595,6 +600,9 @@ function niceStep(value: number): number {
   return 10 * power
 }
 
+/** The most bins a histogram has: more is a width too small for the data. */
+export const MAX_BINS = 500
+
 /** The bins of a histogram: their edges and how many values fall in each. */
 export function histogramBins(values: readonly number[], bins?: number, width?: number): { edges: number[]; counts: number[] } {
   const min = Math.min(...values)
@@ -614,6 +622,8 @@ export function histogramBins(values: readonly number[], bins?: number, width?: 
     start = max > min ? Math.floor(min / step + 1e-9) * step : min - 0.5
   }
   const count = Math.max(1, bins && !width ? bins : Math.ceil((max - start) / step + 1e-9) || 1)
+  // Reading refuses such a width; should one get here, the usual bins rather than millions.
+  if (!(count <= MAX_BINS)) return width ? histogramBins(values, bins) : histogramBins(values)
   const edges = Array.from({ length: count + 1 }, (_, i) => start + i * step)
   // The last bin takes its right edge: a value on it is counted, not lost.
   while (edges[edges.length - 1] < max - 1e-12 * Math.max(1, Math.abs(max))) edges.push(edges[edges.length - 1] + step)

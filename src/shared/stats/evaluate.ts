@@ -306,8 +306,16 @@ export function solveProbability(equation: string, wanted: string, laws: Readonl
   const event = unsized(text.slice(open + 1, close)).trim()
   let read: ReturnType<typeof intervalsOf>
   let target: Expr
+  let symbol: string
   try {
-    read = intervalsOf(event, labels, context.values, { [wanted]: 0 })
+    symbol = symbolName(wanted)
+    // Only when the wanted symbol is in the event's bounds: else nothing changes with it.
+    const bounds = splitTop(event, OR)
+      .flatMap((part) => readEvent(part, reader(labels)).intervals)
+      .flatMap((interval) => [interval.from, interval.to])
+      .filter((bound): bound is Expr => bound !== null)
+    if (!bounds.some((bound) => symbolsIn(bound).includes(symbol))) return null
+    read = intervalsOf(event, labels, context.values, { [symbol]: 0 })
     target = parseExpr(after[1])
   } catch {
     return null
@@ -316,9 +324,7 @@ export function solveProbability(equation: string, wanted: string, laws: Readonl
   if (!(p >= 0 && p <= 1)) return null
   const law = lawNamed(laws, read.label)
   if (!('cdf' in law)) return law
-  const at = (u: number): number => probabilityOf(law, intervalsOf(event, labels, context.values, { [wanted]: u }).intervals)
-  // Only when the wanted symbol is in the event: else nothing changes with it.
-  if (at(-1) === at(1) && at(0) === at(2)) return null
+  const at = (u: number): number => probabilityOf(law, intervalsOf(event, labels, context.values, { [symbol]: u }).intervals)
   const value = solveFor(law, at, p)
   return value === null ? null : { value }
 }

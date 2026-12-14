@@ -107,6 +107,8 @@ describe('data in a plot', () => {
     expect(scene(`${data}\\operatorname{hist}(D), \\text{bins} = 3`).scene.problems).toEqual([])
     expect(scene(`${data}\\operatorname{hist}(D), \\text{width} = 2`).scene.problems).toEqual([])
     expect(scene(`${data}\\operatorname{hist}(D), \\text{nonsense}`).spec.problems).toHaveLength(1)
+    // A width too small for the data is refused, not drawn as millions of bins.
+    expect(scene(`${data}\\operatorname{hist}(D), \\text{width} = 10^{-12}`).spec.problems).toHaveLength(1)
   })
 
   it('fits a line to points', () => {
