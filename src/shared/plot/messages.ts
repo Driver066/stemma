@@ -19,5 +19,9 @@ export function plotProblemText(t: Translate, line: number, problem: PlotProblem
       return t('plot.problem.unsupported', { line: number })
     case 'range':
       return t('plot.problem.range', { line: number })
+    case 'parameters':
+      return t('plot.problem.parameters', { line: number })
+    case 'unsolvable':
+      return t('plot.problem.unsolvable', { line: number })
   }
 }

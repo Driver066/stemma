@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { distribution, familyNamed, probabilityOf } from '../../src/shared/stats/distributions'
+import type { Family } from '../../src/shared/stats/distributions'
+import { normalQuantile } from '../../src/shared/stats/special'
+
+const law = (family: Family, ...params: number[]) => distribution(family, params)!
+
+describe('distributions', () => {
+  it('match the tables', () => {
+    expect(law('normal', 0, 1).quantile(0.975)).toBeCloseTo(1.959964, 6)
+    expect(law('normal', 0, 1).cdf(1.645)).toBeCloseTo(0.950015, 6)
+    expect(law('t', 5).quantile(0.975)).toBeCloseTo(2.570582, 5)
+    expect(law('t', 30).quantile(0.95)).toBeCloseTo(1.697261, 5)
+    expect(law('chisq', 4).quantile(0.95)).toBeCloseTo(9.487729, 5)
+    expect(law('chisq', 10).quantile(0.025)).toBeCloseTo(3.246973, 5)
+    expect(law('f', 3, 10).quantile(0.95)).toBeCloseTo(3.708265, 5)
+    expect(law('binomial', 10, 0.3).cdf(3)).toBeCloseTo(0.649611, 6)
+    expect(law('binomial', 10, 0.3).density(3)).toBeCloseTo(0.266828, 6)
+    expect(law('poisson', 4).cdf(2)).toBeCloseTo(0.238103, 6)
+    expect(law('poisson', 4).quantile(0.9)).toBe(7)
+    expect(law('hypergeometric', 20, 7, 5).density(2)).toBeCloseTo(6006 / 15504, 12)
+    expect(law('exponential', 2).cdf(1)).toBeCloseTo(1 - Math.exp(-2), 12)
+    expect(law('gamma', 3, 2).cdf(1)).toBeCloseTo(0.323324, 6)
+    expect(law('beta', 2, 3).cdf(0.5)).toBeCloseTo(0.6875, 9)
+  })
+
+  it('count trials up to a success, as the course does', () => {
+    // Geo(p): the trial of the first success, from 1.
+    expect(law('geometric', 0.2).density(1)).toBeCloseTo(0.2, 12)
+    expect(law('geometric', 0.2).mean).toBeCloseTo(5, 12)
+    // NegBin(k, p): the trial of the k-th success.
+    expect(law('negbinomial', 3, 0.5).density(3)).toBeCloseTo(0.125, 12)
+    expect(law('negbinomial', 3, 0.5).mean).toBeCloseTo(6, 12)
+  })
+
+  it('keep a far tail exact', () => {
+    expect(law('normal', 0, 1).sf(8)).toBeCloseTo(6.22096e-16, 20)
+    expect(law('normal', 0, 1).cdf(-8) / 6.22096e-16).toBeCloseTo(1, 4)
+    expect(normalQuantile(1e-10)).toBeCloseTo(-6.361341, 5)
+  })
+
+  it('have the means and variances of their parameters', () => {
+    const normal = law('normal', 5, 4)
+    expect([normal.mean, normal.variance]).toEqual([5, 4])
+    expect(law('gamma', 3, 2).variance).toBeCloseTo(0.75, 12)
+    expect(law('binomial', 10, 0.3).variance).toBeCloseTo(2.1, 12)
+    expect(law('uniform', 0, 2).variance).toBeCloseTo(1 / 3, 12)
+    expect(law('duniform', 1, 6).mean).toBeCloseTo(3.5, 12)
+  })
+
+  it('refuse parameters that make none', () => {
+    expect(distribution('normal', [0, -1])).toBeNull()
+    expect(distribution('binomial', [10.5, 0.3])).toBeNull()
+    expect(distribution('binomial', [10, 1.3])).toBeNull()
+    expect(distribution('exponential', [0])).toBeNull()
+  })
+
+  it('add up the probability of intervals', () => {
+    const z = law('normal', 0, 1)
+    const outside = probabilityOf(z, [
+      { from: -Infinity, fromIncluded: false, to: -1.96, toIncluded: true },
+      { from: 1.96, fromIncluded: true, to: Infinity, toIncluded: false }
+    ])
+    expect(outside).toBeCloseTo(0.049996, 6)
+    // Whole numbers: 2 ≤ X < 4 is X = 2 or 3.
+    const b = law('binomial', 10, 0.3)
+    expect(probabilityOf(b, [{ from: 2, fromIncluded: true, to: 4, toIncluded: false }])).toBeCloseTo(b.density(2) + b.density(3), 12)
+  })
+
+  it('know their names', () => {
+    expect(familyNamed('Binom')).toBe('binomial')
+    expect(familyNamed('Unif')).toBe('uniform')
+    expect(familyNamed('chi2')).toBe('chisq')
+    expect(familyNamed('P')).toBeUndefined()
+    expect(familyNamed('P', true)).toBe('poisson')
+  })
+})

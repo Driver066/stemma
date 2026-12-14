@@ -129,6 +129,11 @@ function describeResult(result: MathResult): string | null {
           return t('evaluate.cannot')
         case 'not-a-number':
           return t('evaluate.notANumber')
+        case 'probability': {
+          const { problem } = result
+          if (problem.failure === 'missing') return t('evaluate.missing', { symbols: names(problem.missing) })
+          return t(problem.failure === 'no-distribution' ? 'evaluate.noDistribution' : 'evaluate.badDistribution', { name: symbolLatex(problem.name) })
+        }
       }
   }
 }

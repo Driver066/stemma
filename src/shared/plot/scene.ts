@@ -3,9 +3,11 @@ import { compile, PlotError } from './compile'
 import type { Compiled, Env } from './compile'
 import { complexFunction, domainColoring, gridValues } from './domain'
 import type { ComplexFunction } from './domain'
-import { symbolsWith } from './read'
+import { isStatItem, symbolsWith } from './read'
 import type { Item, LineProblem, PlotFunction, PlotSpec } from './read'
 import { compileRegion, regionEdge, regionFill } from './region'
+import { prepareStats } from './stats'
+import type { StatEntry } from './stats'
 import { valueTex } from './svg'
 import type { CompiledRegion } from './region'
 
@@ -212,8 +214,13 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const regions: { item: Item; index: number; color: string; region: CompiledRegion }[] = []
   const colors = itemColors(spec.items)
   const areas: { item: Extract<Item, { kind: 'area' }>; index: number; color: string; fx: Compiled; lower: Compiled; upper: Compiled; value: Compiled }[] = []
+  const statEntries: StatEntry[] = []
   spec.items.forEach((item, index) => {
     const color = colors[index]
+    if (isStatItem(item)) {
+      statEntries.push({ item, index, color })
+      return
+    }
     if (item.kind === 'complex') {
       complexItems.push({ item, index, fn: complexFunction(item.expr, item.variable, spec.functions, env) })
       return
@@ -250,6 +257,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
     }
   })
+  const stats = prepareStats(statEntries, spec.functions, env)
+  problems.push(...stats.problems)
   problems.sort((a, b) => a.line - b.line)
 
   const graphs = compiled.filter((entry) => entry.item.kind === 'graph' && entry.item.axis === 'x')
@@ -372,6 +381,8 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         box.add(x, area.fx(own))
       }
     }
+    // Distributions and data: as far as they go.
+    for (const [x, y] of stats.points) box.add(x, y)
     // A region: where its edges are, as far as they bound it.
     for (const { region } of regions) {
       for (const edge of region.edges) implicitBox(edge.difference, env, xRange ?? DEFAULT_SPAN, yRange ?? DEFAULT_SPAN, box, edge.others)
@@ -392,7 +403,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       view = { x0, x1, y0, y1 }
       const ratio = (y1 - y0) / (x1 - x0)
       height = Math.round(width * Math.min(1, Math.max(0.5, ratio)))
-    } else if (graphs.length > 0 || areas.length > 0) {
+    } else if (graphs.length > 0 || areas.length > 0 || stats.points.length > 0) {
       // An area is a graph too: its height is fitted to it, not to the scale of x.
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
@@ -533,6 +544,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     }
     if (first < last) shapes.push({ kind: 'path', d: trace(along, first, last, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })
   }
+  shapes.push(...stats.shapes(view, width, height))
   for (const entry of compiled) {
     const { item, color, index } = entry
     if (item.kind === 'graph') {
@@ -623,6 +635,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       ...complexItems.map((entry) => ({ latex: entry.item.latex, color: PLOT_COLORS[entry.index % PLOT_COLORS.length], line: entry.item.line })),
       ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
       ...regions.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+      ...stats.legend,
       // An area with its value.
       ...areas.map((entry) => {
         const value = entry.value(env)

@@ -1,5 +1,7 @@
 import { CONJUGATE, conjugated } from '../check/complex'
 import type { Expr, FunctionName } from '../formulas/expression'
+import { FAMILIES } from '../stats/distributions'
+import type { Family } from '../stats/distributions'
 import { fraction } from './compile'
 import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
@@ -152,6 +154,53 @@ export function commentText(text: string): string {
 
 /** What a line of the block cannot be written as, as `\sum`. */
 class Unwritable extends Error {}
+
+/** A distribution of stats.ts as Mathematica's, and its density or probabilities at a point. */
+function wolframDistribution(family: Family, p: string[]): { pdf: (at: string) => string } {
+  const law = (text: string, shift = ''): { pdf: (at: string) => string } => ({ pdf: (at) => `PDF[${text}, ${at}${shift}]` })
+  switch (family) {
+    case 'normal':
+      return law(`NormalDistribution[${p[0]}, Sqrt[${p[1]}]]`)
+    case 'lognormal':
+      return law(`LogNormalDistribution[${p[0]}, Sqrt[${p[1]}]]`)
+    case 'binomial':
+      return law(`BinomialDistribution[${p[0]}, ${p[1]}]`)
+    case 'bernoulli':
+      return law(`BernoulliDistribution[${p[0]}]`)
+    case 'geometric':
+      // Mathematica's counts the failures before the first success; the course's, the trials.
+      return law(`GeometricDistribution[${p[0]}]`, ' - 1')
+    case 'negbinomial':
+      return law(`PascalDistribution[${p[0]}, ${p[1]}]`)
+    case 'hypergeometric':
+      return law(`HypergeometricDistribution[${p[2]}, ${p[1]}, ${p[0]}]`)
+    case 'poisson':
+      return law(`PoissonDistribution[${p[0]}]`)
+    case 'duniform':
+      return law(`DiscreteUniformDistribution[{${p[0]}, ${p[1]}}]`)
+    case 'uniform':
+      return law(`UniformDistribution[{${p[0]}, ${p[1]}}]`)
+    case 'exponential':
+      return law(`ExponentialDistribution[${p[0]}]`)
+    case 'gamma':
+      // By its rate here, by its scale there.
+      return law(`GammaDistribution[${p[0]}, 1/(${p[1]})]`)
+    case 'chisq':
+      return law(`ChiSquareDistribution[${p[0]}]`)
+    case 'beta':
+      return law(`BetaDistribution[${p[0]}, ${p[1]}]`)
+    case 't':
+      return law(`StudentTDistribution[${p[0]}]`)
+    case 'f':
+      return law(`FRatioDistribution[${p[0]}, ${p[1]}]`)
+    case 'weibull':
+      return law(`WeibullDistribution[${p[0]}, ${p[1]}]`)
+    case 'cauchy':
+      return law(`CauchyDistribution[${p[0]}, ${p[1]}]`)
+    case 'laplace':
+      return law(`LaplaceDistribution[${p[0]}, ${p[1]}]`)
+  }
+}
 
 /** Binding strengths, as Mathematica's: a part weaker than its place is put in brackets. */
 const COMPARE = 30
@@ -624,6 +673,26 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
           plots.push(`ParametricPlot[Evaluate[{${u}[${t}], ${v}[${t}]} /. First[${solved}]], {${t}, ${from}, ${to}}, PlotStyle -> ${style}]`)
           break
         }
+        case 'distribution': {
+          const law = wolframDistribution(item.family, item.params.map(x))
+          const [, name] = scope(['x'])
+          const k = name('x')
+          if (FAMILIES[item.family].discrete) plots.push(`DiscretePlot[Evaluate[${law.pdf(k)}], {${k}, Floor[${view.x0}], Ceiling[${view.x1}]}, PlotStyle -> ${style}, ExtentSize -> None]`)
+          else plots.push(`Plot[Evaluate[${law.pdf(k)}], ${across(k)}, PlotStyle -> ${style}, PlotRange -> All]`)
+          break
+        }
+        case 'data': {
+          if (item.chart === 'histogram') plots.push(`Histogram[{${item.values.map(number).join(', ')}}, Automatic, ${spec.items.some((other) => other.kind === 'distribution') || item.density ? '"PDF"' : '"Count"'}, ChartStyle -> ${rgb(color)}]`)
+          else if (item.chart === 'scatter') {
+            const points = `{${item.pairs.map(([a, b]) => `{${number(a)}, ${number(b)}}`).join(', ')}}`
+            plots.push(`ListPlot[${points}, PlotStyle -> ${style}]`)
+            if (item.fit) plots.push(`Plot[Evaluate[Fit[${points}, {1, xx}, xx]], {xx, ${span(scene.horizontal, 'x')}}, PlotStyle -> ${style}]`)
+          } else throw new Unwritable()
+          break
+        }
+        case 'probability':
+          // Its shading is left out; what it is, is said.
+          throw new Unwritable()
         case 'complex': {
           if (item.style === 'grid') throw new Unwritable()
           const [scoped, name] = scope([item.variable])

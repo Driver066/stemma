@@ -1,3 +1,4 @@
+import type { ProbabilityFailure } from '../stats/evaluate'
 import { evaluate, EvalError, isVector, solveFor, solveForEvery } from './evaluate'
 import type { Value, Vector } from './evaluate'
 import type { Expr } from './expression'
@@ -534,6 +535,8 @@ export type MathResult =
   /** Things of different units added or set equal, as 2 s + 3 m. */
   | { kind: 'failure'; reason: 'units'; left: string; right: string }
   | { kind: 'failure'; reason: 'not-a-number' | 'no-solution' | 'cannot-work-out' }
+  /** A probability of a random variable with no distribution, or one whose parameters make none. */
+  | { kind: 'failure'; reason: 'probability'; problem: ProbabilityFailure }
 
 const SUPERSCRIPTS: Record<string, string> = {
   '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '.': '·'
