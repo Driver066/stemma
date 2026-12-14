@@ -61,3 +61,31 @@ test('keeps room for the notes in a narrow window', async () => {
   await expect.poll(widthOf).toBeCloseTo(432, 0)
   expect((await page.locator('.main').boundingBox())!.width).toBeGreaterThan(280)
 })
+
+test('the title bar keeps room for the window controls when zoomed, and gives it up in full screen', async () => {
+  const bar = page.locator('.title-bar')
+  const room = (side: 'left' | 'right') =>
+    bar.evaluate((element, side) => parseFloat(getComputedStyle(element)[side === 'left' ? 'paddingLeft' : 'paddingRight']), side)
+  const side = process.platform === 'darwin' ? 'left' : 'right'
+  const atActualSize = await room(side)
+  expect(atActualSize).toBeGreaterThan(50)
+
+  // Zoomed out, the controls keep their size on screen, so the bar leaves them as much room
+  // and stays as tall in screen points.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(-2))
+  const zoom = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())
+  await expect.poll(async () => (await room(side)) * zoom).toBeCloseTo(atActualSize, 0)
+  expect((await bar.boundingBox())!.height * zoom).toBeCloseTo(38, 0)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0))
+  await expect.poll(() => room(side)).toBeCloseTo(atActualSize, 0)
+
+  // In full screen there are no controls to make room for: the sidebar button goes to the edge.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('frame:full-screen-changed', true))
+  await expect(bar).toHaveAttribute('data-full-screen', 'true')
+  expect(await room(side)).toBe(10)
+  const toggle = bar.getByRole('button', { name: 'Hide left sidebar' })
+  expect((await toggle.boundingBox())!.x).toBeLessThan(20)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('frame:full-screen-changed', false))
+  await expect(bar).not.toHaveAttribute('data-full-screen')
+  expect(await room(side)).toBeCloseTo(atActualSize, 0)
+})

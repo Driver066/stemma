@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import { IPC } from '../shared/api'
 import { BROWSER_IPC, BROWSER_PARTITION, EXTENSION_ACTION_IPC } from '../shared/browser'
 import type { AdBlockStatus, BrowserAction, BrowserExtension, BrowserKey } from '../shared/browser'
@@ -45,6 +45,12 @@ const api: StemmaApi = {
     onOpenRequest: (listener) => listen<[string]>(IPC.workspaceOpenRequest, listener)
   },
   pageId: ipcRenderer.sendSync(IPC.pageId) as number,
+  frame: {
+    isFullScreen: () => ipcRenderer.sendSync(IPC.frameFullScreen) === true,
+    onFullScreenChange: (listener) => listen<[boolean]>(IPC.frameFullScreenChanged, listener),
+    zoomFactor: () => webFrame.getZoomFactor(),
+    setTitleBarHeight: (height) => ipcRenderer.send(IPC.frameTitleBarHeight, height)
+  },
   fs: {
     list: (dir) => ipcRenderer.invoke(IPC.fsList, dir),
     read: (file) => ipcRenderer.invoke(IPC.fsRead, file),

@@ -28,6 +28,14 @@ test('opens a PDF, finds text in it, and sits beside a note', async () => {
   await expect(viewer.locator('.pdf-page')).toContainText('of 3')
   await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
 
+  // pdf.js's own styles stay inside the PDF: its `.sidebar` card must not dress the app's sidebar.
+  const sidebar = await page.locator('.sidebar').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, radius: style.borderRadius, border: style.borderTopWidth }
+  })
+  const chrome = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  expect(sidebar).toEqual({ background: chrome, radius: '0px', border: '0px' })
+
   // Opened from the tree, the PDF has the keyboard: no click needed.
   await page.keyboard.press(`${modifier}+f`)
   await expect(viewer.locator('.pdf-find')).toBeFocused()
