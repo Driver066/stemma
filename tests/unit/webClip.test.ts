@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { clipToMarkdown } from '../../src/renderer/src/browser/clipMarkdown'
 import { clipFileName, clipFrontMatter, clippedTex, mathMark, pictureName, restoreMath, tidyMarkdown } from '../../src/shared/webClip'
 
+describe('tidyMarkdown', () => {
+  it('leaves fenced code as it is, and keeps hard line breaks', () => {
+    const markdown = 'Intro   \n\n\n\n```python\ns = \"\"\"a\n\n\nb  \"\"\"\n```\n\nRoses  \nare red  \n\nEnd  '
+    expect(tidyMarkdown(markdown)).toBe('Intro\n\n```python\ns = \"\"\"a\n\n\nb  \"\"\"\n```\n\nRoses  \nare red\n\nEnd')
+  })
+
+  it('keeps the hard breaks that clipping a <br> makes', () => {
+    expect(tidyMarkdown(clipToMarkdown('<p>one<br>two</p>', new Map()))).toBe('one  \ntwo')
+  })
+})
+
 describe('restoreMath', () => {
   const maths = [
     { tex: 'E = mc^2', display: false },

@@ -53,12 +53,13 @@ function Recognizer({ request }: { request: OcrRequest }) {
   /** Counts the pictures given, so that a late answer for an earlier one is dropped. */
   const attempt = useRef(0)
   const alive = useRef(true)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Set again on setup, as StrictMode runs setup, cleanup and setup once more.
+    alive.current = true
+    return () => {
       alive.current = false
-    },
-    []
-  )
+    }
+  }, [])
 
   const recognize = useCallback(async (prepared: PreparedPicture) => {
     const mine = ++attempt.current
@@ -372,7 +373,7 @@ function MissingModel(props: { python: string; installed: OcrEngine[]; onRetry()
       </p>
       <ul className="ocr-engines">
         {OCR_ENGINES.map((engine) => {
-          const command = installCommand(props.python, engine)
+          const command = installCommand(props.python, engine, window.stemma.platform === 'win32')
           return (
             <li key={engine}>
               <div className="ocr-engine-name">

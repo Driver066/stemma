@@ -105,8 +105,11 @@ function absoluteAddresses(root: ParentNode, base: string): void {
   }
 }
 
+/** Thrown when another folder was opened while a page was being clipped. */
+class FolderChanged extends Error {}
+
 /** Saves the pictures of the clipped part with the note at `notePath`; gives the link for each address. */
-async function savePictures(root: ParentNode, notePath: string, referrer: string): Promise<Map<string, string>> {
+async function savePictures(root: ParentNode, notePath: string, referrer: string, stillThere: () => Promise<boolean>): Promise<Map<string, string>> {
   const sources = [
     ...new Set(
       [...root.querySelectorAll('img')]
@@ -119,6 +122,7 @@ async function savePictures(root: ParentNode, notePath: string, referrer: string
   const fetched = await window.stemma.browser.fetchResources(sources, referrer)
   for (const [index, resource] of fetched.entries()) {
     if (!resource || !/^image\//i.test(resource.type) || resource.data.length === 0) continue
+    if (!(await stillThere())) throw new FolderChanged()
     // One at a time, so that each address gets the link of its own file.
     const [saved] = await saveAttachments([{ name: pictureName(resource.url, resource.type, index), data: resource.data }], notePath)
     if (saved) links.set(sources[index], saved.link)
@@ -165,6 +169,8 @@ export async function clipPage(view: ClippedView): Promise<string | null> {
     notices.publish(t('clip.noFolder'))
     return null
   }
+  // Pictures can take a while to download: what was clipped goes into the folder it was clipped in, or nowhere.
+  const stillThere = async (): Promise<boolean> => (await window.stemma.workspace.current())?.root === workspace.root
   let picked: PagePicked
   try {
     picked = (await view.executeJavaScript(PAGE_SCRIPT)) as PagePicked
@@ -214,13 +220,21 @@ export async function clipPage(view: ClippedView): Promise<string | null> {
   let pictures = new Map<string, string>()
   if (settings.browserClipImages) {
     try {
-      pictures = await savePictures(body.body, notePath, picked.url)
+      pictures = await savePictures(body.body, notePath, picked.url, stillThere)
     } catch (error) {
+      if (error instanceof FolderChanged) {
+        notices.publish(t('clip.folderChanged'))
+        return null
+      }
       notices.publish(t('clip.picturesFailed', { error: describeError(error) }))
     }
   }
 
   const markdown = tidyMarkdown(restoreMath(clipToMarkdown(body.body, pictures), picked.maths))
+  if (!(await stillThere())) {
+    notices.publish(t('clip.folderChanged'))
+    return null
+  }
   const note = `${clipFrontMatter({ title: title || picked.url, url: picked.url, author, published, description, created: new Date() })}\n${markdown}\n`
   try {
     await window.stemma.fs.createBinary(notePath, new TextEncoder().encode(note))

@@ -32,4 +32,11 @@ describe('installCommand', () => {
     expect(installCommand('/usr/bin/python3', 'texteller')).toBe('/usr/bin/python3 -m pip install texteller')
     expect(installCommand('/Users/a b/venv/bin/python', 'pix2text')).toBe('"/Users/a b/venv/bin/python" -m pip install pix2text')
   })
+
+  it('runs a quoted path with the call operator of PowerShell on Windows', () => {
+    expect(installCommand('C:\\Python312\\python.exe', 'pix2tex', true)).toBe('C:\\Python312\\python.exe -m pip install pix2tex')
+    expect(installCommand("C:\\Users\\O'Neil\\My venv\\Scripts\\python.exe", 'texteller', true)).toBe(
+      "& 'C:\\Users\\O''Neil\\My venv\\Scripts\\python.exe' -m pip install texteller"
+    )
+  })
 })

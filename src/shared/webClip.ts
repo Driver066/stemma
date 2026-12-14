@@ -195,12 +195,34 @@ export function clipFrontMatter(info: ClipInfo): string {
   return `---\n${stringify(properties, { lineWidth: 0 })}---\n`
 }
 
-/** Markdown with no runs of empty lines and no spaces at line ends. */
+/**
+ * Markdown with no runs of empty lines and no spaces at line ends, outside
+ * fenced code, which is left as it is. Two spaces before a line that goes on
+ * are a hard line break, as from `<br>`, and are kept.
+ */
 export function tidyMarkdown(markdown: string): string {
-  return markdown
-    .replace(/[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  const lines = markdown.split('\n')
+  const out: string[] = []
+  let fence: string | null = null
+  for (const [index, line] of lines.entries()) {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (fence !== null) {
+      out.push(line)
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null
+      continue
+    }
+    if (marker && !(marker[0] === '`' && line.slice(line.indexOf(marker) + marker.length).includes('`'))) {
+      fence = marker
+      out.push(line.trimEnd())
+      continue
+    }
+    const next = lines[index + 1]
+    const hardBreak = / {2,}$/.test(line) && line.trim() !== '' && next !== undefined && next.trim() !== ''
+    const tidy = hardBreak ? `${line.trimEnd()}  ` : line.trimEnd()
+    if (tidy === '' && out.length > 0 && out[out.length - 1] === '') continue
+    out.push(tidy)
+  }
+  return out.join('\n').replace(/^\n+|\s+$/g, '')
 }
 
 /** The name a picture of a page is saved by, from its address and type. */

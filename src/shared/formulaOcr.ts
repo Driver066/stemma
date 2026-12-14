@@ -59,10 +59,18 @@ export type ScreenshotAnswer =
   | { ok: false; reason: 'no-tool' }
   | { ok: false; reason: 'failed'; error: string }
 
-/** The command line that installs a model into the Python at `python`. */
-export function installCommand(python: string, engine: OcrEngine): string {
+/**
+ * The command line that installs a model into the Python at `python`, for
+ * the shell of the terminal: PowerShell on Windows, which runs a quoted
+ * path only after its call operator `&`, and a POSIX shell elsewhere.
+ */
+export function installCommand(python: string, engine: OcrEngine, windows = false): string {
+  const install = `-m pip install ${OCR_ENGINE_INFO[engine].pip}`
+  if (windows) {
+    return /[\s'"`$&|;(){}<>@#,]/.test(python) ? `& '${python.replace(/'/g, "''")}' ${install}` : `${python} ${install}`
+  }
   const quoted = /[\s"'$`\\&|;()<>]/.test(python) ? `"${python.replace(/(["\\$`])/g, '\\$1')}"` : python
-  return `${quoted} -m pip install ${OCR_ENGINE_INFO[engine].pip}`
+  return `${quoted} ${install}`
 }
 
 /**
