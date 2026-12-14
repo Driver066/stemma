@@ -8,6 +8,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | --- | --- |
 | Cmd+N | New file |
 | Cmd+Shift+N | New window |
+| Cmd+Shift+Space (Windows and Linux: Ctrl+Shift+Space) | [Quick capture](25-tasks.md#quick-capture) of a task, from any app; the key can be changed in Settings > General |
 | Cmd+O | Open a folder |
 | Cmd+Shift+P | [Command palette](01-getting-started.md#the-command-palette): find any command, settings page or manual section by name |
 | Cmd+P | Go to a file, search names and text |
@@ -16,7 +17,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+S | Save |
 | Cmd+, | Settings |
 | Cmd+\\ | Show or hide the left sidebar |
-| Ctrl+Cmd+1–9 (Windows and Linux: Ctrl+Shift+1–9) | Tabs: files, outline, links, formulas, constants, chemistry, functions, variables, problems (on whichever side they are); the [Timer](24-timer.md) has no digit, so use View > Timer |
+| Ctrl+Cmd+1–9 (Windows and Linux: Ctrl+Shift+1–9) | Tabs: files, outline, links, formulas, constants, chemistry, functions, variables, problems (on whichever side they are); the [Timer](24-timer.md) and the [To-Do](25-tasks.md) list have no digit, so use View > Timer and View > To-Do |
 | Cmd+Opt+\\ | Show or hide the right sidebar |
 | Cmd+Opt+S | Open another view of the file on the right, to [see the same file side by side](01-getting-started.md#the-same-file-side-by-side) |
 | Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6) | [Drafts](21-scratchpad.md): plot, calculator, structure, code, Markdown, drawing board; again to hide it |

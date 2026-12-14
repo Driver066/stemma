@@ -36,7 +36,7 @@ describe('normalizeSettings', () => {
       typewriterScroll: true,
       cjkSpacingOnSave: true,
       formatBarLayout: { markdown: ['math.greek.alpha', '|', 'md.bold'], latex: null },
-      panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'], hidden: ['links'] },
+      panelLayout: { left: ['files', 'formulas'], right: ['outline', 'links', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'draft-plot', 'draft-calculator', 'draft-chemistry', 'draft-code', 'draft-markdown', 'draft-drawing'], hidden: ['links'] },
       linkPreview: 'hover',
       matchColor: '#ffcc00',
       mathSnippets: false,
@@ -93,7 +93,9 @@ describe('normalizeSettings', () => {
       wordCount: false,
       tableFormat: false,
       motion: 'reduced',
-      timerGarden: 'squares'
+      timerGarden: 'squares',
+      quickCapture: false,
+      quickCaptureKey: 'Alt+Shift+K'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

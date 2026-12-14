@@ -10,6 +10,7 @@ import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { TimerAction, TimerAlarm, TimerKind, TimerState } from './timer'
+import type { TaskAction, TaskState } from './tasks'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
@@ -246,6 +247,7 @@ export type MenuCommand =
   | 'show-variables'
   | 'show-problems'
   | 'show-timer'
+  | 'show-tasks'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */
@@ -626,6 +628,23 @@ export interface StemmaApi {
     /** Calls `listener` when a timer should be shown, as when its notification is clicked. */
     onShow(listener: (kind: TimerKind) => void): () => void
   }
+  tasks: {
+    /** The to-do list as it is now; the main process keeps it for every window. */
+    get(): Promise<TaskState>
+    /** Changes the list; resolves to the list after. */
+    act(action: TaskAction): Promise<TaskState>
+    /** Calls `listener` whenever the list changes, in any window. */
+    onChange(listener: (state: TaskState) => void): () => void
+    /**
+     * Adds a line jotted down in the quick capture, reading its `#group`
+     * and `@day` words, and closes the quick-capture window.
+     */
+    capture(line: string): Promise<void>
+    /** Closes the quick-capture window this page is in. */
+    closeCapture(): void
+    /** Calls `listener` when a task was jotted down with the quick capture. */
+    onCaptured(listener: () => void): () => void
+  }
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
@@ -729,6 +748,12 @@ export const IPC = {
   timerChanged: 'timer:changed',
   timerAlarm: 'timer:alarm',
   timerShow: 'timer:show',
+  tasksGet: 'tasks:get',
+  tasksAct: 'tasks:act',
+  tasksChanged: 'tasks:changed',
+  tasksCloseCapture: 'tasks:close-capture',
+  tasksCapture: 'tasks:capture',
+  tasksCaptured: 'tasks:captured',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
   locale: 'app:locale',

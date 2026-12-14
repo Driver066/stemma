@@ -1,0 +1,41 @@
+# To-do list
+
+The To-Do tab of the right sidebar is a small to-do list, so that homework, readings and errands need no app of their own. Tasks sit in groups, one per course for instance; the inbox comes first and is always there.
+
+## Opening it
+
+- View > To-Do, or the tab with a list and ticks, after the timer. Like any tab, it can be dragged to the left sidebar or hidden: see [arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
+- The number on the tab is how many tasks are due today or late.
+- The list is Stemma's, not a folder's: every window and every folder shows the same one, and it is kept after a quit.
+
+## Adding tasks
+
+- Type in the field at the top and press Return: the task goes to the inbox.
+- Two kinds of words are read and taken out of the text:
+  - `#name` puts it in the group of that name, written without spaces (`#chem1210` for CHEM 1210), or in the one group whose name begins with it (`#chem`).
+  - `@day` sets the day it is due: `@today`, `@tomorrow`, a weekday such as `@fri` (the next one), a date such as `@12/20`, or `@2027-01-15`. Chinese words work too: `@明天`, `@周五`, `@12月20日`.
+
+  A word that names no group or day, such as an email address, stays in the text.
+- The + by a group's name adds a task to that group; after Return the field stays open for the next one, and Esc closes it.
+
+## Working through them
+
+- Click the circle to tick a task off: the circle fills with the group's color, a line runs through the words, and a moment later the task goes under "Done" at the foot of its group, folded away. Click "Done (n)" to see them, and click a circle there to bring a task back.
+- Double-click a task, or select it and press Return, to change its words; empty, it is deleted.
+- The day due shows at the right: "Today" in orange, a day gone by in red, then "Tomorrow", a weekday within the week, or the date. Click it, or the calendar that shows when the pointer is over a task, to pick another day.
+- Right-click a task for: Edit, Mark as Done, Due (today, tomorrow, next Monday, pick a date, no date), Move To another group, and Delete.
+- With a task selected: Space ticks it off, Return edits it, Delete removes it.
+- Drag a task to put it before another, or onto a group's name to move it there.
+
+## Groups
+
+- The folder with a + at the top of the panel makes a group; type its name and press Return.
+- Each group has a color, by its place, for its dot and its circles. Click its name to fold it; the number beside it is how many tasks are left, in orange when some are due or late.
+- Right-click a group's name (or click … beside it) to add a task, rename it (or double-click its name), clear its tasks done, or remove it. Removing a group moves its tasks still to do to the inbox.
+- Drag a group's name to put it before another; the inbox stays first.
+
+## Quick capture
+
+Shift+Cmd+Space (Ctrl+Shift+Space on Windows and Linux) opens a small window in the middle of the screen from any app, even with Stemma in the background, with one field: type the task and press Return, and it goes to the inbox, or to the group a `#name` names, with the day an `@day` sets. Under the field it shows where the task will go. Esc, or clicking elsewhere, puts it away.
+
+It is also in File > Quick Capture…. Settings > General > To-do list turns the key off or sets another: click the field and press the keys, with at least one of Cmd/Ctrl, Alt or Shift. If nothing opens, another app may have taken the key.

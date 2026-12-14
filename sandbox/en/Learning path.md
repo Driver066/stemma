@@ -45,11 +45,12 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 24. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
 25. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
 26. [[Exercises - Timer]]: the stopwatch and laps, countdowns, pomodoros, the status bar and notifications
-27. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
-28. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
+27. [[Exercises - To-Do]]: adding and grouping tasks, days due, ticking off, quick capture
+28. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
+29. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
 
 ## Stage 5: if you need them
 
-29. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
-30. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
-31. [[Exercises - Probability and statistics]]: distributions and probabilities, critical values, histograms and box plots, regression lines, working out probabilities, tables in the calculator
+30. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
+31. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
+32. [[Exercises - Probability and statistics]]: distributions and probabilities, critical values, histograms and box plots, regression lines, working out probabilities, tables in the calculator

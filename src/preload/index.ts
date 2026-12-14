@@ -12,6 +12,7 @@ import type { ServerLanguage } from '../shared/languageServer'
 import type { TerminalEvent } from '../shared/terminal'
 import type { UserSnippets } from '../shared/userSnippets'
 import type { TimerAlarm, TimerKind, TimerState } from '../shared/timer'
+import type { TaskState } from '../shared/tasks'
 
 /** Subscribes to a message from the main process. Returns an unsubscribe function. */
 function listen<Args extends unknown[]>(channel: string, listener: (...args: Args) => void): () => void {
@@ -307,6 +308,14 @@ const api: StemmaApi = {
     onChange: (listener) => listen<[TimerState]>(IPC.timerChanged, listener),
     onAlarm: (listener) => listen<[TimerAlarm, TimerState]>(IPC.timerAlarm, listener),
     onShow: (listener) => listen<[TimerKind]>(IPC.timerShow, listener)
+  },
+  tasks: {
+    get: () => ipcRenderer.invoke(IPC.tasksGet),
+    act: (action) => ipcRenderer.invoke(IPC.tasksAct, action),
+    onChange: (listener) => listen<[TaskState]>(IPC.tasksChanged, listener),
+    capture: (line) => ipcRenderer.invoke(IPC.tasksCapture, line),
+    closeCapture: () => ipcRenderer.send(IPC.tasksCloseCapture),
+    onCaptured: (listener) => listen<[]>(IPC.tasksCaptured, listener)
   },
   pdf: {
     exportNote: (file, options) => ipcRenderer.invoke(IPC.pdfExport, file, options),

@@ -86,6 +86,8 @@ import type { ManualRequest } from './manual/manual'
 import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
+import { TasksPanel } from './components/TasksPanel'
+import { begin as watchTasks } from './tasks/store'
 import { playChime } from './timer/chime'
 import { begin as watchTimers, focusEnded, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
@@ -357,6 +359,8 @@ export function App() {
 
   // A timer ended: this window is in front, so it chimes and says so.
   useEffect(() => watchTimers(), [])
+  // The to-do list, followed from the start, for the tab's count and the exercises.
+  useEffect(() => watchTasks(), [])
   // A timer's notification was clicked: show that timer.
   useEffect(
     () =>
@@ -567,6 +571,7 @@ export function App() {
         case 'show-variables':
         case 'show-problems':
         case 'show-timer':
+        case 'show-tasks':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
@@ -900,6 +905,8 @@ export function App() {
         )
       case 'timer':
         return <TimerPanel active={active} />
+      case 'tasks':
+        return <TasksPanel active={active} />
     }
   }
 

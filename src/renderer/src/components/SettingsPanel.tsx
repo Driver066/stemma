@@ -5,7 +5,7 @@ import { CalloutSettings } from './CalloutSettings'
 import { PanelSettings } from '../panels/PanelSettings'
 import { FormatBarSettings } from './FormatBarSettings'
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import type { MessageKey } from '../../../shared/i18n'
 import { parseMathMacros } from '../../../shared/mathMacros'
 import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
@@ -17,9 +17,11 @@ import {
   DEFAULT_CPP_FLAGS,
   DEFAULT_C_FLAGS,
   DEFAULT_MATCH_COLOR,
+  DEFAULT_QUICK_CAPTURE_KEY,
   EDITING_MODES,
   FOCUS_UNITS,
   FONT_SIZE,
+  isAccelerator,
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
   MOTION_CHOICES,
@@ -389,8 +391,83 @@ function GeneralSettings() {
           />
         </Setting>
       </Group>
+      <TaskSettings />
       <EnvironmentCheck />
     </>
+  )
+}
+
+/** An accelerator as keys of the shortcut table, to show it as the platform writes keys. */
+function acceleratorKeys(accelerator: string): string[] {
+  const names: Record<string, string> = { CommandOrControl: 'Mod', CmdOrCtrl: 'Mod', Command: 'Mod', Cmd: 'Mod', Control: 'Ctrl', Option: 'Alt' }
+  return accelerator.split('+').map((part) => names[part] ?? part)
+}
+
+/** The key of a key press as an accelerator writes it, or null for a modifier alone or a key it has no name for. */
+function pressedKey(event: globalThis.KeyboardEvent): string | null {
+  const { code } = event
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
+  if (/^Digit\d$/.test(code)) return code.slice(5)
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code
+  const named: Record<string, string> = { Space: 'Space', Enter: 'Enter', Tab: 'Tab', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Backspace: 'Backspace', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`', Backslash: '\\' }
+  return named[code] ?? null
+}
+
+/** The to-do list's quick capture: whether a key opens it from any app, and which. */
+function TaskSettings() {
+  const settings = useSettings()
+  const [recording, setRecording] = useState(false)
+  const mac = window.stemma.platform === 'darwin'
+  const shown = showKeys(acceleratorKeys(settings.quickCaptureKey), window.stemma.platform)
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === 'Tab') return
+    event.preventDefault()
+    if (event.key === 'Escape') {
+      event.currentTarget.blur()
+      return
+    }
+    const key = pressedKey(event.nativeEvent)
+    if (key === null) return
+    const keys = [
+      ...((mac ? event.metaKey : event.ctrlKey) ? ['CommandOrControl'] : []),
+      ...(mac && event.ctrlKey ? ['Control'] : []),
+      ...(event.altKey ? ['Alt'] : []),
+      ...(event.shiftKey ? ['Shift'] : []),
+      key
+    ]
+    const accelerator = keys.join('+')
+    if (!isAccelerator(accelerator)) return
+    void updateSettings({ quickCaptureKey: accelerator })
+    event.currentTarget.blur()
+  }
+  return (
+    <Group title={t('settings.group.tasks')}>
+      <Setting label={t('settings.quickCapture')} hint={t('settings.quickCapture.hint')}>
+        <Switch label={t('settings.quickCapture')} checked={settings.quickCapture} onChange={(quickCapture) => void updateSettings({ quickCapture })} />
+      </Setting>
+      {settings.quickCapture && (
+        <Setting label={t('settings.quickCaptureKey')} hint={t('settings.quickCaptureKey.hint')}>
+          <span className="settings-key-record">
+            <input
+              type="text"
+              readOnly
+              className="settings-text settings-key-field"
+              aria-label={t('settings.quickCaptureKey')}
+              value={recording ? '' : shown}
+              placeholder={t('settings.quickCaptureKey.press')}
+              onFocus={() => setRecording(true)}
+              onBlur={() => setRecording(false)}
+              onKeyDown={onKeyDown}
+            />
+            {settings.quickCaptureKey !== DEFAULT_QUICK_CAPTURE_KEY && (
+              <button type="button" className="settings-button" onClick={() => void updateSettings({ quickCaptureKey: DEFAULT_QUICK_CAPTURE_KEY })}>
+                {t('settings.quickCaptureKey.reset')}
+              </button>
+            )}
+          </span>
+        </Setting>
+      )}
+    </Group>
   )
 }
 

@@ -1,0 +1,577 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, DragEvent, FormEvent, KeyboardEvent, MouseEvent } from 'react'
+import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Plus } from 'lucide-react'
+import type { ContextMenuItem } from '../../../shared/api'
+import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, openTasks, parseCapture } from '../../../shared/tasks'
+import type { Task, TaskGroup, TaskState } from '../../../shared/tasks'
+import type { MessageKey } from '../../../shared/i18n'
+import { t, useLocale } from '../i18n'
+import { motionLevel } from '../motion'
+import { newId, taskAct, useTaskState } from '../tasks/store'
+
+/**
+ * The to-do list of the side bar: groups of tasks, the inbox first. A task
+ * is ticked off with a small pop of its circle and a line drawn through
+ * it, and then joins the tasks done at the foot of its group. Tasks and
+ * groups are dragged to reorder them, and a task is dragged onto another
+ * group to move it there.
+ */
+
+const FOLDED_KEY = 'stemma.tasks.folded'
+const SHOW_DONE_KEY = 'stemma.tasks.showDone'
+/** How long a task just ticked off stays in place, by the level of motion, before it joins the tasks done. */
+const SETTLE_MS = { full: 700, reduced: 350, off: 0 } as const
+/** The type of what is dragged: a task's or a group's id. */
+const TASK_TYPE = 'application/x-stemma-task'
+const GROUP_TYPE = 'application/x-stemma-task-group'
+
+/** The colors of the groups, by their place: the inbox takes the accent, the others the theme's icon colors in turn. */
+export const GROUP_COLORS = [
+  'var(--accent)',
+  'var(--icon-orange)',
+  'var(--icon-green)',
+  'var(--icon-purple)',
+  'var(--icon-pink)',
+  'var(--icon-teal)',
+  'var(--icon-yellow)',
+  'var(--icon-red)',
+  'var(--icon-blue)'
+]
+
+function savedSet(key: string): Set<string> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function useSavedSet(key: string): [Set<string>, (id: string) => void] {
+  const [set, setSet] = useState(() => savedSet(key))
+  const toggle = (id: string): void => {
+    setSet((before) => {
+      const next = new Set(before)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      localStorage.setItem(key, JSON.stringify([...next]))
+      return next
+    })
+  }
+  return [set, toggle]
+}
+
+/** Today, again after midnight while the panel stays open. */
+function useToday(): string {
+  const [today, setToday] = useState(() => dayOf(Date.now()))
+  useEffect(() => {
+    const timer = setInterval(() => setToday(dayOf(Date.now())), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  return today
+}
+
+export function groupName(group: TaskGroup): string {
+  return group.id === INBOX ? t('tasks.inbox') : group.name
+}
+
+/** How a day due reads beside a task: today, tomorrow, a weekday within the week, or the date. */
+export function dueLabel(due: string, today: string): string {
+  const days = daysFrom(today, due)
+  if (days === 0) return t('tasks.due.today')
+  if (days === 1) return t('tasks.due.tomorrow')
+  if (days === -1) return t('tasks.due.yesterday')
+  const [year, month, date] = due.split('-').map(Number)
+  if (days > 1 && days < 7) return t(`timer.garden.weekday${new Date(year, month - 1, date).getDay()}` as MessageKey)
+  const sameYear = due.slice(0, 4) === today.slice(0, 4)
+  return t(sameYear ? 'tasks.due.date' : 'tasks.due.dateYear', { year: String(year), month: String(month), day: String(date) })
+}
+
+/** Whether a task is late, due today, or later, for its color. */
+function dueState(due: string, today: string): 'late' | 'today' | 'later' {
+  return due < today ? 'late' : due === today ? 'today' : 'later'
+}
+
+/** Opens the system's date picker for a task, from a hidden field. */
+function pickDate(task: Task): void {
+  const input = document.createElement('input')
+  input.type = 'date'
+  input.className = 'tasks-date-field'
+  input.value = task.due ?? dayOf(Date.now())
+  document.body.append(input)
+  const done = (): void => input.remove()
+  input.addEventListener('change', () => {
+    if (input.value) void taskAct({ type: 'due', id: task.id, due: input.value })
+    done()
+  })
+  input.addEventListener('blur', done)
+  input.focus()
+  try {
+    input.showPicker()
+  } catch {
+    done()
+  }
+}
+
+/** The ids of tasks just ticked off, kept in place for a moment; the same in every group. */
+function useSettling(): [Set<string>, (task: Task) => void] {
+  const [settling, setSettling] = useState<Set<string>>(new Set())
+  const finish = (task: Task): void => {
+    const level = motionLevel()
+    const wait = SETTLE_MS[level]
+    if (wait === 0) {
+      void taskAct({ type: 'done', id: task.id, done: true })
+      return
+    }
+    setSettling((before) => new Set(before).add(task.id))
+    setTimeout(() => {
+      void taskAct({ type: 'done', id: task.id, done: true }).finally(() =>
+        setSettling((before) => {
+          const next = new Set(before)
+          next.delete(task.id)
+          return next
+        })
+      )
+    }, wait)
+  }
+  return [settling, finish]
+}
+
+interface TasksPanelProps {
+  active: boolean
+}
+
+export function TasksPanel({ active }: TasksPanelProps) {
+  useLocale()
+  const state = useTaskState()
+  const today = useToday()
+  const [folded, toggleFolded] = useSavedSet(FOLDED_KEY)
+  const [showDone, toggleShowDone] = useSavedSet(SHOW_DONE_KEY)
+  const [settling, finish] = useSettling()
+  const [adding, setAdding] = useState<string | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
+  const [newGroup, setNewGroup] = useState(false)
+  const addField = useRef<HTMLInputElement>(null)
+
+  // The field to add a task takes the focus when the panel is shown from the menu.
+  useEffect(() => {
+    if (active) addField.current?.focus({ preventScroll: true })
+  }, [active])
+
+  const add = (line: string, group?: string): boolean => {
+    const parts = parseCapture(line, state.groups, today)
+    if (parts.text === '') return false
+    void taskAct({ type: 'add', id: newId(), text: parts.text, group: parts.group ?? group ?? INBOX, due: parts.due })
+    return true
+  }
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    const field = addField.current
+    if (field && add(field.value)) field.value = ''
+  }
+
+  return (
+    <section className="tasks-panel" aria-label={t('tasks.title')}>
+      <div className="formula-header">
+        <span>{t('tasks.title')}</span>
+        <button type="button" className="icon-button tasks-header-button" title={t('tasks.newGroup')} aria-label={t('tasks.newGroup')} onClick={() => setNewGroup(true)}>
+          <FolderPlus size={14} />
+        </button>
+      </div>
+      <form className="tasks-add" onSubmit={onSubmit}>
+        <Plus size={14} aria-hidden="true" />
+        <input ref={addField} type="text" placeholder={t('tasks.addPlaceholder')} aria-label={t('tasks.add')} spellCheck={false} />
+      </form>
+      <div className="tasks-groups">
+        {state.groups.map((group, index) => (
+          <GroupView
+            key={group.id}
+            color={GROUP_COLORS[index % GROUP_COLORS.length]}
+            group={group}
+            state={state}
+            today={today}
+            folded={folded.has(group.id)}
+            onFold={() => toggleFolded(group.id)}
+            showDone={showDone.has(group.id)}
+            onShowDone={() => toggleShowDone(group.id)}
+            settling={settling}
+            onFinish={finish}
+            adding={adding === group.id}
+            onAdding={(on) => setAdding(on ? group.id : null)}
+            naming={naming === group.id}
+            onNaming={(on) => setNaming(on ? group.id : null)}
+            onAdd={(line) => add(line, group.id)}
+          />
+        ))}
+        {newGroup && (
+          <NameField
+            className="tasks-group-name-field"
+            initial=""
+            placeholder={t('tasks.groupPlaceholder')}
+            onDone={(name) => {
+              setNewGroup(false)
+              if (name !== null && name.trim() !== '') void taskAct({ type: 'group-add', id: newId(), name })
+            }}
+          />
+        )}
+      </div>
+      {state.tasks.length === 0 && state.groups.length === 1 && (
+        <div className="tasks-empty">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="17" />
+            <path d="M16.5 24.5l5 5 10-11" />
+          </svg>
+          <p>{t('tasks.empty')}</p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** A field that names something: Return keeps it, Esc gives up, and so does leaving it empty. */
+function NameField({ initial, placeholder, className, onDone }: { initial: string; placeholder: string; className: string; onDone: (value: string | null) => void }) {
+  const ended = useRef(false)
+  const end = (value: string | null): void => {
+    if (ended.current) return
+    ended.current = true
+    onDone(value)
+  }
+  return (
+    <input
+      className={className}
+      type="text"
+      defaultValue={initial}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      spellCheck={false}
+      autoFocus
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          end(event.currentTarget.value)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          end(null)
+        }
+      }}
+      onBlur={(event) => end(event.currentTarget.value)}
+    />
+  )
+}
+
+interface GroupViewProps {
+  group: TaskGroup
+  /** The group's color, by its place, for its circles. */
+  color: string
+  state: TaskState
+  today: string
+  folded: boolean
+  onFold: () => void
+  showDone: boolean
+  onShowDone: () => void
+  settling: Set<string>
+  onFinish: (task: Task) => void
+  adding: boolean
+  onAdding: (on: boolean) => void
+  naming: boolean
+  onNaming: (on: boolean) => void
+  onAdd: (line: string) => boolean
+}
+
+function GroupView(props: GroupViewProps) {
+  const { group, state, today, folded, showDone, settling } = props
+  const open = openTasks(state, group.id)
+  const done = doneTasks(state, group.id)
+  // A task just ticked off stays among those to do until it settles.
+  const shownDone = done.filter((task) => !settling.has(task.id))
+  const [dropping, setDropping] = useState<'group' | 'before' | null>(null)
+  const inbox = group.id === INBOX
+  const late = open.filter((task) => task.due !== null && task.due <= today).length
+
+  const menu = async (event: MouseEvent): Promise<void> => {
+    event.preventDefault()
+    const items: ContextMenuItem[] = [
+      { id: 'add', label: t('tasks.add') },
+      ...(inbox ? [] : [{ id: 'rename', label: t('tasks.renameGroup') }]),
+      { id: 'clear', label: t('tasks.clearDone'), enabled: done.length > 0 },
+      ...(inbox ? [] : [{ type: 'separator' as const }, { id: 'remove', label: t('tasks.removeGroup') }])
+    ]
+    const choice = await window.stemma.showContextMenu(items)
+    if (choice === 'add') {
+      if (folded) props.onFold()
+      props.onAdding(true)
+    } else if (choice === 'rename') props.onNaming(true)
+    else if (choice === 'clear') void taskAct({ type: 'clear-done', group: group.id })
+    else if (choice === 'remove') void taskAct({ type: 'group-remove', id: group.id })
+  }
+
+  const onDragOver = (event: DragEvent): void => {
+    const types = event.dataTransfer.types
+    if (types.includes(TASK_TYPE)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropping('group')
+    } else if (types.includes(GROUP_TYPE) && !inbox) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropping('before')
+    }
+  }
+
+  const onDrop = (event: DragEvent): void => {
+    setDropping(null)
+    const task = event.dataTransfer.getData(TASK_TYPE)
+    const other = event.dataTransfer.getData(GROUP_TYPE)
+    if (task) {
+      event.preventDefault()
+      void taskAct({ type: 'move', id: task, group: group.id, before: null })
+    } else if (other && other !== group.id) {
+      event.preventDefault()
+      void taskAct({ type: 'group-move', id: other, before: group.id })
+    }
+  }
+
+  return (
+    <div className="tasks-group" data-group={group.id} data-dropping={dropping ?? undefined} style={{ '--group-color': props.color } as CSSProperties}>
+      <div
+        className="tasks-group-head"
+        draggable={!inbox && !props.naming}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(GROUP_TYPE, group.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}
+        onDragOver={onDragOver}
+        onDragLeave={() => setDropping(null)}
+        onDrop={onDrop}
+        onContextMenu={(event) => void menu(event)}
+      >
+        {props.naming ? (
+          <NameField
+            className="tasks-group-name-field"
+            initial={group.name}
+            placeholder={t('tasks.groupPlaceholder')}
+            onDone={(name) => {
+              props.onNaming(false)
+              if (name !== null && name.trim() !== '') void taskAct({ type: 'group-rename', id: group.id, name })
+            }}
+          />
+        ) : (
+          <button type="button" className="tasks-group-toggle" aria-expanded={!folded} onClick={props.onFold} onDoubleClick={() => !inbox && props.onNaming(true)}>
+            <ChevronRight size={13} className="tasks-chevron" aria-hidden="true" />
+            {inbox && <Inbox size={13} aria-hidden="true" />}
+            <span className="tasks-group-name">{groupName(group)}</span>
+            {open.length > 0 && (
+              <span className="tasks-count" data-late={late > 0 || undefined}>
+                {open.length}
+              </span>
+            )}
+          </button>
+        )}
+        <span className="tasks-group-actions">
+          <button
+            type="button"
+            className="icon-button"
+            title={t('tasks.addTo', { group: groupName(group) })}
+            aria-label={t('tasks.addTo', { group: groupName(group) })}
+            onClick={() => {
+              if (folded) props.onFold()
+              props.onAdding(true)
+            }}
+          >
+            <Plus size={13} />
+          </button>
+          <button type="button" className="icon-button" title={t('tasks.more')} aria-label={t('tasks.more')} onClick={(event) => void menu(event)}>
+            <Ellipsis size={13} />
+          </button>
+        </span>
+      </div>
+      {!folded && (
+        <div className="tasks-list">
+          {open.map((task) => (
+            <TaskRow key={task.id} task={task} state={state} today={today} settling={settling.has(task.id)} onFinish={props.onFinish} />
+          ))}
+          {/* Those ticked off just now stay in place, ticked, for a moment. */}
+          {done
+            .filter((task) => settling.has(task.id))
+            .map((task) => (
+              <TaskRow key={task.id} task={task} state={state} today={today} settling onFinish={props.onFinish} />
+            ))}
+          {props.adding && (
+            <NameField
+              className="tasks-inline-add"
+              initial=""
+              placeholder={t('tasks.addPlaceholder')}
+              onDone={(line) => {
+                if (line !== null && props.onAdd(line)) {
+                  // Ready for the next one, as in a list on paper.
+                  props.onAdding(false)
+                  setTimeout(() => props.onAdding(true))
+                  return
+                }
+                props.onAdding(false)
+              }}
+            />
+          )}
+          {shownDone.length > 0 && (
+            <>
+              <button type="button" className="tasks-done-toggle" aria-expanded={showDone} onClick={props.onShowDone}>
+                <ChevronRight size={12} className="tasks-chevron" aria-hidden="true" />
+                {t('tasks.doneCount', { count: String(shownDone.length) })}
+              </button>
+              {showDone && shownDone.map((task) => <TaskRow key={task.id} task={task} state={state} today={today} settling={false} onFinish={props.onFinish} />)}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface TaskRowProps {
+  task: Task
+  state: TaskState
+  today: string
+  settling: boolean
+  onFinish: (task: Task) => void
+}
+
+function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
+  const [editing, setEditing] = useState(false)
+  const [dropping, setDropping] = useState(false)
+  const ticked = task.done || settling
+
+  const toggle = (): void => {
+    if (settling) return
+    if (task.done) void taskAct({ type: 'done', id: task.id, done: false })
+    else onFinish(task)
+  }
+
+  const menu = async (event: MouseEvent): Promise<void> => {
+    event.preventDefault()
+    event.stopPropagation()
+    const monday = addDays(today, ((8 - new Date(`${today}T00:00`).getDay()) % 7) || 7)
+    const choice = await window.stemma.showContextMenu([
+      { id: 'edit', label: t('tasks.edit') },
+      { id: 'toggle', label: t(task.done ? 'tasks.markOpen' : 'tasks.markDone') },
+      {
+        label: t('tasks.due'),
+        items: [
+          { id: `due:${today}`, label: t('tasks.due.today') },
+          { id: `due:${addDays(today, 1)}`, label: t('tasks.due.tomorrow') },
+          { id: `due:${monday}`, label: t('tasks.due.nextWeek') },
+          { id: 'pick', label: t('tasks.due.pick') },
+          { type: 'separator' },
+          { id: 'due:', label: t('tasks.due.clear'), enabled: task.due !== null }
+        ]
+      },
+      {
+        label: t('tasks.moveTo'),
+        items: state.groups.map((group) => ({ id: `move:${group.id}`, label: groupName(group), checked: group.id === task.group, radio: true }))
+      },
+      { type: 'separator' },
+      { id: 'remove', label: t('tasks.remove') }
+    ])
+    if (choice === null) return
+    if (choice === 'edit') setEditing(true)
+    else if (choice === 'toggle') toggle()
+    else if (choice === 'pick') pickDate(task)
+    else if (choice === 'remove') void taskAct({ type: 'remove', id: task.id })
+    else if (choice.startsWith('due:')) void taskAct({ type: 'due', id: task.id, due: choice.slice(4) || null })
+    else if (choice.startsWith('move:')) void taskAct({ type: 'move', id: task.id, group: choice.slice(5), before: null })
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Enter' || event.key === 'F2') {
+      event.preventDefault()
+      setEditing(true)
+    } else if (event.key === ' ') {
+      event.preventDefault()
+      toggle()
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      void taskAct({ type: 'remove', id: task.id })
+    }
+  }
+
+  return (
+    <div
+      className="task-row"
+      data-task={task.id}
+      data-done={task.done || undefined}
+      data-settling={settling || undefined}
+      data-dropping={dropping || undefined}
+      tabIndex={0}
+      draggable={!editing && !task.done}
+      onDragStart={(event) => {
+        event.dataTransfer.setData(TASK_TYPE, task.id)
+        event.dataTransfer.effectAllowed = 'move'
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(TASK_TYPE) || task.done) return
+        event.preventDefault()
+        event.stopPropagation()
+        setDropping(true)
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={(event) => {
+        setDropping(false)
+        const moved = event.dataTransfer.getData(TASK_TYPE)
+        if (!moved || task.done) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (moved !== task.id) void taskAct({ type: 'move', id: moved, group: task.group, before: task.id })
+      }}
+      onContextMenu={(event) => void menu(event)}
+      onKeyDown={onKeyDown}
+    >
+      <button type="button" className="task-check" role="checkbox" aria-checked={ticked} aria-label={task.text} onClick={toggle}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle className="task-check-ring" cx="8" cy="8" r="6.5" />
+          <path className="task-check-tick" d="M4.8 8.3l2.2 2.2 4.2-4.6" />
+        </svg>
+      </button>
+      {editing ? (
+        <NameField
+          className="task-edit"
+          initial={task.text}
+          placeholder={t('tasks.addPlaceholder')}
+          onDone={(text) => {
+            setEditing(false)
+            if (text === null) return
+            if (text.trim() === '') void taskAct({ type: 'remove', id: task.id })
+            else void taskAct({ type: 'edit', id: task.id, text })
+          }}
+        />
+      ) : (
+        <span className="task-text" onDoubleClick={() => !task.done && setEditing(true)}>
+          <span className="task-words">{task.text}</span>
+        </span>
+      )}
+      {task.due !== null && !editing && (
+        <button type="button" className="task-due" data-due={task.done ? undefined : dueState(task.due, today)} title={task.due} onClick={() => pickDate(task)}>
+          {dueLabel(task.due, today)}
+        </button>
+      )}
+      {task.due === null && !editing && !task.done && (
+        <button type="button" className="icon-button task-set-due" title={t('tasks.due')} aria-label={t('tasks.due')} onClick={() => pickDate(task)}>
+          <Calendar size={12} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** On the panel's tab: how many tasks are due today or late, if any. */
+export function TasksBadge() {
+  const state = useTaskState()
+  const today = useToday()
+  const count = dueCount(state, today)
+  if (count === 0) return null
+  return (
+    <span className="side-tab-badge" data-severity="warning" title={t('tasks.badge', { count: String(count) })}>
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
