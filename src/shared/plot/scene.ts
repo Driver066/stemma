@@ -67,10 +67,12 @@ export const PLOT_COLORS = ['#2f7fe0', '#e5484d', '#2f9e5b', '#e8930c', '#8e4ec6
 /**
  * A color of the plot palette as CSS that the color theme can change
  * (`--plot-1` … `--plot-6`), with the color itself where no theme does, as
- * in a picture on its own or a page printed. Other colors stay as they are.
+ * in a picture on its own or a page printed. Other colors stay as they are,
+ * and so does a hex color written in the note, which the reader keeps in
+ * capitals: only the palette and the color names, in lowercase, follow the theme.
  */
 export function themedPlotColor(color: string): string {
-  const index = PLOT_COLORS.indexOf(color.toLowerCase())
+  const index = PLOT_COLORS.indexOf(color)
   return index < 0 ? color : `var(--plot-${index + 1}, ${color})`
 }
 
