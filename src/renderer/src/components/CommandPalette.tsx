@@ -151,7 +151,15 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   const origin = useRef<{ path: string; place: EditorPlace } | null>(null)
   const wantedLine = lineEditor && wanted ? Math.min(wanted.line, lineCount ?? wanted.line) : null
   useEffect(() => {
-    if (!lineEditor || wantedLine === null || !activePath) return
+    if (!lineEditor || wantedLine === null || !activePath) {
+      // No line to show any more: the editor goes back to where it was, for a command to act there.
+      const start = origin.current
+      if (start) {
+        focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
+        origin.current = null
+      }
+      return
+    }
     if (!origin.current && lineEditor.place) origin.current = { path: activePath, place: lineEditor.place() }
     // The whole line is selected, which shows while the keyboard stays here.
     lineEditor.reveal({ line: wantedLine, column: 0, length: Number.MAX_SAFE_INTEGER, keepFocus: true })

@@ -20,6 +20,8 @@ describe('tags in a note', () => {
 
   it('finds tags in quotes and callouts', () => {
     expect(read('> [!note]\n> about #waves')).toEqual(['waves@2:8'])
+    // Display math closed on its own line is no block.
+    expect(read('$$x^2$$ is the formula.\n\nReview #physics')).toEqual(['physics@3:7'])
     // A code block in a quote ends at its own closing fence.
     expect(read('> ```python\n> #x = 1\n> ```\n\nAfter #physics')).toEqual(['physics@5:6'])
   })

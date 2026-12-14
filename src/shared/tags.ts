@@ -81,7 +81,8 @@ export function tagsIn(text: string): TagPlace[] {
       if (trimmed.endsWith('$$')) math = false
       continue
     }
-    if (unquoted.startsWith('$$') && !(unquoted.length > 2 && unquoted.slice(2).trimEnd().endsWith('$$'))) {
+    // Dollars closed on the same line, as in `$$x^2$$ is the formula`, are math inside the line.
+    if (unquoted.startsWith('$$') && !unquoted.slice(2).includes('$$')) {
       math = true
       continue
     }

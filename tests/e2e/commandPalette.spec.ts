@@ -134,6 +134,11 @@ test('goes to a line of the file in front, and back on Escape', async () => {
   // Shown while typed: the line is selected and in view, the keyboard stays in the box.
   await expect(editor('long.md').getByText('line 60', { exact: true })).toBeInViewport()
   await expect(input()).toBeFocused()
+  // Back to commands: the editor is where it was, for a command to act there.
+  await input().fill('>')
+  await expect(page.locator('.status-bar')).toContainText('Ln 1, Col')
+  await input().fill(':60')
+  await expect(page.locator('.status-bar')).toContainText('Ln 60')
   await input().press('Escape')
   await expect(page.locator('.status-bar')).toContainText('Ln 1, Col')
   await expect(editor('long.md').getByText('line 1', { exact: true })).toBeInViewport()
