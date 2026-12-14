@@ -118,15 +118,24 @@ function padded([a, b]: [number, number], share = 0.05): [number, number] {
  * The range of heights to show: all of them, unless some shoot off, as
  * 1/(x² + y²) does; the highest and lowest few are then left out.
  */
-function heightRange(values: number[]): [number, number] | null {
+function heightRange(values: number[], around: (index: number) => number[] = () => []): [number, number] | null {
   const kept = values.filter(finite).sort((a, b) => a - b)
   if (kept.length === 0) return null
   const at = (q: number): number => kept[Math.min(kept.length - 1, Math.max(0, Math.round(q * (kept.length - 1))))]
   const [low, high] = [at(0.02), at(0.98)]
   const spread = Math.max(high - low, 1e-9)
-  // Spikes: values far past where nearly all are.
-  const top = kept[kept.length - 1] > high + 3 * spread ? high + 0.15 * spread : kept[kept.length - 1]
-  const bottom = kept[0] < low - 3 * spread ? low - 0.15 * spread : kept[0]
+  // A spike: a value far past where nearly all are that grows yet further looked at closer, as 1/(x² + y²) does
+  // near 0; a narrow peak that does not, as e^{-4(x² + y²)}'s, is kept whole.
+  const grows = (extreme: number, sign: 1 | -1, edge: number): boolean => {
+    const index = values.indexOf(extreme)
+    const near = around(index).filter(finite)
+    if (near.length === 0) return true
+    const closer = sign > 0 ? Math.max(...near) : Math.min(...near)
+    return sign * (closer - extreme) > Math.abs(extreme - edge)
+  }
+  const [lowest, highest] = [kept[0], kept[kept.length - 1]]
+  const top = highest > high + 3 * spread && grows(highest, 1, high) ? high + 0.15 * spread : highest
+  const bottom = lowest < low - 3 * spread && grows(lowest, -1, low) ? low - 0.15 * spread : lowest
   return [bottom, top]
 }
 
@@ -292,6 +301,22 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
   if (!graphs && !given[1] && !bounds.has(1) && bounds.has(0)) [y0, y1] = centred(x1 - x0)
   // The heights of the graphs over that, and what else is drawn.
   const heights: number[] = []
+  /** Of each height, the heights a little way round where it is, to tell a spike from a peak. */
+  const probes: (() => number[])[] = []
+  const height = (value: number, around: () => number[]): void => {
+    heights.push(value)
+    probes.push(around)
+  }
+  /** f over a fine grid round (a, b), out to `size` each way. */
+  const round = (f: (a: number, b: number) => Vec3 | null, a: number, b: number, size: [number, number]): number[] => {
+    const found: number[] = []
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++) {
+        const p = f(a + (size[0] * i) / 8, b + (size[1] * j) / 8)
+        if (p) found.push(p[2])
+      }
+    return found
+  }
   for (const entry of compiled) {
     const { solid } = entry
     if (!entry.at) continue
@@ -313,7 +338,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
         for (let j = 0; j <= n; j++) {
           const here = grid(i, j)
           const p = at(...here)
-          if (p) heights.push(p[2])
+          if (p) height(p[2], () => round(at, here[0], here[1], [(x1 - x0) / n, (y1 - y0) / n]))
           // And where it ends, between this point and the next, as at the rim of a hemisphere.
           for (const next of [grid(i + 1, j), grid(i, j + 1)]) {
             if (i === n && next[0] > x1) continue
@@ -322,7 +347,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
             if ((p === null) === (q === null)) continue
             const edge = p ? edgeOf(inside, here, next) : edgeOf(inside, next, here)
             const found = at(...edge)
-            if (found) heights.push(found[2])
+            if (found) height(found[2], () => [])
           }
         }
     } else if (solid.kind === 'patch' && solid.cylindrical) {
@@ -332,14 +357,15 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
       for (let i = 0; i <= 40; i++)
         for (let j = 0; j <= 40; j++) {
           const p = entry.at(ra + ((rb - ra) * i) / 40, ta + ((tb - ta) * j) / 40)
-          if (p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) heights.push(p[2])
+          const [r, t] = [ra + ((rb - ra) * i) / 40, ta + ((tb - ta) * j) / 40]
+          if (p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) height(p[2], () => round(entry.at!, r, t, [(rb - ra) / 40, (tb - ta) / 40]))
         }
     }
   }
   let z: [number, number]
   if (given[2]) z = given[2]
   else {
-    const range = heightRange(heights)
+    const range = heightRange(heights, (index) => probes[index]?.() ?? [])
     let [low, high] = range ?? [Infinity, -Infinity]
     if (bounds.has(2)) [low, high] = [Math.min(low, bounds.min[2]), Math.max(high, bounds.max[2])]
     // Flat, as the plane z = 1: as tall as the box is wide, so that what stands on it, as a cylinder, is not stretched.

@@ -289,6 +289,13 @@ describe('the scene in three dimensions', () => {
     expect(solidSvg(scene)).toContain('fill-opacity="0.4"')
   })
 
+  it('keeps a narrow peak whole, and leaves out only spikes that grow without end', () => {
+    const peak = buildSolidScene(readPlot('z = e^{-4(x^2 + y^2)}'))
+    expect(peak.box.z1).toBeGreaterThanOrEqual(1)
+    const spike = buildSolidScene(readPlot('z = \\frac{1}{x^2 + y^2}'))
+    expect(spike.box.z1).toBeLessThan(20)
+  })
+
   it('does not join a graph across a pole between points of the grid', () => {
     const scene = buildSolidScene(readPlot('z = \\frac{1}{x - 0.03}'))
     for (let i = 0; i < scene.triangles.length; i += 9) {
