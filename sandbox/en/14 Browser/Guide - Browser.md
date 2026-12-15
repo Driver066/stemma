@@ -19,3 +19,13 @@ Stemma has a web browser of its own: pages open in tabs that can sit beside your
 
 - You can sign in to a Google account in the built-in browser: on Google's sign-in pages Stemma says truthfully that it is a browser built on Electron, because Google answers a browser that pretends to be Chrome with "This browser or app may not be secure".
 - If Google still turns it away, a bar shows above the page; Sign In in System Browser signs you in in Safari or Chrome instead.
+
+## The web panel of the side bars
+
+The side bars have a Web Page tab (the globe; View > Web Page), good for music.
+
+> [!example] Try it
+> 1. Open View > Web Page and click a suggestion on its start page, or type an address.
+> 2. Play a song, then bring another tab to the front, put the right bar away, or drag the tab to the left bar: the music goes on and the page does not reload.
+> 3. In the More (⋯) menu, Keep This Page Here puts it on the start page for next time; Mute Page silences it for a while.
+> 4. Sites with protected music, such as Spotify and Apple Music, do not play here; YouTube Music, SoundCloud and NetEase Cloud Music do.

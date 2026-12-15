@@ -21,6 +21,7 @@ test('keeps the panels that find the way on the left and the resources and draft
     'problems',
     'timer',
     'tasks',
+    'web',
     'draft-plot',
     'draft-calculator',
     'draft-chemistry',

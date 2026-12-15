@@ -85,7 +85,7 @@ import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
 import { SideBar } from './panels/SideBar'
 import { usePanels } from './panels/panels'
-import { draftOf, draftPanel } from '../../shared/panels'
+import { draftOf, draftPanel, isHidden } from '../../shared/panels'
 import type { PanelId, ViewPanelId } from '../../shared/panels'
 import { DRAFT_TABS } from './drafts/tabs'
 import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
@@ -97,6 +97,7 @@ import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
 import { TasksPanel } from './components/TasksPanel'
 import { begin as watchTasks } from './tasks/store'
+import { WebLayer, WebPanelSlot } from './components/WebPanel'
 import { playChime } from './timer/chime'
 import { begin as watchTimers, focusEnded, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
@@ -154,12 +155,14 @@ function describeResult(result: MathResult): string | null {
 const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
 const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 const DEFAULT_VIEW_WIDTH = 340
+/** Views that want more room than the others: a web page. */
+const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400 }
 
 /** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
 function rightWidthOf(panel: PanelId | null): [string, number] {
   const draft = panel === null ? null : draftOf(panel)
   if (draft !== null) return [RIGHT_WIDTH_KEY + draft, DEFAULT_DRAFT_WIDTH[draft]]
-  return [`${RIGHT_WIDTH_KEY}view.${panel ?? 'none'}`, DEFAULT_VIEW_WIDTH]
+  return [`${RIGHT_WIDTH_KEY}view.${panel ?? 'none'}`, (panel && VIEW_WIDTH[panel as ViewPanelId]) || DEFAULT_VIEW_WIDTH]
 }
 
 /**
@@ -593,6 +596,7 @@ export function App() {
         case 'show-problems':
         case 'show-timer':
         case 'show-tasks':
+        case 'show-web':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
         case 'toggle-drafts':
@@ -964,6 +968,8 @@ export function App() {
         return <TimerPanel active={active} />
       case 'tasks':
         return <TasksPanel active={active} />
+      case 'web':
+        return <WebPanelSlot active={active} />
     }
   }
 
@@ -1134,6 +1140,7 @@ export function App() {
               renderView={renderView}
             />
           )}
+          <WebLayer present={!isHidden(panels.layout, 'web')} onShow={() => showPanel('web')} />
         </div>
       )}
       <StatusBar
