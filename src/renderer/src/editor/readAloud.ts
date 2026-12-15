@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
+import type { SyntaxNode } from '@lezer/common'
 import { Decoration, EditorView } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { hasCjk } from '../../../shared/spell/prose'
@@ -253,17 +254,25 @@ export async function startReading(view: EditorView): Promise<'reading' | 'nothi
   const asked = view.state
   const { main } = view.state.selection
   const line = view.state.doc.lineAt(main.from)
-  const sentences = main.empty ? sentencesOf(view.state, line.from) : sentencesOf(view.state, main.from, main.to)
+  // From the start of the paragraph the cursor is in, so that a sentence begun on a line above is read whole.
+  let start = line.from
+  for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(main.head, -1); node; node = node.parent) {
+    if (READ.has(node.name)) {
+      start = node.from
+      break
+    }
+  }
+  const sentences = main.empty ? sentencesOf(view.state, start) : sentencesOf(view.state, main.from, main.to)
   // From the sentence the cursor is in, not the start of its paragraph.
-  const start = main.empty ? sentences.findIndex((sentence) => sentence.from + sentence.text.length > main.head) : 0
+  const first = main.empty ? sentences.findIndex((sentence) => sentence.from + sentence.text.length > main.head) : 0
   // After the last sentence, as just after typing it, nothing is left to read: not the line again.
-  if (sentences.length === 0 || start < 0) return 'nothing'
+  if (sentences.length === 0 || first < 0) return 'nothing'
   if (typeof speechSynthesis === 'undefined') return 'no-voice'
   const all = await voices()
   if (all.length === 0) return 'no-voice'
   // Typed into, stopped or asked again while the voices loaded: the sentences are out of date.
   if (request !== requests || view.state.doc !== asked.doc || !view.dom.isConnected) return 'nothing'
-  const current: Reading = { view, sentences: sentences.slice(start), index: 0 }
+  const current: Reading = { view, sentences: sentences.slice(first), index: 0 }
   reading = current
   emit()
   speak(current, all)

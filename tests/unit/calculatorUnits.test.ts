@@ -252,6 +252,16 @@ describe('units in the calculator', () => {
     expect(equationLatex(calculate('floor(Ans * 1e10) m to m', given))).toContain('\\approx')
   })
 
+  it('converts to 1 over a unit after in, as after to', () => {
+    expect(value('2 Hz in 1/min')).toBeCloseTo(120, 10)
+  })
+
+  it('works out deeply nested calls quickly', () => {
+    const started = Date.now()
+    expect(value(`${'abs('.repeat(40)}1 m${')'.repeat(40)} to cm`)).toBe(100)
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+
   it('works out a power with units in it as the quantity is', () => {
     expect(value('(1 Hz)^(sin(90 deg)) to rad/s')).toBeCloseTo(2 * Math.PI, 10)
     expect(value('sin((30 deg)^(sin(90 deg)))')).toBeCloseTo(0.5, 10)

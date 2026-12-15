@@ -1928,7 +1928,12 @@ function isSi(text: string): boolean {
 function isUnitText(text: string): boolean {
   if (isSi(text)) return true
   const node = unitExpression(text)
-  return node !== null && isPureUnit(node)
+  return node !== null && isTarget(node)
+}
+
+/** Units a conversion can go to: units alone, or 1 over them, as 1/min. */
+function isTarget(node: Node): boolean {
+  return isPureUnit(node) || (node.kind === 'binary' && node.op === '/' && node.left.kind === 'number' && node.left.value === 1 && isPureUnit(node.right))
 }
 
 const ASSIGNMENT = /^\s*([A-Za-zͰ-Ͽħ][A-Za-zͰ-Ͽħ0-9_]*)\s*(?::=|=)(?!=)\s*/
@@ -2260,19 +2265,18 @@ function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; 
     }
     case 'call': {
       // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
-      // sin((1 Hz + 1 rad/s)·s) is as wrong as what it takes the sine of.
-      for (const arg of node.args) turnsOf(arg, context)
+      // sin((1 Hz + 1 rad/s)·s) is as wrong as what it takes the sine of. Each argument once: nested calls stay quick.
+      const each = node.args.map((arg) => turnsOf(arg, context))
       // asin(0.5) is an angle, in radians; sin(30°) is none.
       if (FUNCTIONS[node.fn]?.angle === 'out') return { angle: 1, cycles: 0 }
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
       if (node.fn === 'root') {
-        const inner = turnsOf(node.args[0], context)
+        const inner = each[0]
         const part = node.args.length > 1 ? rootPart(node, context) : 0
         return { angle: inner.angle * part, cycles: inner.cycles * part }
       }
       if (!KEEP_UNIT.has(node.fn) && node.fn !== 'sqrt' && node.fn !== 'cbrt') return { angle: 0, cycles: 0 }
       // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
-      const each = node.args.map((arg) => turnsOf(arg, context))
       const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]
       if (each.some((side) => (side.angle !== 0 || side.cycles !== 0) && (side.angle !== inner.angle || side.cycles !== inner.cycles))) throw new CalcError('turns-add')
       const part = node.fn === 'sqrt' ? 1 / 2 : node.fn === 'cbrt' ? 1 / 3 : 1
@@ -2452,7 +2456,7 @@ function convert(asked: Conversion, context: Context): Outcome {
     } else {
       const node = unitExpression(target)
       // Units alone: m+cm would be shown as m·cm, an area.
-      if (!node || !(isPureUnit(node) || (node.kind === 'binary' && node.op === '/' && node.left.kind === 'number' && node.left.value === 1 && isPureUnit(node.right)))) {
+      if (!node || !isTarget(node)) {
         throw new CalcError('unknown', target.trim())
       }
       const goal = targetOf(node)
