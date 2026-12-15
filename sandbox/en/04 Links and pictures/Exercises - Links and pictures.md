@@ -47,6 +47,9 @@ The three laws:
 
 ## Previews on hover
 
+> [!exercise] Preview a file tab %%event tab-preview%%
+> Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Find the momentum formula in the preview and press Esc to dismiss it.
+
 > [!exercise] Preview a note %%event link-preview%%
 > Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.
 

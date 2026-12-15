@@ -58,9 +58,10 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'mode:live-marks',
   'mode:source-highlight',
   'mode:source',
-  /** A link's preview shown, and a preview inside a preview. */
+  /** A link's preview, a preview inside a preview, or a file tab's preview. */
   'link-preview',
   'link-preview-nested',
+  'tab-preview',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',
   /** A preview from the outline, of a note's or a LaTeX file's section, a notebook's cells, or a PDF's page. */

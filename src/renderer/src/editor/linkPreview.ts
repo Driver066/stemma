@@ -711,15 +711,22 @@ function keep(level: number): void {
 }
 
 /** Shows a box at `level`, in place of any box there and above it. */
-function showBox(level: number, anchor: HTMLElement, view: EditorView | null, from: number, preview: Preview, beside = false): boolean {
+function showBox(
+  level: number,
+  anchor: HTMLElement,
+  view: EditorView | null,
+  from: number,
+  preview: Preview,
+  source: 'link' | 'outline' | 'tab' = 'link'
+): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, beside)
+  const box = new PreviewBox(anchor, view, from, preview, source === 'outline')
   stack.push(box)
   document.body.append(box.element)
   box.place()
-  recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  recordEvent(source === 'tab' ? 'tab-preview' : level > 0 ? 'link-preview-nested' : 'link-preview')
   return true
 }
 
@@ -742,7 +749,7 @@ async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'not
   const request = ++sectionRequest
   const preview = await make()
   if (request !== sectionRequest || !preview || !anchor.isConnected || !anchor.matches(':hover')) return
-  if (!showBox(0, anchor, null, -1, preview, true)) return
+  if (!showBox(0, anchor, null, -1, preview, 'outline')) return
   shownSection = { box: stack[0], key }
   recordEvent(`outline-preview:${kind}`)
 }
@@ -834,7 +841,7 @@ export function attachTabPreview(label: HTMLElement, path: string, open: () => v
     const current = request
     timer = setTimeout(async () => {
       const preview = await filePreview(path, path, null, open).catch(() => null)
-      if (preview && current === request && tab.isConnected && tab.matches(':hover')) showBox(0, tab, null, -1, preview)
+      if (preview && current === request && tab.isConnected && tab.matches(':hover')) showBox(0, tab, null, -1, preview, 'tab')
     }, SHOW_DELAY.key)
   }
   const onKey = (event: KeyboardEvent): void => {
