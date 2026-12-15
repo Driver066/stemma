@@ -23,7 +23,7 @@ import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings'
 import type { Settings } from '../shared/settings'
-import { colorThemeInfo } from '../shared/colorThemes'
+import { lookColors, themesByLook } from '../shared/colorThemes'
 import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
 import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
 import {
@@ -245,7 +245,12 @@ async function changeSettings(change: unknown): Promise<Settings> {
     window.webContents.send(IPC.settingsChanged, stored)
   }
   followLocale()
-  if (stored.theme !== before.theme || stored.colorTheme !== before.colorTheme) applyTheme()
+  if (
+    stored.theme !== before.theme ||
+    stored.colorTheme !== before.colorTheme ||
+    stored.darkColorTheme !== before.darkColorTheme
+  )
+    applyTheme()
   refreshMenu()
   await storeSettings()(stored).catch((error: unknown) => {
     console.error('Could not store the settings:', error)
@@ -2090,7 +2095,7 @@ const TRAFFIC_LIGHT_SIZE = 14
  */
 function titleBarOverlay(height?: number): Electron.TitleBarOverlayOptions {
   const look = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
-  const text = colorThemeInfo(settings.colorTheme)[look].text ?? (look === 'dark' ? '#e7e4dd' : '#24231f')
+  const text = lookColors(themesByLook(settings), look).text ?? (look === 'dark' ? '#e7e4dd' : '#24231f')
   return { color: windowBackground(), symbolColor: text, ...(height ? { height } : {}) }
 }
 
@@ -2106,7 +2111,7 @@ function fitWindowControls(window: BrowserWindow, height: number): void {
 
 function windowBackground(): string {
   const look = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
-  return colorThemeInfo(settings.colorTheme)[look].chrome ?? (look === 'dark' ? '#1c1b1a' : '#f6f5f2')
+  return lookColors(themesByLook(settings), look).chrome ?? (look === 'dark' ? '#1c1b1a' : '#f6f5f2')
 }
 
 /** Asks, then has the window in front forget which exercises were done. */

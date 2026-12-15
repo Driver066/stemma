@@ -20,6 +20,7 @@ describe('normalizeSettings', () => {
       language: 'zh-CN',
       theme: 'dark',
       colorTheme: 'glacier',
+      darkColorTheme: 'catppuccin',
       styleColors: { light: { 'h1-color': '#123456' }, dark: {} },
       fonts: { latin: 'inter', cjk: 'wenkai', heading: 'smiley', code: 'fira-code' },
       fontSize: 18,
