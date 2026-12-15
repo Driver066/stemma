@@ -58,6 +58,11 @@ c
 > [!exercise] Format code %%key format-code%%
 > In [[keys_demo.py]], press Opt+Shift+F: the spacing of the line with `perimeter` is tidied (this needs ruff or black, see Help > Check Environment…; the keys count all the same).
 
+> [!exercise] Dictionary, synonyms, read aloud %%key look-up%% %%key synonyms%% %%key read-aloud%%
+> Put the cursor in `quickly` below. Press Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) to look it up, Ctrl+Cmd+T (Windows and Linux: Alt+Shift+T) for synonyms, then Ctrl+Cmd+R (Windows and Linux: Alt+Shift+R) to read aloud and again to stop (a computer with no English voice counts all the same).
+
+She answered quickly and left.
+
 ## Math
 
 > [!exercise] Work out the result %%key evaluate-math%% %%re /\$6 \\cdot 7 =\s*42\s*\$/%%

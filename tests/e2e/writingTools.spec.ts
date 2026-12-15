@@ -1,0 +1,122 @@
+import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+
+useWorkspace()
+
+/** Sends a command of the menu bar, as its item or its keys do. */
+async function command(name: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, wanted) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', wanted)
+  }, name)
+}
+
+async function open(name: string, content: string): Promise<void> {
+  await fs.writeFile(path.join(workspace, name), content)
+  await treeItem(name).click()
+  await expect(editor(name).locator('.cm-content')).toBeFocused()
+}
+
+/** Puts the cursor just after `text` in the note's editor, with a click there. */
+async function cursorAfter(name: string, text: string): Promise<void> {
+  const point = await editor(name).evaluate((panel, wanted) => {
+    const walker = document.createTreeWalker(panel.querySelector('.cm-content')!, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const index = node.textContent!.indexOf(wanted)
+      if (index === -1) continue
+      const range = document.createRange()
+      range.setStart(node, index + wanted.length)
+      range.setEnd(node, index + wanted.length)
+      const box = range.getBoundingClientRect()
+      return { x: box.left, y: box.top + box.height / 2 }
+    }
+    return null
+  }, text)
+  if (!point) throw new Error(`No “${text}” in ${name}`)
+  await page.mouse.click(point.x, point.y)
+}
+
+test('shows a word’s senses and synonyms, and puts one in its place', async () => {
+  await open('essay.md', 'The ending was happy for everyone.\n')
+  await cursorAfter('essay.md', 'hap')
+  await command('show-synonyms')
+  const card = page.locator('.cm-dictionary-card')
+  await expect(card).toBeVisible()
+  await expect(card.locator('.cm-dictionary-word')).toHaveText('happy')
+  await expect(card).toContainText('enjoying or showing or marked by joy or pleasure')
+  await card.getByRole('button', { name: 'blissful', exact: true }).click()
+  await expect(card).toHaveCount(0)
+  await expect.poll(() => readFile('essay.md')).toBe('The ending was blissful for everyone.\n')
+
+  // An inflected word is found under its dictionary form; Escape closes the card.
+  await open('verbs.md', 'She was running late.\n')
+  await cursorAfter('verbs.md', 'runn')
+  await command('show-synonyms')
+  await expect(card.locator('.cm-dictionary-word')).toHaveText('run')
+  await expect(card.locator('.cm-dictionary-form')).toContainText('running')
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+})
+
+test('shows the words of a note against the goal its front matter sets', async () => {
+  await open('goal.md', '---\nword-goal: 10\nword-limit: 12\n---\nOne two three $x^2 + y^2$ four.\n')
+  const goal = page.locator('.status-goal')
+  // Math counts, unless the settings or the note say not to.
+  await expect(goal).toHaveText('8 / 10–12 words')
+  await expect(goal).toHaveAttribute('data-state', 'under')
+  await cursorAfter('goal.md', 'four.')
+  await page.keyboard.type(' Five six.')
+  await expect(goal).toHaveText('10 / 10–12 words')
+  await expect(goal).toHaveAttribute('data-state', 'reached')
+  await page.keyboard.type(' Seven eight nine.')
+  await expect(goal).toHaveAttribute('data-state', 'over')
+
+  // Math left out, as the note says; and a page goal, estimated.
+  await open('pages.md', '---\npage-goal: 2\nwords-per-page: 4\nword-count-skip: [math]\n---\nOne two three $x^2 + y^2$ four.\n')
+  await expect(page.locator('.status-goal')).toHaveText('about 1 / 2 pages')
+})
+
+test('reads a note aloud, or says why it cannot', async () => {
+  await open('read.md', 'First sentence here. Second one $E = mc^2$ follows.\n')
+  await cursorAfter('read.md', 'First')
+  await command('read-aloud')
+  // Machines without voices, as CI's Linux, say so; others read, and stop when asked.
+  const reading = page.locator('.status-reading')
+  const notice = page.locator('.app-notice')
+  await expect(reading.or(notice)).toBeVisible()
+  if (await reading.isVisible()) {
+    await expect(editor('read.md').locator('.cm-reading-sentence')).toBeVisible()
+    await reading.click()
+    await expect(reading).toHaveCount(0)
+    await expect(editor('read.md').locator('.cm-reading-sentence')).toHaveCount(0)
+  } else {
+    await expect(notice).toContainText('no voice')
+  }
+})
+
+test('converts units in the calculator, US customary ones too', async () => {
+  await open('hw.md', 'Speed:\n')
+  await command('show-draft-calculator')
+  const bar = page.locator('.drafts')
+  const input = bar.locator('.calc-input')
+  await expect(input).toBeFocused()
+  await page.keyboard.type('65 mph to m/s')
+  await expect(bar.locator('.calc-preview-value')).toHaveText('= 29.0576 m/s')
+  await expect(bar.locator('.calc-alternatives')).toContainText('104.6 km/h')
+  await page.keyboard.press('Enter')
+  const entry = bar.locator('.calc-entry').first()
+  await expect(entry.locator('.calc-entry-value')).toContainText('29.0576 m/s')
+
+  // A temperature is a reading on its scale.
+  await page.keyboard.type('350 F to C')
+  await expect(bar.locator('.calc-preview-value')).toHaveText('= 176.6666667 °C')
+  await expect(bar.locator('.calc-hint')).toHaveCount(2)
+  await page.keyboard.press('Enter')
+
+  // Into the note, as math with its units.
+  await cursorAfter('hw.md', 'Speed:')
+  await entry.hover()
+  await entry.getByRole('button', { name: 'Insert into Note' }).click()
+  await expect.poll(() => readFile('hw.md')).toContain('65\\,\\mathrm{mph} = 29.0576\\,\\mathrm{m}/\\mathrm{s}')
+})

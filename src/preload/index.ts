@@ -213,6 +213,10 @@ const api: StemmaApi = {
     entries: () => ipcRenderer.invoke(IPC.menuEntries),
     run: (id) => ipcRenderer.send(IPC.menuRun, id)
   },
+  dictionary: {
+    lookUp: (word) => ipcRenderer.invoke(IPC.dictionaryLookUp, word),
+    showDefinition: () => ipcRenderer.invoke(IPC.dictionaryShowDefinition)
+  },
   code: {
     format: (language, text, file) => ipcRenderer.invoke(IPC.codeFormat, language, text, file),
     texdoc: (name) => ipcRenderer.invoke(IPC.codeTexdoc, name)

@@ -324,6 +324,12 @@ export interface Settings {
   structureLightInDark: boolean
   /** Whether the status bar counts the words of a note. */
   wordCount: boolean
+  /** What the word count leaves out, unless a note's front matter says otherwise. */
+  wordCountSkip: WordCountSkip[]
+  /** How fast notes are read aloud, 1 being the voice's own speed. */
+  readAloudRate: number
+  /** The voice notes are read aloud with, by its URI; empty for the system's own for each language. */
+  readAloudVoice: string
   /** Whether Tab and Enter in a table line up its columns, as Advanced Tables does. */
   tableFormat: boolean
   /** What the browser's address bar searches with. */
@@ -420,6 +426,9 @@ export const DEFAULT_SETTINGS: Settings = {
   drawingLightInDark: false,
   structureLightInDark: false,
   wordCount: true,
+  wordCountSkip: [],
+  readAloudRate: 1,
+  readAloudVoice: '',
   tableFormat: true,
   browserSearchEngine: 'google',
   browserHomePage: '',
@@ -449,6 +458,13 @@ function noteWidth(value: unknown, fallback: NoteWidth): NoteWidth {
 export function noteWidthCss(width: NoteWidth): string {
   return width === 'readable' ? NOTE_WIDTH.readable : `${width}%`
 }
+
+/** What the word count can leave out: math, code, block quotes, and a references section. */
+export const WORD_COUNT_SKIPS = ['math', 'code', 'quotes', 'references'] as const
+export type WordCountSkip = (typeof WORD_COUNT_SKIPS)[number]
+
+/** The speeds notes can be read aloud at. */
+export const READ_ALOUD_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
 function flag(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
@@ -558,6 +574,11 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     drawingLightInDark: flag(input.drawingLightInDark, base.drawingLightInDark),
     structureLightInDark: flag(input.structureLightInDark, base.structureLightInDark),
     wordCount: flag(input.wordCount, base.wordCount),
+    wordCountSkip: Array.isArray(input.wordCountSkip)
+      ? WORD_COUNT_SKIPS.filter((skip) => (input.wordCountSkip as unknown[]).includes(skip))
+      : base.wordCountSkip,
+    readAloudRate: typeof input.readAloudRate === 'number' && input.readAloudRate >= 0.5 && input.readAloudRate <= 2 ? input.readAloudRate : base.readAloudRate,
+    readAloudVoice: text(input.readAloudVoice, base.readAloudVoice),
     tableFormat: flag(input.tableFormat, base.tableFormat),
     browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),
     browserHomePage: text(input.browserHomePage, base.browserHomePage),

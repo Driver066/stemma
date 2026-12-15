@@ -4,6 +4,8 @@ import type { Localized } from './formulas/model'
 import { fractionOf } from './formulas/calculate'
 import { distribution, FAMILIES, familyNamed, probabilityIn } from './stats/distributions'
 import type { Distribution, Family } from './stats/distributions'
+import { alternativesFor, dimensionName, isNone, multiply, NONE, sameDimension, scale, siUnit, superscript, unitNamed } from './units'
+import type { Dimension, Unit } from './units'
 
 /**
  * The scientific calculator of the sidebar: reads what is typed as on a
@@ -40,6 +42,14 @@ export type CalcErrorCode =
   | 'not-integer'
   | 'reserved'
   | 'no-ans'
+  /** Units that cannot be converted into each other; the detail is `from|to`, each a dimension's name or its SI unit. */
+  | 'dimension'
+  /** Quantities of different dimensions added; the detail is `a|b`. */
+  | 'units-add'
+  /** A function that takes a pure number given a quantity with a unit, as sin(3 m). */
+  | 'units-function'
+  /** Hz or rpm added to rad/s: the same in SI, not the same thing. */
+  | 'turns-add'
 
 export class CalcError extends Error {
   constructor(
@@ -210,6 +220,8 @@ export interface Constant {
   math?: boolean
   /** What it is called, as the constants page says: Planck constant. */
   title?: Localized
+  /** Its unit as the constants table writes it, `m^3/(kg*s^2)`, for converting it. */
+  si?: string
 }
 
 const SUPERSCRIPTS: Record<string, string> = {
@@ -249,7 +261,8 @@ export const CONSTANTS: readonly Constant[] = [
       latex: constantLatex(constant),
       unit: unitText(constant.unit),
       aliases: constant.aliases,
-      title: constant.title
+      title: constant.title,
+      si: constant.unit
     })
   )
 ]
@@ -405,6 +418,8 @@ interface Names {
   isValue(name: string): boolean
   /** Whether it is a variable given a value. */
   isVariable(name: string): boolean
+  /** Whether it is a function only with a bracket after it, as min, which is minutes in a line with units. */
+  isCalledFunction?(name: string): boolean
 }
 
 /**
@@ -649,7 +664,8 @@ class Parser {
       return { kind: 'number', value: token.value, text: token.text }
     }
     if (token.kind === 'name') {
-      const fn = this.names.isFunction(token.text) ? functionNamed(token.text) : undefined
+      const fn =
+        this.names.isFunction(token.text) || (this.isOp('(') && this.names.isCalledFunction?.(token.text)) ? functionNamed(token.text) : undefined
       if (fn) {
         if (this.isOp('(')) {
           this.at++
@@ -756,6 +772,29 @@ export interface Outcome {
   approximate?: boolean
   /** Whether the result is an angle in degrees, as that of asin(1) is in degree mode. */
   degrees?: boolean
+  /** For a quantity with a unit, as `65 mph to m/s` gives: the unit of `value`, and the same in others. */
+  quantity?: Quantity
+}
+
+export interface QuantityPart {
+  value: number
+  /** As shown: m/s, °F. */
+  unit: string
+  unitLatex: string
+}
+
+export interface Quantity {
+  /** The unit `value` is in: the one asked for, or SI. Empty for a pure number. */
+  unit: string
+  unitLatex: string
+  /** For a result in several units, as `to ft in` asks: 5 ft and 10.87 in. */
+  parts?: QuantityPart[]
+  /** The same in other units of its dimension. */
+  alternatives: QuantityPart[]
+  /** Whether a temperature was taken as a reading, with the zeros of the scales: 350 °F is 176.7 °C. */
+  reading?: boolean
+  /** Whether F or C was read as °F or °C, not farad or coulomb. */
+  assumedScale?: boolean
 }
 
 const INTEGER = (value: number): boolean => Number.isInteger(value)
@@ -975,18 +1014,32 @@ class Evaluator {
   /** Whether only exact numbers went in. */
   exact = true
 
-  constructor(private readonly context: Context) {}
+  constructor(
+    private readonly context: Context,
+    /** Whether names of units are units, worth their factor to SI, as in a conversion; constants are then in SI too. */
+    private readonly units = false
+  ) {}
+
+  /**
+   * The unit angles are taken in: the context's, but radians while a function
+   * of angles works on one with units, which a line with units has in SI.
+   */
+  private angleUnit: AngleUnit | null = null
+
+  private get angle(): AngleUnit {
+    return this.angleUnit ?? this.context.angle
+  }
 
   private toRadians(angle: number): number {
-    return this.context.angle === 'deg' ? (angle * Math.PI) / 180 : angle
+    return this.angle === 'deg' ? (angle * Math.PI) / 180 : angle
   }
 
   private fromRadians(angle: number): number {
-    return this.context.angle === 'deg' ? (angle * 180) / Math.PI : angle
+    return this.angle === 'deg' ? (angle * 180) / Math.PI : angle
   }
 
   private sine(angle: number, cosine: boolean): number {
-    if (this.context.angle === 'deg') {
+    if (this.angle === 'deg') {
       // Within a turn first, which % does without rounding: cos 1e20° is cos 280°.
       if (!Number.isFinite(angle)) throw new CalcError('domain', cosine ? 'cos' : 'sin')
       // Kept near 0 rather than made positive, so that sin(−10⁻²⁰°) stays tiny and negative.
@@ -1005,6 +1058,13 @@ class Evaluator {
   }
 
   private name(name: string): number {
+    if (this.units) {
+      const unit = unitNamed(name)
+      if (unit) {
+        if (!Number.isInteger(unit.factor)) this.exact = false
+        return unit.factor
+      }
+    }
     if (name === ANS || name.toLowerCase() === 'ans') {
       if (!this.context.ans) throw new CalcError('no-ans')
       if (!this.context.ans.exact) this.exact = false
@@ -1019,7 +1079,7 @@ class Evaluator {
     if (constant) {
       this.constants.add(constant)
       if (!constant.math) this.exact = false
-      return constant.value
+      return this.units ? constant.value * constantUnit(constant).factor : constant.value
     }
     throw new CalcError('unknown', name)
   }
@@ -1188,8 +1248,8 @@ class Evaluator {
         const operand = this.value(node.operand)
         if (node.op === '!') return factorial(operand)
         if (node.op === '%') return operand / 100
-        // Degrees, in the unit angles are taken in.
-        if (this.context.angle === 'deg') return operand
+        // Degrees, in the unit angles are taken in; in SI, radians, in a line with units.
+        if (this.context.angle === 'deg' && !this.units) return operand
         this.exact = false
         // One factor, not × π then ÷ 180, so that 1e308° does not overflow on the way.
         return operand * (Math.PI / 180)
@@ -1206,7 +1266,24 @@ class Evaluator {
           return result
         }
         const args = node.args.map((arg) => this.value(arg))
-        const result = STATISTICS.has(node.fn) ? statistic(node.fn, args) : this.call(node.fn, args)
+        // In a line with units angles are in radians, as SI has them: what asin
+        // gives, and what sin takes when it is written with a unit, as sin(30 deg).
+        // sin(30) without one is still 30° in degree mode.
+        const kind = FUNCTIONS[node.fn]?.angle
+        // Cycles are turns: sin(1 Hz*s) is sin(1 rev), 2π radians to a cycle.
+        const cycles = this.units && kind === 'in' ? node.args.map((arg) => turnsOf(arg, this.context).cycles) : []
+        cycles.forEach((power, i) => {
+          if (power !== 0) args[i] *= (2 * Math.PI) ** power
+        })
+        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg, i) => cycles[i] !== 0 || degreePower(arg, this.context) !== 0)))
+        const outer = this.angleUnit
+        if (inRadians) this.angleUnit = 'rad'
+        let result: number
+        try {
+          result = STATISTICS.has(node.fn) ? statistic(node.fn, args) : this.call(node.fn, args)
+        } finally {
+          this.angleUnit = outer
+        }
         if (Number.isNaN(result)) throw new CalcError('domain', node.fn)
         // Other functions of exact numbers are exact only when they come out whole, as √4.
         if (!EXACT_FUNCTIONS.has(node.fn) && !INTEGER(result)) this.exact = false
@@ -1252,16 +1329,63 @@ class Evaluator {
   }
 }
 
-function namesOf(context: Context): Names {
+function namesOf(context: Context, units = false): Names {
   return {
-    isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name),
-    isValue: (name) => context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans',
-    isVariable: (name) => context.variables.has(name)
+    // In a conversion, min is minutes.
+    isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name) && !(units && unitNamed(name)),
+    isValue: (name) =>
+      context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans' || (units && unitNamed(name) !== undefined),
+    isVariable: (name) => context.variables.has(name) && !(units && unitNamed(name)),
+    // min(3 m, 4 m) is still the function.
+    isCalledFunction: (name) => units && functionNamed(name) !== undefined && !context.variables.has(name)
   }
 }
 
-/** Works out a line typed into the calculator. Throws a CalcError when it cannot. */
+/**
+ * Works out a line typed into the calculator. Throws a CalcError when it
+ * cannot. A line with `to`, as `65 mph to m/s`, converts units; one with
+ * units and no `to`, as `65 mph`, gives the quantity in SI.
+ */
 export function calculate(input: string, context: Context): Outcome {
+  const conversion = conversionOf(input)
+  if (conversion) return convert(conversion, context)
+  try {
+    return calculatePlain(input, context)
+  } catch (error) {
+    // A name with no value that is a unit, as mph: the line is a quantity.
+    const quantity = error instanceof CalcError && error.code === 'unknown' && isUnitText(error.detail) ? quantityOf(input) : null
+    if (quantity) return convert(quantity, context)
+    // A unit the plain reading cannot take as it is written, as µm or Å.
+    // Or a unit that is also a function, as min in `90 min`, used without brackets.
+    if (error instanceof CalcError && error.code === 'syntax' && (unitSpelling(input) !== input || namesUnitFunction(input))) {
+      try {
+        return convert(quantityOf(input), context)
+      } catch {
+        throw error
+      }
+    }
+    throw error
+  }
+}
+
+/** Whether a line has a name that is a unit and a function, as min, with no bracket after it. */
+function namesUnitFunction(input: string): boolean {
+  let tokens: Token[]
+  try {
+    tokens = tokenize(input)
+  } catch {
+    return false
+  }
+  return tokens.some(
+    (token, i) =>
+      token.kind === 'name' &&
+      functionNamed(token.text) !== undefined &&
+      unitNamed(token.text) !== undefined &&
+      !(tokens[i + 1]?.kind === 'op' && tokens[i + 1].text === '(')
+  )
+}
+
+function calculatePlain(input: string, context: Context): Outcome {
   const statement = parse(input, namesOf(context))
   const evaluator = new Evaluator(context)
   const value = evaluator.value(statement.expression)
@@ -1303,24 +1427,26 @@ function precedence(node: Node): number {
   }
 }
 
-/** The calculation written out plainly, with the brackets it was read with. */
-export function show(node: Node): string {
-  const wrap = (inner: Node, least: number): string => (precedence(inner) < least ? `(${show(inner)})` : show(inner))
+/** The calculation written out plainly, with the brackets it was read with; units, in a conversion, as `65 mph`. */
+export function show(node: Node, units = false): string {
+  const wrap = (inner: Node, least: number): string => (precedence(inner) < least ? `(${show(inner, units)})` : show(inner, units))
   switch (node.kind) {
     case 'number':
       return node.text.replace(/^\./, '0.').replace(/[eE]([+\-−]?\d+)$/, (_, power: string) => `×10^${power.replace('-', '−')}`)
     case 'name':
-      return node.name
+      return (units && unitNamed(node.name)?.name) || node.name
     case 'negate':
       return `−${wrap(node.operand, 4)}`
     case 'postfix':
       return `${wrap(node.operand, 6)}${node.op}`
     case 'call': {
       const name = node.fn === 'sqrt' ? '√' : node.fn === 'cbrt' ? '∛' : node.fn
-      return `${name}(${node.args.map(show).join(', ')})`
+      return `${name}(${node.args.map((arg) => show(arg, units)).join(', ')})`
     }
     case 'binary': {
       const p = precedence(node)
+      const split = units && (node.op === '*' || node.op === '/') ? splitUnit(node) : null
+      if (split) return `${wrap(split.coefficient, 2)} ${unitShown(split.unit)}`
       if (node.op === '^') return `${wrap(node.left, 5)}^${wrap(node.right, 4)}`
       // The right side of − and ÷ is in brackets when it is a sum or a product.
       const modulo = node.right.kind === 'binary' && node.right.op === 'mod'
@@ -1476,8 +1602,8 @@ function lawLatex(family: Family, args: string[]): string {
   return `${LAW_LATEX[family] ?? `\\operatorname{${family}}`}\\left(${args.join(', ')}\\right)`
 }
 
-export function toLatex(node: Node, context: Context): string {
-  const write = (inner: Node): string => toLatex(inner, context)
+export function toLatex(node: Node, context: Context, units = false): string {
+  const write = (inner: Node): string => toLatex(inner, context, units)
   const brackets = (inner: Node, least: number): string =>
     precedence(inner) < least ? `\\left(${write(inner)}\\right)` : write(inner)
   switch (node.kind) {
@@ -1489,6 +1615,8 @@ export function toLatex(node: Node, context: Context): string {
         const text = ansLatex(context)
         return ans < 0 || /\\times|\\frac|\\pi/.test(text) ? `\\left(${text}\\right)` : text
       }
+      const unit = units ? unitNamed(node.name) : undefined
+      if (unit) return unit.latex
       if (!context.variables.has(node.name)) {
         const constant = constantNamed(node.name)
         if (constant) return constant.latex
@@ -1509,7 +1637,9 @@ export function toLatex(node: Node, context: Context): string {
       // An angle typed as a number is in degrees when the calculator says so.
       // An angle is in degrees when the calculator says so: marked, unless it is marked already, as 30° + x is.
       const angle = (arg: Node, text: string): string => {
-        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg)) return text
+        // With units, an angle in a unit, as 1 rad, is no number of degrees either.
+        // Nor is one in cycles, as 0.25 Hz*s, a quarter turn.
+        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && (degreePower(arg, context) !== 0 || turnsOf(arg, context).cycles !== 0))) return text
         const atomic = isPlainNumber(arg) ? !text.includes('\\times') : precedence(arg) >= 5
         return `${atomic ? text : `\\left(${text}\\right)`}^\\circ`
       }
@@ -1542,6 +1672,9 @@ export function toLatex(node: Node, context: Context): string {
     }
     case 'binary': {
       const p = precedence(node)
+      // A number and its unit: 9.8\,\mathrm{m}/\mathrm{s}^{2}.
+      const split = units && (node.op === '*' || node.op === '/') ? splitUnit(node) : null
+      if (split) return `${brackets(split.coefficient, 2)}\\,${unitLatexOf(split.unit)}`
       switch (node.op) {
         case '+':
           return `${brackets(node.left, p)} + ${brackets(node.right, p)}`
@@ -1674,6 +1807,7 @@ export function exactForm(value: number, exact: boolean): ExactForm | null {
  * `x = 3`.
  */
 export function equationLatex(outcome: Outcome): string {
+  if (outcome.quantity) return quantityLatex(outcome, outcome.quantity)
   // An angle in degrees says so: \arcsin(1) = 90°, not 90.
   const unit = outcome.degrees ? '^\\circ' : ''
   const plain = formatNumber(outcome.value)
@@ -1738,4 +1872,679 @@ export function hintsFor(input: string, context: Context): Hint[] {
   }
   visit(statement.expression)
   return [...hints.values()]
+}
+
+// ---------------------------------------------------------------------------
+// Units: `65 mph to m/s`, `350 °F to °C`, `5 ft 11 in to cm`
+// ---------------------------------------------------------------------------
+
+interface Conversion {
+  assigns?: string
+  source: string
+  /** The unit asked for, as typed; null for the quantity in SI. */
+  target: string | null
+  assumedScale?: boolean
+}
+
+const NO_VARIABLES: Context = { angle: 'rad', ans: null, variables: new Map() }
+
+/** How units are written that the reading of a calculation would take apart: °F, Δ°C, ℃, fl oz, µ. */
+function unitSpelling(text: string): string {
+  return text
+    .replace(/℉/g, '°F')
+    .replace(/℃/g, '°C')
+    .replace(/(Δ\s*)?°\s*([FCR])(?![A-Za-z])/g, (_, delta: string | undefined, scale: string) => `${delta ? 'Δ' : ''}deg${scale}`)
+    .replace(/\bfl\.?\s*oz\b/g, 'floz')
+    .replace(/µ/g, 'μ')
+    .replace(/Å/g, 'angstrom')
+}
+
+/** Whether a line names a temperature scale the way only a unit can: 350 °F, ℃. */
+function namesScale(text: string): boolean {
+  return /°\s*[FCR](?![A-Za-z])|℉|℃/.test(text)
+}
+
+const UNIT_NAMES: Names = {
+  isFunction: () => false,
+  isValue: (name) => unitNamed(name) !== undefined,
+  isVariable: () => false
+}
+
+/** A unit as typed, `m/s^2`, `kWh`, `°F`, read; null when it is not one. */
+function unitExpression(text: string): Node | null {
+  try {
+    const tokens = tokenize(unitSpelling(text.trim()))
+    if (!tokens.some((token) => token.kind === 'name')) return null
+    const parser = new Parser(tokens, UNIT_NAMES)
+    const node = parser.expression()
+    return parser.done() ? node : null
+  } catch {
+    return null
+  }
+}
+
+function isSi(text: string): boolean {
+  return /^\s*SI\s*$/i.test(text)
+}
+
+/**
+ * Whether text is units alone, as a conversion goes to: m/s, ft in, °C. Not
+ * `+ 2 cm`, so that `5 in + 2 cm` adds rather than converts at the inch.
+ */
+function isUnitText(text: string): boolean {
+  if (isSi(text)) return true
+  const node = unitExpression(text)
+  return node !== null && isTarget(node)
+}
+
+/** Units a conversion can go to: units alone, or 1 over them, as 1/min. */
+function isTarget(node: Node): boolean {
+  return isPureUnit(node) || (node.kind === 'binary' && node.op === '/' && node.left.kind === 'number' && node.left.value === 1 && isPureUnit(node.right))
+}
+
+const ASSIGNMENT = /^\s*([A-Za-zͰ-Ͽħ][A-Za-zͰ-Ͽħ0-9_]*)\s*(?::=|=)(?!=)\s*/
+
+function assignmentOf(input: string): { assigns?: string; rest: string } {
+  const found = ASSIGNMENT.exec(input)
+  return found ? { assigns: found[1], rest: input.slice(found[0].length) } : { rest: input }
+}
+
+/**
+ * A line that converts: what is converted and the unit it goes to, split at
+ * the last `to`, → or ->; or at `in` where a unit follows, as in `12 in in cm`.
+ */
+function conversionOf(input: string): Conversion | null {
+  const { assigns, rest } = assignmentOf(input)
+  let found: { at: number; length: number } | null = null
+  for (const match of rest.matchAll(/\s*(?:→|->)\s*|\s+to\s+/g)) found = { at: match.index, length: match[0].length }
+  if (!found) {
+    // Each `in` with space around it, the last one first: `12 in in cm` has two.
+    const ins = [...rest.matchAll(/\s+in(?=\s+\S)/g)].reverse()
+    const match = ins.find((candidate) => isUnitText(rest.slice(candidate.index + candidate[0].length)))
+    if (match) found = { at: match.index, length: match[0].length }
+  }
+  if (!found) {
+    // 350 °F on its own: a temperature, in kelvin and the other scales.
+    return namesScale(rest) ? { assigns, source: rest, target: null } : null
+  }
+  const source = rest.slice(0, found.at)
+  const target = rest.slice(found.at + found.length)
+  if (!source.trim() || !target.trim()) return null
+  return { assigns, source, target }
+}
+
+/** A line with units and no `to`: the quantity, in SI. */
+function quantityOf(input: string): Conversion {
+  const { assigns, rest } = assignmentOf(input)
+  return { assigns, source: rest, target: null }
+}
+
+/** The scales F and C may stand for, rather than farad and coulomb. */
+const SCALE_LETTERS: Record<string, string> = { F: 'degF', C: 'degC', R: 'degR' }
+const TEMPERATURES = new Set(['K', 'degF', 'degC', 'degR', 'F', 'C', 'R', 'kelvin', 'celsius', 'fahrenheit', 'rankine'])
+
+/**
+ * `350 F to C`: F and C converted into a temperature, or a temperature into
+ * them, are the scales, as nobody converts farads into kelvin.
+ */
+function withScales(conversion: Conversion): Conversion {
+  if (conversion.target === null) return conversion
+  const source = /^(.*?)\s*\b([A-Za-z]+)\s*$/.exec(unitSpelling(conversion.source))
+  const target = unitSpelling(conversion.target).trim()
+  if (!source || !TEMPERATURES.has(source[2]) || !TEMPERATURES.has(target)) return conversion
+  if (!(source[2] in SCALE_LETTERS) && !(target in SCALE_LETTERS)) return conversion
+  return {
+    ...conversion,
+    source: `${source[1]} ${SCALE_LETTERS[source[2]] ?? source[2]}`,
+    target: SCALE_LETTERS[target] ?? target,
+    assumedScale: true
+  }
+}
+
+/**
+ * The tokens of a quantity, with `5 ft 11 in` read as 5 ft + 11 in: a number
+ * after a number and its unit begins a new term.
+ */
+function quantityTokens(text: string): Token[] {
+  const tokens = tokenize(unitSpelling(text))
+  const out: Token[] = []
+  // Whether the run of terms began after a minus: -5 ft 11 in is -(5 ft + 11 in), so 5 ft - 11 in after it.
+  let negative = false
+  tokens.forEach((token, index) => {
+    const [before, unit] = [tokens[index - 2], tokens[index - 1]]
+    if (token.kind === 'number' && unit?.kind === 'name' && unitNamed(unit.text) && before?.kind === 'number') {
+      out.push({ kind: 'op', text: negative ? '-' : '+' })
+    } else if (token.kind === 'number') {
+      const sign = tokens[index - 1]
+      negative = sign?.kind === 'op' && sign.text === '-'
+    }
+    out.push(token)
+  })
+  return out
+}
+
+function parseQuantity(text: string, names: Names, continuing = false): Node {
+  let tokens = quantityTokens(text)
+  if (tokens.length === 0) throw new CalcError('empty')
+  // ×3 m to cm goes on from Ans, as ×3 does.
+  if (continuing && tokens[0].kind === 'op' && CONTINUING.has(tokens[0].text)) tokens = [{ kind: 'name', text: ANS }, ...tokens]
+  const parser = new Parser(tokens, names)
+  const node = parser.expression()
+  if (!parser.done()) throw new CalcError('syntax', describe(parser.next()))
+  return node
+}
+
+const CONSTANT_UNITS = new Map<string, { factor: number; dimension: Dimension }>()
+
+/** The unit a constant is given in, as a factor to SI and a dimension. */
+function constantUnit(constant: Constant): { factor: number; dimension: Dimension } {
+  const known = CONSTANT_UNITS.get(constant.name)
+  if (known) return known
+  const node = constant.si && constant.si !== '1' ? unitExpression(constant.si) : null
+  const found = node
+    ? { factor: new Evaluator(NO_VARIABLES, true).value(node), dimension: dimensionOf(node, NO_VARIABLES) }
+    : { factor: 1, dimension: NONE }
+  CONSTANT_UNITS.set(constant.name, found)
+  return found
+}
+
+/** A dimension as the messages name it: `length`, or its SI unit when it has no name. */
+function dimensionText(dimension: Dimension): string {
+  return dimensionName(dimension) ?? siUnit(dimension).name
+}
+
+/** Functions of statistics and the like whose result has the unit of what goes in, as mean(3 ft, 40 in). */
+const KEEP_UNIT = new Set(['abs', 'max', 'min', 'sum', 'mean', 'median', 'sd', 'psd'])
+
+/** The dimension of what a node works out, in units of the table; throws when the units do not go together. */
+function dimensionOf(node: Node, context: Context): Dimension {
+  const of = (inner: Node): Dimension => dimensionOf(inner, context)
+  switch (node.kind) {
+    case 'number':
+      return NONE
+    case 'name': {
+      const unit = unitNamed(node.name)
+      if (unit) return unit.dimension
+      if (node.name === ANS || node.name.toLowerCase() === 'ans' || context.variables.has(node.name)) return NONE
+      const constant = constantNamed(node.name)
+      return constant ? constantUnit(constant).dimension : NONE
+    }
+    case 'negate':
+      return of(node.operand)
+    case 'postfix': {
+      const inner = of(node.operand)
+      // (3 m)° is no angle.
+      if (node.op === '°' && !isNone(inner)) throw new CalcError('units-function', '°')
+      if (node.op === '°') return NONE
+      if (node.op === '!' && !isNone(inner)) throw new CalcError('units-function', '!')
+      return inner
+    }
+    case 'binary': {
+      const left = of(node.left)
+      const right = of(node.right)
+      switch (node.op) {
+        case '+':
+        case '-':
+        case 'mod':
+          if (!sameDimension(left, right)) throw new CalcError('units-add', `${dimensionText(left)}|${dimensionText(right)}`)
+          return left
+        case '*':
+          return multiply(left, right)
+        case '/':
+          return multiply(left, right, -1)
+        case '^': {
+          if (!isNone(right)) throw new CalcError('units-function', '^')
+          if (isNone(left)) return NONE
+          return scale(left, new Evaluator(context, true).value(node.right))
+        }
+      }
+      return NONE
+    }
+    case 'call': {
+      // A distribution has no unit, but what is in it must still add up: N(1 m + 1 s, 1) does not.
+      if (node.distribution) {
+        node.args.forEach(of)
+        return NONE
+      }
+      node.args.forEach((arg) => {
+        if (arg.kind === 'call' && arg.distribution) of(arg)
+      })
+      const dims = node.args.filter((arg) => !(arg.kind === 'call' && arg.distribution)).map(of)
+      const [first = NONE] = dims
+      if (node.fn === 'sqrt') return scale(first, 1 / 2)
+      if (node.fn === 'cbrt') return scale(first, 1 / 3)
+      if (node.fn === 'root') {
+        if (!isNone(dims[1] ?? NONE)) throw new CalcError('units-function', node.fn)
+        return isNone(first) ? NONE : scale(first, 1 / new Evaluator(context, true).value(node.args[1]))
+      }
+      if (KEEP_UNIT.has(node.fn) && !node.args.some((arg) => arg.kind === 'call' && arg.distribution)) {
+        if (dims.some((found) => !sameDimension(found, first))) throw new CalcError('units-add', `${dimensionText(first)}|${dimensionText(dims.find((found) => !sameDimension(found, first))!)}`)
+        return first
+      }
+      if (dims.some((found) => !isNone(found))) throw new CalcError('units-function', node.fn)
+      return NONE
+    }
+  }
+}
+
+/** A unit as shown: m/s², kg/(m·s), °F. */
+function unitShown(node: Node): string {
+  switch (node.kind) {
+    case 'name':
+      return unitNamed(node.name)?.name ?? node.name
+    case 'number':
+      return node.text
+    case 'negate':
+      return `−${unitShown(node.operand)}`
+    case 'binary': {
+      if (node.op === '^') {
+        const power = new Evaluator(NO_VARIABLES, true).value(node.right)
+        const base = unitShown(node.left)
+        return `${/[·/]/.test(base) ? `(${base})` : base}${superscript(power)}`
+      }
+      const left = unitShown(node.left)
+      const right = unitShown(node.right)
+      if (node.op === '/') return `${left}/${/[·/]/.test(right) ? `(${right})` : right}`
+      return `${left}·${right}`
+    }
+    default:
+      return show(node, true)
+  }
+}
+
+/** A unit as LaTeX: \mathrm{m}/\mathrm{s}^{2}. */
+function unitLatexOf(node: Node): string {
+  switch (node.kind) {
+    case 'name':
+      return unitNamed(node.name)?.latex ?? nameLatex(node.name)
+    case 'number':
+      return numberLatex(node.text)
+    case 'negate':
+      return `-${unitLatexOf(node.operand)}`
+    case 'binary': {
+      if (node.op === '^') {
+        const power = new Evaluator(NO_VARIABLES, true).value(node.right)
+        const base = unitLatexOf(node.left)
+        return `${node.left.kind === 'binary' ? `\\left(${base}\\right)` : base}^{${formatNumber(power).latex}}`
+      }
+      const left = unitLatexOf(node.left)
+      const right = unitLatexOf(node.right)
+      if (node.op === '/') return `${left}/${node.right.kind === 'binary' && node.right.op !== '^' ? `\\left(${right}\\right)` : right}`
+      return `${left}\\,${right}`
+    }
+    default:
+      return toLatex(node, NO_VARIABLES, true)
+  }
+}
+
+interface Target {
+  factor: number
+  dimension: Dimension
+  unit: string
+  unitLatex: string
+  /** The scale, when the target is one temperature unit that has a zero of its own. */
+  scale?: Unit
+}
+
+function targetOf(node: Node): Target {
+  const unit = node.kind === 'name' ? unitNamed(node.name) : undefined
+  return {
+    factor: new Evaluator(NO_VARIABLES, true).value(node),
+    dimension: dimensionOf(node, NO_VARIABLES),
+    unit: unitShown(node),
+    unitLatex: unitLatexOf(node),
+    scale: unit?.offset !== undefined && !unit.difference ? unit : undefined
+  }
+}
+
+/** The number a power is raised to, as m^2 or m^(1+1); 0 when it is not a number alone. */
+function exponentOf(node: Node, context: Context = NO_VARIABLES): number {
+  // Worked out once for each node: sin((30 deg)^(sin(…))) nested would otherwise work out each exponent again at each level.
+  let known = EXPONENTS.get(context)
+  if (!known) EXPONENTS.set(context, (known = new WeakMap()))
+  const cached = known.get(node)
+  if (cached !== undefined) return cached
+  let found = 0
+  try {
+    // With units, as the quantity is worked out: (1 Hz)^(sin(90 deg)).
+    const value = new Evaluator(context, true).value(node)
+    found = Number.isFinite(value) ? value : 0
+  } catch {
+    found = 0
+  }
+  known.set(node, found)
+  return found
+}
+
+const EXPONENTS = new WeakMap<Context, WeakMap<Node, number>>()
+
+/** What part of its argument's units root(x, n) keeps: 1/n, or 0 when n is no number. */
+function rootPart(node: Node & { kind: 'call' }, context: Context = NO_VARIABLES): number {
+  const degree = exponentOf(node.args[1], context)
+  return degree === 0 ? 0 : 1 / degree
+}
+
+/** How many angles a unit is: 1 for rad, 2 for rad2, 0 for m. */
+function angleUnits(unit: Unit | undefined): number {
+  return unit?.angle ? (unit.power ?? 1) : 0
+}
+
+/**
+ * The power of angles in a quantity: 1 for 30°, 30 deg, 1 rad or asin(0.5);
+ * 2 for rad^2; -1 for m/rad; 0 for a plain number, which a function of
+ * angles takes in the calculator's own unit.
+ */
+function degreePower(node: Node, context: Context = NO_VARIABLES): number {
+  switch (node.kind) {
+    case 'name':
+      return angleUnits(unitNamed(node.name))
+    case 'call': {
+      const kind = FUNCTIONS[node.fn]?.angle
+      if (kind === 'out') return 1
+      if (kind === 'in' || node.distribution || node.args.length === 0) return 0
+      // What keeps the unit of its arguments, as abs, round, max or mean; roots take a part of it.
+      if (node.fn === 'root') return node.args.length > 1 ? degreePower(node.args[0], context) * rootPart(node, context) : 0
+      // sign(30°) is 1, no angle.
+      if (!KEEP_UNIT.has(node.fn) && node.fn !== 'sqrt' && node.fn !== 'cbrt') return 0
+      const inner = node.args.map((arg) => degreePower(arg, context)).find((power) => power !== 0) ?? 0
+      return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
+    }
+    case 'postfix':
+      return node.op === '°' ? 1 : node.op === '%' ? degreePower(node.operand, context) : 0
+    case 'negate':
+      return degreePower(node.operand, context)
+    case 'binary': {
+      const left = degreePower(node.left, context)
+      switch (node.op) {
+        case '+':
+        case '-':
+          return left || degreePower(node.right, context)
+        case '*':
+          return left + degreePower(node.right, context)
+        case '/':
+          return left - degreePower(node.right, context)
+        case 'mod':
+          // 1 mod (30 deg) is an angle, as 1 rad mod 30 deg is.
+          return left || degreePower(node.right, context)
+        case '^':
+          return left === 0 ? 0 : left * exponentOf(node.right, context)
+        default:
+          return 0
+      }
+    }
+    default:
+      return 0
+  }
+}
+
+/**
+ * How many angle units, and how many units of turns a time (Hz, rpm), a
+ * quantity is written with: rad/s has one angle, rpm one turn, rad/s² one
+ * angle too.
+ */
+function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; cycles: number } {
+  switch (node.kind) {
+    case 'name': {
+      const unit = unitNamed(node.name)
+      if (!unit && node.name !== ANS && node.name.toLowerCase() !== 'ans' && !context.variables.has(node.name)) {
+        // A constant in Hz, as K_J in Hz/V, counts turns as its unit does.
+        const si = constantNamed(node.name)?.si
+        const declared = si && si !== '1' ? unitExpression(si) : null
+        return declared ? turnsOf(declared) : { angle: 0, cycles: 0 }
+      }
+      return { angle: angleUnits(unit), cycles: unit?.cycles ? (unit.power ?? 1) : 0 }
+    }
+    case 'negate':
+      return turnsOf(node.operand, context)
+    case 'postfix': {
+      // (1 Hz)% is still in turns, and 30° an angle.
+      const inner = turnsOf(node.operand, context)
+      if (node.op === '%') return inner
+      return node.op === '°' ? { angle: inner.angle + 1, cycles: inner.cycles } : { angle: 0, cycles: 0 }
+    }
+    case 'call': {
+      // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
+      // sin((1 Hz + 1 rad/s)·s) is as wrong as what it takes the sine of. Each argument once: nested calls stay quick.
+      const each = node.args.map((arg) => turnsOf(arg, context))
+      // asin(0.5) is an angle, in radians; sin(30°) is none.
+      if (FUNCTIONS[node.fn]?.angle === 'out') return { angle: 1, cycles: 0 }
+      if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
+      if (node.fn === 'root') {
+        const inner = each[0]
+        const part = node.args.length > 1 ? rootPart(node, context) : 0
+        return { angle: inner.angle * part, cycles: inner.cycles * part }
+      }
+      if (!KEEP_UNIT.has(node.fn) && node.fn !== 'sqrt' && node.fn !== 'cbrt') return { angle: 0, cycles: 0 }
+      // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
+      const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]
+      if (each.some((side) => (side.angle !== 0 || side.cycles !== 0) && (side.angle !== inner.angle || side.cycles !== inner.cycles))) throw new CalcError('turns-add')
+      const part = node.fn === 'sqrt' ? 1 / 2 : node.fn === 'cbrt' ? 1 / 3 : 1
+      return { angle: inner.angle * part, cycles: inner.cycles * part }
+    }
+    case 'binary': {
+      const left = turnsOf(node.left, context)
+      if (node.op === '^') {
+        // 2^((1 Hz + 1 rad/s)·s) is as wrong as its exponent.
+        turnsOf(node.right, context)
+        if (left.angle === 0 && left.cycles === 0) return left
+        const power = exponentOf(node.right, context)
+        return { angle: left.angle * power, cycles: left.cycles * power }
+      }
+      const right = turnsOf(node.right, context)
+      if (node.op === '*') return { angle: left.angle + right.angle, cycles: left.cycles + right.cycles }
+      if (node.op === '/') return { angle: left.angle - right.angle, cycles: left.cycles - right.cycles }
+      // (1 Hz) mod (0.3 Hz) is in Hz, as 1 Hz + 0.3 Hz is.
+      if (node.op !== '+' && node.op !== '-' && node.op !== 'mod') return { angle: 0, cycles: 0 }
+      // Hz and rad/s are both 1/s in SI, but not the same thing: 1 Hz is 2π rad/s.
+      const turns = (side: { angle: number; cycles: number }): boolean => side.angle !== 0 || side.cycles !== 0
+      if (turns(left) && turns(right) && (left.angle !== right.angle || left.cycles !== right.cycles)) throw new CalcError('turns-add')
+      return turns(left) ? left : right
+    }
+    default:
+      return { angle: 0, cycles: 0 }
+  }
+}
+
+/**
+ * What a value in SI is divided by, beyond the target's factor, when an
+ * angle in radians becomes turns or back: 5 rad/s is 47.7 rpm and 60 rpm
+ * 2π rad/s, as ω = 2πf, though SI takes rad and Hz both as 1.
+ */
+function turnFactor(source: { angle: number; cycles: number }, target: Node): number {
+  const goal = turnsOf(target)
+  const angles = source.angle - goal.angle
+  return angles !== 0 && goal.cycles - source.cycles === angles ? (2 * Math.PI) ** angles : 1
+}
+
+/**
+ * Whether a quantity is a reading on a temperature scale, as `350 °F` or
+ * `-40 °C`: one unit with a zero of its own after a pure number. Its scale
+ * and the number; null for anything else, which is a difference.
+ */
+function readingOf(node: Node, context: Context): { scale: Unit; number: number } | null {
+  const scaleOf = (inner: Node): Unit | null => {
+    if (inner.kind !== 'name') return null
+    const unit = unitNamed(inner.name)
+    return unit?.offset !== undefined && !unit.difference ? unit : null
+  }
+  const alone = scaleOf(node)
+  if (alone) return { scale: alone, number: 1 }
+  if (node.kind === 'negate') {
+    const inner = readingOf(node.operand, context)
+    return inner && { ...inner, number: -inner.number }
+  }
+  if (node.kind !== 'binary' || node.op !== '*') return null
+  const scale = scaleOf(node.right)
+  if (!scale || !isNone(dimensionOf(node.left, context))) return null
+  return { scale, number: new Evaluator(context, true).value(node.left) }
+}
+
+/** Kelvin of a reading on a scale, and back. */
+function toKelvin(reading: number, scale: Unit): number {
+  return (reading + (scale.offset ?? 0)) * scale.factor
+}
+
+function fromKelvin(kelvin: number, scale: Unit): number {
+  return kelvin / scale.factor - (scale.offset ?? 0)
+}
+
+/** A quantity in several units, largest first: 5 ft and 10.87 in. The last takes the fraction. */
+function inParts(si: number, units: { unit: Unit; node: Node }[]): QuantityPart[] {
+  const sorted = [...units].sort((a, b) => b.unit.factor - a.unit.factor)
+  let rest = Math.abs(si)
+  const parts = sorted.map(({ unit, node }, index): QuantityPart => {
+    const shown = { unit: unitShown(node), unitLatex: unitLatexOf(node) }
+    if (index === sorted.length - 1) return { value: rest / unit.factor, ...shown }
+    const whole = Math.floor(rest / unit.factor + 1e-9)
+    rest = Math.max(0, rest - whole * unit.factor)
+    return { value: whole, ...shown }
+  })
+  // A last part that rounds up to one of the unit before it carries over: 5 ft 12 in is 6 ft 0 in.
+  for (let index = parts.length - 1; index > 0; index--) {
+    const ratio = sorted[index - 1].unit.factor / sorted[index].unit.factor
+    if (Number(formatNumber(parts[index].value).plain) >= ratio - 1e-9) {
+      parts[index].value = Math.max(0, parts[index].value - ratio)
+      parts[index - 1].value += 1
+    }
+  }
+  if (si >= 0) return parts
+  // The sign goes on the first part that is not 0, as -3.94 in for -10 cm in ft
+  // and in: on a 0 ft it would be lost.
+  const first = parts.findIndex((part, index) => part.value !== 0 || index === parts.length - 1)
+  const signed = parts.slice(first)
+  signed[0].value = -signed[0].value
+  return signed
+}
+
+/** The same quantity in the other units of its dimension, but the one it is shown in. */
+function alternativesOf(si: number, dimension: Dimension, reading: boolean, shownIn: string, turns = { angle: 0, cycles: 0 }): QuantityPart[] {
+  const found: QuantityPart[] = []
+  for (const text of alternativesFor(dimension, reading)) {
+    const node = unitExpression(text)
+    if (!node) continue
+    const target = targetOf(node)
+    if (target.unit === shownIn) continue
+    const value = reading && target.scale ? fromKelvin(si, target.scale) : si / target.factor / turnFactor(turns, node)
+    found.push({ value, unit: target.unit, unitLatex: target.unitLatex })
+  }
+  // Not 0.0000010 km for 1 mm: only units it reads well in, unless none does.
+  const readable = found.filter((part) => part.value === 0 || (Math.abs(part.value) >= 1e-3 && Math.abs(part.value) < 1e7))
+  return readable.length > 0 ? readable : found
+}
+
+/** Whether a node is units alone, as m/s² or kg·m: names of units, products, quotients and whole powers of them. */
+function isPureUnit(node: Node): boolean {
+  if (node.kind === 'name') return unitNamed(node.name) !== undefined
+  if (node.kind !== 'binary') return false
+  if (node.op === '^') return isPureUnit(node.left) && (node.right.kind === 'number' || (node.right.kind === 'negate' && node.right.operand.kind === 'number'))
+  return (node.op === '*' || node.op === '/') && isPureUnit(node.left) && isPureUnit(node.right)
+}
+
+/**
+ * A quantity as a number and its unit, as `9.8 m/s^2` is read ((9.8 m) / s²):
+ * 9.8 and m/s², so that it is written 9.8 m/s² and not as a fraction. Null
+ * when it is not one.
+ */
+function splitUnit(node: Node): { coefficient: Node; unit: Node } | null {
+  const factors: { op: '*' | '/'; node: Node }[] = []
+  let at = node
+  while (at.kind === 'binary' && (at.op === '*' || at.op === '/') && isPureUnit(at.right)) {
+    factors.unshift({ op: at.op, node: at.right })
+    at = at.left
+  }
+  if (factors.length === 0 || isPureUnit(at) || factors[0].op !== '*') return null
+  let unit = factors[0].node
+  for (const factor of factors.slice(1)) unit = { kind: 'binary', op: factor.op, left: unit, right: factor.node }
+  return { coefficient: at, unit }
+}
+
+function convert(asked: Conversion, context: Context): Outcome {
+  const conversion = withScales(asked)
+  if (conversion.assigns && isReserved(conversion.assigns)) throw new CalcError('reserved', conversion.assigns)
+  const names = namesOf(context, true)
+  const source = parseQuantity(conversion.source, names, conversion.assigns === undefined)
+  const evaluator = new Evaluator(context, true)
+  let si = evaluator.value(source)
+  const dimension = dimensionOf(source, context)
+  // An angle in degrees, as asin(0.5) is in degree mode, is in radians in SI.
+  const reading = readingOf(source, context)
+  if (reading) si = toKelvin(reading.number, reading.scale)
+  if (!Number.isFinite(si)) throw new CalcError(Number.isNaN(si) ? 'domain' : 'overflow')
+
+  let value = si
+  const turns = turnsOf(source, context)
+  // 5 rad/s is an angular velocity, in rad/s, not 5 Hz.
+  let unit = turns.angle === 1 && turns.cycles === 0 && sameDimension(dimension, unitNamed('Hz')!.dimension) ? { name: 'rad/s', latex: '\\mathrm{rad}/\\mathrm{s}' } : siUnit(dimension)
+  let parts: QuantityPart[] | undefined
+  let asReading = false
+  const target = conversion.target !== null && !isSi(conversion.target) ? conversion.target : null
+  if (target !== null) {
+    const words = unitSpelling(target).trim().split(/\s+/)
+    const each = words.map((word) => ({ word, unit: unitNamed(word) }))
+    if (words.length > 1 && each.every((part) => part.unit && sameDimension(part.unit.dimension, dimension) && !part.unit.offset)) {
+      // To several units: `to ft in`.
+      // Hz and rpm from rad/s, by 2π; the parts must all count turns the same way.
+      const factors = each.map((part) => turnFactor(turns, { kind: 'name', name: part.word }))
+      if (factors.some((factor) => factor !== factors[0])) throw new CalcError('turns-add')
+      const whole = si / factors[0]
+      parts = inParts(whole, each.map((part) => ({ unit: part.unit!, node: { kind: 'name', name: part.word } as Node })))
+      // The whole of it in the first unit shown, 5.906 ft for 5 ft 10.87 in, so that Ans and Copy keep the inches.
+      const first = each.find((part) => unitShown({ kind: 'name', name: part.word }) === parts![0].unit)!
+      value = whole / first.unit!.factor
+      unit = { name: parts.map((part) => part.unit).join(' '), latex: parts.map((part) => part.unitLatex).join('\\ ') }
+    } else {
+      const node = unitExpression(target)
+      // Units alone: m+cm would be shown as m·cm, an area.
+      if (!node || !isTarget(node)) {
+        throw new CalcError('unknown', target.trim())
+      }
+      const goal = targetOf(node)
+      if (!sameDimension(goal.dimension, dimension)) throw new CalcError('dimension', `${dimensionText(dimension)}|${dimensionText(goal.dimension)}`)
+      asReading = reading !== null && goal.scale !== undefined
+      value = asReading ? fromKelvin(si, goal.scale!) : si / goal.factor / turnFactor(turns, node)
+      unit = { name: goal.unit, latex: goal.unitLatex }
+    }
+  } else if (reading) asReading = true
+  if (!Number.isFinite(value)) throw new CalcError('overflow')
+
+  // Not again in the unit it was given in.
+  const split = splitUnit(source)
+  const given = split ? unitShown(split.unit) : source.kind === 'name' && unitNamed(source.name) ? unitShown(source) : null
+  const assigned = conversion.assigns ? `${conversion.assigns} = ` : ''
+  const shownTarget = target !== null ? ` → ${unit.name}` : ''
+  return {
+    value: value === 0 ? 0 : value,
+    exact: Number.isInteger(value) && evaluator.exact,
+    assigns: conversion.assigns,
+    constants: [...evaluator.constants],
+    shown: `${assigned}${show(source, true)}${shownTarget}`,
+    latex: (conversion.assigns ? `${nameLatex(conversion.assigns)} = ` : '') + toLatex(source, context, true),
+    approximate: roundsAns(source, context),
+    quantity: {
+      unit: unit.name,
+      unitLatex: unit.latex,
+      parts,
+      alternatives: alternativesOf(si, dimension, asReading, parts ? '' : unit.name, turns).filter(
+        (part) => part.unit !== given && !parts?.some((own) => own.unit === part.unit)
+      ),
+      reading: asReading || undefined,
+      assumedScale: conversion.assumedScale || undefined
+    }
+  }
+}
+
+/** A conversion and its result, to put in a note: 65\,\mathrm{mph} \approx 29.06\,\mathrm{m/s}. */
+function quantityLatex(outcome: Outcome, quantity: Quantity): string {
+  const write = (value: number, unitLatex: string, exact: boolean): { latex: string; whole: boolean } => {
+    const number = formatNumber(value)
+    const form = exact ? null : exactForm(value, false)
+    const latex = form?.latex ?? number.latex
+    return { latex: unitLatex ? `${latex}\\,${unitLatex}` : latex, whole: number.whole || form !== null }
+  }
+  const written = quantity.parts
+    ? quantity.parts.map((part) => write(part.value, part.unitLatex, true))
+    : [write(outcome.value, quantity.unitLatex, false)]
+  // Rounded, or Ans written rounded on the left: only near.
+  const equals = !outcome.approximate && written.every((part) => part.whole) ? '=' : '\\approx'
+  return `${outcome.latex} ${equals} ${written.map((part) => part.latex).join('\\ ')}`
 }

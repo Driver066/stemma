@@ -15,6 +15,7 @@ import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
+import { lookUpWord } from './dictionary'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
@@ -1300,6 +1301,13 @@ function registerIpc(): void {
     return formatCode(language, asString(text), absolute, settings)
   })
   ipcMain.handle(IPC.codeTexdoc, (_event, name: unknown) => openTexdoc(asString(name)))
+  ipcMain.handle(IPC.dictionaryLookUp, (_event, word: unknown) => lookUpWord(asString(word)))
+  // macOS's own dictionary, for what is selected in the window, as Look Up shows it.
+  ipcMain.handle(IPC.dictionaryShowDefinition, (event) => {
+    if (process.platform !== 'darwin') return false
+    event.sender.showDefinitionForSelection()
+    return true
+  })
 
   ipcMain.handle(IPC.askUnsaved, async (event, files: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender)
@@ -1775,6 +1783,10 @@ function buildMenu(): Menu {
           label: t('menu.cjkSpacing'),
           click: () => sendMenuCommand('cjk-spacing')
         },
+        { type: 'separator' },
+        { label: t('menu.lookUp'), accelerator: keys('look-up'), click: () => sendMenuCommand('look-up') },
+        { label: t('menu.synonyms'), accelerator: keys('synonyms'), click: () => sendMenuCommand('show-synonyms') },
+        { label: t('menu.readAloud'), accelerator: keys('read-aloud'), click: () => sendMenuCommand('read-aloud') },
         { type: 'separator' },
         {
           label: t('menu.evaluateMath'),

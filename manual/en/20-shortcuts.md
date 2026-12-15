@@ -41,6 +41,9 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Opt+Shift+F | [Format code](11-running-code.md#formatting-code): a Python or C++ file, or the code block at the cursor in a note |
 | Opt+drag | [Select a column](02-editing.md#several-cursors-and-column-selection): a cursor on each line, as for one column of a matrix |
 | Cmd+Opt+Up / Cmd+Opt+Down | Add a cursor on the line above / below |
+| Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) | [Look up](02-editing.md#dictionary-and-synonyms): the macOS dictionary on a Mac, a WordNet card elsewhere |
+| Ctrl+Cmd+T (Windows and Linux: Alt+Shift+T) | [Synonyms](02-editing.md#dictionary-and-synonyms): meanings and synonyms of the word at the cursor; click one to swap it in |
+| Ctrl+Cmd+R (Windows and Linux: Alt+Shift+R) | [Read aloud](02-editing.md#reading-aloud-to-proofread): from the cursor, or the selection; again to stop |
 | Cmd+Opt+[ (Windows and Linux: Ctrl+Shift+[) | Fold code |
 | Tab / Shift+Tab | Next / previous blank of a snippet or a formula; next / previous table cell |
 | Enter / Shift+Enter / Esc in a table cell | [The cell below](02-editing.md#tables), a new row after the last / a line break in the cell / leave the table |
