@@ -8,6 +8,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import { t, useLocale } from '../i18n'
 import { motionLevel } from '../motion'
 import { newId, taskAct, useTaskState } from '../tasks/store'
+import { GroupSuggestList, caretMoved, useGroupSuggest } from '../tasks/GroupSuggest'
 
 /**
  * The to-do list of the side bar: groups of tasks, the inbox first. A task
@@ -37,6 +38,12 @@ export const GROUP_COLORS = [
   'var(--icon-red)',
   'var(--icon-blue)'
 ]
+
+/** A group's color, by its place in the list. */
+export function groupColor(state: TaskState, group: TaskGroup): string {
+  const at = Math.max(0, state.groups.findIndex((each) => each.id === group.id))
+  return GROUP_COLORS[at % GROUP_COLORS.length]
+}
 
 function savedSet(key: string): Set<string> {
   try {
@@ -176,6 +183,7 @@ export function TasksPanel({ active }: TasksPanelProps) {
   const [naming, setNaming] = useState<string | null>(null)
   const [newGroup, setNewGroup] = useState(false)
   const addField = useRef<HTMLInputElement>(null)
+  const suggest = useGroupSuggest(addField, state.groups)
 
   // The field to add a task takes the focus when the panel is shown from the menu.
   useEffect(() => {
@@ -205,7 +213,19 @@ export function TasksPanel({ active }: TasksPanelProps) {
       </div>
       <form className="tasks-add" onSubmit={onSubmit}>
         <Plus size={14} aria-hidden="true" />
-        <input ref={addField} type="text" placeholder={t('tasks.addPlaceholder')} aria-label={t('tasks.add')} spellCheck={false} />
+        <input
+          ref={addField}
+          type="text"
+          placeholder={t('tasks.addPlaceholder')}
+          aria-label={t('tasks.add')}
+          spellCheck={false}
+          onInput={suggest.refresh}
+          onClick={suggest.refresh}
+          onKeyDown={(event) => void suggest.onKeyDown(event)}
+          onKeyUp={(event) => caretMoved(event.key) && suggest.refresh()}
+          onBlur={suggest.close}
+        />
+        <GroupSuggestList suggest={suggest} colorOf={(group) => groupColor(state, group)} />
       </form>
       <div className="tasks-groups">
         {state.groups.map((group, index) => (
@@ -257,15 +277,31 @@ export function TasksPanel({ active }: TasksPanelProps) {
 /** How a name field was left: Return, Esc, or the focus going elsewhere. */
 type NameEnd = 'enter' | 'escape' | 'blur'
 
-function NameField({ initial, placeholder, className, onDone }: { initial: string; placeholder: string; className: string; onDone: (value: string | null, how: NameEnd) => void }) {
+function NameField({
+  initial,
+  placeholder,
+  className,
+  onDone,
+  state
+}: {
+  initial: string
+  placeholder: string
+  className: string
+  onDone: (value: string | null, how: NameEnd) => void
+  /** For a field that adds a task: the list, whose groups a `#word` typed in it offers. */
+  state?: TaskState
+}) {
   const ended = useRef(false)
+  const field = useRef<HTMLInputElement>(null)
+  const suggest = useGroupSuggest(field, state?.groups ?? [])
   const end = (value: string | null, how: NameEnd): void => {
     if (ended.current) return
     ended.current = true
     onDone(value, how)
   }
-  return (
+  const input = (
     <input
+      ref={field}
       className={className}
       type="text"
       defaultValue={initial}
@@ -273,7 +309,11 @@ function NameField({ initial, placeholder, className, onDone }: { initial: strin
       aria-label={placeholder}
       spellCheck={false}
       autoFocus
+      onInput={suggest.refresh}
+      onClick={suggest.refresh}
+      onKeyUp={(event) => caretMoved(event.key) && suggest.refresh()}
       onKeyDown={(event) => {
+        if (suggest.onKeyDown(event)) return
         // Return and Esc while an input method composes are the input method's.
         if (event.nativeEvent.isComposing || event.keyCode === 229) return
         if (event.key === 'Enter') {
@@ -286,6 +326,13 @@ function NameField({ initial, placeholder, className, onDone }: { initial: strin
       }}
       onBlur={(event) => end(event.currentTarget.value, 'blur')}
     />
+  )
+  if (!state) return input
+  return (
+    <div className="tasks-suggest-anchor">
+      {input}
+      <GroupSuggestList suggest={suggest} colorOf={(group) => groupColor(state, group)} />
+    </div>
   )
 }
 
@@ -431,6 +478,7 @@ function GroupView(props: GroupViewProps) {
               className="tasks-inline-add"
               initial=""
               placeholder={t('tasks.addPlaceholder')}
+              state={props.state}
               onDone={(line, how) => {
                 const added = line !== null && props.onAdd(line)
                 props.onAdding(false)

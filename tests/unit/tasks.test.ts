@@ -9,6 +9,9 @@ import {
   defaultTaskState,
   doneTasks,
   dueCount,
+  groupWord,
+  groupWordAt,
+  groupsMatching,
   normalizeTaskState,
   openTasks,
   parseCapture,
@@ -182,6 +185,35 @@ describe('typing a task', () => {
     // A beginning shared by two groups is not enough.
     const two = run([{ type: 'group-add', id: 'chem2', name: 'Chem lab' }], withGroups()).groups
     expect(parseCapture('x #chem', two, today).group).toBeNull()
+  })
+
+  it('takes the full-width ＃ and ＠ of a Chinese input method', () => {
+    expect(parseCapture('作业 ＃chem ＠明天', groups, today)).toEqual({ text: '作业', group: 'chem', due: '2026-12-15' })
+    // A word that names nothing stays as it was typed.
+    expect(parseCapture('问 ＠someone', groups, today).text).toBe('问 ＠someone')
+  })
+
+  it('finds the #word being typed and the groups it may name', () => {
+    expect(groupWordAt('Lab #ch', 7)).toEqual({ from: 4, to: 7, query: 'ch' })
+    expect(groupWordAt('Lab #', 5)).toEqual({ from: 4, to: 5, query: '' })
+    // The caret in the word: the word goes on to its end.
+    expect(groupWordAt('Lab #chem now', 6)).toEqual({ from: 4, to: 9, query: 'c' })
+    expect(groupWordAt('作业 ＃ma', 6)).toEqual({ from: 3, to: 6, query: 'ma' })
+    expect(groupWordAt('Lab report', 10)).toBeNull()
+    expect(groupWordAt('Lab #chem ', 10)).toBeNull()
+    expect(groupWordAt('a#b', 3)).toBeNull()
+
+    const more = run([{ type: 'group-add', id: 'lab', name: 'Physics lab' }], withGroups()).groups
+    // Those that begin with it come first, then those that have it; never the inbox.
+    expect(groupsMatching('', more).map((group) => group.id)).toEqual(['chem', 'math', 'lab'])
+    expect(groupsMatching('ma', more).map((group) => group.id)).toEqual(['math'])
+    expect(groupsMatching('lab', more).map((group) => group.id)).toEqual(['lab'])
+    expect(groupsMatching('ics l', more).map((group) => group.id)).toEqual(['lab'])
+    expect(groupsMatching('inbox', more)).toEqual([])
+    // What is put in names the group again, spaces and all.
+    const lab = more.find((group) => group.id === 'lab')!
+    expect(groupWord(lab)).toBe('#Physicslab')
+    expect(parseCapture(`x ${groupWord(lab)}`, more, today).group).toBe('lab')
   })
 
   it('counts days between dates', () => {
