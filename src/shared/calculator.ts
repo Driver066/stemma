@@ -1270,7 +1270,7 @@ class Evaluator {
         // gives, and what sin takes when it is written with a unit, as sin(30 deg).
         // sin(30) without one is still 30° in degree mode.
         const kind = FUNCTIONS[node.fn]?.angle
-        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg) => degreePower(arg) !== 0)))
+        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg) => degreePower(arg, this.context) !== 0)))
         const outer = this.angleUnit
         if (inRadians) this.angleUnit = 'rad'
         let result: number
@@ -1633,7 +1633,7 @@ export function toLatex(node: Node, context: Context, units = false): string {
       // An angle is in degrees when the calculator says so: marked, unless it is marked already, as 30° + x is.
       const angle = (arg: Node, text: string): string => {
         // With units, an angle in a unit, as 1 rad, is no number of degrees either.
-        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && degreePower(arg) !== 0)) return text
+        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && degreePower(arg, context) !== 0)) return text
         const atomic = isPlainNumber(arg) ? !text.includes('\\times') : precedence(arg) >= 5
         return `${atomic ? text : `\\left(${text}\\right)`}^\\circ`
       }
@@ -2169,9 +2169,9 @@ function targetOf(node: Node): Target {
 }
 
 /** The number a power is raised to, as m^2 or m^(1+1); 0 when it is not a number alone. */
-function exponentOf(node: Node): number {
+function exponentOf(node: Node, context: Context = NO_VARIABLES): number {
   try {
-    const value = new Evaluator(NO_VARIABLES).value(node)
+    const value = new Evaluator(context).value(node)
     return Number.isFinite(value) ? value : 0
   } catch {
     return 0
@@ -2179,8 +2179,8 @@ function exponentOf(node: Node): number {
 }
 
 /** What part of its argument's units root(x, n) keeps: 1/n, or 0 when n is no number. */
-function rootPart(node: Node & { kind: 'call' }): number {
-  const degree = exponentOf(node.args[1])
+function rootPart(node: Node & { kind: 'call' }, context: Context = NO_VARIABLES): number {
+  const degree = exponentOf(node.args[1], context)
   return degree === 0 ? 0 : 1 / degree
 }
 
@@ -2194,7 +2194,7 @@ function angleUnits(unit: Unit | undefined): number {
  * 2 for rad^2; -1 for m/rad; 0 for a plain number, which a function of
  * angles takes in the calculator's own unit.
  */
-function degreePower(node: Node): number {
+function degreePower(node: Node, context: Context = NO_VARIABLES): number {
   switch (node.kind) {
     case 'name':
       return angleUnits(unitNamed(node.name))
@@ -2203,28 +2203,28 @@ function degreePower(node: Node): number {
       if (kind === 'out') return 1
       if (kind === 'in' || node.distribution || node.args.length === 0) return 0
       // What keeps the unit of its arguments, as abs, round, max or mean; roots take a part of it.
-      if (node.fn === 'root') return node.args.length > 1 ? degreePower(node.args[0]) * rootPart(node) : 0
-      const inner = node.args.map(degreePower).find((power) => power !== 0) ?? 0
+      if (node.fn === 'root') return node.args.length > 1 ? degreePower(node.args[0], context) * rootPart(node, context) : 0
+      const inner = node.args.map((arg) => degreePower(arg, context)).find((power) => power !== 0) ?? 0
       return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
     }
     case 'postfix':
-      return node.op === '°' ? 1 : node.op === '%' ? degreePower(node.operand) : 0
+      return node.op === '°' ? 1 : node.op === '%' ? degreePower(node.operand, context) : 0
     case 'negate':
-      return degreePower(node.operand)
+      return degreePower(node.operand, context)
     case 'binary': {
-      const left = degreePower(node.left)
+      const left = degreePower(node.left, context)
       switch (node.op) {
         case '+':
         case '-':
-          return left || degreePower(node.right)
+          return left || degreePower(node.right, context)
         case '*':
-          return left + degreePower(node.right)
+          return left + degreePower(node.right, context)
         case '/':
-          return left - degreePower(node.right)
+          return left - degreePower(node.right, context)
         case 'mod':
           return left
         case '^':
-          return left === 0 ? 0 : left * exponentOf(node.right)
+          return left === 0 ? 0 : left * exponentOf(node.right, context)
         default:
           return 0
       }
@@ -2239,17 +2239,17 @@ function degreePower(node: Node): number {
  * quantity is written with: rad/s has one angle, rpm one turn, rad/s² one
  * angle too.
  */
-function turnsOf(node: Node): { angle: number; cycles: number } {
+function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; cycles: number } {
   switch (node.kind) {
     case 'name': {
       const unit = unitNamed(node.name)
       return { angle: angleUnits(unit), cycles: unit?.cycles ? (unit.power ?? 1) : 0 }
     }
     case 'negate':
-      return turnsOf(node.operand)
+      return turnsOf(node.operand, context)
     case 'postfix': {
       // (1 Hz)% is still in turns, and 30° an angle.
-      const inner = turnsOf(node.operand)
+      const inner = turnsOf(node.operand, context)
       if (node.op === '%') return inner
       return node.op === '°' ? { angle: inner.angle + 1, cycles: inner.cycles } : { angle: 0, cycles: 0 }
     }
@@ -2259,25 +2259,25 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
       if (FUNCTIONS[node.fn]?.angle === 'out') return { angle: 1, cycles: 0 }
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
       if (node.fn === 'root') {
-        const inner = turnsOf(node.args[0])
-        const part = node.args.length > 1 ? rootPart(node) : 0
+        const inner = turnsOf(node.args[0], context)
+        const part = node.args.length > 1 ? rootPart(node, context) : 0
         return { angle: inner.angle * part, cycles: inner.cycles * part }
       }
       // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
-      const each = node.args.map(turnsOf)
+      const each = node.args.map((arg) => turnsOf(arg, context))
       const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]
       if (each.some((side) => (side.angle !== 0 || side.cycles !== 0) && (side.angle !== inner.angle || side.cycles !== inner.cycles))) throw new CalcError('turns-add')
       const part = node.fn === 'sqrt' ? 1 / 2 : node.fn === 'cbrt' ? 1 / 3 : 1
       return { angle: inner.angle * part, cycles: inner.cycles * part }
     }
     case 'binary': {
-      const left = turnsOf(node.left)
+      const left = turnsOf(node.left, context)
       if (node.op === '^') {
         if (left.angle === 0 && left.cycles === 0) return left
-        const power = exponentOf(node.right)
+        const power = exponentOf(node.right, context)
         return { angle: left.angle * power, cycles: left.cycles * power }
       }
-      const right = turnsOf(node.right)
+      const right = turnsOf(node.right, context)
       if (node.op === '*') return { angle: left.angle + right.angle, cycles: left.cycles + right.cycles }
       if (node.op === '/') return { angle: left.angle - right.angle, cycles: left.cycles - right.cycles }
       // (1 Hz) mod (0.3 Hz) is in Hz, as 1 Hz + 0.3 Hz is.
@@ -2419,7 +2419,7 @@ function convert(asked: Conversion, context: Context): Outcome {
   if (!Number.isFinite(si)) throw new CalcError(Number.isNaN(si) ? 'domain' : 'overflow')
 
   let value = si
-  const turns = turnsOf(source)
+  const turns = turnsOf(source, context)
   // 5 rad/s is an angular velocity, in rad/s, not 5 Hz.
   let unit = turns.angle === 1 && turns.cycles === 0 && sameDimension(dimension, unitNamed('Hz')!.dimension) ? { name: 'rad/s', latex: '\\mathrm{rad}/\\mathrm{s}' } : siUnit(dimension)
   let parts: QuantityPart[] | undefined

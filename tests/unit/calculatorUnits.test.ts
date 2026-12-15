@@ -237,6 +237,12 @@ describe('units in the calculator', () => {
     expect(latex('sin(30 deg)')).not.toMatch(/\^\\circ\\right\)\^\\circ|deg\}\\right\)\^\\circ/)
   })
 
+  it('takes powers and root degrees from saved variables for turns too', () => {
+    const given = context('deg', { n: 2 })
+    expect(value('(1 Hz)^n to rad^2/s^2', given)).toBeCloseTo(4 * Math.PI ** 2, 10)
+    expect(value('root(4 Hz^2, n) to rad/s', given)).toBeCloseTo(4 * Math.PI, 10)
+  })
+
   it('keeps the turns of a remainder', () => {
     expect(value('(1 Hz) mod (0.3 Hz) to rad/s')).toBeCloseTo(0.2 * Math.PI, 10)
     expect(failure('(1 Hz) mod (1 rad/s) to Hz')).toBe('turns-add ')
