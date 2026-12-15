@@ -311,7 +311,14 @@ const api: StemmaApi = {
   pdf: {
     exportNote: (file, options) => ipcRenderer.invoke(IPC.pdfExport, file, options),
     preview: (file, options) => ipcRenderer.invoke(IPC.pdfPreview, file, options),
-    ready: (error) => ipcRenderer.send(IPC.pdfReady, typeof error === 'string' ? error : null)
+    ready: (error, problems) =>
+      ipcRenderer.send(IPC.pdfReady, typeof error === 'string' ? error : null, Array.isArray(problems) ? problems : null)
+  },
+  pdfTools: {
+    save: (near, name, data) => ipcRenderer.invoke(IPC.pdfToolsSave, near, name, data),
+    saveMany: (near, files) => ipcRenderer.invoke(IPC.pdfToolsSaveMany, near, files),
+    convertPhoto: (data) => ipcRenderer.invoke(IPC.pdfToolsConvertPhoto, data),
+    confirmDiscard: (count) => ipcRenderer.invoke(IPC.pdfToolsConfirmDiscard, count)
   }
 }
 

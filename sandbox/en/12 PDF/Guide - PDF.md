@@ -22,6 +22,28 @@ Open any note and choose File > Export to PDF…. The dialog shows a live previe
 - where pages break (see Page break marks below), and PDF bookmarks from the headings;
 - whether the file name is printed as a title, and the properties under it.
 
+## Handing in homework: a page per problem
+
+Open [[Homework sample]], choose "File > Export to PDF…", and turn on "Homework mode" in the Homework section on the left:
+
+> [!example] Try it
+> 1. Above the preview, "Problems and pages" shows Problem 1 on page 1 and each problem after it starting a page.
+> 2. "A problem starts at" is automatic: by `##` headings if the note has them, else by `[!problem]` and `[!exercise]` callouts. A heading right above a problem callout goes with it.
+> 3. "Name and course" on "Top of page 1" or "Cover page" reads `name`, `course`, `assignment` and `due` from the properties (front matter). This note has no `name`: type yours in "Name", and it is remembered. The printed labels are English (Name, Course…).
+> 4. "Labels in English" in the Text section keeps callout titles such as Problem and Solution in English when the app is set to Chinese.
+> 5. Click "Export…": the pages of each problem come up. After you upload the PDF, Gradescope asks you to select the pages of each question; select them as the table says. "Copy" copies the table as text.
+
+## The PDF toolbox
+
+"File > PDF Toolbox…", the "Edit pages" button in a PDF's toolbar, or "Open in PDF Toolbox" when you right-click a PDF or a picture in the file tree.
+
+> [!example] Try it
+> 1. Open `sample.pdf` and click "Edit pages" in its toolbar: a thumbnail for each page.
+> 2. Drag `homework-photo.jpg` from the file tree into the toolbox: a phone photo stored on its side comes in upright, on a sheet of Letter. Tick "Scan look" and see.
+> 3. Drag thumbnails into order; with pages chosen, use "Turn left", "Turn right", the bin (or the Delete key) and "Blank page". Shift-click chooses a run of pages, Cmd/Ctrl-click a few apart; the undo button or Cmd/Ctrl+Z takes back a step.
+> 4. "Save as PDF…" writes all the pages as one file (that is how you merge); "Save chosen…" only the chosen pages; "Split…" makes a file per page, per so many pages, or per range such as `1-3, 4-6, 7-`. Splitting asks for a folder, and a name that is taken there gets a number instead of being replaced.
+> 5. The PDF you started from is not changed unless you save over it yourself.
+
 ## Page break marks
 
 With Page breaks set to Only where marked, the PDF starts a new page only where you mark one, besides when a page is full. Any of these on a line of its own is a mark:

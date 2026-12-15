@@ -42,6 +42,18 @@ export type PdfFont = (typeof PDF_FONTS)[number]
 export const PAGE_BREAKS = ['none', 'h1', 'h2'] as const
 export type PageBreak = (typeof PAGE_BREAKS)[number]
 
+/**
+ * What starts a problem in homework mode: each `##` heading, each problem
+ * or exercise callout, each `#` heading, or, by `auto`, the first of these
+ * the note has.
+ */
+export const PROBLEM_SPLITS = ['auto', 'h2', 'callout', 'h1'] as const
+export type ProblemSplit = (typeof PROBLEM_SPLITS)[number]
+
+/** Where homework mode prints the name, course and assignment: at the top of the first page, on a page of their own, or nowhere. */
+export const HOMEWORK_COVERS = ['header', 'page', 'none'] as const
+export type HomeworkCover = (typeof HOMEWORK_COVERS)[number]
+
 export const PDF_LIMITS = {
   paper: { min: 50, max: 1000 },
   margin: { min: 0, max: 80 },
@@ -49,6 +61,7 @@ export const PDF_LIMITS = {
   fontSize: { min: 7, max: 20 },
   lineHeight: { min: 1, max: 2.5 },
   template: 300,
+  name: 120,
   css: 20000
 } as const
 
@@ -83,10 +96,24 @@ export interface PdfExportOptions {
   ruleBreaks: boolean
   /** Whether the PDF has bookmarks made from the headings. */
   outline: boolean
+  /**
+   * Whether the titles the app writes, such as a callout's that gives none
+   * ("Problem", "Solution"), are in English rather than the interface's language.
+   */
+  englishLabels: boolean
   /** CSS added to the page, to change anything the choices do not cover. */
   css: string
   /** Whether the PDF opens in Stemma once written. */
   openAfter: boolean
+  /**
+   * Homework mode: each problem starts a page, the first page says who
+   * hands it in, and the export lists the pages of each problem.
+   */
+  homework: boolean
+  problemSplit: ProblemSplit
+  cover: HomeworkCover
+  /** The name printed when the note's front matter gives none. */
+  studentName: string
 }
 
 export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
@@ -107,8 +134,13 @@ export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
   pageBreak: 'none',
   ruleBreaks: false,
   outline: true,
+  englishLabels: false,
   css: '',
-  openAfter: false
+  openAfter: false,
+  homework: false,
+  problemSplit: 'auto',
+  cover: 'header',
+  studentName: ''
 }
 
 function clamp(value: unknown, limits: { min: number; max: number }, fallback: number, step = 1): number {
@@ -153,8 +185,16 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     pageBreak: oneOf(PAGE_BREAKS, input.pageBreak, base.pageBreak),
     ruleBreaks: flag('ruleBreaks', base.ruleBreaks),
     outline: flag('outline', base.outline),
+    englishLabels: flag('englishLabels', base.englishLabels),
     css: typeof input.css === 'string' && input.css.length <= PDF_LIMITS.css ? input.css : base.css,
-    openAfter: flag('openAfter', base.openAfter)
+    openAfter: flag('openAfter', base.openAfter),
+    homework: flag('homework', base.homework),
+    problemSplit: oneOf(PROBLEM_SPLITS, input.problemSplit, base.problemSplit),
+    cover: oneOf(HOMEWORK_COVERS, input.cover, base.cover),
+    studentName:
+      typeof input.studentName === 'string' && input.studentName.length <= PDF_LIMITS.name
+        ? input.studentName.replace(/[\r\n]+/g, ' ')
+        : base.studentName
   }
 }
 

@@ -1,4 +1,6 @@
 import type { IDockviewPanelProps } from 'dockview-react'
+import { Files } from 'lucide-react'
+import { openPdfTools } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
@@ -331,6 +333,8 @@ export function PdfPanel(props: ViewerProps) {
   const saving = useRef<Promise<void>>(Promise.resolve())
   /** pdf.js's keeper of the marks being made, once there is a document. */
   const editors = useRef<{ endCurrentEditing(): void } | null>(null)
+  /** Saves the marks into the file at once, as before the toolbox reads it. */
+  const flushMarks = useRef<() => Promise<void>>(() => Promise.resolve())
   /** Ends a run of pen strokes a moment after the last, so that they are saved. */
   const strokeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /**
@@ -467,6 +471,7 @@ export function PdfPanel(props: ViewerProps) {
         if (disposed) return
         const keeper = keepSaved(document, loadedMtime)
         stopSaving = keeper.stop
+        flushMarks.current = keeper.flush
         viewer.setDocument(document)
         linkService.setDocument(document, null)
         viewerRef.current = viewer
@@ -583,7 +588,11 @@ export function PdfPanel(props: ViewerProps) {
   function keepSaved(
     document: import('pdfjs-dist').PDFDocumentProxy,
     loadedMtime: number | null
-  ): { stop(): Promise<void>; rewrite(change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null> } {
+  ): {
+    stop(): Promise<void>
+    flush(): Promise<void>
+    rewrite(change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null>
+  } {
     const storage = document.annotationStorage as unknown as {
       serializable: { hash: string }
       size: number
@@ -648,10 +657,9 @@ export function PdfPanel(props: ViewerProps) {
       remove(key)
       changed()
     }
-    // Before the window closes or another folder opens: the pen strokes
-    // being made too, and the file named if its marks could not be saved.
-    const removeSaver = addSaver(async () => {
-      if (stopped || retired) return []
+    /** Saves at once what is marked, the pen strokes being made too. */
+    const flush = async (): Promise<void> => {
+      if (stopped || retired) return
       if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
       try {
         editors.current?.endCurrentEditing()
@@ -659,6 +667,11 @@ export function PdfPanel(props: ViewerProps) {
         // Nothing being drawn.
       }
       await save()
+    }
+    // Before the window closes or another folder opens, the file named if its marks could not be saved.
+    const removeSaver = addSaver(async () => {
+      if (stopped || retired) return []
+      await flush()
       return dirty() ? [pathNow()] : []
     })
     /**
@@ -698,6 +711,7 @@ export function PdfPanel(props: ViewerProps) {
         removeSaver()
         return dirty() ? save() : saving.current
       },
+      flush,
       rewrite
     }
   }
@@ -956,6 +970,18 @@ export function PdfPanel(props: ViewerProps) {
             {t('viewer.ofPages', { pages: String(page.pages) })}
           </span>
         )}
+        <button
+          type="button"
+          className="pdf-button pdf-edit-pages"
+          aria-label={t('pdfTools.editPages')}
+          title={t('pdfTools.editPagesHint')}
+          onClick={() => {
+            // The toolbox reads the file: the marks just made go into it first.
+            void flushMarks.current().finally(() => openPdfTools([path]))
+          }}
+        >
+          <Files size={15} />
+        </button>
         <button type="button" className="pdf-button" aria-label={t('viewer.zoomOut')} title={t('viewer.zoomOut')} onClick={() => zoom(1 / 1.2)}>
           −
         </button>

@@ -70,8 +70,12 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'pdf-marks',
   'pdf-invert',
   'pdf-bookmarks',
-  /** A note exported to PDF. */
+  /** A note exported to PDF; one exported in homework mode, with the pages of its problems. */
   'pdf-exported',
+  'homework-exported',
+  /** A PDF saved from the PDF toolbox; one split into several files. */
+  'pdf-tools-saved',
+  'pdf-tools-split',
   /** A web page opened in the built-in browser. */
   'browser-page',
   /** A page of the settings, or a section of the manual, opened from the command palette. */

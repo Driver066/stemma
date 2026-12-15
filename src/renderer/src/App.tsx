@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { MenuCommand, WorkspaceInfo } from '../../shared/api'
+import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
 import { pageCommands } from './pageCommands'
 import { baseName } from '../../shared/paths'
 import { isTextNote } from '../../shared/drawing'
@@ -43,6 +43,10 @@ import { OutlinePanel } from './components/OutlinePanel'
 import { ProblemsPanel, showCurrentFileProblems } from './components/ProblemsPanel'
 import { HistoryDialog } from './components/HistoryDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
+import { ProblemPagesDialog } from './components/ProblemPagesTable'
+import { isToolFile } from './pdfTools/images'
+import { setPdfToolsOpener } from './pdfTools/open'
+import type { ProblemPages } from '../../shared/homework'
 import { fileKind } from './editor/languages'
 import { QuickOpen } from './components/QuickOpen'
 import { folderChanged, replacementsSettled } from './search/replaceInFiles'
@@ -174,7 +178,7 @@ async function prepareExport(path: string | null): Promise<boolean> {
  * for next time, and says how it went. Resolves to the PDF's path in the
  * workspace, if it was written there.
  */
-async function exportPdf(path: string, options: PdfExportOptions): Promise<string | null> {
+async function exportPdf(path: string, options: PdfExportOptions): Promise<PdfExportResult | null> {
   void updateSettings({ pdfExport: options })
   // Edits made while the dialog was open are in the PDF too.
   if (!(await prepareExport(path))) return null
@@ -182,7 +186,7 @@ async function exportPdf(path: string, options: PdfExportOptions): Promise<strin
     const written = await window.stemma.pdf.exportNote(path, options)
     if (!written) return null
     toasts.publish(t('export.done', { file: baseName(written.path.replace(/\\/g, '/')) }))
-    return written.inWorkspace
+    return written
   } catch (error) {
     notices.publish(t('export.failed', { file: baseName(path), reason: describeError(error) }))
     return null
@@ -265,6 +269,7 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
+  useEffect(() => setPdfToolsOpener((paths) => workspaceRef.current?.openPdfTools(paths)), [])
   const treeRef = useRef<FileTreeHandle>(null)
   const formulaRef = useRef<FormulaPanelHandle>(null)
   // Set when the formula library is asked for, to focus its search once it shows.
@@ -283,6 +288,9 @@ export function App() {
   /** Where the keyboard goes back to from a palette opened by a prefix in the search box. */
   const paletteReturn = useRef<Element | null>(null)
   const closeExport = useCallback(() => setExporting(null), [])
+  /** The homework just exported, whose problems and pages are shown. */
+  const [handIn, setHandIn] = useState<{ file: string; problems: ProblemPages[] } | null>(null)
+  const closeHandIn = useCallback(() => setHandIn(null), [])
   /** Whether the manual shows in place of the welcome page, while no folder is open. */
   const [manualAlone, setManualAlone] = useState(false)
   /** Opens the manual: in a tab, or without a folder in place of the welcome page. */
@@ -537,6 +545,12 @@ export function App() {
           void prepareExport(path).then((ready) => {
             if (ready && path) setExporting(path)
           })
+          break
+        }
+        case 'open-pdf-tools': {
+          // A PDF or picture in front comes along.
+          const active = workspaceRef.current?.activeFile() ?? null
+          workspaceRef.current?.openPdfTools(active && isToolFile(active) ? [active] : [])
           break
         }
         case 'export-tex':
@@ -977,13 +991,19 @@ export function App() {
           }}
           onExport={(options) => {
             setExporting(null)
-            void exportPdf(exporting, options).then((written) => {
+            void exportPdf(exporting, options).then((result) => {
+              const written = result?.inWorkspace ?? null
               if (written) recordEvent('pdf-exported')
+              if (result?.problems) {
+                recordEvent('homework-exported')
+                setHandIn({ file: baseName(result.path.replace(/\\/g, '/')), problems: result.problems })
+              }
               if (written && options.openAfter) workspaceRef.current?.openFile(written)
             })
           }}
         />
       )}
+      {handIn && <ProblemPagesDialog file={handIn.file} problems={handIn.problems} onClose={closeHandIn} />}
       {notice && (
         <div className="app-notice" role="alert">
           <span>{notice}</span>
