@@ -123,16 +123,18 @@ function useSettling(): [Set<string>, (task: Task) => void] {
       void taskAct({ type: 'done', id: task.id, done: true })
       return
     }
+    // Kept at once, so that closing the window meanwhile loses nothing; only the row waits.
     setSettling((before) => new Set(before).add(task.id))
-    setTimeout(() => {
-      void taskAct({ type: 'done', id: task.id, done: true }).finally(() =>
+    void taskAct({ type: 'done', id: task.id, done: true })
+    setTimeout(
+      () =>
         setSettling((before) => {
           const next = new Set(before)
           next.delete(task.id)
           return next
-        })
-      )
-    }, wait)
+        }),
+      wait
+    )
   }
   return [settling, finish]
 }
@@ -230,12 +232,15 @@ export function TasksPanel({ active }: TasksPanelProps) {
 }
 
 /** A field that names something: Return keeps it, Esc gives up, and so does leaving it empty. */
-function NameField({ initial, placeholder, className, onDone }: { initial: string; placeholder: string; className: string; onDone: (value: string | null) => void }) {
+/** How a name field was left: Return, Esc, or the focus going elsewhere. */
+type NameEnd = 'enter' | 'escape' | 'blur'
+
+function NameField({ initial, placeholder, className, onDone }: { initial: string; placeholder: string; className: string; onDone: (value: string | null, how: NameEnd) => void }) {
   const ended = useRef(false)
-  const end = (value: string | null): void => {
+  const end = (value: string | null, how: NameEnd): void => {
     if (ended.current) return
     ended.current = true
-    onDone(value)
+    onDone(value, how)
   }
   return (
     <input
@@ -247,15 +252,17 @@ function NameField({ initial, placeholder, className, onDone }: { initial: strin
       spellCheck={false}
       autoFocus
       onKeyDown={(event) => {
+        // Return and Esc while an input method composes are the input method's.
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return
         if (event.key === 'Enter') {
           event.preventDefault()
-          end(event.currentTarget.value)
+          end(event.currentTarget.value, 'enter')
         } else if (event.key === 'Escape') {
           event.preventDefault()
-          end(null)
+          end(null, 'escape')
         }
       }}
-      onBlur={(event) => end(event.currentTarget.value)}
+      onBlur={(event) => end(event.currentTarget.value, 'blur')}
     />
   )
 }
@@ -402,14 +409,11 @@ function GroupView(props: GroupViewProps) {
               className="tasks-inline-add"
               initial=""
               placeholder={t('tasks.addPlaceholder')}
-              onDone={(line) => {
-                if (line !== null && props.onAdd(line)) {
-                  // Ready for the next one, as in a list on paper.
-                  props.onAdding(false)
-                  setTimeout(() => props.onAdding(true))
-                  return
-                }
+              onDone={(line, how) => {
+                const added = line !== null && props.onAdd(line)
                 props.onAdding(false)
+                // After Return it is ready for the next one, as in a list on paper; left for elsewhere, it lets the focus go.
+                if (added && how === 'enter') setTimeout(() => props.onAdding(true))
               }}
             />
           )}

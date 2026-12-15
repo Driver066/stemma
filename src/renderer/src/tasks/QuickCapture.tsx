@@ -50,6 +50,8 @@ export function QuickCapture() {
           autoFocus
           onChange={(event) => setLine(event.target.value)}
           onKeyDown={(event) => {
+            // Esc while an input method composes gives up the composition, not the window.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === 'Escape') {
               event.preventDefault()
               window.stemma.tasks.closeCapture()
