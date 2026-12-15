@@ -37,8 +37,14 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 - Ticking a task off draws a tick, strikes it through and folds it into **Done** at the foot of its group. Tasks and groups can be dragged, and right-click menus set the due day or move a task.
 - **Quick capture:** Cmd/Ctrl+Alt+Shift+T, or **File > Quick Capture…**, opens a small window over any app to add a task; Return adds it, Esc closes. The key can be changed under **Settings > General**.
 
+### Web page in the side bar
+
+- A **Web Page** tab in the side bar (View > Web Page) holds one page of the built-in browser, for music, a live lecture or a timer. It keeps playing while another panel is in front, when the side bar is put away, and when the tab is dragged to the other side bar, and the tab shows a speaker while the page plays sound.
+- Its start page offers YouTube Music, SoundCloud, NetEase, QQ Music, Bilibili and YouTube, and **Keep This Page Here** adds your own. The page comes back after a restart. **Mute Page** is in its menu and in the browser tabs' menu. Spotify and Apple Music cannot play in it, because their protected streams need a player that Electron does not have.
+
 ### Themes
 
+- **Different themes for light and dark:** a new switch under **Settings > Appearance** splits the theme picker into **Light theme** and **Dark theme**, so the light look can be Paper while the dark look is Catppuccin Mocha. Each card shows only that look, under its own name (Glacier and Nebula, Paper and Ink, Latte and Mocha, Dawn and Moon, Graph paper and Chalkboard). It is off at first, so nothing changes until you turn it on.
 - Two new color themes: **Rosé Pine** (Dawn in the light look, Moon in the dark) and **Graph and Chalk**, Stemma's own: green-ruled graph paper with blue-ink math by day, a green chalkboard by night. The paper pattern is only drawn in notes, not code, and exported PDFs stay white.
 - More of the app follows the theme: the terminal (which now changes with the theme without a restart and uses its colors), the 3D molecule viewer, the drawing board's tool buttons, highlights in the outline and link previews, search matches and file history.
 
