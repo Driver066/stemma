@@ -72,6 +72,13 @@ export type FocusUnit = (typeof FOCUS_UNITS)[number]
 export const MOTION_CHOICES = ['system', 'full', 'reduced', 'off'] as const
 export type MotionChoice = (typeof MOTION_CHOICES)[number]
 
+/**
+ * The quick-capture key at first, T for task: free in the usual apps, and
+ * not Stemma's own Shift+Cmd+Space (a call's parameters) nor the Mac's
+ * Ctrl+Opt+Space (the next input source).
+ */
+export const DEFAULT_QUICK_CAPTURE_KEY = 'CommandOrControl+Alt+Shift+T'
+
 /** What the pomodoro timer draws of the focus sessions finished: trees, squares as on a calendar, or neither. */
 export const TIMER_GARDENS = ['forest', 'squares', 'off'] as const
 export type TimerGarden = (typeof TIMER_GARDENS)[number]
@@ -352,6 +359,10 @@ export interface Settings {
   motion: MotionChoice
   /** What the pomodoro timer draws of the focus sessions finished. */
   timerGarden: TimerGarden
+  /** Whether a key jots a task down into the to-do list from anywhere, Stemma in front or not. */
+  quickCapture: boolean
+  /** That key, as Electron writes accelerators, such as `CommandOrControl+Alt+Shift+T`. */
+  quickCaptureKey: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -439,7 +450,9 @@ export const DEFAULT_SETTINGS: Settings = {
   formulaOcrEngine: 'auto',
   formulaOcrPython: '',
   motion: 'system',
-  timerGarden: 'forest'
+  timerGarden: 'forest',
+  quickCapture: true,
+  quickCaptureKey: DEFAULT_QUICK_CAPTURE_KEY
 }
 
 function text(value: unknown, fallback: string): string {
@@ -468,6 +481,22 @@ export const READ_ALOUD_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
 function flag(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
+}
+
+/**
+ * Whether `value` is a key as Electron writes it: modifiers and one key
+ * joined by `+`, with at least one modifier, since a key alone would be
+ * taken from every other app.
+ */
+export function isAccelerator(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 80) return false
+  const parts = value.split('+')
+  if (parts.length < 2 || parts.some((part) => part === '')) return false
+  const modifiers = new Set(['CommandOrControl', 'CmdOrCtrl', 'Command', 'Cmd', 'Control', 'Ctrl', 'Alt', 'Option', 'AltGr', 'Shift', 'Super', 'Meta'])
+  const key = parts[parts.length - 1]
+  const named = /^(Space|Tab|Enter|Return|Backspace|Delete|Up|Down|Left|Right|Home|End|PageUp|PageDown|Escape|Esc|Insert|Plus)$/u
+  const known = /^[A-Za-z0-9]$/u.test(key) || /^F([1-9]|1[0-9]|2[0-4])$/u.test(key) || named.test(key) || (key.length === 1 && "-=[];',./`\\".includes(key))
+  return parts.slice(0, -1).every((part) => modifiers.has(part)) && !modifiers.has(key) && known
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
@@ -589,6 +618,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     formulaOcrEngine: oneOf(OCR_ENGINE_CHOICES, input.formulaOcrEngine, base.formulaOcrEngine),
     formulaOcrPython: text(input.formulaOcrPython, base.formulaOcrPython),
     motion: oneOf(MOTION_CHOICES, input.motion, base.motion),
-    timerGarden: oneOf(TIMER_GARDENS, input.timerGarden, base.timerGarden)
+    timerGarden: oneOf(TIMER_GARDENS, input.timerGarden, base.timerGarden),
+    quickCapture: flag(input.quickCapture, base.quickCapture),
+    quickCaptureKey: isAccelerator(input.quickCaptureKey) ? input.quickCaptureKey : base.quickCaptureKey
   }
 }

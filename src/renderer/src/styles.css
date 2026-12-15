@@ -10912,3 +10912,598 @@ mark.links-match {
   background: var(--chrome);
   font-size: 12px;
 }
+
+/* To-do list --------------------------------------------------------------- */
+
+.tasks-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 16px;
+}
+
+.tasks-header-button {
+  margin-right: 6px;
+  opacity: 0.7;
+}
+
+.tasks-header-button:hover {
+  opacity: 1;
+}
+
+/* The field to add a task reads as the first, empty line of the list. */
+.tasks-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 8px 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text-faint);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.tasks-add:focus-within {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 2px 8px color-mix(in srgb, var(--shadow) 60%, transparent);
+  color: var(--accent);
+}
+
+.tasks-add input,
+.tasks-inline-add,
+.task-edit,
+.tasks-group-name-field {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.tasks-add input::placeholder,
+.tasks-inline-add::placeholder,
+.tasks-group-name-field::placeholder {
+  color: var(--text-faint);
+}
+
+.tasks-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tasks-group {
+  --group-color: var(--accent);
+  border-radius: 8px;
+}
+
+.tasks-group[data-dropping='group'] {
+  background: color-mix(in srgb, var(--group-color) 8%, transparent);
+}
+
+.tasks-group[data-dropping='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.tasks-group-head {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px 0 4px;
+  margin: 0 4px;
+  border-radius: 6px;
+}
+
+.tasks-group-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: default;
+}
+
+.tasks-group-toggle svg:not(.tasks-chevron) {
+  color: var(--group-color);
+}
+
+.tasks-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A small dot of the group's color before its name; the inbox has its tray instead. */
+.tasks-group:not([data-group='inbox']) .tasks-group-name::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--group-color);
+  vertical-align: 1px;
+}
+
+.tasks-chevron {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.15s;
+}
+
+[aria-expanded='true'] > .tasks-chevron {
+  transform: rotate(90deg);
+}
+
+.tasks-count {
+  margin-left: 2px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasks-count[data-late] {
+  color: var(--icon-orange);
+}
+
+.tasks-group-actions {
+  display: flex;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.tasks-group-head:hover .tasks-group-actions,
+.tasks-group-head:focus-within .tasks-group-actions {
+  opacity: 1;
+}
+
+.tasks-group-actions .icon-button {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+}
+
+.tasks-group-name-field {
+  margin: 0 4px 0 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 600;
+}
+
+.tasks-groups > .tasks-group-name-field {
+  flex: none;
+  margin: 4px 12px;
+}
+
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+.task-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 19px;
+  outline: none;
+}
+
+.task-row:hover {
+  background: var(--hover);
+}
+
+.task-row:focus-visible {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.task-row[data-dropping] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* The circle: a ring of the group's color that fills and takes a tick when ticked off. */
+.task-check {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--group-color);
+  cursor: default;
+}
+
+.task-check svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.task-check-ring {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--group-color) 70%, var(--text-faint));
+  stroke-width: 1.4;
+  transition: fill 0.15s, stroke 0.15s;
+}
+
+.task-check:hover .task-check-ring {
+  fill: color-mix(in srgb, var(--group-color) 14%, transparent);
+}
+
+.task-check-tick {
+  fill: none;
+  stroke: var(--on-accent, #fff);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+}
+
+.task-check:hover .task-check-tick {
+  stroke: var(--group-color);
+  stroke-dashoffset: 0;
+  opacity: 0.45;
+}
+
+.task-check[aria-checked='true'] .task-check-ring {
+  fill: var(--group-color);
+  stroke: var(--group-color);
+}
+
+.task-check[aria-checked='true'] .task-check-tick {
+  stroke: var(--on-accent, #fff);
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.task-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The line through the words of a task done runs along the words only, line by line. */
+.task-words {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.task-row[data-settling] .task-text,
+.task-row[data-done] .task-text {
+  color: var(--text-faint);
+}
+
+.task-row[data-settling] .task-words,
+.task-row[data-done] .task-words {
+  background-size: 100% 1px;
+}
+
+.task-row[data-done] .task-check {
+  opacity: 0.55;
+}
+
+.task-edit {
+  line-height: 19px;
+}
+
+/* The day due: words, colored by how near it is, with no box until pointed at. */
+.task-due {
+  flex: none;
+  margin-top: 1px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.task-due:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.task-due[data-due='today'] {
+  color: var(--icon-orange);
+  font-weight: 600;
+}
+
+.task-due[data-due='late'] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.task-row[data-done] .task-due {
+  color: var(--text-faint);
+}
+
+.task-set-due {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: var(--text-faint);
+  opacity: 0;
+}
+
+.task-row:hover .task-set-due,
+.task-row:focus-within .task-set-due {
+  opacity: 1;
+}
+
+.tasks-inline-add {
+  margin: 2px 4px;
+  padding: 5px 8px 5px 36px;
+  border-radius: 6px;
+  background: var(--surface) no-repeat 12px 50% / 15px 15px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  line-height: 19px;
+}
+
+.tasks-done-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 2px 0 2px 8px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: default;
+}
+
+.tasks-done-toggle:hover {
+  background: var(--hover);
+  color: var(--text-muted);
+}
+
+.tasks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 28px 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.tasks-empty svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--text-faint));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tasks-empty p {
+  margin: 0;
+}
+
+.task-due-field {
+  flex: none;
+  width: 124px;
+  height: 19px;
+  margin-top: -1px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  color-scheme: inherit;
+}
+
+/* Ticking off: the circle pops and fills, the tick draws, a line runs through the words, and the row then folds away. */
+:root[data-motion='full'] .task-row[data-settling] .task-check svg {
+  animation: task-pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+:root[data-motion='full'] .task-row[data-settling] .task-check-tick {
+  animation: task-tick 0.3s 0.08s ease-out both;
+}
+
+:root[data-motion='full'] .task-text {
+  transition: color 0.3s;
+}
+
+:root[data-motion='full'] .task-words {
+  transition: background-size 0.32s 0.1s ease-out;
+}
+
+:root[data-motion='full'] .task-row[data-settling] {
+  animation: task-leave 0.28s 0.42s ease-in forwards;
+}
+
+:root[data-motion='full'] .task-row[data-settling]::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  box-shadow:
+    0 -14px 0 -1px var(--group-color),
+    12px -7px 0 -1.5px var(--group-color),
+    12px 7px 0 -1px var(--group-color),
+    0 14px 0 -1.5px var(--group-color),
+    -12px 7px 0 -1px var(--group-color),
+    -12px -7px 0 -1.5px var(--group-color);
+  opacity: 0;
+  pointer-events: none;
+  animation: task-burst 0.45s 0.05s ease-out;
+}
+
+:root[data-motion='reduced'] .task-row[data-settling] {
+  animation: motion-fade-out 0.25s 0.1s ease-in forwards;
+}
+
+@keyframes task-pop {
+  0% { transform: scale(0.75); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes task-tick {
+  from { stroke-dashoffset: 12; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes task-burst {
+  0% { opacity: 0.9; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+@keyframes task-leave {
+  from { opacity: 1; max-height: 40px; }
+  to { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+
+@keyframes motion-fade-out {
+  to { opacity: 0.35; }
+}
+
+/* The quick capture's window: one field, like a search bar of the system. */
+html[data-view='quick-capture'],
+html[data-view='quick-capture'] body,
+html[data-view='quick-capture'] #root {
+  height: 100%;
+  overflow: hidden;
+}
+
+html[data-view='quick-capture'][data-platform='darwin'] body {
+  background: transparent;
+}
+
+.quick-capture {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 18px 22px 14px;
+  box-sizing: border-box;
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.quick-capture-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+}
+
+.quick-capture-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.quick-capture-field input::placeholder {
+  color: var(--text-faint);
+}
+
+.quick-capture-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.quick-capture-target {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quick-capture-chip {
+  --group-color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.quick-capture-chip svg {
+  color: var(--group-color);
+}
+
+.quick-capture-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--group-color);
+}
+
+.settings-key-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-key-field {
+  width: 150px;
+  text-align: center;
+  font-family: var(--font-ui);
+  cursor: default;
+  caret-color: transparent;
+}
