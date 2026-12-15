@@ -378,9 +378,10 @@ export interface CaptureParts {
 export function parseCapture(line: string, groups: readonly TaskGroup[], today: string): CaptureParts {
   let group: string | null = null
   let due: string | null = null
-  const squash = (name: string): string => name.replace(/\s+/gu, '').toLowerCase()
   const kept: string[] = []
-  for (const word of line.trim().split(/\s+/u)) {
+  for (const typed of line.trim().split(/\s+/u)) {
+    // A Chinese input method may give the full-width ＃ and ＠.
+    const word = typed.replace(/^＃/u, '#').replace(/^＠/u, '@')
     if (group === null && word.length > 1 && word.startsWith('#')) {
       const key = word.slice(1).toLowerCase()
       const named = groups.filter((each) => each.id !== INBOX)
@@ -399,7 +400,48 @@ export function parseCapture(line: string, groups: readonly TaskGroup[], today: 
         continue
       }
     }
-    kept.push(word)
+    kept.push(typed)
   }
   return { text: cleanText(kept.join(' ')), group, due }
+}
+
+/** A group's name as `#word` takes it: without its spaces, in any case. */
+function squash(name: string): string {
+  return name.replace(/\s+/gu, '').toLowerCase()
+}
+
+/** The `#word` being typed at the caret: where it is, and what follows the `#` up to the caret. */
+export interface GroupWord {
+  from: number
+  to: number
+  query: string
+}
+
+/**
+ * The `#word` (or `＃word`) that the caret is at the end of, or in, in a
+ * line being typed, if any: to offer the groups it may name.
+ */
+export function groupWordAt(line: string, caret: number): GroupWord | null {
+  let from = caret
+  while (from > 0 && !/\s/u.test(line[from - 1])) from--
+  if (line[from] !== '#' && line[from] !== '＃') return null
+  let to = caret
+  while (to < line.length && !/\s/u.test(line[to])) to++
+  const query = line.slice(from + 1, caret)
+  if (/[#＃]/u.test(query)) return null
+  return { from, to, query }
+}
+
+/** The groups other than the inbox that a `#word` being typed may name: those that begin with it first, then those that have it. */
+export function groupsMatching(query: string, groups: readonly TaskGroup[]): TaskGroup[] {
+  const key = squash(query)
+  const named = groups.filter((group) => group.id !== INBOX)
+  const starts = named.filter((group) => squash(group.name).startsWith(key))
+  const has = named.filter((group) => !starts.includes(group) && squash(group.name).includes(key))
+  return [...starts, ...has]
+}
+
+/** The `#word` that names a group, as put in when it is picked from the list: its name without spaces. */
+export function groupWord(group: TaskGroup): string {
+  return '#' + group.name.replace(/\s+/gu, '')
 }

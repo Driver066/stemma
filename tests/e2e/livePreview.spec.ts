@@ -212,3 +212,30 @@ test('keeps line numbers beside their lines under properties and when the text c
   await setVariable('--note-width', '360px')
   await expect.poll(offsets).toEqual(aligned)
 })
+
+test('sizes code in a heading with the heading, as code is sized with the text', async () => {
+  await openNote(['# Heading with `code`', '', '### Smaller `code`', '', 'Body with `code`', '', 'last line', ''].join('\n'))
+  /** The font size of the code on a line, over that of the words before it. */
+  const ratio = (start: string) =>
+    panel().evaluate((element, start) => {
+      const line = [...element.querySelectorAll<HTMLElement>('.cm-line')].find((each) => each.textContent?.startsWith(start))
+      if (!line) return NaN
+      const spans = [...line.querySelectorAll<HTMLElement>('span')]
+      const words = spans.find((span) => span.textContent?.startsWith(start))
+      const code = spans.find((span) => span.textContent === 'code')
+      if (!words || !code) return NaN
+      return Math.round((parseFloat(getComputedStyle(code).fontSize) / parseFloat(getComputedStyle(words).fontSize)) * 100) / 100
+    }, start)
+  /** The font size of the code on a line, in pixels. */
+  const codeSize = (start: string) =>
+    panel().evaluate((element, start) => {
+      const line = [...element.querySelectorAll<HTMLElement>('.cm-line')].find((each) => each.textContent?.startsWith(start))
+      const code = line && [...line.querySelectorAll<HTMLElement>('span')].find((span) => span.textContent === 'code')
+      return code ? parseFloat(getComputedStyle(code).fontSize) : NaN
+    }, start)
+  await expect.poll(() => ratio('Heading with')).toBe(0.92)
+  await expect.poll(() => ratio('Smaller')).toBe(0.92)
+  const body = await codeSize('Body with')
+  expect(await codeSize('Heading with')).toBeCloseTo(body * 1.6, 0)
+  expect(await codeSize('Smaller')).toBeCloseTo(body * 1.15, 0)
+})

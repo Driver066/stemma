@@ -61,6 +61,8 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A link's preview shown, and a preview inside a preview. */
   'link-preview',
   'link-preview-nested',
+  /** The preview of the formula a reference such as `\eqref{…}` names. */
+  'equation-preview',
   /** A preview from the outline, of a note's or a LaTeX file's section, a notebook's cells, or a PDF's page. */
   'outline-preview:note',
   'outline-preview:notebook',
@@ -102,12 +104,17 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'timer:pomodoro',
   'timer:lap',
   'timer:countdown-end',
-  /** In the to-do list: a task added, ticked off, given a day, moved; a group made; a task jotted down with the quick capture. */
+  /**
+   * In the to-do list: a task added, ticked off, given a day, moved; a group
+   * made; a group picked from those a `#word` offers; a task jotted down
+   * with the quick capture.
+   */
   'tasks:add',
   'tasks:done',
   'tasks:due',
   'tasks:move',
   'tasks:group',
+  'tasks:suggest',
   'tasks:capture',
   ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].map((draft) => `panel:draft-${draft}`)
 ]

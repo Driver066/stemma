@@ -9,6 +9,9 @@ Each exercise turns green once done. Shortcuts are written for a Mac; on Windows
 > [!exercise] Add a task with a day due %%event tasks:add%% %%event tasks:due%%
 > Type something to do in the field at the top, with `@tomorrow` (or `@fri`) after it, and press Return. Without a day, right-click the task once added and choose Due.
 
+> [!exercise] Pick a group from the list %%event tasks:suggest%%
+> In the field at the top type something to do, then `#`: the groups show under the field. Choose one with ↓ and press Return (or click it), then Return again to add the task.
+
 > [!exercise] Tick one off %%event tasks:done%%
 > Click the circle before a task, and watch it get a line through it and go under Done.
 

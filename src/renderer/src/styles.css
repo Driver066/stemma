@@ -2255,6 +2255,10 @@ button.link-preview-title:hover { color: var(--accent); }
   user-select: text;
 }
 
+/* The formula a reference such as \eqref{…} refers to. */
+.link-preview-formula { overflow-x: auto; overflow-y: hidden; }
+.link-preview-formula .katex-display { margin: 6px 0; }
+
 .link-preview-body > :first-child { margin-top: 0; }
 .link-preview-body > :last-child { margin-bottom: 0; }
 .link-preview-body h1 { font-size: 1.35em; }
@@ -10938,6 +10942,7 @@ mark.links-match {
 
 /* The field to add a task reads as the first, empty line of the list. */
 .tasks-add {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -10974,6 +10979,84 @@ mark.links-match {
 .tasks-inline-add::placeholder,
 .tasks-group-name-field::placeholder {
   color: var(--text-faint);
+}
+
+/* The groups a #word being typed may name, under its field. */
+.tasks-suggest-anchor {
+  position: relative;
+  display: flex;
+}
+
+.tasks-suggest {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 180px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow) 70%, transparent);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.tasks-suggest-item {
+  --group-color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: default;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tasks-suggest-item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.tasks-suggest-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--group-color);
+}
+
+/* In the quick capture's small window: in a row, in place of where the task goes. */
+.tasks-suggest.quick-capture-suggest {
+  position: static;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.quick-capture-suggest .tasks-suggest-item {
+  padding: 1px 8px 1px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.quick-capture-suggest .tasks-suggest-item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
 }
 
 .tasks-groups {

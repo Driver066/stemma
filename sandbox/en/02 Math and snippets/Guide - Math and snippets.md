@@ -16,12 +16,13 @@ Display math can be numbered as LaTeX numbers it, and referred to by its number:
 
 - Write `\label{name}` in a display formula and it gets a number, shown at the right, as (1).
 - The environments `equation`, `align`, `gather` and `alignat` are numbered without `\label`, a number for each row of `align`; `\notag` leaves a row out and `\tag{★}` gives it a text of its own. Starred environments (`align*` and the like) are not numbered.
-- In the text or in math, `\eqref{name}` shows "(1)" and `\ref{name}` shows "1". A click on such a number in the text goes to its formula.
+- In the text or in math, `\eqref{name}` shows "(1)" and `\ref{name}` shows "1". A click on such a number in the text goes to its formula, and pointing at it with Cmd (Ctrl) held shows the formula in a small box.
+- Inside `\eqref{}` the note's labels are suggested, each with its number, and beside the one chosen the formula and its heading. In the text, typing `\eq` gets you there.
 - A name no formula has shows a red (??), and the problems panel lists it; a name two formulas share is pointed out too.
 - Settings > Math > Number display math can number every display formula instead, or none. Exports to PDF have the numbers and references too; exports to LaTeX keep `\label` and `\eqref`, for LaTeX to number.
 
 > [!example] Try it
-> Open [[Numbered equations]]: see which formulas have a number, and move the cursor into them for their source. On the last line, write `\eqref{eq:energy}`, then change it to a name that does not exist and see what happens.
+> Open [[Numbered equations]]: see which formulas have a number, and move the cursor into them for their source. On the last line, type `\eq`, take `\eqref` and pick `eq:energy` from the labels; then change it to a name that does not exist and see what happens. Hold Cmd (Ctrl) and point at a number in the first line to see its formula.
 
 ## Snippets, as in LaTeX Suite
 

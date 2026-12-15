@@ -16,6 +16,7 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
   - `@day` sets the day it is due: `@today`, `@tomorrow`, a weekday such as `@fri` (the next one), a date such as `@12/20`, or `@2027-01-15`. Chinese words work too: `@明天`, `@周五`, `@12月20日`.
 
   A word that names no group or day, such as an email address, stays in the text.
+- While a `#word` is typed, the groups it may name show in a list under the field: ↑ and ↓ choose, Return or Tab (or a click) puts the group in, written without its spaces, and Esc puts the list away. A group's whole name typed already needs no pick: Return adds the task. The full-width ＃ and ＠ of a Chinese input method work as # and @.
 - The + by a group's name adds a task to that group; after Return the field stays open for the next one, and Esc closes it.
 
 ## Working through them

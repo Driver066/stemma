@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, base, launch, page, showPanel, storedSettings, useWorkspace } from './harness'
@@ -103,18 +104,7 @@ test('ticks a task off with a pop and a line through it before it moves', async 
 
 test('jots a task down in the small window of the quick capture', async () => {
   await panelReady()
-  const opened = app.waitForEvent('window')
-  await app.evaluate(({ Menu }) => {
-    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
-      for (const item of items) {
-        if (item.label === 'Quick Capture…') return item
-        const inner = item.submenu ? find(item.submenu.items) : undefined
-        if (inner) return inner
-      }
-    }
-    find(Menu.getApplicationMenu()!.items)!.click()
-  })
-  const capture = await opened
+  const capture = await openCapture()
   const field = capture.getByRole('textbox', { name: 'Quick capture' })
   await expect(field).toBeFocused()
   await field.fill('Study group #chem @fri')
@@ -126,18 +116,7 @@ test('jots a task down in the small window of the quick capture', async () => {
   await expect(group('CHEM 1210').locator('.task-row', { hasText: 'Study group' })).toBeVisible()
 
   // Esc puts it away without adding anything.
-  const again = app.waitForEvent('window')
-  await app.evaluate(({ Menu }) => {
-    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
-      for (const item of items) {
-        if (item.label === 'Quick Capture…') return item
-        const inner = item.submenu ? find(item.submenu.items) : undefined
-        if (inner) return inner
-      }
-    }
-    find(Menu.getApplicationMenu()!.items)!.click()
-  })
-  const second = await again
+  const second = await openCapture()
   await second.getByRole('textbox', { name: 'Quick capture' }).fill('Never mind')
   const gone = second.waitForEvent('close')
   await second.keyboard.press('Escape').catch(() => {})
@@ -162,12 +141,94 @@ test('sets the key of the quick capture, or turns it off', async () => {
   await expect(key).toHaveCount(0)
 })
 
-/** A group to capture into, shown in the panel. */
-async function panelReady(): Promise<void> {
+/** Groups to capture into, shown in the panel. */
+async function panelReady(groups = [{ id: 'chem', name: 'CHEM 1210' }]): Promise<void> {
   await app.close()
   await fs.mkdir(path.join(base, 'user-data'), { recursive: true })
-  await fs.writeFile(path.join(base, 'user-data', 'tasks.json'), JSON.stringify({ groups: [{ id: 'chem', name: 'CHEM 1210' }], tasks: [] }))
+  await fs.writeFile(path.join(base, 'user-data', 'tasks.json'), JSON.stringify({ groups, tasks: [] }))
   await launch()
   await showPanel('tasks')
-  await expect(group('CHEM 1210')).toBeVisible()
+  await expect(group(groups[0].name)).toBeVisible()
 }
+
+/** Opens the quick capture's window from the menu. */
+async function openCapture(): Promise<Page> {
+  const opened = app.waitForEvent('window')
+  await app.evaluate(({ Menu }) => {
+    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+      for (const item of items) {
+        if (item.label === 'Quick Capture…') return item
+        const inner = item.submenu ? find(item.submenu.items) : undefined
+        if (inner) return inner
+      }
+    }
+    find(Menu.getApplicationMenu()!.items)!.click()
+  })
+  return opened
+}
+
+test('offers the groups as a #word is typed, in the panel and in the quick capture', async () => {
+  await panelReady([
+    { id: 'chem', name: 'CHEM 1210' },
+    { id: 'math', name: 'MATH 5520H' },
+    { id: 'lab', name: 'Physics lab' }
+  ])
+  const add = panel().getByRole('textbox', { name: 'Add a task' })
+  const list = panel().locator('.tasks-suggest')
+  await add.click()
+
+  // A beginning: the one group it may name, put in with Return, spaces and all taken out.
+  await page.keyboard.type('Homework #ma')
+  await expect(list.getByRole('option')).toHaveText(['MATH 5520H'])
+  await page.keyboard.press('Enter')
+  await expect(add).toHaveValue('Homework #MATH5520H ')
+  await expect(list).toHaveCount(0)
+  await page.keyboard.type('@明天')
+  await page.keyboard.press('Enter')
+  await expect(group('MATH 5520H').locator('.task-row')).toHaveText(['HomeworkTomorrow'])
+
+  // # alone offers them all; ↓ chooses, Esc puts the list away and keeps the text.
+  await page.keyboard.type('Report #')
+  await expect(list.getByRole('option')).toHaveText(['CHEM 1210', 'MATH 5520H', 'Physics lab'])
+  await page.keyboard.press('ArrowDown')
+  await expect(list.getByRole('option', { name: 'MATH 5520H' })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(add).toHaveValue('Report #')
+  // A click picks one too.
+  await page.keyboard.type('p')
+  await list.getByRole('option', { name: 'Physics lab' }).click()
+  await expect(add).toHaveValue('Report #Physicslab ')
+  await page.keyboard.press('Enter')
+  await expect(group('Physics lab').locator('.task-row')).toHaveText(['Report'])
+
+  // A whole name typed: Return adds the task at once. The full-width ＃ of an input method works as #.
+  await page.keyboard.type('Quiz ＃chem1210')
+  await expect(list.getByRole('option')).toHaveText(['CHEM 1210'])
+  await page.keyboard.press('Enter')
+  await expect(add).toHaveValue('')
+  await expect(group('CHEM 1210').locator('.task-row')).toHaveText(['Quiz'])
+
+  // The field under a group's own list offers them too.
+  await group('CHEM 1210').getByRole('button', { name: 'Add a task to CHEM 1210' }).click()
+  await page.keyboard.type('Move me #phy')
+  await expect(group('CHEM 1210').locator('.tasks-suggest').getByRole('option')).toHaveText(['Physics lab'])
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(group('Physics lab').locator('.task-row')).toHaveText(['Report', 'Move me'])
+  await page.keyboard.press('Escape')
+
+  // In the quick capture, in a row under the field.
+  const capture = await openCapture()
+  const field = capture.getByRole('textbox', { name: 'Quick capture' })
+  await expect(field).toBeFocused()
+  await capture.keyboard.type('Read #ph')
+  await expect(capture.locator('.quick-capture-suggest').getByRole('option')).toHaveText(['Physics lab'])
+  await capture.keyboard.press('Tab')
+  await expect(field).toHaveValue('Read #Physicslab ')
+  await expect(capture.locator('.quick-capture-target')).toContainText('To Physics lab')
+  const closed = capture.waitForEvent('close')
+  await field.press('Enter').catch(() => {})
+  await closed
+  await expect(group('Physics lab').locator('.task-row', { hasText: 'Read' })).toBeVisible()
+})
