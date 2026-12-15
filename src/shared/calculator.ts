@@ -2204,6 +2204,8 @@ function degreePower(node: Node, context: Context = NO_VARIABLES): number {
       if (kind === 'in' || node.distribution || node.args.length === 0) return 0
       // What keeps the unit of its arguments, as abs, round, max or mean; roots take a part of it.
       if (node.fn === 'root') return node.args.length > 1 ? degreePower(node.args[0], context) * rootPart(node, context) : 0
+      // sign(30°) is 1, no angle.
+      if (!KEEP_UNIT.has(node.fn) && node.fn !== 'sqrt' && node.fn !== 'cbrt') return 0
       const inner = node.args.map((arg) => degreePower(arg, context)).find((power) => power !== 0) ?? 0
       return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
     }
@@ -2263,6 +2265,7 @@ function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; 
         const part = node.args.length > 1 ? rootPart(node, context) : 0
         return { angle: inner.angle * part, cycles: inner.cycles * part }
       }
+      if (!KEEP_UNIT.has(node.fn) && node.fn !== 'sqrt' && node.fn !== 'cbrt') return { angle: 0, cycles: 0 }
       // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
       const each = node.args.map((arg) => turnsOf(arg, context))
       const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]
@@ -2466,6 +2469,7 @@ function convert(asked: Conversion, context: Context): Outcome {
     constants: [...evaluator.constants],
     shown: `${assigned}${show(source, true)}${shownTarget}`,
     latex: (conversion.assigns ? `${nameLatex(conversion.assigns)} = ` : '') + toLatex(source, context, true),
+    approximate: roundsAns(source, context),
     quantity: {
       unit: unit.name,
       unitLatex: unit.latex,
@@ -2490,6 +2494,7 @@ function quantityLatex(outcome: Outcome, quantity: Quantity): string {
   const written = quantity.parts
     ? quantity.parts.map((part) => write(part.value, part.unitLatex, true))
     : [write(outcome.value, quantity.unitLatex, false)]
-  const equals = written.every((part) => part.whole) ? '=' : '\\approx'
+  // Rounded, or Ans written rounded on the left: only near.
+  const equals = !outcome.approximate && written.every((part) => part.whole) ? '=' : '\\approx'
   return `${outcome.latex} ${equals} ${written.map((part) => part.latex).join('\\ ')}`
 }

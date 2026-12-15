@@ -102,6 +102,15 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n> ```\n\nAfter.', ['code'])).words).toBe(2)
   })
 
+  it('leaves out a fenced block in a list item, and the prose after it stays', () => {
+    expect(countWords(countedTextWithout('Before.\n\n- ```text\n  hidden words\n  ```\n\nAfter words.', ['code'])).words).toBe(3)
+  })
+
+  it('reads word-count-skip as a YAML list, quoted or on lines of its own', () => {
+    expect(goalOf('---\nword-count-skip: ["math", "code"]\n---\n')?.skip).toEqual(['math', 'code'])
+    expect(goalOf("---\nword-count-skip:\n  - math\n  - 'code'\nword-goal: 500\n---\n")).toMatchObject({ skip: ['math', 'code'], words: 500 })
+  })
+
   it('takes no > in code for a quote, when code is counted', () => {
     const text = 'Before.\n```text\n> sample words\n```\nAfter.'
     expect(countWords(countedTextWithout(text, ['quotes'])).words).toBe(countWords(countedTextWithout(text, [])).words)

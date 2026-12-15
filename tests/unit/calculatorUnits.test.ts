@@ -243,6 +243,15 @@ describe('units in the calculator', () => {
     expect(value('root(4 Hz^2, n) to rad/s', given)).toBeCloseTo(4 * Math.PI, 10)
   })
 
+  it('takes sign(30 deg) as a number, not an angle', () => {
+    expect(value('sin(sign(30 deg))')).toBeCloseTo(Math.sin(Math.PI / 180), 12)
+  })
+
+  it('writes ≈ for a conversion whose Ans is written rounded', () => {
+    const given = { ...context(), ans: { value: Math.SQRT2, exact: false } }
+    expect(equationLatex(calculate('floor(Ans * 1e10) m to m', given))).toContain('\\approx')
+  })
+
   it('keeps the turns of a remainder', () => {
     expect(value('(1 Hz) mod (0.3 Hz) to rad/s')).toBeCloseTo(0.2 * Math.PI, 10)
     expect(failure('(1 Hz) mod (1 rad/s) to Hz')).toBe('turns-add ')

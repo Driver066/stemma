@@ -80,7 +80,7 @@ function codeLines(lines: readonly string[]): boolean[] {
   let inList = false
   for (const line of lines) {
     // A fence in a quote or callout is one too: > ```.
-    const fence = /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
+    const fence = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/.exec(line)
     if (open === null) {
       const blank = line.trim() === ''
       const deep = /^(?: {4}|\t)/.test(line)
@@ -237,7 +237,9 @@ export function goalOf(text: string): Goal | null {
   if (!front) return null
   const goal: Goal = { wordsPerPage: WORDS_PER_PAGE }
   let found = false
-  for (const line of front[1].split(/\r?\n/)) {
+  const lines = front[1].split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
     const pair = /^([^:#]+):\s*(.*?)\s*$/.exec(line)
     if (!pair) continue
     const key = KEYS[keyOf(pair[1])]
@@ -248,7 +250,10 @@ export function goalOf(text: string): Goal | null {
       .trim()
       .replace(/^["']|["']$/g, '').replace(/[,，](?=\d{3}\b)/g, '')
     if (key === 'skip') {
-      const names = value.replace(/^\[|\]$/g, '').split(/[,，、\s]+/).map((name) => SKIP_NAMES[name.toLowerCase()]).filter(Boolean)
+      // [math, code], ["math", "code"], or a list on the lines below: - math
+      const items = value === '' ? [] : value.replace(/^\[|\]$/g, '').split(/[,，、\s]+/)
+      while (value === '' && i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) items.push(lines[++i].replace(/^\s*-\s+/, '').replace(/\s+#.*$/, ''))
+      const names = items.map((name) => SKIP_NAMES[name.trim().replace(/^["']|["']$/g, '').toLowerCase()]).filter(Boolean)
       goal.skip = SKIPS.filter((skip) => names.includes(skip))
       continue
     }
