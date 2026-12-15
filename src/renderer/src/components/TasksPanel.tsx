@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, FormEvent, KeyboardEvent, MouseEvent } from 'react'
 import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Plus } from 'lucide-react'
 import type { ContextMenuItem } from '../../../shared/api'
-import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, openTasks, parseCapture } from '../../../shared/tasks'
+import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, openTasks, parseCapture } from '../../../shared/tasks'
 import type { Task, TaskGroup, TaskState } from '../../../shared/tasks'
 import type { MessageKey } from '../../../shared/i18n'
 import { t, useLocale } from '../i18n'
@@ -92,25 +92,47 @@ function dueState(due: string, today: string): 'late' | 'today' | 'later' {
   return due < today ? 'late' : due === today ? 'today' : 'later'
 }
 
-/** Opens the system's date picker for a task, from a hidden field. */
-function pickDate(task: Task): void {
-  const input = document.createElement('input')
-  input.type = 'date'
-  input.className = 'tasks-date-field'
-  input.value = task.due ?? dayOf(Date.now())
-  document.body.append(input)
-  const done = (): void => input.remove()
-  input.addEventListener('change', () => {
-    if (input.value) void taskAct({ type: 'due', id: task.id, due: input.value })
-    done()
-  })
-  input.addEventListener('blur', done)
-  input.focus()
-  try {
-    input.showPicker()
-  } catch {
-    done()
-  }
+/** A date field in place of a task's due chip: picking or typing a whole date sets it, leaving the field closes it. */
+function DueField({ task, onClose }: { task: Task; onClose: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const typedAt = useRef(0)
+  useEffect(() => {
+    const input = ref.current
+    if (!input) return
+    input.focus()
+    // Opening the calendar needs a recent click; after a context menu it may not count, and the field stays to click on.
+    try {
+      input.showPicker()
+    } catch {
+      /* the field itself is still there */
+    }
+  }, [])
+  return (
+    <input
+      ref={ref}
+      type="date"
+      className="task-due-field"
+      aria-label={t('tasks.due')}
+      defaultValue={task.due ?? ''}
+      onChange={(event) => {
+        // Typing a year runs through 0002, 0020, 0202 before 2026; only a believable date is kept.
+        const value = event.currentTarget.value
+        if (!isDay(value) || value < '1970-01-01') return
+        if (value !== task.due) void taskAct({ type: 'due', id: task.id, due: value })
+        // A day picked on the calendar is the answer; one being typed waits for Enter or leaving the field.
+        if (performance.now() - typedAt.current > 200) onClose()
+      }}
+      onKeyDown={(event) => {
+        typedAt.current = performance.now()
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+      }}
+      onBlur={onClose}
+    />
+  )
 }
 
 /** The ids of tasks just ticked off, kept in place for a moment; the same in every group. */
@@ -443,6 +465,7 @@ interface TaskRowProps {
 function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
   const [editing, setEditing] = useState(false)
   const [dropping, setDropping] = useState(false)
+  const [picking, setPicking] = useState(false)
   const ticked = task.done || settling
 
   const toggle = (): void => {
@@ -479,7 +502,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
     if (choice === null) return
     if (choice === 'edit') setEditing(true)
     else if (choice === 'toggle') toggle()
-    else if (choice === 'pick') pickDate(task)
+    else if (choice === 'pick') setPicking(true)
     else if (choice === 'remove') void taskAct({ type: 'remove', id: task.id })
     else if (choice.startsWith('due:')) void taskAct({ type: 'due', id: task.id, due: choice.slice(4) || null })
     else if (choice.startsWith('move:')) void taskAct({ type: 'move', id: task.id, group: choice.slice(5), before: null })
@@ -507,7 +530,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
       data-settling={settling || undefined}
       data-dropping={dropping || undefined}
       tabIndex={0}
-      draggable={!editing && !task.done}
+      draggable={!editing && !picking && !task.done}
       onDragStart={(event) => {
         event.dataTransfer.setData(TASK_TYPE, task.id)
         event.dataTransfer.effectAllowed = 'move'
@@ -553,13 +576,14 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
           <span className="task-words">{task.text}</span>
         </span>
       )}
-      {task.due !== null && !editing && (
-        <button type="button" className="task-due" data-due={task.done ? undefined : dueState(task.due, today)} title={task.due} onClick={() => pickDate(task)}>
+      {picking && !editing && <DueField task={task} onClose={() => setPicking(false)} />}
+      {task.due !== null && !editing && !picking && (
+        <button type="button" className="task-due" data-due={task.done ? undefined : dueState(task.due, today)} title={task.due} onClick={() => setPicking(true)}>
           {dueLabel(task.due, today)}
         </button>
       )}
-      {task.due === null && !editing && !task.done && (
-        <button type="button" className="icon-button task-set-due" title={t('tasks.due')} aria-label={t('tasks.due')} onClick={() => pickDate(task)}>
+      {task.due === null && !editing && !picking && !task.done && (
+        <button type="button" className="icon-button task-set-due" title={t('tasks.due')} aria-label={t('tasks.due')} onClick={() => setPicking(true)}>
           <Calendar size={12} />
         </button>
       )}

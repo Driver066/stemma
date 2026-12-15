@@ -11109,14 +11109,21 @@ mark.links-match {
   margin: 0;
 }
 
-.tasks-date-field {
-  position: fixed;
-  top: 40%;
-  left: 50%;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
+.task-due-field {
+  flex: none;
+  width: 124px;
+  height: 19px;
+  margin-top: -1px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  color-scheme: inherit;
 }
 
 /* Ticking off: the circle pops and fills, the tick draws, a line runs through the words, and the row then folds away. */

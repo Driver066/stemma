@@ -61,11 +61,21 @@ test('adds tasks to groups with a day due, ticks them off, edits them, and keeps
   await page.keyboard.press('Enter')
   await expect(row('Lab report 7: titration')).toBeVisible()
 
+  // Its day changed in a date field in place of the chip.
+  await row('Lab report 7: titration').locator('.task-due').click()
+  const field = row('Lab report 7: titration').locator('.task-due-field')
+  await expect(field).toBeVisible()
+  await expect(field).toHaveValue(day(1))
+  // A day picked closes the field.
+  await field.fill(day(3))
+  await expect(field).toHaveCount(0)
+  await expect(row('Lab report 7: titration').locator('.task-due')).toHaveAttribute('title', day(3))
+
   // Kept for every window, and after a restart.
   await expect
     .poll(async () => (await stored()).tasks.map(({ text, done, due }) => ({ text, done, due })))
     .toEqual([
-      { text: 'Lab report 7: titration', done: false, due: day(1) },
+      { text: 'Lab report 7: titration', done: false, due: day(3) },
       { text: 'Email the TA', done: true, due: day(0) }
     ])
   await app.close()
