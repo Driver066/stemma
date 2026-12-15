@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { motionLevel } from '../motion'
 import { recordCommand } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -129,6 +130,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   // Markdown cells being edited instead of shown.
   const [unrendered, setUnrendered] = useState<ReadonlySet<string>>(new Set())
   const [running, setRunning] = useState<Readonly<Record<string, RunState>>>({})
+  // Cells whose run has just ended well: their count shows a tick for a moment.
+  const [ranWell, setRanWell] = useState<ReadonlySet<string>>(new Set())
+  const markRanWell = useCallback((cell: string) => {
+    if (motionLevel() === 'off') return
+    setRanWell((cells) => new Set([...cells, cell]))
+    setTimeout(() => setRanWell((cells) => new Set([...cells].filter((each) => each !== cell))), 1600)
+  }, [])
   const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
   const [kernelInfo, setKernelInfo] = useState<KernelInfo | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -391,8 +399,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           clearOnNext.delete(event.id)
           // A thread the cell started can still print after it is done, so
           // the cell's latest run keeps its output until the cell runs again.
-          if (cell && latestExec.get(cell) === event.id) finishRun(cell)
-          else execs.delete(event.id)
+          if (cell && latestExec.get(cell) === event.id) {
+            finishRun(cell)
+            if (event.status === 'ok') markRanWell(cell)
+          } else execs.delete(event.id)
           break
         }
         case 'fail':
@@ -1141,6 +1151,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       <span className="nb-count">
                         [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
                       </span>
+                      {state === undefined && ranWell.has(cell.id) && (
+                        <svg className="nb-ran-tick motion-tick" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+                          <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
                     </>
                   )}
                 </div>

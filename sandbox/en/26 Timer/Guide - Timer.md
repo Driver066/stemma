@@ -17,8 +17,9 @@ The Timer tab of the right sidebar has a stopwatch, a countdown and a pomodoro t
 3. **Countdown**: click the time in the ring and it becomes a field; type `10s` and press Return to start it. The ring shrinks; after ten seconds it chimes three times, a notice says "Countdown finished" and the status bar shows "Time's up" in red. Try `1:30`, `1h 20m` or `2 min 30 sec` too, or a length from the list below. Once it has run out, "+1" on the right counts down one more minute.
 4. **Pomodoro**: click the play button for 25 minutes of focus. A brain and the time left show in the status bar, right after Manual, so you still see them on another tab or with the sidebar hidden.
 5. Open "Lengths and rounds", press − on the Focus row until it says 1 minute, and turn on the switch "Start the next phase by itself" at the bottom: a minute later it chimes and the short break starts by itself (the ring and the button turn green and the status bar shows a coffee cup). Skip, on the right, goes straight to the next phase (a focus session skipped is not counted).
-6. Chime and Notify, the two small buttons at the bottom, turn the chime and notifications on and off: with Stemma in front, only the notice in the window tells you; with another app in front, the system shows a notification, which brings the timer back when clicked.
-7. When done, set Focus back to 25 minutes and click Reset, on the left.
+6. When that minute of focus ended, the status bar said "Focus done" with a leaf for a moment, and a tree stood in the focus forest above today's count (while a focus session runs, a sapling grows there with it). Click Week and 20 weeks to see the days, and point at one for its sessions. Settings > Appearance > Motion turns these down or off, and picks the squares alone or no picture.
+7. Chime and Notify, the two small buttons at the bottom, turn the chime and notifications on and off: with Stemma in front, only the notice in the window tells you; with another app in front, the system shows a notification, which brings the timer back when clicked.
+8. When done, set Focus back to 25 minutes and click Reset, on the left.
 
 For more, see the Timer chapter of the manual (F1).
 

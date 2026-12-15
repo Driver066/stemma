@@ -45,6 +45,16 @@ A pomodoro timer takes turns between focus and breaks: by default 25 minutes of 
 - Under the buttons, how many focus sessions you finished today and for how many minutes, by the date each ended; the count starts again each day.
 - "Lengths and rounds" shows only "25 / 5 / 15 min" until it is opened. Opened, − and + set the minutes of focus, short and long breaks (focus and long breaks by 5 minutes, and from 5 down to 1) and how often the long break comes, with the switch for starting the next phase by itself at the bottom. A change counts at once, also for the phase under way.
 
+### The focus forest
+
+Above today's count is a small picture of your focus, which you can fold away with the arrow by its title:
+
+- **Today**: one tree for each focus session finished today, bigger for a longer one; the newest stand in front. While a focus session is running, a sapling grows with it, from a seed to a small tree.
+- **Week**: the days from Sunday to Saturday, each with its trees and, under them, the day of the week. Point at a day to see how many sessions and minutes it had.
+- **20 weeks**: a square for each day, darker the more minutes of focus it had, like a year of contributions on GitHub. Point at a square for its day.
+
+While a timer's ring is going round, a few small specks drift off its end. Settings > Appearance > Motion picks the forest, the squares alone, or nothing for this picture, and turns the specks off with the rest of the [motion](19-settings.md#motion). The days are kept with the timers, for the last year.
+
 ## Chime and notifications
 
 Chime and Notify, the two small buttons at the bottom of the panel, turn these on and off for all three timers; when off, their icon is struck through and they fade:

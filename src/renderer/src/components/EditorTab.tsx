@@ -10,6 +10,8 @@ import { copyPath, notices, openPathInView, renamePath, revealInTree, trashPath 
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
 import { confirmCloseTabs } from '../editor/unsaved'
+import { motionLevel } from '../motion'
+import { getSettings } from '../settings'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 import { NameInput } from './FileTree'
@@ -70,6 +72,20 @@ export function EditorTab({
 
   const status = useDocumentStatus(path)
   const unsaved = status !== undefined && status.saveState !== 'saved'
+  // A save asked for, without saving by itself, turns the dot into a tick for a moment.
+  const saveState = status?.saveState
+  const lastSaveState = useRef(saveState)
+  const [justSaved, setJustSaved] = useState(false)
+  useEffect(() => {
+    const before = lastSaveState.current
+    lastSaveState.current = saveState
+    // Edited again: the tick goes at once, for the dot of what is unsaved.
+    if (saveState !== 'saved') setJustSaved(false)
+    if (before !== 'saving' || saveState !== 'saved' || getSettings().autoSave || motionLevel() === 'off') return
+    setJustSaved(true)
+    const timer = setTimeout(() => setJustSaved(false), 1100)
+    return () => clearTimeout(timer)
+  }, [saveState])
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
   const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'manual' ? t('manual.title') : api.id === 'periodic-table' ? t('chem.periodicTable') : title
@@ -79,6 +95,7 @@ export function EditorTab({
       ref={root}
       className="editor-tab"
       data-unsaved={unsaved}
+      data-saved={justSaved || undefined}
       title={path ?? (params.url || name)}
       onAuxClick={(event) => {
         if (event.button === 1) void closeTabs([{ api, path }])
@@ -132,6 +149,9 @@ export function EditorTab({
           <circle cx="8" cy="8" r="3.2" fill="currentColor" />
         </svg>
         <X className="editor-tab-cross" size={14} />
+        <svg className="editor-tab-tick motion-tick" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+          <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
     </div>
   )

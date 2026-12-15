@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { defaultTimerState } from '../../../shared/timer'
 import type { TimerAction, TimerState } from '../../../shared/timer'
 import { recordEvent } from '../exercises/facts'
+import { createChannel } from '../events'
 
 /**
  * The timers as this window knows them. The main process keeps them and
@@ -76,3 +77,6 @@ export function useNow(running: boolean, interval: number): number {
   }, [running, interval])
   return running ? now : Date.now()
 }
+
+/** A focus session has just ended in this window: the status bar marks it for a moment. */
+export const focusEnded = createChannel<undefined>()

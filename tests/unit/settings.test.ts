@@ -95,7 +95,9 @@ describe('normalizeSettings', () => {
       browserClipFolder: 'Reading/Web',
       browserClipImages: false,
       formulaOcrEngine: 'pix2text',
-      formulaOcrPython: '/opt/venvs/ocr/bin/python'
+      formulaOcrPython: '/opt/venvs/ocr/bin/python',
+      motion: 'reduced',
+      timerGarden: 'squares'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

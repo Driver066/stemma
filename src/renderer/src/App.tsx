@@ -90,7 +90,7 @@ import { goBack, goForward, navigate, navigateInTurn } from './navigation/naviga
 import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
 import { playChime } from './timer/chime'
-import { begin as watchTimers, takeTimerState } from './timer/store'
+import { begin as watchTimers, focusEnded, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
 import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
@@ -376,6 +376,7 @@ export function App() {
         takeTimerState(state)
         const { prefs } = state
         if (prefs.sound) playChime(alarm.kind === 'countdown' ? 'countdown' : alarm.finished === 'focus' ? 'focus-end' : 'break-end')
+        if (alarm.kind === 'pomodoro' && alarm.finished === 'focus') focusEnded.publish(undefined)
         const { title, body } = alarmText(alarm, prefs, t)
         setNotice(t('timer.alarm.notice', { title, body }))
       }),
