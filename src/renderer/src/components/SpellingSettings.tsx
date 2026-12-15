@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { SPELL_DIALECTS } from '../../../shared/settings'
+import { READ_ALOUD_RATES, SPELL_DIALECTS } from '../../../shared/settings'
+import { voices, stopReading } from '../editor/readAloud'
 import type { SpellDialect } from '../../../shared/settings'
 import { wordsFromText } from '../../../shared/spell/prose'
 import { t } from '../i18n'
@@ -42,8 +43,78 @@ function WordsSetting() {
   )
 }
 
-/** The settings of the English spelling and grammar check, on the editor's page. */
+/** Reading notes aloud, to proofread them: how fast, and with which English voice. */
+function ReadAloudSettings() {
+  const settings = useSettings()
+  const [english, setEnglish] = useState<SpeechSynthesisVoice[]>([])
+  useEffect(() => {
+    let live = true
+    void voices().then((all) => {
+      if (live) setEnglish(all.filter((voice) => /^en/i.test(voice.lang)))
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+  const tryIt = (): void => {
+    if (typeof speechSynthesis === 'undefined') return
+    // A note being read stops for good, its marks too, not only its voice.
+    stopReading()
+    speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(t('settings.readAloudSample'))
+    utterance.lang = 'en-US'
+    const voice = english.find((each) => each.voiceURI === settings.readAloudVoice)
+    if (voice) utterance.voice = voice
+    utterance.rate = settings.readAloudRate
+    speechSynthesis.speak(utterance)
+  }
+  return (
+    <Group title={t('settings.group.readAloud')} hint={t('settings.group.readAloud.hint')}>
+      <Setting label={t('settings.readAloudRate')} hint={t('settings.readAloudRate.hint')}>
+        <select
+          aria-label={t('settings.readAloudRate')}
+          value={String(settings.readAloudRate)}
+          onChange={(event) => void updateSettings({ readAloudRate: Number(event.target.value) })}
+        >
+          {READ_ALOUD_RATES.map((rate) => (
+            <option key={rate} value={String(rate)}>
+              {rate}×
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label={t('settings.readAloudVoice')} hint={t('settings.readAloudVoice.hint')}>
+        <select
+          aria-label={t('settings.readAloudVoice')}
+          value={settings.readAloudVoice}
+          onChange={(event) => void updateSettings({ readAloudVoice: event.target.value })}
+        >
+          <option value="">{t('settings.readAloudVoice.auto')}</option>
+          {english.map((voice) => (
+            <option key={voice.voiceURI} value={voice.voiceURI}>
+              {voice.name} ({voice.lang})
+            </option>
+          ))}
+        </select>
+        <button type="button" className="settings-button" onClick={tryIt}>
+          {t('settings.readAloudTry')}
+        </button>
+      </Setting>
+    </Group>
+  )
+}
+
+/** The settings of the English spelling and grammar check, and of reading aloud, on their own page. */
 export function SpellingSettings() {
+  return (
+    <>
+      <SpellingGroup />
+      <ReadAloudSettings />
+    </>
+  )
+}
+
+function SpellingGroup() {
   const settings = useSettings()
   const off = settings.grammarRulesOff
   return (

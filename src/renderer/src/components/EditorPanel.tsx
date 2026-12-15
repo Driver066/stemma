@@ -588,6 +588,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             return (ownSaver ?? source?.saver ?? borrowed) as DocumentSaver
           },
           panelId: api.id,
+          view: () => view,
           syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0, place, keepFocus = false }) => {
             const { doc } = view.state

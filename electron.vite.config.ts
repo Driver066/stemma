@@ -1,8 +1,10 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import { copyFileSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
+import { buildWordnet } from './src/shared/dictionary/wordnet'
 
 // Indigo's worker, which Ketcher's engine starts under a name with a hash in it.
 const indigo = resolve('node_modules/ketcher-standalone/dist/binaryWasm')
@@ -42,8 +44,34 @@ function harperWasm(): Plugin {
   }
 }
 
+/**
+ * The offline English dictionary, WordNet, made from the database files of
+ * the `wordnet-db` package into one smaller text and written beside the main
+ * process, which reads it the first time a word is looked up. Made again
+ * only when the package is newer than what is there.
+ */
+function wordnetText(): Plugin {
+  return {
+    name: 'stemma-wordnet',
+    apply: 'build',
+    writeBundle(options) {
+      if (!options.dir) return
+      const dict = resolve('node_modules/wordnet-db/dict')
+      const out = join(options.dir, 'wordnet.txt.gz')
+      if (existsSync(out) && statSync(out).mtimeMs > statSync(join(dict, 'data.noun')).mtimeMs) return
+      const names = { noun: 'noun', verb: 'verb', adjective: 'adj', adverb: 'adv' } as const
+      const files = (Object.keys(names) as (keyof typeof names)[]).map((pos) => ({
+        pos,
+        data: readFileSync(join(dict, `data.${names[pos]}`), 'utf8'),
+        index: readFileSync(join(dict, `index.${names[pos]}`), 'utf8')
+      }))
+      writeFileSync(out, gzipSync(buildWordnet(files), { level: 9 }))
+    }
+  }
+}
+
 export default defineConfig({
-  main: {},
+  main: { plugins: [wordnetText()] },
   preload: {},
   renderer: {
     plugins: [react(), excalidrawFonts(), harperWasm()],

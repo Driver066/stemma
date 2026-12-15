@@ -91,7 +91,8 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
           if (spec) editor.dispatch(spec)
           editor.focus()
         },
-        text: () => editor.state.doc.toString()
+        text: () => editor.state.doc.toString(),
+        view: () => editor
       }),
       // Cleared by the bar, changed in another window, or added to from a note.
       markdownDraft.subscribe(() => {

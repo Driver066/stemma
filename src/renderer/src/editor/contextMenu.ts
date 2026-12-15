@@ -26,6 +26,7 @@ import { inTableRow, tableEdit } from './tableCommands'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { followLinkAt, linkNodeAt } from './wikiLinks'
 import { addToDictionary, applySuggestion, spellFindingAt, suggestionLabel, turnRuleOff } from './spellCheck'
+import { wordAt } from './dictionary'
 
 /**
  * The menu of a right-click in the editor, in the manner of Obsidian's: what
@@ -300,6 +301,8 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
   menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
   menu.separator()
+  wordItems(menu, view, selected)
+  menu.separator()
   clipboard(menu, view)
   // The draft is shown as the settings say.
   if (target.tabId === null) return
@@ -312,6 +315,17 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   }
   menu.separator()
   menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
+}
+
+/** For the English word clicked: its meaning and synonyms; and reading the note aloud from there, or the selection. */
+function wordItems(menu: Menu, view: EditorView, selected: boolean): void {
+  const word = wordAt(view.state)
+  if (word) {
+    const shown = word.text.length > 24 ? `${word.text.slice(0, 23)}…` : word.text
+    menu.item(t('editorMenu.lookUpWord', { word: shown }), command('look-up'), { accelerator: keys('look-up') })
+    menu.item(t('editorMenu.synonymsOf', { word: shown }), command('show-synonyms'), { accelerator: keys('synonyms') })
+  }
+  menu.item(t(selected ? 'editorMenu.readSelection' : 'editorMenu.readFromHere'), command('read-aloud'), { accelerator: keys('read-aloud') })
 }
 
 // ---------------------------------------------------------------------------

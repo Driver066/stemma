@@ -57,6 +57,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 | A table cell | Table: insert, delete and move rows and columns, align them |
 | A code block | Run Code Block; on a name, Look Up |
 | A wiki link | Open Link |
+| An English word or English selected | Look Up “…” and Synonyms of “…”; Read Aloud From Here, or Read Selection Aloud with a selection (see [Dictionary and synonyms](#dictionary-and-synonyms) and [Reading aloud to proofread](#reading-aloud-to-proofread)) |
 | An English word marked for spelling or grammar | Its suggestions first, then Add "…" to Dictionary or Turn Off Suggestions Like This (see [English spelling and grammar](08-checking.md#english-spelling-and-grammar)) |
 | The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |
 
@@ -181,6 +182,49 @@ Every two seconds, Stemma keeps a copy of the changes you have not saved in its 
 
 Closing a window, quitting or opening another folder normally deletes the copy, since the changes were then saved or given up as you chose, so nothing is asked. Changes in the sandbox are not kept. Changes nobody came back for are deleted after a month.
 
+## Dictionary and synonyms
+
+Put the cursor on an English word (or select a word or a phrase) and press Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D), or choose Edit > Look Up in Dictionary, or right-click and choose Look Up “…”:
+
+- On a Mac, the system dictionary opens, as with a three-finger tap in other apps, with whichever dictionaries you ticked in the Dictionary app.
+- On Windows and Linux, a card opens under the word with its meanings from WordNet 3.1, Princeton's English lexical database. It comes with the app and works offline.
+
+Ctrl+Cmd+T (Windows and Linux: Alt+Shift+T), or Edit > Synonyms, opens the same card on every system: each sense by part of speech, with its definition, an example and its synonyms, the common senses first; More shows them all. Click a synonym to put it in place of the word, in the same case (`Quickly` becomes `Rapidly`). Inflected words are looked up by their base form: `running` finds `run`, `mice` finds `mouse`, and the card says so. On a Mac the card also has Open in macOS Dictionary.
+
+Typing, moving the cursor off the word or pressing Esc closes the card.
+
+## Reading aloud to proofread
+
+Press Ctrl+Cmd+R (Windows and Linux: Alt+Shift+R), or choose Edit > Read Aloud, to hear the note from the cursor on; with a selection, only the selection is read. The sentence being read is shaded and the word being read a little more, so you can follow along and catch missing words, repeated words and sentences that sound wrong.
+
+- Only the prose is read: headings, paragraphs, lists and table cells. Math, code blocks, front matter, comments and HTML are skipped, and so are inline math and inline code.
+- Press the keys again, click Reading aloud in the status bar, or type, to stop.
+- Chinese sentences are read with the system's Chinese voice, English ones with an English voice. The speed and the English voice are under Settings > Spelling and Grammar > Read aloud, with Try it beside them.
+- The voices come from the system. macOS and Windows have them; Linux needs a speech engine such as speech-dispatcher, and without one you are told no voice was found.
+
 ## Word count
 
 The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor.
+
+With the word count on, Leave out of the word count appears below it: math, code, block quotes and the references section (a section headed References, Works Cited, Bibliography or 参考文献). What you tick is not counted. Essays often have to give their length without the references.
+
+### Word goals
+
+Write a goal in the note's front matter and the status bar shows how far along you are, with a thin bar under the count:
+
+```yaml
+---
+word-goal: 1500          # the goal
+word-limit: 1800         # the most; red past it
+---
+```
+
+| Write | The status bar shows |
+| --- | --- |
+| `word-goal: 1500` | `820 / 1500 words`, green once reached |
+| `word-goal: 1000-1200` | `820 / 1000–1200 words`, green in the range, red past it |
+| `word-limit: 500` | `420 / 500 words at most`, red past it |
+| `page-goal: 4` | `about 3 / 4 pages`, at 275 words a page; `words-per-page: 300` changes that |
+| `word-count-skip: [math, code, quotes, references]` | What this note leaves out, in place of the boxes ticked in Settings |
+
+`wordGoal` and `word_goal` work too, and so do `max-words` for the limit and the Chinese keys `目标字数`, `字数上限`, `目标页数`, `每页字数` and `字数不计`. Thousands separators (`1,500`) are ignored. Hover over the count to see where the goal comes from and what was left out. With text selected, the count is still the selection's.

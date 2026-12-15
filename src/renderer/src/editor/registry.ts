@@ -1,4 +1,5 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
@@ -50,6 +51,8 @@ export interface OpenDocument {
   mirror?(changes: ChangeSet, before: Text, after: Text): void
   /** The tab it is in, for the editor of a tab. */
   panelId?: string
+  /** The editor itself, for commands that work in it, as looking up a word. Only editors of text have it. */
+  view?(): EditorView
   /**
    * True while it is a second view of a file that another tab has open:
    * it follows that tab's editor, which saves the file. Such an editor is
@@ -302,6 +305,8 @@ export function runRequestOf(
 export interface ScratchEditor {
   edit(change: (state: EditorState) => TransactionSpec | null): void
   text(): string
+  /** Its view, for what works on the editor itself, as the dictionary card. */
+  view?(): EditorView
 }
 
 const scratchEditors = new Map<string, ScratchEditor>()
@@ -312,6 +317,11 @@ export function registerScratchEditor(name: string, editor: ScratchEditor): () =
   return () => {
     if (scratchEditors.get(name) === editor) scratchEditors.delete(name)
   }
+}
+
+/** The editor view of the document or scratch editor at `path`, if it is open in one. */
+export function editorViewAt(path: string): EditorView | undefined {
+  return scratchEditors.get(path)?.view?.() ?? find(path)?.view?.()
 }
 
 /** Edits the document at `path`; see `OpenDocument.edit`. False if it is not open. */

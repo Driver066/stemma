@@ -42,6 +42,7 @@ import { t, useLocale } from '../i18n'
 import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { SpellingSettings } from './SpellingSettings'
+import { WORD_COUNT_SKIPS } from '../../../shared/settings'
 import { FontSettingsGroup, StyleColorSettings, ThemePicker, themeDescription } from './ThemeSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
@@ -583,6 +584,27 @@ function EditorSettings() {
             onChange={(wordCount) => void updateSettings({ wordCount })}
           />
         </Setting>
+        {settings.wordCount && (
+          <Setting label={t('settings.wordCountSkip')} hint={t('settings.wordCountSkip.hint')} stacked>
+            <div className="settings-checks" role="group" aria-label={t('settings.wordCountSkip')}>
+              {WORD_COUNT_SKIPS.map((skip) => (
+                <label key={skip} className="settings-check">
+                  <input
+                    type="checkbox"
+                    checked={settings.wordCountSkip.includes(skip)}
+                    onChange={(event) => {
+                      const chosen = new Set(settings.wordCountSkip)
+                      if (event.target.checked) chosen.add(skip)
+                      else chosen.delete(skip)
+                      void updateSettings({ wordCountSkip: WORD_COUNT_SKIPS.filter((each) => chosen.has(each)) })
+                    }}
+                  />
+                  <span>{t(`status.skip.${skip}`)}</span>
+                </label>
+              ))}
+            </div>
+          </Setting>
+        )}
         <Setting label={t('settings.tableFormat')} hint={t('settings.tableFormat.hint')}>
           <Switch
             label={t('settings.tableFormat')}
