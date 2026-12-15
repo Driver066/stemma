@@ -525,8 +525,9 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
-        // Pages left out of the ranges are still in no file.
-        if (coversAll(parts, pages.length)) cleanPages.current = pagesRef.current
+        // Pages left out of the ranges are still in no file; pages changed
+        // while the files were made are not in them either.
+        if (coversAll(parts, pages.length)) cleanPages.current = pages
         setSplitting(false)
       }
     })
