@@ -469,7 +469,7 @@ export function BrowserView(props: BrowserViewProps) {
     const view = webviewRef.current
     if (!view) return
     const extra = host.current.menu
-    const extraItems = extra ? extra.items(url, title) : []
+    const extraItems = extra ? extra.items(url, view.getTitle() || title) : []
     const choice = await window.stemma.showContextMenu([
       ...extraItems,
       ...(extraItems.length > 0 ? [{ type: 'separator' as const }] : []),
