@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
 import { randomUUID } from 'node:crypto'
@@ -78,6 +78,8 @@ import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { convertPhoto, savePdf, savePdfs } from './pdfTools'
 import { DraftStore, saveDraftAs } from './drafts'
 import { TimerService } from './timer'
+import { TaskService } from './tasks'
+import { dayOf, parseCapture } from '../shared/tasks'
 import { alarmText } from '../shared/timer'
 import type { TimerAlarm, TimerState } from '../shared/timer'
 import { DRAFT_IDS, DRAFT_LABELS, draftDigit } from '../shared/drafts'
@@ -247,6 +249,7 @@ async function changeSettings(change: unknown): Promise<Settings> {
   followLocale()
   if (stored.theme !== before.theme || stored.colorTheme !== before.colorTheme) applyTheme()
   refreshMenu()
+  registerQuickCapture()
   await storeSettings()(stored).catch((error: unknown) => {
     console.error('Could not store the settings:', error)
   })
@@ -595,6 +598,88 @@ function timerAlarm(alarm: TimerAlarm, state: TimerState): void {
   notification.show()
 }
 
+let tasks: TaskService | null = null
+
+/** The to-do list, which every window shares. */
+function taskService(): TaskService {
+  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => sendToAll(IPC.tasksChanged, state))
+  return tasks
+}
+
+/** The small window of the quick capture, while it is open. */
+let captureWindow: BrowserWindow | null = null
+
+/**
+ * Opens the quick capture: a small window in the middle of the screen the
+ * pointer is on, above other apps, with one field that adds a task to the
+ * to-do list's inbox. It is made each time and closed after, so that it
+ * never keeps the app running once its last real window has closed.
+ */
+function openQuickCapture(): void {
+  if (captureWindow && !captureWindow.isDestroyed()) {
+    captureWindow.show()
+    captureWindow.focus()
+    return
+  }
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const width = 560
+  const height = 132
+  const { x, y, width: areaWidth, height: areaHeight } = display.workArea
+  const window = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(x + (areaWidth - width) / 2),
+    y: Math.round(y + areaHeight * 0.28),
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    transparent: isMac,
+    backgroundColor: isMac ? '#00000000' : windowBackground(),
+    // On a Mac a panel takes the keys without bringing Stemma's other windows in front of the app in use.
+    ...(isMac ? { type: 'panel', vibrancy: 'popover' as const, visualEffectState: 'active' as const } : {}),
+    webPreferences: WEB_PREFERENCES
+  })
+  captureWindow = window
+  window.setAlwaysOnTop(true, 'floating')
+  window.once('ready-to-show', () => {
+    window.show()
+    window.focus()
+  })
+  // Clicking elsewhere puts it away, as a menu would be.
+  window.on('blur', () => {
+    if (!window.isDestroyed()) window.close()
+  })
+  window.on('closed', () => {
+    if (captureWindow === window) captureWindow = null
+  })
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event) => event.preventDefault())
+  void loadPage(window, 'quick-capture')
+}
+
+/** The key of the quick capture registered with the system now, if any. */
+let captureKey: string | null = null
+
+/** Registers the quick-capture key as the settings ask, or takes it away. */
+function registerQuickCapture(): void {
+  const wanted = settings.quickCapture ? settings.quickCaptureKey : null
+  if (wanted === captureKey) return
+  if (captureKey !== null) globalShortcut.unregister(captureKey)
+  captureKey = null
+  if (wanted === null) return
+  try {
+    if (globalShortcut.register(wanted, openQuickCapture)) captureKey = wanted
+    else console.warn(`The quick-capture key ${wanted} is taken by another app.`)
+  } catch (error) {
+    console.warn('Could not register the quick-capture key:', error)
+  }
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.workspaceCurrent, (event) => {
     const root = rootOf(event.sender)
@@ -851,6 +936,23 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.timerGet, () => timerService().get())
   ipcMain.handle(IPC.timerAct, (_event, action: unknown) => timerService().act(action))
+  ipcMain.handle(IPC.tasksGet, () => taskService().get())
+  ipcMain.handle(IPC.tasksAct, (_event, action: unknown) => taskService().act(action))
+  ipcMain.handle(IPC.tasksCapture, async (event, line: unknown) => {
+    const service = taskService()
+    const { text, group, due } = parseCapture(asString(line), service.get().groups, dayOf(Date.now()))
+    if (text !== '') {
+      service.act({ type: 'add', id: randomUUID(), text, group: group ?? undefined, due })
+      sendToAll(IPC.tasksCaptured)
+      // Written before the window closes: it may be the last, and the app then quits on Windows and Linux.
+      await service.flush()
+    }
+    BrowserWindow.fromWebContents(event.sender)?.close()
+  })
+  ipcMain.on(IPC.tasksCloseCapture, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (window && window === captureWindow) window.close()
+  })
 
   const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
   ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
@@ -1456,6 +1558,7 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-variables', 'menu.showVariables'],
   ['show-problems', 'menu.showProblems'],
   ['show-timer', 'menu.showTimer'],
+  ['show-tasks', 'menu.showTasks'],
   ['show-web', 'menu.showWeb']
 ]
 
@@ -1681,6 +1784,13 @@ function buildMenu(): Menu {
           label: t('menu.newWindow'),
           accelerator: keys('new-window'),
           click: () => createWindow(null)
+        },
+        {
+          label: t('menu.quickCapture'),
+          // Shown, but answered by the key registered with the system, from any app.
+          accelerator: settings.quickCapture ? settings.quickCaptureKey : undefined,
+          registerAccelerator: false,
+          click: () => openQuickCapture()
         },
         { type: 'separator' },
         {
@@ -2509,6 +2619,8 @@ void app.whenReady().then(async () => {
   started = true
   serveFiles()
   await timerService().load()
+  await taskService().load()
+  registerQuickCapture()
   registerIpc()
   setUpBrowser({ window: () => frontWindow()?.window ?? null, settings: () => settings, t: () => t })
   Menu.setApplicationMenu(buildMenu())
@@ -2530,6 +2642,7 @@ app.on('before-quit', () => {
 
 app.on('will-quit', () => {
   timers?.dispose()
+  globalShortcut.unregisterAll()
   for (const state of windows.values()) state.stopWatching?.()
   stopAllRuns()
   stopAllKernels()

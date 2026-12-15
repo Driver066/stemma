@@ -146,6 +146,12 @@ function WebPage({ shown, onShow }: { shown: boolean; onShow(): void }) {
     setUrl(null)
     setWebPlaying(false)
   }
+  // The page closed itself, or the browser closed it as the window goes: the
+  // start page shows, and the page is still the one to come back to.
+  const closed = (): void => {
+    setUrl(null)
+    setWebPlaying(false)
+  }
 
   if (url === null) return <WebStart onOpen={open} />
 
@@ -190,7 +196,7 @@ function WebPage({ shown, onShow }: { shown: boolean; onShow(): void }) {
       }}
       onUrl={(next) => saveWebUrl(next)}
       onTitle={() => undefined}
-      onClose={goStart}
+      onClose={closed}
       onFocusRequest={onShow}
       onPlaying={setWebPlaying}
       menu={menu}

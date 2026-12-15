@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, CircleAlert, FlaskConical, Folder, Globe, Link, ListTree, Sigma, SquareFunction, Timer, Variable } from 'lucide-react'
+import { Atom, CircleAlert, FlaskConical, Folder, Globe, Link, ListTodo, ListTree, Sigma, SquareFunction, Timer, Variable } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
@@ -18,6 +18,7 @@ import type { PanelId, PanelLayout, Side, ViewPanelId } from '../../../shared/pa
 import { DRAFT_TABS } from '../drafts/tabs'
 import { ProblemsBadge } from '../components/ProblemsPanel'
 import { TimerBadge } from '../components/TimerStatus'
+import { TasksBadge } from '../components/TasksPanel'
 import { WebBadge } from '../components/WebPanel'
 import { updateSettings, useSettings, getSettings } from '../settings'
 
@@ -40,6 +41,7 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   variables: { label: 'variables.title', Icon: Variable },
   problems: { label: 'problems.title', Icon: CircleAlert, Badge: ProblemsBadge },
   timer: { label: 'timer.title', Icon: Timer, Badge: TimerBadge },
+  tasks: { label: 'tasks.title', Icon: ListTodo, Badge: TasksBadge },
   web: { label: 'web.title', Icon: Globe, Badge: WebBadge }
 }
 
