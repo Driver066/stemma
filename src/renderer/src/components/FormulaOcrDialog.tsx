@@ -141,7 +141,11 @@ function Recognizer({ request }: { request: OcrRequest }) {
   }, [takePicture])
 
   // The picture the request came with, or the way it asked to get one.
+  const started = useRef<number | null>(null)
   useEffect(() => {
+    // Once for each request, though StrictMode sets effects up twice: one screenshot tool, not two.
+    if (started.current === request.serial) return
+    started.current = request.serial
     const { source } = request
     if (source.kind === 'screenshot') void fromScreen()
     else if (source.kind === 'clipboard') void fromClipboard()

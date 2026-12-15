@@ -18,6 +18,10 @@ describe('clipToMarkdown code blocks', () => {
     const markdown = clipToMarkdown('<pre><code>```\n~~~~\nx</code></pre>', new Map())
     expect(markdown).toBe('````\n```\n~~~~\nx\n````')
   })
+
+  it('escapes brackets and spaces in the address of a picture left on the web', () => {
+    expect(clipToMarkdown('<p><img src="https://example.org/figure (1).png" alt="Fig"></p>', new Map())).toBe('![Fig](https://example.org/figure%20%281%29.png)')
+  })
 })
 
 describe('restoreMath', () => {

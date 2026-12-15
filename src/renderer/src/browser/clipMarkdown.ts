@@ -57,7 +57,7 @@ export function clipToMarkdown(html: string | Node, pictures: ReadonlyMap<string
       if (saved) return saved
       if (!/^https?:\/\//i.test(source)) return ''
       const alt = (element.getAttribute('alt') ?? '').replace(/[[\]\n]/g, ' ').trim()
-      return `![${alt}](${source.replace(/[()\s]/g, (char) => encodeURIComponent(char))})`
+      return `![${alt}](${source.replace(/[()\s<>]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)})`
     }
   })
 
