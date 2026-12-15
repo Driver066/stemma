@@ -2,7 +2,56 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2 and 0.12.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0 and 0.13.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.13.0: Probability and statistics, homework export and a PDF toolbox, a to-do list, math from pictures, and more
+
+### Probability and statistics
+
+- Distributions are written as STAT 4201 and 4202 write them: `N(\mu, \sigma^2)` by variance, `\operatorname{Exp}(\lambda)` and `\operatorname{Gamma}(\alpha, \lambda)` by rate, geometric and negative binomial counting trials, `\operatorname{Hypergeometric}(N, M, n)`. Nineteen families in all.
+- **In `plot` blocks:** `X \sim N(0, 1)`, `t_{5}`, `\chi^2_{4}`, `F_{3,10}`, `\operatorname{Bin}(10, 0.3)`, `\operatorname{Pois}(4)` and the rest draw their density, or sticks for a discrete one, with μ and σ² in the legend. `P(-1.96 \le Z \le 1.96)` shades the area and gives the probability, and `P(|T| > c) = 0.05` solves for the critical value. A data set `D = \{…\}` draws as `\operatorname{hist}(D)` or `\operatorname{box}(D)`, and `\operatorname{scatter}(S), \text{fit}` adds a least-squares line with r and R².
+- **Work Out Result (⇧⌘E):** with `X \sim …` earlier in the note, `P(X \le 3) =`, `P(A \mid B)`, `E[X]`, `\operatorname{Var}(X)`, `\operatorname{SD}(X)`, `F_X(x)`, `f_X(x)`, `\Phi(z)` and `\Phi^{-1}(p)` are worked out, and `P(Z > z) = 0.025 \implies z =` solves for z.
+- **Calculator:** `cdf(N(0,1), 1.96)`, `pdf`, `sf`, `quantile`, `mean`/`var`/`sd`/`median` of a distribution or of numbers, TI-84 names such as `normalcdf`, `invNorm`, `invT`, `tcdf`, `binompdf`, `poissoncdf`, and critical values `zcrit`, `tcrit`, `chi2crit`, `Fcrit`.
+- The probability and statistics formula pack grows from 33 to 41 entries (Gamma function, bivariate normal, continuity correction, Poisson process, t and F, order statistics, regression inference), and many entries gain MGFs, intervals and tests.
+
+### Homework and PDFs
+
+- **Hand in homework:** **File > Export to PDF…** has a new **Homework** group. With it on, each problem starts a page: problems are found by `##` headings, `[!problem]` or `[!exercise]` callouts, or `#` headings. Name, course, assignment and due date (from the front matter, or asked once) go at the top of page 1 or on a cover page. After the export Stemma lists the pages of each problem, with a Copy button, for matching questions to pages in Gradescope.
+- **PDF toolbox:** a new tab, from **File > PDF Toolbox…**, **Edit pages** in the PDF viewer, or **Open in PDF Toolbox** in the file tree. Add PDFs and pictures, drag pages to reorder, turn, delete or add a blank page, and undo. Save all pages as one PDF, save only the chosen pages, or split by page, every N pages or ranges such as `1-3, 4-6, 7-`. Photos are turned upright, fitted to Letter, A4 or their own size, and can get a **Scan look**.
+
+### Math from pictures, and web clipping
+
+- **Recognize math in a picture:** a screenshot (Cmd/Ctrl+Opt/Alt+O), a picture on the clipboard, a picture file, or a box drawn on a PDF page (**Read math** in the PDF toolbar) is read as LaTeX by a model that runs on your computer: TexTeller, Pix2Text or pix2tex. The LaTeX can be edited next to a preview before **Insert** puts it into the note. If no model is installed, the dialog shows how to install one. The model and its Python are under **Settings > Math**.
+- **Clip web pages:** the scissors in the built-in browser, **File > Clip Web Page to a Note** or the page's right-click menu turn the article (or the selection) into a Markdown note, with math back as `$…$` and `$$…$$` (from KaTeX, MathJax and Wikipedia), tables, code with its language, and pictures saved next to it. The front matter holds the title, source and date. The folder (default `Clippings`) is set under **Settings > Browser**.
+
+### Units and writing
+
+- **Unit conversion in the calculator:** `65 mph to m/s`, `3 kWh in BTU`, `1 cup to mL`, `350 °F to °C`, `5 ft 11 in to cm`, `180 cm to ft in`. A result with units and no `to` comes out in SI (`9.8 m/s^2 * 70 kg` gives 686 N), and constants carry their units (`c to mph`). US customary units are in, and an **Also** line gives the same quantity in other usual units.
+- **Dictionary and synonyms:** Ctrl+Cmd+D (Alt+Shift+D on Windows and Linux) looks up the word in the macOS dictionary, or in WordNet elsewhere. Ctrl+Cmd+T (Alt+Shift+T) lists senses and synonyms on every system; clicking one replaces the word.
+- **Read aloud:** Ctrl+Cmd+R (Alt+Shift+R) reads the prose from the cursor or the selection, shading the sentence and word, and skips math and code. Speed and voice are under **Settings > Spelling and grammar**.
+- **Word goals:** `word-goal`, `word-limit` or `page-goal` in the front matter turns the word count in the status bar into progress with a bar. **Settings > Editor** can leave math, code, quotes and the references out of the count.
+
+### To-do list
+
+- A **To-Do** tab in the side bar (View > To-Do) for homework, readings and errands. Tasks go into groups, such as one per course, after the inbox. Typing `#chem` and `@fri`, `@tomorrow`, `@12/20` or `@明天` in a task picks its group and due day. Tasks due today show in orange and late ones in red, and the tab counts them.
+- Ticking a task off draws a tick, strikes it through and folds it into **Done** at the foot of its group. Tasks and groups can be dragged, and right-click menus set the due day or move a task.
+- **Quick capture:** Shift+Cmd/Ctrl+Space opens a small window over any app to add a task; Return adds it, Esc closes. The key is set under **Settings > General**.
+
+### Themes
+
+- Two new color themes: **Rosé Pine** (Dawn in the light look, Moon in the dark) and **Graph and Chalk**, Stemma's own: green-ruled graph paper with blue-ink math by day, a green chalkboard by night. The paper pattern is only drawn in notes, not code, and exported PDFs stay white.
+- More of the app follows the theme: the terminal (which now changes with the theme without a restart and uses its colors), the 3D molecule viewer, the drawing board's tool buttons, highlights in the outline and link previews, search matches and file history.
+
+### A bit of motion
+
+- The pomodoro timer grows a **Focus forest**: a tree for each focus session today (with a sapling growing while one runs), a week view, and 20 weeks of squares. When a session ends the status bar says **Focus done**.
+- Small marks of things done: a result from ⇧⌘E or SymPy lights up for a moment, as does a step-check warning that you fixed, runs and notebook cells that end well show a brief tick, and with autosave off the tab's close button turns into a tick after saving.
+- **Settings > Appearance > Motion** sets it all to follow the system, on, reduced (colors only) or off; **Pomodoro picture** picks trees, squares or nothing.
+
+### Fixes
+
+- The left side bar no longer turns white (grey in dark) once a PDF has been opened: the PDF viewer's styles now stay inside PDF tabs.
+- The title bar keeps room for the window buttons when the page is zoomed out, so the side bar button no longer slides under them, and in full screen the button moves to the left edge. On Windows and Linux the window buttons take the theme's colors.
 
 ## 0.12.0: Color themes and fonts, 3D plots, crash recovery, and more
 
