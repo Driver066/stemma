@@ -248,6 +248,21 @@ describe('giving text a color', () => {
     expect(selectedTextColor(editor('a[b]c'))).toBeNull()
   })
 
+  it('preserves a nested background on both sides of a partial foreground change', () => {
+    const bg = '<span style="background-color: var(--background-green)">'
+    expect(color(`${red}${bg}a[b]c</span></span>`, 'none')).toBe(
+      `${red}${bg}a</span></span>${bg}[b]</span>${red}${bg}c</span></span>`
+    )
+  })
+
+  it('uses the light palette for backgrounds in LaTeX', () => {
+    const tex = noteToTex('A <span style="background-color: var(--background-blue)">note</span>.', {
+      ...DEFAULT_TEX_PROFILES[0], standalone: true
+    }, { notePath: 'a.md', files: [], calloutTitle: (kind) => kind })
+    expect(tex).toContain('\\usepackage{xcolor}')
+    expect(tex).toMatch(/\\colorbox\[HTML\]\{[A-F0-9]{6}\}\{note\}/)
+  })
+
   it('prints and exports to LaTeX in the light shade', () => {
     const html = renderNote(`A ${red}warning</span>.`, {
       notePath: 'a.md',

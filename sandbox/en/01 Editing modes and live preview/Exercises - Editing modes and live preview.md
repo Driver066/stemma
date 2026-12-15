@@ -61,7 +61,7 @@ Kinematics
 ## Lists
 
 > [!exercise] Bulleted list %%re /^- displacement\n- velocity\n- acceleration$/m%%
-> Make the three lines below a bulleted list: select them and click the list button of the format bar (or type `- ` before each).
+> Make the three lines below a bulleted list: select them and choose Lists > Bulleted List on the format bar (or type `- ` before each).
 
 displacement
 velocity

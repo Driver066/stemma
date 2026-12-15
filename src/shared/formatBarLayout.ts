@@ -1,4 +1,5 @@
-import { formatEntry, LATEX_BAR, MARKDOWN_BAR } from './formatting'
+import type { CustomCallout } from './calloutTypes'
+import { allFormatEntries, formatEntry, LATEX_BAR, MARKDOWN_BAR, MARKDOWN_TOOLS } from './formatting'
 import type { BarIcon, BarItem, Label } from './formatting'
 import { TEXT_COLORS } from './textColors'
 
@@ -39,48 +40,75 @@ export function defaultLayout(kind: BarKind): string[] {
   return barOf(kind).map(itemId)
 }
 
-/** A button that can go on a bar, and the list it is taken from, if it is an aid of one. */
 export interface BarChoice {
   id: string
-  item: BarItem
-  /** For an aid of a list: that list's name. */
-  from?: Label
+  item: Exclude<BarItem, { kind: 'separator' }>
+  from: Label
+}
+
+const groups = {
+  menus: { en: 'Menus', zh: '菜单' },
+  styles: { en: 'Text styles', zh: '文字样式' },
+  colors: { en: 'Colors', zh: '颜色' },
+  paragraphs: { en: 'Paragraphs', zh: '段落' },
+  notes: { en: 'Note syntax', zh: '笔记语法' },
+  insert: { en: 'Insert', zh: '插入' },
+  callouts: { en: 'Callouts', zh: 'Callout' },
+  math: { en: 'Math', zh: '公式' },
+  templates: { en: 'Templates', zh: '模板' }
+}
+
+function category(id: string, tools: BarItem[]): Label {
+  if (id.startsWith('md.callout.')) return groups.callouts
+  if (/^md\.(color|background)\./.test(id)) return groups.colors
+  if (/^md\.(paragraph|h[1-6]|bullet|ordered|task|quote|center)$/.test(id)) return groups.paragraphs
+  if (/^md\.(comment|footnote|inlineFootnote|blockId|wikilink|embed)$/.test(id)) return groups.notes
+  if (/^md\.(link|table|codeblock|hr|drawing|break)/.test(id)) return groups.insert
+  if (/^tex\.template\./.test(id)) return groups.templates
+  if (/^tex\.(item|newline|newpage|includegraphics)$/.test(id)) return groups.insert
+  if (/^(md|tex)\.(inlineMath|blockMath|displayMath)$/.test(id)) return groups.math
+  if (id.startsWith('md.')) return groups.styles
+  for (const item of tools) {
+    if (item.kind === 'choose' && item.id !== 'group.math' && item.entries.includes(id)) return item.label
+  }
+  return id.startsWith('math.') ? groups.math : groups.styles
+}
+
+function single(id: string, from: Label): BarChoice {
+  return { id, item: { kind: 'button', entry: id, icon: entryIcon(id) }, from }
 }
 
 const pools = new Map<BarKind, BarChoice[]>()
 
-/**
- * Every button a bar can have, in the order of the bar as it comes: its
- * own buttons, then the aids of each of its lists, list after list.
- */
-export function barChoices(kind: BarKind): readonly BarChoice[] {
+/** Every applicable command is available, whether or not it appears on the default bar. */
+export function barChoices(kind: BarKind, custom: readonly CustomCallout[] = []): readonly BarChoice[] {
   let pool = pools.get(kind)
-  if (pool) return pool
-  pool = []
-  const seen = new Set<string>()
-  const bar = barOf(kind)
-  for (const item of bar) {
-    if (item.kind === 'separator') continue
-    const id = itemId(item)
-    if (seen.has(id)) continue
-    seen.add(id)
-    pool.push({ id, item })
-  }
-  for (const item of bar) {
-    if (item.kind !== 'choose') continue
-    for (const entry of item.entries) {
-      if (entry === null || seen.has(entry) || !formatEntry(entry)) continue
-      seen.add(entry)
-      pool.push({ id: entry, item: { kind: 'button', entry, icon: entryIcon(entry) }, from: item.label })
+  if (!pool) {
+    const tools = kind === 'markdown' ? MARKDOWN_TOOLS : LATEX_BAR
+    pool = []
+    for (const item of tools) {
+      if (item.kind === 'choose') pool.push({ id: item.id, item, from: groups.menus })
     }
+    const prefix = kind === 'markdown' ? 'md.' : 'tex.'
+    const chemistry = tools.find((item) => item.kind === 'choose' && item.id === 'group.chemistry')
+    for (const { id } of allFormatEntries()) {
+      if (id.startsWith(prefix) || id.startsWith('math.') || (chemistry?.kind === 'choose' && chemistry.entries.includes(id))) {
+        pool.push(single(id, category(id, tools)))
+      }
+    }
+    pools.set(kind, pool)
   }
-  pools.set(kind, pool)
-  return pool
+  if (kind !== 'markdown' || !custom.length) return pool
+  const known = new Set(pool.map((choice) => choice.id))
+  const extra = new Set(custom.map(({ id }) => `md.callout.${id}`))
+  return [...pool, ...[...extra].filter((id) => !known.has(id) && formatEntry(id)).map((id) => single(id, groups.callouts))]
 }
 
-/** The button a bar shows for an id, or undefined for an id the bar does not know. */
+/** A pinned custom callout keeps working even if its color override is removed. */
 export function barChoice(kind: BarKind, id: string): BarChoice | undefined {
-  return barChoices(kind).find((choice) => choice.id === id)
+  const choice = barChoices(kind).find((choice) => choice.id === id)
+  if (!choice && kind === 'markdown' && id.startsWith('md.callout.') && formatEntry(id)) return single(id, groups.callouts)
+  return choice
 }
 
 /**
@@ -163,15 +191,18 @@ export function movedItem(layout: readonly string[], from: number, to: number): 
  * as the start of its name.
  */
 export function entryIcon(id: string): BarIcon {
-  for (const bar of [MARKDOWN_BAR, LATEX_BAR]) {
+  for (const bar of [MARKDOWN_TOOLS, LATEX_BAR]) {
     const button = bar.find((item) => item.kind === 'button' && item.entry === id)
     if (button && button.kind === 'button') return button.icon
   }
   const entry = formatEntry(id)
+  if (id.startsWith('md.callout.')) return { callout: id.slice('md.callout.'.length) }
   if (id.startsWith('math.greek.')) return { text: entry?.label.en ?? '?', style: 'serif' }
   const heading = /^md\.h([1-6])$/.exec(id)
   if (heading) return { text: `H${heading[1]}`, style: 'bold' }
   if (id === 'md.paragraph') return { text: '¶' }
+  if (id === 'md.background.none') return { icon: 'background' }
+  if (id.startsWith('md.background.')) return { swatch: id.slice('md.background.'.length), background: true }
   const color = /^md\.color\.(.+)$/.exec(id)
   if (color && TEXT_COLORS.some((known) => known.id === color[1])) return { swatch: color[1] }
   if (id === 'md.color.none') return { icon: 'textColor' }

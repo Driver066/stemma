@@ -4846,23 +4846,122 @@ button.link-preview-title:hover { color: var(--accent); }
 .format-bar-settings {
   display: flex;
   flex: 1;
+  min-width: 0;
+  container-type: inline-size;
   flex-direction: column;
   gap: 8px;
 }
 
 .format-bar-settings-top,
-.format-bar-add {
+.format-bar-head {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* The invisible radio must scroll with its label, or focusing it scrolls
+   the entire editor tab instead of the settings page. */
+.format-bar-settings-top .settings-segmented label {
+  position: relative;
 }
 
 .format-bar-settings-top .settings-button {
   margin-left: auto;
 }
 
+.format-bar-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+  gap: 16px;
+}
+
+@container (max-width: 560px) {
+  .format-bar-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.format-bar-head {
+  justify-content: space-between;
+  min-height: 36px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.format-bar-head select {
+  max-width: 52%;
+}
+
+.format-catalog {
+  display: flex;
+  flex-direction: column;
+  height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.format-catalog .settings-text {
+  flex: none;
+  width: calc(100% - 14px);
+  margin: 7px;
+}
+
+.format-options {
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding: 2px;
+}
+
+.format-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 32px;
+  width: 100%;
+  padding: 0 8px 0 4px;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.format-option:hover,
+.format-option:focus-visible {
+  background: var(--hover);
+}
+
+.format-option > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.format-option code {
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.format-category,
+.format-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 7px 10px;
+}
+
+.format-category {
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
 .format-bar-rows {
-  max-height: 360px;
+  height: 360px;
   margin: 0;
   padding: 2px;
   overflow-y: auto;
@@ -4872,6 +4971,7 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .format-bar-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4938,10 +5038,17 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .format-bar-row-actions {
-  flex: none;
+  position: absolute;
+  right: 4px;
+  background: var(--surface);
+  border-radius: 4px;
   display: flex;
   gap: 2px;
   opacity: 0;
+}
+
+.format-bar-row:is(:hover, :focus-within) .format-bar-row-name {
+  padding-right: 92px;
 }
 
 .format-bar-row:hover .format-bar-row-actions,
