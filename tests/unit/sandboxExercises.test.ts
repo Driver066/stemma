@@ -51,7 +51,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   /** Read the distributed exercise and insert an answer in its actual answer area. */
   async function practice(folder: string) {
     const note = (await filesIn(root)).find((file) => file.startsWith(folder + ' ') && /\/(Exercises|练习) - .*\.md$/.test(file))!
-    const text = await fs.readFile(path.join(root, note), 'utf8')
+    // Match CodeMirror's document offsets even when Git checks out the notes with CRLF.
+    const text = (await fs.readFile(path.join(root, note), 'utf8')).replace(/\r\n?/g, '\n')
     const exercises = findExercises(text)
     function check(index: number, facts: Partial<ExerciseFacts>, answer?: string) {
       const exercise = exercises[index]
