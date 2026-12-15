@@ -22,14 +22,16 @@ import {
   FONT_SIZE,
   LANGUAGE_CHOICES,
   LINK_PREVIEW_CHOICES,
+  MOTION_CHOICES,
   NOTE_WIDTH,
   PYTHON_FORMATTERS,
   TAB_WIDTH_CHOICES,
   THEME_CHOICES,
+  TIMER_GARDENS,
   VALUE_SCOPES,
   VECTOR_NOTATIONS
 } from '../../../shared/settings'
-import type { FocusUnit, LanguageChoice, LinkPreview, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice } from '../../../shared/settings'
+import type { FocusUnit, LanguageChoice, LinkPreview, MotionChoice, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice, TimerGarden } from '../../../shared/settings'
 import { HISTORY_KINDS } from '../../../shared/historyKinds'
 import type { HistoryKind } from '../../../shared/historyKinds'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
@@ -685,6 +687,35 @@ function AppearanceSettings() {
             value={settings.matchColor ?? DEFAULT_MATCH_COLOR}
             onChange={(event) => void updateSettings({ matchColor: event.target.value })}
           />
+        </Setting>
+      </Group>
+
+      <Group title={t('settings.group.motion')}>
+        <Setting label={t('settings.motion')} hint={t('settings.motion.hint')}>
+          <select
+            aria-label={t('settings.motion')}
+            value={settings.motion}
+            onChange={(event) => void updateSettings({ motion: event.target.value as MotionChoice })}
+          >
+            {MOTION_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.motion.${choice}`)}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        <Setting label={t('settings.timerGarden')} hint={t('settings.timerGarden.hint')}>
+          <select
+            aria-label={t('settings.timerGarden')}
+            value={settings.timerGarden}
+            onChange={(event) => void updateSettings({ timerGarden: event.target.value as TimerGarden })}
+          >
+            {TIMER_GARDENS.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.timerGarden.${choice}`)}
+              </option>
+            ))}
+          </select>
         </Setting>
       </Group>
 

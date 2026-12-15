@@ -10,6 +10,7 @@ import { mathItems, placeOf } from '../editor/noteMath'
 import { contextAt } from '../editor/snippets/context'
 import type { MathRange } from '../editor/snippets/context'
 import { linePrefix } from '../editor/snippets/mathKeys'
+import { asResult } from '../editor/flash'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
@@ -264,7 +265,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       return null
     }
     notify('')
-    return writeChange(state, now, writing)
+    return asResult(writeChange(state, now, writing))
   })
   if (changed) notify(t('symbolic.changed'))
 }

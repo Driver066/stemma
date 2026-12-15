@@ -60,6 +60,20 @@ export type LinkPreview = (typeof LINK_PREVIEW_CHOICES)[number]
 export const FOCUS_UNITS = ['line', 'block', 'section'] as const
 export type FocusUnit = (typeof FOCUS_UNITS)[number]
 
+/**
+ * How much the app moves: the small marks of something done (a result
+ * written, a step put right, a save, a run) and the timer's particles.
+ * `system` is `full` unless the system asks to reduce motion, when it is
+ * `reduced`: colours change without anything moving. `off` changes
+ * nothing that it would not change without them.
+ */
+export const MOTION_CHOICES = ['system', 'full', 'reduced', 'off'] as const
+export type MotionChoice = (typeof MOTION_CHOICES)[number]
+
+/** What the pomodoro timer draws of the focus sessions finished: trees, squares as on a calendar, or neither. */
+export const TIMER_GARDENS = ['forest', 'squares', 'off'] as const
+export type TimerGarden = (typeof TIMER_GARDENS)[number]
+
 /** The unit after `unit`, from section back to line. */
 export function nextFocusUnit(unit: FocusUnit): FocusUnit {
   return FOCUS_UNITS[(FOCUS_UNITS.indexOf(unit) + 1) % FOCUS_UNITS.length]
@@ -324,6 +338,10 @@ export interface Settings {
   browserAdBlock: boolean
   /** Whether web links in notes and PDFs open in the browser in a tab, rather than the system's browser. */
   browserOpenLinks: boolean
+  /** How much the app moves, as MOTION_CHOICES says. */
+  motion: MotionChoice
+  /** What the pomodoro timer draws of the focus sessions finished. */
+  timerGarden: TimerGarden
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -405,7 +423,9 @@ export const DEFAULT_SETTINGS: Settings = {
   browserSearchEngine: 'google',
   browserHomePage: '',
   browserAdBlock: true,
-  browserOpenLinks: true
+  browserOpenLinks: true,
+  motion: 'system',
+  timerGarden: 'forest'
 }
 
 function text(value: unknown, fallback: string): string {
@@ -549,6 +569,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     browserSearchEngine: oneOf(SEARCH_ENGINES, input.browserSearchEngine, base.browserSearchEngine),
     browserHomePage: text(input.browserHomePage, base.browserHomePage),
     browserAdBlock: flag(input.browserAdBlock, base.browserAdBlock),
-    browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks)
+    browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks),
+    motion: oneOf(MOTION_CHOICES, input.motion, base.motion),
+    timerGarden: oneOf(TIMER_GARDENS, input.timerGarden, base.timerGarden)
   }
 }

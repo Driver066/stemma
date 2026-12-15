@@ -197,6 +197,12 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
         {view === 'output' && run && <span className="output-name">{run.title}</span>}
         {view === 'output' && run && (
           <span className="output-status" data-state={run.running ? 'running' : run.code === 0 ? 'ok' : 'failed'} role="status">
+            {!run.running && run.code === 0 && (
+              // A new tick for each run, so that it pops in again.
+              <svg key={run.id} className="output-tick motion-tick" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+                <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
             {statusOf(run)}
           </span>
         )}

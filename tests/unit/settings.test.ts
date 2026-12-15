@@ -94,7 +94,9 @@ describe('normalizeSettings', () => {
       wordCountSkip: ['math', 'references'],
       readAloudRate: 1.5,
       readAloudVoice: 'Samantha',
-      tableFormat: false
+      tableFormat: false,
+      motion: 'reduced',
+      timerGarden: 'squares'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
   })

@@ -58,7 +58,7 @@ Open a formula in the library to fill in its symbols with values, units allowed,
 Work Out Result (Cmd/Ctrl+Shift+E, in Edit and in Markdown > Math) works out the math before the cursor, with the values the note gave symbols earlier:
 
 1. Open [[Calculation practice]] and put the cursor after the `=` of `$U = m g h =$` (before the closing `$`).
-2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
+2. Press Cmd/Ctrl+Shift+E: the result goes in at the cursor, lighting up for a moment with a small tick after it (Settings > Appearance > Motion turns this down or off).
 3. At the end of an equation, it checks whether both sides are equal and their units agree.
 4. See the last two sections of [[Calculation practice]]: a unit given alone as `$[M] = \mathrm{kg}$`, a chain, a `:=` definition and a `\approx` value all count as values. By default only the values of the same section and of what comes before the first heading are used; Values to use under Settings > Math can make it the whole file. The step check and symbolic math take values the same way.
 5. See "Exact or decimal" in [[Calculation practice]]: math of whole numbers and fractions gives an exact fraction after `=`, as $\frac{11}{3}$, and the decimal after `\approx`, $3.667$. With decimals, units or symbols given values, the answer is always a decimal.
