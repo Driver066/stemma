@@ -7,7 +7,7 @@ Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a t
 | General | The interface language; saving: Save automatically (off at first), what pressing Save also does (spaces between Chinese and English, formatting code), file history and the kinds of file it keeps; files and links: updating links when a file moves, link previews, the templates folder, what search leaves out; the [environment](01-getting-started.md#checking-what-is-installed) check, with how to install what is missing |
 | Editor | The default editing mode; notes: the title above a note, line numbers, the heading path while scrolling, the word count, lining up tables, closing quotes in text; the format bar and [its buttons](02-editing.md#customizing-the-format-bar); [focus mode](02-editing.md#focus-mode): its unit and typewriter scrolling; callout kinds of your own; completion: completions while typing, adding imports for suggestions, and how library completion is doing (pyright, clangd) |
 | Spelling and grammar | English spelling and grammar: spelling, grammar, comments in code, which English, your dictionary, suggestions turned off |
-| Appearance | [Color theme](#color-themes-note-colors-and-fonts), light or dark, inverting PDFs in the dark look, light drawing boards and structure editors in the dark look; note colors; fonts (Latin text, Chinese text, headings, code); text size, note width (readable, full or a percentage), the highlight color for matching text; tab width (narrower when many are open, or always the whole name); the sidebar tabs |
+| Appearance | [Color theme](#color-themes-note-colors-and-fonts), light or dark, inverting PDFs in the dark look, light drawing boards and structure editors in the dark look; note colors; fonts (Latin text, Chinese text, headings, code); text size, note width (readable, full or a percentage), the highlight color for matching text; tab width (narrower when many are open, or always the whole name); [motion](#motion) and the pomodoro picture; the sidebar tabs |
 | Math | Typing math: snippets on or off, Stemma's snippets, the typing aids and [rainbow brackets](03-math.md#writing-math); your own math commands and [numbering display math](03-math.md#numbered-equations-and-references) (as in LaTeX, all, or none); checking steps, units and chemical equations, and which earlier values math uses (this section or the whole file); how vectors are written; your snippets, importing from LaTeX Suite, the list of snippets |
 | Run | Python and the Python formatter, the C++ compiler, the C compiler and their flags |
 | LaTeX | Building: the build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
@@ -39,6 +39,18 @@ The theme colors the whole app: the sidebars, tabs, code, callouts and the lines
 | Code | JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Maple Mono |
 
 System, System serif, System Song and System Kai use fonts the computer already has. Latin and Chinese are chosen apart: in one line, Latin letters take the Latin font and Chinese characters the Chinese one. JetBrains Mono, Fira Code and Cascadia Code join signs such as `!=` and `->` into one, and Chinese in code comments takes the Chinese font chosen.
+
+## Motion
+
+Stemma moves a little when something is done, without moving the text you are writing:
+
+- A result written by Shift+Cmd/Ctrl+E (or worked out by SymPy) lights up for a moment, with a small tick after it.
+- A step that [checking](08-checking.md) marked as wrong lights up the same way once you put it right and the mark goes.
+- Code run in the output panel, or a notebook cell, that ends well shows a tick for a moment.
+- With Save automatically off, the tab's close button turns into a tick for a moment after Cmd/Ctrl+S.
+- When a pomodoro focus session ends, the timer in the status bar shows "Focus done" with a leaf for a few seconds.
+
+Appearance > Motion has two settings. **Motion**: Follow the system (the default: reduced when the system asks for less motion), Full, Reduced (the marks only change color, nothing sweeps or pops) or Off (no marks, and no specks on the timer's ring). **Pomodoro picture**: the [focus forest](24-timer.md#the-focus-forest), the squares alone, or none.
 
 ## Searching the settings
 

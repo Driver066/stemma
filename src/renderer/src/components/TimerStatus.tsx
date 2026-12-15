@@ -1,9 +1,11 @@
 import { Brain, Coffee, Hourglass, Timer } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { countdownLeft, elapsed, formatClock, isRunning, pomodoroLeft, stopwatchClock } from '../../../shared/timer'
 import type { TimerKind } from '../../../shared/timer'
 import { t, useLocale } from '../i18n'
-import { useNow, useTimerState } from '../timer/store'
+import { motionLevel } from '../motion'
+import { focusEnded, useNow, useTimerState } from '../timer/store'
 import { KIND_LABELS, PHASE_LABELS } from './TimerPanel'
 
 /**
@@ -17,6 +19,21 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
   const { stopwatch, countdown, pomodoro } = state
   const any = isRunning(stopwatch.run) || isRunning(countdown.run) || isRunning(pomodoro.run)
   const now = useNow(any, 500)
+  // A focus session that just ended shows for a moment, with a leaf.
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = focusEnded.subscribe(() => {
+      if (motionLevel() === 'off') return
+      setDone(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => setDone(false), 2600)
+    })
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
+  }, [])
   const items: { kind: TimerKind; icon: ReactNode; time: string; label: string; ended?: boolean }[] = []
   if (isRunning(stopwatch.run)) {
     items.push({ kind: 'stopwatch', icon: <Timer size={12} />, time: stopwatchClock(elapsed(stopwatch.run, now), false), label: t(KIND_LABELS.stopwatch) })
@@ -30,7 +47,7 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
       ended: countdown.endedAt !== null
     })
   }
-  if (isRunning(pomodoro.run)) {
+  if (isRunning(pomodoro.run) && !done) {
     items.push({
       kind: 'pomodoro',
       icon: pomodoro.phase === 'focus' ? <Brain size={12} /> : <Coffee size={12} />,
@@ -38,9 +55,25 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
       label: `${t(KIND_LABELS.pomodoro)} · ${t(PHASE_LABELS[pomodoro.phase])}`
     })
   }
-  if (items.length === 0) return null
+  if (items.length === 0 && !done) return null
   return (
     <>
+      {done && (
+        <button
+          type="button"
+          className="status-timer status-focus-done"
+          data-kind="pomodoro"
+          title={`${t(KIND_LABELS.pomodoro)}${t('timer.statusHint')}`}
+          onClick={() => onOpen('pomodoro')}
+        >
+          <span className="status-focus-fill" aria-hidden="true" />
+          <svg className="status-focus-leaf" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+            <path d="M3 16C3 8 8 3 16 2c0 8-5 13-13 14z" />
+            <path className="status-focus-vein" d="M3 16L11 7" />
+          </svg>
+          <span>{t('timer.focusDone')}</span>
+        </button>
+      )}
       {items.map((item) => (
         <button
           key={item.kind}

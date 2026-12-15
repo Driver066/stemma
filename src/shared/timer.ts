@@ -68,6 +68,12 @@ export interface TimerState {
     run: Run
     /** The focus sessions finished on a day, by the local date they ended on. */
     today: { day: string; sessions: number; minutes: number }
+    /**
+     * The focus sessions finished, by the local date they ended on: the
+     * minutes of each, in order. Kept for LOG_DAYS days, for the trees and
+     * the squares that show them.
+     */
+    log: Record<string, number[]>
   }
   prefs: TimerPrefs
 }
@@ -126,11 +132,16 @@ export const RING_PRESETS: readonly number[] = [1, 5, 15, 30, 60, 120]
 
 const STOPPED: Run = { since: null, banked: 0 }
 
+/** How many days of focus sessions are kept: a year, and a little more for the squares' first week. */
+export const LOG_DAYS = 380
+/** The most sessions kept for a day. */
+const MAX_SESSIONS_A_DAY = 200
+
 export function defaultTimerState(): TimerState {
   return {
     stopwatch: { run: { ...STOPPED }, laps: [] },
     countdown: { duration: 5 * MINUTE, run: { ...STOPPED }, endedAt: null },
-    pomodoro: { phase: 'focus', round: 0, run: { ...STOPPED }, today: { day: '', sessions: 0, minutes: 0 } },
+    pomodoro: { phase: 'focus', round: 0, run: { ...STOPPED }, today: { day: '', sessions: 0, minutes: 0 }, log: {} },
     prefs: { ...DEFAULT_TIMER_PREFS }
   }
 }
@@ -180,6 +191,26 @@ export function pomodoroLeft(state: TimerState, now: number): number {
 export function sessionsToday(state: TimerState, now: number): { sessions: number; minutes: number } {
   const { today } = state.pomodoro
   return today.day === dayOf(now) ? { sessions: today.sessions, minutes: today.minutes } : { sessions: 0, minutes: 0 }
+}
+
+/** The local date `days` days before the one `day` names, as YYYY-MM-DD. */
+export function dayBefore(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return dayOf(new Date(year, month - 1, date - days, 12).getTime())
+}
+
+/** The minutes of each focus session finished on a day. */
+export function sessionsOn(state: TimerState, day: string): readonly number[] {
+  return state.pomodoro.log[day] ?? []
+}
+
+/** Adds a session to the log, and leaves out the days older than LOG_DAYS before it. */
+function logged(log: Record<string, number[]>, day: string, minutes: number): Record<string, number[]> {
+  const oldest = dayBefore(day, LOG_DAYS - 1)
+  const next: Record<string, number[]> = {}
+  for (const [each, sessions] of Object.entries(log)) if (each >= oldest) next[each] = sessions
+  next[day] = [...(next[day] ?? []), minutes].slice(-MAX_SESSIONS_A_DAY)
+  return next
 }
 
 /** Whether a timer shows anything but its start: running, paused partway, or with laps. */
@@ -235,15 +266,16 @@ export function settle(state: TimerState, now: number): { state: TimerState; ala
     const end = pomodoro.run.since + phaseLength(prefs, pomodoro.phase) - pomodoro.run.banked
     if (end > now) break
     const finished = pomodoro.phase
-    let today = pomodoro.today
+    let { today, log } = pomodoro
     if (finished === 'focus') {
       const day = dayOf(end)
       const before = today.day === day ? today : { day, sessions: 0, minutes: 0 }
       today = { day, sessions: before.sessions + 1, minutes: before.minutes + prefs.focusMinutes }
+      log = logged(log, day, prefs.focusMinutes)
     }
     const { phase, round } = following(next, finished, true)
     const run: Run = prefs.autoStart ? { since: end, banked: 0 } : { ...STOPPED }
-    next = { ...next, pomodoro: { phase, round, run, today } }
+    next = { ...next, pomodoro: { phase, round, run, today, log } }
     alarms.push({ kind: 'pomodoro', at: end, finished, next: phase, started: prefs.autoStart })
   }
   // In the order they ended, so that the last is the newest, whichever timer it was.
@@ -400,6 +432,9 @@ export function normalizeTimerState(raw: unknown): TimerState {
   const today = (typeof pomodoro.today === 'object' && pomodoro.today !== null ? pomodoro.today : {}) as Record<string, unknown>
   const prefs = cleanPrefs((input.prefs ?? {}) as Partial<TimerPrefs>, base.prefs)
   const duration = Math.round(asNumber(countdown.duration, base.countdown.duration, 1000, MAX_DURATION))
+  const todayDay = typeof today.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today.day) ? today.day : ''
+  const todaySessions = Math.round(asNumber(today.sessions, 0, 0, 10_000))
+  const todayMinutes = Math.round(asNumber(today.minutes, 0, 0, 1_000_000))
   return {
     stopwatch: {
       run: asRun(stopwatch.run),
@@ -416,14 +451,41 @@ export function normalizeTimerState(raw: unknown): TimerState {
       phase: POMODORO_PHASES.find((phase) => phase === pomodoro.phase) ?? 'focus',
       round: Math.round(asNumber(pomodoro.round, 0, 0, 1000)),
       run: asRun(pomodoro.run),
-      today: {
-        day: typeof today.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today.day) ? today.day : '',
-        sessions: Math.round(asNumber(today.sessions, 0, 0, 10_000)),
-        minutes: Math.round(asNumber(today.minutes, 0, 0, 1_000_000))
-      }
+      today: { day: todayDay, sessions: todaySessions, minutes: todayMinutes },
+      log: normalizeLog(pomodoro.log, todayDay, todaySessions, todayMinutes)
     },
     prefs
   }
+}
+
+/**
+ * Reads the log of focus sessions. A state written before there was one
+ * has only the count of the day it was kept on: its sessions are taken to
+ * have been as long as each other.
+ */
+function normalizeLog(raw: unknown, todayDay: string, todaySessions: number, todayMinutes: number): Record<string, number[]> {
+  const log: Record<string, number[]> = {}
+  if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+    const days = Object.keys(raw)
+      .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+      .sort()
+      .slice(-LOG_DAYS)
+    for (const day of days) {
+      const sessions = (raw as Record<string, unknown>)[day]
+      if (!Array.isArray(sessions)) continue
+      const minutes = sessions
+        .filter((each): each is number => typeof each === 'number' && Number.isFinite(each) && each > 0)
+        .map((each) => Math.min(PREF_LIMITS.focusMinutes.max, Math.round(each)))
+        .slice(-MAX_SESSIONS_A_DAY)
+      if (minutes.length > 0) log[day] = minutes
+    }
+  }
+  if (todayDay !== '' && todaySessions > 0 && log[todayDay] === undefined) {
+    const sessions = Math.min(todaySessions, MAX_SESSIONS_A_DAY)
+    const each = Math.max(1, Math.round(todayMinutes / todaySessions))
+    log[todayDay] = Array.from({ length: sessions }, () => each)
+  }
+  return log
 }
 
 /**

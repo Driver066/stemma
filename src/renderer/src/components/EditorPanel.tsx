@@ -58,6 +58,7 @@ import { remeasureOnResize } from '../editor/remeasure'
 import { forgetKeptScroll, keepScroll } from '../editor/keepScroll'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { equationCheck } from '../editor/equationNumbers'
+import { flashMarks } from '../editor/flash'
 import { stepCheck } from '../editor/stepCheck'
 import { exercises } from '../editor/exercises'
 import { fileEdited } from '../exercises/store'
@@ -177,6 +178,8 @@ function kindExtensions(
         })
       : [],
     kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
+    // A result written, or a step put right, lights up for a moment.
+    kind === 'markdown' && !inPreview ? flashMarks() : [],
     kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // Exercises that check themselves, as in the sandbox; not in previews, which only show a note.
