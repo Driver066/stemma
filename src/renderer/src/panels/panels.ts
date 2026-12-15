@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Timer, Variable } from 'lucide-react'
+import { Atom, CircleAlert, FlaskConical, Folder, Link, ListTree, Sigma, SquareFunction, Timer, Variable, ListTodo } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
@@ -18,6 +18,7 @@ import type { PanelId, PanelLayout, Side, ViewPanelId } from '../../../shared/pa
 import { DRAFT_TABS } from '../drafts/tabs'
 import { ProblemsBadge } from '../components/ProblemsPanel'
 import { TimerBadge } from '../components/TimerStatus'
+import { TasksBadge } from '../components/TasksPanel'
 import { updateSettings, useSettings, getSettings } from '../settings'
 
 /** How a panel's tab looks. */
@@ -38,7 +39,8 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   functions: { label: 'functions.title', Icon: SquareFunction },
   variables: { label: 'variables.title', Icon: Variable },
   problems: { label: 'problems.title', Icon: CircleAlert, Badge: ProblemsBadge },
-  timer: { label: 'timer.title', Icon: Timer, Badge: TimerBadge }
+  timer: { label: 'timer.title', Icon: Timer, Badge: TimerBadge },
+  tasks: { label: 'tasks.title', Icon: ListTodo, Badge: TasksBadge }
 }
 
 /** The tab of a panel, or undefined for a draft this build does not have. */

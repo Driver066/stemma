@@ -92,13 +92,20 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'palette:tag',
   'palette:line',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
-  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer'].map((panel) => `panel:${panel}`),
+  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks'].map((panel) => `panel:${panel}`),
   /** A timer started, by its kind; a lap taken on the stopwatch; a countdown run out. */
   'timer:stopwatch',
   'timer:countdown',
   'timer:pomodoro',
   'timer:lap',
   'timer:countdown-end',
+  /** In the to-do list: a task added, ticked off, given a day, moved; a group made; a task jotted down with the quick capture. */
+  'tasks:add',
+  'tasks:done',
+  'tasks:due',
+  'tasks:move',
+  'tasks:group',
+  'tasks:capture',
   ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].map((draft) => `panel:draft-${draft}`)
 ]
 

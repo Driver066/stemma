@@ -148,19 +148,27 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   const lineCount = activePath ? statusOf(activePath)?.lines : undefined
   const wanted = mode === 'line' ? parsePlace(rest) : null
   const lineRows: Row[] = lineEditor && wanted ? [{ kind: 'line', line: Math.min(wanted.line, lineCount ?? wanted.line), column: wanted.column }] : []
+  // Kept while the box is open, so that going back to commands and to a line again starts from the same place:
+  // read again at once, the editor might still be on its way back from the line looked at.
   const origin = useRef<{ path: string; place: EditorPlace } | null>(null)
+  /** Whether a line is shown in place of where the editor was. */
+  const looking = useRef(false)
+  /** Where the editor was, if a line is shown in its place, for it to go back to. */
+  const leaveLine = (): { path: string; place: EditorPlace } | null => {
+    const start = looking.current ? origin.current : null
+    looking.current = false
+    return start
+  }
   const wantedLine = lineEditor && wanted ? Math.min(wanted.line, lineCount ?? wanted.line) : null
   useEffect(() => {
     if (!lineEditor || wantedLine === null || !activePath) {
       // No line to show any more: the editor goes back to where it was, for a command to act there.
-      const start = origin.current
-      if (start) {
-        focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
-        origin.current = null
-      }
+      const start = leaveLine()
+      if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
       return
     }
-    if (!origin.current && lineEditor.place) origin.current = { path: activePath, place: lineEditor.place() }
+    if ((!origin.current || origin.current.path !== activePath) && lineEditor.place) origin.current = { path: activePath, place: lineEditor.place() }
+    looking.current = true
     // The whole line is selected, which shows while the keyboard stays here.
     lineEditor.reveal({ line: wantedLine, column: 0, length: Number.MAX_SAFE_INTEGER, keepFocus: true })
   }, [lineEditor, wantedLine, activePath])
@@ -182,16 +190,14 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   /** Closes without choosing: a line looked at is left for where the editor was. */
   const dismiss = (): void => {
     close()
-    const start = origin.current
-    origin.current = null
+    const start = leaveLine()
     if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place })
   }
 
   // Closed some other way, as by Cmd+P: a line looked at and not gone to is left too.
   useEffect(
     () => () => {
-      const start = origin.current
-      origin.current = null
+      const start = leaveLine()
       if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
     },
     []
@@ -212,8 +218,7 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
     } else if (activePath) {
       recordEvent('palette:line')
       // Back returns to where the editor was before the line was looked at.
-      const start = origin.current
-      origin.current = null
+      const start = leaveLine()
       if (start) focusedEditorAt(start.path)?.reveal({ line: 1, place: start.place, keepFocus: true })
       onOpenFile(activePath, { line: row.line, column: row.column === undefined ? 0 : row.column - 1 })
     }

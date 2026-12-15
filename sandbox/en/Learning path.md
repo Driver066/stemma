@@ -46,12 +46,13 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 25. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
 26. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
 27. [[Exercises - Timer]]: the stopwatch and laps, countdowns, pomodoros, the status bar and notifications
-28. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
-29. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
+28. [[Exercises - To-Do]]: adding and grouping tasks, days due, ticking off, quick capture
+29. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
+30. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
 
 ## Stage 5: if you need them
 
-30. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
-31. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
-32. [[Exercises - Probability and statistics]]: distributions and probabilities, critical values, histograms and box plots, regression lines, working out probabilities, tables in the calculator
-33. [[Exercises - Formula recognition and clipping]]: math from screenshots, pictures and boxes on PDFs, clipping a whole page or a part of it
+31. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
+32. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
+33. [[Exercises - Probability and statistics]]: distributions and probabilities, critical values, histograms and box plots, regression lines, working out probabilities, tables in the calculator
+34. [[Exercises - Formula recognition and clipping]]: math from screenshots, pictures and boxes on PDFs, clipping a whole page or a part of it
