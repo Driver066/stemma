@@ -18,7 +18,9 @@ All mixed: **bold**, *italic*, ==highlight== and `code`.
 Make this line a heading
 
 > [!exercise] Insert a callout %%re /^> \[!\w+\]/m%%
-> Right-click the empty line below > Insert > a callout.
+> Right-click the middle of the three blank lines below and choose Insert > a callout.
+
+
 
 > [!exercise] Work out math %%re /2 \\cdot 3 \+ 4 = 10/%% %%did evaluate-math%%
 > Right-click the math below > Work Out Result.

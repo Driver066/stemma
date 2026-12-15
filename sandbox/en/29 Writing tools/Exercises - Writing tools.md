@@ -19,8 +19,8 @@ The results changed quickly after the first week.
 
 ## Word goals
 
-> [!exercise] Set a goal %%file Essay sample.md re /^(?:word-goal|目标字数): ?\d/mu%%
-> Add a line `word-goal: 150` to the front matter of [[Essay sample]] (between the two `---` lines at the top) and see the count in the status bar become `… / 150 words`.
+> [!exercise] Set a goal %%file Essay sample.md re /^(?:word-goal|目标字数):[ \t]*150[ \t]*$/mu%%
+> Add a line `word-goal: 150` to the front matter of [[Essay sample]] (between the two `---` lines at the top) and keep `word-limit: 250`. The status bar shows `… / 150–250 words`.
 
 > [!exercise] Leave out the references %%setting-has wordCountSkip references%%
 > Under Settings > Editor, tick the references section in Leave out of the word count, and see the count of [[Essay sample]] go down.

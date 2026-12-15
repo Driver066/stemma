@@ -8,7 +8,7 @@ A body of mass $m = 2\,\mathrm{kg}$ falls from a height $h = 3\,\mathrm{m}$, wit
 > Press Cmd+Shift+M (or View > Search Formulas…): the formula library opens in the right sidebar, with the cursor in its search box.
 
 > [!exercise] Insert a formula %%re /K = \\frac\{1\}\{2\} ?m ?v\^\{2\}/%%
-> Put the cursor on the empty line below, search the formula library for "kinetic energy", and click it to insert it.
+> Put the cursor on the empty line below, search the formula library for "kinetic energy", and click the insert arrow on the right.
 
 > [!exercise] Replace the symbols with Tab %%re /U = 5 ?\\?,? ?g ?h/%%
 > Put the cursor on the empty line below and insert "Potential energy" (its first form, $U = m g h$). Each symbol inserted is a tab stop: press Tab once to go from $U$ to $m$, type `5` to replace it, then press Esc to leave.
@@ -16,7 +16,9 @@ A body of mass $m = 2\,\mathrm{kg}$ falls from a height $h = 3\,\mathrm{m}$, wit
 > > Once inserted, $U$ is selected: typing would replace it. Tab goes to the next symbol, $m$.
 
 > [!exercise] A formula of your own %%re /\[!formula\][^\n]*\n>[^\n]*\$/%%
-> Write a formula of your own below: first a line `> [!formula] Name`, then a line `> $$…$$` or `> $…$`. Then search the formula library for its name: it is under My notes.
+> Start a formula of your own on the middle of the three blank lines below: first a line `> [!formula] Name`, then a line `> $$…$$` or `> $…$`. Then search the formula library for its name: it is under My notes.
+
+
 
 > [!exercise] Bold vectors %%setting vectorNotation = "bold"%%
 > Switch vectors to bold under Settings > Math, and insert a formula with a vector (such as "Newton's second law") to see the difference. You may switch back afterwards: the exercise is remembered.
@@ -39,7 +41,7 @@ $v = \sqrt{2 g h} =$
 $\frac{1}{3} + \frac{1}{6} =$
 
 > [!exercise] A decimal %%re /\\frac\{1\}\{3\} \\approx 0\.33/%%
-> `\approx` gives a decimal.
+> Put the cursor after the existing `\approx` and before the last `$`. Press Cmd+Shift+E for a decimal.
 
 $\frac{1}{3} \approx$
 

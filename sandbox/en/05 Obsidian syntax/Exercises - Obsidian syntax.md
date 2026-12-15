@@ -12,8 +12,8 @@ The rate of change of velocity is acceleration.
 
 Add a comment after this:
 
-> [!exercise] Comment out a line with a key %%key toggle-comment%% %%re /%{2}\s*Not needed for now\s*%{2}/%%
-> Put the cursor on the line below and press Cmd/Ctrl+/: the whole line becomes a comment.
+> [!exercise] Comment out a line with a key %%key toggle-comment%% %%re /<!--\s*Not needed for now\s*-->/%%
+> Put the cursor on the line below and press Cmd/Ctrl+/. The editor wraps the line in an HTML comment with `<!--` and `-->`.
 
 Not needed for now
 
@@ -35,7 +35,7 @@ Kepler's three laws
 ## Tags and block ids
 
 > [!exercise] A tag %%re /(^|\s)#mechanics(\s|$)/m%%
-> At the end of the line below, add the tag `#mechanics`. Typing `#` completes tags already used in the vault.
+> Add a space after the colon below, then type `#mechanics`. Typing `#` completes tags already used in the vault.
 
 This section is about mechanics:
 

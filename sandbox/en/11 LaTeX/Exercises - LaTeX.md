@@ -5,8 +5,8 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Build %%did run in example.tex%% %%file example.pdf%%
 > Open [[example.tex]] and press Cmd+Enter to build it: the PDF opens in a split on the right, and example.pdf appears beside it.
 
-> [!exercise] Errors on their lines %%file example.tex re /^The range is largest/m%%
-> Find the comment that says to delete the % at the start of the next line, do so and save (Cmd+S): it builds again, the error is marked on that line, and the LaTeX tab of the panel below lists every error and warning. You may put the `%` back afterwards.
+> [!exercise] Errors on their lines %%file example.tex re /^[ \t]*The range is largest/m%%
+> In [[example.tex]], find the comment about deleting the next line’s leading `%`. Delete just that character and press Cmd+S. The LaTeX panel lists the errors. The missing `$` may be reported on the following line. Put the `%` back afterwards.
 
 > [!exercise] Find the cursor in the PDF %%key tex-sync in example.tex%%
 > Put the cursor in a paragraph and press Opt+Cmd+J (Windows and Linux: Ctrl+Alt+J): the PDF marks where that line is.

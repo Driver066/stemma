@@ -22,8 +22,8 @@ See:
 
 The three laws:
 
-> [!exercise] Make a note by clicking %%file A note made here.md%%
-> The link below leads to a note that does not exist yet. Click it (Cmd/Ctrl-click in source mode) and Stemma makes it.
+> [!exercise] Make a note by clicking %%file /A note made here.md%%
+> Click the link below (Cmd/Ctrl-click in source mode) to create a note in the root of the sandbox.
 
 [[A note made here]]
 
@@ -56,7 +56,7 @@ The three laws:
 > In the preview of the last exercise, rest the mouse on the link to Momentum (still holding Cmd/Ctrl): another preview comes up over it.
 
 > [!exercise] Preview as soon as the mouse rests %%setting linkPreview = "hover"%%
-> In Settings > Editor, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
+> In Settings > General > Files and links, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
 
 ## Links follow a rename
 

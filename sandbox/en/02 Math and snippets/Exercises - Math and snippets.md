@@ -125,7 +125,7 @@ $$
 $$
 
 > [!exercise] Aligned working %%re /\\begin\{aligned\}[\s\S]*&=[\s\S]*\\\\[\s\S]*&=[\s\S]*\\end\{aligned\}/%%
-> In the display math below, type `align` and write two lines of working, each with `&` before its equals sign, Enter between them.
+> In the display math below, type `align`. The built-in snippet expands it to an `aligned` environment. Write two lines with `&` before each equals sign and Enter between them.
 
 $$
 

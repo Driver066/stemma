@@ -5,8 +5,8 @@
 > [!exercise] 编译 %%did run in example.tex%% %%file example.pdf%%
 > 打开 [[example.tex]]，按 Cmd+Enter 编译：PDF 在右边分栏打开，旁边多出 example.pdf。
 
-> [!exercise] 错误标在行上 %%file example.tex re /^The range is largest/m%%
-> 找到写着「去掉下一行开头的 %」的注释，照做后保存（Cmd+S）：重新编译，错误标在那一行上，下方面板的「LaTeX」里列出全部错误和警告。看完可以把 `%` 加回去。
+> [!exercise] 错误标在行上 %%file example.tex re /^[ \t]*The range is largest/m%%
+> 在 [[example.tex]] 里找到写着「去掉下一行开头的 %」的注释，照做后按 Cmd+S。下方的「LaTeX」面板会列出错误，缺少的 `$` 可能标在下一行。看完可以把 `%` 加回去。
 
 > [!exercise] 在 PDF 里找到光标处 %%key tex-sync in example.tex%%
 > 把光标放在某一段，按 Opt+Cmd+J（Windows 和 Linux：Ctrl+Alt+J）：PDF 里标出这一行的位置。
