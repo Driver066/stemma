@@ -68,15 +68,26 @@ export function headingAnchor(heading: string): string {
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/
 
+/**
+ * The fence a line opens, as CommonMark has it: not a run of backticks with
+ * another backtick after it, which starts a code span such as ```` ```plot ````.
+ */
+function openingFence(line: string): string | null {
+  const parts = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+  if (!parts || (parts[1][0] === '`' && parts[2].includes('`'))) return null
+  return parts[1]
+}
+
 /** Each line of `text` with whether it is inside a fenced code block, fences included. */
 function linesOutsideCode(text: string): { line: string; code: boolean }[] {
   let open: string | null = null
   return text.split('\n').map((line) => {
-    const marker = FENCE.exec(line)?.[1]
     if (open !== null) {
-      if (marker && marker[0] === open[0] && marker.length >= open.length) open = null
+      const closing = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1]
+      if (closing && closing[0] === open[0] && closing.length >= open.length) open = null
       return { line, code: true }
     }
+    const marker = openingFence(line)
     if (marker) {
       open = marker
       return { line, code: true }

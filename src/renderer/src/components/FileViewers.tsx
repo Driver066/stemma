@@ -26,6 +26,10 @@ import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
 import { letPenDrawOverMarks } from '../pdfPenOverMarks'
 import { publishDetail } from '../statusDetails'
+import { ScanText } from 'lucide-react'
+import { recognizeFormula } from '../formulaOcr/request'
+import { PdfRegionPicker } from './PdfRegionPicker'
+import type { RegionPageView } from './PdfRegionPicker'
 
 /**
  * Tabs for files that are looked at rather than edited: pictures and PDFs.
@@ -310,6 +314,8 @@ export function PdfPanel(props: ViewerProps) {
   /** The page number being typed in the toolbar, while it is. */
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
+  /** While a box is being drawn round math, to recognize it. */
+  const [picking, setPicking] = useState(false)
   /** While bookmarks are written into the file, until it loads anew: no marking then, as the marks would be lost. */
   const [rewriting, setRewriting] = useState(false)
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
@@ -865,6 +871,8 @@ export function PdfPanel(props: ViewerProps) {
     } else if (mod && event.key === '-') {
       event.preventDefault()
       zoom(1 / 1.2)
+    } else if (event.key === 'Escape' && picking) {
+      setPicking(false)
     } else if (event.key === 'Escape' && tool !== 'none' && !(event.target instanceof HTMLInputElement)) {
       setTool('none')
     }
@@ -943,6 +951,20 @@ export function PdfPanel(props: ViewerProps) {
             </span>
           )}
         </div>
+        <button
+          type="button"
+          className="pdf-button pdf-tool pdf-pick-formula"
+          aria-pressed={picking}
+          disabled={page.pages === 0}
+          title={t('viewer.pickFormula.hint')}
+          onClick={() => {
+            setPicking((current) => !current)
+            setTool('none')
+          }}
+        >
+          <ScanText aria-hidden="true" />
+          <span>{t('viewer.pickFormula')}</span>
+        </button>
         <span className="pdf-spacer" />
         {page.pages > 0 && (
           <span className="pdf-page">
@@ -1038,6 +1060,18 @@ export function PdfPanel(props: ViewerProps) {
         >
           <div className="pdfViewer" />
         </div>
+        {picking && (
+          <PdfRegionPicker
+            pageView={(pageNumber) => viewerRef.current?.getPageView(pageNumber - 1) as RegionPageView | undefined}
+            onPicked={(picture) => {
+              setPicking(false)
+              if (picture) {
+                recordEvent('pdf-pick-formula')
+                recognizeFormula({ kind: 'picture', data: picture })
+              }
+            }}
+          />
+        )}
       </div>
     </div>
   )

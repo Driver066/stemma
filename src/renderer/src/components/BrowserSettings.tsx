@@ -60,6 +60,27 @@ export function BrowserSettings() {
         </Setting>
       </Group>
 
+      <Group title={t('settings.browser.clip')}>
+        <Setting label={t('settings.browser.clipFolder')} hint={t('settings.browser.clipFolder.hint')} stacked>
+          <input
+            type="text"
+            className="settings-text"
+            aria-label={t('settings.browser.clipFolder')}
+            value={settings.browserClipFolder}
+            placeholder={t('settings.browser.clipFolder.placeholder')}
+            spellCheck={false}
+            onChange={(event) => void updateSettings({ browserClipFolder: event.target.value })}
+          />
+        </Setting>
+        <Setting label={t('settings.browser.clipImages')} hint={t('settings.browser.clipImages.hint')}>
+          <Switch
+            label={t('settings.browser.clipImages')}
+            checked={settings.browserClipImages}
+            onChange={(browserClipImages) => void updateSettings({ browserClipImages })}
+          />
+        </Setting>
+      </Group>
+
       <Group title={t('settings.browser.adBlock')}>
         <Setting label={t('settings.browser.adBlock.block')} hint={t('settings.browser.adBlock.hint')} stacked>
           <div className="settings-inline">

@@ -1,0 +1,230 @@
+/* ---- Recognizing math in a picture -------------------------------------- */
+
+.ocr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 64px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.ocr-dialog {
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+.ocr-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ocr-title {
+  font-weight: 600;
+  flex: 1;
+}
+
+.ocr-sources {
+  display: flex;
+  gap: 4px;
+}
+
+.ocr-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ocr-source svg,
+.ocr-footer .dialog-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ocr-footer .dialog-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ocr-source:hover:enabled {
+  background: var(--hover);
+}
+
+.ocr-source:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ocr-picture {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 72px;
+  max-height: 220px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  /* The picture is on white, as the model sees it, in either look. */
+  background: #fff;
+  overflow: auto;
+}
+
+.ocr-picture[data-empty] {
+  border-style: dashed;
+  background: var(--chrome);
+}
+
+.ocr-picture img {
+  max-width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+}
+
+.ocr-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ocr-status > span:nth-child(2) {
+  flex: 1;
+}
+
+.ocr-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ocr-spin 0.9s linear infinite;
+}
+
+@keyframes ocr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ocr-error {
+  margin: 0;
+  color: var(--danger);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ocr-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.ocr-label .muted {
+  font-weight: normal;
+  font-size: 12px;
+}
+
+.ocr-latex {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--chrome);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  resize: vertical;
+}
+
+.ocr-latex:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.ocr-preview {
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--chrome);
+  overflow-x: auto;
+}
+
+.ocr-missing p {
+  margin: 0 0 8px;
+}
+
+.ocr-engines {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ocr-engine-name a {
+  color: var(--link, var(--accent));
+  font-weight: 500;
+}
+
+.ocr-command {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.ocr-command code {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--chrome);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.ocr-missing-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ocr-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ocr-footer .settings-hint {
+  flex: 1;
+}
+
+/* Out of the way while a screenshot is taken, so that the math under the dialog can be picked. */
+.ocr-backdrop.ocr-capturing {
+  visibility: hidden;
+}

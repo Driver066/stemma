@@ -78,6 +78,13 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'pdf-tools-split',
   /** A web page opened in the built-in browser. */
   'browser-page',
+  /** A web page, or what was selected in it, clipped into a note. */
+  'web-clip',
+  'web-clip-selection',
+  /** Math recognized in a picture; put into a note; a box drawn round math on a PDF page. */
+  'formula-ocr',
+  'formula-ocr-insert',
+  'pdf-pick-formula',
   /** A page of the settings, or a section of the manual, opened from the command palette. */
   'palette:setting',
   'palette:manual',

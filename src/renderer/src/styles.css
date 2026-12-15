@@ -562,7 +562,7 @@ button {
 
 .quick-open-line ins {
   border-radius: 2px;
-  background: color-mix(in srgb, #2e8b57 22%, transparent);
+  background: color-mix(in srgb, var(--icon-green) 22%, transparent);
   color: inherit;
   text-decoration: none;
 }
@@ -2136,6 +2136,17 @@ body.resizing-sidebar * {
 .editor-host {
   flex: 1;
   min-height: 0;
+}
+
+/*
+ * A theme's pattern behind the text of notes, such as graph paper; it scrolls
+ * with the text. Only for themes that have one (theme.ts marks the root), so
+ * that other themes scroll notes exactly as before.
+ */
+:root[data-note-pattern='true'] .editor-panel[data-mode] .cm-scroller {
+  background-image: var(--note-pattern, none);
+  background-size: var(--note-pattern-size, auto);
+  background-attachment: local;
 }
 
 .editor-banner,
@@ -4788,7 +4799,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .format-glyph[data-style='mark'] {
   padding: 0 2px;
   border-radius: 2px;
-  background: color-mix(in srgb, #f5d547 60%, transparent);
+  background: var(--highlight);
   color: var(--text);
 }
 
@@ -5907,14 +5918,14 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .history-line[data-kind='added'] {
-  background: rgba(46, 160, 67, 0.15);
+  background: color-mix(in srgb, var(--icon-green) 16%, transparent);
 }
 
 .history-line[data-kind='removed'] {
-  background: rgba(248, 81, 73, 0.15);
+  background: color-mix(in srgb, var(--icon-red) 15%, transparent);
   color: var(--text-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(248, 81, 73, 0.5);
+  text-decoration-color: color-mix(in srgb, var(--icon-red) 50%, transparent);
 }
 
 .history-mark {
@@ -6175,7 +6186,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .link-preview-part mark {
   padding: 0 1px;
   border-radius: 2px;
-  background: color-mix(in srgb, #ffd400 40%, transparent);
+  background: var(--highlight);
   color: inherit;
 }
 
@@ -6508,7 +6519,7 @@ button.link-preview-title:hover { color: var(--accent); }
 /* What the search box finds. */
 mark.links-match {
   border-radius: 2px;
-  background: color-mix(in srgb, #ff9f1a 40%, transparent);
+  background: var(--search-match-active);
   color: inherit;
 }
 
@@ -8533,6 +8544,26 @@ mark.links-match {
   --ui-font: var(--font-ui, system-ui, sans-serif);
 }
 
+/*
+ * In a color theme, Excalidraw's own violet (the chosen tool, buttons that
+ * are on) takes the theme's accent, darker on a light board and lighter on a
+ * dark one, so that it reads whichever look the board has.
+ */
+:root:not([data-color-theme='stemma']) .drawing-canvas .excalidraw.excalidraw {
+  --color-primary: var(--accent);
+  --color-primary-darker: color-mix(in srgb, var(--accent) 85%, black);
+  --color-primary-darkest: color-mix(in srgb, var(--accent) 70%, black);
+  --color-primary-hover: color-mix(in srgb, var(--accent) 85%, black);
+  --color-primary-light: color-mix(in srgb, var(--accent) 22%, transparent);
+  --color-primary-light-darker: color-mix(in srgb, var(--accent) 32%, transparent);
+  --color-surface-primary-container: color-mix(in srgb, var(--accent) 24%, transparent);
+  --color-on-primary-container: color-mix(in srgb, var(--accent) 55%, black);
+}
+
+:root:not([data-color-theme='stemma']) .drawing-canvas .excalidraw.excalidraw.theme--dark {
+  --color-on-primary-container: color-mix(in srgb, var(--accent) 55%, white);
+}
+
 /* Light or dark for this board, in the look of Excalidraw's own buttons. */
 .drawing-canvas .drawing-look {
   display: inline-flex;
@@ -10310,6 +10341,28 @@ mark.links-match {
   white-space: pre;
   overflow-x: auto;
   color: var(--text-muted);
+}
+
+/* ---- A box drawn round math on a PDF page ------------------------------- */
+
+.pdf-region-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pdf-region-box {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.pdf-pick-formula svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* The PDF toolbox: pages of PDFs and pictures to put in order, turn, delete and save. */

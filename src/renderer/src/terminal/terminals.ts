@@ -59,34 +59,49 @@ function tabOf(id: number): TerminalTab | undefined {
 
 const isMac = window.stemma.platform === 'darwin'
 
-/** The colors of the terminal, taken from the app's own in the light or dark look. */
+/** The sixteen colors of xterm, in the order of the --ansi-N variables. */
+const ANSI_NAMES = [
+  'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
+  'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'
+] as const
+
+/**
+ * The colors of the terminal, taken from the app's own in the light or dark
+ * look and its color theme; the sixteen program colors are those of notebook
+ * output (--ansi-0 to --ansi-15), chosen to read on the theme's paper.
+ */
 function theme(): ITheme {
   const style = getComputedStyle(document.documentElement)
   const color = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback
   const dark = isDarkTheme()
+  const ansi = Object.fromEntries(
+    ANSI_NAMES.flatMap((name, i) => {
+      const value = style.getPropertyValue(`--ansi-${i}`).trim()
+      return value ? [[name, value]] : []
+    })
+  )
   return {
     background: color('--surface', dark ? '#232221' : '#ffffff'),
     foreground: color('--text', dark ? '#e8e6e1' : '#24231f'),
     cursor: color('--accent', '#3565c9'),
     cursorAccent: color('--surface', '#ffffff'),
     selectionBackground: color('--selection', 'rgba(53, 101, 201, 0.22)'),
-    ...(dark
-      ? {}
-      : {
-          // The usual bright yellow and white cannot be read on white.
-          yellow: '#9a6700',
-          brightYellow: '#b08800',
-          white: '#6e6e6e',
-          brightWhite: '#8c8c8c'
-        })
+    ...ansi
   }
 }
 
-let themedDark = isDarkTheme()
+/** What the terminal's colors were last taken from: the look and the theme's CSS. */
+const themeKey = (): string =>
+  `${isDarkTheme()}:${document.querySelector('style[data-stemma="color-theme"]')?.textContent ?? ''}`
+
+let themedBy = themeKey()
 subscribeTheme(() => {
-  if (isDarkTheme() === themedDark) return
-  themedDark = isDarkTheme()
-  for (const tab of state.tabs) tab.terminal.options.theme = theme()
+  // After theme.ts has put the new colors in place.
+  queueMicrotask(() => {
+    if (themeKey() === themedBy) return
+    themedBy = themeKey()
+    for (const tab of state.tabs) tab.terminal.options.theme = theme()
+  })
 })
 
 window.stemma.terminal.onEvent((event) => {

@@ -11,6 +11,17 @@ Stemma has a browser of its own: web pages open in tabs, beside your notes if yo
 
 Settings > Browser sets the search engine and the home page, whether web links open in Stemma, and clears browsing data (which signs you out of every site).
 
+## Clipping pages
+
+The page you are reading can become a Markdown note: click the scissors in the toolbar, choose File > Clip Web Page to a Note, or right-click the page. Select part of it first (right-click, Clip Selection to a Note) to clip only that.
+
+- Only the article is kept (by Readability, as Firefox's reader view does), without menus, ads or comments.
+- Math on the page (KaTeX, MathJax 2 and 3, Wikipedia's MathML) is turned back into `$…$` and `$$…$$`; what cannot be read stays as text.
+- Pictures are downloaded into the attachments folder, with the browser's own sign-ins, and linked as `![[picture]]`; tables, code blocks (with their language), task lists, strikethrough and highlights come across too.
+- The note's properties hold the title, the address it came from, the author, the date it was published, the date it was clipped and a summary, tagged `clippings`.
+
+Notes go into the folder "Clippings" of the open folder, named for the page's title, with a number added when the name is taken. Settings > Browser > Clipping changes the folder (empty puts notes at the top) or keeps pictures as links to the web. Right-clicking a picture on a page also offers Recognize Math in Image; see [Recognizing math in pictures](03-math.md#recognizing-math-in-pictures).
+
 ## Blocking ads
 
 Ads and trackers are blocked with EasyList and EasyPrivacy, updated once a week; this can be turned off under Settings > Browser.

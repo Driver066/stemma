@@ -22,6 +22,8 @@ import type { ColorTheme, StyleColors } from './colorThemes'
 import { DEFAULT_FONTS, normalizeFonts } from './fonts'
 import type { FontSettings } from './fonts'
 import type { SearchEngine } from './browser'
+import { OCR_ENGINE_CHOICES } from './formulaOcr'
+import type { OcrEngineChoice } from './formulaOcr'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
 import { DEFAULT_FORMAT_BAR_LAYOUTS, normalizeLayouts } from './formatBarLayout'
@@ -339,6 +341,14 @@ export interface Settings {
   browserAdBlock: boolean
   /** Whether web links in notes and PDFs open in the browser in a tab, rather than the system's browser. */
   browserOpenLinks: boolean
+  /** The folder of the workspace that pages clipped from the browser go into. Empty is the top of the workspace. */
+  browserClipFolder: string
+  /** Whether a clipped page's pictures are saved with it, in the attachment folder, rather than linked on the web. */
+  browserClipImages: boolean
+  /** Which model recognizes math in pictures. */
+  formulaOcrEngine: OcrEngineChoice
+  /** The Python that recognizes math, when not the one code runs with. Empty is that one. */
+  formulaOcrPython: string
   /** How much the app moves, as MOTION_CHOICES says. */
   motion: MotionChoice
   /** What the pomodoro timer draws of the focus sessions finished. */
@@ -426,6 +436,10 @@ export const DEFAULT_SETTINGS: Settings = {
   browserHomePage: '',
   browserAdBlock: true,
   browserOpenLinks: true,
+  browserClipFolder: 'Clippings',
+  browserClipImages: true,
+  formulaOcrEngine: 'auto',
+  formulaOcrPython: '',
   motion: 'system',
   timerGarden: 'forest',
   quickCapture: true,
@@ -578,6 +592,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     browserHomePage: text(input.browserHomePage, base.browserHomePage),
     browserAdBlock: flag(input.browserAdBlock, base.browserAdBlock),
     browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks),
+    browserClipFolder: text(input.browserClipFolder, base.browserClipFolder),
+    browserClipImages: flag(input.browserClipImages, base.browserClipImages),
+    formulaOcrEngine: oneOf(OCR_ENGINE_CHOICES, input.formulaOcrEngine, base.formulaOcrEngine),
+    formulaOcrPython: text(input.formulaOcrPython, base.formulaOcrPython),
     motion: oneOf(MOTION_CHOICES, input.motion, base.motion),
     timerGarden: oneOf(TIMER_GARDENS, input.timerGarden, base.timerGarden),
     quickCapture: flag(input.quickCapture, base.quickCapture),

@@ -48,7 +48,7 @@ Stemma 在两个地方教你用它：欢迎页第一次打开时帮你设置好�
 | `key 名字`、`key 名字 in 文件` | Stemma 快捷键表里这个名字的快捷键按过了；写了文件时，按的时候那个文件在前面 |
 | `did 命令`、`did 命令 in 文件` | 菜单里的某个命令执行过，用快捷键、菜单、命令面板或右键菜单都行（`run` 和 `check` 点运行按钮也算） |
 | `opened 文件` | 打开过这个名字的文件 |
-| `event 名字` | 发生过别的事：选了某个编辑模式（`mode:live`、`mode:source`…）、显示过链接预览（`link-preview`）、在大纲里预览过一节、Notebook 的单元格或 PDF 的一页（`outline-preview:note`、`outline-preview:notebook`、`outline-preview:pdf`）、侧栏某一页显示过（`panel:outline`…）、在 PDF 里搜过或做过标记（`pdf-find`、`pdf-marks`）、导出过 PDF（`pdf-exported`）、按题分页导出过作业（`homework-exported`）、在 PDF 工具箱里保存或拆分过 PDF（`pdf-tools-saved`、`pdf-tools-split`）、打开过网页（`browser-page`） |
+| `event 名字` | 发生过别的事：选了某个编辑模式（`mode:live`、`mode:source`…）、显示过链接预览（`link-preview`）、在大纲里预览过一节、Notebook 的单元格或 PDF 的一页（`outline-preview:note`、`outline-preview:notebook`、`outline-preview:pdf`）、侧栏某一页显示过（`panel:outline`…）、在 PDF 里搜过或做过标记（`pdf-find`、`pdf-marks`）、导出过 PDF（`pdf-exported`）、按题分页导出过作业（`homework-exported`）、在 PDF 工具箱里保存或拆分过 PDF（`pdf-tools-saved`、`pdf-tools-split`）、打开过网页（`browser-page`）、剪藏过网页或选中的一段（`web-clip`、`web-clip-selection`）、识别过图片里的公式和插入过（`formula-ocr`、`formula-ocr-insert`）、在 PDF 上框选过公式（`pdf-pick-formula`） |
 | `file 路径`、`file 路径 has 文字`、`file 路径 re /模式/` | 从笔记所在文件夹算起这个路径有文件（`*` 代表除 `/` 以外的任意字符），给了文字时文件里要有它 |
 | `no-file 路径` | 这个路径没有文件，比如文件改名以后 |
 | `setting 键 = 值` | 某个设置是这个值，按 JSON 写（`"dark"`、`true`、`16`） |
