@@ -1,5 +1,6 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import { Files } from 'lucide-react'
+import type { AnnotationEditorUIManager } from 'pdfjs-dist'
 import { openPdfTools } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -11,7 +12,7 @@ import { scopeCss } from '../../../shared/scopedCss'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
 import { diskChanges, notices } from '../fileOps'
-import { t, useLocale } from '../i18n'
+import { t, translate, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
 import type { PdfReveal } from '../latex/sync'
@@ -154,12 +155,14 @@ export function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
     // the ones the marking tools use are given again.
     const icons = await Promise.all([
       import('pdfjs-dist/web/images/editor-toolbar-delete.svg?url'),
+      import('pdfjs-dist/web/images/pages_closeButton.svg?url'),
       import('pdfjs-dist/web/images/toolbarButton-menuArrow.svg?url'),
       import('pdfjs-dist/web/images/cursor-editorInk.svg?url')
     ])
-    const [remove, arrow, pen] = icons.map((icon) => icon.default)
+    const [remove, close, arrow, pen] = icons.map((icon) => icon.default)
     const style = document.createElement('style')
     style.textContent = `.pdf-panel .editToolbar { --editor-toolbar-delete-image: url(${remove}); }
+.pdf-panel .editToolbar .basic.deselectButton::before { mask-image: url("${close}"); }
 .pdf-panel .editToolbar, .pdf-panel #highlightParamsToolbarContainer { --editor-toolbar-colorpicker-arrow-image: url(${arrow}); }
 .pdf-panel .annotationEditorLayer { --draw-cursor: url(${pen}) 0 16, pointer; }`
     document.head.append(style)
@@ -338,7 +341,7 @@ export function PdfPanel(props: ViewerProps) {
   /** The save under way, if any. */
   const saving = useRef<Promise<void>>(Promise.resolve())
   /** pdf.js's keeper of the marks being made, once there is a document. */
-  const editors = useRef<{ endCurrentEditing(): void } | null>(null)
+  const editors = useRef<AnnotationEditorUIManager | null>(null)
   /** Saves the marks into the file at once, as before the toolbox reads it. */
   const flushMarks = useRef<() => Promise<void>>(() => Promise.resolve())
   /** Ends a run of pen strokes a moment after the last, so that they are saved. */
@@ -354,6 +357,33 @@ export function PdfPanel(props: ViewerProps) {
     const element = container.current
     if (!element) return
     return letPenDrawOverMarks(element, () => tools.current.tool === 'ink')
+  }, [])
+
+  // pdf.js builds each mark's toolbar on first selection, adding Delete last.
+  // Dismiss the selection through the same manager, leaving the tool active.
+  useEffect(() => {
+    const element = container.current
+    if (!element) return
+    const observer = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        if (!(target instanceof HTMLElement) || !target.lastElementChild?.classList.contains('deleteButton')) continue
+        if (!target.matches(':is(.inkEditor, .highlightEditor) .editToolbar .buttons')) continue
+        const divider = document.createElement('div')
+        divider.className = 'divider'
+        const close = translate(document.createElement('button'), {
+          title: 'viewer.deselectMark',
+          'aria-label': 'viewer.deselectMark'
+        })
+        close.type = 'button'
+        close.className = 'basic deselectButton'
+        // Focusing a toolbar button must not select its mark again.
+        close.addEventListener('focusin', (event) => event.stopPropagation())
+        close.addEventListener('click', () => editors.current?.unselectAll())
+        target.append(divider, close)
+      }
+    })
+    observer.observe(element, { childList: true, subtree: true })
+    return () => observer.disconnect()
   }, [])
 
   // The status bar shows the page and the zoom of the tab in front.
@@ -404,7 +434,7 @@ export function PdfPanel(props: ViewerProps) {
           annotationEditorHighlightColors: HIGHLIGHT_COLORS.map(([name, color]) => `${name}=${color}`).join(',')
         })
         linkService.setViewer(viewer)
-        eventBus.on('annotationeditoruimanager', ({ uiManager }: { uiManager: { endCurrentEditing(): void } }) => {
+        eventBus.on('annotationeditoruimanager', ({ uiManager }: { uiManager: AnnotationEditorUIManager }) => {
           editors.current = uiManager
         })
         // A tool takes its colour once pdf.js has switched to it.
