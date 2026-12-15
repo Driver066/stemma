@@ -182,6 +182,7 @@ function voiceFor(all: SpeechSynthesisVoice[], chinese: boolean): SpeechSynthesi
 
 /** Stops reading, and takes the marks away. */
 export function stopReading(): void {
+  requests++
   const current = reading
   if (!current) return
   reading = null
@@ -232,6 +233,9 @@ function speak(current: Reading, all: SpeechSynthesisVoice[]): void {
   speechSynthesis.speak(utterance)
 }
 
+/** Counts each start and stop, so that a start still waiting for the voices knows it is out of date. */
+let requests = 0
+
 /**
  * Reads the selection aloud, or from the sentence at the cursor to the end.
  * Says why not, when it cannot: 'nothing' when there is no text to read
@@ -239,6 +243,8 @@ function speak(current: Reading, all: SpeechSynthesisVoice[]): void {
  */
 export async function startReading(view: EditorView): Promise<'reading' | 'nothing' | 'no-voice'> {
   stopReading()
+  const request = ++requests
+  const asked = view.state
   const { main } = view.state.selection
   const line = view.state.doc.lineAt(main.from)
   const sentences = main.empty ? sentencesOf(view.state, line.from) : sentencesOf(view.state, main.from, main.to)
@@ -248,6 +254,8 @@ export async function startReading(view: EditorView): Promise<'reading' | 'nothi
   if (typeof speechSynthesis === 'undefined') return 'no-voice'
   const all = await voices()
   if (all.length === 0) return 'no-voice'
+  // Typed into, stopped or asked again while the voices loaded: the sentences are out of date.
+  if (request !== requests || view.state.doc !== asked.doc || !view.dom.isConnected) return 'nothing'
   const current: Reading = { view, sentences: sentences.slice(start), index: 0 }
   reading = current
   emit()

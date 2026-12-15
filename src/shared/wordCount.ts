@@ -64,6 +64,20 @@ function withoutCodeBlocks(text: string): string {
   return kept.join('\n')
 }
 
+/**
+ * The heading a line begins, if any: `## References`, or a Setext one, a
+ * line of text over a line of = (level 1) or - (level 2).
+ */
+function headingAt(lines: readonly string[], i: number): { level: number; text: string } | null {
+  const atx = /^[ ]{0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/.exec(lines[i])
+  if (atx) return { level: atx[1].length, text: atx[2] }
+  const under = /^[ ]{0,3}(=+|-+)[ \t]*$/.exec(lines[i + 1] ?? '')
+  const text = lines[i].trim()
+  // Not under a list item, a quote, a table row or a fence, which a line of - does not make a heading.
+  if (under && text !== '' && !/^(?:[-*+>|]|\d+[.)]\s|`{3}|~{3})/.test(text) && !text.includes('|')) return { level: under[1][0] === '=' ? 1 : 2, text }
+  return null
+}
+
 /** The text counted, with front matter and comments left out, and whatever `skip` names. */
 export function countedTextWithout(text: string, skip: readonly Skip[]): string {
   let counted = countedText(text)
@@ -95,9 +109,9 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
     // From a heading such as References to the next heading as high or higher.
     let level: number | null = null
     for (let i = 0; i < lines.length; i++) {
-      const heading = /^(#{1,6})[ \t]+(.*?)[ \t#]*$/.exec(lines[i])
-      if (heading && level !== null && heading[1].length <= level) level = null
-      if (heading && level === null && REFERENCES.test(heading[2].replace(/[*_]/g, ''))) level = heading[1].length
+      const heading = headingAt(lines, i)
+      if (heading && level !== null && heading.level <= level) level = null
+      if (heading && level === null && REFERENCES.test(heading.text.replace(/[*_]/g, ''))) level = heading.level
       if (level !== null) lines[i] = ''
     }
   }

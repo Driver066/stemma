@@ -92,6 +92,12 @@ describe('word goals', () => {
     expect(words(['references'])).toBe(all - countWords('References Smith, J. (2020). A book.').words)
   })
 
+  it('finds the references under a Setext heading, and ends them at one', () => {
+    const refs = (text: string): number => countWords(countedTextWithout(text, ['references'])).words
+    expect(refs('Body text.\n\nReferences\n----------\nSmith, J. A book.')).toBe(2)
+    expect(refs('Body text.\n\n## References\nSmith, J. A book.\n\nAppendix\n========\nKept here.')).toBe(5)
+  })
+
   it('leaves out every line of a code block, and the prose after it stays', () => {
     const text = ['Before it.', '```', 'one two', 'three four', 'five six', '```', 'After it here.'].join('\n')
     expect(countWords(countedTextWithout(text, ['code'])).words).toBe(5)

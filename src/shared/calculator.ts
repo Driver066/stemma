@@ -2203,6 +2203,13 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
     }
     case 'negate':
       return turnsOf(node.operand)
+    case 'call': {
+      // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
+      if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
+      const inner = turnsOf(node.args[0])
+      const part = node.fn === 'sqrt' ? 1 / 2 : node.fn === 'cbrt' ? 1 / 3 : 1
+      return { angle: inner.angle * part, cycles: inner.cycles * part }
+    }
     case 'binary': {
       const left = turnsOf(node.left)
       if (node.op === '^') {
@@ -2368,7 +2375,10 @@ function convert(asked: Conversion, context: Context): Outcome {
       unit = { name: parts.map((part) => part.unit).join(' '), latex: parts.map((part) => part.unitLatex).join('\\ ') }
     } else {
       const node = unitExpression(target)
-      if (!node) throw new CalcError('unknown', target.trim())
+      // Units alone: m+cm would be shown as m·cm, an area.
+      if (!node || !(isPureUnit(node) || (node.kind === 'binary' && node.op === '/' && node.left.kind === 'number' && node.left.value === 1 && isPureUnit(node.right)))) {
+        throw new CalcError('unknown', target.trim())
+      }
       const goal = targetOf(node)
       if (!sameDimension(goal.dimension, dimension)) throw new CalcError('dimension', `${dimensionText(dimension)}|${dimensionText(goal.dimension)}`)
       asReading = reading !== null && goal.scale !== undefined

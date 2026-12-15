@@ -179,6 +179,17 @@ describe('units in the calculator', () => {
     expect(value('sin(30) * 2 m to m')).toBeCloseTo(1, 12)
   })
 
+  it('turns rpm into rad/s through functions that keep their unit', () => {
+    expect(value('abs(60 rpm) to rad/s')).toBeCloseTo(2 * Math.PI, 12)
+    expect(value('mean(60 rpm, 120 rpm) to rad/s')).toBeCloseTo(3 * Math.PI, 12)
+  })
+
+  it('converts only to units alone', () => {
+    expect(failure('1 m to m+cm')).toBe('unknown m+cm')
+    expect(failure('1 m to m-cm')).toBe('unknown m-cm')
+    expect(value('2 Hz to 1/min')).toBeCloseTo(120, 10)
+  })
+
   it('will not add Hz to rad/s, which differ by 2π', () => {
     expect(failure('1 Hz + 1 rad/s to Hz')).toBe('turns-add ')
     expect(failure('1 rad/s + 1 Hz to Hz')).toBe('turns-add ')
