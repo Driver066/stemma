@@ -32,6 +32,9 @@ async function openNote(text = NOTE): Promise<void> {
 async function editCell(cell: ReturnType<typeof table>): Promise<void> {
   await cell.click()
   await expect(active().locator('.cm-content')).toBeFocused()
+  // CellHost.open focuses first, then places the caret in requestMeasure.
+  // Let that frame finish before a Home or End key moves the caret again.
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 }
 
 test('edits a cell in place, with the rest of the table typeset', async () => {
