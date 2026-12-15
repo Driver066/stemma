@@ -41,7 +41,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 - A **Web Page** tab in the side bar (View > Web Page) holds one page of the built-in browser, for music, a live lecture or a timer. It keeps playing while another panel is in front, when the side bar is put away, and when the tab is dragged to the other side bar, and the tab shows a speaker while the page plays sound.
 - Its start page offers YouTube Music, SoundCloud, NetEase, QQ Music, Bilibili and YouTube, and **Keep This Page Here** adds your own. The page comes back after a restart. **Mute Page** is in its menu and in the browser tabs' menu. With a browser tab and the Web Page tab both showing, **Clip Web Page to a Note** clips the one you used last. Spotify and Apple Music cannot play in it, because their protected streams need a player that Electron does not have.
-- The side bar's tab icons sit a little closer together, so all of them fit in one row.
+- The right side bar's tab icons sit closer together, so all of them fit in one row.
 
 ### Themes
 
