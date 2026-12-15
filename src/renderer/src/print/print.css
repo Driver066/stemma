@@ -247,9 +247,78 @@ html.print-page #root {
   break-after: page;
 }
 
-.print-note[data-page-break='h1'] h1:not(:first-child, .print-title + h1, .print-properties + h1),
-.print-note[data-page-break='h2'] :is(h1, h2):not(:first-child, .print-title + *, .print-properties + *) {
+.print-note[data-page-break='h1'] h1:not(:first-child, .print-title + h1, .print-properties + h1, .homework-cover + h1),
+.print-note[data-page-break='h2'] :is(h1, h2):not(:first-child, .print-title + *, .print-properties + *, .homework-cover + *) {
   break-before: page;
+}
+
+/* Homework mode: each problem on a page of its own, below the cover. */
+.print-note .homework-break {
+  break-before: page;
+}
+
+/* Where a problem starts, for the export to find its page: a link of one pixel, never seen. */
+.print-note .homework-mark {
+  display: inline-block;
+  width: 1px;
+  height: 1px;
+  margin-right: -1px;
+  vertical-align: top;
+  overflow: hidden;
+}
+
+.print-note .homework-cover[data-cover='header'] {
+  margin: 0 0 1.4em;
+  padding: 0.6em 0.9em;
+  border: 1px solid #c9c6bd;
+  border-radius: 6px;
+}
+
+.print-note .homework-cover dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25em 1.6em;
+  margin: 0;
+}
+
+.print-note .homework-field {
+  display: flex;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.print-note .homework-field dt {
+  flex: none;
+  font-weight: 600;
+}
+
+.print-note .homework-field dt::after {
+  content: ':';
+}
+
+.print-note .homework-field dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.print-note .homework-cover[data-cover='page'] {
+  break-after: page;
+  padding-top: 30vh;
+  text-align: center;
+}
+
+.print-note .homework-cover[data-cover='page'] .homework-cover-title {
+  margin: 0 0 1.2em;
+  font-size: 2em;
+  border: none;
+}
+
+.print-note .homework-cover[data-cover='page'] dl {
+  display: inline-grid;
+  grid-template-columns: auto;
+  gap: 0.5em;
+  font-size: 1.2em;
+  text-align: left;
 }
 
 .print-note[data-rule-breaks] hr {

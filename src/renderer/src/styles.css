@@ -5162,27 +5162,13 @@ button.link-preview-title:hover { color: var(--accent); }
 .pdf-export-dialog {
   display: flex;
   flex-direction: column;
-  width: min(920px, calc(100vw - 40px));
-  height: min(680px, calc(100vh - 60px));
+  width: min(1060px, calc(100vw - 40px));
+  height: min(700px, calc(100vh - 60px));
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.08);
   overflow: hidden;
-}
-
-.pdf-export-header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 14px 18px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.pdf-export-header h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .pdf-export-body {
@@ -5191,59 +5177,213 @@ button.link-preview-title:hover { color: var(--accent); }
   min-height: 0;
 }
 
-.pdf-export-form {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 18px 14px;
+/* Down the left: the dialog's name and its sections. */
+.pdf-export-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 196px;
+  padding: 0 10px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--chrome);
   overflow-y: auto;
 }
 
-.pdf-export-group {
+.pdf-export-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 8px 10px;
+}
+
+.pdf-export-header h2 {
   margin: 0;
-  padding: 10px 0 6px;
-  border: none;
-  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-weight: 650;
 }
 
-.pdf-export-group:last-of-type {
-  border-bottom: none;
+.pdf-export-header .muted {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pdf-export-group legend {
-  float: left;
+.pdf-export-nav [role='tablist'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pdf-export-tab {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   width: 100%;
-  margin-bottom: 6px;
-  padding: 0;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pdf-export-tab svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+
+.pdf-export-tab:hover {
+  background: var(--hover);
+}
+
+.pdf-export-tab[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.pdf-export-tab[aria-selected='true'] svg,
+.pdf-export-tab[data-on='true'] svg {
+  color: var(--accent);
+}
+
+.pdf-export-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pdf-export-tab-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.pdf-export-tab-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pdf-export-tab-summary {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-export-tab[data-on='true'] .pdf-export-tab-summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* In the middle: the section shown. */
+.pdf-export-form {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 22px 18px;
+  overflow-y: auto;
+}
+
+.pdf-export-panel[hidden] {
+  display: none;
+}
+
+.pdf-export-panel-title {
+  margin: 0 0 2px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.pdf-export-panel-description {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.pdf-export-card-group {
+  margin: 0 0 14px;
+}
+
+.pdf-export-card-title {
+  margin: 0 0 6px 2px;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
 }
 
+.pdf-export-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--chrome) 55%, var(--surface));
+}
+
+.pdf-export-card-body {
+  padding: 10px 12px;
+}
+
 .pdf-export-row {
-  clear: both;
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 32px;
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+.pdf-export-row + .pdf-export-row {
+  border-top: 1px solid var(--border);
 }
 
 .pdf-export-label {
-  flex: none;
-  width: 64px;
-  color: var(--text-muted);
-}
-
-.pdf-export-row .pdf-export-label:empty {
-  display: none;
+  flex: 1;
+  min-width: 0;
 }
 
 .pdf-export-control {
-  flex: 1;
-  min-width: 0;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  max-width: 75%;
+}
+
+.pdf-export-row[data-wide='true'] .pdf-export-label {
+  flex: none;
+  width: 56px;
+}
+
+.pdf-export-row[data-wide='true'] .pdf-export-control {
+  flex: 1;
+  justify-content: flex-start;
+  max-width: none;
+}
+
+.pdf-export-switch-row {
+  cursor: pointer;
+}
+
+.pdf-export-switch-row .settings-switch {
+  flex: none;
+}
+
+.pdf-export-switch-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 0;
+  line-height: 1.35;
+}
+
+.pdf-export-switch-detail {
+  font-size: 12px;
 }
 
 .pdf-export-form select,
@@ -5253,10 +5393,44 @@ button.link-preview-title:hover { color: var(--accent); }
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+.pdf-export-form select {
+  appearance: none;
+  max-width: 100%;
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a877e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.pdf-export-form select:hover,
+.pdf-export-number input:hover,
+.pdf-export-text:hover {
+  border-color: color-mix(in srgb, var(--text-muted) 55%, var(--border-strong));
+}
+
+.pdf-export-form select:focus-visible,
+.pdf-export-number input:focus,
+.pdf-export-text:focus,
+.pdf-export-css:focus {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  outline-offset: 0;
+}
+
+.pdf-export-segmented {
+  background: var(--surface);
+}
+
+.pdf-export-segmented label {
+  padding: 3px 11px;
+  white-space: nowrap;
 }
 
 .pdf-export-number {
@@ -5266,13 +5440,20 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .pdf-export-number input {
-  width: 72px;
+  width: 68px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-export-paper {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .pdf-export-margins {
   display: grid;
   grid-template-columns: repeat(2, auto);
-  gap: 6px 18px;
+  gap: 8px 22px;
+  padding: 2px 0 4px;
 }
 
 .pdf-export-text {
@@ -5282,19 +5463,28 @@ button.link-preview-title:hover { color: var(--accent); }
   font-size: 12.5px;
 }
 
+.pdf-export-name {
+  width: 220px;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.pdf-export-value {
+  font-weight: 500;
+}
+
 .pdf-export-css {
-  clear: both;
   display: block;
   width: 100%;
   height: auto;
-  padding: 6px 8px;
+  min-height: 160px;
+  padding: 8px 10px;
   font-family: var(--font-mono);
   font-size: 12.5px;
   resize: vertical;
 }
 
 .pdf-export-check {
-  clear: both;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5303,10 +5493,9 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .pdf-export-hint {
-  clear: both;
-  margin: 4px 0 6px;
+  margin: -4px 2px 12px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .pdf-export-hint code {
@@ -5318,18 +5507,212 @@ button.link-preview-title:hover { color: var(--accent); }
   overflow-wrap: anywhere;
 }
 
+/* Homework mode, switched on or off in one large row. */
+.pdf-export-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--chrome) 55%, var(--surface));
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pdf-export-hero[data-on='true'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.pdf-export-hero-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.pdf-export-hero-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.pdf-export-hero-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pdf-export-hero .settings-switch {
+  flex: none;
+}
+
+.pdf-export-hero:has(.settings-switch:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pdf-export-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pdf-export-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12.5px;
+}
+
+.pdf-export-chip-key {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.pdf-export-chip-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-export-empty {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* On the right: the pages as they will print. */
 .pdf-export-preview {
   flex: none;
   display: flex;
   flex-direction: column;
-  width: 380px;
+  width: 348px;
   border-left: 1px solid var(--border);
-  background: var(--chrome);
+  background: color-mix(in srgb, var(--chrome) 70%, var(--border));
+}
+
+.pdf-export-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 10px;
+}
+
+.pdf-export-preview-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .pdf-export-preview-status {
-  padding: 8px 14px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pdf-export-preview[data-state='failed'] .pdf-export-preview-status {
+  overflow: hidden;
+  color: var(--danger);
+  text-overflow: ellipsis;
+}
+
+.pdf-export-problem-pages {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* The table of problems and pages of a homework, in the export dialog and after the export. */
+.problem-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.problem-pages-copy {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.problem-pages-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.problem-pages-table th,
+.problem-pages-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.problem-pages-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.problem-pages-table td:first-child,
+.problem-pages-span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-pages-empty {
+  font-size: 12px;
+}
+
+.problem-pages-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 40px));
+  max-height: min(600px, calc(100vh - 60px));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.problem-pages-body {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 18px 14px;
+}
+
+.problem-pages-body > p {
+  margin: 0 0 10px;
+  font-size: 13px;
 }
 
 .pdf-export-pages {
@@ -5337,8 +5720,8 @@ button.link-preview-title:hover { color: var(--accent); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: 4px 0 18px;
+  gap: 16px;
+  padding: 2px 0 20px;
   overflow-y: auto;
   transition: opacity 0.15s;
 }
@@ -5349,16 +5732,18 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .pdf-export-pages canvas {
   flex: none;
+  border-radius: 2px;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.1);
 }
 
 .pdf-export-footer {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 12px 18px;
   border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .pdf-export-spacer {
@@ -6448,7 +6833,7 @@ mark.links-match {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 8px 0 4px;
+  margin: 0 0 14px;
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
   border-radius: 8px;
@@ -9947,4 +10332,397 @@ mark.links-match {
 .pdf-pick-formula svg {
   width: 14px;
   height: 14px;
+}
+
+/* The PDF toolbox: pages of PDFs and pictures to put in order, turn, delete and save. */
+.pdf-toolbox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  outline: none;
+}
+
+.pdf-toolbox-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Buttons that belong together, in one rounded box. */
+.pdf-toolbox-group {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.pdf-toolbox-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pdf-toolbox-button:hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pdf-toolbox-button[data-danger='true']:hover:enabled {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.pdf-toolbox-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pdf-toolbox-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pdf-toolbox-button[data-outlined='true'] {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pdf-toolbox-button[data-primary='true'] {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.pdf-toolbox-button[data-primary='true']:hover:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+  filter: brightness(1.08);
+}
+
+.pdf-toolbox-button[aria-expanded='true'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.pdf-toolbox-images {
+  gap: 8px;
+  padding: 2px 4px 2px 9px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pdf-toolbox-images label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdf-toolbox-images select {
+  appearance: none;
+  height: 24px;
+  padding: 0 22px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a877e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 7px center;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pdf-toolbox-scan {
+  padding: 0 6px;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+}
+
+/* How to split, under the toolbar while it is open. */
+.pdf-toolbox-split {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 5%, var(--chrome));
+  font-size: 12.5px;
+}
+
+.pdf-toolbox-split label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pdf-toolbox-split input[type='radio'] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.pdf-toolbox-split input[type='number'],
+.pdf-toolbox-split input[type='text'] {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.pdf-toolbox-split input[type='number'] {
+  width: 56px;
+}
+
+.pdf-toolbox-split input[type='text'] {
+  width: 150px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pdf-toolbox-split input:focus {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.pdf-toolbox-split input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.pdf-toolbox-split .dialog-button {
+  margin-left: auto;
+}
+
+/* The pages, on a tinted desk so that white pages stand out. */
+.pdf-toolbox-pages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 12px;
+  padding: 18px;
+  background: color-mix(in srgb, var(--chrome) 70%, var(--border));
+  transition: box-shadow 0.15s;
+}
+
+.pdf-toolbox-pages[data-empty='true'] {
+  align-content: center;
+  justify-content: center;
+}
+
+.pdf-toolbox-pages[data-file-over='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, color-mix(in srgb, var(--chrome) 70%, var(--border)));
+}
+
+.pdf-toolbox-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(460px, 100%);
+  margin: auto;
+  padding: 34px 28px 28px;
+  border: 2px dashed var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pdf-toolbox-pages[data-file-over='true'] .pdf-toolbox-empty {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.pdf-toolbox-empty p {
+  margin: 0;
+}
+
+.pdf-toolbox-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.pdf-toolbox-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pdf-toolbox-empty .dialog-button {
+  margin-top: 8px;
+}
+
+.pdf-toolbox-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: grab;
+  transition: background 0.12s;
+}
+
+.pdf-toolbox-page:hover {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.pdf-toolbox-page[aria-selected='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+/* A tick in the corner of each chosen page. */
+.pdf-toolbox-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* Where a dragged page or a dropped file goes. */
+.pdf-toolbox-page[data-drop='before']::before,
+.pdf-toolbox-page[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.pdf-toolbox-page[data-drop='before']::before {
+  left: -9px;
+}
+
+.pdf-toolbox-page[data-drop='after']::after {
+  right: -9px;
+}
+
+.pdf-toolbox-thumb-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 132px;
+}
+
+.pdf-toolbox-thumb {
+  flex: none;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 10px rgba(0, 0, 0, 0.1);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pdf-toolbox-page:hover .pdf-toolbox-thumb {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14), 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+
+.pdf-toolbox-thumb canvas,
+.pdf-toolbox-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pdf-toolbox-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 132px;
+  font-size: 11.5px;
+}
+
+.pdf-toolbox-number {
+  flex: none;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-toolbox-page[aria-selected='true'] .pdf-toolbox-number {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
+}
+
+.pdf-toolbox-source {
+  min-width: 0;
+  padding-left: 5px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-toolbox-status {
+  flex: none;
+  min-height: 26px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--chrome);
+  font-size: 12px;
 }

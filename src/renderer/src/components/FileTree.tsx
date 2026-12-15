@@ -1,4 +1,6 @@
 import { ChevronRight, FilePlus, FolderPlus, RotateCw } from 'lucide-react'
+import { isToolFile } from '../pdfTools/images'
+import { openPdfTools } from '../pdfTools/open'
 import type { LucideIcon } from 'lucide-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
@@ -239,7 +241,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     if (entry) {
       items.push(
         { type: 'separator' },
-        ...(entry.kind === 'file' ? [{ id: 'open-tab', label: t('tree.openInNewTab') }, { type: 'separator' as const }] : []),
+        ...(entry.kind === 'file' ? [{ id: 'open-tab', label: t('tree.openInNewTab') }] : []),
+        ...(entry.kind === 'file' && isToolFile(entry.path) ? [{ id: 'pdf-tools', label: t('tree.openInPdfTools') }] : []),
+        ...(entry.kind === 'file' ? [{ type: 'separator' as const }] : []),
         { id: 'rename', label: t('tree.rename') },
         { id: 'trash', label: t('tree.trash') },
         { type: 'separator' },
@@ -257,6 +261,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
     else if (choice === 'open-tab') activate(entry, 'tab')
+    else if (choice === 'pdf-tools') openPdfTools([entry.path])
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
     else if (choice === 'trash') void trashPath(entry.path)
     else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)

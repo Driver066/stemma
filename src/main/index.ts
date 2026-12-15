@@ -74,6 +74,7 @@ import { historyKindOf } from '../shared/historyKinds'
 import { checkEnvironment } from './environmentCheck'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, LEARNING_PATH, START_NOTE } from './sandbox'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
+import { convertPhoto, savePdf, savePdfs } from './pdfTools'
 import { DraftStore, saveDraftAs } from './drafts'
 import { TimerService } from './timer'
 import { alarmText } from '../shared/timer'
@@ -870,8 +871,46 @@ function registerIpc(): void {
   )
 
   ipcMain.handle(IPC.pdfPreview, (event, note: unknown, choices: unknown) =>
-    localized(async () => new Uint8Array(await renderNotePdf(exportContext(event.sender, note, choices))))
+    localized(() => renderNotePdf(exportContext(event.sender, note, choices)))
   )
+
+  ipcMain.handle(IPC.pdfToolsSave, (event, near: unknown, name: unknown, data: unknown) =>
+    localized(() =>
+      savePdf({
+        owner: BrowserWindow.fromWebContents(event.sender),
+        root: rootOf(event.sender),
+        title: t('pdfTools.saveTitle'),
+        near,
+        name,
+        data
+      })
+    )
+  )
+  ipcMain.handle(IPC.pdfToolsSaveMany, (event, near: unknown, files: unknown) =>
+    localized(() =>
+      savePdfs({
+        owner: BrowserWindow.fromWebContents(event.sender),
+        root: rootOf(event.sender),
+        title: t('pdfTools.splitTitle'),
+        near,
+        files
+      })
+    )
+  )
+  ipcMain.handle(IPC.pdfToolsConvertPhoto, (_event, data: unknown) => localized(() => convertPhoto(data, t('pdfTools.heicOnlyMac'))))
+  ipcMain.handle(IPC.pdfToolsConfirmDiscard, async (event, count: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    if (!owner) return true
+    const { response } = await dialog.showMessageBox(owner, {
+      type: 'warning',
+      buttons: [t('dialog.cancel'), t('pdfTools.discard')],
+      defaultId: 0,
+      cancelId: 0,
+      message: t(count === 1 ? 'pdfTools.discardOne' : 'pdfTools.discardMany', { count: String(count) }),
+      detail: t('pdfTools.discardDetail')
+    })
+    return response === 1
+  })
 
   ipcMain.handle(IPC.fsMove, (event, from: unknown, to: unknown) =>
     localized(async () => {
@@ -1689,6 +1728,10 @@ function buildMenu(): Menu {
         {
           label: t('menu.exportPdf'),
           click: () => sendMenuCommand('export-pdf')
+        },
+        {
+          label: t('menu.pdfTools'),
+          click: () => sendMenuCommand('open-pdf-tools')
         },
         {
           label: t('menu.exportTex'),
