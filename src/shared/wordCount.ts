@@ -55,7 +55,8 @@ function withoutCodeBlocks(text: string): string {
   return lines.filter((_, i) => !code[i]).join('\n')
 }
 
-const CODE_SPAN = /(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g
+/** A code span, which may go over a line break but not a blank line. */
+const CODE_SPAN = /(`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))*?[^`\n]\1(?!`)|`[^`\n]`/g
 
 /** Text changed by `change` with its code blocks and spans out of its reach, and put back after. */
 function withCodeHidden(text: string, change: (text: string) => string): string {
@@ -66,7 +67,10 @@ function withCodeHidden(text: string, change: (text: string) => string): string 
   }
   const lines = text.split('\n')
   const code = codeLines(lines)
-  const hidden = lines.map((line, i) => (code[i] ? hide(line) : line.replace(CODE_SPAN, hide))).join('\n')
+  const hidden = lines
+    .map((line, i) => (code[i] ? hide(line) : line))
+    .join('\n')
+    .replace(CODE_SPAN, hide)
   return change(hidden).replace(/\u0000(\d+)\u0000/g, (_, index: string) => kept[Number(index)])
 }
 

@@ -2005,9 +2005,11 @@ function quantityTokens(text: string): Token[] {
   return out
 }
 
-function parseQuantity(text: string, names: Names): Node {
-  const tokens = quantityTokens(text)
+function parseQuantity(text: string, names: Names, continuing = false): Node {
+  let tokens = quantityTokens(text)
   if (tokens.length === 0) throw new CalcError('empty')
+  // ×3 m to cm goes on from Ans, as ×3 does.
+  if (continuing && tokens[0].kind === 'op' && CONTINUING.has(tokens[0].text)) tokens = [{ kind: 'name', text: ANS }, ...tokens]
   const parser = new Parser(tokens, names)
   const node = parser.expression()
   if (!parser.done()) throw new CalcError('syntax', describe(parser.next()))
@@ -2257,6 +2259,8 @@ function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; 
     }
     case 'call': {
       // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
+      // sin((1 Hz + 1 rad/s)·s) is as wrong as what it takes the sine of.
+      for (const arg of node.args) turnsOf(arg, context)
       // asin(0.5) is an angle, in radians; sin(30°) is none.
       if (FUNCTIONS[node.fn]?.angle === 'out') return { angle: 1, cycles: 0 }
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
@@ -2412,7 +2416,7 @@ function convert(asked: Conversion, context: Context): Outcome {
   const conversion = withScales(asked)
   if (conversion.assigns && isReserved(conversion.assigns)) throw new CalcError('reserved', conversion.assigns)
   const names = namesOf(context, true)
-  const source = parseQuantity(conversion.source, names)
+  const source = parseQuantity(conversion.source, names, conversion.assigns === undefined)
   const evaluator = new Evaluator(context, true)
   let si = evaluator.value(source)
   const dimension = dimensionOf(source, context)

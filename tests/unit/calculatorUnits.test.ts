@@ -252,6 +252,16 @@ describe('units in the calculator', () => {
     expect(equationLatex(calculate('floor(Ans * 1e10) m to m', given))).toContain('\\approx')
   })
 
+  it('goes on from Ans in a line with units, as without them', () => {
+    const given = { ...context(), ans: { value: 2, exact: true } }
+    expect(value('×3 m to cm', given)).toBeCloseTo(600, 10)
+    expect(value('+3 to SI', given)).toBe(5)
+  })
+
+  it('checks the turns inside a function that takes or gives angles', () => {
+    expect(failure('sin((1 Hz + 1 rad/s)*s)')).toBe('turns-add ')
+  })
+
   it('keeps the turns of a remainder', () => {
     expect(value('(1 Hz) mod (0.3 Hz) to rad/s')).toBeCloseTo(0.2 * Math.PI, 10)
     expect(failure('(1 Hz) mod (1 rad/s) to Hz')).toBe('turns-add ')
