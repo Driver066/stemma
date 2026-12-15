@@ -935,12 +935,14 @@ function registerIpc(): void {
   ipcMain.handle(IPC.timerAct, (_event, action: unknown) => timerService().act(action))
   ipcMain.handle(IPC.tasksGet, () => taskService().get())
   ipcMain.handle(IPC.tasksAct, (_event, action: unknown) => taskService().act(action))
-  ipcMain.handle(IPC.tasksCapture, (event, line: unknown) => {
+  ipcMain.handle(IPC.tasksCapture, async (event, line: unknown) => {
     const service = taskService()
     const { text, group, due } = parseCapture(asString(line), service.get().groups, dayOf(Date.now()))
     if (text !== '') {
       service.act({ type: 'add', id: randomUUID(), text, group: group ?? undefined, due })
       sendToAll(IPC.tasksCaptured)
+      // Written before the window closes: it may be the last, and the app then quits on Windows and Linux.
+      await service.flush()
     }
     BrowserWindow.fromWebContents(event.sender)?.close()
   })

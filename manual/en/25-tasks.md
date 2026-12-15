@@ -36,6 +36,6 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
 
 ## Quick capture
 
-Shift+Cmd+Space (Ctrl+Shift+Space on Windows and Linux) opens a small window in the middle of the screen from any app, even with Stemma in the background, with one field: type the task and press Return, and it goes to the inbox, or to the group a `#name` names, with the day an `@day` sets. Under the field it shows where the task will go. Esc, or clicking elsewhere, puts it away.
+Cmd+Opt+Shift+T (Ctrl+Alt+Shift+T on Windows and Linux; T for task) opens a small window in the middle of the screen from any app, even with Stemma in the background, with one field: type the task and press Return, and it goes to the inbox, or to the group a `#name` names, with the day an `@day` sets. Under the field it shows where the task will go. Esc, or clicking elsewhere, puts it away.
 
 It is also in File > Quick Capture…. Settings > General > To-do list turns the key off or sets another: click the field and press the keys, with at least one of Cmd/Ctrl, Alt or Shift. If nothing opens, another app may have taken the key.

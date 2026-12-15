@@ -8,7 +8,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | --- | --- |
 | Cmd+N | New file |
 | Cmd+Shift+N | New window |
-| Cmd+Shift+Space (Windows and Linux: Ctrl+Shift+Space) | [Quick capture](25-tasks.md#quick-capture) of a task, from any app; the key can be changed in Settings > General |
+| Cmd+Opt+Shift+T (Windows and Linux: Ctrl+Alt+Shift+T) | [Quick capture](25-tasks.md#quick-capture) of a task, from any app; the key can be changed in Settings > General |
 | Cmd+O | Open a folder |
 | Cmd+Shift+P | [Command palette](01-getting-started.md#the-command-palette): find any command, settings page or manual section by name |
 | Cmd+P | Go to a file, search names and text |

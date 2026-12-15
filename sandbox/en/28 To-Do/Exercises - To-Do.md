@@ -16,4 +16,4 @@ Each exercise turns green once done. Shortcuts are written for a Mac; on Windows
 > Drag a task onto another group's name, or right-click it and choose Move To.
 
 > [!exercise] Quick capture %%event tasks:capture%%
-> In another app press Cmd+Shift+Space (or choose File > Quick Capture…), type something to do and press Return.
+> In another app press Cmd+Opt+Shift+T (or choose File > Quick Capture…), type something to do and press Return.

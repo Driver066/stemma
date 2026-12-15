@@ -70,8 +70,12 @@ export type FocusUnit = (typeof FOCUS_UNITS)[number]
 export const MOTION_CHOICES = ['system', 'full', 'reduced', 'off'] as const
 export type MotionChoice = (typeof MOTION_CHOICES)[number]
 
-/** The quick-capture key at first: free in the usual apps, and not the Mac's key for the next input source. */
-export const DEFAULT_QUICK_CAPTURE_KEY = 'CommandOrControl+Shift+Space'
+/**
+ * The quick-capture key at first, T for task: free in the usual apps, and
+ * not Stemma's own Shift+Cmd+Space (a call's parameters) nor the Mac's
+ * Ctrl+Opt+Space (the next input source).
+ */
+export const DEFAULT_QUICK_CAPTURE_KEY = 'CommandOrControl+Alt+Shift+T'
 
 /** What the pomodoro timer draws of the focus sessions finished: trees, squares as on a calendar, or neither. */
 export const TIMER_GARDENS = ['forest', 'squares', 'off'] as const
@@ -341,7 +345,7 @@ export interface Settings {
   timerGarden: TimerGarden
   /** Whether a key jots a task down into the to-do list from anywhere, Stemma in front or not. */
   quickCapture: boolean
-  /** That key, as Electron writes accelerators, such as `CommandOrControl+Shift+Space`. */
+  /** That key, as Electron writes accelerators, such as `CommandOrControl+Alt+Shift+T`. */
   quickCaptureKey: string
 }
 

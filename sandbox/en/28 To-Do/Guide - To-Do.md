@@ -8,7 +8,7 @@ The To-Do tab of the right sidebar is a small to-do list: homework, readings and
 | --- | --- |
 | View > To-Do | Opens the To-Do tab of the right sidebar |
 | Click the list with ticks, after the timer | The same |
-| Cmd+Shift+Space, in any app | Opens the small window of the quick capture |
+| Cmd+Opt+Shift+T, in any app | Opens the small window of the quick capture |
 | File > Quick Capture… | The same |
 
 ## Try it
@@ -19,7 +19,7 @@ The To-Do tab of the right sidebar is a small to-do list: homework, readings and
 4. Click the circle before "Email the TA": the circle fills, a line runs through the words, and the task goes under "Done (1)" at the foot of the inbox. Click that to open it, and click the circle again to bring the task back.
 5. Double-click "Lab report 7" to change its words; right-click it and try Due > Pick a Date… and Move To > MATH 4181. A task can also be dragged onto another group's name.
 6. Point at a group's name: + and … show at its right. + adds a task to that group (after Return the field stays open for the next), and … has Rename, Clear Tasks Done and Remove Group. Drag MATH 4181 onto CHEM 1210 to put it first.
-7. Switch to another app, such as a browser, and press Cmd+Shift+Space (Ctrl+Shift+Space on Windows and Linux): the quick capture opens in the middle of the screen. Type `Review chapter 15 #math @sun` and press Return, then come back to Stemma: it is in MATH 4181. Esc, or a click elsewhere, puts the window away.
+7. Switch to another app, such as a browser, and press Cmd+Opt+Shift+T (Ctrl+Alt+Shift+T on Windows and Linux): the quick capture opens in the middle of the screen. Type `Review chapter 15 #math @sun` and press Return, then come back to Stemma: it is in MATH 4181. Esc, or a click elsewhere, puts the window away.
 8. Settings > General > To-do list turns the key off or sets another.
 9. When done, delete these tasks and groups (right-click a group for Remove Group, a task for Delete).
 
