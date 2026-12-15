@@ -8,6 +8,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | --- | --- |
 | Cmd+N | 新建文件 |
 | Cmd+Shift+N | 新建窗口 |
+| Cmd+Opt+Shift+T（Windows 和 Linux：Ctrl+Alt+Shift+T） | [快速记录](25-tasks.md#快速记录)待办，在任何应用里都能用；可以在「设置 > 通用」里换键 |
 | Cmd+O | 打开文件夹 |
 | Cmd+Shift+P | [命令面板](01-getting-started.md#命令面板)：按名字找任何命令、设置页和手册章节，可打拼音首字母 |
 | Cmd+P | 转到文件，按文件名和内容搜索 |
@@ -16,7 +17,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+S | 保存 |
 | Cmd+, | 设置 |
 | Cmd+\\ | 显示或隐藏左侧栏 |
-| Ctrl+Cmd+1–9（Windows 和 Linux：Ctrl+Shift+1–9） | 页签：文件、大纲、链接、公式、常数、化学、函数、变量、问题（在哪一侧就打开哪一侧）；[计时器](24-timer.md)没有数字键，用「视图 > 计时器」 |
+| Ctrl+Cmd+1–9（Windows 和 Linux：Ctrl+Shift+1–9） | 页签：文件、大纲、链接、公式、常数、化学、函数、变量、问题（在哪一侧就打开哪一侧）；[计时器](24-timer.md)和[待办](25-tasks.md)没有数字键，用「视图 > 计时器」「视图 > 待办」 |
 | Cmd+Opt+\\ | 显示或隐藏右侧栏 |
 | Cmd+Opt+S | 在右侧再开一个视图，[并排看同一个文件](01-getting-started.md#同一文件并排看) |
 | Ctrl+Opt+1–6（Windows 和 Linux：Ctrl+Alt+Shift+1–6） | [草稿](21-scratchpad.md)：画图、计算器、结构式、代码、Markdown、画板；再按一次隐藏 |
