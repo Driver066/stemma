@@ -4,7 +4,8 @@ import type { Label } from './formatting'
  * The color themes of the app. Each gives the CSS variables of styles.css
  * new values, one set for the light look and one for the dark look; which
  * look shows is still the `theme` setting (system, light or dark). The
- * `stemma` theme changes nothing.
+ * `stemma` theme changes nothing. The light and the dark look can take their
+ * colors from different themes (`ThemesByLook`).
  *
  * The palettes of `paper` (Flexoki, by Steph Ango), `catppuccin`
  * (Catppuccin Latte and Mocha) and `rose-pine` (Rosé Pine Dawn and Moon) are
@@ -27,6 +28,8 @@ type Vars = Record<string, string>
 export interface ColorThemeInfo {
   id: ColorTheme
   label: Label
+  /** The names of the light and the dark look, for when the looks are picked apart. */
+  looks: Record<Look, Label>
   description: Label
   light: Vars
   dark: Vars
@@ -157,6 +160,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'stemma',
     label: { en: 'Stemma', zh: 'Stemma' },
+    looks: { light: { en: 'Stemma', zh: 'Stemma' }, dark: { en: 'Stemma', zh: 'Stemma' } },
     description: { en: 'Neutral warm grays.', zh: '中性的暖灰色。' },
     light: {},
     dark: {}
@@ -164,6 +168,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'glacier',
     label: { en: 'Glacier and Nebula', zh: '冰川 / 星夜' },
+    looks: { light: { en: 'Glacier', zh: '冰川' }, dark: { en: 'Nebula', zh: '星夜' } },
     description: {
       en: 'Pale ice blue by day, deep violet by night, with colored headings, bold and italics.',
       zh: '白天淡青、夜里深紫，标题、粗体、斜体都带颜色。'
@@ -223,6 +228,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'paper',
     label: { en: 'Paper and Ink', zh: '纸墨' },
+    looks: { light: { en: 'Paper', zh: '纸' }, dark: { en: 'Ink', zh: '墨' } },
     description: {
       en: 'Ink on warm paper in a serif face, closest to the exported PDF. Colors from Flexoki.',
       zh: '米色纸上的墨字，衬线字体，最接近导出的 PDF。配色来自 Flexoki。'
@@ -276,6 +282,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'catppuccin',
     label: { en: 'Catppuccin', zh: 'Catppuccin' },
+    looks: { light: { en: 'Catppuccin Latte', zh: 'Catppuccin Latte' }, dark: { en: 'Catppuccin Mocha', zh: 'Catppuccin Mocha' } },
     description: {
       en: 'Latte by day and Mocha by night: soft pastels, headings in a rainbow.',
       zh: '白天 Latte、夜里 Mocha：柔和的粉彩，标题按彩虹色分级。'
@@ -341,6 +348,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'rose-pine',
     label: { en: 'Rosé Pine', zh: 'Rosé Pine' },
+    looks: { light: { en: 'Rosé Pine Dawn', zh: 'Rosé Pine Dawn' }, dark: { en: 'Rosé Pine Moon', zh: 'Rosé Pine Moon' } },
     description: {
       en: 'Dawn by day and Moon by night: muted rose, pine and gold on soft paper and dusk violet.',
       zh: '白天 Dawn、夜里 Moon：柔和的玫瑰、松绿和金色，衬着米白纸和暮紫。'
@@ -403,6 +411,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
   {
     id: 'graph',
     label: { en: 'Graph and Chalk', zh: '方格纸 / 黑板' },
+    looks: { light: { en: 'Graph paper', zh: '方格纸' }, dark: { en: 'Chalkboard', zh: '黑板' } },
     description: {
       en: 'By day, notes on green-ruled graph paper in blue ink; by night, chalk on a dark green board.',
       zh: '白天是淡绿网格的方格纸、蓝墨水；夜里是墨绿黑板上的粉笔字。'
@@ -470,6 +479,22 @@ export function colorThemeInfo(id: ColorTheme): ColorThemeInfo {
   return COLOR_THEME_INFO.find((theme) => theme.id === id) ?? COLOR_THEME_INFO[0]
 }
 
+/** The theme whose colors each look takes. */
+export type ThemesByLook = Record<Look, ColorTheme>
+
+/** The themes of the two looks, from the settings `colorTheme` and `darkColorTheme`. */
+export function themesByLook(settings: { colorTheme: ColorTheme; darkColorTheme: ColorTheme | null }): ThemesByLook {
+  return { light: settings.colorTheme, dark: settings.darkColorTheme ?? settings.colorTheme }
+}
+
+const byLook = (themes: ColorTheme | ThemesByLook): ThemesByLook =>
+  typeof themes === 'string' ? { light: themes, dark: themes } : themes
+
+/** The colors of `look`, from the theme that look takes them from. */
+export function lookColors(themes: ColorTheme | ThemesByLook, look: Look): Vars {
+  return colorThemeInfo(byLook(themes)[look])[look]
+}
+
 const declarations = (vars: Vars): string =>
   Object.entries(vars)
     .map(([name, value]) => `--${name}: ${value};`)
@@ -479,15 +504,16 @@ const declarations = (vars: Vars): string =>
  * The CSS of a theme with the colors chosen in the settings over it. The
  * page laid out for export to PDF keeps the light colors of styles.css.
  */
-export function colorThemeCss(id: ColorTheme, style: StyleColors = NO_STYLE_COLORS): string {
-  const theme = colorThemeInfo(id)
+export function colorThemeCss(themes: ColorTheme | ThemesByLook, style: StyleColors = NO_STYLE_COLORS): string {
+  const light = lookColors(themes, 'light')
+  const dark = lookColors(themes, 'dark')
   return (['light', 'dark'] as const)
     .map((look) => {
-      const vars: Vars = { ...theme[look], ...style[look] }
+      const vars: Vars = { ...(look === 'light' ? light : dark), ...style[look] }
       // The paper of each look in both, for the structure editor and drawing
       // boards, which can show the other look than the app's.
-      if (theme.light.surface) vars['canvas-light'] = theme.light.surface
-      if (theme.dark.surface) vars['canvas-dark'] = theme.dark.surface
+      if (light.surface) vars['canvas-light'] = light.surface
+      if (dark.surface) vars['canvas-dark'] = dark.surface
       if (style[look].accent) {
         // Selections and the color of text on the accent follow a chosen accent.
         vars.selection = `color-mix(in srgb, ${style[look].accent} ${look === 'dark' ? 30 : 20}%, transparent)`
@@ -529,10 +555,15 @@ export function hexColor(value: string): string | null {
  * the theme's, else what it falls back to (the text color for headings,
  * bold, italics and math; the accent for links).
  */
-export function shownStyleColor(id: ColorTheme, look: Look, key: StyleColor, style: StyleColors = NO_STYLE_COLORS): string {
+export function shownStyleColor(
+  themes: ColorTheme | ThemesByLook,
+  look: Look,
+  key: StyleColor,
+  style: StyleColors = NO_STYLE_COLORS
+): string {
   const chosen = style[look][key]
   if (chosen) return chosen
-  const theme = colorThemeInfo(id)[look]
+  const theme = lookColors(themes, look)
   const own = theme[key] && hexColor(theme[key])
   if (own) return own
   const text = hexColor(theme.text ?? '') ?? BASE[look].text

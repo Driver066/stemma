@@ -43,7 +43,7 @@ import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { SpellingSettings } from './SpellingSettings'
 import { WORD_COUNT_SKIPS } from '../../../shared/settings'
-import { FontSettingsGroup, StyleColorSettings, ThemePicker, themeDescription } from './ThemeSettings'
+import { FontSettingsGroup, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { EnvironmentCheck } from './EnvironmentCheck'
@@ -693,8 +693,22 @@ function AppearanceSettings() {
   return (
     <>
       <Group title={t('settings.group.theme')}>
-        <Setting label={t('settings.colorTheme')} hint={`${t('settings.colorTheme.hint')} ${themeDescription(settings.colorTheme)}`} stacked>
-          <ThemePicker />
+        {settings.darkColorTheme === null ? (
+          <Setting label={t('settings.colorTheme')} hint={`${t('settings.colorTheme.hint')} ${themeDescription(settings.colorTheme)}`} stacked>
+            <ThemePicker />
+          </Setting>
+        ) : (
+          <>
+            <Setting label={t('settings.colorTheme.light')} hint={`${t('settings.colorTheme.light.hint')} ${themeDescription(settings.colorTheme)}`} stacked>
+              <ThemePicker look="light" />
+            </Setting>
+            <Setting label={t('settings.colorTheme.dark')} hint={`${t('settings.colorTheme.dark.hint')} ${themeDescription(settings.darkColorTheme)}`} stacked>
+              <ThemePicker look="dark" />
+            </Setting>
+          </>
+        )}
+        <Setting label={t('settings.colorThemeSplit')} hint={t('settings.colorThemeSplit.hint')}>
+          <Switch label={t('settings.colorThemeSplit')} checked={settings.darkColorTheme !== null} onChange={splitColorThemes} />
         </Setting>
         <Setting label={t('settings.theme')} hint={t('settings.theme.hint')}>
           <select

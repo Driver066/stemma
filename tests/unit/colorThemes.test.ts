@@ -6,7 +6,8 @@ import {
   hexColor,
   normalizeStyleColors,
   readableOn,
-  shownStyleColor
+  shownStyleColor,
+  themesByLook
 } from '../../src/shared/colorThemes'
 import { normalizeSettings } from '../../src/shared/settings'
 
@@ -69,6 +70,43 @@ describe('color themes', () => {
     const css = colorThemeCss('paper')
     expect(css.match(/--canvas-dark: #100F0F;/g)).toHaveLength(2)
     expect(css.match(/--canvas-light: #FFFCF0;/g)).toHaveLength(2)
+  })
+})
+
+describe('themes picked apart for each look', () => {
+  it('take each look from its own theme', () => {
+    const css = colorThemeCss({ light: 'paper', dark: 'catppuccin' })
+    const [light, dark] = css.split('\n')
+    expect(light).toContain(":root[data-theme='light']")
+    expect(light).toContain('--surface: #FFFCF0;')
+    expect(dark).toContain(":root[data-theme='dark']")
+    expect(dark).toContain('--bold-color: #eba0ac;')
+    expect(dark).not.toContain('#100F0F;')
+    // The structure editor and boards find each look's paper from its own theme.
+    expect(css.match(/--canvas-light: #FFFCF0;/g)).toHaveLength(2)
+    expect(css.match(/--canvas-dark: #100F0F;/g)).toBeNull()
+  })
+
+  it('leave a look that keeps Stemma as styles.css has it', () => {
+    const css = colorThemeCss({ light: 'stemma', dark: 'glacier' })
+    const [light, dark] = css.split('\n')
+    // Only where the boards find the dark paper.
+    expect(light).toBe(":root[data-theme='light']:not(.print-page) { --canvas-dark: #110a16; }")
+    expect(dark).toContain('--bold-color: #f64605;')
+  })
+
+  it('read the two looks from the settings, the same theme for settings from before', () => {
+    expect(themesByLook(normalizeSettings({ colorTheme: 'paper' }))).toEqual({ light: 'paper', dark: 'paper' })
+    expect(themesByLook(normalizeSettings({ colorTheme: 'paper', darkColorTheme: 'catppuccin' }))).toEqual({ light: 'paper', dark: 'catppuccin' })
+    expect(normalizeSettings({ darkColorTheme: 'nope' }).darkColorTheme).toBeNull()
+    const split = normalizeSettings({ colorTheme: 'paper', darkColorTheme: 'graph' })
+    expect(normalizeSettings({ darkColorTheme: null }, split).darkColorTheme).toBeNull()
+    expect(normalizeSettings({ theme: 'dark' }, split).darkColorTheme).toBe('graph')
+  })
+
+  it('show the color pickers the colors of the theme of their look', () => {
+    expect(shownStyleColor({ light: 'stemma', dark: 'glacier' }, 'dark', 'bold-color')).toBe('#f64605')
+    expect(shownStyleColor({ light: 'stemma', dark: 'glacier' }, 'light', 'bold-color')).toBe('#24231f')
   })
 })
 
