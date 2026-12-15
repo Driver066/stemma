@@ -24,8 +24,10 @@ The top of Appearance picks a color theme. Each has a light and a dark look, and
 | Glacier and Nebula | Pale ice blue by day and deep violet by night; headings from dark to light, purple italics, and orange bold and yellow italics in the dark look |
 | Paper and Ink | Ink on warm paper in a serif face, closest to the exported PDF (colors from Flexoki) |
 | Catppuccin | Latte by day and Mocha by night: soft pastels, headings in a rainbow |
+| Rosé Pine | Dawn by day and Moon by night: muted rose, pine and gold on soft paper and dusk violet |
+| Graph and Chalk | By day, notes on green-ruled graph paper in blue ink; by night, chalk on a dark green board |
 
-The theme colors the whole app: the sidebars, tabs, code, callouts and the lines of plots, and the paper of the structure editor and of drawing boards. PDFs exported stay white.
+The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk also rules the paper of notes (a grid by day, chalk dust by night); code files stay plain. PDFs exported stay white.
 
 **Note colors**, as with Obsidian's Style Settings plugin, change single colors over the theme: the accent, the note title, headings 1 to 6, bold, italics, math, links and highlights. Pick the light or the dark look first: each keeps its own. A color you changed has a Follow the theme button beside it, which gives it back to the theme.
 

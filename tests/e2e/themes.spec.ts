@@ -94,3 +94,21 @@ test('fonts come with the app and go into the font variables', async () => {
   await page.getByRole('combobox', { name: 'Code', exact: true }).selectOption('theme')
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--font-prose'))).toBe('')
 })
+
+test('graph paper rules the paper of notes, not of code', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'graph' }))
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'graph')
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const note = editor('notes/hw1.md').locator('.cm-scroller')
+  await expect.poll(() => note.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('linear-gradient')
+  await treeItem('code').click()
+  await treeItem('util.py').click()
+  const code = editor('code/util.py').locator('.cm-scroller')
+  await expect.poll(() => code.evaluate((node) => getComputedStyle(node).backgroundImage)).toBe('none')
+
+  // Chalk dust on the board in the dark look.
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await treeItem('hw1.md').click()
+  await expect.poll(() => note.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('radial-gradient')
+})
