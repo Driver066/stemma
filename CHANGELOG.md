@@ -35,7 +35,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 - A **To-Do** tab in the side bar (View > To-Do) for homework, readings and errands. Tasks go into groups, such as one per course, after the inbox. Typing `#chem` and `@fri`, `@tomorrow`, `@12/20` or `@明天` in a task picks its group and due day. Tasks due today show in orange and late ones in red, and the tab counts them.
 - Ticking a task off draws a tick, strikes it through and folds it into **Done** at the foot of its group. Tasks and groups can be dragged, and right-click menus set the due day or move a task.
-- **Quick capture:** Shift+Cmd/Ctrl+Space opens a small window over any app to add a task; Return adds it, Esc closes. The key is set under **Settings > General**.
+- **Quick capture:** Cmd/Ctrl+Alt+Shift+T, or **File > Quick Capture…**, opens a small window over any app to add a task; Return adds it, Esc closes. The key can be changed under **Settings > General**.
 
 ### Themes
 
@@ -52,6 +52,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 
 - The left side bar no longer turns white (grey in dark) once a PDF has been opened: the PDF viewer's styles now stay inside PDF tabs.
 - The title bar keeps room for the window buttons when the page is zoomed out, so the side bar button no longer slides under them, and in full screen the button moves to the left edge. On Windows and Linux the window buttons take the theme's colors.
+- In the command palette, Esc after going to a line, switching to `>` and back, returns to where you were again.
 
 ## 0.12.0: Color themes and fonts, 3D plots, crash recovery, and more
 
