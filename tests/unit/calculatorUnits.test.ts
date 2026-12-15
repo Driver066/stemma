@@ -252,6 +252,11 @@ describe('units in the calculator', () => {
     expect(equationLatex(calculate('floor(Ans * 1e10) m to m', given))).toContain('\\approx')
   })
 
+  it('works out a power with units in it as the quantity is', () => {
+    expect(value('(1 Hz)^(sin(90 deg)) to rad/s')).toBeCloseTo(2 * Math.PI, 10)
+    expect(value('sin((30 deg)^(sin(90 deg)))')).toBeCloseTo(0.5, 10)
+  })
+
   it('goes on from Ans in a line with units, as without them', () => {
     const given = { ...context(), ans: { value: 2, exact: true } }
     expect(value('×3 m to cm', given)).toBeCloseTo(600, 10)

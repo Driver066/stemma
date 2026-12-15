@@ -2173,7 +2173,8 @@ function targetOf(node: Node): Target {
 /** The number a power is raised to, as m^2 or m^(1+1); 0 when it is not a number alone. */
 function exponentOf(node: Node, context: Context = NO_VARIABLES): number {
   try {
-    const value = new Evaluator(context).value(node)
+    // With units, as the quantity is worked out: (1 Hz)^(sin(90 deg)).
+    const value = new Evaluator(context, true).value(node)
     return Number.isFinite(value) ? value : 0
   } catch {
     return 0

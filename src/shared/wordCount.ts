@@ -77,7 +77,9 @@ function withCodeHidden(text: string, change: (text: string) => string): string 
 /** For each line, whether it belongs to a code block, its fences included. */
 function codeLines(lines: readonly string[]): boolean[] {
   const code: boolean[] = []
-  let open: { char: string; length: number } | null = null
+  // An open fence, and how many quotes it is in: leaving them ends it, as Markdown has it.
+  let open: { char: string; length: number; quotes: number } | null = null
+  const quotesOf = (line: string): number => /^(?:[ \t]*>)*/.exec(line)![0].split('>').length - 1
   // For an indented code block: whether the line before was blank, or code of one, and whether a list is going on, whose lines are indented too.
   let afterBlank = true
   let indented = false
@@ -85,6 +87,7 @@ function codeLines(lines: readonly string[]): boolean[] {
   for (const line of lines) {
     // A fence in a quote or callout is one too: > ```.
     const fence = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/.exec(line)
+    if (open !== null && quotesOf(line) < open.quotes) open = null
     if (open === null) {
       const blank = line.trim() === ''
       const deep = /^(?: {4}|\t)/.test(line)
@@ -99,7 +102,7 @@ function codeLines(lines: readonly string[]): boolean[] {
       afterBlank = blank
       // A backtick fence's info string has no backtick.
       if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
-        open = { char: fence[1][0], length: fence[1].length }
+        open = { char: fence[1][0], length: fence[1].length, quotes: quotesOf(line) }
         code.push(true)
       } else code.push(false)
       continue

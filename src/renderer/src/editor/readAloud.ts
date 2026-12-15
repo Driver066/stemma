@@ -49,8 +49,11 @@ const READ = new Set([
   'TableCell'
 ])
 
-/** The end of a sentence: . ! ? and their Chinese forms, with closing quotes and brackets after them. */
-const SENTENCE = /[^.!?。！？]+(?:[.!?。！？]+["'”’)）」』]*|$)/g
+/**
+ * A sentence, to its end: . ! ? and their Chinese forms, with closing quotes
+ * and brackets after them. A point between digits, as in 3.14, ends none.
+ */
+const SENTENCE = /(?:[^.!?。！？]|(?<=\d)\.(?=\d))+(?:[.!?。！？]+["'”’)）」』]*|$)/g
 
 /** Text with each masked stretch blanked, keeping its length. */
 function blanked(text: string, masks: { from: number; to: number }[]): string {

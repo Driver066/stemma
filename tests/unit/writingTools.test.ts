@@ -102,6 +102,10 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n> ```\n\nAfter.', ['code'])).words).toBe(2)
   })
 
+  it('ends a fenced block in a quote where the quote ends', () => {
+    expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n\nAfter words.', ['code'])).words).toBe(3)
+  })
+
   it('leaves out a code span that goes over a line break', () => {
     expect(countWords(countedTextWithout('Before.\n`hidden\nwords`\nAfter.', ['code'])).words).toBe(2)
     expect(countWords(countedTextWithout('Before `$a\nb$` after.', ['math'])).words).toBe(countWords('Before `$a\nb$` after.').words)
