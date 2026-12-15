@@ -63,6 +63,31 @@ function blanked(text: string, masks: { from: number; to: number }[]): string {
   return chars.join('').replace(/[\n\r\t]/g, ' ')
 }
 
+/**
+ * A wiki link reads as what it shows: its alias, as `the introduction` in
+ * [[Chapter 1|the introduction]], or else its note and heading, not as
+ * nothing, which is how spelling has it. Its brackets and | stay unread.
+ */
+function speakWikiLinks(block: SyntaxNode, from: number, masks: { from: number; to: number }[]): void {
+  const links: SyntaxNode[] = []
+  const visit = (node: SyntaxNode): void => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'WikiLink') links.push(child)
+      else visit(child)
+    }
+  }
+  visit(block)
+  for (const link of links) {
+    const whole = masks.findIndex((mask) => mask.from === link.from - from && mask.to === link.to - from)
+    if (whole < 0) continue
+    masks.splice(whole, 1)
+    const hasAlias = link.getChild('WikiLinkAlias') !== null
+    for (let child = link.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'WikiLinkMark' || (child.name === 'WikiLinkTarget' && hasAlias)) masks.push({ from: child.from - from, to: child.to - from })
+    }
+  }
+}
+
 /** The sentences of a note between `from` and `to`, in order. */
 export function sentencesOf(state: EditorState, from = 0, to = state.doc.length): Sentence[] {
   const sentences: Sentence[] = []
@@ -76,6 +101,7 @@ export function sentencesOf(state: EditorState, from = 0, to = state.doc.length)
       const text = state.doc.sliceString(node.from, node.to)
       // Math and code are left out altogether when read, not given a stand-in word.
       const masks = [...lineMasks(text), ...inlineMasks(node.node, node.from)]
+      speakWikiLinks(node.node, node.from, masks)
       const shown = blanked(text, masks)
       for (const match of shown.matchAll(SENTENCE)) {
         const start = node.from + match.index

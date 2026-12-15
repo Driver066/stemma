@@ -1638,7 +1638,8 @@ export function toLatex(node: Node, context: Context, units = false): string {
       // An angle is in degrees when the calculator says so: marked, unless it is marked already, as 30° + x is.
       const angle = (arg: Node, text: string): string => {
         // With units, an angle in a unit, as 1 rad, is no number of degrees either.
-        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && degreePower(arg, context) !== 0)) return text
+        // Nor is one in cycles, as 0.25 Hz*s, a quarter turn.
+        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && (degreePower(arg, context) !== 0 || turnsOf(arg, context).cycles !== 0))) return text
         const atomic = isPlainNumber(arg) ? !text.includes('\\times') : precedence(arg) >= 5
         return `${atomic ? text : `\\left(${text}\\right)`}^\\circ`
       }
@@ -2100,7 +2101,14 @@ function dimensionOf(node: Node, context: Context): Dimension {
       return NONE
     }
     case 'call': {
-      if (node.distribution) return NONE
+      // A distribution has no unit, but what is in it must still add up: N(1 m + 1 s, 1) does not.
+      if (node.distribution) {
+        node.args.forEach(of)
+        return NONE
+      }
+      node.args.forEach((arg) => {
+        if (arg.kind === 'call' && arg.distribution) of(arg)
+      })
       const dims = node.args.filter((arg) => !(arg.kind === 'call' && arg.distribution)).map(of)
       const [first = NONE] = dims
       if (node.fn === 'sqrt') return scale(first, 1 / 2)

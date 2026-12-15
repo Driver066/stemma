@@ -104,6 +104,7 @@ describe('units in the calculator', () => {
     expect(failure('5 m to s')).toBe('dimension length|time')
     expect(failure('1 lb to N')).toBe('dimension mass|force')
     expect(failure('2 m + 3 s to m')).toBe('units-add length|time')
+    expect(failure('mean(N(1 m + 1 s, 1))')).toMatch(/^units-add/)
     expect(failure('sin(3 m) to m')).toBe('units-function sin')
   })
 
@@ -239,6 +240,7 @@ describe('units in the calculator', () => {
   it('writes no degree sign on an angle given in a unit', () => {
     const latex = (input: string) => equationLatex(outcome(input))
     expect(latex('sin(1 rad)')).not.toContain('\\circ')
+    expect(latex('sin(0.25 Hz*s)')).not.toContain('\\circ')
     expect(latex('sin(30 deg)')).not.toMatch(/\^\\circ\\right\)\^\\circ|deg\}\\right\)\^\\circ/)
   })
 

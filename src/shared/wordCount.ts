@@ -80,19 +80,31 @@ function codeLines(lines: readonly string[]): boolean[] {
   // An open fence, and how many quotes it is in: leaving them ends it, as Markdown has it.
   let open: { char: string; length: number; quotes: number } | null = null
   const quotesOf = (line: string): number => /^(?:[ \t]*>)*/.exec(line)![0].split('>').length - 1
-  // For an indented code block: whether the line before was blank, or code of one, and whether a list is going on, whose lines are indented too.
+  // For an indented code block: whether the line before was blank, or code of one, and where the text of the
+  // list item going on starts, if one is: its lines are indented too, and its code four columns further in.
   let afterBlank = true
   let indented = false
-  let inList = false
+  let content: number | null = null
+  const width = (space: string): number => [...space].reduce((at, char) => (char === '\t' ? at + 4 - (at % 4) : at + 1), 0)
   for (const line of lines) {
     // A fence in a quote or callout is one too: > ```.
     const fence = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/.exec(line)
     if (open !== null && quotesOf(line) < open.quotes) open = null
     if (open === null) {
       const blank = line.trim() === ''
-      const deep = /^(?: {4}|\t)/.test(line)
-      if (!deep && !blank) inList = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/.test(line)
-      if (deep && !blank && !inList && (afterBlank || indented)) {
+      const indent = width(/^[ \t]*/.exec(line)![0])
+      const deep = indent >= (content ?? 0) + 4
+      if (!blank && !(deep && (afterBlank || indented))) {
+        const item = /^([ \t]*(?:[-*+]|\d+[.)]))([ \t]+)\S/.exec(line)
+        // An item's text starts after its marker and the spaces after it, or one space after the marker when there are five or more.
+        if (item && (content === null || indent < content + 4)) {
+          const gap = width(item[1] + item[2]) - width(item[1])
+          content = width(item[1]) + (gap >= 5 ? 1 : gap)
+        }
+        // Text less indented than the item's, after a blank line, ends the list; without one it goes on with the item, unless it starts a block.
+        else if (!item && content !== null && indent < content && (afterBlank || /^[ \t]*(?:#|>|\|)/.test(line))) content = null
+      }
+      if (deep && !blank && (afterBlank || indented)) {
         indented = true
         afterBlank = false
         code.push(true)

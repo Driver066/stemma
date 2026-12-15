@@ -106,6 +106,13 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n\n> Quoted first line\ncontinued quote here\n\nAfter.', ['quotes'])).words).toBe(2)
   })
 
+  it('leaves out indented code inside a list item, but not its paragraphs', () => {
+    expect(countWords(countedTextWithout('Before.\n\n- item\n\n      hidden code words\n\nAfter.', ['code'])).words).toBe(3)
+    expect(countWords(countedTextWithout('Before.\n\n- item\n\n  kept second paragraph\n\n    - nested\n\n      kept nested paragraph\n\nAfter.', ['code'])).words).toBe(10)
+    expect(countWords(countedTextWithout('Before.\n\n    hidden code\n\nAfter.', ['code'])).words).toBe(2)
+    expect(countWords(countedTextWithout('- item\n\nOutside.\n\n    hidden code\n\nAfter.', ['code'])).words).toBe(3)
+  })
+
   it('does not go on with a quote after a quoted heading or blank line', () => {
     expect(countWords(countedTextWithout('> # Quoted heading\nAfter words.', ['quotes'])).words).toBe(2)
     expect(countWords(countedTextWithout('> Quoted paragraph\n>\nAfter words.', ['quotes'])).words).toBe(2)
