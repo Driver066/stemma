@@ -97,8 +97,8 @@ export function parseCallout(line: string): Callout | null {
 }
 
 /** The title of a callout that does not give one: the name of its kind. */
-export function defaultTitle(kind: string): string {
-  if (Object.hasOwn(BUILT_IN_CALLOUTS, kind)) return t(`callout.${kind}` as MessageKey)
+export function defaultTitle(kind: string, translate: (key: MessageKey) => string = t): string {
+  if (Object.hasOwn(BUILT_IN_CALLOUTS, kind)) return translate(`callout.${kind}` as MessageKey)
   // A kind of the writer's own making is shown as written, capitalized.
   return kind.charAt(0).toUpperCase() + kind.slice(1)
 }
