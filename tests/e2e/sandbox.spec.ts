@@ -141,8 +141,14 @@ test('Replace All in the sandbox fixes the examples without rewriting the exerci
   await treeItem(note).click()
   const read = () => fs.readFile(path.join(root, folder, note), 'utf8')
   const before = await read()
-  const status = page.locator('.status-exercises')
-  await expect(status).toHaveText('Exercises 0/12')
+  // The harness starts with automatic saving on, which already completes one unrelated exercise.
+  const done = () => page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('stemma.exercises') ?? '{}') as Record<string, { done: string[] }>
+    return stored['sandbox|13 Organizing notes/Exercises - Organizing notes']?.done ?? []
+  })
+  const replacements = ['Change several files at once', 'The match left on purpose']
+  await expect.poll(done).toContain('Save automatically')
+  for (const title of replacements) expect(await done()).not.toContain(title)
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'replace-in-files'))
   await page.getByRole('combobox', { name: 'Search the text of all files' }).fill('acceleraton')
   await page.getByRole('textbox', { name: 'Replace with' }).fill('acceleration')
@@ -151,10 +157,11 @@ test('Replace All in the sandbox fixes the examples without rewriting the exerci
   const kept = matches.filter({ hasText: 'deliberate example' })
   await kept.hover()
   await kept.getByRole('button', { name: 'Leave this match out' }).click()
-  await page.getByRole('button', { name: 'Replace All' }).click()
+  await expect(matches).toHaveCount(3)
+  await page.getByRole('button', { name: 'Replace All', exact: true }).click()
   await expect(page.locator('.quick-open-summary')).toContainText('Replaced 3 matches in 2 files.')
   await page.keyboard.press('Escape')
   // Both checks on the sample notes must now hold.
-  await expect(status).toHaveText('Exercises 2/12')
+  await expect.poll(done).toEqual(expect.arrayContaining(replacements))
   expect(await read()).toBe(before)
 })
