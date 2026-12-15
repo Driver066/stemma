@@ -164,7 +164,8 @@ test('exports homework with each problem on its own page and lists the pages', a
   await expect(pages.locator('tbody tr')).toHaveCount(3, { timeout: 30000 })
   await pages.getByRole('button', { name: 'Copy' }).click()
   await expect(pages.getByRole('button', { name: 'Copied' })).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+  // Windows keeps clipboard text with \r\n line ends.
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(
     `1. Problem 1\tp. 1\n2. Problem 2 F=ma\tpp. 2–${to}\n3. Problem 3\tp. ${to + 1}`
   )
   await pages.getByRole('button', { name: 'Done' }).click()
