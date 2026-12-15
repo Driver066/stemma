@@ -2,7 +2,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { Tree } from '@lezer/common'
 import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
 import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
-import { formatEntry } from '../../../shared/formatting'
+import { formatEntry, HTML_STYLES } from '../../../shared/formatting'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
 import { withLinePrefix } from '../../../shared/formulas/latex'
 import type { FileKind } from './languages'
@@ -13,7 +13,7 @@ import { expansion, parseTemplate } from './snippets/template'
 import { drawStructure, startDrawing } from './structureRequest'
 import { centerPairs } from './centerBlocks'
 import { CENTER_CLOSE_TAG, CENTER_OPEN_TAG, readCenterTag } from '../../../shared/centered'
-import { COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
+import { BACKGROUND_SPAN_OPEN, COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
 import type { Expansion } from './snippets/template'
 
 /**
@@ -35,6 +35,7 @@ export function applyFormatById(state: EditorState, id: string, kind: FileKind):
 function applyAction(state: EditorState, action: FormatAction, kind: FileKind): TransactionSpec | null {
   switch (action.kind) {
     case 'wrap':
+      if (action.before.startsWith('<')) return wrapHtml(state, action.before, action.after)
       return wrap(state, action.before, action.after)
     case 'line':
       return lineStyle(state, action.style)
@@ -51,8 +52,18 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
     case 'structure':
       // Notes only: the file is made and embedded once the change is made.
       return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
+    case 'clear':
+      return clearFormatting(state)
+    case 'blockId': {
+      const line = state.doc.lineAt(state.selection.main.to)
+      const id = /(?:^|\s)\^([a-zA-Z0-9-]+)$/.exec(line.text)
+      if (id) return { selection: EditorSelection.single(line.to - id[1].length, line.to) }
+      const prefix = !line.text || /\s$/.test(line.text) ? '^' : ' ^'
+      return insertExpansion(state, line.to, line.to, expansion([prefix, 0]))
+    }
     case 'color':
-      return kind === 'markdown' ? (action.color === null ? removeTextColor(state) : textColor(state, action.color)) : null
+      if (kind !== 'markdown') return null
+      return action.color === null ? removeTextColor(state, action.background) : textColor(state, action.color, action.background)
     case 'center':
       return kind === 'markdown' ? toggleCenter(state) : null
     case 'drawing':
@@ -147,6 +158,30 @@ function wrap(state: EditorState, before: string, after: string): TransactionSpe
   return { ...spec, userEvent: 'input.format' }
 }
 
+// HTML pairs cannot cross paragraph boundaries. Use the same line boundaries
+// as text colors, leaving list markers, block ids, code and math alone.
+function wrapHtml(state: EditorState, before: string, after: string): TransactionSpec {
+  if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
+  const { from, to } = state.selection.main
+  if (state.selection.ranges.length === 1 && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) {
+    return {
+      ...state.changeByRange(() => styledLines(state, from, to, (texts) => {
+        const off = texts.every((text) => text.startsWith(before) && text.endsWith(after))
+        return texts.map((text) => {
+          if (off) return text.slice(before.length, -after.length)
+          return text.startsWith(before) && text.endsWith(after) ? text : before + text + after
+        })
+      })),
+      userEvent: 'input.format'
+    }
+  }
+  for (const range of state.selection.ranges) {
+    if (noColorAt(state, range.from, 1) || noColorAt(state, range.to, -1)) return { userEvent: 'input.format' }
+    if (inTable(state, range.from) && /(?:^|[^\\])\|/.test(state.sliceDoc(range.from, range.to))) return { userEvent: 'input.format' }
+  }
+  return wrap(state, before, after)
+}
+
 /** Puts `before` and `after` around the selection, or takes them away: see `wrap`. */
 export function toggleWrap(state: EditorState, before: string, after: string): TransactionSpec {
   return wrap(state, before, after)
@@ -172,7 +207,10 @@ export function isWrapped(state: EditorState, before: string, after: string): bo
 }
 
 /** The marks of Markdown's inline styles, longest first. */
-const INLINE_MARKS = ['**', '__', '~~', '==', '*', '_', '`']
+const INLINE_MARKS = [
+  ...['**', '__', '~~', '==', '*', '_', '`'].map((mark) => [mark, mark]),
+  ...HTML_STYLES.map(([, tag]) => [`<${tag}>`, `</${tag}>`])
+]
 
 /**
  * Takes the inline styles off the selection: the marks around it and the
@@ -184,13 +222,29 @@ export function clearFormatting(state: EditorState): TransactionSpec | null {
     if (range.empty) return { range }
     let from = range.from
     let to = range.to
+    // Don't strip literal examples when the selection is inside code or math.
+    for (let node = syntaxTree(state).resolveInner(from, 1); node; ) {
+      if (node.name === 'InlineCode' && node.from + 1 === from && to + 1 === node.to) break
+      if (LITERAL.has(node.name) && node.from < from && to < node.to) return { range }
+      if (!node.parent) break
+      node = node.parent
+    }
     // Marks just outside the selection, as live preview hides them.
     for (let found = true; found; ) {
       found = false
-      for (const mark of INLINE_MARKS) {
-        if (markerBefore(state, from, mark) && markerAfter(state, to, mark)) {
-          from -= mark.length
-          to += mark.length
+      const line = state.doc.lineAt(from)
+      const opening = state.sliceDoc(line.from, from)
+      const color = COLOR_SPAN_BEFORE.exec(opening) ?? BACKGROUND_SPAN_BEFORE.exec(opening)
+      if (color && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
+        from -= color[0].length
+        to += TEXT_COLOR_CLOSE.length
+        found = true
+        continue
+      }
+      for (const [before, after] of INLINE_MARKS) {
+        if (markerBefore(state, from, before) && markerAfter(state, to, after)) {
+          from -= before.length
+          to += after.length
           found = true
           break
         }
@@ -202,11 +256,14 @@ export function clearFormatting(state: EditorState): TransactionSpec | null {
       range: EditorSelection.range(from, from + text.length)
     }
   })
-  // The text's colors go too.
-  const plain = state.update(spec)
-  if (!hasTextColor(plain.state)) return { ...spec, userEvent: 'input.format' }
-  const uncolored = plain.state.update(removeTextColor(plain.state))
-  return { changes: plain.changes.compose(uncolored.changes), selection: uncolored.selection, userEvent: 'input.format' }
+  let plain = state.update(spec)
+  let changes = plain.changes
+  for (const background of [false, true]) {
+    if (!hasTextColor(plain.state, background)) continue
+    plain = plain.state.update(removeTextColor(plain.state, background))
+    changes = changes.compose(plain.changes)
+  }
+  return { changes, selection: plain.selection, userEvent: 'input.format' }
 }
 
 /** Parts of a note whose stars and underscores are not styles: code and math. */
@@ -246,6 +303,7 @@ function unstyled(text: string): string {
   for (let before = ''; before !== text; ) {
     before = text
     text = text
+      .replace(/<(u|sup|sub|small|kbd)>([\s\S]*?)<\/\1>/gi, '$2')
       .replace(/(\*\*|__|~~|==)(?=\S)([\s\S]*?\S)\1/g, '$2')
       .replace(/(?<![*\w])([*_])(?=\S)([^*_\n]*?\S)\1(?![*\w])/g, '$2')
       .replace(/`([^`\n]+)`/g, '$1')
@@ -388,14 +446,14 @@ function surround(inner: Expansion, before: string, after: string): Expansion {
  */
 function insert(
   state: EditorState,
-  template: string,
+  template: string | Expansion,
   selected: string | undefined,
   kind: FileKind,
   block: boolean
 ): TransactionSpec {
   const { from, to } = state.selection.main
   const prefix = prefixAt(state, from, kind)
-  let result = expand(template, selected, visualText(state, prefix))
+  let result = typeof template === 'string' ? expand(template, selected, visualText(state, prefix)) : template
   if (block) {
     const line = state.doc.lineAt(from)
     const endLine = state.doc.lineAt(to)
@@ -429,7 +487,7 @@ function insertMath(
 ): TransactionSpec {
   const { from, to } = state.selection.main
   const prefix = prefixAt(state, from, kind)
-  let result = expand(template, selected, visualText(state, prefix))
+  let result = typeof template === 'string' ? expand(template, selected, visualText(state, prefix)) : template
   if (kind === 'markdown' && contextAt(state, from).mode === 'text') {
     const line = state.doc.lineAt(from)
     const empty = line.text.slice(prefix.length).trim() === '' && to <= line.to
@@ -475,7 +533,7 @@ function insertChemistry(
 function callout(state: EditorState, type: string, kind: FileKind): TransactionSpec {
   const { from, to } = state.selection.main
   if (from === to) {
-    return insert(state, `> [!${type}] $1\n> $0`, undefined, kind, true)
+    return insert(state, expansion([`> [!${type}] `, 0, '\n> ', 1]), undefined, kind, true)
   }
   const first = state.doc.lineAt(from)
   const last = state.doc.lineAt(to > from && state.doc.lineAt(to).from === to ? to - 1 : to)
@@ -497,6 +555,7 @@ function callout(state: EditorState, type: string, kind: FileKind): TransactionS
 // ---------------------------------------------------------------------------
 
 /** A color tag right before a place, as the end of the text before it. */
+const BACKGROUND_SPAN_BEFORE = new RegExp(BACKGROUND_SPAN_OPEN.source.slice(1, -1) + '$', 'i')
 const COLOR_SPAN_BEFORE = new RegExp(COLOR_SPAN_OPEN.source.slice(1, -1) + '$', 'i')
 
 /** A `<span …>` or `</span>` tag in a line. */
@@ -506,7 +565,7 @@ const SPAN_TAG = /<span\b[^<>]*>|<\/span\s*>/gi
  * The color spans of a stretch of text and where each ends: pairs of the
  * start of the opening tag and the end of the closing tag, with the color.
  */
-function colorSpans(text: string): { from: number; openTo: number; closeFrom: number; to: number; color: string }[] {
+function colorSpans(text: string, background = false): { from: number; openTo: number; closeFrom: number; to: number; color: string }[] {
   const spans: { from: number; openTo: number; closeFrom: number; to: number; color: string }[] = []
   const open: { from: number; openTo: number; color: string | null }[] = []
   // Tags written out in inline code or math are text, not color.
@@ -519,15 +578,15 @@ function colorSpans(text: string): { from: number; openTo: number; closeFrom: nu
         spans.push({ from: start.from, openTo: start.openTo, closeFrom: at, to: at + match[0].length, color: start.color })
       }
     } else {
-      open.push({ from: at, openTo: at + match[0].length, color: COLOR_SPAN_OPEN.exec(match[0])?.[2] ?? null })
+      open.push({ from: at, openTo: at + match[0].length, color: (background ? BACKGROUND_SPAN_OPEN : COLOR_SPAN_OPEN).exec(match[0])?.[2] ?? null })
     }
   }
   return spans.sort((a, b) => a.from - b.from)
 }
 
 /** The text without the color spans in it, other spans kept. */
-function withoutColors(text: string): string {
-  const cuts = colorSpans(text).flatMap((span) => [
+function withoutColors(text: string, background = false): string {
+  const cuts = colorSpans(text, background).flatMap((span) => [
     [span.from, span.openTo],
     [span.closeFrom, span.to]
   ])
@@ -562,7 +621,7 @@ function parsedThroughSelection(state: EditorState): boolean {
   return parsedTree(state).length >= state.selection.ranges.reduce((end, range) => Math.max(end, range.to), 0)
 }
 
-function textColor(state: EditorState, color: string | null): TransactionSpec {
+function textColor(state: EditorState, color: string | null, background = false): TransactionSpec {
   if (!parsedThroughSelection(state)) return { userEvent: 'input.format' }
   // Several selections may share a span: one after another, each on the
   // text the ones before it left.
@@ -575,7 +634,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     const spanOf = (range: SelectionRange): number | null => {
       if (!range.empty) return null
       const line = state.doc.lineAt(range.from)
-      const span = colorSpans(line.text)
+      const span = colorSpans(line.text, background)
         .filter((span) => line.from + span.openTo <= range.from && range.from <= line.from + span.closeFrom)
         .pop()
       return span ? line.from + span.from : null
@@ -587,7 +646,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
         continue
       }
       const one = current.update({ selection: EditorSelection.create([ranges[index]]) }).state
-      const tr = one.update(textColor(one, color))
+      const tr = one.update(textColor(one, color, background))
       // The change cut down to what really differs, so that the other
       // selections in a span it rewrote keep their place.
       const before = current.doc.toString()
@@ -605,7 +664,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     }
     return { changes, selection: EditorSelection.create(done, state.selection.mainIndex), userEvent: 'input.format' }
   }
-  const value = color === null ? null : textColorValue(color)
+  const value = color === null ? null : textColorValue(color, background)
   const spec = state.changeByRange((range: SelectionRange) => {
     const line = state.doc.lineAt(range.from)
     let { from, to } = range
@@ -615,7 +674,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     if (state.doc.lineAt(to).number === line.number && inTable(state, from) && /(?:^|[^\\])\|/.test(state.sliceDoc(from, to))) return { range }
     if (range.empty) {
       // The innermost color span on the line around the cursor.
-      const around = colorSpans(line.text)
+      const around = colorSpans(line.text, background)
         .filter((span) => line.from + span.openTo <= from && from <= line.from + span.closeFrom)
         .pop()
       if (around) {
@@ -624,7 +683,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
       } else if (value === null) {
         return { range }
       } else {
-        const open = textColorOpen(color!)
+        const open = textColorOpen(color!, background)
         return {
           changes: { from, insert: open + TEXT_COLOR_CLOSE },
           range: EditorSelection.cursor(from + open.length)
@@ -633,7 +692,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     }
     // Over several lines: each line's text gets its own span, so that no
     // span runs from one paragraph into the next.
-    if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color)
+    if (state.doc.lineAt(to).number > line.number) return colorLines(state, from, to, color, background)
     // Heading, list and quote marks in the selection stay outside the span.
     const marks = line.from + (LINE_MARKS.exec(line.text)?.[0].length ?? 0)
     if (from < marks && to > marks) from = marks
@@ -641,10 +700,10 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     if (to > closing && from < closing) to = closing
     // A span that starts or ends inside the selection is cut there first,
     // so that the selection holds whole spans, or lies inside one.
-    const cut = cutCrossingSpans(line.text, from - line.from, to - line.from)
+    const cut = cutCrossingSpans(line.text, from - line.from, to - line.from, background)
     if (cut) {
       const inner = EditorState.create({ doc: cut.text, selection: EditorSelection.single(cut.from, cut.to) })
-      const result = inner.update(textColor(inner, color)).state
+      const result = inner.update(textColor(inner, color, background)).state
       const { main } = result.selection
       return {
         changes: { from: line.from, to: line.to, insert: result.doc.toString() },
@@ -652,7 +711,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
       }
     }
     // A color span right around the text: change it, or take it away.
-    const before = COLOR_SPAN_BEFORE.exec(state.sliceDoc(line.from, from))
+    const before = (background ? BACKGROUND_SPAN_BEFORE : COLOR_SPAN_BEFORE).exec(state.sliceDoc(line.from, from))
     if (before && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
       const openFrom = from - before[0].length
       if (value === null || before[2].replace(/\s+/g, '') === value.replace(/\s+/g, '')) {
@@ -664,7 +723,7 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
           range: range.empty ? EditorSelection.cursor(range.from - before[0].length) : EditorSelection.range(openFrom, to - before[0].length)
         }
       }
-      const open = textColorOpen(color!)
+      const open = textColorOpen(color!, background)
       const shift = open.length - before[0].length
       return {
         changes: { from: openFrom, to: from, insert: open },
@@ -672,20 +731,31 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
       }
     }
     // Part of a longer color span: that span is cut around the selection.
-    const enclosing = colorSpans(line.text)
+    const enclosing = colorSpans(line.text, background)
       .filter((span) => line.from + span.openTo <= from && to <= line.from + span.closeFrom)
       .pop()
     if (enclosing) {
       const spanFrom = line.from + enclosing.from
       const spanTo = line.from + enclosing.to
       const oldOpen = line.text.slice(enclosing.from, enclosing.openTo)
-      const left = state.sliceDoc(line.from + enclosing.openTo, from)
-      const right = state.sliceDoc(to, line.from + enclosing.closeFrom)
-      const plain = withoutColors(state.sliceDoc(from, to))
+      let left = state.sliceDoc(line.from + enclosing.openTo, from)
+      let right = state.sliceDoc(to, line.from + enclosing.closeFrom)
+      // When changing part of an outer color, keep the inner palette in all
+      // three pieces. Close and reopen it at the edges of the selection.
+      const nested = colorSpans(line.text, !background).find((span) =>
+        enclosing.openTo <= span.from && span.to <= enclosing.closeFrom &&
+        line.from + span.openTo <= from && to <= line.from + span.closeFrom)
+      const nestedOpen = nested ? line.text.slice(nested.from, nested.openTo) : ''
+      if (nested) {
+        left = left.endsWith(nestedOpen) ? left.slice(0, -nestedOpen.length) : left + TEXT_COLOR_CLOSE
+        right = right.startsWith(TEXT_COLOR_CLOSE) ? right.slice(TEXT_COLOR_CLOSE.length) : nestedOpen + right
+      }
+      const plain = withoutColors(state.sliceDoc(from, to), background)
       const same = value !== null && enclosing.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
-      const open = value === null || same ? '' : textColorOpen(color!)
-      const head = (left ? oldOpen + left + TEXT_COLOR_CLOSE : '') + open
-      const insert = head + plain + (open ? TEXT_COLOR_CLOSE : '') + (right ? oldOpen + right + TEXT_COLOR_CLOSE : '')
+      const open = value === null || same ? '' : textColorOpen(color!, background)
+      const head = (left ? oldOpen + left + TEXT_COLOR_CLOSE : '') + open + nestedOpen
+      const tail = (nested ? TEXT_COLOR_CLOSE : '') + (open ? TEXT_COLOR_CLOSE : '')
+      const insert = head + plain + tail + (right ? oldOpen + right + TEXT_COLOR_CLOSE : '')
       return {
         changes: { from: spanFrom, to: spanTo, insert },
         range: EditorSelection.range(spanFrom + head.length, spanFrom + head.length + plain.length)
@@ -693,14 +763,14 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
     }
     // The selection holds its own color span whole: the same, inside out.
     const text = state.sliceDoc(from, to)
-    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
+    const own = colorSpans(text, background).find((span) => span.from === 0 && span.to === text.length)
     const inner = own ? text.slice(own.openTo, own.closeFrom) : text
     if (own && (value === null || own.color.replace(/\s+/g, '') === value.replace(/\s+/g, ''))) {
       return { changes: { from, to, insert: inner }, range: EditorSelection.range(from, from + inner.length) }
     }
-    const plain = withoutColors(inner)
+    const plain = withoutColors(inner, background)
     if (value === null) return { changes: { from, to, insert: plain }, range: EditorSelection.range(from, from + plain.length) }
-    const open = textColorOpen(color!)
+    const open = textColorOpen(color!, background)
     return {
       changes: { from, to, insert: open + plain + TEXT_COLOR_CLOSE },
       range: EditorSelection.range(from + open.length, from + open.length + plain.length)
@@ -714,11 +784,11 @@ function textColor(state: EditorState, color: string | null): TransactionSpec {
  * the edge of the selection, closing it there and opening it again, so the
  * part inside becomes a whole span. Null if no span needs it.
  */
-function cutCrossingSpans(text: string, start: number, end: number): { text: string; from: number; to: number } | null {
+function cutCrossingSpans(text: string, start: number, end: number, background = false): { text: string; from: number; to: number } | null {
   let from = start
   let to = end
   const inserts: { at: number; text: string; inside: boolean }[] = []
-  for (const span of colorSpans(text)) {
+  for (const span of colorSpans(text, background)) {
     const opening = text.slice(span.from, span.openTo)
     const holdsFrom = span.openTo <= from && from <= span.closeFrom
     const holdsTo = span.openTo <= to && to <= span.closeFrom
@@ -855,9 +925,26 @@ function inBlockWithoutColor(state: EditorState, pos: number): boolean {
  * The color of a selection over several lines, one span to a line. If each
  * line already has just this color, it is taken away instead.
  */
-function colorLines(state: EditorState, from: number, to: number, color: string | null): { changes: ChangeSpec; range: SelectionRange } {
+function colorLines(state: EditorState, from: number, to: number, color: string | null, background = false): { changes: ChangeSpec; range: SelectionRange } {
+  const value = color === null ? null : textColorValue(color, background)
+  return styledLines(state, from, to, (texts) => {
+    const off = value === null || texts.every((text) => {
+      const own = colorSpans(text, background).find((span) => span.from === 0 && span.to === text.length)
+      return own && own.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
+    })
+    const open = color === null ? '' : textColorOpen(color, background)
+    return texts.map((text) => {
+      const plain = withoutColors(text, background)
+      return off ? plain : open + plain + TEXT_COLOR_CLOSE
+    })
+  }, background)
+}
+
+function styledLines(
+  state: EditorState, from: number, to: number,
+  style: (texts: string[]) => string[], background?: boolean
+): { changes: ChangeSpec; range: SelectionRange } {
   const { doc } = state
-  const value = color === null ? null : textColorValue(color)
   // Each line's part, with the spans that cross its edges cut there.
   const parts: { line: { from: number; to: number }; text: string; from: number; to: number }[] = []
   for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
@@ -875,20 +962,10 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
     if (inBlockWithoutColor(state, line.from + start)) continue
     // The `===` or `---` under a heading stays as it is.
     if (/^[ \t]*(?:=+|-+)[ \t]*$/.test(line.text.slice(start))) continue
-    const cut = cutCrossingSpans(line.text, start, end) ?? { text: line.text, from: start, to: end }
+    const cut = (background === undefined ? null : cutCrossingSpans(line.text, start, end, background)) ?? { text: line.text, from: start, to: end }
     parts.push({ line, ...cut })
   }
-  const owns = (text: string): boolean => {
-    const own = colorSpans(text).find((span) => span.from === 0 && span.to === text.length)
-    return !!own && value !== null && own.color.replace(/\s+/g, '') === value.replace(/\s+/g, '')
-  }
-  const selected = (part: (typeof parts)[number]): string => part.text.slice(part.from, part.to)
-  const off = value === null || (parts.length > 0 && parts.every((part) => owns(selected(part))))
-  const open = color === null ? '' : textColorOpen(color)
-  const middles = parts.map((part) => {
-    const plain = withoutColors(selected(part))
-    return off ? plain : open + plain + TEXT_COLOR_CLOSE
-  })
+  const middles = style(parts.map((part) => part.text.slice(part.from, part.to)))
   const changes = state.changes(
     parts.map((part, index) => ({
       from: part.line.from,
@@ -910,13 +987,13 @@ function colorLines(state: EditorState, from: number, to: number, color: string 
  * those it is in, its tags counted, or right at the edge of; for a range,
  * those with any of their text or tags in it.
  */
-function spansTouching(state: EditorState, range: SelectionRange): { line: number; span: ReturnType<typeof colorSpans>[number] }[] {
+function spansTouching(state: EditorState, range: SelectionRange, background = false): { line: number; span: ReturnType<typeof colorSpans>[number] }[] {
   const found: { line: number; span: ReturnType<typeof colorSpans>[number] }[] = []
   const first = state.doc.lineAt(range.from).number
   const last = state.doc.lineAt(range.to).number
   for (let number = first; number <= last; number++) {
     const line = state.doc.line(number)
-    for (const span of colorSpans(line.text)) {
+    for (const span of colorSpans(line.text, background)) {
       const from = line.from + span.from
       const to = line.from + span.to
       if (range.empty ? from <= range.from && range.from <= to : from < range.to && range.from < to) found.push({ line: line.from, span })
@@ -926,8 +1003,8 @@ function spansTouching(state: EditorState, range: SelectionRange): { line: numbe
 }
 
 /** Whether there is color to take away from the selection: a color span it touches. */
-export function hasTextColor(state: EditorState): boolean {
-  return state.selection.ranges.some((range) => spansTouching(state, range).length > 0)
+export function hasTextColor(state: EditorState, background = false): boolean {
+  return state.selection.ranges.some((range) => spansTouching(state, range, background).length > 0)
 }
 
 /**
@@ -935,17 +1012,17 @@ export function hasTextColor(state: EditorState): boolean {
  * part of around it, or, for a cursor, from the whole span the cursor is
  * in, even on its tags or at its edge, where live preview hides the tags.
  */
-export function removeTextColor(state: EditorState): TransactionSpec {
+export function removeTextColor(state: EditorState, background = false): TransactionSpec {
   // A cursor on a tag or at the edge of a span moves into the span first.
   const ranges = state.selection.ranges.map((range) => {
     if (!range.empty) return range
-    const around = spansTouching(state, range).pop()
+    const around = spansTouching(state, range, background).pop()
     if (!around) return range
     const at = Math.min(Math.max(range.from, around.line + around.span.openTo), around.line + around.span.closeFrom)
     return EditorSelection.cursor(at)
   })
   const inside = state.update({ selection: EditorSelection.create(ranges, state.selection.mainIndex) }).state
-  return textColor(inside, null)
+  return textColor(inside, null, background)
 }
 
 /** The color of the selection's text, if all of it has one color from the menus. */

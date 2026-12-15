@@ -15,7 +15,7 @@ import { baseName, parentDir } from './paths'
 import { calloutEnvironments, EXPORT_MARK, hasCjk } from './texProfiles'
 import { parseMathMacros, preambleLines } from './mathMacros'
 import { isDiagramFence } from './diagram'
-import { textColorOf } from './textColors'
+import { backgroundHex, textColorOf } from './textColors'
 import type { TexProfile } from './texProfiles'
 
 /**
@@ -507,6 +507,9 @@ class Writer {
     if (command) return command
     // `<span style="color: …">` in its color, the light shade for one from the menus.
     const color = texColor(/(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(tag.style)?.[1] ?? '')
+    const background = /(?:^|;)\s*background-color:\s*var\(--background-([\w-]+)\)/i.exec(tag.style)
+    const shade = background && textColorOf(`var(--color-${background[1]})`)
+    if (shade) return `\\colorbox[HTML]{${htmlColor(backgroundHex(shade.light))}}{`
     return color ? `\\textcolor[HTML]{${color}}{` : '{'
   }
 
@@ -667,7 +670,7 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   if (/\\(?:ce|pu)\s*\{/.test(body) && !loads('mhchem')) add('\\usepackage[version=4]{mhchem}')
   // What `:=`, plots and their legends use, where the profile does not load it.
   if (body.includes('\\coloneqq') && !loads('mathtools')) add('\\usepackage{mathtools}')
-  if (body.includes('\\textcolor[HTML]') && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
+  if ((body.includes('\\textcolor[HTML]') || body.includes('\\colorbox[HTML]')) && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
   if (body.includes('\\begin{tikzpicture}') && !loads('tikz')) add('\\usepackage{tikz}')
   if (body.includes('\\includegraphics') && !loads('graphicx')) add('\\usepackage{graphicx}')
   // Commutative diagrams written with `\begin{CD}` need amscd.

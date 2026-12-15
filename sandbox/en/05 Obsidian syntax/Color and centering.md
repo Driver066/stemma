@@ -30,7 +30,7 @@ Markdown cannot center by itself. As on GitHub, Stemma centers what is between `
 > [!example] Try it
 > 1. Put the cursor on "This line can be centered" below and press Cmd/Ctrl+Shift+C: a tag goes above and below, and the line is centered.
 > 2. Press it again to take the tags away.
-> 3. Paragraph > Center in the context menu and the centering button of the format bar do the same.
+> 3. Paragraph > Center in the context menu and Paragraph and Heading > Center on the format bar do the same.
 >
 > This line can be centered.
 

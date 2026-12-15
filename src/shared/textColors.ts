@@ -29,10 +29,11 @@ export const TEXT_COLORS: readonly TextColor[] = [
 ]
 
 /** The CSS that a color of the list is written with in a note. */
-export const textColorValue = (id: string): string => `var(--color-${id})`
+export const textColorValue = (id: string, background = false): string => `var(--${background ? 'background' : 'color'}-${id})`
 
 /** The tag that starts text of a color of the list. */
-export const textColorOpen = (id: string): string => `<span style="color: ${textColorValue(id)}">`
+export const textColorOpen = (id: string, background = false): string =>
+  `<span style="${background ? 'background-color' : 'color'}: ${textColorValue(id, background)}">`
 
 export const TEXT_COLOR_CLOSE = '</span>'
 
@@ -41,6 +42,7 @@ export const TEXT_COLOR_CLOSE = '</span>'
  * that a color from the menus is written with. Group 2 is the color.
  */
 export const COLOR_SPAN_OPEN = /^<span\s+style\s*=\s*(["'])\s*color\s*:\s*([^"';]+?)\s*;?\s*\1\s*>$/i
+export const BACKGROUND_SPAN_OPEN = /^<span\s+style\s*=\s*(["'])\s*background-color\s*:\s*([^"';]+?)\s*;?\s*\1\s*>$/i
 
 /** Which color of the list a CSS color stands for, if any. */
 export function textColorOf(value: string): TextColor | null {
@@ -48,12 +50,20 @@ export function textColorOf(value: string): TextColor | null {
   return TEXT_COLORS.find((color) => color.id === name) ?? null
 }
 
+export function backgroundHex(hex: string, dark = false): string {
+  // Mix the ink with the page, keeping enough contrast for the text on top.
+  const channels = hex.slice(1).match(/../g)!
+  return '#' + channels.map((part) => Math.round(Number.parseInt(part, 16) * 0.22 + (dark ? 30 : 255) * 0.78).toString(16).padStart(2, '0')).join('')
+}
+
 /**
  * The CSS variables of the colors, for the light and the dark look; a page
  * being printed always takes the light shades.
  */
 export function textColorCss(): string {
-  const vars = (shade: 'light' | 'dark'): string => TEXT_COLORS.map((color) => `--color-${color.id}: ${color[shade]};`).join(' ')
+  const vars = (shade: 'light' | 'dark'): string => TEXT_COLORS.map((color) =>
+    `--color-${color.id}: ${color[shade]}; --background-${color.id}: ${backgroundHex(color[shade], shade === 'dark')};`
+  ).join(' ')
   return [
     `:root { ${vars('light')} }`,
     `:root[data-theme='dark']:not(.print-page) { ${vars('dark')} }`

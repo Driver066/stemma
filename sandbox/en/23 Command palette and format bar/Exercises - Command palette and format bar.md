@@ -33,7 +33,7 @@ $(x + 1)^2 - (x - 1)^2$
 ## Customizing the format bar
 
 > [!exercise] α on the format bar %%setting-has formatBarLayout alpha%%
-> Right-click the format bar on the right > Customize the Format Bar…, pick α under Greek Letters in Add a button…, and move its row to the top.
+> Right-click the format bar on the right > Customize the Format Bar…, search for alpha in Available buttons, click + beside α, and move its row to the top.
 
 > [!exercise] Insert from the format bar %%re /\\quad \\alpha/%%
 > Put the cursor in the empty place after `\quad` in the formula below, and press α at the top of the format bar.

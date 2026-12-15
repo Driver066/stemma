@@ -31,13 +31,18 @@ In both live modes, point at a part of a note: a handle of six dots shows to its
 
 The narrow bar to the right of a note has buttons for formatting, math, Greek letters, symbols and matrices. Select text and press Bold to make it bold; with the cursor in math, a Greek letter or a matrix goes into the math. `.tex` files have a set of buttons of their own. Turn off Show the format bar under Settings > Editor if you do not want it.
 
+- Select text and click Underline, or choose Text Superscript, Text Subscript, Small Text or Keyboard Key in More Formatting. Repeat to undo the style. With no selection, type between the tags and press Tab to leave them.
+- For H₂O, select the 2 and choose More Formatting > Text Subscript. In a formula use Common Math > Subscript.
+- Insert offers tables, code blocks, dividers, line breaks, footnotes, inline footnotes, block IDs and drawings. Lists offers bulleted, numbered and task lists.
+- Choose Background Color from the context menu or Markdown > Format, or add it to the bar in settings. Text and background colors can be changed or removed independently. More Formatting > Clear Formatting removes both colors and text styles.
+
 ### Customizing the format bar
 
 Settings > Editor > Format bar > Format bar buttons sets which buttons the bar has and in which order, one set for notes and one for LaTeX (switch at the top):
 
 - To reorder, drag a row, or use the arrows at its right.
 - To take a button off, press the × of its row, or right-click the button on the bar and choose Remove from the Format Bar.
-- To add one, pick it in Add a button…: the buttons the bar comes with that are not on it now, and every aid of the lists, such as α from Greek Letters, Heading 2 from Heading, Red from Text Color or ≤ from Symbols, which then gets a button of its own that writes it in one click.
+- In Available buttons, choose a category or search for a name or syntax such as `<sub>` or `\alpha`. Click + to append a menu or an individual command. The choices include custom callouts, background colors and New Drawing.
 - Add a divider line puts a line at the end; drag it where you want it.
 - Restore the default buttons brings the bar back as it came. Right-click the bar and choose Customize the Format Bar… to come here.
 
@@ -51,7 +56,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 
 | Right-click on | Adds |
 | --- | --- |
-| Selected text | Bold (Cmd/Ctrl+B), Italic (Cmd/Ctrl+I), Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
+| Selected text | Bold (Cmd/Ctrl+B), Italic (Cmd/Ctrl+I), Underline, More Formatting, Text Color, Background Color, Strikethrough, Highlight, Inline Code, Inline Math, Comment, Clear Formatting; Remove Bold when it is bold already |
 | A line of text | Paragraph turns it into a heading, list, task or quote; Insert adds links, footnotes, tables, callouts, a divider, code and math blocks, templates |
 | Math | Work Out Result, Significant Figures in This Note, Symbolic Math, Plot Math |
 | A table cell | Table: insert, delete and move rows and columns, align them |
@@ -87,7 +92,7 @@ Markdown cannot center by itself. As on GitHub, Stemma centers what is between `
 </div>
 ```
 
-- Cmd/Ctrl+Shift+C, Paragraph > Center in the context menu, or the centering button of the format bar puts the two tags around the paragraph the cursor is in, or the selected paragraphs; again takes them away. It works in quotes and callouts too.
+- Cmd/Ctrl+Shift+C, Paragraph > Center in the context menu, or Paragraph and Heading > Center on the format bar puts the two tags around the paragraph the cursor is in, or the selected paragraphs; again takes them away. It works in quotes and callouts too.
 - In live preview, a tag shows as a small "Centered" or "End of centered" while the cursor is not on its line.
 - It is centered in an exported PDF as well, and exported to LaTeX as a `center` environment. `<p align="center">`, `<div style="text-align: center">` and `<center>` are read too.
 

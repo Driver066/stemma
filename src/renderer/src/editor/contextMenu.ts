@@ -3,7 +3,7 @@ import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { ContextMenuItem, ContextMenuRole, MenuCommand } from '../../../shared/api'
-import { CALLOUT_TYPES, formatEntry, labelIn, TEXT_COLOR_ENTRIES } from '../../../shared/formatting'
+import { BACKGROUND_ENTRIES, calloutEntries, HTML_STYLES, formatEntry, labelIn, TEXT_COLOR_ENTRIES } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
@@ -127,6 +127,7 @@ function shortName(name: string): string {
 const NOTE_STYLES: { id: string; before: string; after: string }[] = [
   { id: 'md.bold', before: '**', after: '**' },
   { id: 'md.italic', before: '*', after: '*' },
+  { id: 'md.underline', before: '<u>', after: '</u>' },
   { id: 'md.strike', before: '~~', after: '~~' },
   { id: 'md.highlight', before: '==', after: '==' },
   { id: 'md.code', before: '`', after: '`' },
@@ -145,10 +146,18 @@ function noteFormats(menu: Menu, view: EditorView): void {
     const label = entryLabel(style.id)
     const on = selected && isWrapped(state, style.before, style.after)
     const shortcut = style.id === 'md.bold' ? 'bold' : style.id === 'md.italic' ? 'italic' : null
-    menu.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => toggleWrap(now, style.before, style.after)), {
+    menu.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => applyFormatById(now, style.id, 'markdown')), {
       accelerator: shortcut ? keys(shortcut) : undefined
     })
   }
+  menu.submenu(t('editorMenu.moreStyles'), (styles) => {
+    for (const [id, tag] of HTML_STYLES) {
+      if (id === 'underline') continue
+      const label = entryLabel(`md.${id}`)
+      const on = selected && isWrapped(state, `<${tag}>`, `</${tag}>`)
+      styles.item(on ? t('editorMenu.remove', { style: label }) : label, edit(view, (now) => applyFormatById(now, `md.${id}`, 'markdown')))
+    }
+  })
   // A small palette; the color the text has now is ticked.
   const current = selectedTextColor(state)
   const colored = hasTextColor(state)
@@ -160,6 +169,11 @@ function noteFormats(menu: Menu, view: EditorView): void {
     }
     colors.separator()
     colors.item(entryLabel('md.color.none'), edit(view, removeTextColor), { enabled: colored })
+  })
+  menu.submenu(t('editorMenu.background'), (colors) => {
+    for (const id of BACKGROUND_ENTRIES) colors.item(entryLabel(id), edit(view, (now) => applyFormatById(now, id, 'markdown')))
+    colors.separator()
+    colors.item(entryLabel('md.background.none'), edit(view, (now) => removeTextColor(now, true)), { enabled: hasTextColor(state, true) })
   })
   // Taking a color away is one click, where there is one.
   if (colored) removeColorItem(menu, view)
@@ -185,11 +199,11 @@ function paragraphs(menu: Menu, view: EditorView): void {
 
 function inserts(menu: Menu, view: EditorView): void {
   const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'markdown'))
-  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote']) menu.item(entryLabel(id), apply(id))
+  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId', 'md.drawing']) menu.item(entryLabel(id), apply(id))
   menu.separator()
   for (const id of ['md.table', 'md.hr', 'md.codeblock', 'md.blockMath']) menu.item(entryLabel(id), apply(id))
   menu.submenu('Callout', (callouts) => {
-    for (const { type, label } of CALLOUT_TYPES) callouts.item(labelIn(label, getLocale()), apply(`md.callout.${type}`))
+    for (const id of calloutEntries(getSettings().calloutTypes)) callouts.item(entryLabel(id), apply(id))
   })
   menu.separator()
   menu.item(t('menu.insertTemplate'), command('insert-template'))

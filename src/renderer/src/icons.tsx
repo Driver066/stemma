@@ -23,6 +23,7 @@ import {
   TextQuote,
   Type,
   Underline,
+  Ellipsis, SquarePlus, PaintBucket, Superscript, Subscript, Keyboard, Eraser, CornerDownLeft, MessageSquare, PenTool,
   Baseline,
   Pilcrow
 } from 'lucide-react'
@@ -47,6 +48,16 @@ export function IconDefaults({ children }: { children: ReactNode }) {
 
 /** The icons of the format bar's drawn buttons (shared/formatting.ts names them). */
 export const BAR_ICONS: Record<BarIconName, LucideIcon> = {
+  more: Ellipsis,
+  insert: SquarePlus,
+  background: PaintBucket,
+  sup: Superscript,
+  sub: Subscript,
+  keyboard: Keyboard,
+  clear: Eraser,
+  break: CornerDownLeft,
+  comment: MessageSquare,
+  drawing: PenTool,
   bold: Bold,
   italic: Italic,
   strike: Strikethrough,

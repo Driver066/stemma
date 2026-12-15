@@ -98,6 +98,47 @@ describe('wrapping', () => {
   })
 })
 
+describe('formatting ordinary note text', () => {
+  it.each([['underline', 'u'], ['sup', 'sup'], ['sub', 'sub'], ['small', 'small'], ['kbd', 'kbd']])('toggles %s and keeps the selection', (id, tag) => {
+    const command = `md.${id}`
+    const wrapped = format(editor('a [word] b'), command)
+    expect(show(wrapped)).toBe(`a <${tag}>[word]</${tag}> b`)
+    expect(show(format(wrapped, command))).toBe('a [word] b')
+    expect(show(tab(format(editor('a |b'), command)))).toBe(`a <${tag}></${tag}>|b`)
+  })
+
+  it('keeps list and heading markers outside multiline HTML, leaving code and math alone', () => {
+    const wrapped = format(editor('[## Title\n\n- one\n- two]'), 'md.underline')
+    expect(wrapped.doc.toString()).toBe('## <u>Title</u>\n\n- <u>one</u>\n- <u>two</u>')
+    expect(format(wrapped, 'md.underline').doc.toString()).toBe('## Title\n\n- one\n- two')
+    expect(show(format(editor('a $x[2]$'), 'md.sup'))).toBe('a $x[2]$')
+    expect(show(format(editor('a `[code]`'), 'md.kbd'))).toBe('a `[code]`')
+  })
+
+  it('inserts breaks and footnotes and edits ids at the end of the line', () => {
+    expect(show(format(editor('one|two'), 'md.break'))).toBe('one<br>|two')
+    expect(show(format(editor('one [note]'), 'md.inlineFootnote'))).toBe('one ^[note]|')
+    expect(show(format(editor('one| two'), 'md.blockId'))).toBe('one two ^|')
+    expect(show(format(editor('one| ^abc'), 'md.blockId'))).toBe('one ^[abc]')
+    expect(show(format(editor('|'), 'md.callout.$1'))).toBe('> [!$1] |\n> ')
+  })
+
+  it('removes nested styles while preserving examples in code and math', () => {
+    expect(show(format(editor('a `[code]`'), 'md.clear'))).toBe('a [code]')
+    expect(show(format(editor('<u>**<sub>[word]</sub>**</u>'), 'md.clear'))).toBe('[word]')
+    expect(show(format(editor('[<kbd>key</kbd> `<u>x</u>` $x_2$<br><small>y</small>]'), 'md.clear'))).toBe('[key <u>x</u> $x_2$<br>y]')
+  })
+
+  it('changes and clears foreground and background independently', () => {
+    const colored = format(editor('a [word] b'), 'md.color.red')
+    const both = format(colored, 'md.background.blue')
+    expect(show(both)).toBe('a <span style="color: var(--color-red)"><span style="background-color: var(--background-blue)">[word]</span></span> b')
+    expect(show(format(both, 'md.background.blue'))).toBe(show(colored))
+    expect(show(format(both, 'md.color.none'))).toBe(show(format(editor('a [word] b'), 'md.background.blue')))
+    expect(show(format(both, 'md.clear'))).toBe('a [word] b')
+  })
+})
+
 describe('line styles', () => {
   it('makes a heading, changes its level and takes it away', () => {
     let state = format(editor('Title|'), 'md.h2')
