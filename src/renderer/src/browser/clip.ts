@@ -18,18 +18,40 @@ import { getSettings } from '../settings'
  * math typeset by MathJax or KaTeX written as `$…$` again.
  */
 
-/** The browser tabs open, each with whether it is in front and how to clip its page. */
-const tabs = new Set<{ inFront(): boolean; clip(): void }>()
+/** A browser that the menu's Clip Page may reach: a tab of the tab area, or the web panel of a side bar. */
+export interface ClipTab {
+  inFront(): boolean
+  clip(): void
+}
 
-/** Lets the menu's Clip Page reach a browser tab, until the returned function is called. */
-export function registerClipTab(tab: { inFront(): boolean; clip(): void }): () => void {
-  tabs.add(tab)
+/** The browsers open, by when they were last used (clicked or given the keyboard). */
+const tabs = new Map<ClipTab, number>()
+let uses = 0
+
+/** Lets the menu's Clip Page reach a browser, until the returned function is called. */
+export function registerClipTab(tab: ClipTab): () => void {
+  tabs.set(tab, 0)
   return () => tabs.delete(tab)
 }
 
-/** Clips the page of the browser tab in front. False if no browser tab is in front. */
+/** A browser was used: of those in front, Clip Page takes the one used last. */
+export function usedClipTab(tab: ClipTab): void {
+  if (tabs.has(tab)) tabs.set(tab, ++uses)
+}
+
+/**
+ * Clips the page of the browser in front, the one used last if a web tab
+ * and the web panel both show. False if no browser is in front.
+ */
 export function clipFrontTab(): boolean {
-  const front = [...tabs].find((tab) => tab.inFront())
+  let front: ClipTab | undefined
+  let last = -1
+  for (const [tab, used] of tabs) {
+    if (tab.inFront() && used > last) {
+      front = tab
+      last = used
+    }
+  }
   front?.clip()
   return front !== undefined
 }

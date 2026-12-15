@@ -113,7 +113,8 @@ export function WebLayer({ present, onShow }: WebLayerProps) {
     ? { left: box.left, top: box.top, width: box.width, height: box.height }
     : { left: -10000 - box.width, top: 0, width: box.width, height: box.height }
   return createPortal(
-    <div className="web-layer" data-shown={shown || undefined} aria-hidden={!shown || undefined} style={style}>
+    // Out of sight, it is inert: neither Tab nor a click reaches its controls.
+    <div className="web-layer" data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown} style={style}>
       <WebPage shown={shown} onShow={onShow} />
     </div>,
     document.body

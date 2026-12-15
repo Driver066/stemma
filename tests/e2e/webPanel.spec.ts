@@ -119,6 +119,8 @@ test('plays a page that goes on with other panels in front, the bar away, and th
   await showPanel('constants')
   await expect(layer()).not.toHaveAttribute('data-shown')
   await expect(right().locator('.constant-panel')).toBeVisible()
+  // Out of sight, its controls take neither the keyboard nor the pointer.
+  await expect(layer()).toHaveAttribute('inert', '')
   await goesOn(token)
   expect(await inPage('!document.getElementById("music").paused')).toBe(true)
 
@@ -174,4 +176,25 @@ test('keeps pages at hand and remembers the page across a restart; hiding the ta
   await right().getByRole('tab', { name: 'Web Page' }).click({ button: 'right' })
   await expect(layer()).toHaveCount(0)
   await expect.poll(() => state()).toBeNull()
+})
+
+test('keeps every button of the toolbar in reach when the bar is narrow', async () => {
+  await showPanel('web')
+  const field = layer().getByRole('textbox', { name: 'Address' })
+  await field.fill(`${origin}/`)
+  await field.press('Enter')
+  await expect(layer().locator('.browser-panel')).toHaveAttribute('data-url', `${origin}/`)
+  // As narrow as the bar goes.
+  const edge = page.getByRole('separator', { name: 'Resize the scratchpad' })
+  await edge.focus()
+  await edge.press('Home')
+  await expect.poll(async () => (await layer().boundingBox())?.width ?? 0).toBeLessThan(200)
+  const box = (await layer().boundingBox())!
+  for (const name of ['Back', 'Reload', 'More']) {
+    const button = (await layer().getByRole('button', { name, exact: true }).boundingBox())!
+    expect(button.x).toBeGreaterThanOrEqual(box.x)
+    expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+  }
+  const address = (await layer().getByRole('textbox', { name: 'Address' }).boundingBox())!
+  expect(address.x + address.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
 })

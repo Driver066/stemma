@@ -272,6 +272,7 @@
 
 /* The web panel's browser, laid over its slot; out of the window while the panel is not in front. */
 .web-layer {
+  container-type: inline-size;
   position: fixed;
   z-index: 4;
   display: flex;
@@ -296,8 +297,18 @@ body.resizing-sidebar .web-layer webview {
 }
 
 .browser-panel[data-compact] .browser-toolbar {
-  gap: 0;
+  flex-wrap: wrap;
+  gap: 2px 0;
   padding: 4px 6px;
+}
+
+/* A narrow panel: the address takes a line of its own under the buttons, which wrap too. */
+@container (max-width: 300px) {
+  .browser-panel[data-compact] .browser-address-form {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
 }
 
 .browser-panel[data-compact] .browser-address-form {

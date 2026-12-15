@@ -11,7 +11,8 @@ import { useSettings } from '../settings'
 import { openSettingsPage } from '../browser/tabs'
 import './browser.css'
 import { browserSteps } from '../navigation/navigate'
-import { clipPage, registerClipTab } from '../browser/clip'
+import { clipPage, registerClipTab, usedClipTab } from '../browser/clip'
+import type { ClipTab } from '../browser/clip'
 import { recognizeFormula } from '../formulaOcr/request'
 
 /**
@@ -359,7 +360,9 @@ export function BrowserView(props: BrowserViewProps) {
   clipRef.current = clip
 
   // The menu's Clip Page, while this tab is in front.
-  useEffect(() => registerClipTab({ inFront: () => host.current.isActive(), clip: () => clipRef.current() }), [])
+  const clipTab = useRef<ClipTab>({ inFront: () => host.current.isActive(), clip: () => clipRef.current() }).current
+  useEffect(() => registerClipTab(clipTab), [clipTab])
+  const used = (): void => usedClipTab(clipTab)
 
   // The page's own menu asks to clip it, or to read the math in one of its pictures.
   useEffect(() => {
@@ -528,7 +531,7 @@ export function BrowserView(props: BrowserViewProps) {
           : t('browser.adBlock.off')
 
   return (
-    <div className="browser-panel" data-url={url} data-loading={loading || undefined} data-compact={compact || undefined} onKeyDown={onKeyDown}>
+    <div className="browser-panel" data-url={url} data-loading={loading || undefined} data-compact={compact || undefined} onKeyDown={onKeyDown} onFocusCapture={used} onPointerDownCapture={used}>
       <div className="browser-toolbar">
         <button
           type="button"
