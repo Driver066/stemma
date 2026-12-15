@@ -425,7 +425,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
               status && (
                 <>
                   {reading && (
-                    <button type="button" className="status-language status-reading" title={t('readAloud.stopHint')} onClick={stopReading}>
+                    <button type="button" className="status-language status-reading" title={t('readAloud.stopHint')} onClick={() => stopReading()}>
                       {t('readAloud.reading')}
                     </button>
                   )}

@@ -2398,10 +2398,14 @@ function convert(asked: Conversion, context: Context): Outcome {
     const each = words.map((word) => ({ word, unit: unitNamed(word) }))
     if (words.length > 1 && each.every((part) => part.unit && sameDimension(part.unit.dimension, dimension) && !part.unit.offset)) {
       // To several units: `to ft in`.
-      parts = inParts(si, each.map((part) => ({ unit: part.unit!, node: { kind: 'name', name: part.word } as Node })))
+      // Hz and rpm from rad/s, by 2π; the parts must all count turns the same way.
+      const factors = each.map((part) => turnFactor(turns, { kind: 'name', name: part.word }))
+      if (factors.some((factor) => factor !== factors[0])) throw new CalcError('turns-add')
+      const whole = si / factors[0]
+      parts = inParts(whole, each.map((part) => ({ unit: part.unit!, node: { kind: 'name', name: part.word } as Node })))
       // The whole of it in the first unit shown, 5.906 ft for 5 ft 10.87 in, so that Ans and Copy keep the inches.
       const first = each.find((part) => unitShown({ kind: 'name', name: part.word }) === parts![0].unit)!
-      value = si / first.unit!.factor
+      value = whole / first.unit!.factor
       unit = { name: parts.map((part) => part.unit).join(' '), latex: parts.map((part) => part.unitLatex).join('\\ ') }
     } else {
       const node = unitExpression(target)

@@ -208,6 +208,13 @@ describe('units in the calculator', () => {
     expect(value('1 Å')).toBeCloseTo(1e-10, 22)
   })
 
+  it('turns rad/s into Hz and rpm by 2π when split into parts as well', () => {
+    const parts = (input: string) => outcome(input).quantity?.parts?.map((part) => [part.unit, Number(part.value.toFixed(4))])
+    expect(parts('1 rad/s to Hz rpm')).toEqual([['Hz', 0], ['rpm', 9.5493]])
+    expect(parts('1 rev/s to Hz rpm')).toEqual([['Hz', 1], ['rpm', 0]])
+    expect(value('1 rev/s to Hz rpm')).toBeCloseTo(1, 12)
+  })
+
   it('reads min as minutes in a quantity with no `to`, and as the function before a bracket', () => {
     expect(value('90 min')).toBe(5400)
     expect(value('90 min * 2')).toBe(10800)

@@ -122,7 +122,8 @@ const markedExtension: Extension = [
   markedField,
   // Typing stops the reading: the marks would be in the wrong place.
   EditorView.updateListener.of((update) => {
-    if (update.docChanged && reading?.view === update.view) stopReading()
+    // The marks are cleared once this update is done: a view takes no transaction while it updates.
+    if (update.docChanged && reading?.view === update.view) stopReading(true)
   })
 ]
 
@@ -181,18 +182,20 @@ function voiceFor(all: SpeechSynthesisVoice[], chinese: boolean): SpeechSynthesi
 }
 
 /** Stops reading, and takes the marks away. */
-export function stopReading(): void {
+export function stopReading(later = false): void {
   requests++
   const current = reading
   if (!current) return
   reading = null
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
-  if (!current.view.dom.isConnected) {
-    emit()
-    return
-  }
-  mark(current.view, null)
   emit()
+  const view = current.view
+  const unmark = (): void => {
+    // Unless a new reading in the same view has marked it since.
+    if (view.dom.isConnected && reading?.view !== view) mark(view, null)
+  }
+  if (later) queueMicrotask(unmark)
+  else unmark()
 }
 
 function speak(current: Reading, all: SpeechSynthesisVoice[]): void {
