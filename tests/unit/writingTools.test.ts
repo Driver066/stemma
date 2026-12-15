@@ -102,6 +102,11 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n> ```\n\nAfter.', ['code'])).words).toBe(2)
   })
 
+  it('keeps the prose of a callout after code in it, when quotes are left out', () => {
+    const text = '> [!note]\n> Kept intro.\n> ```\n> x = 1\n> ```\n> Kept outro.'
+    expect(countWords(countedTextWithout(text, ['quotes'])).words).toBe(countWords(countedTextWithout(text, [])).words)
+  })
+
   it('ends a fenced block in a quote where the quote ends', () => {
     expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n\nAfter words.', ['code'])).words).toBe(3)
   })

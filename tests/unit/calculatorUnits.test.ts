@@ -265,6 +265,7 @@ describe('units in the calculator', () => {
 
   it('checks the turns inside a function that takes or gives angles', () => {
     expect(failure('sin((1 Hz + 1 rad/s)*s)')).toBe('turns-add ')
+    expect(failure('2^((1 Hz + 1 rad/s)*s) to SI')).toBe('turns-add ')
   })
 
   it('keeps the turns of a remainder', () => {

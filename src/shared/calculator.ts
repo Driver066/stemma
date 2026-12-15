@@ -2281,6 +2281,8 @@ function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; 
     case 'binary': {
       const left = turnsOf(node.left, context)
       if (node.op === '^') {
+        // 2^((1 Hz + 1 rad/s)·s) is as wrong as its exponent.
+        turnsOf(node.right, context)
         if (left.angle === 0 && left.cycles === 0) return left
         const power = exponentOf(node.right, context)
         return { angle: left.angle * power, cycles: left.cycles * power }

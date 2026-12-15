@@ -150,8 +150,10 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
     // A > in a code block is code, whether or not code is counted.
     const code = codeLines(lines)
     for (let i = 0; i < lines.length; i++) {
-      const quoted = !code[i] && /^[ \t]*>/.test(lines[i])
-      if (!quoted) {
+      const quoted = /^[ \t]*>/.test(lines[i])
+      // Code in a callout or quote counts as code, and does not end the callout or quote around it.
+      if (code[i] && quoted) continue
+      if (!quoted || code[i]) {
         inQuote = null
         continue
       }
