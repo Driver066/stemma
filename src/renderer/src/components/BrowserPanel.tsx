@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, 
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { ContextMenuItem } from '../../../shared/api'
 import { BROWSER_PARTITION, googleSignInRejected, homePage, toAddress } from '../../../shared/browser'
 import type { AdBlockStatus, BrowserAction, BrowserKey } from '../../../shared/browser'
 import { t, useLocale } from '../i18n'
@@ -14,9 +15,10 @@ import { clipPage, registerClipTab } from '../browser/clip'
 import { recognizeFormula } from '../formulaOcr/request'
 
 /**
- * A tab of the built-in browser: an address bar with back, forward and
- * reload, the ad blocker's count, the extensions' buttons, and the page in
- * a `<webview>`, which keeps the page in a process of its own.
+ * The built-in browser: an address bar with back, forward and reload, the
+ * ad blocker's count, the extensions' buttons, and the page in a
+ * `<webview>`, which keeps the page in a process of its own. It is a tab of
+ * the tab area (BrowserPanel) or the web panel of a side bar (WebPanel).
  */
 
 
@@ -40,7 +42,33 @@ export interface BrowserParams {
   request?: string
 }
 
-type BrowserProps = IDockviewPanelProps<BrowserParams>
+/** What a browser needs from the place that holds it. */
+export interface BrowserViewProps {
+  /** The address the page starts at. */
+  url: string
+  /** Set when an extension opened the page and waits for it. */
+  request?: string
+  /** A narrow bar: the ad blocker's shield goes into the menu. */
+  compact?: boolean
+  /** Whether the page is the one in front, for the menu's Clip Page and for extensions. */
+  isActive(): boolean
+  /** Calls back when the page comes to the front; returns a function that stops. */
+  onActiveChange(listener: (active: boolean) => void): () => void
+  /** The page went to an address. */
+  onUrl(url: string): void
+  /** The page's title, or its host while it has none. */
+  onTitle(title: string): void
+  /** The page asked to be closed. */
+  onClose(): void
+  /** An extension asked for the page to come to the front. */
+  onFocusRequest(): void
+  /** The page started or stopped playing sound. */
+  onPlaying?(playing: boolean): void
+  /** The tab whose back and forward of the app go to this page, if any. */
+  tabId?: string
+  /** More items at the top of the menu, and what they do. */
+  menu?: { items(url: string, title: string): ContextMenuItem[]; run(id: string, url: string): void }
+}
 
 /** The parts of Electron's `<webview>` element that the tab uses. */
 interface WebviewElement extends HTMLElement {
@@ -58,6 +86,8 @@ interface WebviewElement extends HTMLElement {
   stopFindInPage(action: 'clearSelection' | 'keepSelection' | 'activateSelection'): void
   openDevTools(): void
   executeJavaScript(code: string): Promise<unknown>
+  isAudioMuted(): boolean
+  setAudioMuted(muted: boolean): void
 }
 
 interface LoadFailure {
@@ -98,15 +128,46 @@ function useAdBlock(): AdBlockStatus {
   return status
 }
 
-export function BrowserPanel({ api, params }: BrowserProps) {
+/** A tab of the tab area that holds the browser. */
+export function BrowserPanel({ api, params }: IDockviewPanelProps<BrowserParams>) {
+  const props: BrowserViewProps = {
+    url: params.url,
+    request: params.request,
+    tabId: api.id,
+    isActive: () => api.isActive,
+    onActiveChange: (listener) => {
+      const subscription = api.onDidActiveChange(({ isActive }) => listener(isActive))
+      return () => subscription.dispose()
+    },
+    onUrl: (url) => {
+      api.updateParameters({ url })
+      if (!api.title || api.title === 'browser') api.setTitle(shortName(url))
+    },
+    onTitle: (title) => api.setTitle(title),
+    onClose: () => api.close(),
+    onFocusRequest: () => api.setActive()
+  }
+  useEffect(() => {
+    if (params.url && (!api.title || api.title === 'browser')) api.setTitle(shortName(params.url))
+    // Only the first address names the tab: later ones name it by their titles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return <BrowserView {...props} />
+}
+
+export function BrowserView(props: BrowserViewProps) {
   useLocale()
   const settings = useSettings()
+  // The callbacks of the latest render, for listeners that are set once.
+  const host = useRef(props)
+  host.current = props
+  const { compact = false, request } = props
   const webviewRef = useRef<WebviewElement | null>(null)
   const addressRef = useRef<HTMLInputElement | null>(null)
   const findRef = useRef<HTMLInputElement | null>(null)
   // The page loads its first address once; later ones go through loadURL.
   const [initialUrl, setInitialUrl] = useState(
-    () => params.url || homePage(settings.browserHomePage, settings.browserSearchEngine)
+    () => props.url || homePage(settings.browserHomePage, settings.browserSearchEngine)
   )
   const [url, setUrl] = useState(initialUrl)
   const [address, setAddress] = useState(initialUrl)
@@ -123,6 +184,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   const [matches, setMatches] = useState<{ active: number; total: number } | null>(null)
   /** While the page is being clipped into a note. */
   const [clipping, setClipping] = useState(false)
+  const [title, setTitle] = useState('')
   const adBlock = useAdBlock()
   // The page waits until the ad blocker is ready, so that its first load is blocked too.
   const [prepared, setPrepared] = useState(false)
@@ -160,11 +222,12 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       if (isMainFrame === false) return
       if (/^https?:/.test(next)) recordEvent('browser-page')
       setUrl(next)
-      api.updateParameters({ url: next })
+      host.current.onUrl(next)
     }
     const onTitle = (event: Event): void => {
       const { title } = event as Event & { title: string }
-      api.setTitle(title || shortName(view.getURL()))
+      setTitle(title)
+      host.current.onTitle(title || shortName(view.getURL()))
     }
     const onStart = (): void => {
       setLoading(true)
@@ -172,7 +235,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     }
     const onStop = (): void => {
       setLoading(false)
-      if (!view.getTitle()) api.setTitle(shortName(view.getURL()))
+      if (!view.getTitle()) host.current.onTitle(shortName(view.getURL()))
     }
     const onFail = (event: Event): void => {
       const failed = event as Event & {
@@ -197,10 +260,13 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       }
       attached = true
       setContentsId(id)
-      void window.stemma.browser.attach(id, params.request ?? null).finally(() => {
-        if (params.request) api.updateParameters({ url: view.getURL() || initialUrl })
+      void window.stemma.browser.attach(id, request ?? null).finally(() => {
+        if (request) host.current.onUrl(view.getURL() || initialUrl)
       })
     }
+    const onSound = (playing: boolean) => (): void => host.current.onPlaying?.(playing)
+    const onPlay = onSound(true)
+    const onPause = onSound(false)
     const onFound = (event: Event): void => {
       const { result } = event as Event & { result: { activeMatchOrdinal: number; matches: number; finalUpdate: boolean } }
       setMatches({ active: result.activeMatchOrdinal, total: result.matches })
@@ -214,6 +280,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     view.addEventListener('did-attach', onAttach)
     view.addEventListener('dom-ready', onAttach)
     view.addEventListener('found-in-page', onFound)
+    view.addEventListener('media-started-playing', onPlay)
+    view.addEventListener('media-paused', onPause)
+    view.addEventListener('destroyed', onPause)
     return () => {
       view.removeEventListener('did-navigate', onNavigate)
       view.removeEventListener('did-navigate-in-page', onNavigate)
@@ -224,6 +293,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       view.removeEventListener('did-attach', onAttach)
       view.removeEventListener('dom-ready', onAttach)
       view.removeEventListener('found-in-page', onFound)
+      view.removeEventListener('media-started-playing', onPlay)
+      view.removeEventListener('media-paused', onPause)
+      view.removeEventListener('destroyed', onPause)
     }
     // The listeners are set once, for the life of the element.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,19 +307,17 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   }, [url, editing])
 
   useEffect(() => {
-    if (!params.url) api.updateParameters({ url: initialUrl })
-    if (!api.title || api.title === 'browser') api.setTitle(shortName(initialUrl))
-  }, [api, params.url, initialUrl])
+    if (!props.url) host.current.onUrl(initialUrl)
+  }, [props.url, initialUrl])
 
   // Extensions learn which tab is in front.
   useEffect(() => {
     if (contentsId === null) return
-    if (api.isActive) window.stemma.browser.select(contentsId)
-    const subscription = api.onDidActiveChange(({ isActive }) => {
-      if (isActive) window.stemma.browser.select(contentsId)
+    if (host.current.isActive()) window.stemma.browser.select(contentsId)
+    return host.current.onActiveChange((active) => {
+      if (active) window.stemma.browser.select(contentsId)
     })
-    return () => subscription.dispose()
-  }, [api, contentsId])
+  }, [contentsId])
 
   // The ad blocker's count, the extensions' buttons, and what extensions ask of the tab.
   useEffect(() => {
@@ -263,10 +333,10 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       window.stemma.browser.extensions.onActionsChange(refresh),
       window.stemma.browser.extensions.onChange(refresh),
       window.stemma.browser.onClose((id) => {
-        if (id === contentsId) api.close()
+        if (id === contentsId) host.current.onClose()
       }),
       window.stemma.browser.onFocus((id) => {
-        if (id === contentsId) api.setActive()
+        if (id === contentsId) host.current.onFocusRequest()
       }),
       window.stemma.browser.onHistory((id, back, forward) => {
         if (id !== contentsId) return
@@ -277,7 +347,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     return () => {
       for (const stop of stops) stop()
     }
-  }, [api, contentsId])
+  }, [contentsId])
 
   const clip = useCallback((): void => {
     const view = webviewRef.current
@@ -289,7 +359,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   clipRef.current = clip
 
   // The menu's Clip Page, while this tab is in front.
-  useEffect(() => registerClipTab({ inFront: () => api.isActive, clip: () => clipRef.current() }), [api])
+  useEffect(() => registerClipTab({ inFront: () => host.current.isActive(), clip: () => clipRef.current() }), [])
 
   // The page's own menu asks to clip it, or to read the math in one of its pictures.
   useEffect(() => {
@@ -358,9 +428,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   useEffect(
     () =>
       browserSteps.subscribe(({ tabId, direction }) => {
-        if (tabId === api.id) runKey(direction)
+        if (tabId === host.current.tabId) runKey(direction)
       }),
-    [api, runKey]
+    [runKey]
   )
 
   /** The same keys while the tab's own bar has the keyboard. */
@@ -395,10 +465,15 @@ export function BrowserPanel({ api, params }: BrowserProps) {
   const showMenu = async (): Promise<void> => {
     const view = webviewRef.current
     if (!view) return
+    const extra = host.current.menu
+    const extraItems = extra ? extra.items(url, title) : []
     const choice = await window.stemma.showContextMenu([
+      ...extraItems,
+      ...(extraItems.length > 0 ? [{ type: 'separator' as const }] : []),
       { id: 'external', label: t('browser.openInSystemBrowser') },
       { id: 'copy', label: t('browser.copyAddress') },
       { id: 'clip', label: t('browser.clipPage') },
+      { id: 'mute', label: t('browser.mute'), checked: view.isAudioMuted() },
       { type: 'separator' },
       { id: 'find', label: t('browser.find') },
       { id: 'zoom-in', label: t('menu.zoomIn') },
@@ -408,6 +483,10 @@ export function BrowserPanel({ api, params }: BrowserProps) {
       { id: 'devtools', label: t('browser.devTools') },
       { id: 'settings', label: t('browser.settings') }
     ])
+    if (choice && extra && !BUILT_IN_ITEMS.has(choice)) {
+      extra.run(choice, url)
+      return
+    }
     switch (choice) {
       case 'external':
         void window.stemma.browser.openExternal(url)
@@ -417,6 +496,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
         break
       case 'clip':
         clip()
+        break
+      case 'mute':
+        view.setAudioMuted(!view.isAudioMuted())
         break
       case 'find':
       case 'zoom-in':
@@ -446,7 +528,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
           : t('browser.adBlock.off')
 
   return (
-    <div className="browser-panel" data-url={url} data-loading={loading || undefined} onKeyDown={onKeyDown}>
+    <div className="browser-panel" data-url={url} data-loading={loading || undefined} data-compact={compact || undefined} onKeyDown={onKeyDown}>
       <div className="browser-toolbar">
         <button
           type="button"
@@ -530,7 +612,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
         >
           <Scissors />
         </button>
-        <button
+        {!compact && <button
           type="button"
           className="browser-shield"
           data-state={adBlock.state}
@@ -540,7 +622,7 @@ export function BrowserPanel({ api, params }: BrowserProps) {
         >
           <Shield />
           {adBlock.state === 'on' && blocked > 0 && <span className="browser-shield-count">{blocked}</span>}
-        </button>
+        </button>}
         {contentsId !== null &&
           actions.map((action) => (
             <button
@@ -656,6 +738,9 @@ export function BrowserPanel({ api, params }: BrowserProps) {
     </div>
   )
 }
+
+/** The ids of the menu's own items: any other is one of the holder's. */
+const BUILT_IN_ITEMS = new Set(['external', 'copy', 'clip', 'mute', 'find', 'zoom-in', 'zoom-out', 'zoom-reset', 'devtools', 'settings'])
 
 /** Opens an extension's popup or menu under its button. */
 function pressAction(button: HTMLElement, action: BrowserAction, tabId: number, eventType: 'click' | 'contextmenu'): void {

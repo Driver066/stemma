@@ -11,6 +11,17 @@ Stemma has a browser of its own: web pages open in tabs, beside your notes if yo
 
 Settings > Browser sets the search engine and the home page, whether web links open in Stemma, and clears browsing data (which signs you out of every site).
 
+## The web panel of the side bars
+
+The side bars also have a Web Page tab (the globe; on the right bar unless you move it; View > Web Page), for music, a live lecture, or a timer page:
+
+- The first time it shows a start page: type an address or words to search for, or click a page kept there or a suggestion (YouTube Music, SoundCloud, NetEase Cloud Music, QQ Music, Bilibili, YouTube).
+- Bringing another tab to the front, putting the bar away, or dragging the tab to the other bar does not reload the page: the music plays on. While the page plays sound, its tab has a small speaker.
+- Its More (⋯) menu has Keep This Page Here, the pages kept, Start Page, Mute Page, and the find, zoom and clip of a web tab.
+- The next time Stemma starts, the tab comes back at the page it showed (without playing by itself). Hide This Tab, from the tab's menu, closes the page.
+- It shares sign-ins, the ad blocker and extensions with the web tabs.
+- Sites that play only protected (DRM) music, such as Spotify and Apple Music, do not play here, as the built-in browser has no Widevine; YouTube Music, SoundCloud and NetEase Cloud Music do.
+
 ## Clipping pages
 
 The page you are reading can become a Markdown note: click the scissors in the toolbar, choose File > Clip Web Page to a Note, or right-click the page. Select part of it first (right-click, Clip Selection to a Note) to clip only that.

@@ -1455,7 +1455,8 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-functions', 'menu.showFunctions'],
   ['show-variables', 'menu.showVariables'],
   ['show-problems', 'menu.showProblems'],
-  ['show-timer', 'menu.showTimer']
+  ['show-timer', 'menu.showTimer'],
+  ['show-web', 'menu.showWeb']
 ]
 
 /** Sends a command of the menus to the page of `target`, or of the window in front. */

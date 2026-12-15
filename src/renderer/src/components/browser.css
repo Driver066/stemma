@@ -258,3 +258,151 @@
   flex: none;
   color: var(--icon-blue);
 }
+
+/* ---- Web panel of the side bars -------------------------------------------- */
+
+/* The place a bar keeps for the web panel: the layer lies over it. */
+.web-slot {
+  height: 100%;
+}
+
+.sidebar-view[data-panel='web'] {
+  overflow: hidden;
+}
+
+/* The web panel's browser, laid over its slot; out of the window while the panel is not in front. */
+.web-layer {
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: var(--chrome);
+  overflow: hidden;
+}
+
+.web-layer:not([data-shown]) {
+  pointer-events: none;
+}
+
+.web-layer > .browser-panel,
+.web-layer > .web-start {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The page does not take the pointer while a bar's edge is dragged across it. */
+body.resizing-sidebar .web-layer webview {
+  pointer-events: none;
+}
+
+.browser-panel[data-compact] .browser-toolbar {
+  gap: 0;
+  padding: 4px 6px;
+}
+
+.browser-panel[data-compact] .browser-address-form {
+  min-width: 60px;
+  margin: 0 3px;
+}
+
+.browser-panel[data-compact] .browser-address {
+  padding: 0 10px;
+}
+
+/* The web tab's mark while its page plays sound. */
+.side-tab-sound {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  color: var(--accent);
+}
+
+.web-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+  background: var(--chrome);
+}
+
+.web-start-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.web-start-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.web-start-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.web-sites {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.web-site {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.web-site:hover {
+  background: var(--hover);
+}
+
+.web-site-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.web-site-open svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.web-site-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.web-site-remove {
+  flex: none;
+  margin-right: 4px;
+  opacity: 0;
+}
+
+.web-site:hover .web-site-remove,
+.web-site-remove:focus-visible {
+  opacity: 1;
+}
