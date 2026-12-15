@@ -43,11 +43,32 @@ const SKIPS: readonly Skip[] = ['math', 'code', 'quotes', 'references']
 /** Headings of the list of sources an essay ends with, which a word limit does not count. */
 const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|参考文献|引用文献|参考资料)\s*$/i
 
+/**
+ * Text with its fenced code blocks left out, fences and all. A block closes
+ * at a fence of the same character at least as long, as in CommonMark, and
+ * one never closed runs to the end.
+ */
+function withoutCodeBlocks(text: string): string {
+  const kept: string[] = []
+  let open: { char: string; length: number } | null = null
+  for (const line of text.split('\n')) {
+    const fence = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
+    if (open === null) {
+      // A backtick fence's info string has no backtick.
+      if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) open = { char: fence[1][0], length: fence[1].length }
+      else kept.push(line)
+      continue
+    }
+    if (fence && fence[1][0] === open.char && fence[1].length >= open.length && fence[2].trim() === '') open = null
+  }
+  return kept.join('\n')
+}
+
 /** The text counted, with front matter and comments left out, and whatever `skip` names. */
 export function countedTextWithout(text: string, skip: readonly Skip[]): string {
   let counted = countedText(text)
   if (skip.includes('code')) {
-    counted = counted.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1\2[ \t]*(?=\n|$)|(?![\s\S]))/gm, '').replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
+    counted = withoutCodeBlocks(counted).replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
   }
   if (skip.includes('math')) {
     counted = counted

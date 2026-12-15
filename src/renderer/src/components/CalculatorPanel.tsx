@@ -59,6 +59,8 @@ export function describeCalcError(error: CalcError): string {
     }
     case 'units-function':
       return t('calc.error.unitsFunction', { name })
+    case 'turns-add':
+      return t('calc.error.turnsAdd')
   }
 }
 

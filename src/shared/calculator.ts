@@ -48,6 +48,8 @@ export type CalcErrorCode =
   | 'units-add'
   /** A function that takes a pure number given a quantity with a unit, as sin(3 m). */
   | 'units-function'
+  /** Hz or rpm added to rad/s: the same in SI, not the same thing. */
+  | 'turns-add'
 
 export class CalcError extends Error {
   constructor(
@@ -1015,16 +1017,26 @@ class Evaluator {
     private readonly units = false
   ) {}
 
+  /**
+   * The unit angles are taken in: the context's, but radians while a function
+   * of angles works on one with units, which a line with units has in SI.
+   */
+  private angleUnit: AngleUnit | null = null
+
+  private get angle(): AngleUnit {
+    return this.angleUnit ?? this.context.angle
+  }
+
   private toRadians(angle: number): number {
-    return this.context.angle === 'deg' ? (angle * Math.PI) / 180 : angle
+    return this.angle === 'deg' ? (angle * Math.PI) / 180 : angle
   }
 
   private fromRadians(angle: number): number {
-    return this.context.angle === 'deg' ? (angle * 180) / Math.PI : angle
+    return this.angle === 'deg' ? (angle * 180) / Math.PI : angle
   }
 
   private sine(angle: number, cosine: boolean): number {
-    if (this.context.angle === 'deg') {
+    if (this.angle === 'deg') {
       // Within a turn first, which % does without rounding: cos 1e20° is cos 280°.
       if (!Number.isFinite(angle)) throw new CalcError('domain', cosine ? 'cos' : 'sin')
       // Kept near 0 rather than made positive, so that sin(−10⁻²⁰°) stays tiny and negative.
@@ -1046,11 +1058,8 @@ class Evaluator {
     if (this.units) {
       const unit = unitNamed(name)
       if (unit) {
-        // In degree mode an angle is in degrees, as 30° is, so that sin(30 deg)
-        // is sin 30°; a conversion turns it back into radians (see givesDegrees).
-        const value = unit.angle && this.context.angle === 'deg' ? (unit.factor * 180) / Math.PI : unit.factor
-        if (!Number.isInteger(value)) this.exact = false
-        return value
+        if (!Number.isInteger(unit.factor)) this.exact = false
+        return unit.factor
       }
     }
     if (name === ANS || name.toLowerCase() === 'ans') {
@@ -1236,8 +1245,8 @@ class Evaluator {
         const operand = this.value(node.operand)
         if (node.op === '!') return factorial(operand)
         if (node.op === '%') return operand / 100
-        // Degrees, in the unit angles are taken in.
-        if (this.context.angle === 'deg') return operand
+        // Degrees, in the unit angles are taken in; in SI, radians, in a line with units.
+        if (this.context.angle === 'deg' && !this.units) return operand
         this.exact = false
         // One factor, not × π then ÷ 180, so that 1e308° does not overflow on the way.
         return operand * (Math.PI / 180)
@@ -1254,7 +1263,19 @@ class Evaluator {
           return result
         }
         const args = node.args.map((arg) => this.value(arg))
-        const result = STATISTICS.has(node.fn) ? statistic(node.fn, args) : this.call(node.fn, args)
+        // In a line with units angles are in radians, as SI has them: what asin
+        // gives, and what sin takes when it is written with a unit, as sin(30 deg).
+        // sin(30) without one is still 30° in degree mode.
+        const kind = FUNCTIONS[node.fn]?.angle
+        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg) => degreePower(arg) !== 0)))
+        const outer = this.angleUnit
+        if (inRadians) this.angleUnit = 'rad'
+        let result: number
+        try {
+          result = STATISTICS.has(node.fn) ? statistic(node.fn, args) : this.call(node.fn, args)
+        } finally {
+          this.angleUnit = outer
+        }
         if (Number.isNaN(result)) throw new CalcError('domain', node.fn)
         // Other functions of exact numbers are exact only when they come out whole, as √4.
         if (!EXACT_FUNCTIONS.has(node.fn) && !INTEGER(result)) this.exact = false
@@ -2124,16 +2145,22 @@ function targetOf(node: Node): Target {
 }
 
 /**
- * The power of degrees in what a quantity works out in degree mode, where
- * angles are in degrees: 1 for 30°, 30 deg, 1 rad or asin(0.5); 2 for
- * rad^2; -1 for m/rad. Its value times (π/180) to that power is in SI.
+ * The power of angles in a quantity: 1 for 30°, 30 deg, 1 rad or asin(0.5);
+ * 2 for rad^2; -1 for m/rad; 0 for a plain number, which a function of
+ * angles takes in the calculator's own unit.
  */
 function degreePower(node: Node): number {
   switch (node.kind) {
     case 'name':
       return unitNamed(node.name)?.angle ? 1 : 0
-    case 'call':
-      return FUNCTIONS[node.fn]?.angle === 'out' ? 1 : 0
+    case 'call': {
+      const kind = FUNCTIONS[node.fn]?.angle
+      if (kind === 'out') return 1
+      if (kind === 'in' || node.distribution || node.args.length === 0) return 0
+      // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
+      const inner = degreePower(node.args[0])
+      return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
+    }
     case 'postfix':
       return node.op === '°' ? 1 : node.op === '%' ? degreePower(node.operand) : 0
     case 'negate':
@@ -2185,7 +2212,11 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
       const right = turnsOf(node.right)
       if (node.op === '*') return { angle: left.angle + right.angle, cycles: left.cycles + right.cycles }
       if (node.op === '/') return { angle: left.angle - right.angle, cycles: left.cycles - right.cycles }
-      return node.op === '+' || node.op === '-' ? left : { angle: 0, cycles: 0 }
+      if (node.op !== '+' && node.op !== '-') return { angle: 0, cycles: 0 }
+      // Hz and rad/s are both 1/s in SI, but not the same thing: 1 Hz is 2π rad/s.
+      const turns = (side: { angle: number; cycles: number }): boolean => side.angle !== 0 || side.cycles !== 0
+      if (turns(left) && turns(right) && (left.angle !== right.angle || left.cycles !== right.cycles)) throw new CalcError('turns-add')
+      return turns(left) ? left : right
     }
     default:
       return { angle: 0, cycles: 0 }
@@ -2314,10 +2345,6 @@ function convert(asked: Conversion, context: Context): Outcome {
   let si = evaluator.value(source)
   const dimension = dimensionOf(source, context)
   // An angle in degrees, as asin(0.5) is in degree mode, is in radians in SI.
-  if (context.angle === 'deg') {
-    const power = degreePower(source)
-    if (power !== 0) si *= (Math.PI / 180) ** power
-  }
   const reading = readingOf(source, context)
   if (reading) si = toKelvin(reading.number, reading.scale)
   if (!Number.isFinite(si)) throw new CalcError(Number.isNaN(si) ? 'domain' : 'overflow')

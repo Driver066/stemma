@@ -169,6 +169,22 @@ describe('units in the calculator', () => {
     expect(value('2 deg * 3 deg to rad^2')).toBeCloseTo(6 * (Math.PI / 180) ** 2, 15)
   })
 
+  it('keeps angles in radians through functions that keep their unit', () => {
+    expect(value('abs(1 rad) to rad')).toBeCloseTo(1, 12)
+    expect(value('sqrt(1 rad^2) to rad')).toBeCloseTo(1, 12)
+    expect(value('mean(30 deg, 60 deg) to deg')).toBeCloseTo(45, 10)
+    expect(value('sin(abs(30 deg))')).toBeCloseTo(0.5, 12)
+    expect(value('30° to rad')).toBeCloseTo(Math.PI / 6, 12)
+    // A plain number in sin is still in degrees in degree mode, in a line with units.
+    expect(value('sin(30) * 2 m to m')).toBeCloseTo(1, 12)
+  })
+
+  it('will not add Hz to rad/s, which differ by 2π', () => {
+    expect(failure('1 Hz + 1 rad/s to Hz')).toBe('turns-add ')
+    expect(failure('1 rad/s + 1 Hz to Hz')).toBe('turns-add ')
+    expect(value('1 Hz + 60 rpm to Hz')).toBeCloseTo(2, 12)
+  })
+
   it('reads units written as µm or Å with no `to`', () => {
     expect(value('1 µm')).toBeCloseTo(1e-6, 18)
     expect(value('1 Å')).toBeCloseTo(1e-10, 22)
