@@ -123,7 +123,8 @@ const baseRules = EditorView.theme({
     lineHeight: '1.45'
   },
   // A formula a label names, beside the label chosen after `\eqref{`.
-  '.cm-reference-info': { fontFamily: 'var(--font-ui)' },
+  // Wide enough for a formula's number at its right not to run into it.
+  '.cm-reference-info': { fontFamily: 'var(--font-ui)', minWidth: '16em' },
   '.cm-reference-info-headings': { color: 'var(--text-muted)', marginBottom: '4px' },
   '.cm-reference-info-math .katex-display': { margin: '2px 0' },
   '.cm-tooltip.cm-lsp-signature-tooltip': {

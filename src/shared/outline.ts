@@ -1,4 +1,4 @@
-import { headingsOf } from './links'
+import { maskCode } from './links'
 import type { Heading } from './links'
 import { noteParser, withoutHidden } from './noteMarkdown'
 
@@ -67,6 +67,24 @@ export function plainHeading(text: string): string {
     .trim()
 }
 
+/**
+ * The `#` headings of a note, with their text as written. A line in a code
+ * block is no heading; inline code in a heading is part of it, as in
+ * `# The \`sort\` function`, so the text is read from the line itself.
+ */
+function noteHeadings(text: string): Heading[] {
+  const lines = text.split('\n')
+  const headings: Heading[] = []
+  maskCode(text)
+    .split('\n')
+    .forEach((masked, index) => {
+      if (!/^ {0,3}#{1,6}[ \t]/.test(masked)) return
+      const match = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(lines[index].replace(/\r$/, ''))
+      if (match && match[2] !== '') headings.push({ level: match[1].length, text: match[2], line: index + 1 })
+    })
+  return headings
+}
+
 /** The outline of a file, by its kind; empty for kinds that have none. */
 export function outlineOf(path: string, text: string): OutlineHeading[] {
   if (/\.(md|markdown)$/i.test(path)) {
@@ -74,7 +92,7 @@ export function outlineOf(path: string, text: string): OutlineHeading[] {
     const front = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
     const skipped = front ? front[0].split('\n').length - 1 : 0
     const body = front ? '\n'.repeat(skipped) + text.slice(front[0].length) : text
-    return headingsOf(body).map((heading) => ({ ...heading, text: plainHeading(heading.text), markup: heading.text }))
+    return noteHeadings(body).map((heading) => ({ ...heading, text: plainHeading(heading.text), markup: heading.text }))
   }
   if (/\.tex$/i.test(path)) return texHeadings(text).map((heading) => ({ ...heading, markup: texTitleMarkup(heading.text) }))
   return []

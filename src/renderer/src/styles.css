@@ -2256,7 +2256,7 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 /* The formula a reference such as \eqref{…} refers to. */
-.link-preview-formula { overflow-x: auto; }
+.link-preview-formula { overflow-x: auto; overflow-y: hidden; }
 .link-preview-formula .katex-display { margin: 6px 0; }
 
 .link-preview-body > :first-child { margin-top: 0; }

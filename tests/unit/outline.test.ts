@@ -12,6 +12,13 @@ describe('the outline', () => {
     ])
   })
 
+  it('keeps the inline code of a heading, and a heading of code alone', () => {
+    expect(outlineOf('n.md', '# The `sort` function\n\n## `#include`\n\n```\n# `not` a heading\n```\n')).toEqual([
+      { level: 1, text: 'The sort function', line: 1, markup: 'The `sort` function' },
+      { level: 2, text: '#include', line: 3, markup: '`#include`' }
+    ])
+  })
+
   it('lists the sections of a LaTeX file from its top level', () => {
     const text = '\\section{Intro}\n% \\section{Hidden}\n\\subsection*[short]{Long {nested} title}\n\\section{Two}'
     expect(texHeadings(text)).toEqual([
