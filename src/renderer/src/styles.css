@@ -2138,8 +2138,12 @@ body.resizing-sidebar * {
   min-height: 0;
 }
 
-/* A theme's pattern behind the text of notes, such as graph paper; it scrolls with the text. */
-.editor-panel[data-mode] .cm-scroller {
+/*
+ * A theme's pattern behind the text of notes, such as graph paper; it scrolls
+ * with the text. Only for themes that have one (theme.ts marks the root), so
+ * that other themes scroll notes exactly as before.
+ */
+:root[data-note-pattern='true'] .editor-panel[data-mode] .cm-scroller {
   background-image: var(--note-pattern, none);
   background-size: var(--note-pattern-size, auto);
   background-attachment: local;
