@@ -9,6 +9,7 @@ import { accelerator } from '../../../shared/shortcuts'
 import { copyPath, notices, openPathInView, renamePath, revealInTree, trashPath } from '../fileOps'
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
+import { attachTabPreview } from '../editor/linkPreview'
 import { confirmCloseTabs } from '../editor/unsaved'
 import { motionLevel } from '../motion'
 import { getSettings } from '../settings'
@@ -59,6 +60,11 @@ export function EditorTab({
 
   // The name is typed in the tab itself.
   const [renaming, setRenaming] = useState(false)
+  useEffect(() => {
+    if (!root.current || !path || renaming || tabLocation !== 'header') return
+    return attachTabPreview(root.current, path, () => api.setActive())
+  }, [api, path, renaming, tabLocation])
+
   // A tab can be dragged, which would take the presses meant for the field.
   useEffect(() => {
     const tab = root.current?.closest<HTMLElement>('.dv-tab')

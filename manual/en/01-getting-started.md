@@ -71,6 +71,8 @@ Each icon at the top of a sidebar is a tab. View lists every tab with keys of it
 
 ## Tabs
 
+Hold Cmd (Ctrl on Windows and Linux) and hover over a file tab at the top to [preview the file](05-links.md#previews-on-hover). Keep the key down and move along the tabs to preview each file in turn. Click the preview title to switch to that tab. Turning off link previews also turns off tab previews.
+
 Right-click a tab:
 
 - Close, Close Other Tabs, Close Tabs to the Right and Close All Tabs act on the tabs of that one split.
